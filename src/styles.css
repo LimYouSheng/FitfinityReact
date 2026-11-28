@@ -2233,9 +2233,12 @@ button.onboarding-review-form:focus-visible{outline:2px solid #a4b0ff;outline-of
 .message-page-selection input{width:18px;height:18px;accent-color:#8955ff}
 .message-title-grid input[type=checkbox]{width:18px;height:18px;accent-color:#8955ff;cursor:pointer}
 
-.message-title-list[aria-label="Message list"]>.message-title-grid{min-width:980px}
+.message-title-list[aria-label="Message list"]>.message-title-grid{min-width:1100px}
 .message-title-content{display:flex;align-items:center;gap:12px;min-width:0}
-.message-title-content>.message-title-button{flex:1;min-width:0}
+.message-title-content>.message-title-button{flex:1;min-width:180px}
+.message-title-content>.message-undo-action{min-width:0;flex-wrap:nowrap;white-space:nowrap}
+.message-title-content .message-undo-action>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.message-title-content .message-undo-action>button{flex-shrink:0}
 .message-title-content .message-title-button strong{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .message-title-grid{
   display:grid;
@@ -2254,11 +2257,10 @@ button.onboarding-review-form:focus-visible{outline:2px solid #a4b0ff;outline-of
 .message-undo-action{
   display:flex;
   align-items:center;
-  flex-wrap:nowrap;
+  flex-wrap:wrap;
   gap:8px;
   padding:0 8px 0 0;
   font-size:12px;
-  white-space:nowrap;
 }
 .message-undo-action button{height:36px;min-height:36px;padding:7px 10px}
 .message-undo-action p{flex-basis:100%;margin:0}

@@ -164,7 +164,8 @@ test('message rows: renewal Remove section whitespace opens its message without 
   const action = row.locator('.renewal-remove-action')
   await action.scrollIntoViewIfNeeded()
   const point = await action.evaluate(element => {
-    const rect = element.getBoundingClientRect(), x = rect.width - 3, y = rect.height / 2
+    const rect = element.getBoundingClientRect(), viewport = element.closest('.message-title-list').getBoundingClientRect()
+    const x = Math.min(rect.right, viewport.right, innerWidth) - rect.left - 3, y = rect.height / 2
     return { x, y, hitsSpace: document.elementFromPoint(rect.left + x, rect.top + y) === element }
   })
   expect(point.hitsSpace).toBe(true)

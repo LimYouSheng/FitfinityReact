@@ -218,10 +218,11 @@ test('message rows: Undo whitespace and state text open details while the Undo b
   await start(page); await postpone(page, isMobile); await messages(page)
   const row = postponedRow(page), title = 'Session postponed: Postpone Client'
   const rowBoxes = await row.locator('.message-title-button, .message-undo-action button, .message-title-time, .message-state-button').evaluateAll(elements => elements.map(element => {
-    const { y, height } = element.getBoundingClientRect()
-    return { center: y + height / 2, height }
+    const { y, height, width } = element.getBoundingClientRect()
+    return { center: y + height / 2, height, width }
   }))
   expect(rowBoxes).toHaveLength(4)
+  expect(rowBoxes[0].width).toBeGreaterThanOrEqual(180)
   for (const box of rowBoxes) expect(Math.abs(box.center - rowBoxes[0].center)).toBeLessThan(1)
   expect(rowBoxes[1].height).toBe(36)
   expect(rowBoxes[3].height).toBe(36)
