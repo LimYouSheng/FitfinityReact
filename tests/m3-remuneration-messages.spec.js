@@ -99,7 +99,7 @@ test('M3 remuneration cycle list has compact ordered columns and a money toggle 
   await expect(page.getByRole('heading',{name:'Marcus Tan',exact:true})).toBeVisible()
   await expect(page.locator('.remuneration-session')).toHaveCount(2)
   await expect(page.getByRole('combobox',{name:'Pay cycle',exact:true})).toHaveCount(0)
-  await expect(page.locator('.remuneration-cycle-caption')).toHaveText(/16 08 2020 – 15 Sept? 2020/)
+  await expect(page.locator('.remuneration-cycle-caption')).toHaveText('16 08 2020 – 15 09 2020')
   const row = page.locator('.remuneration-session').first()
   await expect(row.locator('dl, select')).toHaveCount(0)
   await expect(row).not.toContainText('Acknowledgement')

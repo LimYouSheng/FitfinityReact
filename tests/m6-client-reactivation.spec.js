@@ -1,3 +1,4 @@
+import { recoverPortalOnReturn } from './fixtures.js'
 import { directoryData, directoryId } from '../src/test/directory.js'
 import { expect, passwordSignIn, test, verifyAuthenticator } from './auth-api-fixture.js'
 
@@ -58,9 +59,9 @@ test('API Admin client reactivation stays committed through a failed follow-up r
   await clientAction(page, 'Reactivate Client')
   staffApi.state.reactivationRefreshFailure = true
   await confirm(page)
-  await expect(page.getByRole('heading', { name: 'Unable to load the portal', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Service temporarily unavailable', exact: true })).toBeVisible()
   staffApi.state.unavailable = false
-  await page.getByRole('button', { name: 'Retry', exact: true }).click()
+  await recoverPortalOnReturn(page)
   await expect(page.getByRole('heading', { name: 'Clients', exact: true })).toBeVisible()
   await retainedClient(page, staffApi)
   expect(staffApi.state.clientReactivationAttempts).toHaveLength(1)

@@ -8,7 +8,7 @@ import { createConfiguredPortalServices } from './services/defaultPortalServices
 import { authPolicy, failure, jsonResponse, sessionInfo } from './test/api.js'
 import { directoryData, directoryId } from './test/directory.js'
 
-afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 function show(route = 'dashboard', data = directoryData()) {
   window.history.replaceState({}, '', `/#${route}`)
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
@@ -63,6 +63,7 @@ it('shows real trainer availability and template details without enabling mutati
   expect(screen.queryByRole('button', { name: 'Edit Package' })).not.toBeInTheDocument()
 })
 it('handles no current package and removes private directory data on a failed refresh', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
   const raw = directoryData(); raw.clients[0].purchases = []
   const state = show(`clients/${directoryId(7)}`, raw)
   await screen.findByRole('heading', { name: 'API Client' })
@@ -72,8 +73,11 @@ it('handles no current package and removes private directory data on a failed re
   await act(async () => { window.dispatchEvent(new Event('focus')) })
   await screen.findByRole('heading', { name: 'Service temporarily unavailable' })
   expect(screen.queryByText('API Client')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Retry', exact: true })).not.toBeInTheDocument()
   state.unavailable = false
-  fireEvent.focus(window)
+  await act(async () => { await vi.advanceTimersByTimeAsync(14999) })
+  expect(screen.queryByText('API Client')).not.toBeInTheDocument()
+  await act(async () => { await vi.advanceTimersByTimeAsync(1) })
   await screen.findByRole('heading', { name: 'API Client' })
 })
 it('rejects a direct route to an unavailable write workflow', async () => {

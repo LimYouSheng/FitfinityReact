@@ -221,14 +221,9 @@ test('package reactivation: resolve a newly occupied booking before restoring th
   await activate(date, isMobile)
   const calendar = page.getByRole('dialog', { name: /Session 1.*calendar/ })
   await expect(calendar).toBeVisible()
-  // Locale data differs across engines (Sep/Sept); resolve the exact label in this browser.
-  const replacementDate = '2026-09-11'
-  const label = await page.evaluate(value => new Intl.DateTimeFormat('en-SG', {
-    day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC',
-  }).format(new Date(`${value}T00:00:00Z`)), replacementDate)
-  await activate(calendar.getByRole('button', { name: label, exact: true }), isMobile)
+  await activate(calendar.getByRole('button', { name: '11 09 2026', exact: true }), isMobile)
   await expect(calendar).toHaveCount(0)
-  await expect(date).toHaveValue(replacementDate)
+  await expect(date).toHaveValue('11 09 2026')
   await expect(confirm).toBeEnabled()
   expect((await read(page)).sessions).toEqual(before.sessions)
   await activate(confirm, isMobile)

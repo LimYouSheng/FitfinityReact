@@ -1,6 +1,7 @@
 import { test, expect, selectDemoIdentity, mockPhysicalOrientation } from './fixtures.js'
 
 async function start(page, width) {
+  await mockPhysicalOrientation(page)
   if (width) await page.setViewportSize({ width, height: 1024 })
   await page.goto('/#/dashboard')
   await expect(page.locator('.portal-shell')).toHaveAttribute('aria-busy', 'false')

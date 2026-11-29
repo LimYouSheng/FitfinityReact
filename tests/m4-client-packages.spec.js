@@ -278,10 +278,10 @@ test('M4 client session date ranges and trainer assigned-client pagination survi
     await page.getByLabel(`${title} to`, { exact: true }).fill(`2026-${month}-16`)
     await expect(page.getByText('Page 1 of 2', { exact: true })).toBeVisible()
     await expect(list.locator('article')).toHaveCount(10)
-    await expect(list).toContainText(`${title === 'Session History' ? '16 Aug' : '05 Oct'} 2026`)
+    await expect(list).toContainText(`${title === 'Session History' ? '16 08' : '05 10'} 2026`)
     await page.getByRole('button', { name: 'Next', exact: true }).click()
     await expect(list.locator('article')).toHaveCount(2)
-    await expect(list).toContainText(`${title === 'Session History' ? '05 Aug' : '16 Oct'} 2026`)
+    await expect(list).toContainText(`${title === 'Session History' ? '05 08' : '16 10'} 2026`)
     await list.getByRole('button', { name: 'View', exact: true }).first().click()
     await expect(page.getByRole('heading', { name: 'Session Overview' })).toBeVisible()
     for (const label of ['View Client', 'View Trainer']) {

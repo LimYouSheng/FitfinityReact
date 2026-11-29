@@ -244,8 +244,8 @@ test('M4 Oracle calendars show owner counts, every trainer weekly row and groupe
         await expectCalendarDates(page, ['2026-09-02', '2026-09-03', '2026-09-04', '2026-09-05', '2026-09-06', '2026-09-07', '2026-09-08'])
         if (identity === 'u-owner') await expect(page.locator('.calendar-day-head > span')).toHaveText(['Wed', 'Today', 'Fri', 'Sat', 'Sun', 'Mon', 'Tue'])
         else {
-          await expect(calendarDay(page, '2026-09-02').locator('.calendar-agenda-date')).toContainText(/Wednesday, 02 Sept? 2026/)
-          await expect(calendarDay(page, '2026-09-08').locator('.calendar-agenda-date')).toContainText(/Tuesday, 08 Sept? 2026/)
+          await expect(calendarDay(page, '2026-09-02').locator('.calendar-agenda-date')).toContainText(/Wednesday, 02 09 2026/)
+          await expect(calendarDay(page, '2026-09-08').locator('.calendar-agenda-date')).toContainText(/Tuesday, 08 09 2026/)
         }
       } else await expectCalendarDates(page, Array.from({ length: 30 }, (_, index) => `2026-09-${String(index + 1).padStart(2, '0')}`))
       const date = page.getByRole('button', { name: 'Show sessions for 2026-09-02', exact: true })
@@ -302,7 +302,7 @@ test('M4 Oracle calendars show owner counts, every trainer weekly row and groupe
           expect(page.locator('.calendar-grid .calendar-event')).toHaveCount(0),
         ])
         const layout = await page.locator('.calendar-grid').evaluate(grid => {
-          const cells = [...grid.children].slice(0, 7).map(cell => cell.getBoundingClientRect())
+          const cells = [...grid.querySelectorAll(':scope > .calendar-day')].slice(0, 7).map(cell => cell.getBoundingClientRect())
           const bounds = grid.getBoundingClientRect()
           return { top: cells.map(cell => cell.top), left: cells.map(cell => cell.left), right: Math.max(...cells.map(cell => cell.right)), cellWidth: cells[0].width, gridLeft: bounds.left, width: innerWidth }
         })
@@ -324,7 +324,7 @@ test('M4 Oracle calendars show owner counts, every trainer weekly row and groupe
       ])
       if (trainerWeek) {
         await Promise.all([
-          expect(emptyDay.locator('.calendar-agenda-date')).toContainText(/Friday, 04 Sept? 2026/),
+          expect(emptyDay.locator('.calendar-agenda-date')).toContainText(/Friday, 04 09 2026/),
           expect(emptyDay.locator('.calendar-agenda-date')).not.toHaveAttribute('aria-haspopup'),
           expect(emptyDay).toContainText('No sessions'),
         ])

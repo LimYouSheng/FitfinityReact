@@ -1,3 +1,4 @@
+import { recoverPortalOnReturn } from './fixtures.js'
 import { directoryData, directoryId } from '../src/test/directory.js'
 import { expect, passwordSignIn, test, verifyAuthenticator } from './auth-api-fixture.js'
 async function open(page, staffApi, role = 'owner', supervised = true) {
@@ -57,8 +58,8 @@ test('API retains absent weekly receipt across directory refresh and explicitly 
 test('API retains confirmed weekly save when directory refresh fails', async ({ page, staffApi }) => {
   await open(page, staffApi); staffApi.state.weeklyRefreshFailure = true
   await edit(page); await confirm(page)
-  await expect(page.getByRole('heading', { name: 'Unable to load the portal' })).toBeVisible()
-  staffApi.state.unavailable = false; await page.getByRole('button', { name: 'Retry', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Service temporarily unavailable' })).toBeVisible()
+  staffApi.state.unavailable = false; await recoverPortalOnReturn(page)
   await expect(panel(page)).toContainText('12:00–13:00')
   expect(staffApi.state.weeklyAttempts).toHaveLength(1)
 })

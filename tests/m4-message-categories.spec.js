@@ -1,4 +1,4 @@
-import { test, expect, drawClientSignature, selectDemoIdentity } from './fixtures.js'
+import { test, expect, drawClientSignature, selectDemoIdentity, mockPhysicalOrientation } from './fixtures.js'
 import { seed } from '../src/data/seed.js'
 
 const database = 'fitfinity-m2-demo-db-v4'
@@ -136,6 +136,7 @@ test('M4 trainer dashboard renewals respect recipients and show a real empty sta
 })
 
 test('M4 Message category uses the shared dropdown across responsive widths', async ({ page }) => {
+  await mockPhysicalOrientation(page)
   await start(page)
   await selectCategory(page, 'Renewals')
   const filter = page.getByLabel('Message category')

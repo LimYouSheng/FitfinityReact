@@ -1190,14 +1190,14 @@ test('Sessions defaults to Upcoming and All stays newest-first after detail Back
     await search.fill('Amanda')
     await expect(rows).toHaveCount(9)
     await expect(rows.locator('.session-date-cell .compact-primary')).toHaveText([
-      /02 Sep(?:t)? 2026/, /14 Sep(?:t)? 2026/, /21 Sep(?:t)? 2026/,
-      /28 Sep(?:t)? 2026/, '05 10 2026', '12 10 2026', '19 10 2026', '26 10 2026', '02 11 2026',
+      '02 09 2026', '14 09 2026', '21 09 2026',
+      '28 09 2026', '05 10 2026', '12 10 2026', '19 10 2026', '26 10 2026', '02 11 2026',
     ])
     await period.selectOption('all')
     await expect(rows).toHaveCount(10)
     await expect(rows.locator('.session-date-cell .compact-primary')).toHaveText([
       '02 11 2026', '26 10 2026', '19 10 2026', '12 10 2026', '05 10 2026',
-      /28 Sep(?:t)? 2026/, /21 Sep(?:t)? 2026/, /14 Sep(?:t)? 2026/, /02 Sep(?:t)? 2026/, '31 08 2026',
+      '28 09 2026', '21 09 2026', '14 09 2026', '02 09 2026', '31 08 2026',
     ])
     await page.getByRole('button', { name: 'Next', exact: true }).click()
     await expect(rows.locator('.session-date-cell .compact-primary')).toHaveText(['24 08 2026', '17 08 2026'])
@@ -1298,7 +1298,7 @@ test('client profile navigation tabs contain package session and progress data',
   const loads = [[14, 15, 16], [22, 23, 24], [8, 9, 10], [28, 29, 30], [26, 27, 28], [6, 7, 8]]
   for (let index = 0; index < loads.length; index += 1) {
     await exerciseRows.nth(index).click()
-    await expect(page.locator('.strength-chart g > title')).toHaveText(loads[index].map((load, point) => `${['17', '24', '31'][point]} Aug 2026: ${load} kg`))
+    await expect(page.locator('.strength-chart g > title')).toHaveText(loads[index].map((load, point) => `${['17', '24', '31'][point]} 08 2026: ${load} kg`))
     await expect(exerciseRows.nth(index).locator(':scope > span').nth(1)).toHaveText('3')
     await exerciseRows.nth(index).click()
   }
@@ -1519,7 +1519,7 @@ test('Sessions reuses the compact Client-list structure', async ({ page }) => {
   await expect(sessionFilters.getByText('Select end date', { exact: true })).toHaveCount(0)
   const rows = page.getByLabel('Session list').locator('.session-list-row')
   await expect(rows).toHaveCount(7)
-  for (const row of await rows.all()) await expect(row).toContainText(/02 Sep(?:t)? 2026/)
+  for (const row of await rows.all()) await expect(row).toContainText('02 09 2026')
 })
 
 test('Sessions removes row status and keeps one compact View column', async ({ page }) => {

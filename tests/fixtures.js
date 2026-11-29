@@ -111,3 +111,10 @@ export async function expectRequiredFieldHighlights(page, count) {
     await expect(field).toHaveCSS('border-top-color', invalid ? 'rgb(238, 128, 147)' : empty ? 'rgb(150, 80, 110)' : normal)
   }
 }
+
+// Returning to the foreground recovers an outage without a manual Retry control.
+export async function recoverPortalOnReturn(page) {
+  await expect(page.getByRole('button', { name: 'Retry', exact: true })).toHaveCount(0)
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await expect(page.getByRole('heading', { name: 'Service temporarily unavailable', exact: true })).toHaveCount(0)
+}

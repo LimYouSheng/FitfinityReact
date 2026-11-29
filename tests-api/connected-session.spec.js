@@ -41,8 +41,11 @@ async function inviteTrainer(page, name, email, weekday) {
   expect(response.status()).toBe(200)
   const result = await response.json()
   expect(result.invitation).toBe('sent')
-  expect(await read(page, `/api/staff/trainer-creations/${response.request().headers()['idempotency-key']}`)).toEqual(result)
-  await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
+  const [receipt] = await Promise.all([
+    read(page, `/api/staff/trainer-creations/${response.request().headers()['idempotency-key']}`),
+    expect(page.getByRole('heading', { name, exact: true })).toBeVisible(),
+  ])
+  expect(receipt).toEqual(result)
   return result.id
 }
 
@@ -225,15 +228,19 @@ test('invited Trainer plans, records and completes the newly purchased session w
   }
   await button(page.getByRole('dialog'), 'Cancel').click()
   await signAndComplete(page)
-  await page.reload()
-  const final = await read(page, `/api/sessions/${booking.id}/details`)
+  // Completion is confirmed above. Independently verify durable state, delivery and
+  // a fresh UI read together, retaining the same account/database and all assertions.
+  const [final, deliveries] = await Promise.all([
+    read(page, `/api/sessions/${booking.id}/details`),
+    dispatchMail(page, clientEmail),
+    page.reload().then(() => expect(button(page, 'View Client Signature')).toBeVisible()),
+  ])
   expect(final.session).toMatchObject({ id: booking.id, clientId: client.id, trainerId, status: 'completed' })
   expect(final.purchase.used).toBe(1)
   expect(final.exercisePlan.map(item => item.name)).toEqual(['Warm-up walk', exercise])
   expect(final.exercisePlan[1]).toMatchObject({ name: exercise, reps: '8', rounds: '3', videoAttached: true })
   expect(final.acknowledgementHistory.map(row => row.method)).toEqual(['signature'])
   expect(final.acknowledgementHistory[0].signature[0].length).toBeGreaterThan(2)
-  const deliveries = await dispatchMail(page, clientEmail)
   expect(deliveries).toHaveLength(1)
   expect(deliveries[0].subject).toBe('Your OneFitfinity session and package update')
   expect(deliveries[0].text).toContain('Sessions used: 1 of 2')

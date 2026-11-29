@@ -20,7 +20,7 @@ function useCreation(creation) {
 
 export function AdminCreationRecovery({ creation }) {
   const { dirty, submitted, created } = useCreation(creation)
-  return dirty || submitted || created ? <p role="status">Your Admin setup progress is retained in this tab. Retry loading to verify your account and resume.</p> : null
+  return dirty || submitted || created ? <p role="status">Your Admin setup progress is retained in this tab. We’ll verify your account and resume when the connection returns.</p> : null
 }
 
 export default function CreateAdminDialog({ today, realAuthentication, creation, onCreate, onClose }) {
