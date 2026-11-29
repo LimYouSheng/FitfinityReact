@@ -1107,7 +1107,7 @@ button.calendar-agenda-date:hover,.calendar-today .calendar-agenda-date{color:li
 .exercise-add-detail-field span{font-size:18px;line-height:1}
 
 .exercise-edit-actions{display:flex;align-items:center;justify-content:flex-end;gap:7px;flex-wrap:wrap}
-.exercise-edit-actions button{min-height:36px}
+.exercise-plan-panel.editing-section .exercise-edit-actions>button{min-height:36px}
 
 .session-package-summary{font-size:14px;line-height:1.5;overflow-wrap:anywhere}
 .session-package-summary>span{color:var(--grey)}
