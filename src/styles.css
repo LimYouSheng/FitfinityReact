@@ -382,7 +382,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   place-items:center;
   background:linear-gradient(135deg,var(--blue),var(--pink));
   color:#fff;
-  font-weight:900;
+  font-weight:400;
   font-size:14px;
 }
 .profile-menu-wrap{position:relative}
@@ -654,7 +654,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .calendar-today-label{display:inline-block;margin-right:6px;padding:3px 6px;border-radius:4px;background:var(--blue);color:#fff;font-size:12px;text-transform:uppercase}
 .calendar-today .calendar-date{background:light-dark(#e9eafb,#233367);border-color:#a4b2ff}
 .calendar-date{display:grid;place-items:center;align-content:center;gap:3px;width:100%;min-width:0;min-height:88px;padding:8px;border:1px solid rgba(79,103,246,.48);border-radius:6px;background:rgba(79,103,246,.10);color:light-dark(#10248e,#dfe4ff);cursor:pointer}
-.calendar-date strong{max-width:100%;overflow-wrap:anywhere;font-size:22px;line-height:1;font-weight:850}
+.calendar-date strong{max-width:100%;overflow-wrap:anywhere;font-size:22px;line-height:1;font-weight:400}
 .calendar-count-label{max-width:100%;overflow-wrap:anywhere;font-size:12px;line-height:1.25}
 .calendar-date-action{font-size:12px;line-height:1.25;color:light-dark(#202838,#aeb6c6)}
 .calendar-agenda-date .calendar-date-action{flex-shrink:0}
@@ -670,9 +670,9 @@ button.calendar-agenda-date:hover,.calendar-today .calendar-agenda-date{color:li
 .calendar-day-events,.calendar-day-list,.calendar-trainer-group{display:grid;gap:6px}
 .calendar-event{display:grid;grid-template-columns:90px minmax(0,1fr) max-content 12px;align-items:center;gap:10px;text-align:left;min-height:44px;padding:7px;width:100%;min-width:0;border:0;border-left:3px solid var(--blue);border-radius:5px;background:light-dark(#f0f3f8,#181b25);color:var(--white);font-size:13px;line-height:1.35}
 .calendar-event:hover{background:light-dark(#f0f3f8,#1d2130)}
-.calendar-event strong{font-size:13px;white-space:nowrap}
+.calendar-event strong{font-weight:400;font-size:13px;white-space:nowrap}
 .calendar-event-client{min-width:0;overflow-wrap:anywhere}
-.calendar-event .calendar-event-status{padding:3px 5px;font-size:12px;line-height:1.35}
+.calendar-event .calendar-event-status{font-weight:400;padding:3px 5px;font-size:12px;line-height:1.35}
 .calendar-day .empty{margin:0;font-size:13px;padding:8px 0;text-align:left;color:light-dark(#202838,#aeb6c6)}
 .calendar-trainer-group h3{margin:6px 0;font-size:14px;color:light-dark(#202838,#aeb6c6)}
 .calendar-trainer-group+.calendar-trainer-group{margin-top:8px}
@@ -1167,11 +1167,11 @@ button.calendar-agenda-date:hover,.calendar-today .calendar-agenda-date{color:li
 
 .session-action-button{
   border:1px solid #5968e7;
-  color:light-dark(#202838,#fff);
+  color:#fff;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.08);
 }
 .session-acknowledge-button{background:linear-gradient(135deg,#3444bd,#5868ec)}
-.session-export-summary-button{border-color:#a74883;background:linear-gradient(135deg,light-dark(#f0f3f8,#542750),#30356f)}
+.session-export-summary-button{border-color:#a74883;background:linear-gradient(135deg,#542750,#30356f)}
 .session-action-button:hover:not(:disabled){filter:brightness(1.1)}
 
 .export-summary-section{min-width:0;margin:0;padding:0;border:0}
@@ -1208,13 +1208,13 @@ button.calendar-agenda-date:hover,.calendar-today .calendar-agenda-date{color:li
 .assessment-grid-heading span{color:light-dark(#202838,#aeb6c4);font-size:13px}
 .assessment-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;min-width:0}
 .assessment-card{min-width:0;min-height:128px;display:flex;flex-direction:column;align-items:flex-start;gap:9px;border:1px solid light-dark(#bac3d1,#434b59);border-radius:9px;background:light-dark(#f0f3f8,#171c25);color:light-dark(#4b5568,#e4e8f0);padding:14px;text-align:left;line-height:1.45;overflow-wrap:anywhere}
-.assessment-card strong{font-size:14px}
+.assessment-card strong{font-size:14px;font-weight:400}
 .assessment-card-description{font-size:13px;color:light-dark(#202838,#aeb6c4)}
 .assessment-card:not(:disabled):hover{border-color:#8796f5;background:light-dark(#f0f3f8,#1b2333)}
 .assessment-card:focus-visible{outline:2px solid #a4b0ff;outline-offset:3px}
 .assessment-card:disabled{opacity:1;cursor:default}
 .assessment-card.is-filled{border-color:light-dark(#bac3d1,#35795d);background:light-dark(#f0f3f8,#14271f)}
-.assessment-status{display:flex;align-items:center;gap:6px;margin-top:auto;font-size:13px;font-weight:750;color:light-dark(#4b5568,#b4bdcb)}
+.assessment-status{display:flex;align-items:center;gap:6px;margin-top:auto;font-size:13px;font-weight:400;color:light-dark(#4b5568,#b4bdcb)}
 .assessment-status>span{font-size:16px}
 .assessment-card.is-filled .assessment-status{color:light-dark(#1e8046,#92e5b4)}
 .modal-card.assessment-dialog{width:min(1280px,100%)}
@@ -2351,6 +2351,7 @@ fieldset.session-request-fields legend{margin-bottom:8px;font-weight:600}
 }
 
 .message-title-button strong{
+  font-weight:400;
   display:block;
   min-width:0;
   white-space:normal;
