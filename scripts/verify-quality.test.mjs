@@ -443,15 +443,27 @@ for (const source of ['http://azure.archive.ubuntu.com/ubuntu/', 'https://azure.
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fitfinity-apt-'))
   try {
     const file = path.join(dir, 'ubuntu.sources')
-    const input = `Types: deb\nURIs: ${source}\nSuites: noble noble-updates noble-backports\nComponents: main universe restricted multiverse\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n\nTypes: deb\nURIs: http://security.ubuntu.com/ubuntu/\nSuites: noble-security\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n`
+    const securitySource = source.startsWith('mirror+file:') ? source : 'http://security.ubuntu.com/ubuntu/'
+    const input = `Types: deb\nURIs: ${source}\nSuites: noble noble-updates noble-backports\nComponents: main universe restricted multiverse\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n\nTypes: deb\nURIs: ${securitySource}\nSuites: noble-security\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n`
     fs.writeFileSync(file, input)
     const result = spawnSync('python3', ['scripts/prepare-browser-apt.py', file], { encoding: 'utf8' })
     assert.equal(result.status, 0, result.stderr)
-    const expected = input.replace(source, 'https://archive.ubuntu.com/ubuntu/')
+    const mirrors = path.join(fs.realpathSync(dir), 'fitfinity-browser-archives.mirrors')
+    const expected = input.replaceAll(source, `mirror+file:${mirrors}`)
+    const expectedMirrors = [
+      'https://mirrors.edge.kernel.org/ubuntu/\tpriority:1',
+      'https://azure.archive.ubuntu.com/ubuntu/\tpriority:2',
+      'https://archive.ubuntu.com/ubuntu/\tpriority:3',
+      '',
+    ].join('\n')
     assert.equal(fs.readFileSync(file, 'utf8'), expected)
+    assert.equal(fs.readFileSync(mirrors, 'utf8'), expectedMirrors)
+    assert.equal(fs.statSync(mirrors).mode & 0o777, 0o644)
+    fs.writeFileSync(mirrors, 'https://unreviewed.example/ubuntu/\n')
     const again = spawnSync('python3', ['scripts/prepare-browser-apt.py', file], { encoding: 'utf8' })
     assert.equal(again.status, 0, again.stderr)
     assert.equal(fs.readFileSync(file, 'utf8'), expected)
+    assert.equal(fs.readFileSync(mirrors, 'utf8'), expectedMirrors)
   } finally { fs.rmSync(dir, { recursive: true, force: true }) }
 })
 test('unexpected Ubuntu source format is rejected without modifying repositories', () => {
@@ -460,6 +472,7 @@ test('unexpected Ubuntu source format is rejected without modifying repositories
     const file = path.join(dir, 'ubuntu.sources')
     for (const input of [
       'URIs: https://unreviewed.example/ubuntu/\nSigned-By: /keyring.gpg\n',
+      'URIs: mirror+file:/tmp/other.mirrors\nSigned-By: /keyring.gpg\n',
       'URIs: https://secret-user:secret-password@unreviewed.example/private-token?secret-query=1\n',
       ...['https://unreviewed.example/ubuntu/', 'https://archive.ubuntu.com.evil.example/ubuntu/', 'https://evil.example/archive.ubuntu.com/ubuntu/', 'https://archive.ubuntu.com@evil.example/ubuntu/', 'https://archive.ubuntu.com/ubuntu/?redirect=evil', 'https://archive.ubuntu.com:444/ubuntu/'].map(uri => `URIs: https://archive.ubuntu.com/ubuntu/\nSigned-By: /keyring.gpg\n\nURIs: ${uri}\nSigned-By: /keyring.gpg\n`),
       'URIs: https://archive.ubuntu.com/ubuntu/\n https://unreviewed.example/ubuntu/\n',
@@ -472,6 +485,7 @@ test('unexpected Ubuntu source format is rejected without modifying repositories
       assert.match(result.stderr, /Unexpected Ubuntu source layout/)
       assert.doesNotMatch(result.stderr, /secret-user|secret-password|private-token|secret-query/)
       assert.equal(fs.readFileSync(file, 'utf8'), input)
+      assert.equal(fs.existsSync(path.join(dir, 'fitfinity-browser-archives.mirrors')), false)
     }
   } finally { fs.rmSync(dir, { recursive: true, force: true }) }
 })

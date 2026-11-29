@@ -1,12 +1,17 @@
-"""Use Ubuntu's main archive without changing suites, keys or package policy."""
+"""Give APT independent HTTPS paths to the same signed Ubuntu packages."""
 
 import json
 import re
 import sys
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from urllib.parse import urlsplit
 
-ARCHIVE = "https://archive.ubuntu.com/ubuntu/"
+MIRRORS = (
+    "https://mirrors.edge.kernel.org/ubuntu/",
+    "https://azure.archive.ubuntu.com/ubuntu/",
+    "https://archive.ubuntu.com/ubuntu/",
+)
 REVIEWED_ARCHIVES = {
     f"{scheme}://{host}/ubuntu{slash}"
     for scheme in ("http", "https")
@@ -34,6 +39,8 @@ def reject(reason, uri=None):
 
 def main():
     source = Path(sys.argv[1])
+    mirror_file = source.parent.resolve() / "fitfinity-browser-archives.mirrors"
+    mirror_uri = "mirror+file:" + mirror_file.as_posix()
     original = source.read_text()
     replacement = []
     archive_found = False
@@ -50,18 +57,30 @@ def main():
         uri_field = match is not None
         if match:
             uri = match[2]
-            if uri in REVIEWED_ARCHIVES:
-                line = match[1] + ARCHIVE + match[3] + (match[4] or "")
+            if uri in REVIEWED_ARCHIVES or uri == mirror_uri:
+                line = match[1] + mirror_uri + match[3] + (match[4] or "")
                 archive_found = True
             elif uri not in REVIEWED_SECURITY:
                 reject("unreviewed URI", uri)
         replacement.append(line)
     if not archive_found:
         reject("no reviewed archive")
+    # APT selects the next priority for an unavailable index or package file.
+    # Write only after validating every URI; the source still owns Signed-By.
+    mirror_list = "".join(f"{uri}\tpriority:{n}\n" for n, uri in enumerate(MIRRORS, 1))
+    with NamedTemporaryFile(mode="w", dir=mirror_file.parent, delete=False) as file:
+        temporary = Path(file.name)
+        try:
+            file.write(mirror_list)
+            file.flush()
+            temporary.chmod(0o644)
+            temporary.replace(mirror_file)
+        finally:
+            temporary.unlink(missing_ok=True)
     updated = "".join(replacement)
     if updated != original:
         source.write_text(updated)
-    print("Browser dependencies: Ubuntu main archive; suites and Signed-By unchanged")
+    print("Browser dependency mirrors in APT priority order: " + ", ".join(MIRRORS))
 
 
 if __name__ == "__main__":
