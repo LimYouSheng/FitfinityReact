@@ -14,7 +14,7 @@ function readEntry(fallbackDepth = 0) {
 }
 
 /** One owner for page history, including native Back/Forward during an edit. */
-export default function useAppNavigation(userId = '') {
+export default function useAppNavigation(userId = '', onLeave) {
   const { activeEdit, guardNavigation } = useEditGuard()
   const [entry, setEntry] = useState(() => {
     const initial = readEntry()
@@ -30,10 +30,12 @@ export default function useAppNavigation(userId = '') {
   const restoringScroll = useRef(false)
   const scrollPositions = useRef(new Map())
   const persistScroll = useRef(() => {})
+  const leaving = useRef(onLeave)
+  leaving.current = onLeave
   const live = useRef({ activeEdit, guardNavigation })
   live.current = { activeEdit, guardNavigation }
 
-  const write = useCallback((next, replace = false, preserveView = false) => {
+  const write = useCallback((next, replace = false, preserveView = false, preserveNotification = false) => {
     if (!mounted.current) return
     persistScroll.current()
     const nextPath = cleanPath(next)
@@ -44,6 +46,7 @@ export default function useAppNavigation(userId = '') {
       state.fitfinityScroll = history.state.fitfinityScroll
     }
     history[replace ? 'replaceState' : 'pushState'](state, '', `#/${nextPath}`)
+    if (nextPath !== current.current?.path) leaving.current?.({ preserveNotification })
     current.current = { path: nextPath, depth, state }
     scrollPositions.current.delete(token(current.current))
     restoringScroll.current = true
@@ -82,6 +85,7 @@ export default function useAppNavigation(userId = '') {
     setEntry(initial)
 
     const accept = entry => {
+      if (entry.path !== current.current?.path) leaving.current?.()
       restoringScroll.current = true
       current.current = entry
       setEntry(entry)
@@ -222,7 +226,7 @@ export default function useAppNavigation(userId = '') {
   const navigate = useCallback((next, options = {}) => {
     if (!mounted.current || pending.current || allowedTraversal.current) return Promise.resolve(false)
     if (cleanPath(next) === current.current?.path && !history.state?.fitfinityOverlay) return Promise.resolve(false)
-    return guardNavigation(() => write(next, options.replace, options.preserveView))
+    return guardNavigation(() => write(next, options.replace, options.preserveView, options.preserveNotification))
   }, [guardNavigation, write])
 
   const goBack = useCallback(fallback => {

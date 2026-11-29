@@ -78,7 +78,8 @@ function PortalUnavailable({ recovery = 'admin' }) {
 function PortalWorkspace({ userId }) {
   const { snapshot, error, refresh, adminCreation, clientCreation, trainerCreation } = usePortalData()
   // One history owner survives directory outages without retaining private data.
-  const navigation = useAppNavigation(userId)
+  const { clear } = useNotifications()
+  const navigation = useAppNavigation(userId, clear)
   const creatingAdmin = ['owner-profile/create-admin', 'admins/new'].includes(navigation.path)
   useEffect(() => {
     if (!creatingAdmin) adminCreation?.reset()
@@ -258,7 +259,7 @@ function StaffPortal({ navigation }) {
           return created
         }}
         onCreated={async id => {
-          navigate(`clients/${id}`, { replace: true })
+          navigate(`clients/${id}`, { replace: true, preserveNotification: true })
           try { await refreshData() } catch { notify({ tone: 'warning', message: 'Client created. Retry loading to view it.' }) }
         }}
       />
@@ -310,7 +311,7 @@ function StaffPortal({ navigation }) {
           return created
         }}
         onCreated={async (id, result) => {
-          navigate(`trainers/${id}`, { replace: true })
+          navigate(`trainers/${id}`, { replace: true, preserveNotification: true })
           if (result.invitation === 'unknown') notify({ tone: 'warning', message: 'Trainer created. Invitation delivery is unconfirmed; contact support before sending another.' })
           if (apiMode) {
             try { await refreshData() } catch { notify({ tone: 'warning', message: 'Trainer created. Retry loading to view it.' }) }

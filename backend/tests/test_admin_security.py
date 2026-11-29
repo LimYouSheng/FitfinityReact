@@ -122,6 +122,18 @@ def test_cognito_creates_suppressed_then_sends_only_after_identity_is_verified(a
 
     def create(**kwargs):
         calls.append(("create", kwargs))
+        # Email-sign-in pools reject their internal username for AdminCreateUser,
+        # including RESEND, even though AdminGetUser returns that username.
+        if kwargs["Username"] != BODY["email"]:
+            raise ClientError(
+                {
+                    "Error": {
+                        "Code": "InvalidParameterException",
+                        "Message": "Username should be an email.",
+                    }
+                },
+                "AdminCreateUser",
+            )
         return {"User": {**remote, "Attributes": remote["UserAttributes"]}}
 
     provider = CognitoInvitations(
@@ -140,7 +152,7 @@ def test_cognito_creates_suppressed_then_sends_only_after_identity_is_verified(a
     assert provider.send(identity, BODY["email"]) is True
     assert calls[-1][1] == {
         "UserPoolId": auth_settings.cognito_pool_id,
-        "Username": "provider-user",
+        "Username": BODY["email"],
         "MessageAction": "RESEND",
         "DesiredDeliveryMediums": ["EMAIL"],
         "ForceAliasCreation": False,

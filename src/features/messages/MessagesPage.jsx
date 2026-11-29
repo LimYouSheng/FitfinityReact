@@ -280,7 +280,7 @@ export function MessageInbox({
           </div>
         </div>}
 
-        <div className={`message-title-list${!embedded && visible.some(message => message.renewalStatus && message.renewalStatus !== 'active') ? ' has-renewal-status' : ''}`} aria-label={embedded ? 'Renewal messages' : 'Message list'}>
+        <div className="message-title-list" aria-label={embedded ? 'Renewal messages' : 'Message list'}>
           {!embedded && <div className="message-title-head message-title-grid">
             <span aria-hidden="true" />
             <span>Message</span>
@@ -294,7 +294,7 @@ export function MessageInbox({
               key={message.id}
               className={`message-title-row message-title-grid ${embedded ? 'message-title-preview ' : ''}${message.read ? 'read' : 'unread'}`}
               onClick={event => {
-                if (event.target.closest('.message-undo-action button, .renewal-remove-action button')) return
+                if (event.target.closest('.message-undo-action button')) return
                 openMessage(message)
               }}
             >
@@ -328,7 +328,6 @@ export function MessageInbox({
               >
                 {message.read ? 'Read' : 'Unread'}
               </button>
-              {!embedded && category === 'renewals' && removeAction(message)}
             </article>
           ))}
 

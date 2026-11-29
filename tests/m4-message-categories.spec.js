@@ -210,3 +210,41 @@ test('M4 completing the tenth session creates one renewal reminder with independ
   expect(saved.clients.find(client => client.id === 'c1').package.used).toBe(10)
   expect(saved.packageCreditTransactions.filter(transaction => transaction.sessionId === 's1')).toHaveLength(1)
 })
+
+
+test('message category rows share aligned columns and keep Delete inside the popup', async ({ page }) => {
+  const data = structuredClone(seed)
+  const categories = [['renewals', 'Renewals'], ['approvals', 'Approvals'], ['sessions', 'Sessions'], ['people', 'Clients & Trainers'], ['remuneration', 'Remuneration'], ['updates', 'Updates']]
+  data.messages = categories.map(([category], index) => ({ id: `aligned-${index}`, category,
+    kind: category === 'renewals' ? 'renewal' : 'update', clientId: 'c3',
+    createdAt: '2026-09-02T10:00:00Z', read: false, recipientRole: 'owner',
+    title: `${category} message with a deliberately long title to verify single-line containment`, body: 'Details stay available in the popup.' }))
+  await page.addInitScript(({ key, data }) => localStorage.setItem(key, JSON.stringify(data)), { key: database, data })
+  await page.goto('/#/messages')
+  for (const label of ['All', ...categories.map(([, label]) => label)]) {
+    await selectCategory(page, label)
+    const list = page.getByLabel('Message list', { exact: true })
+    await expect(list.locator('article')).toHaveCount(label === 'All' ? 6 : 1)
+    const geometry = await list.evaluate(element => {
+      const headers = [...element.querySelector('.message-title-head').children].map(node => node.getBoundingClientRect())
+      return [...element.querySelectorAll('article')].map(row => {
+        const cells = [...row.children].map(node => node.getBoundingClientRect())
+        const text = row.querySelector('.message-title-button strong')
+        const action = row.querySelector('.renewal-remove-action button')
+        return { centers: cells.map(cell => cell.y + cell.height / 2),
+          aligned: cells.map((cell, i) => Math.abs(cell.x - headers[i].x)),
+          dateCenterDelta: Math.abs(cells[2].x + cells[2].width / 2 - headers[2].x - headers[2].width / 2),
+          textHeight: text.getBoundingClientRect().height, lineHeight: parseFloat(getComputedStyle(text).lineHeight),
+          deleteCenter: action ? action.getBoundingClientRect().y + action.getBoundingClientRect().height / 2 : null }
+      })
+    })
+    for (const row of geometry) {
+      for (const delta of row.aligned) expect(delta).toBeLessThanOrEqual(1)
+      expect(row.dateCenterDelta).toBeLessThanOrEqual(1)
+      for (const center of row.centers) expect(Math.abs(center - row.centers[0])).toBeLessThanOrEqual(1)
+      expect(row.textHeight).toBeLessThanOrEqual(row.lineHeight + 1)
+      expect(row.deleteCenter).toBeNull()
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+  }
+})

@@ -16,6 +16,9 @@ async function openRenewals(page, staffApi, role = 'owner') {
   await verifyAuthenticator(page)
   await page.goto(`${staffApi.origin}/#/messages/renewals`)
   await expect(page.getByRole('heading', { name: 'Messages', exact: true })).toBeVisible()
+  await expect(page.getByLabel('Message list').getByRole('button', { name: /Delete/ })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Open Renewal follow-up', exact: true }).click()
+  await expect(page.getByRole('dialog', { name: 'Renewal follow-up', exact: true })).toBeVisible()
 }
 const remove = page => page.getByRole('button', { name: 'Delete Renewal follow-up from renewals', exact: true })
 async function confirmRemoval(page) {

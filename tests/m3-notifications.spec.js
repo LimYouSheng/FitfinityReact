@@ -148,8 +148,6 @@ test('M3 client edit uses the global banner and keeps the top navigation clickab
   expect((await data(page)).clients.find(item => item.id === 'c1').email).toBe('banner@example.com')
   await button(page.locator('.topbar'), 'Messages').click()
   await expect(page.getByRole('heading', { name: 'Messages', exact: true })).toBeVisible()
-  await notice(page, 'success', 'Client details saved.')
-  await button(page, 'Dismiss notification').click()
   await expect(banner(page)).toHaveCount(0)
 })
 

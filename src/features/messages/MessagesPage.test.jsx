@@ -184,11 +184,14 @@ it('renewal cleanup filters completed follow-ups from the dashboard count and ke
   expect(screen.getByText('Renewed', { exact: true })).toBeVisible()
   expect(screen.getByText('Removed from renewals', { exact: true })).toBeVisible()
 })
-it('renewal cleanup confirms row removal without opening the message and Cancel preserves the list', async () => {
+it('renewal cleanup is popup-only and Cancel preserves the list', async () => {
   const { props } = showRenewals()
+  expect(within(screen.getByLabelText('Message list')).queryByRole('button', { name: /Delete/ })).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: `Open ${renewal.title}` }))
+  await screen.findByRole('dialog', { name: renewal.title })
   fireEvent.click(screen.getByRole('button', { name: `Delete ${renewal.title} from renewals` }))
   const confirm = within(await screen.findByRole('dialog', { name: 'Delete renewal follow-up?' }))
-  expect(screen.queryByRole('dialog', { name: renewal.title })).not.toBeInTheDocument()
+  expect(screen.getByRole('dialog', { name: renewal.title })).toBeVisible()
   expect(props.onMarkRead).not.toHaveBeenCalled()
   fireEvent.click(confirm.getByRole('button', { name: 'Cancel', exact: true }))
   expect(props.onDismissRenewal).not.toHaveBeenCalled()
@@ -217,6 +220,8 @@ it('renewal cleanup removes from the popup once and closes only its own history 
 it('renewal cleanup keeps a failed removal retryable and hides only after confirmed success', async () => {
   const onDismissRenewal = vi.fn().mockRejectedValueOnce(new Error('Storage full')).mockResolvedValueOnce({ renewalStatus: 'removed' })
   showRenewals({ onDismissRenewal })
+  fireEvent.click(screen.getByRole('button', { name: `Open ${renewal.title}` }))
+  await screen.findByRole('dialog', { name: renewal.title })
   for (let attempt = 0; attempt < 2; attempt++) {
     fireEvent.click(screen.getByRole('button', { name: `Delete ${renewal.title} from renewals` }))
     const confirm = within(await screen.findByRole('dialog', { name: 'Delete renewal follow-up?' }))
@@ -246,18 +251,20 @@ it.each(['space', 'deadline', 'reason', 'expired', 'undone'])('message row hit a
   expect(onUndo).not.toHaveBeenCalled()
   expect(screen.queryByRole('dialog', { name: 'Undo session change?' })).not.toBeInTheDocument()
 })
-it('message row hit area opens from Remove section space and retry feedback', async () => {
-  for (const target of ['space', 'error']) {
-    const { props, container } = showRenewals({ messages: [{ ...renewal, read: false }], onDismissRenewal: vi.fn().mockRejectedValue(new Error('Removal unavailable')) })
-    if (target === 'error') {
-      fireEvent.click(screen.getByRole('button', { name: `Delete ${renewal.title} from renewals` }))
-      fireEvent.click(within(await screen.findByRole('dialog', { name: 'Delete renewal follow-up?' })).getByRole('button', { name: 'Delete', exact: true }))
-      await screen.findByRole('alert')
-    }
-    fireEvent.click(target === 'space' ? container.querySelector('.renewal-remove-action') : screen.getByRole('alert'))
-    expect(await screen.findByRole('dialog', { name: renewal.title, exact: true })).toBeVisible()
+it('renewal actions stay in the popup for every category and failure feedback never opens another message', async () => {
+  for (const category of ['all', 'renewals']) {
+    const { props, container } = showRenewals({ category, messages: [{ ...renewal, read: false }], onDismissRenewal: vi.fn().mockRejectedValue(new Error('Removal unavailable')) })
+    expect(container.querySelector('article .renewal-remove-action')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: `Open ${renewal.title}` }))
+    const popup = within(await screen.findByRole('dialog', { name: renewal.title, exact: true }))
+    fireEvent.click(popup.getByRole('button', { name: `Delete ${renewal.title} from renewals` }))
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Delete renewal follow-up?' })).getByRole('button', { name: 'Delete', exact: true }))
+    const error = await popup.findByRole('alert')
+    fireEvent.click(error)
+    expect(screen.getAllByRole('dialog', { name: renewal.title, exact: true })).toHaveLength(1)
     expect(props.onMarkRead).toHaveBeenCalledExactlyOnceWith(renewal.id)
-    expect(props.onDismissRenewal).toHaveBeenCalledTimes(target === 'error' ? 1 : 0)
+    expect(props.onDismissRenewal).toHaveBeenCalledTimes(1)
+    expect(popup.getByRole('button', { name: `Delete ${renewal.title} from renewals` })).toBeEnabled()
     cleanup(); history.replaceState({}, '', '/')
   }
 })
@@ -276,10 +283,11 @@ it('message row hit area keeps enabled and disabled Undo buttons separate from o
     cleanup()
   }
 })
-it('renewal cleanup hides Remove after trainer reassignment while preserving the historical message', () => {
+it('renewal cleanup hides Delete in the popup after trainer reassignment while preserving history', async () => {
   showRenewals({ user: { id: 'u-marcus', role: 'trainer', trainerId: 't1' }, clients: [{ ...renewalClient, trainerId: 't2' }] })
-  expect(screen.getByRole('button', { name: `Open ${renewal.title}` })).toBeVisible()
-  expect(screen.queryByRole('button', { name: `Delete ${renewal.title} from renewals` })).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: `Open ${renewal.title}` }))
+  const popup = within(await screen.findByRole('dialog', { name: renewal.title }))
+  expect(popup.queryByRole('button', { name: `Delete ${renewal.title} from renewals` })).not.toBeInTheDocument()
 })
 it('renewal cleanup does not submit a confirmation after its initiating control unmounts', async () => {
   const onDismiss = vi.fn()

@@ -28,7 +28,7 @@ export default function PackagesPage({ readOnly = false, packages, policy, selec
   useEffect(() => {
     if (saved && !activeEdit) {
       setSaved(null)
-      void Promise.resolve(onNavigate(`packages/${saved.id}`, { replace: true })).then(() => onSaved?.())
+      void Promise.resolve(onNavigate(`packages/${saved.id}`, { replace: true, preserveNotification: true })).then(() => onSaved?.())
     }
   }, [activeEdit, onNavigate, onSaved, saved])
 

@@ -21,6 +21,9 @@ Actual bindings from that readback:
 
 Keep Cognito on `COGNITO_DEFAULT`, as explicitly selected by the user. This email setup does not change the pool, invitation credentials, password recovery or login-email verification. SES production access is needed for unrestricted application transactional email, not for the unchanged Cognito sender. The secret ARN alone does not establish runtime grants, valid key contents, an installed worker or delivery acceptance.
 
+The source invitation template includes optional iPhone Safari (Share → Add to Home Screen) and Android Chrome (menu → Install app / Add to Home screen) instructions. Changing this CloudFormation template does not update an existing pool until its reviewed stack update is applied. The 29 November operator receipt verified the live immutable string `custom:staff_id`, admin-only creation, portal link and username/password placeholders with the default sender retained; the later PWA copy is not yet deployed. A subsequent designated trainer attempt reached an enabled `FORCE_CHANGE_PASSWORD` account but reported unconfirmed invitation delivery. CloudTrail subsequently confirmed SUPPRESS succeeded and RESEND failed with InvalidParameterException (“Username should be an email.”): the adapter supplied the internal username. The source repair uses the validated email; it does not resend an existing unknown receipt. Delivery remains unaccepted until a separately controlled recovery, without recreating the account or changing the sender.
+
+
 ## Events
 
 | Trigger | Recipient | Message |

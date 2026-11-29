@@ -20,7 +20,7 @@ const show = (page = 'Draft') => render(<StrictMode><NotificationProvider><Consu
 const advance = ms => act(() => vi.advanceTimersByTime(ms))
 afterEach(() => { cleanup(); vi.useRealTimers() })
 
-it('waits for persistence, returns the exact result and survives navigation without moving focus', async () => {
+it('waits for persistence, returns the exact result and survives a component rerender without moving focus', async () => {
   const view = show(), action = deferred()
   const input = screen.getByRole('textbox')
   input.focus()
@@ -29,6 +29,11 @@ it('waits for persistence, returns the exact result and survives navigation with
   const created = { id: 'c-new' }
   await act(async () => { action.resolve(created); expect(await pending).toBe(created) })
   expect(input).toHaveFocus()
+  expect(screen.getByRole('status')).toHaveTextContent('Client created.')
+  const previous = deferred()
+  const late = notifications.runAction(() => previous.promise, { message: 'Old page result' })
+  act(() => notifications.clear({ preserveNotification: true }))
+  await act(async () => { previous.resolve(); await late })
   expect(screen.getByRole('status')).toHaveTextContent('Client created.')
   view.rerender(<StrictMode><NotificationProvider><Consumer page="Profile" /></NotificationProvider></StrictMode>)
   expect(screen.getByRole('status')).toHaveTextContent('Client created.')

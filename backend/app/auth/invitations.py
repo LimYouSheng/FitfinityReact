@@ -112,9 +112,11 @@ class CognitoInvitations:
             identity = self.validate(remote, user_id, email)
             if identity["status"] != "FORCE_CHANGE_PASSWORD":
                 return False
+            # AdminCreateUser requires the sign-in email, including RESEND;
+            # the returned internal username is only a stored identity binding.
             self._call(
                 "admin_create_user",
-                Username=identity["username"],
+                Username=email,
                 MessageAction="RESEND",
                 DesiredDeliveryMediums=["EMAIL"],
                 ForceAliasCreation=False,
