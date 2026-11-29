@@ -1,5 +1,5 @@
 import { createHmac, randomUUID } from 'node:crypto'
-import { test, expect, signIn, read, post, account } from './fixtures.js'
+import { test, expect, signIn, read, post, account, confirm } from './fixtures.js'
 
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 const field = (page, name) => page.getByLabel(name, { exact: true })

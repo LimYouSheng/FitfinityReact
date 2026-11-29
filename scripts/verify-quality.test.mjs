@@ -9,7 +9,7 @@ import { parse } from 'yaml'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { API_BROWSER_CASES, cases as discoveredCases, verifyApiShards } from './verify-api-shards.mjs'
+import { API_BROWSER_CASES, API_BROWSER_PROJECTS, mergeApiProjectReports, cases as discoveredCases, verifyApiShards } from './verify-api-shards.mjs'
 import { BROWSER_CASES, verifyTestResults } from './verify-test-results.mjs'
 import { test } from 'node:test'
 import { ESLint } from 'eslint'
@@ -20,6 +20,7 @@ import { readDependencies, validateDependencies, renderInventory, pythonLock } f
 const lint = new ESLint()
 const cases = [
   ['undefined runtime variables', 'export const answer = missingValue + 1', 'no-undef', 'src/quality-fixture.js'],
+  ['unimported browser-test confirmation helpers', "export async function save(page) { await confirm(page, 'Create Client') }", 'no-undef', 'tests-api/quality-fixture.js'],
   ['undefined JSX components', 'export default function Page() { return <Missing /> }', 'no-undef', 'src/quality-fixture.jsx'],
   ['unused variables despite a same-named nested binding', 'const value = 1; export function read(value) { return value }', 'no-unused-vars', 'src/quality-fixture.js'],
   ['conditional Hooks', "import { useState } from 'react'; export function Page({ active }) { if (active) useState(0); return null }", 'react-hooks/rules-of-hooks', 'src/quality-fixture.jsx'],
@@ -38,6 +39,7 @@ test('inline comments cannot disable semantic checks', async () => {
 test('React component references, complete dependencies and Playwright fixture callbacks pass', async () => {
   for (const [filePath, source] of [
     ['src/quality-fixture.jsx', "import { useMemo } from 'react'; import Panel from './components/Panel.jsx'; export default function Page({ value }) { const title = useMemo(() => value.name, [value]); return <Panel>{title}</Panel> }"],
+    ['tests-api/quality-fixture.js', "import { confirm } from './fixtures.js'; export async function save(page) { await confirm(page, 'Create Client') }"],
     ['tests/quality-fixture.js', 'export const fixture = { async context(options, use) { await use(options) } }'],
   ]) {
     const [result] = await lint.lintText(source, { filePath })
@@ -387,12 +389,12 @@ for (const [config, expected] of [['playwright.config.js', BROWSER_CASES], ['pla
   assert.equal(inventory.size, expected)
   if (config === 'playwright.api.config.js') {
     const seen = new Set()
-    for (const shard of [1, 2]) {
-      const selected = spawnSync(process.execPath, ['node_modules/@playwright/test/cli.js', 'test', `--config=${config}`, '--list', `--shard=${shard}/2`, '--reporter=json'], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 })
+    for (const shard of [1, 2]) for (const project of API_BROWSER_PROJECTS) {
+      const selected = spawnSync(process.execPath, ['node_modules/@playwright/test/cli.js', 'test', `--config=${config}`, '--list', `--project=${project}`, `--shard=${shard}/2`, '--reporter=json'], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 })
       assert.equal(selected.status, 0, selected.stderr)
       const actual = discoveredCases(JSON.parse(selected.stdout))
       const profiles = new Set([...actual.values()].map(item => item.projectId))
-      assert.deepEqual(profiles, new Set(['phone', shard === 1 ? 'desktop-chromium' : 'tablet']))
+      assert.deepEqual(profiles, new Set([project]))
       for (const key of actual.keys()) {
         assert.ok(inventory.has(key) && !seen.has(key), 'each original case belongs to exactly one shard')
         seen.add(key)
@@ -404,9 +406,81 @@ for (const [config, expected] of [['playwright.config.js', BROWSER_CASES], ['pla
 
 function shardFixture(count = 411) {
   const specs = Array.from({ length: count }, (_, index) => ({ id: `case-${index}`, file: 'workflow.spec.js', line: index + 1, column: 1, title: `Case ${index}`, tests: [{ projectId: ['desktop-chromium', 'phone', 'tablet'][index % 3], expectedStatus: 'passed', status: 'expected', results: [{ status: 'passed', retry: 0, errors: [] }] }] }))
-  const report = (items, current) => ({ errors: [], config: { shard: current ? { current, total: 2 } : null, workers: 2, projects: [{ retries: 0, repeatEach: 1 }] }, suites: [{ title: 'workflow.spec.js', specs: items }], stats: { expected: items.length, unexpected: 0, flaky: 0, skipped: 0 } })
+  const report = (items, current) => ({ errors: [], config: { shard: current ? { current, total: 2 } : null, workers: 2, projects: [{ retries: 0, repeatEach: 1 }] }, suites: [{ title: 'workflow.spec.js', specs: items }], stats: { expected: items.length, unexpected: 0, flaky: 0, skipped: 0, duration: 1 } })
   return { inventory: report(specs), reports: [report(structuredClone(specs.slice(0, 141)), 1), report(structuredClone(specs.slice(141)), 2)] }
 }
+
+function deviceReports(report) {
+  return API_BROWSER_PROJECTS.map(project => {
+    const result = structuredClone(report)
+    result.suites[0].specs = result.suites[0].specs.filter(spec => spec.tests[0].projectId === project)
+    result.stats.expected = result.suites[0].specs.length
+    return result
+  })
+}
+
+for (const outcome of ['passed', 'failed', 'missing']) test(`API shard wrapper executes all devices and preserves ${outcome} evidence`, () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'fitfinity-shard-wrapper-'))
+  try {
+    const reports = deviceReports(shardFixture().reports[0])
+    const fixtures = path.join(folder, 'fixtures.json'), calls = path.join(folder, 'calls.jsonl'), output = path.join(folder, 'combined.json')
+    fs.writeFileSync(fixtures, JSON.stringify(Object.fromEntries(API_BROWSER_PROJECTS.map((name, index) => [name, reports[index]]))))
+    const prelude = `#!${process.execPath}\nconst fs = require('node:fs'); const args = process.argv.slice(2); fs.appendFileSync(process.env.SHARD_CALLS, JSON.stringify([require('node:path').basename(process.argv[1]), args]) + '\\n');\n`
+    fs.writeFileSync(path.join(folder, 'docker'), prelude, { mode: 0o755 })
+    fs.writeFileSync(path.join(folder, 'npx'), prelude + `
+const project = args.find(arg => arg.startsWith('--project=')).slice(10);
+const report = JSON.parse(fs.readFileSync(process.env.SHARD_FIXTURES))[project];
+if (project === 'phone' && process.env.SHARD_OUTCOME === 'missing') process.exit(1);
+if (project === 'phone' && process.env.SHARD_OUTCOME === 'failed') {
+  report.suites[0].specs[0].tests[0].results[0].status = 'failed'; report.stats.expected--; report.stats.unexpected++;
+}
+fs.writeFileSync(process.env.PLAYWRIGHT_JSON_OUTPUT_FILE, JSON.stringify(report));
+if (project === 'phone' && process.env.SHARD_OUTCOME === 'failed') process.exit(1);
+`, { mode: 0o755 })
+    const run = spawnSync(process.execPath, ['scripts/verify-api-browser.mjs', '--shard=1/2', '--reporter=list,json'], {
+      encoding: 'utf8', env: { ...process.env, PATH: `${folder}${path.delimiter}${process.env.PATH}`, FITFINITY_BROWSER_RUNNER_IMAGE: '',
+        FITFINITY_BROWSER_BACKEND_IMAGE: 'synthetic-test-only', SHARD_CALLS: calls, SHARD_FIXTURES: fixtures, SHARD_OUTCOME: outcome, PLAYWRIGHT_JSON_OUTPUT_FILE: output },
+    })
+    assert.equal(run.status, outcome === 'passed' ? 0 : 1, run.stderr)
+    const commands = fs.readFileSync(calls, 'utf8').trim().split('\n').map(line => JSON.parse(line))
+    const browsers = commands.filter(([name]) => name === 'npx').map(([, args]) => args)
+    assert.deepEqual(browsers.map(args => args.find(arg => arg.startsWith('--project='))), (outcome === 'missing' ? API_BROWSER_PROJECTS.slice(0, 2) : API_BROWSER_PROJECTS).map(name => `--project=${name}`))
+    assert.ok(browsers.every(args => args.includes('--shard=1/2')))
+    assert.equal(commands.filter(([name, args]) => name === 'docker' && args.includes('up')).length, 1)
+    assert.ok(commands.at(-1)[1].includes('down'), 'owned backend cleanup must execute')
+    if (outcome === 'missing') assert.equal(fs.existsSync(output), false)
+    else {
+      const combined = JSON.parse(fs.readFileSync(output, 'utf8'))
+      assert.equal(discoveredCases(combined).size, 141)
+      assert.equal(combined.stats.unexpected, outcome === 'failed' ? 1 : 0)
+    }
+  } finally { fs.rmSync(folder, { recursive: true, force: true }) }
+})
+
+test('per-device partitions retain every original case in the final shard aggregate', () => {
+  const { inventory, reports } = shardFixture()
+  const combined = reports.map(report => mergeApiProjectReports(deviceReports(report).reverse()))
+  assert.equal(verifyApiShards(inventory, combined, 'success'), API_BROWSER_CASES)
+})
+test('device merging preserves a failed result for aggregate rejection', () => {
+  const { inventory, reports } = shardFixture(), devices = deviceReports(reports[0])
+  devices[0].suites[0].specs[0].tests[0].results[0].status = 'failed'
+  devices[0].stats.expected--; devices[0].stats.unexpected++
+  reports[0] = mergeApiProjectReports(devices)
+  assert.equal(reports[0].stats.unexpected, 1)
+  assert.throws(() => verifyApiShards(inventory, reports, 'success'), /failed shard statistics/)
+})
+for (const [name, mutate] of [
+  ['missing device', reports => reports.pop()],
+  ['duplicate device', reports => { reports[1] = structuredClone(reports[0]) }],
+  ['wrong shard', reports => { reports[1].config.shard.current = 2 }],
+  ['changed workers', reports => { reports[1].config.workers = 4 }],
+  ['missing cases', reports => { reports[1].suites[0].specs.pop() }],
+  ['runner error', reports => { reports[1].errors.push({ message: 'worker failed' }) }],
+]) test(`device report merger rejects ${name}`, () => {
+  const reports = deviceReports(shardFixture().reports[0]); mutate(reports)
+  assert.throws(() => mergeApiProjectReports(reports), /API browser shards:/)
+})
 
 test('complete complementary shard identities pass regardless of report order', () => {
   const { inventory, reports } = shardFixture()
