@@ -505,7 +505,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   position:absolute;
   inset:0;
   z-index:1;
-  background:rgba(3,4,7,.62);
+  background:light-dark(rgba(246,247,251,.62),rgba(3,4,7,.62));
   pointer-events:auto;
 }
 .content.edit-active .editing-section{
@@ -617,7 +617,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .renewal-heading{flex-wrap:wrap;gap:12px}
 .renewal-total{display:flex;align-items:center;gap:14px;min-width:0}
 .renewal-remove-action{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.message-title-row>.renewal-remove-action{grid-column:1/-1}
 .renewal-remove-action button{min-height:44px}
 .renewal-remove-action p{flex-basis:100%;margin:0}
 .renewal-count{display:grid;place-items:center;min-width:48px;min-height:48px;padding:6px 10px;border:1px solid #af8850;border-radius:10px;background:light-dark(#f0f3f8,#372a1d);color:light-dark(#8e5a10,#ffce88);font-size:25.4px;line-height:1;font-weight:800;font-variant-numeric:tabular-nums}
@@ -2231,10 +2230,10 @@ button.onboarding-review-form:focus-visible{outline:2px solid #a4b0ff;outline-of
 .message-selection-buttons{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-left:auto}
 .message-page-selection{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:light-dark(#202838,#aab2c3)}
 .message-page-selection input{width:18px;height:18px;accent-color:#8955ff}
-.message-title-grid input[type=checkbox]{width:18px;height:18px;accent-color:#8955ff;cursor:pointer}
+.message-title-grid input[type=checkbox]{width:18px;height:18px;margin:0;accent-color:#8955ff;cursor:pointer}
 
-.message-title-list[aria-label="Message list"]>.message-title-grid{min-width:1100px}
-.message-title-content{display:flex;align-items:center;gap:12px;min-width:0}
+.message-title-list[aria-label="Message list"]>.message-title-grid{min-width:1200px}
+.message-title-content{display:flex;align-items:center;gap:24px;min-width:0}
 .message-title-content>.message-title-button{flex:1;min-width:180px}
 .message-title-content>.message-undo-action{min-width:0;flex-wrap:nowrap;white-space:nowrap}
 .message-title-content .message-undo-action>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
@@ -2242,17 +2241,23 @@ button.onboarding-review-form:focus-visible{outline:2px solid #a4b0ff;outline-of
 .message-title-content .message-title-button strong{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .message-title-grid{
   display:grid;
-  grid-template-columns:28px minmax(0,1fr) minmax(132px,.34fr) 88px 74px;
+  grid-template-columns:28px minmax(480px,1fr) 220px 180px 88px;
   align-items:center;
-  gap:8px;
+  column-gap:24px;
+  padding:8px 12px;
+  border:1px solid transparent;
 }
 
-.has-renewal-status .message-title-grid{grid-template-columns:28px minmax(0,1fr) minmax(132px,.34fr) 164px 74px}
+.message-title-content>.renewal-remove-action{flex-shrink:0}
+.message-title-content>.renewal-remove-action button{height:36px;min-height:36px}
 
 .message-title-grid.message-title-preview{
   grid-template-columns:minmax(0,1fr) auto;
   min-height:44px;
+  padding:0;
+  column-gap:8px;
 }
+.message-title-preview .message-title-button{padding:10px 11px}
 
 .message-undo-action{
   display:flex;
@@ -2270,7 +2275,7 @@ fieldset.session-request-fields legend{margin-bottom:8px;font-weight:600}
 .postponement-preview th,.postponement-preview td{padding:8px 4px;text-align:left}
 
 .message-title-head{
-  padding:0 9px 6px 11px;
+  padding:0 12px 6px;
   color:light-dark(#202838,#858d9c);
   font-size:11px;
   font-weight:850;
@@ -2319,7 +2324,7 @@ fieldset.session-request-fields legend{margin-bottom:8px;font-weight:600}
   border:0;
   background:transparent;
   color:light-dark(#202838,#fff);
-  padding:10px 11px;
+  padding:10px 0;
   text-align:left;
 }
 
@@ -2344,6 +2349,8 @@ fieldset.session-request-fields legend{margin-bottom:8px;font-weight:600}
 
 .message-title-time{
   min-width:0;
+  text-align:center;
+  white-space:nowrap;
   color:light-dark(#202838,#aeb5c1);
   font-size:12px;
   line-height:1.35;
@@ -2355,7 +2362,7 @@ fieldset.session-request-fields legend{margin-bottom:8px;font-weight:600}
   min-height:36px;
   align-self:center;
   min-width:58px;
-  margin-right:8px;
+  margin-right:0;
   border-radius:6px;
   padding:7px 7px;
   font-size:11px;

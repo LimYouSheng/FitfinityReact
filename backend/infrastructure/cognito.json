@@ -63,9 +63,9 @@
             "Fn::If": [
               "HasStaffPortalUrl",
               {
-                "EmailSubject": "Your Fitfinity staff account",
+                "EmailSubject": "Your OneFitfinity staff account",
                 "EmailMessage": {
-                  "Fn::Sub": "<p>You have been invited to Fitfinity.</p><p>Sign-in username: {username}<br>Temporary password: {####}</p><p><a href=\"${StaffPortalUrl}\">Open the Fitfinity staff portal</a> to set your password and authenticator. You can then add the portal to your home screen.</p>"
+                  "Fn::Sub": "<p>You have been invited to OneFitfinity.</p><p>Sign-in username: {username}<br>Temporary password: {####}</p><p><a href=\"${StaffPortalUrl}\">Open the Fitfinity staff portal</a> to set your password and authenticator. Install OneFitfinity on your phone: on iPhone, open the link in Safari, tap Share, then Add to Home Screen. On Android, open it in Chrome, open the menu, then tap Install app or Add to Home screen. You can also keep using the portal in your browser.</p>"
                 }
               },
               {

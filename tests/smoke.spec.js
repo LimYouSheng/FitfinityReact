@@ -976,6 +976,12 @@ test('only one section edits at a time and navigation warns before discarding it
   await expect.poll(() => page.locator('.content').evaluate(element =>
     getComputedStyle(element, '::before').backgroundColor
   )).toBe('rgba(3, 4, 7, 0.62)')
+  await page.evaluate(() => document.documentElement.dataset.theme = 'light')
+  await expect.poll(() => page.locator('.content').evaluate(element =>
+    getComputedStyle(element, '::before').backgroundColor
+  )).toBe('rgba(246, 247, 251, 0.62)')
+  await expect(ratesPanel.getByLabel('Peak rate', { exact: true })).toBeVisible()
+  await page.evaluate(() => document.documentElement.dataset.theme = 'dark')
   await expect(generalPanel.getByRole('button', { name: 'Edit' })).toBeDisabled()
 
   await clickNav(page, 'Clients')

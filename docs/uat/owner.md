@@ -42,7 +42,7 @@ Trainer A requires approval for schedule changes; Trainer B has the permitted ap
 | UAT-011 | Add a couple with different details for each person. Later edit only one person. | Each person keeps their own name, birthday and contacts. The couple’s display name does not replace either person’s name. | | |
 | UAT-012 | Browse/search clients and Trainers. Filter active records. Open a profile and refresh. | Lists and profiles agree. Missing information is not made up. Inactive Trainers are not offered as eligible replacements. | | |
 | UAT-014 | Edit client contact details and remarks. Cancel once, then repeat and save. | Cancel leaves saved values unchanged. Save changes only the intended details; the people remain the same. | | |
-| UAT-015 | Create a Trainer using a designated test inbox. Try missing required fields and an existing email before valid details. Open the actual invitation and complete the new Trainer sign-in. | Invalid entries leave no usable partial account. One valid Trainer account/invitation is created. Required password/authenticator setup works; qualifications remain optional. | | |
+| UAT-015 | Create a Trainer using a designated test inbox. Try missing required fields and an existing email before valid details. Open the actual invitation and complete the new Trainer sign-in. | Invalid entries leave no usable partial account. One valid Trainer account/invitation is created. Required password/authenticator setup works; the invitation explains optional iPhone/Android home-screen installation; qualifications remain optional. | | |
 | UAT-016 | Change a test Trainer’s rates. Ask Admin to check restricted financial pages and the Trainer to check their own rates. | Only Owner changes rates. Admin cannot see financial information. Trainer sees only their permitted own information. | | |
 | UAT-018 | Change whether Trainer A needs approval. Sign in as A and make a schedule change. | The saved setting controls whether approval is required. Trainer cannot give themselves permission to bypass approval. | | |
 | UAT-019 | Create/edit a package template. Try 0, 366 and a decimal session count. Check 12/24/36 sessions. Deactivate/reactivate the template. | Invalid counts are rejected. Standard validity is 90/180/270 days, counting the start date. Inactive templates cannot be bought; existing purchases keep their terms. | | |
@@ -205,3 +205,11 @@ Use the designated developer accounts and receiving inboxes. Lost-authenticator 
 | Receive a session/package update in a designated test inbox | Correct credits and validity; no private notes, videos or other client's email address. | | |
 
 Live SES and physical-device acceptance remain unexecuted. Admin policy must require Owner approval where configured; approval alone sends nothing.
+
+### Follow-up presentation and notification checks
+
+| Action | Expected result | Result | Remarks |
+| --- | --- | --- | --- |
+| Edit Trainer details in both themes, then cancel a navigation prompt. | Surroundings use the selected theme; editor remains readable and the draft/banner stay on cancelled navigation. | | |
+| Leave a page with an error banner, then sign out or let the session expire. | Old banners and late page results do not appear on the destination or authenticator screen; uncertain-operation recovery remains available. | | |
+| Filter every Messages category, including a postponed session and a renewal. | Records stay on one row, date/time values align beneath their heading, column gaps are consistent, renewal Delete is inline, and Until appears before Undo with a gap before the message timestamp. Narrow screens scroll within the list. | | |

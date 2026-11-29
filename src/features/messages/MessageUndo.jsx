@@ -42,8 +42,8 @@ export default function MessageUndo({ message, timeZone, onUndo }) {
   }
   return <div className="message-undo-action">
     {undone ? <strong role="status">Undone</strong> : submitted ? <span role="status">Undo submitted for Owner approval. The original change remains.</span> : expired ? <span>Undo expired</span> : <>
-      <button type="button" className="primary-button small" aria-label={`Undo ${message.title}`} disabled={busy || undo.status === 'blocked' || !onUndo} onClick={perform}>{busy ? 'Please wait…' : 'Undo'}</button>
       <span>Until {formatTimestamp(undo.expiresAt, timeZone)}</span>
+      <button type="button" className="primary-button small" aria-label={`Undo ${message.title}`} disabled={busy || undo.status === 'blocked' || !onUndo} onClick={perform}>{busy ? 'Please wait…' : 'Undo'}</button>
       {undo.reason && <span>{undo.reason}</span>}
     </>}
     {error && <p role="alert">{error}</p>}

@@ -1,3 +1,4 @@
+import { PORTAL_SESSION_ENDED } from '../hooks/usePortalData.js'
 import ControlIcon from './ControlIcon.jsx'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -64,8 +65,13 @@ export function NotificationProvider({ children }) {
   useEffect(() => {
     const recovered = () => setNotification(current => current?.connectionError ? null : current)
     window.addEventListener(PORTAL_CONNECTION_RESTORED, recovered)
-    return () => { scope.current += 1; window.removeEventListener(PORTAL_CONNECTION_RESTORED, recovered) }
-  }, [])
+    window.addEventListener(PORTAL_SESSION_ENDED, clear)
+    return () => {
+      scope.current += 1
+      window.removeEventListener(PORTAL_CONNECTION_RESTORED, recovered)
+      window.removeEventListener(PORTAL_SESSION_ENDED, clear)
+    }
+  }, [clear])
   const value = useMemo(() => ({ notify, runAction, clear }), [clear, notify, runAction])
   return <NotificationContext.Provider value={value}>
     {children}

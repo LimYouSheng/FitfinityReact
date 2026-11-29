@@ -33,7 +33,7 @@ export function verifyBrowsers(inventory, reports) {
     assert.equal(selected.length, 1)
     assert.ok(profiles.includes(selected[0]) && !projects.has(selected[0]))
     projects.add(selected[0])
-    assert.equal(actual.size, 385)
+    assert.equal(actual.size, 386)
     assert.equal(report.stats.expected, actual.size)
     for (const key of ['unexpected', 'flaky', 'skipped']) assert.equal(report.stats[key], 0)
     for (const [key, test] of actual) {

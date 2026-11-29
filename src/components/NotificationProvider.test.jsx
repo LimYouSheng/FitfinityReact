@@ -20,7 +20,7 @@ const show = (page = 'Draft') => render(<StrictMode><NotificationProvider><Consu
 const advance = ms => act(() => vi.advanceTimersByTime(ms))
 afterEach(() => { cleanup(); vi.useRealTimers() })
 
-it('waits for persistence, returns the exact result and survives navigation without moving focus', async () => {
+it('waits for persistence, returns the exact result and survives a component rerender without moving focus', async () => {
   const view = show(), action = deferred()
   const input = screen.getByRole('textbox')
   input.focus()

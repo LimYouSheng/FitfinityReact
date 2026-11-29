@@ -21,7 +21,7 @@ import { managesOperations, canViewRemuneration } from './app/permissions.js'
 import ContentManagementPage from './features/content/ContentManagementPage.jsx'
 import PackagesPage from './features/setup/PackagesPage.jsx'
 import { packageDefinitions, activePackages } from './app/packages.js'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import AppShell from './components/AppShell.jsx'
 import PortraitOrientation from './components/PortraitOrientation.jsx'
 import DashboardPage from './features/dashboard/DashboardPage.jsx'
@@ -79,6 +79,9 @@ function PortalWorkspace({ userId }) {
   const { snapshot, error, refresh, adminCreation, clientCreation, trainerCreation } = usePortalData()
   // One history owner survives directory outages without retaining private data.
   const navigation = useAppNavigation(userId)
+  const { clear } = useNotifications()
+  // Retire the leaving page's notices and outstanding notification scope.
+  useLayoutEffect(() => () => clear(), [clear, navigation.path])
   const creatingAdmin = ['owner-profile/create-admin', 'admins/new'].includes(navigation.path)
   useEffect(() => {
     if (!creatingAdmin) adminCreation?.reset()

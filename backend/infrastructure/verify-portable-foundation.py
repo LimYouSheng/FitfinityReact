@@ -109,6 +109,20 @@ class PortableFoundationTests(unittest.TestCase):
             {k: v for k, v in changed.items() if k != "UserPoolName"},
             {k: v for k, v in original.items() if k != "UserPoolName"},
         )
+        message = changed["AdminCreateUserConfig"]["InviteMessageTemplate"]["Fn::If"][1][
+            "EmailMessage"
+        ]["Fn::Sub"]
+        for text in (
+            "{username}",
+            "{####}",
+            "${StaffPortalUrl}",
+            "Safari",
+            "Share",
+            "Add to Home Screen",
+            "Chrome",
+            "Install app",
+        ):
+            self.assertIn(text, message)
         self.assertEqual(changed["MfaConfiguration"], "ON")
         self.assertEqual(actual["Resources"]["StaffPool"]["DeletionPolicy"], "Retain")
         self.assertNotIn("ap-southeast-1", json.dumps(actual))

@@ -4,11 +4,14 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import App from './App.jsx'
 import { ActionConfirmationProvider } from './components/ActionConfirmationProvider.jsx'
 import { EditGuardProvider } from './components/EditGuardProvider.jsx'
-import { NotificationProvider } from './components/NotificationProvider.jsx'
+import { NotificationProvider, useNotifications } from './components/NotificationProvider.jsx'
 import { mockDb } from './services/mockDb.js'
 import { MOCK_SESSION_KEY } from './services/authService.js'
 import { OWNER_NAV, TRAINER_NAV } from './app/constants.js'
 import { withNavigationHistory } from './test/fixtures/navigation.js'
+
+let notifications
+function NotificationControls() { notifications = useNotifications(); return null }
 
 const topbar = () => within(document.querySelector('.topbar'))
 const click = name => fireEvent.click((['Back', 'Home', 'Open profile menu'].includes(name) ? topbar() : screen)
@@ -26,7 +29,7 @@ async function show(path = 'dashboard', id = 'u-owner') {
   localStorage.setItem(MOCK_SESSION_KEY, JSON.stringify({ userId: id, expiresAt: Date.now() + 3600000 }))
   history.replaceState(null, '', `/#/${path}`)
   await act(async () => {
-    render(<NotificationProvider><ActionConfirmationProvider><EditGuardProvider><App /></EditGuardProvider></ActionConfirmationProvider></NotificationProvider>)
+    render(<NotificationProvider><NotificationControls /><ActionConfirmationProvider><EditGuardProvider><App /></EditGuardProvider></ActionConfirmationProvider></NotificationProvider>)
   })
   await waitFor(() => expect(document.querySelector('.portal-shell')).toHaveAttribute('data-user-id', id))
 }
@@ -167,4 +170,21 @@ it.each([
   if (screen.queryByRole('dialog', { name: 'Leave this edit?' })) click('Leave Without Saving')
   await route(path)
   expect(history.state.fitfinityDepth).toBe(0)
+})
+
+it('retires page banners and late action results on navigation and session exit', async () => {
+  await show('clients')
+  let reject
+  const operation = new Promise((_, no) => { reject = no })
+  const pending = notifications.runAction(() => operation, null).catch(() => {})
+  act(() => notifications.notify({ tone: 'error', message: 'Old trainer failure' }))
+  expect(screen.getByRole('alert')).toHaveTextContent('Old trainer failure')
+  click('Home')
+  await route('dashboard')
+  expect(screen.queryByText('Old trainer failure')).not.toBeInTheDocument()
+  await act(async () => { reject(new Error('Late trainer failure')); await pending })
+  expect(screen.queryByText('Late trainer failure')).not.toBeInTheDocument()
+  act(() => notifications.notify({ tone: 'error', message: 'Session failure' }))
+  act(() => window.dispatchEvent(new Event('fitfinity:session-ended')))
+  expect(screen.queryByText('Session failure')).not.toBeInTheDocument()
 })

@@ -226,6 +226,14 @@ test('message rows: Undo whitespace and state text open details while the Undo b
   for (const box of rowBoxes) expect(Math.abs(box.center - rowBoxes[0].center)).toBeLessThan(1)
   expect(rowBoxes[1].height).toBe(36)
   expect(rowBoxes[3].height).toBe(36)
+  const positions = await row.evaluate(element => {
+    const until = element.querySelector('.message-undo-action > span').getBoundingClientRect()
+    const undo = element.querySelector('.message-undo-action button').getBoundingClientRect()
+    const date = element.querySelector('.message-title-time').getBoundingClientRect()
+    return { untilRight: until.right, undoLeft: undo.left, undoRight: undo.right, dateLeft: date.left }
+  })
+  expect(positions.untilRight).toBeLessThan(positions.undoLeft)
+  expect(positions.dateLeft - positions.undoRight).toBeGreaterThanOrEqual(24)
   const saved = await read(page)
   const dialog = page.getByRole('dialog', { name: title, exact: true })
   for (const target of ['time', 'space', 'deadline']) {
