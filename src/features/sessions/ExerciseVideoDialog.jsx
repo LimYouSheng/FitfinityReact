@@ -35,16 +35,15 @@ export default function ExerciseVideoDialog({ open, sessionId, timeZone, exercis
 
   // Initialize before file selection can synchronously accept a deferred preview.
   useLayoutEffect(() => {
-    if (!open || !exercise) {
-      setPreviewUrl('')
-      return undefined
-    }
+    // Closing the dialog also releases the unsaved File and its recovery controls.
+    setCandidate(null)
+    setPreviewUrl('')
+    setResumable(false)
+    if (!open || !exercise) return undefined
     const request = new AbortController()
     savedPreviewLoad.current = request
     setMode('choose')
     setIncludeAudio(false)
-    setCandidate(null)
-    setPreviewUrl('')
     setPreviewUnavailable(false)
     setError('')
     setSaving(false)
@@ -60,7 +59,9 @@ export default function ExerciseVideoDialog({ open, sessionId, timeZone, exercis
 
     return () => {
       request.abort()
+      savedPreviewLoad.current = null
       processing.current?.abort()
+      processing.current = null
     }
   }, [exercise, open, sessionId])
 
@@ -76,7 +77,11 @@ export default function ExerciseVideoDialog({ open, sessionId, timeZone, exercis
   const chooseVideoFile = async (event, source) => {
     const file = event.target.files?.[0]
     event.target.value = ''
-    if (!file || !editable || uncertain) return
+    if (!editable || uncertain) return
+    if (!file) {
+      if (source === 'recorded') setMode('no-recording')
+      return
+    }
     setError('')
     setMode('compressing')
     processing.current?.abort()
@@ -108,12 +113,6 @@ export default function ExerciseVideoDialog({ open, sessionId, timeZone, exercis
       })
     }
 
-    // Preserve original bytes when browser transcoding is unavailable.
-    if (!browserCanProcessVideo()) {
-      keepOriginalForDeferredProcessing(null)
-      return
-    }
-
     let metadataTimer = 0
     let duration
     try {
@@ -137,6 +136,12 @@ export default function ExerciseVideoDialog({ open, sessionId, timeZone, exercis
     if (sourceValidation) {
       setMode('choose')
       setError(sourceValidation)
+      return
+    }
+
+    // Decoding metadata and encoding the captioned video are separate capabilities.
+    if (!browserCanProcessVideo()) {
+      keepOriginalForDeferredProcessing(duration)
       return
     }
 
@@ -264,6 +269,7 @@ export default function ExerciseVideoDialog({ open, sessionId, timeZone, exercis
                   accept="video/*"
                   capture="environment"
                   aria-label={`Record new video for ${exercise.name}`}
+                  onCancelCapture={() => setMode('no-recording')}
                   onChange={event => chooseVideoFile(event, 'recorded')}
                 />
               </label>
@@ -278,6 +284,8 @@ export default function ExerciseVideoDialog({ open, sessionId, timeZone, exercis
               </label>
             </div>
           )}
+
+          {mode === 'no-recording' && <p role="status">No recording was returned. Record again or attach a saved video.</p>}
 
           {candidate && (
             <dl className="exercise-video-meta">

@@ -65,6 +65,18 @@ it('binds matching reads to the initiating login and validates complete schedule
   const fetch = vi.fn(async url => jsonResponse(url.endsWith('/me') ? sessionInfo() : { matches }))
   const services = createConfiguredPortalServices({ mode: 'api', fetchImpl: fetch }).forSession(0)
   expect(await services.previewClientMatches(draft())).toEqual(matches)
+  const query = { ...draft(), sessionMinutes: 45, clientPreferences: [{ days: ['Monday'], from: '17:00', to: '21:00' }] }
+  for (const slot of [
+    { day: 'Monday', from: '17:00', to: '21:00' },
+    { day: 'Monday', from: '16:45', to: '17:30' },
+    { day: 'Friday', from: '18:00', to: '18:45' },
+    null,
+  ]) {
+    matches[0].schedule = [slot]
+    await expect(services.previewClientMatches(query)).rejects.toMatchObject({ code: 'API_RESPONSE' })
+  }
+  matches[0].schedule = [{ day: 'Monday', from: '18:15', to: '19:00' }]
+  expect(await services.previewClientMatches(query)).toEqual(matches)
   matches[0].schedule = []
   await expect(services.previewClientMatches(draft())).rejects.toMatchObject({ code: 'API_RESPONSE' })
   expect(fetch.mock.calls.find(([url]) => url.endsWith('/matches'))[1].headers['Idempotency-Key']).toBeTruthy()

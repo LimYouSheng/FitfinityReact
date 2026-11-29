@@ -81,12 +81,22 @@ test('stale library edits, foreign recovery and Trainer mutations cannot change 
   const trainerContext = await freshContext(browser, page)
   try {
     const trainer = await trainerContext.newPage()
-    await signIn(trainer, 'trainer')
+    await signIn(trainer, 'trainer', `${info.project.name}-plan@example.test`)
     const visible = (await catalogue(trainer)).items
     expect(visible.some(item => item.id === saved.id)).toBe(true)
     expect(visible.some(item => item.id === hidden.id)).toBe(false)
     expect((await post(trainer, '/api/exercise-library/save-intents', body)).status()).toBe(403)
     expect((await trainer.request.get(`/api/exercise-library/save-intents/${key}`)).status()).toBe(403)
+    const calendar = await read(trainer, '/api/session-calendar')
+    const target = calendar.sessions.find(item => item.sessionNumber === 2)
+    await trainer.goto(`/#/sessions/${target.id}`)
+    await trainer.getByRole('button', { name: 'Start Plan', exact: true }).click()
+    const picker = trainer.getByRole('combobox', { name: 'Exercise 1 name' })
+    await picker.click()
+    const choices = trainer.getByLabel('Exercise 1 choices')
+    await expect(choices.getByRole('button', { name: hidden.name, exact: true })).toHaveCount(0)
+    await choices.getByRole('button', { name: body.name, exact: true }).click()
+    await expect(picker).toHaveText(body.name)
   } finally { await trainerContext.close() }
   const current = (await catalogue(page)).items.find(item => item.id === saved.id)
   expect(current).toMatchObject({ version: 2, name: body.name, description: body.description })

@@ -40,6 +40,13 @@ it('preserves exact saved intervals in matching without trusting display identit
   expect(body).not.toHaveProperty('expectedVersion')
   expect(body).not.toHaveProperty('packageName')
   expect(body).not.toHaveProperty('clientId')
+  const retained = { ...draft(), sessionMinutes: 45 }
+  // Existing exact times can be longer than the new-match default.
+  expect(await adapter.previewClientRenewalMatches({ id: id(20), draft: retained })).toEqual(matches)
+  matches[0].schedule = [{ day: 'Monday', from: '10:15', to: '11:00' }]
+  await expect(adapter.previewClientRenewalMatches({ id: id(20), draft: retained })).rejects.toMatchObject({ code: 'API_RESPONSE' })
+  matches[0].trainerId = id(2)
+  expect(await adapter.previewClientRenewalMatches({ id: id(20), draft: retained })).toEqual(matches)
 })
 
 it('uses the stable wizard request ID and strips local metadata from the atomic command', async () => {

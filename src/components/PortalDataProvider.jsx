@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { portalServices } from '../services/defaultPortalServices.js'
+import { readPendingMfa, rememberPendingMfa } from '../app/pendingMfa.js'
 import { businessClock } from '../app/clock.js'
 import { PortalData, PORTAL_SESSION_ENDED } from '../hooks/usePortalData.js'
 import { createAdminCreationState } from '../app/adminOnboarding.js'
@@ -35,6 +36,7 @@ export function PortalDataProvider({ services = portalServices, children }) {
     trainerRecovery.current = null
   }, [])
   const retireWorkflows = useCallback(() => { verifiedScope.current = null; drafts.current.clear(); retireAdminCreation(); retireClientCreation(); retireTrainerCreation() }, [retireAdminCreation, retireClientCreation, retireTrainerCreation])
+  const resumeSessionChecks = useCallback(() => { publicAuthentication.current = false }, [])
   const invalidateRequests = useCallback(() => { ++generation.current }, [])
   const refresh = useCallback(async () => {
     // Explicit refresh after authentication re-verifies identity before private UI returns.
@@ -47,6 +49,7 @@ export function PortalDataProvider({ services = portalServices, children }) {
         if (nextScope !== sessionScope.current) retireWorkflows()
         sessionScope.current = nextScope
         verifiedScope.current = nextScope
+        if (nextScope || snapshot.authNotice) rememberPendingMfa(null)
         window.dispatchEvent(new Event(PORTAL_CONNECTION_RESTORED))
         const ownerId = snapshot.user?.role === 'owner' ? snapshot.user.id : null
         if (adminRecovery.current?.ownerId !== ownerId) retireAdminCreation()
@@ -77,22 +80,40 @@ export function PortalDataProvider({ services = portalServices, children }) {
   useEffect(() => {
     mounted.current = true
     void refresh().catch(() => {})
-    const synchronize = () => { setClock(new Date()); if (!publicAuthentication.current) void refresh().catch(() => {}) }
+    const synchronize = () => {
+      if (document.hidden) return
+      setClock(new Date())
+      if (!publicAuthentication.current && (sessionScope.current || !readPendingMfa())) void refresh().catch(() => {})
+    }
+    const restoredPage = event => { if (event.persisted) synchronize() }
     const discard = () => drafts.current.clear()
     const timer = setInterval(() => {
+      if (document.hidden) return
       setClock(new Date())
       if (sessionScope.current && !publicAuthentication.current) void refresh().catch(() => {})
     }, 30000)
     window.addEventListener(PORTAL_DRAFT_DISCARDED, discard)
+    document.addEventListener('visibilitychange', synchronize)
     window.addEventListener('storage', synchronize)
     window.addEventListener('focus', synchronize)
-    return () => { mounted.current = false; invalidateRequests(); clearInterval(timer); window.removeEventListener(PORTAL_DRAFT_DISCARDED, discard); window.removeEventListener('storage', synchronize); window.removeEventListener('focus', synchronize) }
+    window.addEventListener('pageshow', restoredPage)
+    return () => {
+      mounted.current = false
+      invalidateRequests()
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', synchronize)
+      window.removeEventListener(PORTAL_DRAFT_DISCARDED, discard)
+      window.removeEventListener('storage', synchronize)
+      window.removeEventListener('focus', synchronize)
+      window.removeEventListener('pageshow', restoredPage)
+    }
   }, [refresh, invalidateRequests])
   const renderedScope = identityScope(state.snapshot?.user, state.snapshot?.sessionGeneration)
   const renderedGeneration = state.snapshot?.sessionGeneration
   const guardedServices = useMemo(() => {
     const scopedServices = renderedGeneration === undefined ? services : services.forSession?.(renderedGeneration) ?? services
     const signOutSnapshot = () => {
+      rememberPendingMfa(null)
       publicAuthentication.current = false
       invalidateRequests()
       sessionScope.current = null
@@ -144,5 +165,5 @@ export function PortalDataProvider({ services = portalServices, children }) {
     }
   }, [renderedScope])
   const today = state.snapshot?.businessDate ?? businessClock(clock, state.snapshot?.policy.timeZone).date
-  return <PortalData.Provider value={{ ...state, services: guardedServices, refresh, today, draftRecovery }}>{children}</PortalData.Provider>
+  return <PortalData.Provider value={{ ...state, services: guardedServices, refresh, resumeSessionChecks, today, draftRecovery }}>{children}</PortalData.Provider>
 }

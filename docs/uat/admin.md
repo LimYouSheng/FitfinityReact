@@ -38,7 +38,7 @@ Trainer A requires approval for schedule changes; Trainer B has the permitted ap
 
 | Case | What to do | What should happen | Result | Remarks |
 | --- | --- | --- | --- | --- |
-| UAT-010 | Add an individual client. Try blank required fields and invalid details. Use Back/Edit, then confirm valid details. | Required fields are checked. Back/Edit keeps entered details. Only final confirmation creates the client, purchase and reviewed sessions, once. | | |
+| UAT-010 | Add an individual client. Try blank required fields and invalid details. Use Back/Edit, then confirm valid details. Enter a three-hour availability window. Preview the default, then change the session length to 45 minutes and review again. | Required fields are checked. Back/Edit keeps entered details. Only final confirmation creates the client, purchase and reviewed sessions, once. The first preview shows a one-hour booking. The second shows 45 minutes inside the shared window, and the saved bookings retain those times after reload. | | |
 | UAT-011 | Add a couple with different details for each person. Later edit only one person. | Each person keeps their own name, birthday and contacts. The couple’s display name does not replace either person’s name. | | |
 | UAT-012 | Browse/search clients and Trainers. Filter active records. Open a profile and refresh. | Lists and profiles agree. Missing information is not made up. Inactive Trainers are not offered as eligible replacements. | | |
 | UAT-014 | Edit client contact details and remarks. Cancel once, then repeat and save. | Cancel leaves saved values unchanged. Save changes only the intended details; the people remain the same. | | |
@@ -79,8 +79,8 @@ Trainer A requires approval for schedule changes; Trainer B has the permitted ap
 
 | Case | What to do | What should happen | Result | Remarks |
 | --- | --- | --- | --- | --- |
-| UAT-041 | Create a plan with several exercises. Reorder, edit and remove an item, then save. | Saved order/details are correct. Prior results and recording history are retained. Editing a plan does not complete the session. | | |
-| UAT-042 | Open Copy Previous Plan. Inspect preview; cancel, then repeat and confirm. Compare source and target recordings. | Cancel changes nothing. Confirm copies the latest eligible nonempty earlier-date plan. Open/same-day sessions are excluded; recordings are not copied to the new session. | | |
+| UAT-041 | Compare the exercise picker with the active Exercise Library entries. Create a plan using library and custom exercises. Reorder, edit and remove an item, then save. | The picker offers every active library exercise. Saved order and details are correct. Prior results and recording history are retained. Editing a plan does not complete the session. | | |
+| UAT-042 | On a phone, open Previous Plan beside the Exercise Plan heading. Inspect the preview, cancel, then repeat and confirm. Compare source and target recordings. | Cancel changes nothing. Confirm copies the latest eligible nonempty earlier-date plan. Open/same-day sessions are excluded; recordings are not copied to the new session. | | |
 | UAT-043 | Try Copy Previous Plan with no earlier eligible plan, then with only a same-day plan. | No unsuitable plan is offered and the current plan is not replaced. | | |
 | UAT-044 | Edit Session Outcome and save trainer comments. Confirm only read-only duration and comments are shown; reload a session with existing measurements. | Existing measurements stay unchanged and prior versions remain traceable. Duration follows the booking. Signatures, used credits, completion and approved pay do not change. | | |
 | UAT-045 | Save comments on a session without recorded results but with exercise-plan targets. Refresh and inspect progress. Compare a signed attended session with a no-show. | Empty results stay empty. Progress uses signed attended results from the selected purchase; no-shows and plan targets are not shown as actual results. | | |

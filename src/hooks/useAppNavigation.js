@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { useEditGuard } from '../components/EditGuardProvider.jsx'
-import { PORTAL_SESSION_ENDED } from './usePortalData.js'
+import { trackPwaReturn } from '../app/pwaReturn.js'
+import { PORTAL_DRAFT_DISCARDED, PORTAL_SESSION_ENDED } from './usePortalData.js'
 
 const cleanPath = value => String(value || 'dashboard').replace(/^\/+|\/+$/g, '') || 'dashboard'
 const locationPath = () => cleanPath(location.hash.replace(/^#\/?/, ''))
@@ -14,7 +15,7 @@ function readEntry(fallbackDepth = 0) {
 }
 
 /** One owner for page history, including native Back/Forward during an edit. */
-export default function useAppNavigation(userId = '', onLeave) {
+export default function useAppNavigation(userId = '', onLeave, onViewExpired) {
   const { activeEdit, guardNavigation } = useEditGuard()
   const [entry, setEntry] = useState(() => {
     const initial = readEntry()
@@ -143,21 +144,27 @@ export default function useAppNavigation(userId = '', onLeave) {
     }
     window.addEventListener('popstate', sync)
     window.addEventListener('hashchange', sync)
-    const endSession = () => {
+    const resetNavigation = () => {
       pending.current = null
       allowedTraversal.current = false
       scrollPositions.current.clear()
       write('dashboard', true)
     }
-    window.addEventListener(PORTAL_SESSION_ENDED, endSession)
+    const stopTracking = trackPwaReturn(() => {
+      resetNavigation()
+      window.dispatchEvent(new Event(PORTAL_DRAFT_DISCARDED))
+      onViewExpired?.()
+    })
+    window.addEventListener(PORTAL_SESSION_ENDED, resetNavigation)
     return () => {
+      stopTracking()
       mounted.current = false
       pending.current = null
       window.removeEventListener('popstate', sync)
       window.removeEventListener('hashchange', sync)
-      window.removeEventListener(PORTAL_SESSION_ENDED, endSession)
+      window.removeEventListener(PORTAL_SESSION_ENDED, resetNavigation)
     }
-  }, [userId, write])
+  }, [userId, write, onViewExpired])
 
   useEffect(() => {
     const previous = history.scrollRestoration

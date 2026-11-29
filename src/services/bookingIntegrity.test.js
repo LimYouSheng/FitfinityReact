@@ -114,6 +114,14 @@ it('client creation rechecks the last generated date and partial time overlaps a
   unchanged(before)
 })
 it('allows adjacent bookings, cancelled bookings and unfinished bookings in inactive packages', async () => {
+  const before = mockDb.read()
+  const invalid = draft('Outside preference')
+  invalid.fixedWeeklySchedule[0].to = '19:30'
+  await expect(api.clientService.create({ draft: invalid })).rejects.toThrow('availability')
+  invalid.clientPreferences[0].to = '22:00'
+  invalid.fixedWeeklySchedule[0].to = '21:15'
+  await expect(api.clientService.create({ draft: invalid })).rejects.toThrow('availability')
+  unchanged(before)
   await create('First')
   const adjacent = draft('Adjacent'); adjacent.fixedWeeklySchedule[0].from = '19:00'; adjacent.fixedWeeklySchedule[0].to = '20:00'
   adjacent.clientPreferences[0].from = '19:00'; adjacent.clientPreferences[0].to = '20:00'

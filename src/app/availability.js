@@ -30,3 +30,41 @@ export function availabilityByDay(blocks) {
     .map(block => [block.from, block.to])
     .sort((a, b) => a[0].localeCompare(b[0]))]))
 }
+
+export const DEFAULT_SESSION_MINUTES = 60
+
+export function validSessionMinutes(value) {
+  return Number.isInteger(value) && value >= 1 && value < 1440
+}
+
+export function preferenceContains(block, slot) {
+  return block.days.includes(slot.day) && block.from <= slot.from && slot.to <= block.to
+}
+
+const minutes = value => Number(value.slice(0, 2)) * 60 + Number(value.slice(3))
+const clockTime = value => [Math.floor(value / 60), value % 60].map(part => String(part).padStart(2, '0')).join(':')
+
+/** Intersect a client's preference with each declared trainer interval on that day. */
+export function sharedWindows(trainer, block, day, duration) {
+  if (!block.days?.includes(day)) return []
+  return (trainer.availability?.[day] ?? []).map(([start, end]) => ({
+    day, from: start > block.from ? start : block.from, to: end < block.to ? end : block.to,
+  })).filter(window => minutes(window.to) - minutes(window.from) >= duration)
+    .sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to))
+}
+
+/** Search for one interval that is free on all dates in the weekly cadence. */
+export function firstFreeSession(windows, occupied, duration) {
+  const busy = occupied.slice().sort((a, b) => a.from.localeCompare(b.from))
+  for (const window of windows) {
+    let start = minutes(window.from)
+    const limit = minutes(window.to)
+    for (const booking of busy) {
+      if (minutes(booking.from) >= start + duration) break
+      start = Math.max(start, minutes(booking.to))
+      if (start + duration > limit) break
+    }
+    if (start + duration <= limit) return { day: window.day, from: clockTime(start), to: clockTime(start + duration) }
+  }
+  return null
+}

@@ -154,6 +154,7 @@ def prepare(profile, stack, resource_inventory, *, boundary_stack=None, boundary
             allow(
                 [
                     "cloudformation:DescribeStacks",
+                    "cloudformation:DescribeStackEvents",
                     "cloudformation:DescribeStackResource",
                     "cloudformation:ListStackResources",
                     "cloudformation:GetTemplate",

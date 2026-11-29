@@ -13,7 +13,7 @@ from sqlalchemy import select, text
 from app.api.admin_supervision import supervised, supervised_recovery
 from app.api.assessments import audit, safe_answers
 from app.api.client_details import Emergency, Phone
-from app.api.client_matching import MatchedSlot, MatchRequest
+from app.api.client_matching import MatchedSlot, PurchaseRequest
 from app.api.purchase_creation import persist_purchase, prepare_purchase
 from app.api.schemas import Contract
 from app.assessment_persistence import create_assessment, save_assessment
@@ -35,7 +35,7 @@ class InitialAssessment(Contract):
     @field_validator("assessmentDate", mode="before")
     @classmethod
     def calendar_date(cls, value):
-        return MatchRequest.calendar_date(value)
+        return PurchaseRequest.calendar_date(value)
 
 
 class NewPerson(Contract):
@@ -51,7 +51,7 @@ class NewPerson(Contract):
     @field_validator("birthday", mode="before")
     @classmethod
     def calendar_date(cls, value):
-        return MatchRequest.calendar_date(value)
+        return PurchaseRequest.calendar_date(value)
 
     @model_validator(mode="after")
     def complete_person(self):
@@ -70,7 +70,7 @@ class NewPerson(Contract):
         return self
 
 
-class CreateClient(MatchRequest):
+class CreateClient(PurchaseRequest):
     type: Literal["Individual", "Couple"]
     people: list[NewPerson] = Field(min_length=1, max_length=2)
     trainerId: UUID

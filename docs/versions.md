@@ -458,10 +458,10 @@ These SHA256 values identify the source inputs used above. The dependency guard 
 | [backend/requirements.lock](../backend/requirements.lock) | `98d634b5342229a80ae1d17b330f95969076c5bd7eac0780eb59d5ce50d7e1a3` |
 | [backend/requirements-test.lock](../backend/requirements-test.lock) | `3f233cce42b451c422ecc94b58546da782c6f92f2cb04ba1e335b3fc322e0e4a` |
 | [backend/Dockerfile](../backend/Dockerfile) | `9b2deb1e83fe88958bb8c1dd60dda678bc49d1e1760572d01b34362ed8c68541` |
-| [backend/compose.yaml](../backend/compose.yaml) | `c225aa7b026c0026f4a69929afdfacf742b61ae52a91fc1eae269f31d66365c0` |
+| [backend/compose.yaml](../backend/compose.yaml) | `8625bc24b1e767d2e5986a9d0d36b1609f8fcce2aa5cd1175f15670ccbbccf1c` |
 | [backend/compose.browser.yaml](../backend/compose.browser.yaml) | `b0a7da6ed501b990f3536e3043b8a175fd53206d1e3d3fefcd744b9201f77a8a` |
 | [backend/infrastructure/test-foundation.json](../backend/infrastructure/test-foundation.json) | `fc3671d622fce133ea5a2cec81d400e48de906269b2d61747aa61200b65bb5c1` |
-| [scripts/prepare-browser-apt.py](../scripts/prepare-browser-apt.py) | `971764bfb3dba3e89d4261424f33c5a4cbdfc50c988d34a233d0fefd0b5f6c07` |
+| [scripts/prepare-browser-apt.py](../scripts/prepare-browser-apt.py) | `bc26db2b38b0d02f25ba40cbaf6c4d8f891745852eb3f466b2b9a61b047d117f` |
 | [.github/workflows/aws-image-accept.yml](../.github/workflows/aws-image-accept.yml) | `ab1459cb32e4c045399da467a994541db386401095dfde72b1fc0e52ed8687f2` |
 | [.github/workflows/aws-image.yml](../.github/workflows/aws-image.yml) | `33fc9cb60f10922f2da4816611be2fcfb5dcc8aa547c03eb23e0b3620d6d327b` |
 | [.github/workflows/aws-maintenance.yml](../.github/workflows/aws-maintenance.yml) | `53cc80110cb358add91cb944586538e5b8fa692c913b54d33ef00337c356a562` |

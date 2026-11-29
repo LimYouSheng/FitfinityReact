@@ -246,20 +246,24 @@ export default function TrainerProfilePage({
               ))}
             </div>
 
-            {activeEditor === 'general' ? <fieldset ref={generalFields} className="onboarding-step-body" disabled={generalBusy}>
+            {activeEditor === 'general' && <fieldset ref={generalFields} className="onboarding-step-body" disabled={generalBusy}>
               <TrainerGeneralFields draft={generalDraft} errors={generalErrors} policy={policy} trainers={trainers} emailReadOnly={readOnly}
                 onChange={patch => { setGeneralDraft(current => ({ ...current, ...patch })); setGeneralErrors({}) }} />
               {generalErrors.save && <p role="alert">{generalErrors.save}</p>}
-            </fieldset> : <div className="info-list profile-info-grid">
+            </fieldset>}
+            <div className="info-list profile-info-grid" hidden={activeEditor === 'general'}>
               {[
                 ['Trainer name', 'name'], ['Mobile Number', 'phone'], ['Email', 'email'], ['Birthday', 'birthday'],
                 ['Gender', 'gender'], ['Trainer type', 'trainerType'], ['Qualifications', 'qualifications'], ['Public profile', 'publicProfile'],
-              ].map(([label, key]) => <div className="info-row" key={key}><span>{label}</span>
+              ].map(([label, key]) => key === 'email' && emailVerification && isManager
+                ? <section key={key} className="info-row profile-email-row" aria-label="Trainer login email">
+                  <span>{label}</span><strong>{trainer.email}</strong>
+                  <TrainerEmailEditor {...emailVerification} trainer={trainer} editing={activeEditor === 'email'} disabled={Boolean(activeEditor)} onEdit={() => setActiveEditor('email')} onClose={() => setActiveEditor(null)} />
+                </section>
+                : <div className="info-row" key={key}><span>{label}</span>
                 <strong>{key === 'birthday' ? formatDate(trainer[key]) : key === 'phone' ? phoneText(phoneDraft(trainer.phone, policy.defaultCountryCode)) : trainer[key]}</strong>
               </div>)}
-            </div>}
-
-            {emailVerification && isManager && <TrainerEmailEditor {...emailVerification} trainer={trainer} editing={activeEditor === 'email'} disabled={Boolean(activeEditor)} onEdit={() => setActiveEditor('email')} onClose={() => setActiveEditor(null)} />}
+            </div>
           </Panel>
 
           {canViewTrainerRates(viewer) && <Panel className={activeEditor === 'rates' ? 'editing-section' : ''}>

@@ -1,8 +1,10 @@
+import { businessClock } from '../../app/clock.js'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import useCreationForm from '../../hooks/useCreationForm.js'
 import useClientMatches from './useClientMatches.js'
 import SelectField from '../../components/SelectField.jsx'
 import ClientPackageFields from './ClientPackageFields.jsx'
+import { sessionDurationMinutes } from '../../app/sessionRules.js'
 import { freeGymEligible } from '../../app/packages.js'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import Panel from '../../components/Panel.jsx'
@@ -13,11 +15,12 @@ import ClientAssessments, { AssessmentDialog } from './ClientAssessments.jsx'
 import { assessmentForm } from '../../app/assessmentForms.js'
 import ClientGeneralFields from './ClientGeneralFields.jsx'
 import AvailabilityEditor from '../../components/AvailabilityEditor.jsx'
-import { availabilityBlockError } from '../../app/availability.js'
+import { availabilityBlockError, DEFAULT_SESSION_MINUTES } from '../../app/availability.js'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 import { useEditGuard } from '../../components/EditGuardProvider.jsx'
 import {
   CLIENT_ONBOARDING_STEPS,
+  addDays,
   DAYS,
   clientStepErrors,
   defaultMatchingTrainer,
@@ -46,14 +49,16 @@ const emptyDraft = policy => ({
   trainerId: '',
 })
 
-export default function ClientOnboardingForm({ user, packages, policy, trainers, sessions = [], clients = [], onCancel, onCreate, onCreated, packageDraft, previewMatches, matchBody, recovery }) {
+export default function ClientOnboardingForm({ user, packages, policy, today, trainers, sessions = [], clients = [], onCancel, onCreate, onCreated, packageDraft, previewMatches, matchBody, recovery }) {
   const addingPackage = Boolean(packageDraft)
   const steps = addingPackage ? CLIENT_ONBOARDING_STEPS.filter(step => !['general', 'assessments'].includes(step.key)) : CLIENT_ONBOARDING_STEPS
   const formSteps = [...steps, ONBOARDING_REVIEW_STEP]
   const confirmAction = useActionConfirmation()
   const { activeEdit, setActiveEdit } = useEditGuard()
   const { form: creation, update: updateCreation, setter } = useCreationForm(recovery, () => {
-    const initialDraft = { ...emptyDraft(policy), packageId: packages[0]?.id ?? '', ...packageDraft }
+    const retainedDurations = new Set(packageDraft?.fixedWeeklySchedule?.map(sessionDurationMinutes))
+    const sessionMinutes = retainedDurations.size === 1 ? [...retainedDurations][0] : DEFAULT_SESSION_MINUTES
+    const initialDraft = { ...emptyDraft(policy), sessionMinutes, packageId: packages[0]?.id ?? '', ...packageDraft }
     return { initialDraft, draft: initialDraft, stepIndex: 0, returningToReview: false, activePerson: 0,
       reviewAssessment: null, selectedDays: [], from: policy.availability.from, to: policy.availability.to,
       errors: {}, saving: false, created: null, submitted: null }
@@ -70,7 +75,9 @@ export default function ClientOnboardingForm({ user, packages, policy, trainers,
   const formRef = useRef(null)
   const nextBlockId = useRef(1 + draft.clientPreferences.reduce((max, block) => Math.max(max, Number(block.id?.match(/^client-preference-(\d+)$/)?.[1] ?? 0)), 0))
 
-  const validateStep = (value, key) => ({ ...clientStepErrors(value, key),
+  const currentMinimum = today ? addDays(today, 1) : draft.minimumStartDate || addDays(businessClock(new Date(), policy.timeZone).date, 1)
+  const minimumStartDate = draft.minimumStartDate && draft.minimumStartDate > currentMinimum ? draft.minimumStartDate : currentMinimum
+  const validateStep = (value, key) => ({ ...clientStepErrors({ ...value, minimumStartDate }, key),
     ...(key === 'package' && !packages.some(item => item.id === value.packageId) ? { packageId: 'Choose an active PT package.' } : {}) })
   const step = formSteps[stepIndex]
   const reviewing = step.key === 'review'
@@ -105,15 +112,16 @@ export default function ClientOnboardingForm({ user, packages, policy, trainers,
     formRef.current?.querySelector('[aria-invalid="true"]')?.focus()
   }, [activePerson, errors])
 
+  const mixedSavedLengths = new Set(draft.fixedWeeklySchedule?.map(sessionDurationMinutes)).size > 1
   const selectedPack = packages.find(item => item.id === draft.packageId)
   const localMatches = useMemo(
-    () => matchTrainers(trainers, draft.clientPreferences, draft.genderPreference, {
+    () => previewMatches ? [] : matchTrainers(trainers, draft.clientPreferences, draft.genderPreference, {
       ...draft, definition: selectedPack, sessions, clients, clientId: packageDraft?.clientId,
     }),
-    [trainers, draft, selectedPack, sessions, clients, packageDraft?.clientId],
+    [previewMatches, trainers, draft, selectedPack, sessions, clients, packageDraft?.clientId],
   )
   const remoteMatches = useClientMatches(previewMatches, { ...draft, packageVersion: selectedPack?.version }, trainers,
-    ['matching', 'review'].includes(step.key) && !submitted && !created && Boolean(selectedPack), matchBody)
+    ['matching', 'review'].includes(step.key) && !submitted && !created && Boolean(selectedPack) && !validateStep(draft, 'package').startDate, matchBody)
   const visibleMatches = previewMatches ? remoteMatches.matches : localMatches
   const selectedMatch = visibleMatches.find(result => result.trainer.id === draft.trainerId)
   const selectedTrainer = submitted ? { id: submitted.trainerId, name: submitted.trainerName } : selectedMatch?.trainer ?? null
@@ -139,9 +147,11 @@ export default function ClientOnboardingForm({ user, packages, policy, trainers,
 
   const goToStep = index => {
     if (!previewMatches && formSteps[index].key === 'matching') {
-      setDraft(current => ({ ...current, trainerId: defaultMatchingTrainer(
-        visibleMatches, current.clientPreferences, current.sessionsPerWeek, current.trainerId,
-      ) }))
+      setDraft(current => {
+        const trainerId = defaultMatchingTrainer(visibleMatches, current.clientPreferences, current.sessionsPerWeek, current.trainerId)
+        if (!trainerId || trainerId === current.trainerId) return current
+        return { ...current, trainerId, fixedWeeklySchedule: undefined }
+      })
     }
     setErrors({})
     setStepIndex(index)
@@ -178,6 +188,12 @@ export default function ClientOnboardingForm({ user, packages, policy, trainers,
       } catch (error) {
         updateCreation({ saving: false, errors: { save: error.message }, ...((error.status >= 400 && error.status < 500) ? { submitted: null } : {}) }, version)
       } finally { submissionPending.current = false }
+      return
+    }
+    const startDateError = validateStep(draft, 'package').startDate
+    if (['availability', 'matching', 'review'].includes(step.key) && startDateError) {
+      setStepIndex(formSteps.findIndex(item => item.key === 'package'))
+      setErrors({ startDate: startDateError })
       return
     }
     if (previewMatches && ['matching', 'review'].includes(step.key) && (remoteMatches.loading || remoteMatches.error)) {
@@ -264,10 +280,17 @@ export default function ClientOnboardingForm({ user, packages, policy, trainers,
               activePerson={activePerson} setActivePerson={setActivePerson} onChange={people => update({ people: draft.people.map((person, index) => people[index] ?? person) })} />}
 
             {step.key === 'package' && (
-              <ClientPackageFields packages={packages} policy={policy} draft={draft} errors={errors} onChange={patch => update(patch, Object.hasOwn(patch, 'sessionsPerWeek') || Object.hasOwn(patch, 'genderPreference'))} />
+              <ClientPackageFields packages={packages} policy={policy} draft={{ ...draft, minimumStartDate }} errors={errors} onChange={patch => update(patch, Object.hasOwn(patch, 'sessionsPerWeek') || Object.hasOwn(patch, 'genderPreference'))} />
             )}
 
-            {step.key === 'availability' && (
+            {step.key === 'availability' && <>
+              <Field label="Session length (minutes)" required={!mixedSavedLengths} error={errors.sessionMinutes}>
+                <input aria-label="Session length (minutes)" type="number" min="1" max="1439" step="1"
+                  placeholder={mixedSavedLengths ? 'Use saved lengths' : undefined}
+                  value={mixedSavedLengths ? '' : draft.sessionMinutes ?? DEFAULT_SESSION_MINUTES}
+                  onChange={event => update({ sessionMinutes: event.target.value === '' ? '' : Number(event.target.value) }, true)} />
+              </Field>
+              {draft.fixedWeeklySchedule?.length > 0 && <p className="onboarding-hint">Your saved weekly times are selected. Enter a different length or change availability to find a new schedule.</p>}
               <AvailabilityEditor blocks={draft.clientPreferences} selectedDays={selectedDays}
                 from={from} to={to} error={errors.availability} listLabel="Client availability blocks"
                 onToggleDay={day => { setSelectedDays(current => current.includes(day) ? current.filter(value => value !== day) : [...current, day]); setErrors({}) }}
@@ -277,7 +300,7 @@ export default function ClientOnboardingForm({ user, packages, policy, trainers,
                 onRemove={id => update({ clientPreferences: draft.clientPreferences.filter(block => block.id !== id) }, true)}
                 onReset={resetAvailability}
               />
-            )}
+            </>}
 
             {step.key === 'matching' && (
               <div className="onboarding-matching">
@@ -290,7 +313,7 @@ export default function ClientOnboardingForm({ user, packages, policy, trainers,
                 </Field>
                 {previewMatches && remoteMatches.loading && <LoadingIndicator label="Checking trainer availability…" />}
                 {previewMatches && remoteMatches.error && <><p role="alert">{remoteMatches.error}</p><button type="button" className="onboarding-button" onClick={remoteMatches.retry}>Retry Matching</button></>}
-                {!visibleMatches.length && !remoteMatches.loading && !remoteMatches.error && <p className="onboarding-hint" role="status">No active trainer is free for every session on these days and times. Go back to adjust the start date, availability or preference.</p>}
+                {!visibleMatches.length && !remoteMatches.loading && !remoteMatches.error && <p className="onboarding-hint" role="status">No active trainer is free for every session on these days and times. Go back to adjust the start date, session length, availability or preference.</p>}
                 {visibleMatches.length > 0 && (
                   <>
                     <div className="onboarding-schedule-preview" aria-label="Fixed Weekly Schedule">

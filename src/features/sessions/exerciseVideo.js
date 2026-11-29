@@ -135,16 +135,22 @@ export function prepareExerciseVideo(file, captionLines, onProgress = () => {}, 
     let audioDestination
     let recorder
     let stream
+    let stallTimer
     let animationFrame = 0
     let settled = false
     const chunks = []
 
     const cleanUp = () => {
       signal?.removeEventListener('abort', abort)
+      window.clearTimeout(stallTimer)
       window.cancelAnimationFrame(animationFrame)
-      if (recorder?.state === 'recording') recorder.stop()
+      if (recorder) {
+        recorder.ondataavailable = recorder.onerror = recorder.onstop = null
+        if (recorder.state !== 'inactive') recorder.stop()
+      }
       stream?.getTracks().forEach(track => track.stop())
       video.onloadedmetadata = null
+      video.ontimeupdate = null
       video.onended = null
       video.onerror = null
       audioSource?.disconnect()
@@ -171,10 +177,30 @@ export function prepareExerciseVideo(file, captionLines, onProgress = () => {}, 
     }
 
     const drawFrame = () => {
-      drawCoveredVideo(context, video, 0, 0, canvas.width / 2, canvas.height)
-      drawCaptionPanel(context, captionLines, canvas.width / 2, canvas.width / 2, canvas.height)
+      try {
+        drawCoveredVideo(context, video, 0, 0, canvas.width / 2, canvas.height)
+        drawCaptionPanel(context, captionLines, canvas.width / 2, canvas.width / 2, canvas.height)
+        return true
+      } catch (error) {
+        fail(error)
+        return false
+      }
     }
 
+    // Native camera return can leave a decoder, audio context or recorder pending
+    // without an error event. Only advancing playback renews the stall deadline.
+    const awaitProgress = () => {
+      window.clearTimeout(stallTimer)
+      stallTimer = window.setTimeout(() => fail(new Error('Video preparation stopped progressing.')), 10_000)
+    }
+    let lastTime = 0
+    video.ontimeupdate = () => {
+      if (video.currentTime > lastTime) {
+        lastTime = video.currentTime
+        awaitProgress()
+      }
+    }
+    awaitProgress()
     video.preload = 'auto'
     video.muted = true
     video.playsInline = true
@@ -190,14 +216,14 @@ export function prepareExerciseVideo(file, captionLines, onProgress = () => {}, 
         return
       }
 
-      canvas.width = 720
-      canvas.height = 720
-      stream = canvas.captureStream(24)
-      const mimeType = recorderMimeType(includeAudio)
-      const targetBytes = 4.25 * 1024 * 1024
-      const videoBitsPerSecond = Math.min(600000, Math.max(180000, Math.floor((targetBytes * 8) / duration)))
-
+      let mimeType
       try {
+        canvas.width = 720
+        canvas.height = 720
+        stream = canvas.captureStream(24)
+        mimeType = recorderMimeType(includeAudio)
+        const targetBytes = 4.25 * 1024 * 1024
+        const videoBitsPerSecond = Math.min(600000, Math.max(180000, Math.floor((targetBytes * 8) / duration)))
         if (includeAudio) {
           const AudioContext = globalThis.AudioContext || globalThis.webkitAudioContext
           if (!AudioContext) throw new Error('Audio processing is unavailable.')
@@ -227,6 +253,10 @@ export function prepareExerciseVideo(file, captionLines, onProgress = () => {}, 
       recorder.onerror = () => fail(new Error('The video could not be prepared.'))
       recorder.onstop = () => {
         if (settled) return
+        if (!video.ended) {
+          fail(new Error('Recording stopped before the clip finished.'))
+          return
+        }
         settled = true
         const blob = new Blob(chunks, { type: recorder.mimeType || mimeType || 'video/webm' })
         cleanUp()
@@ -239,24 +269,21 @@ export function prepareExerciseVideo(file, captionLines, onProgress = () => {}, 
       }
 
       const render = () => {
-        if (video.ended || video.paused) return
-        drawFrame()
+        if (settled || video.ended || video.paused || !drawFrame()) return
         onProgress(Math.min(99, Math.round((video.currentTime / duration) * 100)))
         animationFrame = window.requestAnimationFrame(render)
       }
 
       video.onended = () => {
-        drawFrame()
-        if (recorder.state === 'recording') recorder.stop()
+        if (drawFrame() && recorder.state === 'recording') recorder.stop()
       }
 
       try {
-        drawFrame()
+        if (!drawFrame()) return
         recorder.start(500)
         await video.play()
-        render()
+        if (!settled) render()
       } catch {
-        if (recorder.state === 'recording') recorder.stop()
         fail(new Error('The browser could not play the video for preparation.'))
       }
     }

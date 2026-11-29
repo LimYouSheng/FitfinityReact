@@ -36,7 +36,7 @@ FOUNDATION = {
         "backup_days": 7,
         "egress": "none",
     },
-    "session_hours": 8,
+    "session_hours": 4320,
     "staff_portal_url": "",
     "browser_origin": "https://staff.north.example",
 }
@@ -162,6 +162,7 @@ class OnboardingTests(unittest.TestCase):
             ],
             "repo:NorthStudio@97311/staff-portal@8013142:environment:client-live",
         )
+        self.assertEqual(documents["identity.json"]["Parameters"]["SessionHours"]["Default"], 4320)
         runtime = documents["hosting.json"]["Resources"]["ApiFunction"]["Properties"]
         env = runtime["Environment"]["Variables"]
         self.assertEqual(
@@ -180,7 +181,7 @@ class OnboardingTests(unittest.TestCase):
         cases = [
             ("foundation", {**FOUNDATION, "password": "synthetic-confidential-marker"}),
             ("foundation", {**FOUNDATION, "session_hours": 4}),
-            ("foundation", json.dumps(FOUNDATION)[:-1] + ', "session_hours": 8}'),
+            ("foundation", json.dumps(FOUNDATION)[:-1] + ', "session_hours": 4320}'),
             (
                 "hosting",
                 {**HOSTING, "hosting": {**HOSTING["hosting"], "auth_secret": wrong_secret}},

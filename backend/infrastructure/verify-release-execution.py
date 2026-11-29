@@ -290,17 +290,67 @@ class ExecutionTests(unittest.TestCase):
         )
 
     def test_completed_rollback_allows_new_review_but_incomplete_rollback_refuses_writes(self):
+        from operator_errors import OperatorFailure
+        from release_milestones import stack_complete
+
         for status in ("UPDATE_ROLLBACK_IN_PROGRESS", "UPDATE_ROLLBACK_FAILED"):
             self.stack["StackStatus"] = status
             with self.subTest(status=status), self.assertRaises(RuntimeError):
                 self.run_step("create")
         self.assertFalse(any(op == "create-change-set" for _, op, _ in self.calls))
         self.stack["StackStatus"] = "UPDATE_ROLLBACK_COMPLETE"
+        self.stack["LastUpdatedTime"] = "2026-11-28T00:00:00Z"
         created = self.run_step("create")
         self.assertEqual(created["state"], "create_submitted")
         observed = self.run_step("inspect", created)
         submitted = self.run_step("execute", observed)
         self.assertTrue(submitted["execution_requested"])
+        self.assertFalse(stack_complete(self.run_step("inspect", submitted)))
+        self.stack["StackStatus"] = "UPDATE_ROLLBACK_IN_PROGRESS"
+        event = {
+            "StackId": self.review["stack_arn"],
+            "ClientRequestToken": self.review["operation_id"] + "-execute",
+            "LogicalResourceId": "ApiFunction",
+            "ResourceStatus": "UPDATE_FAILED",
+            "ResourceStatusReason": "private provider message",
+        }
+        provider = self.call
+
+        def with_failure_events(service, operation, arguments):
+            if operation == "describe-stack-events":
+                self.assertEqual(arguments, {"StackName": self.review["stack_arn"]})
+                return {
+                    "StackEvents": [
+                        event,
+                        {**event, "ClientRequestToken": "earlier"},
+                        {**event, "StackId": "foreign"},
+                        {**event, "ResourceStatus": "UPDATE_COMPLETE"},
+                    ],
+                    "NextToken": "private token",
+                }
+            return provider(service, operation, arguments)
+
+        with patch.object(self, "call", side_effect=with_failure_events):
+            failed = self.run_step("inspect", submitted)
+        self.assertEqual(failed["stack_status"], "UPDATE_ROLLBACK_IN_PROGRESS")
+        self.assertEqual(failed["execution_status"], "EXECUTE_FAILED")
+        self.assertEqual(
+            failed["failed_resources"], [{"logical_id": "ApiFunction", "status": "UPDATE_FAILED"}]
+        )
+        self.assertTrue(failed["earlier_stack_events_available"])
+        self.assertNotIn("private", json.dumps(failed))
+
+        def denied_events(service, operation, arguments):
+            if operation == "describe-stack-events":
+                raise OperatorFailure("AccessDenied")
+            return provider(service, operation, arguments)
+
+        with patch.object(self, "call", side_effect=denied_events):
+            unavailable = self.run_step("inspect", submitted)
+        self.assertTrue(unavailable["stack_event_read_unavailable"])
+        self.assertEqual(unavailable["stack_status"], "UPDATE_ROLLBACK_IN_PROGRESS")
+        with self.assertRaisesRegex(RuntimeError, "Stack update failed"):
+            stack_complete(unavailable)
 
     def test_reviewed_update_keeps_resources_paused_and_requires_separate_steps(self):
         created = self.run_step("create")
@@ -813,6 +863,7 @@ class ExecutionTests(unittest.TestCase):
         self.exercise_actions_adapter(feature=True)
 
     def exercise_actions_adapter(self, *, feature=False):
+        from release_milestones import stack_complete
         from rollout_operator import execute_step
 
         self.rollout_fixture()
@@ -890,6 +941,14 @@ class ExecutionTests(unittest.TestCase):
                 run("execute", created)
         submitted = self.receipts[-1]
         provider = self.rollout_call
+        self.assertEqual(submitted["identity"]["source_sha"], review["source_sha"])
+        self.assertEqual(
+            submitted["evidence"]["image_digest"], self.rollout_evidence["image_digest"]
+        )
+        self.assertEqual(submitted["original_template_sha256"], review["original_template_sha256"])
+        self.assertEqual(
+            submitted["candidate_template_sha256"], review["candidate_template_sha256"]
+        )
 
         def deleted_change_set(service, operation, arguments):
             if operation == "describe-change-set" or arguments.get("ChangeSetName"):
@@ -900,7 +959,28 @@ class ExecutionTests(unittest.TestCase):
             patch("time.time", return_value=100000),
             patch.object(self, "rollout_call", side_effect=deleted_change_set),
         ):
+            # The previous UPDATE_COMPLETE may be visible before CloudFormation starts
+            # the new update; its installed template is still the reviewed original.
+            self.current_template = deepcopy(self.review["original_template"])
             inspected = run("inspect", submitted)
+            self.assertFalse(stack_complete(inspected))
+            self.stack["StackStatus"] = "UPDATE_IN_PROGRESS"
+            # A receipt from before the explicit template digest fields still binds
+            # both templates through the authenticated review and execution identity.
+            legacy = {
+                k: v
+                for k, v in inspected.items()
+                if k not in {"original_template_sha256", "candidate_template_sha256"}
+            }
+            inspected = run("inspect", legacy)
+            self.assertFalse(stack_complete(inspected))
+            self.current_template = deepcopy(self.review["candidate_template"])
+            self.stack["StackStatus"] = "UPDATE_COMPLETE_CLEANUP_IN_PROGRESS"
+            inspected = run("inspect", inspected)
+            self.assertFalse(stack_complete(inspected))
+            self.stack["StackStatus"] = "UPDATE_COMPLETE"
+            inspected = run("inspect", inspected)
+            self.assertTrue(stack_complete(inspected))
             verified = run("verify", inspected)
         self.assertEqual(verified["state"], "template_verified")
         self.assertTrue(verified["execution_requested"])
@@ -1344,7 +1424,11 @@ class ExecutionTests(unittest.TestCase):
             run("resume-execute", created)
         submitted = deepcopy(self.receipts[-1])
         self.assertEqual(submitted["verified_rollout_sha256"], digest(verified))
+        self.stack["StackStatus"] = "UPDATE_IN_PROGRESS"
         observed = run("resume-inspect", submitted, now=9000)
+        self.assertEqual(observed["execution_status"], "EXECUTE_IN_PROGRESS")
+        self.stack["StackStatus"] = "UPDATE_COMPLETE"
+        observed = run("resume-inspect", observed, now=9000)
         self.assertEqual(run("resume-verify", observed, now=9000)["state"], "template_verified")
         self.assertEqual(self.concurrency, 2)
         # A producer rerun can return different bytes at the same artifact run ID.

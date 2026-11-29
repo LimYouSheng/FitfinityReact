@@ -56,5 +56,5 @@ export default function TrainerEmailEditor({ trainer, auth, onRequest, canCorrec
     <p className="helper">The trainer confirms the new address from Your account before login or recovery changes.</p>
     {error && <p role="alert">{error}</p>}
     <div className="inline-actions"><button className="primary-button" disabled={busy} type="submit">{uncertain ? 'Check Original Request' : 'Request Verification'}</button><button type="button" className="secondary-button" disabled={busy || uncertain} onClick={onClose}>Cancel</button></div>
-  </form> : <button type="button" className="text-action" disabled={disabled || trainer.status === 'inactive'} onClick={begin}>Change Login Email</button>
+  </form> : <button type="button" className="text-action profile-email-action" disabled={disabled || trainer.status === 'inactive'} onClick={begin}>Change Login Email</button>
 }

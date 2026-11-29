@@ -6,6 +6,7 @@ import time
 
 from deployment_profile import identities
 from operator_checks import require
+from operator_errors import OperatorFailure
 from release_access import service_role_arn
 from release_changes import expected_changes, validate
 from release_observation import digest
@@ -293,14 +294,22 @@ def execute(
         "stack_arn": review["stack_arn"],
         "change_set": name,
         "state": "checked",
+        "original_template_sha256": digest(review["original_template"]),
+        "candidate_template_sha256": digest(review["candidate_template"]),
     }
     if prior is not None:
         require(
             prior.get("identity") == identity
             and prior.get("stack_arn") == review["stack_arn"]
-            and prior.get("change_set") == name,
+            and prior.get("change_set") == name
+            and all(
+                key not in prior or prior[key] == receipt[key]
+                for key in ("original_template_sha256", "candidate_template_sha256")
+            ),
             "Prior release identity differs",
         )
+        if "previous_rollback_at" in prior:
+            receipt["previous_rollback_at"] = prior["previous_rollback_at"]
     stack = live_target(
         review,
         call,
@@ -362,20 +371,55 @@ def execute(
         receipt["change_set_arn"] = result["Id"]
     elif action == "inspect" and prior is not None and prior.get("execution_requested") is True:
         check_change_set_arn(prior.get("change_set_arn"), name, profile)
-        complete = stack.get("StackStatus") == "UPDATE_COMPLETE"
+        status = stack.get("StackStatus")
+        complete = status == "UPDATE_COMPLETE"
         if complete:
+            observed = template(call, review["stack_arn"])
+            complete = observed == review["candidate_template"]
+            # The previous stable stack may still be visible immediately after submission.
             require(
-                template(call, review["stack_arn"]) == review["candidate_template"],
-                "Deployed template differs",
+                complete or observed == review["original_template"], "Deployed template differs"
             )
         receipt.update(
             state="observed",
             execution_requested=True,
             change_set_arn=prior["change_set_arn"],
-            stack_status=stack.get("StackStatus"),
+            stack_status=status,
             change_set_status=None,
             execution_status="EXECUTE_COMPLETE" if complete else "EXECUTE_IN_PROGRESS",
         )
+        if (
+            status == "UPDATE_ROLLBACK_COMPLETE"
+            and receipt.get("previous_rollback_at")
+            and receipt["previous_rollback_at"] == stack.get("LastUpdatedTime")
+        ):
+            # A fresh release may start from a completed rollback. Wait for its own update.
+            receipt["awaiting_stack_update"] = True
+        elif (
+            review["mode"] in {"rollout", "resume"}
+            and isinstance(status, str)
+            and ("ROLLBACK" in status or status.endswith("_FAILED") or status.startswith("DELETE_"))
+        ):
+            receipt["execution_status"] = "EXECUTE_FAILED"
+            # Retain the stack outcome even if an older installed role cannot read events.
+            persist(dict(receipt))
+            try:
+                events = call(
+                    "cloudformation", "describe-stack-events", {"StackName": review["stack_arn"]}
+                )
+                receipt["failed_resources"] = [
+                    {"logical_id": row["LogicalResourceId"], "status": row["ResourceStatus"]}
+                    for row in events["StackEvents"]
+                    if row.get("StackId") == review["stack_arn"]
+                    and row.get("ClientRequestToken") == review["operation_id"] + "-execute"
+                    and row.get("LogicalResourceId") in review["candidate_template"]["Resources"]
+                    and row.get("ResourceStatus")
+                    in {"CREATE_FAILED", "UPDATE_FAILED", "DELETE_FAILED"}
+                ]
+                if events.get("NextToken"):
+                    receipt["earlier_stack_events_available"] = True
+            except OperatorFailure:
+                receipt["stack_event_read_unavailable"] = True
     elif action == "verify":
         require(
             prior is not None and prior.get("execution_requested") is True,
@@ -460,6 +504,10 @@ def execute(
             )
             review_identity(review, profile, clock())
             receipt.update(state="execute_submitted", execution_requested=True)
+            if stack.get("StackStatus") == "UPDATE_ROLLBACK_COMPLETE" and stack.get(
+                "LastUpdatedTime"
+            ):
+                receipt["previous_rollback_at"] = stack["LastUpdatedTime"]
             persist(dict(receipt))
             call(
                 "cloudformation",

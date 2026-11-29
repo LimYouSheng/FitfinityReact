@@ -56,7 +56,7 @@ describe('exercise video rules', () => {
 
 // Exercise the real duration/conversion functions, not mocked exports.
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals() })
-function mediaHarness() {
+function mediaHarness(duration = 1) {
   const create = document.createElement.bind(document)
   const video = create('video'), canvas = create('canvas')
   const context = { fillRect: vi.fn(), drawImage: vi.fn(), fillText: vi.fn(), measureText: () => ({ width: 1 }) }
@@ -67,7 +67,7 @@ function mediaHarness() {
   vi.spyOn(video, 'pause').mockImplementation(() => {})
   vi.spyOn(video, 'play').mockResolvedValue()
   vi.spyOn(canvas, 'getContext').mockReturnValue(context)
-  Object.defineProperties(video, { duration: { value: 1 }, videoWidth: { value: 100 }, videoHeight: { value: 100 } })
+  Object.defineProperties(video, { duration: { value: duration }, videoWidth: { value: 100 }, videoHeight: { value: 100 } })
   return { video, canvas, context, createObjectURL, revokeObjectURL }
 }
 const markup = '<svg onload="globalThis.mediaProbeExecuted=true"></svg>'
@@ -106,4 +106,101 @@ it('caption conversion uses a blob video source and canvas text for active capti
   expect(stop).toHaveBeenCalledOnce()
   expect(revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:http://localhost/synthetic-media')
   expect(video.hasAttribute('src')).toBe(false)
+})
+
+it('rejects a camera conversion when the available canvas capture implementation throws', async () => {
+  const { video, canvas, revokeObjectURL } = mediaHarness()
+  canvas.captureStream = vi.fn(() => { throw new Error('Device encoder unavailable') })
+  vi.stubGlobal('HTMLCanvasElement', { prototype: { captureStream: canvas.captureStream } })
+  vi.stubGlobal('MediaRecorder', class {})
+  const result = prepareExerciseVideo(new File(['clip'], 'camera.mp4', { type: 'video/mp4' }), ['Squat'])
+  const rejected = expect(result).rejects.toThrow()
+  await video.onloadedmetadata()
+  await rejected
+  expect(revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:http://localhost/synthetic-media')
+})
+
+it('releases stalled playback and ignores its late start so the camera original can be reviewed', async () => {
+  const { video, canvas, context, revokeObjectURL } = mediaHarness()
+  const stopTrack = vi.fn()
+  canvas.captureStream = vi.fn(() => ({ getTracks: () => [{ stop: stopTrack }] }))
+  vi.stubGlobal('HTMLCanvasElement', { prototype: { captureStream: canvas.captureStream } })
+  const stopRecorder = vi.fn()
+  vi.stubGlobal('MediaRecorder', class {
+    state = 'inactive'
+    start() { this.state = 'recording' }
+    stop() { this.state = 'inactive'; stopRecorder() }
+  })
+  let startPlayback
+  video.play.mockImplementation(() => new Promise(resolve => { startPlayback = resolve }))
+  Object.defineProperty(video, 'paused', { value: false })
+  vi.useFakeTimers()
+  try {
+    const result = prepareExerciseVideo(new File(['clip'], 'camera.mp4', { type: 'video/mp4' }), ['Squat'])
+    const preparing = video.onloadedmetadata()
+    expect(video.play).toHaveBeenCalledOnce()
+    vi.runOnlyPendingTimers()
+    expect(stopRecorder).toHaveBeenCalledOnce()
+    expect(stopTrack).toHaveBeenCalledOnce()
+    await expect(result).rejects.toThrow()
+    expect(revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:http://localhost/synthetic-media')
+    startPlayback()
+    await preparing
+    expect(context.drawImage).toHaveBeenCalledOnce()
+  } finally { vi.useRealTimers() }
+})
+
+it('keeps processing a progressing camera clip beyond the stall window and returns its final bytes', async () => {
+  const { video, canvas } = mediaHarness(24)
+  canvas.captureStream = vi.fn(() => ({ getTracks: () => [] }))
+  vi.stubGlobal('HTMLCanvasElement', { prototype: { captureStream: canvas.captureStream } })
+  const encoded = new Blob(['encoded recording'], { type: 'video/webm' })
+  vi.stubGlobal('MediaRecorder', class {
+    state = 'inactive'
+    start() { this.state = 'recording' }
+    stop() {
+      this.state = 'inactive'
+      this.ondataavailable({ data: encoded })
+      this.onstop()
+    }
+  })
+  vi.useFakeTimers()
+  try {
+    const result = prepareExerciseVideo(new File(['source'], 'camera.mp4', { type: 'video/mp4' }), ['Squat'])
+    await video.onloadedmetadata()
+    for (const elapsed of [8, 16, 24]) {
+      vi.advanceTimersByTime(8000)
+      video.currentTime = elapsed
+      video.dispatchEvent(new Event('timeupdate'))
+    }
+    Object.defineProperty(video, 'ended', { value: true })
+    video.dispatchEvent(new Event('ended'))
+    const prepared = await result
+    expect(prepared).toMatchObject({ duration: 24, audioIncluded: false })
+    expect(await prepared.blob.text()).toBe('encoded recording')
+    expect(vi.getTimerCount()).toBe(0)
+  } finally { vi.useRealTimers() }
+})
+
+it('rejects an asynchronous frame drawing failure instead of finishing with a frozen frame', async () => {
+  const { video, canvas, context, revokeObjectURL } = mediaHarness()
+  const stop = vi.fn()
+  canvas.captureStream = vi.fn(() => ({ getTracks: () => [{ stop }] }))
+  vi.stubGlobal('HTMLCanvasElement', { prototype: { captureStream: canvas.captureStream } })
+  vi.stubGlobal('MediaRecorder', class {
+    state = 'inactive'
+    start() { this.state = 'recording' }
+    stop() { this.state = 'inactive' }
+  })
+  Object.defineProperty(video, 'paused', { value: false })
+  let nextFrame
+  vi.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => { nextFrame = callback; return 1 })
+  const result = prepareExerciseVideo(new File(['clip'], 'camera.mp4', { type: 'video/mp4' }), ['Squat'])
+  await video.onloadedmetadata()
+  context.drawImage.mockImplementationOnce(() => { throw new Error('Video frame unavailable') })
+  nextFrame()
+  await expect(result).rejects.toThrow()
+  expect(stop).toHaveBeenCalledOnce()
+  expect(revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:http://localhost/synthetic-media')
+  expect(video.onended).toBeNull()
 })

@@ -31,7 +31,7 @@ class PreparedPurchase:
     gender_preference: str
 
 
-def prepare_purchase(session, body, *, allow_subwindows=False):
+def prepare_purchase(session, body):
     require_future_start(session, body.startDate)
     terms = package_terms(session, body)
     trainer = session.scalar(select(Trainer).where(Trainer.id == body.trainerId).with_for_update())
@@ -58,11 +58,7 @@ def prepare_purchase(session, body, *, allow_subwindows=False):
         WeeklySlot(DAYS.index(s.day), time.fromisoformat(s.from_), time.fromisoformat(s.to))
         for s in body.fixedWeeklySchedule
     ]
-    if any(
-        not (covered(slot, preferences) if allow_subwindows else slot in preferences)
-        or not covered(slot, hours)
-        for slot in slots
-    ):
+    if any(not covered(slot, preferences) or not covered(slot, hours) for slot in slots):
         raise conflict()
     try:
         dates = generated_dates(body.startDate, terms.total_sessions, terms.validity_days, slots)

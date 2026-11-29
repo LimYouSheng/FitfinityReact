@@ -7,15 +7,26 @@ import { EditGuardProvider } from '../../components/EditGuardProvider.jsx'
 
 const record = { id: 'owner', version: 1, name: 'Owner Original', email: 'owner@example.test', phone_country_code: '+65', phone_number: '91234567', birthday: '1990-01-02', gender: 'Other' }
 afterEach(cleanup)
-function show(saveProfile) {
+function show(saveProfile, emailAuth) {
   const onSaved = vi.fn().mockResolvedValue(undefined)
-  render(<ActionConfirmationProvider><EditGuardProvider><OwnerProfilePage user={{ id: 'owner', role: 'owner', name: record.name }} services={{ ownerService: { getProfile: vi.fn().mockResolvedValue(record), saveProfile } }} today="2026-11-27" onSaved={onSaved} /></EditGuardProvider></ActionConfirmationProvider>)
+  render(<ActionConfirmationProvider><EditGuardProvider><OwnerProfilePage user={{ id: 'owner', role: 'owner', name: record.name }} services={{ ownerService: { getProfile: vi.fn().mockResolvedValue(record), saveProfile } }} today="2026-11-27" emailAuth={emailAuth} onSaved={onSaved} /></EditGuardProvider></ActionConfirmationProvider>)
   return onSaved
 }
 
 it('uses shared contact fields and saves the reviewed version while keeping email read-only', async () => {
   const save = vi.fn(async input => ({ ...record, ...input.details, version: 2 }))
-  const onSaved = show(save)
+  const onSaved = show(save, { pendingEmailChange: vi.fn().mockResolvedValue(null) })
+  const emailRow = within(await screen.findByRole('region', { name: 'Owner login email' }))
+  expect(emailRow.getByText('Email', { exact: true })).toBeVisible()
+  expect(emailRow.getByText(record.email)).toBeVisible()
+  await userEvent.click(await emailRow.findByRole('button', { name: 'Change Login Email' }))
+  expect(screen.getByRole('button', { name: 'Edit', exact: true })).toBeDisabled()
+  const candidate = emailRow.getByLabelText('New Owner login email')
+  await userEvent.type(candidate, 'cancelled@example.test')
+  await userEvent.click(emailRow.getByRole('button', { name: 'Cancel' }))
+  await userEvent.click(emailRow.getByRole('button', { name: 'Change Login Email' }))
+  expect(emailRow.getByLabelText('New Owner login email')).toHaveValue('')
+  await userEvent.click(emailRow.getByRole('button', { name: 'Cancel' }))
   await userEvent.click(await screen.findByRole('button', { name: 'Edit', exact: true }))
   expect(screen.getByLabelText('Owner email')).toHaveAttribute('readonly')
   expect(screen.getByLabelText('Owner phone country code')).toHaveValue('+65')

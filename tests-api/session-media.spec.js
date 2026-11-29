@@ -132,9 +132,12 @@ test('stale recording review and foreign Trainer requests leave all records unch
 test('failed conversion retains the 10 MiB camera original byte-for-byte after a fresh login', async ({ page, browser }, info) => {
   await page.addInitScript(() => {
     window.__recordingConversionFailures = 0
-    if (globalThis.MediaRecorder) globalThis.MediaRecorder = new Proxy(globalThis.MediaRecorder, {
-      construct() { window.__recordingConversionFailures++; throw new Error('Synthetic encoder failure') },
-    })
+    if (HTMLCanvasElement.prototype.captureStream) {
+      HTMLCanvasElement.prototype.captureStream = () => {
+        window.__recordingConversionFailures++
+        throw new Error('Camera conversion stream unavailable')
+      }
+    }
   })
   const original = await open(page, info, 'videolarge')
   const clip = readFileSync('tests/fixtures/silent-one-second.webm')

@@ -162,3 +162,51 @@ it('retains a file selected as the dialog opens before passive effects flush', a
   fireEvent.click(screen.getByRole('button', { name: 'Save Video' }))
   await waitFor(() => expect(saved).toHaveBeenCalledWith(file, expect.objectContaining({ name: 'immediate.webm', processingStatus: 'deferred', audioIncluded: null })))
 })
+
+it('reports when the native camera returns without a file and accepts the next recording', async () => {
+  const saved = setup()
+  const camera = screen.getByLabelText('Record new video for Squat')
+  fireEvent(camera, new Event('cancel', { bubbles: true }))
+  expect(screen.getByRole('status')).toHaveTextContent('No recording was returned')
+  expect(screen.queryByRole('button', { name: 'Save Video' })).not.toBeInTheDocument()
+  expect(saved).not.toHaveBeenCalled()
+  const file = new File(['camera-original'], 'camera.mp4', { type: 'video/mp4' })
+  prepareExerciseVideo.mockRejectedValue(new Error('Encoder unavailable'))
+  fireEvent.change(camera, { target: { files: [file] } })
+  expect(await screen.findByText('Camera recording')).toBeVisible()
+  expect(screen.queryByText(/No recording was returned/)).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Save Video' }))
+  await waitFor(() => expect(saved).toHaveBeenCalledExactlyOnceWith(file, expect.objectContaining({
+    processingStatus: 'deferred', audioIncluded: null, source: 'recorded',
+  })))
+})
+
+it('rejects a known overlong recording without an encoder and retains a valid original on reselection', async () => {
+  const saved = setup()
+  vi.stubGlobal('MediaRecorder', undefined)
+  readVideoDuration.mockResolvedValueOnce(61).mockResolvedValueOnce(60)
+  const camera = screen.getByLabelText('Record new video for Squat')
+  fireEvent.change(camera, { target: { files: [new File(['long'], 'long.mp4', { type: 'video/mp4' })] } })
+  expect(await screen.findByRole('alert')).toHaveTextContent('1 minute')
+  expect(screen.queryByRole('button', { name: 'Save Video' })).not.toBeInTheDocument()
+  expect(saved).not.toHaveBeenCalled()
+  const original = new File(['valid'], 'valid.mp4', { type: 'video/mp4' })
+  fireEvent.change(screen.getByLabelText('Record new video for Squat'), { target: { files: [original] } })
+  fireEvent.click(await screen.findByRole('button', { name: 'Save Video' }))
+  await waitFor(() => expect(saved).toHaveBeenCalledExactlyOnceWith(original, expect.objectContaining({
+    duration: 60, audioIncluded: null, processingStatus: 'deferred', source: 'recorded',
+  })))
+})
+
+it('requires checking each original request before offering to resume its upload', async () => {
+  const first = { id: 'first', name: 'Squat' }, second = { id: 'second', name: 'Row' }
+  const props = { sessionId: 'session', uncertain: true, onRecover: vi.fn().mockResolvedValue(null), onResume: vi.fn() }
+  const dialog = render(<ExerciseVideoDialog {...props} open exercise={first} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Check Original Request' }))
+  expect(await screen.findByRole('button', { name: 'Resume Original Upload' })).toBeEnabled()
+  dialog.rerender(<ExerciseVideoDialog {...props} open={false} exercise={null} />)
+  dialog.rerender(<ExerciseVideoDialog {...props} open exercise={second} />)
+  expect(screen.queryByRole('button', { name: 'Resume Original Upload' })).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Check Original Request' })).toBeEnabled()
+  expect(props.onResume).not.toHaveBeenCalled()
+})

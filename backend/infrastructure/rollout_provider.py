@@ -16,6 +16,7 @@ OPERATIONS = {
     ("s3api", "head-object"),
     ("s3api", "put-object"),
     ("cloudformation", "describe-stacks"),
+    ("cloudformation", "describe-stack-events"),
     ("cloudformation", "get-template"),
     ("cloudformation", "describe-stack-resource"),
     ("cloudformation", "list-stack-resources"),
@@ -52,7 +53,8 @@ def aws(service, operation, values, *, profile, read_only=False):
     )
     values = dict(values)
     with tempfile.TemporaryDirectory(prefix="fitfinity-upload-") as temporary:
-        extra = []
+        # Diagnostics read the newest CloudFormation page, never an unbounded stack history.
+        extra = ["--no-paginate"] if operation == "describe-stack-events" else []
         if (service, operation) == ("s3api", "put-object"):
             body = values.pop("Body")
             require(

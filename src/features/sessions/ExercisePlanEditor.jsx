@@ -46,6 +46,7 @@ function CameraIcon() {
 
 export default function ExercisePlanEditor({
   items,
+  previousPlan,
   defaults,
   catalog,
   sessionId,
@@ -183,11 +184,11 @@ export default function ExercisePlanEditor({
   }
 
   const headerActions = editing ? (
-    <div className="exercise-edit-actions">
+    <>
       <button type="button" className="secondary-button" aria-label="Add Exercise" disabled={saving || uncertain || hasBlankName} onClick={addExercise}>+ Exercise</button>
       <button type="button" className="secondary-button" disabled={saving || uncertain} onClick={cancelEditing}>Cancel</button>
       <button type="button" className="primary-button" disabled={saving || !draft.length || hasBlankName} onClick={save}>{saving ? 'Saving…' : uncertain ? 'Check original save' : 'Save'}</button>
-    </div>
+    </>
   ) : canEdit && items.length ? (
     <button
       type="button"
@@ -209,7 +210,7 @@ export default function ExercisePlanEditor({
               ? `${items.length} exercise${items.length === 1 ? '' : 's'}`
               : 'No exercise plan yet.'}</p>}
         </div>
-        {headerActions}
+        <div className="exercise-edit-actions">{previousPlan}{headerActions}</div>
       </div>
 
       {!editing && !items.length && (

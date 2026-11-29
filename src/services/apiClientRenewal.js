@@ -1,6 +1,6 @@
 import { ApiError } from './apiClient.js'
 import { reconciledCommand } from './apiCommand.js'
-import { clientMatchBody, decodeClientMatches } from './apiClientCreation.js'
+import { clientMatchBody, decodeClientMatches, purchaseTermsBody } from './apiClientCreation.js'
 import { validSessionDate } from '../app/sessionRules.js'
 
 const uuid = v => typeof v === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(v)
@@ -33,7 +33,7 @@ export function clientRenewalCommands(http, actionSession) {
   const save = reconciledCommand(http, actionSession, {
     label: 'Package addition', path: input => `/api/clients/${input.id}/packages`, receiptPath: '/api/client-renewals',
     keyFor: input => input.draft.requestId,
-    bodyFor: ({ draft }) => ({ ...clientMatchBody(draft), expected: draft.renewalExpected, trainerId: draft.trainerId,
+    bodyFor: ({ draft }) => ({ ...purchaseTermsBody(draft), expected: draft.renewalExpected, trainerId: draft.trainerId,
       trainerVersion: draft.trainerVersion, fixedWeeklySchedule: slots(draft) }),
     validate(value, input) {
       if (!keys(value, ['id', 'version', 'purchaseId']) || value.id !== input.id || !uuid(value.purchaseId) || value.version !== input.draft.expectedVersion + 1) throw new ApiError('API_RESPONSE', 'Package addition could not be verified. Check the original save again.')
@@ -59,7 +59,8 @@ export function clientRenewalCommands(http, actionSession) {
       const current = await sessionFor(generation)
       if (!uuid(id) || !digest(draft?.expected ?? draft?.renewalExpected)) throw new ApiError('INVALID_REQUEST', 'Review the client before matching trainers.')
       if (save.pendingInput(current)) throw new ApiError('SAVE_UNCERTAIN', 'Check the original package addition before changing its schedule.')
-      return decodeClientMatches(await http.post(`/api/clients/${id}/renewal-matches`, renewalMatchBody(draft), { csrf: true, idempotencyKey: crypto.randomUUID(), expectedGeneration: current }), draft)
+      const query = renewalMatchBody(draft)
+      return decodeClientMatches(await http.post(`/api/clients/${id}/renewal-matches`, query, { csrf: true, idempotencyKey: crypto.randomUUID(), expectedGeneration: current }), query)
     },
     save(input, generation) {
       const d = input?.draft

@@ -1,5 +1,5 @@
 import { businessClock } from './clock.js'
-import { addDays, buildClientSessions, clientStepErrors, packageFor, trainerCoversBlock } from './clientOnboarding.js'
+import { addDays, buildClientSessions, clientStepErrors, packageFor, scheduleFitsWindows } from './clientOnboarding.js'
 import { GENDER_PREFERENCES } from './contact.js'
 import { requireActiveClient } from './clientPackages.js'
 import { sessionBookingConflict } from './bookingAvailability.js'
@@ -52,11 +52,8 @@ export function buildPackageRenewal(db, client, draft, id) {
       (draft.genderPreference === 'Male trainer preferred' && trainer.gender !== 'Male')) throw new Error('The selected trainer does not match this preference.')
   const definition = selectedPackage(db, draft)
   const schedule = structuredClone(draft.fixedWeeklySchedule)
-  const scheduleErrors = clientStepErrors({ ...draft, clientPreferences: schedule.map(slot => ({ days: [slot.day], from: slot.from, to: slot.to })) }, 'availability')
-  if (Object.keys(scheduleErrors).length || schedule.length !== Number(draft.sessionsPerWeek) ||
-      new Set(schedule.map(slot => slot.id)).size !== schedule.length || schedule.some(slot => !slot.id ||
-        !trainerCoversBlock(trainer, slot.day, slot.from, slot.to) ||
-        !draft.clientPreferences.some(block => block.days.includes(slot.day) && block.from <= slot.from && slot.to <= block.to))) {
+  if (!scheduleFitsWindows(trainer, draft.clientPreferences, schedule, draft.sessionsPerWeek) ||
+      schedule.some(slot => !slot.id) || new Set(schedule.map(slot => slot.id)).size !== schedule.length) {
     throw new Error('Review the fixed weekly schedule against the selected trainer and client availability.')
   }
   const purchasedPackage = { id, templateId: definition.id, templateVersion: definition.version, name: definition.name,

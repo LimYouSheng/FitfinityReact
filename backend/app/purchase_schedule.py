@@ -1,7 +1,7 @@
 """Purchased-date generation and onboarding matching, independent of HTTP and storage.
 
-Only supplied, covered preference intervals are candidates. Preview results never reserve
-time: the purchase transaction must recheck current trainers and occupied sessions.
+Proposed sessions fit inside the shared client and trainer availability. The purchase
+transaction rechecks the trainer and existing bookings before reserving any time.
 """
 
 from collections import defaultdict
@@ -91,41 +91,75 @@ def overlaps(booking, occupied):
     )
 
 
-def matching_schedule(start, total, validity_days, frequency, preferences, availability, occupied):
-    """Match preferred weekdays and available time intervals.
+DEFAULT_SESSION_MINUTES = 60
 
-    Date allocation depends only on selected weekdays. Time alternatives can therefore
-    be checked independently instead of searching their Cartesian product.
-    """
+
+def minutes(value):
+    return value.hour * 60 + value.minute
+
+
+def shared_windows(preferences, availability, duration):
+    """Intersect each preference with one declared trainer interval."""
+    for preference in preferences:
+        for hours in availability:
+            if hours.weekday != preference.weekday:
+                continue
+            start = max(preference.starts_at, hours.starts_at)
+            end = min(preference.ends_at, hours.ends_at)
+            if minutes(end) - minutes(start) >= duration:
+                yield WeeklySlot(preference.weekday, start, end)
+
+
+def first_free_session(windows, busy, duration):
+    """Find a contiguous gap shared by every purchased date for this weekday."""
+    for window in windows:
+        start, limit = minutes(window.starts_at), minutes(window.ends_at)
+        for occupied in busy:
+            if minutes(occupied.starts_at) >= start + duration:
+                break
+            start = max(start, minutes(occupied.ends_at))
+            if start + duration > limit:
+                break
+        if start + duration <= limit:
+            return WeeklySlot(
+                window.weekday, time(*divmod(start, 60)), time(*divmod(start + duration, 60))
+            )
+    return None
+
+
+def matching_schedule(
+    start,
+    total,
+    validity_days,
+    frequency,
+    preferences,
+    availability,
+    occupied,
+    duration=DEFAULT_SESSION_MINUTES,
+):
+    """Select a weekly interval of the requested length on every purchased date."""
     if type(frequency) is not int or not 1 <= frequency <= 7:
         raise ValueError("Choose between one and seven sessions per week")
+    if type(duration) is not int or not 1 <= duration < 1440:
+        raise ValueError("Choose a positive session length that fits within a day")
     by_date = defaultdict(list)
     for booking in occupied:
-        by_date[booking.training_date].append(booking)
-    options = {
-        day: list(
-            dict.fromkeys(p for p in preferences if p.weekday == day and covered(p, availability))
-        )
-        for day in range(7)
-    }
-    days = [day for day, slots in options.items() if slots]
-    for selected_days in combinations(days, frequency):
+        by_date[booking.training_date].append(booking.slot)
+    options = defaultdict(list)
+    for window in dict.fromkeys(shared_windows(preferences, sorted(availability), duration)):
+        options[window.weekday].append(window)
+    for selected_days in combinations(sorted(options), frequency):
         initial = [options[day][0] for day in selected_days]
         try:
             dated = generated_dates(start, total, validity_days, initial)
         except CadenceUnavailable:
             continue
+        busy = defaultdict(list)
+        for booking in dated:
+            busy[booking.slot.weekday].extend(by_date[booking.training_date])
         chosen = []
         for day in selected_days:
-            dates = [booking.training_date for booking in dated if booking.slot.weekday == day]
-            available = next(
-                (
-                    slot
-                    for slot in options[day]
-                    if all(not overlaps(DatedSlot(d, slot), by_date[d]) for d in dates)
-                ),
-                None,
-            )
+            available = first_free_session(options[day], sorted(busy[day]), duration)
             if available is None:
                 break
             chosen.append(available)

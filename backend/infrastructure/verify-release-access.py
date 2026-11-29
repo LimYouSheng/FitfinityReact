@@ -325,6 +325,7 @@ class ReleaseAccessTests(unittest.TestCase):
             ("s3api", "head-object"): "s3:GetObject",
             ("s3api", "put-object"): "s3:PutObject",
             ("cloudformation", "describe-stacks"): "cloudformation:DescribeStacks",
+            ("cloudformation", "describe-stack-events"): "cloudformation:DescribeStackEvents",
             ("cloudformation", "get-template"): "cloudformation:GetTemplate",
             ("cloudformation", "describe-stack-resource"): "cloudformation:DescribeStackResource",
             ("cloudformation", "list-stack-resources"): "cloudformation:ListStackResources",

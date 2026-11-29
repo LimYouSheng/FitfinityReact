@@ -20,6 +20,9 @@ test('temporary password and MFA enrollment persist a real session; logout preve
   await page.getByLabel('Confirm new password').fill('enrolled-passphrase-only')
   await page.getByRole('button', { name: 'Continue', exact: true }).click()
   await expect(page.getByLabel('Authenticator setup key')).toHaveText('ABCDEFGHIJKLMNOP234567')
+  await page.reload()
+  await expect(page.getByLabel('Authenticator code')).toHaveValue('')
+  await expect(page.getByLabel('Authenticator setup key')).toHaveCount(0)
   await page.getByLabel('Authenticator code').fill('000000')
   await page.getByRole('button', { name: 'Verify', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('invalid or expired')
@@ -106,7 +109,46 @@ for (const mode of ['change', 'reset']) test(`password ${mode} revokes existing 
 })
 
 test('real directory pagination and Back survive reload but do not cross account boundaries', async ({ page }, info) => {
-  await signIn(page, 'owner', account('authnav'))
+  await test.step('return from another tab to the original MFA prompt and verify once', async () => {
+    await page.addInitScript(() => {
+      const matchMedia = window.matchMedia.bind(window)
+      window.matchMedia = query => {
+        const result = matchMedia(query)
+        if (query === '(display-mode: standalone)') Object.defineProperty(result, 'matches', { value: true })
+        return result
+      }
+    })
+    const authWrites = []
+    const record = request => {
+      const path = new URL(request.url()).pathname
+      if (request.method() === 'POST' && path.startsWith('/auth/')) authWrites.push(path)
+    }
+    page.on('request', record)
+    try {
+      await password(page, account('authnav'))
+      const code = page.getByLabel('Authenticator code')
+      await expect(page.getByRole('heading', { name: 'Verify your identity' })).toBeFocused()
+      await expect(code).toBeVisible()
+      expect(await page.evaluate(() => matchMedia('(display-mode: standalone)').matches)).toBe(true)
+      const original = await code.elementHandle()
+      const other = await page.context().newPage()
+      try {
+        await other.setContent('<title>Other tab</title><h1>Other tab</h1>')
+        await other.bringToFront()
+        await expect(other.getByRole('heading', { name: 'Other tab' })).toBeVisible()
+        await page.bringToFront()
+        await expect(code).toBeVisible()
+        expect(await original.evaluate(node => node.isConnected)).toBe(true)
+        await expect(page.getByLabel('Password', { exact: true })).toHaveCount(0)
+        expect((await page.request.get('/me')).status()).toBe(401)
+        expect(authWrites).toEqual(['/auth/sign-in'])
+        await code.fill('123456')
+        await page.getByRole('button', { name: 'Verify', exact: true }).click()
+        await expect(page.getByRole('heading', { name: 'Owner Dashboard', exact: true })).toBeVisible()
+        expect(authWrites).toEqual(['/auth/sign-in', '/auth/challenge'])
+      } finally { await other.close() }
+    } finally { page.off('request', record) }
+  })
   const all = (await read(page, '/api/directory')).clients
   expect(all.filter(client => client.name.startsWith(info.project.name)).length).toBeGreaterThan(20)
   await page.goto('/#/clients')

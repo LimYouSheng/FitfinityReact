@@ -1,19 +1,43 @@
 import { ApiError } from './apiClient.js'
 import { reconciledCommand } from './apiCommand.js'
+import { DEFAULT_SESSION_MINUTES, preferenceContains } from '../app/availability.js'
+import { sessionDurationMinutes } from '../app/sessionRules.js'
 import { normaliseAssessments } from '../app/assessmentForms.js'
 
 const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value)
 const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 const interval = s => s && days.includes(s.day) && /^([01]\d|2[0-3]):[0-5]\d$/.test(s.from) && /^([01]\d|2[0-3]):[0-5]\d$/.test(s.to) && s.from < s.to
 
-export function clientMatchBody(draft) {
+export function purchaseTermsBody(draft) {
   return { packageId: draft.packageId, packageVersion: draft.packageVersion, startDate: draft.startDate,
     sessionsPerWeek: Number(draft.sessionsPerWeek), genderPreference: draft.genderPreference,
     clientPreferences: draft.clientPreferences.map(({ days, from, to }) => ({ days, from, to })) }
 }
 
-export function decodeClientMatches(value, draft) {
-  if (!value || Object.keys(value).some(key => key !== 'matches') || !Array.isArray(value.matches) || new Set(value.matches.map(m => m.trainerId)).size !== value.matches.length || value.matches.some(m => !uuid(m.trainerId) || !Number.isSafeInteger(m.trainerVersion) || m.trainerVersion < 1 || !Number.isSafeInteger(m.matches) || m.matches < 1 || m.total !== draft.clientPreferences.length || m.matches > m.total || !Array.isArray(m.schedule) || m.schedule.length !== Number(draft.sessionsPerWeek) || new Set(m.schedule.map(s => s.day)).size !== m.schedule.length || m.schedule.some(s => !interval(s)) || Object.keys(m).some(key => !['trainerId', 'trainerVersion', 'matches', 'total', 'schedule'].includes(key)))) throw new ApiError('API_RESPONSE', 'Trainer matching could not be verified. Try again.')
+export function clientMatchBody(draft) {
+  return { ...purchaseTermsBody(draft), ...(draft.sessionMinutes == null ? {} : { sessionMinutes: draft.sessionMinutes }) }
+}
+
+/** Only show times consistent with the initiating preview, including retained renewal slots. */
+export function decodeClientMatches(value, query) {
+  const duration = query.sessionMinutes ?? DEFAULT_SESSION_MINUTES
+  const validMatch = match => {
+    if (!uuid(match?.trainerId) || !Number.isSafeInteger(match.trainerVersion) || match.trainerVersion < 1 ||
+        !Number.isSafeInteger(match.matches) || match.matches < 1 || match.total !== query.clientPreferences.length ||
+        match.matches > match.total || Object.keys(match).some(key => !['trainerId', 'trainerVersion', 'matches', 'total', 'schedule'].includes(key))) return false
+    const schedule = match.schedule
+    if (!Array.isArray(schedule) || schedule.length !== Number(query.sessionsPerWeek) ||
+        !schedule.every(interval) || new Set(schedule.map(slot => slot.day)).size !== schedule.length) return false
+    const retained = match.trainerId === query.trainerId && query.fixedWeeklySchedule
+    if (retained && retained.length !== schedule.length) return false
+    return schedule.every(slot => query.clientPreferences.some(block => preferenceContains(block, slot)) &&
+      (retained ? retained.some(saved => saved.day === slot.day && saved.from === slot.from && saved.to === slot.to)
+        : sessionDurationMinutes(slot) === duration))
+  }
+  if (!Array.isArray(value?.matches) || Object.keys(value).some(key => key !== 'matches') ||
+      !value.matches.every(validMatch) || new Set(value.matches.map(match => match.trainerId)).size !== value.matches.length) {
+    throw new ApiError('API_RESPONSE', 'Trainer matching could not be verified. Try again.')
+  }
   return value.matches
 }
 
@@ -29,8 +53,9 @@ export function clientCreationCommands(http, actionSession) {
     async preview(draft, generation) {
       const { user, sessionGeneration } = await actionSession(generation)
       if (!['owner', 'admin'].includes(user.role)) throw new ApiError('forbidden', 'Only the owner or Admin can match clients.', 403)
-      const value = await http.post('/api/client-onboarding/matches', clientMatchBody(draft), { csrf: true, idempotencyKey: crypto.randomUUID(), expectedGeneration: sessionGeneration })
-      return decodeClientMatches(value, draft)
+      const query = clientMatchBody(draft)
+      const value = await http.post('/api/client-onboarding/matches', query, { csrf: true, idempotencyKey: crypto.randomUUID(), expectedGeneration: sessionGeneration })
+      return decodeClientMatches(value, query)
     },
     create({ draft }, generation) {
       if (!draft || !Array.isArray(draft.people) || !Array.isArray(draft.clientPreferences) || !Array.isArray(draft.fixedWeeklySchedule)) throw new ApiError('INVALID_REQUEST', 'Review the complete client creation form.')
@@ -39,7 +64,7 @@ export function clientCreationCommands(http, actionSession) {
         return { name, email, birthday, gender, phone, emergencyContact, healthNotes,
           assessments: Object.values(normaliseAssessments(person.assessments)).map(record => ({ formId: record.formId, formVersion: record.version, assessmentDate: record.date, answers: record.answers })) }
       })
-      return save({ ...clientMatchBody(draft), type: draft.type, people, trainerId: draft.trainerId,
+      return save({ ...purchaseTermsBody(draft), type: draft.type, people, trainerId: draft.trainerId,
         trainerVersion: draft.trainerVersion, fixedWeeklySchedule: draft.fixedWeeklySchedule.map(({ day, from, to }) => ({ day, from, to })), remarks: draft.remarks }, generation)
     },
   }

@@ -294,11 +294,18 @@ def test_identity_changes_revoke_sessions_without_resurrection(auth_service, log
 
 def test_absolute_expiry_blocks_session_without_provider_call(auth_service, login, fake_cognito):
     done = login()
+    with auth_service.db.transaction() as session:
+        stored = session.scalar(select(AuthSession))
+        assert stored.expires_at - stored.authenticated_at == timedelta(days=180)
+    auth_service.clock = lambda: done.expires_at - timedelta(seconds=1)
+    bootstrap = auth_service.bootstrap(done.session_handle)
+    assert bootstrap.body["expiresAt"] == done.expires_at.isoformat()
     before = list(fake_cognito.calls)
-    now = auth_service.clock()
-    auth_service.clock = lambda: now + timedelta(hours=9)
-    with pytest.raises(AuthError):
-        auth_service.me(done.session_handle)
+    auth_service.clock = lambda: done.expires_at
+    for operation in (auth_service.bootstrap, auth_service.me, auth_service.refresh):
+        with pytest.raises(AuthError) as failure:
+            operation(done.session_handle)
+        assert failure.value.code == "SESSION_EXPIRED"
     assert fake_cognito.calls == before
 
 
@@ -632,10 +639,13 @@ def test_legacy_identity_can_bind_provider_username_once(domain_db, graph, auth_
 def test_maintenance_removes_only_expired_challenges_and_closed_revoked_sessions(
     auth_service, login
 ):
+    # Existing short sessions retain their stored expiry after the runtime policy changes.
+    auth_service.settings.auth_session_hours = 8
     done = login()
+    auth_service.settings.auth_session_hours = 4320
     now = auth_service.clock()
     auth_service.clock = lambda: now + timedelta(hours=9)
-    maintain(auth_service)
+    assert maintain(auth_service)["providerRevocationsCompleted"] == 1
     with pytest.raises(AuthError):
         auth_service.me(done.session_handle)
     auth_service.clock = lambda: now + timedelta(days=9)

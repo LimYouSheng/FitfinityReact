@@ -27,7 +27,9 @@ async function openRenewal(page, staffApi, role = 'owner', reviewFailure = false
     await expect(page.getByLabel('Start date', { exact: true })).toHaveCount(0)
     await page.getByRole('button', { name: 'Retry package review', exact: true }).click()
   }
-  await expect(page.getByLabel('Start date', { exact: true })).toHaveValue('2026-11-30')
+  const startDate = page.getByLabel('Start date', { exact: true })
+  await expect(startDate).toHaveAttribute('min', '2026-09-23')
+  await expect(startDate).toHaveValue('2026-09-28')
   await page.getByRole('button', { name: 'Continue to Client Availability', exact: true }).click()
   await expect(page.getByLabel('Client availability blocks')).toContainText('09:00–12:00')
   await page.getByRole('button', { name: 'Continue to Trainer Matching', exact: true }).click()

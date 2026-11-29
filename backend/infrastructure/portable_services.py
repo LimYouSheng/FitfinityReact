@@ -42,7 +42,13 @@ def trust(profile):
 def identity(profile, *, session_hours, staff_portal_url):
     """Retain the reviewed Cognito security policy while rebinding region and naming."""
     target = identities(profile)
-    require(type(session_hours) is int and 1 <= session_hours <= 168, "Review session lifetime")
+    template = json.loads(Path(__file__).with_name("cognito.json").read_text())
+    lifetime = template["Parameters"]["SessionHours"]
+    require(
+        type(session_hours) is int
+        and lifetime["MinValue"] <= session_hours <= lifetime["MaxValue"],
+        "Review session lifetime",
+    )
     if staff_portal_url:
         parsed = urlsplit(staff_portal_url)
         require(
@@ -55,10 +61,9 @@ def identity(profile, *, session_hours, staff_portal_url):
             and not any(char in staff_portal_url for char in '*<>"\\\r\n'),
             "Exact HTTPS staff portal URL required",
         )
-    template = json.loads(Path(__file__).with_name("cognito.json").read_text())
     template["Description"] = "Portable staff Cognito pool; required MFA and fixed role policy"
     template["Rules"] = template_rules(profile)
-    template["Parameters"]["SessionHours"]["Default"] = session_hours
+    lifetime["Default"] = session_hours
     template["Parameters"]["StaffPortalUrl"]["Default"] = staff_portal_url
     template["Resources"]["StaffPool"]["Properties"]["UserPoolName"] = (
         target["resource_prefix"] + "-staff"

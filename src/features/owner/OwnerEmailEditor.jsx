@@ -39,14 +39,14 @@ export default function OwnerEmailEditor({ auth, version, onCompleted }) {
       if (reason.status >= 400 && reason.status < 500) attempt.current = null
     } finally { setBusy(false) }
   }
-  return <section aria-label="Owner login email">
+  return <>
     {error && <p role="alert">{error}</p>}
     {pending === undefined ? error ? <button className="text-action" onClick={() => { setError(''); setRevision(value => value + 1) }}>Retry Email Status</button> : <LoadingIndicator label="Checking email verification…" />
       : pending ? <StaffEmailVerification key={pending.id} auth={auth} onCompleted={onCompleted} />
         : editing ? <form onSubmit={submit} className="stack-gap">
           <label>New login email<input aria-label="New Owner login email" type="email" required maxLength={320} value={email} disabled={busy || Boolean(attempt.current)} onChange={event => setEmail(event.target.value)} /></label>
           <p className="helper">Request verification, then send a code to the new address. Your existing login stays active until verification succeeds.</p>
-          <div className="inline-actions"><button className="onboarding-button primary" disabled={busy}>{attempt.current ? 'Check Original Request' : 'Request Verification'}</button><button type="button" className="onboarding-button" disabled={busy || Boolean(attempt.current)} onClick={() => setEditing(false)}>Cancel</button></div>
-        </form> : <button className="text-action" onClick={() => setEditing(true)}>Change Login Email</button>}
-  </section>
+          <div className="inline-actions"><button className="onboarding-button primary" disabled={busy}>{attempt.current ? 'Check Original Request' : 'Request Verification'}</button><button type="button" className="onboarding-button" disabled={busy || Boolean(attempt.current)} onClick={() => { setEmail(''); setError(''); setEditing(false) }}>Cancel</button></div>
+        </form> : <button type="button" className="text-action profile-email-action" onClick={() => setEditing(true)}>Change Login Email</button>}
+  </>
 }

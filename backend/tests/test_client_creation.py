@@ -18,7 +18,7 @@ from app.models.assessments import ClientAssessmentRevision
 from app.models.communications import Message
 from app.models.email_delivery import EmailDelivery
 from app.models.people import Client, ClientPerson
-from app.models.training import PackagePurchase, TrainingSession
+from app.models.training import PackagePurchase, PurchasePreference, TrainingSession
 from tests.test_admin_api import create_admin, login_admin
 from tests.test_admin_api import invitations as invitations
 from tests.test_client_matching import declared_hours, request_body
@@ -79,11 +79,14 @@ def test_create_is_atomic_replayable_and_private(api, domain_db, graph, migrate)
     domain_db.sessions.configure(info={"transactional_email_enabled": True})
     declared_hours(domain_db, graph)
     key = uuid4()
-    response = post(api, graph, key=key)
+    payload = body(graph)
+    payload["clientPreferences"][0].update({"from": "08:00", "to": "17:00"})
+    payload["fixedWeeklySchedule"][0]["to"] = "11:45"
+    response = post(api, graph, payload, key=key)
     assert response.status_code == 200, response.text
     result = response.json()
     assert set(result) == {"id", "version", "purchaseId"} and result["version"] == 2
-    assert post(api, graph, key=key).json() == result
+    assert post(api, graph, payload, key=key).json() == result
     assert api.get(f"/api/client-creations/{key}").json() == result
     directory = api.get("/api/directory").json()
     client = next(c for c in directory["clients"] if c["id"] == result["id"])
@@ -101,7 +104,11 @@ def test_create_is_atomic_replayable_and_private(api, domain_db, graph, migrate)
             .order_by(TrainingSession.session_number)
         ).all()
         assert len(bookings) == 2 and bookings[0].training_date == graph["start_date"]
-        assert all(b.starts_at == time(11) and b.ends_at == time(12) for b in bookings)
+        assert all(b.starts_at == time(11) and b.ends_at == time(11, 45) for b in bookings)
+        window = session.scalars(
+            select(PurchasePreference).where(PurchasePreference.purchase_id == purchase.id)
+        ).one()
+        assert (window.starts_at, window.ends_at) == (time(8), time(17))
         person = session.scalar(
             select(ClientPerson).where(ClientPerson.client_id == UUID(result["id"]))
         )
@@ -130,7 +137,7 @@ def test_create_is_atomic_replayable_and_private(api, domain_db, graph, migrate)
             "client_assignment",
             "renewal",
         }
-    changed = body(graph)
+    changed = deepcopy(payload)
     changed["remarks"] = "different"
     assert post(api, graph, changed, key).status_code == 409
     with pytest.raises(DBAPIError, match="immutable"):

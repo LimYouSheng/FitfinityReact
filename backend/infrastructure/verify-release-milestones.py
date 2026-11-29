@@ -27,10 +27,11 @@ class MilestoneTests(unittest.TestCase):
             self.polls += 1
             value.update(change_set_status="CREATE_COMPLETE", execution_status="AVAILABLE")
             if prior.get("execution_requested"):
+                complete = prior.get("stack_status") == "UPDATE_IN_PROGRESS"
                 value.update(
                     execution_requested=True,
-                    execution_status="EXECUTE_COMPLETE",
-                    stack_status="UPDATE_COMPLETE",
+                    execution_status="EXECUTE_COMPLETE" if complete else "EXECUTE_IN_PROGRESS",
+                    stack_status="UPDATE_COMPLETE" if complete else "UPDATE_IN_PROGRESS",
                 )
             elif self.polls == 1:
                 value.update(change_set_status="CREATE_IN_PROGRESS", execution_status="UNAVAILABLE")
@@ -65,12 +66,13 @@ class MilestoneTests(unittest.TestCase):
                 "inspect",
                 "execute",
                 "inspect",
+                "inspect",
                 "verify",
             ],
         )
         self.assertEqual(result["milestone_phase"], "verify")
         self.assertEqual(result["review_sha256"], "reviewed")
-        self.assertEqual(self.now, 1010)
+        self.assertEqual(self.now, 1020)
 
     def test_resume_requires_health_before_finalization(self):
         result = self.run_milestone("resume")
@@ -81,6 +83,7 @@ class MilestoneTests(unittest.TestCase):
                 "resume-inspect",
                 "resume-inspect",
                 "resume-execute",
+                "resume-inspect",
                 "resume-inspect",
                 "resume-verify",
                 "resume-health",

@@ -41,6 +41,18 @@ describe('M4 account and service contract', () => {
     localStorage.setItem(MOCK_SESSION_KEY,'invalid'); expect(authService.current()).toBeNull()
     localStorage.setItem(MOCK_SESSION_KEY,JSON.stringify({userId:owner().id,expiresAt:Date.now()-1})); expect(authService.current()).toBeNull()
     await authService.signIn({identifier:owner().id,password:mockAccountPassword})
+    const legacy = JSON.parse(localStorage.getItem('fitfinity-m2-demo-db-v4'))
+    legacy.settings.sessionHours = 8
+    localStorage.setItem('fitfinity-m2-demo-db-v4', JSON.stringify(legacy))
+    const priorDeadline = Date.now() + 3600000
+    localStorage.setItem(MOCK_SESSION_KEY, JSON.stringify({ userId: owner().id, expiresAt: priorDeadline }))
+    mockDb.reload()
+    expect(JSON.parse(localStorage.getItem(MOCK_SESSION_KEY)).expiresAt).toBe(priorDeadline)
+    const beforeLogin = Date.now()
+    await authService.signIn({ identifier: owner().id, password: mockAccountPassword })
+    const { expiresAt } = JSON.parse(localStorage.getItem(MOCK_SESSION_KEY))
+    expect(expiresAt - beforeLogin).toBeGreaterThanOrEqual(180 * 86400000)
+    expect(expiresAt - Date.now()).toBeLessThanOrEqual(180 * 86400000)
     mockDb.mutate(db => { db.users.find(item=>item.role==='owner').status='inactive' })
     expect(authService.current()).toBeNull()
   })

@@ -190,6 +190,7 @@ class MaintenanceTests(unittest.TestCase):
         self.failure = None
         self.revision = "exact-revision"
         self.config_changes = {}
+        self.db_changes = {}
         self.backup_tags = []
         self.snapshot = None
         self.host_stack = (
@@ -243,6 +244,7 @@ class MaintenanceTests(unittest.TestCase):
                         "Engine": "postgres",
                         "StorageEncrypted": True,
                         "PubliclyAccessible": False,
+                        **self.db_changes,
                     }
                 ]
             }
@@ -580,9 +582,18 @@ class MaintenanceTests(unittest.TestCase):
         prior = self.adoption()
         self.config_changes = {"State": "Inactive"}
         clock = [1000]
+
+        def observe_backup(service, operation, values):
+            if self.snapshot and operation == "describe-db-instances":
+                self.db_changes["DBInstanceStatus"] = (
+                    "backing-up" if clock[0] < 1050 else "available"
+                )
+                self.snapshot["Status"] = "creating" if clock[0] < 1040 else "available"
+            return self.call(service, operation, values)
+
         receipt = maintenance_backup(
             self.review,
-            self.call,
+            observe_backup,
             lambda row: self.saved.append(deepcopy(row)),
             profile=self.profile,
             prior=prior,
@@ -599,7 +610,16 @@ class MaintenanceTests(unittest.TestCase):
             0,
         )
         self.assertEqual(self.concurrency, 0)
-        self.assertEqual(clock[0], 1030)
+        self.assertEqual(clock[0], 1050)
+        polls = [row for row in self.saved if row.get("milestone_phase") == "snapshot-check"]
+        self.assertEqual(
+            [(row["database_status"], row["snapshot_status"], row["state"]) for row in polls],
+            [
+                ("backing-up", "creating", "snapshot_pending"),
+                ("backing-up", "available", "snapshot_pending"),
+                ("available", "available", "snapshot_ready"),
+            ],
+        )
         self.assertEqual(sum(row[1] == "create-db-snapshot" for row in self.events), 1)
         self.assertEqual(sum(row[1] == "execute-change-set" for row in self.events), 1)
         self.assertFalse(any(row[1] == "put-function-concurrency" for row in self.events))
@@ -728,13 +748,23 @@ class MaintenanceTests(unittest.TestCase):
         paused = self.paused()
         requested = self.step("snapshot", paused, now=1030)
         actual = deepcopy(self.snapshot)
+        self.db_changes["DBInstanceStatus"] = "backing-up"
         self.snapshot = None
         pending = self.step("snapshot-check", requested)
         self.assertEqual(pending["state"], "snapshot_pending")
+        self.assertEqual(pending["database_status"], "backing-up")
+        self.assertEqual(pending["snapshot_status"], "not_visible")
         self.snapshot = actual
-        self.snapshot["Status"] = "creating"
-        self.assertEqual(self.step("snapshot-check", pending)["state"], "snapshot_pending")
-        self.snapshot["Status"] = "available"
+        for status in ("creating", "available"):
+            self.snapshot["Status"] = status
+            pending = self.step("snapshot-check", pending, now=5000)
+            self.assertEqual(pending["state"], "snapshot_pending")
+            self.assertEqual(pending["snapshot_status"], status)
+            self.assertEqual(pending["snapshot_arn"], requested["snapshot_arn"])
+            self.assertEqual(pending["identity"], requested["identity"])
+        with self.assertRaisesRegex(RuntimeError, "Original snapshot intent"):
+            self.step("snapshot-check", paused)
+        self.db_changes.clear()
         self.assertEqual(self.step("snapshot-check", pending)["state"], "snapshot_ready")
         for status in ("failed", "deleting", "unknown"):
             self.snapshot["Status"] = status
@@ -771,10 +801,32 @@ class MaintenanceTests(unittest.TestCase):
             self.assertEqual(self.tags, {})
         paused = self.paused()
         requested = self.step("snapshot", paused, now=1030)
-        self.snapshot["Encrypted"] = False
-        with self.assertRaisesRegex(RuntimeError, "encryption"):
-            self.step("snapshot-check", requested)
-        self.snapshot["Encrypted"] = True
+        self.db_changes["DBInstanceStatus"] = "backing-up"
+        with self.assertRaisesRegex(RuntimeError, "DBInstanceStatus.*backing-up"):
+            self.step("snapshot", paused, now=1030)
+        for field, value in (
+            ("DBInstanceArn", "foreign"),
+            ("DbiResourceId", "foreign"),
+            ("Engine", "mysql"),
+            ("PubliclyAccessible", True),
+            ("StorageEncrypted", False),
+            ("DBInstanceStatus", "modifying"),
+        ):
+            with self.subTest(field=field), patch.dict(self.db_changes, {field: value}):
+                with self.assertRaisesRegex(RuntimeError, field):
+                    self.step("snapshot-check", requested)
+        self.assertEqual(sum(row[1] == "create-db-snapshot" for row in self.events), 1)
+        for field, value in (
+            ("DBSnapshotArn", "foreign"),
+            ("DbiResourceId", "foreign"),
+            ("DBInstanceIdentifier", "foreign"),
+            ("SnapshotType", "automated"),
+            ("Encrypted", False),
+        ):
+            with self.subTest(field=field), patch.dict(self.snapshot, {field: value}):
+                with self.assertRaisesRegex(RuntimeError, field):
+                    self.step("snapshot-check", requested)
+        self.db_changes.clear()
         self.tags["FitfinityMaintenance"] = "foreign"
         with self.assertRaisesRegex(RuntimeError, "marker"):
             self.step("inspect", paused)

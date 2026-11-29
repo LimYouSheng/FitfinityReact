@@ -116,6 +116,25 @@ it.each(['completed', 'cancelled'])('Trainer request and plan capabilities never
   expect(screen.getByRole('button', { name: 'Request Time Change', exact: true })).toBeDisabled()
 })
 
+it('offers every active exercise from the API snapshot when editing the plan', async () => {
+  const value = sessionDetail(sessionDetailData(), directoryId(30), staff)
+  const services = { readSessionDetails: vi.fn().mockResolvedValue(value),
+    reviewSessionPlan: vi.fn().mockResolvedValue({ reviewed: {}, draft: value.session.exercisePlan, uncertain: false }) }
+  const exerciseLibrary = [
+    { id: 'one', name: 'Coach row', category: 'Upper Body', status: 'active' },
+    { id: 'two', name: 'Retired carry', category: 'Full Body', status: 'inactive' },
+    { id: 'three', name: 'Loaded march', category: 'Full Body', status: 'active' },
+  ]
+  show(services, { capabilities: { sessionPlanWrites: true }, data: { clients: [], trainers: [], exerciseLibrary } })
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit exercise plan' }))
+  const picker = await screen.findByRole('combobox', { name: 'Exercise 1 name' })
+  fireEvent.click(picker)
+  const choices = within(screen.getByLabelText('Exercise 1 choices'))
+  expect(choices.getAllByRole('button').map(button => button.textContent)).toEqual(['Custom Exercise', 'Coach row', 'Loaded march'])
+  fireEvent.click(choices.getByRole('button', { name: 'Loaded march' }))
+  expect(picker).toHaveTextContent('Loaded march')
+})
+
 it('plan-only capability freezes an uncertain save and keeps media/outcome/acknowledgement unavailable', async () => {
   const value = sessionDetail(sessionDetailData(), directoryId(30), staff)
   const reviewed = { sessionId: value.session.id, version: value.session.version, expected: 'a'.repeat(64), items: value.session.exercisePlan }

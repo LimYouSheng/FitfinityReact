@@ -47,6 +47,7 @@ from app.models.training import (
 )
 from app.persistence import acknowledge, add_client, add_purchase
 from app.runtime_grants import reconcile
+from tests.browser_mail import isolated_mail
 from tests.domain_fixtures import person, purchase_parts
 from tests.media_fixtures import isolated_media
 from tests.test_package_reactivation_review import freeze
@@ -200,7 +201,8 @@ class BrowserIdentityProvider:
 class BrowserInvitations:
     """Keep Cognito provisioning and delivery entirely inside this test process."""
 
-    def __init__(self):
+    def __init__(self, provider):
+        self.provider = provider
         self.remote = {}
         self.sent = set()
 
@@ -214,7 +216,7 @@ class BrowserInvitations:
         return self.remote.setdefault(
             user_id,
             {
-                "subject": str(user_id),
+                "subject": f"browser-{user_id}",
                 "username": str(user_id),
                 "status": "FORCE_CHANGE_PASSWORD",
             },
@@ -229,6 +231,11 @@ class BrowserInvitations:
         ):
             raise ValueError("Unexpected or repeated test invitation")
         self.sent.add(user_id)
+        username = str(user_id)
+        self.provider.allowed_users.add(username)
+        self.provider.temporary.add(username)
+        self.provider.emails[username] = email
+        self.provider.passwords[username] = PASSWORD
         return True
 
     def close(self):
@@ -453,6 +460,7 @@ def seed(db, settings):
             "adminapproval",
             "admincatalogue",
             "onboarding",
+            "journey",
             "interrupted",
             "catalogue",
             "ownerprofile",
@@ -958,7 +966,7 @@ def browser_app(control):
             provider,
             AccessVerifier(settings, fetch=lambda _: {"keys": [provider.public]}),
         )
-        app.state.invitations = BrowserInvitations()
+        app.state.invitations = BrowserInvitations(provider)
 
         @asynccontextmanager
         async def lifespan(app):
@@ -1001,6 +1009,7 @@ def main():
     if os.environ.get("FITFINITY_ENVIRONMENT") != "test":
         raise ValueError("Browser harness requires explicit test environment")
     with ExitStack() as resources:
+        resources.enter_context(isolated_mail())
 
         def factory():
             return resources.enter_context(browser_app(control))

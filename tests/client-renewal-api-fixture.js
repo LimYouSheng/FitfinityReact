@@ -1,3 +1,4 @@
+import { fixtureMatches } from './client-creation-api-fixture.js'
 import { directoryId } from '../src/test/directory.js'
 
 const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
@@ -21,9 +22,8 @@ export function clientRenewalApiFixture({ state, path, request, body, json, erro
   const current = client.purchases.find(p => p.stage === 'current')
   if (route[2] === 'renewal-review') {
     if (state.packageRenewalReviewFailure) { state.packageRenewalReviewFailure = false; error('service_unavailable', 503); return true }
-    const last = client.purchases.filter(p => p.status === 'active').map(p => p.end_date).sort().at(-1)
     json({ id: client.id, version: client.version, name: client.name, trainerId: client.trainer_id, genderPreference: 'No gender preference', expected: expected(client),
-      minimumStartDate: [state.directory.businessDate, ...(last ? [addDays(last, 1)] : [])].sort().at(-1),
+      minimumStartDate: addDays(state.directory.businessDate, 1),
       package: { id: current.id, version: current.version, templateId: current.template_id, total: current.total_sessions, validityDays: current.validity_days, sessionsPerWeek: current.sessions_per_week, startDate: current.start_date, endDate: current.end_date },
       fixedWeeklySchedule: current.schedule.map(s => ({ id: s.id, day: days[s.weekday], from: s.starts_at.slice(0, 5), to: s.ends_at.slice(0, 5) })),
       clientPreferences: [{ days: ['Monday'], from: '09:00', to: '12:00' }] })
@@ -33,9 +33,7 @@ export function clientRenewalApiFixture({ state, path, request, body, json, erro
     state.packageRenewalMatches ??= []
     state.packageRenewalMatches.push(structuredClone(body))
     if (body.expected !== expected(client)) { error('state_conflict', 409); return true }
-    const trainer = state.directory.trainers[0], first = body.clientPreferences[0]
-    json({ matches: state.packageRenewalNoMatches ? [] : [{ trainerId: trainer.id, trainerVersion: trainer.version, matches: body.clientPreferences.length, total: body.clientPreferences.length,
-      schedule: body.fixedWeeklySchedule ?? [{ day: first.days[0], from: first.from, to: first.to }] }] })
+    json({ matches: state.packageRenewalNoMatches ? [] : fixtureMatches(state.directory, body) })
     return true
   }
   const key = `${state.user.id}/${request.headers['idempotency-key']}`
