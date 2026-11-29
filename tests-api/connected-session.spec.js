@@ -1,5 +1,5 @@
 import { createHmac, randomUUID } from 'node:crypto'
-import { test, expect, signIn, read, post, account, confirm } from './fixtures.js'
+import { test, expect, signIn, read, post, account } from './fixtures.js'
 
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 const field = (page, name) => page.getByLabel(name, { exact: true })
@@ -180,11 +180,14 @@ test('invited Trainer plans, records and completes the newly purchased session w
   expect(rescheduled.status()).toBe(200)
   expect(await rescheduled.json()).toMatchObject({ client: { id: client.id }, session: { id: booking.id, ...change } })
   expect((await read(page, `${sessionPath}/details`)).session).toMatchObject({ id: booking.id, ...change })
-  const exercise = `Squat ${token.slice(0, 8)}`
-  await page.goto('/#/exercises/new')
-  await page.getByLabel('Exercise name').fill(exercise)
-  await confirm(page, 'Create Exercise')
-  await expect(page.getByRole('heading', { name: exercise, exact: true })).toBeVisible()
+  // Library-authoring UI has dedicated owner/admin persistence coverage. Prepare
+  // this movement through the real API, then test its invited-Trainer visibility.
+  const exercise = `Squat ${token.slice(0, 8)}`, libraryKey = randomUUID()
+  const libraryBody = { name: exercise, category: 'Lower Body', description: '', status: 'active' }
+  expect((await post(page, '/api/exercise-library/save-intents', libraryBody, libraryKey)).status()).toBe(200)
+  const libraryCommit = await post(page, `/api/exercise-library/save-intents/${libraryKey}/commit`, {}, libraryKey)
+  expect(libraryCommit.status()).toBe(200)
+  expect(await libraryCommit.json()).toMatchObject({ name: exercise, category: 'Lower Body', status: 'active', version: 1 })
   await enterInvitedAccount(page, trainerEmail)
   await page.goto(`/#/sessions/${booking.id}`)
   await button(page, 'Start Plan').click()

@@ -392,7 +392,7 @@ for (const [config, expected] of [['playwright.config.js', BROWSER_CASES], ['pla
       assert.equal(selected.status, 0, selected.stderr)
       const actual = discoveredCases(JSON.parse(selected.stdout))
       const profiles = new Set([...actual.values()].map(item => item.projectId))
-      assert.deepEqual(profiles, new Set(['desktop-chromium', shard === 1 ? 'phone' : 'tablet']))
+      assert.deepEqual(profiles, new Set(['phone', shard === 1 ? 'desktop-chromium' : 'tablet']))
       for (const key of actual.keys()) {
         assert.ok(inventory.has(key) && !seen.has(key), 'each original case belongs to exactly one shard')
         seen.add(key)
