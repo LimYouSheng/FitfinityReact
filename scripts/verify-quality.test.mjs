@@ -439,32 +439,45 @@ for (const outcome of ['failure', 'cancelled', 'skipped', undefined]) test(`aggr
 })
 
 
-for (const source of ['http://azure.archive.ubuntu.com/ubuntu/', 'https://azure.archive.ubuntu.com/ubuntu/', 'mirror+file:/etc/apt/apt-mirrors.txt', 'https://us.archive.ubuntu.com/ubuntu/', 'https://archive.ubuntu.com/ubuntu/']) test(`Ubuntu mirror selection preserves signed suites from ${source}`, () => {
+// Exercise the actual parser, parallel selection and file commit without public network in quality CI.
+function prepareAptFixture(file, suites, outcomes) {
+  const harness = [
+    'from pathlib import Path',
+    'import json, runpy, sys',
+    "apt = runpy.run_path('scripts/prepare-browser-apt.py')",
+    'def probe(origin, actual):',
+    '    assert actual == json.loads(sys.argv[2])',
+    "    return json.loads(sys.argv[3])[apt['ARCHIVES'].index(origin)]",
+    "apt['prepare'](Path(sys.argv[1]), lambda suites: apt['select_archive'](suites, probe))",
+  ].join('\n')
+  return spawnSync('python3', ['-c', harness, file, JSON.stringify(suites), JSON.stringify(outcomes)], { encoding: 'utf8' })
+}
+
+for (const source of ['http://azure.archive.ubuntu.com/ubuntu/', 'https://azure.archive.ubuntu.com/ubuntu/', 'mirror+file:/etc/apt/apt-mirrors.txt', 'https://us.archive.ubuntu.com/ubuntu/', 'https://archive.ubuntu.com/ubuntu/', 'previous managed list']) test(`Ubuntu mirror selection preserves signed suites from ${source}`, () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fitfinity-apt-'))
   try {
     const file = path.join(dir, 'ubuntu.sources')
-    const securitySource = source.startsWith('mirror+file:') ? source : 'http://security.ubuntu.com/ubuntu/'
-    const input = `Types: deb\nURIs: ${source}\nSuites: noble noble-updates noble-backports\nComponents: main universe restricted multiverse\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n\nTypes: deb\nURIs: ${securitySource}\nSuites: noble-security\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n`
+    const uri = source === 'previous managed list' ? `mirror+file:${fs.realpathSync(dir)}/fitfinity-browser-archives.mirrors` : source
+    const securitySource = uri.startsWith('mirror+file:') ? uri : 'http://security.ubuntu.com/ubuntu/'
+    const input = `Types: deb\nURIs: ${uri}\nSuites: noble noble-updates noble-backports\nComponents: main universe restricted multiverse\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n\nTypes: deb\nURIs: ${securitySource}\nSuites: noble-security\nComponents: main\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n`
     fs.writeFileSync(file, input)
-    const result = spawnSync('python3', ['scripts/prepare-browser-apt.py', file], { encoding: 'utf8' })
+    const suites = ['noble', 'noble-backports', ...(securitySource === uri ? ['noble-security'] : []), 'noble-updates']
+    const unavailable = prepareAptFixture(file, suites, ['timeout', 'bad signature', 'bad index'])
+    assert.equal(unavailable.status, 1)
+    assert.match(unavailable.stderr, /No reviewed Ubuntu archive passed/)
+    assert.equal(fs.readFileSync(file, 'utf8'), input)
+    const result = prepareAptFixture(file, suites, ['timeout', 'ready', 'ready'])
     assert.equal(result.status, 0, result.stderr)
-    const mirrors = path.join(fs.realpathSync(dir), 'fitfinity-browser-archives.mirrors')
-    const expected = input.replaceAll(source, `mirror+file:${mirrors}`)
-    const expectedMirrors = [
-      'https://mirrors.edge.kernel.org/ubuntu/\tpriority:1',
-      'https://azure.archive.ubuntu.com/ubuntu/\tpriority:2',
-      'https://archive.ubuntu.com/ubuntu/\tpriority:3',
-      '',
-    ].join('\n')
+    const expected = input.replaceAll(uri, 'https://mirrors.edge.kernel.org/ubuntu/')
     assert.equal(fs.readFileSync(file, 'utf8'), expected)
-    assert.equal(fs.readFileSync(mirrors, 'utf8'), expectedMirrors)
-    assert.equal(fs.statSync(mirrors).mode & 0o777, 0o644)
-    fs.writeFileSync(mirrors, 'https://unreviewed.example/ubuntu/\n')
-    const again = spawnSync('python3', ['scripts/prepare-browser-apt.py', file], { encoding: 'utf8' })
+    const again = prepareAptFixture(file, suites, ['timeout', 'ready', 'ready'])
     assert.equal(again.status, 0, again.stderr)
     assert.equal(fs.readFileSync(file, 'utf8'), expected)
-    assert.equal(fs.readFileSync(mirrors, 'utf8'), expectedMirrors)
   } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+})
+test('Ubuntu archive probes require every signed suite and its verified package index', () => {
+  const result = spawnSync('python3', ['scripts/test-browser-apt.py'], { encoding: 'utf8' })
+  assert.equal(result.status, 0, result.stderr)
 })
 test('unexpected Ubuntu source format is rejected without modifying repositories', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fitfinity-apt-'))
