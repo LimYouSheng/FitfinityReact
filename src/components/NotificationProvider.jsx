@@ -42,7 +42,11 @@ export function NotificationProvider({ children }) {
   const sequence = useRef(0)
   const scope = useRef(0)
   const dismiss = useCallback(() => setNotification(null), [])
-  const clear = useCallback(() => { scope.current += 1; setNotification(null) }, [])
+  // Retire pending results even when a completed save hands its notice to the new profile.
+  const clear = useCallback(({ preserveNotification = false } = {}) => {
+    scope.current += 1
+    if (!preserveNotification) setNotification(null)
+  }, [])
   const notify = useCallback(({ message, tone = 'success', connectionError = false }) => {
     setNotification({ id: ++sequence.current, message, connectionError, tone: tones[tone] ? tone : 'info' })
   }, [])

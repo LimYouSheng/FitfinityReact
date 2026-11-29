@@ -55,7 +55,7 @@ it('requires a name, reviews the correct validity and saves only after confirmat
   dialog = screen.getByRole('dialog', { name: 'Create Package?' })
   await user.click(within(dialog).getByRole('button', { name: 'Create Package', exact: true }))
   expect(onSave).toHaveBeenCalledExactlyOnceWith({ id: undefined, expectedVersion: undefined, draft: { name: 'New package', total: 36, validityDays: 270, status: 'active' } })
-  await waitFor(() => expect(onNavigate).toHaveBeenCalledExactlyOnceWith('packages/new-package', { replace: true }))
+  await waitFor(() => expect(onNavigate).toHaveBeenCalledExactlyOnceWith('packages/new-package', { replace: true, preserveNotification: true }))
 })
 
 it('retains values after a failed edit and retries with the same optimistic version', async () => {

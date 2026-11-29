@@ -242,7 +242,9 @@ test('message rows: Undo whitespace and state text open details while the Undo b
     let options
     if (target === 'space') {
       const point = await control.evaluate(element => {
-        const rect = element.getBoundingClientRect(), x = rect.width - 3, y = rect.height / 2
+        // The right edge now borders Undo; WebKit expands nearby button touch targets.
+        // Use the clear upper-left whitespace above the deadline, away from that button.
+        const rect = element.getBoundingClientRect(), x = 3, y = 3
         return { x, y, hitsSpace: document.elementFromPoint(rect.left + x, rect.top + y) === element }
       })
       expect(point.hitsSpace).toBe(true)

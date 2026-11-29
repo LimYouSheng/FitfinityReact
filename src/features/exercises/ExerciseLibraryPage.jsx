@@ -43,7 +43,7 @@ function ExerciseDetail({ exercise, exercises, categories, creating, onLoadMedia
   useEffect(() => {
     if (!created || activeEdit || navigated.current) return
     navigated.current = true
-    onNavigate(`exercises/${created.id}`, { replace: true })
+    onNavigate(`exercises/${created.id}`, { replace: true, preserveNotification: true })
   }, [activeEdit, created, onNavigate])
   const patch = update => { setDraft(current => ({ ...current, ...update })); setErrors({}); setError('') }
 

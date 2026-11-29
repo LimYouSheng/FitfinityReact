@@ -375,7 +375,23 @@ for (const [config, expected] of [['playwright.config.js', BROWSER_CASES], ['pla
   // Collect real case identities without starting browsers, providers or databases.
   const result = spawnSync(process.execPath, ['node_modules/@playwright/test/cli.js', 'test', `--config=${config}`, '--list', '--reporter=json'], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 })
   assert.equal(result.status, 0, result.stderr)
-  assert.equal(discoveredCases(JSON.parse(result.stdout)).size, expected)
+  const inventory = discoveredCases(JSON.parse(result.stdout))
+  assert.equal(inventory.size, expected)
+  if (config === 'playwright.api.config.js') {
+    const seen = new Set()
+    for (const shard of [1, 2]) {
+      const selected = spawnSync(process.execPath, ['node_modules/@playwright/test/cli.js', 'test', `--config=${config}`, '--list', `--shard=${shard}/2`, '--reporter=json'], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 })
+      assert.equal(selected.status, 0, selected.stderr)
+      const actual = discoveredCases(JSON.parse(selected.stdout))
+      const profiles = new Set([...actual.values()].map(item => item.projectId))
+      assert.deepEqual(profiles, new Set(['desktop-chromium', shard === 1 ? 'phone' : 'tablet']))
+      for (const key of actual.keys()) {
+        assert.ok(inventory.has(key) && !seen.has(key), 'each original case belongs to exactly one shard')
+        seen.add(key)
+      }
+    }
+    assert.equal(seen.size, expected)
+  }
 })
 
 function shardFixture() {

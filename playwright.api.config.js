@@ -5,6 +5,7 @@ import prototype from './playwright.config.js'
 export default defineConfig({
   testDir: './tests-api',
   use: { baseURL: 'http://127.0.0.1:4180', trace: 'retain-on-failure' },
-  projects: prototype.projects,
+  // Split the faster desktop cases between the two shards, balancing their WebKit work.
+  projects: ['phone', 'desktop-chromium', 'tablet'].map(name => prototype.projects.find(project => project.name === name)),
   outputDir: 'test-results-api',
 })
