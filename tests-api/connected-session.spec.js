@@ -1,5 +1,5 @@
 import { createHmac, randomUUID } from 'node:crypto'
-import { test, expect, signIn, read, account, confirm } from './fixtures.js'
+import { test, expect, signIn, read, post, account, confirm } from './fixtures.js'
 
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 const field = (page, name) => page.getByLabel(name, { exact: true })
@@ -167,18 +167,16 @@ test('invited Trainer plans, records and completes the newly purchased session w
   expect(bookings).toHaveLength(2)
   const booking = bookings.find(row => row.sessionNumber === 1)
   expect(booking).toMatchObject({ date: start, trainerId, startsAt: '18:00', endsAt: '19:00' })
-  // The first booking must be in the future on creation. Move that same booking
-  // through the Owner UI to a date on which acknowledgement is permitted.
-  await page.goto(`/#/sessions/${booking.id}`)
-  const overview = page.locator('.session-overview-panel')
-  await button(overview, 'Edit').click()
-  await field(page, 'Session date').fill(directory.businessDate)
-  await button(overview, 'Save').click()
-  const rescheduled = page.waitForResponse(response => response.url().endsWith(`/api/sessions/${booking.id}/booking`) && response.request().method() === 'POST')
-  await button(page.getByRole('dialog'), 'Save Changes').click()
-  expect((await rescheduled).status()).toBe(200)
-  await expect(button(overview, 'Edit')).toBeEnabled()
-  expect((await read(page, `/api/sessions/${booking.id}/details`)).session.date).toBe(directory.businessDate)
+  // Purchase requires a future date. Use the Owner's reviewed booking command to
+  // make this same session eligible for today's Trainer signature and completion.
+  const sessionPath = `/api/sessions/${booking.id}`
+  const review = await read(page, `${sessionPath}/booking-review`)
+  expect(review.session).toMatchObject({ id: booking.id, date: start, trainerId, startsAt: '18:00', endsAt: '19:00' })
+  const change = { date: directory.businessDate, trainerId, startsAt: '18:00', endsAt: '19:00' }
+  const rescheduled = await post(page, `${sessionPath}/booking`, { expected: review.expected, ...change })
+  expect(rescheduled.status()).toBe(200)
+  expect(await rescheduled.json()).toMatchObject({ client: { id: client.id }, session: { id: booking.id, ...change } })
+  expect((await read(page, `${sessionPath}/details`)).session).toMatchObject({ id: booking.id, ...change })
   const exercise = `Squat ${token.slice(0, 8)}`
   await page.goto('/#/exercises/new')
   await page.getByLabel('Exercise name').fill(exercise)
