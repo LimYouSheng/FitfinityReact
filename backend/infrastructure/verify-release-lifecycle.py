@@ -19,6 +19,7 @@ from release_artifacts import collect
 from release_evidence import file_hash
 from release_observation import digest
 from release_plan import prepare
+from release_stage_results import validate as validate_stage
 from schema_upgrade_plan import prepare as prepare_upgrade
 
 BACKEND = Path(__file__).resolve().parents[1]
@@ -108,6 +109,32 @@ class LifecycleTests(unittest.TestCase):
                 submitted = state.step("snapshot", paused, now=self.now)
                 paused = state.step("snapshot-check", submitted, now=self.now)
                 self.assertEqual(paused["state"], "snapshot_ready")
+                accepted = validate_stage(
+                    "backup",
+                    {
+                        "run_id": 123,
+                        "source_sha": source,
+                        "artifact_id": 456,
+                        "documents": {"maintenance-receipt.json": paused},
+                    },
+                    {
+                        "identity": {
+                            "source_sha": source,
+                            "profile_sha256": self.target["profile_sha256"],
+                        },
+                        "pending": {"inputs": {"inputs": {}}},
+                        "stages": {
+                            "prepare": {
+                                "evidence": {
+                                    "documents": {"maintenance-review/review.json": state.review}
+                                }
+                            }
+                        },
+                    },
+                    self.profile,
+                    now=self.now,
+                )
+                self.assertEqual(accepted["outcome"], "complete")
         self.host.current_template = deepcopy(state.host_template)
         self.host.concurrency = state.concurrency
         self.assertEqual(self.host.concurrency, 0)

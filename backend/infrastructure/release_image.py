@@ -194,10 +194,20 @@ class ImageCandidate:
             os.getenv("GITHUB_ACTIONS") == "true"
             and os.getenv("GITHUB_REPOSITORY") == self.target["github_repository"]
             and os.getenv("GITHUB_REF") == "refs/heads/main"
-            and os.getenv("GITHUB_EVENT_NAME") == "workflow_dispatch"
-            and os.getenv("GITHUB_WORKFLOW_REF")
-            == self.target["github_repository"]
-            + "/.github/workflows/aws-image.yml@refs/heads/main",
+            and (
+                (
+                    os.getenv("GITHUB_EVENT_NAME") == "workflow_dispatch"
+                    and os.getenv("GITHUB_WORKFLOW_REF")
+                    == self.target["github_repository"]
+                    + "/.github/workflows/aws-image.yml@refs/heads/main"
+                )
+                or (
+                    os.getenv("GITHUB_EVENT_NAME") in {"workflow_dispatch", "workflow_run"}
+                    and os.getenv("GITHUB_WORKFLOW_REF")
+                    == self.target["github_repository"]
+                    + "/.github/workflows/aws-release.yml@refs/heads/main"
+                )
+            ),
             "Image publication requires the verified main Actions workflow",
         )
         revision = os.getenv("GITHUB_SHA", "")

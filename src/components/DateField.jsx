@@ -46,8 +46,12 @@ export default function DateField({ value = '', onChange, min, max, ...props }) 
   const maximumYear = max ? Number(max.slice(0, 4)) : Math.max(new Date().getFullYear() + 10, year)
   const changeMonth = delta => setMonth(iso(new Date(Date.UTC(year, monthNumber - 1 + delta, 1))).slice(0, 7))
   return <span className="date-field">
-    <input {...props} ref={ref} value={value} type="text" inputMode="numeric" placeholder={props.placeholder ?? 'YYYY-MM-DD'}
-      maxLength={10} pattern="[0-9]{4}-[0-9]{2}-[0-9]{2}" min={min} max={max} onChange={onChange}
+    <input {...props} ref={ref} value={/^\d{4}-\d{2}-\d{2}$/.test(value) ? value.split('-').reverse().join(' ') : value} type="text" inputMode="numeric" placeholder={props.placeholder ?? 'DD MM YYYY'}
+      maxLength={10} pattern="[0-9]{2} [0-9]{2} [0-9]{4}" min={min} max={max} onChange={event => {
+        const entered = event.target.value
+        const next = /^\d{2} \d{2} \d{4}$/.test(entered) ? entered.split(' ').reverse().join('-') : entered
+        onChange?.({ target: { value: next, name: props.name }, currentTarget: { value: next, name: props.name } })
+      }}
       aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? id : undefined}
       {...activation}
       onKeyDown={event => { if (event.key === 'Enter' || event.key === 'ArrowDown') show(event) }} />

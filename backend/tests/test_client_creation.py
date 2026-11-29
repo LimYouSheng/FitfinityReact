@@ -154,7 +154,7 @@ def test_couple_keeps_each_identity_and_assessment_actor(api, domain_db, graph):
     payload["type"] = "Couple"
     second = deepcopy(payload["people"][0])
     second["name"] = "Partner"
-    second["email"] = "partner@example.test"
+    second["email"] = ""
     second["assessments"] = []
     payload["people"].append(second)
     response = post(api, graph, payload)
@@ -164,8 +164,9 @@ def test_couple_keeps_each_identity_and_assessment_actor(api, domain_db, graph):
     assert len({p["id"] for p in client["people"]}) == 2
     with domain_db.transaction() as session:
         mails = list(session.scalars(select(EmailDelivery)))
-        assert len(mails) == 2
-        assert {mail.recipient for mail in mails} == {"new@example.test", "partner@example.test"}
+        assert len(mails) == 1
+        assert {mail.recipient for mail in mails} == {"new@example.test"}
+        assert session.get(ClientPerson, UUID(client["people"][1]["id"])).email == ""
         assert all(mail.kind == "client_welcome" and "Package:" in mail.body for mail in mails)
 
 

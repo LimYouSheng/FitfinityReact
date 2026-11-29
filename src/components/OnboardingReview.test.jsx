@@ -21,7 +21,7 @@ describe('shared form summary', () => {
   it('routes each named Edit action to its own section without submitting the parent form', () => {
     const onEdit = vi.fn(); const onOpen = vi.fn(); const onSubmit = vi.fn(event => event.preventDefault())
     const assessment = { key: 'assessments', title: 'Health & Assessments', layout: 'assessments', groups: ['Alpha', 'Beta'].map((title, personIndex) => ({ title,
-      rows: [{ label: 'Static Balance', value: 'Filled', detail: '18 Sep 2026 · Owner', open: { personIndex, formId: 'balance' } }, { label: 'Hurdle Step', value: 'Not filled' }] })) }
+      rows: [{ label: 'Static Balance', value: 'Filled', detail: '18 09 2026 · Owner', open: { personIndex, formId: 'balance' } }, { label: 'Hurdle Step', value: 'Not filled' }] })) }
     render(<form onSubmit={onSubmit}><OnboardingReview sections={[...sections, assessment]} onEdit={onEdit} onOpen={onOpen} /></form>)
     fireEvent.click(screen.getByRole('button', { name: 'Edit General Information' }))
     fireEvent.click(screen.getByRole('button', { name: 'Edit Training & Rates' }))
@@ -31,7 +31,7 @@ describe('shared form summary', () => {
       expect(within(list).getAllByRole('listitem')).toHaveLength(2)
       expect(within(list).getByText('Filled')).toHaveClass('is-filled')
       expect(within(list).getByText('Not filled')).not.toHaveClass('is-filled')
-      expect(within(list).getByText('18 Sep 2026 · Owner')).toBeVisible()
+      expect(within(list).getByText('18 09 2026 · Owner')).toBeVisible()
       const button = screen.getByRole('button', { name: `View Static Balance for ${person}` })
       fireEvent.click(button)
       expect(button).toHaveFocus()

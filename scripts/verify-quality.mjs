@@ -225,7 +225,7 @@ export function verifyQualitySetup({ dependabot, pages, verify, infrastructure, 
     if (reuse?.env?.CI_NEEDS !== '${{ toJSON(needs) }}' || reuse.env.CI_REUSE_AGGREGATE !== 'true') fail('reuse must validate actual dependency states')
   }
   const mainOnly = "github.event_name != 'pull_request' && github.ref == 'refs/heads/main'"
-  if (pages.jobs?.build?.needs !== 'verify' || pages.jobs.build.if !== mainOnly || pages.jobs?.deploy?.needs !== 'build' || pages.jobs.deploy.if !== mainOnly) fail('Pages build and publish must depend on full verification and the main-branch guard')
+  if (pages.jobs?.build?.needs !== 'verify' || pages.jobs.build.if !== undefined || pages.jobs?.deploy?.needs !== 'build' || pages.jobs.deploy.if !== mainOnly) fail('Pages builds must follow full verification; publication must retain the main-branch guard')
   const imageJob = image?.jobs?.image
   const releaseGuard = "github.ref == 'refs/heads/main' && vars.AWS_IMAGE_RELEASE_ENABLED == 'true'"
   if (pages.jobs?.image || Object.values(pages.jobs ?? {}).some(job => job.uses === './.github/workflows/aws-image.yml')) fail('normal verification must not queue or wait for image publication')

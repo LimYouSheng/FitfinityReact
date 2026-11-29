@@ -1,5 +1,7 @@
 # Continuous development guide
 
+The owner-journey change set adds a verified Pages preview artifact on PRs after branch verification; publishing remains main-only. AWS coordination remains separately protected and opt-in. Local Linux browser failures do not replace authoritative macOS WebKit gates. Keep 30-minute PWA view retention separate from the configured server session lifetime. Source acceptance excludes physical Samsung/iPad and live email acceptance.
+
 > **Guidance only, not a strict requirement.** These workflows are practical examples. [AGENTS](../AGENTS.md) owns engineering rules and action boundaries; this guide does not expand merge, deployment or provider authority.
 
 **Where development left off:** read the [current task, evidence and ordered resume steps](../PROGRESS.md#current-change--approved-ui-implementation-28-november-2026) before starting. Progress is the single current checkpoint; [Journey](journey.md#complete-journey) retains decisions and completed receipts.

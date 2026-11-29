@@ -53,6 +53,10 @@ def test_valid_jwt_and_untrusted_role_claims(verifier, signed):
     claims = verifier.verify(signed({"role": "owner", "cognito:groups": ["Administrators"]}))
     assert claims["sub"] == "identity-subject-one"
     assert claims["token_use"] == "access"
+    now = int(time.time())
+    with pytest.raises(AuthError) as expired:
+        verifier.verify(signed({"auth_time": now - 400, "iat": now - 300, "exp": now - 1}))
+    assert expired.value.code == "TOKEN_EXPIRED"
 
 
 def test_jwt_rejects_wrong_signature_and_unsigned_token(verifier, signed):

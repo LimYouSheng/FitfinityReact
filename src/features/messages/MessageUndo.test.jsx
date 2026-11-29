@@ -13,7 +13,7 @@ beforeEach(() => { vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeo
 afterEach(() => { cleanup(); vi.useRealTimers() })
 it('shows a prominent Undo and deadline, requires confirmation and prevents duplicate clicks', async () => {
   const { onUndo } = show()
-  expect(screen.getByText(/Until/)).toHaveTextContent('04 Oct 2026')
+  expect(screen.getByText(/Until/)).toHaveTextContent('04 10 2026')
   const button = screen.getByRole('button', { name: 'Undo Sessions postponed' })
   expect(button).toHaveClass('primary-button')
   fireEvent.click(button); fireEvent.click(button)

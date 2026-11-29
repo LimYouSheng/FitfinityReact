@@ -222,8 +222,8 @@ export function prepareExerciseVideo(file, captionLines, onProgress = () => {}, 
         canvas.height = 720
         stream = canvas.captureStream(24)
         mimeType = recorderMimeType(includeAudio)
-        const targetBytes = 4.25 * 1024 * 1024
-        const videoBitsPerSecond = Math.min(600000, Math.max(180000, Math.floor((targetBytes * 8) / duration)))
+        const targetBytes = MAX_PREPARED_EXERCISE_VIDEO_BYTES * 0.85
+        const videoBitsPerSecond = Math.min(600000, Math.max(180000, Math.floor((targetBytes * 8) / duration) - (includeAudio ? 64000 : 0)))
         if (includeAudio) {
           const AudioContext = globalThis.AudioContext || globalThis.webkitAudioContext
           if (!AudioContext) throw new Error('Audio processing is unavailable.')

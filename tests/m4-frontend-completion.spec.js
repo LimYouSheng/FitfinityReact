@@ -50,7 +50,7 @@ test('M4 weekly and monthly calendars support periods, session navigation and re
   const initialWeek = ['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03', '2027-01-04', '2027-01-05']
   await expectCalendarDates(page, initialWeek)
   await expect(page.locator('.calendar-day-head > span')).toHaveText(['Today', 'Thu', 'Fri', 'Sat', 'Sun', 'Mon', 'Tue'])
-  await expect(page.locator('.calendar-range option:checked')).toHaveText(/30 Dec 2026 – 05 Jan 2027/)
+  await expect(page.locator('.calendar-range option:checked')).toHaveText(/30 12 2026 – 05 01 2027/)
   await expect(page.getByRole('button', { name: 'Next calendar period' })).toBeDisabled()
   await expect(page.getByLabel('Calendar week').locator('option:not([hidden])')).toHaveCount(5)
   await page.getByLabel('Calendar week').selectOption('2026-12-22')

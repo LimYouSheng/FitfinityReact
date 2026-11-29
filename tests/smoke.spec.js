@@ -789,7 +789,7 @@ test('message dialog is centred against the full viewport', async ({ page }) => 
 
 test('owner opens session details with client trainer weekday and status', async ({ page }) => {
   await clickNav(page, 'Sessions')
-  await openSession(page, { date: '02 Sept 2026', status: 'planned' })
+  await openSession(page, { date: '02 09 2026', status: 'planned' })
 
   await expect(page).toHaveURL(/#\/sessions\/s1$/)
   await expect(page.getByText(/Wednesday,/).first()).toBeVisible()
@@ -828,7 +828,7 @@ test('trainer session list includes only that trainer sessions', async ({ page }
 test('blank exercise blocks save and cancelling it releases Add Exercise', async ({ page }) => {
   await selectDemoIdentity(page, 'u-marcus')
   await clickNav(page, 'Sessions')
-  await openSession(page, { date: '07 Sept 2026', status: 'not_planned' })
+  await openSession(page, { date: '07 09 2026', status: 'not_planned' })
   const emptyPlan = page.getByRole('button', { name: 'Start Plan' })
   await expect(emptyPlan).toContainText('Start Plan')
   await expect(page.locator('.exercise-plan-head').getByRole('button')).toHaveCount(0)
@@ -860,7 +860,7 @@ test('blank exercise blocks save and cancelling it releases Add Exercise', async
 test('exercise plan saves to display rows and overall Edit returns to editor', async ({ page }) => {
   await selectDemoIdentity(page, 'u-marcus')
   await clickNav(page, 'Sessions')
-  await openSession(page, { date: '07 Sept 2026', status: 'not_planned' })
+  await openSession(page, { date: '07 09 2026', status: 'not_planned' })
   await page.getByRole('button', { name: 'Start Plan' }).click()
   await page.getByLabel('Exercise 1 name').click()
   await page.getByRole('button', { name: 'Custom Exercise', exact: true }).click()
@@ -881,7 +881,7 @@ test('exercise plan saves to display rows and overall Edit returns to editor', a
 test('exercise dropdown starts with Custom Exercise, keeps Oracle categories and supports search', async ({ page }) => {
   await selectDemoIdentity(page, 'u-marcus')
   await clickNav(page, 'Sessions')
-  await openSession(page, { date: '02 Sept 2026', status: 'planned' })
+  await openSession(page, { date: '02 09 2026', status: 'planned' })
 
   const plan = page.locator('.exercise-plan-panel')
   await plan.getByRole('button', { name: 'Edit exercise plan', exact: true }).click()
@@ -900,7 +900,7 @@ test('exercise dropdown starts with Custom Exercise, keeps Oracle categories and
 test('video attaches after planning and remains available for read-only playback after completion', async ({ page }) => {
   await selectDemoIdentity(page, 'u-marcus')
   await clickNav(page, 'Sessions')
-  await openSession(page, { date: '02 Sept 2026', status: 'planned' })
+  await openSession(page, { date: '02 09 2026', status: 'planned' })
 
   const plan = page.locator('.exercise-plan-panel')
   await plan.getByRole('button', { name: 'Edit exercise plan', exact: true }).click()
@@ -1001,7 +1001,7 @@ test('only one section edits at a time and navigation warns before discarding it
 
 test('owner can edit session details and add a locked blank exercise at the top', async ({ page }) => {
   await clickNav(page, 'Sessions')
-  await openSession(page, { date: '02 Sept 2026', status: 'planned' })
+  await openSession(page, { date: '02 09 2026', status: 'planned' })
 
   const overview = page.locator('.session-overview-panel')
   const overviewEdit = overview.getByRole('button', { name: 'Edit', exact: true })
@@ -1064,7 +1064,7 @@ test('owner can edit session details and add a locked blank exercise at the top'
 test('trainer session details use two request actions instead of owner Edit', async ({ page }) => {
   await selectDemoIdentity(page, 'u-marcus')
   await clickNav(page, 'Sessions')
-  await openSession(page, { date: '02 Sept 2026', status: 'planned' })
+  await openSession(page, { date: '02 09 2026', status: 'planned' })
 
   const overview = page.locator('.session-overview-panel')
   await expect(overview.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0)
@@ -1103,7 +1103,7 @@ test('normal acknowledgement completes session and records one debit state', asy
   await selectDemoIdentity(page, 'u-marcus')
   await clickNav(page, 'Sessions')
 
-  await openSession(page, { date: '02 Sept 2026', status: 'planned' })
+  await openSession(page, { date: '02 09 2026', status: 'planned' })
   await page.getByRole('button', { name: 'Client Signature' }).click()
   let acknowledgement = page.getByRole('dialog', { name: 'Client signature' })
   await acknowledgement.getByRole('button', { name: 'Close dialog' }).click()
@@ -1131,7 +1131,7 @@ test('trainer no-show completes without signature and correction preserves its t
   await selectDemoIdentity(page, 'u-marcus')
   await clickNav(page, 'Sessions')
 
-  await openSession(page, { date: '02 Sept 2026', status: 'planned' })
+  await openSession(page, { date: '02 09 2026', status: 'planned' })
   await page.getByRole('button', { name: 'Client Signature' }).click()
   await page.getByRole('dialog', { name: 'Client signature' })
     .getByRole('button', { name: 'Record late / no-show instead' }).click()
@@ -1191,16 +1191,16 @@ test('Sessions defaults to Upcoming and All stays newest-first after detail Back
     await expect(rows).toHaveCount(9)
     await expect(rows.locator('.session-date-cell .compact-primary')).toHaveText([
       /02 Sep(?:t)? 2026/, /14 Sep(?:t)? 2026/, /21 Sep(?:t)? 2026/,
-      /28 Sep(?:t)? 2026/, '05 Oct 2026', '12 Oct 2026', '19 Oct 2026', '26 Oct 2026', '02 Nov 2026',
+      /28 Sep(?:t)? 2026/, '05 10 2026', '12 10 2026', '19 10 2026', '26 10 2026', '02 11 2026',
     ])
     await period.selectOption('all')
     await expect(rows).toHaveCount(10)
     await expect(rows.locator('.session-date-cell .compact-primary')).toHaveText([
-      '02 Nov 2026', '26 Oct 2026', '19 Oct 2026', '12 Oct 2026', '05 Oct 2026',
-      /28 Sep(?:t)? 2026/, /21 Sep(?:t)? 2026/, /14 Sep(?:t)? 2026/, /02 Sep(?:t)? 2026/, '31 Aug 2026',
+      '02 11 2026', '26 10 2026', '19 10 2026', '12 10 2026', '05 10 2026',
+      /28 Sep(?:t)? 2026/, /21 Sep(?:t)? 2026/, /14 Sep(?:t)? 2026/, /02 Sep(?:t)? 2026/, '31 08 2026',
     ])
     await page.getByRole('button', { name: 'Next', exact: true }).click()
-    await expect(rows.locator('.session-date-cell .compact-primary')).toHaveText(['24 Aug 2026', '17 Aug 2026'])
+    await expect(rows.locator('.session-date-cell .compact-primary')).toHaveText(['24 08 2026', '17 08 2026'])
     await rows.first().getByRole('button', { name: /View session/ }).click()
     await expect(page.getByRole('heading', { name: 'Session Overview', exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Back', exact: true }).click()
@@ -1208,7 +1208,7 @@ test('Sessions defaults to Upcoming and All stays newest-first after detail Back
     await expect(period).toHaveValue('all')
     await expect(search).toHaveValue('Amanda')
     await expect(page.getByLabel('List pages')).toContainText('Page 2')
-    await expect(rows.locator('.session-date-cell .compact-primary')).toHaveText(['24 Aug 2026', '17 Aug 2026'])
+    await expect(rows.locator('.session-date-cell .compact-primary')).toHaveText(['24 08 2026', '17 08 2026'])
   }
 })
 
@@ -1370,7 +1370,7 @@ test('client profile navigation tabs contain package session and progress data',
   await expect(page.locator('.strength-progress-row > span:nth-child(4)')).toHaveText(['3', '3', '3', '3', '3', '3'])
   const progressTitle = page.locator('.package-progress-title')
   await expect(progressTitle.getByRole('heading')).toHaveText('Current · 12 Sessions')
-  await expect(progressTitle.getByLabel('Package progress dates')).toHaveText('24 Aug 2026 – 21 Nov 2026')
+  await expect(progressTitle.getByLabel('Package progress dates')).toHaveText('24 08 2026 – 21 11 2026')
   if (page.viewportSize().width >= 700) {
     const heading = await progressTitle.getByRole('heading').boundingBox()
     const dates = await progressTitle.getByLabel('Package progress dates').boundingBox()
@@ -1535,7 +1535,7 @@ test('Sessions removes row status and keeps one compact View column', async ({ p
 
 test('Session Details follows the approved internal section order', async ({ page }) => {
   await clickNav(page, 'Sessions')
-  await openSession(page, { date: '02 Sept 2026', status: 'planned' })
+  await openSession(page, { date: '02 09 2026', status: 'planned' })
 
   await expect(page.getByRole('heading', { name: 'Session Details' })).toHaveCount(0)
   await expect(page.locator('.page-head .eyebrow')).toHaveCount(0)

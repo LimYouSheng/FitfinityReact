@@ -33,7 +33,7 @@ describe('onboarding review', () => {
     const sections = clientReviewSections(draft, { name: 'Rachel' }, mockPolicy)
     expect(sections.map(section => section.key)).toEqual(CLIENT_ONBOARDING_STEPS.map(step => step.key))
     expect(rows(sections[0])).toMatchObject({ 'Client type': 'Single', Name: 'Amanda', Phone: '+65 9123 4567',
-      Email: 'amanda@example.com', Birthday: '02 Jan 1990', Gender: 'Female', 'Emergency contact name': 'Jason',
+      Email: 'amanda@example.com', Birthday: '02 01 1990', Gender: 'Female', 'Emergency contact name': 'Jason',
       'Emergency contact relationship': 'Spouse', 'Emergency contact phone': '+60 123456789', 'Historical health notes': 'Knee notes' })
     expect(JSON.stringify(sections)).not.toContain('Hidden draft')
     expect(JSON.stringify(draft)).toBe(snapshot)
@@ -64,7 +64,7 @@ describe('onboarding review', () => {
       'Total sessions': '24', 'Weekly frequency': 'Twice per week' })
     expect(rows(sections[0]).Remarks).toBe('Shared remark')
     expect(rows(sections[2])).not.toHaveProperty('Remarks')
-    expect(rows(sections[2])['Expiry date']).toContain('Mar')
+    expect(rows(sections[2])['Expiry date']).toBe('05 03 2027')
     expect(sections[3].groups[0].rows).toHaveLength(2)
     expect(rows(sections[4])['Assigned trainer']).toBe('Chosen Trainer')
     expect(rows(sections[4])['Fixed Weekly Schedule']).toBe('Monday · 18:00–19:00\nWednesday · 19:00–20:00')
@@ -74,7 +74,7 @@ describe('onboarding review', () => {
     const sections = trainerReviewSections(draft)
     expect(sections.map(section => section.key)).toEqual(TRAINER_ONBOARDING_STEPS.map(step => step.key))
     expect(rows(sections[0])).toMatchObject({ 'Trainer name': 'Review Trainer', Email: 'review@example.com',
-      Phone: '+65 91234567', Birthday: '02 Jan 1990', Gender: 'Female', 'Trainer type': 'Personal', Qualifications: 'ACE', 'Public profile': 'Visible' })
+      Phone: '+65 91234567', Birthday: '02 01 1990', Gender: 'Female', 'Trainer type': 'Personal', Qualifications: 'ACE', 'Public profile': 'Visible' })
     expect(rows(sections[1])).toEqual({ 'Peak session rate': 'S$85.50 / session', 'Off-peak session rate': 'S$0.00 / session' })
     expect(rows(sections[3])['Session time changes']).toBe('Direct action allowed')
     expect(rows(sections[3])['Availability changes']).toBe('Owner approval needed')

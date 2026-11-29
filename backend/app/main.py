@@ -118,7 +118,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "state_conflict" if conflict else "service_unavailable",
             "Record changed or is read-only. Refresh and review it."
             if conflict
-            else "Service is temporarily unavailable. Retry using the same request key.",
+            else "Service is temporarily unavailable. Please wait while we reconnect.",
             409 if conflict else 503,
             request.state.request_id,
         )

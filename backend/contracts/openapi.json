@@ -4771,8 +4771,8 @@
             "type": "string"
           },
           "email": {
+            "default": "",
             "maxLength": 320,
-            "minLength": 1,
             "title": "Email",
             "type": "string"
           },
@@ -4806,7 +4806,6 @@
         },
         "required": [
           "name",
-          "email",
           "phone",
           "birthday",
           "gender",

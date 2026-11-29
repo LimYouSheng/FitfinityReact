@@ -21,7 +21,6 @@ jobs:
 
   build:
     needs: verify
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -37,11 +36,11 @@ jobs:
           cat >> "$GITHUB_STEP_SUMMARY" <<'FITFINITY_WORKFLOW_GUIDE'
           ## CI - Verify And Publish Staff Demo
 
-          **What It Does:** PR/main/manual; runs application verification, then publishes the demo on main.
+          **What It Does:** PR/main/manual; runs application verification, builds the verified demo, and publishes only on main.
 
           **When To Use It:** Routine source validation and demo publishing; not the AWS site.
 
-          **What To Expect:** Expect verification checks, followed on main by the Pages build and demo URL. PR runs intentionally skip publishing. This does not deploy the AWS application.
+          **What To Expect:** Expect verification checks, followed on main by the Pages build and demo URL. PR runs retain a preview build artifact and intentionally skip publishing. This does not deploy the AWS application.
 
           This is a workflow guide, not a success receipt. Check job results and retained artifacts.
 
@@ -54,15 +53,25 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Read Pages location
+        if: github.event_name != 'pull_request'
         id: pages
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6
       - name: Build the verified source for Pages
         env:
-          FITFINITY_BASE_PATH: ${{ steps.pages.outputs.base_path }}/
+          FITFINITY_BASE_PATH: ${{ github.event_name == 'pull_request' && format('/{0}/', github.event.repository.name) || format('{0}/', steps.pages.outputs.base_path) }}
         run: |
           npm run build
           npm run verify:pwa -- dist "$FITFINITY_BASE_PATH"
+      - name: Retain verified PR preview
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: verified-pages-preview-${{ github.sha }}
+          path: dist
+          if-no-files-found: error
+          retention-days: 14
       - name: Upload verified site
+        if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
         with:
           path: dist

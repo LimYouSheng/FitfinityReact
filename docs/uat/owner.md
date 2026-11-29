@@ -213,3 +213,20 @@ Live SES and physical-device acceptance remain unexecuted. Admin policy must req
 | Edit Trainer details in both themes, then cancel a navigation prompt. | Surroundings use the selected theme; editor remains readable and the draft/banner stay on cancelled navigation. | | |
 | Leave a page with an error banner, then sign out or let the session expire. | Old banners and late page results do not appear on the destination or authenticator screen; uncertain-operation recovery remains available. | | |
 | Filter every Messages category, including a postponed session and a renewal. | Records stay on one row, date/time values align beneath their heading, column gaps are consistent, renewal Delete appears only inside the popup, and Until appears before Undo with a gap before the message timestamp. Narrow screens scroll within the list. | | |
+
+
+## Planned next change set — not yet available for acceptance
+
+These blank cases cover the [approved capped scope](../business-rules.md#approved-owner-change-set--implementation-and-deferred-scope). Do not treat them as passed or available in the current deployment.
+
+| Area | Planned check | Result | Remarks |
+| --- | --- | --- | --- |
+| Authentication | Active use beyond5minutes, tab switching, background return and Retry recovery. After implementation, verify the PWA retains its screen for up to30minutes away and returns home after longer absence without invalidating login; daily MFA/180-day behavior only after implementation. | | |
+| Client creation | Optional-email warning/no historical backfill; persistent name after step1; Add Client permission granted/denied cases. | | |
+| Forms | Share All11 forms; prefill/design fidelity; unchanged filenames and embedded identity; complete/partial/blank/duplicate/wrong-client/wrong-version imports; preview, no blank erasure and signed-record protection. | | |
+| iPad and dates | Landscape usable, portrait rotation prompt; custom date/month/year selectors; DD MM YYYY presentation. | | |
+| Session | PT and client sign-off, missing-signature rejection and agreed amendment behavior. | | |
+
+Additional planned UI checks: buttons use non-bold text across states; monthly calendar top line renders consistently. Results remain blank until implemented and tested.
+
+Planned maintenance case: during a confirmed deployment pause, show a non-ripple loader and clear maintenance message; recover after resumption. Verify connection failures and expired sessions are not falsely labelled maintenance. Not executed.

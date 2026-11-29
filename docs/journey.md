@@ -9869,3 +9869,68 @@ Trace analysis showed that the summary test dispatched focus then tapped the old
 The connected journey performed an additional Owner booking-edit UI flow only to bridge the required future purchase date to a date eligible for completion. That fixture bridge took3.873s in the failed tablet trace. It now uses the same authenticated review/write/readback API, preserving expected version, CSRF, command identity, booking/client/trainer/time assertions and all requested invitation/client/plan/video/signature/completion/email browser steps. Dedicated Owner/Admin booking UI persistence, stale/foreign denial and lost-response recovery cases remain intact. Shared datasets,30-second test budgets and all browser profiles are unchanged.
 
 Focused validation passed9/9 desktop Chromium cases across connected-session, session-summaries and session-booking against isolated PostgreSQL and synthetic providers. Semantic lint, source health and190 quality guards passed. Initial restricted guard execution failed at git subprocess access and passed with the required access. The full browser-container trial failed before test launch due to Docker VFS disk exhaustion; a host attempt encountered missing WebKit libraries and was interrupted, not accepted. Preserving the separate workspace browser cache on the temporary volume restored capacity for the successful Chromium run. Complete macOS/WebKit and exact-head CI remain required; no application or timeout change was made.
+
+
+## 29 November 2026 — main acceptance, operational configuration and next owner scope
+
+PR169 merged as554f3bd; exact-main CI46250746485, CodeQL46250746508 and preparation46250746470 passed, resolving the preceding tablet test acceptance block. Image46272333396 passed scan policy and published the retained exact digest; source acceptance is not rollout acceptance. User receipts verified SES role/boundary updates, worker code installation and explicit eight-hour session configuration while alias9 remains serving. The IAM install checker rejected missing context in its alternate-sender simulation after installation; intended sender was subsequently allowed on both concrete resources. No email delivery was established. Automatic schedule stays disabled. The worker preparation first failed by comparing Lambda role ARN with CloudFormation role name; corrected comparison resolves the role ARN through IAM. No change set had been created at that first failure.
+
+User chose180-day remembered login with manual daily MFA for the next code change, and requested active-use/tab-return logout diagnosis. Existing code refresh exceptions can close sessions; observed five-minute failures remain a hypothesis pending incident evidence. User also requested PT sign-off, optional client email with no historical backfill, iPad landscape-only/custom dropdowns, persistent creation names, numeric day-month-year dates and a fifth trainer Add Client permission. For11 health forms the agreed approach is Share All fillable PDF export and bulk mapped-field import, not OCR or a new client portal. Preserve filenames and verify embedded client/form/version metadata; preview and validate partial submissions, preserve existing values on blank imports, retain PDFs and protect signed records. Progress retains the complete pending scope.
+
+Old temporary probe deletion was confirmed by cleanup-check46277416969; new create46277672737 submitted the source-bound helper and collection is the next readiness step. Application rollout, live delivery and physical-device acceptance remain outstanding.
+
+
+The user capped the subsequent large PR after adding one-click workflow reconciliation: final installed-state verification after rollout, durable pre-execution identities, no dependency on consumed change-set availability, explicit failure-stage evidence and tested interruption/recovery without replaying mutations. Current manual deployment remains the immediate priority.
+
+
+Local pre-PR reconciliation recorded the complete approved-but-unimplemented scope in Business Rules, linked planned ownership, added blank Owner/Admin/Trainer acceptance cases and captured deployment repair requirements in the workflow guide. No product/API/schema changes or acceptance claims were made; local documentation remains unpublished.
+
+The owner explicitly extended the capped next PR with two small UI repairs: remove bold button text throughout and restore the reported missing top line in the monthly calendar. Exact calendar defect requires reproduction; neither repair is part of the current deployment.
+
+Owner supplied the exact background-return screenshot: “Unable to load the portal”, “The staff request could not be completed.” and Retry. This identifies the portal-load error view; root cause is not established by the screenshot. Retain failed Retry versus successful browser-refresh/home recovery as distinct evidence from actual reauthentication.
+
+The owner clarified that the generic portal error also appears during deliberate API pause and requested a non-ripple loader with a clear maintenance message for the next change set. Maintenance detection must be reliable; the screenshot alone cannot establish maintenance or the cause of earlier idle-return failures.
+
+
+### 30 November 2026 — release consolidation authorized; backup receipt handoff corrected
+
+The owner authorized one workflow run with one meaningful protected approval, preserving scoped roles, source/target checks, ordered stages and durable recovery. Current coordinator dispatches separately protected children; consolidation requires actual execution/evidence changes, not auto-approval or bypassing environment protection. The operational contract is recorded in Deployment; the consolidated runner is not implemented or enabled.
+
+Local correction fixes `release_stage_results.validate` comparing the executor's backup operation identity with the compact preparation-file hash. The executor uses `release_observation.digest`; preparation retains its separate compact hash contract. The existing stage-result regression now accepts the executor format and rejects the preparation format. Synthetic lifecycle coverage passes the real maintenance executor receipt to the coordinator validator. A scoped in-memory restoration of the old hash causes the lifecycle check to fail with `Original backup operation differs`; corrected lifecycle3/3, stage-results5/5, stage-inputs6/6 and milestones7/7 pass. Test inventories are unchanged.
+
+The standard infrastructure Docker wrapper reached its dependency build but failed on local PyPI certificate validation; no TLS checks or pinned dependencies were weakened. Direct host execution lacked boto3. The retained extracted runtime is used for an additional offline wrapper run, reported separately from the blocked container build. Logs are `/tmp/fitfinity-next-release-infrastructure-container.log`, `/tmp/fitfinity-next-release-infrastructure-offline.log` and `/tmp/fitfinity-backup-handoff-mutation.log`.
+
+Live main554f3bd rollout46280941557 succeeded. Downloaded receipt15318268966 confirms `template_verified`, intended image/frontend/template and original operation0936864ef19341279b62bb377630d255. Resume46282460242 was dispatched with fresh resumption identity, original verified rollout and concurrency10; it awaits aws-test approval. Paused installation is not healthy-resumed acceptance. Email schedule remains disabled pending a controlled delivery test.
+
+Offline wrapper result:1062/1062 passed using retained Python dependencies with external AWS/database operations prohibited by the harness. The restricted-sandbox attempt stalled in the existing TestClient case and was terminated; running the same offline wrapper outside that sandbox completed in5.638seconds. This does not replace the blocked Docker-build receipt or GitHub CI. Ruff on all three changed Python files and git diff --check passed. Final local log: `/tmp/fitfinity-next-release-infrastructure-offline-unsandboxed.log`.
+
+
+### 30 November 2026 — resume expiry and catalog freshness failures
+
+Resume46282460242 failed in evidence fetch before AWS authentication: the resumption review expired at01:08SGT and execution began01:14SGT. Fresh review resume46288748222 passed that check but failed `Fresh target schema observation required`, also before AWS authentication. Neither made AWS changes; installed rollout46280941557 remains paused. Original catalog was observed23:33SGT on29 November. No TTLs or timestamps were relaxed. Recovery queued expired-worker cleanup46289196254 and a new observer package with the same source/image/database/network bindings. A fresh catalog confirmation must be added to the original rollout producer set, not replace its baseline and break verified evidence equality. These waits reinforce the approved single-run requirement: generate bounded execution reviews after approval and collect/reconfirm actual catalog state near each dependent write.
+
+
+### 30 November 2026 — main169 resumed and healthy; final worker cleanup queued
+
+Resume46290080500 passed using fresh catalog confirmation46289806335 while retaining original rollout evidence. Artifact15320794803 reports maintenance_finalized and health_verified, serving Lambda version10 on d21430zmxp3m5m.cloudfront.net. Final probe cleanup46291718468 queued for original fresh-observer operation2a6fbf720fad423096fa743a61d00bfb; deletion verification remains pending. No schema upgrade worker was needed. Email scheduling/delivery remains separate and unaccepted. The owner confirmed maintenance UI should show a gear with the non-ripple loader and agreed copy, without Retry. Mobile schedule/action alignment, empty exercise catalogue and package error screenshots were added to the pending PR scope, without claiming implementation or live diagnosis.
+
+
+### 30 November 2026 — planned PWA background retention extended
+
+The owner changed the next-PR background screen-retention requirement from5minutes to30minutes. Preserve the mounted screen/drafts for up to30minutes away; longer absence returns home while retaining valid authentication. This changes the pending requirement, not deployed behavior or the separate daily-MFA/login lifetimes. Operating-system process termination still cannot guarantee preservation of in-memory drafts.
+
+
+### 30 November 2026 — final deployment cleanup verified
+
+GitHub cleanup46291718468 and deletion-check46292375720 passed on main554f3bd. Downloaded artifact15322951195 confirms cleanup_verified, DELETE_COMPLETE and original fresh-observer operation2a6fbf720fad423096fa743a61d00bfb. Together with resume46290080500 health_verified/maintenance_finalized on serving version10, the current application deployment and temporary-worker cleanup are complete. Earlier expired-review/catalog failures remain historical evidence; they were not rewritten as successes. Email delivery and schedule activation remain separate outstanding work.
+
+
+### 30 November 2026 — installed app name updated locally
+
+Changed manifest name/short_name, HTML application-name, Apple home-screen title and browser title to OneFitfinity Staff. Manifest JSON parses and diff whitespace validation passes. This naming change is local, not deployed; existing installations may retain their old launcher label until browser/OS refresh. Phone and iPad dropdown standardization was also clarified in the pending requirements.
+
+### 30 November 2026 — owner changeset local verification before PR
+
+Candidate branch `feat/owner-journey-release-completion` from554f3bd implements the source-scoped owner changes and one protected release job. Local full units1563/1563 passed, then two additional video rejection cases passed in17-case focused suite (final inventory1565). Quality190 and infrastructure1071 passed; four added adapter cases bring infrastructure inventory1075 and passed focused13. Source health/lint passed. PostgreSQL client/API-contract42 passed. Full installed-runtime backend verification remains in progress. Docker wrapper failed PyPI certificate validation under the workspace proxy; no TLS bypass used. Local WebKit is blocked by missing system library registration, despite extracted libraries; no dependency guard was disabled. Desktop30/31 passed, with native CDP scroll failing equally on unchanged main; macOS CI remains authoritative. Disk pressure was resolved by preserving the old setup browser cache at `/tmp/fitfinity-retained-setup-browsers` with its original path symlink; repository dependencies restored normally. No AWS, Cognito, live email, customer record or clinical-storage changes.
+
+Unanswered signature authority and trainer creation permission, clinical PDF storage/import, and the new remembered-login/MFA policy are excluded under the user's instruction. Live catalogue/deactivation failures and physical video/email acceptance remain unresolved. Deployment failures retain intent and source-bound receipts without automatic replay; manual child workflows do not yet consume coordinator artifacts directly.

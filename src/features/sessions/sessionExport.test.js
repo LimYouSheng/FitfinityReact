@@ -9,7 +9,7 @@ describe('session summary export', () => {
     const text = sessionSummaryText(client, session, 'Strong session.', videos)
     expect(text).toContain('• Romanian Deadlift — 40 kg · 8 reps · 2 rounds · 1 minute rest interval')
     expect(text).toContain('Session 6 / 12')
-    expect(text).toContain('01 Aug 2026 – 29 Oct 2026')
+    expect(text).toContain('01 08 2026 – 29 10 2026')
     expect(text).not.toContain('999')
     const withoutSummary = sessionSummaryText(client, session, '', videos)
     expect(withoutSummary).not.toContain('Client-Facing Summary')

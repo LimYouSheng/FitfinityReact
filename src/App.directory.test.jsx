@@ -70,10 +70,10 @@ it('handles no current package and removes private directory data on a failed re
   expect(screen.getByText('No active current package.')).toBeVisible()
   state.unavailable = true
   await act(async () => { window.dispatchEvent(new Event('focus')) })
-  await screen.findByRole('heading', { name: 'Unable to load the portal' })
+  await screen.findByRole('heading', { name: 'Service temporarily unavailable' })
   expect(screen.queryByText('API Client')).not.toBeInTheDocument()
   state.unavailable = false
-  fireEvent.click(screen.getByRole('button', { name: 'Retry', exact: true }))
+  fireEvent.focus(window)
   await screen.findByRole('heading', { name: 'API Client' })
 })
 it('rejects a direct route to an unavailable write workflow', async () => {

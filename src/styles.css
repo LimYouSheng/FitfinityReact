@@ -59,7 +59,7 @@ body{
 }
 button,input,select,textarea{font:inherit}
 button{cursor:pointer}
-button:disabled{cursor:not-allowed;opacity:.42}
+button:disabled{cursor:not-allowed;opacity:1;color:light-dark(#596273,#a5adba);background:light-dark(#e5e8ee,#252932);border-color:light-dark(#a5aebe,#535b69)}
 input,select,textarea{
   width:100%;
   min-width:0;
@@ -75,6 +75,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   outline:2px solid #7282ff;
   outline-offset:2px;
 }
+
+.maintenance-gear{display:block;font-size:56px;animation:maintenance-turn 4s linear infinite}
+@keyframes maintenance-turn{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.maintenance-gear{animation:none}}
 
 /* App shell */
 .portal-shell{
@@ -145,6 +149,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .nav-group-items{display:grid;gap:3px}
 .nav-group-items[hidden]{display:none}
 .nav-group-toggle{
+  font-weight:400;
   display:flex;
   align-items:center;
   justify-content:space-between;
@@ -177,7 +182,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   gap:9px;
   text-align:left;
   font-size:14px;
-  font-weight:760;
+  font-weight:400;
 }
 .sidebar nav .nav-link:not(:disabled):not(.active):hover{
   color:light-dark(#202838,#fff);
@@ -239,7 +244,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   padding:9px;
   text-align:center;
   font-size:12px;
-  font-weight:800;
+  font-weight:400;
 }
 .role-switcher{
   display:grid;
@@ -422,7 +427,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   align-items:center;
   text-align:left;
   font-size:13px;
-  font-weight:750;
+  font-weight:400;
 }
 .profile-popover>button.theme-menu-action{display:flex;align-items:center;justify-content:flex-start;gap:9px}
 .theme-menu-action svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
@@ -569,7 +574,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   border-radius:6px;
   padding:6px 10px;
   font-size:13px;
-  font-weight:850;
+  font-weight:400;
 }
 .muted-action{border-color:light-dark(#bac3d1,#3c414d);background:light-dark(#f0f3f8,#191c23);color:light-dark(#202838,#bbc1cd)}
 .primary-button,.secondary-button,.danger-button{
@@ -577,7 +582,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   border-radius:7px;
   padding:8px 13px;
   font-size:13px;
-  font-weight:850;
+  font-weight:400;
 }
 .primary-button{border:1px solid #7282ff;background:#4254dd;color:#fff}
 .secondary-button{border:1px solid light-dark(#bac3d1,#3b404a);background:light-dark(#f0f3f8,#15171d);color:light-dark(#202838,#d3d7e0)}
@@ -636,6 +641,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .calendar-toolbar .select-field-chevron{font-size:14px}
 .field-popover:is([aria-label="Calendar week"],[aria-label="Calendar month"])>[role="option"]{font-size:14px}
 .calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid light-dark(#bac3d1,#30333c);border-left:1px solid light-dark(#bac3d1,#30333c);border-radius:8px;background:light-dark(#ffffff,#0f1116)}
+.calendar-leading-blank{border-bottom:1px solid var(--line);border-right:1px solid var(--line)}
 .calendar-day{min-width:0;min-height:128px;border-right:1px solid light-dark(#bac3d1,#292c34);border-bottom:1px solid light-dark(#bac3d1,#292c34);padding:9px}
 .calendar-day-head{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:4px;margin-bottom:8px;font-size:12px;line-height:1.35;color:light-dark(#202838,#929aaa);text-transform:uppercase;font-weight:850}
 .calendar-past{opacity:.8}
@@ -659,7 +665,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .calendar-date:focus-visible,.calendar-agenda-date:focus-visible,.calendar-event:focus-visible{outline:2px solid #7385ff;outline-offset:2px}
 .calendar-agenda{grid-template-columns:minmax(0,1fr);border:0;background:transparent;gap:8px}
 .calendar-agenda .calendar-day{min-height:0;border:1px solid light-dark(#bac3d1,#292c34);border-radius:8px;padding:10px}
-.calendar-agenda-date{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:44px;border:0;padding:5px 0;background:transparent;color:light-dark(#202838,#aeb6c6);font-size:13px;font-weight:850;text-align:left}
+.calendar-agenda-date{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:44px;border:0;padding:5px 0;background:transparent;color:light-dark(#202838,#aeb6c6);font-size:13px;font-weight:400;text-align:left}
 button.calendar-agenda-date:hover,.calendar-today .calendar-agenda-date{color:light-dark(#10248e,#dfe4ff)}
 .calendar-day-events,.calendar-day-list,.calendar-trainer-group{display:grid;gap:6px}
 .calendar-event{display:grid;grid-template-columns:90px minmax(0,1fr) max-content 12px;align-items:center;gap:10px;text-align:left;min-height:44px;padding:7px;width:100%;min-width:0;border:0;border-left:3px solid var(--blue);border-radius:5px;background:light-dark(#f0f3f8,#181b25);color:var(--white);font-size:13px;line-height:1.35}
@@ -871,7 +877,7 @@ button.calendar-agenda-date:hover,.calendar-today .calendar-agenda-date{color:li
   background:light-dark(#e9eafb,#1d255e);
   color:light-dark(#202838,#fff);
   font-size:27px;
-  font-weight:500;
+  font-weight:400;
   line-height:1;
 }
 
@@ -1060,7 +1066,7 @@ button.calendar-agenda-date:hover,.calendar-today .calendar-agenda-date{color:li
   padding:7px 8px;
   text-align:left;
 }
-.exercise-picker-custom{background:light-dark(#e9eafb,#20285f);color:light-dark(#101e8e,#dce0ff);font-weight:850}
+.exercise-picker-custom{background:light-dark(#e9eafb,#20285f);color:light-dark(#101e8e,#dce0ff);font-weight:400}
 .exercise-picker-custom:hover,
 .exercise-picker-group button:hover{background:light-dark(#f0f3f8,#252a35)}
 .exercise-picker-custom-entry{display:grid;gap:7px;margin:7px 0;padding:8px;border:1px solid light-dark(#bac3d1,#353c49);border-radius:6px;background:light-dark(#ffffff,#0c0f15)}
@@ -1121,7 +1127,7 @@ button.calendar-agenda-date:hover,.calendar-today .calendar-agenda-date{color:li
 }
 .session-outcome-list>div:first-child{border-top:0}
 .session-outcome-list dt{color:light-dark(#202838,#929aa9);font-size:13px}
-.session-outcome-list dd{margin:0;font-size:14px;font-weight:800;line-height:1.45;overflow-wrap:anywhere}
+.session-outcome-list dd{text-align:right;margin:0;font-size:14px;font-weight:800;line-height:1.45;overflow-wrap:anywhere}
 
 .session-outcome-editor,
 .client-summary-editor{display:grid;gap:10px}
@@ -1155,7 +1161,7 @@ button.calendar-agenda-date:hover,.calendar-today .calendar-agenda-date{color:li
   border-radius:7px;
   padding:9px 13px;
   font-size:13px;
-  font-weight:850;
+  font-weight:400;
   text-decoration:none;
 }
 
@@ -1279,16 +1285,16 @@ fieldset.onboarding-field>.onboarding-label{margin-bottom:6px}
 .onboarding-emergency-grid>input{grid-column:1/-1}
 .onboarding-emergency-grid>.onboarding-phone-grid{grid-column:1}
 .onboarding-person-tabs{display:flex;gap:7px;min-width:0}
-.onboarding-person-tabs button{min-height:34px;border:1px solid light-dark(#bac3d1,#343a46);border-radius:6px;background:light-dark(#ffffff,#101319);color:light-dark(#4b5568,#b7c0ce);font-size:13px;font-weight:750;padding:6px 12px}
+.onboarding-person-tabs button{min-height:34px;border:1px solid light-dark(#bac3d1,#343a46);border-radius:6px;background:light-dark(#ffffff,#101319);color:light-dark(#4b5568,#b7c0ce);font-size:13px;font-weight:400;padding:6px 12px}
 .onboarding-person-tabs button.active{border-color:#6677ef;background:light-dark(#e9eafb,#202a69);color:light-dark(#202838,#fff)}
 .availability-editor-fields{margin:0;padding:0;border:0;min-width:0}
 .onboarding-availability,.onboarding-matching{display:grid;gap:12px;min-width:0}
 .onboarding-day-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;min-width:0}
-.onboarding-day-grid button{min-width:0;min-height:36px;border:1px solid light-dark(#bac3d1,#4c3947);border-radius:6px;background:light-dark(#ffffff,#101319);color:light-dark(#4b5568,#b7c0ce);font-size:12px;font-weight:750;padding:6px 2px}
+.onboarding-day-grid button{min-width:0;min-height:36px;border:1px solid light-dark(#bac3d1,#4c3947);border-radius:6px;background:light-dark(#ffffff,#101319);color:light-dark(#4b5568,#b7c0ce);font-size:12px;font-weight:400;padding:6px 2px}
 .onboarding-day-grid button.selected{border-color:#6677ef;background:light-dark(#e9eafb,#202a69);color:light-dark(#202838,#fff)}
 .onboarding-time-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto;align-items:end;gap:8px;min-width:0}
 .onboarding-time-row input{padding:8px 6px;font-size:14px}
-.onboarding-button{width:auto;max-width:100%;min-height:34px;flex:0 1 auto;justify-self:start;border:1px solid light-dark(#bac3d1,#414956);border-radius:6px;background:light-dark(#f0f3f8,#141923);color:light-dark(#4b5568,#dce2ec);padding:7px 10px;font-size:13px;font-weight:750;line-height:1.4;text-align:center;white-space:normal;overflow-wrap:anywhere}
+.onboarding-button{width:auto;max-width:100%;min-height:34px;flex:0 1 auto;justify-self:start;border:1px solid light-dark(#bac3d1,#414956);border-radius:6px;background:light-dark(#f0f3f8,#141923);color:light-dark(#4b5568,#dce2ec);padding:7px 10px;font-size:13px;font-weight:400;line-height:1.4;text-align:center;white-space:normal;overflow-wrap:anywhere}
 .onboarding-button.primary,.open-session-row{border-color:var(--action-outline)}
 .open-session-row{outline:1px solid var(--action-outline);outline-offset:-1px;border-radius:6px}
 .onboarding-button.primary{background:#3445bd;color:#fff}
@@ -1314,7 +1320,7 @@ fieldset.onboarding-field>.onboarding-label{margin-bottom:6px}
 .onboarding-review-section{min-width:0;border:1px solid light-dark(#bac3d1,#303640);border-radius:8px;padding:12px;background:light-dark(#ffffff,#0d1118)}
 .onboarding-review-head{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;margin-bottom:10px}
 .onboarding-review-head h3{margin:0;min-width:0;font-size:15px;color:light-dark(#10208e,#cfd5ff);overflow-wrap:anywhere}
-.onboarding-review-edit{flex:0 0 auto;min-height:32px;padding:5px 7px;border:0;border-radius:5px;background:transparent;color:light-dark(#10258e,#b1beff);text-decoration:underline;text-underline-offset:3px;font-size:13px;font-weight:800}
+.onboarding-review-edit{flex:0 0 auto;min-height:32px;padding:5px 7px;border:0;border-radius:5px;background:transparent;color:light-dark(#10258e,#b1beff);text-decoration:underline;text-underline-offset:3px;font-size:13px;font-weight:400}
 .onboarding-review-edit:not(:disabled):hover{background:light-dark(#f0f3f8,#1c2541);color:light-dark(#202838,#fff)}
 .onboarding-review-group{min-width:0}
 .onboarding-review-group+.onboarding-review-group{margin-top:12px;padding-top:12px;border-top:1px solid light-dark(#bac3d1,#29313f)}
@@ -1389,7 +1395,7 @@ button.onboarding-review-form:focus-visible{outline:2px solid #a4b0ff;outline-of
   border-radius:7px;
   padding:9px 10px;
   font-size:13px;
-  font-weight:800;
+  font-weight:400;
   line-height:1.2;
 }
 .profile-tabs button.active{background:#2736a3;color:#fff;border-color:#5968e7}
@@ -1585,6 +1591,7 @@ button.onboarding-review-form:focus-visible{outline:2px solid #a4b0ff;outline-of
 .profile-email-row .inline-actions{flex-wrap:wrap}
 .client-trainer-assignment{display:grid;justify-items:end;gap:6px;min-width:0}
 .client-trainer-assignment strong{overflow-wrap:anywhere}
+.package-footer-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:14px}
 .package-trainer-assignment{display:flex;align-items:center;gap:12px;min-width:0;margin:10px 0}
 .package-trainer-assignment>span,.package-trainer-assignment p{margin:0;min-width:0;overflow-wrap:anywhere}
 .package-trainer-assignment>.text-action{flex:0 0 auto}
@@ -2023,7 +2030,7 @@ button.onboarding-review-form:focus-visible{outline:2px solid #a4b0ff;outline-of
 .field-popover>[role="option"]:first-child{border-top:0}
 .field-popover>[role="option"]:hover,.field-popover>.is-highlighted{background:light-dark(#f0f3f8,#181d27);color:light-dark(#202838,#fff)}
 .field-popover>[role="option"][aria-selected="true"]{background:light-dark(#e9eafb,#1a2453);color:light-dark(#202838,#fff)}
-.field-popover>[role="option"]:disabled{opacity:.45;cursor:default}
+.field-popover>[role="option"]:disabled{opacity:1;cursor:default;color:light-dark(#596273,#a5adba)}
 .onboarding-field>.select-field,.onboarding-field>.date-field,.onboarding-field>.suggestion-field,.library-field>.select-field,.account-form .select-field,.content-form .select-field{width:100%}
 .suggestion-field{position:relative;display:block;min-width:0;max-width:100%}
 .date-field{position:relative;display:block;min-width:0;max-width:100%}
@@ -2039,7 +2046,7 @@ button.onboarding-review-form:focus-visible{outline:2px solid #a4b0ff;outline-of
 .date-calendar-grid>span{color:light-dark(#202838,#8d96a7);font-size:12px;padding:3px}
 .date-calendar-grid>button{min-width:0;min-height:33px;border:1px solid transparent;border-radius:5px;background:transparent;color:light-dark(#4b5568,#dce2ec);font-size:14px;cursor:pointer}
 .date-calendar-grid>button:hover,.date-calendar-grid>button[aria-pressed="true"]{background:light-dark(#e9eafb,#1a2453);border-color:#5968e7;color:light-dark(#202838,#fff)}
-.date-calendar-grid>button:disabled{opacity:.28;cursor:default;background:transparent;border-color:transparent}
+.date-calendar-grid>button:disabled{opacity:1;cursor:default;background:transparent;border-color:transparent;color:light-dark(#687385,#8791a2)}
 .date-calendar-actions{display:flex;justify-content:space-between;gap:10px;margin-top:10px}
 .date-calendar-actions>button{padding:5px 12px}
 
@@ -2120,7 +2127,7 @@ button.onboarding-review-form:focus-visible{outline:2px solid #a4b0ff;outline-of
   white-space:normal;
   overflow-wrap:anywhere;
   font-size:12px;
-  font-weight:800;
+  font-weight:400;
 }
 
 .profile-menu .profile-tabs button:first-child{border-top:0}
@@ -2377,7 +2384,7 @@ fieldset.session-request-fields legend{margin-bottom:8px;font-weight:600}
   border-radius:6px;
   padding:7px 7px;
   font-size:11px;
-  font-weight:850;
+  font-weight:400;
 }
 
 .message-state-button.unread{
@@ -2477,7 +2484,7 @@ fieldset.session-request-fields legend{margin-bottom:8px;font-weight:600}
 .remuneration-page{min-width:0}
 .remuneration-page .secondary-button,.remuneration-page .primary-button{min-height:34px;padding:6px 10px}
 .remuneration-page .page-head>button{display:inline-flex;align-items:center;gap:5px;flex-shrink:0}
-.remuneration-page .remuneration-money-toggle{min-height:36px;max-width:120px;padding:0 8px;border:1px solid #8191ff;background:#25378a;color:#fff;font-size:13px;font-weight:700;line-height:1.1;white-space:normal;border-radius:7px}
+.remuneration-page .remuneration-money-toggle{min-height:36px;max-width:120px;padding:0 8px;border:1px solid #8191ff;background:#25378a;color:#fff;font-size:13px;font-weight:400;line-height:1.1;white-space:normal;border-radius:7px}
 .remuneration-page .remuneration-money-toggle:hover{background:#3147aa;border-color:#a6b1ff}
 .remuneration-money-toggle svg{width:17px;height:17px;flex:0 0 17px}
 .remuneration-toolbar,.remuneration-section-head,.remuneration-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
@@ -2780,7 +2787,8 @@ fieldset.session-request-fields legend{margin-bottom:8px;font-weight:600}
     overflow:visible;
   }
   .session-overview-statuses{flex-wrap:wrap}
-  .session-overview-panel.owner .session-detail-actions{align-self:start;width:auto}
+  .session-overview-panel.owner .session-detail-actions{align-self:start;width:auto;display:flex;flex-direction:column;align-items:stretch}
+  .session-detail-actions .session-postpone{order:2}
   .session-overview-panel.trainer>.section-head{grid-template-columns:1fr}
   .session-overview-panel.trainer .session-detail-actions{
     display:grid;
@@ -2816,6 +2824,7 @@ fieldset.session-request-fields legend{margin-bottom:8px;font-weight:600}
   .package-progress-grid>span,.package-progress-grid>div>span{font-size:11px}
   .package-progress-grid .compact-view{width:48px;min-width:48px}
   .schedule-row{grid-template-columns:90px minmax(0,1fr)}
+  .schedule-row>strong{text-align:right}
   .availability-grid{grid-template-columns:repeat(2,1fr)}
 
   .reassign-row{grid-template-columns:1fr}

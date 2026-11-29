@@ -187,8 +187,7 @@ export function clientStepErrors(draft, step, { requireComplete = true } = {}) {
       if ((requireComplete || person.phone?.countryCode || person.phone?.number) && !COUNTRY_CODES.includes(person.phone?.countryCode)) errors[key('phoneCountryCode')] = 'Choose a phone country code.'
       if (!person.phone?.number?.trim()) { if (requireComplete) errors[key('phoneNumber')] = 'Phone number is required.' }
       else if (!validPhoneNumber(person.phone)) errors[key('phoneNumber')] = 'Enter a valid phone number.'
-      if (!person.email?.trim()) { if (requireComplete) errors[key('email')] = 'Email is required.' }
-      else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(person.email.trim())) errors[key('email')] = 'Enter a valid email address.'
+      if (person.email?.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(person.email.trim())) errors[key('email')] = 'Enter a valid email address.'
       const birthday = parseIsoDate(person.birthday)
       if (!person.birthday) { if (requireComplete) errors[key('birthday')] = 'Birthday is required.' }
       else if (!/^\d{4}-\d{2}-\d{2}$/.test(person.birthday) || !birthday || !Number.isFinite(birthday.getTime()) || isoDate(birthday) !== person.birthday) errors[key('birthday')] = 'Choose a valid birthday.'

@@ -322,6 +322,19 @@ class ImageReleaseChecks(unittest.TestCase):
                 )
 
     def test_source_refuses_pull_requests_forks_other_branches_and_invalid_sha(self):
+        for event in ("workflow_dispatch", "workflow_run"):
+            with patch.dict(
+                os.environ,
+                {
+                    "GITHUB_EVENT_NAME": event,
+                    "GITHUB_WORKFLOW_REF": (
+                        "LimYouSheng/FitfinityReact/.github/workflows/aws-release.yml@refs/heads/main"
+                    ),
+                },
+            ):
+                self.assertTrue(self.op.source())
+        self.assertTrue(all(call[0][0] == "git" for call in self.calls))
+        self.calls.clear()
         for key, value in [
             ("GITHUB_EVENT_NAME", "pull_request"),
             ("GITHUB_EVENT_NAME", "push"),

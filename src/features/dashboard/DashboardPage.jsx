@@ -6,7 +6,7 @@ import ModalPortal from '../../components/ModalPortal.jsx'
 import StatusBadge from '../../components/StatusBadge.jsx'
 import { calendarDays, calendarPeriods, calendarSessions, shiftCalendarDate } from '../../app/calendar.js'
 import { sessionStatus } from '../../app/sessionRules.js'
-import { formatDate, parseDateOnly, weekday } from '../../utils/date.js'
+import { formatDate, formatMonth, parseDateOnly, weekday } from '../../utils/date.js'
 
 export default function DashboardPage({ user, sessions, clients, trainers, today, state, onState, onOpenSession, onAddClient, onAddTrainer, renewals, selectedDay, onOpenDay, onCloseDay }) {
   const { mode } = state
@@ -18,7 +18,7 @@ export default function DashboardPage({ user, sessions, clients, trainers, today
   const dayRecords = selectedDay ? calendarSessions(sessions, [selectedDay]) : []
   const periods = calendarPeriods(date, mode, today)
   const periodValue = mode === 'month' ? `${date.slice(0, 7)}-01` : date
-  const rangeLabel = mode === 'month' ? formatDate(periodValue).slice(3) : `${formatDate(dates[0])} – ${formatDate(dates.at(-1))}`
+  const rangeLabel = mode === 'month' ? formatMonth(periodValue) : `${formatDate(dates[0])} – ${formatDate(dates.at(-1))}`
   const change = patch => onState({ ...state, date, ...patch })
   const shifted = amount => shiftCalendarDate(date, mode === 'month' ? amount : amount * 7, mode === 'month' ? 'month' : 'day')
   const allowed = value => value.slice(0, 4) === today.slice(0, 4)
@@ -77,6 +77,7 @@ export default function DashboardPage({ user, sessions, clients, trainers, today
             <button type="button" className="secondary-button" aria-label="Next calendar period" disabled={!allowed(shifted(1))} onClick={() => move(1)}><ControlIcon name="next" /></button>
           </div>
           <div className={`calendar-grid calendar-${mode}${trainerWeek ? ' calendar-agenda' : ''}`} aria-label={`${mode === 'week' ? 'Weekly' : 'Monthly'} calendar`}>
+            {mode === 'month' && Array.from({ length: monthStartColumn - 1 }, (_, index) => <div key={`leading-${index}`} className="calendar-leading-blank" aria-hidden="true" />)}
             {dates.map((day, index) => {
               const daySessions = entries(day)
               const agendaHeading = <span>{day === today && <span className="calendar-today-label">Today</span>}{weekday(day)}, {formatDate(day)}</span>

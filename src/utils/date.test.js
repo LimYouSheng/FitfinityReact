@@ -26,9 +26,7 @@ describe('optional profile dates', () => {
   })
 
   it('preserves valid date formatting and full weekday names', () => {
-    const expected = new Intl.DateTimeFormat('en-SG', {
-      day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC',
-    }).format(new Date(Date.UTC(2026, 8, 7)))
+    const expected = '07 09 2026'
     expect(formatDate('2026-09-07')).toBe(expected)
     expect(weekday('2026-09-07')).toBe('Monday')
     expect(weekday('2026-02-28')).toBe('Saturday')

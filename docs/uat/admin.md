@@ -203,3 +203,12 @@ These cases require the UI refinement release; results remain blank until tested
 | Receive a session/package update in a designated test inbox | Correct credits and validity; no private notes, videos or other client's email address. | | |
 
 Live SES and physical-device acceptance remain unexecuted. Admin policy must require Owner approval where configured; approval alone sends nothing.
+
+
+## Planned next change set — not yet available for acceptance
+
+These blank cases cover the [approved capped scope](../business-rules.md#approved-owner-change-set--implementation-and-deferred-scope). Do not treat them as passed or available in the current deployment.
+
+| Area | Planned check | Result | Remarks |
+| --- | --- | --- | --- |
+| Shared staff flows | Apply applicable owner cases for authentication, client email, creation name, tablet/date controls and PDF round-trip; preserve existing admin approval boundaries. | | |
