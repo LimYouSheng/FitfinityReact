@@ -79,6 +79,10 @@ test('API Trainer renewal removal rechecks current assignment after confirmation
   expect(staffApi.state.renewalDismissalReceipts.size).toBe(0)
   staffApi.state.directory.clients[0].trainer_id = directoryId(1)
   await confirmRemoval(page)
+  // Successful removal closes a history-backed popup. Let that traversal finish
+  // before navigating, otherwise its pending back event can restore Renewals.
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect.poll(() => page.evaluate(() => history.state?.fitfinityOverlay ?? null)).toBeNull()
   await retainedNotice(page, staffApi.origin)
   expect(staffApi.state.renewalDismissalAttempts).toHaveLength(2)
 })

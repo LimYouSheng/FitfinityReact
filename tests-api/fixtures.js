@@ -1,5 +1,13 @@
 import { test as base, expect } from '@playwright/test'
+import { API_BROWSER_PROJECTS } from '../scripts/verify-api-shards.mjs'
 export { expect }
+
+/** Keep worker databases distinct when device partitions use separate Playwright processes. */
+export function browserWorkerId(info) {
+  const project = API_BROWSER_PROJECTS.indexOf(info.project.name)
+  if (project < 0 || !Number.isInteger(info.workerIndex) || info.workerIndex < 0 || info.workerIndex >= 64) throw new Error('Invalid isolated browser worker')
+  return String(info.workerIndex * API_BROWSER_PROJECTS.length + project)
+}
 export const test = base.extend({
   workerApplication: [async ({ playwright }, use, info) => {
     // Real database migration/seeding belongs to worker setup, before scenario timing.
@@ -7,7 +15,7 @@ export const test = base.extend({
     const baseURL = info.project.use.baseURL
     if (baseURL !== 'http://127.0.0.1:4180') throw new Error('Only the isolated browser API is allowed')
     const context = await playwright.request.newContext({ baseURL,
-      extraHTTPHeaders: { 'X-Fitfinity-Browser-Worker': String(info.workerIndex) } })
+      extraHTTPHeaders: { 'X-Fitfinity-Browser-Worker': browserWorkerId(info) } })
     try {
       const response = await context.get('/auth/policy')
       expect(response.status()).toBe(200)
@@ -16,14 +24,14 @@ export const test = base.extend({
     await use(true)
   }, { scope: 'worker', auto: true }],
   extraHTTPHeaders: async ({ extraHTTPHeaders }, use, info) => {
-    await use({ ...extraHTTPHeaders, 'X-Fitfinity-Browser-Worker': String(info.workerIndex) })
+    await use({ ...extraHTTPHeaders, 'X-Fitfinity-Browser-Worker': browserWorkerId(info) })
   },
 })
 
 /** Fresh authentication context, retaining this worker's isolated real database. */
 export function freshContext(browser, page) {
   return browser.newContext({ baseURL: new URL(page.url()).origin,
-    extraHTTPHeaders: { 'X-Fitfinity-Browser-Worker': String(test.info().workerIndex) } })
+    extraHTTPHeaders: { 'X-Fitfinity-Browser-Worker': browserWorkerId(test.info()) } })
 }
 
 export async function signIn(page, role = 'owner', email = `${role}@example.test`) {
