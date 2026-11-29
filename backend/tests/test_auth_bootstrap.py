@@ -77,7 +77,7 @@ def test_bootstrap_rejects_retired_or_inactive_sessions(auth_service, login, rea
         if reason == "closed":
             record.closed_at = datetime.now(UTC)
         elif reason == "absolute_expiry":
-            auth_service.clock = lambda: datetime.now(UTC) + timedelta(hours=9)
+            auth_service.clock = lambda: result.expires_at
         elif reason == "epoch":
             session.get(AuthAccount, record.user_id).epoch += 1
         elif reason == "inactive":

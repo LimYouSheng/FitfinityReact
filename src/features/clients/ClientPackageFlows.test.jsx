@@ -362,7 +362,11 @@ it.each(['owner', 'trainer', 'read-only'])('package reactivation controls respec
 })
 
 it('prefills steps two to five, retains the saved schedule and submits once after review', async () => {
-  const client = seed.clients[0], onSave = vi.fn().mockResolvedValue(), onClose = vi.fn()
+  const current = seed.clients[0]
+  const client = { ...current, package: { ...current.package, sessionsPerWeek: 2 }, fixedWeeklySchedule: [
+    ...current.fixedWeeklySchedule, { id: 'saved-short-slot', day: 'Tuesday', from: '18:00', to: '18:30' },
+  ] }
+  const onSave = vi.fn().mockResolvedValue(), onClose = vi.fn()
   render(<RenewPackageDialog client={client} trainers={seed.trainers} sessions={seed.sessions} packages={seed.packages}
     policy={seed.settings} today="2026-09-09" onSave={onSave} onClose={onClose} />, { wrapper: Wrapper })
   expect(screen.getByLabelText('Start date')).toHaveValue('2026-09-14')
@@ -373,9 +377,12 @@ it('prefills steps two to five, retains the saved schedule and submits once afte
   fireEvent.change(screen.getByLabelText('PT Package'), { target: { value: 'package-24' } })
   fireEvent.click(screen.getByRole('button', { name: 'Continue to Client Availability' }))
   expect(screen.getByLabelText('Client availability blocks')).toHaveTextContent('Monday')
+  expect(screen.getByLabelText('Session length (minutes)')).toHaveDisplayValue('')
+  expect(screen.getByLabelText('Session length (minutes)')).toHaveAttribute('placeholder', 'Use saved lengths')
   fireEvent.click(screen.getByRole('button', { name: 'Continue to Trainer Matching' }))
   expect(screen.getByLabelText('Matched trainer')).toHaveValue(client.trainerId)
   expect(screen.getByLabelText('Fixed Weekly Schedule')).toHaveTextContent('18:00–19:00')
+  expect(screen.getByLabelText('Fixed Weekly Schedule')).toHaveTextContent('18:00–18:30')
   fireEvent.click(screen.getByRole('button', { name: 'Continue to Review & Confirm' }))
   fireEvent.click(screen.getByRole('button', { name: 'Add Package', exact: true }))
   const confirm = await screen.findByRole('dialog', { name: `Add package for ${client.name}?` })
@@ -432,7 +439,9 @@ it('lets the owner edit prefilled availability and trainer in the shared package
     policy={seed.settings} today="2026-09-09" onSave={onSave} onClose={vi.fn()} />, { wrapper: Wrapper })
   fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-11-16' } })
   fireEvent.click(screen.getByRole('button', { name: 'Continue to Client Availability' }))
+  expect(screen.getByLabelText('Session length (minutes)')).toHaveValue(60)
   fireEvent.click(screen.getByRole('button', { name: 'Reset Availability' }))
+  fireEvent.change(screen.getByLabelText('Session length (minutes)'), { target: { value: '45' } })
   const trainer = seed.trainers.find(item => item.id !== client.trainerId && item.status === 'active' && item.availability.Monday?.length)
   const [from, to] = trainer.availability.Monday[0]
   fireEvent.click(screen.getByRole('button', { name: 'Monday', exact: true }))
@@ -446,7 +455,25 @@ it('lets the owner edit prefilled availability and trainer in the shared package
   fireEvent.click(screen.getByRole('button', { name: 'Add Package', exact: true }))
   fireEvent.click(within(await screen.findByRole('dialog', { name: `Add package for ${client.name}?` })).getByRole('button', { name: 'Add Package' }))
   await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
-  expect(onSave.mock.calls[0][0]).toMatchObject({ trainerId: trainer.id, fixedWeeklySchedule: [{ day: 'Monday', from, to }] })
+  expect(onSave.mock.calls[0][0]).toMatchObject({ trainerId: trainer.id,
+    clientPreferences: [{ days: ['Monday'], from: '18:00', to: '21:00' }],
+    fixedWeeklySchedule: [{ day: 'Monday', from: '18:00', to: '18:45' }] })
+})
+
+it('matches a replacement trainer to their own available time when the saved renewal slot is unavailable', async () => {
+  const client = { ...seed.clients[0], genderPreference: 'No gender preference',
+    clientPreferences: [{ id: 'window', days: ['Monday'], from: '18:00', to: '21:00' }] }
+  const replacement = { ...seed.trainers[1], availability: { Monday: [['19:15', '21:00']] } }
+  const trainers = [{ ...seed.trainers[0], availability: {} }, replacement]
+  render(<RenewPackageDialog client={client} trainers={trainers} sessions={[]} packages={seed.packages}
+    policy={seed.settings} today="2026-09-09" onSave={vi.fn()} onClose={vi.fn()} />, { wrapper: Wrapper })
+  fireEvent.click(screen.getByRole('button', { name: 'Continue to Client Availability' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Continue to Trainer Matching' }))
+  expect(screen.getByLabelText('Matched trainer')).toHaveValue(replacement.id)
+  expect(screen.getByLabelText('Fixed Weekly Schedule')).toHaveTextContent('19:15–20:15')
+  fireEvent.click(screen.getByRole('button', { name: 'Continue to Review & Confirm' }))
+  expect(screen.getByLabelText('Form summary')).toHaveTextContent('19:15–20:15')
+  expect(client.fixedWeeklySchedule[0]).toMatchObject({ day: 'Monday', from: '18:00', to: '19:00' })
 })
 
 it('offers late session cleanup to the owner on an inactive client and shows its timestamped history', async () => {
@@ -618,4 +645,43 @@ it('shows started additional purchases in progress without exposing future-purch
   expect(onOpen).toHaveBeenCalledWith('parallel')
   view.rerender(<PackageProgress client={client} user={owner} packageId="future" />)
   expect(screen.getByText('This package is unavailable.')).toBeInTheDocument()
+})
+
+it('blocks past and current business dates before package trainer matching', async () => {
+  const previewMatches = vi.fn()
+  const packageDraft = { clientName: 'Date check', clientId: 'c1', packageId: seed.packages[0].id,
+    startDate: '', sessionsPerWeek: 1, clientPreferences: [], trainerId: '' }
+  render(<ClientOnboardingForm packageDraft={packageDraft} today="2026-11-29" packages={seed.packages}
+    policy={seed.settings} trainers={seed.trainers} previewMatches={previewMatches}
+    onCreate={vi.fn()} onCancel={vi.fn()} onCreated={vi.fn()} />, { wrapper: Wrapper })
+  const input = screen.getByLabelText('Start date')
+  expect(input).toHaveAttribute('min', '2026-11-30')
+  fireEvent.keyDown(input, { key: 'ArrowDown' })
+  const calendar = screen.getByRole('dialog', { name: 'Start date calendar' })
+  expect(within(calendar).getByRole('button', { name: '29 Nov 2026' })).toBeDisabled()
+  expect(within(calendar).getByRole('button', { name: '28 Nov 2026' })).toBeDisabled()
+  expect(within(calendar).getByRole('button', { name: '30 Nov 2026' })).toBeEnabled()
+  fireEvent.click(within(calendar).getByRole('button', { name: 'Close', exact: true }))
+  fireEvent.change(input, { target: { value: '2026-11-29' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Continue to Client Availability' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Choose 2026-11-30 or later.')
+  expect(previewMatches).not.toHaveBeenCalled()
+})
+
+
+it('returns an expired package date to its field when the business date advances', async () => {
+  const props = { packageDraft: { clientName: 'Date check', clientId: 'c1', packageId: seed.packages[0].id,
+    startDate: '2026-11-30', sessionsPerWeek: 1, clientPreferences: [], trainerId: '' },
+    packages: seed.packages, policy: seed.settings, trainers: seed.trainers,
+    previewMatches: vi.fn(), onCreate: vi.fn(), onCancel: vi.fn(), onCreated: vi.fn() }
+  const view = render(<ClientOnboardingForm {...props} today="2026-11-29" />, { wrapper: Wrapper })
+  fireEvent.click(screen.getByRole('button', { name: 'Continue to Client Availability' }))
+  expect(screen.getByRole('heading', { name: 'Client Availability' })).toBeVisible()
+  view.rerender(<ClientOnboardingForm {...props} today="2026-11-30" />)
+  fireEvent.submit(screen.getByRole('form', { name: 'Add package' }))
+  expect(await screen.findByRole('heading', { name: 'Package & Preferences' })).toBeVisible()
+  expect(screen.getByRole('alert')).toHaveTextContent('Choose 2026-12-01 or later.')
+  expect(screen.getByLabelText('Start date')).toHaveAttribute('min', '2026-12-01')
+  expect(props.previewMatches).not.toHaveBeenCalled()
+  expect(props.onCreate).not.toHaveBeenCalled()
 })

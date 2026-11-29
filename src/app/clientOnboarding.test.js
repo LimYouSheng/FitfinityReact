@@ -212,6 +212,13 @@ describe('dated booking-aware trainer matching', () => {
   it('uses another offered time on the same day and allows touching endpoints', () => {
     const blocks = [{ days: ['Monday'], from: '18:00', to: '19:00' }, { days: ['Monday'], from: '19:00', to: '20:00' }]
     expect(matches(blocks, { sessions: [booking()] }).find(result => result.trainer.id === 't1').schedule[0]).toMatchObject({ day: 'Monday', from: '19:00', to: '20:00' })
+    const wide = [{ days: ['Monday'], from: '16:00', to: '22:00' }]
+    const secondMonday = [booking({ date: '2027-06-14', from: '18:00', to: '18:35' })]
+    const proposed = sessionMinutes => matches(wide, { sessions: secondMonday, sessionMinutes })
+      .find(result => result.trainer.id === 't1')?.schedule[0]
+    expect(proposed()).toMatchObject({ from: '18:35', to: '19:35' })
+    expect(proposed(45)).toMatchObject({ from: '18:35', to: '19:20' })
+    expect(proposed(250)).toBeUndefined()
   })
   it('does not block a date after the purchased session count has been scheduled', () => {
     expect(matches([{ ...preferences[0], days: ['Monday'] }], { sessions: [booking({ date: '2027-06-21' })] }).map(result => result.trainer.id)).toEqual(['t1', 't2'])
@@ -220,6 +227,14 @@ describe('dated booking-aware trainer matching', () => {
     const fixedWeeklySchedule = [{ id: 'saved', day: 'Monday', from: '18:00', to: '19:00' }]
     expect(matches(preferences, { trainerId: 't1', fixedWeeklySchedule, sessions: [booking()] }).map(result => result.trainer.id)).toEqual(['t2'])
     expect(matches(preferences, { trainerId: 't1', fixedWeeklySchedule })[0].schedule).toEqual(fixedWeeklySchedule)
+    const short = [{ ...fixedWeeklySchedule[0], from: '18:05', to: '18:45' }]
+    const shortWindow = [{ days: ['Monday'], from: '18:00', to: '18:50' }]
+    expect(matches(shortWindow, { trainerId: 't1', fixedWeeklySchedule: short })[0].schedule).toEqual(short)
+    expect(matches(shortWindow)).toEqual([])
+    for (const sessionMinutes of [0, 1440, '45', 12.5]) {
+      expect(matches(shortWindow, { trainerId: 't1', fixedWeeklySchedule: short, sessionMinutes })).toEqual([])
+      expect(clientStepErrors({ clientPreferences: shortWindow, sessionMinutes }, 'availability')).toHaveProperty('sessionMinutes')
+    }
   })
   it('counts completed history in an inactive package while allowing cancelled and inactive unfinished bookings', () => {
     const clients = [{ id: 'other', status: 'inactive', package: { id: 'past', status: 'inactive' } }]

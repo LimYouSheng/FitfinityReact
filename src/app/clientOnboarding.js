@@ -1,8 +1,8 @@
 import { normaliseAssessments } from './assessmentForms.js'
 import { freeGymEligible } from './packages.js'
-import { DAYS } from './availability.js'
+import { DAYS, DEFAULT_SESSION_MINUTES, availabilityBlockError, firstFreeSession, preferenceContains, sharedWindows, validSessionMinutes } from './availability.js'
 import { GENDERS, COUNTRY_CODES, RELATIONSHIPS, phoneDraft, validPhoneNumber } from './contact.js'
-import { sessionBookingConflict } from './bookingAvailability.js'
+import { sessionBookingConflict, sessionOccupiesTime } from './bookingAvailability.js'
 export { DAYS } from './availability.js'
 export { COUNTRY_CODES, RELATIONSHIPS, GENDER_PREFERENCES } from './contact.js'
 
@@ -36,6 +36,14 @@ export function trainerCoversBlock(trainer, day, from, to) {
   )
 }
 
+/** Recheck the reviewed cadence and both parties' current windows at purchase. */
+export function scheduleFitsWindows(trainer, preferences, schedule, frequency) {
+  return schedule.length === Number(frequency) && new Set(schedule.map(slot => slot.day)).size === schedule.length &&
+    schedule.every(slot => !availabilityBlockError({ days: [slot.day], from: slot.from, to: slot.to }) &&
+      trainerCoversBlock(trainer, slot.day, slot.from, slot.to) &&
+      preferences.some(block => preferenceContains(block, slot)))
+}
+
 function genderMatches(trainer, preference) {
   if (preference === 'Female trainer preferred') return trainer.gender === 'Female'
   if (preference === 'Male trainer preferred') return trainer.gender === 'Male'
@@ -44,15 +52,17 @@ function genderMatches(trainer, preference) {
 
 export function matchTrainers(trainers, blocks, genderPreference = 'No gender preference', calendar) {
   const preferences = blocks ?? []
+  const duration = calendar?.sessionMinutes ?? DEFAULT_SESSION_MINUTES
+  if (!validSessionMinutes(duration)) return []
 
   return (trainers ?? [])
     .filter(trainer => (trainer.status ?? 'active') === 'active')
     .filter(trainer => genderMatches(trainer, genderPreference))
     .map(trainer => {
       const matches = preferences.reduce((count, block) => {
-        const covered = (block.days ?? []).some(day =>
-          trainerCoversBlock(trainer, day, block.from, block.to)
-        )
+        const covered = (block.days ?? []).some(day => sharedWindows(trainer, block, day, duration).length > 0) ||
+          (trainer.id === calendar?.trainerId && calendar?.fixedWeeklySchedule?.some(slot =>
+            preferenceContains(block, slot) && trainerCoversBlock(trainer, slot.day, slot.from, slot.to)))
         return count + (covered ? 1 : 0)
       }, 0)
 
@@ -64,33 +74,15 @@ export function matchTrainers(trainers, blocks, genderPreference = 'No gender pr
     .sort((a, b) => b.matches - a.matches || a.trainer.name.localeCompare(b.trainer.name))
 }
 
-function matchingScheduleOptions(trainer, blocks) {
-  const options = []
-  const seen = new Set()
-
-  for (const day of DAYS) {
-    for (const block of blocks ?? []) {
-      if (
-        (block.days ?? []).includes(day) &&
-        !seen.has(`${day}-${block.from}-${block.to}`) &&
-        trainerCoversBlock(trainer, day, block.from, block.to)
-      ) {
-        options.push({ day, from: block.from, to: block.to })
-        seen.add(`${day}-${block.from}-${block.to}`)
-      }
-    }
-  }
-
-  return options
+function matchingWindows(trainer, blocks, duration) {
+  return DAYS.map(day => (blocks ?? []).flatMap(block => sharedWindows(trainer, block, day, duration)))
+    .filter(windows => windows.length)
 }
 
 export function buildFixedWeeklySchedule(trainer, blocks, sessionsPerWeek) {
   const needed = Number.isInteger(Number(sessionsPerWeek)) && Number(sessionsPerWeek) >= 1 && Number(sessionsPerWeek) <= DAYS.length ? Number(sessionsPerWeek) : 1
-  const days = new Set()
-  return matchingScheduleOptions(trainer, blocks)
-    .filter(slot => { if (days.has(slot.day)) return false; days.add(slot.day); return true })
-    .slice(0, needed)
-    .map((slot, index) => ({ id: `new-slot-${index + 1}`, ...slot }))
+  return matchingWindows(trainer, blocks, DEFAULT_SESSION_MINUTES).slice(0, needed)
+    .map((windows, index) => ({ id: `new-slot-${index + 1}`, ...firstFreeSession(windows, [], DEFAULT_SESSION_MINUTES) }))
 }
 
 /** Select an exact package cadence; declared hours remain unchanged by bookings. */
@@ -106,11 +98,14 @@ function bookableWeeklySchedule(trainer, blocks, calendar) {
   }
   // A saved package schedule must never be silently replaced by another cadence.
   if (fixedWeeklySchedule && trainerId === trainer.id) {
-    return fixedWeeklySchedule.length === needed && fixedWeeklySchedule.every(slot => trainerCoversBlock(trainer, slot.day, slot.from, slot.to)) &&
-      fits(fixedWeeklySchedule) ? fixedWeeklySchedule : []
+    return scheduleFitsWindows(trainer, blocks, fixedWeeklySchedule, needed) && fits(fixedWeeklySchedule)
+      ? fixedWeeklySchedule : []
   }
-  const options = matchingScheduleOptions(trainer, blocks)
-  const days = DAYS.map(day => options.filter(slot => slot.day === day)).filter(slots => slots.length)
+  const duration = calendar.sessionMinutes ?? DEFAULT_SESSION_MINUTES
+  const days = matchingWindows(trainer, blocks, duration)
+  const occupied = (calendar.sessions ?? []).filter(booking =>
+    (booking.trainerId === trainer.id || (clientId && booking.clientId === clientId)) &&
+    sessionOccupiesTime(booking, calendar.clients ?? []))
   const select = (chosen, offset) => {
     if (chosen.length === needed) {
       const schedule = chosen.map((slots, index) => ({ id: `new-slot-${index + 1}`, ...slots[0] }))
@@ -119,8 +114,8 @@ function bookableWeeklySchedule(trainer, blocks, calendar) {
       // Dates depend on the selected days, not their times. Avoid a Cartesian search
       // through time ranges: at most seven day groups need to be combined.
       const selected = schedule.map((slot, index) => {
-        const dated = bookings.filter(booking => booking.weeklySlotId === slot.id)
-        const available = chosen[index].find(option => dated.every(booking => !sessionBookingConflict(calendar, booking, option)))
+        const dates = new Set(bookings.filter(booking => booking.weeklySlotId === slot.id).map(booking => booking.date))
+        const available = firstFreeSession(chosen[index], occupied.filter(booking => dates.has(booking.date)), duration)
         return available ? { ...slot, ...available } : null
       })
       return selected.every(Boolean) ? selected : null
@@ -139,7 +134,7 @@ function bookableWeeklySchedule(trainer, blocks, calendar) {
 export function defaultMatchingTrainer(matches, blocks, sessionsPerWeek, previousId = '') {
   if (matches.some(result => result.trainer.id === previousId)) return previousId
   const eligible = matches.find(result =>
-    buildFixedWeeklySchedule(result.trainer, blocks, sessionsPerWeek).length === Number(sessionsPerWeek))
+    (result.schedule ?? buildFixedWeeklySchedule(result.trainer, blocks, sessionsPerWeek)).length === Number(sessionsPerWeek))
   return eligible?.trainer.id ?? matches[0]?.trainer.id ?? ''
 }
 
@@ -225,6 +220,10 @@ export function clientStepErrors(draft, step, { requireComplete = true } = {}) {
   }
 
   if (step === 'availability') {
+    const duration = draft.sessionMinutes ?? DEFAULT_SESSION_MINUTES
+    if (!validSessionMinutes(duration)) {
+      errors.sessionMinutes = 'Enter a session length between 1 and 1439 whole minutes.'
+    }
     const blocks = draft.clientPreferences ?? []
     const timePattern = /^(?:[01]\d|2[0-3]):[0-5]\d$/
     if (!blocks.length) errors.availability = 'Add at least one availability block.'

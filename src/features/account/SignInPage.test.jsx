@@ -9,7 +9,7 @@ import { ActionConfirmationProvider } from '../../components/ActionConfirmationP
 import { EditGuardProvider } from '../../components/EditGuardProvider.jsx'
 import { authPolicy, challenge, csrfToken, failure, jsonResponse, sessionInfo } from '../../test/api.js'
 
-afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
+afterEach(() => { cleanup(); sessionStorage.clear(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 const fill = (name, value) => fireEvent.change(screen.getByLabelText(name), { target: { value } })
 const credentials = () => { fill('Email', 'owner@example.test'); fill('Password', 'initial-password') }
 const props = overrides => ({ policy: authPolicy.password, onSignIn: vi.fn().mockResolvedValue(challenge()), onChallenge: vi.fn().mockResolvedValue(sessionInfo()), onAuthenticated: vi.fn(), ...overrides })
@@ -180,4 +180,162 @@ it('replaces the MFA card with one full-screen status and restores correction af
   expect(screen.getByRole('heading', { name: 'Verify your identity' })).toHaveFocus()
   expect(actions.onChallenge).toHaveBeenCalledTimes(1)
   expect(actions.onAuthenticated).not.toHaveBeenCalled()
+})
+
+
+it.each(['SOFTWARE_TOKEN_MFA', 'MFA_SETUP'])('resumes the original %s step after Chrome recreates the document without storing credentials', async kind => {
+  const actions = props({ onSignIn: vi.fn().mockResolvedValue(challenge(kind)) })
+  const original = render(<SignInPage {...actions} />)
+  credentials()
+  fireEvent.click(screen.getByRole('button', { name: 'Sign In', exact: true }))
+  await screen.findByLabelText('Authenticator code')
+  fill('Authenticator code', '987654')
+  original.unmount()
+  render(<SignInPage {...actions} />)
+  expect(screen.getByLabelText('Authenticator code')).toHaveValue('')
+  expect(screen.queryByLabelText('Authenticator setup key')).not.toBeInTheDocument()
+  for (const privateValue of ['initial-password', '987654', 'owner@example.test', 'ABCDEFGHIJKLMNOP234567']) {
+    expect(JSON.stringify([sessionStorage, localStorage, history.state])).not.toContain(privateValue)
+  }
+  fill('Authenticator code', '123456')
+  fireEvent.click(screen.getByRole('button', { name: 'Verify' }))
+  await waitFor(() => expect(actions.onAuthenticated).toHaveBeenCalledTimes(1))
+  expect(actions.onSignIn).toHaveBeenCalledTimes(1)
+  expect(actions.onChallenge.mock.calls).toEqual([[{ code: '123456' }]])
+  cleanup()
+  render(<SignInPage {...actions} />)
+  expect(screen.getByLabelText('Password')).toHaveValue('')
+})
+
+it('honors the server deadline when Android resumes before suspended timers have run', async () => {
+  vi.useFakeTimers()
+  const result = challenge()
+  const actions = props({ onSignIn: vi.fn().mockResolvedValue(result) })
+  render(<SignInPage {...actions} />)
+  credentials()
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Sign In', exact: true })))
+  expect(screen.getByLabelText('Authenticator code')).toHaveValue('')
+  vi.setSystemTime(new Date(result.expiresAt))
+  await act(async () => window.dispatchEvent(new Event('pageshow')))
+  expect(screen.getByRole('alert')).toHaveTextContent('expired')
+  expect(actions.onChallenge).not.toHaveBeenCalled()
+  cleanup()
+  render(<SignInPage {...actions} />)
+  expect(screen.getByLabelText('Password')).toHaveValue('')
+})
+
+it('preserves the installed workspace for exactly five minutes away, then retires an older edit without signing out', async () => {
+  vi.stubGlobal('matchMedia', query => ({ matches: query === '(display-mode: standalone)', addEventListener() {}, removeEventListener() {} }))
+  let hidden = false, now = Date.now()
+  vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hidden)
+  vi.spyOn(Date, 'now').mockImplementation(() => now)
+  const identity = sessionInfo()
+  let valid = true
+  const writes = []
+  const fetch = async (url, options) => {
+    if (options.method !== 'GET') writes.push(new URL(url).pathname)
+    if (url.endsWith('/auth/policy')) return jsonResponse(authPolicy)
+    if (url.endsWith('/api/directory')) return jsonResponse(emptyDirectory())
+    if (url.endsWith('/me')) return valid ? jsonResponse(identity) : failure('SESSION_EXPIRED')
+    throw new Error('Unexpected authentication or domain write')
+  }
+  const services = createConfiguredPortalServices({ mode: 'api', baseUrl: 'https://api.example', fetchImpl: fetch })
+  history.replaceState(null, '', '/#/change-password')
+  render(<NotificationProvider><ActionConfirmationProvider><EditGuardProvider><App services={services} /></EditGuardProvider></ActionConfirmationProvider></NotificationProvider>)
+  const current = await screen.findByLabelText('Current password')
+  fill('Current password', 'unsaved-edit')
+  const visibility = async value => {
+    hidden = value
+    await act(async () => document.dispatchEvent(new Event('visibilitychange')))
+  }
+  await visibility(true)
+  now += 299999
+  await act(async () => window.dispatchEvent(new Event('pagehide')))
+  now += 1
+  await visibility(false)
+  await act(async () => window.dispatchEvent(new Event('pageshow')))
+  expect(screen.getByLabelText('Current password')).toBe(current)
+  expect(current).toHaveValue('unsaved-edit')
+  expect(location.hash).toBe('#/change-password')
+  await visibility(true)
+  now += 300001
+  await visibility(false)
+  await screen.findByRole('heading', { name: 'Your account' })
+  expect(location.hash).toBe('#/dashboard')
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(screen.queryByLabelText('Current password')).not.toBeInTheDocument()
+  valid = false
+  await act(async () => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })))
+  await screen.findByRole('heading', { name: 'Sign in', exact: true })
+  expect(writes).toEqual([])
+})
+
+
+it('resumes account checks after leaving an MFA prompt and respects an early server expiry after recreation', async () => {
+  let signedIn = false
+  const writes = []
+  const fetch = async (url, options) => {
+    const path = new URL(url).pathname
+    if (options.method === 'POST') writes.push(path)
+    if (path === '/auth/policy') return jsonResponse(authPolicy)
+    if (path === '/me') return signedIn ? jsonResponse(sessionInfo()) : failure('SESSION_EXPIRED')
+    if (path === '/api/directory') return jsonResponse(emptyDirectory())
+    if (path === '/auth/sign-in') return jsonResponse(challenge())
+    if (path === '/auth/challenge') return failure('SESSION_EXPIRED')
+    throw new Error('Unexpected request')
+  }
+  const show = () => {
+    const services = createConfiguredPortalServices({ mode: 'api', baseUrl: 'https://api.example', fetchImpl: fetch })
+    return render(<NotificationProvider><ActionConfirmationProvider><EditGuardProvider><App services={services} /></EditGuardProvider></ActionConfirmationProvider></NotificationProvider>)
+  }
+  history.replaceState(null, '', '/#/dashboard')
+  const first = show()
+  await screen.findByLabelText('Email')
+  credentials(); fireEvent.click(screen.getByRole('button', { name: 'Sign In', exact: true }))
+  await screen.findByLabelText('Authenticator code')
+  first.unmount()
+  const recreated = show()
+  const restored = await screen.findByLabelText('Authenticator code')
+  fireEvent.change(restored, { target: { value: '123456' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Verify' }))
+  await screen.findByLabelText('Password')
+  expect(screen.queryByLabelText('Authenticator code')).not.toBeInTheDocument()
+  recreated.unmount()
+  show()
+  await screen.findByLabelText('Password')
+  credentials(); fireEvent.click(screen.getByRole('button', { name: 'Sign In', exact: true }))
+  await screen.findByLabelText('Authenticator code')
+  fireEvent.click(screen.getByRole('button', { name: 'Back to sign in' }))
+  expect(screen.getByLabelText('Password')).toHaveValue('')
+  signedIn = true // Another tab has now completed its own login.
+  await act(async () => window.dispatchEvent(new Event('focus')))
+  await screen.findByRole('heading', { name: 'Your account' })
+  expect(writes).toEqual(['/auth/sign-in', '/auth/challenge', '/auth/sign-in'])
+})
+
+
+it('returns a recreated PWA to the dashboard after a hidden navigation replaced its history entry', async () => {
+  vi.stubGlobal('matchMedia', query => ({ matches: query === '(display-mode: standalone)', addEventListener() {}, removeEventListener() {} }))
+  let now = Date.now(), hidden = false
+  vi.spyOn(Date, 'now').mockImplementation(() => now)
+  vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hidden)
+  const fetch = async url => jsonResponse(url.endsWith('/auth/policy') ? authPolicy : url.endsWith('/api/directory') ? emptyDirectory() : sessionInfo())
+  const show = () => {
+    const services = createConfiguredPortalServices({ mode: 'api', baseUrl: 'https://api.example', fetchImpl: fetch })
+    return render(<NotificationProvider><ActionConfirmationProvider><EditGuardProvider><App services={services} /></EditGuardProvider></ActionConfirmationProvider></NotificationProvider>)
+  }
+  history.replaceState(null, '', '/#/account')
+  const original = show()
+  await screen.findByRole('heading', { name: 'Your account' })
+  hidden = true
+  await act(async () => document.dispatchEvent(new Event('visibilitychange')))
+  // A pending route transition can finish before Android discards the hidden document.
+  history.replaceState(null, '', '/#/change-password')
+  original.unmount()
+  now += 300001
+  hidden = false
+  show()
+  await screen.findByRole('heading', { name: 'Your account' })
+  expect(location.hash).toBe('#/dashboard')
+  expect(screen.queryByLabelText('Current password')).not.toBeInTheDocument()
 })

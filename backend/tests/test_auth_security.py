@@ -316,9 +316,11 @@ def test_http_body_limit_bearer_rejection_and_cors(auth_settings):
 
 def test_http_cookie_security_and_csrf(auth_settings):
     from datetime import UTC, datetime, timedelta
+    from http.cookies import SimpleCookie
     from types import SimpleNamespace
 
     app = create_app(auth_settings)
+    deadline = datetime.now(UTC) + timedelta(days=180)
     handle = new_handle()
     with TestClient(app, base_url="https://testserver") as client:
         original = app.state.auth
@@ -342,10 +344,10 @@ def test_http_cookie_security_and_csrf(auth_settings):
                         "trainerId": None,
                     },
                     "csrfToken": csrf_token(handle),
-                    "expiresAt": (datetime.now(UTC) + timedelta(hours=8)).isoformat(),
+                    "expiresAt": deadline.isoformat(),
                 },
                 session_handle=handle,
-                expires_at=datetime.now(UTC) + timedelta(hours=8),
+                expires_at=deadline,
             ),
             sign_out=lambda *_: AuthResult({"signedOut": True}),
         )
@@ -355,6 +357,7 @@ def test_http_cookie_security_and_csrf(auth_settings):
             json={"email": "owner@example", "password": "private-password"},
         )
         assert response.status_code == 200 and response.json()["challenge"] == "SOFTWARE_TOKEN_MFA"
+        before_challenge = datetime.now(UTC)
         response = client.post(
             "/auth/challenge", headers={"Origin": "https://staff.example"}, json={"code": "123456"}
         )
@@ -370,6 +373,9 @@ def test_http_cookie_security_and_csrf(auth_settings):
             "Max-Age=",
         ]:
             assert attribute in cookie
+        max_age = int(SimpleCookie(cookie)[auth_settings.session_cookie]["max-age"])
+        assert int((deadline - datetime.now(UTC)).total_seconds()) <= max_age
+        assert max_age <= int((deadline - before_challenge).total_seconds())
         assert "Domain=" not in cookie
         assert (
             client.post(
@@ -401,6 +407,19 @@ def test_reviewed_template_keeps_staff_pool_private_and_mfa_required():
     pool = template["Resources"]["StaffPool"]["Properties"]
     client = template["Resources"]["StaffClient"]["Properties"]
     # Cognito refresh-token rotation requires Essentials or Plus.
+    assert template["Parameters"]["SessionHours"] == {
+        "Type": "Number",
+        "Default": 4320,
+        "MinValue": 1,
+        "MaxValue": 4320,
+    }
+    assert client["RefreshTokenValidity"] == {"Ref": "SessionHours"}
+    assert client["TokenValidityUnits"] == {
+        "AccessToken": "minutes",
+        "IdToken": "minutes",
+        "RefreshToken": "hours",
+    }
+    assert client["AccessTokenValidity"] == client["IdTokenValidity"] == 5
     assert pool["UserPoolTier"] == "ESSENTIALS"
     assert pool["MfaConfiguration"] == "ON"
     assert pool["EnabledMfas"] == ["SOFTWARE_TOKEN_MFA"]
@@ -496,12 +515,15 @@ def test_remote_configuration_audit_rejects_weaker_mfa_or_refresh_policy(auth_se
 
     from app.auth.admin import check_configuration
 
+    assert auth_settings.auth_session_hours == 4320
+    with pytest.raises(ValidationError):
+        Settings(**{**auth_settings.model_dump(), "auth_session_hours": 4321})
     template = json.loads((Path(__file__).parents[1] / "infrastructure/cognito.json").read_text())
     pool = template["Resources"]["StaffPool"]["Properties"]
     app = {
         **template["Resources"]["StaffClient"]["Properties"],
         "ClientSecret": "unit_test_client_secret_value",
-        "RefreshTokenValidity": 8,
+        "RefreshTokenValidity": 4320,
     }
     mfa = {"MfaConfiguration": "ON", "SoftwareTokenMfaConfiguration": {"Enabled": True}}
     remote = SimpleNamespace(
@@ -510,6 +532,10 @@ def test_remote_configuration_audit_rejects_weaker_mfa_or_refresh_policy(auth_se
         get_user_pool_mfa_config=lambda **_: mfa,
     )
     assert check_configuration(auth_settings, remote) == 18
+    app["RefreshTokenValidity"] = 8
+    with pytest.raises(ValueError, match="refresh lifetime"):
+        check_configuration(auth_settings, remote)
+    app["RefreshTokenValidity"] = 4320
     mfa["MfaConfiguration"] = "OPTIONAL"
     with pytest.raises(ValueError, match="required authenticator MFA"):
         check_configuration(auth_settings, remote)

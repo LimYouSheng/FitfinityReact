@@ -66,11 +66,11 @@ def environment(target, value):
 
 
 def access(target, value):
-    """Allow one sender identity and signing secret, with no SES administration."""
+    """Scope sending to one From address, including recipient identities checked by SES."""
     value = checked(target, value)
     if value is None:
         return []
-    resources = [value["identity_arn"]]
+    resources = [f"arn:aws:ses:{target['region']}:{target['account']}:identity/*"]
     if value["configuration_set"]:
         resources.append(
             f"arn:aws:ses:{target['region']}:{target['account']}:configuration-set/{value['configuration_set']}"

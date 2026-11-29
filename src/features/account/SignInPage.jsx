@@ -1,16 +1,17 @@
+import { readPendingMfa, rememberPendingMfa } from '../../app/pendingMfa.js'
 import BrandLogo from '../../components/BrandLogo.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import SelectField from '../../components/SelectField.jsx'
 import { useEffect, useRef, useState } from 'react'
 import Panel from '../../components/Panel.jsx'
 
-export default function SignInPage({ accounts = [], demoPassword, policy, authNotice = '', onSignIn, onChallenge, onForgotPassword, onResetPassword, onAuthenticated }) {
+export default function SignInPage({ accounts = [], demoPassword, policy, authNotice = '', onSignIn, onChallenge, onForgotPassword, onResetPassword, onAuthenticated, onPasswordEntry }) {
   const [identifier, setIdentifier] = useState('')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [stage, setStage] = useState('password')
-  const [challenge, setChallenge] = useState(null)
+  const [challenge, setChallenge] = useState(() => onChallenge && !authNotice ? readPendingMfa() : null)
+  const [stage, setStage] = useState(challenge ? 'challenge' : 'password')
   const [code, setCode] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [confirmation, setConfirmation] = useState('')
@@ -20,24 +21,35 @@ export default function SignInPage({ accounts = [], demoPassword, policy, authNo
   const heading = useRef(null)
   const real = Boolean(onChallenge)
   useEffect(() => { active.current = true; return () => { active.current = false } }, [])
+  useEffect(() => {
+    if (!busy && stage === 'password') onPasswordEntry?.()
+  }, [stage, busy, onPasswordEntry])
   useEffect(() => { if (!busy && stage !== 'password') heading.current?.focus() }, [stage, challenge?.challenge, busy])
-  const reset = () => { setStage('password'); setChallenge(null); setPassword(''); setNewPassword(''); setConfirmation(''); setCode(''); setError(''); setNotice('') }
+  const reset = () => { rememberPendingMfa(null); setStage('password'); setChallenge(null); setPassword(''); setNewPassword(''); setConfirmation(''); setCode(''); setError(''); setNotice('') }
   useEffect(() => {
     if (!challenge?.expiresAt) return
     const remaining = new Date(challenge.expiresAt).getTime() - Date.now()
-    const timer = setTimeout(() => { reset(); setError('The sign-in step expired. Start again.') }, Math.max(0, remaining))
-    return () => clearTimeout(timer)
+    const expire = () => { reset(); setError('The sign-in step expired. Start again.') }
+    const check = () => { if (!document.hidden && Date.now() >= Date.parse(challenge.expiresAt)) expire() }
+    const timer = setTimeout(expire, Math.max(0, remaining))
+    document.addEventListener('visibilitychange', check)
+    window.addEventListener('pageshow', check)
+    return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', check); window.removeEventListener('pageshow', check) }
   }, [challenge?.expiresAt])
   const needsNewPassword = stage === 'reset' || challenge?.challenge === 'NEW_PASSWORD_REQUIRED'
   const passwordHelp = `Use ${policy?.minimumLength ?? 15}–${policy?.maximumLength ?? 128} characters without spaces or other whitespace.`
   const accept = async result => {
     setPassword(''); setNewPassword(''); setConfirmation(''); setCode('')
+    rememberPendingMfa(result)
     if (result?.challenge) { setChallenge(result); setStage('challenge') }
     else { setChallenge(null); setStage('authenticated'); await onAuthenticated?.() }
   }
   const submit = async event => {
     event.preventDefault()
     if (pending.current) return
+    if (challenge && Date.now() >= Date.parse(challenge.expiresAt)) {
+      reset(); setError('The sign-in step expired. Start again.'); return
+    }
     if (needsNewPassword) {
       const length = Array.from(newPassword).length
       if (length < (policy?.minimumLength ?? 15) || length > (policy?.maximumLength ?? 128) || /\s/u.test(newPassword)) { setError(passwordHelp); return }
@@ -74,7 +86,8 @@ export default function SignInPage({ accounts = [], demoPassword, policy, authNo
     <BrandLogo className="auth-logo" /><h1 ref={heading} tabIndex={-1}>{title}</h1>
     {demoPassword && <p className="helper">Demo password: <strong>{demoPassword}</strong></p>}
     {notice && <p role="status" className="helper">{notice}</p>}
-    {challenge?.challenge === 'MFA_SETUP' && <div className="auth-setup"><p>Add an account in your authenticator app. Choose a time-based code and enter this setup key:</p><code aria-label="Authenticator setup key">{challenge.secretCode}</code><p className="helper">Keep this key private. Enter the six-digit code from your authenticator below.</p></div>}
+    {challenge?.challenge === 'MFA_SETUP' && !challenge.secretCode && <p className="helper">Enter the code from the account you added to your authenticator. If you still need the setup key, go back to sign in.</p>}
+    {challenge?.challenge === 'MFA_SETUP' && challenge.secretCode && <div className="auth-setup"><p>Add an account in your authenticator app. Choose a time-based code and enter this setup key:</p><code aria-label="Authenticator setup key">{challenge.secretCode}</code><p className="helper">Keep this key private. Enter the six-digit code from your authenticator below.</p></div>}
     <form onSubmit={submit} className="account-form">
       <fieldset disabled={busy}>
         {['password', 'forgot'].includes(stage) && <label>{real ? 'Email' : 'Account'}{accounts.length ? <SelectField aria-label="Account" required value={identifier} onChange={event => setIdentifier(event.target.value)}><option value="">Choose account</option>{accounts.map(account => <option key={account.id} value={account.id}>{account.name}</option>)}</SelectField> : <input aria-label={real ? 'Email' : 'Account'} type={real ? 'email' : 'text'} placeholder={real ? 'Enter your email' : 'Enter your account'} autoComplete="username" autoCapitalize="none" spellCheck={false} required value={identifier} onChange={event => setIdentifier(event.target.value)} />}</label>}

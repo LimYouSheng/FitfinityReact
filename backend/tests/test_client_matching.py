@@ -74,6 +74,15 @@ def test_matches_real_occupied_dates_and_touching_intervals_without_writing(api,
             }
         ]
     }
+    window = {"days": body["clientPreferences"][0]["days"], "from": "10:00", "to": "20:00"}
+    for minutes, end in [({}, "12:00"), ({"sessionMinutes": 45}, "11:45")]:
+        matched = preview(api, graph, clientPreferences=[window], **minutes)
+        assert matched.status_code == 200, matched.text
+        assert matched.json()["matches"][0]["schedule"] == [
+            {"day": window["days"][0], "from": "11:00", "to": end}
+        ]
+    for invalid in (0, 1440, 1.5, True):
+        assert preview(api, graph, sessionMinutes=invalid).status_code == 422
     assert not any(
         word in response.text for word in ("clientId", "name", "rate", "email", "answers", "health")
     )

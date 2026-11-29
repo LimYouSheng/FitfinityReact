@@ -482,10 +482,12 @@ test('M4 Add Package queues the selected trainer and weekly time without rewriti
   expect(client.trainerId).toBe(previous.trainerId)
   expect(client.fixedWeeklySchedule).toEqual(previous.fixedWeeklySchedule)
   expect(client.package).toEqual(previous.package)
-  expect(client.additionalPackages[0]).toMatchObject({ trainerId: trainer.id, fixedWeeklySchedule: [{ day: 'Monday', from, to }] })
+  expect(client.additionalPackages[0]).toMatchObject({ trainerId: trainer.id,
+    clientPreferences: [{ days: ['Monday'], from: '18:00', to: '21:00' }],
+    fixedWeeklySchedule: [{ day: 'Monday', from: '18:00', to: '19:00' }] })
   const added = after.sessions.filter(item => item.packageId === client.additionalPackages[0].id)
   expect(added).toHaveLength(12)
-  expect(added.every(item => item.trainerId === trainer.id && item.from === from && item.to === to)).toBe(true)
+  expect(added.every(item => item.trainerId === trainer.id && item.from === '18:00' && item.to === '19:00')).toBe(true)
   expect(after.sessions.filter(item => before.sessions.some(old => old.id === item.id))).toEqual(before.sessions)
 })
 

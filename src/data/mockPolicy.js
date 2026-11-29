@@ -16,7 +16,7 @@ export const mockPolicy = {
   exerciseDefaults: { reps: '8', rounds: '2', rest: '60 sec' },
   exerciseCategories: Object.keys(EXERCISE_LIBRARY),
   password: { minimumLength: 12, maximumLength: 128 },
-  sessionHours: 8,
+  sessionHours: 180 * 24,
   remuneration: { cycleEndDay: 15, payoutDay: 16, weekendDays: [0, 6], peakWindows: [[390, 510], [1080, 1230]] },
 }
 

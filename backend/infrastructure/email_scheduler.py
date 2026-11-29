@@ -6,6 +6,30 @@ import re
 HANDLER = """import boto3,hashlib,hmac,json,os,time,uuid
 from botocore.config import Config
 
+def delivery_receipt(result):
+    try:
+        body = json.loads(result["body"])
+        if (
+            result.get("isBase64Encoded", False) is not False
+            or not isinstance(body, dict)
+            or set(body) != {"delivery"}
+        ):
+            raise ValueError
+        row = body["delivery"]
+        if row is None:
+            return {"delivery_state": "empty"}
+        if (
+            not isinstance(row, dict)
+            or set(row) != {"id", "state"}
+            or row["state"] not in ("accepted", "failed", "pending", "unknown")
+        ):
+            raise ValueError
+        if not isinstance(row["id"], str) or str(uuid.UUID(row["id"])) != row["id"]:
+            raise ValueError
+        return {"delivery_state": row["state"], "delivery_id": row["id"]}
+    except (KeyError, TypeError, ValueError):
+        raise RuntimeError("Unrecognized email dispatch receipt") from None
+
 def handler(event, context):
     secrets=boto3.client("secretsmanager",config=Config(connect_timeout=2,read_timeout=5,retries={"total_max_attempts":1}))
     try:
@@ -16,7 +40,7 @@ def handler(event, context):
     signature=hmac.new(bytes.fromhex(key),b"fitfinity.email.dispatch.v1\\n"+body.encode(),hashlib.sha256).hexdigest()
     request={"httpMethod":"POST","path":"/internal/email-dispatch","resource":"/{proxy+}",
       "headers":{"host":"127.0.0.1","content-type":"application/json","x-fitfinity-email-signature":signature},
-      "requestContext":{"requestId":str(uuid.uuid4()),"identity":{"sourceIp":"127.0.0.1"},"stage":"internal"},
+      "requestContext":{"httpMethod":"POST","requestId":str(uuid.uuid4()),"identity":{"sourceIp":"127.0.0.1"},"stage":"internal"},
       "body":body,"isBase64Encoded":False}
     # An Invoke timeout may mean SES was already reached; never retry here.
     client=boto3.client("lambda",config=Config(connect_timeout=2,read_timeout=40,retries={"total_max_attempts":1}))
@@ -27,9 +51,14 @@ def handler(event, context):
             result=json.loads(payload.read())
         finally:
             payload.close()
-        if response.get("FunctionError") or result.get("statusCode")!=200:
+        if (
+            response.get("StatusCode") != 200 or response.get("FunctionError")
+            or not isinstance(result, dict) or result.get("statusCode") != 200
+        ):
             raise RuntimeError("Email dispatch did not return a verified success")
-        return {"dispatched":True}
+        receipt = delivery_receipt(result)
+        print(json.dumps({"event": "email_dispatch_result", **receipt}, separators=(",", ":")))
+        return receipt
     finally:
         client.close()
 """

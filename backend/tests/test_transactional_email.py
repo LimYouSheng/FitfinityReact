@@ -189,13 +189,17 @@ def test_ses_uses_one_recipient_and_truthful_error_categories():
     with pytest.raises(DeliveryFailure) as caught:
         provider.send("one@example.test", content, uuid4())
     assert caught.value.state == "unknown"
-    client.failure = ClientError(
-        {"Error": {"Code": "MessageRejected"}, "ResponseMetadata": {"HTTPStatusCode": 400}},
-        "SendEmail",
-    )
-    with pytest.raises(DeliveryFailure) as caught:
-        provider.send("one@example.test", content, uuid4())
-    assert caught.value.state == "failed"
+    for code, expected in (
+        ("MessageRejected", "MessageRejected"),
+        ("AccessDeniedException", "AccessDeniedException"),
+        ("private@example.test", "ses_rejected"),
+    ):
+        client.failure = ClientError(
+            {"Error": {"Code": code}, "ResponseMetadata": {"HTTPStatusCode": 400}}, "SendEmail"
+        )
+        with pytest.raises(DeliveryFailure) as caught:
+            provider.send("one@example.test", content, uuid4())
+        assert (caught.value.state, caught.value.code) == ("failed", expected)
 
 
 def test_dispatch_signature_rejects_wrong_key_body_expiry_and_purpose(monkeypatch):

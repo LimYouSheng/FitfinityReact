@@ -21,7 +21,7 @@ import { managesOperations, canViewRemuneration } from './app/permissions.js'
 import ContentManagementPage from './features/content/ContentManagementPage.jsx'
 import PackagesPage from './features/setup/PackagesPage.jsx'
 import { packageDefinitions, activePackages } from './app/packages.js'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import AppShell from './components/AppShell.jsx'
 import PortraitOrientation from './components/PortraitOrientation.jsx'
 import DashboardPage from './features/dashboard/DashboardPage.jsx'
@@ -57,16 +57,18 @@ export default function App({ services }) {
 }
 
 function PortalRoot() {
-  const { snapshot, loading, refresh, services, adminCreation, clientCreation, trainerCreation } = usePortalData()
+  const [viewRevision, setViewRevision] = useState(0)
+  const expireView = useCallback(() => setViewRevision(current => current + 1), [])
+  const { snapshot, loading, refresh, resumeSessionChecks, services, adminCreation, clientCreation, trainerCreation } = usePortalData()
   if (loading) return <main className="account-loading"><LoadingIndicator label="Loading staff portal…" /></main>
   const workspaceUserId = snapshot?.user?.id ?? adminCreation?.ownerId ?? clientCreation?.ownerId ?? trainerCreation?.ownerId
-  if (workspaceUserId) return <PortalWorkspace key={workspaceUserId} userId={workspaceUserId} />
+  if (workspaceUserId) return <PortalWorkspace key={`${workspaceUserId}/${viewRevision}`} userId={workspaceUserId} onViewExpired={expireView} />
   if (!snapshot) return <PortalUnavailable />
   const realAuth = snapshot.capabilities?.realAuthentication
   if (!snapshot.user) return <SignInPage accounts={snapshot.accounts} demoPassword={snapshot.demoPassword} policy={snapshot.policy.password} authNotice={snapshot.authNotice}
     onSignIn={async credentials => { const result = await services.auth.signIn(credentials); if (!realAuth) await refresh(); return result }}
     onChallenge={realAuth ? services.auth.challenge : undefined} onForgotPassword={realAuth ? services.auth.forgotPassword : undefined}
-    onResetPassword={realAuth ? services.auth.resetPassword : undefined} onAuthenticated={refresh} />
+    onResetPassword={realAuth ? services.auth.resetPassword : undefined} onAuthenticated={refresh} onPasswordEntry={resumeSessionChecks} />
   return null
 }
 
@@ -75,14 +77,18 @@ function PortalUnavailable({ recovery = 'admin' }) {
   return <main className="account-entry"><h1>Unable to load the portal</h1><p role="alert">{error}</p>{recovery === 'trainer' && trainerCreation ? <CreationRecovery creation={trainerCreation} noun="trainer" /> : recovery === 'client' && clientCreation ? <CreationRecovery creation={clientCreation} /> : adminCreation && <AdminCreationRecovery creation={adminCreation} />}<button className="primary-button" onClick={() => void refresh().catch(() => {})}>Retry</button></main>
 }
 
-function PortalWorkspace({ userId }) {
+function PortalWorkspace({ userId, onViewExpired }) {
   const { snapshot, error, refresh, adminCreation, clientCreation, trainerCreation } = usePortalData()
   // One history owner survives directory outages without retaining private data.
   const { clear } = useNotifications()
-  const navigation = useAppNavigation(userId, clear)
+  const navigation = useAppNavigation(userId, clear, onViewExpired)
   const creatingAdmin = ['owner-profile/create-admin', 'admins/new'].includes(navigation.path)
+  const wasCreatingAdmin = useRef(false)
   useEffect(() => {
-    if (!creatingAdmin) adminCreation?.reset()
+    const previous = adminCreation?.getSnapshot()
+    // An automatic return remounts this workspace. Retain the original key if a write is unresolved.
+    if (!creatingAdmin && (wasCreatingAdmin.current || !previous?.submitted || previous.created)) adminCreation?.reset()
+    wasCreatingAdmin.current = creatingAdmin
   }, [creatingAdmin, adminCreation])
   useEffect(() => {
     if (navigation.path !== 'clients/new' && !clientCreation?.getSnapshot().form?.submitted) clientCreation?.reset()
@@ -245,6 +251,7 @@ function StaffPortal({ navigation }) {
   } else if (creatingClient && managesOperations(user)) {
     page = (
       <AddClientPage
+        today={today}
         user={user}
         clients={clients}
         sessions={sessions}

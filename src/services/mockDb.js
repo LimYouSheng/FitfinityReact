@@ -49,6 +49,8 @@ function load() {
   const normalized = { ...loaded, settings: { ...clone(seed.settings), ...loaded.settings }, exerciseLibrary: loaded.exerciseLibrary ?? clone(seed.exerciseLibrary), contentEntries: loaded.contentEntries ?? [], packages: loaded.packages ?? clone(seed.packages), sessions: (loaded.sessions ?? []).map(normalizeSession) }
   // A legacy-data migration must persist successfully before it is published to the UI.
   const before = JSON.stringify(loaded)
+  // Only newly issued demo sessions use the current lifetime. Preserve stored handle expiries.
+  if (loaded.settings?.sessionHours === 8) normalized.settings.sessionHours = seed.settings.sessionHours
   normalized.users = loaded.users.map(user => user.role === 'owner' && !user.email
     ? { ...user, email: seed.users.find(person => person.id === user.id)?.email ?? '' } : user)
   for (const client of normalized.clients) normalizeClientRecords(normalized, client)

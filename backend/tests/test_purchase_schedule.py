@@ -71,6 +71,17 @@ def test_matching_tries_other_times_and_days_without_changing_preferences():
     chosen = matching_schedule(date(2026, 10, 12), 4, 90, 2, preferences, hours, occupied)
     assert chosen == [slot(0, 11, 12), slot(4)]
     assert preferences == before
+    # A clash on the second Monday moves the entire series inside the shared window.
+    broad = [slot(0, 8, 18)]
+    narrow_hours = [slot(0, 10, 13)]
+    occupied = [DatedSlot(date(2026, 10, 19), WeeklySlot(0, time(10), time(10, 35)))]
+    assert matching_schedule(date(2026, 10, 12), 2, 90, 1, broad, narrow_hours, occupied) == [
+        WeeklySlot(0, time(10, 35), time(11, 35))
+    ]
+    assert matching_schedule(date(2026, 10, 12), 2, 90, 1, broad, narrow_hours, occupied, 45) == [
+        WeeklySlot(0, time(10, 35), time(11, 20))
+    ]
+    assert matching_schedule(date(2026, 10, 12), 2, 90, 1, broad, narrow_hours, occupied, 150) == []
     # Occupancy after the purchased last session does not reserve every future week.
     assert matching_schedule(date(2026, 10, 12), 1, 90, 1, [slot()], hours, occupied) == [slot()]
 
@@ -82,6 +93,14 @@ def test_matching_never_fabricates_hours_or_returns_partial_cadence():
 
 
 def test_calendar_boundary_and_long_validity_are_bounded():
+    full_day = WeeklySlot(0, time(0), time(23, 59))
+    last_minute = WeeklySlot(0, time(23, 58), time(23, 59))
+    start = date(2026, 10, 12)
+    assert matching_schedule(start, 1, 1, 1, [full_day], [full_day], [], 1439) == [full_day]
+    assert matching_schedule(start, 1, 1, 1, [full_day], [last_minute], [], 1) == [last_minute]
+    assert matching_schedule(start, 1, 1, 1, [full_day], [last_minute], [], 2) == []
+    with pytest.raises(ValueError):
+        WeeklySlot(0, time(23, 30), time(0, 30))
     assert len(generated_dates(date(2026, 10, 12), 365, 1000000, [slot()])) == 365
     with pytest.raises(ValueError, match="supported calendar"):
         generated_dates(date(9999, 12, 31), 1, 2, [slot(4)])

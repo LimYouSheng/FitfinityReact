@@ -18,7 +18,7 @@ async function openDirectory(page, staffApi, legacy = false) {
   await verifyAuthenticator(page)
 }
 
-async function beginApiClient(page, staffApi, admin = false) {
+async function beginApiClient(page, staffApi, { admin = false, minutes = 45 } = {}) {
   await openDirectory(page, staffApi)
   Object.assign(staffApi.state.directory, { clientCreation: true, clientOnboardingPolicy: {
     defaultCountryCode: '+65', defaultRelationship: 'Spouse', weeklyFrequencies: [1, 2, 3, 4, 5, 6, 7], freeGymMinimumFrequency: 2, availability: { from: '18:00', to: '19:00' },
@@ -41,6 +41,9 @@ async function beginApiClient(page, staffApi, admin = false) {
   await page.getByRole('button', { name: 'Continue to Package & Preferences', exact: true }).click()
   await page.getByLabel('Start date', { exact: true }).fill('2027-06-07')
   await page.getByRole('button', { name: 'Continue to Client Availability', exact: true }).click()
+  await page.getByLabel('Session length (minutes)', { exact: true }).fill(String(minutes))
+  await page.getByLabel('Availability from', { exact: true }).fill('09:00')
+  await page.getByLabel('Availability to', { exact: true }).fill('12:00')
   await page.getByRole('button', { name: 'Monday', exact: true }).click()
   await page.getByRole('button', { name: 'Add Time', exact: true }).click()
   await page.getByRole('button', { name: 'Continue to Trainer Matching', exact: true }).click()
@@ -51,6 +54,7 @@ test('API client creation retries matching and recovers the original save throug
   await beginApiClient(page, staffApi)
   await page.getByRole('button', { name: 'Retry Matching', exact: true }).click()
   await expect(page.getByLabel('Matched trainer', { exact: true })).toHaveValue(directoryId(1))
+  await expect(page.getByLabel('Fixed Weekly Schedule')).toContainText('10:00–10:45')
   await page.getByRole('button', { name: 'Continue to Review & Confirm', exact: true }).click()
   staffApi.state.clientCreateUnknown = true
   await page.getByRole('button', { name: 'Create Client', exact: true }).click()
@@ -69,12 +73,15 @@ test('API client creation retries matching and recovers the original save throug
   await expect(page.getByRole('heading', { name: 'Created API Client', exact: true })).toBeVisible()
   expect(staffApi.state.mutations.filter(m => m.path === '/api/clients')).toHaveLength(1)
   expect(staffApi.state.directory.clients.filter(c => c.name === 'Created API Client')).toHaveLength(1)
+  expect(staffApi.state.clientCreationBody.fixedWeeklySchedule).toEqual([{ day: 'Monday', from: '10:00', to: '10:45' }])
+  expect(staffApi.state.directory.clients.find(client => client.name === 'Created API Client').purchases[0].schedule)
+    .toEqual([{ id: directoryId(104), weekday: 0, starts_at: '10:00:00', ends_at: '10:45:00' }])
   expect(staffApi.state.clientCreationBody.people[0].assessments[0].answers).toEqual({ eyes_open_1: 10 })
   expect(staffApi.state.clientCreationBody.people[0].assessments[0]).not.toHaveProperty('assessor')
 })
 
 test('API Admin client creation remains successful when the follow-up directory read fails', async ({ page, staffApi }) => {
-  await beginApiClient(page, staffApi, true)
+  await beginApiClient(page, staffApi, { admin: true })
   await expect(page.getByLabel('Matched trainer', { exact: true })).toHaveValue(directoryId(1))
   await page.getByRole('button', { name: 'Continue to Review & Confirm', exact: true }).click()
   staffApi.state.clientCreateRefreshFailure = true
@@ -89,8 +96,7 @@ test('API Admin client creation remains successful when the follow-up directory 
 })
 
 test('API client onboarding keeps creation blocked when the server finds no free cadence', async ({ page, staffApi }) => {
-  staffApi.state.clientNoMatches = true
-  await beginApiClient(page, staffApi)
+  await beginApiClient(page, staffApi, { minutes: 61 })
   await expect(page.getByLabel('Matched trainer', { exact: true })).toBeDisabled()
   await expect(page.getByText(/No active trainer is free for every session/)).toBeVisible()
   await page.getByRole('button', { name: 'Continue to Review & Confirm', exact: true }).click()
@@ -147,8 +153,21 @@ test('API trainer email stays pending until account-holder verification and reco
   await page.reload()
   await page.getByRole('button', { name: 'View Trainers', exact: true }).click()
   await page.getByRole('button', { name: 'View API Trainer', exact: true }).click()
-  await page.getByRole('button', { name: 'Change Login Email', exact: true }).click()
-  await page.getByLabel('New trainer login email', { exact: true }).fill('new@fixture.test')
+  const emailLabel = page.getByText('Email', { exact: true })
+  const emailAction = page.getByRole('button', { name: 'Change Login Email', exact: true })
+  await expect(emailAction).toBeVisible()
+  const emailRow = page.locator('.info-row').filter({ has: emailLabel })
+  const [labelBox, actionBox, rowBox] = await Promise.all([emailLabel.boundingBox(), emailAction.boundingBox(), emailRow.boundingBox()])
+  expect(actionBox.x).toBeGreaterThanOrEqual(labelBox.x + labelBox.width)
+  expect(Math.abs(actionBox.y + actionBox.height / 2 - labelBox.y - labelBox.height / 2)).toBeLessThan(1)
+  expect(Math.abs(actionBox.x + actionBox.width - rowBox.x - rowBox.width)).toBeLessThan(1)
+  await emailAction.click()
+  await expect(emailRow.getByText('trainer@fixture.test', { exact: true })).toBeVisible()
+  const newEmail = emailRow.getByLabel('New trainer login email', { exact: true })
+  await newEmail.fill('new@fixture.test')
+  const inputBox = await newEmail.boundingBox()
+  expect(Math.abs(inputBox.x - rowBox.x)).toBeLessThan(1)
+  expect(Math.abs(inputBox.width - rowBox.width)).toBeLessThan(1)
   const submit = async () => {
     await page.getByRole('button', { name: 'Request Verification', exact: true }).click()
     await page.getByRole('dialog').getByRole('button', { name: 'Request Verification', exact: true }).click()
@@ -159,7 +178,7 @@ test('API trainer email stays pending until account-holder verification and reco
   await expect(page.getByLabel('New trainer login email', { exact: true })).toBeDisabled()
   await page.getByRole('button', { name: 'Check Original Request', exact: true }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await expect(page.getByText(/Awaiting the trainer’s verification/)).toBeVisible()
+  await expect(emailRow.getByText(/Awaiting the trainer’s verification/)).toBeVisible()
   expect(staffApi.state.directory.trainers[0].email).toBe('trainer@fixture.test')
   expect(staffApi.state.mutations.filter(m => m.path === `/api/trainers/${directoryId(1)}/email-change`)).toHaveLength(1)
   await page.reload()

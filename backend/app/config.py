@@ -12,6 +12,8 @@ from sqlalchemy.engine import make_url
 
 from app.managed_secrets import ConfigurationError, DatabasePurpose, managed_values
 
+MAX_STAFF_SESSION_HOURS = 180 * 24
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
@@ -47,7 +49,9 @@ class Settings(BaseSettings):
     staff_portal_url: str = ""
     media_enabled: bool = False
     media_bucket: str = ""
-    auth_session_hours: int = Field(default=8, ge=1, le=168)
+    auth_session_hours: int = Field(
+        default=MAX_STAFF_SESSION_HOURS, ge=1, le=MAX_STAFF_SESSION_HOURS
+    )
 
     @property
     def cognito_issuer(self):

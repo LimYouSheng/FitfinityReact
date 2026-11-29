@@ -19,7 +19,7 @@ export default function OwnerProfilePage({ user, services, today, emailAuth, onS
   const [busy, setBusy] = useState(false)
   const [attempt, setAttempt] = useState(null)
   const confirm = useActionConfirmation()
-  const { setActiveEdit } = useEditGuard()
+  const { activeEdit, setActiveEdit } = useEditGuard()
   useEffect(() => {
     let current = true
     services.ownerService.getProfile().then(value => { if (current) setRecord(value) }).catch(reason => { if (current) setError(reason.message) })
@@ -53,8 +53,8 @@ export default function OwnerProfilePage({ user, services, today, emailAuth, onS
       <div className="profile-identity-main"><ProfileAvatar name={record?.name ?? user.name} /><div><span className="eyebrow">Owner Profile</span><h1>{record?.name ?? user.name}</h1></div></div>
       <div className="profile-card-statuses" aria-label="Account status"><StatusBadge tone={user.status === 'inactive' ? 'amber' : 'green'}>{user.status === 'inactive' ? 'Inactive' : 'Active'}</StatusBadge></div>
     </div>
-    <Panel className={draft ? 'editing-section' : ''}>
-      <div className="section-head"><h2>General Information</h2>{record && !draft && <button type="button" className="text-action" onClick={() => { setErrors({}); setError(''); setDraft({ ...record, phone: { countryCode: record.phone_country_code, number: record.phone_number } }) }}>Edit</button>}</div>
+    <Panel className={draft || activeEdit ? 'editing-section' : ''}>
+      <div className="section-head"><h2>General Information</h2>{record && !draft && <button type="button" className="text-action" disabled={Boolean(activeEdit)} onClick={() => { setErrors({}); setError(''); setDraft({ ...record, phone: { countryCode: record.phone_country_code, number: record.phone_number } }) }}>Edit</button>}</div>
       {error && <p role="alert">{error}</p>}
       {!record ? error ? <button className="text-action" onClick={() => { setError(''); setRevision(value => value + 1) }}>Retry Profile</button> : <LoadingIndicator label="Loading Owner profile…" />
         : draft ? <form onSubmit={save} noValidate><fieldset disabled={busy || Boolean(attempt)} className="onboarding-step-body"><div className="onboarding-grid"><StaffPersonalFields label="Owner" draft={draft} errors={errors} emailReadOnly onChange={patch => setDraft(value => ({ ...value, ...patch }))} /></div></fieldset>
@@ -62,8 +62,12 @@ export default function OwnerProfilePage({ user, services, today, emailAuth, onS
         </form> : <div className="info-list profile-info-grid">{[
           ['Name', record.name], ['Mobile Number', record.phone_number ? `${record.phone_country_code} ${record.phone_number}` : '—'],
           ['Email', record.email], ['Birthday', record.birthday ? formatDate(record.birthday) : '—'], ['Gender', record.gender || '—'], ['Role', 'Owner'],
-        ].map(([label, value]) => <div className="info-row" key={label}><span>{label}</span><strong>{value}</strong></div>)}</div>}
-      {record && emailAuth && !draft && <OwnerEmailEditor auth={emailAuth} version={record.version} onCompleted={onSaved} />}
+        ].map(([label, value]) => label === 'Email' && emailAuth
+          ? <section key={label} className="info-row profile-email-row" aria-label="Owner login email">
+            <span>{label}</span><strong>{value}</strong>
+            <OwnerEmailEditor auth={emailAuth} version={record.version} onCompleted={onSaved} />
+          </section>
+          : <div className="info-row" key={label}><span>{label}</span><strong>{value}</strong></div>)}</div>}
     </Panel>
   </>
 }

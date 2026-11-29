@@ -463,11 +463,17 @@ class AuthChecks(unittest.TestCase):
 
         connection.execute.side_effect = execute
         with (
-            patch.dict(os.environ, env),
+            # Reproduce the original image's session default for its account-specific proof.
+            patch.dict(os.environ, {**env, "FITFINITY_AUTH_SESSION_HOURS": "8"}),
             patch.object(managed_secrets.boto3, "client", return_value=self.sm),
             patch.object(self.rt.shared, "connect", return_value=connection),
         ):
             result = self.rt.application_proof(ARN)
+            with (
+                patch.dict(os.environ, {"FITFINITY_AUTH_SESSION_HOURS": "4320"}),
+                self.assertRaisesRegex(RuntimeError, "runtime auth settings"),
+            ):
+                self.rt.application_proof(ARN)
         self.op.validate_proof(result, ARN, application=True)
         connection.transaction.assert_called_once_with(force_rollback=True)
         self.sm.put_secret_value.assert_not_called()

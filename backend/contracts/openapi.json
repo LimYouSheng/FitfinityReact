@@ -4109,6 +4109,13 @@
             "title": "Packageversion",
             "type": "integer"
           },
+          "sessionMinutes": {
+            "default": 60,
+            "exclusiveMaximum": 1440.0,
+            "minimum": 1.0,
+            "title": "Sessionminutes",
+            "type": "integer"
+          },
           "sessionsPerWeek": {
             "maximum": 7.0,
             "minimum": 1.0,
@@ -8023,6 +8030,13 @@
           "packageVersion": {
             "minimum": 1.0,
             "title": "Packageversion",
+            "type": "integer"
+          },
+          "sessionMinutes": {
+            "default": 60,
+            "exclusiveMaximum": 1440.0,
+            "minimum": 1.0,
+            "title": "Sessionminutes",
             "type": "integer"
           },
           "sessionsPerWeek": {

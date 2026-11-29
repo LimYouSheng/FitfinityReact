@@ -251,21 +251,28 @@ def execute_step(
     require(mode == "create" or prior is not None, "Original change-set receipt required")
     owner = review.get("external_boundary")
     external = None
+    candidate = None
     if mode in {"inspect", "verify"}:
-        installed = mode == "verify"
-        if mode == "inspect" and prior.get("execution_requested"):
-            stacks = call("cloudformation", "describe-stacks", {"StackName": review["stack_arn"]})[
-                "Stacks"
-            ]
-            require(
-                len(stacks) == 1 and stacks[0].get("StackId") == review["stack_arn"],
-                "Original rollout stack required",
-            )
-            installed = stacks[0].get("StackStatus") == "UPDATE_COMPLETE"
-        candidate = template(
-            call, review["stack_arn"], None if installed else "release-" + review["operation_id"]
+        # CloudFormation may consume the change set as soon as execution starts.
+        # Its stack template can still be the reviewed base until the update progresses.
+        submitted = prior.get("execution_requested") is True
+        require(mode != "verify" or submitted, "Original execution intent required")
+        observed = template(
+            call, review["stack_arn"], None if submitted else "release-" + review["operation_id"]
         )
-        original = restore_original(candidate, original_release, **feature_args)
+        if submitted and digest(observed) == review["original_template_sha256"]:
+            original = observed
+            require(
+                original_metadata(original, **feature_args) == original_release,
+                "Original release pointers differ",
+            )
+        else:
+            candidate = observed
+            require(
+                digest(candidate) == review["candidate_template_sha256"],
+                "Candidate template review differs",
+            )
+            original = restore_original(candidate, original_release, **feature_args)
     else:
         original = template(call, review["stack_arn"])
         require(
@@ -273,6 +280,7 @@ def execute_step(
             "Observed stack template changed",
         )
         original_release = original_metadata(original, **feature_args)
+    if candidate is None:
         if owner is not None:
             external = installed_owner(call, owner, profile)
         plan = prepare(
@@ -464,6 +472,10 @@ def main():
 
             require(not prior.exists(), "Inspect original milestone; do not replay")
             rollout_milestone(mode, run, journal.save)
+        elif mode in {"verify", "resume-verify"}:
+            from release_milestones import Milestone, verify_submitted
+
+            verify_submitted(Milestone(run, journal.save), mode, json.loads(prior.read_text()))
         else:
             run(mode, json.loads(prior.read_text()) if prior.exists() else None, journal.save)
     except Exception as error:

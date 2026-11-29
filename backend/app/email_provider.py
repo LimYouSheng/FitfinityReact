@@ -4,6 +4,21 @@ import boto3
 from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
 
+# Retain actionable AWS categories without persisting provider messages or addresses.
+REJECTION_CODES = frozenset(
+    {
+        "AccessDenied",
+        "AccessDeniedException",
+        "AccountSuspendedException",
+        "BadRequestException",
+        "LimitExceededException",
+        "MailFromDomainNotVerifiedException",
+        "MessageRejected",
+        "NotFoundException",
+        "SendingPausedException",
+    }
+)
+
 
 class DeliveryFailure(Exception):
     """Expose a non-sensitive category, never provider responses or recipient addresses."""
@@ -52,7 +67,9 @@ class SesEmail:
                 raise DeliveryFailure("retry", "ses_throttled") from None
             status = error.response.get("ResponseMetadata", {}).get("HTTPStatusCode", 0)
             if 400 <= status < 500:
-                raise DeliveryFailure("failed", "ses_rejected") from None
+                raise DeliveryFailure(
+                    "failed", code if code in REJECTION_CODES else "ses_rejected"
+                ) from None
             raise DeliveryFailure("unknown", "ses_response_uncertain") from None
         except BotoCoreError:
             raise DeliveryFailure("unknown", "ses_transport_uncertain") from None

@@ -22,6 +22,7 @@ import {
   clientStepErrors,
   buildClientSessions,
   nextClientId,
+  scheduleFitsWindows,
   validateClientDraft,
 } from '../app/clientOnboarding.js'
 
@@ -81,6 +82,9 @@ export const clientService = {
         item.id === draft.trainerId && (item.status ?? 'active') === 'active'
       )
       if (!trainer) throw new Error('Selected trainer is not active.')
+      if (!scheduleFitsWindows(trainer, draft.clientPreferences, draft.fixedWeeklySchedule, draft.sessionsPerWeek)) {
+        throw new Error('Review the fixed weekly schedule against the selected trainer and client availability.')
+      }
 
       if (draft.startDate <= businessClock(new Date(), db.settings.timeZone).date) throw new Error('Choose a future start date.')
       createdId = nextClientId(db.clients)

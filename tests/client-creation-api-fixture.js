@@ -1,4 +1,18 @@
+import { availabilityByDay, DAYS } from '../src/app/availability.js'
+import { addDays, matchTrainers } from '../src/app/clientOnboarding.js'
 import { directoryId } from '../src/test/directory.js'
+
+/** Build preview responses from the simulator's trainer hours and actual purchased terms. */
+export function fixtureMatches(directory, body) {
+  const template = directory.packages.find(row => row.id === body.packageId)
+  const trainers = directory.trainers.map(row => ({ ...row, availability: availabilityByDay(row.availability.map(slot => ({
+    days: [DAYS[slot.weekday]], from: slot.starts_at.slice(0, 5), to: slot.ends_at.slice(0, 5),
+  }))) }))
+  const calendar = { ...body, definition: { total: template.total_sessions, validityDays: template.validity_days } }
+  return matchTrainers(trainers, body.clientPreferences, body.genderPreference, calendar).map(({ trainer, matches, total, schedule }) => ({
+    trainerId: trainer.id, trainerVersion: trainer.version, matches, total, schedule: schedule.map(({ day, from, to }) => ({ day, from, to })),
+  }))
+}
 
 // Deterministic transport/recovery fixture; real matching and atomicity use PostgreSQL tests.
 export function clientCreationApiFixture({ state, path, request, body, json, error }) {
@@ -11,9 +25,7 @@ export function clientCreationApiFixture({ state, path, request, body, json, err
   }
   if (path.endsWith('/matches')) {
     if (state.clientMatchFailure) { state.clientMatchFailure = false; error('service_unavailable', 503); return true }
-    const trainer = state.directory.trainers[0], block = body.clientPreferences[0]
-    json({ matches: state.clientNoMatches ? [] : [{ trainerId: trainer.id, trainerVersion: trainer.version, matches: body.clientPreferences.length, total: body.clientPreferences.length,
-      schedule: [{ day: block.days[0], from: block.from, to: block.to }] }] })
+    json({ matches: fixtureMatches(state.directory, body) })
     return true
   }
   const key = request.headers['idempotency-key']
@@ -25,7 +37,8 @@ export function clientCreationApiFixture({ state, path, request, body, json, err
         phone_country_code: p.phone.countryCode, phone_number: p.phone.number, emergency_name: p.emergencyContact.name, emergency_relationship: p.emergencyContact.relationship,
         emergency_country_code: p.emergencyContact.countryCode, emergency_number: p.emergencyContact.number })),
       purchases: [{ ...structuredClone(source.purchases[0]), id: directoryId(103), used: 0, name: template.name, total_sessions: template.total_sessions, validity_days: template.validity_days,
-        start_date: body.startDate, end_date: '2027-12-03', schedule: [{ id: directoryId(104), weekday: 0, starts_at: '18:00:00', ends_at: '19:00:00' }] }] }
+        start_date: body.startDate, end_date: addDays(body.startDate, template.validity_days - 1),
+        schedule: body.fixedWeeklySchedule.map((slot, i) => ({ id: directoryId(104 + i), weekday: DAYS.indexOf(slot.day), starts_at: `${slot.from}:00`, ends_at: `${slot.to}:00` })) }] }
     state.clientCreationBody = body
     state.directory.clients.push(client)
     state.clientCreationReceipts.set(key, { id: client.id, version: 2, purchaseId: directoryId(103) })

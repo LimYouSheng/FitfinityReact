@@ -1,5 +1,16 @@
 import { test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
 
+async function previousPlanInHeader(page) {
+  const previous = page.getByRole('button', { name: 'Previous Plan', exact: true })
+  await expect(previous).toBeVisible()
+  const heading = await page.getByRole('heading', { name: 'Exercise Plan', exact: true }).boundingBox()
+  const button = await previous.boundingBox()
+  expect(button.x).toBeGreaterThanOrEqual(heading.x + heading.width)
+  expect(button.y).toBeLessThan(heading.y + heading.height)
+  expect(button.y + button.height).toBeGreaterThan(heading.y)
+  return previous
+}
+
 async function prepare(page, info, purpose) {
   await signIn(page, 'trainer', `${info.project.name}-${purpose}@example.test`)
   const sessions = (await read(page, '/api/session-calendar')).sessions.sort((a, b) => a.sessionNumber - b.sessionNumber)
@@ -10,7 +21,8 @@ async function prepare(page, info, purpose) {
   expect(response.ok()).toBe(true)
   const saved = await response.json()
   await page.goto(`/#/sessions/${target.id}`)
-  await page.getByRole('button', { name: 'Previous Plan', exact: true }).click()
+  const previous = await previousPlanInHeader(page)
+  await previous.click()
   const dialog = page.getByRole('dialog', { name: 'Previous exercise plan', exact: true })
   await expect(dialog.getByText('Slow descent', { exact: true })).toBeVisible()
   expect((await read(page, `/api/sessions/${target.id}/details`)).exercisePlan).toEqual([])
@@ -23,6 +35,7 @@ test('preview requires confirmation and copied prescriptions persist through a f
   await expect(page.getByText('Previous exercise plan copied.', { exact: true })).toBeVisible()
   await page.reload()
   await expect(page.getByLabel('Exercise plan', { exact: true }).getByText('Slow descent', { exact: true })).toBeVisible()
+  await previousPlanInHeader(page)
   const context = await freshContext(browser, page), next = await context.newPage()
   await signIn(next, 'trainer', `${info.project.name}-plancopy@example.test`)
   const copied = (await read(next, `/api/sessions/${target.id}/details`)).exercisePlan

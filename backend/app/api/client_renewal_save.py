@@ -8,7 +8,7 @@ from pydantic import Field, StrictInt, model_validator
 from sqlalchemy import select, text
 
 from app.api.admin_supervision import supervised, supervised_recovery
-from app.api.client_matching import MatchedSlot, MatchRequest
+from app.api.client_matching import MatchedSlot, PurchaseRequest
 from app.api.client_renewal import RenewalMatchRequest, review
 from app.api.purchase_creation import persist_purchase, prepare_purchase
 from app.api.schemas import Contract
@@ -21,7 +21,7 @@ from app.models.people import Client, StaffUser, Trainer
 from app.persistence import PersistenceConflict
 
 
-class RenewPackage(MatchRequest):
+class RenewPackage(PurchaseRequest):
     expected: str = Field(pattern=r"^[0-9a-f]{64}$")
     trainerId: UUID
     trainerVersion: StrictInt = Field(ge=1)
@@ -83,7 +83,7 @@ def save(session, principal, identity, key, body):
     if body.startDate < viewed.minimumStartDate:
         raise AuthError("invalid_request", "Choose a future start date.", 422)
     client = session.get(Client, identity)
-    prepared = prepare_purchase(session, body, allow_subwindows=True)
+    prepared = prepare_purchase(session, body)
     try:
         purchase = persist_purchase(session, client, body, prepared, stage="queued")
     except PersistenceConflict:

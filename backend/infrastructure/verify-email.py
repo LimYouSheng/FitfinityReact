@@ -36,14 +36,23 @@ class EmailInfrastructureTests(unittest.TestCase):
     def test_email_grants_bind_sender_identity_and_dedicated_secret(self):
         profile = fixtures.CLIENT
         value = binding(profile)
-        access = email_runtime.access(identities(profile), value)
-        self.assertEqual(access[0]["Action"], ["ses:SendEmail"])
-        self.assertEqual(access[0]["Resource"], [value["identity_arn"]])
-        self.assertEqual(
-            access[0]["Condition"], {"StringEquals": {"ses:FromAddress": "sender@example.test"}}
-        )
+        target = identities(profile)
+        access = email_runtime.access(target, value)
+        ses = f"arn:aws:ses:{profile['region']}:{profile['account']}:"
+        grant = {
+            "Effect": "Allow",
+            "Action": ["ses:SendEmail"],
+            "Resource": [ses + "identity/*"],
+            "Condition": {"StringEquals": {"ses:FromAddress": value["sender"]}},
+        }
+        self.assertEqual(access[0], grant)
         self.assertEqual(access[1]["Resource"], value["dispatch_secret"])
-        self.assertEqual(email_runtime.access(identities(profile), None), [])
+        configured = email_runtime.access(target, {**value, "configuration_set": "app-mail"})
+        self.assertEqual(
+            configured[0],
+            {**grant, "Resource": [ses + "identity/*", ses + "configuration-set/app-mail"]},
+        )
+        self.assertEqual(email_runtime.access(target, None), [])
 
     def test_foreign_identity_wildcards_and_secret_values_are_rejected(self):
         value = binding(fixtures.CLIENT)
@@ -113,6 +122,12 @@ class EmailInfrastructureTests(unittest.TestCase):
             if original["Resources"][key] != result["hosting-preview"]["Resources"][key]
         }
         self.assertEqual(changed, {"ApiRole", "ApiFunction", "RuntimeBoundary"})
+        resources = result["hosting-preview"]["Resources"]
+        grant = email_runtime.access(identities(fixtures.CLIENT), binding(fixtures.CLIENT))[0]
+        role = resources["ApiRole"]["Properties"]["Policies"][0]["PolicyDocument"]
+        boundary = resources["RuntimeBoundary"]["Properties"]["PolicyDocument"]
+        self.assertIn(grant, role["Statement"])
+        self.assertIn(grant, boundary["Statement"])
         self.assertIsNone(result["boundary"])
 
     def test_workflow_omission_preserves_existing_email_without_new_activation(self):
@@ -227,10 +242,17 @@ class EmailInfrastructureTests(unittest.TestCase):
             "SecretString": json.dumps({"dispatch_key": "01" * 32})
         }
         invocation = Mock()
-        stream = io.BytesIO(b'{"statusCode":200}')
-        invocation.invoke.return_value = {"Payload": stream}
+        delivery_id = "22222222-2222-4222-8222-222222222222"
+        clients = {"secretsmanager": secret, "lambda": invocation}
+
+        def reply(body):
+            stream = io.BytesIO(json.dumps({"statusCode": 200, "body": json.dumps(body)}).encode())
+            invocation.invoke.return_value = {"StatusCode": 200, "Payload": stream}
+            return stream
+
         with (
-            patch("boto3.client", side_effect=[secret, invocation]),
+            patch("boto3.client", side_effect=lambda name, **kwargs: clients[name]),
+            patch("builtins.print") as logged,
             patch.dict(
                 os.environ, {"DISPATCH_SECRET": binding(p)["dispatch_secret"], "API_FUNCTION": arn}
             ),
@@ -242,10 +264,38 @@ class EmailInfrastructureTests(unittest.TestCase):
                 ),
                 worker,
             )
-            self.assertEqual(worker["handler"]({}, None), {"dispatched": True})
+            for state in ("empty", "accepted", "failed", "pending", "unknown"):
+                with self.subTest(state=state):
+                    row = None if state == "empty" else {"id": delivery_id, "state": state}
+                    expected = {"delivery_state": state}
+                    if row is not None:
+                        expected["delivery_id"] = delivery_id
+                    stream = reply({"delivery": row})
+                    self.assertEqual(worker["handler"]({}, None), expected)
+                    self.assertEqual(
+                        json.loads(logged.call_args.args[0]),
+                        {"event": "email_dispatch_result", **expected},
+                    )
+                    self.assertTrue(stream.closed)
+            for invalid in (
+                {},
+                {"delivery": {"id": "invalid-id", "state": "accepted"}},
+                {"delivery": {"id": delivery_id, "state": "delivered"}},
+                {"delivery": {"id": delivery_id, "state": "failed", "recipient": "private"}},
+            ):
+                with self.subTest(invalid=invalid):
+                    stream = reply(invalid)
+                    with self.assertRaises(RuntimeError):
+                        worker["handler"]({}, None)
+                    self.assertTrue(stream.closed)
+            self.assertEqual(logged.call_count, 5)
+            self.assertEqual(invocation.invoke.call_count, 9)
         sent = invocation.invoke.call_args.kwargs
         self.assertEqual(sent["FunctionName"], arn)
         request = json.loads(sent["Payload"])
+        # The pinned adapter needs both REST API method fields to forward the signed HTTP body.
+        self.assertEqual(request["httpMethod"], "POST")
+        self.assertEqual(request["requestContext"].get("httpMethod"), "POST")
         self.assertEqual(request["path"], "/internal/email-dispatch")
         expected = hmac.new(
             bytes.fromhex("01" * 32),
@@ -254,9 +304,8 @@ class EmailInfrastructureTests(unittest.TestCase):
         ).hexdigest()
         self.assertEqual(request["headers"]["x-fitfinity-email-signature"], expected)
         self.assertEqual(set(json.loads(request["body"])), {"at", "id"})
-        secret.close.assert_called_once()
-        invocation.close.assert_called_once()
-        self.assertTrue(stream.closed)
+        self.assertEqual(secret.close.call_count, 9)
+        self.assertEqual(invocation.close.call_count, 9)
 
         self.assertEqual(resources["Schedule"]["Properties"]["State"], "DISABLED")
         access = resources["Role"]["Properties"]["Policies"][0]["PolicyDocument"]

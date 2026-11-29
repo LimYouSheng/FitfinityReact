@@ -62,6 +62,8 @@ def stack_complete(receipt):
     """Stop on rollback or deletion instead of repeatedly waiting for success."""
     status = receipt.get("stack_status")
     require(receipt.get("execution_requested") is True, "Original execution intent required")
+    if status == "UPDATE_ROLLBACK_COMPLETE" and receipt.get("awaiting_stack_update"):
+        return False
     require(
         status
         in {
@@ -117,6 +119,16 @@ def maintenance_backup(review, call, persist, *, profile, prior=None, clock=None
     return runner.wait("snapshot-check", receipt, lambda row: row.get("state") == "snapshot_ready")
 
 
+def verify_submitted(runner, mode, receipt):
+    """Poll the original stack read-only before verifying the installed template."""
+    require(mode in {"verify", "resume-verify"}, "Unknown verification mode")
+    require(
+        receipt and receipt.get("execution_requested") is True, "Original execution intent required"
+    )
+    inspected = runner.wait(mode.replace("verify", "inspect"), receipt, stack_complete)
+    return runner.run(mode, inspected)
+
+
 def rollout_milestone(mode, step, persist, *, clock=time.time, pause=time.sleep):
     """Deploy paused artifacts or explicitly resume through existing guarded steps."""
     require(mode in {"deploy", "resume"}, "Unknown rollout milestone")
@@ -128,8 +140,7 @@ def rollout_milestone(mode, step, persist, *, clock=time.time, pause=time.sleep)
     receipt = runner.run(prefix + "create")
     receipt = runner.wait(prefix + "inspect", receipt, change_set_ready)
     receipt = runner.run(prefix + "execute", receipt)
-    receipt = runner.wait(prefix + "inspect", receipt, stack_complete)
-    receipt = runner.run(prefix + "verify", receipt)
+    receipt = verify_submitted(runner, prefix + "verify", receipt)
     if mode == "resume":
         receipt = runner.run("resume-health", receipt)
         receipt = runner.run("resume-finalize", receipt)

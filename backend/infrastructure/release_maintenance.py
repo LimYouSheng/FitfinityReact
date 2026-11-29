@@ -160,7 +160,22 @@ def runtime_fingerprint(function):
     return digest(config)
 
 
-def inspect(review, call, profile, now, prior=None):
+def checked_rds_row(response, collection, expected_fields):
+    """Verify the exact bound RDS resource without writing raw provider values to the receipt."""
+    rows = response.get(collection)
+    require(isinstance(rows, list) and len(rows) == 1, f"Expected exactly one RDS {collection} row")
+    record = rows[0]
+    require(isinstance(record, dict), f"Invalid RDS {collection} row")
+    for field, expected in expected_fields.items():
+        actual = record.get(field)
+        require(
+            type(actual) is type(expected) and actual == expected,
+            f"RDS {collection} {field} differs",
+        )
+    return record
+
+
+def inspect(review, call, profile, now, prior=None, *, checking_snapshot=False):
     """Recheck exact cloud identities and reject stale maintenance authority."""
     target = validate_review(review, profile, now)
     account, region = target["account"], target["region"]
@@ -196,25 +211,28 @@ def inspect(review, call, profile, now, prior=None):
             prior["runtime_sha256"] == runtime_fingerprint(function),
             "Runtime configuration changed during maintenance",
         )
-    rows = call("rds", "describe-db-instances", {"DBInstanceIdentifier": target["database"]})[
-        "DBInstances"
-    ]
-    require(
-        len(rows) == 1
-        and rows[0].get("DBInstanceArn")
-        == f"arn:aws:rds:{region}:{account}:db:{target['database']}"
-        and rows[0].get("DbiResourceId") == review["database_resource_id"]
-        and rows[0].get("DBInstanceStatus") == "available"
-        and rows[0].get("Engine") == "postgres"
-        and rows[0].get("StorageEncrypted") is True
-        and rows[0].get("PubliclyAccessible") is False,
-        "Private database identity or readiness differs",
+    db = checked_rds_row(
+        call("rds", "describe-db-instances", {"DBInstanceIdentifier": target["database"]}),
+        "DBInstances",
+        {
+            "DBInstanceArn": f"arn:aws:rds:{region}:{account}:db:{target['database']}",
+            "DbiResourceId": review["database_resource_id"],
+            "Engine": "postgres",
+            "StorageEncrypted": True,
+            "PubliclyAccessible": False,
+        },
     )
+    db_status = db.get("DBInstanceStatus")
+    if db_status != "available" and not (checking_snapshot and db_status == "backing-up"):
+        # Receipts may contain safe provider-state labels, never a raw provider response.
+        known = ("backing-up", "modifying", "rebooting", "failed", "deleting", "stopped")
+        observed = next((item for item in known if item == db_status), "unrecognized or missing")
+        require(False, f"RDS DBInstanceStatus is {observed} during maintenance")
     concurrency = call(
         "lambda", "get-function-concurrency", {"FunctionName": target["runtime_function"]}
     ).get("ReservedConcurrentExecutions")
     require(type(concurrency) is int, "Explicit staff concurrency required")
-    return target, function, concurrency
+    return target, function, concurrency, db_status
 
 
 def execute(mode, review, call, persist, *, profile, prior=None, now=None):
@@ -223,12 +241,13 @@ def execute(mode, review, call, persist, *, profile, prior=None, now=None):
     require(callable(persist), "Durable maintenance receipt writer required")
     live_clock = now is None
     now = time.time() if live_clock else now
-    target, function, concurrency = inspect(
+    target, function, concurrency, db_status = inspect(
         review,
         call,
         profile,
         review["expires_at"] - 1 if mode in RECOVERY_MODES else now,
         prior=None if mode == "adopt-pause" else prior,
+        checking_snapshot=mode == "snapshot-check",
     )
 
     def recheck():
@@ -373,30 +392,36 @@ def execute(mode, review, call, persist, *, profile, prior=None, now=None):
                     prior.get("snapshot_requested") is True and prior.get("snapshot_arn") == arn,
                     "Original snapshot intent required",
                 )
+                receipt["database_status"] = db_status
                 observed = call("rds", "describe-db-snapshots", {"DBSnapshotIdentifier": arn})
                 if observed == {"absent": True}:
                     require(snapshot_marker == ownership, "Owned snapshot request marker required")
-                    receipt["state"] = "snapshot_pending"
+                    receipt.update(state="snapshot_pending", snapshot_status="not_visible")
                     persist(dict(receipt))
                     return receipt
-                rows = observed["DBSnapshots"]
-                require(
-                    len(rows) == 1
-                    and rows[0].get("DBSnapshotArn") == arn
-                    and rows[0].get("DbiResourceId") == review["database_resource_id"]
-                    and rows[0].get("DBInstanceIdentifier") == target["database"]
-                    and rows[0].get("SnapshotType") == "manual"
-                    and rows[0].get("Encrypted") is True,
-                    "Snapshot identity or encryption differs",
+                backup = checked_rds_row(
+                    observed,
+                    "DBSnapshots",
+                    {
+                        "DBSnapshotArn": arn,
+                        "DbiResourceId": review["database_resource_id"],
+                        "DBInstanceIdentifier": target["database"],
+                        "SnapshotType": "manual",
+                        "Encrypted": True,
+                    },
                 )
                 tags = call("rds", "list-tags-for-resource", {"ResourceName": arn})["TagList"]
                 check_snapshot_tags(tags, snapshot["tags"])
+                status = backup.get("Status")
                 require(
-                    rows[0].get("Status") in {"creating", "available"},
-                    "Snapshot failed or entered an unexpected state; inspect original intent",
+                    status in ("creating", "available"),
+                    "RDS DBSnapshot Status entered an unexpected state; inspect original intent",
                 )
+                receipt["snapshot_status"] = status
                 receipt["state"] = (
-                    "snapshot_ready" if rows[0].get("Status") == "available" else "snapshot_pending"
+                    "snapshot_ready"
+                    if status == "available" and db_status == "available"
+                    else "snapshot_pending"
                 )
     persist(dict(receipt))
     return receipt

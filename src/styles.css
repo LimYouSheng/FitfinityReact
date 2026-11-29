@@ -875,7 +875,7 @@ button.calendar-agenda-date:hover,.calendar-today .calendar-agenda-date{color:li
   line-height:1;
 }
 
-.exercise-plan-head{align-items:center}
+.exercise-plan-head{align-items:flex-start}
 
 .exercise-display-list{
   display:grid;
@@ -1553,6 +1553,7 @@ button.onboarding-review-form:focus-visible{outline:2px solid #a4b0ff;outline-of
   column-gap:24px;
 }
 .profile-info-grid .info-row:nth-child(-n+2){border-top:0}
+.profile-info-grid[hidden]{display:none}
 .info-row{
   min-height:46px;
   display:grid;
@@ -1570,6 +1571,18 @@ button.onboarding-review-form:focus-visible{outline:2px solid #a4b0ff;outline-of
   letter-spacing:.4px;
 }
 .info-row strong{font-size:14px;text-align:right}
+.info-row.profile-email-row{
+  grid-template-columns:auto minmax(0,1fr);
+  align-content:center;
+  gap:5px 10px;
+  padding:10px 0;
+  overflow-wrap:anywhere;
+}
+.profile-email-row>*{grid-column:1 / -1;min-width:0}
+.profile-email-row>span:first-child{grid-area:1 / 1}
+.profile-email-row>.profile-email-action{grid-area:1 / 2;justify-self:end}
+.profile-email-row>strong{text-align:left}
+.profile-email-row .inline-actions{flex-wrap:wrap}
 .client-trainer-assignment{display:grid;justify-items:end;gap:6px;min-width:0}
 .client-trainer-assignment strong{overflow-wrap:anywhere}
 .package-trainer-assignment{display:flex;align-items:center;gap:12px;min-width:0;margin:10px 0}
@@ -2785,7 +2798,7 @@ fieldset.session-request-fields legend{margin-bottom:8px;font-weight:600}
   .session-primary-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
   .exercise-display-row dl{grid-template-columns:repeat(2,minmax(0,1fr))}
   .exercise-field-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .exercise-edit-actions>*{flex:1 1 96px}
+  .exercise-plan-panel.editing-section .exercise-edit-actions>button{flex:1 1 96px}
 
   .report-history-head{display:none}
   .report-history-row{grid-template-columns:minmax(0,1fr);gap:5px}

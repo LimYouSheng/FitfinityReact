@@ -203,9 +203,13 @@ export default function SessionDetailsPage({
       {detailsError && !requestKind && !acknowledgementMethod && <p className="validation-copy editing-section" role="alert">{detailsError}</p>}
 
       <Panel className={`top-gap exercise-plan-panel ${activeEditor === 'exercise' ? 'editing-section' : ''}`}>
-        {onPreviewPreviousPlan && <PreviousPlanDialog available={canEditPlan && !activeEditor} onPreview={onPreviewPreviousPlan} onCopy={onCopyPreviousPlan}
-          onBegin={() => setActiveEditor('previous')} onEnd={() => setActiveEditor(null)} />}
-        <ExercisePlanEditor defaults={policy.exerciseDefaults ?? READ_DEFAULTS}
+        <ExercisePlanEditor
+          previousPlan={onPreviewPreviousPlan && (
+            <PreviousPlanDialog available={canEditPlan && !activeEditor}
+              onPreview={onPreviewPreviousPlan} onCopy={onCopyPreviousPlan}
+              onBegin={() => setActiveEditor('previous')} onEnd={() => setActiveEditor(null)} />
+          )}
+          defaults={policy.exerciseDefaults ?? READ_DEFAULTS}
           catalog={exerciseCatalog ?? READ_CATALOG}
           items={session.exercisePlan ?? []}
           sessionId={session.id}

@@ -23,6 +23,7 @@ from app.models.training import (
 )
 from app.persistence import occupied_booking_clause
 from app.purchase_schedule import (
+    DEFAULT_SESSION_MINUTES,
     CadenceUnavailable,
     DatedSlot,
     WeeklySlot,
@@ -30,6 +31,7 @@ from app.purchase_schedule import (
     generated_dates,
     matching_schedule,
     overlaps,
+    shared_windows,
 )
 
 DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
@@ -54,7 +56,7 @@ class Preference(Contract):
         ]
 
 
-class MatchRequest(Contract):
+class PurchaseRequest(Contract):
     packageId: UUID
     packageVersion: StrictInt = Field(ge=1)
     startDate: date
@@ -70,6 +72,10 @@ class MatchRequest(Contract):
         if not isinstance(value, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
             raise ValueError("A calendar date is required")
         return value
+
+
+class MatchRequest(PurchaseRequest):
+    sessionMinutes: StrictInt = Field(default=DEFAULT_SESSION_MINUTES, ge=1, lt=1440)
 
 
 class MatchedSlot(Contract):
@@ -210,6 +216,7 @@ def preview(
                     preferences,
                     hours,
                     occupied_dates,
+                    body.sessionMinutes,
                 )
         except ValueError:
             raise AuthError("invalid_request", "Review the package schedule.", 422) from None
@@ -219,7 +226,8 @@ def preview(
                     trainerId=trainer.id,
                     trainerVersion=trainer.version,
                     matches=sum(
-                        any(covered(slot, hours) for slot in block.slots())
+                        any(shared_windows(block.slots(), hours, body.sessionMinutes))
+                        or any(covered(slot, block.slots()) for slot in schedule)
                         for block in body.clientPreferences
                     ),
                     total=len(body.clientPreferences),
