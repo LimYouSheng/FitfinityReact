@@ -294,7 +294,7 @@ export function MessageInbox({
               key={message.id}
               className={`message-title-row message-title-grid ${embedded ? 'message-title-preview ' : ''}${message.read ? 'read' : 'unread'}`}
               onClick={event => {
-                if (event.target.closest('.message-undo-action button, .renewal-remove-action button')) return
+                if (event.target.closest('.message-undo-action button')) return
                 openMessage(message)
               }}
             >
@@ -309,7 +309,6 @@ export function MessageInbox({
                 <strong>{message.title}</strong>
               </button>
               {!embedded && message.undo && <MessageUndo key={`${user.id}:${message.undo.id}`} message={message} timeZone={timeZone} onUndo={onUndo} />}
-              {!embedded && category === 'renewals' && removeAction(message)}
               </div>
 
               {!embedded && <time className="message-title-time" dateTime={message.createdAt}>

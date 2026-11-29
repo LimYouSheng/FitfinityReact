@@ -2248,8 +2248,6 @@ button.onboarding-review-form:focus-visible{outline:2px solid #a4b0ff;outline-of
   border:1px solid transparent;
 }
 
-.message-title-content>.renewal-remove-action{flex-shrink:0}
-.message-title-content>.renewal-remove-action button{height:36px;min-height:36px}
 
 .message-title-grid.message-title-preview{
   grid-template-columns:minmax(0,1fr) auto;

@@ -212,7 +212,7 @@ test('M4 completing the tenth session creates one renewal reminder with independ
 })
 
 
-test('message category rows share aligned columns and keep renewal actions inline', async ({ page }) => {
+test('message category rows share aligned columns and keep Delete inside the popup', async ({ page }) => {
   const data = structuredClone(seed)
   const categories = [['renewals', 'Renewals'], ['approvals', 'Approvals'], ['sessions', 'Sessions'], ['people', 'Clients & Trainers'], ['remuneration', 'Remuneration'], ['updates', 'Updates']]
   data.messages = categories.map(([category], index) => ({ id: `aligned-${index}`, category,
@@ -243,10 +243,7 @@ test('message category rows share aligned columns and keep renewal actions inlin
       expect(row.dateCenterDelta).toBeLessThanOrEqual(1)
       for (const center of row.centers) expect(Math.abs(center - row.centers[0])).toBeLessThanOrEqual(1)
       expect(row.textHeight).toBeLessThanOrEqual(row.lineHeight + 1)
-      if (label === 'Renewals') {
-        expect(row.deleteCenter).not.toBeNull()
-        expect(Math.abs(row.deleteCenter - row.centers[0])).toBeLessThanOrEqual(1)
-      }
+      expect(row.deleteCenter).toBeNull()
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
   }

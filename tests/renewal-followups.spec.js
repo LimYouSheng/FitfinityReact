@@ -156,20 +156,13 @@ test('renewal follow-ups: previously purchased packages clear reminders until De
   expect((await read(page)).sessionMutations?.some(item => item.operation === 'client.deactivatePackage') ?? false).toBe(false)
 })
 
-test('message rows: renewal Remove section whitespace opens its message without removing the follow-up', async ({ page, isMobile }) => {
+test('message rows: renewal deletion is popup-only and cancellation preserves the follow-up', async ({ page, isMobile }) => {
   await start(page)
   await page.goto('/#/messages/renewals'); await waitForPortal(page)
   const before = await read(page)
   const row = page.locator('.message-title-row').filter({ has: page.getByRole('button', { name: `Open ${title}`, exact: true }) })
-  const action = row.locator('.renewal-remove-action')
-  await action.scrollIntoViewIfNeeded()
-  const point = await action.evaluate(element => {
-    const rect = element.getBoundingClientRect(), viewport = element.closest('.message-title-list').getBoundingClientRect()
-    const x = Math.min(rect.right, viewport.right, innerWidth) - rect.left - 3, y = rect.height / 2
-    return { x, y, hitsSpace: document.elementFromPoint(rect.left + x, rect.top + y) === element }
-  })
-  expect(point.hitsSpace).toBe(true)
-  await activate(action, isMobile, { position: { x: point.x, y: point.y } })
+  await expect(row.getByRole('button', { name: /Delete/ })).toHaveCount(0)
+  await activate(row.getByRole('button', { name: `Open ${title}`, exact: true }), isMobile)
   const dialog = page.getByRole('dialog', { name: title, exact: true })
   await expect(dialog).toBeVisible()
   await expect(page.getByRole('dialog', { name: 'Delete renewal follow-up?', exact: true })).toHaveCount(0)
@@ -180,9 +173,10 @@ test('message rows: renewal Remove section whitespace opens its message without 
   expect(after.messages[0].readBy['u-owner']).toBeTruthy()
   await activate(dialog.getByRole('button', { name: 'Close message', exact: true }), isMobile)
   await expect(dialog).toHaveCount(0)
-  await activate(row.getByRole('button', { name: `Delete ${title} from renewals`, exact: true }), isMobile)
+  await activate(row.getByRole('button', { name: `Open ${title}`, exact: true }), isMobile)
+  await activate(dialog.getByRole('button', { name: `Delete ${title} from renewals`, exact: true }), isMobile)
   const confirm = page.getByRole('dialog', { name: 'Delete renewal follow-up?', exact: true })
-  await expect(confirm).toBeVisible(); await expect(dialog).toHaveCount(0)
+  await expect(confirm).toBeVisible(); await expect(dialog).toBeVisible()
   await activate(confirm.getByRole('button', { name: 'Cancel', exact: true }), isMobile)
   expect((await read(page)).messages[0].renewalDismissal).toBeUndefined()
 })
