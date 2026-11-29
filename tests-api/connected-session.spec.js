@@ -41,8 +41,11 @@ async function inviteTrainer(page, name, email, weekday) {
   expect(response.status()).toBe(200)
   const result = await response.json()
   expect(result.invitation).toBe('sent')
-  expect(await read(page, `/api/staff/trainer-creations/${response.request().headers()['idempotency-key']}`)).toEqual(result)
-  await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
+  const [receipt] = await Promise.all([
+    read(page, `/api/staff/trainer-creations/${response.request().headers()['idempotency-key']}`),
+    expect(page.getByRole('heading', { name, exact: true })).toBeVisible(),
+  ])
+  expect(receipt).toEqual(result)
   return result.id
 }
 
@@ -177,11 +180,14 @@ test('invited Trainer plans, records and completes the newly purchased session w
   expect(rescheduled.status()).toBe(200)
   expect(await rescheduled.json()).toMatchObject({ client: { id: client.id }, session: { id: booking.id, ...change } })
   expect((await read(page, `${sessionPath}/details`)).session).toMatchObject({ id: booking.id, ...change })
-  const exercise = `Squat ${token.slice(0, 8)}`
-  await page.goto('/#/exercises/new')
-  await page.getByLabel('Exercise name').fill(exercise)
-  await confirm(page, 'Create Exercise')
-  await expect(page.getByRole('heading', { name: exercise, exact: true })).toBeVisible()
+  // Library-authoring UI has dedicated owner/admin persistence coverage. Prepare
+  // this movement through the real API, then test its invited-Trainer visibility.
+  const exercise = `Squat ${token.slice(0, 8)}`, libraryKey = randomUUID()
+  const libraryBody = { name: exercise, category: 'Lower Body', description: '', status: 'active' }
+  expect((await post(page, '/api/exercise-library/save-intents', libraryBody, libraryKey)).status()).toBe(200)
+  const libraryCommit = await post(page, `/api/exercise-library/save-intents/${libraryKey}/commit`, {}, libraryKey)
+  expect(libraryCommit.status()).toBe(200)
+  expect(await libraryCommit.json()).toMatchObject({ name: exercise, category: 'Lower Body', status: 'active', version: 1 })
   await enterInvitedAccount(page, trainerEmail)
   await page.goto(`/#/sessions/${booking.id}`)
   await button(page, 'Start Plan').click()
@@ -225,15 +231,19 @@ test('invited Trainer plans, records and completes the newly purchased session w
   }
   await button(page.getByRole('dialog'), 'Cancel').click()
   await signAndComplete(page)
-  await page.reload()
-  const final = await read(page, `/api/sessions/${booking.id}/details`)
+  // Completion is confirmed above. Independently verify durable state, delivery and
+  // a fresh UI read together, retaining the same account/database and all assertions.
+  const [final, deliveries] = await Promise.all([
+    read(page, `/api/sessions/${booking.id}/details`),
+    dispatchMail(page, clientEmail),
+    page.reload().then(() => expect(button(page, 'View Client Signature')).toBeVisible()),
+  ])
   expect(final.session).toMatchObject({ id: booking.id, clientId: client.id, trainerId, status: 'completed' })
   expect(final.purchase.used).toBe(1)
   expect(final.exercisePlan.map(item => item.name)).toEqual(['Warm-up walk', exercise])
   expect(final.exercisePlan[1]).toMatchObject({ name: exercise, reps: '8', rounds: '3', videoAttached: true })
   expect(final.acknowledgementHistory.map(row => row.method)).toEqual(['signature'])
   expect(final.acknowledgementHistory[0].signature[0].length).toBeGreaterThan(2)
-  const deliveries = await dispatchMail(page, clientEmail)
   expect(deliveries).toHaveLength(1)
   expect(deliveries[0].subject).toBe('Your OneFitfinity session and package update')
   expect(deliveries[0].text).toContain('Sessions used: 1 of 2')

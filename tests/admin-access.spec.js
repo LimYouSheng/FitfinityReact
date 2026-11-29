@@ -1,3 +1,4 @@
+import { recoverPortalOnReturn } from './fixtures.js'
 import { expect, test as demoTest, selectDemoIdentity, waitForPortal, expandSidebarSection } from './fixtures.js'
 import { test as apiTest, passwordSignIn, verifyAuthenticator } from './auth-api-fixture.js'
 import { directoryData } from '../src/test/directory.js'
@@ -180,13 +181,13 @@ apiTest('An interrupted invitation keeps the form fixed and retries the same req
   // The native history guard must survive the directory view being removed.
   staffApi.state.unavailable = true
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
-  await expect(page.getByRole('heading', { name: 'Unable to load the portal' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Service temporarily unavailable' })).toBeVisible()
   await page.goBack()
   const leave = page.getByRole('dialog', { name: 'Leave this edit?' })
   await expect(leave).toBeVisible()
   await leave.getByRole('button', { name: 'Cancel', exact: true }).click()
   staffApi.state.unavailable = false
-  await page.getByRole('button', { name: 'Retry', exact: true }).click()
+  await recoverPortalOnReturn(page)
   await expect(page.getByLabel('Staff email', { exact: true })).toHaveValue('admin@example.test')
   await expect(page.getByLabel('Staff email', { exact: true })).toBeDisabled()
   await page.getByRole('button', { name: 'Check Account Setup' }).click()

@@ -76,11 +76,13 @@ class StageTests(unittest.TestCase):
         self.documents = {
             "maintenance-receipt.json": {
                 "state": "snapshot_ready",
-                "identity": {**review, "review_sha256": maintenance_digest(review)},
+                "identity": {**review, "review_sha256": digest(review)},
             }
         }
         self.assertEqual(self.check("backup")["outcome"], "complete")
-        self.documents["maintenance-receipt.json"]["identity"]["review_sha256"] = digest(review)
+        self.documents["maintenance-receipt.json"]["identity"]["review_sha256"] = (
+            maintenance_digest(review)
+        )
         with self.assertRaisesRegex(RuntimeError, "Original backup operation differs"):
             self.check("backup")
         bindings = {"source_sha": self.source, "db_name": "synthetic"}

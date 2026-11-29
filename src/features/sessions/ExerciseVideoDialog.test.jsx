@@ -41,7 +41,9 @@ describe('session video audio selection', () => {
   it('preserves the opted-in setting through conversion and save', async () => {
     const saved = setup()
     fireEvent.click(screen.getByRole('checkbox'))
-    await choose()
+    const source = new File([new Uint8Array(12 * 1024 * 1024)], 'camera.mp4', { type: 'video/mp4' })
+    await choose(source)
+    expect(prepareExerciseVideo).toHaveBeenCalledWith(source, expect.any(Array), expect.any(Function), expect.objectContaining({ includeAudio: true }))
     expect(screen.getByText('Original audio included (if present)')).toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: 'Save Video' }))
     await waitFor(() => expect(saved).toHaveBeenCalledWith(expect.any(Blob), expect.objectContaining({ audioIncluded: true, processingStatus: 'complete' })))
@@ -56,6 +58,25 @@ describe('session video audio selection', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save Video' }))
     await waitFor(() => expect(saved).toHaveBeenCalledWith(original, expect.objectContaining({ audioIncluded: null, processingStatus: 'deferred' })))
     expect(saved.mock.calls[0][0]).toBe(original)
+  })
+  it('does not offer an oversized original when conversion fails', async () => {
+    const saved = setup()
+    prepareExerciseVideo.mockRejectedValue(new Error('Unsupported codec'))
+    const file = new File([new Uint8Array(12 * 1024 * 1024)], 'camera.mp4', { type: 'video/mp4' })
+    fireEvent.change(screen.getByLabelText('Attach video for Squat'), { target: { files: [file] } })
+    expect(await screen.findByRole('alert')).toHaveTextContent('Nothing has been saved')
+    expect(screen.queryByRole('button', { name: 'Save Video' })).not.toBeInTheDocument()
+    expect(saved).not.toHaveBeenCalled()
+  })
+  it('rejects a native camera recording longer than one minute before conversion', async () => {
+    const saved = setup()
+    readVideoDuration.mockResolvedValue(61)
+    const callsBefore = prepareExerciseVideo.mock.calls.length
+    fireEvent.change(screen.getByLabelText('Attach video for Squat'), { target: { files: [new File(['x'], 'camera.mp4', { type: 'video/mp4' })] } })
+    expect(await screen.findByRole('alert')).toHaveTextContent(/1 minute/)
+    expect(prepareExerciseVideo.mock.calls).toHaveLength(callsBefore)
+    expect(screen.queryByRole('button', { name: 'Save Video' })).not.toBeInTheDocument()
+    expect(saved).not.toHaveBeenCalled()
   })
   it('cancels preparation without presenting a late result for saving', async () => {
     setup()

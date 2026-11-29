@@ -1,3 +1,4 @@
+import { recoverPortalOnReturn } from './fixtures.js'
 import { directoryData, directoryId } from '../src/test/directory.js'
 import { messageRequest, personalNotice } from '../src/test/messageApi.js'
 import { expect, passwordSignIn, test, verifyAuthenticator } from './auth-api-fixture.js'
@@ -67,9 +68,9 @@ test('API Trainer read stays committed through a follow-up outage and Owner-only
   await expect(page.getByText('Owner-only notice')).toHaveCount(0)
   staffApi.state.messageRefreshFailure = true
   await noticeButton(page).click()
-  await expect(page.getByRole('heading', { name: 'Unable to load the portal', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Service temporarily unavailable', exact: true })).toBeVisible()
   staffApi.state.messageReadFailure = false
-  await page.getByRole('button', { name: 'Retry', exact: true }).click()
+  await recoverPortalOnReturn(page)
   await expect(page.getByRole('button', { name: 'Read Saved staff notice', exact: true })).toBeVisible()
   const recovered = page.getByRole('dialog', { name: 'Saved staff notice', exact: true })
   if (!(await recovered.isVisible())) await noticeButton(page).click()
@@ -84,9 +85,9 @@ test('API Messages retains a missing-receipt intent through a portal outage befo
   await expect(page.locator('.panel').filter({ has: page.getByRole('group', { name: 'Message categories', exact: true }) }).getByRole('alert')).toHaveText('Staff service unavailable. Please retry.')
   staffApi.state.unavailable = true
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
-  await expect(page.getByRole('heading', { name: 'Unable to load the portal', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Service temporarily unavailable', exact: true })).toBeVisible()
   staffApi.state.unavailable = false
-  await page.getByRole('button', { name: 'Retry', exact: true }).click()
+  await recoverPortalOnReturn(page)
   await page.getByRole('button', { name: 'Check Message Read State', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Read Saved staff notice', exact: true })).toBeVisible()
   expect(writes(staffApi)).toHaveLength(2)

@@ -1,3 +1,4 @@
+import { recoverPortalOnReturn } from './fixtures.js'
 import { expect, passwordSignIn, test, verifyAuthenticator } from './auth-api-fixture.js'
 
 test('completed MFA loads independently of a pending anonymous account read', async ({ page, staffApi }) => {
@@ -119,10 +120,10 @@ test('expired-access reload recovers CSRF; private responses stay out of storage
   expect(persisted.caches.some(path => path.startsWith('/auth/') || path === '/me' || path.startsWith('/api/'))).toBe(false)
   staffApi.state.unavailable = true
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'Unable to load the portal' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Service temporarily unavailable' })).toBeVisible()
   await expect(page.getByText('Amanda Lim', { exact: true })).toHaveCount(0)
   await expect(page.getByText('Demo password:', { exact: false })).toHaveCount(0)
   staffApi.state.unavailable = false
-  await page.getByRole('button', { name: 'Retry', exact: true }).click()
+  await recoverPortalOnReturn(page)
   await expect(page.getByRole('heading', { name: 'Your account', exact: true })).toBeVisible()
 })

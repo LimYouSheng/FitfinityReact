@@ -95,6 +95,7 @@ class AccessVerifier:
                 issuer=self.issuer,
                 options={
                     "verify_aud": False,
+                    "verify_exp": False,
                     "require": [
                         "exp",
                         "iat",
@@ -129,6 +130,8 @@ class AccessVerifier:
                     raise AuthError()
             if "aws.cognito.signin.user.admin" not in claims["scope"].split():
                 raise AuthError()
+            if claims["exp"] <= now:
+                raise AuthError("TOKEN_EXPIRED", "Refresh your session to continue.")
             return claims
         except jwt.PyJWTError:
             raise AuthError() from None

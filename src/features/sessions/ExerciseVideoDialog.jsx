@@ -1,3 +1,4 @@
+import { exerciseVideoDurationValidation, exerciseVideoSourceValidation } from '../../app/video.js'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import { useEffect, useLayoutEffect, useEffectEvent, useRef, useState } from 'react'
 import ConfirmDialog from '../../components/ConfirmDialog.jsx'
@@ -88,7 +89,7 @@ export default function ExerciseVideoDialog({ open, sessionId, timeZone, exercis
     const operation = new AbortController()
     processing.current = operation
 
-    const fileError = exerciseVideoFileValidation(file)
+    const fileError = exerciseVideoSourceValidation(file)
     if (fileError) {
       setMode('choose')
       setError(fileError)
@@ -104,6 +105,11 @@ export default function ExerciseVideoDialog({ open, sessionId, timeZone, exercis
       setMode('preview')
     }
     const keepOriginalForDeferredProcessing = duration => {
+      if (exerciseVideoFileValidation(file)) {
+        setMode('choose')
+        setError('This browser could not compress the recording below the 10 MB upload limit. Choose a lower-resolution recording. Nothing has been saved.')
+        return
+      }
       acceptCandidate({
         blob: file,
         duration: Number.isFinite(duration) ? duration : null,
@@ -132,7 +138,7 @@ export default function ExerciseVideoDialog({ open, sessionId, timeZone, exercis
       return
     }
 
-    const sourceValidation = exerciseVideoValidation(file, duration)
+    const sourceValidation = exerciseVideoDurationValidation(duration)
     if (sourceValidation) {
       setMode('choose')
       setError(sourceValidation)
@@ -301,7 +307,7 @@ export default function ExerciseVideoDialog({ open, sessionId, timeZone, exercis
           {!candidate && exercise.video?.expiresAt && (
             <p>Available until <time dateTime={exercise.video.expiresAt}>{formatTimestamp(exercise.video.expiresAt, timeZone)}</time></p>
           )}
-          {editable && <p className="helper">Maximum 1 minute · Original up to 10 MB · Converted up to 5 MB · Uncheck to remove audio during conversion</p>}
+          {editable && <p className="helper">Maximum 1 minute · Original up to 256 MB before conversion · Saved video up to 10 MB · Uncheck to remove audio during conversion. Stop the camera within 1 minute; longer recordings cannot be saved.</p>}
 
           {editable && !uncertain && exercise.videoAttached && !candidate && (
             <button type="button" className="text-action exercise-video-remove" onClick={() => setMode('remove')}>Remove saved video</button>

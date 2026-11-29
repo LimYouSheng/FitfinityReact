@@ -224,7 +224,7 @@ it('honors the server deadline when Android resumes before suspended timers have
   expect(screen.getByLabelText('Password')).toHaveValue('')
 })
 
-it('preserves the installed workspace for exactly five minutes away, then retires an older edit without signing out', async () => {
+it('preserves the installed workspace for exactly thirty minutes away, then retires an older edit without signing out', async () => {
   vi.stubGlobal('matchMedia', query => ({ matches: query === '(display-mode: standalone)', addEventListener() {}, removeEventListener() {} }))
   let hidden = false, now = Date.now()
   vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hidden)
@@ -249,7 +249,7 @@ it('preserves the installed workspace for exactly five minutes away, then retire
     await act(async () => document.dispatchEvent(new Event('visibilitychange')))
   }
   await visibility(true)
-  now += 299999
+  now += 1799999
   await act(async () => window.dispatchEvent(new Event('pagehide')))
   now += 1
   await visibility(false)
@@ -258,7 +258,7 @@ it('preserves the installed workspace for exactly five minutes away, then retire
   expect(current).toHaveValue('unsaved-edit')
   expect(location.hash).toBe('#/change-password')
   await visibility(true)
-  now += 300001
+  now += 1800001
   await visibility(false)
   await screen.findByRole('heading', { name: 'Your account' })
   expect(location.hash).toBe('#/dashboard')
@@ -332,7 +332,7 @@ it('returns a recreated PWA to the dashboard after a hidden navigation replaced 
   // A pending route transition can finish before Android discards the hidden document.
   history.replaceState(null, '', '/#/change-password')
   original.unmount()
-  now += 300001
+  now += 1800001
   hidden = false
   show()
   await screen.findByRole('heading', { name: 'Your account' })

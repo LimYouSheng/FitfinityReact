@@ -1,5 +1,5 @@
 import { isOpenSession } from './sessionRules.js'
-import { formatDate, parseDateOnly } from '../utils/date.js'
+import { formatDate, formatMonth, parseDateOnly } from '../utils/date.js'
 
 const iso = date => date.toISOString().slice(0, 10)
 export function shiftCalendarDate(value, amount, unit = 'day') {
@@ -25,7 +25,7 @@ export function calendarSessions(sessions, dates) {
 export function calendarPeriods(date, mode, today) {
   if (mode === 'month') return Array.from({ length: 12 }, (_, index) => {
     const value = `${today.slice(0, 4)}-${String(index + 1).padStart(2, '0')}-01`
-    return { value, label: formatDate(value).slice(3) }
+    return { value, label: formatMonth(value) }
   })
   const days = calendarDays(date, 'month')
   return days.filter((_, index) => index % 7 === 0).map(value => ({ value,

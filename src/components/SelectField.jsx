@@ -7,6 +7,7 @@ import useFieldActivation from '../hooks/useFieldActivation.js'
 export default function SelectField({ children, onChange, ...props }) {
   const ref = useRef(null)
   const id = useId()
+  const keyboardOpened = useRef(false)
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
   useEffect(() => {
@@ -16,7 +17,8 @@ export default function SelectField({ children, onChange, ...props }) {
   const openMenu = event => {
     event.preventDefault()
     if (ref.current?.matches(':disabled')) return
-    ref.current?.focus({ preventScroll: true })
+    keyboardOpened.current = event.type !== 'pointerup'
+    if (keyboardOpened.current) ref.current?.focus({ preventScroll: true })
     const items = [...ref.current.options]
     const selected = ref.current.selectedIndex
     setActive(items[selected] && !items[selected].disabled && !items[selected].hidden
@@ -30,7 +32,7 @@ export default function SelectField({ children, onChange, ...props }) {
     ref.current.value = option.value
     ref.current.dispatchEvent(new Event('change', { bubbles: true }))
     setOpen(false)
-    ref.current.focus({ preventScroll: true })
+    if (keyboardOpened.current) ref.current.focus({ preventScroll: true })
   }
   const keyboard = event => {
     if (event.key === 'Tab') { setOpen(false); return }

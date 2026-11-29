@@ -29,7 +29,7 @@ export default function SessionOverview({ session, client, trainer, trainers, pu
           </div>
         </div>
         <div className="session-detail-actions">
-          <button type="button" className="secondary-button small" title={postponementError || undefined} disabled={saving || !postponementEditable || Boolean(activeEditor) || Boolean(requestKind) || Boolean(postponementError) || pendingChanges.length > 0} onClick={schedule.openPostponement}>Postpone</button>
+          <button type="button" className="secondary-button small session-postpone" title={postponementError || undefined} disabled={saving || !postponementEditable || Boolean(activeEditor) || Boolean(requestKind) || Boolean(postponementError) || pendingChanges.length > 0} onClick={schedule.openPostponement}>Postpone</button>
           {isOwner ? (
             activeEditor === 'details' ? (
               <div className="inline-actions">

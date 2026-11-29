@@ -5,7 +5,7 @@ import copy
 import pytest
 from sqlalchemy.exc import DBAPIError
 
-from app.models.people import Client
+from app.models.people import Client, ClientPerson
 from app.persistence import add_client
 from tests.domain_fixtures import person
 from tests.test_client_details import payload, save
@@ -108,7 +108,6 @@ def test_missing_birthday_blocks_new_assessment_but_preserves_correction_identit
 @pytest.mark.parametrize(
     "field,value",
     [
-        ("email", ""),
         ("birthday", None),
         ("gender", ""),
         ("emergency_name", ""),
@@ -126,6 +125,24 @@ def test_onboarding_still_requires_complete_identity_and_contact(domain_db, grap
             Client(kind="individual", name="New Client", trainer_id=graph["trainer_id"]),
             [new_person],
         )
+
+
+def test_onboarding_accepts_blank_email_and_persists_other_required_identity(domain_db, graph):
+    new_person = person()
+    new_person.email = ""
+    with domain_db.transaction() as session:
+        client = add_client(
+            session,
+            Client(kind="individual", name="New Client", trainer_id=graph["trainer_id"]),
+            [new_person],
+        )
+        client_id, person_id = client.id, new_person.id
+    with domain_db.transaction() as session:
+        saved = session.get(ClientPerson, person_id)
+        assert saved.email == ""
+        assert saved.client_id == client_id
+        assert saved.name == "Client One"
+        assert saved.phone_number == "91234567"
 
 
 def test_downgrade_refuses_cleared_contact_fields_without_deleting_any_record(api, graph, migrate):

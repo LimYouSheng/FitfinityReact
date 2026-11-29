@@ -391,7 +391,7 @@ for (const actor of ['u-owner', 'u-marcus']) for (const entry of ['upcoming', 'a
   const owner = actor === 'u-owner'
   const dateLabel = owner ? 'Session date' : 'Requested session date'
   await activate(page.getByLabel(dateLabel, { exact: true }), isMobile)
-  await activate(page.getByRole('dialog', { name: `${dateLabel} calendar`, exact: true }).getByRole('button', { name: '13 Oct 2026', exact: true }), isMobile)
+  await activate(page.getByRole('dialog', { name: `${dateLabel} calendar`, exact: true }).getByRole('button', { name: '13 10 2026', exact: true }), isMobile)
   await page.getByLabel(owner ? 'Session start time' : 'Requested start time', { exact: true }).fill('13:00')
   await page.getByLabel(owner ? 'Session end time' : 'Requested end time', { exact: true }).fill('14:00')
   await activate(page.getByRole('button', { name: owner ? 'Save' : 'Review Request', exact: true }), isMobile)

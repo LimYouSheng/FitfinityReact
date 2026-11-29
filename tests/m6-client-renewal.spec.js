@@ -1,3 +1,4 @@
+import { recoverPortalOnReturn } from './fixtures.js'
 import { directoryData, directoryId, onboardingPolicy } from '../src/test/directory.js'
 import { expect, passwordSignIn, test, verifyAuthenticator } from './auth-api-fixture.js'
 
@@ -29,7 +30,7 @@ async function openRenewal(page, staffApi, role = 'owner', reviewFailure = false
   }
   const startDate = page.getByLabel('Start date', { exact: true })
   await expect(startDate).toHaveAttribute('min', '2026-09-23')
-  await expect(startDate).toHaveValue('2026-09-28')
+  await expect(startDate).toHaveValue('28 09 2026')
   await page.getByRole('button', { name: 'Continue to Client Availability', exact: true }).click()
   await expect(page.getByLabel('Client availability blocks')).toContainText('09:00–12:00')
   await page.getByRole('button', { name: 'Continue to Trainer Matching', exact: true }).click()
@@ -84,9 +85,9 @@ test('API confirmed renewal survives a failed refresh without resubmitting', asy
   await openRenewal(page, staffApi)
   staffApi.state.packageRenewalRefreshFailure = true
   await submit(page)
-  await expect(page.getByRole('heading', { name: 'Unable to load the portal', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Service temporarily unavailable', exact: true })).toBeVisible()
   staffApi.state.unavailable = false
-  await page.getByRole('button', { name: 'Retry', exact: true }).click()
+  await recoverPortalOnReturn(page)
   await packageTab(page)
   await added(page)
   expect(staffApi.state.packageRenewalAttempts).toHaveLength(1)

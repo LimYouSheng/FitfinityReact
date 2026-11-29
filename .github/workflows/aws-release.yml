@@ -57,9 +57,9 @@ jobs:
 
           **What It Does:** Checks current-main application and CodeQL evidence after verification completes, or on manual request.
 
-          **What To Expect:** Verified main CI is reused. The coordinator journals and dispatches existing stages, waits for their outcomes, and stops on failure or uncertain dispatch. The protected child approvals remain required. Journal installation and release configuration are prerequisites.
+          **What To Expect:** Verified main CI is reused. One protected job runs the existing guarded stages sequentially after one approval. It verifies rollout completion, resumes and health-checks traffic, then verifies temporary-worker cleanup. It stops on failure or uncertain writes. Journal installation and release configuration are prerequisites.
 
-          Existing AWS workflows and approvals remain available. See `docs/deployment/workflows/index.md` for the implementation boundary.
+          Separate AWS workflows remain available for explicit recovery. See `docs/deployment/workflows/index.md` for the implementation boundary.
           GUIDE
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -86,11 +86,14 @@ jobs:
     needs: eligibility
     if: needs.eligibility.outputs.state == 'source_verified'
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    timeout-minutes: 180
+    concurrency:
+      group: fitfinity-${{ needs.eligibility.outputs.environment }}
+      cancel-in-progress: false
     environment: ${{ needs.eligibility.outputs.environment }}
     permissions:
       contents: read
-      actions: write
+      actions: read
       checks: read
       id-token: write
     env:
@@ -98,6 +101,18 @@ jobs:
       FITFINITY_JOURNAL_BUCKET: ${{ vars.FITFINITY_JOURNAL_BUCKET }}
       FITFINITY_RELEASE_CONFIG_JSON: ${{ vars.FITFINITY_RELEASE_CONFIG_JSON }}
       GH_TOKEN: ${{ github.token }}
+      AWS_JOURNAL_ROLE_ARN: ${{ vars.AWS_JOURNAL_ROLE_ARN }}
+      AWS_IMAGE_ROLE_ARN: ${{ vars.AWS_IMAGE_ROLE_ARN }}
+      AWS_HOSTING_ROLE_ARN: ${{ vars.AWS_HOSTING_ROLE_ARN }}
+      AWS_SCHEMA_PROBE_ROLE_ARN: ${{ vars.AWS_SCHEMA_PROBE_ROLE_ARN }}
+      AWS_SCHEMA_UPGRADE_ROLE_ARN: ${{ vars.AWS_SCHEMA_UPGRADE_ROLE_ARN }}
+      AWS_MAINTENANCE_ROLE_ARN: ${{ vars.AWS_MAINTENANCE_ROLE_ARN }}
+      AWS_ORCHESTRATION_ENABLED: ${{ vars.AWS_ORCHESTRATION_ENABLED }}
+      AWS_IMAGE_RELEASE_ENABLED: ${{ vars.AWS_IMAGE_RELEASE_ENABLED }}
+      AWS_SCHEMA_PROBE_ENABLED: ${{ vars.AWS_SCHEMA_PROBE_ENABLED }}
+      AWS_MAINTENANCE_ENABLED: ${{ vars.AWS_MAINTENANCE_ENABLED }}
+      AWS_SCHEMA_UPGRADE_ENABLED: ${{ vars.AWS_SCHEMA_UPGRADE_ENABLED }}
+      AWS_ROLLOUT_ENABLED: ${{ vars.AWS_ROLLOUT_ENABLED }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -109,28 +124,14 @@ jobs:
       - name: Install locked workflow parser
         run: npm ci --ignore-scripts
       - name: Check Coordinator Configuration
-        env:
-          JOURNAL_ROLE: ${{ vars.AWS_JOURNAL_ROLE_ARN }}
-          AWS_IMAGE_RELEASE_ENABLED: ${{ vars.AWS_IMAGE_RELEASE_ENABLED }}
-          AWS_SCHEMA_PROBE_ENABLED: ${{ vars.AWS_SCHEMA_PROBE_ENABLED }}
-          AWS_MAINTENANCE_ENABLED: ${{ vars.AWS_MAINTENANCE_ENABLED }}
-          AWS_SCHEMA_UPGRADE_ENABLED: ${{ vars.AWS_SCHEMA_UPGRADE_ENABLED }}
-          AWS_ROLLOUT_ENABLED: ${{ vars.AWS_ROLLOUT_ENABLED }}
-        run: python3 backend/infrastructure/release_driver.py --preflight
-      - uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502
-        with:
-          role-to-assume: ${{ vars.AWS_JOURNAL_ROLE_ARN }}
-          aws-region: ${{ needs.eligibility.outputs.region }}
-          allowed-account-ids: ${{ needs.eligibility.outputs.account }}
-          role-session-name: fitfinity-coordinate-${{ github.run_id }}-${{ github.run_attempt }}
-          role-duration-seconds: 3600
+        run: python3 backend/infrastructure/release_inline.py --preflight
       - name: Advance Journaled Release
-        run: python3 backend/infrastructure/release_driver.py
+        run: python3 backend/infrastructure/release_inline.py
       - name: Retain Coordination Result
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: fitfinity-release-coordination-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/release-coordination.json
-          if-no-files-found: warn
+          path: ${{ runner.temp }}/release-evidence/
+          if-no-files-found: error
           retention-days: 14

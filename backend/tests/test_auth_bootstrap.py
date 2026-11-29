@@ -51,7 +51,7 @@ def test_bootstrap_requires_real_cookie_and_rejects_bearer_substitution(auth_set
 
 @pytest.mark.database
 def test_expired_access_bootstrap_permits_refresh_but_never_grants_principal(
-    auth_service, login, fake_cognito
+    auth_service, login, fake_cognito, monkeypatch
 ):
     result = login()
     with auth_service.db.transaction() as session:
@@ -64,6 +64,19 @@ def test_expired_access_bootstrap_permits_refresh_but_never_grants_principal(
     assert fake_cognito.calls == []
     with pytest.raises(AuthError, match="Refresh your session"):
         auth_service.me(result.session_handle)
+    auth_service.refresh(result.session_handle)
+    assert auth_service.me(result.session_handle).body["user"] == result.body["user"]
+    with monkeypatch.context() as patch:
+
+        def expired_during_verification(*args, **kwargs):
+            raise AuthError("TOKEN_EXPIRED", "Refresh your session to continue.")
+
+        patch.setattr(auth_service, "_credentials", expired_during_verification)
+        with pytest.raises(AuthError) as expired:
+            auth_service.me(result.session_handle)
+        assert expired.value.code == "TOKEN_EXPIRED"
+    with auth_service.db.transaction() as session:
+        assert session.scalar(select(AuthSession)).closed_at is None
     auth_service.refresh(result.session_handle)
     assert auth_service.me(result.session_handle).body["user"] == result.body["user"]
 

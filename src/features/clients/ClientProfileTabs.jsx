@@ -63,11 +63,9 @@ function PackageTab({ assignmentWorkflow, onReassignTrainer, readOnly = false, r
         <div className="section-head package-section-head"><div><h2>Current Package</h2>{client.package && client.package.status !== 'inactive' && client.package.name && <p>{client.package.name}</p>}</div>
           {(!readOnly || !renewalReadOnly) && managesOperations(user) && client.status !== 'inactive' && <div className="package-actions">
             {!renewalReadOnly && <button type="button" className="secondary-button" onClick={() => setRenewOpen(true)}>Add Package</button>}
-            {!readOnly && client.package && client.package.status !== 'inactive' && <button type="button" className="secondary-button" onClick={() => { setDeleteUpcoming(false); setDeactivationError(''); setDeactivateOpen(client.package) }}>Deactivate Package</button>}
           </div>}
         </div>
         {!client.package || client.package.status === 'inactive' ? <p className="empty">No active current package.</p> : <>
-        {packageActionWorkflow && client.status !== 'inactive' && <ApiPackageActionButton recordId={client.package.id} operation="deactivate" disabled={Boolean(activeEdit)} workflow={packageActionWorkflow(client.package.id, 'deactivate')} />}
         <div className="package-trainer-assignment"><p>Trainer: <strong>{trainerName(client.package)}</strong></p>{assignment(client.package)}</div>
         <div className="client-package-grid">
           <div><span>Total sessions</span><strong>{(client.package?.total ?? 0)}</strong></div>
@@ -80,6 +78,10 @@ function PackageTab({ assignmentWorkflow, onReassignTrainer, readOnly = false, r
         </div>
         <p className="helper">Free gym package: <strong>{client.package.freeGym ? 'Included' : 'Not included'}</strong></p>
         <p className="helper">{formatDate(client.package?.startDate)} – {formatDate(client.package.endDate)} · {elapsedDays} / {client.package?.validityDays} days</p>
+        <div className="package-footer-actions">
+        {packageActionWorkflow && client.status !== 'inactive' && <ApiPackageActionButton recordId={client.package.id} operation="deactivate" disabled={Boolean(activeEdit)} workflow={packageActionWorkflow(client.package.id, 'deactivate')} />}
+            {!readOnly && client.package && client.package.status !== 'inactive' && <button type="button" className="danger-button" onClick={() => { setDeleteUpcoming(false); setDeactivationError(''); setDeactivateOpen(client.package) }}>Deactivate Package</button>}
+        </div>
         </>}
       </Panel>
 

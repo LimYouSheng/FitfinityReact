@@ -2,14 +2,14 @@ import './verify-ci-groups.test.mjs'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { request } from '@playwright/test'
-import { fetchRoute } from '../tests-api/fixtures.js'
+import { browserWorkerId, fetchRoute } from '../tests-api/fixtures.js'
 import { spawnSync } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { parse } from 'yaml'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { API_BROWSER_CASES, cases as discoveredCases, verifyApiShards } from './verify-api-shards.mjs'
+import { API_BROWSER_CASES, API_BROWSER_PROJECTS, mergeApiProjectReports, cases as discoveredCases, verifyApiShards } from './verify-api-shards.mjs'
 import { BROWSER_CASES, verifyTestResults } from './verify-test-results.mjs'
 import { test } from 'node:test'
 import { ESLint } from 'eslint'
@@ -18,8 +18,21 @@ import { readQualitySetup, verifyQualitySetup } from './verify-quality.mjs'
 import { readDependencies, validateDependencies, renderInventory, pythonLock } from './dependency-maintenance.mjs'
 
 const lint = new ESLint()
+test('browser device and restarted-worker identities cannot share a test database', () => {
+  const identities = new Set()
+  for (const name of API_BROWSER_PROJECTS) for (let workerIndex = 0; workerIndex < 64; workerIndex++) {
+    const info = { project: { name }, workerIndex }, identity = browserWorkerId(info)
+    assert.match(identity, /^\d{1,3}$/)
+    assert.ok(Number(identity) <= 255 && !identities.has(identity))
+    assert.equal(browserWorkerId(structuredClone(info)), identity, 'fresh authentication retains its worker database')
+    identities.add(identity)
+  }
+  for (const workerIndex of [-1, 64, 0.5, undefined]) assert.throws(() => browserWorkerId({ project: { name: 'phone' }, workerIndex }), /Invalid isolated/)
+  assert.throws(() => browserWorkerId({ project: { name: 'foreign' }, workerIndex: 0 }), /Invalid isolated/)
+})
 const cases = [
   ['undefined runtime variables', 'export const answer = missingValue + 1', 'no-undef', 'src/quality-fixture.js'],
+  ['unimported browser-test confirmation helpers', "export async function save(page) { await confirm(page, 'Create Client') }", 'no-undef', 'tests-api/quality-fixture.js'],
   ['undefined JSX components', 'export default function Page() { return <Missing /> }', 'no-undef', 'src/quality-fixture.jsx'],
   ['unused variables despite a same-named nested binding', 'const value = 1; export function read(value) { return value }', 'no-unused-vars', 'src/quality-fixture.js'],
   ['conditional Hooks', "import { useState } from 'react'; export function Page({ active }) { if (active) useState(0); return null }", 'react-hooks/rules-of-hooks', 'src/quality-fixture.jsx'],
@@ -38,6 +51,7 @@ test('inline comments cannot disable semantic checks', async () => {
 test('React component references, complete dependencies and Playwright fixture callbacks pass', async () => {
   for (const [filePath, source] of [
     ['src/quality-fixture.jsx', "import { useMemo } from 'react'; import Panel from './components/Panel.jsx'; export default function Page({ value }) { const title = useMemo(() => value.name, [value]); return <Panel>{title}</Panel> }"],
+    ['tests-api/quality-fixture.js', "import { confirm } from './fixtures.js'; export async function save(page) { await confirm(page, 'Create Client') }"],
     ['tests/quality-fixture.js', 'export const fixture = { async context(options, use) { await use(options) } }'],
   ]) {
     const [result] = await lint.lintText(source, { filePath })
@@ -54,10 +68,13 @@ test('the actual workflows and direct tooling dependencies satisfy the complete 
   assert.equal(release.jobs.coordinate.if, "needs.eligibility.outputs.state == 'source_verified'")
   assert.equal(release.jobs.coordinate.environment, '${{ needs.eligibility.outputs.environment }}')
   assert.equal(release.permissions.contents, 'read')
-  assert.equal(release.jobs.coordinate.permissions.actions, 'write')
+  assert.equal(release.jobs.coordinate.permissions.actions, 'read')
   assert.notEqual(release.concurrency.group, 'fitfinity-${{ needs.eligibility.outputs.environment }}')
   const coordinateSteps = release.jobs.coordinate.steps
-  assert.ok(coordinateSteps.findIndex(step => step.name === 'Check Coordinator Configuration') < coordinateSteps.findIndex(step => step.uses?.startsWith('aws-actions/configure-aws-credentials@')))
+  assert.ok(coordinateSteps.findIndex(step => step.name === 'Check Coordinator Configuration') < coordinateSteps.findIndex(step => step.name === 'Advance Journaled Release'))
+  assert.equal(coordinateSteps.find(step => step.name === 'Advance Journaled Release').run, 'python3 backend/infrastructure/release_inline.py')
+  assert.equal(Object.values(release.jobs).filter(job => job.environment).length, 1)
+  assert.equal(release.jobs.coordinate.concurrency.group, 'fitfinity-${{ needs.eligibility.outputs.environment }}')
   assert.ok(coordinateSteps.some(step => step.name === 'Retain Coordination Result' && step.if === 'always()'))
   const codeql = parse(fs.readFileSync('.github/workflows/codeql.yml', 'utf8'))
   assert.deepEqual(codeql.on.push.branches, ['main'])
@@ -245,7 +262,7 @@ function receipt(kind, contents, valid) {
   } finally { fs.rmSync(folder, { recursive: true, force: true }) }
 }
 test('complete unit and browser receipts pass exact inventory validation', () => {
-  receipt('unit', 'Test Files 159 passed (159)\nTests 1562 passed (1562)', true)
+  receipt('unit', 'Test Files 159 passed (159)\nTests 1565 passed (1565)', true)
   receipt('browser', '1158 passed (1m)', true)
   receipt('api-browser', '411 passed (1m)', true)
 })
@@ -253,8 +270,8 @@ test('unit receipt rejects old totals, missing files, truncation and skipped tes
   for (const text of [
     'Test Files 159 passed (159)\nTests 1544 passed (1544)',
     'Test Files 159 passed (159)\nTests 1556 passed (1556)',
-    'Test Files 158 passed (158)\nTests 1562 passed (1562)',
-    'Test Files 159 passed (159)\nTests 1562 passed (1562)\n1 skipped',
+    'Test Files 158 passed (158)\nTests 1565 passed (1565)',
+    'Test Files 159 passed (159)\nTests 1565 passed (1565)\n1 skipped',
     'Test Files 159 passed (159)\nTests 1543 passed (1543)', 'Test Files 155 passed (155)\nTests 1519 passed (1519)', 'Test Files 155 passed (155)\nTests 1518 passed (1518)', 'Test Files 155 passed (155)\nTests 1517 passed (1517)', 'Test Files 155 passed (155)\nTests 1515 passed (1515)', 'Test Files 155 passed (155)\nTests 1513 passed (1513)', 'Test Files 155 passed (155)\nTests 1511 passed (1511)', 'Test Files 155 passed (155)\nTests 1504 passed (1504)', 'Test Files 155 passed (155)\nTests 1503 passed (1503)', 'Test Files 155 passed (155)\nTests 1504 passed (1504)\n1 skipped', 'Test Files 154 passed (154)\nTests 1499 passed (1499)', 'Test Files 155 passed (155)\nTests 1503 passed (1503)\n1 skipped', 'Test Files 153 passed (153)\nTests 1495 passed (1495)', 'Test Files 154 passed (154)\nTests 1499 passed (1499)\n1 skipped', 'Test Files 153 passed (153)\nTests 1494 passed (1494)', 'Test Files 153 passed (153)\nTests 1492 passed (1492)', 'Test Files 153 passed (153)\nTests 1490 passed (1490)', 'Test Files 153 passed (153)\nTests 1488 passed (1488)', 'Test Files 153 passed (153)\nTests 1486 passed (1486)', 'Test Files 151 passed (151)\nTests 1478 passed (1478)', 'Test Files 151 passed (151)\nTests 1476 passed (1476)', 'Test Files 150 passed (150)\nTests 1472 passed (1472)', 'Test Files 149 passed (149)\nTests 1436 passed (1436)', 'Test Files 149 passed (149)\nTests 1423 passed (1423)', 'Test Files 146 passed (146)\nTests 1392 passed (1392)', 'Test Files 145 passed (145)\nTests 1387 passed (1387)', 'Test Files 141 passed (141)\nTests 1247 passed (1247)', 'Test Files 86 passed (86)\nTests 940 passed (940)', 'Test Files 86 passed (86)\nTests 913 passed (913)', 'Test Files 86 passed (86)\nTests 899 passed (899)', 'Test Files 86 passed (86)\nTests 895 passed (895)', 'Test Files 86 passed (86)\nTests 887 passed (872)', 'Test Files 86 passed (86)\nTests 855 passed (855)', 'Test Files 84 passed (84)\nTests 781 passed (781)', 'Test Files 86 passed (86)\nTests 854 passed (854)', 'Test Files 86 passed (86)\nTests 780 passed (780)', 'Test Files 86 passed (86)\nTests 769 passed (769)', 'Test Files 86 passed (86)\nTests 767 passed (767)', 'Test Files 86 passed (86)\nTests 758 passed (758)', 'Test Files 86 passed (86)\nTests 750 passed (750)', 'Test Files 86 passed (86)\nTests 734 passed (734)', 'Test Files 86 passed (86)\nTests 717 passed (717)', 'Test Files 86 passed (86)\nTests 691 passed (691)', 'Test Files 80 passed (80)\nTests 595 passed (595)', 'Test Files 80 passed (80)\nTests 948 passed (948)', 'Tests 948 passed (948)', 'Test Files 153 passed (153)\nTests 1495 passed (1495)\n1 skipped']) receipt('unit', text, false)
 })
 test('browser receipt rejects partial totals, retries, skipped tests and errors', () => {
@@ -384,12 +401,12 @@ for (const [config, expected] of [['playwright.config.js', BROWSER_CASES], ['pla
   assert.equal(inventory.size, expected)
   if (config === 'playwright.api.config.js') {
     const seen = new Set()
-    for (const shard of [1, 2]) {
-      const selected = spawnSync(process.execPath, ['node_modules/@playwright/test/cli.js', 'test', `--config=${config}`, '--list', `--shard=${shard}/2`, '--reporter=json'], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 })
+    for (const shard of [1, 2]) for (const project of API_BROWSER_PROJECTS) {
+      const selected = spawnSync(process.execPath, ['node_modules/@playwright/test/cli.js', 'test', `--config=${config}`, '--list', `--project=${project}`, `--shard=${shard}/2`, '--reporter=json'], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 })
       assert.equal(selected.status, 0, selected.stderr)
       const actual = discoveredCases(JSON.parse(selected.stdout))
       const profiles = new Set([...actual.values()].map(item => item.projectId))
-      assert.deepEqual(profiles, new Set(['desktop-chromium', shard === 1 ? 'phone' : 'tablet']))
+      assert.deepEqual(profiles, new Set([project]))
       for (const key of actual.keys()) {
         assert.ok(inventory.has(key) && !seen.has(key), 'each original case belongs to exactly one shard')
         seen.add(key)
@@ -401,9 +418,81 @@ for (const [config, expected] of [['playwright.config.js', BROWSER_CASES], ['pla
 
 function shardFixture(count = 411) {
   const specs = Array.from({ length: count }, (_, index) => ({ id: `case-${index}`, file: 'workflow.spec.js', line: index + 1, column: 1, title: `Case ${index}`, tests: [{ projectId: ['desktop-chromium', 'phone', 'tablet'][index % 3], expectedStatus: 'passed', status: 'expected', results: [{ status: 'passed', retry: 0, errors: [] }] }] }))
-  const report = (items, current) => ({ errors: [], config: { shard: current ? { current, total: 2 } : null, workers: 2, projects: [{ retries: 0, repeatEach: 1 }] }, suites: [{ title: 'workflow.spec.js', specs: items }], stats: { expected: items.length, unexpected: 0, flaky: 0, skipped: 0 } })
+  const report = (items, current) => ({ errors: [], config: { shard: current ? { current, total: 2 } : null, workers: 2, projects: [{ retries: 0, repeatEach: 1 }] }, suites: [{ title: 'workflow.spec.js', specs: items }], stats: { expected: items.length, unexpected: 0, flaky: 0, skipped: 0, duration: 1 } })
   return { inventory: report(specs), reports: [report(structuredClone(specs.slice(0, 141)), 1), report(structuredClone(specs.slice(141)), 2)] }
 }
+
+function deviceReports(report) {
+  return API_BROWSER_PROJECTS.map(project => {
+    const result = structuredClone(report)
+    result.suites[0].specs = result.suites[0].specs.filter(spec => spec.tests[0].projectId === project)
+    result.stats.expected = result.suites[0].specs.length
+    return result
+  })
+}
+
+for (const outcome of ['passed', 'failed', 'missing']) test(`API shard wrapper executes all devices and preserves ${outcome} evidence`, () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'fitfinity-shard-wrapper-'))
+  try {
+    const reports = deviceReports(shardFixture().reports[0])
+    const fixtures = path.join(folder, 'fixtures.json'), calls = path.join(folder, 'calls.jsonl'), output = path.join(folder, 'combined.json')
+    fs.writeFileSync(fixtures, JSON.stringify(Object.fromEntries(API_BROWSER_PROJECTS.map((name, index) => [name, reports[index]]))))
+    const prelude = `#!${process.execPath}\nconst fs = require('node:fs'); const args = process.argv.slice(2); fs.appendFileSync(process.env.SHARD_CALLS, JSON.stringify([require('node:path').basename(process.argv[1]), args]) + '\\n');\n`
+    fs.writeFileSync(path.join(folder, 'docker'), prelude, { mode: 0o755 })
+    fs.writeFileSync(path.join(folder, 'npx'), prelude + `
+const project = args.find(arg => arg.startsWith('--project=')).slice(10);
+const report = JSON.parse(fs.readFileSync(process.env.SHARD_FIXTURES))[project];
+if (project === 'phone' && process.env.SHARD_OUTCOME === 'missing') process.exit(1);
+if (project === 'phone' && process.env.SHARD_OUTCOME === 'failed') {
+  report.suites[0].specs[0].tests[0].results[0].status = 'failed'; report.stats.expected--; report.stats.unexpected++;
+}
+fs.writeFileSync(process.env.PLAYWRIGHT_JSON_OUTPUT_FILE, JSON.stringify(report));
+if (project === 'phone' && process.env.SHARD_OUTCOME === 'failed') process.exit(1);
+`, { mode: 0o755 })
+    const run = spawnSync(process.execPath, ['scripts/verify-api-browser.mjs', '--shard=1/2', '--reporter=list,json'], {
+      encoding: 'utf8', env: { ...process.env, PATH: `${folder}${path.delimiter}${process.env.PATH}`, FITFINITY_BROWSER_RUNNER_IMAGE: '',
+        FITFINITY_BROWSER_BACKEND_IMAGE: 'synthetic-test-only', SHARD_CALLS: calls, SHARD_FIXTURES: fixtures, SHARD_OUTCOME: outcome, PLAYWRIGHT_JSON_OUTPUT_FILE: output },
+    })
+    assert.equal(run.status, outcome === 'passed' ? 0 : 1, run.stderr)
+    const commands = fs.readFileSync(calls, 'utf8').trim().split('\n').map(line => JSON.parse(line))
+    const browsers = commands.filter(([name]) => name === 'npx').map(([, args]) => args)
+    assert.deepEqual(browsers.map(args => args.find(arg => arg.startsWith('--project='))), (outcome === 'missing' ? API_BROWSER_PROJECTS.slice(0, 2) : API_BROWSER_PROJECTS).map(name => `--project=${name}`))
+    assert.ok(browsers.every(args => args.includes('--shard=1/2')))
+    assert.equal(commands.filter(([name, args]) => name === 'docker' && args.includes('up')).length, 1)
+    assert.ok(commands.at(-1)[1].includes('down'), 'owned backend cleanup must execute')
+    if (outcome === 'missing') assert.equal(fs.existsSync(output), false)
+    else {
+      const combined = JSON.parse(fs.readFileSync(output, 'utf8'))
+      assert.equal(discoveredCases(combined).size, 141)
+      assert.equal(combined.stats.unexpected, outcome === 'failed' ? 1 : 0)
+    }
+  } finally { fs.rmSync(folder, { recursive: true, force: true }) }
+})
+
+test('per-device partitions retain every original case in the final shard aggregate', () => {
+  const { inventory, reports } = shardFixture()
+  const combined = reports.map(report => mergeApiProjectReports(deviceReports(report).reverse()))
+  assert.equal(verifyApiShards(inventory, combined, 'success'), API_BROWSER_CASES)
+})
+test('device merging preserves a failed result for aggregate rejection', () => {
+  const { inventory, reports } = shardFixture(), devices = deviceReports(reports[0])
+  devices[0].suites[0].specs[0].tests[0].results[0].status = 'failed'
+  devices[0].stats.expected--; devices[0].stats.unexpected++
+  reports[0] = mergeApiProjectReports(devices)
+  assert.equal(reports[0].stats.unexpected, 1)
+  assert.throws(() => verifyApiShards(inventory, reports, 'success'), /failed shard statistics/)
+})
+for (const [name, mutate] of [
+  ['missing device', reports => reports.pop()],
+  ['duplicate device', reports => { reports[1] = structuredClone(reports[0]) }],
+  ['wrong shard', reports => { reports[1].config.shard.current = 2 }],
+  ['changed workers', reports => { reports[1].config.workers = 4 }],
+  ['missing cases', reports => { reports[1].suites[0].specs.pop() }],
+  ['runner error', reports => { reports[1].errors.push({ message: 'worker failed' }) }],
+]) test(`device report merger rejects ${name}`, () => {
+  const reports = deviceReports(shardFixture().reports[0]); mutate(reports)
+  assert.throws(() => mergeApiProjectReports(reports), /API browser shards:/)
+})
 
 test('complete complementary shard identities pass regardless of report order', () => {
   const { inventory, reports } = shardFixture()

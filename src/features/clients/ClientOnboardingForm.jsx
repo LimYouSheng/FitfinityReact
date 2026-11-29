@@ -210,6 +210,10 @@ export default function ClientOnboardingForm({ user, packages, policy, today, tr
       if (personError) setActivePerson(Number(personError.split('.')[1]))
       return
     }
+    if (step.key === 'general' && draft.people.slice(0, draft.type === 'Couple' ? 2 : 1).some(person => !person.email?.trim())) {
+      const accepted = await confirmAction({ title: 'Continue without email?', message: 'Clients without an email will not receive a welcome email or package-credit updates until an email is provided. Past emails will not be sent.', confirmLabel: 'Continue' })
+      if (!accepted) return
+    }
     if (!returningToReview && nextStep && nextStep.key !== 'review') {
       goToStep(stepIndex + 1)
       return
@@ -260,7 +264,7 @@ export default function ClientOnboardingForm({ user, packages, policy, today, tr
   return (
     <div className={`client-onboarding${dirty ? ' editing-section' : ''}`}>
       {!addingPackage && <div className="page-head compact-page-head">
-        <div><span className="eyebrow">Operations</span><h1>{addingPackage ? 'Add Package' : 'Add New Client'}</h1></div>
+        <div><span className="eyebrow">Operations</span><h1>{addingPackage ? 'Add Package' : 'Add New Client'}</h1>{stepIndex > 0 && <p className="onboarding-client-name">{draft.people.slice(0, draft.type === 'Couple' ? 2 : 1).map(person => person.name).join(' & ')}</p>}</div>
         <button type="button" className="onboarding-button" disabled={saving} onClick={onCancel}>Cancel</button>
       </div>}
       <form ref={formRef} noValidate onSubmit={handleSubmit} aria-label={addingPackage ? 'Add package' : 'Client creation'}>

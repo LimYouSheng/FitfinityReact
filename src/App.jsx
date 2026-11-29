@@ -73,7 +73,14 @@ function PortalRoot() {
 }
 
 function PortalUnavailable({ recovery = 'admin' }) {
-  const { error, refresh, adminCreation, clientCreation, trainerCreation } = usePortalData()
+  const { error, errorCode, refresh, adminCreation, clientCreation, trainerCreation } = usePortalData()
+  const unavailable = ['service_unavailable', 'MAINTENANCE'].includes(errorCode)
+  useEffect(() => {
+    if (!unavailable) return
+    const timer = setInterval(() => { if (!document.hidden) void refresh().catch(() => {}) }, 15000)
+    return () => clearInterval(timer)
+  }, [unavailable, refresh])
+  if (unavailable) return <main className="account-entry"><span className="maintenance-gear" aria-hidden="true">⚙</span><h1>{errorCode === 'MAINTENANCE' ? 'Maintenance in progress' : 'Service temporarily unavailable'}</h1><p role="status">Please wait—we’ll reconnect automatically.</p>{recovery === 'trainer' && trainerCreation ? <CreationRecovery creation={trainerCreation} noun="trainer" /> : recovery === 'client' && clientCreation ? <CreationRecovery creation={clientCreation} /> : adminCreation && <AdminCreationRecovery creation={adminCreation} />}</main>
   return <main className="account-entry"><h1>Unable to load the portal</h1><p role="alert">{error}</p>{recovery === 'trainer' && trainerCreation ? <CreationRecovery creation={trainerCreation} noun="trainer" /> : recovery === 'client' && clientCreation ? <CreationRecovery creation={clientCreation} /> : adminCreation && <AdminCreationRecovery creation={adminCreation} />}<button className="primary-button" onClick={() => void refresh().catch(() => {})}>Retry</button></main>
 }
 

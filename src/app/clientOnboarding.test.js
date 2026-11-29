@@ -121,14 +121,15 @@ describe('M3 sequential client validation', () => {
     ])
   })
 
-  it('requires every personal field while health notes and remarks remain optional', () => {
+  it('requires personal details while email, health notes and remarks remain optional', () => {
     expect(clientStepErrors({ ...draft(), remarks: '' }, 'general')).toEqual({})
     expect(clientStepErrors({ ...draft(), people: [person('  ')] }, 'general')).toEqual({ 'people.0.name': 'Client name is required.' })
     for (const [field, blank, error] of [
       ['phone', { countryCode: '+65', number: '' }, 'phoneNumber'],
       ['phone', { countryCode: '', number: '91234567' }, 'phoneCountryCode'],
-      ['email', ' ', 'email'], ['birthday', '', 'birthday'], ['gender', '', 'gender'],
+      ['birthday', '', 'birthday'], ['gender', '', 'gender'],
     ]) expect(clientStepErrors({ ...draft(), people: [{ ...person(), [field]: blank }] }, 'general')[`people.0.${error}`]).toBeTruthy()
+    expect(clientStepErrors({ ...draft(), people: [{ ...person(), email: '' }] }, 'general')).toEqual({})
     for (const [field, error] of [['name', 'emergencyName'], ['relationship', 'emergencyRelationship'], ['countryCode', 'emergencyCountryCode'], ['number', 'emergencyNumber']]) {
       const value = person(); value.emergencyContact[field] = ''
       expect(clientStepErrors({ ...draft(), people: [value] }, 'general')[`people.0.${error}`]).toBeTruthy()

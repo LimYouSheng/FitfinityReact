@@ -40,7 +40,7 @@ class InitialAssessment(Contract):
 
 class NewPerson(Contract):
     name: StrictStr = Field(min_length=1, max_length=200)
-    email: StrictStr = Field(min_length=1, max_length=320)
+    email: StrictStr = Field(default="", max_length=320)
     phone: Phone
     birthday: date
     gender: Literal["Female", "Male", "Other", "Prefer not to say"]
@@ -56,8 +56,10 @@ class NewPerson(Contract):
     @model_validator(mode="after")
     def complete_person(self):
         self.name, self.email = self.name.strip(), self.email.strip().lower()
-        if not self.name or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", self.email):
-            raise ValueError("Complete the client name and email")
+        if not self.name or (
+            self.email and not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", self.email)
+        ):
+            raise ValueError("Enter a client name and a valid email when provided")
         if (
             not self.phone.number
             or not self.emergencyContact.number

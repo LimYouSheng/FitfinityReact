@@ -22,6 +22,8 @@ def client_welcome(session, client, trainer, purchase):
     if not session.info.get("transactional_email_enabled", False):
         return
     for person in session.scalars(select(ClientPerson).where(ClientPerson.client_id == client.id)):
+        if not person.email:
+            continue
         enqueue(
             session,
             f"client.welcome:{person.id}",

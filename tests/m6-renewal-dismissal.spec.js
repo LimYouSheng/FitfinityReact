@@ -1,3 +1,4 @@
+import { recoverPortalOnReturn } from './fixtures.js'
 import { directoryData, directoryId } from '../src/test/directory.js'
 import { personalNotice } from '../src/test/messageApi.js'
 import { expect, passwordSignIn, test, verifyAuthenticator } from './auth-api-fixture.js'
@@ -61,9 +62,9 @@ test('API Admin confirmed renewal removal survives a failed follow-up read', asy
   await openRenewals(page, staffApi, 'admin')
   staffApi.state.dismissalRefreshFailure = true
   await confirmRemoval(page)
-  await expect(page.getByRole('heading', { name: 'Unable to load the portal', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Service temporarily unavailable', exact: true })).toBeVisible()
   staffApi.state.messageReadFailure = false
-  await page.getByRole('button', { name: 'Retry', exact: true }).click()
+  await recoverPortalOnReturn(page)
   await expect(page.getByRole('heading', { name: 'Messages', exact: true })).toBeVisible()
   await retainedNotice(page, staffApi.origin)
   expect(staffApi.state.renewalDismissalAttempts).toHaveLength(1)
@@ -78,6 +79,10 @@ test('API Trainer renewal removal rechecks current assignment after confirmation
   expect(staffApi.state.renewalDismissalReceipts.size).toBe(0)
   staffApi.state.directory.clients[0].trainer_id = directoryId(1)
   await confirmRemoval(page)
+  // Successful removal closes a history-backed popup. Let that traversal finish
+  // before navigating, otherwise its pending back event can restore Renewals.
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect.poll(() => page.evaluate(() => history.state?.fitfinityOverlay ?? null)).toBeNull()
   await retainedNotice(page, staffApi.origin)
   expect(staffApi.state.renewalDismissalAttempts).toHaveLength(2)
 })

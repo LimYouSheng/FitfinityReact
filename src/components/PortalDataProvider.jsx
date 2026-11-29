@@ -61,7 +61,7 @@ export function PortalDataProvider({ services = portalServices, children }) {
         if (trainerRecovery.current?.ownerId !== trainerOwner) retireTrainerCreation()
         if (trainerOwner && !trainerRecovery.current) trainerRecovery.current = createCreationState(trainerOwner)
         if (!snapshot.user) window.dispatchEvent(new Event(PORTAL_SESSION_ENDED))
-        setState({ snapshot, adminCreation: adminRecovery.current, clientCreation: clientRecovery.current, trainerCreation: trainerRecovery.current, error: '', loading: false })
+        setState({ snapshot, adminCreation: adminRecovery.current, clientCreation: clientRecovery.current, trainerCreation: trainerRecovery.current, error: '', errorCode: '', loading: false })
       }
       return snapshot
     } catch (error) {
@@ -72,7 +72,7 @@ export function PortalDataProvider({ services = portalServices, children }) {
         sessionScope.current = nextScope
         if (authorityLost(error) || changedIdentity) retireWorkflows()
         if (error.code === 'SESSION_EXPIRED') window.dispatchEvent(new Event(PORTAL_SESSION_ENDED))
-        setState(current => ({ ...current, adminCreation: adminRecovery.current, clientCreation: clientRecovery.current, trainerCreation: trainerRecovery.current, snapshot: error.code === 'SESSION_EXPIRED' && current.snapshot ? { ...current.snapshot, user: null, data: null } : current.snapshot?.capabilities?.realAuthentication ? null : current.snapshot, error: error.message || 'Unable to load the portal.', loading: false }))
+        setState(current => ({ ...current, adminCreation: adminRecovery.current, clientCreation: clientRecovery.current, trainerCreation: trainerRecovery.current, snapshot: error.code === 'SESSION_EXPIRED' && current.snapshot ? { ...current.snapshot, user: null, data: null } : current.snapshot?.capabilities?.realAuthentication ? null : current.snapshot, error: error.message || 'Unable to load the portal.', errorCode: error.code, loading: false }))
       }
       throw error
     }
@@ -121,7 +121,7 @@ export function PortalDataProvider({ services = portalServices, children }) {
       retireWorkflows()
       // Let the active navigation owner retire its route before private UI unmounts.
       window.dispatchEvent(new Event(PORTAL_SESSION_ENDED))
-      setState(current => ({ ...current, adminCreation: null, clientCreation: null, trainerCreation: null, snapshot: current.snapshot ? { ...current.snapshot, user: null, data: null } : null, error: '', loading: false }))
+      setState(current => ({ ...current, adminCreation: null, clientCreation: null, trainerCreation: null, snapshot: current.snapshot ? { ...current.snapshot, user: null, data: null } : null, error: '', errorCode: '', loading: false }))
     }
     const wrap = (operation, clearSession = false, creationType = null, authenticationStep = false) => async (...args) => {
       if (authenticationStep) {

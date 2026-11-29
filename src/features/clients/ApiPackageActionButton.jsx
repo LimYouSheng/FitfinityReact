@@ -42,7 +42,7 @@ export default function ApiPackageActionButton({ workflow, operation, disabled, 
     } finally { locked.current = false; setBusy(false) }
   }
   return <>
-    <button type="button" className="secondary-button" disabled={disabled || busy} onClick={open}>{label}</button>
+    <button type="button" className="danger-button" disabled={disabled || busy} onClick={open}>{label}</button>
     {!draft && error && <p role="alert">{error}</p>}
     {draft && <ConfirmDialog open title={`${label}?`} danger confirmLabel={busy ? 'Checking…' : draft.uncertain ? 'Check Original Request' : operation === 'deactivate' ? 'Deactivate Package' : 'Delete Sessions'} confirmDisabled={busy} onConfirm={save} onCancel={() => { if (!busy) guardNavigation(close) }}>
       <p>{draft.reviewed.name}: {draft.reviewed.eligible.length} eligible upcoming sessions.</p>

@@ -96,7 +96,7 @@ export async function fillClientRequiredFields(page, prefix = 'Client') {
 // Dedicated orientation coverage changes this stub and dispatches its change event.
 export async function mockPhysicalOrientation(page) {
   await page.addInitScript(() => {
-    Object.defineProperty(screen, 'orientation', { configurable: true, value: Object.assign(new EventTarget(), { type: 'portrait-primary' }) })
+    Object.defineProperty(screen, 'orientation', { configurable: true, value: Object.assign(new EventTarget(), { type: /iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 0) ? 'landscape-primary' : 'portrait-primary' }) })
   })
 }
 
@@ -110,4 +110,11 @@ export async function expectRequiredFieldHighlights(page, count) {
     const normal = await field.evaluate(element => element.tagName === 'SELECT' ? 'rgb(52, 58, 71)' : 'rgb(58, 63, 75)')
     await expect(field).toHaveCSS('border-top-color', invalid ? 'rgb(238, 128, 147)' : empty ? 'rgb(150, 80, 110)' : normal)
   }
+}
+
+// Returning to the foreground recovers an outage without a manual Retry control.
+export async function recoverPortalOnReturn(page) {
+  await expect(page.getByRole('button', { name: 'Retry', exact: true })).toHaveCount(0)
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await expect(page.getByRole('heading', { name: 'Service temporarily unavailable', exact: true })).toHaveCount(0)
 }

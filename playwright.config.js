@@ -14,6 +14,6 @@ export default defineConfig({
   projects: [
     { name: 'desktop-chromium', use: { ...devices['Desktop Chrome'] } },
     { name: 'phone', use: { ...devices['iPhone 13'] } },
-    { name: 'tablet', use: { ...devices['iPad (gen 7)'] } },
+    { name: 'tablet', use: { ...devices['iPad (gen 7) landscape'] } },
   ],
 })

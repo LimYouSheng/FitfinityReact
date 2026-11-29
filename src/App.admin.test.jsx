@@ -194,13 +194,13 @@ const createdAdminResponse = () => jsonResponse({ id: directoryId(88), role: 'ad
 async function outage(state, event = 'focus') {
   state.unavailable = true
   await act(async () => { window.dispatchEvent(new Event(event)) })
-  await screen.findByRole('heading', { name: 'Unable to load the portal' })
+  await screen.findByRole('heading', { name: 'Service temporarily unavailable' })
   expect(screen.queryByLabelText('Staff name')).not.toBeInTheDocument()
   expect(screen.queryByText('API Client')).not.toBeInTheDocument()
 }
 async function recover(state) {
   state.unavailable = false
-  fireEvent.click(screen.getByRole('button', { name: 'Retry', exact: true }))
+  fireEvent.focus(window)
   await screen.findByRole('dialog', { name: 'Create Admin' })
 }
 it.each(['focus', 'storage'])('recovers an unsaved Admin draft after a %s refresh outage and re-verifies its Owner', async event => {
@@ -241,7 +241,7 @@ it('retains the original unresolved invitation key after a long installed PWA ab
   fireEvent.click(screen.getByRole('button', { name: 'Create Admin & Send Invitation' }))
   await screen.findByText('The response was interrupted. Check the current state before trying again.')
   await act(async () => window.dispatchEvent(new Event('pagehide')))
-  now += 300001
+  now += 1800001
   await act(async () => window.dispatchEvent(new Event('pageshow')))
   await screen.findByRole('heading', { name: 'Your account' })
   await openAdminCreationFromSystem()
@@ -259,7 +259,7 @@ it('recovers a confirmed Admin result after its follow-up directory read fails w
   state.post = async () => { state.unavailable = true; return createdAdminResponse() }
   await screen.findByRole('dialog', { name: 'Create Admin' }); fillRecoveryAdmin()
   fireEvent.click(screen.getByRole('button', { name: 'Create Admin & Send Invitation' }))
-  await screen.findByRole('heading', { name: 'Unable to load the portal' })
+  await screen.findByRole('heading', { name: 'Service temporarily unavailable' })
   await recover(state)
   await screen.findByText(/has been created as an Admin/)
   expect(screen.getByRole('button', { name: 'Done' })).toBeVisible()
@@ -284,8 +284,8 @@ it.each(['different Owner', 'lost Owner role', 'expired session'])('discards Adm
   await outage(state)
   state.user = transition === 'different Owner' ? { ...original, id: directoryId(99) } : transition === 'lost Owner role' ? { ...original, role: 'admin' } : null
   state.unavailable = false
-  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Retry', exact: true })) })
-  await waitFor(() => expect(screen.queryByRole('heading', { name: 'Unable to load the portal' })).not.toBeInTheDocument())
+  await act(async () => { fireEvent.focus(window) })
+  await waitFor(() => expect(screen.queryByRole('heading', { name: 'Service temporarily unavailable' })).not.toBeInTheDocument())
   if (transition === 'different Owner') {
     await act(async () => { location.hash = 'owner-profile/create-admin' })
     expect(await screen.findByLabelText('Staff name')).toHaveValue('')
@@ -476,9 +476,9 @@ it.each(['before submit', 'during preflight', 'directory pending', 'directory fa
     await act(async () => { release(timing === 'directory failed' ? failure('service_unavailable', 503) : jsonResponse(directoryData())) })
   }
   if (timing === 'directory failed') {
-    await screen.findByRole('heading', { name: 'Unable to load the portal' })
+    await screen.findByRole('heading', { name: 'Service temporarily unavailable' })
     expect(screen.queryByText(/Your Admin setup progress is retained/)).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Retry', exact: true }))
+    fireEvent.focus(window)
   }
   if (timing === 'role changed') {
     await waitFor(() => expect(document.querySelector('.portal-shell')).toHaveAttribute('data-user-id', state.user.id))

@@ -57,7 +57,7 @@ async function dateValue(page, label, hasTouch) {
   await expect(calendar).toBeVisible()
   await selectValue(page, calendar.getByRole('combobox', { name: 'Calendar picker month', exact: true }), hasTouch, '3')
   await activate(calendar.locator('.date-calendar-grid button').filter({ hasText: /^3$/ }), hasTouch)
-  await expect(input).toHaveValue('1991-03-03')
+  await expect(input).toHaveValue('03 03 1991')
   await expect(calendar).toHaveCount(0)
   await activate(input, hasTouch)
   await expect(calendar).toBeVisible()
@@ -144,7 +144,7 @@ test('dropdown touch: client package and preference menus', async ({ page, hasTo
   await activate(date, hasTouch)
   const calendar = page.getByRole('dialog', { name: 'Start date calendar', exact: true })
   await activate(calendar.locator('.date-calendar-grid button:not(:disabled)').first(), hasTouch)
-  await expect(date).toHaveValue(/^\d{4}-\d{2}-\d{2}$/)
+  await expect(date).toHaveValue(/^\d{2} \d{2} \d{4}$/)
   expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).clients.some(client => client.name === 'Local Dropdown Client'), KEY)).toBe(false)
 })
 

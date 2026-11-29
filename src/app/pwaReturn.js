@@ -1,5 +1,5 @@
 const hiddenAtKey = 'fitfinity.pwa-hidden-at'
-const viewLifetimeMs = 5 * 60 * 1000
+const viewLifetimeMs = 30 * 60 * 1000
 
 /** Measure time away once across overlapping Android visibility and page lifecycle events. */
 export function trackPwaReturn(expireView) {

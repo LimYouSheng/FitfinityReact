@@ -1,3 +1,4 @@
+import { recoverPortalOnReturn } from './fixtures.js'
 import { directoryData, directoryId } from '../src/test/directory.js'
 import { expect, passwordSignIn, test, verifyAuthenticator } from './auth-api-fixture.js'
 import { fillClientRequiredFields } from './fixtures.js'
@@ -62,10 +63,10 @@ test('API client creation retries matching and recovers the original save throug
   await expect(page.getByRole('button', { name: 'Check Client Creation', exact: true })).toBeVisible()
   staffApi.state.unavailable = true
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
-  await expect(page.getByRole('heading', { name: 'Unable to load the portal', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Service temporarily unavailable', exact: true })).toBeVisible()
   await expect(page.getByText(/Your client creation progress is retained/)).toBeVisible()
   staffApi.state.unavailable = false
-  await page.getByRole('button', { name: 'Retry', exact: true }).click()
+  await recoverPortalOnReturn(page)
   await page.getByRole('button', { name: 'Check Client Creation', exact: true }).click()
   await expect(page).toHaveURL(new RegExp(`#/clients/${directoryId(100)}$`))
   await expect(page.getByRole('heading', { name: 'Created API Client', exact: true })).toBeVisible()
@@ -87,9 +88,9 @@ test('API Admin client creation remains successful when the follow-up directory 
   staffApi.state.clientCreateRefreshFailure = true
   await page.getByRole('button', { name: 'Create Client', exact: true }).click()
   await page.getByRole('dialog', { name: 'Create Created API Client?', exact: true }).getByRole('button', { name: 'Create Client', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Unable to load the portal', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Service temporarily unavailable', exact: true })).toBeVisible()
   staffApi.state.unavailable = false
-  await page.getByRole('button', { name: 'Retry', exact: true }).click()
+  await recoverPortalOnReturn(page)
   await expect(page).toHaveURL(new RegExp(`#/clients/${directoryId(100)}$`))
   await expect(page.getByRole('heading', { name: 'Created API Client', exact: true })).toBeVisible()
   expect(staffApi.state.mutations.filter(m => m.path === '/api/clients')).toHaveLength(1)
@@ -138,9 +139,9 @@ test('API trainer profile saves preserve verified email and cleared optional con
   await page.getByLabel('Trainer qualifications', { exact: true }).fill('Revised credentials')
   staffApi.state.trainerDetailRefreshFailure = true
   await save()
-  await expect(page.getByRole('heading', { name: 'Unable to load the portal' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Service temporarily unavailable' })).toBeVisible()
   staffApi.state.unavailable = false
-  await page.getByRole('button', { name: 'Retry', exact: true }).click()
+  await recoverPortalOnReturn(page)
   await expect(page.getByText('Revised credentials', { exact: true })).toBeVisible()
   await expect(panel.getByRole('button', { name: 'Edit', exact: true })).toBeVisible()
   expect(staffApi.state.directory.trainers[0].peak_rate_cents).toBe(8000)
@@ -253,10 +254,10 @@ test('API empty purchase and interrupted refresh never become fabricated or cach
   await expect(page.getByText('No active current package.', { exact: true })).toBeVisible()
   staffApi.state.unavailable = true
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
-  await expect(page.getByRole('heading', { name: 'Unable to load the portal' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Service temporarily unavailable' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'API Client' })).toHaveCount(0)
   staffApi.state.unavailable = false
-  await page.getByRole('button', { name: 'Retry', exact: true }).click()
+  await recoverPortalOnReturn(page)
   await expect(page.getByRole('heading', { name: 'API Client' })).toBeVisible()
   const saved = await page.evaluate(() => JSON.stringify({ local: localStorage, session: sessionStorage }))
   expect(saved).not.toContain('client@fixture.test')
@@ -289,11 +290,11 @@ test('API package setup reconciles interruption and retains a committed save thr
   await page.getByLabel('Package name', { exact: true }).fill('API Edited')
   staffApi.state.packageRefreshFailure = true
   await confirm('Save Package')
-  await expect(page.getByRole('heading', { name: 'Unable to load the portal' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Service temporarily unavailable' })).toBeVisible()
   const saved = staffApi.state.directory.packages.find(p => p.name === 'API Edited')
   expect(saved.version).toBe(2)
   staffApi.state.unavailable = false
-  await page.getByRole('button', { name: 'Retry', exact: true }).click()
+  await recoverPortalOnReturn(page)
   await expect(page.getByRole('heading', { name: 'API Edited', exact: true })).toBeVisible()
   await confirm('Deactivate Package')
   await expect(page.getByRole('button', { name: 'Reactivate Package', exact: true })).toBeVisible()
@@ -332,9 +333,9 @@ test('API approval settings reconcile interrupted saves and survive refresh fail
   await panel.getByRole('checkbox', { name: 'Session time changes' }).uncheck()
   staffApi.state.approvalRefreshFailure = true
   await save()
-  await expect(page.getByRole('heading', { name: 'Unable to load the portal' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Service temporarily unavailable' })).toBeVisible()
   staffApi.state.unavailable = false
-  await page.getByRole('button', { name: 'Retry', exact: true }).click()
+  await recoverPortalOnReturn(page)
   await expect(panel.getByRole('button', { name: 'Edit', exact: true })).toBeVisible()
   await expect(panel.getByRole('checkbox', { name: 'Session time changes' })).not.toBeChecked()
   await page.reload()
@@ -392,9 +393,9 @@ test('API client contact edits preserve purchases and reconcile before retrying 
   await page.getByLabel('Client email', { exact: true }).fill('updated@fixture.test')
   staffApi.state.clientDetailRefreshFailure = true
   await save()
-  await expect(page.getByRole('heading', { name: 'Unable to load the portal' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Service temporarily unavailable' })).toBeVisible()
   staffApi.state.unavailable = false
-  await page.getByRole('button', { name: 'Retry', exact: true }).click()
+  await recoverPortalOnReturn(page)
   await expect(page.getByText('updated@fixture.test', { exact: true })).toBeVisible()
   await expect(panel.getByRole('button', { name: 'Edit', exact: true })).toBeVisible()
   await page.reload()
@@ -432,9 +433,9 @@ test('API general notes reconcile saves and survive reload without enabling asse
   await page.getByLabel('Health / Limitation Notes', { exact: true }).fill('')
   staffApi.state.clientNoteRefreshFailure = true
   await save()
-  await expect(page.getByRole('heading', { name: 'Unable to load the portal' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Service temporarily unavailable' })).toBeVisible()
   staffApi.state.unavailable = false
-  await page.getByRole('button', { name: 'Retry', exact: true }).click()
+  await recoverPortalOnReturn(page)
   await panel.getByRole('button', { name: 'Edit', exact: true }).click()
   await expect(page.getByLabel('Health / Limitation Notes', { exact: true })).toHaveValue('')
   expect(staffApi.state.mutations.filter(m => m.path.endsWith('/notes'))).toHaveLength(2)
@@ -503,9 +504,9 @@ test('API Admin trainer reactivation remains successful after directory refresh 
   staffApi.state.trainerReactivationRefreshFailure = true
   await page.getByRole('button', { name: 'Reactivate Trainer', exact: true }).click()
   await page.getByRole('dialog', { name: 'Reactivate API Trainer?', exact: true }).getByRole('button', { name: 'Reactivate Trainer', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Unable to load the portal', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Service temporarily unavailable', exact: true })).toBeVisible()
   staffApi.state.unavailable = false
-  await page.getByRole('button', { name: 'Retry', exact: true }).click()
+  await recoverPortalOnReturn(page)
   await expect(page.getByLabel('Trainer status', { exact: true })).toContainText('Active')
   await expect(page.getByRole('heading', { name: 'Pay Rates', exact: true })).toHaveCount(0)
   expect(staffApi.state.mutations.filter(m => m.path.endsWith('/reactivation'))).toHaveLength(1)

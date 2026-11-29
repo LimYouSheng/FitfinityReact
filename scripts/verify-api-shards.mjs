@@ -3,8 +3,31 @@ import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 export const API_BROWSER_CASES = 411
+export const API_BROWSER_PROJECTS = ['desktop-chromium', 'phone', 'tablet']
 
 const fail = message => { throw new Error(`API browser shards: ${message}`) }
+
+/** Retain every device result when a shard runs each device partition in sequence. */
+export function mergeApiProjectReports(reports) {
+  if (reports.length !== API_BROWSER_PROJECTS.length) fail('all device reports required')
+  const first = reports[0], shard = first.config?.shard
+  if (shard?.total !== 2 || ![1, 2].includes(shard.current)) fail('invalid device shard')
+  const projects = new Set()
+  for (const report of reports) {
+    if (report.config?.shard?.current !== shard.current || report.config?.shard?.total !== 2) fail('device shard differs')
+    if (report.config.workers !== 2 || report.config.projects.some(project => project.retries !== 0 || project.repeatEach !== 1)) fail('device execution settings changed')
+    if (!Number.isFinite(report.stats?.duration) || report.stats.duration < 0) fail('missing device duration')
+    const actual = cases(report), names = new Set([...actual.values()].map(test => test.projectId))
+    const [name] = names
+    if (!actual.size || names.size !== 1 || !API_BROWSER_PROJECTS.includes(name) || projects.has(name)) fail('invalid or duplicate device report')
+    projects.add(name)
+    if (['expected', 'unexpected', 'flaky', 'skipped'].some(key => !Number.isInteger(report.stats?.[key]) || report.stats[key] < 0)) fail('missing device statistics')
+    if (['expected', 'unexpected', 'flaky', 'skipped'].reduce((sum, key) => sum + report.stats[key], 0) !== actual.size) fail('incomplete device statistics')
+  }
+  const stats = { ...first.stats }
+  for (const key of ['expected', 'unexpected', 'flaky', 'skipped', 'duration']) stats[key] = reports.reduce((sum, report) => sum + report.stats[key], 0)
+  return { ...first, suites: reports.flatMap(report => report.suites), stats }
+}
 
 /** Compare stable case identities, not just totals, across independently executed shards. */
 export function cases(report) {

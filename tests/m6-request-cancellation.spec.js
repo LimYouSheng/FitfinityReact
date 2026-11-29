@@ -1,3 +1,4 @@
+import { recoverPortalOnReturn } from './fixtures.js'
 import { directoryData, directoryId } from '../src/test/directory.js'
 import { messageRequest, personalNotice } from '../src/test/messageApi.js'
 import { expect, passwordSignIn, test, verifyAuthenticator } from './auth-api-fixture.js'
@@ -56,9 +57,9 @@ test('API cancellation preserves a confirmed result through a failed message ref
   await openRequest(page, staffApi)
   staffApi.state.cancellationRefreshFailure = true
   await cancel(page)
-  await expect(page.getByRole('heading', { name: 'Unable to load the portal', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Service temporarily unavailable', exact: true })).toBeVisible()
   staffApi.state.messageReadFailure = false
-  await page.getByRole('button', { name: 'Retry', exact: true }).click()
+  await recoverPortalOnReturn(page)
   await expect(page.getByRole('dialog', { name: 'Availability request', exact: true })).toBeVisible()
   await verifyCancelled(page)
   expect(staffApi.state.cancellationAttempts).toHaveLength(1)

@@ -1,5 +1,7 @@
 # Fitfinity API contracts
 
+Client creation accepts an omitted or empty `NewPerson.email` (default empty string); a supplied address still requires validation. Trainer/staff email remains mandatory. Blank-recipient welcome events are not queued, and adding an email later does not replay historical emails. Date display uses DD MM YYYY while API dates retain ISO YYYY-MM-DD. Expired but otherwise valid access tokens return `TOKEN_EXPIRED` for refresh; this does not extend the configured session expiry or accept revoked sessions.
+
 This document owns the **named domain operation inventory (the original55-operation milestone and explicit later extensions)**, current HTTP contract index and schema reference. [Business rules](business-rules.md) owns permissions and business invariants; [Journey](journey.md) retains all detailed historical API decisions and receipts, including superseded DTOs and incomplete checkpoints. [Progress](../PROGRESS.md) owns current acceptance. A historical candidate contract does not override the implemented schema.
 
 The frontend [portal contract](../src/services/portalContracts.js) defines named operations; [OpenAPI JSON](../backend/contracts/openapi.json) records HTTP methods, paths, operation IDs, request/response fields, constraints and security. Supporting reads, reviews, receipts, authentication and media transport mean the HTTP route count is larger than55; do not invent additional named operations from those routes.
@@ -421,7 +423,7 @@ Source-derived schema navigation; required fields alone are not a complete paylo
 | [MessageUndoEvidence](../backend/contracts/openapi.json#L4556) | `id`, `count`, `expiresAt`, `status` |
 | [NewAdmin](../backend/contracts/openapi.json#L4612) | `name`, `email`, `phone_country_code`, `phone_number`, `birthday`, `gender` |
 | [NewAssessment](../backend/contracts/openapi.json#L4665) | `formId`, `formVersion`, `expectedPersonVersion`, `answers` |
-| [NewPerson](../backend/contracts/openapi.json#L4757) | `name`, `email`, `phone`, `birthday`, `gender`, `emergencyContact`, `healthNotes`, `assessments` |
+| [NewPerson](../backend/contracts/openapi.json#L4757) | `name`, `phone`, `birthday`, `gender`, `emergencyContact`, `healthNotes`, `assessments` |
 | [NewTrainer](../backend/contracts/openapi.json#L4820) | `name`, `email`, `phone_country_code`, `phone_number`, `birthday`, `gender`, `trainerType`, `qualifications`, `publicProfile`, `slots`, `approvalNeeded` |
 | [NotePatch](../backend/contracts/openapi.json#L4919) | object |
 | [NoteState](../backend/contracts/openapi.json#L4950) | `id`, `version` |

@@ -111,11 +111,11 @@ it('shows package inactivity under Package Details and locks its sessions for th
     expect(dates[0].closest('.session-package-summary')).toContainElement(details.querySelector('strong'))
     expect(details).not.toHaveTextContent('/ 99')
     if (linked === purchased) {
-      expect(details).toHaveTextContent('01 Jun 2026 – 27 Nov 2026')
+      expect(details).toHaveTextContent('01 06 2026 – 27 11 2026')
       expect(details).toHaveTextContent('Package inactive')
       expect(screen.queryByRole('button', { name: 'Client Signature', exact: true })).not.toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Export Summary' })).toBeDisabled()
-    } else expect(details).toHaveTextContent('01 Dec 2026 – 28 Feb 2027')
+    } else expect(details).toHaveTextContent('01 12 2026 – 28 02 2027')
     cleanup()
   }
   renderDetails({ session: { ...session, packageId: 'unknown' }, client: { ...client, package: current } })
@@ -371,7 +371,7 @@ it('previews the single postponed session and preserves the proposal on a retrya
   const props = renderDetails({ onPreviewPostponement: vi.fn().mockResolvedValue(preview), onPostpone: vi.fn().mockRejectedValueOnce(new Error('Temporary save failure')).mockResolvedValueOnce({ outcome: 'applied' }) })
   fireEvent.click(screen.getByRole('button', { name: 'Postpone', exact: true }))
   const dialog = within(await screen.findByRole('dialog', { name: 'Postpone this session?' }))
-  expect(dialog.getByRole('table')).toHaveTextContent(/02 Sept? 2026/)
+  expect(dialog.getByRole('table')).toHaveTextContent(/02 09 2026/)
   expect(dialog.getByRole('table')).toHaveTextContent('Open session · Date/time not set')
   await act(async () => fireEvent.click(dialog.getByRole('button', { name: 'Confirm Postponement' })))
   expect(dialog.getByRole('alert')).toHaveTextContent('Temporary save failure')

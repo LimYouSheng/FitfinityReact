@@ -32,7 +32,7 @@ export default function ClientPersonFields({ person, labelPrefix, errors = {}, r
         </div>
       </Field>
 
-      <Field label="Email" required={requireComplete} error={errors.email}>
+      <Field label="Email" error={errors.email}>
         <input aria-label={`${labelPrefix} email`} type="email" value={person.email} onChange={event => patch({ email: event.target.value })} />
       </Field>
 

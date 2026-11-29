@@ -16,7 +16,8 @@ export default [
   },
   { files: ['src/**/*.{js,jsx}'], languageOptions: { globals: globals.browser },
     plugins: { 'react-hooks': hooks }, rules: { 'react-hooks/rules-of-hooks': 'error', 'react-hooks/exhaustive-deps': 'error' } },
-  { files: ['tests/**/*.{js,mjs}', 'tests-api/**/*.{js,mjs}'], languageOptions: { globals: globals.browser } },
+  // Browser callbacks need DOM globals, but confirmation helpers must be explicit imports.
+  { files: ['tests/**/*.{js,mjs}', 'tests-api/**/*.{js,mjs}'], languageOptions: { globals: { ...globals.browser, confirm: 'off' } } },
   // Playwright requires an empty destructured first fixture argument.
   { files: ['tests/auth-api-fixture.js'], rules: { 'no-empty-pattern': ['error', { allowObjectPatternsAsParameters: true }] } },
   // These expressions deliberately strip control characters from text/logs.

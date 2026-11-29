@@ -60,12 +60,10 @@ def add_client(session: Session, client: Client, people: Sequence[ClientPerson])
     require_transaction(session)
     if len(people) != (2 if client.kind == "couple" else 1):
         raise ValueError("Review every person's details")
-    # Profile edits may clear optional fields; onboarding still requires them.
+    # Email is optional; identity and emergency contact remain required.
     if any(
         not p.name
         or not p.name.strip()
-        or not p.email
-        or not p.email.strip()
         or p.birthday is None
         or not p.gender
         or not p.emergency_name

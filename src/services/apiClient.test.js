@@ -72,6 +72,18 @@ describe('real API transport', () => {
     expect((await http.session()).user.name).toBe('Owner')
     expect(fetch.mock.calls.filter(([url]) => url.endsWith('/auth/refresh'))).toHaveLength(1)
   })
+  it('allows a later refresh after a definitive busy rejection without replaying uncertain attempts', async () => {
+    const fetch = vi.fn().mockResolvedValueOnce(failure('TOKEN_EXPIRED'))
+      .mockResolvedValueOnce(failure('AUTH_BUSY', 409))
+      .mockResolvedValueOnce(failure('TOKEN_EXPIRED'))
+      .mockResolvedValueOnce(jsonResponse({ refreshed: true }))
+      .mockResolvedValueOnce(jsonResponse(sessionInfo()))
+    const http = make(fetch)
+    http.remember(sessionInfo())
+    await expect(http.session()).rejects.toMatchObject({ code: 'AUTH_BUSY' })
+    expect((await http.session()).user.name).toBe('Owner')
+    expect(fetch.mock.calls.filter(([url]) => url.endsWith('/auth/refresh'))).toHaveLength(2)
+  })
   it('ignores late responses from before a session change', async () => {
     let finish
     const http = make(() => new Promise(resolve => { finish = resolve }))

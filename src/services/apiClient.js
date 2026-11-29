@@ -102,7 +102,13 @@ export function createApiClient({ baseUrl = '', origin, fetchImpl = globalThis.f
       assertGeneration(at)
       // Set before the consuming request. An ambiguous result cannot trigger another refresh.
       refreshBlocked = true
-      await send('/auth/refresh', { method: 'POST', body: {}, csrf: true })
+      try { await send('/auth/refresh', { method: 'POST', body: {}, csrf: true }) }
+      catch (error) {
+        // The server rejected this attempt before consuming a refresh token.
+        // Another tab owns the active lease; subsequent reads may observe its result.
+        if (error.code === 'AUTH_BUSY' && error.status === 409 && at === generation) refreshBlocked = false
+        throw error
+      }
       if (at === generation) { refreshBlocked = false; refreshVersion++ }
     })()
     refreshPending = operation

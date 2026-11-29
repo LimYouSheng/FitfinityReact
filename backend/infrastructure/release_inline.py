@@ -1,0 +1,237 @@
+"""Coordinate a complete release in one protected job with durable stage evidence."""
+
+import json
+import os
+import sys
+import time
+import uuid
+from pathlib import Path
+
+from deployment_journal import RemoteJournal, bucket_name, release_store
+from deployment_journal import aws as journal_aws
+from deployment_profile import fingerprint, load
+from email_deployment import configured
+from hosting_frontend import source_check
+from operation_journal import Journal
+from operator_checks import require
+from operator_errors import safe_reason
+from release_coordinator import load_or_start, source_evidence
+from release_credentials import Credentials, configured_roles
+from release_inline_stages import Stages
+from release_readiness import migration_chain
+from release_record import ReleaseRecord, next_stage
+from release_stage_inputs import plan, worker_readiness
+from release_stage_results import validate
+from release_verification import discover
+
+
+def role_for(stage):
+    """Retain each operation's dedicated role instead of combining its IAM permissions."""
+    if stage == "image":
+        return "image"
+    if stage == "backup":
+        return "maintenance"
+    if stage in {
+        "probe_create",
+        "catalog",
+        "post_upgrade_catalog",
+        "cleanup_probe",
+        "cleanup_probe_check",
+    }:
+        return "probe"
+    if stage in {
+        "upgrade_create",
+        "upgrade_inspect",
+        "upgrade",
+        "cleanup_upgrade",
+        "cleanup_upgrade_check",
+    }:
+        return "upgrade"
+    return "hosting" if stage in {"observation", "rollout", "resume"} else "journal"
+
+
+def drive(
+    record,
+    profile,
+    configuration,
+    stages,
+    credentials,
+    verify,
+    *,
+    run_id,
+    clock=time.time,
+    pause=time.sleep,
+    budget=9000,
+):
+    """Complete sequential stages once; retain uncertain writes for explicit recovery."""
+    load_or_start(record, profile, verify, clock())
+    selected = next_stage(record.value, record.identity)
+    if selected["action"] == "complete":
+        return {"state": "release_complete", "already_complete": True}
+    require(
+        not record.value["stages"] and record.value["pending"] is None,
+        "Existing release evidence requires recovery; no mutation was replayed",
+    )
+    deadline = clock() + budget
+    head = migration_chain(Path(__file__).parents[1] / "migrations/versions")[-1]["revision"]
+    while clock() < deadline:
+        source_evidence(record, verify)
+        selected = next_stage(record.value, record.identity)
+        if selected["action"] == "complete":
+            return {"state": "release_complete", "run_id": run_id}
+        require(selected["action"] == "prepare", "Pending or retired release requires recovery")
+        stage = selected["stage"]
+        if stage in {
+            "upgrade_prepare",
+            "upgrade_create",
+            "upgrade_inspect",
+            "upgrade",
+            "cleanup_upgrade",
+            "cleanup_upgrade_check",
+        }:
+            catalog = record.value["stages"]["catalog"]
+            revisions = catalog["evidence"]["documents"]["schema-probe-receipt.json"]["receipt"][
+                "catalog"
+            ]["alembic_revisions"]
+            if revisions == [head]:
+                record.skip(
+                    stage,
+                    {
+                        "reason": "schema_already_current",
+                        "revision": head,
+                        "catalog_evidence_sha256": catalog["evidence_sha256"],
+                    },
+                    clock(),
+                )
+                continue
+        with credentials.use(role_for(stage)):
+            waiting = worker_readiness(stage, record.value, profile)
+            if waiting:
+                pause(min(10, max(0, deadline - clock())))
+                continue
+            inputs = plan(stage, record.value, configuration, profile, now=clock())["inputs"]
+            operation = uuid.uuid4().hex
+            record.intent(
+                stage, operation, {"workflow": "aws-release.yml", "inputs": inputs}, clock()
+            )
+            print(f"Release stage: {stage}", flush=True)
+            documents = stages.run(stage, inputs, record.value)
+            bundle = {
+                "source_sha": record.identity["source_sha"],
+                "run_id": run_id,
+                "attempt": int(os.environ["GITHUB_RUN_ATTEMPT"]),
+                "documents": documents,
+            }
+            result = validate(stage, bundle, record.value, profile, now=clock())
+            record.complete(operation, result["evidence"], outcome=result["outcome"], now=clock())
+    raise RuntimeError("Release deadline reached; inspect saved evidence before recovery")
+
+
+def configuration():
+    """Check exact main source, target, roles and opt-ins before any AWS request."""
+    repository = os.environ["GITHUB_REPOSITORY"]
+    require(
+        os.environ.get("GITHUB_ACTIONS") == "true"
+        and os.environ.get("GITHUB_REF") == "refs/heads/main"
+        and os.environ.get("GITHUB_EVENT_NAME") in {"workflow_dispatch", "workflow_run"}
+        and os.environ.get("GITHUB_WORKFLOW_REF")
+        == repository + "/.github/workflows/aws-release.yml@refs/heads/main",
+        "Canonical protected main release job required",
+    )
+    profile = load(os.environ["DEPLOYMENT_PROFILE"])
+    require(profile["github_repository"] == repository, "Release repository differs")
+    require(
+        os.environ.get("FITFINITY_JOURNAL_BUCKET") == bucket_name(profile),
+        "Exact journal bucket required",
+    )
+    value = json.loads(os.environ["FITFINITY_RELEASE_CONFIG_JSON"])
+    require(
+        value.get("profile_sha256") == fingerprint(profile)
+        and isinstance(value.get("probe"), dict)
+        and isinstance(value.get("target"), str)
+        and load("env:" + value["target"]) == profile,
+        "Reviewed release configuration differs",
+    )
+    configured(value, profile)
+    configured_roles(profile)
+    for flag in (
+        "AWS_ORCHESTRATION_ENABLED",
+        "AWS_IMAGE_RELEASE_ENABLED",
+        "AWS_SCHEMA_PROBE_ENABLED",
+        "AWS_MAINTENANCE_ENABLED",
+        "AWS_SCHEMA_UPGRADE_ENABLED",
+        "AWS_ROLLOUT_ENABLED",
+    ):
+        require(os.environ.get(flag) == "true", f"Enable reviewed {flag} first")
+    require(
+        not any(key.startswith("AWS_ENDPOINT_URL") for key in os.environ),
+        "Endpoint override refused",
+    )
+    source_check(Path.cwd(), os.environ["GITHUB_SHA"])
+    return profile, value
+
+
+def main():
+    """Retain complete or held outcomes; never report a partial release as success."""
+    profile, value = configuration()
+    require(sys.argv[1:] in ([], ["--preflight"]), "Unknown release arguments")
+    if sys.argv[1:]:
+        print("Release bindings checked; no AWS requests made")
+        return
+    source = os.environ["GITHUB_SHA"]
+    credentials = Credentials(profile)
+    read, write = release_store(profile)
+
+    def retained_read(*args, **kwargs):
+        with credentials.use("journal"):
+            return read(*args, **kwargs)
+
+    def retained_write(*args, **kwargs):
+        with credentials.use("journal"):
+            return write(*args, **kwargs)
+
+    remote = {}
+    context = {
+        "repository": profile["github_repository"],
+        "run_id": os.environ["GITHUB_RUN_ID"],
+        "attempt": os.environ["GITHUB_RUN_ATTEMPT"],
+        "source_sha": source,
+        "workflow_ref": os.environ["GITHUB_WORKFLOW_REF"],
+    }
+
+    def remote_call(operation, values, body=None):
+        with credentials.use("journal"):
+            return journal_aws(profile, operation, values, body)
+
+    def journal(path):
+        if path.name not in remote:
+            remote[path.name] = RemoteJournal(profile, context, path.name, call=remote_call)
+        return Journal(path, remote=remote[path.name])
+
+    root = Path(os.environ["RUNNER_TEMP"]) / "release-evidence"
+    root.mkdir(mode=0o700)
+    record = ReleaseRecord(profile, source, retained_read, retained_write)
+    try:
+        result = drive(
+            record,
+            profile,
+            value,
+            Stages(Path.cwd(), root, profile, journal),
+            credentials,
+            lambda: discover(source, profile),
+            run_id=int(os.environ["GITHUB_RUN_ID"]),
+        )
+    except Exception as error:
+        result = {
+            "state": "held",
+            "reason": safe_reason(error),
+            "next": "Inspect retained stage intent and receipts; do not replay mutations",
+        }
+    (root / "release-result.json").write_text(json.dumps(result, indent=2) + "\n")
+    with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a") as stream:
+        stream.write("\nRelease outcome\n\n```json\n" + json.dumps(result, indent=2) + "\n```\n")
+    require(result["state"] == "release_complete", "Release incomplete; inspect retained evidence")
+
+
+if __name__ == "__main__":
+    main()

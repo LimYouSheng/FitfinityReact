@@ -1,3 +1,4 @@
+import { recoverPortalOnReturn } from './fixtures.js'
 import { directoryData, directoryId, onboardingPolicy } from '../src/test/directory.js'
 import { expect, passwordSignIn, test, verifyAuthenticator } from './auth-api-fixture.js'
 
@@ -44,9 +45,9 @@ test('API direct availability save survives a failed directory refresh without r
   await openAvailability(page, staffApi, false)
   staffApi.state.availabilityRefreshFailure = true
   await submit(page, false)
-  await expect(page.getByRole('heading', { name: 'Unable to load the portal', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Service temporarily unavailable', exact: true })).toBeVisible()
   staffApi.state.unavailable = false
-  await page.getByRole('button', { name: 'Retry', exact: true }).click()
+  await recoverPortalOnReturn(page)
   await expect(page.getByRole('heading', { name: 'Approved Availability', exact: true })).toBeVisible()
   await expect(page.getByText('10:00am–11:00am', { exact: true })).toHaveCount(0)
   expect(staffApi.state.directory.trainers[0].availability).toEqual([])

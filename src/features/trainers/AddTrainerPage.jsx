@@ -145,7 +145,7 @@ export default function AddTrainerPage({ viewer, policy, trainers, onCancel, onC
   return (
     <div className={`trainer-onboarding${dirty ? ' editing-section' : ''}`}>
       <div className="page-head compact-page-head">
-        <div><span className="eyebrow">Operations</span><h1>Add New Trainer</h1></div>
+        <div><span className="eyebrow">Operations</span><h1>Add New Trainer</h1>{stepIndex > 0 && <p className="onboarding-client-name">{draft.name}</p>}</div>
         <button type="button" className="onboarding-button" disabled={saving} onClick={onCancel}>Cancel</button>
       </div>
       <form ref={formRef} noValidate onSubmit={submit} aria-label="Trainer creation">

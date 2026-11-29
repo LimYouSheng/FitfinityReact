@@ -372,6 +372,8 @@ class AuthService:
                 self.vault.open(record.access_cipher, f"{record.handle_hash}:access")
             )
         except AuthError as error:
+            if error.code == "TOKEN_EXPIRED":
+                raise
             if error.status in {400, 401, 403}:
                 self.sign_out(handle)
                 raise expired() from None
