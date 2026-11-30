@@ -188,7 +188,7 @@ test('M4 owner shares the same PDF as Download and sees timestamped history afte
   const exportHash = createHash('sha256').update(Buffer.concat(chunks)).digest('hex')
   await expect(history.locator('article')).toHaveCount(1)
   await expect(history.locator('time')).toHaveAttribute('datetime', '2026-09-02T10:00:00.000Z')
-  await expect(history).toContainText('12:00')
+  await expect(history).toContainText('06:00 pm SGT')
   expect(await page.evaluate(() => window.__pdfShares)).toEqual([])
   await share.click()
   await expect(dialog).toHaveCount(0)

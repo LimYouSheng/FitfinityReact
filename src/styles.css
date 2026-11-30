@@ -2719,7 +2719,7 @@ fieldset.session-request-fields legend{margin-bottom:8px;font-weight:var(--weigh
   :root{--header-height:calc(62px + env(safe-area-inset-top))}
   .exercise-video-meta{grid-template-columns:repeat(2,minmax(0,1fr))}
   .calendar-day{min-height:98px}
-  .calendar-day-head{justify-content:center;flex-wrap:wrap;column-gap:2px;row-gap:0;font-size:var(--size-caption);margin-bottom:4px}
+  .calendar-day-head{justify-content:center;flex-wrap:wrap;column-gap:2px;row-gap:0;font-size:clamp(10px,2.8vw,var(--size-caption));margin-bottom:4px}
   .calendar-date{min-height:72px;padding:5px 0}
   .calendar-date .calendar-count-label,.calendar-date .calendar-date-action{font-size:clamp(10px,calc(2.2vw + 2px),12px)}
   .calendar-date strong{font-size:var(--size-section)}

@@ -173,6 +173,7 @@ test('M4 completing the tenth session creates one renewal reminder with independ
   await saveClientAndReviewCompletion(page)
   await page.getByRole('dialog', { name: 'Complete this session?' }).getByRole('button', { name: 'Complete Session', exact: true }).click()
   await expect(page.getByLabel('Session status summary')).toContainText('Completed')
+  await selectDemoIdentity(page, 'u-owner')
   await page.goto('/#/dashboard')
   await expect(preview.getByRole('button', { name: `Open ${title}`, exact: true })).toHaveCount(1)
   expect(await reminders()).toHaveLength(1)
