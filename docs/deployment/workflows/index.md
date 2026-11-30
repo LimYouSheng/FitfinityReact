@@ -666,3 +666,29 @@ Acceptance includes both current-schema and migration-required paths, stale work
 Included in the user's capped subsequent PR. Audit existing partial fixes first. Final verification must run after rollout completes and inspect installed stack/template, serving alias/version/image, frontend release/manifest and health without depending on an executed change set remaining available. Persist the exact operation/source/resource identities and expected fingerprints before execution. Distinguish deployment failure, verification failure and approval wait, retaining the original failing-stage evidence. Verify interruption and verification-only recovery without replaying mutations. Successful manual stages do not establish repaired one-click operation; require real end-to-end deployment and recovery acceptance. Current source-bound manual workflows remain in use. [Current checkpoint](../../../PROGRESS.md) owns exact runs and next actions.
 
 For the current deployment, the operator installed explicit FITFINITY_AUTH_SESSION_HOURS=8 in the hosting template, while the serving alias remains version9. Cognito refresh validity remains8hours and sender COGNITO_DEFAULT. Source defaults of180days must not be confused with live configuration or the future daily-MFA requirement. Updated SES role/boundary and worker are installed; automatic scheduling stays disabled until a controlled delivery test succeeds. SES sandbox restrictions remain in force.
+
+
+### Completion after inline resumption
+
+`completion_operator.py` is a narrow CloudShell recovery entry for a finished inline coordinator whose first12 stages (including an actual upgrade and paused rollout) completed, with `resume` pending and an authenticated final `resume-health` receipt. Both exact temporary workers must already be deleted. It is not the backup-retirement operator and does not dispatch a deployment, rerun a migration, delete workers or change the serving version.
+
+Prepare requires the exact installed profile (including immutable GitHub owner/repository IDs), a reviewed run/sequence/SHA-256 anchor from the retained operation journal, the original source-owned target claim and no active AWS workflows. A matching hash authenticates the exact event; the canonical producer/context and absence of a later event are also checked. Access denial is not treated as absence. Current template, alias/image, distribution/frontend bytes, readiness, worker identities and maintenance ownership are rechecked. The expired deployment review is preserved; prepare creates a separate ten-minute cleanup approval.
+
+Run from a reviewed checkout with CloudShell AWS CLI and boto3, using an installed-profile file prepared as above. These are generic arguments, not approval to substitute an arbitrary digest:
+
+```bash
+python3 backend/infrastructure/completion_operator.py \
+  --profile "$reconcile_dir/profile.json" --mode prepare \
+  --run-id "$release_run" --sequence "$journal_sequence" \
+  --journal-sha256 "$journal_sha256" --review "$reconcile_dir/completion.json" \
+  | tee "$reconcile_dir/completion-prepared.json"
+review_sha=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["sha256"])' \
+  "$reconcile_dir/completion-prepared.json")
+python3 backend/infrastructure/completion_operator.py \
+  --profile "$reconcile_dir/profile.json" --mode apply \
+  --review "$reconcile_dir/completion.json" --sha256 "$review_sha"
+```
+
+Apply rereads claim/record versions and live evidence, persists an immutable intent under `releases/completions/<profile>/<source>/<review-digest>/intent.json`, then removes only matching FitfinityMaintenance/FitfinitySnapshot tags. It rechecks installed health and tag absence before a conditional record update. Original completed stages remain unchanged; each remaining stage explicitly records observed manual recovery and retains the original pending dispatch. This is not fabricated cleanup-submission or successful workflow evidence. The target claim is preserved; normal subsequent source acquisition can observe a completed original release.
+
+Retain the review and stdout on any stop. A lost removal acknowledgement may be inspected with the same unexpired review: absent tags allow journal reconciliation; tags still present with an existing intent hold and never repeat removal. Lost current-record acknowledgements are read back. Expired reviews hold; do not edit their times, change receipt hashes or blindly prepare a new approval after an uncertain removal. Renewing that uncertain state is not implemented by this narrow path. An already recorded matching completion is reported without repeating provider mutations. Read-only health does not establish physical-device functionality or email delivery.
