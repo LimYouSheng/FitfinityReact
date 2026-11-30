@@ -1,3 +1,4 @@
+import ControlIcon from '../../components/ControlIcon.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import { useEffect, useState } from 'react'
 import ConfirmDialog from '../../components/ConfirmDialog.jsx'
@@ -50,12 +51,13 @@ export default function SessionSummaryExport({ client, session, displayedSummary
     <>
             <button
               type="button"
-              className="session-action-button session-export-summary-button"
+              className="secondary-button small session-share-summary"
+              aria-label="Export Summary"
               disabled={Boolean(recordInactive || activeEditor || requestKind || saving || dateError)}
-              title={dateError ?? undefined}
+              title={dateError ?? 'Export Summary'}
               onClick={openExportSummary}
             >
-              Export Summary
+              <ControlIcon name="share" />
             </button>
           <ConfirmDialog
             open={exportOpen}
@@ -71,7 +73,7 @@ export default function SessionSummaryExport({ client, session, displayedSummary
               <div className="export-video-list">
                 {recordedVideos.map(item => (
                   <label className="export-video-option" key={item.id}>
-                    <input
+                    <input autoComplete="off"
                       type="checkbox"
                       aria-label={`Include video for ${item.name}`}
                       checked={selectedVideoIds.includes(item.id)}
@@ -93,7 +95,7 @@ export default function SessionSummaryExport({ client, session, displayedSummary
             <fieldset className="export-summary-section" disabled={saving || sharing.busy}>
               <legend>Select Client Facing Summary</legend>
               <label className="export-summary-option">
-                <input type="checkbox" aria-label="Include Client-Facing Summary" checked={includeClientSummary}
+                <input autoComplete="off" type="checkbox" aria-label="Include Client-Facing Summary" checked={includeClientSummary}
                   onChange={event => { setIncludeClientSummary(event.target.checked); setShareError('') }} />
                 <span>Client-Facing Summary</span>
               </label>

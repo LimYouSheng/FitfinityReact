@@ -20,13 +20,13 @@ const PaperField = memo(function PaperField({ placement, page, field, value, onC
   let control
   if (placement.kind === 'check') {
     control = readOnly ? <span {...props}>{value === placement.value ? '✓' : ''}</span>
-      : <input {...props} type="checkbox" checked={value === placement.value}
+      : <input {...props} autoComplete="off" type="checkbox" checked={value === placement.value}
         onChange={event => onChange(field.id, event.target.checked ? placement.value : '')} />
   } else if (readOnly) control = <span {...props} tabIndex={value !== undefined && value !== '' ? 0 : undefined}>{value ?? ''}</span>
   else {
     const input = { ...props, value: value ?? '', onChange: event => onChange(field.id, event.target.value) }
-    control = ['area', 'cell'].includes(placement.kind) ? <textarea {...input} />
-        : <input {...input} type={field.type === 'number' ? 'number' : 'text'} min={field.min} max={field.max}
+    control = ['area', 'cell'].includes(placement.kind) ? <textarea autoComplete="off" {...input} />
+        : <input autoComplete="off" {...input} type={field.type === 'number' ? 'number' : 'text'} min={field.min} max={field.max}
           step={field.type === 'number' ? 'any' : undefined} />
   }
   return <div className={`assessment-paper-field is-${placement.kind}${HEADER_FIELDS[placement.id] ? ' is-metadata' : ''}`} style={style}>{control}</div>

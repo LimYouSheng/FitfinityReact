@@ -256,7 +256,7 @@ test('M4 remuneration moves from In progress to Pending review and becomes appro
   await expect(page.locator('.remuneration-section-head .status-badge')).toHaveText('Pending review')
   await expect(page.getByRole('button', { name: 'Approve Remuneration', exact: true })).toHaveCount(0)
   await page.locator('[data-session-id="pay-missing"]').getByRole('button', { name: /View Session/ }).click()
-  await page.getByRole('button', { name: 'Client Signature', exact: true }).click()
+  await page.getByRole('button', { name: 'Client Sign', exact: true }).click()
   await drawClientSignature(page)
   await saveClientAndReviewCompletion(page)
   await page.getByRole('dialog', { name: 'Complete this session?' }).getByRole('button', { name: 'Complete Session', exact: true }).click()

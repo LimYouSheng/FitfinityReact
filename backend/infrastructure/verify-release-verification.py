@@ -46,9 +46,10 @@ class VerificationTests(unittest.TestCase):
             "backend-group (records-platform)",
             "api-browser-shard (1)",
             "api-browser-shard (2)",
+            "api-browser-shard (3)",
         ]
         self.jobs = {
-            "total_count": 16,
+            "total_count": len(names),
             "jobs": [self.job("verify / " + name, 123) for name in names],
         }
         self.scan_jobs = {
@@ -176,6 +177,7 @@ class VerificationTests(unittest.TestCase):
         for defect in (
             "missing",
             "skipped",
+            "failed",
             "duplicate",
             "attempt",
             "source",
@@ -193,11 +195,12 @@ class VerificationTests(unittest.TestCase):
                 elif defect == "paged":
                     self.jobs["total_count"] += 1
                 elif defect == "extra":
-                    self.jobs["jobs"].append(self.job("verify / unreviewed", 123))
+                    self.jobs["jobs"].append(self.job("verify / api-browser-shard (4)", 123))
                     self.jobs["total_count"] += 1
                 else:
                     field, value = {
                         "skipped": ("conclusion", "skipped"),
+                        "failed": ("conclusion", "failure"),
                         "attempt": ("run_attempt", 1),
                         "source": ("head_sha", "b" * 40),
                         "run": ("run_id", 999),

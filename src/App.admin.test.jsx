@@ -92,7 +92,7 @@ it('lets Admin finish Add Trainer without a rate step, rate review or rate input
   HTMLElement.prototype.scrollIntoView = vi.fn()
   await act(async () => { show('trainers/new', { admin: true }) })
   const content = within(document.querySelector('main.content'))
-  await content.findByRole('heading', { name: 'Add New Trainer' })
+  await content.findByRole('heading', { name: 'Add Trainer' })
   const form = within(content.getByRole('form', { name: 'Trainer creation' }))
   for (const [label, value] of [['Trainer name', 'Admin Created Coach'], ['Trainer email', 'admin-coach@example.test'], ['Trainer phone number', '91234567'], ['Trainer birthday', '1990-01-02'], ['Trainer gender', 'Female'], ['Trainer type', 'Personal']]) {
     fireEvent.change(form.getByLabelText(label, { exact: true }), { target: { value } })

@@ -57,7 +57,7 @@ export default function ExerciseNamePicker({ catalog = [], index, choice, name, 
 
       {open && (
         <div className="exercise-picker-menu" aria-label={`Exercise ${index} choices`}>
-          <input
+          <input autoComplete="off"
             type="search"
             aria-label={`Search exercise ${index}`}
             value={query}
@@ -78,7 +78,7 @@ export default function ExerciseNamePicker({ catalog = [], index, choice, name, 
 
           {customMode && (
             <div className="exercise-picker-custom-entry">
-              <input
+              <input autoComplete="off"
                 ref={customInputRef}
                 className={!name.trim() ? 'pending-empty' : ''}
                 aria-label={`Exercise ${index} custom name`}

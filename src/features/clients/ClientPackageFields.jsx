@@ -23,7 +23,7 @@ export default function ClientPackageFields({ packages, policy, draft, errors = 
           </SelectField>
         </Field>
         <Field label="Gym membership">
-          <input aria-label="Gym membership" readOnly value={freeGymEligible(draft.sessionsPerWeek, policy.freeGymMinimumFrequency) ? 'Included' : 'Not included'} />
+          <input autoComplete="off" aria-label="Gym membership" readOnly value={freeGymEligible(draft.sessionsPerWeek, policy.freeGymMinimumFrequency) ? 'Included' : 'Not included'} />
         </Field>
       </div>
       <Field label="Trainer preference">

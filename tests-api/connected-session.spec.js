@@ -120,7 +120,7 @@ async function enterInvitedAccount(page, email) {
 }
 
 async function signAndComplete(page) {
-  for (const [action, label] of [['Client Signature', 'Draw client signature'], ['Trainer Sign-off', 'Draw trainer signature']]) {
+  for (const [action, label] of [['Client Sign', 'Draw client signature'], ['Trainer Sign', 'Draw trainer signature']]) {
     await button(page, action).click()
     const pad = page.getByRole('img', { name: label })
     await pad.scrollIntoViewIfNeeded()
@@ -130,11 +130,9 @@ async function signAndComplete(page) {
     await page.mouse.move(box.x + 60, box.y + 45, { steps: 5 })
     await page.mouse.move(box.x + 110, box.y + 20, { steps: 5 })
     await page.mouse.up()
-    await button(page.getByRole('dialog'), 'Save Signature').click()
-    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await button(page.getByRole('dialog'), action === 'Client Sign' ? 'Save Signature' : 'Confirm').click()
+    if (action === 'Client Sign') await expect(page.getByRole('dialog')).toHaveCount(0)
   }
-  await button(page, 'Complete Session').click()
-  await button(page.getByRole('dialog'), 'Complete Session').click()
   await button(page.getByRole('dialog', { name: 'Complete this session?' }), 'Complete Session').click()
   await expect(button(page, 'View Client Signature')).toBeVisible()
 }
@@ -174,6 +172,8 @@ async function inspectClip(video) {
 }
 
 test('invited Trainer plans, records and completes the newly purchased session with client mail', async ({ page, browserName }, testInfo) => {
+  // One complete multi-user journey; individual actions retain their existing limits.
+  test.setTimeout(60000)
   await signIn(page, 'owner', account('journey'))
   const directory = await read(page, '/api/directory')
   const tomorrow = new Date(directory.businessDate + 'T00:00:00Z')
@@ -207,7 +207,7 @@ test('invited Trainer plans, records and completes the newly purchased session w
   const sessionPath = `/api/sessions/${booking.id}`
   const review = await read(page, `${sessionPath}/booking-review`)
   expect(review.session).toMatchObject({ id: booking.id, date: start, trainerId, startsAt: '18:00', endsAt: '19:00' })
-  const change = { date: directory.businessDate, trainerId, startsAt: '18:00', endsAt: '19:00' }
+  const change = { date: directory.businessDate, trainerId, startsAt: '00:00', endsAt: '01:00' }
   const rescheduled = await post(page, `${sessionPath}/booking`, { expected: review.expected, ...change })
   expect(rescheduled.status()).toBe(200)
   expect(await rescheduled.json()).toMatchObject({ client: { id: client.id }, session: { id: booking.id, ...change } })

@@ -51,8 +51,8 @@ export default function TrainerEmailEditor({ trainer, auth, onRequest, canCorrec
       ? <button type="button" className="text-action" disabled={disabled || trainer.status === 'inactive'} onClick={begin}>Correct Pending Email</button>
       : canCorrect && <p className="helper">The trainer must check the pending verification in Your account before this address can be corrected.</p>}
   </div>
-  return editing ? <form onSubmit={submit}>
-    <label>New login email<input aria-label="New trainer login email" type="email" required maxLength={320} value={email} disabled={busy || uncertain} onChange={event => setEmail(event.target.value)} /></label>
+  return editing ? <form autoComplete="off" onSubmit={submit}>
+    <label>New login email<input autoComplete="off" aria-label="New trainer login email" type="email" required maxLength={320} value={email} disabled={busy || uncertain} onChange={event => setEmail(event.target.value)} /></label>
     <p className="helper">The trainer confirms the new address from Your account before login or recovery changes.</p>
     {error && <p role="alert">{error}</p>}
     <div className="inline-actions"><button className="primary-button" disabled={busy} type="submit">{uncertain ? 'Check Original Request' : 'Request Verification'}</button><button type="button" className="secondary-button" disabled={busy || uncertain} onClick={onClose}>Cancel</button></div>

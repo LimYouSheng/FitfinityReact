@@ -35,7 +35,7 @@ export default function TrainerAssignedClients({ trainer, clients, sessions, onO
       </div>
 
       <div className="list-controls assigned-client-controls">
-        <input
+        <input autoComplete="off"
           aria-label="Search assigned clients"
           value={assignedQuery}
           onChange={event => setAssignedQuery(event.target.value)}

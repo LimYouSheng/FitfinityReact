@@ -9,7 +9,7 @@ export default function ClientPersonFields({ person, labelPrefix, errors = {}, r
   return (
     <div className="onboarding-grid">
       <Field label={`${labelPrefix} name`} required error={errors.name} className="onboarding-span-2">
-        <input aria-label={`${labelPrefix} name`} value={person.name} onChange={event => patch({ name: event.target.value })} />
+        <input autoComplete="off" aria-label={`${labelPrefix} name`} value={person.name} onChange={event => patch({ name: event.target.value })} />
       </Field>
 
       <Field label="Phone" required={requireComplete} group error={errors.phoneCountryCode || errors.phoneNumber}>
@@ -22,7 +22,7 @@ export default function ClientPersonFields({ person, labelPrefix, errors = {}, r
           >
             {COUNTRY_CODES.map(code => <option key={code}>{code}</option>)}
           </SelectField>
-          <input
+          <input autoComplete="off"
             aria-label={`${labelPrefix} phone number`}
             required={requireComplete} aria-required={requireComplete || undefined} aria-invalid={Boolean(errors.phoneNumber)}
             inputMode="tel"
@@ -33,7 +33,7 @@ export default function ClientPersonFields({ person, labelPrefix, errors = {}, r
       </Field>
 
       <Field label="Email" error={errors.email}>
-        <input aria-label={`${labelPrefix} email`} type="email" value={person.email} onChange={event => patch({ email: event.target.value })} />
+        <input autoComplete="off" aria-label={`${labelPrefix} email`} type="email" value={person.email} onChange={event => patch({ email: event.target.value })} />
       </Field>
 
       <Field label="Birthday" required={requireComplete} error={errors.birthday}>
@@ -49,7 +49,7 @@ export default function ClientPersonFields({ person, labelPrefix, errors = {}, r
 
       <Field label="Emergency contact" required={requireComplete} group error={errors.emergencyName || errors.emergencyRelationship || errors.emergencyCountryCode || errors.emergencyNumber} className="onboarding-span-2">
         <div className="onboarding-emergency-grid">
-          <input
+          <input autoComplete="off"
             aria-label={`${labelPrefix} emergency contact name`}
             required={requireComplete} aria-required={requireComplete || undefined} aria-invalid={Boolean(errors.emergencyName)}
             placeholder="Name"
@@ -65,7 +65,7 @@ export default function ClientPersonFields({ person, labelPrefix, errors = {}, r
           >
             {COUNTRY_CODES.map(code => <option key={code}>{code}</option>)}
           </SelectField>
-          <input
+          <input autoComplete="off"
             aria-label={`${labelPrefix} emergency contact phone number`}
             required={requireComplete} aria-required={requireComplete || undefined} aria-invalid={Boolean(errors.emergencyNumber)}
             inputMode="tel"
@@ -86,7 +86,7 @@ export default function ClientPersonFields({ person, labelPrefix, errors = {}, r
       </Field>
 
       {showLegacyNotes && <Field label="Health / Limitation Notes" className="onboarding-span-2">
-        <textarea
+        <textarea autoComplete="off"
           aria-label={`${labelPrefix} health or limitation notes`}
           value={person.healthNotes}
           onChange={event => patch({ healthNotes: event.target.value })}

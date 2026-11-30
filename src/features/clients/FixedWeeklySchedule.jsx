@@ -106,7 +106,7 @@ export default function FixedWeeklySchedule({
 
             {editing ? (
               <div className="time-fields">
-                <input
+                <input autoComplete="off"
                   aria-label={`${slot.day} from`}
                   type="time"
                   value={slot.from}
@@ -122,7 +122,7 @@ export default function FixedWeeklySchedule({
                   }
                 />
 
-                <input
+                <input autoComplete="off"
                   aria-label={`${slot.day} to`}
                   type="time"
                   value={slot.to}

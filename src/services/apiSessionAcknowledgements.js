@@ -59,7 +59,8 @@ export function sessionAcknowledgementCommands(http, actionSession) {
       const a = input?.acknowledgement
       if (!validReview(input?.reviewed) || input.reviewed.previousMethod === 'signature' || input.sessionId !== input.reviewed.sessionId || !a || !['signature', 'late_no_show'].includes(a.method) || typeof a.note !== 'string' || a.note.length > 10000 || (input.reviewed.previousMethod && a.method !== 'signature')) invalid()
       if (a.method === 'signature' && (typeof a.signerName !== 'string' || !a.signerName.trim() || a.signerName.length > 200 || !validSignature(a.signature))) invalid()
-      const acknowledgement = { method: a.method, note: a.note.trim(), ...(a.method === 'signature' ? { signerName: a.signerName.trim(), signature: a.signature } : {}) }
+      if (a.trainerSignature !== undefined && !validSignature(a.trainerSignature)) invalid()
+      const acknowledgement = { method: a.method, note: a.note.trim(), ...(a.method === 'signature' ? { signerName: a.signerName.trim(), signature: a.signature } : {}), ...(a.trainerSignature ? { trainerSignature: a.trainerSignature } : {}) }
       return command({ sessionId: input.sessionId, reviewed: input.reviewed, acknowledgement }, generation)
     },
     pendingInput: command.pendingInput,

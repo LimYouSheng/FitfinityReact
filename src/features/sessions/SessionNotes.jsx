@@ -93,11 +93,11 @@ export default function SessionNotes({ session, outcome, displayedSummary, activ
               <div className="session-outcome-editor">
                 <label>
                   Duration (minutes)
-                  <input type="number" readOnly value={sessionDurationMinutes(session)} />
+                  <input autoComplete="off" type="number" readOnly value={sessionDurationMinutes(session)} />
                 </label>
                 <label>
                   Trainer comments
-                  <textarea rows="3" disabled={saving || outcomeUncertain} value={outcomeDraft.trainerComments} onChange={event => setOutcomeDraft(current => ({ ...current, trainerComments: event.target.value }))} />
+                  <textarea autoComplete="off" rows="3" disabled={saving || outcomeUncertain} value={outcomeDraft.trainerComments} onChange={event => setOutcomeDraft(current => ({ ...current, trainerComments: event.target.value }))} />
                 </label>
 
               </div>
@@ -125,7 +125,7 @@ export default function SessionNotes({ session, outcome, displayedSummary, activ
 
             {activeEditor === 'summary' ? (
               <div className="client-summary-editor">
-                <textarea aria-label="Client-facing summary" rows="8" disabled={saving || summaryUncertain} value={summaryDraft} onChange={event => setSummaryDraft(event.target.value)} />
+                <textarea autoComplete="off" aria-label="Client-facing summary" rows="8" disabled={saving || summaryUncertain} value={summaryDraft} onChange={event => setSummaryDraft(event.target.value)} />
               </div>
             ) : (
               <div className="client-summary-copy">{displayedSummary}</div>

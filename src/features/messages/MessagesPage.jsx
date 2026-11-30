@@ -242,7 +242,7 @@ export function MessageInbox({
         {!embedded && <div className="message-search-controls" aria-label="Message filters">
           <label>
             <span className="filter-label">Search</span>
-            <input
+            <input autoComplete="off"
               aria-label="Search messages"
               value={query}
               onChange={event => setQuery(event.target.value)}
@@ -271,7 +271,7 @@ export function MessageInbox({
 
         {!embedded && <div className="message-bulk-actions" aria-label="Selected message actions">
           <div className="message-page-selection">
-            <input type="checkbox" aria-label="Select all messages on this page" disabled={bulkBusy || !pageIds.length} checked={pageIds.length > 0 && pageIds.every(id => checkedIds.includes(id))} onChange={event => setSelection({ scope: selectionScope, ids: event.target.checked ? pageIds : [] })} />
+            <input autoComplete="off" type="checkbox" aria-label="Select all messages on this page" disabled={bulkBusy || !pageIds.length} checked={pageIds.length > 0 && pageIds.every(id => checkedIds.includes(id))} onChange={event => setSelection({ scope: selectionScope, ids: event.target.checked ? pageIds : [] })} />
             <span aria-live="polite">{checkedIds.length} selected</span>
           </div>
           <div className="message-selection-buttons">
@@ -298,7 +298,7 @@ export function MessageInbox({
                 openMessage(message)
               }}
             >
-              {!embedded && <input type="checkbox" aria-label={`Select ${message.title}`} disabled={bulkBusy} checked={checkedIds.includes(message.id)} onClick={event => event.stopPropagation()} onChange={event => toggleSelection(message.id, event.target.checked)} />}
+              {!embedded && <input autoComplete="off" type="checkbox" aria-label={`Select ${message.title}`} disabled={bulkBusy} checked={checkedIds.includes(message.id)} onClick={event => event.stopPropagation()} onChange={event => toggleSelection(message.id, event.target.checked)} />}
               <div className="message-title-content">
               <button
                 type="button"

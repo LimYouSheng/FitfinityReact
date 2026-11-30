@@ -151,7 +151,7 @@ export default function useSessionSchedule({ session, policy, setActiveEditor, s
         if (kind === 'time') await onRequestTimeChange(timeRequestDraft)
         else await onRequestTrainerChange(trainerRequestId)
         uncertainRequest.current = false
-        if (mounted.current) { setRequestUncertain(false); setRequestKind(null) }
+        if (mounted.current) { setRequestUncertain(false); setRequestKind(null); setActiveEditor(null) }
       } catch (failure) {
         uncertainRequest.current = Boolean(onBeginRequest) && !(failure.status >= 400 && failure.status < 500)
         if (mounted.current) {

@@ -18,7 +18,7 @@ async function fixture(page, customize = () => {}) {
   data.sessions.push(...Array.from({ length: 22 }, (_, index) => ({ ...source, id: `physical-history-${index}`, date: '2026-08-01', clientId: 'c1', status: 'completed', sessionNumber: index + 1 })))
   data.contentEntries = [{ id: 'physical-content', title: 'Studio hours', key: 'studio-hours', body: 'Opening hours', status: 'ready', version: 1 }]
   customize(data)
-  await page.clock.setFixedTime(new Date('2026-09-02T04:00:00Z'))
+  await page.clock.setFixedTime(new Date('2026-09-02T10:00:00Z'))
   // Seed the complete snapshot before the app loads. Hash navigation keeps its in-memory database.
   await page.addInitScript(({ key, data }) => {
     if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(data))
@@ -93,7 +93,7 @@ for (const [route, search, query, open, ready] of [
   })
 }
 
-test('M4 signature and WhatsApp stay blocked before the gym date and unlock on that date for both roles', async ({ page }) => {
+test('M4 export opens on the gym date and signing opens at the scheduled start for both roles', async ({ page }) => {
   await fixture(page)
   for (const user of ['u-owner', 'u-marcus']) {
     await page.goto('/#/dashboard')
@@ -101,11 +101,15 @@ test('M4 signature and WhatsApp stay blocked before the gym date and unlock on t
     await page.clock.setFixedTime(new Date('2026-09-01T15:59:00Z'))
     await page.evaluate(() => window.dispatchEvent(new Event('focus')))
     await page.goto('/#/sessions/s1')
-    await expect(page.getByRole('button', { name: 'Client Signature', exact: true })).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'Client Sign', exact: true })).toBeDisabled()
     await expect(page.getByRole('button', { name: 'Export Summary', exact: true })).toBeDisabled()
     await page.clock.setFixedTime(new Date('2026-09-01T16:00:00Z'))
     await page.evaluate(() => window.dispatchEvent(new Event('focus')))
-    await expect(page.getByRole('button', { name: 'Client Signature', exact: true })).toBeEnabled()
+    await expect(page.getByRole('button', { name: 'Client Sign', exact: true })).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'Export Summary', exact: true })).toBeEnabled()
+    await page.clock.setFixedTime(new Date('2026-09-02T10:00:00Z'))
+    await page.reload()
+    await expect(page.getByRole('button', { name: 'Client Sign', exact: true })).toBeEnabled()
     await expect(page.getByRole('button', { name: 'Export Summary', exact: true })).toBeEnabled()
   }
 })
@@ -117,7 +121,7 @@ test('M4 signed completion updates the progress chart from saved plan loads and 
     delete session.exerciseResults
   })
   await page.goto('/#/sessions/s1')
-  await page.getByRole('button', { name: 'Client Signature', exact: true }).click()
+  await page.getByRole('button', { name: 'Client Sign', exact: true }).click()
   await drawClientSignature(page)
   await saveClientAndReviewCompletion(page)
   await page.getByRole('dialog', { name: 'Complete this session?' }).getByRole('button', { name: 'Complete Session', exact: true }).click()
@@ -183,8 +187,8 @@ test('M4 owner shares the same PDF as Download and sees timestamped history afte
   for await (const chunk of await exported.createReadStream()) chunks.push(chunk)
   const exportHash = createHash('sha256').update(Buffer.concat(chunks)).digest('hex')
   await expect(history.locator('article')).toHaveCount(1)
-  await expect(history.locator('time')).toHaveAttribute('datetime', '2026-09-02T04:00:00.000Z')
-  await expect(history).toContainText('12:00')
+  await expect(history.locator('time')).toHaveAttribute('datetime', '2026-09-02T10:00:00.000Z')
+  await expect(history).toContainText(/06:00 pm SGT/i)
   expect(await page.evaluate(() => window.__pdfShares)).toEqual([])
   await share.click()
   await expect(dialog).toHaveCount(0)

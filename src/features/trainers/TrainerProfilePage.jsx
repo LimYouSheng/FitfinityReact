@@ -295,7 +295,7 @@ export default function TrainerProfilePage({
                 <span>Peak rate</span>
                 {activeEditor === 'rates'
                   ? (
-                    <input
+                    <input autoComplete="off"
                       aria-label="Peak rate"
                       disabled={ratesBusy}
                       aria-invalid={Boolean(ratesErrors.peak)}
@@ -316,7 +316,7 @@ export default function TrainerProfilePage({
                 <span>Off-peak rate</span>
                 {activeEditor === 'rates'
                   ? (
-                    <input
+                    <input autoComplete="off"
                       aria-label="Off-peak rate"
                       disabled={ratesBusy}
                       aria-invalid={Boolean(ratesErrors.offPeak)}

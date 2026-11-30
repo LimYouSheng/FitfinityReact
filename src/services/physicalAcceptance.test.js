@@ -29,19 +29,22 @@ it('rejects future signature, no-show and WhatsApp calls without changing sessio
   expect(mockDb.read()).toEqual(before)
 })
 
-it('unlocks on the gym calendar date, using its timezone independently of the session start time', async () => {
+it('keeps WhatsApp date-based and opens signing at the scheduled Singapore start', async () => {
   vi.setSystemTime(new Date('2026-09-01T16:00:00Z'))
   mockDb.mutate(db => { db.settings.timeZone = 'UTC' })
   await expect(sessionService.markWhatsAppOpened('s1', mockDb.read().users.find(user => user.role === 'owner'))).rejects.toThrow('training date')
   mockDb.mutate(db => { db.settings.timeZone = 'Asia/Singapore' })
   await sessionService.markWhatsAppOpened('s1', mockDb.read().users.find(user => user.role === 'owner'))
+  vi.setSystemTime(new Date('2026-09-02T09:59:59Z'))
+  await expect(prepareSessionSignatures('s1', signature)).rejects.toThrow('18:00')
+  vi.setSystemTime(new Date('2026-09-02T10:00:00Z'))
   await prepareSessionSignatures('s1', signature);
   await sessionService.acknowledge('s1', signature, acknowledgementActor())
   expect(mockDb.read().sessions.find(item => item.id === 's1')).toMatchObject({ status: 'completed', whatsappOpenCount: 1 })
 })
 
 it('updates progress from a signed numeric plan, remains idempotent and corrects measured loads', async () => {
-  vi.setSystemTime(new Date('2026-09-02T02:00:00Z'))
+  vi.setSystemTime(new Date('2026-09-02T10:00:00Z'))
   await sessionService.saveExercisePlan('s1', [
     { id: 'squat', name: 'Test Squat', weight: '27.5 kg', reps: '8', rounds: '3' },
     { id: 'unknown', name: 'Test Carry', weight: 'light', reps: '8', rounds: '3' },
@@ -60,7 +63,7 @@ it('updates progress from a signed numeric plan, remains idempotent and corrects
 })
 
 it('uses recorded results before planned loads when correcting a no-show and preserves its single debit', async () => {
-  vi.setSystemTime(new Date('2026-09-02T02:00:00Z'))
+  vi.setSystemTime(new Date('2026-09-02T10:00:00Z'))
   await sessionService.saveExercisePlan('s1', [{ id: 'row', name: 'Test Row', weight: '50 kg', reps: '8', rounds: '3' }], mockDb.read().users.find(user => user.role === 'owner'))
   await sessionService.saveOutcome('s1', { durationMinutes: 55, exerciseResults: [{ id: 'row', name: 'Test Row', loadKg: 35, reps: 8, sets: 2 }] }, mockDb.read().users.find(user => user.role === 'owner'))
   await prepareSessionSignatures('s1', { method: 'late_no_show' });
@@ -74,7 +77,7 @@ it('uses recorded results before planned loads when correcting a no-show and pre
 })
 
 it('refreshes session-linked remuneration for both roles after no-show completion, correction and reload', async () => {
-  vi.setSystemTime(new Date('2026-09-02T04:00:00Z'))
+  vi.setSystemTime(new Date('2026-09-02T10:00:00Z'))
   localStorage.setItem(MOCK_SESSION_KEY, JSON.stringify({ userId: 'u-owner', expiresAt: Date.now() + 3600000 }))
   mockDb.mutate(db => {
     db.sessions = db.sessions.filter(session => ['s1', 's2', 's3'].includes(session.id))

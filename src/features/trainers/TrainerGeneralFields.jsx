@@ -19,7 +19,7 @@ export default function TrainerGeneralFields({ draft, errors = {}, policy, train
         </SelectField>
       </Field>
       <Field label="Qualifications" className="onboarding-span-2">
-        <textarea aria-label="Trainer qualifications" value={draft.qualifications} onChange={event => update({ qualifications: event.target.value })} />
+        <textarea autoComplete="off" aria-label="Trainer qualifications" value={draft.qualifications} onChange={event => update({ qualifications: event.target.value })} />
       </Field>
       {emailReadOnly && <p className="helper onboarding-span-2">Use Change Login Email after closing this edit to verify a new address.</p>}
     </div>

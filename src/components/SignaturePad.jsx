@@ -5,7 +5,7 @@ export function SignaturePreview({ strokes, label = 'Saved client signature' }) 
   return <svg className="signature-preview" viewBox={`0 0 ${SIGNATURE_WIDTH} ${SIGNATURE_HEIGHT}`} role="img" aria-label={label}>{strokes.map((stroke, index) => <path key={index} d={signaturePath(stroke)} />)}</svg>
 }
 
-export default function SignaturePad({ strokes, onChange, disabled = false, label = 'Draw client signature' }) {
+export default function SignaturePad({ strokes, onChange, disabled = false, title = 'Client signature', label = 'Draw client signature' }) {
   const current = useRef(null)
   const point = event => {
     const rect = event.currentTarget.getBoundingClientRect()
@@ -18,7 +18,7 @@ export default function SignaturePad({ strokes, onChange, disabled = false, labe
     if (event.currentTarget.hasPointerCapture?.(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
   }
   return <div className="signature-field" data-no-swipe>
-    <span>Client signature</span>
+    <span>{title}</span>
     <svg className="signature-pad" viewBox={`0 0 ${SIGNATURE_WIDTH} ${SIGNATURE_HEIGHT}`} role="img" aria-label={label} aria-disabled={disabled}
       onPointerDown={event => {
         if (disabled || !event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0) || strokes.length >= 100) return

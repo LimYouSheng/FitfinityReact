@@ -7,25 +7,18 @@ import re
 import subprocess
 from pathlib import Path
 
+from ci_scope import APP_JOBS
 from deployment_profile import load
 from operator_checks import require
 
 VERIFY_JOBS = {
     "verify / quality",
-    "verify / unit",
-    "verify / browser-build",
     "verify / backend-checks",
     "verify / infrastructure",
     "verify / frontend",
     "verify / backend",
     "verify / api-browser",
-    *(f"verify / browser-profile ({name})" for name in ("desktop-chromium", "phone", "tablet")),
-    *(
-        f"verify / backend-group ({name})"
-        for name in ("identity-clients", "scheduling-packages", "records-platform")
-    ),
-    "verify / api-browser-shard (1)",
-    "verify / api-browser-shard (2)",
+    *(f"verify / {name}" for name in APP_JOBS),
 }
 CODEQL_JOBS = {"CodeQL (javascript-typescript)", "CodeQL (python)"}
 
@@ -130,7 +123,7 @@ def verify(run_id, source, profile, read=api):
     application_baseline = None
     expected_jobs = VERIFY_JOBS
     if skipped:
-        from ci_scope import APP_JOBS, baseline
+        from ci_scope import baseline
 
         expected_skips = {"verify / " + name for name in APP_JOBS}
         # GitHub can collapse a matrix when its job condition is false before expansion.

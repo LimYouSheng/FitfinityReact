@@ -9028,6 +9028,18 @@
               }
             ],
             "title": "Signername"
+          },
+          "trainerSignature": {
+            "anyOf": [
+              {
+                "items": {},
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trainersignature"
           }
         },
         "required": [

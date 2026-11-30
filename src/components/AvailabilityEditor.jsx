@@ -19,8 +19,8 @@ export default function AvailabilityEditor({
         </div>
       </Field>
       <div className="onboarding-time-row">
-        <Field label="From" required><input aria-label="Availability from" type="time" value={from} onChange={event => onFrom(event.target.value)} /></Field>
-        <Field label="To" required><input aria-label="Availability to" type="time" value={to} onChange={event => onTo(event.target.value)} /></Field>
+        <Field label="From" required><input autoComplete="off" aria-label="Availability from" type="time" value={from} onChange={event => onFrom(event.target.value)} /></Field>
+        <Field label="To" required><input autoComplete="off" aria-label="Availability to" type="time" value={to} onChange={event => onTo(event.target.value)} /></Field>
         <button type="button" className="onboarding-button primary" onClick={onAdd}>Add Time</button>
       </div>
       {blocks.length > 0 ? (

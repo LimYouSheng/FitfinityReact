@@ -296,7 +296,7 @@ export default function ExercisePlanEditor({
                     {FIELDS.map(([field, label, placeholder]) => (
                       <label key={field}>
                         {label}
-                        <input
+                        <input autoComplete="off"
                           aria-label={`Exercise ${index + 1} ${label.toLowerCase()}`}
                           value={item[field]}
                           onChange={event => update(item.id, field, event.target.value)}
@@ -310,7 +310,7 @@ export default function ExercisePlanEditor({
                           Details {detailIndex + 1}
                           <button type="button" aria-label={`Remove detail ${detailIndex + 1} from exercise ${index + 1}`} onClick={() => removeDetail(item.id, detail.id)}><ControlIcon name="close" /></button>
                         </span>
-                        <input
+                        <input autoComplete="off"
                           aria-label={`Exercise ${index + 1} details ${detailIndex + 1}`}
                           value={detail.value}
                           onChange={event => updateDetail(item.id, detail.id, event.target.value)}

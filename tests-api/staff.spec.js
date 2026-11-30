@@ -82,7 +82,7 @@ test('Owner Admin creation retains one database identity and original receipt af
   await expect(page.getByText(/Role: Admin\./)).toHaveCount(0)
   await expect(page.getByRole('region', { name: 'Sharing', exact: true }).getByRole('checkbox')).toHaveCount(2)
   const approvalPanel = page.locator('.panel').filter({ has: page.getByRole('heading', { name: 'Approval Requirements', exact: true }) })
-  await expect(approvalPanel.locator('h2')).toHaveCSS('font-size', '18px')
+  await expect(approvalPanel.locator('h2')).toHaveCSS('font-size', '20px')
   await expect(approvalPanel.locator('h3')).toHaveCount(6)
   for (const heading of await approvalPanel.locator('h3').all()) await expect(heading).toHaveCSS('font-size', '16px')
   await approvalPanel.getByRole('button', { name: 'Edit', exact: true }).click()
