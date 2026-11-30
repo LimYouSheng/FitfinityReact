@@ -1090,6 +1090,7 @@ test('trainer session details use one Edit entry and field-level change actions'
   await confirmAction(page, 'Submit time-change request?', 'Submit Request')
   await expect(page.getByRole('status')).toContainText('owner approval')
   await expect(page.getByText(/Wednesday,/).first()).toBeVisible()
+  await overview.getByRole('button', { name: 'Edit', exact: true }).click()
   await overview.getByRole('button', { name: 'Change Date & Time' }).click()
   await dialog.getByLabel('Requested session date').fill('2026-09-05')
   await dialog.getByRole('button', { name: 'Review Request' }).click()

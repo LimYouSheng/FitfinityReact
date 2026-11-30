@@ -172,6 +172,8 @@ async function inspectClip(video) {
 }
 
 test('invited Trainer plans, records and completes the newly purchased session with client mail', async ({ page, browserName }, testInfo) => {
+  // One complete multi-user journey; individual actions retain their existing limits.
+  test.setTimeout(60000)
   await signIn(page, 'owner', account('journey'))
   const directory = await read(page, '/api/directory')
   const tomorrow = new Date(directory.businessDate + 'T00:00:00Z')
