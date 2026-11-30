@@ -183,6 +183,30 @@ class CompletionTests(unittest.TestCase):
                 )
                 self.assertEqual(self.effects, ["untag_resource"])
 
+    def test_provider_identifies_timeout_and_denial_without_private_messages(self):
+        from botocore.exceptions import ClientError, ReadTimeoutError
+        from completion_operator import provider
+
+        with patch("boto3.Session") as session:
+            operation = session.return_value.client.return_value.get_caller_identity
+            call = provider(DEVELOPER)
+            operation.side_effect = ClientError(
+                {"Error": {"Code": "AccessDenied", "Message": "private-value"}}, "GetCallerIdentity"
+            )
+            with self.assertRaisesRegex(
+                RuntimeError, "sts/get_caller_identity failed; code=AccessDenied"
+            ) as caught:
+                call("sts", "get_caller_identity", {})
+            self.assertNotIn("private-value", str(caught.exception))
+            operation.side_effect = ReadTimeoutError(endpoint_url="https://private-value")
+            with self.assertRaisesRegex(
+                RuntimeError, "sts/get_caller_identity timed out"
+            ) as caught:
+                call("sts", "get_caller_identity", {})
+            self.assertNotIn("private-value", str(caught.exception))
+            with self.assertRaisesRegex(RuntimeError, "Unreviewed provider operation"):
+                call("cloudformation", "delete_stack", {})
+
     def test_changed_claim_rejects_before_any_mutation(self):
         with self.assertRaisesRegex(RuntimeError, "claim changed"):
             self.run_apply(claim=lambda: ({"identity": self.record.identity}, "new-etag"))

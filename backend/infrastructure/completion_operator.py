@@ -10,7 +10,7 @@ from completion_observation import observe, receipt
 from deployment_journal import release_store
 from deployment_profile import load
 from operator_checks import require
-from operator_errors import safe_reason
+from operator_errors import PROVIDER_ERRORS, OperatorFailure, safe_reason
 from release_completion import apply, prepare
 from release_record import ReleaseRecord, identity
 from release_recovery import claim_key
@@ -22,6 +22,7 @@ def provider(profile):
     """Allow only recovery reads and removal of two maintenance ownership tags."""
     import boto3
     from botocore.config import Config
+    from botocore.exceptions import ConnectTimeoutError, ReadTimeoutError
 
     session = boto3.Session(region_name=profile["region"])
     config = Config(
@@ -62,7 +63,19 @@ def provider(profile):
             require((service, operation) in allowed, "Unreviewed provider operation")
         if service not in clients:
             clients[service] = session.client(service, config=config)
-        return getattr(clients[service], operation)(**values)
+        try:
+            return getattr(clients[service], operation)(**values)
+        except (ConnectTimeoutError, ReadTimeoutError):
+            raise OperatorFailure(
+                f"Completion AWS {service}/{operation} timed out; inspect retained intent"
+            ) from None
+        except Exception as error:
+            detail = getattr(error, "response", {}).get("Error", {})
+            code = detail.get("Code")
+            safe_code = code if code in PROVIDER_ERRORS else "UnknownProviderError"
+            raise OperatorFailure(
+                f"Completion AWS {service}/{operation} failed; code={safe_code}"
+            ) from None
 
     return call
 
