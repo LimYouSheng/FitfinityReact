@@ -77,8 +77,11 @@ def receipt(profile, anchor, github, read=None):
             and successor.get("context") == event["context"]
             and successor.get("sequence") == position
             and successor.get("previous_sha256") == previous
-            and successor.get("receipt", {}).get("identity", {}).get("source_sha")
-            == run["head_sha"],
+            and (
+                successor.get("receipt") == {"state": "not_started", "deployment_decision": "HOLD"}
+                or successor.get("receipt", {}).get("identity", {}).get("source_sha")
+                == run["head_sha"]
+            ),
             "Journal continuation identity or hash chain differs",
         )
         previous, event = hashlib.sha256(body).hexdigest(), successor
