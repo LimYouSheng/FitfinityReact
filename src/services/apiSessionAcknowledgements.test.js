@@ -7,7 +7,7 @@ import { directoryId as id } from '../test/directory.js'
 import { signatureFixture } from '../test/fixtures/signature.js'
 
 const reviewed = () => ({ sessionId: id(1), version: 2, expected: 'a'.repeat(64), previousMethod: null, used: 0, total: 12, signoffs: [] })
-const input = () => ({ sessionId: id(1), reviewed: reviewed(), acknowledgement: { method: 'late_no_show', note: 'Absent' } })
+const input = () => ({ sessionId: id(1), reviewed: reviewed(), acknowledgement: { method: 'late_no_show', note: 'Absent', trainerSignature: signatureFixture } })
 const saved = () => ({ sessionId: id(1), version: 3, acknowledgementId: id(8), method: 'late_no_show', sequence: 1, used: 1, savedAt: '2026-10-24T08:00:00Z' })
 const actor = async () => ({ user: { role: 'trainer' }, sessionGeneration: 0 })
 
@@ -17,7 +17,7 @@ it.each(['owner', 'admin', 'trainer'])('configured %s reviews and completes a se
   expect((await services.reviewSessionAcknowledgement({ id: id(1), expectedVersion: 2 })).reviewed).toEqual(reviewed())
   expect(await services.sessionService.acknowledge(input())).toEqual(saved())
   const [, options] = fetch.mock.calls.find(([, options]) => options.method === 'POST')
-  expect(JSON.parse(options.body)).toEqual({ expected: 'a'.repeat(64), method: 'late_no_show', note: 'Absent' })
+  expect(JSON.parse(options.body)).toEqual({ expected: 'a'.repeat(64), method: 'late_no_show', note: 'Absent', trainerSignature: signatureFixture })
 })
 
 it('recovers an interrupted completion without a second write or changed signature', async () => {
@@ -25,7 +25,7 @@ it('recovers an interrupted completion without a second write or changed signatu
   const service = sessionAcknowledgementCommands(http, actor)
   await expect(service.save(input(), 0)).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
   await expect(service.save({ ...input(), acknowledgement: { method: 'late_no_show', note: 'Changed' } }, 0)).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
-  expect((await service.review({ id: id(1), expectedVersion: 3 }, 0)).draft.note).toBe('Absent')
+  expect((await service.review({ id: id(1), expectedVersion: 3 }, 0)).draft).toEqual(input().acknowledgement)
   expect(await service.save(service.pendingInput(0), 0)).toEqual(saved())
   expect(http.post).toHaveBeenCalledTimes(1)
   expect(service.pendingInput(0)).toBeNull()

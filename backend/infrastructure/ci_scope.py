@@ -29,6 +29,7 @@ APP_JOBS = {
     "backend-group (records-platform)",
     "api-browser-shard (1)",
     "api-browser-shard (2)",
+    "api-browser-shard (3)",
 }
 
 

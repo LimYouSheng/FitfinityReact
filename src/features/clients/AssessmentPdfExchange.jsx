@@ -59,7 +59,7 @@ export default function AssessmentPdfExchange({ person, services, disabled, onSa
       <button type="button" className="secondary-button" disabled={disabled || busy || Boolean(state)} onClick={prepare}>Share All 11 Forms</button>
       <button type="button" className="secondary-button" disabled={disabled || busy || Boolean(state)} onClick={() => history(0)}>Imported PDF History</button>
       <label className="secondary-button">Import Returned Forms
-        <input type="file" multiple accept="application/pdf,.pdf" aria-label="Import returned assessment PDFs" disabled={disabled || busy || Boolean(state)}
+        <input autoComplete="off" type="file" multiple accept="application/pdf,.pdf" aria-label="Import returned assessment PDFs" disabled={disabled || busy || Boolean(state)}
           onChange={event => { const files = Array.from(event.target.files ?? []); event.target.value = ''; if (files.length) void review(files) }} />
       </label>
     </div>

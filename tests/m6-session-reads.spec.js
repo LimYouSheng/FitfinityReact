@@ -34,7 +34,7 @@ for (const role of ['owner', 'admin']) test(`API ${role} dashboard opens real ca
   await expect(page.getByText('Stored outcome', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Postpone', exact: true })).toBeDisabled()
   await expect(page.getByRole('button', { name: 'Export Summary', exact: true })).toBeDisabled()
-  await expect(page.getByRole('button', { name: 'Client Signature', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Client Sign', exact: true })).toHaveCount(0)
 })
 test('API session list search and period survive detail Back and reload', async ({ page, staffApi }) => {
   await open(page, staffApi)
@@ -63,7 +63,7 @@ test('API completed cover retains acknowledgement history but ends temporary cli
   await page.goto(`${staffApi.origin}/#/sessions/${directoryId(30)}`)
   await expect(page.getByText('Recorded acknowledgement', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'View Client', exact: true })).toBeDisabled()
-  await expect(page.getByRole('button', { name: 'Client Signature', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Client Sign', exact: true })).toHaveCount(0)
 })
 test('API Open session remains visible without a fabricated date or sequence', async ({ page, staffApi }) => {
   await open(page, staffApi)

@@ -66,16 +66,15 @@ export default function TrainersPage({ trainers, onOpen, onAdd }) {
           <span className="eyebrow">Operations</span>
           <h1>Trainers</h1>
         </div>
-        {onAdd && <button type="button" className="onboarding-button primary" onClick={onAdd}>Add New Trainer</button>}
+        {onAdd && <button type="button" className="onboarding-button primary" onClick={onAdd}>Add Trainer</button>}
       </div>
 
       <Panel>
         <div className="list-controls trainer-controls">
           <div className="search-suggest-wrap">
-            <input
+            <input autoComplete="off"
               aria-label="Search trainer"
               aria-autocomplete="list"
-              autoComplete="off"
               value={query}
               onClick={() => setSearchOpen(true)}
               onBlur={() => window.setTimeout(() => setSearchOpen(false), 120)}

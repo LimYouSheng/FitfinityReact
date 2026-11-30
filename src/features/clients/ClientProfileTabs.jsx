@@ -145,7 +145,7 @@ function PackageTab({ assignmentWorkflow, onReassignTrainer, readOnly = false, r
           finally { setDeactivating(false) }
         }}>
         <p>{deactivateOpen?.name ?? `${deactivateOpen?.total} Sessions`} · {formatDate(deactivateOpen?.startDate)} – {formatDate(deactivateOpen?.endDate)}</p>
-        <label className="export-summary-option"><input type="checkbox" checked={deleteUpcoming} disabled={deactivating}
+        <label className="export-summary-option"><input autoComplete="off" type="checkbox" checked={deleteUpcoming} disabled={deactivating}
           onChange={event => setDeleteUpcoming(event.target.checked)} />Delete unacknowledged upcoming sessions</label>
         {deactivationError && <p role="alert">{deactivationError}</p>}
       </ConfirmDialog>

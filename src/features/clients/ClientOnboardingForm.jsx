@@ -265,10 +265,10 @@ export default function ClientOnboardingForm({ user, packages, policy, today, tr
   return (
     <div className={`client-onboarding${dirty ? ' editing-section' : ''}`}>
       {!addingPackage && <div className="page-head compact-page-head">
-        <div><span className="eyebrow">Operations</span><h1>{addingPackage ? 'Add Package' : 'Add New Client'}</h1>{stepIndex > 0 && <p className="onboarding-client-name">{draft.people.slice(0, draft.type === 'Couple' ? 2 : 1).map(person => person.name).join(' & ')}</p>}</div>
+        <div><span className="eyebrow">Operations</span><h1>{addingPackage ? 'Add Package' : 'Add Client'}</h1>{stepIndex > 0 && <p className="onboarding-client-name">{draft.people.slice(0, draft.type === 'Couple' ? 2 : 1).map(person => person.name).join(' & ')}</p>}</div>
         <button type="button" className="onboarding-button" disabled={saving} onClick={onCancel}>Cancel</button>
       </div>}
-      <form ref={formRef} noValidate onSubmit={handleSubmit} aria-label={addingPackage ? 'Add package' : 'Client creation'}>
+      <form autoComplete="off" ref={formRef} noValidate onSubmit={handleSubmit} aria-label={addingPackage ? 'Add package' : 'Client creation'}>
         <Panel>
           <div className="section-head onboarding-step-head">
             <h2 ref={stepHeading} tabIndex={-1}>{step.title}</h2>
@@ -290,7 +290,7 @@ export default function ClientOnboardingForm({ user, packages, policy, today, tr
 
             {step.key === 'availability' && <>
               <Field label="Session length (minutes)" required={!mixedSavedLengths} error={errors.sessionMinutes}>
-                <input aria-label="Session length (minutes)" type="number" min="1" max="1439" step="1"
+                <input autoComplete="off" aria-label="Session length (minutes)" type="number" min="1" max="1439" step="1"
                   placeholder={mixedSavedLengths ? 'Use saved lengths' : undefined}
                   value={mixedSavedLengths ? '' : draft.sessionMinutes ?? DEFAULT_SESSION_MINUTES}
                   onChange={event => update({ sessionMinutes: event.target.value === '' ? '' : Number(event.target.value) }, true)} />

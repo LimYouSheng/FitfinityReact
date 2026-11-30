@@ -10,7 +10,7 @@ async function open(page, info, purpose, role = 'owner') {
   expect(sessions).toHaveLength(2)
   await page.goto(`/#/sessions/${sessions[1].id}`)
   const panel = page.locator('.session-overview-panel')
-  await expect(panel.getByRole('button', { name: purpose === 'bookingopen' ? 'Change ad-hoc date/time' : 'Edit', exact: true })).toBeEnabled()
+  await expect(panel.getByRole('button', { name: purpose === 'bookingopen' ? 'Edit' : 'Edit', exact: true })).toBeEnabled()
   return { client, session: sessions[1], panel }
 }
 
@@ -96,7 +96,7 @@ test('an Open session receives a durable date and chronological position through
   const date = new Date(`${directory.businessDate}T12:00:00Z`)
   date.setUTCDate(date.getUTCDate() + 3)
   const nextDate = date.toISOString().slice(0, 10)
-  await panel.getByRole('button', { name: 'Change ad-hoc date/time', exact: true }).click()
+  await panel.getByRole('button', { name: 'Edit', exact: true }).click()
   await page.getByLabel('Session date', { exact: true }).fill(nextDate)
   await page.getByLabel('Session start time', { exact: true }).fill('14:00')
   await page.getByLabel('Session end time', { exact: true }).fill('15:00')

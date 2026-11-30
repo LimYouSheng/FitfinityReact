@@ -30,8 +30,8 @@ export default function SessionChangeDialogs({ schedule, saving, detailsError, s
           >
             <div className="session-request-fields">
               <label>Date<DateField aria-label="Requested session date" disabled={saving || schedule.requestUncertain}  min={clock.date} value={timeRequestDraft.date} onChange={event => { setDetailsError(''); setTimeRequestDraft(current => ({ ...current, date: event.target.value })) }} /></label>
-              <label>From<input aria-label="Requested start time" disabled={saving || schedule.requestUncertain} type="time" min={timeRequestDraft.date === clock.date ? clock.time : undefined} value={timeRequestDraft.from} onChange={event => { setDetailsError(''); setTimeRequestDraft(current => ({ ...current, from: event.target.value })) }} /></label>
-              <label>To<input aria-label="Requested end time" disabled={saving || schedule.requestUncertain} type="time" value={timeRequestDraft.to} onChange={event => setTimeRequestDraft(current => ({ ...current, to: event.target.value }))} /></label>
+              <label>From<input autoComplete="off" aria-label="Requested start time" disabled={saving || schedule.requestUncertain} type="time" min={timeRequestDraft.date === clock.date ? clock.time : undefined} value={timeRequestDraft.from} onChange={event => { setDetailsError(''); setTimeRequestDraft(current => ({ ...current, from: event.target.value })) }} /></label>
+              <label>To<input autoComplete="off" aria-label="Requested end time" disabled={saving || schedule.requestUncertain} type="time" value={timeRequestDraft.to} onChange={event => setTimeRequestDraft(current => ({ ...current, to: event.target.value }))} /></label>
             </div>
             {(detailsError || timeRequestError) && <p className="validation-copy" role="alert">{detailsError || timeRequestError}</p>}
           </ConfirmDialog>

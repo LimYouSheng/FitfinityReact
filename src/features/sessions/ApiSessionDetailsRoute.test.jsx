@@ -27,7 +27,7 @@ it('shows stored plan/outcome evidence and keeps every unavailable mutation disa
   expect(screen.getByRole('button', { name: 'Postpone', exact: true })).toBeDisabled()
   expect(screen.getByRole('button', { name: 'Export Summary', exact: true })).toBeDisabled()
   for (const button of screen.queryAllByRole('button', { name: 'Edit', exact: true })) expect(button).toBeDisabled()
-  expect(screen.queryByRole('button', { name: 'Client Signature', exact: true })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Client Sign', exact: true })).toBeNull()
 })
 it('opens only limited cover names and keeps completed cover profile access disabled', async () => {
   const value = sessionDetail(sessionDetailData(), directoryId(30), staff)
@@ -88,7 +88,9 @@ it.each(['time', 'trainer'])('keeps the reviewed %s intent frozen after an uncer
   const services = { readSessionDetails: vi.fn().mockResolvedValue(value), reviewSessionChange: vi.fn().mockResolvedValue({ reviewed, draft: kind === 'time' ? { date: value.session.date, from: '12:00', to: '13:00' } : { replacementTrainerId: replacement.id }, uncertain: false }),
     sessionService: { requestTimeChange: save, requestTrainerChange: save } }
   show(services, { user: { ...staff, role: 'trainer', trainerId: value.session.trainerId }, capabilities: { sessionChangeWrites: true } })
-  fireEvent.click(await screen.findByRole('button', { name: kind === 'time' ? 'Request Time Change' : 'Request Trainer Change', exact: true }))
+  await screen.findByText('Session Overview')
+  fireEvent.click(within(document.querySelector('.session-overview-panel')).getByRole('button', { name: 'Edit', exact: true }))
+  fireEvent.click(await screen.findByRole('button', { name: kind === 'time' ? 'Change Date & Time' : 'Change Trainer', exact: true }))
   let dialog = await screen.findByRole('dialog', { name: kind === 'time' ? 'Request Time Change' : 'Request Trainer Change', exact: true })
   fireEvent.click(within(dialog).getByRole('button', { name: 'Review Request', exact: true }))
   const confirmation = await screen.findByRole('dialog', { name: kind === 'time' ? 'Submit time-change request?' : 'Submit trainer-change request?', exact: true })
@@ -112,9 +114,10 @@ it.each(['completed', 'cancelled'])('Trainer request and plan capabilities never
   value.session = { ...value.session, status }
   const services = { readSessionDetails: vi.fn().mockResolvedValue(value) }
   show(services, { user: { ...staff, role: 'trainer', trainerId: value.session.trainerId }, capabilities: { sessionChangeWrites: true, sessionPlanWrites: true } })
-  expect(await screen.findByRole('button', { name: 'Request Trainer Change', exact: true })).toBeDisabled()
+  await screen.findByText('Session Overview')
+  expect(within(document.querySelector('.session-overview-panel')).getByRole('button', { name: 'Edit', exact: true })).toBeDisabled()
   expect(screen.queryByRole('button', { name: 'Edit exercise plan', exact: true })).toBeNull()
-  expect(screen.getByRole('button', { name: 'Request Time Change', exact: true })).toBeDisabled()
+  expect(screen.queryByRole('button', { name: 'Change Date & Time', exact: true })).toBeNull()
 })
 
 it('offers every active exercise from the API snapshot when editing the plan', async () => {
@@ -158,7 +161,7 @@ it('plan-only capability freezes an uncertain save and keeps media/outcome/ackno
   expect(services.reviewSessionPlan).toHaveBeenCalledTimes(1)
   await screen.findByText('Stored instruction')
   expect(screen.queryByRole('button', { name: /Manage video/ })).toBeNull()
-  expect(screen.queryByRole('button', { name: 'Client Signature', exact: true })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Client Sign', exact: true })).toBeNull()
   expect(screen.getByRole('button', { name: 'Export Summary', exact: true })).toBeDisabled()
 })
 
@@ -236,23 +239,24 @@ it('acknowledgement recovery freezes the reviewed intent and never asks to confi
   const signature = vi.fn(async ({ signoff }) => signoff)
   const refresh = vi.fn()
   const services = { refresh, readSessionDetails: vi.fn().mockResolvedValue(value), reviewSessionAcknowledgement: vi.fn().mockResolvedValue({ reviewed }), sessionService: { acknowledge: save, signoff: signature } }
-  show(services, { capabilities: { sessionAcknowledgementWrites: true } }, notice)
-  fireEvent.click(await screen.findByRole('button', { name: 'Client Signature', exact: true }))
+  show(services, { user: { ...staff, role: 'trainer', trainerId: value.session.trainerId }, capabilities: { sessionAcknowledgementWrites: true } }, notice)
+  fireEvent.click(await screen.findByRole('button', { name: 'Client Sign', exact: true }))
   drawSignature(await screen.findByRole('img', { name: 'Draw client signature' }))
   fireEvent.click(screen.getByRole('button', { name: 'Save Signature' }))
   await vi.waitFor(() => expect(signature).toHaveBeenCalledOnce())
   await vi.waitFor(() => expect(services.readSessionDetails).toHaveBeenCalledTimes(2))
   expect(refresh).not.toHaveBeenCalled()
-  fireEvent.click(await screen.findByRole('button', { name: 'Complete Session', exact: true }))
-  fireEvent.click(await screen.findByRole('button', { name: 'Record late / no-show instead' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Trainer Sign', exact: true }))
+  drawSignature(await screen.findByRole('img', { name: 'Draw trainer signature' }))
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Record late / no-show instead' }))
   fireEvent.change(screen.getByLabelText('Acknowledgement note'), { target: { value: 'Absent' } })
-  fireEvent.click(within(screen.getByRole('dialog', { name: 'Review session completion' })).getByRole('button', { name: 'Complete Session', exact: true }))
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Trainer signature' })).getByRole('button', { name: 'Confirm', exact: true }))
   const confirmation = await screen.findByRole('dialog', { name: 'Complete this session?' })
   expect(services.readSessionDetails).toHaveBeenCalledTimes(2)
   fireEvent.click(within(confirmation).getByRole('button', { name: 'Complete Session', exact: true }))
-  expect(await within(await screen.findByRole('dialog', { name: 'Review session completion' })).findByRole('alert')).toHaveTextContent('Lost completion response')
+  expect(await within(await screen.findByRole('dialog', { name: 'Trainer signature' })).findByRole('alert')).toHaveTextContent('Lost completion response')
   expect(screen.getByLabelText('Acknowledgement note')).toBeDisabled()
-  expect(within(screen.getByRole('dialog', { name: 'Review session completion' })).getByRole('button', { name: 'Cancel', exact: true })).toBeDisabled()
+  expect(within(screen.getByRole('dialog', { name: 'Trainer signature' })).getByRole('button', { name: 'Cancel', exact: true })).toBeDisabled()
   fireEvent.click(screen.getByRole('button', { name: 'Check original acknowledgement', exact: true }))
   await vi.waitFor(() => expect(notice).toHaveBeenCalledWith('Original session acknowledgement confirmed.'))
   expect(save.mock.calls[0]).toEqual(save.mock.calls[1])
@@ -265,7 +269,7 @@ it.each(['completed', 'cancelled'])('acknowledgement capability cannot mutate te
   value.session = { ...value.session, status }
   show({ readSessionDetails: vi.fn().mockResolvedValue(value) }, { user: { ...staff, role: 'trainer', trainerId: value.session.trainerId }, capabilities: { sessionAcknowledgementWrites: true } })
   await screen.findByText('Stored outcome')
-  expect(screen.queryByRole('button', { name: /Client Signature/ })).toBeNull()
+  expect(screen.queryByRole('button', { name: /Client Sign/ })).toBeNull()
 })
 
 
@@ -277,7 +281,7 @@ it('enables persisted summary PDF export without enabling unrelated mutations', 
   expect(await screen.findByRole('button', { name: 'Export Summary', exact: true })).toBeEnabled()
   expect(screen.getByRole('button', { name: 'Postpone', exact: true })).toBeDisabled()
   expect(screen.queryByRole('button', { name: /WhatsApp/ })).toBeNull()
-  expect(screen.queryByRole('button', { name: 'Client Signature', exact: true })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Client Sign', exact: true })).toBeNull()
   cleanup()
   services.readSessionDetails.mockResolvedValue({ ...value, client: { ...value.client, status: 'inactive' } })
   show(services, { capabilities: { sessionSummaryWrites: true } })

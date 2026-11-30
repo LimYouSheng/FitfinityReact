@@ -1,3 +1,4 @@
+import { signatureFixture } from '../src/test/fixtures/signature.js'
 import { test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
 
 async function open(page, browser, info, purpose, role = 'trainer') {
@@ -9,15 +10,20 @@ async function open(page, browser, info, purpose, role = 'trainer') {
   if (role === 'trainer') expect(all).toHaveLength(2)
   else expect(all.some(s => s.clientId !== client.id)).toBe(true)
   const session = all.find(s => s.clientId === client.id && s.sessionNumber === 1)
-  await trainerSignoff(page, browser, info, purpose, session.id)
+  if (role !== 'trainer') {
+    await page.goto(`/#/sessions/${session.id}`)
+    await expect(page.getByRole('button', { name: 'Trainer Sign', exact: true })).toBeDisabled()
+    await switchToTrainer(page, info, purpose)
+  }
   await page.goto(`/#/sessions/${session.id}`)
-  await page.getByRole('button', { name: 'Complete Session', exact: true }).click()
-  await page.getByRole('button', { name: 'Record late / no-show instead' }).click()
+  await page.getByRole('button', { name: 'Trainer Sign', exact: true }).click()
+  await draw(page, 'Draw trainer signature')
+  await page.getByRole('checkbox', { name: 'Record late / no-show instead' }).click()
   await page.getByLabel('Acknowledgement note').fill('Client absent; retained completion evidence.')
   return { client, session }
 }
 async function submit(page) {
-  await page.getByRole('dialog', { name: 'Review session completion', exact: true }).getByRole('button', { name: 'Complete Session', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Trainer signature', exact: true }).getByRole('button', { name: 'Confirm', exact: true }).click()
   await page.getByRole('dialog', { name: 'Complete this session?' }).getByRole('button', { name: 'Complete Session', exact: true }).click()
 }
 async function draw(page, label = 'Draw client signature') {
@@ -30,25 +36,21 @@ async function draw(page, label = 'Draw client signature') {
   await page.mouse.move(box.x + 100, box.y + 25, { steps: 4 })
   await page.mouse.up()
 }
-async function trainerSignoff(page, browser, info, purpose, id) {
-  const context = await freshContext(browser, page)
-  try {
-    const trainer = await context.newPage()
-    await signIn(trainer, 'trainer', `${info.project.name}-${purpose}@example.test`)
-    await trainer.goto(`/#/sessions/${id}`)
-    await trainer.getByRole('button', { name: 'Trainer Sign-off', exact: true }).click()
-    await draw(trainer, 'Draw trainer signature')
-    await trainer.getByRole('dialog').getByRole('button', { name: 'Save Signature', exact: true }).click()
-    await expect(trainer.getByRole('dialog')).toHaveCount(0)
-  } finally { await context.close() }
+async function switchToTrainer(page, info, purpose) {
+  await page.goto('/#/account')
+  await page.getByRole('button', { name: 'Open profile menu', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Sign Out', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible()
+  await signIn(page, 'trainer', `${info.project.name}-${purpose}@example.test`)
 }
 async function saveClientSignature(page) {
   await page.getByRole('dialog').getByRole('button', { name: 'Save Signature', exact: true }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await page.getByRole('button', { name: 'Complete Session', exact: true }).click()
+  await page.getByRole('button', { name: 'Trainer Sign', exact: true }).click()
+  await draw(page, 'Draw trainer signature')
 }
 for (const [purpose, role] of [['ack', 'trainer'], ['ackadmin', 'admin']]) {
-  test(`${role} completes no-show, edits outcome, then confirms a permanent signature with one credit`, async ({ page, browser }, info) => {
+  test(`${role} session access preserves trainer-only completion and no-show correction with one credit`, async ({ page, browser }, info) => {
     const { session } = await open(page, browser, info, purpose, role)
     await submit(page)
     await expect(page.getByText('Session acknowledgement saved.', { exact: true })).toBeVisible()
@@ -64,8 +66,7 @@ for (const [purpose, role] of [['ack', 'trainer'], ['ackadmin', 'admin']]) {
     expect(edited.acknowledgementHistory.map(a => a.method)).toEqual(['late_no_show'])
     await page.reload()
     await expect(page.getByText('Outcome corrected after no-show, before client signature.', { exact: true })).toBeVisible()
-    await trainerSignoff(page, browser, info, purpose, session.id)
-    await page.getByRole('button', { name: 'Correct to Client Signature' }).click()
+    await page.getByRole('button', { name: 'Client Sign' }).click()
     await draw(page)
     await saveClientSignature(page)
     await submit(page)
@@ -91,11 +92,14 @@ test('stale completion cannot debit twice and foreign records stay denied', asyn
   const context = await freshContext(browser, page), staff = await context.newPage()
   await signIn(staff, 'owner', account('ackstale'))
   const viewed = await read(staff, `/api/sessions/${session.id}/acknowledgement-review`)
-  expect((await post(staff, `/api/sessions/${session.id}/acknowledgement`, { expected: viewed.expected, method: 'late_no_show' })).ok()).toBe(true)
+  const winnerContext = await freshContext(browser, page), winner = await winnerContext.newPage()
+  await signIn(winner, 'trainer', `${info.project.name}-ackstale@example.test`)
+  expect((await post(winner, `/api/sessions/${session.id}/acknowledgement`, { expected: viewed.expected, method: 'late_no_show', trainerSignature: signatureFixture })).ok()).toBe(true)
+  await winnerContext.close()
   const rejected = page.waitForResponse(response => response.request().method() === 'POST' && response.url().endsWith(`/api/sessions/${session.id}/acknowledgement`))
   await submit(page)
   expect((await rejected).status()).toBe(409)
-  await expect(page.getByRole('dialog', { name: 'Review session completion', exact: true }).getByRole('alert').filter({ hasText: /changed|reload/i })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Trainer signature', exact: true }).getByRole('alert').filter({ hasText: /changed|reload/i })).toBeVisible()
   await expect(page.getByLabel('Acknowledgement note')).toHaveValue('Client absent; retained completion evidence.')
   expect((await read(staff, `/api/sessions/${session.id}/details`)).purchase.used).toBe(1)
   const foreign = (await read(staff, '/api/session-calendar')).sessions.find(s => s.clientId !== client.id)
@@ -122,11 +126,11 @@ test('lost committed acknowledgement freezes intent and recovers one private rec
   const { session } = await open(page, browser, info, 'ackloss')
   await submit(page)
   await expect(page.getByLabel('Acknowledgement note')).toBeDisabled()
-  await expect(page.getByRole('dialog', { name: 'Review session completion' }).getByRole('button', { name: 'Cancel', exact: true })).toBeDisabled()
+  await expect(page.getByRole('dialog', { name: 'Trainer signature' }).getByRole('button', { name: 'Cancel', exact: true })).toBeDisabled()
   const key = await page.evaluate(() => window.ackKey)
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
   await expect(page.getByRole('heading', { name: 'Session acknowledgement', exact: true, level: 1 })).toBeVisible()
-  await expect(page.getByRole('dialog', { name: 'Review session completion', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('dialog', { name: 'Trainer signature', exact: true })).toHaveCount(0)
   const recovered = page.waitForResponse(response => response.request().method() === 'GET' && response.url().endsWith(`/api/session-acknowledgements/${key}`))
   await page.getByRole('button', { name: 'Check original acknowledgement', exact: true }).click()
   expect((await recovered).status()).toBe(200)
@@ -144,23 +148,28 @@ test('lost committed acknowledgement freezes intent and recovers one private rec
 
 
 test('another-tab logout retires the private signature confirmation without completing or debiting', async ({ page, browser }, info) => {
-  await signIn(page, 'owner', account('acklogout'))
-  const directory = await read(page, '/api/directory')
+  await page.goto('/')
+  const observerContext = await freshContext(browser, page), observer = await observerContext.newPage()
+  try {
+  await Promise.all([signIn(page, 'trainer', `${info.project.name}-acklogout@example.test`), signIn(observer, 'owner', account('acklogout'))])
+  const directory = await read(observer, '/api/directory')
   const client = directory.clients.find(row => row.name === `${info.project.name} acklogout`)
-  const sessions = (await read(page, '/api/session-calendar')).sessions
+  const sessions = (await read(observer, '/api/session-calendar')).sessions
   const session = sessions.find(row => row.clientId === client.id && row.sessionNumber === 1)
   const foreign = sessions.find(row => row.clientId !== client.id)
   expect(foreign).toBeTruthy()
   const before = await read(page, `/api/sessions/${session.id}/details`)
-  const foreignBefore = await read(page, `/api/sessions/${foreign.id}/details`)
+  const foreignBefore = await read(observer, `/api/sessions/${foreign.id}/details`)
   const writes = []
   page.on('request', request => { if (request.method() === 'POST' && request.url().endsWith('/acknowledgement')) writes.push(request.url()) })
   await page.goto(`/#/sessions/${session.id}`)
-  await page.getByRole('button', { name: 'Client Signature', exact: true }).click()
+  await page.getByRole('button', { name: 'Client Sign', exact: true }).click()
   await draw(page)
-  await trainerSignoff(page, browser, info, 'acklogout', session.id)
-  await saveClientSignature(page)
-  await page.getByRole('dialog', { name: 'Review session completion', exact: true }).getByRole('button', { name: 'Complete Session', exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Save Signature', exact: true }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Trainer Sign', exact: true }).click()
+  await draw(page, 'Draw trainer signature')
+  await page.getByRole('dialog', { name: 'Trainer signature', exact: true }).getByRole('button', { name: 'Confirm', exact: true }).click()
   await expect(page.getByRole('dialog', { name: 'Complete this session?', exact: true })).toBeVisible()
   await expect(page.getByRole('img', { name: 'Review client signature' })).toBeVisible()
   const otherTab = await page.context().newPage()
@@ -177,16 +186,19 @@ test('another-tab logout retires the private signature confirmation without comp
   const context = await freshContext(browser, page)
   try {
     const next = await context.newPage()
-    await signIn(next, 'owner', account('acklogout'))
+    await signIn(next, 'trainer', `${info.project.name}-acklogout@example.test`)
     const after = await read(next, `/api/sessions/${session.id}/details`)
     expect(after.session.status).toBe(before.session.status)
     expect(after.purchase.used).toBe(before.purchase.used)
     expect(after.acknowledgementHistory).toEqual(before.acknowledgementHistory)
-    expect(await read(next, `/api/sessions/${foreign.id}/details`)).toEqual(foreignBefore)
+    expect(await read(observer, `/api/sessions/${foreign.id}/details`)).toEqual(foreignBefore)
     await next.goto(`/#/sessions/${session.id}`)
-    await next.getByRole('button', { name: 'Client Signature', exact: true }).click()
+    await next.getByRole('button', { name: 'Client Sign', exact: true }).click()
     await draw(next)
-    await saveClientSignature(next)
+    await next.getByRole('dialog').getByRole('button', { name: 'Save Signature', exact: true }).click()
+    await expect(next.getByRole('dialog')).toHaveCount(0)
+    await next.getByRole('button', { name: 'Trainer Sign', exact: true }).click()
+    await draw(next, 'Draw trainer signature')
     await submit(next)
     await expect(next.getByRole('button', { name: 'View Client Signature' })).toBeVisible()
     await next.reload()
@@ -194,4 +206,5 @@ test('another-tab logout retires the private signature confirmation without comp
     expect(saved.purchase.used).toBe(before.purchase.used + 1)
     expect(saved.acknowledgementHistory).toHaveLength(1)
   } finally { await context.close() }
+  } finally { await observerContext.close() }
 })

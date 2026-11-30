@@ -9,7 +9,7 @@ export default function SuggestionField({ options, onChange, ...props }) {
   const matches = options.filter(option => option.toLowerCase().includes(String(props.value ?? '').toLowerCase()))
   const select = value => { onChange({ target: { value }, currentTarget: { value } }); ref.current?.focus({ preventScroll: true }); setOpen(false) }
   return <span className="suggestion-field">
-    <input {...props} ref={ref} autoComplete="off" role="combobox" aria-autocomplete="list" aria-expanded={open && matches.length > 0}
+    <input {...props} autoComplete="off" ref={ref} role="combobox" aria-autocomplete="list" aria-expanded={open && matches.length > 0}
       aria-controls={open && matches.length ? id : undefined}
       onClick={() => setOpen(true)} onChange={event => { onChange(event); setOpen(true) }}
       onKeyDown={event => {

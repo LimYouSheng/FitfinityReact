@@ -58,7 +58,7 @@ export default function SessionsPage({ user, sessions, clients, trainers, today,
         <div className="list-controls session-controls">
           <label className="filter-field session-search-field">
             <span className="filter-label">Search</span>
-            <input
+            <input autoComplete="off"
               aria-label="Search sessions"
               value={query}
               onChange={event => setQuery(event.target.value)}

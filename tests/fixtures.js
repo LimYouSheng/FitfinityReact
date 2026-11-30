@@ -134,17 +134,8 @@ export async function openSessionCompletion(page) {
     await page.goto(url)
   }
   await waitForPortal(page)
-  await page.getByRole('button', { name: 'Trainer Sign-off', exact: true }).click()
+  await page.getByRole('button', { name: 'Trainer Sign', exact: true }).click()
   await drawClientSignature(page, 'Draw trainer signature')
-  await page.getByRole('dialog').getByRole('button', { name: 'Save Signature', exact: true }).click()
-  await expect(page.getByRole('dialog')).toHaveCount(0)
-  await waitForPortal(page)
-  if (actor !== trainer) {
-    await selectDemoIdentity(page, actor)
-    await page.goto(url)
-  }
-  await waitForPortal(page)
-  await page.getByRole('button', { name: 'Complete Session', exact: true }).click()
 }
 
 export async function saveClientAndReviewCompletion(page, note) {
@@ -153,5 +144,5 @@ export async function saveClientAndReviewCompletion(page, note) {
   await waitForPortal(page)
   await openSessionCompletion(page)
   if (note !== undefined) await page.getByLabel('Acknowledgement note').fill(note)
-  await page.getByRole('dialog', { name: 'Review session completion', exact: true }).getByRole('button', { name: 'Complete Session', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Trainer signature', exact: true }).getByRole('button', { name: 'Confirm', exact: true }).click()
 }

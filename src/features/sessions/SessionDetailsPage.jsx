@@ -13,9 +13,9 @@ import ConfirmDialog from '../../components/ConfirmDialog.jsx'
 import Panel from '../../components/Panel.jsx'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 import { useEditGuard } from '../../components/EditGuardProvider.jsx'
-import { isOpenSession, sessionStatus, pendingSessionChanges, sessionActionError, sessionDurationMinutes } from '../../app/sessionRules.js'
+import { sessionStatus, pendingSessionChanges, sessionActionError, sessionSigningError, sessionDurationMinutes } from '../../app/sessionRules.js'
 import { businessClock } from '../../app/clock.js'
-import { formatDate, formatTimestamp } from '../../utils/date.js'
+import { formatTimestamp } from '../../utils/date.js'
 import PreviousPlanDialog from './PreviousPlanDialog.jsx'
 import ExercisePlanEditor from './ExercisePlanEditor.jsx'
 
@@ -149,10 +149,21 @@ export default function SessionDetailsPage({
   const canEditNotes = !readOnly && !recordInactive && (isOwner || assignedTrainer)
   const signed = session.acknowledgement?.method === 'signature'
   const canSign = (!readOnly || acknowledgementEditable) && !recordInactive && (isOwner || assignedTrainer) && session.status !== 'cancelled'
-  const canAcknowledge = canSign && !signed
   const acknowledgementHistory = session.acknowledgementHistory?.length ? session.acknowledgementHistory : session.acknowledgement ? [session.acknowledgement] : []
   const replacementTrainers = trainers.filter(item => item.status !== 'inactive' && item.id !== session.trainerId)
   const dateError = sessionActionError(session, today)
+  const [, updateClock] = useState(0)
+  const signingError = sessionSigningError(session, businessClock(new Date(), policy?.timeZone))
+  useEffect(() => {
+    if (!signingError || !session.date || !session.from) return
+    const timer = setTimeout(() => updateClock(n => n + 1), 60000 - Date.now() % 60000)
+    return () => clearTimeout(timer)
+  })
+  const checkSigningTime = () => {
+    const error = sessionSigningError(session, businessClock(new Date(), policy?.timeZone))
+    if (error) setDetailsError(error)
+    return !error
+  }
   const checkTrainingDate = () => {
     const error = sessionActionError(session, businessClock(new Date(), policy?.timeZone).date)
     if (error) setDetailsError(error)
@@ -160,17 +171,17 @@ export default function SessionDetailsPage({
   }
 
 
-  const beginSigning = async (kind, complete = false) => {
-    if (!checkTrainingDate()) return
+  const beginSigning = async kind => {
+    const complete = kind === 'trainer' && !signed
+    if (!checkSigningTime()) return
     setSaving(true); setDetailsError('')
     try {
       const draft = await onBeginAcknowledgement?.(!complete)
       const signatures = draft?.signoffs ?? []
-      const clientSignature = signatures.find(row => row.kind === 'client')
       setCurrentSignoffs(signatures)
       setSigningKind(draft?.kind ?? kind); setCompletionReview(draft?.kind ? false : complete)
-      setSignature(draft?.signature ?? (complete ? clientSignature?.signature ?? [] : []))
-      setSignerName(draft?.signerName ?? (complete ? clientSignature?.signerName ?? client.name : kind === 'trainer' ? user.name : client.name))
+      setSignature(draft?.trainerSignature ?? draft?.signature ?? [])
+      setSignerName(kind === 'trainer' ? user.name : draft?.signerName ?? client.name)
       setNote(draft?.note ?? '')
       setAcknowledgementMethod(draft?.method ?? 'signature')
     } catch (error) { setDetailsError(error.message) }
@@ -178,9 +189,11 @@ export default function SessionDetailsPage({
   }
 
   const confirmAcknowledgement = async () => {
-    if (!acknowledgementUncertain && (recordInactive || !checkTrainingDate())) return
+    if (!acknowledgementUncertain && (recordInactive || !checkSigningTime())) return
     const method = acknowledgementMethod
-    if (method === 'signature' && !validSignature(signature)) return
+    if (!validSignature(signature)) return
+    const clientSignature = currentSignoffs.find(row => row.kind === 'client')
+    if (completionReview && method === 'signature' && !clientSignature) return
     if (!completionReview) {
       setSaving(true)
       try {
@@ -198,9 +211,9 @@ export default function SessionDetailsPage({
         ? 'This records a late/no-show, completes the session and debits one package credit. It cannot be undone. You can later correct it to a client signature without another credit deduction.'
         : session.acknowledgement?.method === 'late_no_show'
           ? 'This will permanently save the client signature and record the correction with a timestamp. The original trainer acknowledgement remains in the log. No additional credit will be used.'
-          : 'This permanently saves the client signature, completes the session and debits one package credit. It cannot be undone.',
+          : 'This permanently saves your trainer signature, completes the session and debits one package credit. It cannot be undone.',
       confirmLabel: 'Complete Session',
-      detail: method === 'signature' ? <SignaturePreview strokes={signature} label="Review client signature" /> : null,
+      detail: method === 'signature' ? <SignaturePreview strokes={clientSignature?.signature ?? []} label="Review client signature" /> : null,
     })
     if (!confirmed) {
       setAcknowledgementMethod(method)
@@ -209,7 +222,7 @@ export default function SessionDetailsPage({
 
     setSaving(true)
     try {
-      await onAcknowledge({ method, signerName, note, signature, ...(acknowledgementReversalId ? { reversalId: acknowledgementReversalId } : {}) })
+      await onAcknowledge({ method, signerName: clientSignature?.signerName, note, signature: clientSignature?.signature, trainerSignature: signature, ...(acknowledgementReversalId ? { reversalId: acknowledgementReversalId } : {}) })
       setAcknowledgementMethod(null)
       setNote('')
     } catch (failure) {
@@ -230,7 +243,11 @@ export default function SessionDetailsPage({
         postponementEditable={(isOwner || assignedTrainer) && (sessionEditable || postponementEditable) && !recordInactive && !['completed', 'cancelled'].includes(session.status)}
         bookingEditable={(sessionEditable || bookingEditable) && !recordInactive && !['completed', 'cancelled'].includes(session.status)} bookingUncertain={bookingUncertain}
         activeEditor={activeEditor} setActiveEditor={setActiveEditor} saving={saving}
-        setDetailsError={setDetailsError} schedule={schedule} onOpenClient={onOpenClient} onOpenTrainer={onOpenTrainer} />
+        setDetailsError={setDetailsError} schedule={schedule} onOpenClient={onOpenClient} onOpenTrainer={onOpenTrainer}>
+        <SessionSummaryExport client={client} session={session} displayedSummary={displayedSummary}
+          recordInactive={recordInactive || (readOnly && !summaryExportEnabled)} activeEditor={activeEditor} requestKind={requestKind}
+          dateError={dateError} checkTrainingDate={checkTrainingDate} saving={saving} setSaving={setSaving} />
+      </SessionOverview>
 
       {detailsError && !requestKind && !acknowledgementMethod && <p className="validation-copy editing-section" role="alert">{detailsError}</p>}
 
@@ -298,70 +315,59 @@ export default function SessionDetailsPage({
         </ol> : <p className="empty">Pending acknowledgement</p>}
       </Panel>
 
-      {dateError && <p className="helper">{isOpenSession(session) ? 'Schedule this open session before completion, acknowledgement or WhatsApp.' : `Client signature and WhatsApp are available from ${formatDate(session.date)}.`}</p>}
-      <div className={`session-primary-actions ${canAcknowledge ? '' : 'single-action'} ${acknowledgementMethod ? 'editing-section' : ''}`}>
+      {signingError && <p className="helper">{signingError}</p>}
+      <div className={`session-primary-actions ${acknowledgementMethod ? 'editing-section' : ''}`}>
         {canSign && (
           <button
             type="button"
             className="session-action-button session-acknowledge-button"
-            disabled={Boolean(activeEditor || requestKind || dateError || saving)}
-            title={dateError ?? undefined}
+            disabled={Boolean(activeEditor || requestKind || signingError || saving)}
+            title={signingError ?? undefined}
             onClick={() => beginSigning('client')}
           >
-            {signed ? 'Sign Updated Session' : session.acknowledgement ? 'Correct to Client Signature' : 'Client Signature'}
+            Client Sign
           </button>
         )}
 
-        {canSign && assignedTrainer && <button type="button" className="session-action-button session-acknowledge-button"
-          disabled={Boolean(activeEditor || requestKind || dateError || saving)} onClick={() => beginSigning('trainer')}>Trainer Sign-off</button>}
+        {canSign && <button type="button" className="session-action-button session-acknowledge-button"
+          title={assignedTrainer ? undefined : 'Only the assigned trainer can sign'} disabled={!assignedTrainer || Boolean(activeEditor || requestKind || signingError || saving)} onClick={() => beginSigning('trainer')}>Trainer Sign</button>}
 
-        <SessionSummaryExport client={client} session={session} displayedSummary={displayedSummary}
-          recordInactive={recordInactive || (readOnly && !summaryExportEnabled)} activeEditor={activeEditor} requestKind={requestKind}
-          dateError={dateError} checkTrainingDate={checkTrainingDate} saving={saving} setSaving={setSaving} />
-        {canAcknowledge && <button type="button" className="session-action-button session-acknowledge-button"
-          disabled={Boolean(activeEditor || requestKind || dateError || saving)} onClick={() => beginSigning('client', true)}>Complete Session</button>}
+
 
       </div>
 
-      <ConfirmDialog open={Boolean(signatureOpen)} title={signatureOpen?.kind === 'trainer' ? 'Trainer sign-off' : 'Client signature'} hideConfirm cancelLabel="Close" onCancel={() => setSignatureOpen(null)}>
-        {signatureOpen?.signature && <SignaturePreview strokes={signatureOpen.signature} />}
+      <ConfirmDialog open={Boolean(signatureOpen)} title={signatureOpen?.kind === 'trainer' ? 'Trainer signature' : 'Client signature'} hideConfirm cancelLabel="Close" onCancel={() => setSignatureOpen(null)}>
+        {signatureOpen?.signature && <SignaturePreview strokes={signatureOpen.signature} label={signatureOpen.kind === 'trainer' ? 'Saved trainer signature' : 'Saved client signature'} />}
         <p>{signatureOpen?.signerName}</p>
         <p>Signed on <time dateTime={signatureOpen?.recordedAt}>{formatTimestamp(signatureOpen?.recordedAt, policy.timeZone)}</time></p>
       </ConfirmDialog>
 
       <ConfirmDialog
         open={Boolean(acknowledgementMethod)}
-        title={completionReview ? 'Review session completion' : signingKind === 'trainer' ? 'Trainer sign-off' : 'Client signature'}
-        confirmLabel={saving ? 'Saving…' : acknowledgementUncertain ? 'Check original acknowledgement' : completionReview ? 'Complete Session' : 'Save Signature'}
-        confirmDisabled={saving || (completionReview && !currentSignoffs.some(row => row.kind === 'trainer')) || (acknowledgementMethod === 'signature' && (!signerName.trim() || !validSignature(signature)))}
+        title={signingKind === 'trainer' ? 'Trainer signature' : 'Client signature'}
+        confirmLabel={saving ? 'Saving…' : acknowledgementUncertain ? 'Check original acknowledgement' : completionReview ? 'Confirm' : 'Save Signature'}
+        confirmDisabled={saving || (completionReview && acknowledgementMethod === 'signature' && !currentSignoffs.some(row => row.kind === 'client')) || (!signerName.trim() || !validSignature(signature))}
         cancelDisabled={saving || acknowledgementUncertain}
         onCancel={() => { if (!saving && !acknowledgementUncertain) setAcknowledgementMethod(null) }}
         onConfirm={confirmAcknowledgement}
       >
-        {completionReview && <p>Trainer sign-off: {currentSignoffs.some(row => row.kind === 'trainer') ? 'Saved' : 'Pending'}</p>}
-        {acknowledgementMethod === 'signature' ? (
-          <>
-            <label className="acknowledgement-field">
-              {signingKind === 'trainer' ? 'Trainer name' : 'Client name'}
-              <input disabled={saving || acknowledgementUncertain || completionReview || signingKind === 'trainer'} aria-label={signingKind === 'trainer' ? 'Trainer name' : 'Client name'} value={signerName} onChange={event => setSignerName(event.target.value)} />
-            </label>
-            <SignaturePad label={signingKind === 'trainer' ? 'Draw trainer signature' : 'Draw client signature'} strokes={signature} onChange={setSignature} disabled={saving || acknowledgementUncertain || completionReview} />
-            {completionReview && !session.acknowledgement && <button type="button" disabled={saving || acknowledgementUncertain} className="secondary-button acknowledgement-method-switch" onClick={() => setAcknowledgementMethod('late_no_show')}>
-              Record late / no-show instead
-            </button>}
-          </>
-        ) : (
-          <>
-            <p>No client signature is required. This records that the client was over 15 minutes late or did not attend.</p>
-            <button type="button" disabled={saving || acknowledgementUncertain} className="secondary-button acknowledgement-method-switch" onClick={() => setAcknowledgementMethod('signature')}>
-              Use client signature instead
-            </button>
-          </>
-        )}
-
+        {completionReview && <>
+          <p>{currentSignoffs.some(row => row.kind === 'client') ? 'Client signature saved. Confirming your signature will prompt you to complete this session.' : 'Save the client signature first, or select late / no-show below.'}</p>
+          {!session.acknowledgement && <label className="acknowledgement-method-switch">
+            <input autoComplete="off" type="checkbox" checked={acknowledgementMethod === 'late_no_show'} disabled={saving || acknowledgementUncertain}
+              onChange={event => setAcknowledgementMethod(event.target.checked ? 'late_no_show' : 'signature')} />
+            Record late / no-show instead
+          </label>}
+          {acknowledgementMethod === 'late_no_show' && <p>This records that the client was over 15 minutes late or did not attend. It is saved when you confirm completion.</p>}
+        </>}
+        <label className="acknowledgement-field">
+          {signingKind === 'trainer' ? 'Trainer name' : 'Client name'}
+          <input autoComplete="off" disabled={saving || acknowledgementUncertain || signingKind === 'trainer'} aria-label={signingKind === 'trainer' ? 'Trainer name' : 'Client name'} value={signerName} onChange={event => setSignerName(event.target.value)} />
+        </label>
+        <SignaturePad title={signingKind === 'trainer' ? 'Trainer signature' : 'Client signature'} label={signingKind === 'trainer' ? 'Draw trainer signature' : 'Draw client signature'} strokes={signature} onChange={setSignature} disabled={saving || acknowledgementUncertain} />
         {completionReview && <label className="acknowledgement-field">
           Note (optional)
-          <textarea disabled={saving || acknowledgementUncertain} aria-label="Acknowledgement note" rows="3" value={note} onChange={event => setNote(event.target.value)} />
+          <textarea autoComplete="off" disabled={saving || acknowledgementUncertain} aria-label="Acknowledgement note" rows="3" value={note} onChange={event => setNote(event.target.value)} />
         </label>}
         {detailsError && <p role="alert" className="validation-copy">{detailsError}</p>}
       </ConfirmDialog>

@@ -9,12 +9,13 @@ async function open(page, info, purpose) {
   expect(sessions).toHaveLength(2)
   expect(sessions.every(s => s.clientId === client.id && s.readAccess === 'assigned')).toBe(true)
   await page.goto(`/#/sessions/${sessions[0].id}`)
-  await expect(page.getByRole('button', { name: 'Request Time Change', exact: true })).toBeEnabled()
+  await expect(page.locator('.session-overview-panel').getByRole('button', { name: 'Edit', exact: true })).toBeEnabled()
   return { client, sessions }
 }
 async function edit(page, kind, replacement) {
   const title = kind === 'time' ? 'Request Time Change' : 'Request Trainer Change'
-  await page.getByRole('button', { name: title, exact: true }).click()
+  await page.locator('.session-overview-panel').getByRole('button', { name: 'Edit', exact: true }).click()
+  await page.getByRole('button', { name: kind === 'time' ? 'Change Date & Time' : 'Change Trainer', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: title, exact: true })
   if (kind === 'time') {
     await dialog.getByLabel('Requested start time').fill('12:00')

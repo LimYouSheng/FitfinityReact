@@ -68,7 +68,7 @@ async function noOverflow(page) {
 
 test('M3 Add Trainer shows one validated section, required fields and default rates', async ({ page }) => {
   await page.goto('/#/trainers')
-  await page.getByRole('button', { name: 'Add New Trainer', exact: true }).click()
+  await page.getByRole('button', { name: 'Add Trainer', exact: true }).click()
   const before = await page.evaluate(key => localStorage.getItem(key), KEY)
   await expect(page.locator('.trainer-onboarding .panel')).toHaveCount(1)
   await expect(page.getByLabel('Peak session rate', { exact: true })).toHaveCount(0)
@@ -238,7 +238,7 @@ test('M3 duplicate trainer email leaves the draft recoverable and writes nothing
 
 test('M3 trainer Cancel uses the existing unsaved-edit guard and returns to Trainers', async ({ page }) => {
   await page.goto('/#/trainers')
-  await page.getByRole('button', { name: 'Add New Trainer', exact: true }).click()
+  await page.getByRole('button', { name: 'Add Trainer', exact: true }).click()
   await page.getByLabel('Trainer name', { exact: true }).fill('Keep Trainer Draft')
   await page.getByRole('button', { name: 'Cancel', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Leave this edit?', exact: true })

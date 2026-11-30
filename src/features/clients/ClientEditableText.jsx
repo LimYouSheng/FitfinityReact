@@ -79,8 +79,8 @@ export default function ClientEditableText({ title, value, editable, multiline =
       {editing
         ? (
           multiline
-            ? <textarea aria-label={title} disabled={busy} value={draft} onChange={changeDraft} />
-            : <input aria-label={title} disabled={busy} value={draft} onChange={changeDraft} />
+            ? <textarea autoComplete="off" aria-label={title} disabled={busy} value={draft} onChange={changeDraft} />
+            : <input autoComplete="off" aria-label={title} disabled={busy} value={draft} onChange={changeDraft} />
         )
         : <div className="notice">{value}</div>}
     </Panel>

@@ -23,7 +23,7 @@ export default function AdminDirectory({ records, onNavigate, onCreate }) {
     <Panel>
       <div className="list-controls admin-controls">
         <div className="search-suggest-wrap" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setSearchOpen(false) }}>
-          <input aria-label="Search admin" aria-autocomplete="list" autoComplete="off" placeholder="Search admin or email" value={query}
+          <input autoComplete="off" aria-label="Search admin" aria-autocomplete="list" placeholder="Search admin or email" value={query}
             onFocus={() => setSearchOpen(true)} onChange={event => { setQuery(event.target.value); setSearchOpen(true) }} />
           {searchOpen && suggestions.length > 0 && <div className="search-suggestions" role="listbox" aria-label="Admin search suggestions">
             {suggestions.map(record => <button key={record.id} type="button" role="option" onMouseDown={event => event.preventDefault()}
