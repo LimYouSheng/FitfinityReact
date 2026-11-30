@@ -22,6 +22,7 @@ CONTROLS = {
     "sessionTime": True,
     "trainerReassignment": False,
     "fixedWeeklySchedule": True,
+    "addClient": False,
 }
 
 
@@ -60,7 +61,7 @@ def test_save_persists_only_controls_with_atomic_audit_and_notice(api, domain_db
     }
     with domain_db.transaction() as session:
         receipt = session.scalar(select(TrainerApprovalReceipt))
-        assert receipt.previous == dict.fromkeys(CONTROLS, True)
+        assert receipt.previous == {**dict.fromkeys(CONTROLS, True), "addClient": False}
         assert receipt.result == response.json()
         assert receipt.actor_id == graph["owner_id"]
         assert session.scalar(select(func.count()).select_from(Message)) == 1

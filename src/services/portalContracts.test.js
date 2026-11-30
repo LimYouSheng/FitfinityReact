@@ -1,3 +1,4 @@
+import { prepareSessionSignatures } from '../test/sessionSignatures.js'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { AUTH_CONTRACTS, PORTAL_CONTRACTS, portalRequest } from './portalContracts.js'
 import { createPortalServices } from './portalService.js'
@@ -58,6 +59,7 @@ it('rejects caller-supplied identity and records the authenticated trainer on a 
     await expect(mockPortalAdapter.invoke(request('sessionService', 'acknowledge', forged))).rejects.toMatchObject({ code: 'INVALID_REQUEST' })
   }
   expect(mockDb.read()).toEqual(before)
+  await prepareSessionSignatures(input.sessionId, input.acknowledgement)
   const result = await createPortalServices(mockPortalAdapter).sessionService.acknowledge(input)
   expect(result.session.acknowledgement.recordedBy).toMatchObject({ id: 'u-marcus', role: 'trainer' })
 })

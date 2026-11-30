@@ -1,4 +1,4 @@
-import { test, expect, waitForPortal, selectDemoIdentity, drawClientSignature } from './fixtures.js'
+import { test, expect, waitForPortal, selectDemoIdentity, drawClientSignature, saveClientAndReviewCompletion, openSessionCompletion } from './fixtures.js'
 import { signatureFixture } from '../src/test/fixtures/signature.js'
 import { createDemoSeed } from '../src/data/seed.js'
 
@@ -110,10 +110,15 @@ test('session actions: supervised postponement is approved then reversed without
 
 for (const method of ['signature', 'late_no_show']) test(`session actions: ${method} acknowledgement is final in Messages`, async ({ page, isMobile }) => {
   await start(page, { past: true })
-  await activate(page.getByRole('button', { name: 'Client Signature', exact: true }), isMobile)
-  if (method === 'signature') await drawClientSignature(page)
-  else await activate(page.getByRole('button', { name: 'Record late / no-show instead', exact: true }), isMobile)
-  await activate(page.getByRole('button', { name: 'Review Completion', exact: true }), isMobile)
+  if (method === 'signature') {
+    await activate(page.getByRole('button', { name: 'Client Signature', exact: true }), isMobile)
+    await drawClientSignature(page)
+    await saveClientAndReviewCompletion(page)
+  } else {
+    await openSessionCompletion(page)
+    await activate(page.getByRole('button', { name: 'Record late / no-show instead', exact: true }), isMobile)
+    await activate(page.getByRole('dialog', { name: 'Review session completion' }).getByRole('button', { name: 'Complete Session', exact: true }), isMobile)
+  }
   const confirmation = page.getByRole('dialog', { name: 'Complete this session?', exact: true })
   await expect(confirmation).toContainText('It cannot be undone')
   await activate(confirmation.getByRole('button', { name: 'Complete Session', exact: true }), isMobile)
@@ -139,7 +144,7 @@ for (const method of ['signature', 'late_no_show']) test(`session actions: ${met
   if (method === 'late_no_show') {
     await activate(page.getByRole('button', { name: 'Correct to Client Signature', exact: true }), isMobile)
     await drawClientSignature(page)
-    await activate(page.getByRole('button', { name: 'Review Completion', exact: true }), isMobile)
+    await saveClientAndReviewCompletion(page)
     await expect(confirmation).toContainText('No additional credit will be used')
     await activate(confirmation.getByRole('button', { name: 'Complete Session', exact: true }), isMobile)
     await expect(page.getByRole('button', { name: 'View Client Signature', exact: true })).toBeVisible()

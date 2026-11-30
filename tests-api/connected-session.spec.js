@@ -49,6 +49,17 @@ async function inviteTrainer(page, name, email, weekday) {
   return result.id
 }
 
+async function prepareLibraryExercise(page, exercise) {
+  // Library-authoring UI has dedicated owner/admin persistence coverage. Prepare
+  // this movement through the real API, then test its invited-Trainer visibility.
+  const libraryKey = randomUUID()
+  const libraryBody = { name: exercise, category: 'Lower Body', description: '', status: 'active' }
+  expect((await post(page, '/api/exercise-library/save-intents', libraryBody, libraryKey)).status()).toBe(200)
+  const libraryCommit = await post(page, `/api/exercise-library/save-intents/${libraryKey}/commit`, {}, libraryKey)
+  expect(libraryCommit.status()).toBe(200)
+  expect(await libraryCommit.json()).toMatchObject({ name: exercise, category: 'Lower Body', status: 'active', version: 1 })
+}
+
 async function onboardClient(page, name, email, trainerId, templateId, start, weekday) {
   await page.goto('/#/clients/new')
   for (const [label, value] of [['Client name', name], ['Client email', email], ['Client phone number', '91234567'],
@@ -58,7 +69,9 @@ async function onboardClient(page, name, email, trainerId, templateId, start, we
   await button(page, 'Continue to Health & Assessments').click()
   await button(page, 'Continue to Package & Preferences').click()
   await field(page, 'PT Package').selectOption(templateId)
-  await field(page, 'Start date').fill(start)
+  const startField = field(page, 'Start date')
+  await expect(startField).toHaveAttribute('min', start)
+  await startField.fill(start)
   await field(page, 'Weekly frequency').selectOption('1')
   await button(page, 'Continue to Client Availability').click()
   await expect(field(page, 'Session length (minutes)')).toHaveValue('60')
@@ -94,23 +107,35 @@ async function enterInvitedAccount(page, email) {
   await field(page, 'Confirm new password').fill('enrolled-journey-passphrase')
   await button(page, 'Continue').click()
   await expect(field(page, 'Authenticator setup key')).toBeVisible()
+  const alternate = await page.context().newPage()
+  await alternate.goto('about:blank')
+  await alternate.bringToFront()
+  await page.bringToFront()
+  await expect(field(page, 'Authenticator setup key')).toBeVisible()
+  await expect(field(page, 'Authenticator code')).toBeVisible()
+  await alternate.close()
   await field(page, 'Authenticator code').fill('123456')
   await button(page, 'Verify').click()
   await expect(page.getByRole('heading', { name: 'Trainer Dashboard' })).toBeVisible()
 }
 
 async function signAndComplete(page) {
-  await button(page, 'Client Signature').click()
-  const pad = page.getByRole('img', { name: 'Draw client signature' })
-  await pad.scrollIntoViewIfNeeded()
-  const box = await pad.boundingBox()
-  await page.mouse.move(box.x + 20, box.y + 20)
-  await page.mouse.down()
-  await page.mouse.move(box.x + 60, box.y + 45, { steps: 5 })
-  await page.mouse.move(box.x + 110, box.y + 20, { steps: 5 })
-  await page.mouse.up()
-  await button(page, 'Review Completion').click()
+  for (const [action, label] of [['Client Signature', 'Draw client signature'], ['Trainer Sign-off', 'Draw trainer signature']]) {
+    await button(page, action).click()
+    const pad = page.getByRole('img', { name: label })
+    await pad.scrollIntoViewIfNeeded()
+    const box = await pad.boundingBox()
+    await page.mouse.move(box.x + 20, box.y + 20)
+    await page.mouse.down()
+    await page.mouse.move(box.x + 60, box.y + 45, { steps: 5 })
+    await page.mouse.move(box.x + 110, box.y + 20, { steps: 5 })
+    await page.mouse.up()
+    await button(page.getByRole('dialog'), 'Save Signature').click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  }
+  await button(page, 'Complete Session').click()
   await button(page.getByRole('dialog'), 'Complete Session').click()
+  await button(page.getByRole('dialog', { name: 'Complete this session?' }), 'Complete Session').click()
   await expect(button(page, 'View Client Signature')).toBeVisible()
 }
 
@@ -148,7 +173,7 @@ async function inspectClip(video) {
   })
 }
 
-test('invited Trainer plans, records and completes the newly purchased session with client mail', async ({ page, browserName }) => {
+test('invited Trainer plans, records and completes the newly purchased session with client mail', async ({ page, browserName }, testInfo) => {
   await signIn(page, 'owner', account('journey'))
   const directory = await read(page, '/api/directory')
   const tomorrow = new Date(directory.businessDate + 'T00:00:00Z')
@@ -157,16 +182,23 @@ test('invited Trainer plans, records and completes the newly purchased session w
   const weekday = tomorrow.toLocaleDateString('en', { weekday: 'long', timeZone: 'UTC' })
   const token = randomUUID(), name = `Client ${token}`, trainer = `Coach ${token}`
   const clientEmail = `client-${token}@example.test`, trainerEmail = `coach-${token}@example.test`
-  const trainerId = await inviteTrainer(page, trainer, trainerEmail, weekday)
+  const exercise = `Squat ${token.slice(0, 8)}`
+  const [trainerId] = await Promise.all([
+    inviteTrainer(page, trainer, trainerEmail, weekday),
+    prepareLibraryExercise(page, exercise),
+  ])
   const template = directory.packages.find(row => row.name === 'Two sessions')
   const client = await onboardClient(page, name, clientEmail, trainerId, template.id, start, weekday)
-  const welcomeMessages = await dispatchMail(page, clientEmail)
+  const [welcomeMessages, calendar] = await Promise.all([
+    dispatchMail(page, clientEmail),
+    read(page, '/api/session-calendar'),
+  ])
   expect(welcomeMessages).toHaveLength(1)
   const [welcome] = welcomeMessages
   expect(welcome.subject).toBe('Welcome to OneFitfinity')
   expect(welcome.text).toContain(trainer)
   expect(welcome.text).toContain('Sessions used: 0 of 2')
-  const bookings = (await read(page, '/api/session-calendar')).sessions.filter(row => row.clientId === client.id)
+  const bookings = calendar.sessions.filter(row => row.clientId === client.id)
   expect(bookings).toHaveLength(2)
   const booking = bookings.find(row => row.sessionNumber === 1)
   expect(booking).toMatchObject({ date: start, trainerId, startsAt: '18:00', endsAt: '19:00' })
@@ -180,14 +212,6 @@ test('invited Trainer plans, records and completes the newly purchased session w
   expect(rescheduled.status()).toBe(200)
   expect(await rescheduled.json()).toMatchObject({ client: { id: client.id }, session: { id: booking.id, ...change } })
   expect((await read(page, `${sessionPath}/details`)).session).toMatchObject({ id: booking.id, ...change })
-  // Library-authoring UI has dedicated owner/admin persistence coverage. Prepare
-  // this movement through the real API, then test its invited-Trainer visibility.
-  const exercise = `Squat ${token.slice(0, 8)}`, libraryKey = randomUUID()
-  const libraryBody = { name: exercise, category: 'Lower Body', description: '', status: 'active' }
-  expect((await post(page, '/api/exercise-library/save-intents', libraryBody, libraryKey)).status()).toBe(200)
-  const libraryCommit = await post(page, `/api/exercise-library/save-intents/${libraryKey}/commit`, {}, libraryKey)
-  expect(libraryCommit.status()).toBe(200)
-  expect(await libraryCommit.json()).toMatchObject({ name: exercise, category: 'Lower Body', status: 'active', version: 1 })
   await enterInvitedAccount(page, trainerEmail)
   await page.goto(`/#/sessions/${booking.id}`)
   await button(page, 'Start Plan').click()
@@ -222,6 +246,11 @@ test('invited Trainer plans, records and completes the newly purchased session w
   await button(page, `Manage video for ${exercise}`).click()
   const video = page.getByRole('dialog').locator('video')
   await expect(video).toHaveAttribute('src', /^blob:/)
+  const savedClip = await video.evaluate(async element => {
+    const response = await fetch(element.src), blob = await response.blob()
+    return { type: blob.type, bytes: Array.from(new Uint8Array(await blob.arrayBuffer())) }
+  })
+  await testInfo.attach('saved-session-video', { body: Buffer.from(savedClip.bytes), contentType: savedClip.type })
   if (converted && browserName === 'chromium') {
     const media = await inspectClip(video)
     expect([media.width, media.height]).toEqual([720, 720])
@@ -229,7 +258,7 @@ test('invited Trainer plans, records and completes the newly purchased session w
     expect(media.ink).toBeGreaterThan(500)
     expect(media.peak).toBeGreaterThan(0.02)
   }
-  await button(page.getByRole('dialog'), 'Cancel').click()
+  await button(page.getByRole('dialog'), 'Close').click()
   await signAndComplete(page)
   // Completion is confirmed above. Independently verify durable state, delivery and
   // a fresh UI read together, retaining the same account/database and all assertions.

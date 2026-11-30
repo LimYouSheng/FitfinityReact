@@ -57,7 +57,7 @@ The `minimatch` override pins11.0.1 for ESLint and its config-array dependency t
 
 ## All locked Python dependencies
 
-[Runtime lock](../backend/requirements.lock): **33 packages**. [Test lock](../backend/requirements-test.lock): **42 packages**, including runtime dependencies. Both locks contain install hashes. Direct declarations are in [pyproject.toml](../backend/pyproject.toml); a transitive package may still be security-critical. Runtime dependencies appear in both locks unless noted.
+[Runtime lock](../backend/requirements.lock): **34 packages**. [Test lock](../backend/requirements-test.lock): **43 packages**, including runtime dependencies. Both locks contain install hashes. Direct declarations are in [pyproject.toml](../backend/pyproject.toml); a transitive package may still be security-critical. Runtime dependencies appear in both locks unless noted.
 
 | Distribution | Runtime lock | Test lock | Declaration |
 | --- | --- | --- | --- |
@@ -90,6 +90,7 @@ The `minimatch` override pins11.0.1 for ESLint and its config-array dependency t
 | `pydantic-settings` | 2.15.0 | 2.15.0 | direct |
 | `pygments` | — | 2.21.0 | transitive |
 | `pyjwt` | 2.15.0 | 2.15.0 | direct |
+| `pypdf` | 7.2.0 | 7.2.0 | direct |
 | `pytest` | — | 9.1.1 | direct |
 | `python-dateutil` | 2.9.0.post0 | 2.9.0.post0 | transitive |
 | `python-dotenv` | 1.2.3 | 1.2.3 | transitive |
@@ -454,11 +455,11 @@ These SHA256 values identify the source inputs used above. The dependency guard 
 | [.nvmrc](../.nvmrc) | `68ca3fba3b7e864770cb61aeb306d4bd4354b68ab4dd38450860c5d823e42a53` |
 | [.github/dependabot.yml](../.github/dependabot.yml) | `9d19275b4b5adc5b7c27af967b5c90299d983cd82799a04a638f1bf0e4024377` |
 | [backend/app/main.py](../backend/app/main.py) | `a38aade92623858909cfab69e43170c252dc9559a61f138669b71c718f87787d` |
-| [backend/pyproject.toml](../backend/pyproject.toml) | `85aaa5e760bb7acf12fbd2a18e46bdb927d6d77368ef66780cf6b69cbdefaee9` |
-| [backend/requirements.lock](../backend/requirements.lock) | `98d634b5342229a80ae1d17b330f95969076c5bd7eac0780eb59d5ce50d7e1a3` |
-| [backend/requirements-test.lock](../backend/requirements-test.lock) | `3f233cce42b451c422ecc94b58546da782c6f92f2cb04ba1e335b3fc322e0e4a` |
+| [backend/pyproject.toml](../backend/pyproject.toml) | `7e7f8ecb61923a310c66e6305af529fa765d3b0eb821e765b356f587fa0205ea` |
+| [backend/requirements.lock](../backend/requirements.lock) | `72ee7b3b9db8309434df764342986ed08839f10065e59c042fc1aedf173cc153` |
+| [backend/requirements-test.lock](../backend/requirements-test.lock) | `5131c4c4a34ded25c13eaccde573e772ca45834722a34f56ea855966782bf3f5` |
 | [backend/Dockerfile](../backend/Dockerfile) | `9b2deb1e83fe88958bb8c1dd60dda678bc49d1e1760572d01b34362ed8c68541` |
-| [backend/compose.yaml](../backend/compose.yaml) | `8625bc24b1e767d2e5986a9d0d36b1609f8fcce2aa5cd1175f15670ccbbccf1c` |
+| [backend/compose.yaml](../backend/compose.yaml) | `e51b5ad90deca4a8aa500128e864c63d1f6b8f1e14bc11bcdf008ffa10b180c7` |
 | [backend/compose.browser.yaml](../backend/compose.browser.yaml) | `b0a7da6ed501b990f3536e3043b8a175fd53206d1e3d3fefcd744b9201f77a8a` |
 | [backend/infrastructure/test-foundation.json](../backend/infrastructure/test-foundation.json) | `fc3671d622fce133ea5a2cec81d400e48de906269b2d61747aa61200b65bb5c1` |
 | [scripts/prepare-browser-apt.py](../scripts/prepare-browser-apt.py) | `bc26db2b38b0d02f25ba40cbaf6c4d8f891745852eb3f466b2b9a61b047d117f` |
@@ -468,7 +469,7 @@ These SHA256 values identify the source inputs used above. The dependency guard 
 | [.github/workflows/aws-private-runtime.yml](../.github/workflows/aws-private-runtime.yml) | `9e62d05b3a9378301311fd0b7559281bb148209487d53a281e795a9ac1b657ae` |
 | [.github/workflows/aws-release-observe.yml](../.github/workflows/aws-release-observe.yml) | `9ad48f592989a8648dafa73c514055fe1b8a836d5e35b3db70247b70905d3702` |
 | [.github/workflows/aws-release-prepare.yml](../.github/workflows/aws-release-prepare.yml) | `6c5bd3982584f1ba2b7ac8da52e675ce88017a7b8892dd55070a85ee92986dfe` |
-| [.github/workflows/aws-release.yml](../.github/workflows/aws-release.yml) | `88b6ff76abf484e686f75aea5773156b853ebe18c078965715c5022b8667965a` |
+| [.github/workflows/aws-release.yml](../.github/workflows/aws-release.yml) | `40f402d65fb1fc63e005a05abc0209d5b6c7a633c8f9fe2136c612e3ea5b5434` |
 | [.github/workflows/aws-rollout.yml](../.github/workflows/aws-rollout.yml) | `a180679d823012377e1dc1053d020018110d736ab80877c4726fa6fc3e5fa6f8` |
 | [.github/workflows/aws-schema-probe.yml](../.github/workflows/aws-schema-probe.yml) | `187399a8fe0d6b63fc56abfdd9861cdd2bc666f4b300cee2e690fa59ebd9db3f` |
 | [.github/workflows/aws-schema-upgrade.yml](../.github/workflows/aws-schema-upgrade.yml) | `edec0c593fc9902dc275b8a2ad2b8dda9720ff8a95a56e81490a173794d6703d` |
@@ -476,8 +477,8 @@ These SHA256 values identify the source inputs used above. The dependency guard 
 | [.github/workflows/aws-verify.yml](../.github/workflows/aws-verify.yml) | `11fc66136ac01aa1c2ed93c56111e53be83509cdc867e4a1e978c4086f198697` |
 | [.github/workflows/codeql.yml](../.github/workflows/codeql.yml) | `f273e0ef326ecef0a50a86e1c3542244dbd94bd13611df6eac50253f6c70f0bc` |
 | [.github/workflows/infrastructure.yml](../.github/workflows/infrastructure.yml) | `dd2e7c7ed6840b7ba4369aa5ca1ddce347a152243a059e3efefc603babeaa644` |
-| [.github/workflows/pages.yml](../.github/workflows/pages.yml) | `054b3f5c9376d42d5bb9851e66d4f52bb19cd9eab5937d5045bd63a734424e60` |
-| [.github/workflows/verify.yml](../.github/workflows/verify.yml) | `ae6c24e4a96f2513c3a54ff98110c7bd072b1ec0294fbcbcddee6498da39675d` |
+| [.github/workflows/pages.yml](../.github/workflows/pages.yml) | `e587ecdaad3a5079ab263a7cacadb7e37dc4b5470804a865fd0e126c2c7ddcb8` |
+| [.github/workflows/verify.yml](../.github/workflows/verify.yml) | `f0ff741ef20f3a540d14e8e05abc010ccb0040b258d0dd6641a9db9a834b2384` |
 
 Browser-source helper fingerprint: `scripts/prepare-browser-apt.py` SHA-256 `baed4e39f99a47bb2d247a2d7f3a855fd3873abeb45d7b86ca9c24551417b76f`. PR117 replaces the unreachable US regional archive with the official main archive; package suites, signing keys, runner label and Playwright version are unchanged.
 

@@ -288,8 +288,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   display:none;
   width:42px;
   height:42px;
-  border:1px solid light-dark(#bac3d1,#343946);
-  background:light-dark(#ffffff,#101218);
+  border:1px solid light-dark(#687b9a,#343946);
+  background:light-dark(#e4eaf4,#101218);
   color:light-dark(#202838,#fff);
   border-radius:8px;
   font-size:20px;
@@ -302,14 +302,14 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   display:inline-flex;
   align-items:center;
   justify-content:center;
-  border:1px solid light-dark(#bac3d1,#343a46);
+  border:1px solid light-dark(#687b9a,#343a46);
   border-radius:7px;
-  background:light-dark(#ffffff,#11141a);
-  color:light-dark(#4b5568,#f0f3f8);
+  background:light-dark(#e4eaf4,#11141a);
+  color:light-dark(#26354e,#f0f3f8);
   padding:0;
   margin:0;
 }
-.home-button:hover{border-color:light-dark(#bac3d1,#525b6d);background:light-dark(#f0f3f8,#191d25)}
+.home-button:hover{border-color:light-dark(#687b9a,#525b6d);background:light-dark(#dbe3f1,#191d25)}
 .home-icon{
   width:19px;
   height:19px;
@@ -324,14 +324,14 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   display:inline-flex;
   align-items:center;
   justify-content:center;
-  border:1px solid light-dark(#bac3d1,#343a46);
+  border:1px solid light-dark(#687b9a,#343a46);
   border-radius:7px;
-  background:light-dark(#ffffff,#11141a);
-  color:light-dark(#4b5568,#f0f3f8);
+  background:light-dark(#e4eaf4,#11141a);
+  color:light-dark(#26354e,#f0f3f8);
   padding:0;
   margin:0;
 }
-.topbar-back-button:hover{border-color:light-dark(#bac3d1,#525b6d);background:light-dark(#f0f3f8,#191d25)}
+.topbar-back-button:hover{border-color:light-dark(#687b9a,#525b6d);background:light-dark(#dbe3f1,#191d25)}
 
 .message-button{
   position:relative;
@@ -339,9 +339,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   min-width:42px;
   height:42px;
   min-height:42px;
-  border:1px solid light-dark(#bac3d1,#383d49);
-  background:light-dark(#ffffff,#101218);
-  color:light-dark(#4b5568,#e3e6ee);
+  border:1px solid light-dark(#687b9a,#383d49);
+  background:light-dark(#e4eaf4,#101218);
+  color:light-dark(#26354e,#e3e6ee);
   border-radius:8px;
   padding:0;
   display:flex;
@@ -569,14 +569,14 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .inline-actions{display:flex;gap:8px}
 .text-action{
   border:1px solid #4c5ee9;
-  background:light-dark(#e9eafb,#222a66);
+  background:light-dark(#cbd4ff,#222a66);
   color:light-dark(#202838,#fff);
   border-radius:6px;
   padding:6px 10px;
   font-size:13px;
   font-weight:400;
 }
-.muted-action{border-color:light-dark(#bac3d1,#3c414d);background:light-dark(#f0f3f8,#191c23);color:light-dark(#202838,#bbc1cd)}
+.muted-action{border-color:light-dark(#687b9a,#3c414d);background:light-dark(#dbe3f1,#191c23);color:light-dark(#202838,#bbc1cd)}
 .primary-button,.secondary-button,.danger-button{
   min-height:40px;
   border-radius:7px;
@@ -584,10 +584,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   font-size:13px;
   font-weight:400;
 }
-.primary-button{border:1px solid #7282ff;background:#4254dd;color:#fff}
-.secondary-button{border:1px solid light-dark(#bac3d1,#3b404a);background:light-dark(#f0f3f8,#15171d);color:light-dark(#202838,#d3d7e0)}
+.primary-button{border:1px solid light-dark(#293ba8,#7282ff);background:light-dark(#3444bd,#4254dd);color:#fff}
+.secondary-button{border:1px solid light-dark(#687b9a,#3b404a);background:light-dark(#dbe3f1,#15171d);color:light-dark(#202838,#d3d7e0)}
 .secondary-button.small{min-height:0;padding:7px 10px}
-.danger-button{border:1px solid #a74a5e;background:light-dark(#e9eafb,#35151d);color:light-dark(#8e1028,#ffadbd)}
+.danger-button{border:1px solid light-dark(#9c2841,#a74a5e);background:light-dark(#f5d5dc,#35151d);color:light-dark(#8e1028,#ffadbd)}
 .validation-copy{color:light-dark(#8e1024,#ff9aaa);font-size:13px;font-weight:750}
 
 .stats-grid{
@@ -632,7 +632,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .calendar-header{align-items:center}
 .calendar-header h2,.calendar-day-dialog .modal-head h2{font-size:16px;line-height:1.35}
 .calendar-modes{display:flex;gap:6px;flex-shrink:0}
-.calendar-modes button{min-height:44px;border:1px solid light-dark(#bac3d1,#30333c);border-radius:6px;background:light-dark(#f0f3f8,#181b25);color:var(--white);padding:8px 12px;font-size:14px;line-height:1.4}
+.calendar-modes button{min-height:44px;border:1px solid light-dark(#687b9a,#30333c);border-radius:6px;background:light-dark(#dbe3f1,#181b25);color:var(--white);padding:8px 12px;font-size:14px;line-height:1.4}
 .calendar-modes button[aria-pressed="true"]{border-color:var(--blue);color:#fff;background:var(--blue)}
 .calendar-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:16px 0}
 .calendar-toolbar>button{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;font-size:14px;line-height:1.4}
@@ -923,6 +923,7 @@ button.calendar-agenda-date:hover,.calendar-today .calendar-agenda-date{color:li
 .exercise-display-title strong{font-size:15px;overflow-wrap:anywhere}
 
 .exercise-display-camera{
+  position:relative;
   width:42px;
   height:42px;
   flex:0 0 42px;
@@ -938,6 +939,7 @@ button.calendar-agenda-date:hover,.calendar-today .calendar-agenda-date{color:li
 
 .exercise-display-camera.attached{border-color:#4656b7;background:light-dark(#e9eafb,#171d44);color:light-dark(#101e8e,#c8ceff)}
 .exercise-display-camera svg{width:19px;height:19px;color:inherit}
+.exercise-video-saved-badge{position:absolute;top:-5px;right:-5px;width:18px;height:18px;display:grid;place-items:center;border:2px solid light-dark(#fff,#11121a);border-radius:50%;background:#147d3f;color:#fff;font-size:12px;font-weight:600;line-height:1;pointer-events:none}
 
 .exercise-video-dialog{display:grid;gap:14px}
 .exercise-video-caption{
@@ -959,7 +961,7 @@ button.calendar-agenda-date:hover,.calendar-today .calendar-agenda-date{color:li
   background:light-dark(#ffffff,#050608);
   object-fit:contain;
 }
-.exercise-video-placeholder{display:grid;place-items:center;padding:16px;text-align:center}
+.exercise-video-placeholder{display:grid;place-content:center;justify-items:center;gap:6px;padding:16px;text-align:center}
 .exercise-video-dialog .exercise-video-audio{display:flex;align-items:center;justify-content:flex-end;gap:8px}
 .exercise-video-audio input[type="checkbox"]{width:auto;margin:0;flex:none}
 .exercise-video-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
@@ -1285,16 +1287,16 @@ fieldset.onboarding-field>.onboarding-label{margin-bottom:6px}
 .onboarding-emergency-grid>input{grid-column:1/-1}
 .onboarding-emergency-grid>.onboarding-phone-grid{grid-column:1}
 .onboarding-person-tabs{display:flex;gap:7px;min-width:0}
-.onboarding-person-tabs button{min-height:34px;border:1px solid light-dark(#bac3d1,#343a46);border-radius:6px;background:light-dark(#ffffff,#101319);color:light-dark(#4b5568,#b7c0ce);font-size:13px;font-weight:400;padding:6px 12px}
-.onboarding-person-tabs button.active{border-color:#6677ef;background:light-dark(#e9eafb,#202a69);color:light-dark(#202838,#fff)}
+.onboarding-person-tabs button{min-height:34px;border:1px solid light-dark(#687b9a,#343a46);border-radius:6px;background:light-dark(#e4eaf4,#101319);color:light-dark(#26354e,#b7c0ce);font-size:13px;font-weight:400;padding:6px 12px}
+.onboarding-person-tabs button.active{border-color:#6677ef;background:light-dark(#cbd4ff,#202a69);color:light-dark(#202838,#fff)}
 .availability-editor-fields{margin:0;padding:0;border:0;min-width:0}
 .onboarding-availability,.onboarding-matching{display:grid;gap:12px;min-width:0}
 .onboarding-day-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;min-width:0}
-.onboarding-day-grid button{min-width:0;min-height:36px;border:1px solid light-dark(#bac3d1,#4c3947);border-radius:6px;background:light-dark(#ffffff,#101319);color:light-dark(#4b5568,#b7c0ce);font-size:12px;font-weight:400;padding:6px 2px}
-.onboarding-day-grid button.selected{border-color:#6677ef;background:light-dark(#e9eafb,#202a69);color:light-dark(#202838,#fff)}
+.onboarding-day-grid button{min-width:0;min-height:36px;border:1px solid light-dark(#687b9a,#4c3947);border-radius:6px;background:light-dark(#e4eaf4,#101319);color:light-dark(#26354e,#b7c0ce);font-size:12px;font-weight:400;padding:6px 2px}
+.onboarding-day-grid button.selected{border-color:#6677ef;background:light-dark(#cbd4ff,#202a69);color:light-dark(#202838,#fff)}
 .onboarding-time-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto;align-items:end;gap:8px;min-width:0}
 .onboarding-time-row input{padding:8px 6px;font-size:14px}
-.onboarding-button{width:auto;max-width:100%;min-height:34px;flex:0 1 auto;justify-self:start;border:1px solid light-dark(#bac3d1,#414956);border-radius:6px;background:light-dark(#f0f3f8,#141923);color:light-dark(#4b5568,#dce2ec);padding:7px 10px;font-size:13px;font-weight:400;line-height:1.4;text-align:center;white-space:normal;overflow-wrap:anywhere}
+.onboarding-button{width:auto;max-width:100%;min-height:34px;flex:0 1 auto;justify-self:start;border:1px solid light-dark(#687b9a,#414956);border-radius:6px;background:light-dark(#dbe3f1,#141923);color:light-dark(#26354e,#dce2ec);padding:7px 10px;font-size:13px;font-weight:400;line-height:1.4;text-align:center;white-space:normal;overflow-wrap:anywhere}
 .onboarding-button.primary,.open-session-row{border-color:var(--action-outline)}
 .open-session-row{outline:1px solid var(--action-outline);outline-offset:-1px;border-radius:6px}
 .onboarding-button.primary{background:#3445bd;color:#fff}
@@ -1491,6 +1493,9 @@ button.onboarding-review-form:focus-visible{outline:2px solid #a4b0ff;outline-of
 }
 .package-progress-title{justify-content:flex-start;align-items:baseline;flex-wrap:wrap;margin-bottom:0}
 .package-progress-title p{margin:0}
+@media(min-width:700px){
+  .section-head.package-progress-title{display:grid;grid-template-columns:minmax(0,max-content) max-content;justify-content:start;align-items:baseline}
+}
 .package-progress-title+.strength-progress{margin-top:0}
 .package-progress-grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1.6fr) 80px 58px;gap:12px;align-items:center;min-width:0}
 .package-progress-grid>div{display:flex;align-items:center;gap:6px;min-width:0}
@@ -1621,7 +1626,7 @@ button.onboarding-review-form:focus-visible{outline:2px solid #a4b0ff;outline-of
   font-weight:800;
   text-transform:uppercase;
 }
-.schedule-row strong{font-size:14px}
+.schedule-row>strong{font-size:14px;text-align:right}
 .time-fields{
   min-width:0;
   display:grid;
@@ -1725,9 +1730,9 @@ button.onboarding-review-form:focus-visible{outline:2px solid #a4b0ff;outline-of
   display:inline-flex;align-items:center;justify-content:center;padding:0;line-height:1;flex-shrink:0;
   width:36px;
   height:36px;
-  border:1px solid light-dark(#bac3d1,#404551);
+  border:1px solid light-dark(#687b9a,#404551);
   border-radius:7px;
-  background:light-dark(#f0f3f8,#17191f);
+  background:light-dark(#dbe3f1,#17191f);
   color:light-dark(#202838,#fff);
   font-size:22px;
 }
@@ -2038,7 +2043,7 @@ button.onboarding-review-form:focus-visible{outline:2px solid #a4b0ff;outline-of
 .date-calendar{padding:12px}
 .date-calendar-heading{display:grid;grid-template-columns:28px minmax(0,1fr) 85px 28px;align-items:center;gap:4px;margin-bottom:10px}
 .date-calendar-heading>button{display:flex;align-items:center;justify-content:center;padding:0}
-.date-calendar-heading>button,.date-calendar-actions>button{border:1px solid light-dark(#bac3d1,#343a47);border-radius:6px;background:light-dark(#ffffff,#101319);color:light-dark(#202838,#c6ccd7);min-height:34px;font-size:14px;line-height:1.4;cursor:pointer}
+.date-calendar-heading>button,.date-calendar-actions>button{border:1px solid light-dark(#687b9a,#343a47);border-radius:6px;background:light-dark(#e4eaf4,#101319);color:light-dark(#202838,#c6ccd7);min-height:34px;font-size:14px;line-height:1.4;cursor:pointer}
 .date-calendar-heading .select-field>select{font-size:14px;min-height:34px;padding:6px 20px 6px 7px}
 .date-calendar-heading .select-field-chevron{right:6px;font-size:14px}
 .date-calendar .field-popover>[role="option"]{font-size:14px}
@@ -2395,8 +2400,8 @@ fieldset.session-request-fields legend{margin-bottom:8px;font-weight:600}
 }
 
 .message-state-button.read{
-  border:1px solid light-dark(#bac3d1,#343945);
-  background:light-dark(#f0f3f8,#191c23);
+  border:1px solid light-dark(#687b9a,#343945);
+  background:light-dark(#dbe3f1,#191c23);
   color:light-dark(#202838,#8f97a5);
 }
 
@@ -2405,7 +2410,7 @@ fieldset.session-request-fields legend{margin-bottom:8px;font-weight:600}
 }
 
 .message-state-button.read:hover{
-  border-color:light-dark(#bac3d1,#4a5060);
+  border-color:light-dark(#687b9a,#4a5060);
   color:light-dark(#202838,#c1c7d1);
 }
 
@@ -2825,7 +2830,6 @@ fieldset.session-request-fields legend{margin-bottom:8px;font-weight:600}
   .package-progress-grid>span,.package-progress-grid>div>span{font-size:11px}
   .package-progress-grid .compact-view{width:48px;min-width:48px}
   .schedule-row{grid-template-columns:90px minmax(0,1fr)}
-  .schedule-row>strong{text-align:right}
   .availability-grid{grid-template-columns:repeat(2,1fr)}
 
   .reassign-row{grid-template-columns:1fr}

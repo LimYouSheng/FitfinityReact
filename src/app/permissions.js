@@ -1,6 +1,8 @@
 import { businessClock } from './clock.js'
 
 export const managesOperations = user => ['owner', 'admin'].includes(user?.role)
+export const canAddClient = (user, trainers = []) => managesOperations(user) || (user?.role === 'trainer' && trainers.some(trainer =>
+  trainer.id === user.trainerId && trainer.status !== 'inactive' && trainer.approvalNeeded?.addClient === true))
 export const canViewTrainerRates = user => ['owner', 'trainer'].includes(user?.role)
 export const canEditTrainerRates = user => user?.role === 'owner'
 export const canViewRemuneration = user => ['owner', 'trainer'].includes(user?.role)

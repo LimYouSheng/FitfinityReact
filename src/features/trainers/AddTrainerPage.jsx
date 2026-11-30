@@ -183,7 +183,7 @@ export default function AddTrainerPage({ viewer, policy, trainers, onCancel, onC
                 <h3>Owner approval required</h3>
                 <div className="approval-grid">
                   {APPROVAL_FIELDS.map(([field, label]) => (
-                    <ApprovalSetting key={field} label={label} checked={draft.approvalNeeded[field]}
+                    <ApprovalSetting key={field} label={label} checked={draft.approvalNeeded[field]} disabled={field === 'addClient' && viewer.role !== 'owner'}
                       onChange={checked => update({ approvalNeeded: { ...draft.approvalNeeded, [field]: checked } })} />
                   ))}
                 </div>

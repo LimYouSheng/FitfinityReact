@@ -1,3 +1,4 @@
+import { prepareSessionSignatures } from '../test/sessionSignatures.js'
 import { signatureFixture } from '../test/fixtures/signature.js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mockDb } from './mockDb.js'
@@ -40,6 +41,7 @@ describe('session service', () => {
   it('preserves a client signature and timestamp permanently, with a write-free retry and one debit', async () => {
     const input = { method: 'signature', signerName: 'Amanda Lim', signature: signatureFixture }
     const actor = acknowledgementActor()
+    await prepareSessionSignatures('s1', input);
     const original = await sessionService.acknowledge('s1', input, actor)
     const saved = mockDb.read()
     const persist = vi.spyOn(Storage.prototype, 'setItem')
@@ -72,6 +74,7 @@ describe('session service', () => {
   it('completes a no-show and permits only correction to a signature with immutable timestamped evidence', async () => {
     const actor = mockDb.read().users.find(user => user.id === 'u-marcus')
     const input = { method: 'late_no_show', note: 'Client did not arrive' }
+    await prepareSessionSignatures('s2', input);
     const result = await sessionService.acknowledge('s2', input, actor)
 
     expect(result.session.status).toBe('completed')
@@ -90,9 +93,12 @@ describe('session service', () => {
     expect(persist).not.toHaveBeenCalled()
     expect(mockDb.read()).toEqual(saved)
     const correction = { method: 'signature', signerName: 'Amanda Lim', signature: signatureFixture, note: 'Recorded no-show by mistake' }
+    await prepareSessionSignatures('s2', correction)
+    const beforeCorrection = mockDb.read()
     persist.mockImplementationOnce(() => { throw new Error('Storage full') })
     await expect(sessionService.acknowledge('s2', correction, actor)).rejects.toThrow('Storage full')
-    expect(mockDb.reload()).toEqual(saved)
+    expect(mockDb.reload()).toEqual(beforeCorrection)
+    await prepareSessionSignatures('s2', correction);
     const corrected = await sessionService.acknowledge('s2', correction, actor)
     expect(corrected.session.acknowledgementHistory).toEqual([original, corrected.session.acknowledgement])
     expect(corrected.session.acknowledgement).toMatchObject({

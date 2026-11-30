@@ -35,6 +35,7 @@ async function save(page) {
 
 test('Trainer recording UI persists real bytes after fresh login and removal remains durable', async ({ page, browser }, info) => {
   const original = await open(page, info, 'videowrite')
+  await expect(page.locator('.exercise-video-saved-badge')).toHaveCount(0)
   await choose(page, true)
   await expect(page.locator('video')).toHaveAttribute('src', /^blob:/)
   expect(await page.evaluate(() => globalThis.mediaInjected)).toBeUndefined()
@@ -44,7 +45,9 @@ test('Trainer recording UI persists real bytes after fresh login and removal rem
   const uploadIntent = page.waitForRequest(request => request.url().endsWith('/api/session-media/intents') && request.method() === 'POST')
   await save(page)
   expect((await uploadIntent).postDataJSON()).toMatchObject({ audioIncluded: converted ? true : null, processingStatus: converted ? 'complete' : 'deferred' })
+  await expect(page.locator('.exercise-video-saved-badge')).toBeVisible()
   await page.reload()
+  await expect(page.locator('.exercise-video-saved-badge')).toBeVisible()
   const context = await freshContext(browser, page)
   try {
     const fresh = await context.newPage()
@@ -76,6 +79,36 @@ test('Trainer recording UI persists real bytes after fresh login and removal rem
     expect(await read(fresh, original.path)).toBeNull()
     expect((await read(fresh, `/api/sessions/${original.booking.id}/details`)).exercisePlan[0]).toMatchObject({ id: original.item.id, videoAttached: false })
   } finally { await context.close() }
+})
+
+test('camera cancellation, MP4 recording, playback and removal use the same staff flow on every device', async ({ page }, info) => {
+  const { path } = await open(page, info, 'videowrite')
+  const camera = page.getByLabel('Record new video for Recorded squat', { exact: true })
+  const dialog = page.getByRole('dialog')
+  await expect(camera).toHaveAttribute('capture', 'environment')
+  await expect(dialog.getByText('Maximum video length: 1 minute')).toBeVisible()
+  await expect(dialog.getByLabel('Include original audio (if present)')).not.toBeChecked()
+  await camera.dispatchEvent('cancel')
+  await expect(dialog.getByText(/No recording was returned/)).toBeVisible()
+  expect(await read(page, path)).toBeNull()
+  await camera.setInputFiles('tests/fixtures/camera-one-second.mp4')
+  await expect(dialog.getByRole('button', { name: 'Save Video' })).toBeEnabled()
+  const intent = page.waitForRequest(request => request.method() === 'POST' && request.url().endsWith('/api/session-media/intents'))
+  await save(page)
+  expect((await intent).postDataJSON()).toMatchObject({ source: 'recorded' })
+  await page.reload()
+  await page.getByRole('button', { name: 'Manage video for Recorded squat' }).click()
+  const clip = dialog.locator('video')
+  await expect(clip).toHaveAttribute('src', /^blob:/)
+  expect(await clip.evaluate(async video => {
+    video.muted = true
+    await video.play()
+    return video.videoWidth > 0 && video.videoHeight > 0
+  })).toBe(true)
+  await dialog.getByRole('button', { name: 'Remove saved video' }).click()
+  await dialog.getByRole('button', { name: 'Remove Video', exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+  expect(await read(page, path)).toBeNull()
 })
 
 test('lost recording commit freezes the original action and recovers without another upload', async ({ page }, info) => {
@@ -186,6 +219,8 @@ test('recording preview and failed preparation retain active bytes without HTML 
   await page.getByRole('button', { name: 'Save Video', exact: true }).click()
   expect((await rejection).status()).toBe(422)
   expect(await (await rejection).json()).toMatchObject({ error: { code: 'MEDIA_INVALID' } })
+  await expect(page.getByRole('dialog').getByRole('alert')).toContainText(/video|file|media/i)
+  await expect(page.locator('.exercise-video-saved-badge')).toHaveCount(0)
   expect(await read(page, original.path)).toBeNull()
   await page.reload()
   await page.getByRole('button', { name: 'Manage video for Recorded squat', exact: true }).click()

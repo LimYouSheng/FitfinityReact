@@ -7,6 +7,7 @@ from app.models import (
     admin_management,
     admin_requests,
     api,
+    assessment_pdf,
     assessments,
     authentication,
     communications,
@@ -20,6 +21,7 @@ from app.models import (
     session_attribution,
     session_media,
     session_mutations,
+    session_signoffs,
     staff,
     training,
 )
@@ -68,6 +70,8 @@ __all__ = [
     "session_attribution",
     "session_media",
     "session_mutations",
+    "session_signoffs",
+    "assessment_pdf",
     "staff",
     "training",
 ]

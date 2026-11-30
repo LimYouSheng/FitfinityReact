@@ -21,8 +21,8 @@ def test_generated_openapi_matches_reviewed_snapshot_without_network(monkeypatch
     monkeypatch.setattr(socket, "create_connection", blocked)
     schema = generate_contract()
     check_contract(schema)
-    assert len(schema["paths"]) == 165
-    assert sum(len(methods) for methods in schema["paths"].values()) == 180
+    assert len(schema["paths"]) == 173
+    assert sum(len(methods) for methods in schema["paths"].values()) == 188
     assert schema["paths"]["/auth/session"]["get"]["security"] == [{"StaffSession": []}]
     for path, methods in schema["paths"].items():
         for method, operation in methods.items():
@@ -31,7 +31,8 @@ def test_generated_openapi_matches_reviewed_snapshot_without_network(monkeypatch
                 if method == "post":
                     expected["SessionCSRF"] = []
                 assert operation["security"] == [expected]
-                if method == "post":
+                # PDF review carries bounded file bytes but performs no durable write.
+                if method == "post" and path != "/api/people/{person_id}/assessment-pdfs/review":
                     assert any(
                         p["name"] == "Idempotency-Key" and p["required"]
                         for p in operation["parameters"]

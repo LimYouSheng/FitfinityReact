@@ -17,7 +17,7 @@ import MessageReadRecovery from './features/messages/MessageReadRecovery.jsx'
 import ApiContentWorkspace from './features/content/ApiContentWorkspace.jsx'
 import CreationRecovery from './components/CreationRecovery.jsx'
 import CreateAdminDialog, { AdminCreationRecovery } from './features/staff/CreateAdminDialog.jsx'
-import { managesOperations, canViewRemuneration } from './app/permissions.js'
+import { canAddClient, managesOperations, canViewRemuneration } from './app/permissions.js'
 import ContentManagementPage from './features/content/ContentManagementPage.jsx'
 import PackagesPage from './features/setup/PackagesPage.jsx'
 import { packageDefinitions, activePackages } from './app/packages.js'
@@ -255,7 +255,7 @@ function StaffPortal({ navigation }) {
 
   if (apiMode && (!enabledRoutes.includes(route) || (creatingClient && !clientCreationEnabled) || (creatingTrainer && !trainerCreationEnabled) || (route === 'packages' && detailId === 'new' && packageReadOnly) || (route === 'clients' && parts[2] && !(snapshot.capabilities?.sessionOutcomeWrites && parts[2] === 'progress' && parts.length <= 4)))) {
     page = <UnavailablePage message="This workflow is not available yet." />
-  } else if (creatingClient && managesOperations(user)) {
+  } else if (creatingClient && canAddClient(user, trainers)) {
     page = (
       <AddClientPage
         today={today}

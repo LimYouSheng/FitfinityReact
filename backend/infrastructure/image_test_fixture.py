@@ -396,6 +396,22 @@ def image_fixture(source, pinned_contract):
         contract["files"][relative] = hashlib.sha256((source / relative).read_bytes()).hexdigest()
     contract["tables"]["email_deliveries"] = ["SELECT", "INSERT", "UPDATE"]
     contract["tables"]["email_report_receipts"] = ["SELECT", "INSERT"]
+    contract["revisions"].extend(["20261130_0055", "20261130_0056", "20261130_0057"])
+    for relative in (
+        "migrations/versions/20261130_0055_trainer_client_permission.py",
+        "migrations/versions/20261130_0056_session_signoffs.py",
+        "migrations/versions/20261130_0057_assessment_pdf_exchange.py",
+        "app/models/session_signoffs.py",
+        "app/models/assessment_pdf.py",
+    ):
+        contract["files"][relative] = hashlib.sha256((source / relative).read_bytes()).hexdigest()
+    for table in (
+        "session_signoffs",
+        "assessment_pdf_exports",
+        "assessment_pdf_imports",
+        "assessment_pdf_originals",
+    ):
+        contract["tables"][table] = ["SELECT", "INSERT"]
     with TemporaryDirectory(prefix="fitfinity-offline-image-") as directory:
         root = Path(directory)
         files = set(contract["files"]) | {"app/certificates/ap-southeast-1-bundle.pem"}

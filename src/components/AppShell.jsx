@@ -158,7 +158,7 @@ export default function AppShell({
           className="brand"
           type="button"
           onClick={() => { setDrawerOpen(false); onRoute('dashboard') }}
-          aria-label="Fitfinity dashboard"
+          aria-label="OneFitfinity Staff dashboard"
         >
           <BrandLogo />
         </button>

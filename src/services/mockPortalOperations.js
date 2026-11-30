@@ -70,6 +70,7 @@ export const mockPortalOperations = {
     saveOutcome: ({ sessionId, outcome }, { actor }) => sessionService.saveOutcome(sessionId, outcome, actor),
     saveClientSummary: ({ sessionId, summary }, { actor }) => sessionService.saveClientSummary(sessionId, summary, actor),
     markWhatsAppOpened: ({ sessionId }, { actor }) => sessionService.markWhatsAppOpened(sessionId, actor),
+    signoff: ({ sessionId, signoff }, { actor }) => sessionService.signoff(sessionId, signoff, actor),
     acknowledge: ({ sessionId, acknowledgement }, { actor }) => sessionService.acknowledge(sessionId, acknowledgement, actor),
   },
   packageService: {

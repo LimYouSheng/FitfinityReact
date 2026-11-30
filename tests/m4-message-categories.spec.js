@@ -1,4 +1,4 @@
-import { test, expect, drawClientSignature, selectDemoIdentity, mockPhysicalOrientation } from './fixtures.js'
+import { test, expect, drawClientSignature, saveClientAndReviewCompletion, selectDemoIdentity, mockPhysicalOrientation } from './fixtures.js'
 import { seed } from '../src/data/seed.js'
 
 const database = 'fitfinity-m2-demo-db-v4'
@@ -170,7 +170,7 @@ test('M4 completing the tenth session creates one renewal reminder with independ
   await page.goto('/#/sessions/s1')
   await page.getByRole('button', { name: 'Client Signature', exact: true }).click()
   await drawClientSignature(page)
-  await page.getByRole('button', { name: 'Review Completion', exact: true }).click()
+  await saveClientAndReviewCompletion(page)
   await page.getByRole('dialog', { name: 'Complete this session?' }).getByRole('button', { name: 'Complete Session', exact: true }).click()
   await expect(page.getByLabel('Session status summary')).toContainText('Completed')
   await page.goto('/#/dashboard')

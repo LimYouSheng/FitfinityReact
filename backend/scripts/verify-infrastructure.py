@@ -18,7 +18,7 @@ SUITES = {
     "verify-release-retirement.py": 14,
     "verify-release-recovery.py": 7,
     "verify-release-driver.py": 4,
-    "verify-release-inline.py": 13,
+    "verify-release-inline.py": 16,
     "verify-operator-errors.py": 6,
     "verify-upgrade-continuity.py": 6,
     "verify-release-stage-inputs.py": 6,

@@ -10,6 +10,7 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 const read = path => readFileSync(resolve(root, path))
 const digest = bytes => createHash('sha256').update(bytes).digest('hex')
 const layouts = JSON.parse(read('src/app/assessmentPaperLayouts.json'))
+assert.deepEqual(JSON.parse(read('backend/app/assessment_assets/layouts.json')), layouts, 'PDF export geometry must match the paper UI')
 const definitions = JSON.parse(read('backend/migrations/definitions/20260921_assessments_v1.json'))
 assert.equal(ASSESSMENT_FORMS.length, 11, 'Review the form release when the source set changes')
 assert.equal(definitions.length, ASSESSMENT_FORMS.length)
@@ -20,6 +21,7 @@ for (const form of ASSESSMENT_FORMS) {
   assert.equal(stored.title, form.title)
   assert.equal(stored.source_filename, form.source)
   assert.equal(stored.source_sha256, digest(read(`public/assessment-forms/${form.source}`)))
+  assert.equal(stored.source_sha256, digest(read(`backend/app/assessment_assets/${form.source}`)), 'Packaged PDF artwork must match the reviewed original')
   assert.equal(stored.layout_sha256, digest(JSON.stringify(layouts[form.id])))
   assert.deepEqual(stored.definition.pages, layouts[form.id].map(page => ({
     asset: page.asset, sha256: digest(read(`public/assessment-forms/pages/${page.asset}`)),

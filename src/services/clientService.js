@@ -1,6 +1,6 @@
 import { mutateSessionRecords } from './sessionMutation.js'
 import { applyClientReactivationDates } from '../app/clientReactivation.js'
-import { managesOperations, canEditClientCoachingNotes } from '../app/permissions.js'
+import { canAddClient, managesOperations, canEditClientCoachingNotes } from '../app/permissions.js'
 import { applyTrainerReassignment } from '../app/trainerReassignment.js'
 import { clientAssignedToTrainer, clientPackages, deletablePackageSessions, ensureClientPackageReferences, requireActiveClient } from '../app/clientPackages.js'
 import { deactivatePurchase, restoreClientPurchases, restorePurchase } from '../app/packageLifecycle.js'
@@ -77,7 +77,8 @@ export const clientService = {
 
     let createdId = null
     const state = mutateSessionRecords(actor, 'client.create', db => {
-      if (!managesOperations(requireActiveActor(db, actor))) throw new Error('Only the owner or Admin can add clients.')
+      if (!canAddClient(requireActiveActor(db, actor), db.trainers)) throw new Error('Client creation is not enabled for your account.')
+      if (actor.role === 'trainer' && (draft.trainerId !== actor.trainerId || draft.people.some(person => person.healthNotes?.trim() || Object.keys(person.assessments ?? {}).length))) throw new Error('Create clients for your own assignment without health records.')
       const trainer = db.trainers.find(item =>
         item.id === draft.trainerId && (item.status ?? 'active') === 'active'
       )

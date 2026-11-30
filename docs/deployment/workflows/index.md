@@ -6,6 +6,11 @@ The owner-journey candidate consolidates normal release stages into one protecte
 
 ## 6. Deployments and rollback
 
+### Shared Pages staging before merge
+
+The verified same-repository PR build replaces the current [Pages demo](https://limyousheng.github.io/FitfinityReact/); main republishes after merge. This is the demo composition, not the AWS application. Fork PRs retain artifacts only. The `github-pages` environment retains its `main` branch policy and needs a second Branch policy `refs/pull/*/merge`. No reviewer is added for Pages. Publication jobs are serialized and reject closed or superseded PR heads and superseded main commits immediately before deployment. AWS remains behind its separate single protected coordinator approval.
+
+
 ### Temporary developer image exception
 
 The reviewed [developer policy](../../../backend/infrastructure/developer-scan-waiver.json) accepts only the complete15-finding set from image run45534011143:9 HIGH,5 MEDIUM and1 UNDEFINED, with exact CVE, package and version identities. It is residual-risk acceptance for synthetic developer testing, not remediation or a false-positive dismissal. LimYouSheng authorized this on25 November2026. It expires3 December2026 at23:59:59 Singapore time; no automatic renewal.
@@ -189,11 +194,11 @@ For source-security triage, inspect the independent CodeQL workflow and Security
 
 ### Staff login lifetime on an existing deployment
 
-The source default interprets six months as 180 days (4,320 hours) from authentication. For an existing target, record the installed Cognito stack ID, pool and confidential client IDs, current stack parameters, refresh validity and units, serving Lambda version and its effective `FITFINITY_AUTH_SESSION_HOURS`. Filter provider readbacks to public settings so the client secret stays private. An older stack may retain its eight-hour parameter when supplied with a new template default.
+The source defaults to a 24-hour absolute lifetime from authentication. For an existing target, record the installed Cognito stack ID, pool and confidential client IDs, current stack parameters, refresh validity and units, serving Lambda version and its effective `FITFINITY_AUTH_SESSION_HOURS`. Filter provider readbacks to public settings so the client secret stays private. An older stack may retain its eight-hour parameter when supplied with a new template default.
 
-Prepare a reviewed UPDATE change set against that installed stack with explicit `SessionHours=4320` and the revised parameter maximum. Preserve the installed pool/client, invitation content, MFA policy, five-minute access and ID tokens, refresh rotation and other parameters. Review the installed template against the proposed one and check that the existing client updates in place. Keep the account-specific first-create, recovery and secret-bootstrap procedures archived.
+Prepare a reviewed UPDATE change set against that installed stack with explicit `SessionHours=24` and the revised parameter maximum. Preserve the installed pool/client, invitation content, MFA policy, five-minute access and ID tokens, refresh rotation and other parameters. Review the installed template against the proposed one and check that the existing client updates in place. Keep the account-specific first-create, recovery and secret-bootstrap procedures archived.
 
-After separate approval, apply the provider update before routing logins to the revised backend with a matching effective runtime lifetime. Use the deployed target's private operator environment to run `python -m app.auth.admin check-config`. Verify that a fresh MFA login receives the expected absolute deadline and survives access-token refresh and return to the installed app. Verify explicit sign-out still ends access. Existing sessions retain the deadline issued at their original login. For rollback, restore the reviewed prior lifetime for new logins on both sides and assess already-issued longer sessions separately. Shortening a runtime default does not revoke an issued session. [Cognito template](../../../backend/infrastructure/cognito.json) · [Configuration audit](../../../backend/app/auth/admin.py)
+After separate approval, apply the provider update before routing logins to the revised backend with a matching effective runtime lifetime. Use the deployed target's private operator environment to run `python -m app.auth.admin check-config`. Verify that a fresh MFA login receives the expected absolute deadline and survives access-token refresh and return to the installed app. Verify explicit sign-out still ends access. An existing session ends at the earlier of its stored expiry and the configured lifetime measured from its original authentication. For rollback, restore the reviewed prior lifetime for new logins on both sides and assess already-issued longer sessions separately. The runtime checks this deadline on session use. [Cognito template](../../../backend/infrastructure/cognito.json) · [Configuration audit](../../../backend/app/auth/admin.py)
 
 ### GitHub configuration for a deployment target
 

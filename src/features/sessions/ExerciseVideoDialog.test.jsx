@@ -32,6 +32,10 @@ async function choose(file = new File(['original'], 'test.webm', { type: 'video/
 describe('session video audio selection', () => {
   it('defaults to silent conversion and saves the prepared audio setting', async () => {
     const saved = setup()
+    expect(screen.getByRole('dialog', { name: 'Squat' })).toBeVisible()
+    expect(screen.getByText('Add a video for this exercise')).toBeVisible()
+    expect(screen.getByText('Maximum video length: 1 minute')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Close', exact: true })).toBeEnabled()
     expect(screen.getByRole('checkbox')).not.toBeChecked()
     await choose()
     expect(screen.getByRole('checkbox')).toBeDisabled()
@@ -54,7 +58,7 @@ describe('session video audio selection', () => {
     prepareExerciseVideo.mockRejectedValue(new Error('Unsupported codec'))
     fireEvent.click(screen.getByRole('checkbox'))
     await choose(original)
-    expect(screen.getByRole('status')).toHaveTextContent('captions and your audio option have not been applied')
+    expect(screen.getByText(/captions and your audio option have not been applied/)).toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: 'Save Video' }))
     await waitFor(() => expect(saved).toHaveBeenCalledWith(original, expect.objectContaining({ audioIncluded: null, processingStatus: 'deferred' })))
     expect(saved.mock.calls[0][0]).toBe(original)
@@ -98,10 +102,10 @@ it.each(['missing', 'failed'])('keeps removal available after a %s saved preview
   const onSaved = vi.fn()
   render(<ExerciseVideoDialog open sessionId="session" exercise={{ id: 'exercise', name: 'Squat', videoAttached: true }}
     onLoad={onLoad} onSaved={onSaved} onRemoved={onRemoved} onCancel={vi.fn()} />)
-  expect(screen.getByRole('status')).toHaveTextContent('Loading saved video…')
+  expect(screen.getByText(/Loading saved video…/)).toBeVisible()
   finish(outcome === 'failed' ? new Error('Preview download failed') : null)
   expect(await screen.findByRole('alert')).toHaveTextContent(outcome === 'failed' ? 'Preview download failed' : 'The saved video is no longer available.')
-  expect(screen.getByRole('status')).toHaveTextContent('Its local preview is unavailable')
+  expect(screen.getByText(/Its local preview is unavailable/)).toBeVisible()
   fireEvent.click(screen.getByRole('button', { name: 'Remove saved video' }))
   expect(onRemoved).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: 'Remove Video', exact: true }))
@@ -119,7 +123,7 @@ it.each(['loaded', 'missing', 'failed'])('keeps replacement bytes and preview af
   const onSaved = vi.fn().mockResolvedValue(undefined)
   render(<ExerciseVideoDialog open sessionId="session" exercise={{ id: 'exercise', name: 'Squat', videoAttached: true }}
     onLoad={onLoad} onSaved={onSaved} onRemoved={vi.fn()} onCancel={vi.fn()} />)
-  expect(screen.getByRole('status')).toHaveTextContent('Loading saved video')
+  expect(screen.getByText(/Loading saved video/)).toBeVisible()
   await choose(replacement)
   expect(document.querySelector('video')).toHaveAttribute('src', 'blob:replacement')
   await act(async () => { finish(outcome === 'failed' ? new Error('Late saved download failed') : outcome === 'missing' ? null : new Blob(['stored'])) })
@@ -188,7 +192,7 @@ it('reports when the native camera returns without a file and accepts the next r
   const saved = setup()
   const camera = screen.getByLabelText('Record new video for Squat')
   fireEvent(camera, new Event('cancel', { bubbles: true }))
-  expect(screen.getByRole('status')).toHaveTextContent('No recording was returned')
+  expect(screen.getByText(/No recording was returned/)).toBeVisible()
   expect(screen.queryByRole('button', { name: 'Save Video' })).not.toBeInTheDocument()
   expect(saved).not.toHaveBeenCalled()
   const file = new File(['camera-original'], 'camera.mp4', { type: 'video/mp4' })
@@ -202,13 +206,13 @@ it('reports when the native camera returns without a file and accepts the next r
   })))
 })
 
-it('rejects a known overlong recording without an encoder and retains a valid original on reselection', async () => {
+it.each([[0, 'positive duration'], [61, '1 minute']])('rejects a recording of %i seconds without an encoder and accepts a valid replacement', async (seconds, message) => {
   const saved = setup()
   vi.stubGlobal('MediaRecorder', undefined)
-  readVideoDuration.mockResolvedValueOnce(61).mockResolvedValueOnce(60)
+  readVideoDuration.mockResolvedValueOnce(seconds).mockResolvedValueOnce(60)
   const camera = screen.getByLabelText('Record new video for Squat')
   fireEvent.change(camera, { target: { files: [new File(['long'], 'long.mp4', { type: 'video/mp4' })] } })
-  expect(await screen.findByRole('alert')).toHaveTextContent('1 minute')
+  expect(await screen.findByRole('alert')).toHaveTextContent(message)
   expect(screen.queryByRole('button', { name: 'Save Video' })).not.toBeInTheDocument()
   expect(saved).not.toHaveBeenCalled()
   const original = new File(['valid'], 'valid.mp4', { type: 'video/mp4' })

@@ -1,3 +1,4 @@
+import { prepareSessionSignatures } from '../test/sessionSignatures.js'
 import { renumberPackageSessions } from '../app/sessionRules.js'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { mockDb } from './mockDb.js'
@@ -104,6 +105,7 @@ it('keeps old-session progress and credit on the old package after renewal and r
   const previousId = client().package.id, previousUsed = client().package.used
   await sessionService.saveExercisePlan('s1', [{ id: 'row', name: 'Package Row', weight: '30 kg', reps: '8', rounds: '3' }], mockDb.read().users.find(user => user.role === 'owner'))
   const result = await buyJanuaryPackageAndAdvanceToMay()
+  await prepareSessionSignatures('s1', { method: 'signature', signerName: 'Amanda', signature: signatureFixture });
   await sessionService.acknowledge('s1', { method: 'signature', signerName: 'Amanda', signature: signatureFixture }, owner())
   mockDb.reload()
   expect(client().package.used).toBe(0)
@@ -112,6 +114,7 @@ it('keeps old-session progress and credit on the old package after renewal and r
   expect(progressForPackage(client(), previousId).find(item => item.name === 'Package Row').points).toMatchObject([{ sessionId: 's1', load: 30, packageId: previousId }])
   const nextSession = mockDb.read().sessions.find(item => item.packageId === result.package.id)
   await sessionService.saveExercisePlan(nextSession.id, [{ id: 'row', name: 'Package Row', weight: '40 kg', reps: '8', rounds: '3' }], mockDb.read().users.find(user => user.role === 'owner'))
+  await prepareSessionSignatures(nextSession.id, { method: 'signature', signerName: 'Amanda', signature: signatureFixture });
   await sessionService.acknowledge(nextSession.id, { method: 'signature', signerName: 'Amanda', signature: signatureFixture }, owner())
   expect(client().package.used).toBe(1)
   expect(progressForPackage(client(), result.package.id).find(item => item.name === 'Package Row').points).toMatchObject([{ sessionId: nextSession.id, load: 40 }])

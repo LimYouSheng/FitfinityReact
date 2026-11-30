@@ -8,7 +8,7 @@ from contextlib import nullcontext
 from importlib import import_module
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 
 from deployment_profile import DEVELOPER, identities
 from operation_journal import Journal
@@ -46,7 +46,7 @@ class InlineTests(unittest.TestCase):
             }
         return {"proof": stage}
 
-    def run_release(self, revision="old", fail=None):
+    def run_release(self, revision="old", fail=None, only_stage=None):
         self.revision = revision
 
         def validate(stage, bundle, *_args, **_kwargs):
@@ -71,7 +71,24 @@ class InlineTests(unittest.TestCase):
                 run_id=123,
                 clock=lambda: self.clock,
                 pause=lambda _: None,
+                only_stage=only_stage,
             )
+
+    def test_individual_steps_advance_exactly_once_in_the_canonical_order(self):
+        for index, stage in enumerate(STAGES):
+            result = self.run_release(only_stage=stage)
+            self.assertEqual(
+                result["state"],
+                "release_complete" if index == len(STAGES) - 1 else "stage_complete",
+            )
+            self.assertEqual(self.executed, list(STAGES[: index + 1]))
+        self.assertIsNone(self.record.value["pending"])
+
+    def test_out_of_order_step_is_rejected_before_execution(self):
+        with self.assertRaisesRegex(RuntimeError, "out of order"):
+            self.run_release(only_stage="resume")
+        self.assertEqual(self.executed, [])
+        self.assertIsNone(self.record.value["pending"])
 
     def test_upgrade_rollout_resume_and_cleanup_finish_in_one_ordered_run(self):
         self.assertEqual(self.run_release()["state"], "release_complete")
@@ -223,6 +240,15 @@ class CredentialTests(unittest.TestCase):
             + (target[field] if field else DEVELOPER["resource_prefix"] + "-github-journal")
             for variable, field in ROLES.values()
         }
+        self.environment.update(
+            {
+                "FITFINITY_STAGE_ROLE": "hosting",
+                "FITFINITY_STAGE_ACCOUNT": DEVELOPER["account"],
+                "FITFINITY_JOURNAL_ACCOUNT": DEVELOPER["account"],
+                **{key: "stage-test-only" for key in KEYS},
+                **{"FITFINITY_JOURNAL_" + key: "journal-test-only" for key in KEYS},
+            }
+        )
 
     def test_missing_or_foreign_role_is_rejected_before_oidc(self):
         with patch.dict(os.environ, self.environment, clear=True):
@@ -243,36 +269,30 @@ class CredentialTests(unittest.TestCase):
                     self.assertEqual(os.environ[KEYS[0]], "hosting")
                     raise RuntimeError("failed")
             self.assertEqual(os.environ[KEYS[0]], "original")
-            self.assertNotIn(KEYS[1], os.environ)
-            self.assertNotIn(KEYS[2], os.environ)
+            self.assertEqual(os.environ[KEYS[1]], "stage-test-only")
+            self.assertEqual(os.environ[KEYS[2]], "stage-test-only")
 
-    def test_oidc_uses_stdin_and_matching_role_without_disclosing_provider_errors(self):
-        environment = {
-            **self.environment,
-            "GITHUB_RUN_ID": "123",
-            "ACTIONS_ID_TOKEN_REQUEST_URL": "https://example.test/oidc",
-            "ACTIONS_ID_TOKEN_REQUEST_TOKEN": "synthetic-private-token",
-        }
-        response = Mock()
-        response.__enter__ = Mock(return_value=response)
-        response.__exit__ = Mock(return_value=False)
-        response.read.return_value = json.dumps({"value": "synthetic-jwt"}).encode()
-        with (
-            patch.dict(os.environ, environment, clear=True),
-            patch("release_credentials.oidc_response", return_value=response),
-            patch(
-                "release_credentials.subprocess.run",
-                return_value=SimpleNamespace(returncode=1, stderr="private provider response"),
-            ) as call,
+    def test_only_action_authenticated_roles_can_be_used(self):
+        with patch.dict(os.environ, self.environment, clear=True):
+            credentials = Credentials(DEVELOPER)
+            self.assertEqual(credentials.acquire("hosting")[KEYS[0]], "stage-test-only")
+            self.assertEqual(credentials.acquire("journal")[KEYS[0]], "journal-test-only")
+            with self.assertRaisesRegex(RuntimeError, "not authenticated"):
+                credentials.acquire("upgrade")
+
+    def test_foreign_account_or_missing_credentials_stop_before_stage(self):
+        for field, value in (
+            ("FITFINITY_STAGE_ACCOUNT", "000000000000"),
+            ("FITFINITY_JOURNAL_ACCOUNT", "000000000000"),
+            ("FITFINITY_JOURNAL_AWS_SESSION_TOKEN", ""),
+            ("AWS_ACCESS_KEY_ID", ""),
         ):
-            with self.assertRaisesRegex(RuntimeError, "dedicated image role") as failure:
-                Credentials(DEVELOPER).acquire("image")
-            self.assertNotIn("private", str(failure.exception))
-            self.assertNotIn("synthetic-jwt", str(call.call_args.args))
-            self.assertEqual(
-                json.loads(call.call_args.kwargs["input"])["WebIdentityToken"], "synthetic-jwt"
-            )
-            self.assertEqual(call.call_count, 1)
+            with (
+                self.subTest(field=field),
+                patch.dict(os.environ, {**self.environment, field: value}, clear=True),
+            ):
+                with self.assertRaises(RuntimeError):
+                    Credentials(DEVELOPER)
 
 
 if __name__ == "__main__":

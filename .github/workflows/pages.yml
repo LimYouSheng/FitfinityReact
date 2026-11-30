@@ -36,11 +36,11 @@ jobs:
           cat >> "$GITHUB_STEP_SUMMARY" <<'FITFINITY_WORKFLOW_GUIDE'
           ## CI - Verify And Publish Staff Demo
 
-          **What It Does:** PR/main/manual; runs application verification, builds the verified demo, and publishes only on main.
+          **What It Does:** PR/main/manual; runs application verification and publishes verified same-repository PRs to the shared staging demo before merge.
 
           **When To Use It:** Routine source validation and demo publishing; not the AWS site.
 
-          **What To Expect:** Expect verification checks, followed on main by the Pages build and demo URL. PR runs retain a preview build artifact and intentionally skip publishing. This does not deploy the AWS application.
+          **What To Expect:** Expect verification checks, then the Pages build and demo URL. A verified same-repository PR replaces the current demo; main publishes again after merge. Fork PRs retain build artifacts only. This does not deploy the AWS application.
 
           This is a workflow guide, not a success receipt. Check job results and retained artifacts.
 
@@ -71,23 +71,60 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - name: Upload verified site
-        if: github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
         with:
           path: dist
 
   deploy:
     needs: build
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
+      contents: read
       pages: write
       id-token: write
+      pull-requests: read
+    concurrency:
+      group: fitfinity-pages-publish
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.publish.outputs.page_url }}
     steps:
+      - name: Check this PR is still current before replacing the staging demo
+        id: current
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request
+          eligible = os.environ['GITHUB_REF'] == 'refs/heads/main'
+          repo = os.environ['GITHUB_REPOSITORY']
+          def read(path):
+              request = urllib.request.Request(
+                  f'https://api.github.com/repos/{repo}/{path}',
+                  headers={'Authorization': 'Bearer ' + os.environ['GH_TOKEN'], 'Accept': 'application/vnd.github+json'},
+              )
+              with urllib.request.urlopen(request, timeout=30) as response:
+                  return json.load(response)
+          if eligible:
+              eligible = read('git/ref/heads/main')['object']['sha'] == os.environ['GITHUB_SHA']
+          if os.environ['GITHUB_EVENT_NAME'] == 'pull_request':
+              number = int(os.environ['PR_NUMBER'])
+              pull = read(f'pulls/{number}')
+              eligible = pull['state'] == 'open' and pull['head']['sha'] == os.environ['EXPECTED_HEAD'] and pull['head']['repo']['full_name'] == repo
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              output.write('publish=' + str(eligible).lower() + '\n')
+          if not eligible:
+              with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
+                  summary.write('Pages publication skipped: this source was closed or superseded. Its verified build remains retained.\n')
+          PY
       - name: Publish staff demo
+        if: steps.current.outputs.publish == 'true'
         id: publish
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5

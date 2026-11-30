@@ -1,5 +1,5 @@
 import { seed } from '../src/data/seed.js'
-import { test, expect, drawClientSignature, selectDemoIdentity, expandSidebarSection } from './fixtures.js'
+import { test, expect, drawClientSignature, saveClientAndReviewCompletion, openSessionCompletion, selectDemoIdentity, expandSidebarSection } from './fixtures.js'
 
 async function navIsOnScreen(sidebar) {
   return sidebar.evaluate(element => {
@@ -908,13 +908,15 @@ test('video attaches after planning and remains available for read-only playback
   await plan.getByRole('button', { name: 'Cancel', exact: true }).click()
   await expect(plan.getByRole('button', { name: /video for/i }).first()).toBeVisible()
   await expect(plan.locator('.exercise-display-camera.attached')).toHaveCount(0)
-  await plan.getByRole('button', { name: /Manage video for/i }).first().click()
-  const videoDialog = page.getByRole('dialog', { name: /Video ·/ })
+  const camera = plan.getByRole('button', { name: /Manage video for/i }).first()
+  const exerciseName = (await camera.getAttribute('aria-label')).replace('Manage video for ', '')
+  await camera.click()
+  const videoDialog = page.getByRole('dialog', { name: exerciseName, exact: true })
   const recordInput = videoDialog.getByLabel(/Record new video for/)
   const attachInput = videoDialog.getByLabel(/Attach video for/)
   await expect(recordInput).toHaveAttribute('capture', 'environment')
   await expect(attachInput).toBeAttached()
-  await expect(videoDialog).toContainText('Maximum 1 minute')
+  await expect(videoDialog).toContainText('Maximum video length: 1 minute')
   await attachInput.setInputFiles('tests/fixtures/silent-one-second.webm')
   await expect(videoDialog.getByRole('button', { name: 'Save Video' })).toBeEnabled({ timeout: 15000 })
   await expect(videoDialog.locator('.exercise-video-preview')).toBeVisible()
@@ -933,7 +935,7 @@ test('video attaches after planning and remains available for read-only playback
   }
   await page.getByRole('button', { name: 'Client Signature' }).click()
   await drawClientSignature(page)
-  await page.getByRole('dialog', { name: 'Client signature' }).getByRole('button', { name: 'Review Completion' }).click()
+  await saveClientAndReviewCompletion(page)
   await confirmAction(page, 'Complete this session?', 'Complete Session')
   await expect(page.getByText('Session · Completed', { exact: true })).toBeVisible()
   await page.reload()
@@ -1105,14 +1107,12 @@ test('normal acknowledgement completes session and records one debit state', asy
 
   await openSession(page, { date: '02 09 2026', status: 'planned' })
   await page.getByRole('button', { name: 'Client Signature' }).click()
-  let acknowledgement = page.getByRole('dialog', { name: 'Client signature' })
+  const acknowledgement = page.getByRole('dialog', { name: 'Client signature' })
   await acknowledgement.getByRole('button', { name: 'Close dialog' }).click()
   await expect(acknowledgement).toHaveCount(0)
   await page.getByRole('button', { name: 'Client Signature' }).click()
-  acknowledgement = page.getByRole('dialog', { name: 'Client signature' })
-  await acknowledgement.getByLabel('Acknowledgement note').fill('Session completed as planned.')
   await drawClientSignature(page)
-  await acknowledgement.getByRole('button', { name: 'Review Completion' }).click()
+  await saveClientAndReviewCompletion(page, 'Session completed as planned.')
   await confirmAction(page, 'Complete this session?', 'Complete Session')
 
   await expect(page.getByText('Session · Completed', { exact: true })).toBeVisible()
@@ -1132,14 +1132,14 @@ test('trainer no-show completes without signature and correction preserves its t
   await clickNav(page, 'Sessions')
 
   await openSession(page, { date: '02 09 2026', status: 'planned' })
-  await page.getByRole('button', { name: 'Client Signature' }).click()
-  await page.getByRole('dialog', { name: 'Client signature' })
+  await openSessionCompletion(page)
+  await page.getByRole('dialog', { name: 'Review session completion' })
     .getByRole('button', { name: 'Record late / no-show instead' }).click()
 
-  const conversion = page.getByRole('dialog', { name: 'Trainer late / no-show' })
+  const conversion = page.getByRole('dialog', { name: 'Review session completion' })
   await expect(conversion.getByLabel('Client name')).toHaveCount(0)
   await conversion.getByLabel('Acknowledgement note').fill('No-show selected by mistake')
-  await conversion.getByRole('button', { name: 'Review Completion' }).click()
+  await conversion.getByRole('button', { name: 'Complete Session', exact: true }).click()
   await confirmAction(page, 'Complete this session?', 'Complete Session')
 
   await expect(page.getByText('Session · Completed', { exact: true })).toBeVisible()
@@ -1149,11 +1149,11 @@ test('trainer no-show completes without signature and correction preserves its t
   await page.reload()
   await page.getByRole('button', { name: 'Correct to Client Signature' }).click()
   const signing = page.getByRole('dialog', { name: 'Client signature' })
-  await expect(signing.getByRole('button', { name: 'Review Completion' })).toBeDisabled()
+  await expect(signing.getByRole('button', { name: 'Save Signature' })).toBeDisabled()
   await expect(signing.getByRole('button', { name: 'Record late / no-show instead' })).toHaveCount(0)
-  await expect(signing.getByLabel('Acknowledgement note')).toHaveValue('')
+  await expect(signing.getByLabel('Acknowledgement note')).toHaveCount(0)
   await drawClientSignature(page)
-  await signing.getByRole('button', { name: 'Review Completion' }).click()
+  await saveClientAndReviewCompletion(page)
   await confirmAction(page, 'Complete this session?', 'Complete Session')
   // No-show is already Completed. Wait for the saved correction before reload.
   await expect(page.getByRole('button', { name: 'View Client Signature', exact: true })).toBeVisible()

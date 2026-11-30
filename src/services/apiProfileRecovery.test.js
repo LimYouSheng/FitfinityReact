@@ -4,7 +4,7 @@ import { failure, jsonResponse, sessionInfo } from '../test/api.js'
 import { directoryId } from '../test/directory.js'
 
 const id = directoryId(7), personId = directoryId(3)
-const approvals = { availability: true, sessionTime: true, trainerReassignment: false, fixedWeeklySchedule: false }
+const approvals = { addClient: false, availability: true, sessionTime: true, trainerReassignment: false, fixedWeeklySchedule: false }
 const rows = [
   ['notes', 'Notes', 'clientService', 'update', { id, reviewed: { expectedVersion: 1 }, patch: { remarks: 'Original notes' } }, { id, version: 2 }],
   ['clientDetails', 'Client Information', 'clientService', 'update', { id, reviewed: { expectedVersion: 1, people: [{ id: personId, expectedVersion: 1 }] }, patch: { people: [{ name: 'Original Person', email: '', birthday: '1990-01-01', gender: 'Other', phone: {}, emergencyContact: {} }], remarks: '', genderPreference: '' } }, { id, version: 2, people: [{ id: personId, version: 2 }] }],

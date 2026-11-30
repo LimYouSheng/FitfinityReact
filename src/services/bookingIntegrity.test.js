@@ -8,7 +8,7 @@ import { matchTrainers } from '../app/clientOnboarding.js'
 import { availableReplacementTrainers } from '../app/bookingAvailability.js'
 
 const api = createPortalServices(mockPortalAdapter)
-const approvals = { availability: false, sessionTime: false, trainerReassignment: false, fixedWeeklySchedule: false }
+const approvals = { addClient: false, availability: false, sessionTime: false, trainerReassignment: false, fixedWeeklySchedule: false }
 const owner = () => mockDb.read().users.find(user => user.role === 'owner')
 const actor = id => mockDb.read().users.find(user => user.id === id)
 const signIn = id => localStorage.setItem(MOCK_SESSION_KEY, JSON.stringify({ userId: id, expiresAt: Date.now() + 3600000 }))
@@ -64,7 +64,7 @@ it('rejects trainer, forged and missing approval actors even when the adapter is
 it('rejects partial or malformed approval controls without changing the trainer', async () => {
   const before = mockDb.read()
   for (const value of [{ sessionTime: false }, { ...approvals, availability: 'false' }, { ...approvals, other: true }]) {
-    await expect(api.trainerService.updateAutonomy({ id: 't1', approvalNeeded: value })).rejects.toThrow('all four')
+    await expect(api.trainerService.updateAutonomy({ id: 't1', approvalNeeded: value })).rejects.toThrow('all trainer approval and permission controls')
     unchanged(before)
   }
 })

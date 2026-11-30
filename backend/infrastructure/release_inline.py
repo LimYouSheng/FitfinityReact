@@ -19,7 +19,7 @@ from release_coordinator import load_or_start, source_evidence
 from release_credentials import Credentials, configured_roles
 from release_inline_stages import Stages
 from release_readiness import migration_chain
-from release_record import ReleaseRecord, next_stage
+from release_record import STAGES, ReleaseRecord, next_stage
 from release_stage_inputs import plan, worker_readiness
 from release_stage_results import validate
 from release_verification import discover
@@ -62,6 +62,7 @@ def drive(
     clock=time.time,
     pause=time.sleep,
     budget=9000,
+    only_stage=None,
 ):
     """Complete sequential stages once; retain uncertain writes for explicit recovery."""
     load_or_start(record, profile, verify, clock())
@@ -69,7 +70,7 @@ def drive(
     if selected["action"] == "complete":
         return {"state": "release_complete", "already_complete": True}
     require(
-        not record.value["stages"] and record.value["pending"] is None,
+        (only_stage is not None or not record.value["stages"]) and record.value["pending"] is None,
         "Existing release evidence requires recovery; no mutation was replayed",
     )
     deadline = clock() + budget
@@ -81,6 +82,7 @@ def drive(
             return {"state": "release_complete", "run_id": run_id}
         require(selected["action"] == "prepare", "Pending or retired release requires recovery")
         stage = selected["stage"]
+        require(only_stage is None or stage == only_stage, "Release step is out of order")
         if stage in {
             "upgrade_prepare",
             "upgrade_create",
@@ -103,6 +105,8 @@ def drive(
                     },
                     clock(),
                 )
+                if only_stage:
+                    return {"state": "stage_complete", "stage": stage}
                 continue
         with credentials.use(role_for(stage)):
             waiting = worker_readiness(stage, record.value, profile)
@@ -124,6 +128,13 @@ def drive(
             }
             result = validate(stage, bundle, record.value, profile, now=clock())
             record.complete(operation, result["evidence"], outcome=result["outcome"], now=clock())
+            if only_stage:
+                state = (
+                    "release_complete"
+                    if next_stage(record.value, record.identity)["action"] == "complete"
+                    else "stage_complete"
+                )
+                return {"state": state, "stage": stage}
     raise RuntimeError("Release deadline reached; inspect saved evidence before recovery")
 
 
@@ -174,8 +185,12 @@ def configuration():
 def main():
     """Retain complete or held outcomes; never report a partial release as success."""
     profile, value = configuration()
-    require(sys.argv[1:] in ([], ["--preflight"]), "Unknown release arguments")
-    if sys.argv[1:]:
+    args = sys.argv[1:]
+    require(
+        args == ["--preflight"] or (len(args) == 2 and args[0] == "--stage" and args[1] in STAGES),
+        "Unknown release arguments",
+    )
+    if args == ["--preflight"]:
         print("Release bindings checked; no AWS requests made")
         return
     source = os.environ["GITHUB_SHA"]
@@ -206,10 +221,25 @@ def main():
     def journal(path):
         if path.name not in remote:
             remote[path.name] = RemoteJournal(profile, context, path.name, call=remote_call)
+            if path.name in prior.get("journals", {}):
+                head = prior["journals"][path.name]
+                remote[path.name].sequence = head["sequence"]
+                remote[path.name].previous = head["previous"]
         return Journal(path, remote=remote[path.name])
 
     root = Path(os.environ["RUNNER_TEMP"]) / "release-evidence"
-    root.mkdir(mode=0o700)
+    root.mkdir(mode=0o700, exist_ok=True)
+    handoff = root / "step-handoff.json"
+    stage = args[1]
+    prior = {}
+    if stage == STAGES[0]:
+        require(not handoff.exists(), "Existing local release requires recovery")
+    else:
+        prior = json.loads(handoff.read_text())
+        require(
+            prior["context"] == context and prior["next_stage"] == stage,
+            "Original same-run stage handoff required",
+        )
     record = ReleaseRecord(profile, source, retained_read, retained_write)
     try:
         result = drive(
@@ -220,6 +250,7 @@ def main():
             credentials,
             lambda: discover(source, profile),
             run_id=int(os.environ["GITHUB_RUN_ID"]),
+            only_stage=stage,
         )
     except Exception as error:
         result = {
@@ -227,10 +258,31 @@ def main():
             "reason": safe_reason(error),
             "next": "Inspect retained stage intent and receipts; do not replay mutations",
         }
+    if result["state"] in {"stage_complete", "release_complete"}:
+        index = STAGES.index(stage)
+        heads = dict(prior.get("journals", {}))
+        heads.update(
+            {
+                name: {"sequence": item.sequence, "previous": item.previous}
+                for name, item in remote.items()
+            }
+        )
+        handoff.write_text(
+            json.dumps(
+                {
+                    "context": context,
+                    "journals": heads,
+                    "next_stage": STAGES[index + 1] if index + 1 < len(STAGES) else None,
+                }
+            )
+        )
     (root / "release-result.json").write_text(json.dumps(result, indent=2) + "\n")
     with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a") as stream:
         stream.write("\nRelease outcome\n\n```json\n" + json.dumps(result, indent=2) + "\n```\n")
-    require(result["state"] == "release_complete", "Release incomplete; inspect retained evidence")
+    require(
+        result["state"] in {"stage_complete", "release_complete"},
+        "Release incomplete; inspect retained evidence",
+    )
 
 
 if __name__ == "__main__":

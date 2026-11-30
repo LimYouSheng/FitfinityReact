@@ -316,6 +316,7 @@ class OperationalTrainer(TrainerSummary):
     approve_session_time: bool
     approve_session_trainer: bool
     approve_weekly_schedule: bool
+    can_add_client: bool = False
     availability: list[DirectorySlot]
 
 
@@ -359,6 +360,7 @@ class TrainerApprovalDefaults(Contract):
     sessionTime: Literal[True] = True
     trainerReassignment: Literal[True] = True
     fixedWeeklySchedule: Literal[True] = True
+    addClient: Literal[False] = False
 
 
 class TrainerDefaultRates(Contract):

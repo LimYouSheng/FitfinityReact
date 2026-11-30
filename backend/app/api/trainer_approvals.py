@@ -20,6 +20,7 @@ FIELDS = {
     "sessionTime": "approve_session_time",
     "trainerReassignment": "approve_session_trainer",
     "fixedWeeklySchedule": "approve_weekly_schedule",
+    "addClient": "can_add_client",
 }
 
 
@@ -28,6 +29,7 @@ class ApprovalControls(Contract):
     sessionTime: StrictBool
     trainerReassignment: StrictBool
     fixedWeeklySchedule: StrictBool
+    addClient: StrictBool
 
 
 class SaveApprovals(Contract):
@@ -82,6 +84,8 @@ def save(session, principal, trainer_id, key, body):
         raise unavailable()
     if trainer.version != body.expectedVersion:
         raise conflict()
+    if body.approvalNeeded.addClient != trainer.can_add_client:
+        principal.owner()
     before = {field: getattr(trainer, column) for field, column in FIELDS.items()}
     for field, column in FIELDS.items():
         setattr(trainer, column, getattr(body.approvalNeeded, field))

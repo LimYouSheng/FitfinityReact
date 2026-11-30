@@ -296,7 +296,7 @@ def test_absolute_expiry_blocks_session_without_provider_call(auth_service, logi
     done = login()
     with auth_service.db.transaction() as session:
         stored = session.scalar(select(AuthSession))
-        assert stored.expires_at - stored.authenticated_at == timedelta(days=180)
+        assert stored.expires_at - stored.authenticated_at == timedelta(hours=24)
     auth_service.clock = lambda: done.expires_at - timedelta(seconds=1)
     bootstrap = auth_service.bootstrap(done.session_handle)
     assert bootstrap.body["expiresAt"] == done.expires_at.isoformat()
@@ -598,7 +598,7 @@ def test_saved_auth_state_blocks_downgrade(auth_service, login, migrate):
         migrate("downgrade", "20260915_0002")
     assert count(auth_service, AuthSession) == 1
     with auth_service.db.transaction() as session:
-        assert session.scalar(text("SELECT version_num FROM alembic_version")) == "20261128_0054"
+        assert session.scalar(text("SELECT version_num FROM alembic_version")) == "20261130_0057"
 
 
 def test_session_identity_foreign_key_rejects_cross_account_link(auth_service, login, graph):
@@ -642,7 +642,7 @@ def test_maintenance_removes_only_expired_challenges_and_closed_revoked_sessions
     # Existing short sessions retain their stored expiry after the runtime policy changes.
     auth_service.settings.auth_session_hours = 8
     done = login()
-    auth_service.settings.auth_session_hours = 4320
+    auth_service.settings.auth_session_hours = 24
     now = auth_service.clock()
     auth_service.clock = lambda: now + timedelta(hours=9)
     assert maintain(auth_service)["providerRevocationsCompleted"] == 1

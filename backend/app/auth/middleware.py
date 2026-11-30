@@ -1,5 +1,7 @@
 """Bound request size before JSON parsing; reject cross-origin credential mutations."""
 
+import re
+
 from app.observability import error_response
 
 
@@ -42,6 +44,8 @@ class AuthRequestMiddleware:
             await error_response(*failure, scope["state"]["request_id"])(scope, receive, send)
             return
         limit = 131072 if path.startswith("/api/") else 16384
+        if re.fullmatch(r"/api/people/[0-9a-fA-F-]{36}/assessment-pdfs/(review|import)", path):
+            limit = 4 * 1024 * 1024 + 8192
         chunks, size = [], 0
         while True:
             message = await receive()

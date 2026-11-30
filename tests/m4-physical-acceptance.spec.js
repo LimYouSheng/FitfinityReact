@@ -1,4 +1,4 @@
-import { test, expect, drawClientSignature, selectDemoIdentity, mockPdfSharing } from './fixtures.js'
+import { test, expect, drawClientSignature, saveClientAndReviewCompletion, selectDemoIdentity, mockPdfSharing } from './fixtures.js'
 import { createHash } from 'node:crypto'
 import { seed } from '../src/data/seed.js'
 
@@ -119,7 +119,7 @@ test('M4 signed completion updates the progress chart from saved plan loads and 
   await page.goto('/#/sessions/s1')
   await page.getByRole('button', { name: 'Client Signature', exact: true }).click()
   await drawClientSignature(page)
-  await page.getByRole('button', { name: 'Review Completion', exact: true }).click()
+  await saveClientAndReviewCompletion(page)
   await page.getByRole('dialog', { name: 'Complete this session?' }).getByRole('button', { name: 'Complete Session', exact: true }).click()
   await expect(page.getByLabel('Session status summary')).toContainText('Completed')
   await page.getByRole('button', { name: 'View Client', exact: true }).click()

@@ -235,6 +235,7 @@ export default function ExercisePlanEditor({
                     type="button"
                     className={`exercise-display-camera ${item.videoAttached ? 'attached' : ''}`}
                     aria-label={`${mediaEditable ? 'Manage' : 'View'} video for ${item.name}`}
+                    aria-description={item.videoAttached ? 'Video saved' : 'No saved video'}
                     disabled={saving}
                     onClick={async () => {
                       setSaving(true); setError('')
@@ -244,10 +245,12 @@ export default function ExercisePlanEditor({
                     }}
                   >
                     <CameraIcon />
+                    {item.videoAttached && <span className="exercise-video-saved-badge" aria-hidden="true">✓</span>}
                   </button>
                 ) : (
-                  <span className={`exercise-display-camera ${item.videoAttached ? 'attached' : ''}`} aria-label={item.videoAttached ? 'Video added' : 'No video'}>
+                  <span className={`exercise-display-camera ${item.videoAttached ? 'attached' : ''}`} aria-label={item.videoAttached ? 'Video saved' : 'No video'}>
                     <CameraIcon />
+                    {item.videoAttached && <span className="exercise-video-saved-badge" aria-hidden="true">✓</span>}
                   </span>
                 )}
               </div>

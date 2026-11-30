@@ -1,3 +1,4 @@
+import { prepareSessionSignatures } from '../test/sessionSignatures.js'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import * as database from './mockDb.js'
 import * as media from './exerciseVideoStore.js'
@@ -198,6 +199,7 @@ it.each([
 it.each(['signature', 'late_no_show'])('acknowledgement finality keeps %s completion and its credit permanent for new and old Messages', async method => {
   mockDb.mutate(db => { db.sessions[0].date = '2026-10-03' })
   const before = mockDb.read()
+  await prepareSessionSignatures('s1', method === 'signature' ? signed : { method });
   await api.sessionService.acknowledge({ sessionId: 's1', acknowledgement: method === 'signature' ? signed : { method } })
   const message = acknowledgementMessage(), completed = mockDb.read()
   expect(session().status).toBe('completed'); expect(client().package.used).toBe(1)
@@ -213,8 +215,10 @@ it.each(['signature', 'late_no_show'])('acknowledgement finality keeps %s comple
 })
 it('acknowledgement finality permits no-show-to-signature correction without another credit or a reversible correction', async () => {
   mockDb.mutate(db => { db.sessions[0].date = '2026-10-03' })
+  await prepareSessionSignatures('s1', { method: 'late_no_show' });
   await api.sessionService.acknowledge({ sessionId: 's1', acknowledgement: { method: 'late_no_show' } })
   const before = mockDb.read()
+  await prepareSessionSignatures('s1', signed);
   await api.sessionService.acknowledge({ sessionId: 's1', acknowledgement: signed })
   const message = acknowledgementMessage()
   expect((await api.load()).data.messages.find(item => item.id === message.id).undo).toBeUndefined()
@@ -230,6 +234,7 @@ it('acknowledgement finality permits no-show-to-signature correction without ano
 it.each(['u-owner', 'undo-admin', 'u-marcus'])('acknowledgement finality refuses legacy Undo by %s after reload', async actor => {
   mockDb.mutate(db => { db.sessions[0].date = '2026-10-03' }); login('u-marcus')
   const before = mockDb.read()
+  await prepareSessionSignatures('s1', signed);
   await api.sessionService.acknowledge({ sessionId: 's1', acknowledgement: signed })
   const legacy = legacyAcknowledgement(before, 'u-marcus')
   login(actor); mockDb.reload()
@@ -342,6 +347,7 @@ it('reverses weekly schedule edits and client deactivation as complete operation
 it('acknowledgement finality preserves already-reopened legacy history and requires fresh completion', async () => {
   mockDb.mutate(db => { db.sessions[0].date = '2026-10-03' })
   const before = mockDb.read()
+  await prepareSessionSignatures('s1', signed);
   await api.sessionService.acknowledge({ sessionId: 's1', acknowledgement: signed })
   const legacy = legacyAcknowledgement(before)
   mockDb.mutate(db => {
@@ -357,7 +363,9 @@ it('acknowledgement finality preserves already-reopened legacy history and requi
   await expect(api.sessionService.acknowledge({ sessionId: 's1', acknowledgement: signed })).rejects.toThrow('reopened')
   expect(mockDb.read()).toEqual(reopened)
   const acknowledgement = { ...signed, reversalId: legacy.mutationId }
+  await prepareSessionSignatures('s1', acknowledgement);
   await api.sessionService.acknowledge({ sessionId: 's1', acknowledgement })
+  await prepareSessionSignatures('s1', acknowledgement);
   await api.sessionService.acknowledge({ sessionId: 's1', acknowledgement })
   expect(client().package.used).toBe(1)
   expect(mockDb.read().packageCreditTransactions.map(item => item.amount)).toEqual([-1, 1, -1])
@@ -367,7 +375,9 @@ it('acknowledgement finality preserves already-reopened legacy history and requi
 })
 it('acknowledgement finality preserves credits consumed by both sessions when Undo is attempted', async () => {
   mockDb.mutate(db => { db.sessions[0].date = '2026-10-03'; db.sessions[1].date = '2026-10-02' })
+  await prepareSessionSignatures('s1', signed);
   await api.sessionService.acknowledge({ sessionId: 's1', acknowledgement: signed }); const first = acknowledgementMessage()
+  await prepareSessionSignatures('s2', { method: 'late_no_show' });
   await api.sessionService.acknowledge({ sessionId: 's2', acknowledgement: { method: 'late_no_show' } })
   const completed = mockDb.read()
   await expect(undo(first)).rejects.toThrow('no recoverable session change')
@@ -425,6 +435,7 @@ it.each(['additionalPackages', 'packageHistory'])('acknowledgement finality pres
     person[field] = [{ ...person.package, id: 'separate-purchase', used: 2 }]
     Object.assign(db.sessions[0], { packageId: 'separate-purchase', date: '2026-10-03' })
   })
+  await prepareSessionSignatures('s1', signed);
   await api.sessionService.acknowledge({ sessionId: 's1', acknowledgement: signed })
   expect(client()[field][0].used).toBe(3)
   const completed = mockDb.read()

@@ -12,7 +12,7 @@ from sqlalchemy.engine import make_url
 
 from app.managed_secrets import ConfigurationError, DatabasePurpose, managed_values
 
-MAX_STAFF_SESSION_HOURS = 180 * 24
+MAX_STAFF_SESSION_HOURS = 24
 
 
 class Settings(BaseSettings):

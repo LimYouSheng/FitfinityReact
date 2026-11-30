@@ -28,8 +28,8 @@ def templates(phase, profile, inputs):
         )
         # Portable hosting uses the staff application's 180-day session lifetime.
         require(
-            inputs["session_hours"] == 4320,
-            "Use session_hours 4320 to match the current staff runtime",
+            inputs["session_hours"] == 24,
+            "Use session_hours 24 to match the current staff runtime",
         )
         foundation = portable_foundation.prepare(profile, inputs["foundation"])
         return {

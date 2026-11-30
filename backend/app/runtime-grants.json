@@ -1,5 +1,5 @@
 {
-  "schema_revision": "20261128_0054",
+  "schema_revision": "20261130_0057",
   "tables": {
     "acknowledgements": [
       "SELECT",
@@ -41,6 +41,18 @@
     ],
     "assessment_form_versions": [
       "SELECT"
+    ],
+    "assessment_pdf_exports": [
+      "SELECT",
+      "INSERT"
+    ],
+    "assessment_pdf_imports": [
+      "SELECT",
+      "INSERT"
+    ],
+    "assessment_pdf_originals": [
+      "SELECT",
+      "INSERT"
     ],
     "assignment_changes": [
       "SELECT",
@@ -396,6 +408,10 @@
       "INSERT"
     ],
     "session_postponement_receipts": [
+      "SELECT",
+      "INSERT"
+    ],
+    "session_signoffs": [
       "SELECT",
       "INSERT"
     ],

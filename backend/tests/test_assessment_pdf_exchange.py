@@ -1,0 +1,218 @@
+"""Exercise original-layout PDF round trips and real guarded clinical import transactions."""
+
+import base64
+import io
+import json
+from pathlib import Path
+from types import SimpleNamespace
+from uuid import uuid4
+
+import pytest
+from pypdf import PdfReader, PdfWriter
+from pypdf.generic import DictionaryObject, NameObject, TextStringObject
+from sqlalchemy import func, select
+
+from app.assessment_pdf import ASSETS, create_pdf, field_map, read_pdf
+from app.models.assessment_pdf import AssessmentPdfOriginal
+from app.models.assessments import ClientAssessmentRevision
+from tests.test_staff_api import api as api
+from tests.test_staff_api import create, trainer_login
+from tests.test_staff_api import person_id as person_id
+
+FORMS = json.loads(
+    (Path(__file__).parents[1] / "migrations/definitions/20260921_assessments_v1.json").read_text()
+)
+
+
+def filled(file, form_id, answers):
+    writer = PdfWriter(clone_from=io.BytesIO(base64.b64decode(file["content"])))
+    values = {}
+    for name, placement in field_map(form_id).items():
+        if placement["id"] in answers:
+            value = answers[placement["id"]]
+            values[name] = (
+                ("/Yes" if value == placement["value"] else "/Off")
+                if placement["kind"] == "check"
+                else str(value)
+            )
+    writer.update_page_form_field_values(None, values)
+    stream = io.BytesIO()
+    writer.write(stream)
+    return {**file, "content": base64.b64encode(stream.getvalue()).decode()}
+
+
+@pytest.mark.parametrize("form", FORMS, ids=lambda form: form["form_id"])
+def test_all_original_templates_preserve_pages_autofill_and_field_identity(form):
+    identity = {
+        "exportId": str(uuid4()),
+        "personId": str(uuid4()),
+        "formId": form["form_id"],
+        "formVersion": 1,
+        "sourceSha256": form["source_sha256"],
+    }
+    raw = create_pdf(SimpleNamespace(**form), identity, {"$name": "Synthetic Client"}, {})
+    reader = PdfReader(io.BytesIO(raw))
+    source = PdfReader(ASSETS / form["source_filename"])
+    assert len(reader.pages) == len(source.pages)
+    for actual, expected in zip(reader.pages, source.pages, strict=True):
+        assert actual.get_contents().get_data() == expected.get_contents().get_data()
+    assert any(field.get("/V") == "Synthetic Client" for field in reader.get_fields().values())
+    assert read_pdf(raw) == {"identity": identity, "answers": {}}
+    definitions = form["definition"]["fields"]
+    answers = {
+        key: field["options"][0]
+        if "options" in field
+        else field["min"]
+        if field["type"] == "number"
+        else "Test answer"
+        for key, field in definitions.items()
+    }
+    file = filled({"content": base64.b64encode(raw).decode()}, form["form_id"], answers)
+    assert read_pdf(base64.b64decode(file["content"]))["answers"] == {
+        key: str(value) for key, value in answers.items()
+    }
+
+
+@pytest.mark.database
+def test_reviewed_import_retains_originals_preserves_blanks_and_replays_once(
+    api, person_id, domain_db
+):
+    prefix = f"/api/people/{person_id}/assessment-pdfs"
+    exported = api.post(
+        prefix + "/export",
+        json={"expectedPersonVersion": 1},
+        headers={"Idempotency-Key": str(uuid4())},
+    )
+    assert exported.status_code == 200, exported.text
+    files = exported.json()["files"]
+    assert len(files) == 11
+    file = next(
+        file for file in files if file["filename"] == "35_Static_Balance_Assessment_Form.pdf"
+    )
+    data = {"files": [filled(file, "balance", {"eyes_open_1": 12})]}
+    preview = api.post(prefix + "/review", json=data)
+    assert preview.status_code == 200, preview.text
+    assert preview.json()["rows"][0]["changes"] == {"eyes_open_1": 12}
+    key = {"Idempotency-Key": str(uuid4())}
+    data["expected"] = preview.json()["expected"]
+    saved = api.post(prefix + "/import", json=data, headers=key)
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["saved"] == ["balance"]
+    assert api.post(prefix + "/import", json=data, headers=key).json() == saved.json()
+    assert api.get(f"/api/assessment-pdf-imports/{key['Idempotency-Key']}").json() == saved.json()
+    originals = api.get(prefix + "/originals").json()
+    assert len(originals["items"]) == 1
+    retained = api.get(f"/api/assessment-pdf-originals/{originals['items'][0]['id']}")
+    assert retained.json() == data["files"][0]
+    blank = {"files": [file]}
+    preview = api.post(prefix + "/review", json=blank)
+    assert preview.json()["rows"][0]["status"] == "blank"
+    blank["expected"] = preview.json()["expected"]
+    assert (
+        api.post(
+            prefix + "/import", json=blank, headers={"Idempotency-Key": str(uuid4())}
+        ).status_code
+        == 200
+    )
+    with domain_db.transaction() as session:
+        assert session.scalar(select(func.count()).select_from(AssessmentPdfOriginal)) == 2
+        revisions = session.scalars(select(ClientAssessmentRevision)).all()
+        assert len(revisions) == 1 and revisions[0].answers == {"eyes_open_1": 12}
+        assert revisions[0].status == "draft"
+
+
+@pytest.mark.database
+def test_import_rejects_wrong_names_duplicates_flattened_stale_and_completed_changes(
+    api, person_id
+):
+    prefix = f"/api/people/{person_id}/assessment-pdfs"
+    exported = api.post(
+        prefix + "/export",
+        json={"expectedPersonVersion": 1},
+        headers={"Idempotency-Key": str(uuid4())},
+    ).json()
+    file = next(
+        file
+        for file in exported["files"]
+        if file["filename"] == "35_Static_Balance_Assessment_Form.pdf"
+    )
+    changed = filled(file, "balance", {"eyes_open_1": 8})
+    preview = api.post(prefix + "/review", json={"files": [changed]}).json()
+    assert (
+        api.post(
+            prefix + "/review", json={"files": [{**file, "filename": "wrong.pdf"}]}
+        ).status_code
+        == 422
+    )
+    assert api.post(prefix + "/review", json={"files": [file, file]}).status_code == 422
+    assert (
+        api.post(
+            prefix + "/review",
+            json={"files": [{**file, "content": base64.b64encode(b"%PDF-corrupt").decode()}]},
+        ).status_code
+        == 422
+    )
+    assert create(api, person_id).status_code == 200
+    result = api.post(
+        prefix + "/import",
+        json={"files": [changed], "expected": preview["expected"]},
+        headers={"Idempotency-Key": str(uuid4())},
+    )
+    assert result.status_code == 409
+    assert (
+        api.post(prefix + "/review", json={"files": [changed]}).json()["rows"][0]["status"]
+        == "blocked"
+    )
+
+
+@pytest.mark.database
+def test_trainer_cannot_export_clinical_forms(
+    api, person_id, domain_db, graph, auth_settings, auth_service, fake_cognito
+):
+    trainer_login(api, domain_db, graph, auth_settings, auth_service, fake_cognito)
+    assert (
+        api.post(
+            f"/api/people/{person_id}/assessment-pdfs/export",
+            json={"expectedPersonVersion": 1},
+            headers={"Idempotency-Key": str(uuid4())},
+        ).status_code
+        == 403
+    )
+
+
+@pytest.mark.parametrize("tamper", ["javascript", "flattened", "wrong_type", "multiple_choices"])
+def test_unsafe_or_ambiguous_pdf_content_is_rejected(tamper):
+    form = FORMS[0]
+    identity = {
+        "exportId": str(uuid4()),
+        "personId": str(uuid4()),
+        "formId": form["form_id"],
+        "formVersion": 1,
+        "sourceSha256": form["source_sha256"],
+    }
+    raw = create_pdf(SimpleNamespace(**form), identity, {}, {})
+    writer = PdfWriter(clone_from=io.BytesIO(raw))
+    if tamper == "javascript":
+        writer.root_object[NameObject("/OpenAction")] = DictionaryObject(
+            {
+                NameObject("/S"): NameObject("/JavaScript"),
+                NameObject("/JS"): TextStringObject("app.alert('test')"),
+            }
+        )
+    elif tamper == "flattened":
+        del writer.root_object["/AcroForm"]
+    elif tamper == "wrong_type":
+        writer.root_object["/AcroForm"]["/Fields"][0].get_object()[NameObject("/FT")] = NameObject(
+            "/Sig"
+        )
+    else:
+        names = [
+            name
+            for name, placement in field_map(form["form_id"]).items()
+            if placement["id"] == "health"
+        ]
+        writer.update_page_form_field_values(None, {name: "/Yes" for name in names[:2]})
+    stream = io.BytesIO()
+    writer.write(stream)
+    with pytest.raises(ValueError):
+        read_pdf(stream.getvalue())

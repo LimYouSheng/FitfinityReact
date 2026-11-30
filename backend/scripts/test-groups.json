@@ -67,6 +67,7 @@
     "tests/test_session_plans_api.py",
     "tests/test_session_postponement_api.py",
     "tests/test_session_reads.py",
+    "tests/test_session_signoffs_api.py",
     "tests/test_session_summaries_api.py",
     "tests/test_session_undo_api.py",
     "tests/test_session_undo_guards.py",
@@ -78,6 +79,7 @@
   ],
   "records-platform": [
     "tests/test_api_contract.py",
+    "tests/test_assessment_pdf_exchange.py",
     "tests/test_assessment_storage.py",
     "tests/test_assessment_validation.py",
     "tests/test_assessment_workflows.py",

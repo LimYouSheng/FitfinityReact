@@ -4,6 +4,7 @@ import { managesOperations } from '../../app/permissions.js'
 import usePortalActions from '../../hooks/usePortalActions.js'
 import ClientAssessments from './ClientAssessments.jsx'
 import AssessmentRecordDialog from './AssessmentRecordDialog.jsx'
+import AssessmentPdfExchange from './AssessmentPdfExchange.jsx'
 
 export default function ClientAssessmentWorkspace({ client, viewer, services, generation, timeZone, disabled, onEditChange }) {
   const { runAction } = usePortalActions()
@@ -27,6 +28,9 @@ export default function ClientAssessmentWorkspace({ client, viewer, services, ge
   if (ready.error) return <div role="alert"><p>{ready.error.message}</p><button type="button" onClick={retry}>Retry Assessments</button></div>
   const data = ready.value
   return <>
+    {editable && viewer.role === 'owner' && services.exportAssessmentPdfs && <AssessmentPdfExchange
+      key={`${generation}-${data.people[activePerson]?.id}`} person={data.people[activePerson] ?? data.people[0]}
+      services={services} disabled={disabled || Boolean(data.pending)} onSaved={retry} onEditChange={onEditChange} timeZone={timeZone} />}
     {editable && !data.people[activePerson]?.birthday && <p className="onboarding-hint">Add this client’s date of birth in General Information before starting or resuming an assessment.</p>}
     {data.pending && <div role="alert"><p>A previous assessment save needs checking before another form can be saved.</p>
       <button type="button" disabled={checking} onClick={async () => {

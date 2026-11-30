@@ -1,4 +1,4 @@
-import { managesOperations } from '../../app/permissions.js'
+import { canAddClient, managesOperations } from '../../app/permissions.js'
 import SelectField from '../../components/SelectField.jsx'
 import usePageState from '../../hooks/usePageState.js'
 import { useCallback, useMemo, useState } from 'react'
@@ -77,7 +77,7 @@ export default function ClientsPage({ user, clients, trainers, sessions = [], on
           <h1>Clients</h1>
         </div>
 
-        {managesOperations(user) && onAdd && (
+        {canAddClient(user, trainers) && onAdd && (
           <button type="button" className="onboarding-button primary" onClick={onAdd}>
             Add New Client
           </button>

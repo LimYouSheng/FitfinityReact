@@ -170,11 +170,11 @@ export function verifyQualitySetup({ dependabot, pages, verify, infrastructure, 
     if ((job.steps ?? []).some(step => /configure-aws-credentials|deploy-pages/.test(step.uses ?? ''))) fail('deployment action in verification')
   }
   const shard = verify.jobs?.['api-browser-shard'], aggregate = verify.jobs?.['api-browser']
-  if (!equal(shard?.strategy, { 'fail-fast': false, matrix: { shard: [1, 2] } }) || shard['runs-on'] !== 'ubuntu-24.04' || shard['timeout-minutes'] !== 20) fail('both isolated shards must retain the reviewed runner and budget')
-  if (!equal(aggregate?.needs, ['scope', 'api-browser-shard']) || aggregate.if !== 'always()') fail('aggregate must run after both shards, including failures')
+  if (!equal(shard?.strategy, { 'fail-fast': false, matrix: { shard: [1, 2, 3] } }) || shard['runs-on'] !== 'ubuntu-24.04' || shard['timeout-minutes'] !== 20) fail('all isolated shards must retain the reviewed runner and budget')
+  if (!equal(aggregate?.needs, ['scope', 'api-browser-shard']) || aggregate.if !== 'always()') fail('aggregate must run after all shards, including failures')
   requireGate(shard, 'sudo python3 scripts/prepare-browser-apt.py /etc/apt/sources.list.d/ubuntu.sources')
   requireGate(shard, 'npx playwright install --with-deps chromium webkit')
-  requireGate(shard, 'npm run test:api-browser -- --shard=${{ matrix.shard }}/2 --reporter=list,json')
+  requireGate(shard, 'npm run test:api-browser -- --shard=${{ matrix.shard }}/3 --reporter=list,json')
   requireGate(aggregate, 'npx playwright test --config=playwright.api.config.js --list --reporter=json', "needs.scope.outputs.run_application == 'true'")
   requireGate(aggregate, 'node scripts/verify-api-shards.mjs', "needs.scope.outputs.run_application == 'true'")
   const aggregateStep = aggregate.steps.find(step => step.run?.includes('node scripts/verify-api-shards.mjs'))
@@ -224,8 +224,17 @@ export function verifyQualitySetup({ dependabot, pages, verify, infrastructure, 
     const reuse = job.steps.find(step => step.env?.CI_REUSE_AGGREGATE)
     if (reuse?.env?.CI_NEEDS !== '${{ toJSON(needs) }}' || reuse.env.CI_REUSE_AGGREGATE !== 'true') fail('reuse must validate actual dependency states')
   }
-  const mainOnly = "github.event_name != 'pull_request' && github.ref == 'refs/heads/main'"
-  if (pages.jobs?.build?.needs !== 'verify' || pages.jobs.build.if !== undefined || pages.jobs?.deploy?.needs !== 'build' || pages.jobs.deploy.if !== mainOnly) fail('Pages builds must follow full verification; publication must retain the main-branch guard')
+  const pagesSource = "github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)"
+  if (pages.jobs?.build?.needs !== 'verify' || pages.jobs.build.if !== undefined || pages.jobs?.deploy?.needs !== 'build' || pages.jobs.deploy.if !== pagesSource) fail('Pages publication must follow verification and exclude fork PRs')
+  const pagesUpload = pages.jobs.build.steps.find(step => step.uses?.startsWith('actions/upload-pages-artifact@'))
+  const pagesPublish = pages.jobs.deploy.steps.find(step => step.uses?.startsWith('actions/deploy-pages@'))
+  const pagesCurrent = pages.jobs.deploy.steps.find(step => step.id === 'current')
+  if (pagesUpload?.if !== pagesSource || pagesPublish?.if !== "steps.current.outputs.publish == 'true'"
+    || !equal(pages.jobs.deploy.concurrency, { group: 'fitfinity-pages-publish', 'cancel-in-progress': false })
+    || pagesCurrent?.env?.EXPECTED_HEAD !== '${{ github.event.pull_request.head.sha }}'
+    || !pagesCurrent?.run?.includes("pull['state'] == 'open'")
+    || !pagesCurrent.run.includes("pull['head']['sha'] == os.environ['EXPECTED_HEAD']")
+    || !pagesCurrent.run.includes("['object']['sha'] == os.environ['GITHUB_SHA']")) fail('Pages publication must serialize and reject superseded source')
   const imageJob = image?.jobs?.image
   const releaseGuard = "github.ref == 'refs/heads/main' && vars.AWS_IMAGE_RELEASE_ENABLED == 'true'"
   if (pages.jobs?.image || Object.values(pages.jobs ?? {}).some(job => job.uses === './.github/workflows/aws-image.yml')) fail('normal verification must not queue or wait for image publication')

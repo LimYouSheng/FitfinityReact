@@ -4,8 +4,9 @@ import { ApiError } from './apiClient.js'
 import { createConfiguredPortalServices } from './defaultPortalServices.js'
 import { jsonResponse, sessionInfo } from '../test/api.js'
 import { directoryId as id } from '../test/directory.js'
+import { signatureFixture } from '../test/fixtures/signature.js'
 
-const reviewed = () => ({ sessionId: id(1), version: 2, expected: 'a'.repeat(64), previousMethod: null, used: 0, total: 12 })
+const reviewed = () => ({ sessionId: id(1), version: 2, expected: 'a'.repeat(64), previousMethod: null, used: 0, total: 12, signoffs: [] })
 const input = () => ({ sessionId: id(1), reviewed: reviewed(), acknowledgement: { method: 'late_no_show', note: 'Absent' } })
 const saved = () => ({ sessionId: id(1), version: 3, acknowledgementId: id(8), method: 'late_no_show', sequence: 1, used: 1, savedAt: '2026-10-24T08:00:00Z' })
 const actor = async () => ({ user: { role: 'trainer' }, sessionGeneration: 0 })
@@ -35,4 +36,33 @@ it('rejects stale reviews, invalid signatures and incorrect credit effects', asy
   await expect(service.review({ id: id(1), expectedVersion: 1 }, 0)).rejects.toMatchObject({ code: 'VERSION_CONFLICT' })
   await expect(service.save({ ...input(), acknowledgement: { method: 'signature', signerName: 'Client', signature: [], note: '' } }, 0)).rejects.toMatchObject({ code: 'INVALID_REQUEST' })
   await expect(service.save(input(), 0)).rejects.toMatchObject({ code: 'API_RESPONSE' })
+})
+
+it('recovers a lost signature response with its original receipt and never completes implicitly', async () => {
+  const value = { id: id(20), kind: 'client', signerName: 'Client', signature: signatureFixture,
+    contentSha256: 'b'.repeat(64), recordedAt: '2026-10-24T08:00:00Z', recordedBy: id(3) }
+  const http = { post: vi.fn(async () => { throw new ApiError('NETWORK_ERROR', 'Lost') }), get: vi.fn(async () => value) }
+  const service = sessionAcknowledgementCommands(http, actor)
+  const original = { sessionId: id(1), reviewed: reviewed(), signoff: { kind: 'client', signerName: 'Client', signature: signatureFixture } }
+  await expect(service.sign(original, 0)).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
+  await expect(service.sign({ ...original, signoff: { ...original.signoff, signerName: 'Changed' } }, 0)).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
+  const restored = await service.review({ id: id(1), expectedVersion: 2 }, 0)
+  expect(restored).toMatchObject({ uncertain: true, draft: original.signoff })
+  expect(await service.sign(service.pendingSignoff(0), 0)).toEqual(value)
+  expect(http.post).toHaveBeenCalledTimes(1)
+  expect(http.post.mock.calls[0][0]).toBe(`/api/sessions/${id(1)}/sign-offs`)
+  expect(http.get.mock.calls[0][0]).toMatch(/^\/api\/session-sign-offs\//)
+  expect(service.pendingSignoff(0)).toBeNull()
+  expect(service.pendingInput(0)).toBeNull()
+})
+
+it('refuses duplicate or malformed current signatures in completion review', async () => {
+  const value = reviewed()
+  const signature = { id: id(20), kind: 'trainer', signerName: 'Trainer', signature: signatureFixture,
+    contentSha256: 'b'.repeat(64), recordedAt: '2026-10-24T08:00:00Z', recordedBy: id(3) }
+  const service = sessionAcknowledgementCommands({ get: async () => value }, actor)
+  value.signoffs = [signature, { ...signature, id: id(21) }]
+  await expect(service.review({ id: id(1), expectedVersion: 2 }, 0)).rejects.toMatchObject({ code: 'API_RESPONSE' })
+  value.signoffs = [{ ...signature, signature: [] }]
+  await expect(service.review({ id: id(1), expectedVersion: 2 }, 0)).rejects.toMatchObject({ code: 'API_RESPONSE' })
 })

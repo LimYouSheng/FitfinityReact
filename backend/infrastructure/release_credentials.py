@@ -1,11 +1,6 @@
 """Scope one approved release job to the existing dedicated AWS roles."""
 
-import json
 import os
-import subprocess
-import time
-import urllib.parse
-import urllib.request
 from contextlib import contextmanager
 
 from deployment_profile import identities
@@ -34,97 +29,35 @@ def configured_roles(profile):
     return result
 
 
-class NoRedirect(urllib.request.HTTPRedirectHandler):
-    """Keep the OIDC authorization header at its original endpoint."""
-
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        raise RuntimeError("OIDC endpoint redirected; credentials not forwarded")
-
-
-def oidc_response(request):
-    """Read the job token without forwarding its authorization to redirects."""
-    return urllib.request.build_opener(NoRedirect()).open(request, timeout=20)
-
-
 class Credentials:
-    """Acquire short-lived OIDC credentials without changing IAM or exporting secrets."""
+    """Scope credentials acquired by the pinned Action within this protected job step."""
 
-    def __init__(self, profile, *, clock=time.time):
-        self.profile = profile
+    def __init__(self, profile):
         self.roles = configured_roles(profile)
-        self.clock = clock
-        self.cache = {}
+        self.stage_role = os.environ.get("FITFINITY_STAGE_ROLE")
+        require(self.stage_role in self.roles, "Authenticated release stage role required")
+        require(
+            os.environ.get("FITFINITY_STAGE_ACCOUNT") == profile["account"]
+            and os.environ.get("FITFINITY_JOURNAL_ACCOUNT") == profile["account"],
+            "Authenticated role account differs",
+        )
+        self.values = {
+            self.stage_role: {key: os.environ.get(key, "") for key in KEYS},
+            "journal": {key: os.environ.get("FITFINITY_JOURNAL_" + key, "") for key in KEYS},
+        }
+        require(
+            all(value for values in self.values.values() for value in values.values()),
+            "Authenticated release credentials missing",
+        )
 
     def acquire(self, purpose):
-        """Use the protected job's real OIDC identity, never another workflow's identity."""
-        require(purpose in self.roles, "Unknown release role")
-        cached = self.cache.get(purpose)
-        if cached and self.clock() < cached[0]:
-            return cached[1]
-        url = os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"]
-        parsed = urllib.parse.urlsplit(url)
-        require(parsed.scheme == "https" and parsed.hostname, "HTTPS OIDC endpoint required")
-        query = urllib.parse.parse_qsl(parsed.query)
-        query = [(key, value) for key, value in query if key != "audience"]
-        query.append(("audience", "sts.amazonaws.com"))
-        url = urllib.parse.urlunsplit(parsed._replace(query=urllib.parse.urlencode(query)))
-        request = urllib.request.Request(
-            url, headers={"Authorization": "Bearer " + os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"]}
-        )
-        with oidc_response(request) as response:
-            token = json.loads(response.read(65537))["value"]
-        require(isinstance(token, str) and 0 < len(token) <= 65536, "Invalid OIDC response")
-        payload = {
-            "RoleArn": self.roles[purpose],
-            "RoleSessionName": f"fitfinity-{purpose}-{os.environ['GITHUB_RUN_ID']}",
-            "WebIdentityToken": token,
-            "DurationSeconds": 3600,
-        }
-        result = subprocess.run(
-            [
-                "aws",
-                "sts",
-                "assume-role-with-web-identity",
-                "--cli-input-json",
-                "file:///dev/stdin",
-                "--region",
-                self.profile["region"],
-                "--output",
-                "json",
-                "--no-cli-pager",
-            ],
-            input=json.dumps(payload),
-            text=True,
-            capture_output=True,
-            timeout=30,
-            env={**os.environ, "AWS_MAX_ATTEMPTS": "1"},
-        )
-        require(result.returncode == 0, f"Unable to acquire the dedicated {purpose} role")
-        value = json.loads(result.stdout)
-        name = self.roles[purpose].rsplit("/", 1)[1]
-        expected = f"arn:aws:sts::{self.profile['account']}:assumed-role/{name}/"
-        require(
-            value.get("AssumedRoleUser", {}).get("Arn", "").startswith(expected),
-            "Role account differs",
-        )
-        credentials = value["Credentials"]
-        values = dict(
-            zip(
-                KEYS,
-                (
-                    credentials["AccessKeyId"],
-                    credentials["SecretAccessKey"],
-                    credentials["SessionToken"],
-                ),
-                strict=True,
-            )
-        )
-        self.cache[purpose] = (self.clock() + 3300, values)
-        return values
+        """Never request tokens, chain roles or manufacture a second approval."""
+        require(purpose in self.values, "Role was not authenticated for this release step")
+        return self.values[purpose]
 
     @contextmanager
     def use(self, purpose):
-        """Restore the previous role after a nested journal write or stage operation."""
+        """Restore stage credentials after nested journal writes, including failures."""
         previous = {key: os.environ.get(key) for key in KEYS}
         os.environ.update(self.acquire(purpose))
         try:
