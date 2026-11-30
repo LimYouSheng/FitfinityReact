@@ -2824,7 +2824,7 @@ fieldset.session-request-fields legend{margin-bottom:8px;font-weight:var(--weigh
     overflow:visible;
   }
   .session-overview-statuses{flex-wrap:wrap}
-  .session-overview-panel.owner .session-detail-actions{align-self:start;width:auto;display:flex;flex-direction:column;align-items:stretch}
+  .session-overview-panel.owner .session-detail-actions{align-self:start;width:auto;display:flex;flex-direction:column;align-items:flex-end}
   .session-detail-actions .session-share-postpone{order:2}
   .session-overview-panel.trainer>.section-head{grid-template-columns:1fr}
   .session-overview-panel.trainer .session-detail-actions{

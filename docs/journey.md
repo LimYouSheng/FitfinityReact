@@ -10277,3 +10277,10 @@ The36-case UI/refresh run passed33; its only three failures were the revised cal
 Final full unit verification passed1589/1589 tests in163 files in133.95s (`/tmp/fitfinity-pr181-final-unit.log`); the strict unit receipt verifier passed. Quality-checker regressions passed207/207, retaining missing/skipped/duplicate/failed-evidence rejection and exact inventories. No cases were added or removed in this follow-up, and no retry, timeout, runner, backend, migration or provider contract changed.
 
 Final health-checker regressions passed21/21; source/CSS health and semantic/React Hooks lint passed, as did diff whitespace and updated code-owner link checks. Follow-up candidate is locally validated and ready for push; new-head CI, merge, fresh-main CI and deployed/device acceptance remain pending.
+
+
+### 1 December 2026 — PR181 phone action alignment repair
+
+Run46471000948 attempt4 on d20e04b finished with387/388 phone cases passing; the sole failure was tests/smoke.spec.js:1028, where the session Edit buttons differed in right inset by50px instead of at most1px. Original job142257493290 log is retained at /workspace/work/pr181-final-evidence/attempt4-phone.log. Desktop/tablet frontend and API/backend/unit/quality/infrastructure passed; the frontend aggregate correctly rejected the phone failure.
+
+The mobile Owner session-detail-actions column used stretch alignment while fixed160px Edit shared a column with44px Share +6px gap +160px Postpone. Replaced stretch with flex-end in the owning CSS rule; no new override or changed dimensions. Retained existing Owner and Trainer smoke assertions unchanged:6/6 passed across Linux desktop Chromium and phone/tablet WebKit profiles (/tmp/pr181-alignment-browser.log). Demo build and source/CSS health passed. Inventories, strict result guards, retries, timeouts and workflow remain unchanged; exact-head CI still required. Progress/Journey updated; contracts, security, lifecycle, code-owner paths, UAT requirements and dependencies unchanged because this restores the existing alignment contract. Recording diagnostics remain separate and unpushed; no merge/deployment acceptance claimed.
