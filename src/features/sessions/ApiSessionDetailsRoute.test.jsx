@@ -4,6 +4,7 @@ import { PortalData } from '../../hooks/usePortalData.js'
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
 import { EditGuardProvider } from '../../components/EditGuardProvider.jsx'
 import { staff } from '../../test/api.js'
+import { drawSignature } from '../../test/drawSignature.js'
 import { sessionDetailData } from '../../test/sessionReads.js'
 import { directoryId } from '../../test/directory.js'
 import { sessionDetail } from '../../services/apiSessionReads.js'
@@ -232,14 +233,22 @@ it('acknowledgement recovery freezes the reviewed intent and never asks to confi
   const reviewed = { sessionId: value.session.id, version: value.session.version, expected: 'a'.repeat(64), signoffs: [{ kind: 'trainer', signerName: 'Trainer' }] }
   const save = vi.fn().mockRejectedValueOnce(new Error('Lost completion response')).mockResolvedValue({})
   const notice = vi.fn()
-  const services = { readSessionDetails: vi.fn().mockResolvedValue(value), reviewSessionAcknowledgement: vi.fn().mockResolvedValue({ reviewed }), sessionService: { acknowledge: save } }
+  const signature = vi.fn(async ({ signoff }) => signoff)
+  const refresh = vi.fn()
+  const services = { refresh, readSessionDetails: vi.fn().mockResolvedValue(value), reviewSessionAcknowledgement: vi.fn().mockResolvedValue({ reviewed }), sessionService: { acknowledge: save, signoff: signature } }
   show(services, { capabilities: { sessionAcknowledgementWrites: true } }, notice)
+  fireEvent.click(await screen.findByRole('button', { name: 'Client Signature', exact: true }))
+  drawSignature(await screen.findByRole('img', { name: 'Draw client signature' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Save Signature' }))
+  await vi.waitFor(() => expect(signature).toHaveBeenCalledOnce())
+  await vi.waitFor(() => expect(services.readSessionDetails).toHaveBeenCalledTimes(2))
+  expect(refresh).not.toHaveBeenCalled()
   fireEvent.click(await screen.findByRole('button', { name: 'Complete Session', exact: true }))
   fireEvent.click(await screen.findByRole('button', { name: 'Record late / no-show instead' }))
   fireEvent.change(screen.getByLabelText('Acknowledgement note'), { target: { value: 'Absent' } })
   fireEvent.click(within(screen.getByRole('dialog', { name: 'Review session completion' })).getByRole('button', { name: 'Complete Session', exact: true }))
   const confirmation = await screen.findByRole('dialog', { name: 'Complete this session?' })
-  expect(services.readSessionDetails).toHaveBeenCalledTimes(1)
+  expect(services.readSessionDetails).toHaveBeenCalledTimes(2)
   fireEvent.click(within(confirmation).getByRole('button', { name: 'Complete Session', exact: true }))
   expect(await within(await screen.findByRole('dialog', { name: 'Review session completion' })).findByRole('alert')).toHaveTextContent('Lost completion response')
   expect(screen.getByLabelText('Acknowledgement note')).toBeDisabled()
@@ -247,7 +256,8 @@ it('acknowledgement recovery freezes the reviewed intent and never asks to confi
   fireEvent.click(screen.getByRole('button', { name: 'Check original acknowledgement', exact: true }))
   await vi.waitFor(() => expect(notice).toHaveBeenCalledWith('Original session acknowledgement confirmed.'))
   expect(save.mock.calls[0]).toEqual(save.mock.calls[1])
-  expect(services.reviewSessionAcknowledgement).toHaveBeenCalledTimes(1)
+  expect(services.reviewSessionAcknowledgement).toHaveBeenCalledTimes(2)
+  expect(refresh).toHaveBeenCalledOnce()
 })
 
 it.each(['completed', 'cancelled'])('acknowledgement capability cannot mutate terminal %s cover evidence', async status => {
@@ -291,7 +301,7 @@ it('offers historical Trainer recording playback without replacement or removal 
   }
   show(services, { user: trainer, capabilities: { sessionMediaWorkflows: true } })
   fireEvent.click(await screen.findByRole('button', { name: `View video for ${item.name}`, exact: true }))
-  const dialog = await screen.findByRole('dialog', { name: `Video · ${item.name}`, exact: true })
+  const dialog = await screen.findByRole('dialog', { name: item.name, exact: true })
   expect(within(dialog).queryByText('Remove saved video')).toBeNull()
   expect(within(dialog).queryByRole('button', { name: 'Save Video', exact: true })).toBeNull()
   expect(within(dialog).queryByLabelText(`Attach video for ${item.name}`)).toBeNull()

@@ -49,6 +49,17 @@ async function inviteTrainer(page, name, email, weekday) {
   return result.id
 }
 
+async function prepareLibraryExercise(page, exercise) {
+  // Library-authoring UI has dedicated owner/admin persistence coverage. Prepare
+  // this movement through the real API, then test its invited-Trainer visibility.
+  const libraryKey = randomUUID()
+  const libraryBody = { name: exercise, category: 'Lower Body', description: '', status: 'active' }
+  expect((await post(page, '/api/exercise-library/save-intents', libraryBody, libraryKey)).status()).toBe(200)
+  const libraryCommit = await post(page, `/api/exercise-library/save-intents/${libraryKey}/commit`, {}, libraryKey)
+  expect(libraryCommit.status()).toBe(200)
+  expect(await libraryCommit.json()).toMatchObject({ name: exercise, category: 'Lower Body', status: 'active', version: 1 })
+}
+
 async function onboardClient(page, name, email, trainerId, templateId, start, weekday) {
   await page.goto('/#/clients/new')
   for (const [label, value] of [['Client name', name], ['Client email', email], ['Client phone number', '91234567'],
@@ -171,16 +182,23 @@ test('invited Trainer plans, records and completes the newly purchased session w
   const weekday = tomorrow.toLocaleDateString('en', { weekday: 'long', timeZone: 'UTC' })
   const token = randomUUID(), name = `Client ${token}`, trainer = `Coach ${token}`
   const clientEmail = `client-${token}@example.test`, trainerEmail = `coach-${token}@example.test`
-  const trainerId = await inviteTrainer(page, trainer, trainerEmail, weekday)
+  const exercise = `Squat ${token.slice(0, 8)}`
+  const [trainerId] = await Promise.all([
+    inviteTrainer(page, trainer, trainerEmail, weekday),
+    prepareLibraryExercise(page, exercise),
+  ])
   const template = directory.packages.find(row => row.name === 'Two sessions')
   const client = await onboardClient(page, name, clientEmail, trainerId, template.id, start, weekday)
-  const welcomeMessages = await dispatchMail(page, clientEmail)
+  const [welcomeMessages, calendar] = await Promise.all([
+    dispatchMail(page, clientEmail),
+    read(page, '/api/session-calendar'),
+  ])
   expect(welcomeMessages).toHaveLength(1)
   const [welcome] = welcomeMessages
   expect(welcome.subject).toBe('Welcome to OneFitfinity')
   expect(welcome.text).toContain(trainer)
   expect(welcome.text).toContain('Sessions used: 0 of 2')
-  const bookings = (await read(page, '/api/session-calendar')).sessions.filter(row => row.clientId === client.id)
+  const bookings = calendar.sessions.filter(row => row.clientId === client.id)
   expect(bookings).toHaveLength(2)
   const booking = bookings.find(row => row.sessionNumber === 1)
   expect(booking).toMatchObject({ date: start, trainerId, startsAt: '18:00', endsAt: '19:00' })
@@ -194,14 +212,6 @@ test('invited Trainer plans, records and completes the newly purchased session w
   expect(rescheduled.status()).toBe(200)
   expect(await rescheduled.json()).toMatchObject({ client: { id: client.id }, session: { id: booking.id, ...change } })
   expect((await read(page, `${sessionPath}/details`)).session).toMatchObject({ id: booking.id, ...change })
-  // Library-authoring UI has dedicated owner/admin persistence coverage. Prepare
-  // this movement through the real API, then test its invited-Trainer visibility.
-  const exercise = `Squat ${token.slice(0, 8)}`, libraryKey = randomUUID()
-  const libraryBody = { name: exercise, category: 'Lower Body', description: '', status: 'active' }
-  expect((await post(page, '/api/exercise-library/save-intents', libraryBody, libraryKey)).status()).toBe(200)
-  const libraryCommit = await post(page, `/api/exercise-library/save-intents/${libraryKey}/commit`, {}, libraryKey)
-  expect(libraryCommit.status()).toBe(200)
-  expect(await libraryCommit.json()).toMatchObject({ name: exercise, category: 'Lower Body', status: 'active', version: 1 })
   await enterInvitedAccount(page, trainerEmail)
   await page.goto(`/#/sessions/${booking.id}`)
   await button(page, 'Start Plan').click()
@@ -248,7 +258,7 @@ test('invited Trainer plans, records and completes the newly purchased session w
     expect(media.ink).toBeGreaterThan(500)
     expect(media.peak).toBeGreaterThan(0.02)
   }
-  await button(page.getByRole('dialog'), 'Cancel').click()
+  await button(page.getByRole('dialog'), 'Close').click()
   await signAndComplete(page)
   // Completion is confirmed above. Independently verify durable state, delivery and
   // a fresh UI read together, retaining the same account/database and all assertions.

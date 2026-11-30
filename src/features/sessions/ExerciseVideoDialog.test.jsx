@@ -32,6 +32,10 @@ async function choose(file = new File(['original'], 'test.webm', { type: 'video/
 describe('session video audio selection', () => {
   it('defaults to silent conversion and saves the prepared audio setting', async () => {
     const saved = setup()
+    expect(screen.getByRole('dialog', { name: 'Squat' })).toBeVisible()
+    expect(screen.getByText('Add a video for this exercise')).toBeVisible()
+    expect(screen.getByText('Maximum video length: 1 minute')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Close', exact: true })).toBeEnabled()
     expect(screen.getByRole('checkbox')).not.toBeChecked()
     await choose()
     expect(screen.getByRole('checkbox')).toBeDisabled()
@@ -202,13 +206,13 @@ it('reports when the native camera returns without a file and accepts the next r
   })))
 })
 
-it('rejects a known overlong recording without an encoder and retains a valid original on reselection', async () => {
+it.each([[0, 'positive duration'], [61, '1 minute']])('rejects a recording of %i seconds without an encoder and accepts a valid replacement', async (seconds, message) => {
   const saved = setup()
   vi.stubGlobal('MediaRecorder', undefined)
-  readVideoDuration.mockResolvedValueOnce(61).mockResolvedValueOnce(60)
+  readVideoDuration.mockResolvedValueOnce(seconds).mockResolvedValueOnce(60)
   const camera = screen.getByLabelText('Record new video for Squat')
   fireEvent.change(camera, { target: { files: [new File(['long'], 'long.mp4', { type: 'video/mp4' })] } })
-  expect(await screen.findByRole('alert')).toHaveTextContent('1 minute')
+  expect(await screen.findByRole('alert')).toHaveTextContent(message)
   expect(screen.queryByRole('button', { name: 'Save Video' })).not.toBeInTheDocument()
   expect(saved).not.toHaveBeenCalled()
   const original = new File(['valid'], 'valid.mp4', { type: 'video/mp4' })

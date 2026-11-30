@@ -69,11 +69,11 @@ class DatabaseMigrationOperator:
         """
 
         def packed(name):
-            return base64.b64encode(zlib.compress((self.ROOT / name).read_bytes(), 9)).decode()
+            return base64.b85encode(zlib.compress((self.ROOT / name).read_bytes(), 9)).decode()
 
         shared_source = packed("test-db-bootstrap.py")
         migration_source = packed("test-db-migration-runtime.py")
-        manifest = base64.b64encode(
+        manifest = base64.b85encode(
             zlib.compress(
                 json.dumps(self.contract(), sort_keys=True, separators=(",", ":")).encode(), 9
             )
@@ -81,12 +81,12 @@ class DatabaseMigrationOperator:
         source = (
             "import base64, sys, types, zlib\n"
             "shared_module = types.ModuleType('fitfinity_db_shared')\n"
-            f"exec(compile(zlib.decompress(base64.b64decode({shared_source!r}, validate=True)), "
+            f"exec(compile(zlib.decompress(base64.b85decode({shared_source!r})), "
             "'fitfinity_db_shared', 'exec'), shared_module.__dict__)\n"
             "sys.modules['fitfinity_db_shared'] = shared_module\n"
-            f"FITFINITY_MIGRATION_CONTRACT = zlib.decompress(base64.b64decode({manifest!r}, "
-            "validate=True)).decode()\n"
-            f"exec(compile(zlib.decompress(base64.b64decode({migration_source!r}, validate=True)), "
+            f"FITFINITY_MIGRATION_CONTRACT = zlib.decompress(base64.b85decode({manifest!r})"
+            ").decode()\n"
+            f"exec(compile(zlib.decompress(base64.b85decode({migration_source!r})), "
             "'fitfinity_db_migrations', 'exec'), globals())\n"
         )
         self.require(len(source.encode()) <= 32768, "Migration source exceeds pinned loader limit")

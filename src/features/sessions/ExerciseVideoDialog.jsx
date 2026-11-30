@@ -1,4 +1,4 @@
-import { exerciseVideoDurationValidation, exerciseVideoSourceValidation } from '../../app/video.js'
+import { MAX_EXERCISE_VIDEO_SECONDS, exerciseVideoDurationValidation, exerciseVideoSourceValidation } from '../../app/video.js'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import { useEffect, useLayoutEffect, useEffectEvent, useRef, useState } from 'react'
 import ConfirmDialog from '../../components/ConfirmDialog.jsx'
@@ -231,12 +231,14 @@ export default function ExerciseVideoDialog({ open, sessionId, timeZone, exercis
       : error ? 'Video action needs attention. See the message below.'
         : mode === 'compressing' ? 'Preparing video… Nothing has been saved yet.'
           : candidate ? 'Ready to save. This video has not been saved yet.'
-            : exercise.videoAttached ? 'Video saved.' : 'No saved video.'
+            : exercise.videoAttached ? 'Video saved.' : ''
 
   return (
     <ConfirmDialog
       open
-      title={`Video · ${exercise.name}`}
+      title={exercise.name}
+      cancelLabel={candidate || removing || mode === 'compressing' ? 'Cancel' : 'Close'}
+      cancelDisabled={saving}
       confirmLabel={uncertain ? (saving ? 'Checking…' : 'Check Original Request') : removing ? (saving ? 'Removing…' : 'Remove Video') : (saving ? 'Saving…' : 'Save Video')}
       confirmDisabled={saving || (!uncertain && !removing && !candidate)}
       hideConfirm={!editable || (!uncertain && !candidate && !removing)}
@@ -244,16 +246,16 @@ export default function ExerciseVideoDialog({ open, sessionId, timeZone, exercis
       onCancel={() => { if (!committing.current) { processing.current?.abort(); onCancel() } }}
       onConfirm={uncertain ? () => recover(false) : removing ? removeVideo : saveVideo}
     >
-      <p className="exercise-video-state" role="status" aria-live="polite">{visibleState}</p>
+      {visibleState && <p className="exercise-video-state" role="status" aria-live="polite">{visibleState}</p>}
       {uncertain && resumable && <button type="button" className="secondary-button" disabled={saving} onClick={() => recover(true)}>Resume Original Upload</button>}
       {removing ? (
         <p>Remove the saved video from <strong>{exercise.name}</strong>? The planned exercise details remain unchanged.</p>
       ) : (
         <div className="exercise-video-dialog">
-          <div className="exercise-video-caption">
+          {(candidate || exercise.videoAttached) && <div className="exercise-video-caption">
             <span>Video caption</span>
             <strong>{caption}</strong>
-          </div>
+          </div>}
 
           {mode === 'compressing' ? (
             <div className="exercise-video-compressing" role="status">
@@ -265,6 +267,11 @@ export default function ExerciseVideoDialog({ open, sessionId, timeZone, exercis
             <video className="exercise-video-preview" src={previewUrl} controls playsInline preload="none" />
           ) : exercise.videoAttached ? (
             <div role={previewUnavailable ? 'status' : undefined} className="exercise-video-preview exercise-video-placeholder">{previewUnavailable ? 'A saved video is attached. Its local preview is unavailable in this browser session.' : <LoadingIndicator label="Loading saved video…" />}</div>
+          ) : editable && !uncertain ? (
+            <div className="exercise-video-preview exercise-video-placeholder">
+              <strong>Add a video for this exercise</strong>
+              <span>Maximum video length: {MAX_EXERCISE_VIDEO_SECONDS / 60} minute</span>
+            </div>
           ) : null}
 
           {editable && !uncertain && (
@@ -278,7 +285,7 @@ export default function ExerciseVideoDialog({ open, sessionId, timeZone, exercis
           {editable && !uncertain && mode !== 'compressing' && !candidate && (
             <div className="exercise-video-choices">
               <label className="primary-button exercise-video-file-action">
-                Record new video
+                Record
                 <input
                   type="file"
                   accept="video/*"
@@ -289,7 +296,7 @@ export default function ExerciseVideoDialog({ open, sessionId, timeZone, exercis
                 />
               </label>
               <label className="secondary-button exercise-video-file-action">
-                Attach video
+                Attach
                 <input
                   type="file"
                   accept="video/*"
@@ -316,7 +323,6 @@ export default function ExerciseVideoDialog({ open, sessionId, timeZone, exercis
           {!candidate && exercise.video?.expiresAt && (
             <p>Available until <time dateTime={exercise.video.expiresAt}>{formatTimestamp(exercise.video.expiresAt, timeZone)}</time></p>
           )}
-          {editable && <p className="helper">Maximum 1 minute · Original up to 256 MB before conversion · Saved video up to 10 MB · Uncheck to remove audio during conversion. Stop the camera within 1 minute; longer recordings cannot be saved.</p>}
 
           {editable && !uncertain && exercise.videoAttached && !candidate && (
             <button type="button" className="text-action exercise-video-remove" onClick={() => setMode('remove')}>Remove saved video</button>

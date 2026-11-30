@@ -1,6 +1,6 @@
 # Database schema
 
-Source map extended **28 November 2026 (Singapore)** for the local transactional email candidate; the original inventory was reviewed against `68b2eb2`. **108 application PostgreSQL tables** result from the 54 Alembic revisions through `20261128_0054`. Migration bookkeeping (`alembic_version`), PostgreSQL system tables and test-only fixtures are excluded.
+Source map extended **30 November 2026 (Singapore)** for trainer permission, session signatures and assessment PDF exchange; the original inventory was reviewed against `68b2eb2`. **112 application PostgreSQL tables** result from the 57 Alembic revisions through `20261130_0057`. Migration bookkeeping (`alembic_version`), PostgreSQL system tables and test-only fixtures are excluded.
 
 **Deployment distinction:** this is a source-derived schema map verified in disposable local PostgreSQL 17.11. It is not an inspection of deployed RDS or customer records; the deployed migration head remains separately verified during release. Table presence does not certify provider, device or production acceptance.
 
@@ -12,7 +12,7 @@ FastAPI persists staff identity, client/package/session state and immutable comm
 
 ```mermaid
 flowchart LR
-  API["FastAPI + SQLAlchemy"] --> DB["PostgreSQL · 108 application tables"]
+  API["FastAPI + SQLAlchemy"] --> DB["PostgreSQL · 112 application tables"]
   DB --> G0["Staff identity and authentication · 11"]
   DB --> G1["Clients and package purchases · 10"]
   DB --> G2["Sessions, plans and completion · 12"]
@@ -23,6 +23,7 @@ flowchart LR
   DB --> G7["Command receipts and access evidence · 34"]
   DB --> G8["Owner contact profile and receipt · 2"]
   DB --> G9["Transactional email and receipt · 2"]
+  DB --> G10["Session sign-offs and assessment PDF exchange · 4"]
 ```
 
 ## Reading the diagrams
@@ -293,12 +294,12 @@ Database constraints protect structural invariants even if a writer bypasses the
 
 - PostgreSQL 17 is the database target; SQLite is not an acceptance substitute. Local test databases and deployed RDS are different instances of the application schema.
 - Deactivation and logical expiry retain evidence; they do not mean cascading deletion. Consult actual `ON DELETE` clauses and lifecycle policy before designing removal.
-- UUIDs and JSONB fields may hold sensitive client/health or command data; generic names do not make them public. The signature byte column in acknowledgements is an exception to media objects living in S3.
+- UUIDs and JSONB fields may hold sensitive client/health or command data; generic names do not make them public. Acknowledgement and sign-off signatures and imported assessment PDFs are stored as PostgreSQL bytes.
 - Alembic owns migration order and SQL trigger installation. SQLAlchemy metadata alone does not describe every trigger or prove a populated upgrade is safe. Never rewrite applied migrations to match a diagram.
 - For schema changes, apply the complete migration chain to disposable PostgreSQL, inspect final tables/columns/PK/FK/unique indexes/checks/triggers, compare model table coverage and update the affected inventories/diagrams. Separately verify populated migration, concurrency, authorization and recovery behavior with the existing backend/API-browser suites.
 - Validation for this document applied all 52 revisions to an empty isolated PostgreSQL 17.11 container, reached `20261101_0052`, and inspected 104 application tables. The table-name set matched registered SQLAlchemy metadata. Diagram edges and cardinalities were derived from inspected foreign keys, nullability and uniqueness; inventory primary/unique keys came from that same schema. No production connection or customer rows were used. This does not replace full application CI, populated restore or deployed migration acceptance.
 
-`backend/app/runtime-grants.json` is the explicit runtime privilege inventory for the104 application tables plus `alembic_version`; it does not grant access to future tables. The private populated-upgrade service applies missing reviewed grants in the same transaction as migrations and refuses excessive grants, unexpected tables/owners, column grants, runtime memberships or future-table defaults. An already-current schema is verified without silently repairing its permissions. Historical bootstrap contracts remain unchanged. Source/test preparation is separate from observed deployed grants.
+`backend/app/runtime-grants.json` is the explicit runtime privilege inventory for the 112 application tables plus `alembic_version`; it does not grant access to future tables. The private populated-upgrade service applies missing reviewed grants in the same transaction as migrations and refuses excessive grants, unexpected tables/owners, column grants, runtime memberships or future-table defaults. An already-current schema is verified without silently repairing its permissions. Historical bootstrap contracts remain unchanged. Source/test preparation is separate from observed deployed grants.
 
 ## Owner contact extension — local UI/profile candidate
 
@@ -307,3 +308,9 @@ Database constraints protect structural invariants even if a writer bypasses the
 ## Transactional email candidate
 
 [`email_delivery.py`](../../backend/app/models/email_delivery.py) and migration0054 add `email_deliveries` (PK id, unique event_key/recipient, immutable content, mutable bounded attempt/lease/provider state) and `email_report_receipts` (PK id, FK actor_id→staff_users, unique actor/request_key and actor/request_sha256, immutable receipt). Runtime grants allow SELECT/INSERT/UPDATE on deliveries and SELECT/INSERT on receipts, without DELETE. These tables contain recipient addresses and message content; no automatic retention/deletion is implemented. Populated downgrade is rejected. SES acceptance does not establish inbox delivery.
+
+## Trainer permission, session signatures and assessment PDFs
+
+Revision 0055 adds the default-off trainer permission to create clients. Revision 0056 adds `session_signoffs` (PK id, unique actor/request key). Each row identifies the session and trainer and binds the signature bytes to the reviewed content. [Sign-off model](../../backend/app/models/session_signoffs.py)
+
+Revision 0057 adds `assessment_pdf_exports` and `assessment_pdf_imports` (PK id, unique actor/request key on each). Each references a client person. The export retains the form manifest and the import retains the reviewed result. `assessment_pdf_originals` (PK id, unique import/filename) stores the uploaded bytes and digest, links them to the import and export, and optionally references the resulting assessment revision. All four new tables have immutable-row triggers and SELECT/INSERT runtime grants. [PDF models](../../backend/app/models/assessment_pdf.py)

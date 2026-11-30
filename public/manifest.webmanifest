@@ -2,7 +2,7 @@
   "id": "./",
   "name": "OneFitfinity Staff",
   "short_name": "OneFitfinity Staff",
-  "description": "Fitfinity owner and trainer staff portal",
+  "description": "OneFitfinity Staff portal for owners, admins, and trainers",
   "start_url": "./#/dashboard",
   "scope": "./",
   "display": "standalone",

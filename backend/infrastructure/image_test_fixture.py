@@ -405,7 +405,12 @@ def image_fixture(source, pinned_contract):
         "app/models/assessment_pdf.py",
     ):
         contract["files"][relative] = hashlib.sha256((source / relative).read_bytes()).hexdigest()
-    for table in ("session_signoffs", "assessment_pdf_exports", "assessment_pdf_imports", "assessment_pdf_originals"):
+    for table in (
+        "session_signoffs",
+        "assessment_pdf_exports",
+        "assessment_pdf_imports",
+        "assessment_pdf_originals",
+    ):
         contract["tables"][table] = ["SELECT", "INSERT"]
     with TemporaryDirectory(prefix="fitfinity-offline-image-") as directory:
         root = Path(directory)

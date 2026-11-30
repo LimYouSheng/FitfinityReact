@@ -81,6 +81,36 @@ test('Trainer recording UI persists real bytes after fresh login and removal rem
   } finally { await context.close() }
 })
 
+test('camera cancellation, MP4 recording, playback and removal use the same staff flow on every device', async ({ page }, info) => {
+  const { path } = await open(page, info, 'videowrite')
+  const camera = page.getByLabel('Record new video for Recorded squat', { exact: true })
+  const dialog = page.getByRole('dialog')
+  await expect(camera).toHaveAttribute('capture', 'environment')
+  await expect(dialog.getByText('Maximum video length: 1 minute')).toBeVisible()
+  await expect(dialog.getByLabel('Include original audio (if present)')).not.toBeChecked()
+  await camera.dispatchEvent('cancel')
+  await expect(dialog.getByText(/No recording was returned/)).toBeVisible()
+  expect(await read(page, path)).toBeNull()
+  await camera.setInputFiles('tests/fixtures/camera-one-second.mp4')
+  await expect(dialog.getByRole('button', { name: 'Save Video' })).toBeEnabled()
+  const intent = page.waitForRequest(request => request.method() === 'POST' && request.url().endsWith('/api/session-media/intents'))
+  await save(page)
+  expect((await intent).postDataJSON()).toMatchObject({ source: 'recorded' })
+  await page.reload()
+  await page.getByRole('button', { name: 'Manage video for Recorded squat' }).click()
+  const clip = dialog.locator('video')
+  await expect(clip).toHaveAttribute('src', /^blob:/)
+  expect(await clip.evaluate(async video => {
+    video.muted = true
+    await video.play()
+    return video.videoWidth > 0 && video.videoHeight > 0
+  })).toBe(true)
+  await dialog.getByRole('button', { name: 'Remove saved video' }).click()
+  await dialog.getByRole('button', { name: 'Remove Video', exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+  expect(await read(page, path)).toBeNull()
+})
+
 test('lost recording commit freezes the original action and recovers without another upload', async ({ page }, info) => {
   const original = await open(page, info, 'videoloss', 'owner')
   await choose(page)

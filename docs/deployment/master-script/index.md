@@ -8,7 +8,7 @@ Run the saved entry point from the repository root, or set `FITFINITY_REPO` to t
 
 Set `REVIEW_DIR` to an existing private directory outside the checkout and save the inputs there. Start from the intended source revision. The exporter has two phases because AWS and the publisher assign identifiers that initial configuration cannot supply. Each new ZIP contains CloudFormation JSON files and a `receipt.json` with the target fingerprint, the two input file hashes and each template's byte hash. Exporting has no cloud side effects. [Onboarding command](../../../backend/infrastructure/portable_onboarding.py)
 
-1. **Prepare the foundation.** Review a nonoverlapping private /16, two regional availability zones, available PostgreSQL 17 minor and instance class, storage limits, Multi-AZ, backup entitlement and egress. `nat-per-az` creates two chargeable NAT gateways. `none` provisions no external route. A private path to Secrets Manager, Cognito and other enabled services must exist for the workload. The image workflow also requires ECR basic scanning. Keep `session_hours` at 4320 to match the staff runtime and Cognito refresh lifetime. Save the selected values as `foundation-inputs.json`. The example below is for offline rendering. The eventual deployed staff origin must match the media CORS rule and Cognito invitation link before enabling those features.
+1. **Prepare the foundation.** Review a nonoverlapping private /16, two regional availability zones, available PostgreSQL 17 minor and instance class, storage limits, Multi-AZ, backup entitlement and egress. `nat-per-az` creates two chargeable NAT gateways. `none` provisions no external route. A private path to Secrets Manager, Cognito and other enabled services must exist for the workload. The image workflow also requires ECR basic scanning. Keep `session_hours` at 24 to match the staff runtime and Cognito refresh lifetime. Save the selected values as `foundation-inputs.json`. The example below is for offline rendering. The eventual deployed staff origin must match the media CORS rule and Cognito invitation link before enabling those features.
 
 ```json
 {
@@ -22,7 +22,7 @@ Set `REVIEW_DIR` to an existing private directory outside the checkout and save 
     "backup_days": 7,
     "egress": "none"
   },
-  "session_hours": 4320,
+  "session_hours": 24,
   "staff_portal_url": "",
   "browser_origin": "https://staff.example.invalid"
 }

@@ -84,7 +84,7 @@ test('stale availability approval rejects, then explicit rejection retires the u
   await signIn(staffPage, 'owner', account('resolvestale'))
   await review(staffPage, before.id)
   const current = (await read(staffPage, '/api/directory')).trainers.find(t => t.id === before.trainer.id)
-  expect((await post(staffPage, `/api/trainers/${current.id}/approvals`, { expectedVersion: current.version, approvalNeeded: { availability: false, sessionTime: current.approve_session_time, trainerReassignment: current.approve_session_trainer, fixedWeeklySchedule: current.approve_weekly_schedule } })).status()).toBe(200)
+  expect((await post(staffPage, `/api/trainers/${current.id}/approvals`, { expectedVersion: current.version, approvalNeeded: { availability: false, sessionTime: current.approve_session_time, trainerReassignment: current.approve_session_trainer, fixedWeeklySchedule: current.approve_weekly_schedule, addClient: current.can_add_client } })).status()).toBe(200)
   await decide(staffPage)
   await expect(staffPage.getByRole('region', { name: 'Requested change' }).getByRole('alert')).toBeVisible()
   await decide(staffPage, false)
