@@ -1493,6 +1493,9 @@ button.onboarding-review-form:focus-visible{outline:2px solid #a4b0ff;outline-of
 }
 .package-progress-title{justify-content:flex-start;align-items:baseline;flex-wrap:wrap;margin-bottom:0}
 .package-progress-title p{margin:0}
+@media(min-width:700px){
+  .section-head.package-progress-title{display:grid;grid-template-columns:minmax(0,max-content) max-content;justify-content:start;align-items:baseline}
+}
 .package-progress-title+.strength-progress{margin-top:0}
 .package-progress-grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1.6fr) 80px 58px;gap:12px;align-items:center;min-width:0}
 .package-progress-grid>div{display:flex;align-items:center;gap:6px;min-width:0}

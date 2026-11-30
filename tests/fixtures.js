@@ -129,16 +129,20 @@ export async function openSessionCompletion(page) {
     const session = db.sessions.find(row => row.id === id)
     return db.users.find(row => row.role === 'trainer' && row.trainerId === session.trainerId).id
   })
-  if (actor !== trainer) await selectDemoIdentity(page, trainer)
-  await page.goto(url)
+  if (actor !== trainer) {
+    await selectDemoIdentity(page, trainer)
+    await page.goto(url)
+  }
   await waitForPortal(page)
   await page.getByRole('button', { name: 'Trainer Sign-off', exact: true }).click()
   await drawClientSignature(page, 'Draw trainer signature')
   await page.getByRole('dialog').getByRole('button', { name: 'Save Signature', exact: true }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await waitForPortal(page)
-  if (actor !== trainer) await selectDemoIdentity(page, actor)
-  await page.goto(url)
+  if (actor !== trainer) {
+    await selectDemoIdentity(page, actor)
+    await page.goto(url)
+  }
   await waitForPortal(page)
   await page.getByRole('button', { name: 'Complete Session', exact: true }).click()
 }

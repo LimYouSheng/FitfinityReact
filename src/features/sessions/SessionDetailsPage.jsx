@@ -8,7 +8,7 @@ import { managesOperations } from '../../app/permissions.js'
 import { packageForRecord } from '../../app/clientPackages.js'
 import SignaturePad, { SignaturePreview } from '../../components/SignaturePad.jsx'
 import { validSignature } from '../../app/signature.js'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import ConfirmDialog from '../../components/ConfirmDialog.jsx'
 import Panel from '../../components/Panel.jsx'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
@@ -127,7 +127,7 @@ export default function SessionDetailsPage({
                 ? 'Session acknowledgement'
                 : null
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     setActiveEdit(editLabel)
     return () => setActiveEdit(null)
   }, [editLabel, setActiveEdit])

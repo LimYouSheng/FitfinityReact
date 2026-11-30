@@ -437,8 +437,8 @@ for (const [config, expected] of [['playwright.config.js', BROWSER_CASES], ['pla
   assert.equal(inventory.size, expected)
   if (config === 'playwright.api.config.js') {
     const seen = new Set()
-    for (const shard of [1, 2]) for (const project of API_BROWSER_PROJECTS) {
-      const selected = spawnSync(process.execPath, ['node_modules/@playwright/test/cli.js', 'test', `--config=${config}`, '--list', `--project=${project}`, `--shard=${shard}/2`, '--reporter=json'], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 })
+    for (const shard of [1, 2, 3]) for (const project of API_BROWSER_PROJECTS) {
+      const selected = spawnSync(process.execPath, ['node_modules/@playwright/test/cli.js', 'test', `--config=${config}`, '--list', `--project=${project}`, `--shard=${shard}/3`, '--reporter=json'], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 })
       assert.equal(selected.status, 0, selected.stderr)
       const actual = discoveredCases(JSON.parse(selected.stdout))
       const profiles = new Set([...actual.values()].map(item => item.projectId))
@@ -454,8 +454,8 @@ for (const [config, expected] of [['playwright.config.js', BROWSER_CASES], ['pla
 
 function shardFixture(count = 414) {
   const specs = Array.from({ length: count }, (_, index) => ({ id: `case-${index}`, file: 'workflow.spec.js', line: index + 1, column: 1, title: `Case ${index}`, tests: [{ projectId: ['desktop-chromium', 'phone', 'tablet'][index % 3], expectedStatus: 'passed', status: 'expected', results: [{ status: 'passed', retry: 0, errors: [] }] }] }))
-  const report = (items, current) => ({ errors: [], config: { shard: current ? { current, total: 2 } : null, workers: 2, projects: [{ retries: 0, repeatEach: 1 }] }, suites: [{ title: 'workflow.spec.js', specs: items }], stats: { expected: items.length, unexpected: 0, flaky: 0, skipped: 0, duration: 1 } })
-  return { inventory: report(specs), reports: [report(structuredClone(specs.slice(0, 141)), 1), report(structuredClone(specs.slice(141)), 2)] }
+  const report = (items, current) => ({ errors: [], config: { shard: current ? { current, total: 3 } : null, workers: 2, projects: [{ retries: 0, repeatEach: 1 }] }, suites: [{ title: 'workflow.spec.js', specs: items }], stats: { expected: items.length, unexpected: 0, flaky: 0, skipped: 0, duration: 1 } })
+  return { inventory: report(specs), reports: [report(structuredClone(specs.slice(0, 141)), 1), report(structuredClone(specs.slice(141, 282)), 2), report(structuredClone(specs.slice(282)), 3)] }
 }
 
 function deviceReports(report) {
@@ -485,7 +485,7 @@ if (project === 'phone' && process.env.SHARD_OUTCOME === 'failed') {
 fs.writeFileSync(process.env.PLAYWRIGHT_JSON_OUTPUT_FILE, JSON.stringify(report));
 if (project === 'phone' && process.env.SHARD_OUTCOME === 'failed') process.exit(1);
 `, { mode: 0o755 })
-    const run = spawnSync(process.execPath, ['scripts/verify-api-browser.mjs', '--shard=1/2', '--reporter=list,json'], {
+    const run = spawnSync(process.execPath, ['scripts/verify-api-browser.mjs', '--shard=1/3', '--reporter=list,json'], {
       encoding: 'utf8', env: { ...process.env, PATH: `${folder}${path.delimiter}${process.env.PATH}`, FITFINITY_BROWSER_RUNNER_IMAGE: '',
         FITFINITY_BROWSER_BACKEND_IMAGE: 'synthetic-test-only', SHARD_CALLS: calls, SHARD_FIXTURES: fixtures, SHARD_OUTCOME: outcome, PLAYWRIGHT_JSON_OUTPUT_FILE: output },
     })
@@ -493,7 +493,7 @@ if (project === 'phone' && process.env.SHARD_OUTCOME === 'failed') process.exit(
     const commands = fs.readFileSync(calls, 'utf8').trim().split('\n').map(line => JSON.parse(line))
     const browsers = commands.filter(([name]) => name === 'npx').map(([, args]) => args)
     assert.deepEqual(browsers.map(args => args.find(arg => arg.startsWith('--project='))), (outcome === 'missing' ? API_BROWSER_PROJECTS.slice(0, 2) : API_BROWSER_PROJECTS).map(name => `--project=${name}`))
-    assert.ok(browsers.every(args => args.includes('--shard=1/2')))
+    assert.ok(browsers.every(args => args.includes('--shard=1/3')))
     assert.equal(commands.filter(([name, args]) => name === 'docker' && args.includes('up')).length, 1)
     assert.ok(commands.at(-1)[1].includes('down'), 'owned backend cleanup must execute')
     if (outcome === 'missing') assert.equal(fs.existsSync(output), false)
@@ -560,7 +560,7 @@ for (const [name, mutate] of [
 })
 for (const outcome of ['failure', 'cancelled', 'skipped', undefined]) test(`aggregate rejects ${outcome} shard job despite passing reports`, () => {
   const { inventory, reports } = shardFixture()
-  assert.throws(() => verifyApiShards(inventory, reports, outcome), /both shard jobs must succeed/)
+  assert.throws(() => verifyApiShards(inventory, reports, outcome), /all shard jobs must succeed/)
 })
 
 

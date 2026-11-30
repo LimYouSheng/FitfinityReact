@@ -39,7 +39,7 @@ const trainers = [trainer, { id: 't2', name: 'Rachel Ong', status: 'active' }]
 function renderDetails(overrides = {}) {
   const signoffs = []
   const props = {
-    onBeginAcknowledgement: vi.fn(async () => ({ signoffs })),
+    onBeginAcknowledgement: vi.fn(async () => ({ signoffs: [...signoffs] })),
     onSaveSignoff: vi.fn(async value => { const saved = { ...value, id: `sign-${value.kind}`, recordedAt: new Date().toISOString() }; signoffs.push(saved); return saved }),
     user: { id: 'u-marcus', name: 'Marcus Tan', role: 'trainer', trainerId: 't1' },
     session,
@@ -203,7 +203,7 @@ describe('session detail confirmations', () => {
     expect([...document.querySelectorAll('.panel h2')].map(heading => heading.textContent)).toEqual(['Session Overview', 'Exercise Plan', 'Session Outcome', 'Client-Facing Summary', 'Acknowledgement'])
     fireEvent.click(screen.getByRole('button', { name: 'Client Signature' }))
     drawSignature(await screen.findByRole('img', { name: 'Draw client signature' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Save Signature' }))
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save Signature' })))
     await waitFor(() => expect(props.onSaveSignoff).toHaveBeenCalledOnce())
     expect(props.onAcknowledge).not.toHaveBeenCalled()
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
@@ -211,7 +211,7 @@ describe('session detail confirmations', () => {
     drawSignature(await screen.findByRole('img', { name: 'Draw trainer signature' }))
     expect(screen.getByLabelText('Trainer name')).toBeDisabled()
     expect(screen.getByLabelText('Trainer name')).toHaveValue('Marcus Tan')
-    fireEvent.click(screen.getByRole('button', { name: 'Save Signature' }))
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save Signature' })))
     await waitFor(() => expect(props.onSaveSignoff).toHaveBeenCalledTimes(2))
     expect(props.onAcknowledge).not.toHaveBeenCalled()
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())

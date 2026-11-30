@@ -11,10 +11,10 @@ const fail = message => { throw new Error(`API browser shards: ${message}`) }
 export function mergeApiProjectReports(reports) {
   if (reports.length !== API_BROWSER_PROJECTS.length) fail('all device reports required')
   const first = reports[0], shard = first.config?.shard
-  if (shard?.total !== 2 || ![1, 2].includes(shard.current)) fail('invalid device shard')
+  if (shard?.total !== 3 || ![1, 2, 3].includes(shard.current)) fail('invalid device shard')
   const projects = new Set()
   for (const report of reports) {
-    if (report.config?.shard?.current !== shard.current || report.config?.shard?.total !== 2) fail('device shard differs')
+    if (report.config?.shard?.current !== shard.current || report.config?.shard?.total !== 3) fail('device shard differs')
     if (report.config.workers !== 2 || report.config.projects.some(project => project.retries !== 0 || project.repeatEach !== 1)) fail('device execution settings changed')
     if (!Number.isFinite(report.stats?.duration) || report.stats.duration < 0) fail('missing device duration')
     const actual = cases(report), names = new Set([...actual.values()].map(test => test.projectId))
@@ -52,14 +52,14 @@ export function cases(report) {
 
 /** Fail closed on incomplete jobs, missing shards, retries, skips and substituted cases. */
 export function verifyApiShards(inventory, reports, jobResult) {
-  if (jobResult !== 'success') fail('both shard jobs must succeed')
+  if (jobResult !== 'success') fail('all shard jobs must succeed')
   const expected = cases(inventory)
   if (inventory.config?.shard != null || expected.size !== API_BROWSER_CASES) fail(`full inventory must contain exactly ${API_BROWSER_CASES} cases`)
-  if (reports.length !== 2) fail('exactly two shard reports required')
+  if (reports.length !== 3) fail('exactly three shard reports required')
   const seen = new Set(), shards = new Set()
   for (const report of reports) {
     const shard = report.config?.shard
-    if (shard?.total !== 2 || ![1, 2].includes(shard.current) || shards.has(shard.current)) fail('invalid or duplicate shard')
+    if (shard?.total !== 3 || ![1, 2, 3].includes(shard.current) || shards.has(shard.current)) fail('invalid or duplicate shard')
     shards.add(shard.current)
     if (report.config.workers !== 2 || report.config.projects.some(project => project.retries !== 0 || project.repeatEach !== 1)) fail('worker/retry settings changed')
     const actual = cases(report)
@@ -78,6 +78,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   try {
     const [inventory, ...reports] = process.argv.slice(2).map(file => JSON.parse(readFileSync(file, 'utf8')))
     const count = verifyApiShards(inventory, reports, process.env.API_BROWSER_SHARD_RESULT)
-    console.log(`${count}/${count} real API browser cases passed once across both isolated shards.`)
+    console.log(`${count}/${count} real API browser cases passed once across three isolated shards.`)
   } catch (error) { console.error(error.message); process.exitCode = 1 }
 }

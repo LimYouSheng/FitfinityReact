@@ -170,11 +170,11 @@ export function verifyQualitySetup({ dependabot, pages, verify, infrastructure, 
     if ((job.steps ?? []).some(step => /configure-aws-credentials|deploy-pages/.test(step.uses ?? ''))) fail('deployment action in verification')
   }
   const shard = verify.jobs?.['api-browser-shard'], aggregate = verify.jobs?.['api-browser']
-  if (!equal(shard?.strategy, { 'fail-fast': false, matrix: { shard: [1, 2] } }) || shard['runs-on'] !== 'ubuntu-24.04' || shard['timeout-minutes'] !== 20) fail('both isolated shards must retain the reviewed runner and budget')
-  if (!equal(aggregate?.needs, ['scope', 'api-browser-shard']) || aggregate.if !== 'always()') fail('aggregate must run after both shards, including failures')
+  if (!equal(shard?.strategy, { 'fail-fast': false, matrix: { shard: [1, 2, 3] } }) || shard['runs-on'] !== 'ubuntu-24.04' || shard['timeout-minutes'] !== 20) fail('all isolated shards must retain the reviewed runner and budget')
+  if (!equal(aggregate?.needs, ['scope', 'api-browser-shard']) || aggregate.if !== 'always()') fail('aggregate must run after all shards, including failures')
   requireGate(shard, 'sudo python3 scripts/prepare-browser-apt.py /etc/apt/sources.list.d/ubuntu.sources')
   requireGate(shard, 'npx playwright install --with-deps chromium webkit')
-  requireGate(shard, 'npm run test:api-browser -- --shard=${{ matrix.shard }}/2 --reporter=list,json')
+  requireGate(shard, 'npm run test:api-browser -- --shard=${{ matrix.shard }}/3 --reporter=list,json')
   requireGate(aggregate, 'npx playwright test --config=playwright.api.config.js --list --reporter=json', "needs.scope.outputs.run_application == 'true'")
   requireGate(aggregate, 'node scripts/verify-api-shards.mjs', "needs.scope.outputs.run_application == 'true'")
   const aggregateStep = aggregate.steps.find(step => step.run?.includes('node scripts/verify-api-shards.mjs'))

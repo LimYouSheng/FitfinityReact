@@ -16,7 +16,7 @@ let failure
 try {
   run('docker', [...compose, 'up', '-d', '--wait', ...(process.env.FITFINITY_BROWSER_BACKEND_IMAGE ? ['--no-build'] : ['--build']), 'browser-api'])
   const requested = process.argv.slice(2), shard = requested.find(arg => arg.startsWith('--shard='))
-  if (shard && (!/^--shard=[12]\/2$/.test(shard) || requested.some(arg => arg.startsWith('--project')))) throw new Error('API shards require one of 1/2 or 2/2 across all devices.')
+  if (shard && (!/^--shard=[123]\/3$/.test(shard) || requested.some(arg => arg.startsWith('--project')))) throw new Error('API shards require one of 1/3, 2/3 or 3/3 across all devices.')
   const runBrowser = args => {
     if (process.env.FITFINITY_BROWSER_RUNNER_IMAGE) {
       const container = execFileSync('docker', [...compose, 'ps', '-q', 'browser-api'], { cwd: root, encoding: 'utf8' }).trim()

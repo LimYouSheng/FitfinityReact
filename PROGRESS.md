@@ -16,6 +16,8 @@ The full 411-case real-API browser run returned 405 passes and six failures. All
 
 Deployment retirement review found four manual legacy workflow entry points (569 lines). The coordinator runs its stages inline. The original hosting and private-runtime bindings still validate historical workflow paths. The read-only foundation audit is the first retirement candidate once its coverage is mapped to current checks. Preserve recovery for existing resources and receipts when retiring an entry point.
 
+PR #174 CI on `812c6d7` completed. CodeQL, release evidence, backend groups, infrastructure and the phone/tablet demo profiles passed. The unit signature handoff and two desktop demo cases failed. API shard 2 exceeded its 20-minute job budget. The repair synchronizes the session edit guard with the visible dialog, preserves the trainer’s browser history during sign-off, keeps the package title and dates together on wider layouts, and partitions all 414 API cases across three jobs with the original per-job budget. The aggregate still requires every discovered case exactly once.
+
 ## Deployed baseline — PR169 complete
 
 Main554f3bd is deployed as serving version10. Resume46290080500 and cleanup/check46291718468/46292375720 passed; schema0054 needed no upgrade worker. Email schedule remains disabled and live transactional delivery is unproven. Cognito remains COGNITO_DEFAULT with the installed eight-hour session policy. Full identities and original failed/accepted run receipts are retained in [Journey](docs/journey.md#retained-pr169-deployment-checkpoint-and-superseded-implementation-handover). This PR performs no AWS changes.
