@@ -4,6 +4,8 @@ This file owns the **current task, exact stopping point, blockers, next actions 
 
 ## Active implementation — complete confirmed owner features and repair one-approval release
 
+**AWS release gate, 30 November 2026.** PR #174 merged at `fdb08c8`. Main CI passed and Pages published. AWS coordinator run 46358647584 held because the release job inventory omitted API browser shard 3. The repair shares the application job inventory with CI reuse. Read-only replay of main verification run 46356996911 returned `source_verified`. Live AWS rollout and device acceptance require separate evidence.
+
 **30 November 2026, restored feature branch.** The workspace is on `feat/complete-owner-features`. Its published transfer checkpoint is `4a6281f`, based on main `b2e45ff`. The previous workspace-transfer push is complete. The current changes are local. The full master recording is retained in the cloud workspace for review before subsequent publication. The earlier receipts and handover are retained in [Journey](docs/journey.md#30-november-2026--workspace-transfer-and-restored-branch).
 
 The approved exercise popup is implemented. The PWA installation name, browser title and iOS title are **OneFitfinity Staff**. The manifest description and dashboard accessibility label now use the same name. Local evidence includes 1,579 frontend units, 576 files through semantic lint, 207 quality-checker cases, and desktop demo playback after completion and reload. The rebuilt app passed PWA verification and all 11 app-shell cases after the two wording updates.
