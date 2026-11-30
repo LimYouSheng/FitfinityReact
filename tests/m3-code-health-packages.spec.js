@@ -145,7 +145,7 @@ test('M3 owner System is reachable from the menu and both roles have a compact l
   await nav.getByRole('button', { name: 'Packages', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Packages', exact: true })).toBeVisible()
   const actionStyles = []
-  for (const [route, names] of [['dashboard', ['Add Client', 'Add Trainer']], ['clients', ['Add New Client']], ['trainers', ['Add New Trainer']]]) {
+  for (const [route, names] of [['dashboard', ['Add Client', 'Add Trainer']], ['clients', ['Add Client']], ['trainers', ['Add Trainer']]]) {
     await routeTo(page, route)
     for (const name of names) {
       const button = page.getByRole('button', { name, exact: true })

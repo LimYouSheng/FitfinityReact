@@ -31,7 +31,7 @@ async function beginApiClient(page, staffApi, { admin = false, minutes = 45 } = 
   }
   await page.reload()
   await page.getByRole('button', { name: 'View Clients', exact: true }).click()
-  await page.getByRole('button', { name: 'Add New Client', exact: true }).click()
+  await page.getByRole('button', { name: 'Add Client', exact: true }).click()
   await page.getByLabel('Client name', { exact: true }).fill('Created API Client')
   await fillClientRequiredFields(page)
   await page.getByRole('button', { name: 'Continue to Health & Assessments', exact: true }).click()
@@ -215,7 +215,7 @@ test('API directory searches clients and opens purchased terms with working Back
   await openDirectory(page, staffApi)
   await page.getByRole('button', { name: 'View Clients', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Clients', exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Add New Client' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Add Client' })).toHaveCount(0)
   await page.getByLabel('Search client', { exact: true }).fill('API Client')
   await page.getByRole('button', { name: 'View API Client', exact: true }).click()
   await expect(page.getByText('client@fixture.test', { exact: true })).toBeVisible()

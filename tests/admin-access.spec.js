@@ -47,7 +47,7 @@ demoTest('Owner creates Admin through System and the Admin cannot open rates or 
   await page.goto('/#/remuneration')
   await expect(page.getByText('Remuneration is unavailable for this account.')).toBeVisible()
   await page.goto('/#/trainers/new')
-  await expect(page.getByRole('heading', { name: 'Add New Trainer' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Add Trainer' })).toBeVisible()
   await page.getByLabel('Trainer name', { exact: true }).fill('Admin Created Coach')
   await page.getByLabel('Trainer email', { exact: true }).fill('admin-coach@example.test')
   await page.getByLabel('Trainer phone number', { exact: true }).fill('91234567')

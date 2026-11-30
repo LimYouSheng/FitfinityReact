@@ -45,8 +45,8 @@ export default function StaffEmailVerification({ auth, onCompleted }) {
     {change.state === 'completed' ? <p role="status">Email verified. Sign in with your new email.</p> : <>
       <div className="inline-actions"><button type="button" className="secondary-button" disabled={busy || uncertain} onClick={() => act('sendEmailCode')}>{change.state === 'requested' ? 'Send Verification Code' : 'Send New Code'}</button>
         <button type="button" className="text-action" disabled={busy} onClick={() => act('reconcileEmailChange')}>Check Verification Status</button></div>
-      {change.state !== 'requested' && <form onSubmit={event => { event.preventDefault(); act('verifyEmailChange') }}>
-        <label>Verification code<input aria-label="Email verification code" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" minLength={6} maxLength={6} required value={code} disabled={busy || uncertain} onChange={event => setCode(event.target.value)} /></label>
+      {change.state !== 'requested' && <form autoComplete="off" onSubmit={event => { event.preventDefault(); act('verifyEmailChange') }}>
+        <label>Verification code<input autoComplete="off" aria-label="Email verification code" inputMode="numeric" pattern="[0-9]{6}" minLength={6} maxLength={6} required value={code} disabled={busy || uncertain} onChange={event => setCode(event.target.value)} /></label>
         <button type="submit" className="primary-button" disabled={busy || uncertain}>Verify New Email</button>
       </form>}
     </>}

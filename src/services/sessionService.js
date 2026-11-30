@@ -6,7 +6,7 @@ import { exerciseVideoExpired, exerciseVideoExpiresAt, exerciseVideoFileValidati
 import { validSignature } from '../app/signature.js'
 import { currentSessionSignoffs, sessionSigningContent } from '../app/sessionSignoffs.js'
 import { validateExerciseResults, updateClientProgress, exerciseResultsFor } from '../app/progress.js'
-import { hasSessionDebit, isOpenSession, normalizeExercisePlan, validateExercisePlan, sessionActionError, sessionDurationMinutes, sessionScheduleError } from '../app/sessionRules.js'
+import { hasSessionDebit, isOpenSession, normalizeExercisePlan, validateExercisePlan, sessionActionError, sessionSigningError, sessionDurationMinutes, sessionScheduleError } from '../app/sessionRules.js'
 import { businessClock } from '../app/clock.js'
 import { appendRenewalMessage } from '../app/renewals.js'
 import { sessionTimeChangeError } from '../app/scheduleChanges.js'
@@ -28,6 +28,11 @@ function requireSession(db, sessionId) {
 
 function requireTrainingDate(db, session) {
   const error = sessionActionError(session, businessClock(new Date(), db.settings.timeZone).date)
+  if (error) throw new Error(error)
+}
+
+function requireSigningTime(db, session) {
+  const error = sessionSigningError(session, businessClock(new Date(), db.settings.timeZone))
   if (error) throw new Error(error)
 }
 
@@ -497,7 +502,7 @@ export const sessionService = {
       const session = requireSession(db, sessionId)
       requireActiveSessionClient(db.clients.find(item => item.id === session.clientId), session)
       const staff = requireSessionActor(db, session, actor)
-      requireTrainingDate(db, session)
+      requireSigningTime(db, session)
       if (session.status === 'cancelled') throw new Error('This session cannot be signed again.')
       if (signoff.kind === 'trainer' && (staff.role !== 'trainer' || requireMutationActor(db, actor).trainerId !== session.trainerId)) throw new Error('Only the assigned trainer can sign off this session.')
       const signerName = signoff.kind === 'trainer' ? staff.name : signoff.signerName.trim()
@@ -527,7 +532,7 @@ export const sessionService = {
     const existing = requireSession(current, sessionId)
     requireActiveSessionClient(current.clients.find(item => item.id === existing.clientId), existing)
     requireSessionActor(current, existing, actor)
-    requireTrainingDate(current, existing)
+    requireSigningTime(current, existing)
     if (acknowledgementUnchanged(existing.acknowledgement, input)) {
       return { session: existing, transactions: (current.packageCreditTransactions ?? []).filter(item => item.sessionId === sessionId) }
     }
@@ -540,11 +545,20 @@ export const sessionService = {
       const recordedBy = requireSessionActor(db, session, actor)
       requireAcknowledgementTransition(session.acknowledgement, input)
       requireAcknowledgementRevision(session, acknowledgement)
+      if (acknowledgement.trainerSignature !== undefined) {
+        if (recordedBy.role !== 'trainer' || requireMutationActor(db, actor).trainerId !== session.trainerId) throw new Error('Only the assigned trainer can sign off this session.')
+        if (!validSignature(acknowledgement.trainerSignature)) throw new Error('Draw the trainer signature before completing the session.')
+        session.signoffHistory = [...(session.signoffHistory ?? []), {
+          id: messageId('signature'), kind: 'trainer', signerName: recordedBy.name,
+          signature: structuredClone(acknowledgement.trainerSignature), content: sessionSigningContent(session),
+          recordedAt: new Date().toISOString(), recordedBy,
+        }]
+      }
       const signatures = currentSessionSignoffs(session)
       if (!signatures.some(row => row.kind === 'trainer')) throw new Error('The assigned trainer must sign before completion.')
       if (input.method === 'signature' && !signatures.some(row => row.kind === 'client' && row.signerName === input.signerName && JSON.stringify(row.signature) === JSON.stringify(input.signature))) throw new Error('Save the client signature for the current session before completion.')
       const client = db.clients.find(item => item.id === session.clientId)
-      requireTrainingDate(db, session)
+      requireSigningTime(db, session)
       if (!client) throw new Error('Session client not found.')
       ensureClientPackageReferences(db, client)
       const purchasedPackage = packageForRecord(client, session)

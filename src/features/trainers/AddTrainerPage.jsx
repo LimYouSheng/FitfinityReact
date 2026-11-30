@@ -145,10 +145,10 @@ export default function AddTrainerPage({ viewer, policy, trainers, onCancel, onC
   return (
     <div className={`trainer-onboarding${dirty ? ' editing-section' : ''}`}>
       <div className="page-head compact-page-head">
-        <div><span className="eyebrow">Operations</span><h1>Add New Trainer</h1>{stepIndex > 0 && <p className="onboarding-client-name">{draft.name}</p>}</div>
+        <div><span className="eyebrow">Operations</span><h1>Add Trainer</h1>{stepIndex > 0 && <p className="onboarding-client-name">{draft.name}</p>}</div>
         <button type="button" className="onboarding-button" disabled={saving} onClick={onCancel}>Cancel</button>
       </div>
-      <form ref={formRef} noValidate onSubmit={submit} aria-label="Trainer creation">
+      <form autoComplete="off" ref={formRef} noValidate onSubmit={submit} aria-label="Trainer creation">
         <Panel>
           <div className="section-head onboarding-step-head">
             <h2 ref={headingRef} tabIndex={-1}>{step.title}</h2>
@@ -162,10 +162,10 @@ export default function AddTrainerPage({ viewer, policy, trainers, onCancel, onC
             {step.key === 'rates' && (
               <div className="onboarding-grid">
                 <Field label="Peak session rate (S$)" required error={errors.peak}>
-                  <input aria-label="Peak session rate" type="number" min="0" step="0.01" value={draft.rates.peak} onChange={event => update({ rates: { ...draft.rates, peak: event.target.value } })} />
+                  <input autoComplete="off" aria-label="Peak session rate" type="number" min="0" step="0.01" value={draft.rates.peak} onChange={event => update({ rates: { ...draft.rates, peak: event.target.value } })} />
                 </Field>
                 <Field label="Off-peak session rate (S$)" required error={errors.offPeak}>
-                  <input aria-label="Off-peak session rate" type="number" min="0" step="0.01" value={draft.rates.offPeak} onChange={event => update({ rates: { ...draft.rates, offPeak: event.target.value } })} />
+                  <input autoComplete="off" aria-label="Off-peak session rate" type="number" min="0" step="0.01" value={draft.rates.offPeak} onChange={event => update({ rates: { ...draft.rates, offPeak: event.target.value } })} />
                 </Field>
               </div>
             )}

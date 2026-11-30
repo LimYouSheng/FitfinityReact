@@ -96,7 +96,7 @@ test('M4 trainer profile uses creation controls, blocks incomplete details and p
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1)
 })
 
-for (const [route, heading, add] of [['clients', 'Clients', 'Add New Client'], ['trainers', 'Trainers', 'Add New Trainer']]) {
+for (const [route, heading, add] of [['clients', 'Clients', 'Add Client'], ['trainers', 'Trainers', 'Add Trainer']]) {
   test(`M4 ${route} Add stays at the top right on desktop, tablet and phone`, async ({ page }) => {
     await start(page)
     await page.goto(`/#/${route}`)
@@ -336,7 +336,7 @@ test('M4 inactive profiles and remaining sessions stay visible and read-only for
     await expect(page.getByText('Client inactive', { exact: true })).toBeVisible()
     const edits = page.getByRole('button', { name: /^(Edit|Request Time Change|Request Trainer Change)$/ })
     for (const edit of await edits.all()) await expect(edit).toBeDisabled()
-    await expect(page.getByRole('button', { name: 'Client Signature', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Client Sign', exact: true })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Export Summary', exact: true })).toBeDisabled()
     await page.getByRole('button', { name: 'Back', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Upcoming Sessions', exact: true })).toBeVisible()

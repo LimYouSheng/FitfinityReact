@@ -118,6 +118,14 @@ export function sessionActionError(session, today) {
   return session.date > today ? 'Available from the training date.' : null
 }
 
+export function sessionSigningError(session, clock) {
+  const dateError = sessionActionError(session, clock.date)
+  if (dateError) return dateError
+  if (!session.from) return 'The session start time is unavailable.'
+  if (session.date === clock.date && session.from > clock.time) return `Signing opens at ${session.from} on the training date.`
+  return null
+}
+
 /** Owner requests are authoritative; trainer receipt messages never duplicate these badges. */
 export function pendingSessionChanges(messages, sessionId) {
   const kinds = new Set(messages.filter(message => message.status === 'pending' && message.request?.sessionId === sessionId)

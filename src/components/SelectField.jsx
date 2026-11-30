@@ -54,7 +54,7 @@ export default function SelectField({ children, onChange, ...props }) {
     }
   }
   return <span className="select-field">
-    <select {...props} ref={ref} onChange={onChange} aria-expanded={open} aria-controls={open ? id : undefined}
+    <select {...props} autoComplete="off" ref={ref} onChange={onChange} aria-expanded={open} aria-controls={open ? id : undefined}
       aria-activedescendant={open && active >= 0 ? `${id}-${active}` : undefined}
       {...activation} onKeyDown={keyboard}>
       {children}

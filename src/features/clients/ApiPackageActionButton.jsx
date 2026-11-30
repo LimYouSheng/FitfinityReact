@@ -47,7 +47,7 @@ export default function ApiPackageActionButton({ workflow, operation, disabled, 
     {draft && <ConfirmDialog open title={`${label}?`} danger confirmLabel={busy ? 'Checking…' : draft.uncertain ? 'Check Original Request' : operation === 'deactivate' ? 'Deactivate Package' : 'Delete Sessions'} confirmDisabled={busy} onConfirm={save} onCancel={() => { if (!busy) guardNavigation(close) }}>
       <p>{draft.reviewed.name}: {draft.reviewed.eligible.length} eligible upcoming sessions.</p>
       <p>Completed sessions, credits and purchased terms are retained.</p>
-      {operation === 'deactivate' ? <label><input type="checkbox" checked={draft.deleteUpcomingSessions} disabled={busy || draft.uncertain} onChange={event => setDraft(current => ({ ...current, deleteUpcomingSessions: event.target.checked }))} /> Delete upcoming sessions too (cannot be undone)</label>
+      {operation === 'deactivate' ? <label><input autoComplete="off" type="checkbox" checked={draft.deleteUpcomingSessions} disabled={busy || draft.uncertain} onChange={event => setDraft(current => ({ ...current, deleteUpcomingSessions: event.target.checked }))} /> Delete upcoming sessions too (cannot be undone)</label>
         : <p>The package stays inactive. Deletion can be undone in Messages within 24 hours while the original sessions remain eligible.</p>}
       {error && <p role="alert">{error}</p>}
     </ConfirmDialog>}

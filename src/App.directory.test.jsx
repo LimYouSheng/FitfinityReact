@@ -36,7 +36,7 @@ it('shows real client/package details through existing pages and preserves Back 
   await screen.findByRole('heading', { name: 'Your account' })
   fireEvent.click(screen.getByRole('button', { name: 'View Clients' }))
   await screen.findByRole('heading', { name: 'Clients', exact: true })
-  expect(screen.queryByRole('button', { name: 'Add New Client' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Add Client' })).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'View API Client' }))
   await screen.findByRole('heading', { name: 'General Information' })
   expect(screen.getByText('client@fixture.test')).toBeVisible()

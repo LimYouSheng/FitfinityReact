@@ -98,6 +98,6 @@ test('API confirmed creation survives failed refresh without inviting another sa
 test('API Trainer cannot open staff creation', async ({ page, staffApi }) => {
   await open(page, staffApi, 'trainer')
   await expect(page.getByText('This workflow is not available yet.', { exact: true })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Add New Trainer', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Add Trainer', exact: true })).toHaveCount(0)
   expect(staffApi.state.trainerCreationAttempts ?? []).toHaveLength(0)
 })

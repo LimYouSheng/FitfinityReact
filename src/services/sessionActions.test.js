@@ -11,7 +11,7 @@ import { flushExerciseVideoDeletions } from './exerciseVideoRetention.js'
 
 const { mockDb } = database
 const api = createPortalServices(mockPortalAdapter)
-const baseTime = Date.parse('2026-10-03T01:00:00Z')
+const baseTime = Date.parse('2026-10-03T02:00:00Z')
 const day = 86400000
 const signed = { method: 'signature', signerName: 'Amanda', signature: signatureFixture }
 const login = (id = 'u-owner') => localStorage.setItem(MOCK_SESSION_KEY, JSON.stringify({ userId: id, expiresAt: Date.now() + 30 * day }))

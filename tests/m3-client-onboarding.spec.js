@@ -433,7 +433,7 @@ test('M3 owner dashboard Add Client quick action opens the canonical form and re
   await noHorizontalOverflow(page)
   await action.click()
   await expect(page).toHaveURL(/#\/clients\/new$/)
-  await expect(page.getByRole('heading', { name: 'Add New Client', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Add Client', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Cancel', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Owner Dashboard', exact: true })).toBeVisible()
 })
@@ -444,7 +444,7 @@ test('M3 trainer has no owner dashboard quick action or trainer-creation route',
   await expect(page.getByRole('heading', { name: 'Trainer Dashboard', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Add Client', exact: true })).toHaveCount(0)
   await page.evaluate(() => { location.hash = '#/trainers/new' })
-  await expect(page.getByRole('heading', { name: 'Add New Trainer', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Add Trainer', exact: true })).toHaveCount(0)
   await expect(page.getByRole('form', { name: 'Trainer creation', exact: true })).toHaveCount(0)
 })
 

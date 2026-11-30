@@ -62,7 +62,7 @@ export default function CreateAdminDialog({ today, realAuthentication, creation,
       <p>{created.invitation === 'sent' ? `An invitation email was requested for ${created.email}. They can set their password and MFA, then install the PWA.`
         : created.invitation === 'demo' ? 'This is a demo account. No email was sent.'
         : 'Invitation delivery is not confirmed. Contact support before sending another invitation; the account has been preserved.'}</p>
-    </div> : <form id={formId} ref={form} noValidate onSubmit={save}>
+    </div> : <form autoComplete="off" id={formId} ref={form} noValidate onSubmit={save}>
       <h3>General Information</h3>
       <fieldset disabled={saving || submitted} className="onboarding-step-body">
         <legend className="visually-hidden">Admin details</legend>

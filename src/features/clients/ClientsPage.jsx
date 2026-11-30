@@ -79,7 +79,7 @@ export default function ClientsPage({ user, clients, trainers, sessions = [], on
 
         {canAddClient(user, trainers) && onAdd && (
           <button type="button" className="onboarding-button primary" onClick={onAdd}>
-            Add New Client
+            Add Client
           </button>
         )}
       </div>
@@ -87,10 +87,9 @@ export default function ClientsPage({ user, clients, trainers, sessions = [], on
       <Panel>
         <div className={`list-controls client-controls ${user.role === 'trainer' ? 'trainer-client-controls' : ''}`.trim()}>
           <div className="search-suggest-wrap">
-            <input
+            <input autoComplete="off"
               aria-label="Search client"
               aria-autocomplete="list"
-              autoComplete="off"
               value={query}
               onClick={() => setSearchOpen(true)}
               onBlur={() => window.setTimeout(() => setSearchOpen(false), 120)}

@@ -1,12 +1,13 @@
 """Prove independent signatures, current content and assigned-trainer authority over HTTP."""
 
+from datetime import timedelta
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 
 from app.models.session_signoffs import SessionSignoff
-from app.models.training import CreditDebit
+from app.models.training import CreditDebit, TrainingSession
 from tests.test_session_acknowledgements_api import review
 from tests.test_session_acknowledgements_api import save as complete
 from tests.test_session_outcomes_api import STROKES
@@ -34,6 +35,27 @@ def test_only_assigned_trainer_can_sign_and_both_signatures_precede_credit(
     api, domain_db, graph, auth_settings, auth_service, fake_cognito
 ):
     identity = graph["session_id"]
+    with domain_db.transaction() as session:
+        booking = session.get(TrainingSession, identity)
+        original = booking.training_date, booking.starts_at, booking.ends_at
+        now = session.scalar(text("SELECT clock_timestamp() AT TIME ZONE 'Asia/Singapore'"))
+        future = now + timedelta(minutes=5)
+        if (future + timedelta(minutes=30)).date() != future.date():
+            future = (future + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+        booking.training_date, booking.starts_at = future.date(), future.time()
+        booking.ends_at = (future + timedelta(minutes=30)).time()
+    assert (
+        api.get(f"/api/sessions/{identity}/acknowledgement-review?signing=true").status_code == 409
+    )
+    assert sign(api, identity, {"expected": "a" * 64}, "client").status_code == 409
+    assert (
+        complete(api, identity, {"expected": "a" * 64}, trainerSignature=STROKES).status_code == 409
+    )
+    with domain_db.transaction() as session:
+        assert session.scalar(select(func.count()).select_from(SessionSignoff)) == 0
+        assert session.scalar(select(func.count()).select_from(CreditDebit)) == 0
+        booking = session.get(TrainingSession, identity)
+        booking.training_date, booking.starts_at, booking.ends_at = original
     viewed = review(api, identity)
     assert sign(api, identity, viewed, "trainer").status_code == 403
     assert complete(api, identity, viewed).status_code == 409
@@ -49,22 +71,64 @@ def test_only_assigned_trainer_can_sign_and_both_signatures_precede_credit(
         ).status_code
         == 409
     )
+    assert (
+        complete(
+            api,
+            identity,
+            viewed,
+            method="signature",
+            signerName="Client",
+            signature=STROKES,
+            trainerSignature=STROKES,
+        ).status_code
+        == 403
+    )
     trainer_login(api, domain_db, graph, auth_settings, auth_service, fake_cognito)
     assert api.get(f"/api/session-sign-offs/{client_key}").status_code == 404
     viewed = review(api, identity)
-    result = sign(api, identity, viewed, "trainer")
-    assert result.status_code == 200, result.text
-    assert result.json()["recordedBy"] == str(graph["user_id"])
-    assert {row["kind"] for row in review(api, identity)["signoffs"]} == {"client", "trainer"}
+    key = uuid4()
+    # Rejection after adding the trainer row must roll back that row as well as credit.
+    rejected = complete(
+        api,
+        identity,
+        viewed,
+        method="signature",
+        signerName="Wrong client",
+        signature=STROKES,
+        trainerSignature=STROKES,
+    )
+    assert rejected.status_code == 409
     with domain_db.transaction() as session:
         assert session.scalar(select(func.count()).select_from(CreditDebit)) == 0
-        assert session.scalar(select(func.count()).select_from(SessionSignoff)) == 2
+        assert session.scalar(select(func.count()).select_from(SessionSignoff)) == 1
     result = complete(
-        api, identity, viewed, method="signature", signerName="Client", signature=STROKES
+        api,
+        identity,
+        viewed,
+        key,
+        method="signature",
+        signerName="Client",
+        signature=STROKES,
+        trainerSignature=STROKES,
     )
     assert result.status_code == 200, result.text
+    assert (
+        complete(
+            api,
+            identity,
+            viewed,
+            key,
+            method="signature",
+            signerName="Client",
+            signature=STROKES,
+            trainerSignature=STROKES,
+        ).json()
+        == result.json()
+    )
+    assert api.get(f"/api/session-acknowledgements/{key}").json() == result.json()
     with domain_db.transaction() as session:
         assert session.scalar(select(func.count()).select_from(CreditDebit)) == 1
+        assert session.scalar(select(func.count()).select_from(SessionSignoff)) == 2
 
 
 def test_content_change_requires_fresh_signatures_without_erasing_originals(

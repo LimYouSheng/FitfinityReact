@@ -29,11 +29,14 @@ class SaveAcknowledgement(Contract):
     method: Literal["signature", "late_no_show"]
     signerName: StrictStr | None = Field(default=None, max_length=200)
     signature: list | None = None
+    trainerSignature: list | None = None
     note: StrictStr = Field(default="", max_length=10000)
 
     @model_validator(mode="after")
     def evidence(self):
         self.note = self.note.strip()
+        if self.trainerSignature is not None:
+            signature_evidence(self.trainerSignature)
         if self.method == "signature":
             if not self.signerName or not self.signerName.strip():
                 raise ValueError("Enter the signer name")
@@ -67,7 +70,8 @@ class AcknowledgementSaved(Contract):
 def inspect(session, principal, identity, *, signing=False):
     """Lock current scope and bind completion to the reviewed plan, results and credit balance."""
     outcome, booking, _, results = session_outcomes.inspect(session, principal, identity)
-    today = session.scalar(text("SELECT (clock_timestamp() AT TIME ZONE 'Asia/Singapore')::date"))
+    now = session.scalar(text("SELECT clock_timestamp() AT TIME ZONE 'Asia/Singapore'"))
+    today = now.date()
     previous = session.scalar(
         select(Acknowledgement)
         .where(Acknowledgement.session_id == identity)
@@ -76,7 +80,8 @@ def inspect(session, principal, identity, *, signing=False):
     )
     if (
         booking.schedule_state == "open"
-        or booking.training_date > today
+        or booking.starts_at is None
+        or (booking.training_date, booking.starts_at) > (today, now.time())
         or booking.status == "cancelled"
         or (previous and previous.method == "signature" and not signing)
     ):
@@ -195,10 +200,11 @@ def notify_renewal(session, principal, booking, used):
 def save(session, principal, identity, key, body):
     """A receipt failure rolls back signature, measurements, credit, notice and completion."""
     found = receipt(session, principal, key)
+    intent = body.model_dump(mode="json")
+    if body.trainerSignature is None:
+        intent.pop("trainerSignature")
     digest = hashlib.sha256(
-        json.dumps(
-            {"session": str(identity), **body.model_dump(mode="json")}, sort_keys=True
-        ).encode()
+        json.dumps({"session": str(identity), **intent}, sort_keys=True).encode()
     ).hexdigest()
     if found:
         if found.request_sha256 != digest:
@@ -210,6 +216,22 @@ def save(session, principal, identity, key, body):
     if viewed.previousMethod and body.method != "signature":
         raise conflict()
     signatures = session_signoffs.current(session, booking, outcome.expected)
+    if body.trainerSignature is not None:
+        if body.method == "signature" and "client" not in signatures:
+            raise AuthError("signatures_required", "Save the client signature first.", 409)
+        session_signoffs.save(
+            session,
+            principal,
+            identity,
+            key,
+            session_signoffs.SaveSignoff(
+                expected=body.expected,
+                kind="trainer",
+                signerName=principal.name,
+                signature=body.trainerSignature,
+            ),
+        )
+        signatures = session_signoffs.current(session, booking, outcome.expected)
     if "trainer" not in signatures or (body.method == "signature" and "client" not in signatures):
         raise AuthError(
             "signatures_required", "Save the required session signatures before completion.", 409

@@ -276,7 +276,7 @@ export default function ExerciseVideoDialog({ open, sessionId, timeZone, exercis
 
           {editable && !uncertain && (
             <label className="exercise-video-audio">
-              <input type="checkbox" checked={includeAudio}
+              <input autoComplete="off" type="checkbox" checked={includeAudio}
                 disabled={mode === 'compressing' || Boolean(candidate) || saving}
                 onChange={event => setIncludeAudio(event.target.checked)} />
               Include original audio (if present)
@@ -286,7 +286,7 @@ export default function ExerciseVideoDialog({ open, sessionId, timeZone, exercis
             <div className="exercise-video-choices">
               <label className="primary-button exercise-video-file-action">
                 Record
-                <input
+                <input autoComplete="off"
                   type="file"
                   accept="video/*"
                   capture="environment"
@@ -297,7 +297,7 @@ export default function ExerciseVideoDialog({ open, sessionId, timeZone, exercis
               </label>
               <label className="secondary-button exercise-video-file-action">
                 Attach
-                <input
+                <input autoComplete="off"
                   type="file"
                   accept="video/*"
                   aria-label={`Attach video for ${exercise.name}`}

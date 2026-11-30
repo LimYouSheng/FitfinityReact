@@ -111,13 +111,13 @@ test('session actions: supervised postponement is approved then reversed without
 for (const method of ['signature', 'late_no_show']) test(`session actions: ${method} acknowledgement is final in Messages`, async ({ page, isMobile }) => {
   await start(page, { past: true })
   if (method === 'signature') {
-    await activate(page.getByRole('button', { name: 'Client Signature', exact: true }), isMobile)
+    await activate(page.getByRole('button', { name: 'Client Sign', exact: true }), isMobile)
     await drawClientSignature(page)
     await saveClientAndReviewCompletion(page)
   } else {
     await openSessionCompletion(page)
-    await activate(page.getByRole('button', { name: 'Record late / no-show instead', exact: true }), isMobile)
-    await activate(page.getByRole('dialog', { name: 'Review session completion' }).getByRole('button', { name: 'Complete Session', exact: true }), isMobile)
+    await activate(page.getByRole('checkbox', { name: 'Record late / no-show instead', exact: true }), isMobile)
+    await activate(page.getByRole('dialog', { name: 'Trainer signature' }).getByRole('button', { name: 'Confirm', exact: true }), isMobile)
   }
   const confirmation = page.getByRole('dialog', { name: 'Complete this session?', exact: true })
   await expect(confirmation).toContainText('It cannot be undone')
@@ -142,7 +142,7 @@ for (const method of ['signature', 'late_no_show']) test(`session actions: ${met
   await expect(page.getByRole('button', { name: /^Undo / })).toHaveCount(0)
   await page.goto('/#/sessions/undo-s1'); await waitForPortal(page)
   if (method === 'late_no_show') {
-    await activate(page.getByRole('button', { name: 'Correct to Client Signature', exact: true }), isMobile)
+    await activate(page.getByRole('button', { name: 'Client Sign', exact: true }), isMobile)
     await drawClientSignature(page)
     await saveClientAndReviewCompletion(page)
     await expect(confirmation).toContainText('No additional credit will be used')
@@ -159,7 +159,7 @@ for (const method of ['signature', 'late_no_show']) test(`session actions: ${met
     await expect(page.getByRole('button', { name: /^Undo / })).toHaveCount(0)
   } else {
     await expect(page.getByRole('button', { name: 'View Client Signature', exact: true })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Correct to Client Signature', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Complete Session', exact: true })).toHaveCount(0)
   }
 })
 
@@ -392,7 +392,8 @@ for (const actor of ['u-owner', 'u-marcus']) for (const entry of ['upcoming', 'a
   await expect(rows.first()).not.toContainText('Session 1 /')
   await activate(rows.first().getByRole('button', { name: /View/ }), isMobile)
   await expect(page).toHaveURL(/sessions\/undo-s1$/)
-  await activate(page.getByRole('button', { name: 'Change ad-hoc date/time', exact: true }), isMobile)
+  await activate(page.locator('.session-overview-panel').getByRole('button', { name: 'Edit', exact: true }), isMobile)
+  if (actor !== 'u-owner') await activate(page.getByRole('button', { name: 'Change Date & Time', exact: true }), isMobile)
   const owner = actor === 'u-owner'
   const dateLabel = owner ? 'Session date' : 'Requested session date'
   await activate(page.getByLabel(dateLabel, { exact: true }), isMobile)
