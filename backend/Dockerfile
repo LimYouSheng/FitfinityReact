@@ -1,4 +1,4 @@
-FROM rust:1.91.1-slim-trixie AS adapter-build
+FROM rust:1.99.1-slim-trixie AS adapter-build
 WORKDIR /adapter
 ADD --checksum=sha256:d73f583f25b350af24072d0debcda9b9b44d651387685a9278c4e9f9f5c7104b https://codeload.github.com/aws/aws-lambda-web-adapter/tar.gz/dae48cbe1c2c90607df64e61e223f71710e8b894 /adapter/source.tar.gz
 RUN arch="$(uname -m)" \
