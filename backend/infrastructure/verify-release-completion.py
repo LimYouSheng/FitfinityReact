@@ -360,6 +360,49 @@ class AnchorTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "hash chain differs"):
                     receipt(DEVELOPER, anchor, lambda _: self.run, read)
 
+    def test_real_stage_journal_initialization_and_resume_are_read_together(self):
+        from deployment_journal import RemoteJournal
+        from operation_journal import Journal
+
+        checkpoint = json.loads(self.body)
+        rows = {"00000136.json": self.body}
+
+        def write(operation, values, body):
+            self.assertEqual(operation, "put-object")
+            rows[values["Key"].rsplit("/", 1)[-1]] = body
+
+        remote = RemoteJournal(DEVELOPER, checkpoint["context"], "rollout-receipt.json", call=write)
+        remote.sequence, remote.previous = 137, self.anchor["sha256"]
+        with tempfile.TemporaryDirectory() as directory:
+            journal = Journal(Path(directory) / "rollout-receipt.json", remote=remote)
+            journal.save({"identity": {"source_sha": "a" * 40}, "milestone_phase": "resume-health"})
+
+        def read(key):
+            name = key.rsplit("/", 1)[-1]
+            if name not in rows:
+                raise MissingJournalObject("absent")
+            return rows[name]
+
+        self.assertEqual(
+            json.loads(rows["00000137.json"])["receipt"],
+            {"state": "not_started", "deployment_decision": "HOLD"},
+        )
+        self.assertEqual(
+            receipt(DEVELOPER, self.anchor, lambda _: self.run, read)["milestone_phase"],
+            "resume-health",
+        )
+        del rows["00000138.json"]
+        unfinished = receipt(DEVELOPER, self.anchor, lambda _: self.run, read)
+        base = CompletionTests()
+        base.setUp()
+        with self.assertRaisesRegex(RuntimeError, "Original successful resume-health"):
+            bindings(base.record.value, DEVELOPER, unfinished)
+        event = json.loads(rows["00000137.json"])
+        event["receipt"]["state"] = "unrecognized"
+        rows["00000137.json"] = json.dumps(event).encode()
+        with self.assertRaisesRegex(RuntimeError, "hash chain differs"):
+            receipt(DEVELOPER, self.anchor, lambda _: self.run, read)
+
     def test_changed_digest_later_event_and_denied_read_are_rejected(self):
         for problem in ("digest", "later", "denied", "producer"):
             with self.subTest(problem=problem):
