@@ -97,6 +97,7 @@ jobs:
       checks: read
       id-token: write
     env:
+      AWS_REGION: ${{ needs.eligibility.outputs.region }}
       DEPLOYMENT_PROFILE: ${{ needs.eligibility.outputs.profile }}
       FITFINITY_JOURNAL_BUCKET: ${{ vars.FITFINITY_JOURNAL_BUCKET }}
       FITFINITY_RELEASE_CONFIG_JSON: ${{ vars.FITFINITY_RELEASE_CONFIG_JSON }}
@@ -125,8 +126,74 @@ jobs:
         run: npm ci --ignore-scripts
       - name: Check Coordinator Configuration
         run: python3 backend/infrastructure/release_inline.py --preflight
-      - name: Advance Journaled Release
-        run: python3 backend/infrastructure/release_inline.py
+      - name: Release — image
+        uses: ./.github/actions/release-stage
+        with:
+          stage: image
+      - name: Release — observation
+        uses: ./.github/actions/release-stage
+        with:
+          stage: observation
+      - name: Release — prepare
+        uses: ./.github/actions/release-stage
+        with:
+          stage: prepare
+      - name: Release — probe_create
+        uses: ./.github/actions/release-stage
+        with:
+          stage: probe_create
+      - name: Release — catalog
+        uses: ./.github/actions/release-stage
+        with:
+          stage: catalog
+      - name: Release — backup
+        uses: ./.github/actions/release-stage
+        with:
+          stage: backup
+      - name: Release — upgrade_prepare
+        uses: ./.github/actions/release-stage
+        with:
+          stage: upgrade_prepare
+      - name: Release — upgrade_create
+        uses: ./.github/actions/release-stage
+        with:
+          stage: upgrade_create
+      - name: Release — upgrade_inspect
+        uses: ./.github/actions/release-stage
+        with:
+          stage: upgrade_inspect
+      - name: Release — upgrade
+        uses: ./.github/actions/release-stage
+        with:
+          stage: upgrade
+      - name: Release — post_upgrade_catalog
+        uses: ./.github/actions/release-stage
+        with:
+          stage: post_upgrade_catalog
+      - name: Release — rollout
+        uses: ./.github/actions/release-stage
+        with:
+          stage: rollout
+      - name: Release — resume
+        uses: ./.github/actions/release-stage
+        with:
+          stage: resume
+      - name: Release — cleanup_upgrade
+        uses: ./.github/actions/release-stage
+        with:
+          stage: cleanup_upgrade
+      - name: Release — cleanup_upgrade_check
+        uses: ./.github/actions/release-stage
+        with:
+          stage: cleanup_upgrade_check
+      - name: Release — cleanup_probe
+        uses: ./.github/actions/release-stage
+        with:
+          stage: cleanup_probe
+      - name: Release — cleanup_probe_check
+        uses: ./.github/actions/release-stage
+        with:
+          stage: cleanup_probe_check
       - name: Retain Coordination Result
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

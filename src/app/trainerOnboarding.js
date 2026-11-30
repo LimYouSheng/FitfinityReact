@@ -15,7 +15,7 @@ export function createTrainerDraft(policy, { includeRates = true } = {}) {
     birthday: '', gender: '', trainerType: '', qualifications: '', publicProfile: 'Visible',
     ...(includeRates ? { rates: { peak: String(policy.trainerRates.peak), offPeak: String(policy.trainerRates.offPeak) } } : {}),
     availabilityBlocks: [],
-    approvalNeeded: { ...policy.approvalDefaults },
+    approvalNeeded: { ...policy.approvalDefaults, addClient: policy.approvalDefaults.addClient ?? false },
   }
 }
 
@@ -66,7 +66,7 @@ export function trainerStepErrors(draft, step, { requireComplete = true } = {}) 
     }
   }
   if (step === 'autonomy' && APPROVAL_FIELDS.some(([field]) => typeof draft.approvalNeeded?.[field] !== 'boolean')) {
-    errors.approvalNeeded = 'Set all four owner approval controls.'
+    errors.approvalNeeded = 'Set all trainer approval and permission controls.'
   }
   return errors
 }

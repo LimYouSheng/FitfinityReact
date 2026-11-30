@@ -148,6 +148,9 @@ def scenario(api, graph, operation, domain_db=None):
             read,
         )
     if operation == "session.acknowledge":
+        from tests.test_session_acknowledgements_api import signed_review
+
+        signed_review(api, domain_db, graph["session_id"])
         read = f"/api/sessions/{booking}/acknowledgement-review"
         before = api.get(read).json()
         return (

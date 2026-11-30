@@ -35,6 +35,7 @@ async function save(page) {
 
 test('Trainer recording UI persists real bytes after fresh login and removal remains durable', async ({ page, browser }, info) => {
   const original = await open(page, info, 'videowrite')
+  await expect(page.locator('.exercise-video-saved-badge')).toHaveCount(0)
   await choose(page, true)
   await expect(page.locator('video')).toHaveAttribute('src', /^blob:/)
   expect(await page.evaluate(() => globalThis.mediaInjected)).toBeUndefined()
@@ -44,7 +45,9 @@ test('Trainer recording UI persists real bytes after fresh login and removal rem
   const uploadIntent = page.waitForRequest(request => request.url().endsWith('/api/session-media/intents') && request.method() === 'POST')
   await save(page)
   expect((await uploadIntent).postDataJSON()).toMatchObject({ audioIncluded: converted ? true : null, processingStatus: converted ? 'complete' : 'deferred' })
+  await expect(page.locator('.exercise-video-saved-badge')).toBeVisible()
   await page.reload()
+  await expect(page.locator('.exercise-video-saved-badge')).toBeVisible()
   const context = await freshContext(browser, page)
   try {
     const fresh = await context.newPage()
@@ -186,6 +189,8 @@ test('recording preview and failed preparation retain active bytes without HTML 
   await page.getByRole('button', { name: 'Save Video', exact: true }).click()
   expect((await rejection).status()).toBe(422)
   expect(await (await rejection).json()).toMatchObject({ error: { code: 'MEDIA_INVALID' } })
+  await expect(page.getByRole('dialog').getByRole('alert')).toContainText(/video|file|media/i)
+  await expect(page.locator('.exercise-video-saved-badge')).toHaveCount(0)
   expect(await read(page, original.path)).toBeNull()
   await page.reload()
   await page.getByRole('button', { name: 'Manage video for Recorded squat', exact: true }).click()

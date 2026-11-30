@@ -1,4 +1,4 @@
-import { managesOperations, canEditTrainerRates } from '../app/permissions.js'
+import { managesOperations, canEditTrainerRates, canAddClient } from '../app/permissions.js'
 import { messageVisibleTo } from '../app/messageInbox.js'
 import { clientAssignedToTrainer } from '../app/clientPackages.js'
 import { PortalContractError } from './portalContracts.js'
@@ -27,6 +27,7 @@ const policies = {
   assignedClient,
   session,
   operationsSession(input, actor, db) { operations(actor); session(input, actor, db) },
+  clientCreate(input, actor, db) { if (!canAddClient(actor, db.trainers)) deny('Client creation is not enabled for your account.') },
   trainerCreate(input, actor) { operations(actor); rates(input.draft, actor) },
   trainerEdit(input, actor) {
     if (Object.hasOwn(input.patch, 'name')) operations(actor)

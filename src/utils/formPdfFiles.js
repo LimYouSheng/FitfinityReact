@@ -1,0 +1,63 @@
+/** Keep original ASCII filenames inside a store-only ZIP; no third-party document parsing. */
+export function formFiles(encoded) {
+  return encoded.map(file => new File([Uint8Array.from(atob(file.content), char => char.charCodeAt(0))], file.filename, { type: 'application/pdf' }))
+}
+
+export async function formArchive(files) {
+  const local = [], central = []
+  let offset = 0, centralSize = 0
+  for (const file of files) {
+    const data = new Uint8Array(await file.arrayBuffer())
+    const name = new TextEncoder().encode(file.name)
+    let crc = 0xffffffff
+    for (const byte of data) {
+      crc ^= byte
+      for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0)
+    }
+    crc = (crc ^ 0xffffffff) >>> 0
+    const header = new Uint8Array(30 + name.length)
+    const view = new DataView(header.buffer)
+    view.setUint32(0, 0x04034b50, true)
+    view.setUint16(4, 20, true)
+    view.setUint16(12, 0x21, true)
+    view.setUint32(14, crc, true)
+    view.setUint32(18, data.length, true)
+    view.setUint32(22, data.length, true)
+    view.setUint16(26, name.length, true)
+    header.set(name, 30)
+    local.push(header, data)
+    const entry = new Uint8Array(46 + name.length)
+    const index = new DataView(entry.buffer)
+    index.setUint32(0, 0x02014b50, true)
+    index.setUint16(4, 20, true)
+    index.setUint16(6, 20, true)
+    index.setUint16(14, 0x21, true)
+    index.setUint32(16, crc, true)
+    index.setUint32(20, data.length, true)
+    index.setUint32(24, data.length, true)
+    index.setUint16(28, name.length, true)
+    index.setUint32(42, offset, true)
+    entry.set(name, 46)
+    central.push(entry)
+    centralSize += entry.length
+    offset += header.length + data.length
+  }
+  const end = new Uint8Array(22), view = new DataView(end.buffer)
+  view.setUint32(0, 0x06054b50, true)
+  view.setUint16(8, files.length, true)
+  view.setUint16(10, files.length, true)
+  view.setUint32(12, centralSize, true)
+  view.setUint32(16, offset, true)
+  return new File([...local, ...central, end], 'OneFitfinity-health-forms.zip', { type: 'application/zip' })
+}
+
+export async function encodeFormFiles(files) {
+  if (!files.length || files.length > 11 || files.some(file => file.size > 2 * 1024 * 1024 || !file.size)) throw new Error('Choose up to 11 PDF forms, no larger than 2 MB each.')
+  if (files.reduce((total, file) => total + file.size, 0) > 3 * 1024 * 1024) throw new Error('Choose fewer files at a time; this selection is too large.')
+  return Promise.all(files.map(async file => {
+    const bytes = new Uint8Array(await file.arrayBuffer())
+    let text = ''
+    for (let offset = 0; offset < bytes.length; offset += 8192) text += String.fromCharCode(...bytes.subarray(offset, offset + 8192))
+    return { filename: file.name, content: btoa(text) }
+  }))
+}

@@ -1,3 +1,4 @@
+import { prepareSessionSignatures } from '../test/sessionSignatures.js'
 import { createElement } from 'react'
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -106,11 +107,17 @@ describe('last-session renewal updates', () => {
     for (const first of [signature, { method: 'late_no_show' }]) {
       mockDb.reset()
       prepare()
+      await prepareSessionSignatures('s1', first);
       await sessionService.acknowledge('s1', first, acknowledgementActor())
       const reminder = renewals(mockDb.read())[0]
       expect(reminder.renewal).toMatchObject({ used: 10, total: 12, remaining: 2 })
+      await prepareSessionSignatures('s1', first);
       await sessionService.acknowledge('s1', first, acknowledgementActor())
-      if (first.method === 'late_no_show') await sessionService.acknowledge('s1', signature, acknowledgementActor())
+      if (first.method === 'late_no_show') {
+        await prepareSessionSignatures('s1', signature)
+        await sessionService.acknowledge('s1', signature, acknowledgementActor())
+      }
+      await prepareSessionSignatures('s1', signature);
       await sessionService.acknowledge('s1', signature, acknowledgementActor())
       await expect(sessionService.acknowledge('s1', { method: 'late_no_show' }, acknowledgementActor())).rejects.toThrow()
       const db = mockDb.reload()
@@ -124,13 +131,16 @@ describe('last-session renewal updates', () => {
     for (const used of [8, 10, 11]) {
       mockDb.reset()
       prepare(used)
+      await prepareSessionSignatures('s1', { method: 'late_no_show' });
       await sessionService.acknowledge('s1', { method: 'late_no_show' }, acknowledgementActor())
       expect(renewals(mockDb.read())).toEqual([])
     }
     mockDb.reset()
     prepare()
+    await prepareSessionSignatures('s1', signature);
     await sessionService.acknowledge('s1', signature, acknowledgementActor())
     const original = renewals(mockDb.read())[0]
+    await prepareSessionSignatures('s2', { method: 'late_no_show' });
     await sessionService.acknowledge('s2', { method: 'late_no_show' }, acknowledgementActor())
     expect(amanda(mockDb.read()).package.used).toBe(11)
     expect(renewals(mockDb.read())).toEqual([original])
@@ -138,6 +148,7 @@ describe('last-session renewal updates', () => {
       const source = db.sessions.find(session => session.id === 's2')
       db.sessions.push({ ...source, id: 'last-package-session', status: 'not_planned', acknowledgement: null })
     })
+    await prepareSessionSignatures('last-package-session', { method: 'late_no_show' });
     await sessionService.acknowledge('last-package-session', { method: 'late_no_show' }, acknowledgementActor())
     expect(amanda(mockDb.read()).package.used).toBe(12)
     expect(renewals(mockDb.reload())).toEqual([original])
@@ -147,13 +158,17 @@ describe('last-session renewal updates', () => {
   })
 
   it('rolls back the credit, completion and renewal together on persistence failure, then permits one retry', async () => {
-    const before = prepare()
+    prepare()
+    await prepareSessionSignatures('s1', signature)
+    const before = mockDb.read()
     const storage = vi.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(() => { throw new Error('Storage full') })
     await expect(sessionService.acknowledge('s1', signature, acknowledgementActor())).rejects.toThrow('Storage full')
     expect(mockDb.read()).toEqual(before)
     expect(JSON.parse(localStorage.getItem(KEY))).toEqual(before)
     storage.mockRestore()
+    await prepareSessionSignatures('s1', signature);
     await sessionService.acknowledge('s1', signature, acknowledgementActor())
+    await prepareSessionSignatures('s1', signature);
     await sessionService.acknowledge('s1', signature, acknowledgementActor())
     expect(amanda(mockDb.reload()).package.used).toBe(10)
     expect(renewals(mockDb.read())).toHaveLength(1)

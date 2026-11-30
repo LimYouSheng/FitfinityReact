@@ -58,7 +58,7 @@ export function mutateSessionRecords(actor, operation, mutator) {
       return previous && session.packageId && ['date', 'from', 'to', 'scheduleState'].some(key => (key === 'scheduleState' ? (previous[key] ?? 'scheduled') !== (session[key] ?? 'scheduled') : previous[key] !== session[key]))
     })
     for (const session of affected) renumberPackageSessions(db.sessions, session.clientId, session.packageId)
-    if (operation === 'session.acknowledge' || packageActions.has(operation)) return
+    if (['session.acknowledge', 'session.signoff'].includes(operation) || packageActions.has(operation)) return
     const sessions = [...new Set([...before.sessions, ...db.sessions].map(item => item.id))].flatMap(sessionId => {
       const previous = before.sessions.find(item => item.id === sessionId), next = db.sessions.find(item => item.id === sessionId)
       return same(previous, next) ? [] : [{ id: sessionId, position: before.sessions.findIndex(item => item.id === sessionId), before: previous ?? null, after: next ? clone(next) : null }]

@@ -22,6 +22,35 @@ def review(api, identity):
     return response.json()
 
 
+def signed_review(api, domain_db, identity):
+    """Establish actual signature prerequisites before exercising completion-specific guards."""
+    from app.api import session_acknowledgements, session_signoffs
+    from app.authorization import Principal
+    from app.models.people import StaffUser, Trainer
+
+    with domain_db.transaction() as session:
+        booking = session.get(TrainingSession, identity)
+        trainer = session.get(Trainer, booking.trainer_id)
+        staff = session.get(StaffUser, trainer.user_id)
+        principal = Principal(staff.id, staff.name, staff.role, trainer.id)
+        viewed = session_acknowledgements.review(session, principal, identity)
+        for kind in ("trainer", "client"):
+            if not any(row.kind == kind for row in viewed.signoffs):
+                session_signoffs.save(
+                    session,
+                    principal,
+                    identity,
+                    uuid4(),
+                    session_signoffs.SaveSignoff(
+                        expected=viewed.expected,
+                        kind=kind,
+                        signerName="Client" if kind == "client" else staff.name,
+                        signature=STROKES,
+                    ),
+                )
+    return review(api, identity)
+
+
 def save(api, identity, viewed, key=None, **body):
     return api.post(
         f"/api/sessions/{identity}/acknowledgement",
@@ -33,7 +62,7 @@ def save(api, identity, viewed, key=None, **body):
 def test_no_show_correction_preserves_both_signatures_and_one_credit(api, domain_db, graph):
     domain_db.sessions.configure(info={"transactional_email_enabled": True})
     identity, key = graph["session_id"], uuid4()
-    viewed = review(api, identity)
+    viewed = signed_review(api, domain_db, identity)
     first = save(api, identity, viewed, key)
     assert first.status_code == 200, first.text
     assert first.json()["sequence"] == 1 and first.json()["used"] == 1
@@ -56,7 +85,7 @@ def test_no_show_correction_preserves_both_signatures_and_one_credit(api, domain
     corrected = save(
         api,
         identity,
-        review(api, identity),
+        signed_review(api, domain_db, identity),
         method="signature",
         signerName="Client",
         signature=STROKES,
@@ -81,7 +110,7 @@ def test_receipt_failure_rolls_back_completion_credit_and_signature(
     from app.api import session_acknowledgements
 
     identity = graph["session_id"]
-    viewed = review(api, identity)
+    viewed = signed_review(api, domain_db, identity)
 
     def fail(**kwargs):
         raise RuntimeError("Interrupted before receipt")
@@ -112,7 +141,7 @@ def test_receipt_failure_rolls_back_completion_credit_and_signature(
 )
 def test_invalid_acknowledgement_has_no_effect(api, domain_db, graph, body):
     identity = graph["session_id"]
-    assert save(api, identity, review(api, identity), **body).status_code == 422
+    assert save(api, identity, signed_review(api, domain_db, identity), **body).status_code == 422
     with domain_db.transaction() as session:
         assert session.scalar(select(CreditDebit)) is None
         assert session.scalar(select(Acknowledgement)) is None
@@ -128,7 +157,7 @@ def test_independent_acknowledgement_writes_have_one_effect(
     from app.models.people import StaffUser
 
     identity, key = graph["session_id"], uuid4()
-    viewed = review(api, identity)
+    viewed = signed_review(api, domain_db, identity)
     with domain_db.transaction() as session:
         user = session.get(StaffUser, graph["owner_id"])
         principal = Principal(user.id, user.name, user.role, None)
@@ -166,7 +195,9 @@ def test_independent_acknowledgement_writes_have_one_effect(
 
 
 @pytest.mark.parametrize("recorded", [False, True])
-def test_signature_preserves_explicit_empty_outcome_or_uses_numeric_plan(api, graph, recorded):
+def test_signature_preserves_explicit_empty_outcome_or_uses_numeric_plan(
+    api, domain_db, graph, recorded
+):
     from tests.test_session_outcomes_api import review as outcome_review
     from tests.test_session_outcomes_api import save as save_outcome
     from tests.test_session_outcomes_api import setup_plan
@@ -177,7 +208,7 @@ def test_signature_preserves_explicit_empty_outcome_or_uses_numeric_plan(api, gr
     response = save(
         api,
         identity,
-        review(api, identity),
+        signed_review(api, domain_db, identity),
         method="signature",
         signerName="Client",
         signature=STROKES,
@@ -209,7 +240,7 @@ def test_trainer_foreign_and_terminal_cover_cannot_complete(
         assert api.get(f"/api/sessions/{cover}/acknowledgement-review").status_code == 404
         assert save(api, cover, {"expected": "a" * 64}).status_code == 404
     else:
-        response = save(api, cover, review(api, cover))
+        response = save(api, cover, signed_review(api, domain_db, cover))
         assert response.status_code == 200, response.text
     assert api.get(f"/api/sessions/{uuid4()}/acknowledgement-review").status_code == 404
 
@@ -221,7 +252,7 @@ def test_inactive_completion_is_rejected(api, domain_db, graph, frozen):
     from tests.test_package_reactivation_review import freeze
 
     identity = graph["session_id"]
-    viewed = review(api, identity)
+    viewed = signed_review(api, domain_db, identity)
     if frozen == "client":
         deactivate(api, graph)
     else:
@@ -240,7 +271,7 @@ def test_completion_receipt_is_private_and_immutable(
     from tests.test_staff_api import trainer_login
 
     identity, key = graph["session_id"], uuid4()
-    assert save(api, identity, review(api, identity), key).status_code == 200
+    assert save(api, identity, signed_review(api, domain_db, identity), key).status_code == 200
     trainer_login(api, domain_db, graph, auth_settings, auth_service, fake_cognito)
     assert api.get(f"/api/session-acknowledgements/{key}").status_code == 404
     with pytest.raises(DBAPIError), domain_db.transaction() as session:
@@ -256,7 +287,7 @@ def test_populated_acknowledgement_downgrade_refuses_history_loss(api, domain_db
     from sqlalchemy.exc import DBAPIError
 
     identity = graph["session_id"]
-    assert save(api, identity, review(api, identity)).status_code == 200
+    assert save(api, identity, signed_review(api, domain_db, identity)).status_code == 200
     statement = runpy.run_path("migrations/versions/20261024_0039_session_acknowledgements.py")[
         "DOWNGRADE_SQL"
     ]
@@ -366,12 +397,12 @@ def test_two_remaining_credits_notify_once_unless_already_renewed(api, domain_db
                 bookings,
                 expected_client_version=client.version,
             )
-    assert save(api, identity, review(api, identity)).status_code == 200
+    assert save(api, identity, signed_review(api, domain_db, identity)).status_code == 200
     assert (
         save(
             api,
             identity,
-            review(api, identity),
+            signed_review(api, domain_db, identity),
             method="signature",
             signerName="Client",
             signature=STROKES,
@@ -401,7 +432,7 @@ def test_acknowledgement_lock_timeout_preserves_credit_and_original_key(api, gra
     from app.api.request_cancellation import DECISION_LOCK
 
     identity, key = graph["session_id"], uuid4()
-    viewed = review(api, identity)
+    viewed = signed_review(api, domain_db, identity)
     with domain_db.transaction() as blocker:
         blocker.execute(text("SELECT pg_advisory_xact_lock(:lock)"), {"lock": DECISION_LOCK})
         response = save(api, identity, viewed, key, method="late_no_show")

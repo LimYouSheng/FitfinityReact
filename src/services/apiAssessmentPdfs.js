@@ -1,0 +1,94 @@
+import { ASSESSMENT_FORMS, assessmentFields } from '../app/assessmentForms.js'
+import { ApiError } from './apiClient.js'
+import { assessmentUuid } from './apiAssessmentRecords.js'
+import { reconciledCommand } from './apiCommand.js'
+
+const forms = new Map(ASSESSMENT_FORMS.map(form => [form.source, form]))
+const fail = () => { throw new ApiError('API_RESPONSE', 'The form files could not be verified. Review them again.') }
+const validFile = file => file && Object.keys(file).length === 2 && forms.has(file.filename)
+  && typeof file.content === 'string' && file.content.length > 0 && file.content.length <= 2796204
+  && /^[A-Za-z0-9+/]+={0,2}$/.test(file.content)
+const filesValid = files => Array.isArray(files) && files.length > 0 && files.length <= 11
+  && files.every(validFile) && new Set(files.map(file => file.filename)).size === files.length
+  && files.reduce((size, file) => size + file.content.length, 0) <= 4 * 1024 * 1024
+const changesValid = row => {
+  if (!row.changes || typeof row.changes !== 'object' || Array.isArray(row.changes)) return false
+  const fields = new Map(assessmentFields(forms.get(row.filename)).map(field => [field.id, field]))
+  return Object.entries(row.changes).every(([name, value]) => {
+    const field = fields.get(name)
+    if (!field) return false
+    return field.type === 'number' ? typeof value === 'number' && Number.isFinite(value)
+      && value >= field.min && (field.max === undefined || value <= field.max)
+      : typeof value === 'string' && value.trim().length > 0 && value.length <= 4000
+  })
+}
+
+export function assessmentPdfCommands(http, actionSession) {
+  const authorize = async generation => {
+    const current = await actionSession(generation)
+    if (current.user.role !== 'owner') throw new ApiError('forbidden', 'Form file exchange is available to the Owner.', 403)
+    return current.sessionGeneration
+  }
+  const save = reconciledCommand(http, actionSession, {
+    label: 'Form import', roles: ['owner'], receiptPath: '/api/assessment-pdf-imports',
+    path: input => `/api/people/${input.personId}/assessment-pdfs/import`,
+    bodyFor: ({ files, expected }) => ({ files, expected }),
+    validate(value, input) {
+      if (!value || Object.keys(value).length !== 3 || !assessmentUuid(value.importId)
+        || !Array.isArray(value.saved) || !Array.isArray(value.retained)
+        || value.retained.length !== input.files.length
+        || value.retained.some((name, index) => name !== input.files[index].filename)
+        || new Set(value.saved).size !== value.saved.length
+        || value.saved.some(id => !input.files.some(file => forms.get(file.filename).id === id))) fail()
+      return value
+    },
+  })
+  return {
+    async originals({ personId, offset = 0 }, generation) {
+      if (!assessmentUuid(personId) || !Number.isSafeInteger(offset) || offset < 0) fail()
+      const current = await authorize(generation)
+      const value = await http.get(`/api/people/${personId}/assessment-pdfs/originals?offset=${offset}`, { expectedGeneration: current })
+      if (!value || Object.keys(value).length !== 3 || value.offset !== offset || typeof value.hasMore !== 'boolean'
+        || !Array.isArray(value.items) || value.items.length > 25 || (value.hasMore && value.items.length !== 25)
+        || value.items.some(row => !assessmentUuid(row.id) || !forms.has(row.filename) || !Number.isFinite(Date.parse(row.createdAt)))) fail()
+      return value
+    },
+    async original({ id }, generation) {
+      if (!assessmentUuid(id)) fail()
+      const current = await authorize(generation)
+      const value = await http.get(`/api/assessment-pdf-originals/${id}`, { expectedGeneration: current })
+      if (!validFile(value)) fail()
+      return value
+    },
+    async export({ personId, version }, generation) {
+      if (!assessmentUuid(personId) || !Number.isSafeInteger(version) || version < 1) fail()
+      const current = await authorize(generation)
+      const value = await http.post(`/api/people/${personId}/assessment-pdfs/export`, { expectedPersonVersion: version },
+        { csrf: true, idempotencyKey: crypto.randomUUID(), expectedGeneration: current })
+      if (!value || Object.keys(value).length !== 2 || !assessmentUuid(value.exportId)
+        || !filesValid(value.files) || value.files.length !== 11) fail()
+      return value.files
+    },
+    async review({ personId, files }, generation) {
+      if (!assessmentUuid(personId) || !filesValid(files)) fail()
+      const current = await authorize(generation)
+      const value = await http.post(`/api/people/${personId}/assessment-pdfs/review`, { files }, { csrf: true, expectedGeneration: current })
+      if (!value || Object.keys(value).length !== 2 || !/^[0-9a-f]{64}$/.test(value.expected)
+        || !Array.isArray(value.rows) || value.rows.length !== files.length
+        || value.rows.some((row, index) => row.filename !== files[index].filename
+          || row.formId !== forms.get(row.filename)?.id || typeof row.title !== 'string'
+          || !['blank', 'draft', 'blocked'].includes(row.status) || typeof row.reason !== 'string'
+          || !changesValid(row))) fail()
+      return value
+    },
+    async import(input, generation) {
+      if (!assessmentUuid(input.personId) || !filesValid(input.files) || !/^[0-9a-f]{64}$/.test(input.expected)) fail()
+      return save(input, generation)
+    },
+    async recover(generation) {
+      const current = await authorize(generation)
+      const recovered = await save.reconcile(current)
+      return { recovered, pending: save.pendingInput(current) }
+    },
+  }
+}

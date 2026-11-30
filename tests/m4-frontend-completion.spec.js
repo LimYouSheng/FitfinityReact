@@ -1,4 +1,4 @@
-import { mockPhysicalOrientation, test, expect, drawClientSignature, selectDemoIdentity, mockPdfSharing } from './fixtures.js'
+import { mockPhysicalOrientation, test, expect, drawClientSignature, saveClientAndReviewCompletion, selectDemoIdentity, mockPdfSharing } from './fixtures.js'
 import { seed } from '../src/data/seed.js'
 import { withBusyCalendar } from '../src/test/fixtures/calendar.js'
 const database='fitfinity-m2-demo-db-v4'
@@ -89,12 +89,12 @@ test('M4 client signing requires ink, clears, confirms once and reopens after re
   await page.addInitScript(data => { const key = 'fitfinity-m2-demo-db-v4'; if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(data)) }, seed)
   await page.goto('/#/sessions/s1')
   await page.getByRole('button',{name:'Client Signature',exact:true}).click()
-  await expect(page.getByRole('button',{name:'Review Completion'})).toBeDisabled()
+  await expect(page.getByRole('button',{name:'Save Signature'})).toBeDisabled()
   await drawClientSignature(page)
   await page.getByRole('button',{name:'Clear Signature'}).click()
-  await expect(page.getByRole('button',{name:'Review Completion'})).toBeDisabled()
+  await expect(page.getByRole('button',{name:'Save Signature'})).toBeDisabled()
   await drawClientSignature(page)
-  await page.getByRole('button',{name:'Review Completion'}).click()
+  await saveClientAndReviewCompletion(page)
   const review=page.getByRole('dialog',{name:'Complete this session?'})
   await expect(review.getByRole('img')).toBeVisible()
   await review.getByRole('button',{name:'Complete Session'}).click()
@@ -108,7 +108,7 @@ test('M4 client signing requires ink, clears, confirms once and reopens after re
   await expect(preview.locator('time')).toHaveAttribute('datetime', saved.acknowledgement.recordedAt)
   await expect(preview.getByRole('textbox')).toHaveCount(0)
   await expect(preview.getByRole('button', { name: 'Clear Signature' })).toHaveCount(0)
-  await expect(preview.getByRole('button', { name: 'Review Completion' })).toHaveCount(0)
+  await expect(preview.getByRole('button', { name: 'Save Signature' })).toHaveCount(0)
   await preview.getByRole('button', { name: 'Close', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Update Completion' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Correct to Client Signature' })).toHaveCount(0)

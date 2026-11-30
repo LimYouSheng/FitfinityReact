@@ -188,6 +188,8 @@ class Stages:
             (self.artifacts / "image").mkdir()
             image = document(record, "image", "fitfinity-image-candidate.json")
             (self.artifacts / "image/fitfinity-image-candidate.json").write_text(json.dumps(image))
+        if self.evidence is None and self.artifacts.is_dir():
+            image = document(record, "image", "fitfinity-image-candidate.json")
             upgraded = record["stages"]["upgrade"]["outcome"] == "complete"
             self.evidence = validate_evidence(
                 document(record, "prepare", "release-readiness.json"),

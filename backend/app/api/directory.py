@@ -110,7 +110,9 @@ def snapshot(session, principal, *, email_corrections=False):
     ):
         availability[slot.trainer_id].append(fields(slot))
     packages = []
-    if principal.manages_operations:
+    if principal.manages_operations or any(
+        t.can_add_client and t.status == "active" for t in trainers
+    ):
         templates = bounded(
             session, select(PackageTemplate).order_by(PackageTemplate.id).with_for_update(read=True)
         )

@@ -19,10 +19,12 @@ from app.api.session_read_schemas import (
     SessionResultRead,
     SessionTrainerLabel,
 )
+from app.api.session_signoffs import project as project_signoff
 from app.auth.errors import AuthError
 from app.authorization import session_record, session_scope
 from app.models.media import MediaAsset
 from app.models.people import Client, Trainer
+from app.models.session_signoffs import SessionSignoff
 from app.models.training import (
     Acknowledgement,
     CreditDebit,
@@ -238,6 +240,15 @@ def detail(session, principal, identity):
             for r in results
         ],
         acknowledgementHistory=history,
+        signoffHistory=[
+            project_signoff(row)
+            for row in bounded(
+                session,
+                select(SessionSignoff)
+                .where(SessionSignoff.session_id == identity)
+                .order_by(SessionSignoff.created_at, SessionSignoff.id),
+            )
+        ],
         trainerComments=booking.trainer_comments,
         clientSummary=booking.client_summary,
         whatsappOpenedAt=booking.whatsapp_opened_at,

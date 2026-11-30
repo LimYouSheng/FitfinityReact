@@ -18,7 +18,7 @@ export const PORTAL_CONTRACTS = Object.freeze({
   clientService: Object.freeze({
     getAll: contract({}, 'authenticated', 'Client[]', true),
     getById: contract({ 'id': 'string' }, 'authenticated', 'Client | null', true),
-    create: contract({ 'draft': 'object' }, 'operations', 'Client', true),
+    create: contract({ 'draft': 'object' }, 'clientCreate', 'Client', true),
     renewPackage: contract({ 'id': 'string', 'draft': 'object' }, 'operations', 'Client | ClientRenewalState', true),
     deactivatePackage: contract({ 'id': 'string', 'options': 'object' }, 'operations', 'Client | PackageActionState', true),
     reactivatePackage: contract({ 'id': 'string', 'options': 'object' }, 'operations', 'Client | PackageReactivationState', true),
@@ -59,6 +59,7 @@ export const PORTAL_CONTRACTS = Object.freeze({
     saveOutcome: contract({ 'sessionId': 'string', 'outcome': 'object', 'reviewed?': 'object' }, 'session', 'Session | OutcomeSaved', true),
     saveClientSummary: contract({ 'sessionId': 'string', 'summary': 'string', 'reviewed?': 'object' }, 'session', 'Session | SummarySaved', true),
     markWhatsAppOpened: contract({ 'sessionId': 'string' }, 'session', 'Session | SessionHandoffState', true),
+    signoff: contract({ 'sessionId': 'string', 'signoff': 'object', 'reviewed?': 'object' }, 'session', 'SessionSignoff', true),
     acknowledge: contract({ 'sessionId': 'string', 'acknowledgement': 'object', 'reviewed?': 'object' }, 'session', 'AcknowledgementResult | AcknowledgementSaved', true),
   }),
   packageService: Object.freeze({

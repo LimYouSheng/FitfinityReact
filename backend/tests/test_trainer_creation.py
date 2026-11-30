@@ -33,6 +33,7 @@ BODY = {
         "sessionTime": False,
         "trainerReassignment": True,
         "fixedWeeklySchedule": False,
+        "addClient": False,
     },
 }
 

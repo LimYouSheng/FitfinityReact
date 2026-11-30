@@ -58,7 +58,9 @@ async function onboardClient(page, name, email, trainerId, templateId, start, we
   await button(page, 'Continue to Health & Assessments').click()
   await button(page, 'Continue to Package & Preferences').click()
   await field(page, 'PT Package').selectOption(templateId)
-  await field(page, 'Start date').fill(start)
+  const startField = field(page, 'Start date')
+  await expect(startField).toHaveAttribute('min', start)
+  await startField.fill(start)
   await field(page, 'Weekly frequency').selectOption('1')
   await button(page, 'Continue to Client Availability').click()
   await expect(field(page, 'Session length (minutes)')).toHaveValue('60')
@@ -94,23 +96,35 @@ async function enterInvitedAccount(page, email) {
   await field(page, 'Confirm new password').fill('enrolled-journey-passphrase')
   await button(page, 'Continue').click()
   await expect(field(page, 'Authenticator setup key')).toBeVisible()
+  const alternate = await page.context().newPage()
+  await alternate.goto('about:blank')
+  await alternate.bringToFront()
+  await page.bringToFront()
+  await expect(field(page, 'Authenticator setup key')).toBeVisible()
+  await expect(field(page, 'Authenticator code')).toBeVisible()
+  await alternate.close()
   await field(page, 'Authenticator code').fill('123456')
   await button(page, 'Verify').click()
   await expect(page.getByRole('heading', { name: 'Trainer Dashboard' })).toBeVisible()
 }
 
 async function signAndComplete(page) {
-  await button(page, 'Client Signature').click()
-  const pad = page.getByRole('img', { name: 'Draw client signature' })
-  await pad.scrollIntoViewIfNeeded()
-  const box = await pad.boundingBox()
-  await page.mouse.move(box.x + 20, box.y + 20)
-  await page.mouse.down()
-  await page.mouse.move(box.x + 60, box.y + 45, { steps: 5 })
-  await page.mouse.move(box.x + 110, box.y + 20, { steps: 5 })
-  await page.mouse.up()
-  await button(page, 'Review Completion').click()
+  for (const [action, label] of [['Client Signature', 'Draw client signature'], ['Trainer Sign-off', 'Draw trainer signature']]) {
+    await button(page, action).click()
+    const pad = page.getByRole('img', { name: label })
+    await pad.scrollIntoViewIfNeeded()
+    const box = await pad.boundingBox()
+    await page.mouse.move(box.x + 20, box.y + 20)
+    await page.mouse.down()
+    await page.mouse.move(box.x + 60, box.y + 45, { steps: 5 })
+    await page.mouse.move(box.x + 110, box.y + 20, { steps: 5 })
+    await page.mouse.up()
+    await button(page.getByRole('dialog'), 'Save Signature').click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  }
+  await button(page, 'Complete Session').click()
   await button(page.getByRole('dialog'), 'Complete Session').click()
+  await button(page.getByRole('dialog', { name: 'Complete this session?' }), 'Complete Session').click()
   await expect(button(page, 'View Client Signature')).toBeVisible()
 }
 
@@ -148,7 +162,7 @@ async function inspectClip(video) {
   })
 }
 
-test('invited Trainer plans, records and completes the newly purchased session with client mail', async ({ page, browserName }) => {
+test('invited Trainer plans, records and completes the newly purchased session with client mail', async ({ page, browserName }, testInfo) => {
   await signIn(page, 'owner', account('journey'))
   const directory = await read(page, '/api/directory')
   const tomorrow = new Date(directory.businessDate + 'T00:00:00Z')
@@ -222,6 +236,11 @@ test('invited Trainer plans, records and completes the newly purchased session w
   await button(page, `Manage video for ${exercise}`).click()
   const video = page.getByRole('dialog').locator('video')
   await expect(video).toHaveAttribute('src', /^blob:/)
+  const savedClip = await video.evaluate(async element => {
+    const response = await fetch(element.src), blob = await response.blob()
+    return { type: blob.type, bytes: Array.from(new Uint8Array(await blob.arrayBuffer())) }
+  })
+  await testInfo.attach('saved-session-video', { body: Buffer.from(savedClip.bytes), contentType: savedClip.type })
   if (converted && browserName === 'chromium') {
     const media = await inspectClip(video)
     expect([media.width, media.height]).toEqual([720, 720])

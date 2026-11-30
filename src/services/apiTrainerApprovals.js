@@ -1,7 +1,7 @@
 import { ApiError } from './apiClient.js'
 import { reconciledCommand } from './apiCommand.js'
 
-const fields = ['availability', 'sessionTime', 'trainerReassignment', 'fixedWeeklySchedule']
+const fields = ['availability', 'sessionTime', 'trainerReassignment', 'fixedWeeklySchedule', 'addClient']
 export function trainerApprovalCommands(http, actionSession) {
   const save = reconciledCommand(http, actionSession, {
     label: 'Approval settings', path: input => `/api/trainers/${input.id}/approvals`, receiptPath: '/api/trainer-approval-saves',
@@ -12,7 +12,7 @@ export function trainerApprovalCommands(http, actionSession) {
     },
   })
   const command = (input, generation) => {
-    if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(input.id) || !Number.isSafeInteger(input.expectedVersion) || input.expectedVersion < 1 || Object.keys(input.approvalNeeded ?? {}).length !== fields.length || fields.some(field => typeof input.approvalNeeded[field] !== 'boolean')) throw new ApiError('INVALID_REQUEST', 'Review all four approval settings and reload the trainer before saving.')
+    if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(input.id) || !Number.isSafeInteger(input.expectedVersion) || input.expectedVersion < 1 || Object.keys(input.approvalNeeded ?? {}).length !== fields.length || fields.some(field => typeof input.approvalNeeded[field] !== 'boolean')) throw new ApiError('INVALID_REQUEST', 'Review all approval and permission settings and reload the trainer before saving.')
     return save(input, generation)
   }
   command.recovery = save

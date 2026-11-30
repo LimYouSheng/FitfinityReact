@@ -18,6 +18,31 @@ import { readQualitySetup, verifyQualitySetup } from './verify-quality.mjs'
 import { readDependencies, validateDependencies, renderInventory, pythonLock } from './dependency-maintenance.mjs'
 
 const lint = new ESLint()
+test('Pages freshness gate publishes only current same-repository PRs and current main', () => {
+  const workflow = parse(fs.readFileSync('.github/workflows/pages.yml', 'utf8'))
+  const command = workflow.jobs.deploy.steps.find(step => step.id === 'current').run
+  const script = command.split("python3 - <<'PY'\n")[1].split('\nPY')[0]
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'fitfinity-pages-freshness-'))
+  try {
+    for (const [event, response, expected] of [
+      ['pull_request', { state: 'open', head: { sha: 'current', repo: { full_name: 'owner/repo' } } }, true],
+      ['pull_request', { state: 'closed', head: { sha: 'current', repo: { full_name: 'owner/repo' } } }, false],
+      ['pull_request', { state: 'open', head: { sha: 'newer', repo: { full_name: 'owner/repo' } } }, false],
+      ['pull_request', { state: 'open', head: { sha: 'current', repo: { full_name: 'fork/repo' } } }, false],
+      ['push', { object: { sha: 'current' } }, true],
+      ['push', { object: { sha: 'newer' } }, false],
+    ]) {
+      const output = path.join(directory, 'output')
+      fs.writeFileSync(output, '')
+      const result = spawnSync('python3', ['-c', `import io, json, os, urllib.request\nurllib.request.urlopen = lambda request, timeout: io.BytesIO(os.environ['TEST_RESPONSE'].encode())\n${script}`], {
+        encoding: 'utf8',
+        env: { ...process.env, GITHUB_EVENT_NAME: event, GITHUB_REF: event === 'push' ? 'refs/heads/main' : 'refs/pull/42/merge', GITHUB_REPOSITORY: 'owner/repo', GITHUB_SHA: 'current', EXPECTED_HEAD: 'current', PR_NUMBER: '42', GH_TOKEN: 'synthetic', TEST_RESPONSE: JSON.stringify(response), GITHUB_OUTPUT: output, GITHUB_STEP_SUMMARY: path.join(directory, 'summary') },
+      })
+      assert.equal(result.status, 0, result.stderr)
+      assert.equal(fs.readFileSync(output, 'utf8'), `publish=${expected}\n`)
+    }
+  } finally { fs.rmSync(directory, { recursive: true, force: true }) }
+})
 test('browser device and restarted-worker identities cannot share a test database', () => {
   const identities = new Set()
   for (const name of API_BROWSER_PROJECTS) for (let workerIndex = 0; workerIndex < 64; workerIndex++) {
@@ -71,8 +96,13 @@ test('the actual workflows and direct tooling dependencies satisfy the complete 
   assert.equal(release.jobs.coordinate.permissions.actions, 'read')
   assert.notEqual(release.concurrency.group, 'fitfinity-${{ needs.eligibility.outputs.environment }}')
   const coordinateSteps = release.jobs.coordinate.steps
-  assert.ok(coordinateSteps.findIndex(step => step.name === 'Check Coordinator Configuration') < coordinateSteps.findIndex(step => step.name === 'Advance Journaled Release'))
-  assert.equal(coordinateSteps.find(step => step.name === 'Advance Journaled Release').run, 'python3 backend/infrastructure/release_inline.py')
+  const stageSteps = coordinateSteps.filter(step => step.uses === './.github/actions/release-stage')
+  assert.deepEqual(stageSteps.map(step => step.with.stage), ['image', 'observation', 'prepare', 'probe_create', 'catalog', 'backup', 'upgrade_prepare', 'upgrade_create', 'upgrade_inspect', 'upgrade', 'post_upgrade_catalog', 'rollout', 'resume', 'cleanup_upgrade', 'cleanup_upgrade_check', 'cleanup_probe', 'cleanup_probe_check'])
+  assert.ok(coordinateSteps.findIndex(step => step.name === 'Check Coordinator Configuration') < coordinateSteps.indexOf(stageSteps[0]))
+  const stageAction = parse(fs.readFileSync('.github/actions/release-stage/action.yml', 'utf8'))
+  assert.equal(stageAction.runs.using, 'composite')
+  assert.equal(stageAction.runs.steps.filter(step => step.uses?.startsWith('aws-actions/configure-aws-credentials@')).length, 2)
+  assert.ok(stageAction.runs.steps.every(step => !step.environment && !step.run?.includes('workflow run')))
   assert.equal(Object.values(release.jobs).filter(job => job.environment).length, 1)
   assert.equal(release.jobs.coordinate.concurrency.group, 'fitfinity-${{ needs.eligibility.outputs.environment }}')
   assert.ok(coordinateSteps.some(step => step.name === 'Retain Coordination Result' && step.if === 'always()'))
@@ -184,7 +214,10 @@ const mutations = [
     step.with['inline-session-policy'] = JSON.stringify(policy)
   }],
   ['missing backend and infrastructure verification', setup => { delete setup.verify.jobs.backend }],
-  ['PR deployment', setup => { delete setup.pages.jobs.deploy.if }],
+  ['unrestricted PR deployment', setup => { delete setup.pages.jobs.deploy.if }],
+  ['fork Pages publication', setup => { setup.pages.jobs.deploy.if = "github.event_name == 'pull_request'" }],
+  ['superseded Pages publication', setup => { delete setup.pages.jobs.deploy.steps.find(step => step.id === 'publish').if }],
+  ['concurrent Pages publication', setup => { delete setup.pages.jobs.deploy.concurrency }],
   ['deployment before verification', setup => { delete setup.pages.jobs.build.needs }],
   ['credentials in PR checks', setup => { setup.verify.jobs.frontend.permissions = { 'id-token': 'write' } }],
   ['transitive-only parser dependency', setup => { delete setup.packageJson.devDependencies.rolldown }],
@@ -262,7 +295,7 @@ function receipt(kind, contents, valid) {
   } finally { fs.rmSync(folder, { recursive: true, force: true }) }
 }
 test('complete unit and browser receipts pass exact inventory validation', () => {
-  receipt('unit', 'Test Files 159 passed (159)\nTests 1565 passed (1565)', true)
+  receipt('unit', 'Test Files 162 passed (162)\nTests 1578 passed (1578)', true)
   receipt('browser', '1158 passed (1m)', true)
   receipt('api-browser', '411 passed (1m)', true)
 })
@@ -270,8 +303,10 @@ test('unit receipt rejects old totals, missing files, truncation and skipped tes
   for (const text of [
     'Test Files 159 passed (159)\nTests 1544 passed (1544)',
     'Test Files 159 passed (159)\nTests 1556 passed (1556)',
-    'Test Files 158 passed (158)\nTests 1565 passed (1565)',
-    'Test Files 159 passed (159)\nTests 1565 passed (1565)\n1 skipped',
+    'Test Files 159 passed (159)\nTests 1565 passed (1565)',
+    'Test Files 159 passed (159)\nTests 1569 passed (1569)',
+    'Test Files 161 passed (161)\nTests 1578 passed (1578)',
+    'Test Files 162 passed (162)\nTests 1578 passed (1578)\n1 skipped',
     'Test Files 159 passed (159)\nTests 1543 passed (1543)', 'Test Files 155 passed (155)\nTests 1519 passed (1519)', 'Test Files 155 passed (155)\nTests 1518 passed (1518)', 'Test Files 155 passed (155)\nTests 1517 passed (1517)', 'Test Files 155 passed (155)\nTests 1515 passed (1515)', 'Test Files 155 passed (155)\nTests 1513 passed (1513)', 'Test Files 155 passed (155)\nTests 1511 passed (1511)', 'Test Files 155 passed (155)\nTests 1504 passed (1504)', 'Test Files 155 passed (155)\nTests 1503 passed (1503)', 'Test Files 155 passed (155)\nTests 1504 passed (1504)\n1 skipped', 'Test Files 154 passed (154)\nTests 1499 passed (1499)', 'Test Files 155 passed (155)\nTests 1503 passed (1503)\n1 skipped', 'Test Files 153 passed (153)\nTests 1495 passed (1495)', 'Test Files 154 passed (154)\nTests 1499 passed (1499)\n1 skipped', 'Test Files 153 passed (153)\nTests 1494 passed (1494)', 'Test Files 153 passed (153)\nTests 1492 passed (1492)', 'Test Files 153 passed (153)\nTests 1490 passed (1490)', 'Test Files 153 passed (153)\nTests 1488 passed (1488)', 'Test Files 153 passed (153)\nTests 1486 passed (1486)', 'Test Files 151 passed (151)\nTests 1478 passed (1478)', 'Test Files 151 passed (151)\nTests 1476 passed (1476)', 'Test Files 150 passed (150)\nTests 1472 passed (1472)', 'Test Files 149 passed (149)\nTests 1436 passed (1436)', 'Test Files 149 passed (149)\nTests 1423 passed (1423)', 'Test Files 146 passed (146)\nTests 1392 passed (1392)', 'Test Files 145 passed (145)\nTests 1387 passed (1387)', 'Test Files 141 passed (141)\nTests 1247 passed (1247)', 'Test Files 86 passed (86)\nTests 940 passed (940)', 'Test Files 86 passed (86)\nTests 913 passed (913)', 'Test Files 86 passed (86)\nTests 899 passed (899)', 'Test Files 86 passed (86)\nTests 895 passed (895)', 'Test Files 86 passed (86)\nTests 887 passed (872)', 'Test Files 86 passed (86)\nTests 855 passed (855)', 'Test Files 84 passed (84)\nTests 781 passed (781)', 'Test Files 86 passed (86)\nTests 854 passed (854)', 'Test Files 86 passed (86)\nTests 780 passed (780)', 'Test Files 86 passed (86)\nTests 769 passed (769)', 'Test Files 86 passed (86)\nTests 767 passed (767)', 'Test Files 86 passed (86)\nTests 758 passed (758)', 'Test Files 86 passed (86)\nTests 750 passed (750)', 'Test Files 86 passed (86)\nTests 734 passed (734)', 'Test Files 86 passed (86)\nTests 717 passed (717)', 'Test Files 86 passed (86)\nTests 691 passed (691)', 'Test Files 80 passed (80)\nTests 595 passed (595)', 'Test Files 80 passed (80)\nTests 948 passed (948)', 'Tests 948 passed (948)', 'Test Files 153 passed (153)\nTests 1495 passed (1495)\n1 skipped']) receipt('unit', text, false)
 })
 test('browser receipt rejects partial totals, retries, skipped tests and errors', () => {

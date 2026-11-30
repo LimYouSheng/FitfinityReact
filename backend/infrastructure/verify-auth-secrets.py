@@ -470,7 +470,7 @@ class AuthChecks(unittest.TestCase):
         ):
             result = self.rt.application_proof(ARN)
             with (
-                patch.dict(os.environ, {"FITFINITY_AUTH_SESSION_HOURS": "4320"}),
+                patch.dict(os.environ, {"FITFINITY_AUTH_SESSION_HOURS": "24"}),
                 self.assertRaisesRegex(RuntimeError, "runtime auth settings"),
             ):
                 self.rt.application_proof(ARN)

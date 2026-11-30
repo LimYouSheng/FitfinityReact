@@ -43,7 +43,7 @@ export function decodeClientMatches(value, query) {
 
 export function clientCreationCommands(http, actionSession) {
   const save = reconciledCommand(http, actionSession, {
-    label: 'Client creation', path: () => '/api/clients', receiptPath: '/api/client-creations',
+    label: 'Client creation', roles: ['owner', 'admin', 'trainer'], path: () => '/api/clients', receiptPath: '/api/client-creations',
     validate(value) {
       if (!uuid(value?.id) || !uuid(value.purchaseId) || value.version !== 2 || Object.keys(value).some(key => !['id', 'version', 'purchaseId'].includes(key))) throw new ApiError('API_RESPONSE', 'Client creation could not be verified. Check the same creation again.')
       return value
@@ -52,7 +52,7 @@ export function clientCreationCommands(http, actionSession) {
   return {
     async preview(draft, generation) {
       const { user, sessionGeneration } = await actionSession(generation)
-      if (!['owner', 'admin'].includes(user.role)) throw new ApiError('forbidden', 'Only the owner or Admin can match clients.', 403)
+      if (!['owner', 'admin', 'trainer'].includes(user.role)) throw new ApiError('forbidden', 'Client matching is unavailable for this account.', 403)
       const query = clientMatchBody(draft)
       const value = await http.post('/api/client-onboarding/matches', query, { csrf: true, idempotencyKey: crypto.randomUUID(), expectedGeneration: sessionGeneration })
       return decodeClientMatches(value, query)

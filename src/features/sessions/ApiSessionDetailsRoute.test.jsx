@@ -229,21 +229,21 @@ it.each(['completed', 'cancelled'])('summary capability keeps terminal %s cover 
 it('acknowledgement recovery freezes the reviewed intent and never asks to confirm completion again', async () => {
   const value = sessionDetail(sessionDetailData(), directoryId(30), staff)
   value.session.date = '2026-01-01'
-  const reviewed = { sessionId: value.session.id, version: value.session.version, expected: 'a'.repeat(64) }
+  const reviewed = { sessionId: value.session.id, version: value.session.version, expected: 'a'.repeat(64), signoffs: [{ kind: 'trainer', signerName: 'Trainer' }] }
   const save = vi.fn().mockRejectedValueOnce(new Error('Lost completion response')).mockResolvedValue({})
   const notice = vi.fn()
   const services = { readSessionDetails: vi.fn().mockResolvedValue(value), reviewSessionAcknowledgement: vi.fn().mockResolvedValue({ reviewed }), sessionService: { acknowledge: save } }
   show(services, { capabilities: { sessionAcknowledgementWrites: true } }, notice)
-  fireEvent.click(await screen.findByRole('button', { name: 'Client Signature', exact: true }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Complete Session', exact: true }))
   fireEvent.click(await screen.findByRole('button', { name: 'Record late / no-show instead' }))
   fireEvent.change(screen.getByLabelText('Acknowledgement note'), { target: { value: 'Absent' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Review Completion', exact: true }))
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Review session completion' })).getByRole('button', { name: 'Complete Session', exact: true }))
   const confirmation = await screen.findByRole('dialog', { name: 'Complete this session?' })
   expect(services.readSessionDetails).toHaveBeenCalledTimes(1)
   fireEvent.click(within(confirmation).getByRole('button', { name: 'Complete Session', exact: true }))
-  expect(await within(await screen.findByRole('dialog', { name: 'Trainer late / no-show' })).findByRole('alert')).toHaveTextContent('Lost completion response')
+  expect(await within(await screen.findByRole('dialog', { name: 'Review session completion' })).findByRole('alert')).toHaveTextContent('Lost completion response')
   expect(screen.getByLabelText('Acknowledgement note')).toBeDisabled()
-  expect(within(screen.getByRole('dialog', { name: 'Trainer late / no-show' })).getByRole('button', { name: 'Cancel', exact: true })).toBeDisabled()
+  expect(within(screen.getByRole('dialog', { name: 'Review session completion' })).getByRole('button', { name: 'Cancel', exact: true })).toBeDisabled()
   fireEvent.click(screen.getByRole('button', { name: 'Check original acknowledgement', exact: true }))
   await vi.waitFor(() => expect(notice).toHaveBeenCalledWith('Original session acknowledgement confirmed.'))
   expect(save.mock.calls[0]).toEqual(save.mock.calls[1])

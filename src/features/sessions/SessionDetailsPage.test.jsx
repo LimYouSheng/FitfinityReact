@@ -37,8 +37,11 @@ const trainer = { id: 't1', name: 'Marcus Tan', status: 'active' }
 const trainers = [trainer, { id: 't2', name: 'Rachel Ong', status: 'active' }]
 
 function renderDetails(overrides = {}) {
+  const signoffs = []
   const props = {
-    user: { id: 'u-marcus', role: 'trainer', trainerId: 't1' },
+    onBeginAcknowledgement: vi.fn(async () => ({ signoffs })),
+    onSaveSignoff: vi.fn(async value => { const saved = { ...value, id: `sign-${value.kind}`, recordedAt: new Date().toISOString() }; signoffs.push(saved); return saved }),
+    user: { id: 'u-marcus', name: 'Marcus Tan', role: 'trainer', trainerId: 't1' },
     session,
     client,
     trainer,
@@ -195,12 +198,26 @@ describe('session detail confirmations', () => {
     expect(screen.getByRole('button', { name: 'Review Request' })).toBeEnabled()
   })
 
-  it('requires only reviewed acknowledgement to complete even without outcome duration or WhatsApp', async () => {
+  it('saves both signatures before separately completing without requiring outcome duration or WhatsApp', async () => {
     const props = renderDetails({ session: { ...session, outcome: { durationMinutes: 0 }, whatsappOpenedAt: null } })
     expect([...document.querySelectorAll('.panel h2')].map(heading => heading.textContent)).toEqual(['Session Overview', 'Exercise Plan', 'Session Outcome', 'Client-Facing Summary', 'Acknowledgement'])
     fireEvent.click(screen.getByRole('button', { name: 'Client Signature' }))
-    drawSignature(screen.getByRole('img', { name: 'Draw client signature' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Review Completion' }))
+    drawSignature(await screen.findByRole('img', { name: 'Draw client signature' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save Signature' }))
+    await waitFor(() => expect(props.onSaveSignoff).toHaveBeenCalledOnce())
+    expect(props.onAcknowledge).not.toHaveBeenCalled()
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    fireEvent.click(screen.getByRole('button', { name: 'Trainer Sign-off' }))
+    drawSignature(await screen.findByRole('img', { name: 'Draw trainer signature' }))
+    expect(screen.getByLabelText('Trainer name')).toBeDisabled()
+    expect(screen.getByLabelText('Trainer name')).toHaveValue('Marcus Tan')
+    fireEvent.click(screen.getByRole('button', { name: 'Save Signature' }))
+    await waitFor(() => expect(props.onSaveSignoff).toHaveBeenCalledTimes(2))
+    expect(props.onAcknowledge).not.toHaveBeenCalled()
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    fireEvent.click(screen.getByRole('button', { name: 'Complete Session' }))
+    const review = await screen.findByRole('dialog', { name: 'Review session completion' })
+    fireEvent.click(within(review).getByRole('button', { name: 'Complete Session' }))
     expect(screen.queryByRole('dialog', { name: 'Client signature' })).not.toBeInTheDocument()
     const confirmation = screen.getByRole('dialog', { name: 'Complete this session?' })
     expect(confirmation).toBeVisible()
@@ -215,26 +232,27 @@ describe('session detail confirmations', () => {
   })
 
   it('acknowledgement finality warns that a no-show cannot be undone and permits cancelling confirmation', async () => {
-    const props = renderDetails()
-    fireEvent.click(screen.getByRole('button', { name: 'Client Signature' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Record late / no-show instead' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Review Completion' }))
+    const props = renderDetails({ onBeginAcknowledgement: vi.fn(async () => ({ signoffs: [{ kind: 'trainer', signerName: 'Marcus Tan', signature: signatureFixture }] })) })
+    fireEvent.click(screen.getByRole('button', { name: 'Complete Session' }))
+    const review = await screen.findByRole('dialog', { name: 'Review session completion' })
+    fireEvent.click(within(review).getByRole('button', { name: 'Record late / no-show instead' }))
+    fireEvent.click(within(review).getByRole('button', { name: 'Complete Session' }))
     const confirmation = screen.getByRole('dialog', { name: 'Complete this session?' })
     expect(confirmation).toHaveTextContent('It cannot be undone')
     expect(confirmation).toHaveTextContent('correct it to a client signature without another credit deduction')
     fireEvent.click(within(confirmation).getByRole('button', { name: 'Cancel', exact: true }))
-    await waitFor(() => expect(screen.getByRole('dialog', { name: 'Trainer late / no-show' })).toBeVisible())
+    await waitFor(() => expect(screen.getByRole('dialog', { name: 'Review session completion' })).toBeVisible())
     expect(props.onAcknowledge).not.toHaveBeenCalled()
   })
 
-  it('shows preserved acknowledgement timestamps and a read-only signature while no-show can only be corrected to a signature', () => {
+  it('shows preserved acknowledgement timestamps and a read-only signature while no-show can only be corrected to a signature', async () => {
     const noShow = { method: 'late_no_show', recordedAt: '2026-09-02T04:00:00.000Z', recordedBy: { id: 'u-marcus', name: 'Marcus Tan', role: 'trainer' }, note: 'Pressed no-show by mistake' }
     renderDetails({ session: { ...session, status: 'completed', acknowledgement: noShow, acknowledgementHistory: [noShow] } })
     fireEvent.click(screen.getByRole('button', { name: 'Correct to Client Signature' }))
-    const signing = within(screen.getByRole('dialog', { name: 'Client signature' }))
-    expect(signing.getByRole('button', { name: 'Review Completion' })).toBeDisabled()
+    const signing = within(await screen.findByRole('dialog', { name: 'Client signature' }))
+    expect(signing.getByRole('button', { name: 'Save Signature' })).toBeDisabled()
     expect(signing.queryByRole('button', { name: 'Record late / no-show instead' })).not.toBeInTheDocument()
-    expect(signing.getByLabelText('Acknowledgement note')).toHaveValue('')
+    expect(signing.queryByLabelText('Acknowledgement note')).not.toBeInTheDocument()
     cleanup()
 
     const signed = { method: 'signature', signerName: 'Amanda Lim', signature: signatureFixture, recordedAt: '2026-09-02T04:10:00.000Z', recordedBy: noShow.recordedBy }

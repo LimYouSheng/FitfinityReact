@@ -9,6 +9,7 @@ from fastapi import APIRouter, Header, Query, Request
 from sqlalchemy import select
 
 from app.api import (
+    assessment_pdf_exchange,
     assessments,
     client_assignment,
     client_assignment_save,
@@ -46,6 +47,7 @@ from app.api import (
     session_read_schemas,
     session_reads,
     session_reports,
+    session_signoffs,
     session_summaries,
     trainer_approvals,
     trainer_availability,
@@ -56,6 +58,16 @@ from app.api import (
     trainer_reactivation,
 )
 from app.api.admin_supervision import ApprovalPending
+from app.api.assessment_pdf_schemas import (
+    PdfExportBody,
+    PdfExportResult,
+    PdfFile,
+    PdfImportBody,
+    PdfImportResult,
+    PdfOriginalPage,
+    PdfReviewBody,
+    PdfReviewResult,
+)
 from app.api.dependencies import authorized_transaction
 from app.api.message_schemas import (
     DismissRenewal,
@@ -1494,17 +1506,45 @@ def reconcile_session_summary(request_key: UUID, request: Request):
         return session_summaries.reconcile(session, principal, request_key)
 
 
+@router.post(
+    "/sessions/{session_id}/sign-offs",
+    response_model=session_signoffs.SignoffRead,
+    operation_id="saveSessionSignoff",
+)
+def save_session_signoff(
+    session_id: UUID, body: session_signoffs.SaveSignoff, request: Request, key: RequestKey
+):
+    with authorized_transaction(request, advisory_lock=session_acknowledgements.DECISION_LOCK) as (
+        session,
+        principal,
+    ):
+        return session_signoffs.save(session, principal, session_id, key, body)
+
+
+@router.get(
+    "/session-sign-offs/{request_key}",
+    response_model=session_signoffs.SignoffRead,
+    operation_id="reconcileSessionSignoff",
+)
+def reconcile_session_signoff(request_key: UUID, request: Request):
+    with authorized_transaction(request, advisory_lock=session_acknowledgements.DECISION_LOCK) as (
+        session,
+        principal,
+    ):
+        return session_signoffs.reconcile(session, principal, request_key)
+
+
 @router.get(
     "/sessions/{session_id}/acknowledgement-review",
     response_model=session_acknowledgements.AcknowledgementReview,
 )
-def review_session_acknowledgement(session_id: UUID, request: Request):
+def review_session_acknowledgement(session_id: UUID, request: Request, signing: bool = False):
     """Review current authority, completion evidence and credit balance."""
     with authorized_transaction(request, advisory_lock=session_acknowledgements.DECISION_LOCK) as (
         session,
         principal,
     ):
-        return session_acknowledgements.review(session, principal, session_id)
+        return session_acknowledgements.review(session, principal, session_id, signing=signing)
 
 
 @router.post(
@@ -1649,3 +1689,77 @@ def recover_session_handoff(request_key: UUID, request: Request):
         principal,
     ):
         return session_handoffs.reconcile(session, principal, request_key)
+
+
+@router.post(
+    "/people/{person_id}/assessment-pdfs/export",
+    response_model=PdfExportResult,
+    operation_id="exportAssessmentPdfs",
+    tags=["assessments"],
+)
+def export_assessment_pdfs(person_id: UUID, body: PdfExportBody, request: Request, key: RequestKey):
+    """Owner exports all original-layout forms with autofill and embedded client identity."""
+    with authorized_transaction(request) as (session, principal):
+        return assessment_pdf_exchange.export(session, principal, person_id, key, body)
+
+
+@router.post(
+    "/people/{person_id}/assessment-pdfs/review",
+    response_model=PdfReviewResult,
+    operation_id="reviewAssessmentPdfs",
+    tags=["assessments"],
+)
+def review_assessment_pdfs(person_id: UUID, body: PdfReviewBody, request: Request):
+    """Owner previews mapped answers without modifying assessment records."""
+    with authorized_transaction(request) as (session, principal):
+        return assessment_pdf_exchange.review(session, principal, person_id, body)[0]
+
+
+@router.post(
+    "/people/{person_id}/assessment-pdfs/import",
+    response_model=PdfImportResult,
+    operation_id="importAssessmentPdfs",
+    tags=["assessments"],
+)
+def import_assessment_pdfs(person_id: UUID, body: PdfImportBody, request: Request, key: RequestKey):
+    """Owner atomically saves reviewed draft answers and retains the original uploaded PDFs."""
+    with authorized_transaction(request) as (session, principal):
+        return assessment_pdf_exchange.save(session, principal, person_id, key, body)
+
+
+@router.get(
+    "/assessment-pdf-imports/{key}",
+    response_model=PdfImportResult,
+    operation_id="recoverAssessmentPdfImport",
+    tags=["assessments"],
+)
+def recover_assessment_pdf_import(key: UUID, request: Request):
+    """Recover only this Owner's original PDF import receipt under current access checks."""
+    with authorized_transaction(request) as (session, principal):
+        return assessment_pdf_exchange.receipt(session, principal, key)
+
+
+@router.get(
+    "/people/{person_id}/assessment-pdfs/originals",
+    response_model=PdfOriginalPage,
+    operation_id="listOriginalAssessmentPdfs",
+    tags=["assessments"],
+)
+def original_assessment_pdfs(
+    person_id: UUID, request: Request, offset: int = Query(default=0, ge=0)
+):
+    """Owner lists retained original PDFs for this client with bounded pagination."""
+    with authorized_transaction(request) as (session, principal):
+        return assessment_pdf_exchange.originals(session, principal, person_id, offset)
+
+
+@router.get(
+    "/assessment-pdf-originals/{identity}",
+    response_model=PdfFile,
+    operation_id="readOriginalAssessmentPdf",
+    tags=["assessments"],
+)
+def original_assessment_pdf(identity: UUID, request: Request):
+    """Owner retrieves one retained original after current clinical access and integrity checks."""
+    with authorized_transaction(request) as (session, principal):
+        return assessment_pdf_exchange.original(session, principal, identity)

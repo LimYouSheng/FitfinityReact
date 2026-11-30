@@ -59,10 +59,14 @@ it('offers read-only playback only when access is allowed and a saved video exis
     const view = show(overrides)
     expect(screen.queryByRole('button', { name: /video for Squat/i })).toBeNull()
     expect(view.props.onLoadVideo).not.toHaveBeenCalled()
+    expect(document.querySelectorAll('.exercise-video-saved-badge')).toHaveLength(overrides.items ? 0 : 1)
     view.unmount()
   }
   show({ canEdit: true, canViewVideo: undefined })
-  expect(screen.getByRole('button', { name: 'Manage video for Squat' })).toBeEnabled()
+  const camera = screen.getByRole('button', { name: 'Manage video for Squat' })
+  expect(camera).toBeEnabled()
+  expect(camera).toHaveAccessibleDescription('Video saved')
+  expect(camera.querySelector('.exercise-video-saved-badge')).toHaveTextContent('✓')
 })
 
 it('shows a stored-video loading failure without enabling edits and still lets the user close the dialog', async () => {

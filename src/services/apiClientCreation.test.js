@@ -82,12 +82,30 @@ it('binds matching reads to the initiating login and validates complete schedule
   expect(fetch.mock.calls.find(([url]) => url.endsWith('/matches'))[1].headers['Idempotency-Key']).toBeTruthy()
 })
 
-it('denies Trainer creation and matching before either domain request', async () => {
-  const fetch = vi.fn(async () => jsonResponse({ ...sessionInfo(), user: { ...sessionInfo().user, role: 'trainer', trainerId: directoryId(1) } }))
+it('allows trainer requests through to current server permission checks', async () => {
+  const fetch = vi.fn(async url => url.endsWith('/me')
+    ? jsonResponse({ ...sessionInfo(), user: { ...sessionInfo().user, role: 'trainer', trainerId: directoryId(1) } })
+    : failure('forbidden', 403))
   const adapter = createApiPortalAdapter({ fetchImpl: fetch })
   await expect(adapter.invoke(request(draft()))).rejects.toMatchObject({ code: 'forbidden' })
   await expect(adapter.previewClientMatches(draft())).rejects.toMatchObject({ code: 'forbidden' })
-  expect(fetch.mock.calls.every(([url]) => url.endsWith('/me'))).toBe(true)
+  expect(fetch.mock.calls.some(([url]) => url.endsWith('/api/clients'))).toBe(true)
+  expect(fetch.mock.calls.some(([url]) => url.endsWith('/matches'))).toBe(true)
+})
+
+it('accepts permitted trainer creation and matching without clinical fields', async () => {
+  const fetch = vi.fn(async url => jsonResponse(url.endsWith('/me')
+    ? { ...sessionInfo(), user: { ...sessionInfo().user, role: 'trainer', trainerId: directoryId(1) } }
+    : url.endsWith('/matches') ? { matches: [] } : created))
+  const adapter = createApiPortalAdapter({ fetchImpl: fetch })
+  const value = draft()
+  value.people[0].healthNotes = ''
+  expect(await adapter.previewClientMatches(value)).toEqual([])
+  expect(await adapter.invoke(request(value))).toEqual(created)
+  const body = JSON.parse(fetch.mock.calls.find(([url]) => url.endsWith('/api/clients'))[1].body)
+  expect(body.trainerId).toBe(directoryId(1))
+  expect(body.people[0].healthNotes).toBe('')
+  expect(body.people[0].assessments).toEqual([])
 })
 
 it('refuses malformed creation inputs before transport', async () => {

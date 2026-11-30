@@ -413,9 +413,9 @@ def test_reviewed_template_keeps_staff_pool_private_and_mfa_required():
     # Cognito refresh-token rotation requires Essentials or Plus.
     assert template["Parameters"]["SessionHours"] == {
         "Type": "Number",
-        "Default": 4320,
+        "Default": 24,
         "MinValue": 1,
-        "MaxValue": 4320,
+        "MaxValue": 24,
     }
     assert client["RefreshTokenValidity"] == {"Ref": "SessionHours"}
     assert client["TokenValidityUnits"] == {
@@ -519,15 +519,15 @@ def test_remote_configuration_audit_rejects_weaker_mfa_or_refresh_policy(auth_se
 
     from app.auth.admin import check_configuration
 
-    assert auth_settings.auth_session_hours == 4320
+    assert auth_settings.auth_session_hours == 24
     with pytest.raises(ValidationError):
-        Settings(**{**auth_settings.model_dump(), "auth_session_hours": 4321})
+        Settings(**{**auth_settings.model_dump(), "auth_session_hours": 25})
     template = json.loads((Path(__file__).parents[1] / "infrastructure/cognito.json").read_text())
     pool = template["Resources"]["StaffPool"]["Properties"]
     app = {
         **template["Resources"]["StaffClient"]["Properties"],
         "ClientSecret": "unit_test_client_secret_value",
-        "RefreshTokenValidity": 4320,
+        "RefreshTokenValidity": 24,
     }
     mfa = {"MfaConfiguration": "ON", "SoftwareTokenMfaConfiguration": {"Enabled": True}}
     remote = SimpleNamespace(
@@ -539,7 +539,7 @@ def test_remote_configuration_audit_rejects_weaker_mfa_or_refresh_policy(auth_se
     app["RefreshTokenValidity"] = 8
     with pytest.raises(ValueError, match="refresh lifetime"):
         check_configuration(auth_settings, remote)
-    app["RefreshTokenValidity"] = 4320
+    app["RefreshTokenValidity"] = 24
     mfa["MfaConfiguration"] = "OPTIONAL"
     with pytest.raises(ValueError, match="required authenticator MFA"):
         check_configuration(auth_settings, remote)

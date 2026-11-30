@@ -1,0 +1,57 @@
+name: Guarded release stage
+description: Run one ordered stage within the coordinator's single approved job.
+inputs:
+  stage:
+    required: true
+    description: Canonical release stage
+runs:
+  using: composite
+  steps:
+    - name: Select dedicated stage role
+      id: role
+      shell: bash
+      env:
+        RELEASE_STAGE: ${{ inputs.stage }}
+      run: |
+        PYTHONPATH=backend/infrastructure python3 - <<'PY'
+        import os
+        from release_inline import role_for
+        from release_record import STAGES
+        from release_credentials import ROLES
+        from operator_checks import require
+        stage = os.environ['RELEASE_STAGE']
+        require(stage in STAGES, 'Unknown release stage')
+        purpose = role_for(stage)
+        with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+            output.write(f'purpose={purpose}\narn={os.environ[ROLES[purpose][0]]}\n')
+        PY
+    - name: Authenticate journal role
+      id: journal
+      uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502
+      with:
+        aws-region: ${{ env.AWS_REGION }}
+        role-to-assume: ${{ env.AWS_JOURNAL_ROLE_ARN }}
+        role-session-name: fitfinity-journal-${{ github.run_id }}-${{ github.run_attempt }}
+        unset-current-credentials: true
+        output-credentials: true
+        disable-retry: true
+    - name: Authenticate stage role
+      id: stage
+      uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502
+      with:
+        aws-region: ${{ env.AWS_REGION }}
+        role-to-assume: ${{ steps.role.outputs.arn }}
+        role-session-name: fitfinity-stage-${{ github.run_id }}-${{ github.run_attempt }}
+        unset-current-credentials: true
+        disable-retry: true
+    - name: Execute and verify stage
+      shell: bash
+      env:
+        RELEASE_STAGE: ${{ inputs.stage }}
+        FITFINITY_STAGE_ROLE: ${{ steps.role.outputs.purpose }}
+        FITFINITY_STAGE_ACCOUNT: ${{ steps.stage.outputs.aws-account-id }}
+        FITFINITY_JOURNAL_ACCOUNT: ${{ steps.journal.outputs.aws-account-id }}
+        FITFINITY_JOURNAL_AWS_ACCESS_KEY_ID: ${{ steps.journal.outputs.aws-access-key-id }}
+        FITFINITY_JOURNAL_AWS_SECRET_ACCESS_KEY: ${{ steps.journal.outputs.aws-secret-access-key }}
+        FITFINITY_JOURNAL_AWS_SESSION_TOKEN: ${{ steps.journal.outputs.aws-session-token }}
+      run: python3 backend/infrastructure/release_inline.py --stage "$RELEASE_STAGE"

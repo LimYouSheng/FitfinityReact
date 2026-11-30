@@ -18,7 +18,7 @@ from app.api.purchase_creation import persist_purchase, prepare_purchase
 from app.api.schemas import Contract
 from app.assessment_persistence import create_assessment, save_assessment
 from app.auth.errors import AuthError
-from app.authorization import unavailable
+from app.authorization import require_client_creation, unavailable
 from app.email_events import client_welcome
 from app.models.api import ClientCreateReceipt
 from app.models.communications import Message, MessageReceipt
@@ -96,7 +96,7 @@ class CreatedClient(Contract):
 
 
 def receipt(session, principal, key):
-    principal.operations()
+    require_client_creation(session, principal)
     session.execute(text("SELECT pg_advisory_xact_lock(714602038)"))
     return session.scalar(
         select(ClientCreateReceipt).where(
@@ -127,6 +127,13 @@ def create(session, principal, key, body):
         if previous.request_sha256 != digest:
             raise AuthError("idempotency_conflict", "Review this request before retrying.", 409)
         return CreatedClient.model_validate(previous.result)
+    if principal.role == "trainer" and (
+        body.trainerId != principal.trainer_id
+        or any(person.healthNotes.strip() or person.assessments for person in body.people)
+    ):
+        raise AuthError(
+            "forbidden", "Create clients for your own assignment without health records.", 403
+        )
     prepared = prepare_purchase(session, body)
     trainer, gender_preference = prepared.trainer, prepared.gender_preference
     people = [

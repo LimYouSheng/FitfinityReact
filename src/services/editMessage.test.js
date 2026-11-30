@@ -1,3 +1,4 @@
+import { prepareSessionSignatures } from '../test/sessionSignatures.js'
 import { signatureFixture } from '../test/fixtures/signature.js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clientService } from './clientService.js'
@@ -29,6 +30,7 @@ describe('saved edit messages', () => {
   it('adds messages for saved trainer profile and autonomy edits', async () => {
     await trainerService.update('t1', { qualifications: 'Strength and conditioning' }, mockDb.read().users.find(user => user.role === 'owner'))
     await trainerService.updateAutonomy('t1', {
+      addClient: false,
       availability: true,
       fixedWeeklySchedule: false,
       sessionTime: true,
@@ -45,6 +47,7 @@ describe('saved edit messages', () => {
     await sessionService.saveExercisePlan('s1', [{ id: 'e1', name: 'Goblet Squat', weight: '8 kg', reps: '8', rounds: '2', rest: '60 sec', customDetails: [] }], mockDb.read().users.find(user => user.role === 'owner'))
     await sessionService.saveOutcome('s1', { durationMinutes: 60, trainerComments: 'Good control.' }, mockDb.read().users.find(user => user.role === 'owner'))
     await sessionService.saveClientSummary('s1', 'Strong session.', mockDb.read().users.find(user => user.role === 'owner'))
+    await prepareSessionSignatures('s1', { method: 'signature', signerName: 'Amanda Lim', signature: signatureFixture });
     await sessionService.acknowledge('s1', { method: 'signature', signerName: 'Amanda Lim', signature: signatureFixture }, acknowledgementActor())
 
     const messages = mockDb.read().messages.filter(message => message.sessionId === 's1' && message.kind === 'saved_edit')

@@ -56,6 +56,8 @@ class TrainerCreated(Contract):
 def allowed(principal, body=None):
     principal.operations()
     if body is not None:
+        if body.approvalNeeded.addClient:
+            principal.owner()
         if principal.role == "admin" and "rates" in body.model_fields_set:
             raise AuthError("forbidden", "Trainer pay rates are restricted.", 403)
         if principal.role == "owner" and body.rates is None:

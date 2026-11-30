@@ -17,7 +17,7 @@ beforeEach(() => {
     owner = db.users.find(item => item.role === 'owner')
     session = db.sessions.find(item => item.id === 's1')
     actor = db.users.find(item => item.trainerId === session.trainerId)
-    db.trainers.find(item => item.id === session.trainerId).approvalNeeded = { sessionTime: true, trainerReassignment: true }
+    db.trainers.find(item => item.id === session.trainerId).approvalNeeded = { addClient: false, sessionTime: true, trainerReassignment: true }
   })
 })
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks() })

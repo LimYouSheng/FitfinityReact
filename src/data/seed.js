@@ -41,6 +41,7 @@ const availability = {
 }
 
 const approvals = {
+  addClient: false,
   availability: true,
   sessionTime: true,
   trainerReassignment: true,
@@ -320,7 +321,7 @@ export function createDemoSeed(referenceDate) {
         birthday: '1989-10-21', gender: 'Male', trainerType: 'Performance & Conditioning', qualifications: 'NASM-CPT, CPR/AED', publicProfile: 'Visible',
         rates: { peak: 80, offPeak: 55 }, availability: availability.daniel,
         monthlyActivity: { sessions: 48, hours: 48, peak: 30, offPeak: 18 },
-        approvalNeeded: { availability: false, sessionTime: false, trainerReassignment: false, fixedWeeklySchedule: false },
+        approvalNeeded: { addClient: false, availability: false, sessionTime: false, trainerReassignment: false, fixedWeeklySchedule: false },
       },
       {
         id: 't4', status: 'active', name: 'Priya Nair', phone: '+65 9553 7721', email: 'priya@fitfinity.sg',

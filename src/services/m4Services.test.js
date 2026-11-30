@@ -1,3 +1,4 @@
+import { prepareSessionSignatures } from '../test/sessionSignatures.js'
 import { webcrypto } from 'node:crypto'
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
 import { authService, MOCK_SESSION_KEY } from './authService.js'
@@ -51,8 +52,8 @@ describe('M4 account and service contract', () => {
     const beforeLogin = Date.now()
     await authService.signIn({ identifier: owner().id, password: mockAccountPassword })
     const { expiresAt } = JSON.parse(localStorage.getItem(MOCK_SESSION_KEY))
-    expect(expiresAt - beforeLogin).toBeGreaterThanOrEqual(180 * 86400000)
-    expect(expiresAt - Date.now()).toBeLessThanOrEqual(180 * 86400000)
+    expect(expiresAt - beforeLogin).toBeGreaterThanOrEqual(24 * 3600000)
+    expect(expiresAt - Date.now()).toBeLessThanOrEqual(24 * 3600000)
     mockDb.mutate(db => { db.users.find(item=>item.role==='owner').status='inactive' })
     expect(authService.current()).toBeNull()
   })
@@ -110,6 +111,7 @@ describe('M4 account and service contract', () => {
     const other=mockDb.read().sessions.find(item=>item.trainerId!==trainer.trainerId)
     await expect(mockPortalAdapter.invoke({ service: 'sessionService', operation: 'saveOutcome', input: { sessionId: other.id, outcome: {durationMinutes:55} } })).rejects.toThrow('unavailable')
     await expect(mockPortalAdapter.invoke({ service: 'sessionService', operation: 'acknowledge', input: { sessionId: other.id, acknowledgement: {method:'late_no_show'} } })).rejects.toThrow('unavailable')
+    await prepareSessionSignatures('s1')
     const result = await mockPortalAdapter.invoke({ service: 'sessionService', operation: 'acknowledge', input: { sessionId: 's1', acknowledgement: { method: 'late_no_show' } } })
     expect(result.session.acknowledgement.recordedBy).toEqual({ id: trainer.id, name: trainer.name, role: trainer.role })
   })
@@ -177,6 +179,7 @@ describe('M4 persisted frontend records', () => {
     await expect(sessionService.acknowledge('s1',{method:'signature',signerName:'Client',signature:[]}, owner())).rejects.toThrow('Draw')
     await sessionService.saveOutcome('s1',{durationMinutes:55,exerciseResults:[{id:'result',name:'Measured row',loadKg:20,reps:8,sets:3}]}, mockDb.read().users.find(user => user.role === 'owner'))
     const ack={method:'signature',signerName:'Client',signature:signatureFixture}
+    await prepareSessionSignatures('s1', ack);
     await sessionService.acknowledge('s1',ack, owner()); await sessionService.acknowledge('s1',ack, owner())
     const db=mockDb.reload()
     expect(db.sessions.find(item=>item.id==='s1').acknowledgement.signature).toEqual(signatureFixture)

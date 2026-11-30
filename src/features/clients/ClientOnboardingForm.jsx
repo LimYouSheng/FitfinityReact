@@ -51,7 +51,8 @@ const emptyDraft = policy => ({
 
 export default function ClientOnboardingForm({ user, packages, policy, today, trainers, sessions = [], clients = [], onCancel, onCreate, onCreated, packageDraft, previewMatches, matchBody, recovery }) {
   const addingPackage = Boolean(packageDraft)
-  const steps = addingPackage ? CLIENT_ONBOARDING_STEPS.filter(step => !['general', 'assessments'].includes(step.key)) : CLIENT_ONBOARDING_STEPS
+  const trainerCreation = user?.role === 'trainer'
+  const steps = addingPackage ? CLIENT_ONBOARDING_STEPS.filter(step => !['general', 'assessments'].includes(step.key)) : CLIENT_ONBOARDING_STEPS.filter(step => !trainerCreation || step.key !== 'assessments')
   const formSteps = [...steps, ONBOARDING_REVIEW_STEP]
   const confirmAction = useActionConfirmation()
   const { activeEdit, setActiveEdit } = useEditGuard()
@@ -115,10 +116,10 @@ export default function ClientOnboardingForm({ user, packages, policy, today, tr
   const mixedSavedLengths = new Set(draft.fixedWeeklySchedule?.map(sessionDurationMinutes)).size > 1
   const selectedPack = packages.find(item => item.id === draft.packageId)
   const localMatches = useMemo(
-    () => previewMatches ? [] : matchTrainers(trainers, draft.clientPreferences, draft.genderPreference, {
+    () => previewMatches ? [] : matchTrainers(trainerCreation ? trainers.filter(trainer => trainer.id === user.trainerId) : trainers, draft.clientPreferences, draft.genderPreference, {
       ...draft, definition: selectedPack, sessions, clients, clientId: packageDraft?.clientId,
     }),
-    [previewMatches, trainers, draft, selectedPack, sessions, clients, packageDraft?.clientId],
+    [previewMatches, trainers, trainerCreation, user?.trainerId, draft, selectedPack, sessions, clients, packageDraft?.clientId],
   )
   const remoteMatches = useClientMatches(previewMatches, { ...draft, packageVersion: selectedPack?.version }, trainers,
     ['matching', 'review'].includes(step.key) && !submitted && !created && Boolean(selectedPack) && !validateStep(draft, 'package').startDate, matchBody)
@@ -330,7 +331,7 @@ export default function ClientOnboardingForm({ user, packages, policy, today, tr
                 )}
               </div>
             )}
-            {reviewing && <OnboardingReview sections={clientReviewSections(completeDraft, selectedTrainer, policy).filter(section => !addingPackage || !['general', 'assessments'].includes(section.key))}
+            {reviewing && <OnboardingReview sections={clientReviewSections(completeDraft, selectedTrainer, policy).filter(section => (!addingPackage || !['general', 'assessments'].includes(section.key)) && (!trainerCreation || section.key !== 'assessments'))}
               onEdit={editReviewSection} onOpen={item => { if (!saving && !submissionPending.current) setReviewAssessment(item) }} />}
             {reviewing && reviewRecord?.status === 'filled' && <AssessmentDialog
               key={`${reviewAssessment.personIndex}-${reviewAssessment.formId}`} definition={assessmentForm(reviewAssessment.formId)}

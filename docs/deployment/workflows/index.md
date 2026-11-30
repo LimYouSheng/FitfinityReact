@@ -6,6 +6,11 @@ The owner-journey candidate consolidates normal release stages into one protecte
 
 ## 6. Deployments and rollback
 
+### Shared Pages staging before merge
+
+The verified same-repository PR build replaces the current [Pages demo](https://limyousheng.github.io/FitfinityReact/); main republishes after merge. This is the demo composition, not the AWS application. Fork PRs retain artifacts only. The `github-pages` environment retains its `main` branch policy and needs a second Branch policy `refs/pull/*/merge`. No reviewer is added for Pages. Publication jobs are serialized and reject closed or superseded PR heads and superseded main commits immediately before deployment. AWS remains behind its separate single protected coordinator approval.
+
+
 ### Temporary developer image exception
 
 The reviewed [developer policy](../../../backend/infrastructure/developer-scan-waiver.json) accepts only the complete15-finding set from image run45534011143:9 HIGH,5 MEDIUM and1 UNDEFINED, with exact CVE, package and version identities. It is residual-risk acceptance for synthetic developer testing, not remediation or a false-positive dismissal. LimYouSheng authorized this on25 November2026. It expires3 December2026 at23:59:59 Singapore time; no automatic renewal.

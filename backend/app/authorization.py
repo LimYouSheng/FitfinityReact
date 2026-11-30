@@ -45,6 +45,24 @@ class Principal:
             raise AuthError("forbidden", "This action is available to the owner.", 403)
 
 
+def require_client_creation(session, principal):
+    """Read current owner-granted authority without expanding existing record scope."""
+    if principal.manages_operations:
+        return
+    trainer = session.scalar(
+        select(Trainer)
+        .where(Trainer.id == principal.trainer_id, Trainer.user_id == principal.user_id)
+        .with_for_update(read=True)
+    )
+    if (
+        principal.role != "trainer"
+        or trainer is None
+        or trainer.status != "active"
+        or not trainer.can_add_client
+    ):
+        raise AuthError("forbidden", "Client creation is not enabled for your account.", 403)
+
+
 def client_scope(principal: Principal):
     if principal.manages_operations:
         return true()

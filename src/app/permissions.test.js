@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canEditClientCoachingNotes, directChangeAllowed, routeTrainerChange } from './permissions.js'
+import { canAddClient, canEditClientCoachingNotes, directChangeAllowed, routeTrainerChange } from './permissions.js'
 
 describe('trainer autonomy checkbox semantics', () => {
   it('checked approval-needed means direct change is not allowed', () => {
@@ -25,4 +25,12 @@ it('grants coaching notes for a started concurrent purchase without general or f
   }
   expect(canEditClientCoachingNotes(trainer, { ...client, status: 'inactive' })).toBe(false)
   expect(canEditClientCoachingNotes({ role: 'unknown', trainerId: trainer.trainerId }, client)).toBe(false)
+})
+
+it('allows client creation only with current explicit trainer permission', () => {
+  const user = { role: 'trainer', trainerId: 'self' }
+  const trainer = { id: 'self', status: 'active', approvalNeeded: { addClient: true } }
+  expect(canAddClient(user, [trainer])).toBe(true)
+  for (const row of [{ ...trainer, id: 'foreign' }, { ...trainer, status: 'inactive' }, { ...trainer, approvalNeeded: {} }]) expect(canAddClient(user, [row])).toBe(false)
+  expect(canAddClient({ role: 'owner' }, [])).toBe(true)
 })

@@ -4,9 +4,9 @@
   "Parameters": {
     "SessionHours": {
       "Type": "Number",
-      "Default": 4320,
+      "Default": 24,
       "MinValue": 1,
-      "MaxValue": 4320
+      "MaxValue": 24
     },
     "StaffPortalUrl": {
       "Type": "String",

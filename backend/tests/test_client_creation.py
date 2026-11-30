@@ -17,7 +17,7 @@ from app.models.api import ClientCreateReceipt
 from app.models.assessments import ClientAssessmentRevision
 from app.models.communications import Message
 from app.models.email_delivery import EmailDelivery
-from app.models.people import Client, ClientPerson
+from app.models.people import Client, ClientPerson, Trainer
 from app.models.training import PackagePurchase, PurchasePreference, TrainingSession
 from tests.test_admin_api import create_admin, login_admin
 from tests.test_admin_api import invitations as invitations
@@ -272,3 +272,31 @@ def test_admin_actor_and_personal_receipt_scope(
         assert str(receipt.actor_id) == admin["id"]
     api.headers.pop("X-CSRF-Token")
     assert post(api, graph, payload).status_code == 403
+
+
+def test_owner_enabled_trainer_creation_preserves_clinical_and_assignment_scope(domain_db, graph):
+    declared_hours(domain_db, graph)
+    actor = Principal(graph["user_id"], "Trainer One", "trainer", graph["trainer_id"])
+    payload = body(graph)
+    payload["people"][0].update(healthNotes="", assessments=[])
+    with pytest.raises(AuthError) as denied, domain_db.transaction() as session:
+        command(session, actor, uuid4(), CreateClient.model_validate(payload))
+    assert denied.value.status == 403
+    with domain_db.transaction() as session:
+        session.get(Trainer, graph["trainer_id"]).can_add_client = True
+    for changed in (body(graph), {**payload, "trainerId": str(uuid4())}):
+        with pytest.raises(AuthError) as denied, domain_db.transaction() as session:
+            command(session, actor, uuid4(), CreateClient.model_validate(changed))
+        assert denied.value.status == 403
+    key = uuid4()
+    payload["trainerVersion"] = 2
+    with domain_db.transaction() as session:
+        created = command(session, actor, key, CreateClient.model_validate(payload))
+    with domain_db.transaction() as session:
+        assert session.get(Client, created.id).trainer_id == graph["trainer_id"]
+        assert session.scalar(select(func.count()).select_from(ClientAssessmentRevision)) == 0
+        assert command(session, actor, key, CreateClient.model_validate(payload)) == created
+        session.get(Trainer, graph["trainer_id"]).can_add_client = False
+    with pytest.raises(AuthError) as denied, domain_db.transaction() as session:
+        command(session, actor, uuid4(), CreateClient.model_validate(payload))
+    assert denied.value.status == 403

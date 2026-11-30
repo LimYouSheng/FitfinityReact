@@ -377,7 +377,7 @@ export default function TrainerProfilePage({
                   key={field}
                   label={label}
                   checked={(activeEditor === 'autonomy' ? autonomyDraft : trainer.approvalNeeded)[field]}
-                  disabled={autonomyReadOnly || !isManager || activeEditor !== 'autonomy' || autonomyBusy}
+                  disabled={autonomyReadOnly || !isManager || activeEditor !== 'autonomy' || autonomyBusy || (field === 'addClient' && viewer.role !== 'owner')}
                   onChange={checked => setAutonomyDraft(current => ({ ...current, [field]: checked }))}
                 />
               ))}

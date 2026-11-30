@@ -1,4 +1,4 @@
-import { waitForPortal, expect, test, selectDemoIdentity, drawClientSignature } from './fixtures.js'
+import { waitForPortal, expect, test, selectDemoIdentity, drawClientSignature, saveClientAndReviewCompletion } from './fixtures.js'
 import { seed } from '../src/data/seed.js'
 import { signatureFixture } from '../src/test/fixtures/signature.js'
 const KEY = 'fitfinity-m2-demo-db-v4'
@@ -258,7 +258,7 @@ test('M4 remuneration moves from In progress to Pending review and becomes appro
   await page.locator('[data-session-id="pay-missing"]').getByRole('button', { name: /View Session/ }).click()
   await page.getByRole('button', { name: 'Client Signature', exact: true }).click()
   await drawClientSignature(page)
-  await page.getByRole('button', { name: 'Review Completion' }).click()
+  await saveClientAndReviewCompletion(page)
   await page.getByRole('dialog', { name: 'Complete this session?' }).getByRole('button', { name: 'Complete Session', exact: true }).click()
   await expect(page.getByRole('button', { name: 'View Client Signature' })).toBeVisible()
   const completed = (await readDb(page)).sessions.find(session => session.id === 'pay-missing')

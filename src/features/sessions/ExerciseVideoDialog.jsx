@@ -190,7 +190,9 @@ export default function ExerciseVideoDialog({ open, sessionId, timeZone, exercis
       })
       onCancel()
     } catch (saveError) {
-      setError(saveError.message || 'The video could not be saved.')
+      const rejected = saveError.status >= 400 && saveError.status < 500 && saveError.status !== 408
+      const preserved = exercise.videoAttached && rejected ? 'Replacement not saved. Your previous video is still saved. ' : ''
+      setError(preserved + (saveError.message || 'The video could not be saved.'))
     } finally {
       committing.current = false
       setSaving(false)
@@ -224,6 +226,12 @@ export default function ExerciseVideoDialog({ open, sessionId, timeZone, exercis
     finally { committing.current = false; setSaving(false) }
   }
   const removing = mode === 'remove'
+  const visibleState = uncertain ? 'Save not confirmed. Check Original Request before trying again.'
+    : saving ? (removing ? 'Removing video…' : 'Saving video… Keep this popup open.')
+      : error ? 'Video action needs attention. See the message below.'
+        : mode === 'compressing' ? 'Preparing video… Nothing has been saved yet.'
+          : candidate ? 'Ready to save. This video has not been saved yet.'
+            : exercise.videoAttached ? 'Video saved.' : 'No saved video.'
 
   return (
     <ConfirmDialog
@@ -236,6 +244,7 @@ export default function ExerciseVideoDialog({ open, sessionId, timeZone, exercis
       onCancel={() => { if (!committing.current) { processing.current?.abort(); onCancel() } }}
       onConfirm={uncertain ? () => recover(false) : removing ? removeVideo : saveVideo}
     >
+      <p className="exercise-video-state" role="status" aria-live="polite">{visibleState}</p>
       {uncertain && resumable && <button type="button" className="secondary-button" disabled={saving} onClick={() => recover(true)}>Resume Original Upload</button>}
       {removing ? (
         <p>Remove the saved video from <strong>{exercise.name}</strong>? The planned exercise details remain unchanged.</p>

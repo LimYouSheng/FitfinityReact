@@ -5,6 +5,7 @@ from typing import Literal
 from uuid import UUID
 
 from app.api.schemas import Contract
+from app.api.session_signoffs import SignoffRead
 
 
 class CalendarSession(Contract):
@@ -114,6 +115,7 @@ class SessionDetailRead(Contract):
     retiredPlanItemIds: list[UUID]
     exerciseResults: list[SessionResultRead]
     acknowledgementHistory: list[SessionAcknowledgementRead]
+    signoffHistory: list[SignoffRead]
     trainerComments: str
     clientSummary: str
     whatsappOpenedAt: datetime | None

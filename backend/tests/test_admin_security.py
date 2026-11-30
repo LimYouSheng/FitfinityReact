@@ -277,6 +277,7 @@ def test_actual_directory_projection_and_response_serialization_preserve_rate_bo
         approve_session_time=True,
         approve_session_trainer=True,
         approve_weekly_schedule=True,
+        can_add_client=False,
     )
     query_results = iter([[], [trainer], [], [], [], [], []])
     monkeypatch.setattr(directory, "bounded", lambda *args: next(query_results))

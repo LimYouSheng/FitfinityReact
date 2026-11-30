@@ -14,8 +14,8 @@ export async function waitForPortal(page) {
   await expect(page.locator('.portal-shell')).toHaveAttribute('aria-busy', 'false')
 }
 
-export async function drawClientSignature(page) {
-  const pad=page.getByRole('img',{name:'Draw client signature'})
+export async function drawClientSignature(page, label = 'Draw client signature') {
+  const pad=page.getByRole('img',{name:label})
   await pad.scrollIntoViewIfNeeded()
   const rect=await pad.boundingBox()
   expect(rect?.width).toBeGreaterThan(0)
@@ -117,4 +117,37 @@ export async function recoverPortalOnReturn(page) {
   await expect(page.getByRole('button', { name: 'Retry', exact: true })).toHaveCount(0)
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
   await expect(page.getByRole('heading', { name: 'Service temporarily unavailable', exact: true })).toHaveCount(0)
+}
+
+/** Use the assigned trainer identity and real UI before reviewing completion. */
+export async function openSessionCompletion(page) {
+  const url = page.url()
+  const actor = await page.locator('.portal-shell').getAttribute('data-user-id')
+  const trainer = await page.evaluate(() => {
+    const db = JSON.parse(localStorage.getItem('fitfinity-m2-demo-db-v4'))
+    const id = location.hash.split('/').at(-1)
+    const session = db.sessions.find(row => row.id === id)
+    return db.users.find(row => row.role === 'trainer' && row.trainerId === session.trainerId).id
+  })
+  if (actor !== trainer) await selectDemoIdentity(page, trainer)
+  await page.goto(url)
+  await waitForPortal(page)
+  await page.getByRole('button', { name: 'Trainer Sign-off', exact: true }).click()
+  await drawClientSignature(page, 'Draw trainer signature')
+  await page.getByRole('dialog').getByRole('button', { name: 'Save Signature', exact: true }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await waitForPortal(page)
+  if (actor !== trainer) await selectDemoIdentity(page, actor)
+  await page.goto(url)
+  await waitForPortal(page)
+  await page.getByRole('button', { name: 'Complete Session', exact: true }).click()
+}
+
+export async function saveClientAndReviewCompletion(page, note) {
+  await page.getByRole('dialog', { name: 'Client signature', exact: true }).getByRole('button', { name: 'Save Signature', exact: true }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await waitForPortal(page)
+  await openSessionCompletion(page)
+  if (note !== undefined) await page.getByLabel('Acknowledgement note').fill(note)
+  await page.getByRole('dialog', { name: 'Review session completion', exact: true }).getByRole('button', { name: 'Complete Session', exact: true }).click()
 }

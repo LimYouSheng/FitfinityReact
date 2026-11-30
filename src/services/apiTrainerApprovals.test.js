@@ -3,7 +3,7 @@ import { createApiPortalAdapter } from './apiPortalAdapter.js'
 import { authPolicy, csrfToken, failure, jsonResponse, sessionInfo } from '../test/api.js'
 import { directoryData, directoryId } from '../test/directory.js'
 
-const controls = { availability: false, sessionTime: true, trainerReassignment: false, fixedWeeklySchedule: true }
+const controls = { availability: false, sessionTime: true, trainerReassignment: false, fixedWeeklySchedule: true, addClient: false }
 const input = { id: directoryId(1), expectedVersion: 1, approvalNeeded: controls }
 const result = { id: input.id, version: 2, approvalNeeded: controls }
 const request = (value = input) => ({ service: 'trainerService', operation: 'updateAutonomy', input: value })

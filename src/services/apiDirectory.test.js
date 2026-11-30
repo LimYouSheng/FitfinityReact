@@ -40,7 +40,7 @@ it('preserves purchased terms, credit counts and server date independently of th
   expect(result.data.clients[0].package).toMatchObject({ name: 'Purchased Twelve', total: 12, used: 3, templateVersion: 1, freeGym: false })
   expect(result.data.packages[0]).toMatchObject({ total: 24, version: 1, revision: 2 })
   expect(result.data.clients[0].fixedWeeklySchedule[0]).toMatchObject({ day: 'Monday', from: '10:00', to: '11:00' })
-  expect(result.data.trainers[0].approvalNeeded).toEqual({ availability: true, sessionTime: true, trainerReassignment: true, fixedWeeklySchedule: true })
+  expect(result.data.trainers[0].approvalNeeded).toEqual({ availability: true, sessionTime: true, trainerReassignment: true, fixedWeeklySchedule: true, addClient: false })
   expect(result.businessDate).toBe('2026-09-22')
   expect(result.data).not.toHaveProperty('sessions')
 })

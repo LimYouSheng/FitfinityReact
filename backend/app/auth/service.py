@@ -90,6 +90,11 @@ class AuthService:
             raise busy()
         if account.epoch != record.epoch or record.expires_at <= self.clock():
             raise expired()
+        if isinstance(record, AuthSession) and (
+            record.authenticated_at + timedelta(hours=self.settings.auth_session_hours)
+            <= self.clock()
+        ):
+            raise expired()
         if isinstance(record, AuthSession) and record.closed_at:
             raise expired()
 

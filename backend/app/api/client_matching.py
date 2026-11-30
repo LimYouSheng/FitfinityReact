@@ -13,7 +13,7 @@ from sqlalchemy import func, or_, select
 from app.api.directory import MAX_RECORDS, bounded
 from app.api.schemas import Contract
 from app.auth.errors import AuthError
-from app.authorization import conflict, unavailable
+from app.authorization import conflict, require_client_creation, unavailable
 from app.models.people import Client, Trainer, TrainerAvailability
 from app.models.training import (
     PackagePurchase,
@@ -128,7 +128,10 @@ def package_terms(session, body):
 def preview(
     session, principal, body, *, client_id=None, retained_trainer=None, retained_slots=None
 ):
-    principal.operations()
+    if client_id is None:
+        require_client_creation(session, principal)
+    else:
+        principal.operations()
     require_future_start(session, body.startDate)
     terms = package_terms(session, body)
     try:
@@ -145,6 +148,8 @@ def preview(
             "invalid_request", "The package exceeds the supported calendar.", 422
         ) from None
     query = select(Trainer).where(Trainer.status == "active").order_by(Trainer.name, Trainer.id)
+    if principal.role == "trainer":
+        query = query.where(Trainer.id == principal.trainer_id)
     gender = {"Female trainer preferred": "Female", "Male trainer preferred": "Male"}.get(
         body.genderPreference
     )

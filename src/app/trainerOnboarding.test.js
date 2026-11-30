@@ -15,7 +15,7 @@ describe('trainer onboarding', () => {
     expect(a.phone.countryCode).toBe('+65')
     expect(a.rates).toEqual({ peak: '80', offPeak: '55' })
     expect(Object.keys(a.approvalNeeded)).toEqual(APPROVAL_FIELDS.map(([key]) => key))
-    expect(Object.values(a.approvalNeeded)).toEqual([true, true, true, true])
+    expect(Object.values(a.approvalNeeded)).toEqual([true, true, true, true, false])
     a.approvalNeeded.availability = false
     expect(b.approvalNeeded.availability).toBe(true)
   })

@@ -9,7 +9,7 @@ from uuid import UUID
 from pydantic import Field, StrictStr, model_validator
 from sqlalchemy import func, select, text
 
-from app.api import session_outcomes
+from app.api import session_outcomes, session_signoffs
 from app.api.admin_supervision import supervised, supervised_recovery
 from app.api.renewal_policy import usable_purchase
 from app.api.request_cancellation import DECISION_LOCK
@@ -48,9 +48,10 @@ class AcknowledgementReview(Contract):
     sessionId: UUID
     version: int
     expected: str
-    previousMethod: Literal["late_no_show"] | None
+    previousMethod: Literal["signature", "late_no_show"] | None
     used: int
     total: int
+    signoffs: list[session_signoffs.SignoffRead] = Field(default_factory=list)
 
 
 class AcknowledgementSaved(Contract):
@@ -63,7 +64,7 @@ class AcknowledgementSaved(Contract):
     savedAt: datetime
 
 
-def inspect(session, principal, identity):
+def inspect(session, principal, identity, *, signing=False):
     """Lock current scope and bind completion to the reviewed plan, results and credit balance."""
     outcome, booking, _, results = session_outcomes.inspect(session, principal, identity)
     today = session.scalar(text("SELECT (clock_timestamp() AT TIME ZONE 'Asia/Singapore')::date"))
@@ -77,7 +78,7 @@ def inspect(session, principal, identity):
         booking.schedule_state == "open"
         or booking.training_date > today
         or booking.status == "cancelled"
-        or (previous and previous.method == "signature")
+        or (previous and previous.method == "signature" and not signing)
     ):
         raise conflict()
     purchase = session.get(PackagePurchase, booking.purchase_id)
@@ -104,6 +105,10 @@ def inspect(session, principal, identity):
             previousMethod=previous.method if previous else None,
             used=used,
             total=purchase.total_sessions,
+            signoffs=[
+                session_signoffs.project(row)
+                for row in session_signoffs.current(session, booking, outcome.expected).values()
+            ],
         ),
         booking,
         outcome,
@@ -111,8 +116,8 @@ def inspect(session, principal, identity):
     )
 
 
-def review(session, principal, identity):
-    return inspect(session, principal, identity)[0]
+def review(session, principal, identity, *, signing=False):
+    return inspect(session, principal, identity, signing=signing)[0]
 
 
 def receipt(session, principal, key):
@@ -204,6 +209,19 @@ def save(session, principal, identity, key, body):
         raise conflict()
     if viewed.previousMethod and body.method != "signature":
         raise conflict()
+    signatures = session_signoffs.current(session, booking, outcome.expected)
+    if "trainer" not in signatures or (body.method == "signature" and "client" not in signatures):
+        raise AuthError(
+            "signatures_required", "Save the required session signatures before completion.", 409
+        )
+    if body.method == "signature":
+        client_signature = signatures["client"]
+        _, digest_signature = signature_evidence(body.signature)
+        if (
+            client_signature.signer_name != body.signerName
+            or client_signature.signature_sha256 != digest_signature
+        ):
+            raise conflict()
     # Draft rows already suppress prescription fallback after any explicitly saved outcome.
     if body.method == "signature" and not results:
         for row in outcome.draftRows:

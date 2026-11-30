@@ -1,3 +1,4 @@
+import { prepareSessionSignatures } from '../test/sessionSignatures.js'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { mockDb } from './mockDb.js'
 import { sessionService } from './sessionService.js'
@@ -34,6 +35,7 @@ it('unlocks on the gym calendar date, using its timezone independently of the se
   await expect(sessionService.markWhatsAppOpened('s1', mockDb.read().users.find(user => user.role === 'owner'))).rejects.toThrow('training date')
   mockDb.mutate(db => { db.settings.timeZone = 'Asia/Singapore' })
   await sessionService.markWhatsAppOpened('s1', mockDb.read().users.find(user => user.role === 'owner'))
+  await prepareSessionSignatures('s1', signature);
   await sessionService.acknowledge('s1', signature, acknowledgementActor())
   expect(mockDb.read().sessions.find(item => item.id === 's1')).toMatchObject({ status: 'completed', whatsappOpenCount: 1 })
 })
@@ -44,7 +46,9 @@ it('updates progress from a signed numeric plan, remains idempotent and corrects
     { id: 'squat', name: 'Test Squat', weight: '27.5 kg', reps: '8', rounds: '3' },
     { id: 'unknown', name: 'Test Carry', weight: 'light', reps: '8', rounds: '3' },
   ], mockDb.read().users.find(user => user.role === 'owner'))
+  await prepareSessionSignatures('s1', signature);
   await sessionService.acknowledge('s1', signature, acknowledgementActor())
+  await prepareSessionSignatures('s1', signature);
   await sessionService.acknowledge('s1', signature, acknowledgementActor())
   mockDb.reload()
   expect(points()).toHaveLength(1)
@@ -59,8 +63,10 @@ it('uses recorded results before planned loads when correcting a no-show and pre
   vi.setSystemTime(new Date('2026-09-02T02:00:00Z'))
   await sessionService.saveExercisePlan('s1', [{ id: 'row', name: 'Test Row', weight: '50 kg', reps: '8', rounds: '3' }], mockDb.read().users.find(user => user.role === 'owner'))
   await sessionService.saveOutcome('s1', { durationMinutes: 55, exerciseResults: [{ id: 'row', name: 'Test Row', loadKg: 35, reps: 8, sets: 2 }] }, mockDb.read().users.find(user => user.role === 'owner'))
+  await prepareSessionSignatures('s1', { method: 'late_no_show' });
   await sessionService.acknowledge('s1', { method: 'late_no_show' }, acknowledgementActor())
   expect(points()).toEqual([])
+  await prepareSessionSignatures('s1', signature);
   await sessionService.acknowledge('s1', signature, acknowledgementActor())
   expect(points()).toHaveLength(1)
   expect(points()[0].load).toBe(35)
@@ -82,10 +88,12 @@ it('refreshes session-linked remuneration for both roles after no-show completio
   expect(current(before).key).toBe('2026-09')
   expect(pay(before)).toMatchObject({ sessions: 0, totalSessions: 2, amountCents: 0, status: 'In progress' })
   const complete = acknowledgement => mockPortalAdapter.invoke({ service: 'sessionService', operation: 'acknowledge', input: { sessionId: 's1', acknowledgement } })
+  await prepareSessionSignatures('s1')
   await complete({ method: 'late_no_show' })
   const completed = await mockPortalAdapter.load()
   expect(pay(completed)).toMatchObject({ sessions: 1, totalSessions: 2, amountCents: 8000, minutes: 0 })
   expect(pay(completed).rows.find(row => row.sessionId === 's1')).toMatchObject({ clientId: 'c1', date: '2026-09-02', amountCents: 8000 })
+  await prepareSessionSignatures('s1', signature)
   await complete(signature)
   await complete(signature)
   const corrected = await mockPortalAdapter.load()

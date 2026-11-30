@@ -4,6 +4,7 @@ import { managesOperations } from '../app/permissions.js'
 import { ensureClientPackageReferences, packageForRecord, requireActiveSessionClient } from '../app/clientPackages.js'
 import { exerciseVideoExpired, exerciseVideoExpiresAt, exerciseVideoFileValidation, exerciseVideoValidation } from '../app/video.js'
 import { validSignature } from '../app/signature.js'
+import { currentSessionSignoffs, sessionSigningContent } from '../app/sessionSignoffs.js'
 import { validateExerciseResults, updateClientProgress, exerciseResultsFor } from '../app/progress.js'
 import { hasSessionDebit, isOpenSession, normalizeExercisePlan, validateExercisePlan, sessionActionError, sessionDurationMinutes, sessionScheduleError } from '../app/sessionRules.js'
 import { businessClock } from '../app/clock.js'
@@ -34,7 +35,7 @@ function requireSessionActor(db, session, actor, operationsOnly = false) {
   const staff = requireMutationActor(db, actor)
   if (operationsOnly && !managesOperations(staff)) throw new Error('Only the owner or Admin can edit session details.')
   if (!managesOperations(staff)) {
-    if (staff.role !== 'trainer' || staff.trainerId !== session.trainerId) throw new Error('This session is unavailable for your account.')
+    if (staff.role !== 'trainer' || requireMutationActor(db, actor).trainerId !== session.trainerId) throw new Error('This session is unavailable for your account.')
     if (!db.trainers.some(item => item.id === staff.trainerId && item.status === 'active')) throw new Error('Assigned trainer is not active.')
   }
   return { id: staff.id, name: staff.name, role: staff.role }
@@ -488,6 +489,27 @@ export const sessionService = {
     return state.sessions.find(session => session.id === sessionId)
   },
 
+  async signoff(sessionId, signoff, actor) {
+    await delay()
+    if (!['client', 'trainer'].includes(signoff?.kind) || !signoff.signerName?.trim() || !validSignature(signoff.signature)) throw new Error('Enter the signer name and draw the signature.')
+    let result
+    mutateSessionRecords(actor, 'session.signoff', db => {
+      const session = requireSession(db, sessionId)
+      requireActiveSessionClient(db.clients.find(item => item.id === session.clientId), session)
+      const staff = requireSessionActor(db, session, actor)
+      requireTrainingDate(db, session)
+      if (session.status === 'cancelled') throw new Error('This session cannot be signed again.')
+      if (signoff.kind === 'trainer' && (staff.role !== 'trainer' || requireMutationActor(db, actor).trainerId !== session.trainerId)) throw new Error('Only the assigned trainer can sign off this session.')
+      const signerName = signoff.kind === 'trainer' ? staff.name : signoff.signerName.trim()
+      const previous = currentSessionSignoffs(session).find(row => row.kind === signoff.kind)
+      if (previous?.signerName === signerName && JSON.stringify(previous.signature) === JSON.stringify(signoff.signature)) { result = previous; return }
+      result = { id: messageId('signature'), kind: signoff.kind, signerName, signature: structuredClone(signoff.signature),
+        content: sessionSigningContent(session), recordedAt: new Date().toISOString(), recordedBy: staff }
+      session.signoffHistory = [...(session.signoffHistory ?? []), result]
+    })
+    return result
+  },
+
   async acknowledge(sessionId, acknowledgement, actor) {
     await delay()
 
@@ -518,6 +540,9 @@ export const sessionService = {
       const recordedBy = requireSessionActor(db, session, actor)
       requireAcknowledgementTransition(session.acknowledgement, input)
       requireAcknowledgementRevision(session, acknowledgement)
+      const signatures = currentSessionSignoffs(session)
+      if (!signatures.some(row => row.kind === 'trainer')) throw new Error('The assigned trainer must sign before completion.')
+      if (input.method === 'signature' && !signatures.some(row => row.kind === 'client' && row.signerName === input.signerName && JSON.stringify(row.signature) === JSON.stringify(input.signature))) throw new Error('Save the client signature for the current session before completion.')
       const client = db.clients.find(item => item.id === session.clientId)
       requireTrainingDate(db, session)
       if (!client) throw new Error('Session client not found.')
