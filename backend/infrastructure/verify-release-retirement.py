@@ -605,6 +605,419 @@ class RetirementTests(unittest.TestCase):
                 self.record.value, self.profile, self.successor, advance, aws, lambda _: "f" * 64
             )
 
+    def recovered(self):
+        """Independent synthetic recovered-backup and later resumption evidence."""
+        from release_observation import digest as review_digest
+
+        self.record.value["pending"]["inputs"]["inputs"]["review_sha256"] = review_digest(
+            self.maintenance
+        )
+        # Persist this synthetic boundary so apply exercises the real pointer checks.
+        value = deepcopy(self.record.value)
+        value["generation"] += 1
+        self.record.commit(value)
+        owner = self.record.identity
+        snapshot = {
+            "identity": {
+                **owner,
+                "operation_id": "c" * 32,
+                "review_sha256": review_digest(self.maintenance),
+            },
+            "state": "snapshot_ready",
+            "snapshot_requested": True,
+            "snapshot_arn": "owned-snapshot",
+            "drained_after": 60,
+            "pause_record": {"state": "template_verified", "stack_arn": self.host},
+        }
+        resume = {
+            "identity": {**owner, "source_sha": "f" * 40},
+            "state": "maintenance_finalized",
+            "finalization_requested": True,
+            "execution_requested": True,
+            "stack_arn": self.host,
+            "candidate_template_sha256": "9" * 64,
+            "health": {"state": "health_verified", "function_version": "10"},
+            "evidence": {
+                "source_sha": "f" * 40,
+                "profile_sha256": owner["profile_sha256"],
+                "image_digest": "sha256:" + "8" * 64,
+            },
+        }
+        evidence = {
+            "main_source": self.successor,
+            "ancestor": True,
+            "deployed_ancestor": True,
+            "recovery_before_resume": True,
+            "active_release_runs": [],
+            "active_workers": [],
+            "snapshot": {
+                "run_id": 10,
+                "attempt": 1,
+                "workflow": "aws-maintenance.yml",
+                "source_sha": self.source,
+                "journal_sha256": "1" * 64,
+                "receipt": snapshot,
+            },
+            "resume": {
+                "run_id": 20,
+                "attempt": 1,
+                "workflow": "aws-rollout.yml",
+                "source_sha": "f" * 40,
+                "journal_sha256": "2" * 64,
+                "receipt": resume,
+            },
+            "live": {
+                **self.evidence,
+                "version": "10",
+                "image_digest": "sha256:" + "8" * 64,
+                "hosting_template_sha256": "9" * 64,
+                "snapshot_arn": "owned-snapshot",
+                "snapshot_status": "available",
+            },
+        }
+        return evidence
+
+    def test_recovered_release_preserves_history_and_permits_only_reviewed_successor(self):
+        evidence = self.recovered()
+        original = deepcopy(self.record.value)
+        count = len(self.writes)
+        with self.assertRaisesRegex(RuntimeError, "Prior release"):
+            claim_target(self.profile, self.successor, self.read, self.write, 100)
+        plan = prepare(
+            original,
+            self.profile,
+            self.successor,
+            evidence,
+            self.claim()[1],
+            self.record.etag,
+            100,
+            kind="retire_recovered_backup",
+        )
+        self.assertEqual(len(self.writes), count)
+        apply(self.record, self.profile, plan, digest(plan), self.claim, lambda *_: evidence, 101)
+        self.assertEqual(self.record.value["pending"], original["pending"])
+        self.assertEqual(self.record.value["stages"], original["stages"])
+        self.assertEqual(self.claim()[0]["identity"]["source_sha"], self.source)
+        with self.assertRaisesRegex(RuntimeError, "Prior release"):
+            claim_target(self.profile, "d" * 40, self.read, self.write, 102)
+        claim_target(self.profile, self.successor, self.read, self.write, 102)
+        self.assertEqual(self.claim()[0]["identity"]["source_sha"], self.successor)
+
+    def test_recovered_release_rejects_each_missing_or_changed_live_binding(self):
+        evidence = self.recovered()
+        count = len(self.writes)
+        for key in evidence["live"]:
+            # Extra historical fixture fields do not authorize this recovery path.
+            if key not in {
+                "runtime_state",
+                "runtime_update",
+                "capacity",
+                "maintenance_markers",
+                "version",
+                "image_digest",
+                "hosting_stack_id",
+                "hosting_status",
+                "hosting_template_sha256",
+                "database_resource_id",
+                "database_status",
+                "snapshot_arn",
+                "snapshot_status",
+                "probe_stack_id",
+                "probe_status",
+                "probe_template_sha256",
+                "probe_tags",
+            }:
+                continue
+            changed = deepcopy(evidence)
+            changed["live"][key] = None
+            with self.subTest(key=key), self.assertRaises(RuntimeError):
+                prepare(
+                    self.record.value,
+                    self.profile,
+                    self.successor,
+                    changed,
+                    "c",
+                    "r",
+                    100,
+                    kind="retire_recovered_backup",
+                )
+        for key, value in (
+            ("active_workers", ["worker"]),
+            ("active_release_runs", [123]),
+            ("deployed_ancestor", False),
+            ("recovery_before_resume", False),
+        ):
+            changed = {**evidence, key: value}
+            with self.subTest(key=key), self.assertRaises(RuntimeError):
+                prepare(
+                    self.record.value,
+                    self.profile,
+                    self.successor,
+                    changed,
+                    "c",
+                    "r",
+                    100,
+                    kind="retire_recovered_backup",
+                )
+        self.assertEqual(len(self.writes), count)
+
+    def test_recovered_receipts_cannot_belong_to_another_operation_or_failed_resume(self):
+        evidence = self.recovered()
+        for name, field, value in (
+            ("snapshot", "state", "snapshot_submitted"),
+            ("resume", "state", "finalize_submitted"),
+            ("resume", "stack_arn", "foreign"),
+        ):
+            changed = deepcopy(evidence)
+            changed[name]["receipt"][field] = value
+            with self.subTest(name=name, field=field), self.assertRaises(RuntimeError):
+                prepare(
+                    self.record.value,
+                    self.profile,
+                    self.successor,
+                    changed,
+                    "c",
+                    "r",
+                    100,
+                    kind="retire_recovered_backup",
+                )
+        changed = deepcopy(evidence)
+        changed["snapshot"]["receipt"]["identity"]["operation_id"] = "0" * 32
+        with self.assertRaisesRegex(RuntimeError, "original backup"):
+            prepare(
+                self.record.value,
+                self.profile,
+                self.successor,
+                changed,
+                "c",
+                "r",
+                100,
+                kind="retire_recovered_backup",
+            )
+
+    def test_recovered_apply_rejects_changed_observation_and_recovers_lost_ack(self):
+        evidence = self.recovered()
+        plan = prepare(
+            self.record.value,
+            self.profile,
+            self.successor,
+            evidence,
+            self.claim()[1],
+            self.record.etag,
+            100,
+            kind="retire_recovered_backup",
+        )
+        count = len(self.writes)
+        for now, observed in ((701, evidence), (101, {**evidence, "active_workers": ["new"]})):
+            with self.assertRaises(RuntimeError):
+                apply(
+                    self.record,
+                    self.profile,
+                    plan,
+                    digest(plan),
+                    self.claim,
+                    lambda *_, observed=observed: observed,
+                    now,
+                )
+        self.assertEqual(len(self.writes), count)
+        original = self.record.write
+
+        def lost(key, body, **conditions):
+            result = original(key, body, **conditions)
+            if key.endswith("current.json"):
+                raise RuntimeError("lost acknowledgement")
+            return result
+
+        self.record.write = lost
+        with self.assertRaisesRegex(RuntimeError, "lost acknowledgement"):
+            apply(
+                self.record, self.profile, plan, digest(plan), self.claim, lambda *_: evidence, 101
+            )
+        count = len(self.writes)
+        result = apply(
+            self.record,
+            self.profile,
+            plan,
+            digest(plan),
+            self.claim,
+            Mock(side_effect=AssertionError("No second observation")),
+            900,
+        )
+        self.assertEqual(result["state"], "already_retired")
+        self.assertEqual(len(self.writes), count)
+
+    def test_recovery_journal_chain_requires_success_and_preserves_access_errors(self):
+        from recovered_observation import receipt
+
+        run = {
+            "id": 10,
+            "path": ".github/workflows/aws-maintenance.yml",
+            "event": "workflow_dispatch",
+            "head_branch": "main",
+            "head_repository": {"full_name": self.profile["github_repository"]},
+            "status": "completed",
+            "conclusion": "success",
+            "head_sha": self.source,
+            "run_attempt": 1,
+            "created_at": "2026-11-27T01:00:00Z",
+            "updated_at": "2026-11-27T01:01:00Z",
+        }
+        reader = Mock(
+            side_effect=[
+                ({"receipt": {"state": "snapshot_ready"}}, "a" * 64),
+                MissingJournalObject("end"),
+            ]
+        )
+        proof = receipt(
+            self.profile,
+            10,
+            "aws-maintenance.yml",
+            "maintenance-receipt.json",
+            lambda _: run,
+            read=reader,
+        )
+        self.assertEqual(proof["receipt"]["state"], "snapshot_ready")
+        self.assertEqual(reader.call_args.kwargs["previous_sha256"], "a" * 64)
+        for reader in (
+            Mock(side_effect=MissingJournalObject("empty")),
+            Mock(side_effect=RuntimeError("AccessDenied")),
+        ):
+            with self.assertRaises(RuntimeError):
+                receipt(
+                    self.profile,
+                    10,
+                    "aws-maintenance.yml",
+                    "maintenance-receipt.json",
+                    lambda _: run,
+                    read=reader,
+                )
+        reader = Mock()
+        with self.assertRaises(RuntimeError):
+            receipt(
+                self.profile,
+                10,
+                "aws-maintenance.yml",
+                "maintenance-receipt.json",
+                lambda _: {**run, "conclusion": "failure"},
+                read=reader,
+            )
+        reader.assert_not_called()
+
+    def test_recovery_inventories_reject_active_jobs_workers_and_incomplete_pages(self):
+        from recovered_observation import quiescent, workers
+
+        self.assertEqual(quiescent("repo", lambda _: {"total_count": 0, "workflow_runs": []}), [])
+        with self.assertRaisesRegex(RuntimeError, "active"):
+            quiescent(
+                "repo",
+                lambda _: {
+                    "total_count": 1,
+                    "workflow_runs": [{"id": 1, "path": ".github/workflows/aws-rollout.yml"}],
+                },
+            )
+        with self.assertRaises(RuntimeError):
+            quiescent("repo", lambda _: {"total_count": 1, "workflow_runs": []})
+        row = {
+            "StackName": self.target["probe_name"],
+            "StackId": self.probe_id,
+            "StackStatus": "DELETE_COMPLETE",
+        }
+        self.assertEqual(workers(self.target, lambda *_: {"StackSummaries": [row]}), [])
+        with self.assertRaises(RuntimeError):
+            workers(
+                self.target,
+                lambda *_: {"StackSummaries": [{**row, "StackStatus": "DELETE_IN_PROGRESS"}]},
+            )
+
+    def test_recovered_observer_binds_live_alias_image_snapshot_and_deleted_probe(self):
+        from recovered_observation import observe as observe_recovered
+        from release_maintenance import snapshot_identity
+
+        evidence = self.recovered()
+        snapshot = snapshot_identity(self.target, "c" * 32, self.source)
+        evidence["snapshot"]["receipt"]["snapshot_arn"] = snapshot["arn"]
+        evidence["resume"]["receipt"]["candidate_template_sha256"] = hashlib.sha256(
+            b"{}"
+        ).hexdigest()
+        for name in ("snapshot", "resume"):
+            evidence[name].update(
+                created_at="2026-11-28T00:00:00Z", updated_at="2026-11-27T01:00:00Z"
+            )
+        original_github, original_aws = self.providers()
+
+        def github(path):
+            if "/compare/" in path:
+                return {
+                    "status": "ahead",
+                    "merge_base_commit": {"sha": path.split("/compare/")[1].split("...")[0]},
+                }
+            if "/actions/runs?" in path:
+                return {"total_count": 0, "workflow_runs": []}
+            return original_github(path)
+
+        def aws(service, operation, values):
+            if operation == "get_alias":
+                arn = original_aws("lambda", "get_function", {})["Configuration"]["FunctionArn"]
+                return {
+                    "AliasArn": arn + ":" + self.target["runtime_alias"],
+                    "FunctionVersion": "10",
+                }
+            if operation == "get_function" and "Qualifier" in values:
+                result = original_aws(service, operation, values)
+                result["Configuration"]["FunctionArn"] += ":10"
+                result["Code"] = {"ResolvedImageUri": "registry/repo@sha256:" + "8" * 64}
+                return result
+            if operation == "list_stacks":
+                return {"StackSummaries": []}
+            if operation == "describe_db_snapshots":
+                return {
+                    "DBSnapshots": [
+                        {
+                            "DBSnapshotArn": snapshot["arn"],
+                            "DbiResourceId": "db-physical",
+                            "DBInstanceIdentifier": self.target["database"],
+                            "Encrypted": True,
+                            "SnapshotType": "manual",
+                            "Status": "available",
+                        }
+                    ]
+                }
+            if operation == "list_tags_for_resource":
+                return {"TagList": [{"Key": k, "Value": v} for k, v in snapshot["tags"].items()]}
+            return original_aws(service, operation, values)
+
+        def receipt(profile, run_id, workflow, name, read):
+            return deepcopy(evidence["snapshot" if run_id == 10 else "resume"])
+
+        calls = Mock(side_effect=aws)
+        with patch("recovered_observation.receipt", side_effect=receipt):
+            result = observe_recovered(
+                self.record.value,
+                self.profile,
+                self.successor,
+                github,
+                calls,
+                {"snapshot_run": 10, "resume_run": 20},
+            )
+        self.assertEqual(result["live"]["version"], "10")
+        self.assertEqual(result["live"]["snapshot_arn"], snapshot["arn"])
+        self.assertEqual(result["live"]["probe_status"], "DELETE_COMPLETE")
+        self.assertEqual(
+            {call.args[1] for call in calls.call_args_list},
+            {
+                "get_caller_identity",
+                "get_function",
+                "get_function_concurrency",
+                "get_alias",
+                "describe_stacks",
+                "get_template",
+                "describe_db_instances",
+                "describe_db_snapshots",
+                "list_tags_for_resource",
+                "list_stacks",
+            },
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

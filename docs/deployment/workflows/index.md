@@ -529,10 +529,38 @@ At every milestone: before a dispatch intent exists, prepare only against curren
 | Probe cleanup | Original ownership/template and `cleanup_requested`, `cleanup-check` | Delete only the ephemeral owned worker; no media, journal or image cleanup. |
 | Probe deletion check | Read original stack deletion status | Target completion waits for confirmed cleanup or authenticated schema-proven not-required stages. |
 
-**Automation limit:** the new diagnosis selects an investigation, not a repair dispatch. Existing manual operators can consume certain failed receipts under their own guards. The coordinator still requires a successful, authenticated original child for ordinary stage completion; it does not automatically adopt recovery runs, refresh expired reviews or resume a batch from a failed subphase. The narrow manual pre-backup retirement below is a separate terminal outcome, not fabricated completion. General recovery-run adoption remains planned.
+**Automation limit:** the new diagnosis selects an investigation, not a repair dispatch. Existing manual operators can consume certain failed receipts under their own guards. The coordinator still requires a successful, authenticated original child for ordinary stage completion; it does not automatically adopt recovery runs, refresh expired reviews or resume a batch from a failed subphase. The guarded retirement paths below are separate terminal outcomes, not fabricated completion. General recovery-run adoption remains planned.
 
 **Historical pre-backup incident (retired before the PR161 successor; see Journey):** source6286191 retains generation11 and backup `dispatch_intent`; its maintenance review expired at2026-11-27T10:27:58Z. The supplied readback showed Active/Successful Lambda, matching revision and reserved concurrency10, with no pause. Before manual retirement, recheck live claim/record ETags, complete original-source child inventory, the invalid dispatch against its source workflow, runtime/hosting/DB identities, and exact probe ownership. Preserve all receipts. Use the reviewed conditional retirement operation below after exact probe deletion is verified; do not hand-edit the journal, fabricate backup completion, remove the target claim or reuse the expired review. Source implementation is not evidence that live recovery has executed.
 
+
+### Retirement after manual backup recovery
+
+The recovered-backup path closes an old coordinator attempt after authenticated manual backup recovery and a later completed deployment. It does not label the old release deployed or adopt individual recovery runs as completed stages. The old first-five-stage boundary and backup dispatch intent must remain intact, including the originally supplied review digest. Other failure boundaries remain unsupported.
+
+Use a clean checkout of tested, merged current main and the existing CloudShell AWS CLI/boto3 environment. No additional IAM grants are installed. All AWS deployment workflows must be finished, including waiting approvals, and the target must have no surviving probe/upgrade worker. The operator reads the original backup and later resumption from complete retained S3 journal chains tied to successful canonical GitHub runs. It verifies source ancestry/order, original database/snapshot identity and ownership, current serving alias/image, installed resumed template/capacity, absent maintenance markers, and exact original probe tags/template/DELETE_COMPLETE. Missing journals, unavailable metadata or denied reads hold; screenshots and green badges are not executable authorization.
+
+For the documented3c29ac5 incident, the authenticated recovery producers are snapshot-check46063183030 and resume46290080500. Run from the repository root after source acceptance:
+
+```bash
+review_dir=$(mktemp -d)
+python3 backend/infrastructure/retirement_operator.py \
+  --profile backend/infrastructure/targets/developer.json \
+  --snapshot-run 46063183030 --resume-run 46290080500 \
+  --mode prepare --review "$review_dir/retirement.json"
+```
+
+Review the generated plan and printed SHA256, then apply within ten minutes with the same run IDs:
+
+```bash
+python3 backend/infrastructure/retirement_operator.py \
+  --profile backend/infrastructure/targets/developer.json \
+  --snapshot-run 46063183030 --resume-run 46290080500 \
+  --mode apply --review "$review_dir/retirement.json" \
+  --sha256 '<SHA256 printed by prepare>'
+```
+
+Apply repeats fresh reads and verifies both pointer versions before recording the sealed retirement. The only writes are immutable old-release history and its compare-and-swap current record; the target claim is not deleted or transferred by this command. A lost pointer acknowledgement is resolved by repeating the exact reviewed apply: an identical sealed record returns already_retired without another write. Do not regenerate a review to disguise changed state. After success, dispatch AWS - Coordinate Release on the exact reviewed main; it alone conditionally transfers the claim and starts fresh release stages. Do not merge another head between retirement and that retry. Normal fully completed automated releases need no such manual retirement.
 
 ### Guarded pre-backup retirement
 

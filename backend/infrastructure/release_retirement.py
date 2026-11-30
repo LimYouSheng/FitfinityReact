@@ -1,4 +1,4 @@
-"""Retire only a proven unsubmitted pre-backup release without erasing its history."""
+"""Retire proven unsubmitted or manually recovered backup attempts without erasing history."""
 
 import hashlib
 import re
@@ -12,7 +12,7 @@ def digest(value):
     return hashlib.sha256(encode(value)).hexdigest()
 
 
-def bindings(record):
+def bindings(record, *, recovered=False):
     """Require the exact pre-backup boundary and preserve all original completed evidence."""
     require(not record.get("retirement"), "Release already retired; inspect its successor")
     require(set(record["stages"]) == set(STAGES[:5]), "Only pre-backup retirement is supported")
@@ -31,8 +31,12 @@ def bindings(record):
     require(
         dispatch.get("workflow") == "aws-maintenance.yml"
         and dispatch.get("inputs", {}).get("mode") == "backup"
-        and "review_sha256" not in dispatch["inputs"],
-        "Retirement requires the original missing-required-input failure",
+        and (
+            bool(re.fullmatch(r"[a-f0-9]{64}", dispatch["inputs"].get("review_sha256", "")))
+            if recovered
+            else "review_sha256" not in dispatch["inputs"]
+        ),
+        "Retirement dispatch does not match its recovery kind",
     )
     docs = record["stages"]["prepare"]["evidence"]["documents"]
     maintenance = docs["maintenance-review/review.json"]
@@ -69,8 +73,13 @@ def bindings(record):
     return maintenance, probe, review
 
 
-def check_evidence(record, successor, evidence):
+def check_evidence(record, successor, evidence, kind="retire_unsubmitted_backup"):
     """Reject incomplete deletion, possible maintenance execution and changed live bindings."""
+    if kind == "retire_recovered_backup":
+        from recovered_retirement import check_evidence as check_recovered
+
+        return check_recovered(record, successor, evidence)
+    require(kind == "retire_unsubmitted_backup", "Unknown retirement kind")
     maintenance, probe, review = bindings(record)
     require(
         re.fullmatch(r"[a-f0-9]{40}", successor or "")
@@ -120,18 +129,31 @@ def check_evidence(record, successor, evidence):
     )
 
 
-def prepare(record, profile, successor, evidence, claim_etag, record_etag, now):
+def prepare(
+    record,
+    profile,
+    successor,
+    evidence,
+    claim_etag,
+    record_etag,
+    now,
+    *,
+    kind="retire_unsubmitted_backup",
+):
     """Build a short-lived review; preparation never writes the journal."""
     validate(record, identity(profile, record["identity"]["source_sha"]))
-    check_evidence(record, successor, evidence)
-    require(bindings(record)[0]["expires_at"] < now, "Original review must be expired")
+    check_evidence(record, successor, evidence, kind)
+    require(
+        bindings(record, recovered=kind == "retire_recovered_backup")[0]["expires_at"] < now,
+        "Original review must be expired",
+    )
     require(
         all(isinstance(value, str) and value for value in (claim_etag, record_etag)),
         "Both conditional-write versions required",
     )
     return {
         "schema_version": 1,
-        "kind": "retire_unsubmitted_backup",
+        "kind": kind,
         "identity": deepcopy(record["identity"]),
         "successor_source": successor,
         "record_sha256": digest(record),
@@ -154,7 +176,7 @@ def terminal(record):
     plan = proof["plan"]
     require(
         plan.get("schema_version") == 1
-        and plan.get("kind") == "retire_unsubmitted_backup"
+        and plan.get("kind") in {"retire_unsubmitted_backup", "retire_recovered_backup"}
         and plan.get("identity") == record["identity"]
         and proof["plan_sha256"] == digest(plan)
         and plan["prepared_at"] <= proof["completed_at"] <= plan["expires_at"]
@@ -168,10 +190,11 @@ def terminal(record):
     original["updated_at"] = proof["previous_updated_at"]
     require(digest(original) == plan["record_sha256"], "Retired history was modified")
     require(
-        bindings(original)[0]["expires_at"] < plan["prepared_at"],
+        bindings(original, recovered=plan["kind"] == "retire_recovered_backup")[0]["expires_at"]
+        < plan["prepared_at"],
         "Retirement predates original review expiry",
     )
-    check_evidence(original, plan["successor_source"], plan["evidence"])
+    check_evidence(original, plan["successor_source"], plan["evidence"], plan["kind"])
     return plan["successor_source"]
 
 
@@ -201,6 +224,7 @@ def apply(record, profile, plan, expected_digest, read_claim, observe, now, *, c
         plan["claim_etag"],
         record.etag,
         now,
+        kind=plan["kind"],
     )
     require(fresh["identity"] == plan["identity"], "Retirement target differs")
     claim, etag = read_claim()
