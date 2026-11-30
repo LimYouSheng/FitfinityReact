@@ -5,11 +5,12 @@ import { createHash } from 'node:crypto'
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGMwaPj/HwAFQgKv8Qz/1QAAAABJRU5ErkJggg==', 'base64')
 const catalogue = page => read(page, '/api/exercise-library')
-async function create(page, name, media = false, filename = 'reference.png') {
+async function create(page, name, media = false, filename = 'reference.png', beforeSave = () => {}) {
   await page.goto('/#/exercises/new')
   await page.getByLabel('Exercise name', { exact: false }).fill(name)
   if (media) await page.getByLabel('Photo / video', { exact: true }).setInputFiles({ name: filename, mimeType: 'image/png', buffer: png })
   const refreshed = page.waitForResponse(async response => response.url().endsWith('/api/exercise-library') && response.request().method() === 'GET' && response.ok() && (await response.json()).items.some(item => item.name === name))
+  beforeSave()
   await confirm(page, 'Create Exercise')
   await refreshed
   await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
@@ -17,11 +18,35 @@ async function create(page, name, media = false, filename = 'reference.png') {
 }
 
 for (const role of ['owner', 'admin']) test(`${role} library UI stores real media and retains it after fresh login`, async ({ page, browser }, info) => {
+  let holdInbox = false, release, entered
+  const held = new Promise(resolve => { release = resolve })
+  const requested = new Promise(resolve => { entered = resolve })
+  const timings = []
+  const started = performance.now()
+  const record = event => timings.push({ event, atMs: performance.now() - started })
+  await page.route('**/api/messages', async route => {
+    if (!holdInbox) return route.continue()
+    const response = await fetchRoute(route)
+    record('inbox-response-held'); entered()
+    await held
+    await route.fulfill({ response })
+  })
   const scope = role === 'owner' ? 'library' : 'libraryadmin', email = account(scope, role)
   const name = `${info.project.name} ${role} persisted movement`
   await signIn(page, role, email)
   const filename = '"><img src=x onerror=globalThis.mediaInjected=true>.png'
-  const saved = await create(page, name, true, filename)
+  let saved
+  try {
+    const saving = create(page, name, true, filename, () => { holdInbox = true; record('save-click') })
+    await requested
+    saved = await saving
+    await expect(page.getByRole('button', { name: 'Edit Exercise', exact: true })).toBeEnabled()
+    await expect(page.locator('.account-loading,.page-loading-overlay')).toHaveCount(0)
+    record('saved-detail-interactive-before-inbox-release')
+  } finally {
+    holdInbox = false; release(); record('inbox-released')
+    await info.attach('exercise-save-timing', { body: JSON.stringify(timings, null, 2), contentType: 'application/json' })
+  }
   expect(saved.media).toMatchObject({ name: filename, type: 'image/png', size: png.length })
   await expect(page.getByAltText('Exercise reference')).toBeVisible()
   expect(await page.getByAltText('Exercise reference').evaluate(image => image.naturalWidth)).toBe(1)

@@ -1,3 +1,5 @@
+import { MOCK_DATABASE_KEY, MOCK_SESSION_KEY } from '../app/demoStorage.js'
+import { pageResources } from '../app/portalResources.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { portalServices } from '../services/defaultPortalServices.js'
 import { readPendingMfa, rememberPendingMfa } from '../app/pendingMfa.js'
@@ -17,6 +19,7 @@ export function PortalDataProvider({ services = portalServices, children }) {
   const generation = useRef(0)
   const mounted = useRef(false)
   const publicAuthentication = useRef(false)
+  const realAuthentication = useRef(false)
   const adminRecovery = useRef(null)
   const clientRecovery = useRef(null)
   const trainerRecovery = useRef(null)
@@ -38,63 +41,89 @@ export function PortalDataProvider({ services = portalServices, children }) {
   const retireWorkflows = useCallback(() => { verifiedScope.current = null; drafts.current.clear(); retireAdminCreation(); retireClientCreation(); retireTrainerCreation() }, [retireAdminCreation, retireClientCreation, retireTrainerCreation])
   const resumeSessionChecks = useCallback(() => { publicAuthentication.current = false }, [])
   const invalidateRequests = useCallback(() => { ++generation.current }, [])
-  const refresh = useCallback(async () => {
-    // Explicit refresh after authentication re-verifies identity before private UI returns.
-    publicAuthentication.current = false
-    const request = ++generation.current
-    try {
-      const snapshot = await services.load()
-      if (mounted.current && request === generation.current) {
-        const nextScope = identityScope(snapshot.user, snapshot.sessionGeneration)
-        if (nextScope !== sessionScope.current) retireWorkflows()
-        sessionScope.current = nextScope
-        verifiedScope.current = nextScope
-        if (nextScope || snapshot.authNotice) rememberPendingMfa(null)
-        window.dispatchEvent(new Event(PORTAL_CONNECTION_RESTORED))
-        const ownerId = snapshot.user?.role === 'owner' ? snapshot.user.id : null
-        if (adminRecovery.current?.ownerId !== ownerId) retireAdminCreation()
-        if (ownerId && !adminRecovery.current) adminRecovery.current = createAdminCreationState(ownerId)
-        const clientOwner = ['owner', 'admin'].includes(snapshot.user?.role) && snapshot.capabilities?.clientCreation ? snapshot.user.id : null
-        if (clientRecovery.current?.ownerId !== clientOwner) retireClientCreation()
-        if (clientOwner && !clientRecovery.current) clientRecovery.current = createCreationState(clientOwner)
-        const trainerOwner = ['owner', 'admin'].includes(snapshot.user?.role) && snapshot.capabilities?.trainerCreation ? snapshot.user.id : null
-        if (trainerRecovery.current?.ownerId !== trainerOwner) retireTrainerCreation()
-        if (trainerOwner && !trainerRecovery.current) trainerRecovery.current = createCreationState(trainerOwner)
-        if (!snapshot.user) window.dispatchEvent(new Event(PORTAL_SESSION_ENDED))
-        setState({ snapshot, adminCreation: adminRecovery.current, clientCreation: clientRecovery.current, trainerCreation: trainerRecovery.current, error: '', errorCode: '', loading: false })
+  const refresh = useCallback(({ path = location.hash, waitForBackground = false } = {}) => {
+    const required = pageResources(path)
+    let pageReady
+    const ready = new Promise(resolve => { pageReady = resolve })
+    const operation = (async () => {
+      // Explicit refresh after authentication re-verifies identity before private UI returns.
+      publicAuthentication.current = false
+      const request = ++generation.current
+      const accept = snapshot => {
+        if (mounted.current && request === generation.current) {
+          realAuthentication.current = snapshot.capabilities?.realAuthentication === true
+          const nextScope = identityScope(snapshot.user, snapshot.sessionGeneration)
+          if (nextScope !== sessionScope.current) retireWorkflows()
+          sessionScope.current = nextScope
+          verifiedScope.current = nextScope
+          if (nextScope || snapshot.authNotice) rememberPendingMfa(null)
+          window.dispatchEvent(new Event(PORTAL_CONNECTION_RESTORED))
+          const ownerId = snapshot.user?.role === 'owner' ? snapshot.user.id : null
+          if (adminRecovery.current?.ownerId !== ownerId) retireAdminCreation()
+          if (ownerId && !adminRecovery.current) adminRecovery.current = createAdminCreationState(ownerId)
+          const clientOwner = ['owner', 'admin'].includes(snapshot.user?.role) && snapshot.capabilities?.clientCreation ? snapshot.user.id : null
+          if (clientRecovery.current?.ownerId !== clientOwner) retireClientCreation()
+          if (clientOwner && !clientRecovery.current) clientRecovery.current = createCreationState(clientOwner)
+          const trainerOwner = ['owner', 'admin'].includes(snapshot.user?.role) && snapshot.capabilities?.trainerCreation ? snapshot.user.id : null
+          if (trainerRecovery.current?.ownerId !== trainerOwner) retireTrainerCreation()
+          if (trainerOwner && !trainerRecovery.current) trainerRecovery.current = createCreationState(trainerOwner)
+          if (!snapshot.user) window.dispatchEvent(new Event(PORTAL_SESSION_ENDED))
+          setState({ snapshot, adminCreation: adminRecovery.current, clientCreation: clientRecovery.current, trainerCreation: trainerRecovery.current, error: '', errorCode: '', loading: false })
+          // Wait for this cycle's page reads, not cached readiness or unrelated notifications.
+          if (snapshot.pendingResources && !required.some(name => snapshot.pendingResources.includes(name))) pageReady(snapshot)
+        }
       }
-      return snapshot
-    } catch (error) {
-      if (mounted.current && request === generation.current) {
-        verifiedScope.current = null
-        const nextScope = error.verifiedIdentity ? identityScope(error.verifiedIdentity, error.verifiedIdentity.sessionGeneration) : sessionScope.current
-        const changedIdentity = nextScope !== sessionScope.current
-        sessionScope.current = nextScope
-        if (authorityLost(error) || changedIdentity) retireWorkflows()
-        if (error.code === 'SESSION_EXPIRED') window.dispatchEvent(new Event(PORTAL_SESSION_ENDED))
-        setState(current => ({ ...current, adminCreation: adminRecovery.current, clientCreation: clientRecovery.current, trainerCreation: trainerRecovery.current, snapshot: error.code === 'SESSION_EXPIRED' && current.snapshot ? { ...current.snapshot, user: null, data: null } : current.snapshot?.capabilities?.realAuthentication ? null : current.snapshot, error: error.message || 'Unable to load the portal.', errorCode: error.code, loading: false }))
+      try {
+        const route = path.replace(/^#?\/?/, '').split('/')[0]
+        const resources = [...new Set([...pageResources(path), 'inbox', ...(!['exercises', 'messages', 'account', 'change-password'].includes(route) ? ['directory'] : [])])]
+        const snapshot = await services.load({ resources, onSnapshot: accept })
+        accept(snapshot)
+        return snapshot
+      } catch (error) {
+        if (mounted.current && request === generation.current) {
+          const nextScope = error.verifiedIdentity ? identityScope(error.verifiedIdentity, error.verifiedIdentity.sessionGeneration) : sessionScope.current
+          const changedIdentity = nextScope !== sessionScope.current
+          sessionScope.current = nextScope
+          const retirePrivateState = authorityLost(error) || changedIdentity
+          if (retirePrivateState) retireWorkflows()
+          else if (error.verifiedIdentity) verifiedScope.current = nextScope
+          if (error.code === 'SESSION_EXPIRED') window.dispatchEvent(new Event(PORTAL_SESSION_ENDED))
+          setState(current => ({ ...current, adminCreation: adminRecovery.current, clientCreation: clientRecovery.current, trainerCreation: trainerRecovery.current, snapshot: error.code === 'SESSION_EXPIRED' && current.snapshot ? { ...current.snapshot, user: null, data: null } : retirePrivateState ? null : current.snapshot, error: error.message || 'Unable to load the portal.', errorCode: error.code, loading: false }))
+        }
+        throw error
       }
-      throw error
-    }
+    })()
+    // The complete operation retains its error/session handling after the caller can continue.
+    return waitForBackground ? operation : Promise.race([ready, operation])
   }, [services, retireAdminCreation, retireClientCreation, retireTrainerCreation, retireWorkflows])
   useEffect(() => {
     mounted.current = true
-    void refresh().catch(() => {})
+    let pending
+    const beginRefresh = () => {
+      const promise = refresh({ waitForBackground: true }).catch(() => {})
+      pending = { promise, generation: generation.current }
+      void promise.then(() => { if (pending?.promise === promise) pending = null })
+    }
     const synchronize = () => {
-      if (document.hidden) return
+      if (document.hidden || (pending && pending.generation === generation.current) || publicAuthentication.current || (!sessionScope.current && readPendingMfa())) return
       setClock(new Date())
-      if (!publicAuthentication.current && (sessionScope.current || !readPendingMfa())) void refresh().catch(() => {})
+      // Coalesce return events only within one authority/request generation. A superseded
+      // read must never prevent recovery after an account change or an explicit write.
+      beginRefresh()
+    }
+    beginRefresh()
+    const storageChanged = event => {
+      if (!realAuthentication.current && (event.key === null || event.key === MOCK_SESSION_KEY || event.key === MOCK_DATABASE_KEY)) synchronize()
     }
     const restoredPage = event => { if (event.persisted) synchronize() }
     const discard = () => drafts.current.clear()
     const timer = setInterval(() => {
       if (document.hidden) return
       setClock(new Date())
-      if (sessionScope.current && !publicAuthentication.current) void refresh().catch(() => {})
     }, 30000)
     window.addEventListener(PORTAL_DRAFT_DISCARDED, discard)
     document.addEventListener('visibilitychange', synchronize)
-    window.addEventListener('storage', synchronize)
+    window.addEventListener('storage', storageChanged)
     window.addEventListener('focus', synchronize)
     window.addEventListener('pageshow', restoredPage)
     return () => {
@@ -103,11 +132,26 @@ export function PortalDataProvider({ services = portalServices, children }) {
       clearInterval(timer)
       document.removeEventListener('visibilitychange', synchronize)
       window.removeEventListener(PORTAL_DRAFT_DISCARDED, discard)
-      window.removeEventListener('storage', synchronize)
+      window.removeEventListener('storage', storageChanged)
       window.removeEventListener('focus', synchronize)
       window.removeEventListener('pageshow', restoredPage)
     }
   }, [refresh, invalidateRequests])
+  const sessionExpiresAt = state.snapshot?.sessionExpiresAt
+  useEffect(() => {
+    if (!sessionExpiresAt) return
+    const expire = () => {
+      invalidateRequests()
+      retireWorkflows()
+      sessionScope.current = null
+      void services.endLocalSession?.()
+      window.dispatchEvent(new Event(PORTAL_SESSION_ENDED))
+      setState(current => ({ ...current, snapshot: current.snapshot ? { ...current.snapshot, user: null, data: null, sessionExpiresAt: null, authNotice: 'Your session has ended. Sign in again.' } : null, adminCreation: null, clientCreation: null, trainerCreation: null, error: '', loading: false }))
+    }
+    const remaining = Date.parse(sessionExpiresAt) - Date.now()
+    const timer = setTimeout(expire, Math.max(0, remaining))
+    return () => clearTimeout(timer)
+  }, [sessionExpiresAt, services, invalidateRequests, retireWorkflows])
   const renderedScope = identityScope(state.snapshot?.user, state.snapshot?.sessionGeneration)
   const renderedGeneration = state.snapshot?.sessionGeneration
   const guardedServices = useMemo(() => {

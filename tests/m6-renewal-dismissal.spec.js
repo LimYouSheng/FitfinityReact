@@ -1,4 +1,4 @@
-import { recoverPortalOnReturn } from './fixtures.js'
+import { recoverPortalOnReturn, expectBackgroundReadFailure } from './fixtures.js'
 import { directoryData, directoryId } from '../src/test/directory.js'
 import { personalNotice } from '../src/test/messageApi.js'
 import { expect, passwordSignIn, test, verifyAuthenticator } from './auth-api-fixture.js'
@@ -62,7 +62,7 @@ test('API Admin confirmed renewal removal survives a failed follow-up read', asy
   await openRenewals(page, staffApi, 'admin')
   staffApi.state.dismissalRefreshFailure = true
   await confirmRemoval(page)
-  await expect(page.getByRole('heading', { name: 'Service temporarily unavailable', exact: true })).toBeVisible()
+  await expectBackgroundReadFailure(page)
   staffApi.state.messageReadFailure = false
   await recoverPortalOnReturn(page)
   await expect(page.getByRole('heading', { name: 'Messages', exact: true })).toBeVisible()

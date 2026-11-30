@@ -13,6 +13,6 @@ export default function ClientAssignmentRecovery({ pending, services }) {
         await reload()
       } catch (error) { if (error.status >= 400 && error.status < 500) await reload() }
       finally { locked.current = false; setBusy(false) }
-    }}>{busy ? 'Checking…' : 'Check Reassignment'}</button>
+    }} className="secondary-button">{busy ? 'Checking…' : 'Check Reassignment'}</button>
   </section>
 }

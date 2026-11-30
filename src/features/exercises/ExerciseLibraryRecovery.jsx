@@ -16,6 +16,6 @@ export default function ExerciseLibraryRecovery({ pending, services, onRecovered
       } catch (error) {
         if (error.status >= 400 && error.status < 500) { try { await reload() } catch { /* Shared loading failure owns Retry. */ } }
       } finally { locked.current = false; setBusy(false) }
-    }}>{busy ? 'Checking…' : 'Check original exercise save'}</button>
+    }} aria-label={busy ? 'Checking…' : 'Check original exercise save'} className="secondary-button">{busy ? 'Checking…' : "Check Save"}</button>
   </section>
 }

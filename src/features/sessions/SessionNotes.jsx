@@ -82,7 +82,7 @@ export default function SessionNotes({ session, outcome, displayedSummary, activ
               {activeEditor === 'outcome' ? (
                 <div className="inline-actions">
                   <button type="button" className="text-action muted-action" disabled={saving || outcomeUncertain} onClick={() => setActiveEditor(null)}>Cancel</button>
-                  <button type="button" className="text-action" disabled={saving} onClick={saveOutcome}>{saving ? 'Saving…' : outcomeUncertain ? 'Check original outcome' : 'Save'}</button>
+                  <button type="button" className="text-action" disabled={saving} onClick={saveOutcome} aria-label={saving ? 'Saving…' : outcomeUncertain ? 'Check original outcome' : 'Save'}>{saving ? 'Saving…' : outcomeUncertain ? "Check Outcome" : 'Save'}</button>
                 </div>
               ) : canEditOutcome && (
                 <button type="button" className="text-action" disabled={Boolean(activeEditor) || saving} onClick={beginOutcome}>Edit</button>
@@ -116,7 +116,7 @@ export default function SessionNotes({ session, outcome, displayedSummary, activ
               {activeEditor === 'summary' ? (
                 <div className="inline-actions">
                   <button type="button" className="text-action muted-action" disabled={saving || summaryUncertain} onClick={() => setActiveEditor(null)}>Cancel</button>
-                  <button type="button" className="text-action" disabled={saving || !summaryDraft.trim()} onClick={saveSummary}>{summaryUncertain ? 'Check original summary' : saving ? 'Saving…' : 'Save'}</button>
+                  <button type="button" className="text-action" disabled={saving || !summaryDraft.trim()} onClick={saveSummary} aria-label={summaryUncertain ? 'Check original summary' : saving ? 'Saving…' : 'Save'}>{summaryUncertain ? "Check Summary" : saving ? 'Saving…' : 'Save'}</button>
                 </div>
               ) : canEditSummary && (
                 <button type="button" className="text-action" disabled={Boolean(activeEditor)} onClick={beginSummary}>Edit</button>

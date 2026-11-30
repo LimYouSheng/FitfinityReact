@@ -16,6 +16,6 @@ export default function ClientRenewalRecovery({ pending, services }) {
       } catch (error) {
         if (error.status >= 400 && error.status < 500) await reload()
       } finally { locked.current = false; setBusy(false) }
-    }}>{busy ? 'Checking Package…' : 'Check Package Addition'}</button>
+    }} aria-label={busy ? 'Checking Package…' : 'Check Package Addition'} className="secondary-button">{busy ? 'Checking Package…' : "Check Package"}</button>
   </section>
 }

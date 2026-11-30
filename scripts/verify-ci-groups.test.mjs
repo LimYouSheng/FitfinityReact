@@ -7,8 +7,8 @@ function browserEvidence() {
   const profiles = ['desktop-chromium', 'phone', 'tablet']
   const reports = profiles.map(id => ({
     config: { shard: null, workers: 1, projects: profiles.map(id => ({ id, retries: 0, repeatEach: 1 })) }, errors: [],
-    stats: { expected: 386, unexpected: 0, flaky: 0, skipped: 0 },
-    suites: [{ title: 'suite', specs: Array.from({ length: 386 }, (_, i) => ({ id: `${id}-${i}`, file: 'synthetic.spec.js', line: i + 1, column: 1, title: `case ${i}`, tests: [{ projectId: id, expectedStatus: 'passed', status: 'expected', results: [{ status: 'passed', retry: 0, errors: [] }] }] })) }],
+    stats: { expected: 388, unexpected: 0, flaky: 0, skipped: 0 },
+    suites: [{ title: 'suite', specs: Array.from({ length: 388 }, (_, i) => ({ id: `${id}-${i}`, file: 'synthetic.spec.js', line: i + 1, column: 1, title: `case ${i}`, tests: [{ projectId: id, expectedStatus: 'passed', status: 'expected', results: [{ status: 'passed', retry: 0, errors: [] }] }] })) }],
   }))
   return { reports, inventory: structuredClone({ errors: [], suites: reports.flatMap(report => report.suites) }) }
 }

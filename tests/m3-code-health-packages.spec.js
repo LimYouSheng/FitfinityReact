@@ -167,8 +167,8 @@ test('M3 owner System is reachable from the menu and both roles have a compact l
     await expect(eye).toHaveAttribute('aria-pressed', 'true')
     const size = await eye.boundingBox()
     const mobile = page.viewportSize().width <= 720
-    expect(size.height).toBe(mobile ? 34 : 36)
-    expect(size.width).toBeLessThanOrEqual(mobile ? 112 : 120)
+    expect(size.height).toBe(44)
+    expect(size.width).toBe(160)
     expect(await eye.locator('svg').evaluate(element => getComputedStyle(element).width)).toBe(mobile ? '15px' : '17px')
     if (mobile) {
       const header = await page.locator('.remuneration-page .page-head').boundingBox()
@@ -177,7 +177,7 @@ test('M3 owner System is reachable from the menu and both roles have a compact l
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
     }
     expect(await eye.evaluate(element => getComputedStyle(element).borderTopWidth)).toBe('1px')
-    expect(await eye.evaluate(element => getComputedStyle(element).fontSize)).toBe('13px')
+    expect(await eye.evaluate(element => getComputedStyle(element).fontSize)).toBe('14px')
     await eye.click()
     const hide = page.getByRole('button', { name: 'Hide remuneration amounts', exact: true })
     await expect(hide).toBeVisible()

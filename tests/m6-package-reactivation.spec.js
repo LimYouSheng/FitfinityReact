@@ -1,4 +1,4 @@
-import { recoverPortalOnReturn } from './fixtures.js'
+import { recoverPortalOnReturn, expectBackgroundReadFailure } from './fixtures.js'
 import { directoryData, directoryId } from '../src/test/directory.js'
 import { expect, passwordSignIn, test, verifyAuthenticator } from './auth-api-fixture.js'
 
@@ -79,7 +79,7 @@ test('API confirmed package restoration survives a failed follow-up refresh', as
   staffApi.state.packageReactivationRefreshFailure = true
   await page.getByRole('button', { name: 'Reactivate Package', exact: true }).click()
   await confirm(page)
-  await expect(page.getByRole('heading', { name: 'Service temporarily unavailable', exact: true })).toBeVisible()
+  await expectBackgroundReadFailure(page)
   staffApi.state.unavailable = false
   await recoverPortalOnReturn(page)
   await packageTab(page)

@@ -1,4 +1,4 @@
-import { recoverPortalOnReturn } from './fixtures.js'
+import { recoverPortalOnReturn, expectBackgroundReadFailure } from './fixtures.js'
 import { directoryData, directoryId, onboardingPolicy } from '../src/test/directory.js'
 import { expect, passwordSignIn, test, verifyAuthenticator } from './auth-api-fixture.js'
 
@@ -85,7 +85,7 @@ test('API confirmed renewal survives a failed refresh without resubmitting', asy
   await openRenewal(page, staffApi)
   staffApi.state.packageRenewalRefreshFailure = true
   await submit(page)
-  await expect(page.getByRole('heading', { name: 'Service temporarily unavailable', exact: true })).toBeVisible()
+  await expectBackgroundReadFailure(page)
   staffApi.state.unavailable = false
   await recoverPortalOnReturn(page)
   await packageTab(page)

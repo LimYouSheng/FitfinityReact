@@ -33,7 +33,7 @@ function NotificationBanner({ notification, onDismiss }) {
     }}>
     <span className="notification-icon" aria-hidden="true">{presentation.icon}</span>
     <p role={tone === 'error' ? 'alert' : 'status'} aria-atomic="true">{message}</p>
-    <button type="button" aria-label="Dismiss notification" onClick={onDismiss}><ControlIcon name="close" /></button>
+    <button type="button" aria-label="Dismiss notification" onClick={onDismiss} className="icon-button"><ControlIcon name="close" /></button>
   </div>
 }
 

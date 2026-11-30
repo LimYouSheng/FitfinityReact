@@ -104,7 +104,7 @@ export default function SessionSummaryExport({ client, session, displayedSummary
             {report.preparing && <LoadingIndicator label="Preparing PDF…" />}
             {report.error && <div role="alert"><p>{report.error}</p><button type="button" className="secondary-button" onClick={report.retry}>Retry PDF</button></div>}
             {sharing.message && <p role="status">{sharing.message}</p>}
-            {sharing.retry && <button type="button" className="secondary-button" disabled={sharing.busy} onClick={() => sharing.authorize(true)}>Retry Original Request</button>}
+            {sharing.retry && <button type="button" className="secondary-button" disabled={sharing.busy} onClick={() => sharing.authorize(true)} aria-label="Retry Original Request">Retry Request</button>}
             {shareError && <p role="alert">{shareError}</p>}
             {file && <div className="report-file-actions"><button type="button" className="secondary-button" disabled={saving} onClick={() => {
               try { reportService.download(file); setShareError('') }

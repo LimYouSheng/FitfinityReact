@@ -37,7 +37,7 @@ export function ProfileSaveRecoveryPanel({ services, generation, serverAt, onRec
   }, [services, generation, serverAt, retry, onRecovered, editing])
   if (editing || !state || state.generation !== generation) return null
   return <>
-    {state.error && <section role="alert"><p>{state.error}</p><button type="button" onClick={() => setRetry(value => value + 1)}>Refresh Save Recovery</button></section>}
+    {state.error && <section role="alert"><p>{state.error}</p><button type="button" onClick={() => setRetry(value => value + 1)} aria-label="Refresh Save Recovery" className="secondary-button">Refresh Recovery</button></section>}
     {state.pending.map(({ kind, label, error }) => <section role="alert" key={kind}>
       <p>An earlier {label.toLowerCase()} save needs checking. Cancelling an editor does not cancel a request already sent.</p>
       {error && <p>{error}</p>}
@@ -49,7 +49,7 @@ export function ProfileSaveRecoveryPanel({ services, generation, serverAt, onRec
           if (result.recovered) await onRecovered()
         } catch (error) { setState(current => ({ ...current, error: error.message })) }
         finally { setChecking(false) }
-      }}>Check Previous {label} Save</button>
+      }} className="secondary-button">Check Previous {label} Save</button>
       <button type="button" disabled={checking} onClick={async () => {
         const accepted = await confirm({ title: `Retry original ${label.toLowerCase()} save?`, message: 'Check the original receipt, then retry only the original values if no completed receipt exists. Later edits will not be sent.', confirmLabel: 'Retry Original Save' })
         if (!accepted) return
@@ -57,7 +57,7 @@ export function ProfileSaveRecoveryPanel({ services, generation, serverAt, onRec
         try { const saved = await services.resumeProfileSave({ kind }); setRetry(value => value + 1); if (saved) await onRecovered() }
         catch (error) { const result = await services.recoverProfileSaves({}); setState({ generation, ...result, error: error.message }) }
         finally { setChecking(false) }
-      }}>Retry Original {label} Save</button>
+      }} className="secondary-button">Retry Original {label} Save</button>
     </section>)}
   </>
 }

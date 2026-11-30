@@ -138,12 +138,10 @@ export default function SessionsPage({ user, sessions, clients, trainers, today,
                 <div className="session-action-cell">
                   <button
                     type="button"
-                    className="secondary-button small compact-view session-view-button"
+                    className="secondary-button small compact-view session-view-button action-icon"
                     aria-label={`View session for ${clientName(session.clientId)} ${isOpenSession(session) ? 'with date/time not set' : `on ${formatDate(session.date)}`}`}
                     onClick={() => onOpen(session.id)}
-                  >
-                    View
-                  </button>
+                  ><span aria-hidden="true">→</span></button>
                 </div>
               </article>
           ))}

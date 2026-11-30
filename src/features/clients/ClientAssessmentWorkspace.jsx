@@ -25,7 +25,7 @@ export default function ClientAssessmentWorkspace({ client, viewer, services, ge
   const retry = () => { setResult(null); setAttempt(value => value + 1) }
   const ready = result?.source === source && result.generation === generation ? result : null
   if (!ready) return <LoadingIndicator label="Loading assessment records…" />
-  if (ready.error) return <div role="alert"><p>{ready.error.message}</p><button type="button" onClick={retry}>Retry Assessments</button></div>
+  if (ready.error) return <div role="alert"><p>{ready.error.message}</p><button type="button" onClick={retry} className="secondary-button">Retry Assessments</button></div>
   const data = ready.value
   return <>
     {editable && viewer.role === 'owner' && services.exportAssessmentPdfs && <AssessmentPdfExchange
@@ -38,7 +38,7 @@ export default function ClientAssessmentWorkspace({ client, viewer, services, ge
         try { await runAction(() => services.clientService.saveAssessment(data.pending), { message: 'Assessment save confirmed.' }); retry() }
         catch { /* The action banner preserves the error and the original pending command. */ }
         finally { setChecking(false) }
-      }}>{checking ? 'Checking Assessment…' : 'Check Previous Assessment Save'}</button>
+      }} aria-label={checking ? 'Checking Assessment…' : 'Check Previous Assessment Save'} className="secondary-button">{checking ? "Checking…" : "Check Save"}</button>
     </div>}
     <ClientAssessments people={data.people} activePerson={activePerson} setActivePerson={setActivePerson} readOnly
       disabled={disabled || Boolean(data.pending)} assessor={viewer.name} timeZone={timeZone}

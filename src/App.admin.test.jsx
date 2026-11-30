@@ -193,22 +193,22 @@ function fillRecoveryAdmin() {
 const createdAdminResponse = () => jsonResponse({ id: directoryId(88), role: 'admin', name: 'Recovery Staff', email: 'recovery@example.test', invitation: 'sent' })
 async function outage(state, event = 'focus') {
   state.unavailable = true
-  await act(async () => { window.dispatchEvent(new Event(event)) })
-  await screen.findByRole('heading', { name: 'Service temporarily unavailable' })
-  expect(screen.queryByLabelText('Staff name')).not.toBeInTheDocument()
-  expect(screen.queryByText('API Client')).not.toBeInTheDocument()
+  await act(async () => { (event === 'visibilitychange' ? document : window).dispatchEvent(new Event(event)) })
+  expect(screen.getByRole('dialog', { name: 'Create Admin' })).toBeVisible()
+  expect(screen.getByLabelText('Staff name')).toBeVisible()
+  expect(document.querySelector('.portal-load-error')).toHaveTextContent('Request failed safely.')
 }
 async function recover(state) {
   state.unavailable = false
-  fireEvent.focus(window)
+  await act(async () => { fireEvent.focus(window) })
   await screen.findByRole('dialog', { name: 'Create Admin' })
 }
-it.each(['focus', 'storage'])('recovers an unsaved Admin draft after a %s refresh outage and re-verifies its Owner', async event => {
+it.each(['focus', 'visibilitychange'])('recovers an unsaved Admin draft after a %s refresh outage and re-verifies its Owner', async event => {
   const state = recoveryApp()
   await screen.findByRole('dialog', { name: 'Create Admin' })
   fireEvent.change(screen.getByLabelText('Staff name'), { target: { value: 'Unsaved Admin' } })
   await outage(state, event)
-  expect(screen.getByText(/Your Admin setup progress is retained/)).toBeVisible()
+  expect(screen.getByLabelText('Staff name')).toHaveValue('Unsaved Admin')
   const leaving = new Event('beforeunload', { cancelable: true })
   window.dispatchEvent(leaving)
   expect(leaving.defaultPrevented).toBe(true)
@@ -259,7 +259,7 @@ it('recovers a confirmed Admin result after its follow-up directory read fails w
   state.post = async () => { state.unavailable = true; return createdAdminResponse() }
   await screen.findByRole('dialog', { name: 'Create Admin' }); fillRecoveryAdmin()
   fireEvent.click(screen.getByRole('button', { name: 'Create Admin & Send Invitation' }))
-  await screen.findByRole('heading', { name: 'Service temporarily unavailable' })
+  await screen.findByText(/has been created as an Admin/)
   await recover(state)
   await screen.findByText(/has been created as an Admin/)
   expect(screen.getByRole('button', { name: 'Done' })).toBeVisible()
@@ -351,7 +351,7 @@ it.each(['different Owner', 'lost Owner role'])('retires Admin recovery on %s ev
   await outage(state)
   state.user = transition === 'different Owner' ? { ...original, id: directoryId(99) } : { ...original, role: 'admin' }
   await act(async () => { window.dispatchEvent(new Event('focus')) })
-  await waitFor(() => expect(screen.queryByText(/Your Admin setup progress is retained/)).not.toBeInTheDocument())
+  await waitFor(() => expect(screen.queryByLabelText('Staff name')).not.toBeInTheDocument())
   state.user = original
   await recover(state)
   expect(screen.getByLabelText('Staff name')).toHaveValue('')

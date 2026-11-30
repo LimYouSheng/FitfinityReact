@@ -79,11 +79,11 @@ export default function AdminApprovalInbox({ services, user }) {
         : domainReview ? <AdminProposalReview proposal={selected} services={services} />
         : <p>This request cannot be fully reviewed in this version. Approval is unavailable.</p>}
       {selected.status === 'pending' && (attempt ? <div className="section-actions">
-        <button type="button" disabled={busy} onClick={check}>Check Original Decision</button>
-        <button type="button" disabled={busy} onClick={() => decide(attempt.decision)}>Retry Original Decision</button>
+        <button type="button" disabled={busy} onClick={check} aria-label="Check Original Decision" className="secondary-button">Check Decision</button>
+        <button type="button" disabled={busy} onClick={() => decide(attempt.decision)} aria-label="Retry Original Decision" className="secondary-button">Retry Decision</button>
       </div> : <div className="section-actions">
         {user.role === 'owner' && <><button type="button" className="primary-button" disabled={busy || !reviewable} onClick={() => decide('approved')}>Approve</button><button type="button" className="secondary-button" disabled={busy} onClick={() => decide('rejected')}>Reject</button></>}
-        {user.role === 'admin' && selected.actorId === user.id && <button type="button" disabled={busy} onClick={() => decide('cancelled')}>Cancel Request</button>}
+        {user.role === 'admin' && selected.actorId === user.id && <button type="button" disabled={busy} onClick={() => decide('cancelled')} className="secondary-button">Cancel Request</button>}
       </div>)}
       <button type="button" className="text-action" disabled={busy || Boolean(attempt)} onClick={() => setSelected(null)}>Back to Requests</button>
     </div>}

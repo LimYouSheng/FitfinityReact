@@ -1,4 +1,4 @@
-import { recoverPortalOnReturn } from './fixtures.js'
+import { recoverPortalOnReturn, expectBackgroundReadFailure } from './fixtures.js'
 import { directoryData, directoryId } from '../src/test/directory.js'
 import { expect, passwordSignIn, test, verifyAuthenticator } from './auth-api-fixture.js'
 
@@ -87,7 +87,7 @@ test('API Trainer deactivation stays successful when directory refresh fails', a
   staffApi.state.trainerDeactivationRefreshFailure = true
   await review(page)
   await dialog(page).getByRole('button', { name: 'Deactivate Trainer' }).click()
-  await expect(page.getByRole('heading', { name: 'Service temporarily unavailable' })).toBeVisible()
+  await expectBackgroundReadFailure(page)
   staffApi.state.unavailable = false
   await recoverPortalOnReturn(page)
   await expect(page.getByLabel('Trainer status', { exact: true })).toContainText('Inactive')

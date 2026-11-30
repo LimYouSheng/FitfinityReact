@@ -1,4 +1,4 @@
-import { fetchRoute, test, expect, signIn, read, post, account, freshContext, confirm } from './fixtures.js'
+import { fetchRoute, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
 
 async function openTrainer(page, info, scope, role = 'owner') {
   await signIn(page, role, account(scope, role))
@@ -12,7 +12,8 @@ async function requestAddress(page, trainer, address, correction = false) {
   await page.getByRole('button', { name: correction ? 'Correct Pending Email' : 'Change Login Email', exact: true }).click()
   await page.getByLabel('New trainer login email', { exact: true }).fill(address)
   const response = page.waitForResponse(item => item.url().endsWith(`/api/trainers/${trainer.id}/email-change`) && item.request().method() === 'POST')
-  await confirm(page, 'Request Verification')
+  await page.getByRole('button', { name: 'Request email verification', exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Request Verification', exact: true }).click()
   const saved = await response
   expect(saved.status()).toBe(200)
   await expect(page.getByText(`Awaiting the trainer’s verification of ${address}. The current email is still active.`, { exact: true })).toBeVisible()
@@ -60,7 +61,7 @@ test('stale email correction and foreign receipts cannot replace the current req
   const original = await requestAddress(page, trainer, `${info.project.name}-emailstale-first@example.test`)
   await page.getByRole('button', { name: 'Correct Pending Email', exact: true }).click()
   await page.getByLabel('New trainer login email', { exact: true }).fill(`${info.project.name}-emailstale-reviewed@example.test`)
-  await page.getByRole('button', { name: 'Request Verification', exact: true }).click()
+  await page.getByRole('button', { name: 'Request email verification', exact: true }).click()
   const context = await freshContext(browser, page)
   try {
     const other = await context.newPage()
@@ -94,7 +95,8 @@ test('lost correction response recovers one original request and survives fresh 
   })
   await page.getByRole('button', { name: 'Correct Pending Email', exact: true }).click()
   await page.getByLabel('New trainer login email', { exact: true }).fill(address)
-  await confirm(page, 'Request Verification')
+  await page.getByRole('button', { name: 'Request email verification', exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Request Verification', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Check Original Request', exact: true })).toBeVisible()
   await expect(page.getByLabel('New trainer login email', { exact: true })).toBeDisabled()
   await page.unroute(path)
@@ -138,7 +140,8 @@ test('supervised email change recovers lost submission and requires Trainer veri
     })
     await manager.getByRole('button', { name: 'Change Login Email', exact: true }).click()
     await manager.getByLabel('New trainer login email', { exact: true }).fill(address)
-    await confirm(manager, 'Request Verification')
+    await manager.getByRole('button', { name: 'Request email verification', exact: true }).click()
+    await manager.getByRole('dialog').getByRole('button', { name: 'Request Verification', exact: true }).click()
     await expect(manager.getByRole('button', { name: 'Check Original Request', exact: true })).toBeVisible()
     await manager.unroute(path)
     await manager.getByRole('button', { name: 'Check Original Request', exact: true }).click()

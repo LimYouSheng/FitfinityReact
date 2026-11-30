@@ -17,6 +17,6 @@ export default function SessionOutcomeRecovery({ pending, services }) {
       } catch (error) {
         if (error.status >= 400 && error.status < 500) { try { await reload() } catch { /* Shared loading failure owns Retry. */ } }
       } finally { locked.current = false; setBusy(false) }
-    }}>{busy ? 'Checking…' : 'Check original outcome'}</button>
+    }} aria-label={busy ? 'Checking…' : 'Check original outcome'} className="secondary-button">{busy ? 'Checking…' : "Check Outcome"}</button>
   </section>
 }

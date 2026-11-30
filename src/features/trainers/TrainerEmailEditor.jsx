@@ -1,6 +1,7 @@
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
+import EmailChangeFields from '../../components/EmailChangeFields.jsx'
 
 export default function TrainerEmailEditor({ trainer, auth, onRequest, canCorrect = false, editing, disabled, onEdit, onClose }) {
   const confirm = useActionConfirmation()
@@ -43,18 +44,26 @@ export default function TrainerEmailEditor({ trainer, auth, onRequest, canCorrec
   if (loading) return <LoadingIndicator label="Checking email verification…" />
   if (submitted) return <p role="status">Submitted for Owner approval. The current email is still active. Review the request in Messages.</p>
   if (error && !editing) return <div role="alert">{error}<button type="button" className="text-action" onClick={() => setAttempt(value => value + 1)}>Retry Email Status</button></div>
-  const activePending = pending && !['completed', 'superseded'].includes(pending.state)
+  const activePending = pending && !['completed', 'superseded'].includes(pending.state) && trainer.email !== pending.email
+  const verified = pending && (pending.state === 'completed' || trainer.email === pending.email)
   const begin = () => { version.current = trainer.version; correction.current = activePending ? pending.id : null; setEmail(activePending ? pending.email : ''); onEdit() }
+  if (verified && !editing) return <>
+    <EmailChangeFields email={pending.email} label="Verified login email" verified />
+    <button type="button" className="text-action profile-email-action" disabled={disabled || trainer.status === 'inactive'} onClick={begin} aria-label="Change Login Email">Change Email</button>
+  </>
   if (activePending && !editing) return <div>
+    <EmailChangeFields currentEmail={trainer.email} email={pending.email} label="Requested login email" />
     <p role="status">Awaiting the trainer’s verification of {pending.email}. The current email is still active.</p>
     {canCorrect && ['requested', 'pending'].includes(pending.state)
-      ? <button type="button" className="text-action" disabled={disabled || trainer.status === 'inactive'} onClick={begin}>Correct Pending Email</button>
+      ? <button type="button" className="text-action" disabled={disabled || trainer.status === 'inactive'} onClick={begin} aria-label="Correct Pending Email">Correct Email</button>
       : canCorrect && <p className="helper">The trainer must check the pending verification in Your account before this address can be corrected.</p>}
   </div>
-  return editing ? <form autoComplete="off" onSubmit={submit}>
-    <label>New login email<input autoComplete="off" aria-label="New trainer login email" type="email" required maxLength={320} value={email} disabled={busy || uncertain} onChange={event => setEmail(event.target.value)} /></label>
+  return editing ? <>
+    <button type="button" className="secondary-button profile-email-action" disabled={busy || uncertain} onClick={onClose}>Cancel</button>
+    <form autoComplete="off" onSubmit={submit} className="stack-gap email-change-form">
+    <EmailChangeFields currentEmail={trainer.email} email={email} label="New trainer login email" disabled={busy || uncertain} onChange={event => setEmail(event.target.value)} action={<button className="primary-button email-verify-arrow" aria-label={uncertain ? 'Check Original Request' : 'Request email verification'} title={uncertain ? 'Check Original Request' : 'Request email verification'} disabled={busy} type="submit">{busy ? '…' : '→'}</button>} />
     <p className="helper">The trainer confirms the new address from Your account before login or recovery changes.</p>
     {error && <p role="alert">{error}</p>}
-    <div className="inline-actions"><button className="primary-button" disabled={busy} type="submit">{uncertain ? 'Check Original Request' : 'Request Verification'}</button><button type="button" className="secondary-button" disabled={busy || uncertain} onClick={onClose}>Cancel</button></div>
-  </form> : <button type="button" className="text-action profile-email-action" disabled={disabled || trainer.status === 'inactive'} onClick={begin}>Change Login Email</button>
+
+  </form></> : <><strong>{trainer.email}</strong><button type="button" className="text-action profile-email-action" disabled={disabled || trainer.status === 'inactive'} onClick={begin} aria-label="Change Login Email">Change Email</button></>
 }

@@ -19,7 +19,7 @@ it.each(['client', 'trainer'])('retains a %s draft during directory outages and 
   creation.update({ form: { draft: { name: 'Retained private client' }, submitted: { original: true } } })
   fail = true
   await act(async () => { await current.refresh().catch(() => {}) })
-  expect(current.snapshot).toBeNull()
+  expect(current.snapshot.user.id).toBe('verified-owner')
   expect(current[`${kind}Creation`]).toBe(creation)
   expect(creation.getSnapshot().form.draft.name).toBe('Retained private client')
   identity = true
@@ -62,7 +62,7 @@ it.each(['client', 'trainer'])('retires private %s drafts when a later snapshot 
   expect(original.update({ form: { draft: { name: 'Late result' } } }, version)).toBe(false)
 })
 
-it('hides retained notes drafts through an outage and retires them on logout or verified identity changes', async () => {
+it('keeps notes drafts editable through an outage and retires them on logout or verified identity changes', async () => {
   let current, failure = null, identity = snapshot()
   const services = { load: vi.fn(async () => { if (failure) throw failure; return identity }) }
   function Probe() { current = usePortalData(); return null }
@@ -72,13 +72,13 @@ it('hides retained notes drafts through an outage and retires them on logout or 
   original.set('client/one/remarks', { draft: 'Private unsaved note', reviewed: { expectedVersion: 2 } })
   failure = Object.assign(new Error('Offline'), { code: 'NETWORK_ERROR' })
   await act(async () => { await current.refresh().catch(() => {}) })
-  expect(current.snapshot).toBeNull()
-  expect(current.draftRecovery.get('client/one/remarks')).toBeUndefined()
-  expect(original.get('client/one/remarks')).toBeUndefined()
-  original.set('client/one/remarks', { draft: 'Late replacement' })
+  expect(current.snapshot.user.id).toBe('verified-owner')
+  expect(current.draftRecovery.get('client/one/remarks')).toEqual({ draft: 'Private unsaved note', reviewed: { expectedVersion: 2 } })
+  expect(original.get('client/one/remarks')).toEqual({ draft: 'Private unsaved note', reviewed: { expectedVersion: 2 } })
+  original.set('client/one/remarks', { draft: 'Edited while offline', reviewed: { expectedVersion: 2 } })
   failure = null
   await act(async () => { await current.refresh() })
-  expect(current.draftRecovery.get('client/one/remarks')).toEqual({ draft: 'Private unsaved note', reviewed: { expectedVersion: 2 } })
+  expect(current.draftRecovery.get('client/one/remarks')).toEqual({ draft: 'Edited while offline', reviewed: { expectedVersion: 2 } })
   identity = { ...snapshot(), user: { id: 'different-owner', role: 'owner' }, sessionGeneration: 1 }
   await act(async () => { await current.refresh() })
   expect(current.draftRecovery.get('client/one/remarks')).toBeUndefined()

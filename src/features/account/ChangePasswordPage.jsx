@@ -37,7 +37,7 @@ export default function ChangePasswordPage({ policy, onSave, onBack }) {
     <div className="page-head"><h1>Change Password</h1></div>
     <Panel className={dirty ? 'editing-section' : ''}><form autoComplete="off" className="account-form" onSubmit={submit} noValidate>
       <fieldset disabled={busy}>{[['currentPassword', 'Current password'], ['newPassword', 'New password'], ['confirmation', 'Confirm new password']].map(([key, label]) => <label key={key}>{label}<input autoComplete="off" aria-label={label} type="password" required value={draft[key]} onFocus={key === 'newPassword' ? showRequirements : undefined} onChange={event => { setDraft(value => ({ ...value, [key]: event.target.value })); setError('') }} /></label>)}</fieldset>
-      <button type="button" className="text-action" disabled={busy} onClick={showRequirements}>Password requirements</button>
+      <button type="button" className="text-action" disabled={busy} onClick={showRequirements} aria-label="Password requirements">Password Rules</button>
       {error && <p role="alert" className="validation-copy">{error}</p>}
       <div className="inline-actions"><button type="button" className="secondary-button" disabled={busy} onClick={onBack}>Cancel</button><button type="submit" className="primary-button" disabled={busy}>Save Password</button></div>
     </form></Panel>

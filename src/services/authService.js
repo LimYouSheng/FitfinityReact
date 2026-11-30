@@ -1,8 +1,9 @@
+import { MOCK_SESSION_KEY } from '../app/demoStorage.js'
 import { mockDb, delay } from './mockDb.js'
 import { mockAccountPassword, mockPolicy } from '../data/mockPolicy.js'
 import { createUuid } from '../utils/uuid.js'
 
-export const MOCK_SESSION_KEY = 'fitfinity-demo-session-v1'
+export { MOCK_SESSION_KEY } from '../app/demoStorage.js'
 const CREDENTIALS_KEY = 'fitfinity-demo-credentials-v1'
 const read = key => { try { const value = localStorage.getItem(key); return value ? JSON.parse(value) : null } catch { return null } }
 const saveSession = userId => localStorage.setItem(MOCK_SESSION_KEY, JSON.stringify({ userId, generation: createUuid(), expiresAt: userId ? Date.now() + mockDb.read().settings.sessionHours * 3600000 : null }))

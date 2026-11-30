@@ -1,6 +1,6 @@
 import ControlIcon from './ControlIcon.jsx'
 import BrandLogo from './BrandLogo.jsx'
-import LoadingIndicator, { PageLoadingBoundary } from './LoadingIndicator.jsx'
+import LoadingIndicator from './LoadingIndicator.jsx'
 import { applyTheme, readTheme, saveTheme } from '../app/theme.js'
 import { messageVisibleTo } from '../app/messageInbox.js'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -145,7 +145,7 @@ export default function AppShell({
 
   return (
     <div className="portal-shell" data-user-id={userId} aria-busy={accountBusy}>
-      {accountBusy && <div className="portal-account-progress"><LoadingIndicator label="Switching account…" /></div>}
+      {accountBusy && <div className="portal-account-progress"><LoadingIndicator variant="page" label="Switching account…" /></div>}
       <button
         type="button"
         className={`drawer-scrim ${drawerOpen ? 'show' : ''}`}
@@ -353,7 +353,7 @@ export default function AppShell({
             }
           }}
         >
-          <PageLoadingBoundary>{children}</PageLoadingBoundary>
+          {children}
         </main>
       </div>
     </div>

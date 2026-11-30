@@ -19,6 +19,6 @@ export default function MessageReadRecovery({ pending, services, renewal = false
         if ((cancellation || resolution) && error.status >= 400 && error.status < 500) { try { await reload() } catch { /* Shared load error owns Retry. */ } }
       }
       finally { locked.current = false; setBusy(false) }
-    }}>{busy ? 'Checking Message…' : resolution ? 'Check Request Decision' : cancellation ? 'Check Request Cancellation' : renewal ? 'Check Renewal Removal' : 'Check Message Read State'}</button>
+    }} aria-label={busy ? 'Checking Message…' : resolution ? 'Check Request Decision' : cancellation ? 'Check Request Cancellation' : renewal ? 'Check Renewal Removal' : 'Check Message Read State'} className="secondary-button">{busy ? 'Checking Message…' : resolution ? "Check Decision" : cancellation ? "Check Cancellation" : renewal ? "Check Removal" : "Check Read State"}</button>
   </section>
 }

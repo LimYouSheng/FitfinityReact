@@ -21,10 +21,12 @@ it('requires explicit status reconciliation after an uncertain verification', as
   expect(screen.getByRole('button', { name: 'Send New Code' })).toBeDisabled()
   expect(auth.sendEmailCode).not.toHaveBeenCalled()
   expect(auth.reconcileEmailChange).not.toHaveBeenCalled()
+  expect(screen.queryByRole('img', { name: 'Email verified' })).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Check Verification Status' }))
   await waitFor(() => expect(completed).toHaveBeenCalledTimes(1))
   expect(auth.verifyEmailChange).toHaveBeenCalledTimes(1)
   expect(await screen.findByText('Email verified. Sign in with your new email.')).toBeInTheDocument()
+  expect(screen.getByRole('img', { name: 'Email verified' })).toHaveClass('email-verified-mark')
 })
 
 it('shows failed status reads with retry and ignores the previous account response', async () => {

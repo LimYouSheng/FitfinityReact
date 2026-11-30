@@ -3,8 +3,9 @@ import StaffEmailVerification from '../account/StaffEmailVerification.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import { useEditGuard } from '../../components/EditGuardProvider.jsx'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
+import EmailChangeFields from '../../components/EmailChangeFields.jsx'
 
-export default function OwnerEmailEditor({ auth, version, onCompleted }) {
+export default function OwnerEmailEditor({ auth, version, currentEmail, onCompleted }) {
   const [pending, setPending] = useState(undefined)
   const [editing, setEditing] = useState(false)
   const [email, setEmail] = useState('')
@@ -40,13 +41,16 @@ export default function OwnerEmailEditor({ auth, version, onCompleted }) {
     } finally { setBusy(false) }
   }
   return <>
+    {!editing && !pending && <strong>{currentEmail}</strong>}
     {error && <p role="alert">{error}</p>}
     {pending === undefined ? error ? <button className="text-action" onClick={() => { setError(''); setRevision(value => value + 1) }}>Retry Email Status</button> : <LoadingIndicator label="Checking email verification…" />
-      : pending ? <StaffEmailVerification key={pending.id} auth={auth} onCompleted={onCompleted} />
-        : editing ? <form autoComplete="off" onSubmit={submit} className="stack-gap">
-          <label>New login email<input autoComplete="off" aria-label="New Owner login email" type="email" required maxLength={320} value={email} disabled={busy || Boolean(attempt.current)} onChange={event => setEmail(event.target.value)} /></label>
+      : pending ? <StaffEmailVerification key={pending.id} auth={auth} currentEmail={currentEmail} onCompleted={onCompleted} />
+        : editing ? <>
+          <button type="button" className="secondary-button profile-email-action" disabled={busy || Boolean(attempt.current)} onClick={() => { setEmail(''); setError(''); setEditing(false) }}>Cancel</button>
+          <form autoComplete="off" onSubmit={submit} className="stack-gap email-change-form">
+          <EmailChangeFields currentEmail={currentEmail} email={email} label="New Owner login email" disabled={busy || Boolean(attempt.current)} onChange={event => setEmail(event.target.value)} action={<button className="primary-button email-verify-arrow" aria-label={attempt.current ? 'Check Original Request' : 'Request email verification'} title={attempt.current ? 'Check Original Request' : 'Request email verification'} disabled={busy} type="submit">{busy ? '…' : '→'}</button>} />
           <p className="helper">Request verification, then send a code to the new address. Your existing login stays active until verification succeeds.</p>
-          <div className="inline-actions"><button className="onboarding-button primary" disabled={busy}>{attempt.current ? 'Check Original Request' : 'Request Verification'}</button><button type="button" className="onboarding-button" disabled={busy || Boolean(attempt.current)} onClick={() => { setEmail(''); setError(''); setEditing(false) }}>Cancel</button></div>
-        </form> : <button type="button" className="text-action profile-email-action" onClick={() => setEditing(true)}>Change Login Email</button>}
+
+        </form></> : <button type="button" className="text-action profile-email-action" onClick={() => setEditing(true)} aria-label="Change Login Email">Change Email</button>}
   </>
 }

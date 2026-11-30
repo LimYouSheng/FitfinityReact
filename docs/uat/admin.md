@@ -212,3 +212,31 @@ These blank cases cover the [approved capped scope](../business-rules.md#approve
 | Area | Planned check | Result | Remarks |
 | --- | --- | --- | --- |
 | Shared staff flows | Apply applicable owner cases for authentication, client email, creation name, tablet/date controls and PDF round-trip; preserve existing admin approval boundaries. | | |
+
+
+### Background reads and app return — pending physical acceptance
+
+| Check | Expected result | Result / remarks |
+| --- | --- | --- |
+| Return within30 minutes with a page/edit open | Same page, tab, scroll and draft; no full-page refresh. | |
+| Slow or failed inbox while opening a client page | Client page becomes usable independently; only the inbox reports its loading/error state. | |
+| Save an exercise while inbox delivery is slow | Saved detail and Edit become usable after the exercise read completes, before the inbox finishes; later session expiry still retires private data. | |
+| Refresh already-loaded content | Content stays visible and interactive; missing resources alone show local shimmer. | |
+| Installed-app return after more than30 minutes | Existing Home reset and draft rules apply; unrelated resources do not delay Home. | |
+| Session expiry/logout/account change | Private data retires; old requests cannot restore it. Access-token renewal within the login lifetime remains silent. | |
+
+Browser simulation and controlled HTTP receipts do not complete these phone/iPad checks.
+
+### Shared mobile controls — pending device acceptance
+
+| Check | Expected result | Result / remarks |
+| --- | --- | --- |
+| Birthday entry | Eight digits or separated DD MM YYYY entry displays DD MM YYYY; invalid dates are rejected by the form. | |
+| Open date or dropdown after typing | Previous keyboard closes; one app picker appears inside the available viewport. | |
+| Reopen month/year or a long option list | Selected option is in view; only the menu scrolls, with page position retained. | |
+| Phone/iPad keyboard, scrolling and rotation | Popup stays within the visual viewport; touch cancellation does not select or reopen it. | |
+| Edit login email | Equal-width current/new inputs,44px arrow aligned with Cancel at the original Change Email position. No tick for pending/uncertain requests; completed verification shows the in-field tick without delaying sign-out. | |
+
+Record hierarchy acceptance: visit each available client/trainer profile tab and Session Overview, Exercise Plan, Outcome, Client-Facing Summary and Acknowledgement. Section headings should be20px, body/values and empty records16px, labels14px; inspect phone/iPad wrapping and confirm empty messages never resemble headings. Physical results remain unrecorded.
+
+Action sizing check: compare available Add/Edit/Save/Cancel/Reassign/Deactivate controls across record tabs, exercise library and remuneration. Expect160×44px text actions,44px icon actions/single-line controls,14px regular button text and6px corners. Short labels remain readable and action groups wrap on phone/tablet. Result/remarks: __________.

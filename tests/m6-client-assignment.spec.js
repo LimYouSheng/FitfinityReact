@@ -1,4 +1,4 @@
-import { recoverPortalOnReturn } from './fixtures.js'
+import { recoverPortalOnReturn, expectBackgroundReadFailure } from './fixtures.js'
 import { directoryData, directoryId } from '../src/test/directory.js'
 import { expect, passwordSignIn, test, verifyAuthenticator } from './auth-api-fixture.js'
 
@@ -76,7 +76,7 @@ test('API successful reassignment remains successful after a failed directory re
   await open(page, staffApi)
   staffApi.state.clientAssignmentRefreshFailure = true
   await review(page); await confirm(page)
-  await expect(page.getByRole('heading', { name: 'Service temporarily unavailable' })).toBeVisible()
+  await expectBackgroundReadFailure(page)
   staffApi.state.unavailable = false
   await recoverPortalOnReturn(page)
   await assigned(page)

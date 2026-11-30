@@ -85,7 +85,7 @@ test('renewal follow-ups: Add Package clears the list only after confirmation an
   await activate(added.getByRole('button', { name: `Open ${addedTitle}`, exact: true }), isMobile)
   const details = page.getByRole('dialog', { name: addedTitle, exact: true })
   await expect(details).toBeVisible()
-  await expect(details.getByRole('button', { name: 'Mark as Unread', exact: true })).toHaveCSS('width', '136px')
+  await expect(details.getByRole('button', { name: 'Mark as Unread', exact: true })).toHaveCSS('width', '160px')
   await expect(details.getByRole('button', { name: /^Undo / })).toHaveCount(0)
   expect((await read(page)).sessionMutations?.some(item => item.operation === 'client.renewPackage') ?? false).toBe(false)
 })
@@ -98,8 +98,8 @@ for (const role of ['owner', 'trainer']) test(`renewal follow-ups: ${role} remov
   const popup = page.getByRole('dialog', { name: title, exact: true })
   const remove = popup.getByRole('button', { name: `Delete ${title} from renewals`, exact: true })
   for (const button of [remove, popup.getByRole('button', { name: 'Mark as Unread', exact: true })]) {
-    await expect(button).toHaveCSS('width', '136px')
-    await expect(button).toHaveCSS('height', '36px')
+    await expect(button).toHaveCSS('width', '160px')
+    await expect(button).toHaveCSS('height', '44px')
   }
   await activate(remove, isMobile)
   const confirm = page.getByRole('dialog', { name: 'Delete renewal follow-up?', exact: true })

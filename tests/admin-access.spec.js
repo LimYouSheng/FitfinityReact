@@ -1,4 +1,4 @@
-import { recoverPortalOnReturn } from './fixtures.js'
+import { recoverPortalOnReturn, expectBackgroundReadFailure } from './fixtures.js'
 import { expect, test as demoTest, selectDemoIdentity, waitForPortal, expandSidebarSection } from './fixtures.js'
 import { test as apiTest, passwordSignIn, verifyAuthenticator } from './auth-api-fixture.js'
 import { directoryData } from '../src/test/directory.js'
@@ -178,10 +178,10 @@ apiTest('An interrupted invitation keeps the form fixed and retries the same req
   await page.getByRole('button', { name: 'Create Admin & Send Invitation' }).click()
   await expect(page.getByRole('alert').filter({ hasText: 'Staff service unavailable' })).toBeVisible()
   await expect(page.getByLabel('Staff email', { exact: true })).toBeDisabled()
-  // The native history guard must survive the directory view being removed.
+  // The native history guard must retain its mounted draft during a background outage.
   staffApi.state.unavailable = true
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
-  await expect(page.getByRole('heading', { name: 'Service temporarily unavailable' })).toBeVisible()
+  await expectBackgroundReadFailure(page)
   await page.goBack()
   const leave = page.getByRole('dialog', { name: 'Leave this edit?' })
   await expect(leave).toBeVisible()

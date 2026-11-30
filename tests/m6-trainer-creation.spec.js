@@ -1,4 +1,4 @@
-import { recoverPortalOnReturn } from './fixtures.js'
+import { recoverPortalOnReturn, expectBackgroundReadFailure } from './fixtures.js'
 import { directoryData, directoryId } from '../src/test/directory.js'
 import { expect, passwordSignIn, test, verifyAuthenticator } from './auth-api-fixture.js'
 
@@ -67,7 +67,8 @@ test('API pending invitation resumes the identical request after a directory out
   await expect(page.getByRole('button', { name: 'Check Trainer Creation', exact: true })).toBeVisible()
   staffApi.state.unavailable = true
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
-  await expect(page.getByText('Your trainer creation progress is retained in this tab. We’ll verify your account and resume when the connection returns.')).toBeVisible()
+  await expectBackgroundReadFailure(page)
+  await expect(page.getByRole('button', { name: 'Check Trainer Creation', exact: true })).toBeVisible()
   staffApi.state.unavailable = false
   await recoverPortalOnReturn(page)
   await page.getByRole('button', { name: 'Check Trainer Creation', exact: true }).click()
@@ -89,7 +90,7 @@ test('API confirmed creation survives failed refresh without inviting another sa
   await open(page, staffApi)
   staffApi.state.trainerCreationRefreshFailure = true
   await review(page)
-  await expect(page.getByRole('heading', { name: 'Service temporarily unavailable' })).toBeVisible()
+  await expectBackgroundReadFailure(page)
   staffApi.state.unavailable = false
   await recoverPortalOnReturn(page)
   await saved(page)

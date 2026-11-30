@@ -247,7 +247,7 @@ export default function ExerciseVideoDialog({ open, sessionId, timeZone, exercis
       onConfirm={uncertain ? () => recover(false) : removing ? removeVideo : saveVideo}
     >
       {visibleState && <p className="exercise-video-state" role="status" aria-live="polite">{visibleState}</p>}
-      {uncertain && resumable && <button type="button" className="secondary-button" disabled={saving} onClick={() => recover(true)}>Resume Original Upload</button>}
+      {uncertain && resumable && <button type="button" className="secondary-button" disabled={saving} onClick={() => recover(true)} aria-label="Resume Original Upload">Resume Upload</button>}
       {removing ? (
         <p>Remove the saved video from <strong>{exercise.name}</strong>? The planned exercise details remain unchanged.</p>
       ) : (

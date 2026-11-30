@@ -173,13 +173,11 @@ export default function ClientsPage({ user, clients, trainers, sessions = [], on
               <span className="compact-secondary">{trainerName(client.trainerId)}</span>
 
               <button
-                className="secondary-button small compact-view"
+                className="secondary-button small compact-view action-icon"
                 type="button"
                 onClick={() => onOpen(client.id)}
                 aria-label={`View ${client.name}`}
-              >
-                View
-              </button>
+              ><span aria-hidden="true">→</span></button>
             </div>
           ))}
 

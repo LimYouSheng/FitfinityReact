@@ -82,7 +82,7 @@ test('M4 dashboard renewal preview opens shared details and keeps read state in 
       }
     }))
     for (const row of rows) {
-      expect(row.height).toBeCloseTo(44, 0)
+      expect(row.height).toBeCloseTo(46, 0)
       expect(row.centerDifference).toBeLessThanOrEqual(1)
       expect(row.withinRow).toBe(true)
       expect(row.titleHeight).toBeLessThanOrEqual(row.lineHeight + 1)

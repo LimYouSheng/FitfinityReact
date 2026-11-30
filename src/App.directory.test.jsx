@@ -1,4 +1,6 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { PortalDataProvider } from './components/PortalDataProvider.jsx'
+import usePortalData from './hooks/usePortalData.js'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import App from './App.jsx'
 import { ActionConfirmationProvider } from './components/ActionConfirmationProvider.jsx'
@@ -22,6 +24,7 @@ function show(route = 'dashboard', data = directoryData()) {
     if (path === '/me' || path === '/auth/session') return state.signedIn ? jsonResponse(sessionInfo()) : failure('SESSION_EXPIRED')
     throw new Error(`Unexpected path ${path}`)
   })
+  state.fetch = fetchImpl
   const services = createConfiguredPortalServices({ mode: 'api', baseUrl: 'https://api.example', fetchImpl })
   render(<NotificationProvider><ActionConfirmationProvider><EditGuardProvider><App services={services} /></EditGuardProvider></ActionConfirmationProvider></NotificationProvider>)
   return state
@@ -62,8 +65,7 @@ it('shows real trainer availability and template details without enabling mutati
   expect(screen.getByText('180 days')).toBeVisible()
   expect(screen.queryByRole('button', { name: 'Edit Package' })).not.toBeInTheDocument()
 })
-it('handles no current package and removes private directory data on a failed refresh', async () => {
-  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+it('retains the visible profile on a failed read and clears it on confirmed session expiry', async () => {
   const raw = directoryData(); raw.clients[0].purchases = []
   const state = show(`clients/${directoryId(7)}`, raw)
   await screen.findByRole('heading', { name: 'API Client' })
@@ -71,14 +73,16 @@ it('handles no current package and removes private directory data on a failed re
   expect(screen.getByText('No active current package.')).toBeVisible()
   state.unavailable = true
   await act(async () => { window.dispatchEvent(new Event('focus')) })
-  await screen.findByRole('heading', { name: 'Service temporarily unavailable' })
-  expect(screen.queryByText('API Client')).not.toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'Retry', exact: true })).not.toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'API Client' })).toBeVisible()
+  expect(screen.getByText('No active current package.')).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Retry loading' })).toBeEnabled()
   state.unavailable = false
-  await act(async () => { await vi.advanceTimersByTimeAsync(14999) })
+  fireEvent.click(screen.getByRole('button', { name: 'Retry loading' }))
+  await act(async () => {})
+  expect(screen.queryByRole('button', { name: 'Retry loading' })).not.toBeInTheDocument()
+  state.signedIn = false
+  await act(async () => { window.dispatchEvent(new Event('focus')) })
   expect(screen.queryByText('API Client')).not.toBeInTheDocument()
-  await act(async () => { await vi.advanceTimersByTimeAsync(1) })
-  await screen.findByRole('heading', { name: 'API Client' })
 })
 it('rejects a direct route to an unavailable write workflow', async () => {
   show('clients/new')
@@ -102,4 +106,61 @@ it('allows persisted progress routes only with outcome capability and keeps expo
   cleanup()
   show(`clients/${directoryId(7)}/progress`)
   expect(await screen.findByText('This workflow is not available yet.')).toBeVisible()
+})
+
+
+it('ignores unrelated storage and clock ticks but retires private content at the issued absolute expiry', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'Date'] })
+  const state = show(`clients/${directoryId(7)}`)
+  await act(async () => {})
+  expect(screen.getByRole('heading', { name: 'API Client' })).toBeVisible()
+  state.fetch.mockClear()
+  await act(async () => {
+    window.dispatchEvent(new StorageEvent('storage', { key: 'fitfinity-theme', newValue: 'light' }))
+    await vi.advanceTimersByTimeAsync(30000)
+  })
+  expect(state.fetch).not.toHaveBeenCalled()
+  expect(screen.getByRole('heading', { name: 'API Client' })).toBeVisible()
+  await act(async () => { await vi.advanceTimersByTimeAsync(3570000) })
+  expect(screen.queryByText('API Client')).not.toBeInTheDocument()
+  expect(screen.getByText('Your session has ended. Sign in again.')).toBeVisible()
+  expect(state.fetch).not.toHaveBeenCalled()
+})
+
+
+it.each(['success', 'expired', 'required'])('awaits only required page reads and observes the later inbox outcome: %s', async outcome => {
+  let current, hold = false, release, entered
+  const held = new Promise(resolve => { release = resolve })
+  const requested = new Promise(resolve => { entered = resolve })
+  const fetchImpl = async url => {
+    if (url.endsWith('/auth/policy')) return jsonResponse(authPolicy)
+    if (url.endsWith('/me')) return jsonResponse(sessionInfo())
+    if (url.endsWith('/api/directory')) return jsonResponse({ ...directoryData(), personalMessages: true })
+    if (url.endsWith('/api/messages')) {
+      if (hold) { entered(); await held }
+      return hold && outcome === 'expired' ? failure('SESSION_EXPIRED') : jsonResponse([])
+    }
+    throw new Error(`Unexpected request ${url}`)
+  }
+  const services = createConfiguredPortalServices({ mode: 'api', baseUrl: 'https://api.example', fetchImpl })
+  function Probe() { current = usePortalData(); return null }
+  window.history.replaceState({}, '', '/#/clients')
+  render(<PortalDataProvider services={services}><Probe /></PortalDataProvider>)
+  await waitFor(() => expect(current.snapshot?.resources.inbox.ready).toBe(true))
+  hold = true
+  let completed = false
+  try {
+    await act(async () => {
+      void current.refresh({ path: outcome === 'required' ? 'messages' : 'clients' }).then(() => { completed = true })
+      await requested
+    })
+    if (outcome === 'required') expect(completed).toBe(false)
+    else await waitFor(() => expect(completed).toBe(true))
+    expect(current.snapshot.user.email).toBe('owner@example.test')
+    expect(current.snapshot.resources.inbox.loading).toBe(true)
+    await act(async () => { release() })
+    if (outcome === 'expired') await waitFor(() => expect(current.snapshot.user).toBeNull())
+    else await waitFor(() => expect(current.snapshot.resources.inbox.loading).toBe(false))
+    await waitFor(() => expect(completed).toBe(true))
+  } finally { await act(async () => { release() }) }
 })

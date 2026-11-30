@@ -47,13 +47,15 @@ test('M3 a newly created Test client never attaches itself to unrelated messages
   }))
   expect(recordBoxes).toHaveLength(3)
   for (const box of recordBoxes) {
-    expect(box.y).toBe(recordBoxes[0].y)
-    expect(box.height).toBe(36)
+    expect(box.y).toBeGreaterThanOrEqual(recordBoxes[0].y)
+    expect(box.height).toBe(44)
+    expect(box.width).toBe(160)
     expect(Math.abs(box.width - recordBoxes[0].width)).toBeLessThan(1)
   }
   const actionsBox = await dialog.locator('.message-popup-buttons').boundingBox()
-  expect(actionsBox.y).toBeGreaterThanOrEqual(recordBoxes[0].y + recordBoxes[0].height)
-  expect(Math.abs(actionsBox.x + actionsBox.width - recordBoxes[2].x - recordBoxes[2].width)).toBeLessThan(1)
+  expect(actionsBox.y).toBeGreaterThanOrEqual(Math.max(...recordBoxes.map(box => box.y + box.height)))
+  const footerRight = await dialog.locator('.message-popup-actions').evaluate(element => element.getBoundingClientRect().right - parseFloat(getComputedStyle(element).paddingRight) - parseFloat(getComputedStyle(element).borderRightWidth))
+  expect(Math.abs(actionsBox.x + actionsBox.width - footerRight)).toBeLessThan(1)
 
   await expect(dialog.getByRole('button',{name:'Client · Test',exact:true})).toHaveCount(0)
   await dialog.getByRole('button', { name: 'Close message' }).click()

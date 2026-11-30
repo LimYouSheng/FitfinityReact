@@ -37,7 +37,7 @@ export default function PackageProgress({ client, sessions = [], user, progressD
         <div><strong>{purchased.name ?? `${purchased.total} Sessions`}</strong><span>{kind(purchased)}{purchased.status === 'inactive' ? ' · Inactive' : ''}</span></div>
         <span>{formatDate(purchased.startDate)} – {formatDate(purchased.endDate)}</span>
         <span>{progressSessionSummary(client, sessions, purchased.id).completed} / {purchased.total}</span>
-        <button type="button" className="secondary-button small compact-view" onClick={() => onOpenPackage(purchased.id)}>View</button>
+        <button type="button" className="secondary-button small compact-view action-icon" onClick={() => onOpenPackage(purchased.id)} aria-label="View"><span aria-hidden="true">→</span></button>
       </article>)}
       {!packages.length && <p className="empty">No packages yet.</p>}
     </div>

@@ -89,10 +89,10 @@ export default function ClientGeneralInformation({ client, trainer, trainers = [
             Edit
           </button>
         ) : (
-          <div className="inline-actions">
+          <div className="exercise-edit-actions">
             <button
               type="button"
-              className="text-action muted-action"
+              className="secondary-button"
               disabled={busy}
               onClick={() => {
                 setDraft(clientProfileDraft(client, policy))
@@ -101,7 +101,7 @@ export default function ClientGeneralInformation({ client, trainer, trainers = [
             >
               Cancel
             </button>
-            <button type="button" className="text-action" disabled={busy} onClick={saveGeneral}>Save</button>
+            <button type="button" className="primary-button" disabled={busy} onClick={saveGeneral}>Save</button>
           </div>
         ))}
       </div>

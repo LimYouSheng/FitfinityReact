@@ -14,6 +14,6 @@ export default function ClientDeactivationRecovery({ pending, services }) {
         await reload()
       } catch { /* Keep the original review; the shared action banner reports the error. */ }
       finally { locked.current = false; setBusy(false) }
-    }}>{busy ? 'Checking Client…' : 'Check Deactivation'}</button>
+    }} className="secondary-button">{busy ? 'Checking Client…' : 'Check Deactivation'}</button>
   </section>
 }
