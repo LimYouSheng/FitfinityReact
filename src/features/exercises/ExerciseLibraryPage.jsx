@@ -9,10 +9,9 @@ import PaginationControls from '../../components/PaginationControls.jsx'
 import usePagination from '../../hooks/usePagination.js'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 import { useEditGuard } from '../../components/EditGuardProvider.jsx'
-import { EXERCISE_MEDIA_TYPES, exerciseDraftErrors, exerciseMediaError, filterExerciseCatalog } from '../../app/exerciseCatalog.js'
+import { EXERCISE_EDIT_LABEL, EXERCISE_MEDIA_TYPES, exerciseDraftErrors, exerciseMediaError, filterExerciseCatalog } from '../../app/exerciseCatalog.js'
 import ExerciseLibraryMedia from './ExerciseLibraryMedia.jsx'
 
-const EXERCISE_EDIT_LABEL = 'Exercise library entry'
 const draftFor = (exercise, categories) => ({ name: exercise?.name ?? '', category: exercise?.category ?? categories[0] ?? '', description: exercise?.description ?? '', status: exercise?.status ?? 'active' })
 const mediaLabel = media => media ? media.type.startsWith('image/') ? 'Photo' : 'Video' : '—'
 

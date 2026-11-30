@@ -230,9 +230,9 @@ export function createApiPortalAdapter(options = {}) {
     async previewClientMatches(draft, { expectedGeneration = http.generation() } = {}) {
       return clientCreation.preview(draft, expectedGeneration)
     },
-    async load({ resources = ['directory', 'calendar', 'library', 'inbox'], onSnapshot } = {}) {
+    async load({ resources = ['directory', 'calendar', 'library', 'inbox'], onSnapshot, fresh = false } = {}) {
       const key = [...resources].sort().join('/')
-      if (loading && loading.key === key && loading.generation === http.generation() && loading.revision === writeRevision) {
+      if (!fresh && loading && loading.key === key && loading.generation === http.generation() && loading.revision === writeRevision) {
         if (onSnapshot) {
           loading.listeners.add(onSnapshot)
           if (loading.latest) onSnapshot(loading.latest)

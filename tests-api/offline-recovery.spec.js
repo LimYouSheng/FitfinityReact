@@ -76,6 +76,7 @@ test('notes Retry refreshes stale directory authority after another device saves
   const { client, panel } = await notesPage(page, info)
   await panel.getByRole('button', { name: 'Cancel', exact: true }).click()
   await page.getByRole('button', { name: 'Home', exact: true }).click()
+  const staleDirectory = await read(page, '/api/directory')
   const another = await context.newPage()
   try {
     await another.goto(`/#/clients/${client.id}`)
@@ -86,7 +87,11 @@ test('notes Retry refreshes stale directory authority after another device saves
     await notes.getByRole('button', { name: 'Save', exact: true }).click()
     await another.getByRole('dialog').getByRole('button', { name: 'Save Changes', exact: true }).click()
     await notes.getByRole('button', { name: 'Edit', exact: true }).waitFor()
+    // Hold a real earlier directory snapshot; normal route reads now refresh it automatically.
+    await page.route('**/api/directory', route => route.fulfill({ json: staleDirectory }))
     await page.goto(`/#/clients/${client.id}`)
+    await expect(page.getByRole('button', { name: 'Retry client notes', exact: true })).toBeVisible()
+    await page.unroute('**/api/directory')
     await page.getByRole('button', { name: 'Retry client notes', exact: true }).click()
     await expect(panel.getByText(value, { exact: true })).toBeVisible()
     expect((await read(page, `/api/clients/${client.id}/notes`)).version).toBe(client.version + 1)

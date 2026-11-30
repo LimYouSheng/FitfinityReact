@@ -132,7 +132,7 @@ test('M3 client edit uses the global banner and keeps the top navigation clickab
       if (name === key) window.__profileRefreshReads += 1
       return originalGetItem.call(this, name)
     }
-    window.dispatchEvent(new Event('storage'))
+    window.dispatchEvent(new StorageEvent('storage', { key }))
   }, KEY)
   await expect.poll(() => page.evaluate(() => window.__profileRefreshReads)).toBeGreaterThan(0)
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))

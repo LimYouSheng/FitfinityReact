@@ -4,6 +4,7 @@ import AdminManagementPage from './features/staff/AdminManagementPage.jsx'
 import SessionsRoute from './features/sessions/SessionsRoute.jsx'
 import ProfileSaveRecovery from './components/ProfileSaveRecovery.jsx'
 import ExerciseLibraryRecovery from './features/exercises/ExerciseLibraryRecovery.jsx'
+import { EXERCISE_EDIT_LABEL } from './app/exerciseCatalog.js'
 import ApiRemunerationRoute from './features/remuneration/ApiRemunerationRoute.jsx'
 import RemunerationRecovery from './features/remuneration/RemunerationRecovery.jsx'
 import ProgressReportRecovery from './features/clients/ProgressReportRecovery.jsx'
@@ -110,9 +111,9 @@ function PortalWorkspace({ userId, onViewExpired }) {
 
 function StaffPortal({ navigation }) {
   useZoomLock()
-  const { guardNavigation } = useEditGuard()
+  const { guardNavigation, activeEdit } = useEditGuard()
   const { runAction, notify, clear } = useNotifications()
-  const { snapshot, refresh: refreshData, services, today, adminCreation, clientCreation, trainerCreation } = usePortalData()
+  const { snapshot, readPath, refresh: refreshData, services, today, adminCreation, clientCreation, trainerCreation } = usePortalData()
   // A committed save stays successful even if its follow-up refresh fails.
   // The provider keeps a retry banner; do not invite duplicate writes.
   const reload = () => refreshData().catch(() => null)
@@ -126,7 +127,7 @@ function StaffPortal({ navigation }) {
   const switchingAccount = useRef(false)
   const { clientService, trainerService, exerciseLibraryService, packageService, messageService, requestService, remunerationService } = services
   const { path, navigate, goBack, replacePath, canGoBack, pageState } = navigation
-  const previousPath = useRef(path)
+  const previousPath = useRef(readPath ?? path)
   useEffect(() => {
     if (previousPath.current === path) return
     previousPath.current = path
@@ -394,7 +395,7 @@ function StaffPortal({ navigation }) {
         await reload()
       }}
     />
-  } else if (route === 'exercises' && apiMode && snapshot.exerciseLibraryPending) {
+  } else if (route === 'exercises' && apiMode && snapshot.exerciseLibraryPending && activeEdit !== EXERCISE_EDIT_LABEL) {
     page = <ExerciseLibraryRecovery key={`${user.id}/${snapshot.sessionGeneration}`} pending={snapshot.exerciseLibraryPending} services={services} onRecovered={saved => navigate(`exercises/${saved.id}`, { replace: true })} />
   } else if (route === 'exercises') {
     page = <ExerciseLibraryPage apiRecovery={apiMode} categories={policy.exerciseCategories} key={user.id} user={user} exercises={libraryExercises} detailId={detailId}

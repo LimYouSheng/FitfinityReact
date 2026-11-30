@@ -59,7 +59,7 @@ export function NotificationProvider({ children }) {
       result = await operation()
     } catch (error) {
       if (scope.current === startedIn) notify({ tone: error?.code === 'APPROVAL_PENDING' ? 'info' : 'error', connectionError: error?.code === 'NETWORK_ERROR' && error?.requestMethod === 'GET', message: error?.message || 'Could not complete this action. Try again.' })
-      if (scope.current === startedIn) window.dispatchEvent(new Event(PORTAL_ACTION_FAILED))
+      if (scope.current === startedIn) window.dispatchEvent(new CustomEvent(PORTAL_ACTION_FAILED, { detail: error }))
       throw error
     }
     if (scope.current === startedIn && outcome) notify(typeof outcome === 'function' ? outcome(result) : outcome)

@@ -7,7 +7,7 @@ import { businessClock } from '../app/clock.js'
 import { PortalData, PORTAL_SESSION_ENDED } from '../hooks/usePortalData.js'
 import { createAdminCreationState } from '../app/adminOnboarding.js'
 import { PORTAL_DRAFT_DISCARDED } from '../hooks/usePortalData.js'
-import { PORTAL_CONNECTION_RESTORED } from './NotificationProvider.jsx'
+import { PORTAL_ACTION_FAILED, PORTAL_CONNECTION_RESTORED } from './NotificationProvider.jsx'
 import { createCreationState } from '../app/creationState.js'
 
 const identityScope = (user, sessionGeneration) => user ? `${user.id}/${user.role}/${sessionGeneration ?? 'demo'}` : null
@@ -41,7 +41,7 @@ export function PortalDataProvider({ services = portalServices, children }) {
   const retireWorkflows = useCallback(() => { verifiedScope.current = null; drafts.current.clear(); retireAdminCreation(); retireClientCreation(); retireTrainerCreation() }, [retireAdminCreation, retireClientCreation, retireTrainerCreation])
   const resumeSessionChecks = useCallback(() => { publicAuthentication.current = false }, [])
   const invalidateRequests = useCallback(() => { ++generation.current }, [])
-  const refresh = useCallback(({ path = location.hash, waitForBackground = false } = {}) => {
+  const refresh = useCallback(({ path = location.hash, waitForBackground = false, coalesce = false } = {}) => {
     const required = pageResources(path)
     let pageReady
     const ready = new Promise(resolve => { pageReady = resolve })
@@ -68,7 +68,7 @@ export function PortalDataProvider({ services = portalServices, children }) {
           if (trainerRecovery.current?.ownerId !== trainerOwner) retireTrainerCreation()
           if (trainerOwner && !trainerRecovery.current) trainerRecovery.current = createCreationState(trainerOwner)
           if (!snapshot.user) window.dispatchEvent(new Event(PORTAL_SESSION_ENDED))
-          setState({ snapshot, adminCreation: adminRecovery.current, clientCreation: clientRecovery.current, trainerCreation: trainerRecovery.current, error: '', errorCode: '', loading: false })
+          setState({ snapshot, readPath: path.replace(/^#?\/?/, '') || 'dashboard', adminCreation: adminRecovery.current, clientCreation: clientRecovery.current, trainerCreation: trainerRecovery.current, error: '', errorCode: '', loading: false })
           // Wait for this cycle's page reads, not cached readiness or unrelated notifications.
           if (snapshot.pendingResources && !required.some(name => snapshot.pendingResources.includes(name))) pageReady(snapshot)
         }
@@ -76,7 +76,7 @@ export function PortalDataProvider({ services = portalServices, children }) {
       try {
         const route = path.replace(/^#?\/?/, '').split('/')[0]
         const resources = [...new Set([...pageResources(path), 'inbox', ...(!['exercises', 'messages', 'account', 'change-password'].includes(route) ? ['directory'] : [])])]
-        const snapshot = await services.load({ resources, onSnapshot: accept })
+        const snapshot = await services.load({ resources, onSnapshot: accept, fresh: !coalesce })
         accept(snapshot)
         return snapshot
       } catch (error) {
@@ -100,7 +100,7 @@ export function PortalDataProvider({ services = portalServices, children }) {
     mounted.current = true
     let pending
     const beginRefresh = () => {
-      const promise = refresh({ waitForBackground: true }).catch(() => {})
+      const promise = refresh({ waitForBackground: true, coalesce: true }).catch(() => {})
       pending = { promise, generation: generation.current }
       void promise.then(() => { if (pending?.promise === promise) pending = null })
     }
@@ -115,12 +115,19 @@ export function PortalDataProvider({ services = portalServices, children }) {
     const storageChanged = event => {
       if (!realAuthentication.current && (event.key === null || event.key === MOCK_SESSION_KEY || event.key === MOCK_DATABASE_KEY)) synchronize()
     }
+    const failedAction = event => {
+      if (event.detail?.code !== 'NETWORK_ERROR') return
+      // A read begun before this failure cannot announce a newer connection recovery.
+      invalidateRequests()
+      setState(current => ({ ...current, error: event.detail.message, errorCode: event.detail.code, loading: false }))
+    }
     const restoredPage = event => { if (event.persisted) synchronize() }
     const discard = () => drafts.current.clear()
     const timer = setInterval(() => {
       if (document.hidden) return
       setClock(new Date())
     }, 30000)
+    window.addEventListener(PORTAL_ACTION_FAILED, failedAction)
     window.addEventListener(PORTAL_DRAFT_DISCARDED, discard)
     document.addEventListener('visibilitychange', synchronize)
     window.addEventListener('storage', storageChanged)
@@ -131,6 +138,7 @@ export function PortalDataProvider({ services = portalServices, children }) {
       invalidateRequests()
       clearInterval(timer)
       document.removeEventListener('visibilitychange', synchronize)
+      window.removeEventListener(PORTAL_ACTION_FAILED, failedAction)
       window.removeEventListener(PORTAL_DRAFT_DISCARDED, discard)
       window.removeEventListener('storage', storageChanged)
       window.removeEventListener('focus', synchronize)

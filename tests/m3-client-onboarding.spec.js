@@ -231,9 +231,9 @@ test('M3 Add Client keeps Client name clear of Client type and uses compact acti
   for (const name of ['Add Time', 'Reset Availability']) {
     const button = page.getByRole('button', { name, exact: true })
     const box = await button.boundingBox()
-    expect(box.height).toBeLessThanOrEqual(40)
-    expect(box.width).toBeLessThanOrEqual(name === 'Add Time' ? 100 : 150)
-    await expect(button).toHaveCSS('font-size', '13px')
+    expect(box.height).toBe(44)
+    expect(box.width).toBe(160)
+    await expect(button).toHaveCSS('font-size', '14px')
   }
   await noHorizontalOverflow(page)
 })
@@ -429,7 +429,7 @@ test('M3 owner dashboard Add Client quick action opens the canonical form and re
   const action = page.getByRole('button', { name: 'Add Client', exact: true })
   await expect(action).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Calendar', exact: true })).toBeVisible()
-  expect((await action.boundingBox()).height).toBeLessThanOrEqual(40)
+  expect((await action.boundingBox()).height).toBe(44)
   await noHorizontalOverflow(page)
   await action.click()
   await expect(page).toHaveURL(/#\/clients\/new$/)

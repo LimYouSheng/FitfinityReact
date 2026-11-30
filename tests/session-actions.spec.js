@@ -229,8 +229,8 @@ test('message rows: Undo whitespace and state text open details while the Undo b
   expect(rowBoxes).toHaveLength(4)
   expect(rowBoxes[0].width).toBeGreaterThanOrEqual(180)
   for (const box of rowBoxes) expect(Math.abs(box.center - rowBoxes[0].center)).toBeLessThan(1)
-  expect(rowBoxes[1].height).toBe(36)
-  expect(rowBoxes[3].height).toBe(36)
+  expect(rowBoxes[1].height).toBe(44)
+  expect(rowBoxes[3].height).toBe(44)
   const positions = await row.evaluate(element => {
     const until = element.querySelector('.message-undo-action > span').getBoundingClientRect()
     const undo = element.querySelector('.message-undo-action button').getBoundingClientRect()

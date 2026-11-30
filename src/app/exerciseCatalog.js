@@ -1,3 +1,5 @@
+export const EXERCISE_EDIT_LABEL = 'Exercise library entry'
+
 import { CUSTOM_EXERCISE } from './exerciseLibrary.js'
 
 export const exerciseCatalog = db => db.exerciseLibrary ?? []

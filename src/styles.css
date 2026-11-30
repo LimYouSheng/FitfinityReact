@@ -588,7 +588,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   gap:12px;
   margin-bottom:12px;
 }
-.section-head>button{margin-left:auto}
+.section-head>button,.section-head>.exercise-edit-actions{margin-left:auto}
 .inline-actions{display:flex;flex-wrap:wrap;gap:8px}
 .text-action,.primary-button,.secondary-button,.danger-button,.onboarding-button,.onboarding-review-edit{
   width:160px;
@@ -650,7 +650,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 /* Calendar */
 .calendar-header{align-items:center}
 .calendar-header h2,.calendar-day-dialog .modal-head h2{font-size:var(--size-subheading);line-height:1.35}
-.calendar-modes{display:flex;gap:6px;flex-shrink:0}
+.calendar-modes{margin-left:auto;display:flex;flex-wrap:wrap;justify-content:flex-end;max-width:100%;gap:6px;flex-shrink:0}
 .calendar-modes button{min-height:44px;border:1px solid light-dark(#687b9a,#30333c);border-radius:6px;background:light-dark(#dbe3f1,#181b25);color:var(--white);padding:8px 12px;font-size:var(--size-label);line-height:1.4}
 .calendar-modes button[aria-pressed="true"]{border-color:var(--blue);color:#fff;background:var(--blue)}
 .calendar-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:16px 0}
