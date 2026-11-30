@@ -332,6 +332,34 @@ class AnchorTests(unittest.TestCase):
             {"original": True, "identity": {"source_sha": "a" * 40}},
         )
 
+    def test_failed_stage_continuation_is_authenticated_after_completed_handoff(self):
+        checkpoint = json.loads(self.body)
+        checkpoint["receipt"]["milestone_phase"] = "rollout-verify"
+        body = json.dumps(checkpoint).encode()
+        anchor = {**self.anchor, "sha256": hashlib.sha256(body).hexdigest()}
+        tail = {
+            **checkpoint,
+            "sequence": 137,
+            "previous_sha256": anchor["sha256"],
+            "receipt": {"identity": {"source_sha": "a" * 40}, "milestone_phase": "resume-health"},
+        }
+        rows = {"00000136.json": body, "00000137.json": json.dumps(tail).encode()}
+
+        def read(key):
+            if key.rsplit("/", 1)[-1] not in rows:
+                raise MissingJournalObject("absent")
+            return rows[key.rsplit("/", 1)[-1]]
+
+        self.assertEqual(
+            receipt(DEVELOPER, anchor, lambda _: self.run, read)["milestone_phase"],
+            "resume-health",
+        )
+        for field, value in (("previous_sha256", "f" * 64), ("sequence", 138), ("context", {})):
+            with self.subTest(field=field):
+                rows["00000137.json"] = json.dumps({**tail, field: value}).encode()
+                with self.assertRaisesRegex(RuntimeError, "hash chain differs"):
+                    receipt(DEVELOPER, anchor, lambda _: self.run, read)
+
     def test_changed_digest_later_event_and_denied_read_are_rejected(self):
         for problem in ("digest", "later", "denied", "producer"):
             with self.subTest(problem=problem):

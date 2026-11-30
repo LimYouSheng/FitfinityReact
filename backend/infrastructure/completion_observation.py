@@ -16,7 +16,7 @@ from retirement_observation import stack, template
 
 
 def receipt(profile, anchor, github, read=None):
-    """Require an explicitly reviewed journal digest, canonical producer and no later event."""
+    """Authenticate a reviewed checkpoint and every subsequent same-run journal event."""
     run_id, sequence = anchor["run_id"], anchor["sequence"]
     require(
         type(run_id) is int and run_id > 0 and type(sequence) is int and sequence >= 0,
@@ -63,11 +63,26 @@ def receipt(profile, anchor, github, read=None):
         event["receipt"].get("identity", {}).get("source_sha") == run["head_sha"],
         "Journal receipt source differs from its producer",
     )
-    try:
-        reader(prefix + f"{sequence + 1:08d}.json")
-    except MissingJournalObject:
-        return event["receipt"]
-    raise RuntimeError("Later journal event exists; review it before recovery")
+    previous = anchor["sha256"]
+    # The handoff advances only after a whole stage succeeds. A failed resume can
+    # therefore append valid events beyond the last completed rollout checkpoint.
+    for position in range(sequence + 1, sequence + 4097):
+        try:
+            body = reader(prefix + f"{position:08d}.json")
+        except MissingJournalObject:
+            return event["receipt"]
+        successor = json.loads(body)
+        require(
+            successor.get("schema_version") == 1
+            and successor.get("context") == event["context"]
+            and successor.get("sequence") == position
+            and successor.get("previous_sha256") == previous
+            and successor.get("receipt", {}).get("identity", {}).get("source_sha")
+            == run["head_sha"],
+            "Journal continuation identity or hash chain differs",
+        )
+        previous, event = hashlib.sha256(body).hexdigest(), successor
+    require(False, "Journal continuation exceeds bounded inspection")
 
 
 def observe(record, profile, original, github, aws, *, read=read_url):
