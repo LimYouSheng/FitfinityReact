@@ -15,7 +15,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / "infrastructure")]
 SUITES = {
     "verify-email.py": 10,
     "verify-backup-handover.py": 5,
-    "verify-release-retirement.py": 21,
+    "verify-release-retirement.py": 22,
     "verify-release-recovery.py": 7,
     "verify-release-driver.py": 4,
     "verify-release-inline.py": 16,

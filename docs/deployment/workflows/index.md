@@ -538,14 +538,23 @@ At every milestone: before a dispatch intent exists, prepare only against curren
 
 The recovered-backup path closes an old coordinator attempt after authenticated manual backup recovery and a later completed deployment. It does not label the old release deployed or adopt individual recovery runs as completed stages. The old first-five-stage boundary and backup dispatch intent must remain intact, including the originally supplied review digest. Other failure boundaries remain unsupported.
 
-Use a clean checkout of tested, merged current main and the existing CloudShell AWS CLI/boto3 environment. No additional IAM grants are installed. All AWS deployment workflows must be finished, including waiting approvals, and the target must have no surviving probe/upgrade worker. The operator reads the original backup and later resumption from complete retained S3 journal chains tied to successful canonical GitHub runs. It verifies source ancestry/order, original database/snapshot identity and ownership, current serving alias/image, installed resumed template/capacity, absent maintenance markers, and exact original probe tags/template/DELETE_COMPLETE. Missing journals, unavailable metadata or denied reads hold; screenshots and green badges are not executable authorization.
+Use a clean checkout of tested, merged current main and the existing CloudShell AWS CLI/boto3 environment. Supply the exact installed target profile, including both immutable GitHub IDs when configured; the checked-in developer example alone does not reproduce the deployed profile fingerprint. No additional IAM grants are installed. All AWS deployment workflows must be finished, including waiting approvals, and the target must have no surviving probe/upgrade worker. The operator reads the original backup and later resumption from complete retained S3 journal chains tied to successful canonical GitHub runs. It verifies source ancestry/order, original database/snapshot identity and ownership, current serving alias/image, installed resumed template/capacity, absent maintenance markers, and exact original probe tags/template/DELETE_COMPLETE. Missing journals, unavailable metadata or denied reads hold; screenshots and green badges are not executable authorization.
 
 For the documented3c29ac5 incident, the authenticated recovery producers are snapshot-check46063183030 and resume46290080500. Run from the repository root after source acceptance:
 
 ```bash
 review_dir=$(mktemp -d)
+PYTHONPATH=backend/infrastructure python3 - "$review_dir/profile.json" <<'PYPROFILE'
+import json, sys
+from deployment_profile import load, fingerprint
+profile = load("backend/infrastructure/targets/developer.json")
+profile.update(github_owner_id="141623519", github_repository_id="1353173586")
+assert fingerprint(profile) == "245756c67e91b18701966520374db8884b44a5de5ca7b643780122cea2fc5491"
+with open(sys.argv[1], "x") as output:
+    json.dump(profile, output)
+PYPROFILE
 python3 backend/infrastructure/retirement_operator.py \
-  --profile backend/infrastructure/targets/developer.json \
+  --profile "$review_dir/profile.json" \
   --snapshot-run 46063183030 --resume-run 46290080500 \
   --mode prepare --review "$review_dir/retirement.json"
 ```
@@ -554,13 +563,13 @@ Review the generated plan and printed SHA256, then apply within ten minutes with
 
 ```bash
 python3 backend/infrastructure/retirement_operator.py \
-  --profile backend/infrastructure/targets/developer.json \
+  --profile "$review_dir/profile.json" \
   --snapshot-run 46063183030 --resume-run 46290080500 \
   --mode apply --review "$review_dir/retirement.json" \
   --sha256 '<SHA256 printed by prepare>'
 ```
 
-Apply repeats fresh reads and verifies both pointer versions before recording the sealed retirement. The only writes are immutable old-release history and its compare-and-swap current record; the target claim is not deleted or transferred by this command. A lost pointer acknowledgement is resolved by repeating the exact reviewed apply: an identical sealed record returns already_retired without another write. Do not regenerate a review to disguise changed state. After success, dispatch AWS - Coordinate Release on the exact reviewed main; it alone conditionally transfers the claim and starts fresh release stages. Do not merge another head between retirement and that retry. Normal fully completed automated releases need no such manual retirement.
+The dispatch approval digest and the snapshot receipt review digest use their respective producer serialization contracts; they must not be compared as interchangeable hashes. Apply repeats fresh reads and verifies both pointer versions before recording the sealed retirement. The only writes are immutable old-release history and its compare-and-swap current record; the target claim is not deleted or transferred by this command. A lost pointer acknowledgement is resolved by repeating the exact reviewed apply: an identical sealed record returns already_retired without another write. Do not regenerate a review to disguise changed state. After success, dispatch AWS - Coordinate Release on the exact reviewed main; it alone conditionally transfers the claim and starts fresh release stages. Do not merge another head between retirement and that retry. Normal fully completed automated releases need no such manual retirement.
 
 ### Guarded pre-backup retirement
 

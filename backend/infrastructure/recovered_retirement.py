@@ -2,6 +2,7 @@
 
 import re
 
+from maintenance_operator import digest as approval_digest
 from operator_checks import require
 from release_observation import digest as template_digest
 from release_retirement import bindings
@@ -40,7 +41,8 @@ def check_evidence(record, successor, evidence):
         snapshot["identity"]["source_sha"] == source
         and snapshot["identity"]["operation_id"] == maintenance["operation_id"]
         and snapshot["identity"]["review_sha256"] == template_digest(maintenance)
-        and record["pending"]["inputs"]["inputs"]["review_sha256"] == template_digest(maintenance)
+        # Dispatch approval and persisted runtime receipt have different byte contracts.
+        and record["pending"]["inputs"]["inputs"]["review_sha256"] == approval_digest(maintenance)
         and snapshot.get("state") == "snapshot_ready"
         and snapshot.get("snapshot_requested") is True
         and snapshot.get("pause_record", {}).get("state") == "template_verified"

@@ -607,9 +607,10 @@ class RetirementTests(unittest.TestCase):
 
     def recovered(self):
         """Independent synthetic recovered-backup and later resumption evidence."""
+        from maintenance_operator import digest as approval_digest
         from release_observation import digest as review_digest
 
-        self.record.value["pending"]["inputs"]["inputs"]["review_sha256"] = review_digest(
+        self.record.value["pending"]["inputs"]["inputs"]["review_sha256"] = approval_digest(
             self.maintenance
         )
         # Persist this synthetic boundary so apply exercises the real pointer checks.
@@ -679,6 +680,10 @@ class RetirementTests(unittest.TestCase):
 
     def test_recovered_release_preserves_history_and_permits_only_reviewed_successor(self):
         evidence = self.recovered()
+        self.assertNotEqual(
+            self.record.value["pending"]["inputs"]["inputs"]["review_sha256"],
+            evidence["snapshot"]["receipt"]["identity"]["review_sha256"],
+        )
         original = deepcopy(self.record.value)
         count = len(self.writes)
         with self.assertRaisesRegex(RuntimeError, "Prior release"):
@@ -763,6 +768,21 @@ class RetirementTests(unittest.TestCase):
 
     def test_recovered_receipts_cannot_belong_to_another_operation_or_failed_resume(self):
         evidence = self.recovered()
+        changed = deepcopy(evidence)
+        changed["snapshot"]["receipt"]["identity"]["review_sha256"] = self.record.value["pending"][
+            "inputs"
+        ]["inputs"]["review_sha256"]
+        with self.assertRaisesRegex(RuntimeError, "original backup"):
+            prepare(
+                self.record.value,
+                self.profile,
+                self.successor,
+                changed,
+                "c",
+                "r",
+                100,
+                kind="retire_recovered_backup",
+            )
         for name, field, value in (
             ("snapshot", "state", "snapshot_submitted"),
             ("resume", "state", "finalize_submitted"),
@@ -794,6 +814,78 @@ class RetirementTests(unittest.TestCase):
                 100,
                 kind="retire_recovered_backup",
             )
+
+    def test_recovered_cli_requires_installed_profile_and_uses_both_producer_runs(self):
+        from retirement_operator import main
+
+        with patch.dict(DEVELOPER, {"github_owner_id": "12345", "github_repository_id": "67890"}):
+            self.setUp()
+            evidence = self.recovered()
+            with tempfile.TemporaryDirectory() as directory:
+                profile = Path(directory) / "profile.json"
+                review = Path(directory) / "review.json"
+                profile.write_text(
+                    json.dumps(
+                        {
+                            k: v
+                            for k, v in self.profile.items()
+                            if k not in {"github_owner_id", "github_repository_id"}
+                        }
+                    )
+                )
+                args = [
+                    "retirement_operator.py",
+                    "--profile",
+                    str(profile),
+                    "--review",
+                    str(review),
+                    "--snapshot-run",
+                    "10",
+                    "--resume-run",
+                    "20",
+                ]
+                with (
+                    patch.dict(
+                        "sys.modules",
+                        {
+                            "boto3": SimpleNamespace(Session=Mock()),
+                            "botocore.config": SimpleNamespace(Config=lambda **kw: kw),
+                        },
+                    ),
+                    patch(
+                        "retirement_operator.release_store", return_value=(self.read, self.write)
+                    ),
+                    patch(
+                        "retirement_operator.subprocess.check_output", return_value=self.successor
+                    ),
+                    patch(
+                        "retirement_operator.subprocess.run",
+                        return_value=SimpleNamespace(returncode=0),
+                    ),
+                    patch("retirement_operator.time.time", return_value=100),
+                    patch("retirement_operator.os.umask"),
+                    patch("recovered_observation.observe", return_value=evidence) as observer,
+                    redirect_stdout(io.StringIO()),
+                ):
+                    count = len(self.writes)
+                    with patch("sys.argv", args + ["--mode", "prepare"]):
+                        with self.assertRaisesRegex(RuntimeError, "Target claim differs"):
+                            main()
+                    observer.assert_not_called()
+                    self.assertEqual(len(self.writes), count)
+                    profile.write_text(json.dumps(self.profile))
+                    with patch("sys.argv", args + ["--mode", "prepare"]):
+                        main()
+                    plan = json.loads(review.read_text())
+                    self.assertEqual(plan["kind"], "retire_recovered_backup")
+                    self.assertEqual(
+                        observer.call_args.args[-1], {"snapshot_run": 10, "resume_run": 20}
+                    )
+                    self.assertEqual(len(self.writes), count)
+                    with patch("sys.argv", args + ["--mode", "apply", "--sha256", digest(plan)]):
+                        main()
+                    self.assertEqual(len(self.writes), count + 2)
+                    self.assertEqual(self.record.refresh()["retirement"]["plan"], plan)
 
     def test_recovered_apply_rejects_changed_observation_and_recovers_lost_ack(self):
         evidence = self.recovered()
