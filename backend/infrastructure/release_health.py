@@ -67,6 +67,12 @@ def verify(review, evidence, call, read, frontend_folder, *, profile, now=None):
         expected_index and index_hash == files["index.html"]["sha256"],
         "Reviewed frontend index changed during verification",
     )
+    return verify_installed(review, evidence, call, read, index_hash, profile=profile, now=now)
+
+
+def verify_installed(review, evidence, call, read, index_hash, *, profile, now=None):
+    """Check the installed release against an authenticated frontend index digest."""
+    require(re.fullmatch(r"[a-f0-9]{64}", index_hash or ""), "Exact frontend index digest required")
     target = identities(profile)
     rows = call("cloudformation", "describe-stacks", {"StackName": review["stack_arn"]})["Stacks"]
     require(
@@ -136,7 +142,10 @@ def verify(review, evidence, call, read, frontend_folder, *, profile, now=None):
         "Reviewed active capacity required",
     )
     base = "https://" + domain
-    require(read(base + "/index.html") == expected_index, "Public frontend bytes differ")
+    require(
+        hashlib.sha256(read(base + "/index.html")).hexdigest() == index_hash,
+        "Public frontend bytes differ",
+    )
     for path, status in (("live", "alive"), ("ready", "ready")):
         try:
             payload = json.loads(read(base + "/health/" + path))
