@@ -1,4 +1,4 @@
-"""Prepare/apply a reviewed pre-backup retirement from CloudShell; never delete resources."""
+"""Prepare/apply reviewed backup-boundary retirement from CloudShell; never delete resources."""
 
 import argparse
 import json
@@ -43,7 +43,20 @@ def main():
     parser.add_argument("--mode", choices=("prepare", "apply"), required=True)
     parser.add_argument("--review", type=Path, required=True)
     parser.add_argument("--sha256")
+    parser.add_argument("--snapshot-run", type=int)
+    parser.add_argument("--resume-run", type=int)
     args = parser.parse_args()
+    require(
+        (args.snapshot_run is None) == (args.resume_run is None),
+        "Both recovery run IDs are required",
+    )
+    recovery = {"snapshot_run": args.snapshot_run, "resume_run": args.resume_run}
+    recovered = args.snapshot_run is not None
+    require(
+        not recovered or all(value > 0 for value in recovery.values()),
+        "Positive recovery run IDs required",
+    )
+    kind = "retire_recovered_backup" if recovered else "retire_unsubmitted_backup"
     os.umask(0o077)
     profile = load(args.profile)
     read, write = release_store(profile)
@@ -84,6 +97,13 @@ def main():
         ("cloudformation", "describe_stacks"),
         ("cloudformation", "get_template"),
     }
+    if recovered:
+        allowed |= {
+            ("lambda", "get_alias"),
+            ("rds", "describe_db_snapshots"),
+            ("rds", "list_tags_for_resource"),
+            ("cloudformation", "list_stacks"),
+        }
 
     def aws(service, operation, values):
         require((service, operation) in allowed, "Recovery provider mutation refused")
@@ -105,6 +125,10 @@ def main():
             ) from None
 
     def observed(record, next_source):
+        if recovered:
+            from recovered_observation import observe as observe_recovered
+
+            return observe_recovered(record, profile, next_source, github, aws, recovery)
         return observe(record, profile, next_source, github, aws, archived_contract)
 
     def claim():
@@ -128,6 +152,7 @@ def main():
             etag,
             record.etag,
             time.time(),
+            kind=kind,
         )
         require(claim()[1] == etag, "Claim changed during preparation")
         require(
@@ -151,6 +176,7 @@ def main():
         )
     else:
         plan = json.loads(args.review.read_text())
+        require(plan["kind"] == kind, "Recovery kind differs from prepared review")
         require(plan["successor_source"] == successor, "Checkout differs from reviewed successor")
         record = ReleaseRecord(profile, plan["identity"]["source_sha"], read, write)
         result = apply(
