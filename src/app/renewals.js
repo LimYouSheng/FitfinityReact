@@ -1,6 +1,7 @@
 import { clientPackages } from './clientPackages.js'
 import { managesOperations } from './permissions.js'
 
+const renewalPurchaseId = message => message.purchaseId ?? message.renewal?.clientPackageId
 const packageIdFor = (client, purchased = client.package) => purchased.id ?? `legacy-package-${client.id}-${purchased.startDate}`
 
 // Another usable active or upcoming purchase suppresses renewal, even with overlapping validity.
@@ -13,15 +14,16 @@ export function renewalStatus(message, client) {
   if (message.kind !== 'renewal') return null
   if (message.renewalDismissal) return 'removed'
   if (!client) return 'active'
-  const purchased = message.renewal?.clientPackageId
-    ? clientPackages(client).find(item => item.id === message.renewal.clientPackageId)
+  const purchaseId = renewalPurchaseId(message)
+  const purchased = purchaseId
+    ? clientPackages(client).find(item => item.id === purchaseId)
     : client.package
   return hasNextPackage(client, purchased) ? 'renewed' : 'active'
 }
 
 export function canDismissRenewal(user, message, client) {
   return message?.kind === 'renewal' && (!message.renewalStatus || message.renewalStatus === 'active') &&
-    (managesOperations(user) || (user?.role === 'trainer' && Boolean(user.trainerId) && client && clientPackages(client).some(purchased => purchased.id === message.renewal?.clientPackageId && purchased.trainerId === user.trainerId)))
+    (managesOperations(user) || (user?.role === 'trainer' && Boolean(user.trainerId) && client && clientPackages(client).some(purchased => purchased.id === renewalPurchaseId(message) && purchased.trainerId === user.trainerId)))
 }
 
 export function appendRenewalMessage(db, client, createdAt = new Date().toISOString(), purchased = client.package) {

@@ -59,10 +59,9 @@ export function directorySnapshot(value, user) {
     const clients = unique(list(value.clients).map(client)), trainers = unique(list(value.trainers).map(row => trainer(row, user)))
     const packages = unique(list(value.packages).map(directoryPackage))
     if (user.role === 'trainer') {
-      const today = date(value.businessDate)
+      date(value.businessDate)
       if (trainers.some(row => row.id !== user.trainerId) || packages.length || clients.some(row =>
-        !clientPackages(row).some(purchased => purchased.trainerId === user.trainerId && purchased.status === 'active' &&
-          purchased.startDate <= today && purchased.used < purchased.total))) fail()
+        !clientPackages(row).some(purchased => purchased.trainerId === user.trainerId))) fail()
     } else if (clients.some(row => !trainers.some(t => t.id === row.trainerId))) fail()
     let packagePolicy
     if (value.packagePolicy !== undefined) {

@@ -4,7 +4,7 @@ from collections import defaultdict
 from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import func, select
+from sqlalchemy import exists, func, select
 
 from app.api.schemas import (
     DirectoryPackage,
@@ -44,12 +44,26 @@ def snapshot(session, principal, *, email_corrections=False):
     client_query = select(Client).order_by(Client.id)
     trainer_query = select(Trainer).order_by(Trainer.id)
     if not principal.manages_operations:
-        # Started concurrent purchases grant coaching scope; temporary cover does not.
-        client_query = client_query.where(coaching_scope(principal))
+        # Package assignment grants basic visibility even before training starts.
+        client_query = client_query.where(
+            exists().where(
+                PackagePurchase.client_id == Client.id,
+                PackagePurchase.trainer_id == principal.trainer_id,
+            )
+        )
         trainer_query = trainer_query.where(Trainer.id == principal.trainer_id)
     clients = bounded(session, client_query.with_for_update(read=True))
     trainers = bounded(session, trainer_query.with_for_update(read=True))
     client_ids, trainer_ids = [c.id for c in clients], [t.id for t in trainers]
+    coaching_ids = (
+        set(client_ids)
+        if principal.manages_operations
+        else set(
+            session.scalars(
+                select(Client.id).where(Client.id.in_(client_ids), coaching_scope(principal))
+            )
+        )
+    )
     people = defaultdict(list)
     for person in bounded(
         session,
@@ -189,6 +203,7 @@ def snapshot(session, principal, *, email_corrections=False):
                 DirectoryClient,
                 {
                     **fields(client),
+                    "remarks": client.remarks if client.id in coaching_ids else "",
                     "people": client_people,
                     "purchases": client_purchases,
                     "start_date": min(

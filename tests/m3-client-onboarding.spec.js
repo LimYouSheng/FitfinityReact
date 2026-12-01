@@ -168,7 +168,7 @@ test('M3 owner creates a once-weekly 12-session / 90-day client through the serv
   await beginClient(page)
   await finishMatching(page)
   await createClient(page, 'M3 Created Client')
-  await expect(page.locator('.info-row').filter({ has: page.getByText('Birthday', { exact: true }) }).locator('strong')).toHaveText('02 01 1990')
+  await expect(page.locator('.info-row').filter({ has: page.getByText('Birthday', { exact: true }) }).locator('strong')).toHaveText('02/01/1990')
   expect(runtimeErrors).toEqual([])
   const saved = await savedClient(page, 'M3 Created Client')
   expect(saved.count).toBe(1)
@@ -185,7 +185,7 @@ test('M3 Add Client keeps Client name clear of Client type and uses compact acti
   if (isMobile) await mockPhysicalOrientation(page)
   await page.goto('/#/clients/new')
   const type = await page.getByLabel('Client type', { exact: true }).boundingBox()
-  const label = await page.getByText('Client name', { exact: true }).boundingBox()
+  const label = await page.locator('.onboarding-field').filter({ has: page.getByLabel('Client name', { exact: true }) }).locator('.onboarding-label').boundingBox()
   const input = await page.getByLabel('Client name', { exact: true }).boundingBox()
   expect(type).not.toBeNull(); expect(label).not.toBeNull(); expect(input).not.toBeNull()
   expect(label.y).toBeGreaterThanOrEqual(type.y + type.height + 12)
@@ -213,8 +213,8 @@ test('M3 Add Client keeps Client name clear of Client type and uses compact acti
   expect(calendarBox.x + calendarBox.width).toBeLessThanOrEqual(page.viewportSize().width)
   await calendar.getByLabel('Calendar picker month', { exact: true }).click()
   await calendar.getByRole('listbox', { name: 'Calendar picker month' }).getByRole('option', { name: 'February', exact: true }).click()
-  await calendar.getByRole('button', { name: '03 02 1990', exact: true }).click()
-  await expect(birthday).toHaveValue('03 02 1990')
+  await calendar.getByRole('button', { name: '03/02/1990', exact: true }).click()
+  await expect(birthday).toHaveValue('03/02/1990')
   await expect(calendar).toHaveCount(0)
   if (isMobile) {
     await page.evaluate(() => { screen.orientation.type = /iPad/.test(navigator.userAgent) ? 'portrait-primary' : 'landscape-primary'; screen.orientation.dispatchEvent(new Event('change')) })
@@ -223,7 +223,7 @@ test('M3 Add Client keeps Client name clear of Client type and uses compact acti
     await page.evaluate(() => { screen.orientation.type = /iPad/.test(navigator.userAgent) ? 'landscape-primary' : 'portrait-primary'; screen.orientation.dispatchEvent(new Event('change')) })
     await expect(page.getByRole('dialog', { name: 'Please rotate your device' })).toHaveCount(0)
     await expect(page.getByLabel('Client name', { exact: true })).toHaveValue('Size Test')
-    await expect(birthday).toHaveValue('03 02 1990')
+    await expect(birthday).toHaveValue('03/02/1990')
   }
   await continueTo(page, 'Package & Preferences')
   await page.getByLabel('Start date', { exact: true }).fill('2026-09-07')
@@ -476,7 +476,7 @@ test('M3 client summary displays all entered information and section-specific Ed
   await reviewClient(page)
   await expect(page.getByLabel('Creation progress', { exact: true })).toHaveText('Step 6 of 6')
   await expect(page.getByLabel('Form summary', { exact: true }).locator('input,select,textarea')).toHaveCount(0)
-  for (const text of ['Summary Client', '+65 9123 4567', 'summary@example.com', '12 04 1994', 'Female', 'Emergency Person', 'Sibling', '+60 123456789']) {
+  for (const text of ['Summary Client', '+65 9123 4567', 'summary@example.com', '12/04/1994', 'Female', 'Emergency Person', 'Sibling', '+60 123456789']) {
     await expect(clientSummary(page, 'General Information')).toContainText(text)
   }
   await expect(clientSummary(page, 'Health & Assessments')).toContainText(/Static Balance\s*Filled/)

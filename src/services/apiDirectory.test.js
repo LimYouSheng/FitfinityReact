@@ -75,10 +75,15 @@ it('accepts package-assigned clients without trusting the legacy client trainer 
   purchased.end_date = '2026-09-10'
   expect(directorySnapshot(raw, user).data.clients[0].packageHistory[0].trainerId).toBe(user.trainerId)
   for (const mutate of [
-    data => { data.clients[0].purchases[0].trainer_id = directoryId(22) },
     data => { data.clients[0].purchases[0].status = 'inactive' },
     data => { data.clients[0].purchases[0].used = 12 },
     data => { data.clients[0].purchases[0].start_date = '2026-09-23' },
+  ]) {
+    const basic = structuredClone(raw); mutate(basic)
+    expect(directorySnapshot(basic, user).data.clients).toHaveLength(1)
+  }
+  for (const mutate of [
+    data => { data.clients[0].purchases[0].trainer_id = directoryId(22) },
     data => { data.trainers.push({ ...data.trainers[0], id: directoryId(22) }) },
     data => { data.packages = directoryData().packages },
   ]) {

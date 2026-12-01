@@ -26,7 +26,9 @@ async function openPackage(page, staffApi, role = 'owner') {
 const dialogFor = page => page.getByRole('dialog', { name: 'Reactivate Package?', exact: true })
 const confirm = page => dialogFor(page).getByRole('button', { name: 'Reactivate Package', exact: true }).click()
 async function restored(page) {
+  await expect(dialogFor(page)).toHaveCount(0)
   await expect(page.locator('.package-purchase-toggle').first()).toContainText('Purchased Twelve')
+  await expect(page.locator('.package-purchase-toggle').first()).not.toContainText('Inactive')
   await expect(page.getByRole('button', { name: 'Reactivate Package', exact: true })).toHaveCount(0)
 }
 for (const role of ['owner', 'admin']) test(`API ${role} restores a single package and persists the original terms after reload`, async ({ page, staffApi }) => {

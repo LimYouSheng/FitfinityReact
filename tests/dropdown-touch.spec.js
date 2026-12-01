@@ -57,7 +57,7 @@ async function selectValue(page, control, hasTouch, requested, beforeReopen = as
 async function dateValue(page, label, hasTouch) {
   const input = page.getByLabel(label, { exact: true })
   await input.fill('02011990')
-  await expect(input).toHaveValue('02 01 1990')
+  await expect(input).toHaveValue('02/01/1990')
   await cancelledPress(input, () => expect(input).toHaveAttribute('aria-expanded', 'false'))
   await activate(input, hasTouch)
   const calendar = page.getByRole('dialog', { name: `${label} calendar`, exact: true })
@@ -67,7 +67,7 @@ async function dateValue(page, label, hasTouch) {
   await expect(calendar).toBeVisible()
   await selectValue(page, calendar.getByRole('combobox', { name: 'Calendar picker month', exact: true }), hasTouch, '3')
   await activate(calendar.locator('.date-calendar-grid button').filter({ hasText: /^3$/ }), hasTouch)
-  await expect(input).toHaveValue('03 03 1991')
+  await expect(input).toHaveValue('03/03/1991')
   await expect(calendar).toHaveCount(0)
   await activate(input, hasTouch)
   await expect(calendar).toBeVisible()
@@ -154,7 +154,7 @@ test('dropdown touch: client package and preference menus', async ({ page, hasTo
   await activate(date, hasTouch)
   const calendar = page.getByRole('dialog', { name: 'Start date calendar', exact: true })
   await activate(calendar.locator('.date-calendar-grid button:not(:disabled)').first(), hasTouch)
-  await expect(date).toHaveValue(/^\d{2} \d{2} \d{4}$/)
+  await expect(date).toHaveValue(/^\d{2}\/\d{2}\/\d{4}$/)
   expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).clients.some(client => client.name === 'Local Dropdown Client'), KEY)).toBe(false)
 })
 
@@ -262,7 +262,7 @@ test('dropdown touch: profile action menu and responsive profile navigation', as
       const toggle = navigation.locator('summary')
       if (await toggle.isVisible() && await navigation.getAttribute('open') === null) await activate(toggle, hasTouch)
       await activate(navigation.getByRole('button', { name: tab, exact: true }), hasTouch)
-      const headings = page.locator('.panel h2')
+      const headings = page.locator('main h2')
       expect(await headings.count(), `${route}: ${tab} has a section heading`).toBeGreaterThan(0)
       for (const heading of await headings.all()) await expect(heading).toHaveCSS('font-size', '20px')
       for (const action of await page.locator('.panel :is(.text-action,.primary-button,.secondary-button,.danger-button,.onboarding-button):visible').all()) {

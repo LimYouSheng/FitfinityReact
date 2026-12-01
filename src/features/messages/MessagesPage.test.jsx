@@ -287,10 +287,16 @@ it('message row hit area keeps enabled and disabled Undo buttons separate from o
   }
 })
 it('renewal cleanup hides Delete in the popup after trainer reassignment while preserving history', async () => {
-  showRenewals({ user: { id: 'u-marcus', role: 'trainer', trainerId: 't1' }, clients: [{ ...renewalClient, trainerId: 't2' }] })
-  fireEvent.click(screen.getByRole('button', { name: `Open ${renewal.title}` }))
-  const popup = within(await screen.findByRole('dialog', { name: renewal.title }))
-  expect(popup.queryByRole('button', { name: `Delete ${renewal.title} from renewals` })).not.toBeInTheDocument()
+  for (const identity of [{ purchaseId: 'p1' }, { renewal: { clientPackageId: 'p1' } }]) {
+    const client = { ...renewalClient, trainerId: 't2', package: { id: 'p1', trainerId: 't1' } }
+    const { rerender, props } = showRenewals({ user: { id: 'u-marcus', role: 'trainer', trainerId: 't1' }, messages: [{ ...renewal, ...identity }], clients: [client] })
+    fireEvent.click(screen.getByRole('button', { name: `Open ${renewal.title}` }))
+    const popup = within(await screen.findByRole('dialog', { name: renewal.title }))
+    expect(popup.getByRole('button', { name: `Delete ${renewal.title} from renewals` })).toBeVisible()
+    rerender(<ActionConfirmationProvider><MessageInbox {...props} clients={[{ ...client, trainerId: 't1', package: { ...client.package, trainerId: 't2' } }]} /></ActionConfirmationProvider>)
+    expect(popup.queryByRole('button', { name: `Delete ${renewal.title} from renewals` })).not.toBeInTheDocument()
+    cleanup(); history.replaceState({}, '', '/')
+  }
 })
 it('renewal cleanup does not submit a confirmation after its initiating control unmounts', async () => {
   const onDismiss = vi.fn()

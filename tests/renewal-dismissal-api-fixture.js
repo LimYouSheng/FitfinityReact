@@ -11,7 +11,8 @@ export function renewalDismissalApiFixture({ state, path, request, body, json, e
   if (saved) { json(saved); return true }
   const row = state.messageRecords?.find(row => row.value.id === write[1] && row.value.kind === 'renewal')
   const client = state.directory.clients.find(client => client.id === row?.value.clientId)
-  if (!row || !client || (state.user.role === 'trainer' && client.trainerId !== state.user.trainerId && client.trainer_id !== state.user.trainerId)) { error('not_found', 404); return true }
+  const purchase = client?.purchases.find(purchased => purchased.id === row?.value.purchaseId)
+  if (!row || !client || (state.user.role === 'trainer' && purchase?.trainer_id !== state.user.trainerId)) { error('not_found', 404); return true }
   if (client.version !== body.expectedClientVersion) { error('state_conflict', 409); return true }
   if (state.dismissalAbsentUnknown) { state.dismissalAbsentUnknown = false; error('service_unavailable', 503); return true }
   const result = row.value.renewalStatus === 'renewed' ? { id: row.value.id, renewalStatus: 'renewed', renewalDismissal: null }

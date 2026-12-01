@@ -1302,7 +1302,7 @@ test('client profile navigation tabs contain package session and progress data',
   const loads = [[14, 15, 16], [22, 23, 24], [8, 9, 10], [28, 29, 30], [26, 27, 28], [6, 7, 8]]
   for (let index = 0; index < loads.length; index += 1) {
     await exerciseRows.nth(index).click()
-    await expect(page.locator('.strength-chart g > title')).toHaveText(loads[index].map((load, point) => `${['17', '24', '31'][point]} 08 2026: ${load} kg`))
+    await expect(page.locator('.strength-chart g > title')).toHaveText(loads[index].map((load, point) => `${['17', '24', '31'][point]}/08/2026: ${load} kg`))
     await expect(exerciseRows.nth(index).locator(':scope > span').nth(1)).toHaveText('3')
     await exerciseRows.nth(index).click()
   }

@@ -1,3 +1,4 @@
+import { canReadClientCoachingNotes } from '../../app/permissions.js'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import useClientProgress from './useClientProgress.js'
 import useClientNotes from './useClientNotes.js'
@@ -19,7 +20,7 @@ export default function ClientProfileRoute({ selectedClient, parts, navigate, op
   const apiMode = snapshot.capabilities?.apiBackedWorkflows === true
   const { clientService } = services
   const { activeEdit } = useEditGuard()
-  const notes = useClientNotes(selectedClient, Boolean(snapshot.capabilities?.clientNoteWrites), clientService, snapshot.sessionGeneration, services.readClientNotes, Boolean(activeEdit))
+  const notes = useClientNotes(selectedClient, Boolean(snapshot.capabilities?.clientNoteWrites && canReadClientCoachingNotes(user, selectedClient)), clientService, snapshot.sessionGeneration, services.readClientNotes, Boolean(activeEdit))
   const progress = useClientProgress(selectedClient.id, Boolean(apiMode && snapshot.capabilities?.sessionOutcomeWrites), services, snapshot.sessionGeneration, snapshot.serverAt)
   const progressClientId = selectedClient.id
   const previewRenewal = useCallback(draft => services.previewClientRenewalMatches({ id: selectedClient.id, draft }), [services, selectedClient.id])

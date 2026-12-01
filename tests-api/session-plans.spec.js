@@ -33,6 +33,19 @@ async function submit(page) {
 for (const [purpose, role] of [['plan', 'trainer'], ['planadmin', 'admin']]) {
   test(`${role} UI plan persists ordered details across reload and fresh login with recording controls available`, async ({ page, browser }, info) => {
     const before = await open(page, info, purpose, role)
+    if (role === 'trainer') {
+      const privateReads = []
+      const trackNotes = request => { if (request.url().endsWith(`/api/clients/${before.client.id}/notes`)) privateReads.push(request.url()) }
+      page.on('request', trackNotes)
+      await page.goto(`/#/clients/${before.client.id}`)
+      await expect(page.getByRole('heading', { name: before.client.name, exact: true })).toBeVisible()
+      await page.reload()
+      await expect(page.getByRole('heading', { name: 'General Information', exact: true })).toBeVisible()
+      expect(privateReads).toEqual([])
+      page.off('request', trackNotes)
+      expect((await page.request.get(`/api/clients/${before.client.id}/notes`)).status()).toBe(404)
+      await page.goto(`/#/sessions/${before.sessions[0].id}`)
+    }
     await draft(page)
     await submit(page)
     await expect(page.getByText('Exercise plan saved.', { exact: true })).toBeVisible()

@@ -17,7 +17,10 @@ export function canEditClientGeneral(user, client) {
 }
 
 export function canEditClientCoachingNotes(user, client) {
-  if (client.status === 'inactive') return false
+  return client.status !== 'inactive' && canReadClientCoachingNotes(user, client)
+}
+
+export function canReadClientCoachingNotes(user, client) {
   if (managesOperations(user)) return true
   if (user?.role !== 'trainer' || !user.trainerId) return false
   const today = businessClock().date
