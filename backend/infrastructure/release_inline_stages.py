@@ -33,6 +33,7 @@ class Stages:
         self.frontend = root / "prepare/release-frontend"
         self.artifacts = root / "rollout-artifacts"
         self.evidence = None
+        self.confirmation = None
 
     def run(self, stage, inputs, record):
         """Execute exactly one selected stage; return only independently checked evidence."""
@@ -227,6 +228,7 @@ class Stages:
                 persist,
                 profile=self.profile,
                 prior=prior,
+                confirmation=self.confirmation,
                 **extra,
             )
 

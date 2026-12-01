@@ -129,12 +129,16 @@ def verify_submitted(runner, mode, receipt):
     return runner.run(mode, inspected)
 
 
-def rollout_milestone(mode, step, persist, *, clock=time.time, pause=time.sleep):
+def rollout_milestone(mode, step, persist, *, clock=time.time, pause=time.sleep, uploaded=None):
     """Deploy paused artifacts or explicitly resume through existing guarded steps."""
     require(mode in {"deploy", "resume"}, "Unknown rollout milestone")
     runner = Milestone(step, persist, clock=clock, pause=pause)
     prefix = "resume-" if mode == "resume" else ""
-    if mode == "deploy":
+    require(
+        uploaded is None or (mode == "deploy" and uploaded.get("state") == "verified"),
+        "Verified recovered upload required",
+    )
+    if mode == "deploy" and uploaded is None:
         uploaded = runner.run("upload")
         runner.run("upload-inspect", uploaded)
     receipt = runner.run(prefix + "create")

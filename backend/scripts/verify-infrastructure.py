@@ -13,6 +13,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "infrastructure")]
 SUITES = {
+    "verify-inline-recovery.py": 17,
     "verify-release-completion.py": 18,
     "verify-email.py": 10,
     "verify-backup-handover.py": 5,
@@ -31,7 +32,7 @@ SUITES = {
     "verify-release-dispatch.py": 6,
     "verify-deployment-journal.py": 9,
     "verify-release-record.py": 10,
-    "verify-release-lifecycle.py": 3,
+    "verify-release-lifecycle.py": 4,
     "verify-release-milestones.py": 7,
     "verify-portable-onboarding.py": 3,
     "verify-release-verification.py": 15,
@@ -55,7 +56,7 @@ SUITES = {
     "verify-deployment.py": 30,
     "verify-release-image.py": 37,
     "verify-scan-waiver.py": 10,
-    "verify-release-readiness.py": 30,
+    "verify-release-readiness.py": 37,
     "verify-release-observation.py": 10,
     "verify-release-plan.py": 28,
     "verify-schema-probe.py": 12,
