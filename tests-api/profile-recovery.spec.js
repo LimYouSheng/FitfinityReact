@@ -35,7 +35,17 @@ for (const workflow of workflows) for (const committed of [true, false]) test(`$
     if (kind !== 'client') await expect(page.getByRole('button', { name: 'Change Login Email', exact: true })).toBeVisible()
     panel = page.locator('.panel').filter({ has: page.getByRole('heading', { name: heading, exact: true }) })
     await panel.getByRole('button', { name: 'Edit', exact: true }).click()
-    if (kind === 'client') await page.getByLabel('Client email', { exact: true }).fill(`recovered-${committed}@example.test`)
+    if (kind === 'client') {
+      // Observe native events without replacing input setters or changing app state.
+      await page.evaluate(() => {
+        window.__profileEmailEvents = []
+        for (const type of ['focusin', 'focusout', 'beforeinput', 'input', 'change']) document.addEventListener(type, event => {
+          if (event.target.getAttribute?.('aria-label') !== 'Client email') return
+          window.__profileEmailEvents.push({ type, value: event.target.value, time: performance.now(), inputType: event.inputType })
+        }, { capture: true, passive: true })
+      })
+      await page.getByLabel('Client email', { exact: true }).fill(`recovered-${committed}@example.test`)
+    }
     if (kind === 'trainer') await page.getByLabel('Trainer qualifications', { exact: true }).fill(`Recovered qualification ${committed}`)
     if (kind === 'rates') await page.getByLabel('Peak rate', { exact: true }).fill(committed ? '65.43' : '66.54')
     if (kind === 'approvals') await panel.getByRole('checkbox', { name: 'Availability changes' }).setChecked(!record.approve_availability)
@@ -49,6 +59,15 @@ for (const workflow of workflows) for (const committed of [true, false]) test(`$
     if (committed) expect((await fetchRoute(route)).status()).toBe(200)
     await route.abort('failed')
   })
+  if (kind === 'client') {
+    const edit = await page.evaluate(() => ({
+      value: document.querySelector('[aria-label="Client email"]')?.value,
+      events: window.__profileEmailEvents,
+      focusedField: document.activeElement?.getAttribute('aria-label'),
+    }))
+    await info.attach('client-email-before-save', { body: JSON.stringify(edit, null, 2), contentType: 'application/json' })
+    expect(edit.value, 'The intended email must be present before Save').toBe(`recovered-${committed}@example.test`)
+  }
   await panel.getByRole('button', { name: kind === 'package' ? 'Save Package' : 'Save', exact: true }).click()
   await page.getByRole('dialog').getByRole('button', { name: workflow.confirm, exact: true }).click()
   await expect(panel.getByRole('button', { name: 'Cancel', exact: true })).toBeEnabled()
@@ -56,6 +75,7 @@ for (const workflow of workflows) for (const committed of [true, false]) test(`$
   await page.getByRole('button', { name: 'Home', exact: true }).click()
   await page.getByRole('button', { name: `Check Previous ${label} Save`, exact: true }).click()
   expect(writes).toHaveLength(1)
+  if (kind === 'client') expect(JSON.parse(writes[0].body).people[0].email, 'The original command must contain the edited email').toBe(`recovered-${committed}@example.test`)
   if (!committed) {
     await page.getByRole('button', { name: `Retry Original ${label} Save`, exact: true }).click()
     await page.getByRole('dialog').getByRole('button', { name: 'Retry Original Save', exact: true }).click()
