@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from uuid import UUID
 
-from sqlalchemy import exists, or_, select, text, true
+from sqlalchemy import exists, func, or_, select, text, true
 from sqlalchemy.orm import Session
 
 from app.auth.errors import AuthError
@@ -12,7 +12,13 @@ from app.models.session_attribution import (
     SessionTrainerAssignmentHistory,
     SessionTrainerAttribution,
 )
-from app.models.training import AssignmentChange, AssignmentEvent, PackagePurchase, TrainingSession
+from app.models.training import (
+    AssignmentChange,
+    AssignmentEvent,
+    CreditDebit,
+    PackagePurchase,
+    TrainingSession,
+)
 
 
 def unavailable():
@@ -83,20 +89,20 @@ def client_scope(principal: Principal):
 
 
 def coaching_scope(principal: Principal):
-    """Check permanent profile assignment or a started concurrent purchase."""
+    """Require an assigned, started purchase with remaining credits."""
     if principal.manages_operations:
         return true()
     today = text("(CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Singapore')::date")
-    return or_(
-        Client.trainer_id == principal.trainer_id,
-        exists().where(
-            PackagePurchase.client_id == Client.id,
-            PackagePurchase.trainer_id == principal.trainer_id,
-            PackagePurchase.stage == "queued",
-            PackagePurchase.status == "active",
-            PackagePurchase.start_date <= today,
-            PackagePurchase.end_date >= today,
-        ),
+    return exists().where(
+        PackagePurchase.client_id == Client.id,
+        PackagePurchase.trainer_id == principal.trainer_id,
+        PackagePurchase.status == "active",
+        PackagePurchase.start_date <= today,
+        select(func.count(CreditDebit.id))
+        .where(CreditDebit.purchase_id == PackagePurchase.id)
+        .correlate(PackagePurchase)
+        .scalar_subquery()
+        < PackagePurchase.total_sessions,
     )
 
 

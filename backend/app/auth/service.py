@@ -10,7 +10,7 @@ from sqlalchemy.dialects.postgresql import insert
 
 from app.auth.errors import AuthError, busy, expired
 from app.auth.security import TokenVault, csrf_token, handle_hash, new_handle, validate_password
-from app.models.authentication import AuthAccount, AuthFlow, AuthSession
+from app.models.authentication import AuthAccount, AuthDailyFactor, AuthFlow, AuthSession
 from app.models.people import StaffIdentity, StaffUser, Trainer
 
 FLOW_SECONDS = 300
@@ -368,7 +368,30 @@ class AuthService:
             self._usable(session, account, record)
             return record
 
+    def daily_mfa_state(self, session, record):
+        if not self.settings.daily_mfa_enabled:
+            return None
+        factor = session.get(AuthDailyFactor, record.user_id)
+        if not factor or not factor.credential_id:
+            return {"state": "enroll", "nextCheckAt": None, "serverTime": self.clock().isoformat()}
+        verified_at = max(record.authenticated_at, record.daily_mfa_at or record.authenticated_at)
+        deadline = verified_at + timedelta(hours=24)
+        return {
+            "state": "locked" if self.clock() >= deadline else "ready",
+            "nextCheckAt": deadline.isoformat(),
+            "serverTime": self.clock().isoformat(),
+        }
+
+    def require_daily_mfa(self, session, record):
+        state = self.daily_mfa_state(session, record)
+        if state and state["state"] != "ready":
+            code = "MFA_SETUP_REQUIRED" if state["state"] == "enroll" else "DAILY_MFA_REQUIRED"
+            raise AuthError(code, "Verify your authenticator to continue.", 423)
+
     def principal(self, handle):
+        return self._principal(handle, allow_daily_lock=False)
+
+    def _principal(self, handle, *, allow_daily_lock):
         record = self._session(handle)
         if record.access_expires_at <= self.clock():
             raise AuthError("TOKEN_EXPIRED", "Refresh your session to continue.")
@@ -398,6 +421,8 @@ class AuthService:
             ):
                 raise expired()
             user = self._active(session, current.user_id)
+            if not allow_daily_lock:
+                self.require_daily_mfa(session, current)
         return user, record
 
     def bootstrap(self, handle):
@@ -413,13 +438,18 @@ class AuthService:
         )
 
     def me(self, handle):
-        user, record = self.principal(handle)
+        user, record = self._principal(handle, allow_daily_lock=True)
+        with self.db.transaction() as session:
+            current = session.get(AuthSession, record.id)
+            self._usable(session, self._account(session, record.user_id), current)
+            daily = self.daily_mfa_state(session, current)
         return AuthResult(
             {
                 "user": user,
                 "csrfToken": csrf_token(handle),
                 "expiresAt": record.expires_at.isoformat(),
                 "accessExpiresAt": record.access_expires_at.isoformat(),
+                **({"dailyMfa": daily} if daily else {}),
             }
         )
 

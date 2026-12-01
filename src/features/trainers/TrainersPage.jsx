@@ -1,3 +1,4 @@
+import RecordRow from '../../components/RecordRow.jsx'
 import SelectField from '../../components/SelectField.jsx'
 import usePageState from '../../hooks/usePageState.js'
 import { useMemo, useState } from 'react'
@@ -146,9 +147,10 @@ export default function TrainersPage({ trainers, onOpen, onAdd }) {
           </div>
 
           {pagination.items.map(trainer => (
-            <div
+            <RecordRow
               className={`compact-list-row trainer-compact-grid ${isActive(trainer) ? '' : 'inactive-row'}`.trim()}
               key={trainer.id}
+              onOpen={() => onOpen(trainer.id)}
             >
               <div className="compact-name-wrap">
                 <strong className="compact-primary">{trainer.name}</strong>
@@ -163,7 +165,7 @@ export default function TrainersPage({ trainers, onOpen, onAdd }) {
                 onClick={() => onOpen(trainer.id)}
                 aria-label={`View ${trainer.name}`}
               ><span aria-hidden="true">→</span></button>
-            </div>
+            </RecordRow>
           ))}
 
           {!visible.length && <div className="empty">No matching trainers.</div>}

@@ -1,3 +1,4 @@
+import RecordRow from '../../components/RecordRow.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import { managesOperations } from '../../app/permissions.js'
 import SelectField from '../../components/SelectField.jsx'
@@ -132,7 +133,7 @@ function OwnerExerciseLibrary({ exercises, categories, detailId, onNavigate, onB
         <p className="library-count">{visible.length} exercises</p>
         <div className="library-table" role="table" aria-label="Exercise library">
           <div className="library-grid library-table-head" role="row"><span role="columnheader">Exercise</span><span role="columnheader">Category</span><span className="library-media-cell" role="columnheader">Media</span><span role="columnheader">Status</span><span role="columnheader">View</span></div>
-          {pagination.items.map(exercise => <div className="library-grid library-row" role="row" key={exercise.id}><strong role="cell">{exercise.name}</strong><span role="cell">{exercise.category}</span><span className="library-media-cell" role="cell">{mediaLabel(exercise.media)}</span><span role="cell"><StatusBadge tone={exercise.status === 'active' ? 'green' : 'neutral'}>{exercise.status === 'active' ? 'Active' : 'Inactive'}</StatusBadge></span><span role="cell"><button type="button" className="secondary-button action-icon" aria-label={`View exercise ${exercise.name}`} onClick={() => onNavigate(`exercises/${exercise.id}`)}><span aria-hidden="true">→</span></button></span></div>)}
+          {pagination.items.map(exercise => <RecordRow className="library-grid library-row" role="row" key={exercise.id} onOpen={() => onNavigate(`exercises/${exercise.id}`)}><strong role="cell">{exercise.name}</strong><span role="cell">{exercise.category}</span><span className="library-media-cell" role="cell">{mediaLabel(exercise.media)}</span><span role="cell"><StatusBadge tone={exercise.status === 'active' ? 'green' : 'neutral'}>{exercise.status === 'active' ? 'Active' : 'Inactive'}</StatusBadge></span><span role="cell"><button type="button" className="secondary-button action-icon" aria-label={`View exercise ${exercise.name}`} onClick={() => onNavigate(`exercises/${exercise.id}`)}><span aria-hidden="true">→</span></button></span></RecordRow>)}
         </div>
         {!visible.length && <p className="empty">No exercises match your filters.</p>}
         <PaginationControls {...pagination} onPage={pagination.setPage} />

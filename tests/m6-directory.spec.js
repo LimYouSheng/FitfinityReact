@@ -235,7 +235,7 @@ test('API directory searches clients and opens purchased terms with working Back
   await profileTab(page, 'Package')
   await expect(page.getByText('Purchased Twelve', { exact: true })).toBeVisible()
   await expect(page.getByLabel('25% package used')).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Current Package', exact: true })).toHaveCSS('font-size', '20px')
+  await expect(page.getByRole('heading', { name: 'Packages', exact: true })).toHaveCSS('font-size', '20px')
   await expect(page.getByText('No past packages.', { exact: true })).toHaveCSS('font-size', '16px')
   await expect(page.getByRole('button', { name: 'Add Package' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Back', exact: true }).click()
@@ -267,7 +267,7 @@ test('API empty purchase and interrupted refresh never become fabricated or cach
   await page.getByRole('button', { name: 'View Clients', exact: true }).click()
   await page.getByRole('button', { name: 'View API Client', exact: true }).click()
   await profileTab(page, 'Package')
-  await expect(page.getByText('No active current package.', { exact: true })).toBeVisible()
+  await expect(page.getByText('No current packages.', { exact: true })).toBeVisible()
   staffApi.state.unavailable = true
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
   await expectBackgroundReadFailure(page)

@@ -11,6 +11,7 @@ import { PORTAL_ACTION_FAILED, PORTAL_CONNECTION_RESTORED } from './Notification
 import { createCreationState } from '../app/creationState.js'
 
 const identityScope = (user, sessionGeneration) => user ? `${user.id}/${user.role}/${sessionGeneration ?? 'demo'}` : null
+const dailyLocked = error => ['MFA_SETUP_REQUIRED', 'DAILY_MFA_REQUIRED'].includes(error.code)
 const authorityLost = error => ['SESSION_EXPIRED', 'SESSION_RECHECK', 'SESSION_CHANGED', 'forbidden'].includes(error.code) || [401, 403].includes(error.status)
 
 export function PortalDataProvider({ services = portalServices, children }) {
@@ -53,9 +54,16 @@ export function PortalDataProvider({ services = portalServices, children }) {
         if (mounted.current && request === generation.current) {
           realAuthentication.current = snapshot.capabilities?.realAuthentication === true
           const nextScope = identityScope(snapshot.user, snapshot.sessionGeneration)
-          if (nextScope !== sessionScope.current) retireWorkflows()
+          const sameScope = nextScope === sessionScope.current
+          if (!sameScope) retireWorkflows()
           sessionScope.current = nextScope
           verifiedScope.current = nextScope
+          if (snapshot.dailyMfa && snapshot.dailyMfa.state !== 'ready') {
+            verifiedScope.current = null
+            setState(current => ({ ...current, snapshot: sameScope && current.snapshot?.data ? { ...current.snapshot, dailyMfa: snapshot.dailyMfa, sessionExpiresAt: snapshot.sessionExpiresAt } : snapshot, error: '', errorCode: '', loading: false }))
+            pageReady(snapshot)
+            return
+          }
           if (nextScope || snapshot.authNotice) rememberPendingMfa(null)
           window.dispatchEvent(new Event(PORTAL_CONNECTION_RESTORED))
           const ownerId = snapshot.user?.role === 'owner' ? snapshot.user.id : null
@@ -81,6 +89,11 @@ export function PortalDataProvider({ services = portalServices, children }) {
         return snapshot
       } catch (error) {
         if (mounted.current && request === generation.current) {
+          if (dailyLocked(error)) {
+            verifiedScope.current = null
+            setState(current => ({ ...current, snapshot: current.snapshot ? { ...current.snapshot, dailyMfa: { state: error.code === 'MFA_SETUP_REQUIRED' ? 'enroll' : 'locked', nextCheckAt: null } } : null, error: '', errorCode: error.code, loading: false }))
+            return
+          }
           const nextScope = error.verifiedIdentity ? identityScope(error.verifiedIdentity, error.verifiedIdentity.sessionGeneration) : sessionScope.current
           const changedIdentity = nextScope !== sessionScope.current
           sessionScope.current = nextScope
@@ -145,6 +158,20 @@ export function PortalDataProvider({ services = portalServices, children }) {
       window.removeEventListener('pageshow', restoredPage)
     }
   }, [refresh, invalidateRequests])
+  const dailyDeadline = state.snapshot?.dailyMfa?.state === 'ready' ? state.snapshot.dailyMfa.checkAtMs : null
+  useEffect(() => {
+    if (!dailyDeadline) return
+    const lock = () => {
+      if (Date.now() < dailyDeadline) return
+      invalidateRequests()
+      verifiedScope.current = null
+      setState(current => ({ ...current, snapshot: current.snapshot ? { ...current.snapshot, dailyMfa: { ...current.snapshot.dailyMfa, state: 'locked' } } : null }))
+    }
+    const timer = setTimeout(lock, Math.max(0, dailyDeadline - Date.now()))
+    document.addEventListener('visibilitychange', lock)
+    window.addEventListener('focus', lock)
+    return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', lock); window.removeEventListener('focus', lock) }
+  }, [dailyDeadline, invalidateRequests])
   const sessionExpiresAt = state.snapshot?.sessionExpiresAt
   useEffect(() => {
     if (!sessionExpiresAt) return
@@ -157,9 +184,13 @@ export function PortalDataProvider({ services = portalServices, children }) {
       setState(current => ({ ...current, snapshot: current.snapshot ? { ...current.snapshot, user: null, data: null, sessionExpiresAt: null, authNotice: 'Your session has ended. Sign in again.' } : null, adminCreation: null, clientCreation: null, trainerCreation: null, error: '', loading: false }))
     }
     const remaining = Date.parse(sessionExpiresAt) - Date.now()
-    const timer = setTimeout(expire, Math.max(0, remaining))
+    // Browser timers overflow above ~24.8 days. Re-arm rather than expiring a long session now.
+    const timer = setTimeout(() => {
+      if (Date.now() >= Date.parse(sessionExpiresAt)) expire()
+      else setClock(new Date())
+    }, Math.min(2147483647, Math.max(0, remaining)))
     return () => clearTimeout(timer)
-  }, [sessionExpiresAt, services, invalidateRequests, retireWorkflows])
+  }, [sessionExpiresAt, services, invalidateRequests, retireWorkflows, clock])
   const renderedScope = identityScope(state.snapshot?.user, state.snapshot?.sessionGeneration)
   const renderedGeneration = state.snapshot?.sessionGeneration
   const guardedServices = useMemo(() => {
@@ -189,6 +220,11 @@ export function PortalDataProvider({ services = portalServices, children }) {
       const isCurrent = () => mounted.current && scopeAtStart === sessionScope.current
       try { const result = await operation(...args); if ((clearSession || result?.signedOut === true) && isCurrent()) signOutSnapshot(); return result }
       catch (error) {
+        if (dailyLocked(error) && isCurrent()) {
+          invalidateRequests()
+          verifiedScope.current = null
+          setState(current => ({ ...current, snapshot: current.snapshot ? { ...current.snapshot, dailyMfa: { state: error.code === 'MFA_SETUP_REQUIRED' ? 'enroll' : 'locked', nextCheckAt: null } } : null, loading: false }))
+        }
         if (authorityLost(error) && isCurrent()) drafts.current.clear()
         if (error.code === 'SESSION_CHANGED' && isCurrent()) {
           retireWorkflows()

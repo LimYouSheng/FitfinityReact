@@ -90,7 +90,7 @@ def inspect(session, principal, identity, *, write=False, purchase_id=None):
         ),
         None,
     )
-    if selected is None or selected.status != "active" or selected.stage == "archived":
+    if selected is None or selected.status != "active":
         raise conflict()
     purchases = [selected]
     purchase_ids = {selected.id}

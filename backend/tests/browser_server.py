@@ -841,7 +841,9 @@ class WorkerApplications:
         """Serialize owned ExitStack setup without blocking existing HTTP applications."""
         try:
             async with self.creation_lock:
-                self.workers[key] = await run_in_threadpool(self.factory)
+                self.workers[key] = await run_in_threadpool(
+                    self.factory, **({"daily_mfa": True} if key[1] else {})
+                )
                 return self.workers[key]
         finally:
             self.pending.pop(key, None)
@@ -860,7 +862,13 @@ class WorkerApplications:
                 scope, receive, send
             )
             return
-        key = int(key)
+        daily = headers.get(b"x-fitfinity-browser-daily-mfa", b"false")
+        if daily not in {b"false", b"true"}:
+            await JSONResponse({"error": "Unknown test authentication configuration"}, 400)(
+                scope, receive, send
+            )
+            return
+        key = (int(key), daily == b"true")
         if key not in self.workers:
             if key not in self.pending and len(self.workers) + len(self.pending) >= 64:
                 await JSONResponse({"error": "Test worker capacity exceeded"}, 503)(
@@ -875,7 +883,7 @@ class WorkerApplications:
 
 
 @contextmanager
-def browser_app(control):
+def browser_app(control, *, daily_mfa=False):
     """Own one migrated database, real application and local Cognito substitutes."""
     name = "fitfinity_test_browser_" + uuid4().hex
     dsn = control.set(drivername="postgresql").render_as_string(hide_password=False)
@@ -892,6 +900,8 @@ def browser_app(control):
             log_level="WARNING",
             database_url=control.set(database=name).render_as_string(hide_password=False),
             auth_enabled=True,
+            daily_mfa_enabled=daily_mfa,
+            auth_session_hours=87600 if daily_mfa else 24,
             staff_invitations_enabled=True,
             transactional_email_enabled=True,
             email_sender="sender@example.test",
@@ -1011,8 +1021,8 @@ def main():
     with ExitStack() as resources:
         resources.enter_context(isolated_mail())
 
-        def factory():
-            return resources.enter_context(browser_app(control))
+        def factory(*, daily_mfa=False):
+            return resources.enter_context(browser_app(control, daily_mfa=daily_mfa))
 
         applications = WorkerApplications(factory(), factory)
         uvicorn.run(applications, host="0.0.0.0", port=4180, access_log=False, log_level="warning")

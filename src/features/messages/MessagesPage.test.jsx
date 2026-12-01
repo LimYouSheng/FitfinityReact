@@ -11,8 +11,8 @@ function show(markRead) {
 }
 beforeEach(() => { vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} })) })
 afterEach(()=>{cleanup();vi.unstubAllGlobals();history.replaceState({}, '', '/')})
-it('opens the message from time, approval status, row space and either keyboard-accessible button',async()=>{
-  for(const target of ['time','status','row','read','title']){
+it('opens the message from time, approval status, row space and the keyboard-accessible title',async()=>{
+  for(const target of ['time','status','row','title']){
     const markRead=vi.fn().mockResolvedValue(undefined),user=userEvent.setup()
     const {container}=show(markRead)
     const heading = screen.getByRole('heading', { name: 'Messages', exact: true })
@@ -21,7 +21,6 @@ it('opens the message from time, approval status, row space and either keyboard-
     if(target==='time')await user.click(container.querySelector('time'))
     if(target==='status')await user.click(screen.getByText('Pending',{exact:true}))
     if(target==='row')await user.click(container.querySelector('article'))
-    if(target==='read')await user.click(screen.getByRole('button',{name:'Unread Availability request',exact:true}))
     if(target==='title'){
       screen.getByRole('button',{name:'Open Availability request',exact:true}).focus()
       await user.keyboard('{Enter}')
@@ -116,7 +115,7 @@ it('dashboard renewals are recipient-scoped, limited to a preview and use the sh
   const list = screen.getByLabelText('Renewal messages')
   expect(list.querySelectorAll('article')).toHaveLength(3)
   for (const row of list.querySelectorAll('article')) {
-    expect(within(row).getAllByRole('button')).toHaveLength(2)
+    expect(within(row).getAllByRole('button')).toHaveLength(1)
     expect(row.querySelector('time, .message-approval-status')).toBeNull()
   }
   expect(list.querySelector('.message-title-head')).toBeNull()
@@ -144,11 +143,11 @@ it('dashboard renewals are recipient-scoped, limited to a preview and use the sh
     window.dispatchEvent(new PopStateEvent('popstate'))
   })
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-  await user.click(within(list).getByRole('button', { name: `Unread ${records[0].title}`, exact: true }))
+  await user.click(within(list).getByRole('button', { name: `Open ${records[0].title}`, exact: true }))
   expect(await screen.findByRole('dialog', { name: records[0].title, exact: true })).toBeVisible()
   expect(markRead).toHaveBeenCalledTimes(3)
   rerender(<MessageInbox embedded category="renewals" user={trainer} messages={records.map(item => ({ ...item, read: true }))} />)
-  expect(within(list).getByRole('button', { name: `Read ${records[0].title}`, exact: true })).toBeVisible()
+  expect(within(list).getByRole('button', { name: `Open ${records[0].title}`, exact: true }).closest('article')).toHaveClass('read')
   expect(screen.getByRole('status', { name: 'Total renewal follow-ups' }).querySelector('.renewal-count')).toHaveTextContent(/^5$/)
   rerender(<MessageInbox embedded category="renewals" user={trainer} messages={[]} />)
   expect(screen.getByRole('status', { name: 'Total renewal follow-ups' }).querySelector('.renewal-count')).toHaveTextContent(/^0$/)
@@ -202,7 +201,7 @@ it('renewal cleanup removes from the popup once and closes only its own history 
   const onDismissRenewal = vi.fn(() => new Promise(resolve => { finish = resolve }))
   const { props } = showRenewals({ embedded: true, onDismissRenewal })
   const preview = within(screen.getByLabelText('Renewal messages'))
-  expect(preview.getAllByRole('button')).toHaveLength(2)
+  expect(preview.getAllByRole('button')).toHaveLength(1)
   expect(preview.queryByRole('button', { name: `Delete ${renewal.title} from renewals` })).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: `Open ${renewal.title}` }))
   const popup = within(await screen.findByRole('dialog', { name: renewal.title }))
@@ -242,11 +241,13 @@ it.each(['space', 'deadline', 'reason', 'expired', 'undone'])('message row hit a
   const props = { user: { id: 'owner', role: 'owner' }, messages: [item], onMarkRead: vi.fn().mockResolvedValue(), onUndo }
   const { container } = render(<ActionConfirmationProvider><MessageInbox {...props} /></ActionConfirmationProvider>)
   const row = within(container.querySelector('article'))
-  const area = container.querySelector('.message-undo-action')
-  const node = target === 'space' ? area : target === 'deadline' ? row.getByText(/^Until /) :
-    target === 'reason' ? row.getByText('Later session change.') : target === 'expired' ? row.getByText('Undo expired') : row.getByText('Undone')
+  expect(row.queryByRole('button', { name: /^Undo / })).not.toBeInTheDocument()
+  const area = container.querySelector('article')
+  const node = target === 'expired' ? row.getByText('Undo expired') : target === 'undone' ? row.getByText('Undone') : area
   fireEvent.click(node)
-  expect(await screen.findByRole('dialog', { name: item.title, exact: true })).toBeVisible()
+  const detail = within(await screen.findByRole('dialog', { name: item.title, exact: true }))
+  if (target === 'deadline') expect(detail.getByText(/^Until /)).toBeVisible()
+  if (target === 'reason') expect(detail.getByText('Later session change.')).toBeVisible()
   expect(props.onMarkRead).toHaveBeenCalledExactlyOnceWith(item.id)
   expect(onUndo).not.toHaveBeenCalled()
   expect(screen.queryByRole('dialog', { name: 'Undo session change?' })).not.toBeInTheDocument()
@@ -273,14 +274,16 @@ it('message row hit area keeps enabled and disabled Undo buttons separate from o
     const onMarkRead = vi.fn(), onUndo = vi.fn()
     const item = { ...message, undo: { id: 'button-mutation', count: 1, status, expiresAt: new Date(Date.now() + 86400000).toISOString() } }
     render(<ActionConfirmationProvider><MessageInbox user={{ id: 'owner', role: 'owner' }} messages={[item]} onMarkRead={onMarkRead} onUndo={onUndo} /></ActionConfirmationProvider>)
-    fireEvent.click(screen.getByRole('button', { name: `Undo ${item.title}`, exact: true }))
-    expect(onMarkRead).not.toHaveBeenCalled(); expect(onUndo).not.toHaveBeenCalled()
-    expect(screen.queryByRole('dialog', { name: item.title, exact: true })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: `Undo ${item.title}`, exact: true })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: `Open ${item.title}` }))
+    const detail = within(await screen.findByRole('dialog', { name: item.title, exact: true }))
+    fireEvent.click(detail.getByRole('button', { name: `Undo ${item.title}`, exact: true }))
+    expect(onMarkRead).toHaveBeenCalledExactlyOnceWith(item.id); expect(onUndo).not.toHaveBeenCalled()
     if (status === 'available') {
       const dialog = within(await screen.findByRole('dialog', { name: 'Undo session change?' }))
       fireEvent.click(dialog.getByRole('button', { name: 'Cancel', exact: true }))
-    } else expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    cleanup()
+    } else expect(detail.getByRole('button', { name: `Undo ${item.title}`, exact: true })).toBeDisabled()
+    cleanup(); history.replaceState({}, '', '/')
   }
 })
 it('renewal cleanup hides Delete in the popup after trainer reassignment while preserving history', async () => {

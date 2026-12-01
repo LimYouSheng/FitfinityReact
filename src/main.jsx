@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App.jsx'
+import RecordingDiagnostics from './components/RecordingDiagnostics.jsx'
 import { ActionConfirmationProvider } from './components/ActionConfirmationProvider.jsx'
 import { EditGuardProvider } from './components/EditGuardProvider.jsx'
 import { NotificationProvider } from './components/NotificationProvider.jsx'
@@ -14,6 +15,7 @@ createRoot(document.getElementById('root')).render(
     <NotificationProvider>
       <ActionConfirmationProvider>
         <EditGuardProvider>
+          <RecordingDiagnostics />
           <App />
         </EditGuardProvider>
       </ActionConfirmationProvider>

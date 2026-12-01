@@ -1,3 +1,4 @@
+import RecordRow from '../../components/RecordRow.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import { useEffect, useState } from 'react'
 import ConfirmDialog from '../../components/ConfirmDialog.jsx'
@@ -28,13 +29,13 @@ export default function AssessmentHistoryDialog({ definition, person, services, 
     {ready?.error && <div role="alert"><p>{ready.error.message}</p><button type="button" onClick={() => setAttempt(value => value + 1)} className="secondary-button">Retry History</button></div>}
     {ready?.value && <>
       {!ready.value.items.length && <p>No saved records on this page.</p>}
-      <ul className="stack-gap">{ready.value.items.map(record => <li key={record.revisionId}>
+      <ul className="stack-gap">{ready.value.items.map(record => <RecordRow as="li" key={record.revisionId} onOpen={() => setSelected(record)}>
         <p><strong>{formatDate(record.date)}</strong> — {record.status === 'filled' ? 'Filled' : record.status === 'draft' ? 'Draft' : 'Voided'} — Revision {record.revision}</p>
         <p>{record.actorName} · {formatTimestamp(record.savedAt, timeZone)}</p>
         {record.reason && <p>Reason: {record.reason}</p>}
         <button type="button" className="secondary-button" onClick={() => setSelected(record)}>View Saved Form</button>
         {!assessmentId && <button type="button" className="text-action" onClick={() => { setAssessmentId(record.assessmentId); setOffset(0) }}>View Revisions</button>}
-      </li>)}</ul>
+      </RecordRow>)}</ul>
       <div className="inline-actions">
         <button type="button" disabled={offset === 0} onClick={() => setOffset(value => value - 25)} aria-label="Previous History Page" className="secondary-button">Previous Page</button>
         <button type="button" disabled={!ready.value.hasMore || offset >= 10000} onClick={() => setOffset(value => value + 25)} className="secondary-button">Next History Page</button>

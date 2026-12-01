@@ -1,6 +1,6 @@
 # Database schema
 
-Source map extended **30 November 2026 (Singapore)** for trainer permission, session signatures and assessment PDF exchange; the original inventory was reviewed against `68b2eb2`. **112 application PostgreSQL tables** result from the 57 Alembic revisions through `20261130_0057`. Migration bookkeeping (`alembic_version`), PostgreSQL system tables and test-only fixtures are excluded.
+Source map extended **1 December 2026 (Singapore)** for local daily-MFA storage, following trainer permission, session signatures and assessment PDF exchange; the original inventory was reviewed against `68b2eb2`. **113 application PostgreSQL tables** result from the 58 Alembic revisions through local `20261201_0058`. Migration bookkeeping (`alembic_version`), PostgreSQL system tables and test-only fixtures are excluded.
 
 **Deployment distinction:** this is a source-derived schema map verified in disposable local PostgreSQL 17.11. It is not an inspection of deployed RDS or customer records; the deployed migration head remains separately verified during release. Table presence does not certify provider, device or production acceptance.
 
@@ -12,8 +12,8 @@ FastAPI persists staff identity, client/package/session state and immutable comm
 
 ```mermaid
 flowchart LR
-  API["FastAPI + SQLAlchemy"] --> DB["PostgreSQL · 112 application tables"]
-  DB --> G0["Staff identity and authentication · 11"]
+  API["FastAPI + SQLAlchemy"] --> DB["PostgreSQL · 113 application tables"]
+  DB --> G0["Staff identity and authentication · 12"]
   DB --> G1["Clients and package purchases · 10"]
   DB --> G2["Sessions, plans and completion · 12"]
   DB --> G3["Requests, decisions and messages · 7"]
@@ -54,6 +54,7 @@ Clients do not receive staff login accounts. `trainers.user_id` is nullable; a T
 | [`staff_identities`](../../backend/app/models/people.py) | PK: `id`; UK: `id, user_id`; `issuer, subject`; `user_id, issuer` | Provider issuer/subject and username linked to the local staff account. |
 | [`auth_accounts`](../../backend/app/models/authentication.py) | PK: `user_id` | Account-wide revocation epoch and pending authentication barrier. |
 | [`auth_flows`](../../backend/app/models/authentication.py) | PK: `id`; UK: `handle_hash` | Expiring sign-in/recovery challenge state and bounded attempts. |
+| [`auth_daily_factors`](../../backend/app/models/authentication.py) | PK/FK: `user_id` → staff_users; pending session FK → auth_sessions | Encrypted active/pending daily factor, consumed step, bounded attempts and pending expiry; local feature remains off. |
 | [`auth_sessions`](../../backend/app/models/authentication.py) | PK: `id`; UK: `handle_hash` | Hashed session handles, encrypted provider tokens, expiry and refresh leases. |
 | [`trainers`](../../backend/app/models/people.py) | PK: `id`; UK: `email`; `user_id` | Trainer profile, rates, approval policy and optional staff-account association. |
 | [`trainer_availability`](../../backend/app/models/people.py) | PK: `id`; UK: `trainer_id, weekday, starts_at, ends_at` | Trainer weekly availability intervals. |
@@ -299,7 +300,7 @@ Database constraints protect structural invariants even if a writer bypasses the
 - For schema changes, apply the complete migration chain to disposable PostgreSQL, inspect final tables/columns/PK/FK/unique indexes/checks/triggers, compare model table coverage and update the affected inventories/diagrams. Separately verify populated migration, concurrency, authorization and recovery behavior with the existing backend/API-browser suites.
 - Validation for this document applied all 52 revisions to an empty isolated PostgreSQL 17.11 container, reached `20261101_0052`, and inspected 104 application tables. The table-name set matched registered SQLAlchemy metadata. Diagram edges and cardinalities were derived from inspected foreign keys, nullability and uniqueness; inventory primary/unique keys came from that same schema. No production connection or customer rows were used. This does not replace full application CI, populated restore or deployed migration acceptance.
 
-`backend/app/runtime-grants.json` is the explicit runtime privilege inventory for the 112 application tables plus `alembic_version`; it does not grant access to future tables. The private populated-upgrade service applies missing reviewed grants in the same transaction as migrations and refuses excessive grants, unexpected tables/owners, column grants, runtime memberships or future-table defaults. An already-current schema is verified without silently repairing its permissions. Historical bootstrap contracts remain unchanged. Source/test preparation is separate from observed deployed grants.
+`backend/app/runtime-grants.json` is the explicit runtime privilege inventory for the 113 application tables plus `alembic_version`; it does not grant access to future tables. The private populated-upgrade service applies missing reviewed grants in the same transaction as migrations and refuses excessive grants, unexpected tables/owners, column grants, runtime memberships or future-table defaults. An already-current schema is verified without silently repairing its permissions. Historical bootstrap contracts remain unchanged. Source/test preparation is separate from observed deployed grants.
 
 ## Owner contact extension — local UI/profile candidate
 
@@ -314,3 +315,7 @@ Database constraints protect structural invariants even if a writer bypasses the
 Revision 0055 adds the default-off trainer permission to create clients. Revision 0056 adds `session_signoffs` (PK id, unique actor/request key). Each row identifies the session and trainer and binds the signature bytes to the reviewed content. [Sign-off model](../../backend/app/models/session_signoffs.py)
 
 Revision 0057 adds `assessment_pdf_exports` and `assessment_pdf_imports` (PK id, unique actor/request key on each). Each references a client person. The export retains the form manifest and the import retains the reviewed result. `assessment_pdf_originals` (PK id, unique import/filename) stores the uploaded bytes and digest, links them to the import and export, and optionally references the resulting assessment revision. All four new tables have immutable-row triggers and SELECT/INSERT runtime grants. [PDF models](../../backend/app/models/assessment_pdf.py)
+
+## Daily MFA storage — local preparation
+
+Revision0058 adds auth_daily_factors and nullable daily_mfa_at/daily_mfa_request_id on auth_sessions without extending any existing expiry. Active credentials require an encrypted secret, credential ID and consumed step; pending enrollment is an all-or-none tuple tied to a session. Existing operator maintenance clears expired pending secrets/references before deleting old closed sessions, in separate transactions to preserve lock order. Runtime grants allow SELECT/INSERT/UPDATE, with no DELETE grant on factors. Populated downgrade refuses to discard factor or session MFA state. Source mapping is verified in isolated PostgreSQL; no AWS migration has run.

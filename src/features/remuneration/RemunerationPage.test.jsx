@@ -87,7 +87,7 @@ it('opens the paginated pay-cycle list before the owner trainer list and fixed t
   cleanup()
   show({ trainerId: 't1' })
   expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
-  expect(screen.getByText('16 08 2026 – 15 09 2026')).toBeVisible()
+  expect(screen.getByText('16/08/2026 – 15/09/2026')).toBeVisible()
   expect(screen.queryByRole('button', { name: 'Back to Pay Cycle' })).not.toBeInTheDocument()
 })
 
@@ -125,7 +125,7 @@ it('shows only the client, date, amount and View Session in each compact row and
   const {container} = show({trainerId:'t1',onOpenSession:open})
   const row = container.querySelector('.remuneration-session')
   expect(row).toHaveTextContent('Amanda')
-  expect(row.querySelector('time')).toHaveTextContent('20 08 2026')
+  expect(row.querySelector('time')).toHaveTextContent('20/08/2026')
   expect(row.querySelector('dl')).toBeNull()
   expect(within(row).queryByRole('combobox')).not.toBeInTheDocument()
   expect(row).not.toHaveTextContent(/Client type|Duration|Acknowledgement|18:00|Rate band/)

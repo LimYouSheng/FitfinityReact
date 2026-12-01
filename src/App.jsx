@@ -1,3 +1,4 @@
+import DailyMfaScreen from './features/account/DailyMfaScreen.jsx'
 import { pageResources, resourceEnabled, resourceLabels } from './app/portalResources.js'
 import LoadingIndicator from './components/LoadingIndicator.jsx'
 import AdminManagementPage from './features/staff/AdminManagementPage.jsx'
@@ -64,7 +65,15 @@ function PortalRoot() {
   const { snapshot, loading, refresh, resumeSessionChecks, services, adminCreation, clientCreation, trainerCreation } = usePortalData()
   if (loading) return <main className="account-loading"><LoadingIndicator variant="page" label="Loading staff portal…" /></main>
   const workspaceUserId = snapshot?.user?.id ?? adminCreation?.ownerId ?? clientCreation?.ownerId ?? trainerCreation?.ownerId
-  if (workspaceUserId) return <PortalWorkspace key={`${workspaceUserId}/${viewRevision}`} userId={workspaceUserId} onViewExpired={expireView} />
+  if (workspaceUserId) {
+    const locked = snapshot?.dailyMfa && snapshot.dailyMfa.state !== 'ready'
+    return <>
+      <div hidden={Boolean(locked)} inert={Boolean(locked)}>
+        {snapshot?.data && <PortalWorkspace key={`${workspaceUserId}/${viewRevision}`} userId={workspaceUserId} onViewExpired={expireView} />}
+      </div>
+      {locked && <DailyMfaScreen key={`${workspaceUserId}/${snapshot.sessionGeneration}`} state={snapshot.dailyMfa.state} services={services} onUnlocked={() => refresh({ waitForBackground: true })} />}
+    </>
+  }
   if (!snapshot) return <PortalUnavailable />
   const realAuth = snapshot.capabilities?.realAuthentication
   if (!snapshot.user) return <SignInPage accounts={snapshot.accounts} demoPassword={snapshot.demoPassword} policy={snapshot.policy.password} authNotice={snapshot.authNotice}

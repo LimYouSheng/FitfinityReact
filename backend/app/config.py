@@ -12,7 +12,7 @@ from sqlalchemy.engine import make_url
 
 from app.managed_secrets import ConfigurationError, DatabasePurpose, managed_values
 
-MAX_STAFF_SESSION_HOURS = 24
+MAX_STAFF_SESSION_HOURS = 3650 * 24
 
 
 class Settings(BaseSettings):
@@ -44,14 +44,13 @@ class Settings(BaseSettings):
     auth_encryption_keys: list[SecretStr] = Field(default_factory=list, repr=False)
     auth_origins: list[str] = []
     auth_cookie_secure: bool = True
+    daily_mfa_enabled: bool = False
     staff_email_corrections_enabled: bool = False
     staff_invitations_enabled: bool = False
     staff_portal_url: str = ""
     media_enabled: bool = False
     media_bucket: str = ""
-    auth_session_hours: int = Field(
-        default=MAX_STAFF_SESSION_HOURS, ge=1, le=MAX_STAFF_SESSION_HOURS
-    )
+    auth_session_hours: int = Field(default=24, ge=1, le=MAX_STAFF_SESSION_HOURS)
 
     @property
     def cognito_issuer(self):
@@ -67,6 +66,8 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_deployment(self):
+        if self.auth_session_hours > 24 and not self.daily_mfa_enabled:
+            raise ValueError("Sessions longer than 24 hours require daily MFA enforcement")
         if not re.fullmatch(r"(?:af|ap|ca|eu|il|me|mx|sa|us)-[a-z]+-[1-9]", self.aws_region):
             raise ValueError("Configure a commercial AWS region")
         if self.transactional_email_enabled:

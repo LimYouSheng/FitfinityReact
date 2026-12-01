@@ -14,7 +14,7 @@ from app.auth.jwt import AccessVerifier
 from app.auth.service import AuthService
 from app.config import load_settings
 from app.database import Database
-from app.models.authentication import AuthAccount, AuthFlow, AuthSession
+from app.models.authentication import AuthAccount, AuthDailyFactor, AuthFlow, AuthSession
 from app.models.people import StaffIdentity, StaffUser
 
 
@@ -156,6 +156,16 @@ def maintain(service):
                 revoke_pending=True,
                 refresh_lease_id=None,
                 refresh_lease_until=None,
+            )
+        )
+    # Release expired enrollment references before session deletion in a separate
+    # transaction: enrollment locks session then factor, so do not invert that order.
+    with service.db.transaction() as session:
+        session.execute(
+            update(AuthDailyFactor)
+            .where(AuthDailyFactor.pending_until <= now)
+            .values(
+                pending_id=None, pending_cipher=None, pending_session_id=None, pending_until=None
             )
         )
     revoked = service.drain_revocations(limit=100)

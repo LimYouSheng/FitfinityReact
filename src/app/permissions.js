@@ -21,8 +21,8 @@ export function canEditClientCoachingNotes(user, client) {
   if (managesOperations(user)) return true
   if (user?.role !== 'trainer' || !user.trainerId) return false
   const today = businessClock().date
-  return client.trainerId === user.trainerId || (client.additionalPackages ?? []).some(purchased =>
-    purchased.trainerId === user.trainerId && purchased.status !== 'inactive' && purchased.startDate <= today && purchased.endDate >= today)
+  return [client.package, ...(client.additionalPackages ?? []), ...(client.packageHistory ?? [])].filter(Boolean).some(purchased =>
+    purchased.trainerId === user.trainerId && purchased.status !== 'inactive' && purchased.used < purchased.total && purchased.startDate <= today)
 }
 
 export function routeTrainerChange(approvalSettings, field) {

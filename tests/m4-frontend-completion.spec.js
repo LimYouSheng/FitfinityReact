@@ -51,7 +51,7 @@ test('M4 weekly and monthly calendars support periods, session navigation and re
   const initialWeek = ['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03', '2027-01-04', '2027-01-05']
   await expectCalendarDates(page, initialWeek)
   await expect(page.locator('.calendar-day-head > span')).toHaveText(['Today', 'Thu', 'Fri', 'Sat', 'Sun', 'Mon', 'Tue'])
-  await expect(page.locator('.calendar-range option:checked')).toHaveText(/30 12 2026 – 05 01 2027/)
+  await expect(page.locator('.calendar-range option:checked')).toHaveText('30/12/2026 – 05/01/2027')
   await expect(page.getByRole('button', { name: 'Next calendar period' })).toBeDisabled()
   await expect(page.getByLabel('Calendar week').locator('option:not([hidden])')).toHaveCount(5)
   await page.getByLabel('Calendar week').selectOption('2026-12-22')
@@ -246,8 +246,8 @@ test('M4 Oracle calendars show owner counts, every trainer weekly row and groupe
         await expectCalendarDates(page, ['2026-09-02', '2026-09-03', '2026-09-04', '2026-09-05', '2026-09-06', '2026-09-07', '2026-09-08'])
         if (identity === 'u-owner') await expect(page.locator('.calendar-day-head > span')).toHaveText(['Wed', 'Today', 'Fri', 'Sat', 'Sun', 'Mon', 'Tue'])
         else {
-          await expect(calendarDay(page, '2026-09-02').locator('.calendar-agenda-date')).toContainText(/Wednesday, 02 09 2026/)
-          await expect(calendarDay(page, '2026-09-08').locator('.calendar-agenda-date')).toContainText(/Tuesday, 08 09 2026/)
+          await expect(calendarDay(page, '2026-09-02').locator('.calendar-agenda-date')).toContainText('Wednesday, 02/09/2026')
+          await expect(calendarDay(page, '2026-09-08').locator('.calendar-agenda-date')).toContainText('Tuesday, 08/09/2026')
         }
       } else await expectCalendarDates(page, Array.from({ length: 30 }, (_, index) => `2026-09-${String(index + 1).padStart(2, '0')}`))
       const date = page.getByRole('button', { name: 'Show sessions for 2026-09-02', exact: true })
@@ -326,7 +326,7 @@ test('M4 Oracle calendars show owner counts, every trainer weekly row and groupe
       ])
       if (trainerWeek) {
         await Promise.all([
-          expect(emptyDay.locator('.calendar-agenda-date')).toContainText(/Friday, 04 09 2026/),
+          expect(emptyDay.locator('.calendar-agenda-date')).toContainText('Friday, 04/09/2026'),
           expect(emptyDay.locator('.calendar-agenda-date')).not.toHaveAttribute('aria-haspopup'),
           expect(emptyDay).toContainText('No sessions'),
         ])

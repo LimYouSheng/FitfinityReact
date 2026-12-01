@@ -385,6 +385,15 @@ it('acknowledgement finality preserves credits consumed by both sessions when Un
   expect(client().package.used).toBe(2); expect(session('s2').status).toBe('completed')
   expect(hasSessionDebit(completed.packageCreditTransactions, 's1')).toBe(true)
   expect(hasSessionDebit(completed.packageCreditTransactions, 's2')).toBe(true)
+  // A different signed booking must not consume beyond the purchased total.
+  mockDb.mutate(db => {
+    db.clients.find(item => item.id === 'c1').package.used = 12
+    db.sessions.push({ ...db.sessions[0], id: 'exhausted-booking', status: 'planned', acknowledgement: null, signoffHistory: [] })
+  })
+  await prepareSessionSignatures('exhausted-booking', { method: 'late_no_show' })
+  const exhausted = mockDb.read()
+  await expect(api.sessionService.acknowledge({ sessionId: 'exhausted-booking', acknowledgement: { method: 'late_no_show' } })).rejects.toThrow('No remaining package credits')
+  expect(mockDb.read()).toEqual(exhausted)
 })
 it('rechecks expiry after asynchronous media recovery and commits nothing late', async () => {
   mockDb.mutate(db => { db.sessions[0].exercisePlan[0] = { id: 'row', name: 'Row', videoAttached: true, video: { id: 'old-video', attachedAt: new Date(baseTime).toISOString(), expiresAt: new Date(baseTime + 7 * day).toISOString() } } })

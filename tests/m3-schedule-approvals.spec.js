@@ -44,11 +44,10 @@ test('M3 request status is coloured in the list and remains the same after openi
     await expect(row.getByText(label,{exact:true})).toBeVisible()
     const timeBox=await row.locator('.message-title-time').boundingBox()
     const statusBox=await row.locator('.request-status').boundingBox()
-    const readBox=await row.locator('.message-state-button').boundingBox()
-    expect(timeBox).not.toBeNull();expect(statusBox).not.toBeNull();expect(readBox).not.toBeNull()
+    expect(timeBox).not.toBeNull();expect(statusBox).not.toBeNull()
     expect(statusBox.x).toBeGreaterThanOrEqual(timeBox.x+timeBox.width)
-    expect(readBox.x).toBeGreaterThanOrEqual(statusBox.x+statusBox.width)
-    expect(Math.abs((statusBox.y+statusBox.height/2)-(readBox.y+readBox.height/2))).toBeLessThanOrEqual(2)
+    expect(Math.abs((statusBox.y+statusBox.height/2)-(timeBox.y+timeBox.height/2))).toBeLessThanOrEqual(2)
+    await expect(row.locator('.message-state-button')).toHaveCount(0)
     expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(0)
     const colour=await row.locator('.request-status').evaluate(el=>getComputedStyle(el).color);colours.push(colour)
     const dialog=await open(page,title)
@@ -56,9 +55,44 @@ test('M3 request status is coloured in the list and remains the same after openi
     expect(await dialog.locator('.request-status').evaluate(el=>getComputedStyle(el).color)).toBe(colour)
     await dialog.getByRole('button',{name:'Close message'}).click()
     await expect(dialog).toHaveCount(0)
-    await expect(row.getByRole('button',{name:`Read ${title}`,exact:true})).toBeVisible()
+    await expect(row.getByRole('button',{name:`Open ${title}`,exact:true}).locator('xpath=ancestor::article[contains(concat(" ", normalize-space(@class), " "), " read ")]')).toBeVisible()
   }
   expect(new Set(colours).size).toBe(3)
+  const original = page.viewportSize()
+  if (original.width > 780) {
+    for (const width of [820, 1024, 1440]) {
+      await page.setViewportSize({ width, height: original.height })
+      let openWidth
+      for (const collapsed of [false, true]) {
+        if (collapsed) await page.getByRole('button', { name: 'Collapse navigation' }).click()
+        const geometry = await page.getByLabel('Message list').evaluate(list => {
+          const row = list.querySelector('article'), title = row.querySelector('.message-title-content')
+          return { width: list.clientWidth, content: list.scrollWidth, title: title.getBoundingClientRect().width,
+            rowsFit: [...list.querySelectorAll('article')].every(item => item.scrollWidth <= item.clientWidth) }
+        })
+        expect(geometry.content).toBeLessThanOrEqual(geometry.width)
+        expect(geometry.rowsFit).toBe(true)
+        if (!collapsed) {
+          openWidth = geometry.title
+          const overlap = await page.locator('.sidebar').evaluate(sidebar => {
+            const toggle = sidebar.querySelector('.sidebar-toggle').getBoundingClientRect()
+            return [...sidebar.querySelectorAll('nav button')].some(button => {
+              const box = button.getBoundingClientRect()
+              return box.width > 0 && box.right > toggle.left && box.left < toggle.right && box.bottom > toggle.top && box.top < toggle.bottom
+            })
+          })
+          expect(overlap).toBe(false)
+        }
+        else {
+          expect(geometry.title).toBeGreaterThan(openWidth)
+          const toggle = await page.getByRole('button', { name: 'Expand navigation' }).boundingBox()
+          expect(Math.abs(toggle.y + toggle.height / 2 - original.height / 2)).toBeLessThanOrEqual(1)
+          await page.getByRole('button', { name: 'Expand navigation' }).click()
+        }
+      }
+    }
+    await page.setViewportSize(original)
+  }
 })
 test('M3 availability review shows all days and blocks and approval updates both surfaces',async({page})=>{
   await start(page)
@@ -123,14 +157,14 @@ test('M3 owner availability stays read-only while autonomous trainer can save di
 })
 
 
-test('M3 the entire message row opens once from time, status, gaps and the read button',async({page})=>{
+test('M3 the entire message row opens once from time, status, gaps and the title button',async({page})=>{
   await start(page)
   const row=page.locator('.message-title-row').filter({has:page.getByRole('button',{name:'Open Availability review',exact:true})})
-  for(const target of ['time','status','gap','read']) {
+  for(const target of ['time','status','gap','title']) {
     const before=await page.evaluate(()=>history.state?.fitfinityDepth??0)
     if(target==='time')await row.locator('.message-title-time').click()
     if(target==='status')await row.locator('.request-status').click()
-    if(target==='read')await row.locator('.message-state-button').click()
+    if(target==='title')await row.locator('.message-title-button').click()
     if(target==='gap'){
       const geometry=await row.evaluate(el=>{
         const rowBox=el.getBoundingClientRect(), time=el.querySelector('time').getBoundingClientRect(),status=el.querySelector('.message-approval-status').getBoundingClientRect()

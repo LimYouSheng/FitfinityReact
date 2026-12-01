@@ -133,14 +133,18 @@ it('supersedes only affected pending requests and receipts with the owner and ti
   expect(messages.find(item => item.id === 'approved').status).toBe('approved')
 })
 
-it('keeps the new assignment when a queued package activates and retains historical trainer visibility without edit rights', async () => {
+it('keeps reassignment on its package when it starts without changing the other trainer', async () => {
+  mockDb.mutate(db => {
+    const client = db.clients[0]
+    client.packageHistory.push(client.additionalPackages.pop())
+  })
   await reassign(request({ purchaseId: 'queued' }))
   vi.setSystemTime(new Date('2027-01-04T04:00:00Z'))
   const db = mockDb.reload()
-  expect(target().package.id).toBe('queued')
-  expect(target().trainerId).toBe('t2')
-  expect(target().package.trainerId).toBe('t2')
+  expect(target().package.id).not.toBe('queued')
+  expect(target().trainerId).toBe('t1')
+  expect(target().packageHistory.find(item => item.id === 'queued').trainerId).toBe('t2')
   for (const trainerId of ['t1', 't2']) expect(visibleClientsForUser({ role: 'trainer', trainerId }, db.clients, db.sessions).some(item => item.id === 'c1')).toBe(true)
   localStorage.setItem(MOCK_SESSION_KEY, JSON.stringify({ userId: 'u-marcus', expiresAt: Date.now() + 3600000 }))
-  await expect(mockPortalAdapter.invoke({ service: 'clientService', operation: 'update', input: { id: 'c1', patch: { notes: 'Former trainer edit' } } })).rejects.toThrow('unavailable')
+  await expect(mockPortalAdapter.invoke({ service: 'clientService', operation: 'update', input: { id: 'c1', patch: { notes: 'Assigned original package trainer' } } })).resolves.toBeDefined()
 })

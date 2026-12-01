@@ -10,6 +10,7 @@ import ConfirmDialog from './ConfirmDialog.jsx'
 
 let media
 beforeEach(() => {
+  localStorage.removeItem('fitfinity.sidebar-collapsed')
   const listeners = new Set()
   media = {
     matches: false,
@@ -236,4 +237,27 @@ it('keeps independent resource loaders local and drafts interactive while reader
   expect(document.querySelector('.page-loading-overlay')).not.toBeInTheDocument()
   expect(document.querySelector('.section-loading-overlay')).not.toBeInTheDocument()
   expect(document.querySelector('[aria-label="Report draft"]')).toHaveValue('Keep me')
+})
+
+ it('remembers desktop collapse without remounting content and preserves the phone drawer', async () => {
+  media.matches = true
+  const user = userEvent.setup()
+  const view = render(shell())
+  const page = screen.getByRole('heading', { name: 'Current page' })
+  await user.click(screen.getByRole('button', { name: 'Collapse navigation' }))
+  expect(screen.queryByRole('navigation', { name: 'Portal navigation' })).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Expand navigation' })).toHaveAttribute('aria-expanded', 'false')
+  expect(screen.getByRole('heading', { name: 'Current page' })).toBe(page)
+  expect(localStorage.getItem('fitfinity.sidebar-collapsed')).toBe('true')
+  act(() => media.resize(false))
+  expect(screen.queryByRole('button', { name: 'Expand navigation' })).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Open navigation' }))
+  expect(screen.getByRole('navigation', { name: 'Portal navigation' })).toBeVisible()
+  act(() => media.resize(true))
+  expect(screen.getByRole('button', { name: 'Expand navigation' })).toBeVisible()
+  view.unmount()
+  render(shell())
+  await user.click(screen.getByRole('button', { name: 'Expand navigation' }))
+  expect(screen.getByRole('navigation', { name: 'Portal navigation' })).toBeVisible()
+  expect(localStorage.getItem('fitfinity.sidebar-collapsed')).toBe('false')
 })

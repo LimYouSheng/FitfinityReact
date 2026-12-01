@@ -17,7 +17,7 @@ function requiredTreatment(children) {
 export default function OnboardingField({ label, required = false, error, group = false, className = '', children }) {
   const id = useId()
   const classes = ['onboarding-field', required && 'required', error && 'has-error', className].filter(Boolean).join(' ')
-  const caption = <><span>{label}</span>{required && <span className="onboarding-required">Required</span>}</>
+  const caption = <span>{label}{required && <span className="onboarding-required" aria-hidden="true">{'\u00a0'}*</span>}</span>
 
   if (group) {
     return (

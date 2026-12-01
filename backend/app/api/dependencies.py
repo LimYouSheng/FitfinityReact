@@ -7,7 +7,6 @@ from fastapi import Request
 from sqlalchemy import select, text
 
 from app.api.admin_supervision import SUPERVISION_LOCK
-from app.api.purchase_activation import activate_due
 from app.auth.errors import expired
 from app.auth.routes import _handle
 from app.authorization import Principal
@@ -20,11 +19,6 @@ def authorized_transaction(request: Request, *, exclusive_user=False, advisory_l
     auth = request.app.state.auth
     handle = _handle(request, csrf=request.method == "POST")
     _, verified = auth.principal(handle)
-    # Due purchases are previously authorized settings, not a new caller command. Apply
-    # them before taking actor/Trainer locks so assignment policy reads current authority
-    # and maintenance always follows client -> purchase locking, independently of role.
-    with auth.db.transaction() as maintenance:
-        activate_due(maintenance)
     with auth.db.transaction() as session:
         # Supervised Admin writes and Owner approval/policy changes share an ordering
         # barrier before actor locks, so deactivation cannot deadlock a decision.
@@ -62,6 +56,7 @@ def authorized_transaction(request: Request, *, exclusive_user=False, advisory_l
             select(AuthSession).where(AuthSession.id == verified.id).with_for_update(read=True)
         )
         auth._usable(session, account, current)
+        auth.require_daily_mfa(session, current)
         if (
             not identity
             or identity.status != "active"

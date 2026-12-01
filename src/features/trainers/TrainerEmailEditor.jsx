@@ -1,3 +1,4 @@
+import ControlIcon from '../../components/ControlIcon.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
@@ -49,7 +50,7 @@ export default function TrainerEmailEditor({ trainer, auth, onRequest, canCorrec
   const begin = () => { version.current = trainer.version; correction.current = activePending ? pending.id : null; setEmail(activePending ? pending.email : ''); onEdit() }
   if (verified && !editing) return <>
     <EmailChangeFields email={pending.email} label="Verified login email" verified />
-    <button type="button" className="text-action profile-email-action" disabled={disabled || trainer.status === 'inactive'} onClick={begin} aria-label="Change Login Email">Change Email</button>
+    <button type="button" className="icon-button profile-email-pencil" disabled={disabled || trainer.status === 'inactive'} onClick={begin} aria-label="Change Login Email"><ControlIcon name="pencil" /></button>
   </>
   if (activePending && !editing) return <div>
     <EmailChangeFields currentEmail={trainer.email} email={pending.email} label="Requested login email" />
@@ -65,5 +66,5 @@ export default function TrainerEmailEditor({ trainer, auth, onRequest, canCorrec
     <p className="helper">The trainer confirms the new address from Your account before login or recovery changes.</p>
     {error && <p role="alert">{error}</p>}
 
-  </form></> : <><strong>{trainer.email}</strong><button type="button" className="text-action profile-email-action" disabled={disabled || trainer.status === 'inactive'} onClick={begin} aria-label="Change Login Email">Change Email</button></>
+  </form></> : <><strong>{trainer.email}</strong><button type="button" className="icon-button profile-email-pencil" disabled={disabled || trainer.status === 'inactive'} onClick={begin} aria-label="Change Login Email"><ControlIcon name="pencil" /></button></>
 }

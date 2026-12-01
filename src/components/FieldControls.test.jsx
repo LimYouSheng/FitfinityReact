@@ -88,7 +88,13 @@ it('opens the app option menu, cancels the native picker, chooses with pointer/k
       <Field label="Zero rate" required><input value={0} onChange={() => {}} /></Field>
       <Field label="Invalid email" required error="Invalid email"><input value="invalid" onChange={() => {}} /></Field></>
   }
-  render(<RequiredForm />)
+  const { container } = render(<RequiredForm />)
+  const markers = container.querySelectorAll('.onboarding-required')
+  expect(markers).toHaveLength(5)
+  for (const marker of markers) {
+    expect(marker).toHaveTextContent('*')
+    expect(marker).toHaveAttribute('aria-hidden', 'true')
+  }
   for (const label of ['Required name', 'Phone number', 'Required kind']) {
     const input = screen.getByLabelText(new RegExp(`^${label}`))
     expect(input).toHaveAttribute('data-required-empty', 'true')
@@ -118,22 +124,22 @@ it('uses a compact calendar with ISO values, date limits, clearing and no native
   expect(screen.queryByRole('dialog')).toBeNull()
   await user.click(control)
   const calendar = screen.getByRole('dialog', { name: 'Start date calendar' })
-  expect(within(calendar).getByRole('button', { name: '09 09 2026' })).toBeDisabled()
-  await user.click(within(calendar).getByRole('button', { name: '12 09 2026' }))
-  expect(control).toHaveValue('12 09 2026')
+  expect(within(calendar).getByRole('button', { name: '09/09/2026' })).toBeDisabled()
+  await user.click(within(calendar).getByRole('button', { name: '12/09/2026' }))
+  expect(control).toHaveValue('12/09/2026')
   expect(screen.queryByRole('dialog')).toBeNull()
   fireEvent.keyDown(control, { key: 'ArrowDown' })
   fireEvent.click(screen.getByRole('button', { name: 'Next month' }))
-  expect(screen.getByRole('button', { name: '16 10 2026' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: '16/10/2026' })).toBeDisabled()
   fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
   expect(control).toHaveValue('')
   expect(control).toHaveAttribute('data-required-empty', 'true')
   fireEvent.change(control, { target: { value: '14102026' } })
-  expect(control).toHaveValue('14 10 2026')
+  expect(control).toHaveValue('14/10/2026')
   fireEvent.change(control, { target: { value: '14/10/2026' } })
-  expect(control).toHaveValue('14 10 2026')
+  expect(control).toHaveValue('14/10/2026')
   fireEvent.change(control, { target: { value: '2026-10-14' } })
-  expect(control).toHaveValue('14 10 2026')
+  expect(control).toHaveValue('14/10/2026')
   expect(control).not.toHaveAttribute('data-required-empty')
   await user.click(control)
   await user.click(screen.getByLabelText('Calendar picker month'))
@@ -142,8 +148,8 @@ it('uses a compact calendar with ISO values, date limits, clearing and no native
   expect(screen.queryByRole('listbox')).toBeNull()
   await user.click(screen.getByLabelText('Calendar picker year'))
   await user.click(within(screen.getByRole('listbox', { name: 'Calendar picker year' })).getByRole('option', { name: '2026' }))
-  await user.click(screen.getByRole('button', { name: '11 09 2026' }))
-  expect(control).toHaveValue('11 09 2026')
+  await user.click(screen.getByRole('button', { name: '11/09/2026' }))
+  expect(control).toHaveValue('11/09/2026')
   expect(screen.queryByRole('dialog')).toBeNull()
   cleanup()
   function ModalForm() {
@@ -157,8 +163,8 @@ it('uses a compact calendar with ISO values, date limits, clearing and no native
   expect(within(modal).getByLabelText('Trainer type')).toHaveValue('Senior coach')
   expect(screen.queryByRole('listbox')).toBeNull()
   await user.click(within(modal).getByLabelText('Start date'))
-  await user.click(screen.getByRole('button', { name: '12 09 2026' }))
-  expect(within(modal).getByLabelText('Start date')).toHaveValue('12 09 2026')
+  await user.click(screen.getByRole('button', { name: '12/09/2026' }))
+  expect(within(modal).getByLabelText('Start date')).toHaveValue('12/09/2026')
   expect(screen.getAllByRole('dialog')).toHaveLength(1)
 })
 
@@ -279,7 +285,7 @@ it.each(['select', 'date', 'suggestion'])('opens a popup %s after a completed ta
   // A keyboard/accessibility click remains usable after a touch interaction.
   fireEvent.click(control, { detail: 0 })
   expect(control).toHaveAttribute('aria-expanded', 'true')
-  const option = kind === 'date' ? screen.getByRole('button', { name: '03 10 2026' })
+  const option = kind === 'date' ? screen.getByRole('button', { name: '03/10/2026' })
     : within(screen.getByRole('listbox')).getByRole('option', { name: 'Two' })
   // Menu options use native completed-click activation. Cancelling touch press
   // here suppresses the ensuing WebKit tap, so leave its default path intact.

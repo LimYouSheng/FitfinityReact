@@ -1,3 +1,4 @@
+import RecordRow from '../../components/RecordRow.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import AdminProposalReview, { reviewableOperation } from './AdminProposalReview.jsx'
 import { useEffect, useEffectEvent, useState } from 'react'
@@ -66,10 +67,10 @@ export default function AdminApprovalInbox({ services, user }) {
     {!items && !error && <LoadingIndicator label="Loading Admin requests…" />}
     {items?.length === 0 && <p className="empty">No Admin requests.</p>}
     {!selected && <>
-      <div className="info-list">{pagination.items.map(item => <div className="info-row" key={item.id}>
+      <div className="info-list">{pagination.items.map(item => <RecordRow className="info-row" key={item.id} onOpen={() => setSelected(item)}>
         <span>{item.actorName} · {ADMIN_APPROVAL_FIELDS.find(([area]) => area === item.area)?.[1]} · {item.status}</span>
         <button type="button" className="text-action" onClick={() => setSelected(item)}>Review</button>
-      </div>)}</div><PaginationControls {...pagination} onPage={pagination.setPage} />
+      </RecordRow>)}</div><PaginationControls {...pagination} onPage={pagination.setPage} />
     </>}
     {selected && <div className="stack-gap">
       <p>{selected.actorName} · {selected.status}</p>

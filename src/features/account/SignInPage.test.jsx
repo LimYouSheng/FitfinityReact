@@ -229,7 +229,7 @@ it('preserves the installed workspace for exactly thirty minutes away, then reti
   let hidden = false, now = Date.now()
   vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hidden)
   vi.spyOn(Date, 'now').mockImplementation(() => now)
-  const identity = sessionInfo()
+  const identity = { ...sessionInfo(), expiresAt: new Date(now + 86400000).toISOString() }
   let valid = true
   const writes = []
   const fetch = async (url, options) => {

@@ -1,3 +1,4 @@
+import RecordRow from '../../components/RecordRow.jsx'
 import { pastClientPackages, progressForPackage } from '../../app/clientPackages.js'
 import { businessClock } from '../../app/clock.js'
 import { clientProgressExercises, progressSessionSummary } from '../../app/progress.js'
@@ -33,12 +34,12 @@ export default function PackageProgress({ client, sessions = [], user, progressD
     <div className="section-head"><h2>Progress Packages</h2></div>
     <div className="compact-list package-progress-list" aria-label="Progress packages">
       <div className="compact-list-head package-progress-grid" aria-hidden="true"><span>Package</span><span>Dates</span><span>Completed</span><span /></div>
-      {pages.items.map(purchased => <article className="compact-list-row package-progress-grid" key={purchased.id} data-package-id={purchased.id}>
+      {pages.items.map(purchased => <RecordRow as="article" className="compact-list-row package-progress-grid" key={purchased.id} data-package-id={purchased.id} onOpen={() => onOpenPackage(purchased.id)}>
         <div><strong>{purchased.name ?? `${purchased.total} Sessions`}</strong><span>{kind(purchased)}{purchased.status === 'inactive' ? ' · Inactive' : ''}</span></div>
         <span>{formatDate(purchased.startDate)} – {formatDate(purchased.endDate)}</span>
         <span>{progressSessionSummary(client, sessions, purchased.id).completed} / {purchased.total}</span>
         <button type="button" className="secondary-button small compact-view action-icon" onClick={() => onOpenPackage(purchased.id)} aria-label="View"><span aria-hidden="true">→</span></button>
-      </article>)}
+      </RecordRow>)}
       {!packages.length && <p className="empty">No packages yet.</p>}
     </div>
     <PaginationControls {...pages} onPage={pages.setPage} />

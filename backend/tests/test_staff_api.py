@@ -344,6 +344,19 @@ def test_trainers_are_scoped_and_sensitive_forms_are_denied(
     assert create(api, person_id).status_code == 403
     with domain_db.transaction() as session:
         session.get(Client, graph["client_id"]).trainer_id = other_id
+        session.get(PackagePurchase, graph["purchase_id"]).trainer_id = other_id
+        session.add(
+            AssignmentEvent(
+                client_id=graph["client_id"],
+                old_trainer_id=graph["trainer_id"],
+                new_trainer_id=other_id,
+                old_trainer_name="Trainer One",
+                new_trainer_name="Other",
+                client_version=1,
+                actor_id=graph["owner_id"],
+                actor_name="Owner Original",
+            )
+        )
     # Historical session assignment permits basic history, never coaching edits or health access.
     assert api.get(f"/api/clients/{graph['client_id']}").status_code == 200
     with pytest.raises(AuthError) as error, domain_db.transaction() as session:

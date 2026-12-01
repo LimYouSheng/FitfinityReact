@@ -47,8 +47,8 @@ export default function DateField({ value = '', onChange, min, max, ...props }) 
   const maximumYear = max ? Number(max.slice(0, 4)) : Math.max(new Date().getFullYear() + 10, year)
   const changeMonth = delta => setMonth(iso(new Date(Date.UTC(year, monthNumber - 1 + delta, 1))).slice(0, 7))
   return <span className="date-field">
-    <input {...props} autoComplete="off" ref={ref} value={/^\d{4}-\d{2}-\d{2}$/.test(value) ? value.split('-').reverse().join(' ') : value} type="text" inputMode="numeric" placeholder={props.placeholder ?? 'DD MM YYYY'}
-      maxLength={10} pattern="[0-9]{2} [0-9]{2} [0-9]{4}" min={min} max={max} onChange={event => {
+    <input {...props} autoComplete="off" ref={ref} value={/^\d{4}-\d{2}-\d{2}$/.test(value) ? value.split('-').reverse().join('/') : value} type="text" inputMode="numeric" placeholder={props.placeholder ?? 'DD/MM/YYYY'}
+      maxLength={10} pattern="[0-9]{2}/[0-9]{2}/[0-9]{4}" min={min} max={max} onChange={event => {
         const entered = event.target.value
         const digits = entered.replace(/[ /.-]/g, '')
         const next = /^\d{4}-\d{2}-\d{2}$/.test(entered) ? entered : /^\d{8}$/.test(digits) ? `${digits.slice(4)}-${digits.slice(2, 4)}-${digits.slice(0, 2)}` : entered

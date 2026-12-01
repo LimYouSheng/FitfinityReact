@@ -1,3 +1,4 @@
+import RecordRow from '../../components/RecordRow.jsx'
 import { useState } from 'react'
 import Panel from '../../components/Panel.jsx'
 import SelectField from '../../components/SelectField.jsx'
@@ -39,11 +40,11 @@ export default function AdminDirectory({ records, onNavigate, onCreate }) {
       </div>
       <div className="compact-list" aria-label="Admin list">
         <div className="compact-list-head trainer-compact-grid"><span>Admin</span><span>Email</span><span>View</span></div>
-        {pagination.items.map(record => <div className={`compact-list-row trainer-compact-grid ${record.status === 'inactive' ? 'inactive-row' : ''}`.trim()} key={record.id}>
+        {pagination.items.map(record => <RecordRow className={`compact-list-row trainer-compact-grid ${record.status === 'inactive' ? 'inactive-row' : ''}`.trim()} key={record.id} onOpen={() => onNavigate(`admins/${record.id}`)}>
           <div className="compact-name-wrap"><strong className="compact-primary">{record.details.name}</strong>{record.status === 'inactive' && <span className="inline-inactive">Inactive</span>}</div>
           <span className="compact-secondary">{record.details.email}</span>
           <button type="button" className="secondary-button small compact-view action-icon" aria-label={`View ${record.details.name}`} onClick={() => onNavigate(`admins/${record.id}`)}><span aria-hidden="true">→</span></button>
-        </div>)}
+        </RecordRow>)}
         {!visible.length && <div className="empty">No matching admins.</div>}
       </div>
       <PaginationControls {...pagination} onPage={pagination.setPage} />

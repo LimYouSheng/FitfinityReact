@@ -1,6 +1,7 @@
 """JSON-only cookie authentication; exact origins and session-bound CSRF for mutations."""
 
 from datetime import UTC, datetime
+from uuid import UUID
 
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, TypeAdapter
@@ -10,6 +11,8 @@ from app.api.schemas import (
     ERROR_RESPONSES,
     AuthChallenge,
     AuthPolicy,
+    DailyMfaEnrollment,
+    DailyMfaVerified,
     PasswordChanged,
     PasswordReset,
     RecoveryStarted,
@@ -19,8 +22,10 @@ from app.api.schemas import (
     SignedIn,
     SignedOut,
 )
+from app.auth.daily_mfa import DailyMfa
 from app.auth.errors import AuthError
 from app.auth.security import require_csrf
+from app.auth.service import AuthResult
 
 router = APIRouter(tags=["staff authentication"], responses=ERROR_RESPONSES)
 
@@ -55,6 +60,52 @@ class ForgotPassword(Input):
 class ResetPassword(Input):
     code: SecretStr = Field(min_length=1, max_length=64)
     newPassword: SecretStr = Field(min_length=15, max_length=128)
+
+
+class DailyMfaCode(Input):
+    code: SecretStr = Field(min_length=6, max_length=6)
+    requestId: UUID
+
+
+def _daily_mfa(request):
+    if not request.app.state.auth_settings.daily_mfa_enabled:
+        raise AuthError("NOT_AVAILABLE", "Daily authenticator setup is not available.", 404)
+    return DailyMfa(request.app.state.auth)
+
+
+@router.post(
+    "/auth/daily-mfa/enroll",
+    response_model=DailyMfaEnrollment,
+    operation_id="staffDailyMfaEnroll",
+    description="Begin session-bound daily authenticator enrollment after recent full MFA.",
+)
+def enroll_daily_mfa(body: Input, request: Request):
+    handle = _handle(request, csrf=True)
+    return _response(request, AuthResult(_daily_mfa(request).begin(handle)), DailyMfaEnrollment)
+
+
+@router.post(
+    "/auth/daily-mfa/confirm",
+    response_model=DailyMfaVerified,
+    operation_id="staffDailyMfaConfirm",
+    description="Confirm pending enrollment and consume its code atomically for this session.",
+)
+def confirm_daily_mfa(body: DailyMfaCode, request: Request):
+    handle = _handle(request, csrf=True)
+    result = _daily_mfa(request).confirm(handle, body.code.get_secret_value(), body.requestId)
+    return _response(request, AuthResult(result), DailyMfaVerified)
+
+
+@router.post(
+    "/auth/daily-mfa/verify",
+    response_model=DailyMfaVerified,
+    operation_id="staffDailyMfaVerify",
+    description="Consume an unused daily authenticator code for only the current session.",
+)
+def verify_daily_mfa(body: DailyMfaCode, request: Request):
+    handle = _handle(request, csrf=True)
+    result = _daily_mfa(request).verify(handle, body.code.get_secret_value(), body.requestId)
+    return _response(request, AuthResult(result), DailyMfaVerified)
 
 
 def _handle(request, *, flow=False, csrf=False):

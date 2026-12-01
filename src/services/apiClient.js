@@ -130,9 +130,12 @@ export function createApiClient({ baseUrl = '', origin, fetchImpl = globalThis.f
       clear()
       throw new ApiError('API_RESPONSE', 'The server returned an invalid account response.')
     }
+    if (result.dailyMfa != null && (!Number.isFinite(Date.parse(result.dailyMfa.serverTime)) || !['enroll', 'locked', 'ready'].includes(result.dailyMfa.state) || (result.dailyMfa.state === 'ready' && !Number.isFinite(Date.parse(result.dailyMfa.nextCheckAt))))) {
+      throw new ApiError('API_RESPONSE', 'The daily authentication state could not be verified.')
+    }
     remember(result)
     refreshBlocked = false
-    return { ...result, sessionGeneration: generation }
+    return { ...result, ...(result.dailyMfa ? { dailyMfa: { ...result.dailyMfa, checkAtMs: result.dailyMfa.nextCheckAt ? Date.now() + Math.max(0, Date.parse(result.dailyMfa.nextCheckAt) - Date.parse(result.dailyMfa.serverTime)) : null } } : {}), sessionGeneration: generation }
   } })
   return {
     clear, remember, get, session, generation: () => generation,

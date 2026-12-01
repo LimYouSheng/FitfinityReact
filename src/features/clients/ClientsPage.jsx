@@ -1,3 +1,5 @@
+import { clientPackageTrainers } from '../../app/clientPackages.js'
+import RecordRow from '../../components/RecordRow.jsx'
 import { canAddClient, managesOperations } from '../../app/permissions.js'
 import SelectField from '../../components/SelectField.jsx'
 import usePageState from '../../hooks/usePageState.js'
@@ -14,7 +16,8 @@ export default function ClientsPage({ user, clients, trainers, sessions = [], on
   const [typeFilter, setTypeFilter] = usePageState('ClientsPage.typeFilter', '')
   const [trainerFilter, setTrainerFilter] = usePageState('ClientsPage.trainerFilter', '')
 
-  const trainerName = useCallback(id => trainers.find(trainer => trainer.id === id)?.name ?? '—', [trainers])
+  const assignedTrainers = useCallback(client => clientPackageTrainers(client, trainers), [trainers])
+  const trainerName = useCallback(client => assignedTrainers(client).map(trainer => trainer.name).join(', ') || '—', [assignedTrainers])
 
   const base = useMemo(
     () => visibleClientsForUser(user, clients, sessions),
@@ -22,13 +25,9 @@ export default function ClientsPage({ user, clients, trainers, sessions = [], on
   )
 
   const trainerOptions = useMemo(() => {
-    const ids = [...new Set(base.map(client => client.trainerId).filter(Boolean))]
-
-    return ids
-      .map(id => trainers.find(trainer => trainer.id === id))
-      .filter(Boolean)
-      .sort((a, b) => a.name.localeCompare(b.name))
-  }, [base, trainers])
+    const assigned = new Map(base.flatMap(client => assignedTrainers(client)).map(trainer => [trainer.id, trainer]))
+    return [...assigned.values()].sort((a, b) => a.name.localeCompare(b.name))
+  }, [base, assignedTrainers])
 
   const suggestions = useMemo(() => {
     const value = query.trim().toLowerCase()
@@ -37,7 +36,7 @@ export default function ClientsPage({ user, clients, trainers, sessions = [], on
     return base
       .filter(client =>
         client.name.toLowerCase().includes(value) ||
-        trainerName(client.trainerId).toLowerCase().includes(value)
+        trainerName(client).toLowerCase().includes(value)
       )
       .slice(0, 6)
   }, [base, query, trainerName])
@@ -52,17 +51,17 @@ export default function ClientsPage({ user, clients, trainers, sessions = [], on
       if (
         value &&
         !client.name.toLowerCase().includes(value) &&
-        !trainerName(client.trainerId).toLowerCase().includes(value)
+        !trainerName(client).toLowerCase().includes(value)
       ) return false
 
       if (effectiveStatus === 'active' && !isActive(client)) return false
       if (effectiveStatus === 'inactive' && isActive(client)) return false
       if (typeFilter && client.type !== typeFilter) return false
-      if (effectiveTrainer && client.trainerId !== effectiveTrainer) return false
+      if (effectiveTrainer && !assignedTrainers(client).some(trainer => trainer.id === effectiveTrainer)) return false
 
       return true
     })
-  }, [base, effectiveStatus, effectiveTrainer, query, typeFilter, trainerName])
+  }, [base, effectiveStatus, effectiveTrainer, query, typeFilter, trainerName, assignedTrainers])
 
   const pagination = usePagination(
     visible,
@@ -114,7 +113,7 @@ export default function ClientsPage({ user, clients, trainers, sessions = [], on
                     }}
                   >
                     <strong>{client.name}</strong>
-                    <span>{trainerName(client.trainerId)}{!isActive(client) ? ' • Inactive' : ''}</span>
+                    <span>{trainerName(client)}{!isActive(client) ? ' • Inactive' : ''}</span>
                   </button>
                 ))}
               </div>
@@ -161,16 +160,17 @@ export default function ClientsPage({ user, clients, trainers, sessions = [], on
           </div>
 
           {pagination.items.map(client => (
-            <div
+            <RecordRow
               className={`compact-list-row client-compact-grid ${isActive(client) ? '' : 'inactive-row'}`.trim()}
               key={client.id}
+              onOpen={() => onOpen(client.id)}
             >
               <div className="compact-name-wrap">
                 <strong className="compact-primary">{client.name}</strong>
                 {!isActive(client) && <span className="inline-inactive">Inactive</span>}
               </div>
 
-              <span className="compact-secondary">{trainerName(client.trainerId)}</span>
+              <span className="compact-secondary">{trainerName(client)}</span>
 
               <button
                 className="secondary-button small compact-view action-icon"
@@ -178,7 +178,7 @@ export default function ClientsPage({ user, clients, trainers, sessions = [], on
                 onClick={() => onOpen(client.id)}
                 aria-label={`View ${client.name}`}
               ><span aria-hidden="true">→</span></button>
-            </div>
+            </RecordRow>
           ))}
 
           {!visible.length && <div className="empty">No matching clients.</div>}

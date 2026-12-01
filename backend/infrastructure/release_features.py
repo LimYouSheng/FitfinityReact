@@ -9,7 +9,7 @@ import email_runtime
 from deployment_profile import identities
 from hosting_design import sub
 from operator_checks import require
-from portable_hosting import bindings, features, runtime_access
+from portable_hosting import authentication, bindings, features, runtime_access
 from portable_services import media_bucket, policy
 from release_observation import digest
 
@@ -137,6 +137,14 @@ def prepare(template, values, *, profile, boundary_template=None, boundary_templ
             "FITFINITY_STAFF_EMAIL_CORRECTIONS_ENABLED": str(enabled["email_changes"]).lower(),
         }
     )
+    if "authentication" in values:
+        auth = authentication(values)
+        desired.update(
+            {
+                "FITFINITY_AUTH_SESSION_HOURS": str(auth["session_hours"]),
+                "FITFINITY_DAILY_MFA_ENABLED": str(auth["daily_mfa_enabled"]).lower(),
+            }
+        )
     for name in email_runtime.KEYS:
         desired.pop(name, None)
     desired.update(email_runtime.environment(target, values.get("email")))
@@ -165,6 +173,8 @@ def prepare(template, values, *, profile, boundary_template=None, boundary_templ
             "Verify actual boundary-to-stack ownership and its single runtime-role consumer "
             "before applying its change set",
             "Verify target media bucket, origin and Cognito invitation configuration",
+            "For authentication changes verify migration0058, daily-gate artifacts, "
+            "and exact Cognito refresh lifetime before activation",
             "Apply the reviewed boundary policy before enabling runtime features",
         ],
     }
@@ -179,6 +189,8 @@ FEATURE_KEYS = (
     set(FEATURE_FLAGS.values())
     | email_runtime.KEYS
     | {
+        "FITFINITY_AUTH_SESSION_HOURS",
+        "FITFINITY_DAILY_MFA_ENABLED",
         "FITFINITY_AWS_REGION",
         "FITFINITY_MEDIA_BUCKET",
         "FITFINITY_STAFF_PORTAL_URL",
@@ -378,8 +390,20 @@ def checked_state(state, profile):
         "Exact public feature recovery settings required",
     )
     email_runtime.from_environment(target, state)
+    hours = state.get("FITFINITY_AUTH_SESSION_HOURS", "24")
+    daily = state.get("FITFINITY_DAILY_MFA_ENABLED", "false")
+    require(
+        isinstance(hours, str) and hours.isdecimal() and daily in {"true", "false"},
+        "Unambiguous authentication recovery settings required",
+    )
+    authentication(
+        {"authentication": {"session_hours": int(hours), "daily_mfa_enabled": daily == "true"}}
+    )
     for key, value in state.items():
-        if key in email_runtime.KEYS:
+        if key in email_runtime.KEYS or key in {
+            "FITFINITY_AUTH_SESSION_HOURS",
+            "FITFINITY_DAILY_MFA_ENABLED",
+        }:
             continue
         if key in FEATURE_FLAGS.values():
             require(value in {"true", "false"}, "Boolean feature state required")

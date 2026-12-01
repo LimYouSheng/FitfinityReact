@@ -286,17 +286,13 @@ export function MessageInbox({
             <span>Message</span>
             <span>Date &amp; time</span>
             <span>Status</span>
-            <span>Read</span>
           </div>}
 
           {(embedded ? visible.slice(0, 3) : pagination.items).map(message => (
             <article
               key={message.id}
               className={`message-title-row message-title-grid ${embedded ? 'message-title-preview ' : ''}${message.read ? 'read' : 'unread'}`}
-              onClick={event => {
-                if (event.target.closest('.message-undo-action button')) return
-                openMessage(message)
-              }}
+              onClick={() => openMessage(message)}
             >
               {!embedded && <input autoComplete="off" type="checkbox" aria-label={`Select ${message.title}`} disabled={bulkBusy} checked={checkedIds.includes(message.id)} onClick={event => event.stopPropagation()} onChange={event => toggleSelection(message.id, event.target.checked)} />}
               <div className="message-title-content">
@@ -308,7 +304,6 @@ export function MessageInbox({
               >
                 <strong>{message.title}</strong>
               </button>
-              {!embedded && message.undo && <MessageUndo key={`${user.id}:${message.undo.id}`} message={message} timeZone={timeZone} onUndo={onUndo} />}
               </div>
 
               {!embedded && <time className="message-title-time" dateTime={message.createdAt}>
@@ -319,15 +314,10 @@ export function MessageInbox({
                 {message.renewalStatus && message.renewalStatus !== 'active'
                   ? <StatusBadge className="renewal-closed-status">{message.renewalStatus === 'renewed' ? 'Renewed' : 'Removed from renewals'}</StatusBadge>
                   : <RequestStatusBadge message={message} />}
+                {message.undo && <MessageUndo key={`${user.id}:${message.undo.id}`} message={message} timeZone={timeZone} statusOnly />}
               </div>}
 
-              <button
-                type="button"
-                className={`message-state-button ${message.read ? 'read' : 'unread'}`}
-                aria-label={`${message.read ? 'Read' : 'Unread'} ${message.title}`}
-              >
-                {message.read ? 'Read' : 'Unread'}
-              </button>
+
             </article>
           ))}
 

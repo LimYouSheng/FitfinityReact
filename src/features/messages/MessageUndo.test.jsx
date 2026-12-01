@@ -13,7 +13,7 @@ beforeEach(() => { vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeo
 afterEach(() => { cleanup(); vi.useRealTimers() })
 it('shows a prominent Undo and deadline, requires confirmation and prevents duplicate clicks', async () => {
   const { onUndo } = show()
-  expect(screen.getByText(/Until/)).toHaveTextContent('04 10 2026')
+  expect(screen.getByText(/Until/)).toHaveTextContent('04/10/2026')
   const button = screen.getByRole('button', { name: 'Undo Sessions postponed' })
   expect(button).toHaveClass('primary-button')
   fireEvent.click(button); fireEvent.click(button)
@@ -30,9 +30,15 @@ it('cancels without submitting or changing the deadline', async () => {
   expect(onUndo).not.toHaveBeenCalled(); expect(screen.getByRole('button', { name: 'Undo Sessions postponed' })).toBeEnabled()
 })
 it('expires at exactly 24 hours while the Message stays open', async () => {
-  show(); await act(async () => vi.advanceTimersByTime(86400000))
-  expect(screen.getByText('Undo expired')).toBeVisible()
-  expect(screen.queryByRole('button', { name: 'Undo Sessions postponed' })).not.toBeInTheDocument()
+  for (const statusOnly of [false, true]) {
+    vi.setSystemTime(base)
+    render(<ActionConfirmationProvider><MessageUndo message={message} statusOnly={statusOnly} /></ActionConfirmationProvider>)
+    if (statusOnly) expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    await act(async () => vi.advanceTimersByTime(86400000))
+    expect(screen.getByText('Undo expired')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Undo Sessions postponed' })).not.toBeInTheDocument()
+    cleanup()
+  }
 })
 it('refuses confirmation if its 24-hour deadline passed while reviewing', async () => {
   const { onUndo } = show(); fireEvent.click(screen.getByRole('button', { name: 'Undo Sessions postponed' }))

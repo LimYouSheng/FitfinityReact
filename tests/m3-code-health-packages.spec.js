@@ -133,7 +133,7 @@ for (const [total, validity, frequency] of [[12, 90, 2], [24, 180, 1], [36, 270,
     await expect(menu).toBeVisible()
     if (await menu.locator('summary').isVisible()) await menu.locator('summary').click()
     await menu.getByRole('button', { name: 'Package', exact: true }).click()
-    await expect(page.locator('.panel').filter({ has: page.getByRole('heading', { name: 'Current Package', exact: true }) })).toContainText(`Free gym package: ${frequency >= 2 ? 'Included' : 'Not included'}`)
+    await expect(page.locator('.package-purchase').first()).toContainText(`Gym Membership${frequency >= 2 ? 'Included' : 'Not included'}`)
   })
 }
 

@@ -1,6 +1,35 @@
+import { businessClock } from './clock.js'
 import { isOpenSession } from './sessionRules.js'
 export function clientPackages(client) {
   return [client.package, ...(client.additionalPackages ?? []), ...(client.packageHistory ?? [])].filter(Boolean)
+}
+
+/** Display distinct assignments on usable purchases, independent of legacy stage/defaults. */
+export function clientPackageTrainers(client, trainers = []) {
+  const assigned = new Map()
+  for (const purchased of clientPackages(client)) {
+    if (!purchased.trainerId || purchased.status === 'inactive' || purchased.used >= purchased.total) continue
+    assigned.set(purchased.trainerId, { id: purchased.trainerId,
+      name: trainers.find(trainer => trainer.id === purchased.trainerId)?.name ?? purchased.trainerName ?? '—' })
+  }
+  return [...assigned.values()]
+}
+
+/** Derive presentation status without changing stored lifecycle or action authority. */
+export function packageDisplayStatus(purchased, today) {
+  if (purchased.status === 'inactive') return 'Inactive'
+  if (purchased.used >= purchased.total) return 'Fully Used'
+  if (purchased.endDate < today) return 'Expired'
+  if (purchased.startDate > today) return 'Upcoming'
+  return 'Active'
+}
+
+/** Archive only on a later Singapore date than the final credit debit; unknown history stays visible. */
+export function isPastPurchase(purchased, today, transactions = []) {
+  if (purchased.status === 'inactive' || purchased.used < purchased.total) return false
+  const completedAt = purchased.fullyUsedAt ?? transactions.filter(row => row.packageId === purchased.id && row.amount === -1)
+    .map(row => row.createdAt).filter(Boolean).sort().at(-1)
+  return Boolean(completedAt && Number.isFinite(Date.parse(completedAt)) && businessClock(new Date(completedAt), 'Asia/Singapore').date < today)
 }
 
 export function packageForRecord(client, record) {

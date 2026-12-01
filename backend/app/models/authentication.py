@@ -93,3 +93,34 @@ class AuthSession(Record, Base):
     refresh_lease_id: Mapped[UUID | None]
     refresh_lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     revoke_pending: Mapped[bool] = mapped_column(Boolean, server_default=text("false"), index=True)
+    daily_mfa_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    daily_mfa_request_id: Mapped[UUID | None]
+
+
+class AuthDailyFactor(Base):
+    __tablename__ = "auth_daily_factors"
+    __table_args__ = (
+        CheckConstraint("attempts BETWEEN 0 AND 6", name="attempt_limit"),
+        CheckConstraint(
+            "(credential_id IS NULL AND secret_cipher IS NULL AND last_used_step IS NULL) OR "
+            "(credential_id IS NOT NULL AND secret_cipher IS NOT NULL "
+            "AND last_used_step IS NOT NULL AND last_used_step >= 0)",
+            name="active_factor",
+        ),
+        CheckConstraint(
+            "(pending_id IS NULL AND pending_cipher IS NULL AND pending_session_id IS NULL "
+            "AND pending_until IS NULL) OR (pending_id IS NOT NULL AND pending_cipher IS NOT NULL "
+            "AND pending_session_id IS NOT NULL AND pending_until IS NOT NULL)",
+            name="pending_factor",
+        ),
+    )
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("staff_users.id"), primary_key=True)
+    credential_id: Mapped[UUID | None]
+    secret_cipher: Mapped[bytes | None] = mapped_column(LargeBinary)
+    last_used_step: Mapped[int | None] = mapped_column(BigInteger)
+    pending_id: Mapped[UUID | None]
+    pending_cipher: Mapped[bytes | None] = mapped_column(LargeBinary)
+    pending_session_id: Mapped[UUID | None] = mapped_column(ForeignKey("auth_sessions.id"))
+    pending_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    attempts: Mapped[int] = mapped_column(Integer, server_default="0")
+    attempt_window_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

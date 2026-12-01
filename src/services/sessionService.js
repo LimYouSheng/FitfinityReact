@@ -568,6 +568,7 @@ export const sessionService = {
       const alreadyDebited = hasSessionDebit(db.packageCreditTransactions, session.id)
 
       if (!alreadyDebited) {
+        if (purchasedPackage.used >= purchasedPackage.total) throw new Error('No remaining package credits.')
         db.packageCreditTransactions.push({
           id: db.packageCreditTransactions.some(item => item.id === `credit-${session.id}`) ? messageId(`credit-${session.id}`) : `credit-${session.id}`,
           type: 'session_debit',
@@ -579,7 +580,8 @@ export const sessionService = {
         })
 
         purchasedPackage.used = Math.min(purchasedPackage.total, purchasedPackage.used + 1)
-        if (purchasedPackage.id === client.package.id) appendRenewalMessage(db, client)
+        if (purchasedPackage.used === purchasedPackage.total) purchasedPackage.fullyUsedAt = new Date().toISOString()
+        appendRenewalMessage(db, client, new Date().toISOString(), purchasedPackage)
       }
 
       session.status = 'completed'

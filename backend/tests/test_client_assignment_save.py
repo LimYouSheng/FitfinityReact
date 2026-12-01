@@ -1,7 +1,7 @@
 """Permanent reassignment is scoped, atomic, historical and safely repeatable."""
 
 from concurrent.futures import ThreadPoolExecutor
-from datetime import timedelta
+from datetime import time, timedelta
 from uuid import UUID, uuid4
 
 import pytest
@@ -13,7 +13,7 @@ from app.auth.errors import AuthError
 from app.authorization import Principal
 from app.models.api import ClientAssignmentReceipt
 from app.models.communications import ChangeRequest, RequestEvent, SessionEvent
-from app.models.people import Client
+from app.models.people import Client, TrainerAvailability
 from app.models.training import AssignmentChange, AssignmentEvent, PackagePurchase, TrainingSession
 from tests.test_client_assignment_review import read
 from tests.test_client_assignment_review import replacement as replacement
@@ -224,3 +224,32 @@ def test_permanent_assignment_changes_only_the_selected_purchase(
     assert len(api.get(path).json()["history"]) == 1
     assert api.get(path.replace(str(selected_id), str(untouched_id))).json()["history"] == []
     assert save(api, graph, {**body, "purchaseId": str(untouched_id)}, key).status_code == 409
+    # An old storage stage cannot retire an active purchase or remove its assignment controls.
+    if selected != "current":
+        with domain_db.transaction() as session:
+            session.get(PackagePurchase, selected_id).stage = "archived"
+            for weekday in range(7):
+                session.add(
+                    TrainerAvailability(
+                        trainer_id=graph["trainer_id"],
+                        weekday=weekday,
+                        starts_at=time(9),
+                        ends_at=time(12),
+                    )
+                )
+        reviewed_again = api.get(path)
+        assert reviewed_again.status_code == 200, reviewed_again.text
+        reverted = save(
+            api,
+            graph,
+            {
+                "expected": reviewed_again.json()["expected"],
+                "trainerId": str(graph["trainer_id"]),
+                "purchaseId": str(selected_id),
+            },
+            uuid4(),
+        )
+        assert reverted.status_code == 200, reverted.text
+        with domain_db.transaction() as session:
+            assert session.get(PackagePurchase, selected_id).trainer_id == graph["trainer_id"]
+            assert values(session.get(PackagePurchase, untouched_id)) == untouched_purchase

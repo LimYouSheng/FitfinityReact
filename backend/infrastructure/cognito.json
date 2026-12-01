@@ -6,7 +6,7 @@
       "Type": "Number",
       "Default": 24,
       "MinValue": 1,
-      "MaxValue": 24
+      "MaxValue": 87600
     },
     "StaffPortalUrl": {
       "Type": "String",

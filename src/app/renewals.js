@@ -1,13 +1,12 @@
-import { businessClock } from './clock.js'
 import { clientPackages } from './clientPackages.js'
 import { managesOperations } from './permissions.js'
 
-const packageIdFor = client => client.package.id ?? `legacy-package-${client.id}-${client.package.startDate}`
+const packageIdFor = (client, purchased = client.package) => purchased.id ?? `legacy-package-${client.id}-${purchased.startDate}`
 
 // Another usable active or upcoming purchase suppresses renewal, even with overlapping validity.
 function hasNextPackage(client, purchased) {
-  return Boolean(purchased?.endDate && clientPackages(client).some(next => next.id !== purchased.id &&
-    next.status !== 'inactive' && next.stage !== 'archived' && next.endDate >= businessClock().date && next.used < next.total))
+  return Boolean(purchased?.endDate && client && clientPackages(client).some(next => next.id !== purchased.id &&
+    next.status !== 'inactive' && next.used < next.total))
 }
 
 export function renewalStatus(message, client) {
@@ -22,17 +21,16 @@ export function renewalStatus(message, client) {
 
 export function canDismissRenewal(user, message, client) {
   return message?.kind === 'renewal' && (!message.renewalStatus || message.renewalStatus === 'active') &&
-    (managesOperations(user) || (user?.role === 'trainer' && Boolean(user.trainerId) && client?.trainerId === user.trainerId))
+    (managesOperations(user) || (user?.role === 'trainer' && Boolean(user.trainerId) && client && clientPackages(client).some(purchased => purchased.id === message.renewal?.clientPackageId && purchased.trainerId === user.trainerId)))
 }
 
-export function appendRenewalMessage(db, client, createdAt = new Date().toISOString()) {
-  const purchased = client.package
+export function appendRenewalMessage(db, client, createdAt = new Date().toISOString(), purchased = client.package) {
   const threshold = db.settings.renewal.remainingSessions
   if (client.status === 'inactive' || purchased?.status === 'inactive' || !purchased || !Number.isInteger(purchased.total) || !Number.isInteger(purchased.used)
     || purchased.total < 1 || purchased.used < 0 || purchased.used > purchased.total
     || !Number.isInteger(threshold) || threshold < 1) return null
 
-  const clientPackageId = packageIdFor(client)
+  const clientPackageId = packageIdFor(client, purchased)
   const existing = db.messages.find(message => message.kind === 'renewal' && message.clientId === client.id
     && message.renewal?.type === 'last_sessions' && message.renewal.clientPackageId === clientPackageId)
   if (existing) return existing
@@ -43,7 +41,7 @@ export function appendRenewalMessage(db, client, createdAt = new Date().toISOStr
     id: `renewal-${encodeURIComponent(clientPackageId)}`,
     createdAt,
     recipientRole: 'owner',
-    ...(client.trainerId ? { recipientTrainerId: client.trainerId, trainerId: client.trainerId } : {}),
+    ...(purchased.trainerId ? { recipientTrainerId: purchased.trainerId, trainerId: purchased.trainerId } : {}),
     clientId: client.id,
     title: `Renewal follow-up: ${client.name}`,
     body: `${client.name} is approaching package renewal. ${purchased.used}/${purchased.total} sessions used · ${remaining} sessions remaining.`,

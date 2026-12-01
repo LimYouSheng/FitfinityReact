@@ -8,6 +8,16 @@ import { authPolicy, challenge, csrfToken, failure, jsonResponse, sessionInfo } 
 afterEach(() => vi.restoreAllMocks())
 const make = fetchImpl => createApiPortalAdapter({ baseUrl: 'https://api.example', fetchImpl })
 
+it('does not fetch private resources when daily enrollment is required', async () => {
+  const fetch = vi.fn(async url => jsonResponse(url.endsWith('/auth/policy') ? authPolicy : { ...sessionInfo(), dailyMfa: { state: 'enroll', nextCheckAt: null, serverTime: new Date().toISOString() } }))
+  const services = createConfiguredPortalServices({ mode: 'api', baseUrl: 'https://api.example', fetchImpl: fetch })
+  const snapshot = await services.load()
+  expect(snapshot.dailyMfa.state).toBe('enroll')
+  expect(snapshot.data).toBeNull()
+  expect(fetch.mock.calls.map(([url]) => new URL(url).pathname)).toEqual(['/auth/policy', '/me'])
+  expect(services.forSession(snapshot.sessionGeneration).beginDailyMfa).toEqual(expect.any(Function))
+})
+
 it('uses verified live identity without reading or writing demo storage', async () => {
   const read = vi.spyOn(Storage.prototype, 'getItem'), write = vi.spyOn(Storage.prototype, 'setItem')
   const fetch = vi.fn(async url => jsonResponse(url.endsWith('/auth/policy') ? authPolicy : url.endsWith('/api/directory') ? emptyDirectory() : sessionInfo()))

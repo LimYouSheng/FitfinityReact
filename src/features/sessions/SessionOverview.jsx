@@ -88,7 +88,7 @@ export default function SessionOverview({ children, session, client, trainer, tr
           <span className="session-fact-label">Package details</span>
           {purchased ? <div className="session-package-summary">
             <strong>{purchased.name ?? `${purchased.total} Sessions`} · {sessionSequence(session)} / {purchased.total}</strong>
-            <span> · <time dateTime={purchased.startDate}>{formatDate(purchased.startDate)}</time> – <time dateTime={purchased.endDate}>{formatDate(purchased.endDate)}</time></span>
+            <span><time dateTime={purchased.startDate}>{formatDate(purchased.startDate)}</time> – <time dateTime={purchased.endDate}>{formatDate(purchased.endDate)}</time></span>
           </div> : <strong>Package details unavailable</strong>}
           {packageInactive && <StatusBadge tone="amber">Package inactive</StatusBadge>}
         </div>

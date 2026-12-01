@@ -53,6 +53,18 @@ export default function AppShell({
   const confirmAction = useActionConfirmation()
   const { activeEdit } = useEditGuard()
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [wideNavigation, setWideNavigation] = useState(() => window.matchMedia('(min-width: 781px)').matches)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    try { return localStorage.getItem('fitfinity.sidebar-collapsed') === 'true' }
+    catch { return false }
+  })
+  const collapsed = wideNavigation && sidebarCollapsed
+  const toggleSidebar = () => {
+    const next = !sidebarCollapsed
+    setSidebarCollapsed(next)
+    try { localStorage.setItem('fitfinity.sidebar-collapsed', String(next)) }
+    catch { /* Keep the current view usable when preference storage is unavailable. */ }
+  }
   const [profileOpen, setProfileOpen] = useState(false)
   const [expandedGroup, setExpandedGroup] = useState(null)
   const previousLocation = useRef({ userId, routePath })
@@ -61,7 +73,7 @@ export default function AppShell({
 
   useEffect(() => {
     const desktop = window.matchMedia('(min-width: 781px)')
-    const closeDesktopDrawer = () => { if (desktop.matches) setDrawerOpen(false) }
+    const closeDesktopDrawer = () => { setWideNavigation(desktop.matches); if (desktop.matches) setDrawerOpen(false) }
     closeDesktopDrawer()
     desktop.addEventListener('change', closeDesktopDrawer)
     return () => desktop.removeEventListener('change', closeDesktopDrawer)
@@ -144,7 +156,7 @@ export default function AppShell({
   )
 
   return (
-    <div className="portal-shell" data-user-id={userId} aria-busy={accountBusy}>
+    <div className={`portal-shell${collapsed ? ' sidebar-collapsed' : ''}`} data-user-id={userId} aria-busy={accountBusy}>
       {accountBusy && <div className="portal-account-progress"><LoadingIndicator variant="page" label="Switching account…" /></div>}
       <button
         type="button"
@@ -154,6 +166,10 @@ export default function AppShell({
       />
 
       <aside id="portal-sidebar" className={`sidebar ${drawerOpen ? 'mobile-open' : ''}`} inert={accountBusy}>
+        {wideNavigation && <button type="button" className="sidebar-toggle" aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'} aria-expanded={!collapsed} aria-controls="sidebar-content" onClick={toggleSidebar}>
+          <ControlIcon name={collapsed ? 'next' : 'back'} />
+        </button>}
+        <div id="sidebar-content" className="sidebar-content" hidden={collapsed}>
         <button
           className="brand"
           type="button"
@@ -206,6 +222,7 @@ export default function AppShell({
             Reset Demo Data
           </button>
         </div>}
+        </div>
       </aside>
 
       <div className="portal-main" inert={accountBusy}>

@@ -1,3 +1,4 @@
+import RecordRow from '../../components/RecordRow.jsx'
 import { useEffect, useRef, useState } from 'react'
 import Panel from '../../components/Panel.jsx'
 import StatusBadge from '../../components/StatusBadge.jsx'
@@ -67,9 +68,9 @@ export default function PackagesPage({ readOnly = false, packages, policy, selec
       : editing ? <Panel className="editing-section">
         <form autoComplete="off" className="package-form" onSubmit={event => { event.preventDefault(); void save() }} noValidate>
           <fieldset disabled={busy} className="package-fields">
-            <label className="package-required">Package name <span>Required</span><input autoComplete="off" aria-label="Package name" required maxLength={80} value={draft.name} aria-invalid={Boolean(errors.name)} onChange={event => setDraft(value => ({ ...value, name: event.target.value }))} />{errors.name && <small>{errors.name}</small>}</label>
-            <label className="package-required">Session count <span>Required</span><input autoComplete="off" aria-label="Package session count" type="text" inputMode="numeric" pattern="[0-9]*" required value={draft.total} aria-invalid={Boolean(errors.total)} aria-describedby={errors.total ? 'package-count-error' : undefined} onChange={event => setDraft(value => ({ ...value, total: event.target.value }))} />{errors.total && <small id="package-count-error">{errors.total}</small>}</label>
-            <label className="package-required">Validity (days) <span>Required</span><input autoComplete="off" aria-label="Package validity in days" type="text" inputMode="numeric" pattern="[0-9]*" required value={draft.validityDays} aria-invalid={Boolean(errors.validityDays)} onChange={event => setDraft(value => ({ ...value, validityDays: event.target.value }))} />{errors.validityDays && <small>{errors.validityDays}</small>}</label>
+            <label className="package-required"><span>Package name <span aria-hidden="true">*</span></span><input autoComplete="off" aria-label="Package name" required maxLength={80} value={draft.name} aria-invalid={Boolean(errors.name)} onChange={event => setDraft(value => ({ ...value, name: event.target.value }))} />{errors.name && <small>{errors.name}</small>}</label>
+            <label className="package-required"><span>Session count <span aria-hidden="true">*</span></span><input autoComplete="off" aria-label="Package session count" type="text" inputMode="numeric" pattern="[0-9]*" required value={draft.total} aria-invalid={Boolean(errors.total)} aria-describedby={errors.total ? 'package-count-error' : undefined} onChange={event => setDraft(value => ({ ...value, total: event.target.value }))} />{errors.total && <small id="package-count-error">{errors.total}</small>}</label>
+            <label className="package-required"><span>Validity (days) <span aria-hidden="true">*</span></span><input autoComplete="off" aria-label="Package validity in days" type="text" inputMode="numeric" pattern="[0-9]*" required value={draft.validityDays} aria-invalid={Boolean(errors.validityDays)} onChange={event => setDraft(value => ({ ...value, validityDays: event.target.value }))} />{errors.validityDays && <small>{errors.validityDays}</small>}</label>
           </fieldset>
           <div className="inline-actions"><button type="button" className="onboarding-button" disabled={busy} onClick={() => { if (current) { setEditing(false); setDraft({ name: current.name, total: current.total, validityDays: current.validityDays }) } else onBack() }}>Cancel</button><button className="onboarding-button primary" type="submit" disabled={busy}>{current ? 'Save Package' : 'Create Package'}</button></div>
           {errors.form && <p className="validation-copy" role="alert">{errors.form}</p>}
@@ -79,8 +80,8 @@ export default function PackagesPage({ readOnly = false, packages, policy, selec
         <dl className="package-details"><div><dt>Sessions</dt><dd>{current.total}</dd></div><div><dt>Validity</dt><dd>{current.validityDays} days</dd></div></dl>
         {!readOnly && <div className="inline-actions"><button className="text-action" aria-label="Edit Package" onClick={() => { setSaved(null); setReviewedVersion(current.version); setDraft({ name: current.name, total: current.total, validityDays: current.validityDays }); setEditing(true) }}>Edit</button><button className="onboarding-button" disabled={busy} onClick={() => void save(current.status === 'active' ? 'inactive' : 'active')}>{current.status === 'active' ? 'Deactivate Package' : 'Reactivate Package'}</button></div>}
         {errors.form && <p className="validation-copy" role="alert">{errors.form}</p>}
-      </Panel> : <Panel><div className="package-list" aria-label="Package list">{pagination.items.map(item => <div className="package-row" key={item.id}>
+      </Panel> : <Panel><div className="package-list" aria-label="Package list">{pagination.items.map(item => <RecordRow className="package-row" key={item.id} onOpen={() => onNavigate(`packages/${item.id}`)}>
         <div><strong>{item.name}</strong><span>{item.total} sessions · {item.validityDays} days</span></div><StatusBadge tone={item.status === 'active' ? 'green' : 'amber'}>{item.status === 'active' ? 'Active' : 'Inactive'}</StatusBadge><button className="secondary-button small action-icon" aria-label={`View package ${item.name}`} onClick={() => onNavigate(`packages/${item.id}`)}><span aria-hidden="true">→</span></button>
-      </div>)}</div><PaginationControls {...pagination} onPage={pagination.setPage} /></Panel>}
+      </RecordRow>)}</div><PaginationControls {...pagination} onPage={pagination.setPage} /></Panel>}
   </div>
 }

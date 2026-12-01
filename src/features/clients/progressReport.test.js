@@ -108,11 +108,11 @@ describe('progress report export', () => {
     expect(pages).toHaveLength(2)
     const texts = pages.map(page => parse(page.svg).documentElement.textContent)
     expect(texts[0]).toContain('Smith back squat')
-    expect(texts[0]).toContain('10 07 20262038')
-    expect(texts[0]).toContain('20 07 202625310')
+    expect(texts[0]).toContain('10/07/20262038')
+    expect(texts[0]).toContain('20/07/202625310')
     expect(texts[0]).toContain('12:00')
     expect(texts[1]).toContain('Cable row')
-    expect(texts[1]).toContain('10 08 202635412')
+    expect(texts[1]).toContain('10/08/202635412')
   })
 
   it('uses exactly the app chart for each exercise, including one point and decreasing loads', () => {
@@ -127,7 +127,7 @@ describe('progress report export', () => {
       expect(report.getAttribute('viewBox')).toBe(app.getAttribute('viewBox'))
       expect(report.getAttribute('font-family')).toBe(app.getAttribute('font-family'))
       expect(app.querySelectorAll('circle')).toHaveLength(points.length)
-      expect(Array.from(app.querySelectorAll('g > title'), node => node.textContent)).toEqual(points.map(point => `${point.date === '2026-07-10' ? '10' : '20'} 07 2026: ${point.load} kg`))
+      expect(Array.from(app.querySelectorAll('g > title'), node => node.textContent)).toEqual(points.map(point => `${point.date === '2026-07-10' ? '10' : '20'}/07/2026: ${point.load} kg`))
       expect(app.querySelectorAll('polygon, polyline')).toHaveLength(points.length === 1 ? 0 : 2)
     }
     expect(progressChange(-5)).toBe('-5')

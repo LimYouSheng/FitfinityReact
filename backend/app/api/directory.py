@@ -76,13 +76,18 @@ def snapshot(session, principal, *, email_corrections=False):
         MAX_RECORDS * 7,
     ):
         slots[slot.purchase_id].append(fields(slot))
-    used = dict(
-        session.execute(
-            select(CreditDebit.purchase_id, func.count(CreditDebit.id))
+    usage = {
+        identity: (count, latest)
+        for identity, count, latest in session.execute(
+            select(
+                CreditDebit.purchase_id,
+                func.count(CreditDebit.id),
+                func.max(CreditDebit.created_at),
+            )
             .where(CreditDebit.purchase_id.in_(purchase_ids))
             .group_by(CreditDebit.purchase_id)
         ).all()
-    )
+    }
     purchase_trainers = dict(
         session.execute(
             select(Trainer.id, Trainer.name).where(
@@ -95,7 +100,10 @@ def snapshot(session, principal, *, email_corrections=False):
         by_client[purchase.client_id].append(
             {
                 **fields(purchase),
-                "used": used.get(purchase.id, 0),
+                "used": usage.get(purchase.id, (0, None))[0],
+                "fully_used_at": usage.get(purchase.id, (0, None))[1]
+                if usage.get(purchase.id, (0, None))[0] >= purchase.total_sessions
+                else None,
                 "trainer_name": purchase_trainers[purchase.trainer_id],
                 "schedule": slots[purchase.id],
             }

@@ -146,7 +146,7 @@ test('M3 Add Client reset clears only availability and matching, then rematching
   await expect(page.getByLabel('Availability from', { exact: true })).toHaveValue('18:00')
   await expect(page.getByLabel('Availability to', { exact: true })).toHaveValue('19:00')
   await backTo(page, 'Package & Preferences')
-  await expect(page.getByLabel('Start date', { exact: true })).toHaveValue('07 09 2026')
+  await expect(page.getByLabel('Start date', { exact: true })).toHaveValue('07/09/2026')
   await expect(page.getByLabel('Weekly frequency', { exact: true })).toHaveValue('2')
   await expect(page.getByLabel('Trainer preference', { exact: true })).toHaveValue('Female trainer preferred')
   await expect(page.getByLabel('Remarks', { exact: true })).toHaveCount(0)

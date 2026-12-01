@@ -1,5 +1,5 @@
 {
-  "schema_revision": "20261130_0057",
+  "schema_revision": "20261201_0058",
   "tables": {
     "acknowledgements": [
       "SELECT",
@@ -63,6 +63,11 @@
       "INSERT"
     ],
     "auth_accounts": [
+      "SELECT",
+      "INSERT",
+      "UPDATE"
+    ],
+    "auth_daily_factors": [
       "SELECT",
       "INSERT",
       "UPDATE"

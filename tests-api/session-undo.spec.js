@@ -19,7 +19,7 @@ async function saveSummary(page, info, purpose) {
   const notice = (await read(page, '/api/messages')).find(row => row.clientId === client.id && row.undo?.kind === 'session_change')
   expect(notice).toBeTruthy()
   await page.goto('/#/messages')
-  await expect(page.getByRole('button', { name: `Undo ${notice.title}`, exact: true })).toBeVisible()
+  await expect(noticeCard(page, notice).getByRole('button', { name: `Open ${notice.title}`, exact: true })).toBeVisible()
   return { session, client, before, notice }
 }
 
@@ -28,7 +28,9 @@ function noticeCard(page, notice) {
 }
 
 async function confirmUndo(page, notice) {
-  await noticeCard(page, notice).getByRole('button', { name: `Undo ${notice.title}`, exact: true }).click()
+  const detail = page.getByRole('dialog', { name: notice.title, exact: true })
+  if (!await detail.isVisible()) await noticeCard(page, notice).getByRole('button', { name: `Open ${notice.title}`, exact: true }).click()
+  await detail.getByRole('button', { name: `Undo ${notice.title}`, exact: true }).click()
   await page.getByRole('dialog', { name: 'Undo session change?', exact: true }).getByRole('button', { name: 'Undo Change', exact: true }).click()
 }
 
@@ -237,10 +239,10 @@ test('Admin Undo waits for Owner approval and recovers a lost proposal without r
       await route.abort('failed')
     })
     await confirmUndo(admin, notice)
-    await expect(noticeCard(admin, notice).getByRole('alert')).toBeVisible()
+    await expect(admin.getByRole('dialog', { name: notice.title, exact: true }).getByRole('alert')).toBeVisible()
     await admin.unroute(path)
     await confirmUndo(admin, notice)
-    await expect(noticeCard(admin, notice).getByRole('status')).toHaveText('Undo submitted for Owner approval. The original change remains.')
+    await expect(admin.getByRole('dialog', { name: notice.title, exact: true }).getByRole('status')).toHaveText('Undo submitted for Owner approval. The original change remains.')
     expect(writes).toBe(1)
     expect((await read(admin, `/api/sessions/${session.id}/details`)).clientSummary).toBe('Summary to reverse after review.')
     expect((await read(admin, '/api/admin-requests')).filter(row => row.operation === 'undo.sessionContent')).toHaveLength(1)

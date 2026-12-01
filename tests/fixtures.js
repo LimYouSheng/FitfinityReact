@@ -101,6 +101,18 @@ export async function mockPhysicalOrientation(page) {
 }
 
 export async function expectRequiredFieldHighlights(page, count) {
+  for (const marker of await page.locator('.onboarding-step-body .onboarding-required').all()) {
+    await expect(marker).toHaveText('*')
+    const sameLine = await marker.evaluate(element => {
+      const text = element.parentElement.firstChild
+      const range = document.createRange()
+      range.selectNodeContents(text)
+      const last = Array.from(range.getClientRects()).at(-1)
+      const star = element.getBoundingClientRect()
+      return Boolean(last && star.top < last.bottom && star.bottom > last.top)
+    })
+    expect(sameLine, 'Required asterisk must stay beside the label').toBe(true)
+  }
   const fields = page.locator('.onboarding-step-body :is(input,select,textarea)[aria-required="true"]')
   await expect(fields).toHaveCount(count)
   for (const field of await fields.all()) {

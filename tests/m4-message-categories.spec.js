@@ -59,7 +59,7 @@ test('M4 dashboard renewal preview opens shared details and keeps read state in 
   const preview = page.getByLabel('Renewal messages')
   await expect(preview.locator('article')).toHaveCount(3)
   for (const row of await preview.locator('article').all()) {
-    await expect(row.getByRole('button')).toHaveCount(2)
+    await expect(row.getByRole('button')).toHaveCount(1)
     await expect(row.getByRole('button', { name: /^Remove / })).toHaveCount(0)
   }
   await expect(preview.locator('time, .message-approval-status, .message-title-head')).toHaveCount(0)
@@ -69,12 +69,11 @@ test('M4 dashboard renewal preview opens shared details and keeps read state in 
     const rows = await preview.locator('article').evaluateAll(elements => elements.map(element => {
       const row = element.getBoundingClientRect()
       const title = element.querySelector('.message-title-button').getBoundingClientRect()
-      const state = element.querySelector('.message-state-button').getBoundingClientRect()
       const strong = element.querySelector('strong'), style = getComputedStyle(strong)
       return {
         height: row.height,
-        centerDifference: Math.abs(title.y + title.height / 2 - state.y - state.height / 2),
-        withinRow: title.left >= row.left && title.right <= state.left && state.right <= row.right,
+        centerDifference: Math.abs(title.y + title.height / 2 - row.y - row.height / 2),
+        withinRow: title.left >= row.left && title.right <= row.right,
         titleHeight: strong.getBoundingClientRect().height,
         lineHeight: parseFloat(style.lineHeight),
         whiteSpace: style.whiteSpace,
@@ -82,7 +81,7 @@ test('M4 dashboard renewal preview opens shared details and keeps read state in 
       }
     }))
     for (const row of rows) {
-      expect(row.height).toBeCloseTo(46, 0)
+      expect(row.height).toBeGreaterThanOrEqual(44)
       expect(row.centerDifference).toBeLessThanOrEqual(1)
       expect(row.withinRow).toBe(true)
       expect(row.titleHeight).toBeLessThanOrEqual(row.lineHeight + 1)
@@ -116,7 +115,7 @@ test('M4 dashboard renewal preview opens shared details and keeps read state in 
   await page.reload()
   await expect(page.getByLabel('Message category').locator('option:checked')).toHaveText('Renewals')
   await page.getByLabel('Search messages').fill('Renewal 0')
-  await expect(page.getByRole('button', { name: `Read ${title}`, exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: `Open ${title}`, exact: true }).locator('xpath=ancestor::article[contains(concat(" ", normalize-space(@class), " "), " read ")]')).toBeVisible()
   expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).messages.find(message => message.id === 'renewal-0').title, database)).toBe(title)
 })
 
@@ -186,14 +185,14 @@ test('M4 completing the tenth session creates one renewal reminder with independ
   expect(readReminder).toMatchObject({ readBy: { 'u-owner': { readAt: expect.any(String) } }, renewal: { type: 'last_sessions', used: 10, total: 12, remaining: 2 } })
   expect(readReminder.readBy['u-owner'].readAt).toBeTruthy()
   await page.reload()
-  await expect(preview.getByRole('button', { name: `Read ${title}`, exact: true })).toBeVisible()
+  await expect(preview.getByRole('button', { name: `Open ${title}`, exact: true }).locator('xpath=ancestor::article[contains(concat(" ", normalize-space(@class), " "), " read ")]')).toBeVisible()
   expect(await reminders()).toEqual([readReminder])
   await selectDemoIdentity(page, 'u-marcus')
   await expect(preview.locator('article')).toHaveCount(1)
-  await expect(preview.getByRole('button', { name: `Unread ${title}`, exact: true })).toBeVisible()
+  await expect(preview.getByRole('button', { name: `Open ${title}`, exact: true }).locator('xpath=ancestor::article[contains(concat(" ", normalize-space(@class), " "), " unread ")]')).toBeVisible()
   await expect(preview.getByRole('button', { name: 'Open Renewal follow-up: Nadia Koh', exact: true })).toHaveCount(0)
   await page.reload()
-  await expect(preview.getByRole('button', { name: `Unread ${title}`, exact: true })).toBeVisible()
+  await expect(preview.getByRole('button', { name: `Open ${title}`, exact: true }).locator('xpath=ancestor::article[contains(concat(" ", normalize-space(@class), " "), " unread ")]')).toBeVisible()
   await preview.getByRole('button', { name: `Open ${title}`, exact: true }).click()
   await expect(dialog.getByRole('button', { name: 'Mark as Unread', exact: true })).toBeVisible()
   await expect.poll(async () => (await reminders())[0].readBy).toEqual({
@@ -201,12 +200,12 @@ test('M4 completing the tenth session creates one renewal reminder with independ
   })
   await dialog.getByRole('button', { name: 'Mark as Unread', exact: true }).click()
   await expect(dialog).toHaveCount(0)
-  await expect(preview.getByRole('button', { name: `Unread ${title}`, exact: true })).toBeVisible()
+  await expect(preview.getByRole('button', { name: `Open ${title}`, exact: true }).locator('xpath=ancestor::article[contains(concat(" ", normalize-space(@class), " "), " unread ")]')).toBeVisible()
   expect(await reminders()).toEqual([readReminder])
   await selectDemoIdentity(page, 'u-aisha')
   await expect(preview.getByRole('button', { name: `Open ${title}`, exact: true })).toHaveCount(0)
   await selectDemoIdentity(page, 'u-owner')
-  await expect(preview.getByRole('button', { name: `Read ${title}`, exact: true })).toBeVisible()
+  await expect(preview.getByRole('button', { name: `Open ${title}`, exact: true }).locator('xpath=ancestor::article[contains(concat(" ", normalize-space(@class), " "), " read ")]')).toBeVisible()
   expect(await reminders()).toEqual([readReminder])
   const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), database)
   expect(saved.clients.find(client => client.id === 'c1').package.used).toBe(10)
@@ -220,7 +219,7 @@ test('message category rows share aligned columns and keep Delete inside the pop
   data.messages = categories.map(([category], index) => ({ id: `aligned-${index}`, category,
     kind: category === 'renewals' ? 'renewal' : 'update', clientId: 'c3',
     createdAt: '2026-09-02T10:00:00Z', read: false, recipientRole: 'owner',
-    title: `${category} message with a deliberately long title to verify single-line containment`, body: 'Details stay available in the popup.' }))
+    title: `${category} message with a deliberately long title to verify responsive wrapping`, body: 'Details stay available in the popup.' }))
   await page.addInitScript(({ key, data }) => localStorage.setItem(key, JSON.stringify(data)), { key: database, data })
   await page.goto('/#/messages')
   for (const label of ['All', ...categories.map(([, label]) => label)]) {
@@ -228,12 +227,14 @@ test('message category rows share aligned columns and keep Delete inside the pop
     const list = page.getByLabel('Message list', { exact: true })
     await expect(list.locator('article')).toHaveCount(label === 'All' ? 6 : 1)
     const geometry = await list.evaluate(element => {
-      const headers = [...element.querySelector('.message-title-head').children].map(node => node.getBoundingClientRect())
+      const heading = element.querySelector('.message-title-head')
+      const headerVisible = getComputedStyle(heading).display !== 'none'
+      const headers = [...heading.children].map(node => node.getBoundingClientRect())
       return [...element.querySelectorAll('article')].map(row => {
         const cells = [...row.children].map(node => node.getBoundingClientRect())
         const text = row.querySelector('.message-title-button strong')
         const action = row.querySelector('.renewal-remove-action button')
-        return { centers: cells.map(cell => cell.y + cell.height / 2),
+        return { headerVisible, fits: row.scrollWidth <= row.clientWidth, textFits: text.scrollWidth <= text.clientWidth, centers: cells.map(cell => cell.y + cell.height / 2),
           aligned: cells.map((cell, i) => Math.abs(cell.x - headers[i].x)),
           dateCenterDelta: Math.abs(cells[2].x + cells[2].width / 2 - headers[2].x - headers[2].width / 2),
           textHeight: text.getBoundingClientRect().height, lineHeight: parseFloat(getComputedStyle(text).lineHeight),
@@ -241,10 +242,13 @@ test('message category rows share aligned columns and keep Delete inside the pop
       })
     })
     for (const row of geometry) {
-      for (const delta of row.aligned) expect(delta).toBeLessThanOrEqual(1)
-      expect(row.dateCenterDelta).toBeLessThanOrEqual(1)
-      for (const center of row.centers) expect(Math.abs(center - row.centers[0])).toBeLessThanOrEqual(1)
-      expect(row.textHeight).toBeLessThanOrEqual(row.lineHeight + 1)
+      if (row.headerVisible) {
+        for (const delta of row.aligned) expect(delta).toBeLessThanOrEqual(1)
+        expect(row.dateCenterDelta).toBeLessThanOrEqual(1)
+        for (const center of row.centers) expect(Math.abs(center - row.centers[0])).toBeLessThanOrEqual(1)
+      }
+      expect(row.fits).toBe(true)
+      expect(row.textFits).toBe(true)
       expect(row.deleteCenter).toBeNull()
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)

@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 
 from deployment_profile import DEVELOPER
+from operator_checks import OperatorCheckError
 from portable_foundation import prepare
 from portable_hosting import edge
 from portable_hosting import prepare as hosting
@@ -230,6 +231,25 @@ class PortableHostingTests(unittest.TestCase):
         env = resources["ApiFunction"]["Properties"]["Environment"]["Variables"]
         self.assertEqual(env["FITFINITY_AWS_REGION"], "eu-west-1")
         self.assertEqual(env["FITFINITY_AUTH_COOKIE_SECURE"], "true")
+        self.assertEqual(env["FITFINITY_AUTH_SESSION_HOURS"], "24")
+        self.assertEqual(env["FITFINITY_DAILY_MFA_ENABLED"], "false")
+        persistent = {
+            **self.values(),
+            "authentication": {"session_hours": 87600, "daily_mfa_enabled": True},
+        }
+        persistent_env = self.render(values=persistent)["Resources"]["ApiFunction"]["Properties"][
+            "Environment"
+        ]["Variables"]
+        self.assertEqual(persistent_env["FITFINITY_AUTH_SESSION_HOURS"], "87600")
+        self.assertEqual(persistent_env["FITFINITY_DAILY_MFA_ENABLED"], "true")
+        for invalid in (
+            {"session_hours": 87600, "daily_mfa_enabled": False},
+            {"session_hours": 87601, "daily_mfa_enabled": True},
+            {"session_hours": True, "daily_mfa_enabled": True},
+        ):
+            with self.assertRaises(OperatorCheckError):
+                self.render(values={**self.values(), "authentication": invalid})
+
         self.assertEqual(env["FITFINITY_STAFF_INVITATIONS_ENABLED"], "false")
         self.assertEqual(resources["ApiAlias"]["Properties"]["Name"], "live")
         self.assertEqual(resources["ApiStage"]["Properties"]["StageName"], "live")

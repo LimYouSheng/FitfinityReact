@@ -33,6 +33,15 @@ async function save(page) {
   await expect(page.getByRole('dialog')).toHaveCount(0)
 }
 
+async function exportTrace(page, scope = page) {
+  const exported = page.waitForEvent('download')
+  await scope.getByRole('button', { name: 'Export trace', exact: true }).click()
+  const stream = await (await exported).createReadStream()
+  const chunks = []
+  for await (const chunk of stream) chunks.push(chunk)
+  return JSON.parse(Buffer.concat(chunks).toString())
+}
+
 test('Trainer recording UI persists real bytes after fresh login and removal remains durable', async ({ page, browser }, info) => {
   const original = await open(page, info, 'videowrite')
   await expect(page.locator('.exercise-video-saved-badge')).toHaveCount(0)
@@ -88,9 +97,12 @@ test('camera cancellation, MP4 recording, playback and removal use the same staf
   await expect(camera).toHaveAttribute('capture', 'environment')
   await expect(dialog.getByText('Maximum video length: 1 minute')).toBeVisible()
   await expect(dialog.getByLabel('Include original audio (if present)')).not.toBeChecked()
+  await dialog.getByRole('button', { name: 'Trace recording', exact: true }).click()
+  await camera.dispatchEvent('click')
   await camera.dispatchEvent('cancel')
   await expect(dialog.getByText(/No recording was returned/)).toBeVisible()
   expect(await read(page, path)).toBeNull()
+  await camera.dispatchEvent('click')
   await camera.setInputFiles('tests/fixtures/camera-one-second.mp4')
   await expect(dialog.getByRole('button', { name: 'Save Video' })).toBeEnabled()
   const intent = page.waitForRequest(request => request.method() === 'POST' && request.url().endsWith('/api/session-media/intents'))
@@ -109,10 +121,21 @@ test('camera cancellation, MP4 recording, playback and removal use the same staf
   await dialog.getByRole('button', { name: 'Remove Video', exact: true }).click()
   await expect(dialog).toHaveCount(0)
   expect(await read(page, path)).toBeNull()
+  const trace = await exportTrace(page)
+  expect(trace.events.some(event => event.event === 'input.cancelled')).toBe(true)
+  expect(trace.events.some(event => event.event === 'save.commit.finished')).toBe(true)
+  expect(trace.events.some(event => event.event === 'save.confirmed')).toBe(true)
+  expect(trace.events.some(event => event.event === 'preview.playing')).toBe(true)
+  expect(trace.events.some(event => event.event === 'page.mounted')).toBe(true)
+  expect(JSON.stringify(trace)).not.toContain('camera-one-second.mp4')
+  await info.attach('recording-diagnostic-trace', { body: JSON.stringify(trace, null, 2), contentType: 'application/json' })
+  await page.getByRole('button', { name: 'Clear trace', exact: true }).click()
+  await expect(page.getByRole('complementary', { name: 'Recording diagnostics' })).toHaveCount(0)
 })
 
 test('lost recording commit freezes the original action and recovers without another upload', async ({ page }, info) => {
   const original = await open(page, info, 'videoloss', 'owner')
+  await page.getByRole('button', { name: 'Trace recording', exact: true }).click()
   await choose(page)
   let commits = 0, uploads = 0
   page.on('request', request => { if (request.method() === 'PUT') uploads++ })
@@ -126,11 +149,23 @@ test('lost recording commit freezes the original action and recovers without ano
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByRole('button', { name: 'Check Original Request', exact: true })).toBeVisible()
   await expect(dialog.locator('input[type=file]')).toHaveCount(0)
+  const beforeRecovery = await exportTrace(page, dialog)
+  expect(beforeRecovery.events.some(event => event.event === 'save.commit.failed')).toBe(true)
+  expect(beforeRecovery.events.some(event => event.event === 'save.receipt-validated')).toBe(false)
   await dialog.getByRole('button', { name: 'Check Original Request', exact: true }).click()
   await expect(dialog).toHaveCount(0)
   expect(commits).toBe(1); expect(uploads).toBe(1)
   await page.reload()
   expect((await read(page, `/api/sessions/${original.booking.id}/details`)).exercisePlan[0].videoAttached).toBe(true)
+  const trace = await exportTrace(page)
+  const failed = trace.events.find(event => event.event === 'save.commit.failed')
+  const validated = trace.events.find(event => event.event === 'save.receipt-validated')
+  expect(failed?.attempt).toBeTruthy()
+  expect(validated?.attempt).toBe(failed.attempt)
+  expect(trace.events.some(event => event.event === 'recovery.confirmed')).toBe(true)
+  expect(trace.events.some(event => event.event === 'save.confirmed')).toBe(false)
+  await info.attach('recording-lost-commit-trace', { body: JSON.stringify(trace, null, 2), contentType: 'application/json' })
+  await page.getByRole('button', { name: 'Clear trace', exact: true }).click()
 })
 
 test('stale recording review and foreign Trainer requests leave all records unchanged', async ({ page, browser }, info) => {
@@ -183,6 +218,10 @@ test('failed conversion retains the 10 MiB camera original byte-for-byte after a
   await page.getByLabel('Record new video for Recorded squat', { exact: true }).setInputFiles({ name: 'camera-original.webm', mimeType: 'video/webm', buffer: bytes })
   await expect(page.getByRole('dialog').getByRole('button', { name: 'Save Video', exact: true })).toBeEnabled()
   if (info.project.name === 'desktop-chromium') expect(await page.evaluate(() => window.__recordingConversionFailures)).toBe(1)
+  await expect(page.getByText(/it will not be converted later/)).toBeVisible()
+  await page.getByRole('button', { name: 'Retry preparation', exact: true }).click()
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Save Video', exact: true })).toBeEnabled()
+  if (info.project.name === 'desktop-chromium') expect(await page.evaluate(() => window.__recordingConversionFailures)).toBe(2)
   const intent = page.waitForRequest(request => request.url().endsWith('/api/session-media/intents') && request.method() === 'POST')
   await save(page)
   expect((await intent).postDataJSON()).toMatchObject({ source: 'recorded', processingStatus: 'deferred', audioIncluded: null, upload: { size: total, sha256: digest } })
@@ -210,16 +249,38 @@ test('recording preview and failed preparation retain active bytes without HTML 
     if (globalThis.MediaRecorder) globalThis.MediaRecorder = new Proxy(globalThis.MediaRecorder, { construct() { throw new Error('Synthetic encoder failure') } })
   })
   const original = await open(page, info, 'videowrite')
+  const uploads = []
+  const trackUpload = request => { if (request.method() === 'POST' && request.url().endsWith('/api/session-media/intents')) uploads.push(request) }
+  page.on('request', trackUpload)
   await page.getByLabel('Attach video for Recorded squat', { exact: true }).setInputFiles({ name: 'active.webm', mimeType: 'video/webm', buffer: Buffer.from(activeMarkup) })
-  await expect(page.getByRole('button', { name: 'Save Video', exact: true })).toBeEnabled()
-  expect(await settleMedia(page.locator('video'))).toBe(false)
+  // Chromium reports a decode error; WebKit exposes zero duration for these bytes.
+  await expect(page.getByRole('dialog').getByRole('alert')).toHaveText(/^(The video could not be read\. Nothing has been saved\. Your recording is retained; retry preparation or choose another clip\.|Choose a video with a positive duration\.)$/)
+  await expect(page.getByRole('button', { name: 'Save Video', exact: true })).toHaveCount(0)
+  await expect(page.locator('video')).toHaveCount(0)
   await assertInert(page)
-  expect(await page.locator('video').evaluate(async video => (await fetch(video.src)).text())).toBe(activeMarkup)
-  const rejection = page.waitForResponse(response => response.url().includes('/api/session-media/intents/') && response.url().endsWith('/commit'))
-  await page.getByRole('button', { name: 'Save Video', exact: true }).click()
-  expect((await rejection).status()).toBe(422)
-  expect(await (await rejection).json()).toMatchObject({ error: { code: 'MEDIA_INVALID' } })
-  await expect(page.getByRole('dialog').getByRole('alert')).toContainText(/video|file|media/i)
+  expect(uploads).toHaveLength(0)
+  page.off('request', trackUpload)
+  // Bypass the UI deliberately: independent server validation must still reject
+  // identical active bytes submitted as video by an authenticated client.
+  const reviewBefore = await read(page, `${original.path}/review`)
+  const key = crypto.randomUUID()
+  const intentResponse = await post(page, '/api/session-media/intents', {
+    sessionId: original.booking.id, exerciseId: original.item.id, expected: reviewBefore.expected,
+    remove: false, upload: { name: 'active.webm', type: 'video/webm', size: Buffer.byteLength(activeMarkup), sha256: createHash('sha256').update(activeMarkup).digest('hex') },
+    duration: null, source: 'attached', caption: '', processingStatus: 'deferred', audioIncluded: null,
+  }, key)
+  expect(intentResponse.ok()).toBe(true)
+  const leaseResponse = await post(page, `/api/session-media/intents/${key}/upload`, {}, key)
+  expect(leaseResponse.ok()).toBe(true)
+  const lease = await leaseResponse.json()
+  const uploadStatus = await page.evaluate(async ({ lease, bytes }) => {
+    const response = await fetch(lease.url, { method: 'PUT', headers: lease.headers, body: bytes, credentials: 'omit', redirect: 'error' })
+    return response.status
+  }, { lease, bytes: activeMarkup })
+  expect(uploadStatus).toBe(200)
+  const rejection = await post(page, `/api/session-media/intents/${key}/commit`, {}, key)
+  expect(rejection.status()).toBe(422)
+  expect(await rejection.json()).toMatchObject({ error: { code: 'MEDIA_INVALID' } })
   await expect(page.locator('.exercise-video-saved-badge')).toHaveCount(0)
   expect(await read(page, original.path)).toBeNull()
   await page.reload()

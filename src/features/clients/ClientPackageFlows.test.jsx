@@ -1,3 +1,4 @@
+import { isPastPurchase } from '../../app/clientPackages.js'
 import ReassignTrainerDialog from './ReassignTrainerDialog.jsx'
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -294,7 +295,7 @@ it('filters and paginates client history and upcoming sessions independently wit
   fireEvent.change(screen.getByLabelText('Session History from'), { target: { value: '2026-08-05' } })
   fireEvent.change(screen.getByLabelText('Session History to'), { target: { value: '2026-08-18' } })
   expect(within(screen.getByLabelText('Session History')).getAllByRole('article')).toHaveLength(10)
-  expect(screen.getByLabelText('Session History')).toHaveTextContent('18 08 2026')
+  expect(screen.getByLabelText('Session History')).toHaveTextContent('18/08/2026')
   expect(within(screen.getByLabelText('Session History')).getAllByText('Completed', { exact: true })).toHaveLength(5)
   expect(within(screen.getByLabelText('Session History')).getAllByText('Not completed', { exact: true })).toHaveLength(5)
   expect(screen.getByLabelText('Session History')).not.toHaveTextContent('Package started')
@@ -305,7 +306,7 @@ it('filters and paginates client history and upcoming sessions independently wit
   expect(screen.queryByLabelText('Session History summary')).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Next' }))
   expect(within(screen.getByLabelText('Session History')).getAllByRole('article')).toHaveLength(4)
-  expect(screen.getByLabelText('Session History')).toHaveTextContent('05 08 2026')
+  expect(screen.getByLabelText('Session History')).toHaveTextContent('05/08/2026')
   fireEvent.click(screen.getByRole('button', { name: 'Upcoming Sessions', exact: true }))
   expect(screen.getByLabelText('Upcoming Sessions from')).toHaveValue('')
   expect(screen.getByText('Select start date')).toHaveClass('date-filter-hint')
@@ -322,23 +323,38 @@ it('filters and paginates client history and upcoming sessions independently wit
   fireEvent.change(screen.getByLabelText('Upcoming Sessions to'), { target: { value: '2026-10-12' } })
   expect(within(screen.getByLabelText('Upcoming Sessions')).getAllByRole('article')).toHaveLength(1)
   fireEvent.click(screen.getByRole('button', { name: 'Session History', exact: true }))
-  expect(screen.getByLabelText('Session History from')).toHaveValue('05 08 2026')
+  expect(screen.getByLabelText('Session History from')).toHaveValue('05/08/2026')
   expect(screen.getByLabelText('List pages')).toHaveTextContent('Page 2 of 2')
   fireEvent.change(screen.getByLabelText('Session History from'), { target: { value: '2026-08-18' } })
   expect(within(screen.getByLabelText('Session History')).getAllByRole('article')).toHaveLength(1)
 })
 
-it('hides Additional Packages when empty or entirely inactive and shows an active additional purchase', () => {
+it('shows each purchase with dates and status and expands only one package', () => {
+  const exhausted = { total: 12, used: 12, status: 'active', fullyUsedAt: '2026-09-09T15:59:59Z' }
+  expect(isPastPurchase(exhausted, '2026-09-09')).toBe(false)
+  expect(isPastPurchase(exhausted, '2026-09-10')).toBe(true)
+  expect(isPastPurchase({ ...exhausted, fullyUsedAt: '2026-09-09T16:00:00Z' }, '2026-09-10')).toBe(false)
+  expect(isPastPurchase({ ...exhausted, used: 11, endDate: '2020-01-01' }, '2026-09-10')).toBe(false)
+  expect(isPastPurchase({ ...exhausted, status: 'inactive' }, '2026-09-10')).toBe(false)
+  expect(isPastPurchase({ ...exhausted, fullyUsedAt: null }, '2026-09-10')).toBe(false)
   const source = seed.clients[0]
   const extra = { ...source.package, id: 'additional', name: 'Extra purchase', status: 'active' }
   for (const additionalPackages of [undefined, [], [{ ...extra, status: 'inactive' }], [extra]]) {
     render(<ClientProfilePage client={{ ...source, additionalPackages }} user={owner} trainer={seed.trainers[0]}
       trainers={seed.trainers} sessions={seed.sessions} policy={seed.settings} packages={seed.packages} today="2026-09-09" />, { wrapper: Wrapper })
     fireEvent.click(screen.getByRole('button', { name: 'Package', exact: true }))
-    if (additionalPackages?.some(item => item.status === 'active')) expect(screen.getByRole('heading', { name: 'Additional Packages' })).toBeInTheDocument()
-    else expect(screen.queryByRole('heading', { name: 'Additional Packages' })).not.toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Current Package' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Past Packages' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Packages', exact: true })).toBeInTheDocument()
+    const toggles = screen.getAllByRole('button').filter(button => button.hasAttribute('aria-expanded') && button.classList.contains('package-purchase-toggle'))
+    expect(toggles).toHaveLength(1 + (additionalPackages?.length ?? 0) + (source.packageHistory?.length ?? 0))
+    expect(toggles[0]).toHaveAttribute('aria-expanded', 'true')
+    if (additionalPackages?.length) {
+      fireEvent.click(toggles[1])
+      expect(toggles[1]).toHaveAttribute('aria-expanded', 'true')
+      expect(toggles[0]).toHaveAttribute('aria-expanded', 'false')
+      expect(toggles[1]).toHaveTextContent('Extra purchase')
+      expect(toggles[1]).toHaveTextContent(additionalPackages[0].status === 'inactive' ? 'Inactive' : 'Active')
+      expect(screen.getAllByRole('progressbar')).toHaveLength(1)
+    }
     cleanup()
   }
 })
@@ -369,7 +385,7 @@ it('prefills steps two to five, retains the saved schedule and submits once afte
   const onSave = vi.fn().mockResolvedValue(), onClose = vi.fn()
   render(<RenewPackageDialog client={client} trainers={seed.trainers} sessions={seed.sessions} packages={seed.packages}
     policy={seed.settings} today="2026-09-09" onSave={onSave} onClose={onClose} />, { wrapper: Wrapper })
-  expect(screen.getByLabelText('Start date')).toHaveValue('14 09 2026')
+  expect(screen.getByLabelText('Start date')).toHaveValue('14/09/2026')
   expect(screen.getByLabelText('Start date')).toHaveAttribute('min', '2026-09-10')
   fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-11-16' } })
   expect(screen.queryByLabelText('Client name')).not.toBeInTheDocument()
@@ -411,7 +427,7 @@ it('retains the renewal draft after a service rejection and guards cancellation 
   fireEvent.click(within(confirm).getByRole('button', { name: 'Add Package', exact: true }))
   await screen.findByText('The renewal conflicts with another session.')
   fireEvent.click(screen.getByRole('button', { name: 'Edit Package & Preferences' }))
-  expect(screen.getByLabelText('Start date')).toHaveValue('23 11 2026')
+  expect(screen.getByLabelText('Start date')).toHaveValue('23/11/2026')
   fireEvent.click(screen.getByRole('button', { name: 'Cancel', exact: true }))
   const leave = await screen.findByRole('dialog', { name: 'Leave this edit?' })
   expect(onClose).not.toHaveBeenCalled()
@@ -428,7 +444,7 @@ it('gives both roles read-only inactive profiles and reserves reactivation for t
     expect(screen.queryAllByRole('button', { name: 'Reactivate Client' })).toHaveLength(user.role === 'owner' ? 1 : 0)
     fireEvent.click(screen.getByRole('button', { name: 'Package', exact: true }))
     expect(screen.queryByRole('button', { name: 'Add Package' })).not.toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Past Packages' })).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Packages', exact: true })).toBeVisible()
     cleanup()
   }
 })
@@ -565,7 +581,7 @@ it('API renewal keeps the reviewed trainer and exact saved slots while remote ma
   const onSave = vi.fn().mockResolvedValue({ id: client.id }), onClose = vi.fn(), saved = vi.fn()
   render(<RenewPackageDialog client={client} trainers={trainers} sessions={[]} packages={seed.packages} policy={seed.settings} today="2026-09-09"
     onSave={onSave} onClose={onClose} renewalWorkflow={{ review: async () => reviewed, preview, saved }} />, { wrapper: Wrapper })
-  expect(await screen.findByLabelText('Start date')).toHaveValue('16 11 2026')
+  expect(await screen.findByLabelText('Start date')).toHaveValue('16/11/2026')
   fireEvent.click(await screen.findByRole('button', { name: 'Continue to Client Availability' }))
   fireEvent.click(await screen.findByRole('button', { name: 'Continue to Trainer Matching' }))
   await waitFor(() => expect(screen.getByLabelText('Matched trainer')).toHaveValue(client.trainerId))
@@ -658,9 +674,9 @@ it('blocks past and current business dates before package trainer matching', asy
   expect(input).toHaveAttribute('min', '2026-11-30')
   fireEvent.keyDown(input, { key: 'ArrowDown' })
   const calendar = screen.getByRole('dialog', { name: 'Start date calendar' })
-  expect(within(calendar).getByRole('button', { name: '29 11 2026' })).toBeDisabled()
-  expect(within(calendar).getByRole('button', { name: '28 11 2026' })).toBeDisabled()
-  expect(within(calendar).getByRole('button', { name: '30 11 2026' })).toBeEnabled()
+  expect(within(calendar).getByRole('button', { name: '29/11/2026' })).toBeDisabled()
+  expect(within(calendar).getByRole('button', { name: '28/11/2026' })).toBeDisabled()
+  expect(within(calendar).getByRole('button', { name: '30/11/2026' })).toBeEnabled()
   fireEvent.click(within(calendar).getByRole('button', { name: 'Close', exact: true }))
   fireEvent.change(input, { target: { value: '2026-11-29' } })
   fireEvent.click(screen.getByRole('button', { name: 'Continue to Client Availability' }))

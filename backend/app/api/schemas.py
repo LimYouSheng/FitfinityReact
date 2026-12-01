@@ -40,6 +40,7 @@ ERROR_RESPONSES = {
         409: "State, version or idempotency conflict; review before retrying",
         413: "Request exceeds the body limit",
         415: "JSON is required",
+        423: "Daily authenticator setup or verification required",
         422: "Invalid input; answer and credential values are never echoed",
         429: "Rate limit reached",
         500: "Request failed safely",
@@ -70,13 +71,30 @@ class SignedIn(Contract):
     expiresAt: datetime
 
 
+class DailyMfaState(Contract):
+    serverTime: datetime
+    state: Literal["enroll", "locked", "ready"]
+    nextCheckAt: datetime | None
+
+
 class SessionInfo(SignedIn):
     accessExpiresAt: datetime
+    dailyMfa: DailyMfaState | None = None
 
 
 class SessionBootstrap(Contract):
     csrfToken: str
     expiresAt: datetime
+
+
+class DailyMfaEnrollment(Contract):
+    secretCode: str
+    provisioningUri: str
+    expiresAt: datetime
+
+
+class DailyMfaVerified(Contract):
+    verifiedAt: datetime
 
 
 class AuthChallenge(Contract):
@@ -292,6 +310,7 @@ class DirectoryPurchase(Contract):
     status: Literal["active", "inactive"]
     stage: Literal["queued", "current", "archived"]
     used: int
+    fully_used_at: datetime | None = None
     schedule: list[DirectorySlot]
 
 

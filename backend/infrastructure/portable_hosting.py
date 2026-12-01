@@ -28,10 +28,12 @@ def bindings(profile, values):
     """Reject mixed target identities and secret values before rendering hosting."""
     target = identities(profile)
     require(
-        isinstance(values, dict) and FIELDS <= set(values) <= FIELDS | {"features", "email"},
+        isinstance(values, dict)
+        and FIELDS <= set(values) <= FIELDS | {"features", "email", "authentication"},
         "Exact hosting bindings required",
     )
     features(values)
+    authentication(values)
     email_runtime.checked(target, values.get("email"))
     account, region = target["account"], target["region"]
     secret_root = (
@@ -72,6 +74,21 @@ def bindings(profile, values):
             f"Invalid hosting {key}",
         )
     return target
+
+
+def authentication(values):
+    """Require daily verification whenever a reviewed target extends its session lifetime."""
+    result = values.get("authentication", {"session_hours": 24, "daily_mfa_enabled": False})
+    require(
+        isinstance(result, dict)
+        and set(result) == {"session_hours", "daily_mfa_enabled"}
+        and type(result["session_hours"]) is int
+        and 1 <= result["session_hours"] <= 87600
+        and type(result["daily_mfa_enabled"]) is bool
+        and (result["session_hours"] <= 24 or result["daily_mfa_enabled"]),
+        "Use 24-hour sessions or 87600-hour sessions with daily MFA enabled",
+    )
+    return result
 
 
 def features(values):
@@ -181,6 +198,13 @@ def prepare(profile, values, *, frontend_prefix, edge_arn):
             "FITFINITY_STAFF_INVITATIONS_ENABLED": str(enabled["invitations"]).lower(),
             "FITFINITY_STAFF_EMAIL_CORRECTIONS_ENABLED": str(enabled["email_changes"]).lower(),
             "FITFINITY_MEDIA_ENABLED": str(enabled["media"]).lower(),
+        }
+    )
+    auth = authentication(values)
+    env.update(
+        {
+            "FITFINITY_AUTH_SESSION_HOURS": str(auth["session_hours"]),
+            "FITFINITY_DAILY_MFA_ENABLED": str(auth["daily_mfa_enabled"]).lower(),
         }
     )
     env.update(email_runtime.environment(target, values.get("email")))

@@ -240,3 +240,30 @@ Browser simulation and controlled HTTP receipts do not complete these phone/iPad
 Record hierarchy acceptance: visit each available client/trainer profile tab and Session Overview, Exercise Plan, Outcome, Client-Facing Summary and Acknowledgement. Section headings should be20px, body/values and empty records16px, labels14px; inspect phone/iPad wrapping and confirm empty messages never resemble headings. Physical results remain unrecorded.
 
 Action sizing check: compare available Add/Edit/Save/Cancel/Reassign/Deactivate controls across record tabs, exercise library and remuneration. Expect160×44px text actions,44px icon actions/single-line controls,14px regular button text and6px corners. Short labels remain readable and action groups wrap on phone/tablet. Result/remarks: __________.
+
+
+Local diagnostic preparation only: for a recording failure, use the [opt-in recording trace procedure](../runbook.md#local-recording-diagnostic-trace-prepared-not-deployed) when that candidate is available on the test target. Capture a physical success and failure, including device/browser and visible outcome. This is not a completed acceptance result or a deployed feature claim.
+
+Local recording repair checks (device execution pending): metadata reading remains visible beyond1.5seconds; failed reading offers Retry preparation using the original clip; conversion failure retains the clip for retry whether or not the original fits the upload limit; while retrying, Save is unavailable; a successful retry saves processed bytes, while saving the fallback explicitly uploads unchanged bytes without later conversion; preview playback failure displays an actionable error. Closing the dialog discards its unsaved file. Validate native camera return separately from injected-file browser tests.
+
+
+### Responsive navigation and message list — pending device acceptance
+
+| Check | Expected | Result / remarks |
+| --- | --- | --- |
+| iPad landscape and desktop: collapse and reopen navigation | Full-height narrow rail with centered chevron; page and draft remain mounted; preference survives reload | |
+| Messages with sidebar open and collapsed, including long titles/statuses | Message / Date & Time / Status fit without horizontal scrolling; extra width primarily expands the Message column | |
+| Open message from title, date, status or row whitespace | One detail opens; read styling updates; selection checkbox does not open it | |
+| Eligible message Undo and expired window | Undo and deadline appear only inside the detail; list shows Undo expired after deadline; server authority remains unchanged | |
+| Client/Trainer/Session list rows, including assigned clients and client history where permitted | Tapping name/date/row whitespace opens the same authorized record once; View works by keyboard; embedded actions do not also navigate | |
+
+
+### Consolidated local UI and daily-MFA candidate — not executed live
+
+| Action | Expected | Result | Remarks |
+| --- | --- | --- | --- |
+| Open permitted client/trainer creation on phone and iPad; inspect required labels and empty fields. | Asterisk beside each required label; no separate Required line. Existing required/invalid highlighting remains. Phone country code and number stay usable. | | |
+| Open a client with overlapping packages; expand each card in turn. | Name, status and DD/MM/YYYY date range remain visible. Only one card expands. Trainer pencil sits beside its value; details, progress and permitted actions retain their correct purchase scope. | | |
+| Inspect session overview, client/trainer records and profile email controls. | Consistent heading/body hierarchy and slash-separated dates; email pencil beside its value, equal-width old/new fields and existing verification controls. | | |
+| Complete fresh sign-in and daily-factor enrollment on an explicitly enabled test target; reach the daily deadline with an unsaved edit. | Copy cue only after successful copy; daily gate conceals protected content, server rejects protected operations, wrong code stays locked, correct code restores eligible workspace without replaying saves. Existing30-minute Home-return rule still applies. | | |
+| With two purchases assigned to different trainers, reload after the new start date, old end date and one purchase’s deactivation. | Each purchase retains its trainer and credits; no automatic package/default promotion. Coaching access follows a started active assigned purchase with credits; historical visibility does not grant editing/signing authority. | | |
