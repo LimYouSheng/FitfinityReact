@@ -87,7 +87,7 @@ test('stale availability approval rejects, then explicit rejection retires the u
   const current = (await read(staffPage, '/api/directory')).trainers.find(t => t.id === before.trainer.id)
   expect((await post(staffPage, `/api/trainers/${current.id}/approvals`, { expectedVersion: current.version, approvalNeeded: { availability: false, sessionTime: current.approve_session_time, trainerReassignment: current.approve_session_trainer, fixedWeeklySchedule: current.approve_weekly_schedule, addClient: current.can_add_client } })).status()).toBe(200)
   await decide(staffPage)
-  await expect(staffPage.getByRole('region', { name: 'Requested change' }).getByRole('alert')).toBeVisible()
+  await expect(staffPage.getByRole('alert')).toBeVisible()
   await decide(staffPage, false)
   await expect(staffPage.getByText('Request rejected.', { exact: true })).toBeVisible()
   await assertState(staffPage, before.id, 'rejected')

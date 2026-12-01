@@ -135,7 +135,7 @@ test('Admin package proposal applies its reviewed schedule once and preserves th
     await adminPage.getByRole('button', { name: 'Continue to Review & Confirm', exact: true }).click()
     await adminPage.getByRole('dialog', { name: 'Add Package', exact: true }).getByRole('button', { name: 'Add Package', exact: true }).click()
     await adminPage.getByRole('dialog', { name: `Add package for ${client.name}?`, exact: true }).getByRole('button', { name: 'Add Package', exact: true }).click()
-    await expect(adminPage.getByRole('dialog', { name: 'Add Package', exact: true })).toContainText('Submitted for Owner approval. No changes have been applied.')
+    await expect(adminPage.getByRole('alert')).toContainText('Submitted for Owner approval. No changes have been applied.')
     expect((await read(adminPage, '/api/directory')).clients.find(row => row.id === client.id).purchases).toEqual(client.purchases)
     const proposals = (await read(adminPage, '/api/admin-requests')).filter(row => row.operation === 'client.purchase')
     expect(proposals).toHaveLength(1)
