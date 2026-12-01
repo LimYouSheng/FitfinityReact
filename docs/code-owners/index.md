@@ -208,6 +208,8 @@ Schedule["Server schedule ownership under backend/app"]
 
 Source owners: [booking review](../../backend/app/api/session_booking_review.py), [booking save](../../backend/app/api/session_booking_save.py), [change requests](../../backend/app/api/session_changes.py), [postponement](../../backend/app/api/session_postponement.py), [weekly review](../../backend/app/api/client_weekly_schedule.py), [weekly save](../../backend/app/api/client_weekly_schedule_save.py), [numbering](../../backend/app/session_numbering.py), [purchase schedule](../../backend/app/purchase_schedule.py).
 
+Weekly review/preview/save use `client_weekly_schedule.inspect` to bind authority and approval controls to the current purchase’s Trainer, not the legacy client Trainer or private coaching-note eligibility. Future purchases can be scheduled; another purchase or historical assignment does not authorize editing this schedule. The same inspection runs under write locks before saving; frozen request approval rechecks purchase and Trainer identity.
+
 ### 6.2 Exercise plan expansion
 
 ```mermaid
