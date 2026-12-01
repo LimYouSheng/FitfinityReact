@@ -1,3 +1,4 @@
+import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { automaticClientSummary } from './sessionSummary.js'
 import SessionSummaryExport from './SessionSummaryExport.jsx'
 import SessionNotes from './SessionNotes.jsx'
@@ -249,7 +250,7 @@ export default function SessionDetailsPage({
           dateError={dateError} checkTrainingDate={checkTrainingDate} saving={saving} setSaving={setSaving} />
       </SessionOverview>
 
-      {detailsError && !requestKind && !acknowledgementMethod && <p className="validation-copy editing-section" role="alert">{detailsError}</p>}
+      {detailsError && !requestKind && !acknowledgementMethod && <FailureFeedback error={detailsError} />}
 
       <Panel className={`top-gap exercise-plan-panel ${activeEditor === 'exercise' ? 'editing-section' : ''}`}>
         <ExercisePlanEditor
@@ -369,7 +370,7 @@ export default function SessionDetailsPage({
           Note (optional)
           <textarea autoComplete="off" disabled={saving || acknowledgementUncertain} aria-label="Acknowledgement note" rows="3" value={note} onChange={event => setNote(event.target.value)} />
         </label>}
-        {detailsError && <p role="alert" className="validation-copy">{detailsError}</p>}
+        {detailsError && <FailureFeedback error={detailsError} />}
       </ConfirmDialog>
 
       <SessionChangeDialogs schedule={schedule} saving={saving} detailsError={detailsError}

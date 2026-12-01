@@ -280,7 +280,7 @@ Every non-root `packages` entry in [package-lock.json](../package-lock.json) is 
 | `caniuse-lite` | `1.0.30001812` | development | `node_modules/caniuse-lite` |
 | `chai` | `6.3.0` | development | `node_modules/chai` |
 | `convert-source-map` | `2.0.0` | development | `node_modules/convert-source-map` |
-| `cross-spawn` | `7.0.6` | development | `node_modules/cross-spawn` |
+| `cross-spawn` | `7.1.2` | development | `node_modules/cross-spawn` |
 | `css-tree` | `3.2.1` | development | `node_modules/css-tree` |
 | `css.escape` | `1.5.1` | development | `node_modules/css.escape` |
 | `data-urls` | `8.0.0` | development | `node_modules/data-urls` |
@@ -451,7 +451,7 @@ These SHA256 values identify the source inputs used above. The dependency guard 
 | Input | SHA256 |
 | --- | --- |
 | [package.json](../package.json) | `b873092a77267d5cb58b16a12999f23d29d49b8b74c469c28a547c709985e2cb` |
-| [package-lock.json](../package-lock.json) | `78417ea14d7c88dd02ea725cc77d884fbe38dace357c96390b97c393650421ca` |
+| [package-lock.json](../package-lock.json) | `fc6d2cb538aae311819d102ab801a83e97c17a5e1751e17c8bbf470baf2ebd9b` |
 | [.nvmrc](../.nvmrc) | `68ca3fba3b7e864770cb61aeb306d4bd4354b68ab4dd38450860c5d823e42a53` |
 | [.github/dependabot.yml](../.github/dependabot.yml) | `9d19275b4b5adc5b7c27af967b5c90299d983cd82799a04a638f1bf0e4024377` |
 | [backend/app/main.py](../backend/app/main.py) | `a38aade92623858909cfab69e43170c252dc9559a61f138669b71c718f87787d` |

@@ -79,8 +79,8 @@ test('API client reactivation retains a missing receipt across refresh before an
   staffApi.state.reactivationAbsentUnknown = true
   await clientAction(page, 'Reactivate Client')
   await confirm(page)
-  const dialog = page.getByRole('dialog', { name: 'Reactivate API Client?', exact: true })
-  await expect(dialog.getByRole('alert')).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Reactivate API Client?', exact: true })).toBeVisible()
+  await expect(page.getByRole('alert')).toBeVisible()
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
   await expect(page.getByRole('heading', { name: 'Check Client Reactivation', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Check Reactivation', exact: true }).click()
@@ -98,7 +98,7 @@ test('API client reactivation rejects a stale reviewed client without changing p
   await expect(dialog).toBeVisible()
   staffApi.state.directory.clients[0].version++
   await confirm(page)
-  await expect(dialog.getByRole('alert')).toBeVisible()
+  await expect(page.getByRole('alert')).toBeVisible()
   expect(staffApi.state.directory.clients[0].status).toBe('inactive')
   expect(staffApi.state.directory.clients[0].purchases[0].status).toBe('inactive')
   expect(staffApi.state.clientReactivationReceipts.size).toBe(0)

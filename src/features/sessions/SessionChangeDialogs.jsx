@@ -1,3 +1,4 @@
+import FailureFeedback from '../../components/FailureFeedback.jsx'
 import ConfirmDialog from '../../components/ConfirmDialog.jsx'
 import DateField from '../../components/DateField.jsx'
 import SelectField from '../../components/SelectField.jsx'
@@ -16,7 +17,7 @@ export default function SessionChangeDialogs({ schedule, saving, detailsError, s
             <table className="postponement-preview"><thead><tr><th>Current slot</th><th>New state</th></tr></thead><tbody>
               {schedule.postponement?.changes.map(change => <tr key={change.sessionId}><td>{formatDate(change.before.date)}<br />{change.before.from}–{change.before.to}</td><td>Open session · Date/time not set</td></tr>)}
             </tbody></table>
-            {detailsError && <p role="alert" className="validation-copy">{detailsError}</p>}
+            {detailsError && <FailureFeedback error={detailsError} />}
           </ConfirmDialog>
           <ConfirmDialog
             open={requestKind === 'time'}
@@ -33,7 +34,8 @@ export default function SessionChangeDialogs({ schedule, saving, detailsError, s
               <label>From<input autoComplete="off" aria-label="Requested start time" disabled={saving || schedule.requestUncertain} type="time" min={timeRequestDraft.date === clock.date ? clock.time : undefined} value={timeRequestDraft.from} onChange={event => { setDetailsError(''); setTimeRequestDraft(current => ({ ...current, from: event.target.value })) }} /></label>
               <label>To<input autoComplete="off" aria-label="Requested end time" disabled={saving || schedule.requestUncertain} type="time" value={timeRequestDraft.to} onChange={event => setTimeRequestDraft(current => ({ ...current, to: event.target.value }))} /></label>
             </div>
-            {(detailsError || timeRequestError) && <p className="validation-copy" role="alert">{detailsError || timeRequestError}</p>}
+            {detailsError && <FailureFeedback error={detailsError} />}
+            {timeRequestError && <p className="validation-copy" role="alert">{timeRequestError}</p>}
           </ConfirmDialog>
 
           <ConfirmDialog
@@ -53,7 +55,7 @@ export default function SessionChangeDialogs({ schedule, saving, detailsError, s
                 {replacementTrainers.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
               </SelectField>
             </label>
-            {detailsError && <p className="validation-copy" role="alert">{detailsError}</p>}
+            {detailsError && <FailureFeedback error={detailsError} />}
           </ConfirmDialog>
     </>
   )

@@ -1,11 +1,11 @@
 import { isOpenSession } from './sessionRules.js'
 import { businessClock } from './clock.js'
-import { requireActiveClient, sessionIsInactive, packageForRecord } from './clientPackages.js'
+import { clientPackages, requireActiveClient, sessionIsInactive, packageForRecord } from './clientPackages.js'
 import { trainerCoversBlock } from './clientOnboarding.js'
 import { weekday } from '../utils/date.js'
 import { sessionBookingConflict } from './bookingAvailability.js'
 
-const activePurchases = (client, purchaseId = client.package?.id) => [client.package, ...(client.additionalPackages ?? [])].filter(item => item && item.id === purchaseId && item.status !== 'inactive')
+const activePurchases = (client, purchaseId = client.package?.id) => clientPackages(client).filter(item => item && item.id === purchaseId && item.status !== 'inactive')
 
 export function trainerReassignmentSnapshot(client, sessions, transactions, clock, purchaseId = client.package?.id) {
   const purchases = activePurchases(client, purchaseId)
@@ -91,7 +91,7 @@ export function applyTrainerReassignment(db, client, draft, staff) {
   const recipients = new Set([entry.from.id, trainer.id, ...entry.packages.map(item => item.previousTrainerId), ...entry.sessions.map(item => item.previousTrainerId)])
   const message = { createdAt: at, clientId: client.id, trainerId: trainer.id, kind: 'client_assignment', readBy: {},
     title: `Trainer reassigned: ${client.name}`,
-    body: `${entry.from.name} → ${trainer.name} · ${sessions.length} upcoming sessions · ${purchases.length} current/additional packages · ${staff.name}` }
+    body: `${entry.from.name} → ${trainer.name} · ${sessions.length} upcoming sessions · ${purchases.length} selected packages · ${staff.name}` }
   db.messages.push({ ...message, id: `reassignment-${draft.requestId}-owner`, recipientRole: 'owner' })
   for (const trainerId of recipients) if (trainerId) db.messages.push({ ...message, id: `reassignment-${draft.requestId}-${trainerId}`, recipientTrainerId: trainerId })
 }

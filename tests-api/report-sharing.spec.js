@@ -41,7 +41,7 @@ for (const kind of ['progress', 'session']) test(`${kind} sharing waits for exac
       await route.abort('failed')
     })
     await share().click()
-    await expect(staff.getByRole('status').filter({ hasText: 'The response was interrupted. Check the current state before trying again.' })).toBeVisible()
+    await expect(staff.getByRole('alert').filter({ hasText: 'The response was interrupted. Check the current state before trying again.' })).toBeVisible()
     await staff.unroute('**/api/report-sharing')
     await share().click()
     await expect(staff.getByRole('status').filter({ hasText: 'Waiting for Owner approval' })).toBeVisible()

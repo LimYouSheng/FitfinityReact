@@ -24,13 +24,13 @@ async function openRenewal(page, staffApi, role = 'owner', reviewFailure = false
   await packageTab(page)
   await page.getByRole('button', { name: 'Add Package', exact: true }).click()
   if (reviewFailure) {
-    await expect(page.getByRole('dialog', { name: 'Add Package', exact: true }).getByRole('alert')).toBeVisible()
+    await expect(page.getByRole('dialog', { name: 'Add Package', exact: true }).getByText('Waiting for content…', { exact: true })).toBeVisible()
     await expect(page.getByLabel('Start date', { exact: true })).toHaveCount(0)
-    await page.getByRole('button', { name: 'Retry package review', exact: true }).click()
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('fitfinity:navigation', { detail: { path: location.hash } })))
   }
   const startDate = page.getByLabel('Start date', { exact: true })
   await expect(startDate).toHaveAttribute('min', '2026-09-23')
-  await expect(startDate).toHaveValue('28 09 2026')
+  await expect(startDate).toHaveValue('28/09/2026')
   await page.getByRole('button', { name: 'Continue to Client Availability', exact: true }).click()
   await expect(page.getByLabel('Client availability blocks')).toContainText('09:00–12:00')
   await page.getByRole('button', { name: 'Continue to Trainer Matching', exact: true }).click()
@@ -44,9 +44,9 @@ async function submit(page) {
 }
 async function added(page) {
   await expect(page.getByRole('dialog', { name: 'Add Package', exact: true })).toHaveCount(0)
-  await expect(page.getByRole('heading', { name: 'Additional Packages', exact: true })).toBeVisible()
-  await expect(page.getByLabel('Additional packages')).toContainText('Current Template')
-  await expect(page.getByRole('heading', { name: 'Current Package', exact: true }).locator('..')).toContainText('Purchased Twelve')
+  await expect(page.locator('.package-purchase-toggle').filter({ hasText: 'Current Template' })).toBeVisible()
+  await expect(page.locator('.package-purchase-toggle').filter({ hasText: 'Current Template' })).toContainText('Upcoming')
+  await expect(page.locator('.package-purchase-toggle').first()).toContainText('Purchased Twelve')
 }
 for (const role of ['owner', 'admin']) test(`API ${role} adds a future package with the saved cadence and preserves it across reload`, async ({ page, staffApi }) => {
   await openRenewal(page, staffApi, role, role === 'admin')
@@ -105,6 +105,6 @@ test('API renewal trusts an empty server match result and a rejected save keeps 
   staffApi.state.packageRenewalConflict = true
   await submit(page)
   await expect(page.getByRole('dialog', { name: 'Add Package', exact: true })).toBeVisible()
-  await expect(page.getByRole('dialog', { name: 'Add Package', exact: true }).getByRole('alert')).toBeVisible()
+  await expect(page.getByRole('alert')).toBeVisible()
   expect(staffApi.state.directory.clients[0].purchases).toHaveLength(1)
 })

@@ -26,10 +26,10 @@ def templates(phase, profile, inputs):
             and isinstance(inputs["browser_origin"], str),
             "Expected foundation, session_hours, staff_portal_url and browser_origin",
         )
-        # Portable hosting uses the staff application's 180-day session lifetime.
+        # Existing targets retain 24 hours; persistent targets require matching daily-MFA hosting.
         require(
-            inputs["session_hours"] == 24,
-            "Use session_hours 24 to match the current staff runtime",
+            type(inputs["session_hours"]) is int and inputs["session_hours"] in (24, 87600),
+            "Use session_hours 24, or 87600 with matching daily-MFA hosting",
         )
         foundation = portable_foundation.prepare(profile, inputs["foundation"])
         return {

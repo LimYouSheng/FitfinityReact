@@ -1,3 +1,4 @@
+import RecordRow from '../../components/RecordRow.jsx'
 import { useMemo } from 'react'
 import usePageState from '../../hooks/usePageState.js'
 import usePagination from '../../hooks/usePagination.js'
@@ -56,11 +57,11 @@ export default function TrainerAssignedClients({ trainer, clients, sessions, onO
       <div className="compact-list" aria-label="Assigned client list">
         <div className="compact-list-head client-compact-grid"><span>Client</span><span>Package</span><span>View</span></div>
         {assignedClientPagination.items.map(client => (
-          <div className={`compact-list-row client-compact-grid ${client.status === 'inactive' ? 'inactive-row' : ''}`} key={client.id}>
+          <RecordRow className={`compact-list-row client-compact-grid ${client.status === 'inactive' ? 'inactive-row' : ''}`} key={client.id} onOpen={() => onOpenClient(client.id)}>
             <div className="compact-name-wrap"><strong className="compact-primary">{client.name}</strong>{client.status === 'inactive' && <span className="inline-inactive">Client inactive</span>}</div>
             <span className="compact-secondary">{client.package ? `${client.type} · ${client.package.total} sessions · ${client.package.sessionsPerWeek === 2 ? 'Twice' : 'Once'} weekly` : 'No current package'}</span>
             <button type="button" className="secondary-button small compact-view action-icon" aria-label={`View ${client.name}`} onClick={() => onOpenClient(client.id)}><span aria-hidden="true">→</span></button>
-          </div>
+          </RecordRow>
         ))}
         {!filteredAssignedClients.length && <div className="empty">No matching assigned clients.</div>}
       </div>

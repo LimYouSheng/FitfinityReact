@@ -1,3 +1,4 @@
+import { clientPackages } from '../app/clientPackages.js'
 import { ApiError } from './apiClient.js'
 import { validSessionDate } from '../app/sessionRules.js'
 
@@ -22,7 +23,8 @@ function person(row) {
 function purchase(row) {
   const total = number(row.total_sessions), used = number(row.used)
   if (!total || used > total || !number(row.validity_days) || !number(row.sessions_per_week)) fail()
-  return { ...base(row), total, used, validityDays: row.validity_days, sessionsPerWeek: row.sessions_per_week, freeGym: flag(row.free_gym),
+  if (row.fully_used_at != null && !Number.isFinite(Date.parse(row.fully_used_at))) fail()
+  return { ...base(row), total, used, fullyUsedAt: row.fully_used_at ?? null, validityDays: row.validity_days, sessionsPerWeek: row.sessions_per_week, freeGym: flag(row.free_gym),
     templateId: identity(row.template_id), templateVersion: number(row.template_revision), startDate: date(row.start_date), endDate: date(row.end_date),
     purchasedTrainerId: identity(row.purchased_trainer_id), trainerId: identity(row.trainer_id), trainerName: text(row.trainer_name),
     stage: choice(row.stage, ['queued', 'current', 'archived']), fixedWeeklySchedule: unique(list(row.schedule).map(slot)) }
@@ -56,8 +58,11 @@ export function directorySnapshot(value, user) {
     if (value.schemaVersion !== 1 || value.viewerId !== user.id || value.timeZone !== 'Asia/Singapore' || !Number.isFinite(Date.parse(value.serverAt))) fail()
     const clients = unique(list(value.clients).map(client)), trainers = unique(list(value.trainers).map(row => trainer(row, user)))
     const packages = unique(list(value.packages).map(directoryPackage))
-    if (clients.some(row => !trainers.some(t => t.id === row.trainerId))) fail()
-    if (user.role === 'trainer' && (clients.some(row => row.trainerId !== user.trainerId) || trainers.some(row => row.id !== user.trainerId) || packages.length)) fail()
+    if (user.role === 'trainer') {
+      date(value.businessDate)
+      if (trainers.some(row => row.id !== user.trainerId) || packages.length || clients.some(row =>
+        !clientPackages(row).some(purchased => purchased.trainerId === user.trainerId))) fail()
+    } else if (clients.some(row => !trainers.some(t => t.id === row.trainerId))) fail()
     let packagePolicy
     if (value.packagePolicy !== undefined) {
       const p = value.packagePolicy

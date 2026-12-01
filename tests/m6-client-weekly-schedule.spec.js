@@ -67,7 +67,7 @@ test('API rejects stale weekly preview without overwriting approved times', asyn
   await open(page, staffApi); await edit(page)
   staffApi.state.directory.clients[0].version++
   await panel(page).getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(panel(page).getByRole('alert')).toBeVisible()
+  await expect(page.getByRole('alert')).toBeVisible()
   expect(staffApi.state.weeklyAttempts ?? []).toHaveLength(0)
   expect(staffApi.state.directory.clients[0].purchases[0].schedule[0].starts_at).toBe('10:00:00')
 })

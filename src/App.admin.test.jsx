@@ -1,3 +1,4 @@
+import { PORTAL_NAVIGATION } from './hooks/usePortalData.js'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import App from './App.jsx'
@@ -196,17 +197,39 @@ async function outage(state, event = 'focus') {
   await act(async () => { (event === 'visibilitychange' ? document : window).dispatchEvent(new Event(event)) })
   expect(screen.getByRole('dialog', { name: 'Create Admin' })).toBeVisible()
   expect(screen.getByLabelText('Staff name')).toBeVisible()
-  expect(document.querySelector('.portal-load-error')).toHaveTextContent('Request failed safely.')
+  expect(document.querySelector('.portal-load-error')).toBeNull()
 }
 async function recover(state) {
   state.unavailable = false
-  await act(async () => { fireEvent.focus(window) })
+  await act(async () => { window.dispatchEvent(new CustomEvent(PORTAL_NAVIGATION, { detail: { path: location.hash } })) })
   await screen.findByRole('dialog', { name: 'Create Admin' })
 }
 it.each(['focus', 'visibilitychange'])('recovers an unsaved Admin draft after a %s refresh outage and re-verifies its Owner', async event => {
   const state = recoveryApp()
   await screen.findByRole('dialog', { name: 'Create Admin' })
   fireEvent.change(screen.getByLabelText('Staff name'), { target: { value: 'Unsaved Admin' } })
+  let release
+  state.directoryRead = () => new Promise(resolve => { release = resolve })
+  await act(async () => { window.dispatchEvent(new Event('focus')) })
+  await waitFor(() => expect(release).toBeTypeOf('function'))
+  const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  await act(async () => {
+    window.dispatchEvent(new Event('offline'))
+    ;(event === 'visibilitychange' ? document : window).dispatchEvent(new Event(event))
+  })
+  expect(screen.getByRole('status', { name: 'No connection' })).toBeVisible()
+  expect(screen.getByLabelText('Staff name')).toHaveValue('Unsaved Admin')
+  expect(document.querySelector('.account-loading,.page-loading-overlay')).toBeNull()
+  state.directoryRead = null
+  await act(async () => { release(jsonResponse(directoryData())) })
+  expect(screen.getByRole('status', { name: 'No connection' })).toBeVisible()
+  online.mockReturnValue(true)
+  await act(async () => { window.dispatchEvent(new Event('online')) })
+  expect(screen.getByRole('status', { name: 'No connection' })).toBeVisible()
+  await act(async () => { window.dispatchEvent(new CustomEvent(PORTAL_NAVIGATION, { detail: { path: location.hash } })) })
+  await waitFor(() => expect(screen.queryByRole('status', { name: 'No connection' })).not.toBeInTheDocument())
+  expect(screen.getByLabelText('Staff name')).toHaveValue('Unsaved Admin')
+  online.mockRestore()
   await outage(state, event)
   expect(screen.getByLabelText('Staff name')).toHaveValue('Unsaved Admin')
   const leaving = new Event('beforeunload', { cancelable: true })
@@ -304,7 +327,8 @@ it('invalidates a forbidden creation attempt and requires a fresh verified Owner
   state.post = async () => failure('forbidden', 403)
   await screen.findByRole('dialog', { name: 'Create Admin' }); fillRecoveryAdmin()
   fireEvent.click(screen.getByRole('button', { name: 'Create Admin & Send Invitation' }))
-  await screen.findByRole('heading', { name: 'Unable to load the portal' })
+  await screen.findByText('Waiting for content…')
+  expect(screen.queryByLabelText('Staff name')).not.toBeInTheDocument()
   await recover(state)
   expect(screen.getByLabelText('Staff name')).toHaveValue('')
   expect(screen.getByLabelText('Staff email')).toBeEnabled()
@@ -476,7 +500,7 @@ it.each(['before submit', 'during preflight', 'directory pending', 'directory fa
     await act(async () => { release(timing === 'directory failed' ? failure('service_unavailable', 503) : jsonResponse(directoryData())) })
   }
   if (timing === 'directory failed') {
-    await screen.findByRole('heading', { name: 'Service temporarily unavailable' })
+    await screen.findByText('Waiting for content…')
     expect(screen.queryByText(/Your Admin setup progress is retained/)).not.toBeInTheDocument()
     fireEvent.focus(window)
   }

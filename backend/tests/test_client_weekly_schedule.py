@@ -133,11 +133,21 @@ def test_admin_applies_without_financial_or_clinical_projection(
 
 @pytest.mark.parametrize("supervised", [True, False])
 def test_current_trainer_follows_current_approval_controls(
-    api, domain_db, graph, future, supervised, auth_service, auth_settings, fake_cognito
+    api,
+    domain_db,
+    graph,
+    future,
+    supervised,
+    auth_service,
+    auth_settings,
+    fake_cognito,
+    replacement,
 ):
     with domain_db.transaction() as session:
         session.get(Trainer, graph["trainer_id"]).approve_weekly_schedule = supervised
+        session.get(Client, graph["client_id"]).trainer_id = replacement
     trainer_login(api, domain_db, graph, auth_settings, auth_service, fake_cognito)
+    assert read(api, graph)["trainerId"] == str(graph["trainer_id"])
     before, body = snapshot(domain_db), payload(api, graph)
     result = save(api, graph, body)
     assert result.status_code == 200, result.text
@@ -346,6 +356,19 @@ def test_unassigned_trainer_cannot_review_preview_or_save_another_client(
         )
         identity = client.id
     trainer_login(api, domain_db, graph, auth_settings, auth_service, fake_cognito)
+    with domain_db.transaction() as session:
+        session.get(PackagePurchase, graph["purchase_id"]).trainer_id = replacement
+    own_identity = graph["client_id"]
+    assert api.get(f"/api/clients/{own_identity}/weekly-schedule-review").status_code == 404
+    assert save(api, graph, body).status_code == 404
+    assert (
+        api.post(
+            f"/api/clients/{own_identity}/weekly-schedule-review",
+            json=body,
+            headers={"Idempotency-Key": str(uuid4())},
+        ).status_code
+        == 404
+    )
     other = {**graph, "client_id": identity}
     assert api.get(f"/api/clients/{identity}/weekly-schedule-review").status_code == 404
     assert save(api, other, body).status_code == 404

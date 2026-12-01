@@ -194,9 +194,10 @@ test('trainer client filters keep same layout', async ({ page }) => {
   await expectSameRow([status, type])
 })
 
-test('owner can edit trainer rates', async ({ page }) => {
+test('owner can edit trainer rates', async ({ page, isMobile }) => {
   await clickNav(page, 'Trainers')
-  await page.getByRole('button', { name: 'View Marcus Tan' }).click()
+  const selectedRow = page.getByLabel('Trainer list').locator('.selectable-record-row').filter({ hasText: 'Marcus Tan' }).locator('.compact-primary')
+  await (isMobile ? selectedRow.tap() : selectedRow.click())
   await expect(page.locator('.page-head .eyebrow')).toHaveText('Trainer')
 
   const ratesPanel = page.locator('.panel').filter({
@@ -213,9 +214,10 @@ test('owner can edit trainer rates', async ({ page }) => {
   await expect(ratesPanel.getByText('$60 / session')).toBeVisible()
 })
 
-test('browser back returns client detail to list', async ({ page }) => {
+test('browser back returns client detail to list', async ({ page, isMobile }) => {
   await clickNav(page, 'Clients')
-  await page.getByRole('button', { name: 'View Amanda Lim' }).click()
+  const selectedRow = page.getByLabel('Client list').locator('.selectable-record-row').filter({ hasText: 'Amanda Lim' }).locator('.compact-primary')
+  await (isMobile ? selectedRow.tap() : selectedRow.click())
   await expect(page.locator('.page-head .eyebrow')).toHaveText('Client')
   await expect(page).toHaveURL(/#\/clients\/c1$/)
 
@@ -412,13 +414,13 @@ test('message becomes read and loses blue border after opening', async ({ page }
   })
 
   await expect(
-    page.getByRole('button', { name: 'Unread Renewal follow-up: Nadia Koh' })
+    page.getByRole('button', { name: 'Open Renewal follow-up: Nadia Koh' }).locator('xpath=ancestor::article[contains(concat(" ", normalize-space(@class), " "), " unread ")]')
   ).toBeVisible()
 
   const beforeBorder = await row.evaluate(element => getComputedStyle(element).borderTopColor)
   expect(beforeBorder).not.toBe('rgba(0, 0, 0, 0)')
 
-  await page.getByRole('button', { name: 'Unread Renewal follow-up: Nadia Koh' }).click()
+  await page.getByRole('button', { name: 'Open Renewal follow-up: Nadia Koh' }).locator('xpath=ancestor::article[contains(concat(" ", normalize-space(@class), " "), " unread ")]').click()
   await expect(page.getByRole('dialog', { name: 'Open and mark as read?' })).toHaveCount(0)
 
   const dialog = page.getByRole('dialog', { name: 'Renewal follow-up: Nadia Koh' })
@@ -428,7 +430,7 @@ test('message becomes read and loses blue border after opening', async ({ page }
   await expect(dialog).toHaveCount(0)
 
   await expect(
-    page.getByRole('button', { name: 'Read Renewal follow-up: Nadia Koh' })
+    page.getByRole('button', { name: 'Open Renewal follow-up: Nadia Koh' }).locator('xpath=ancestor::article[contains(concat(" ", normalize-space(@class), " "), " read ")]')
   ).toBeVisible()
   await expect(
     page.getByLabel('Message list').locator('.message-title-row.read').first()
@@ -460,7 +462,7 @@ test('message becomes read and loses blue border after opening', async ({ page }
 
   await page.getByLabel('Messages from date').fill('')
   await page.getByLabel('Messages to date').fill('')
-  await page.getByRole('button', { name: 'Read Renewal follow-up: Nadia Koh' }).click()
+  await page.getByRole('button', { name: 'Open Renewal follow-up: Nadia Koh' }).locator('xpath=ancestor::article[contains(concat(" ", normalize-space(@class), " "), " read ")]').click()
   const reopenedDialog = page.getByRole('dialog', { name: 'Renewal follow-up: Nadia Koh' })
   const footerButtons = reopenedDialog.locator('.message-popup-actions button')
   const sizes = await footerButtons.evaluateAll(buttons => buttons.map(button => ({ width: button.getBoundingClientRect().width, height: button.getBoundingClientRect().height })))
@@ -727,7 +729,7 @@ test('sidebar Messages remains available when every message is read', async ({ p
 
   while (true) {
     if (await unreadRows.count()) {
-      await unreadRows.first().locator('.message-state-button').click()
+      await unreadRows.first().locator('.message-title-button').click()
       await expect(page.getByRole('dialog', { name: 'Open and mark as read?' })).toHaveCount(0)
       await page.getByRole('button', { name: 'Close message' }).click()
       continue
@@ -748,13 +750,7 @@ test('dark area anywhere outside message card closes message detail', async ({ p
   await clickMessages(page)
 
   const first = page.getByLabel('Message list').locator('.message-title-row').first()
-  const stateButton = first.locator('.message-state-button')
-
-  if (await stateButton.isVisible()) {
-    await stateButton.click()
-  } else {
-    await first.locator('.message-title-button').click()
-  }
+  await first.locator('.message-title-button').click()
   const backdrop = page.locator('.modal-backdrop')
   const dialog = page.locator('.message-detail-modal')
 
@@ -778,7 +774,7 @@ test('dark area anywhere outside message card closes message detail', async ({ p
 test('message dialog is centred against the full viewport', async ({ page }) => {
   await clickMessages(page)
   await page.getByLabel('Message list').locator('.message-title-row').first()
-    .locator('.message-state-button').click()
+    .locator('.message-title-button').click()
   const dialog = page.locator('.message-detail-modal')
   const box = await dialog.boundingBox()
   const viewport = page.viewportSize()
@@ -789,7 +785,7 @@ test('message dialog is centred against the full viewport', async ({ page }) => 
 
 test('owner opens session details with client trainer weekday and status', async ({ page }) => {
   await clickNav(page, 'Sessions')
-  await openSession(page, { date: '02 09 2026', status: 'planned' })
+  await openSession(page, { date: '02/09/2026', status: 'planned' })
 
   await expect(page).toHaveURL(/#\/sessions\/s1$/)
   await expect(page.getByText(/Wednesday,/).first()).toBeVisible()
@@ -828,7 +824,7 @@ test('trainer session list includes only that trainer sessions', async ({ page }
 test('blank exercise blocks save and cancelling it releases Add Exercise', async ({ page }) => {
   await selectDemoIdentity(page, 'u-marcus')
   await clickNav(page, 'Sessions')
-  await openSession(page, { date: '07 09 2026', status: 'not_planned' })
+  await openSession(page, { date: '07/09/2026', status: 'not_planned' })
   const emptyPlan = page.getByRole('button', { name: 'Start Plan' })
   await expect(emptyPlan).toContainText('Start Plan')
   await expect(page.locator('.exercise-plan-head').getByRole('button')).toHaveCount(0)
@@ -860,7 +856,7 @@ test('blank exercise blocks save and cancelling it releases Add Exercise', async
 test('exercise plan saves to display rows and overall Edit returns to editor', async ({ page }) => {
   await selectDemoIdentity(page, 'u-marcus')
   await clickNav(page, 'Sessions')
-  await openSession(page, { date: '07 09 2026', status: 'not_planned' })
+  await openSession(page, { date: '07/09/2026', status: 'not_planned' })
   await page.getByRole('button', { name: 'Start Plan' }).click()
   await page.getByLabel('Exercise 1 name').click()
   await page.getByRole('button', { name: 'Custom Exercise', exact: true }).click()
@@ -881,7 +877,7 @@ test('exercise plan saves to display rows and overall Edit returns to editor', a
 test('exercise dropdown starts with Custom Exercise, keeps Oracle categories and supports search', async ({ page }) => {
   await selectDemoIdentity(page, 'u-marcus')
   await clickNav(page, 'Sessions')
-  await openSession(page, { date: '02 09 2026', status: 'planned' })
+  await openSession(page, { date: '02/09/2026', status: 'planned' })
 
   const plan = page.locator('.exercise-plan-panel')
   await plan.getByRole('button', { name: 'Edit exercise plan', exact: true }).click()
@@ -900,7 +896,7 @@ test('exercise dropdown starts with Custom Exercise, keeps Oracle categories and
 test('video attaches after planning and remains available for read-only playback after completion', async ({ page }) => {
   await selectDemoIdentity(page, 'u-marcus')
   await clickNav(page, 'Sessions')
-  await openSession(page, { date: '02 09 2026', status: 'planned' })
+  await openSession(page, { date: '02/09/2026', status: 'planned' })
 
   const plan = page.locator('.exercise-plan-panel')
   await plan.getByRole('button', { name: 'Edit exercise plan', exact: true }).click()
@@ -1005,7 +1001,7 @@ test('only one section edits at a time and navigation warns before discarding it
 
 test('owner can edit session details and add a locked blank exercise at the top', async ({ page }) => {
   await clickNav(page, 'Sessions')
-  await openSession(page, { date: '02 09 2026', status: 'planned' })
+  await openSession(page, { date: '02/09/2026', status: 'planned' })
 
   const overview = page.locator('.session-overview-panel')
   const overviewEdit = overview.getByRole('button', { name: 'Edit', exact: true })
@@ -1068,7 +1064,7 @@ test('owner can edit session details and add a locked blank exercise at the top'
 test('trainer session details use one Edit entry and field-level change actions', async ({ page }) => {
   await selectDemoIdentity(page, 'u-marcus')
   await clickNav(page, 'Sessions')
-  await openSession(page, { date: '02 09 2026', status: 'planned' })
+  await openSession(page, { date: '02/09/2026', status: 'planned' })
 
   const overview = page.locator('.session-overview-panel')
   await overview.getByRole('button', { name: 'Edit', exact: true }).click()
@@ -1108,7 +1104,7 @@ test('normal acknowledgement completes session and records one debit state', asy
   await selectDemoIdentity(page, 'u-marcus')
   await clickNav(page, 'Sessions')
 
-  await openSession(page, { date: '02 09 2026', status: 'planned' })
+  await openSession(page, { date: '02/09/2026', status: 'planned' })
   await page.clock.setFixedTime(new Date('2026-09-02T10:00:00Z'))
   await page.reload()
   await page.getByRole('button', { name: 'Client Sign' }).click()
@@ -1136,7 +1132,7 @@ test('trainer no-show completes without signature and correction preserves its t
   await selectDemoIdentity(page, 'u-marcus')
   await clickNav(page, 'Sessions')
 
-  await openSession(page, { date: '02 09 2026', status: 'planned' })
+  await openSession(page, { date: '02/09/2026', status: 'planned' })
   await page.clock.setFixedTime(new Date('2026-09-02T10:00:00Z'))
   await page.reload()
   await openSessionCompletion(page)
@@ -1185,7 +1181,7 @@ test('trainer no-show completes without signature and correction preserves its t
   expect(saved.packageCreditTransactions.filter(item => item.sessionId === 's1')).toHaveLength(1)
 })
 
-test('Sessions defaults to Upcoming and All stays newest-first after detail Back for both roles', async ({ page }) => {
+test('Sessions defaults to Upcoming and All stays newest-first after detail Back for both roles', async ({ page, isMobile }) => {
   for (const user of ['u-owner', 'u-marcus']) {
     if (user === 'u-marcus') await selectDemoIdentity(page, user)
     await clickNav(page, 'Sessions')
@@ -1197,25 +1193,26 @@ test('Sessions defaults to Upcoming and All stays newest-first after detail Back
     await search.fill('Amanda')
     await expect(rows).toHaveCount(9)
     await expect(rows.locator('.session-date-cell .compact-primary')).toHaveText([
-      '02 09 2026', '14 09 2026', '21 09 2026',
-      '28 09 2026', '05 10 2026', '12 10 2026', '19 10 2026', '26 10 2026', '02 11 2026',
+      '02/09/2026', '14/09/2026', '21/09/2026',
+      '28/09/2026', '05/10/2026', '12/10/2026', '19/10/2026', '26/10/2026', '02/11/2026',
     ])
     await period.selectOption('all')
     await expect(rows).toHaveCount(10)
     await expect(rows.locator('.session-date-cell .compact-primary')).toHaveText([
-      '02 11 2026', '26 10 2026', '19 10 2026', '12 10 2026', '05 10 2026',
-      '28 09 2026', '21 09 2026', '14 09 2026', '02 09 2026', '31 08 2026',
+      '02/11/2026', '26/10/2026', '19/10/2026', '12/10/2026', '05/10/2026',
+      '28/09/2026', '21/09/2026', '14/09/2026', '02/09/2026', '31/08/2026',
     ])
     await page.getByRole('button', { name: 'Next', exact: true }).click()
-    await expect(rows.locator('.session-date-cell .compact-primary')).toHaveText(['24 08 2026', '17 08 2026'])
-    await rows.first().getByRole('button', { name: /View session/ }).click()
+    await expect(rows.locator('.session-date-cell .compact-primary')).toHaveText(['24/08/2026', '17/08/2026'])
+    const selectedRow = rows.first().locator('.session-date-cell')
+    await (isMobile ? selectedRow.tap() : selectedRow.click())
     await expect(page.getByRole('heading', { name: 'Session Overview', exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Back', exact: true }).click()
     await expect(page).toHaveURL(/#\/sessions$/)
     await expect(period).toHaveValue('all')
     await expect(search).toHaveValue('Amanda')
     await expect(page.getByLabel('List pages')).toContainText('Page 2')
-    await expect(rows.locator('.session-date-cell .compact-primary')).toHaveText(['24 08 2026', '17 08 2026'])
+    await expect(rows.locator('.session-date-cell .compact-primary')).toHaveText(['24/08/2026', '17/08/2026'])
   }
 })
 
@@ -1267,9 +1264,9 @@ test('client profile navigation tabs contain package session and progress data',
   await page.getByRole('button', { name: 'View Amanda Lim' }).click()
 
   await clickProfileTab(page, 'Package')
-  await expect(page.getByRole('heading', { name: 'Current Package' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Past Packages' })).toBeVisible()
-  await expect(page.locator('.client-record-row')).toHaveCount(2)
+  await expect(page.getByRole('heading', { name: 'Packages', exact: true })).toBeVisible()
+  await expect(page.locator('.package-purchase-toggle').first()).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.locator('.package-purchase')).toHaveCount(3)
   await expect(page.getByText('17 / 90 days')).toBeVisible()
   await expect(page.getByText('Once weekly')).toBeVisible()
 
@@ -1305,7 +1302,7 @@ test('client profile navigation tabs contain package session and progress data',
   const loads = [[14, 15, 16], [22, 23, 24], [8, 9, 10], [28, 29, 30], [26, 27, 28], [6, 7, 8]]
   for (let index = 0; index < loads.length; index += 1) {
     await exerciseRows.nth(index).click()
-    await expect(page.locator('.strength-chart g > title')).toHaveText(loads[index].map((load, point) => `${['17', '24', '31'][point]} 08 2026: ${load} kg`))
+    await expect(page.locator('.strength-chart g > title')).toHaveText(loads[index].map((load, point) => `${['17', '24', '31'][point]}/08/2026: ${load} kg`))
     await expect(exerciseRows.nth(index).locator(':scope > span').nth(1)).toHaveText('3')
     await exerciseRows.nth(index).click()
   }
@@ -1377,7 +1374,7 @@ test('client profile navigation tabs contain package session and progress data',
   await expect(page.locator('.strength-progress-row > span:nth-child(4)')).toHaveText(['3', '3', '3', '3', '3', '3'])
   const progressTitle = page.locator('.package-progress-title')
   await expect(progressTitle.getByRole('heading')).toHaveText('Current · 12 Sessions')
-  await expect(progressTitle.getByLabel('Package progress dates')).toHaveText('24 08 2026 – 21 11 2026')
+  await expect(progressTitle.getByLabel('Package progress dates')).toHaveText('24/08/2026 – 21/11/2026')
   if (page.viewportSize().width >= 700) {
     const heading = await progressTitle.getByRole('heading').boundingBox()
     const dates = await progressTitle.getByLabel('Package progress dates').boundingBox()
@@ -1526,7 +1523,7 @@ test('Sessions reuses the compact Client-list structure', async ({ page }) => {
   await expect(sessionFilters.getByText('Select end date', { exact: true })).toHaveCount(0)
   const rows = page.getByLabel('Session list').locator('.session-list-row')
   await expect(rows).toHaveCount(7)
-  for (const row of await rows.all()) await expect(row).toContainText('02 09 2026')
+  for (const row of await rows.all()) await expect(row).toContainText('02/09/2026')
 })
 
 test('Sessions removes row status and keeps one compact View column', async ({ page }) => {
@@ -1542,7 +1539,7 @@ test('Sessions removes row status and keeps one compact View column', async ({ p
 
 test('Session Details follows the approved internal section order', async ({ page }) => {
   await clickNav(page, 'Sessions')
-  await openSession(page, { date: '02 09 2026', status: 'planned' })
+  await openSession(page, { date: '02/09/2026', status: 'planned' })
 
   await expect(page.getByRole('heading', { name: 'Session Details' })).toHaveCount(0)
   await expect(page.locator('.page-head .eyebrow')).toHaveCount(0)

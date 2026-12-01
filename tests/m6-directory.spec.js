@@ -53,7 +53,7 @@ async function beginApiClient(page, staffApi, { admin = false, minutes = 45 } = 
 test('API client creation retries matching and recovers the original save through a directory outage', async ({ page, staffApi }) => {
   staffApi.state.clientMatchFailure = true
   await beginApiClient(page, staffApi)
-  await page.getByRole('button', { name: 'Retry Matching', exact: true }).click()
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('fitfinity:navigation', { detail: { path: location.hash } })))
   await expect(page.getByLabel('Matched trainer', { exact: true })).toHaveValue(directoryId(1))
   await expect(page.getByLabel('Fixed Weekly Schedule')).toContainText('10:00–10:45')
   await page.getByRole('button', { name: 'Continue to Review & Confirm', exact: true }).click()
@@ -127,7 +127,7 @@ test('API trainer profile saves preserve verified email and cleared optional con
   }
   staffApi.state.trainerDetailUnknown = true
   await save()
-  await expect(panel.getByRole('alert')).toHaveText('Staff service unavailable. Please retry.')
+  await expect(page.getByRole('alert')).toHaveText('Staff service unavailable. Please retry.')
   await save()
   await expect(page.getByRole('heading', { name: 'Updated Trainer', exact: true })).toBeVisible()
   await expect(panel.locator('.info-row').filter({ hasText: 'Mobile Number' }).locator('strong')).toHaveText('')
@@ -159,10 +159,12 @@ test('API trainer email stays pending until account-holder verification and reco
   const emailAction = page.getByRole('button', { name: 'Change Login Email', exact: true })
   await expect(emailAction).toBeVisible()
   const emailRow = page.locator('.info-row').filter({ has: emailLabel })
-  const [labelBox, actionBox, rowBox] = await Promise.all([emailLabel.boundingBox(), emailAction.boundingBox(), emailRow.boundingBox()])
-  expect(actionBox.x).toBeGreaterThanOrEqual(labelBox.x + labelBox.width)
-  expect(Math.abs(actionBox.y + actionBox.height / 2 - labelBox.y - labelBox.height / 2)).toBeLessThan(1)
-  expect(Math.abs(actionBox.x + actionBox.width - rowBox.x - rowBox.width)).toBeLessThan(1)
+  const [valueBox, actionBox] = await Promise.all([emailRow.getByText('trainer@fixture.test', { exact: true }).boundingBox(), emailAction.boundingBox()])
+  expect(actionBox.x).toBeGreaterThanOrEqual(valueBox.x + valueBox.width)
+  expect(Math.abs(actionBox.y + actionBox.height / 2 - valueBox.y - valueBox.height / 2)).toBeLessThan(1)
+  expect(actionBox.x - valueBox.x - valueBox.width).toBeLessThanOrEqual(10)
+  expect(actionBox.height).toBe(44)
+  expect(actionBox.width).toBe(44)
   await emailAction.click()
   await expect(emailRow.getByLabel('Current login email')).toHaveValue('trainer@fixture.test')
   const newEmail = emailRow.getByLabel('New trainer login email', { exact: true })
@@ -234,8 +236,9 @@ test('API directory searches clients and opens purchased terms with working Back
   await expect(page.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0)
   await profileTab(page, 'Package')
   await expect(page.getByText('Purchased Twelve', { exact: true })).toBeVisible()
-  await expect(page.getByLabel('25% package used')).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Current Package', exact: true })).toHaveCSS('font-size', '20px')
+  await expect(page.getByRole('progressbar', { name: 'Sessions completed' })).toHaveAttribute('aria-valuenow', '3')
+  await expect(page.getByRole('progressbar', { name: 'Sessions completed' })).toHaveAttribute('aria-valuemax', '12')
+  await expect(page.getByRole('heading', { name: 'Packages', exact: true })).toHaveCSS('font-size', '20px')
   await expect(page.getByText('No past packages.', { exact: true })).toHaveCSS('font-size', '16px')
   await expect(page.getByRole('button', { name: 'Add Package' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Back', exact: true }).click()
@@ -267,7 +270,7 @@ test('API empty purchase and interrupted refresh never become fabricated or cach
   await page.getByRole('button', { name: 'View Clients', exact: true }).click()
   await page.getByRole('button', { name: 'View API Client', exact: true }).click()
   await profileTab(page, 'Package')
-  await expect(page.getByText('No active current package.', { exact: true })).toBeVisible()
+  await expect(page.getByText('No current packages.', { exact: true })).toBeVisible()
   staffApi.state.unavailable = true
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
   await expectBackgroundReadFailure(page)
@@ -297,7 +300,7 @@ test('API package setup reconciles interruption and retains a committed save thr
   }
   staffApi.state.packageUnknown = true
   await confirm('Create Package')
-  await expect(page.locator('.package-form [role="alert"]')).toBeVisible()
+  await expect(page.getByRole('alert')).toBeVisible()
   await confirm('Create Package')
   await expect(page.getByRole('heading', { name: 'API Eighteen', exact: true })).toBeVisible()
   await expect(page.getByText('135 days', { exact: true })).toBeVisible()
@@ -401,7 +404,7 @@ test('API client contact edits preserve purchases and reconcile before retrying 
   }
   staffApi.state.clientDetailUnknown = true
   await save()
-  await expect(panel.getByRole('alert')).toHaveText('Staff service unavailable. Please retry.')
+  await expect(page.getByRole('alert')).toHaveText('Staff service unavailable. Please retry.')
   await save()
   await expect(page.getByRole('heading', { name: 'Updated API Client', exact: true })).toBeVisible()
   expect(staffApi.state.mutations.filter(m => m.path.endsWith('/personal-details'))).toHaveLength(1)
@@ -566,7 +569,8 @@ test('API background directory failure preserves the visible profile throughout 
     await profileTab(page, 'Overview')
     await expect(page.getByRole('heading', { name: 'General Information' })).toBeVisible()
     release()
-    await expect(page.getByRole('button', { name: 'Retry loading' })).toBeVisible()
+    await expect.poll(() => timeline.some(event => event.event === 'response' && event.path === '/api/directory' && event.status === 503 && event.atMs >= refreshStarted)).toBe(true)
+    await expect(page.getByRole('button', { name: /Retry/i })).toHaveCount(0)
     await expect(profile).toBeVisible()
     const samples = await page.evaluate(() => { window.sampleRefresh = false; return window.refreshSamples })
     await testInfo.attach('refresh-timing', { body: JSON.stringify({ browser: context.browser().version(), timeline, samples }, null, 2), contentType: 'application/json' })

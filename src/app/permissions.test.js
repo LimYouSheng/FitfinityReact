@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canAddClient, canEditClientCoachingNotes, directChangeAllowed, routeTrainerChange } from './permissions.js'
+import { canAddClient, canEditClientCoachingNotes, canReadClientCoachingNotes, directChangeAllowed, routeTrainerChange } from './permissions.js'
 
 describe('trainer autonomy checkbox semantics', () => {
   it('checked approval-needed means direct change is not allowed', () => {
@@ -17,10 +17,14 @@ describe('trainer autonomy checkbox semantics', () => {
 
 it('grants coaching notes for a started concurrent purchase without general or future assignment powers', () => {
   const trainer = { role: 'trainer', trainerId: 'parallel-trainer' }
-  const purchase = { trainerId: trainer.trainerId, status: 'active', startDate: '2020-01-01', endDate: '2099-12-31' }
+  const purchase = { trainerId: trainer.trainerId, status: 'active', used: 0, total: 12, startDate: '2020-01-01', endDate: '2099-12-31' }
   const client = { trainerId: 'default-trainer', status: 'active', additionalPackages: [purchase] }
+  expect(canReadClientCoachingNotes(trainer, client)).toBe(true)
+  expect(canReadClientCoachingNotes(trainer, { ...client, additionalPackages: [{ ...purchase, startDate: '2099-01-01' }] })).toBe(false)
   expect(canEditClientCoachingNotes(trainer, client)).toBe(true)
-  for (const patch of [{ status: 'inactive' }, { startDate: '2099-01-01' }, { endDate: '2020-12-31' }, { trainerId: 'foreign' }]) {
+  expect(canEditClientCoachingNotes(trainer, { ...client, trainerId: trainer.trainerId, additionalPackages: [] })).toBe(false)
+  expect(canEditClientCoachingNotes(trainer, { ...client, additionalPackages: [{ ...purchase, endDate: '2020-12-31' }] })).toBe(true)
+  for (const patch of [{ used: 12 }, { status: 'inactive' }, { startDate: '2099-01-01' }, { trainerId: 'foreign' }]) {
     expect(canEditClientCoachingNotes(trainer, { ...client, additionalPackages: [{ ...purchase, ...patch }] })).toBe(false)
   }
   expect(canEditClientCoachingNotes(trainer, { ...client, status: 'inactive' })).toBe(false)

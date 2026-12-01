@@ -66,12 +66,31 @@ it('rejects mixed viewers, unsupported schema, partial records and invalid credi
     expect(() => directorySnapshot(raw, staff)).toThrow('could not be verified')
   }
 })
-it('enforces the returned trainer relationship and excludes other staff profiles', () => {
+it('accepts package-assigned clients without trusting the legacy client trainer or exposing other staff', () => {
   const user = { ...staff, role: 'trainer', trainerId: directoryId(1) }, raw = directoryData()
   raw.packages = []
-  expect(directorySnapshot(raw, user).data.clients).toHaveLength(1)
   raw.clients[0].trainer_id = directoryId(22)
-  expect(() => directorySnapshot(raw, user)).toThrow('could not be verified')
+  const purchased = raw.clients[0].purchases[0]
+  purchased.stage = 'archived'
+  purchased.end_date = '2026-09-10'
+  expect(directorySnapshot(raw, user).data.clients[0].packageHistory[0].trainerId).toBe(user.trainerId)
+  for (const mutate of [
+    data => { data.clients[0].purchases[0].status = 'inactive' },
+    data => { data.clients[0].purchases[0].used = 12 },
+    data => { data.clients[0].purchases[0].start_date = '2026-09-23' },
+  ]) {
+    const basic = structuredClone(raw); mutate(basic)
+    expect(directorySnapshot(basic, user).data.clients).toHaveLength(1)
+  }
+  for (const mutate of [
+    data => { data.clients[0].purchases[0].trainer_id = directoryId(22) },
+    data => { data.trainers.push({ ...data.trainers[0], id: directoryId(22) }) },
+    data => { data.packages = directoryData().packages },
+  ]) {
+    const invalid = structuredClone(raw); mutate(invalid)
+    expect(() => directorySnapshot(invalid, user)).toThrow('could not be verified')
+  }
+  expect(() => directorySnapshot(raw, staff)).toThrow('could not be verified')
 })
 it('reads through the real transport and rejects every unimplemented write without sending it', async () => {
   const fetchImpl = vi.fn(async url => jsonResponse(url.endsWith('/me') ? sessionInfo() : directoryData()))

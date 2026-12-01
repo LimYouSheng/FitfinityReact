@@ -1,3 +1,4 @@
+import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { canEditTrainerRates } from '../../app/permissions.js'
 import { useEffect, useRef } from 'react'
 import useCreationForm from '../../hooks/useCreationForm.js'
@@ -191,7 +192,8 @@ export default function AddTrainerPage({ viewer, policy, trainers, onCancel, onC
             )}
             {reviewing && <OnboardingReview sections={trainerReviewSections(draft, { includeRates })} onEdit={editReviewSection} />}
           </fieldset>
-          {Object.keys(errors).length > 0 && <p className="onboarding-error" role="alert">{Object.values(errors)[0]}</p>}
+          {errors.save && <FailureFeedback error={errors.save} />}
+          {Object.keys(errors).some(key => key !== 'save') && <p className="onboarding-error" role="alert">{Object.entries(errors).find(([key]) => key !== 'save')?.[1]}</p>}
           <div className="onboarding-step-actions">
             {!returningToReview && previous && <button type="button" className="onboarding-button" disabled={saving || Boolean(submitted)} onClick={() => goTo(stepIndex - 1)}>Back to {previous.title}</button>}
             <button type="submit" className="onboarding-button primary" disabled={saving} aria-label={saving ? 'Creating…' : submitted ? 'Check Trainer Creation' : reviewing ? 'Create Trainer' : returningToReview ? 'Return to Review & Confirm' : `Continue to ${next.title}`}>

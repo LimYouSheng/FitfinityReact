@@ -19,7 +19,7 @@ async function saveSummary(page, info, purpose) {
   const notice = (await read(page, '/api/messages')).find(row => row.clientId === client.id && row.undo?.kind === 'session_change')
   expect(notice).toBeTruthy()
   await page.goto('/#/messages')
-  await expect(page.getByRole('button', { name: `Undo ${notice.title}`, exact: true })).toBeVisible()
+  await expect(noticeCard(page, notice).getByRole('button', { name: `Open ${notice.title}`, exact: true })).toBeVisible()
   return { session, client, before, notice }
 }
 
@@ -28,7 +28,9 @@ function noticeCard(page, notice) {
 }
 
 async function confirmUndo(page, notice) {
-  await noticeCard(page, notice).getByRole('button', { name: `Undo ${notice.title}`, exact: true }).click()
+  const detail = page.getByRole('dialog', { name: notice.title, exact: true })
+  if (!await detail.isVisible()) await noticeCard(page, notice).getByRole('button', { name: `Open ${notice.title}`, exact: true }).click()
+  await detail.getByRole('button', { name: `Undo ${notice.title}`, exact: true }).click()
   await page.getByRole('dialog', { name: 'Undo session change?', exact: true }).getByRole('button', { name: 'Undo Change', exact: true }).click()
 }
 
@@ -41,9 +43,9 @@ function retained(after, before) {
 test('Trainer UI Undo persists after fresh login while keeping completion and credit evidence', async ({ page, browser }, info) => {
   const { session, before, notice } = await saveSummary(page, info, 'summaryundo')
   await confirmUndo(page, notice)
-  await expect(page.getByText('Undone', { exact: true })).toBeVisible()
+  await expect(noticeCard(page, notice).getByText('Undone', { exact: true })).toBeVisible()
   await page.reload()
-  await expect(page.getByText('Undone', { exact: true })).toBeVisible()
+  await expect(noticeCard(page, notice).getByText('Undone', { exact: true })).toBeVisible()
   const context = await freshContext(browser, page)
   try {
     const fresh = await context.newPage()
@@ -63,9 +65,9 @@ test('lost committed Undo reconciles the private original receipt without a seco
     await route.abort('failed')
   })
   await confirmUndo(page, notice)
-  await expect(page.getByLabel('Message list').getByRole('alert')).toBeVisible()
+  await expect(page.getByRole('alert')).toBeVisible()
   await confirmUndo(page, notice)
-  await expect(page.getByText('Undone', { exact: true })).toBeVisible()
+  await expect(noticeCard(page, notice).getByText('Undone', { exact: true })).toBeVisible()
   expect(writes).toBe(1)
   retained(await read(page, `/api/sessions/${session.id}/details`), before)
   expect((await read(page, `/api/session-undos/${key}`)).actionId).toBe(notice.undo.id)
@@ -87,7 +89,7 @@ test('later writes and foreign changes cannot be overwritten through stale Undo 
     const review = await read(owner, `/api/sessions/${session.id}/summary-review`)
     expect((await post(owner, `/api/sessions/${session.id}/summary`, { expected: review.expected, summary: 'Later Owner correction' })).status()).toBe(200)
     await confirmUndo(page, notice)
-    await expect(page.getByLabel('Message list').getByRole('alert').filter({ hasText: /changed|review/i })).toBeVisible()
+    await expect(page.getByRole('alert').filter({ hasText: /changed|review/i })).toBeVisible()
     expect((await post(page, `/api/session-changes/${notice.undo.id}/undo`, { expected: viewed.expected })).status()).toBe(409)
     expect((await read(owner, `/api/sessions/${session.id}/details`)).clientSummary).toBe('Later Owner correction')
     const foreign = (await read(owner, '/api/directory')).clients.find(row => row.name === `${info.project.name} summaryundoforeign`)
@@ -115,7 +117,7 @@ async function undoLatest(page, client) {
   expect(notices.length).toBeGreaterThan(0)
   await page.goto('/#/messages')
   await confirmUndo(page, notices[0])
-  await expect(noticeCard(page, notices[0]).getByRole('status')).toHaveText('Undone')
+  await expect(page.getByRole('dialog', { name: notices[0].title, exact: true }).getByRole('status')).toHaveText('Undone')
   await page.reload()
   expect((await read(page, '/api/messages')).find(row => row.id === notices[0].id).undo.status).toBe('undone')
 }
@@ -205,7 +207,7 @@ test('recording removal Undo restores original media identity and expiry with pl
   expect(notices).toHaveLength(2)
   await page.goto('/#/messages')
   await confirmUndo(page, notices[0])
-  await expect(noticeCard(page, notices[0]).getByRole('status')).toHaveText('Undone')
+  await expect(page.getByRole('dialog', { name: notices[0].title, exact: true }).getByRole('status')).toHaveText('Undone')
   await page.reload()
   expect((await read(page, `${path}/review`)).media).toMatchObject({ id: original.id, expiresAt: original.expiresAt })
   await page.goto(`/#/sessions/${sessions[0].id}`)
@@ -237,10 +239,10 @@ test('Admin Undo waits for Owner approval and recovers a lost proposal without r
       await route.abort('failed')
     })
     await confirmUndo(admin, notice)
-    await expect(noticeCard(admin, notice).getByRole('alert')).toBeVisible()
+    await expect(admin.getByRole('alert')).toBeVisible()
     await admin.unroute(path)
     await confirmUndo(admin, notice)
-    await expect(noticeCard(admin, notice).getByRole('status')).toHaveText('Undo submitted for Owner approval. The original change remains.')
+    await expect(admin.getByRole('dialog', { name: notice.title, exact: true }).getByRole('status')).toHaveText('Undo submitted for Owner approval. The original change remains.')
     expect(writes).toBe(1)
     expect((await read(admin, `/api/sessions/${session.id}/details`)).clientSummary).toBe('Summary to reverse after review.')
     expect((await read(admin, '/api/admin-requests')).filter(row => row.operation === 'undo.sessionContent')).toHaveLength(1)

@@ -72,7 +72,7 @@ for (const [role, id, items] of [['owner', 'u-owner', OWNER_NAV], ['trainer', 'u
     await expect(page.locator('.remuneration-session').first()).toHaveAttribute('data-session-id', first)
     await expect(page.getByRole('button', { name: 'Hide remuneration amounts', exact: true })).toBeVisible()
     await back(page).click(); await at(page, parentRoute)
-    if (role === 'owner') await expect(page.locator('.remuneration-cycle-caption')).toContainText('16 08 2020')
+    if (role === 'owner') await expect(page.locator('.remuneration-cycle-caption')).toContainText('16/08/2020')
     else await expect(page.getByLabel('Pay cycles', { exact: true })).toBeVisible()
     if (role === 'owner') await expect(page.getByLabel('List pages')).toContainText('Page 2 of 2')
     await page.goForward(); await at(page, breakdownRoute)

@@ -1,4 +1,4 @@
-"""Concurrent purchase coaching scope excludes future, inactive and expired relationships."""
+"""Package visibility and private coaching authority have distinct lifecycle boundaries."""
 
 from datetime import time, timedelta
 from uuid import uuid4
@@ -9,6 +9,7 @@ from sqlalchemy import text
 from app.auth.errors import AuthError
 from app.authorization import Principal, client_write
 from app.models.people import Client
+from app.models.training import PackagePurchase
 from app.persistence import add_client, add_purchase
 from tests.domain_fixtures import person, purchase_parts
 from tests.test_client_assignment_review import replacement as replacement
@@ -33,6 +34,8 @@ def test_concurrent_purchase_grants_only_current_coaching_scope(
     with domain_db.transaction() as session:
         client = session.get(Client, graph["client_id"])
         client.trainer_id = replacement
+        client.remarks = "Private coaching remarks"
+        session.get(PackagePurchase, graph["purchase_id"]).trainer_id = replacement
         session.flush()
         today = session.scalar(
             text("SELECT (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Singapore')::date")
@@ -59,15 +62,20 @@ def test_concurrent_purchase_grants_only_current_coaching_scope(
     response = api.get("/api/directory")
     assert response.status_code == 200, response.text
     visible = {row["id"] for row in response.json()["clients"]}
-    assert visible == ({str(graph["client_id"])} if state == "active" else set())
+    assert visible == {str(graph["client_id"])}
+    coaching = state in {"active", "expired"}
+    assert response.json()["clients"][0]["remarks"] == (
+        "Private coaching remarks" if coaching else ""
+    )
+    assert "health_notes" not in response.json()["clients"][0]
     assert str(foreign_id) not in visible
     assert api.get("/api/assessment-forms").status_code == 403
     notes_path = f"/api/clients/{graph['client_id']}/notes"
     notes = api.get(notes_path)
-    assert notes.status_code == (200 if state == "active" else 404)
+    assert notes.status_code == (200 if coaching else 404)
     assert api.get(f"/api/clients/{foreign_id}/notes").status_code == 404
     principal = Principal(graph["user_id"], "Trainer", "trainer", graph["trainer_id"])
-    if state == "active":
+    if coaching:
         saved = api.post(
             notes_path,
             json={

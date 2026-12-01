@@ -415,7 +415,7 @@ def test_reviewed_template_keeps_staff_pool_private_and_mfa_required():
         "Type": "Number",
         "Default": 24,
         "MinValue": 1,
-        "MaxValue": 24,
+        "MaxValue": 87600,
     }
     assert client["RefreshTokenValidity"] == {"Ref": "SessionHours"}
     assert client["TokenValidityUnits"] == {
@@ -522,6 +522,12 @@ def test_remote_configuration_audit_rejects_weaker_mfa_or_refresh_policy(auth_se
     assert auth_settings.auth_session_hours == 24
     with pytest.raises(ValidationError):
         Settings(**{**auth_settings.model_dump(), "auth_session_hours": 25})
+    long_lived = Settings(
+        **{**auth_settings.model_dump(), "auth_session_hours": 87600, "daily_mfa_enabled": True}
+    )
+    assert long_lived.auth_session_hours == 87600
+    with pytest.raises(ValidationError):
+        Settings(**{**long_lived.model_dump(), "auth_session_hours": 87601})
     template = json.loads((Path(__file__).parents[1] / "infrastructure/cognito.json").read_text())
     pool = template["Resources"]["StaffPool"]["Properties"]
     app = {
@@ -781,3 +787,70 @@ def test_late_successful_session_end_preserves_new_login_and_flow(auth_settings,
         assert client.cookies.get(auth_settings.session_cookie) == fresh_handle
         assert client.cookies.get(auth_settings.flow_cookie) == fresh_flow
         assert client.get("/me").json()["user"]["name"] == "Current owner"
+
+
+@pytest.mark.parametrize(
+    ("timestamp", "code"),
+    [
+        (59, "287082"),
+        (1111111109, "081804"),
+        (1111111111, "050471"),
+        (1234567890, "005924"),
+        (2000000000, "279037"),
+        (20000000000, "353130"),
+    ],
+)
+def test_daily_totp_matches_rfc6238_sha1_vectors_and_rejects_replay(timestamp, code):
+    from datetime import UTC, datetime
+
+    from app.auth.daily_totp import match_step
+
+    secret = base64.b32encode(b"12345678901234567890").decode("ascii")
+    now = datetime.fromtimestamp(timestamp, UTC)
+    step = match_step(secret, code, now)
+    assert step == timestamp // 30
+    with pytest.raises(AuthError, match="already used"):
+        match_step(secret, code, now, last_used_step=step)
+
+
+@pytest.mark.parametrize("offset", [-60, -30, 0, 30, 60])
+def test_daily_totp_bounds_clock_skew_without_extending_consumed_step(offset):
+    from datetime import UTC, datetime
+
+    from app.auth.daily_totp import match_step
+
+    secret = base64.b32encode(b"12345678901234567890").decode("ascii")
+    now = datetime.fromtimestamp(1234567890 + offset, UTC)
+    if abs(offset) <= 30:
+        assert match_step(secret, "005924", now) == 1234567890 // 30
+    else:
+        with pytest.raises(AuthError):
+            match_step(secret, "005924", now)
+
+
+@pytest.mark.parametrize("code", ["12345", "1234567", "１２３４５６", "123 45", "", None])
+def test_daily_totp_rejects_malformed_codes_without_echoing_them(code):
+    from datetime import UTC, datetime
+
+    from app.auth.daily_totp import match_step, new_secret
+
+    with pytest.raises(AuthError) as failure:
+        match_step(new_secret(), code, datetime.now(UTC))
+    assert failure.value.code == "INVALID_CODE"
+    assert str(failure.value) == "Enter a valid six-digit authenticator code."
+
+
+def test_daily_totp_enrollment_has_distinct_secret_and_encoded_account_label():
+    from urllib.parse import parse_qs, unquote, urlparse
+
+    from app.auth.daily_totp import ISSUER, new_secret, provisioning_uri
+
+    first, second = new_secret(), new_secret()
+    assert first != second and len(base64.b32decode(first)) == 20
+    account = "person+daily@example.test"
+    uri = urlparse(provisioning_uri(first, account))
+    assert uri.scheme == "otpauth" and uri.netloc == "totp"
+    assert unquote(uri.path) == f"/{ISSUER}:{account}"
+    query = parse_qs(uri.query)
+    assert query["secret"] == [first] and query["issuer"] == [ISSUER]
+    assert query["digits"] == ["6"] and query["period"] == ["30"]

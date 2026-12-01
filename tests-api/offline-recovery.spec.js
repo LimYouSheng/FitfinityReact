@@ -16,7 +16,7 @@ async function notesPage(page, info, purpose = 'contacts') {
   return { client, panel }
 }
 
-test('offline notes retain the original draft through Retry, persist once and clear the connection warning', async ({ page, context, browser }, info) => {
+test('offline notes retain the original draft through navigation recovery, persist once and clear the connection warning', async ({ page, context, browser }, info) => {
   const { client, panel } = await notesPage(page, info)
   const value = `Recovered private draft ${info.project.name}`
   await page.getByRole('textbox', { name: 'Remarks', exact: true }).fill(value)
@@ -25,13 +25,23 @@ test('offline notes retain the original draft through Retry, persist once and cl
   await page.getByRole('dialog').getByRole('button', { name: 'Save Changes', exact: true }).click()
   // Returning while offline must preserve the mounted editor and its reviewed draft.
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
-  await expect(page.locator('.portal-load-error')).toContainText('Unable to reach the staff service')
+  await expect(page.getByRole('status', { name: 'No connection', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Open profile menu', exact: true }).click()
+  const menu = page.getByRole('menu', { name: 'Profile menu', exact: true })
+  await expect(menu).toBeVisible()
+  const menuBox = await menu.boundingBox()
+  expect(menuBox.width).toBeGreaterThanOrEqual(220)
+  expect(menuBox.x).toBeGreaterThanOrEqual(0)
+  expect(menuBox.x + menuBox.width).toBeLessThanOrEqual(page.viewportSize().width)
+  await expect(menu.getByRole('menuitem', { name: 'Change Password', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Open profile menu', exact: true }).click()
+
   await expect(page.getByRole('textbox', { name: 'Remarks', exact: true })).toBeVisible()
   await expect(page.getByRole('textbox', { name: 'Remarks', exact: true })).toHaveValue(value)
   await expect(page.locator('.account-loading,.page-loading-overlay')).toHaveCount(0)
   await context.setOffline(false)
-  await page.getByRole('button', { name: 'Retry loading', exact: true }).click()
-  await expect(page.getByText('Unable to reach the staff service. Check your connection and retry.', { exact: true })).toHaveCount(0)
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('fitfinity:navigation', { detail: { path: location.hash } })))
+  await expect(page.getByRole('status', { name: 'No connection', exact: true })).toHaveCount(0)
   await expect(page.getByRole('textbox', { name: 'Remarks', exact: true })).toBeEditable()
   await expect(page.getByRole('textbox', { name: 'Remarks', exact: true })).toHaveValue(value)
   await panel.getByRole('button', { name: 'Save', exact: true }).click()
@@ -54,7 +64,7 @@ test('an outage draft cannot cross a verified account change', async ({ page, co
   await page.getByRole('textbox', { name: 'Remarks', exact: true }).fill('Must not appear for Admin')
   await context.setOffline(true)
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
-  await expect(page.locator('.portal-load-error')).toContainText('Unable to reach the staff service')
+  await expect(page.getByRole('status', { name: 'No connection', exact: true })).toBeVisible()
   await expect(page.getByRole('textbox', { name: 'Remarks', exact: true })).toHaveValue('Must not appear for Admin')
   await expect(page.locator('.account-loading,.page-loading-overlay')).toHaveCount(0)
   await context.setOffline(false)
@@ -64,7 +74,7 @@ test('an outage draft cannot cross a verified account change', async ({ page, co
   await expect(another.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible()
   await signIn(another, 'admin')
   await another.close()
-  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('fitfinity:navigation', { detail: { path: location.hash } })))
   await expect(page.getByRole('heading', { name: 'Admin Dashboard', exact: true })).toBeVisible()
   await page.goto(`/#/clients/${client.id}`)
   await openNotesEditor(page, panel)
@@ -72,7 +82,7 @@ test('an outage draft cannot cross a verified account change', async ({ page, co
   await expect(page.getByText('Your unsaved draft is available. Choose Edit to resume it.', { exact: true })).toHaveCount(0)
 })
 
-test('notes Retry refreshes stale directory authority after another device saves', async ({ page, context }, info) => {
+test('notes navigation refreshes stale directory authority after another device saves', async ({ page, context }, info) => {
   const { client, panel } = await notesPage(page, info)
   await panel.getByRole('button', { name: 'Cancel', exact: true }).click()
   await page.getByRole('button', { name: 'Home', exact: true }).click()
@@ -90,9 +100,26 @@ test('notes Retry refreshes stale directory authority after another device saves
     // Hold a real earlier directory snapshot; normal route reads now refresh it automatically.
     await page.route('**/api/directory', route => route.fulfill({ json: staleDirectory }))
     await page.goto(`/#/clients/${client.id}`)
-    await expect(page.getByRole('button', { name: 'Retry client notes', exact: true })).toBeVisible()
+    await expect(page.getByText('Waiting for content…', { exact: true }).first()).toBeVisible()
+    const shimmer = await page.locator('.resource-loading-bar').first().evaluate(bar => {
+      const animation = bar.getAnimations({ subtree: true }).find(item => item.animationName === 'resource-shimmer')
+      if (!animation) throw new Error('Resource shimmer animation is missing')
+      const duration = animation.effect.getTiming().duration
+      animation.pause()
+      const positions = [0, .25, .5, .75, .999].map(fraction => {
+        animation.currentTime = duration * fraction
+        return new DOMMatrix(getComputedStyle(bar, '::after').transform).m41
+      })
+      animation.play()
+      return { positions, width: bar.getBoundingClientRect().width, opacity: getComputedStyle(bar).opacity }
+    })
+    expect(shimmer.opacity).toBe('1')
+    expect(shimmer.positions[0]).toBeCloseTo(-shimmer.width, 0)
+    for (let index = 1; index < shimmer.positions.length; index++) expect(shimmer.positions[index]).toBeGreaterThan(shimmer.positions[index - 1])
+    expect(shimmer.positions.at(-1)).toBeGreaterThan(shimmer.width * .99)
+
     await page.unroute('**/api/directory')
-    await page.getByRole('button', { name: 'Retry client notes', exact: true }).click()
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('fitfinity:navigation', { detail: { path: location.hash } })))
     await expect(panel.getByText(value, { exact: true })).toBeVisible()
     expect((await read(page, `/api/clients/${client.id}/notes`)).version).toBe(client.version + 1)
     await openNotesEditor(page, panel)
@@ -147,11 +174,11 @@ for (const committed of [true, false]) test(`cancelled notes recover their origi
   await page.getByRole('dialog').getByRole('button', { name: 'Save Changes', exact: true }).click()
   await expect(panel.getByRole('button', { name: 'Cancel', exact: true })).toBeEnabled()
   await panel.getByRole('button', { name: 'Cancel', exact: true }).click()
-  await page.getByRole('button', { name: 'Check Previous Notes Save', exact: true }).click()
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('fitfinity:navigation', { detail: { path: location.hash } })))
   expect(writes).toHaveLength(1)
   if (!committed) {
-    await page.getByRole('button', { name: 'Retry Original Notes Save', exact: true }).click()
-    await page.getByRole('dialog').getByRole('button', { name: 'Retry Original Save', exact: true }).click()
+    await page.getByRole('button', { name: 'Save Notes', exact: true }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click()
   }
   await expect(panel.getByText(original, { exact: true })).toBeVisible()
   await expect(page.getByText('The response was interrupted. Check the current state before trying again.', { exact: true })).toHaveCount(0)

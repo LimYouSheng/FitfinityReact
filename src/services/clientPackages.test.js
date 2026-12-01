@@ -32,6 +32,7 @@ async function buyJanuaryPackageAndAdvanceToMay(request) {
   vi.setSystemTime(new Date('2027-05-01T04:00:00Z'))
   return mockDb.reload().clients.find(item => item.id === 'c1')
 }
+const addedPurchase = (record = client()) => record.additionalPackages.find(item => item.renewalRequest)
 const reactivateOptions = packageId => ({ packageId, expected: clientReactivationSnapshot(client(), mockDb.read().sessions, mockDb.read().packageCreditTransactions) })
 beforeEach(() => { localStorage.clear(); mockDb.reset(); vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2027-05-01T04:00:00Z')) })
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks() })
@@ -41,14 +42,15 @@ it('renews atomically without creating a client, overwriting a package or collid
   const result = await buyJanuaryPackageAndAdvanceToMay()
   const after = mockDb.reload()
   expect(after.clients).toHaveLength(before.clients.length)
-  expect(result.package).toMatchObject({ total: 12, used: 0, startDate: '2027-01-04', validityDays: 90 })
-  expect(result.packageHistory[0]).toEqual(original.package)
+  expect(addedPurchase(result)).toMatchObject({ total: 12, used: 0, startDate: '2027-01-04', validityDays: 90 })
+  expect(result.package).toEqual(original.package)
+  expect(result.packageHistory).toEqual(original.packageHistory)
   expect(result.phone).toEqual(original.phone)
   expect(result.startDate).toBe(original.startDate)
   expect(result.trainerId).toBe(original.trainerId)
   expect(result.fixedWeeklySchedule).toEqual(original.fixedWeeklySchedule)
   expect(result.strengthProgress).toEqual(original.strengthProgress)
-  expect(after.sessions.filter(item => item.packageId === result.package.id)).toHaveLength(12)
+  expect(after.sessions.filter(item => item.packageId === addedPurchase(result).id)).toHaveLength(12)
   expect(new Set(after.sessions.map(item => item.id)).size).toBe(after.sessions.length)
   expect(after.sessions.filter(item => before.sessions.some(old => old.id === item.id))).toEqual(before.sessions)
 })
@@ -83,7 +85,8 @@ it('preserves all data if renewal persistence fails and permits a safe retry', a
   await renew(request)
   vi.setSystemTime(new Date('2027-05-01T04:00:00Z'))
   mockDb.reload()
-  expect(client().packageHistory).toHaveLength(before.clients[0].packageHistory.length + 1)
+  expect(client().packageHistory).toEqual(before.clients[0].packageHistory)
+  expect(client().additionalPackages).toHaveLength(1)
 })
 
 it('validates package version, calendar date, cadence, trainer preference and schedule conflicts before writing', async () => {
@@ -108,17 +111,17 @@ it('keeps old-session progress and credit on the old package after renewal and r
   await prepareSessionSignatures('s1', { method: 'signature', signerName: 'Amanda', signature: signatureFixture });
   await sessionService.acknowledge('s1', { method: 'signature', signerName: 'Amanda', signature: signatureFixture }, owner())
   mockDb.reload()
-  expect(client().package.used).toBe(0)
-  expect(client().packageHistory.find(item => item.id === previousId).used).toBe(previousUsed + 1)
-  expect(progressForPackage(client(), result.package.id)).toEqual([])
+  expect(addedPurchase().used).toBe(0)
+  expect(clientPackages(client()).find(item => item.id === previousId).used).toBe(previousUsed + 1)
+  expect(progressForPackage(client(), addedPurchase(result).id)).toEqual([])
   expect(progressForPackage(client(), previousId).find(item => item.name === 'Package Row').points).toMatchObject([{ sessionId: 's1', load: 30, packageId: previousId }])
-  const nextSession = mockDb.read().sessions.find(item => item.packageId === result.package.id)
+  const nextSession = mockDb.read().sessions.find(item => item.packageId === addedPurchase(result).id)
   await sessionService.saveExercisePlan(nextSession.id, [{ id: 'row', name: 'Package Row', weight: '40 kg', reps: '8', rounds: '3' }], mockDb.read().users.find(user => user.role === 'owner'))
   await prepareSessionSignatures(nextSession.id, { method: 'signature', signerName: 'Amanda', signature: signatureFixture });
   await sessionService.acknowledge(nextSession.id, { method: 'signature', signerName: 'Amanda', signature: signatureFixture }, owner())
-  expect(client().package.used).toBe(1)
-  expect(progressForPackage(client(), result.package.id).find(item => item.name === 'Package Row').points).toMatchObject([{ sessionId: nextSession.id, load: 40 }])
-  expect(mockDb.read().packageCreditTransactions.filter(item => ['s1', nextSession.id].includes(item.sessionId)).map(item => item.packageId)).toEqual([previousId, result.package.id])
+  expect(addedPurchase().used).toBe(1)
+  expect(progressForPackage(client(), addedPurchase(result).id).find(item => item.name === 'Package Row').points).toMatchObject([{ sessionId: nextSession.id, load: 40 }])
+  expect(mockDb.read().packageCreditTransactions.filter(item => ['s1', nextSession.id].includes(item.sessionId)).map(item => item.packageId)).toEqual([previousId, addedPurchase(result).id])
 })
 
 it('preserves unresolved legacy measurements outside reports across renewal and repeated loads', async () => {
@@ -136,7 +139,7 @@ it('preserves unresolved legacy measurements outside reports across renewal and 
   mockDb.reload()
   expect(mockDb.read().progressMigrationArchive).toEqual(archived)
   expect(progressForPackage(client(), null)).toEqual([])
-  expect(progressForPackage(client(), client().package.id)).toEqual([])
+  expect(progressForPackage(client(), addedPurchase().id)).toEqual([])
   localStorage.setItem(MOCK_SESSION_KEY, JSON.stringify({ userId: 'u-owner', expiresAt: Date.now() + 3600000 }))
   expect((await mockPortalAdapter.load()).data).not.toHaveProperty('progressMigrationArchive')
 })
@@ -144,7 +147,7 @@ it('preserves unresolved legacy measurements outside reports across renewal and 
 it('repairs known seed sessions to their original purchase after renewal and resolves only reliable progress links', async () => {
   const originalId = client().package.id
   await buyJanuaryPackageAndAdvanceToMay()
-  const db = mockDb.read(), target = db.clients[0], original = target.packageHistory.find(item => item.id === originalId)
+  const db = mockDb.read(), target = db.clients[0], original = clientPackages(target).find(item => item.id === originalId)
   const session = db.sessions.find(item => item.id === 'history-c1-1')
   session.packageId = null
   session.exerciseResults = [{ id: 'legacy-result', name: 'Legacy Row', loadKg: 15, reps: 8, sets: 3 }]
@@ -196,14 +199,14 @@ it('records report actions per purchase and preserves package-scoped idempotency
   await buyJanuaryPackageAndAdvanceToMay()
   const action = { id: 'old-export', kind: 'pdf_export', packageId: previousId }
   await clientService.recordProgressReportAction('c1', action, owner())
-  await clientService.recordProgressReportAction('c1', { id: 'new-export', kind: 'pdf_export', packageId: client().package.id }, owner())
+  await clientService.recordProgressReportAction('c1', { id: 'new-export', kind: 'pdf_export', packageId: addedPurchase().id }, owner())
   expect((await clientService.progressReportHistory('c1', owner(), previousId)).map(item => item.id)).toEqual(['old-export'])
-  await expect(clientService.recordProgressReportAction('c1', { ...action, packageId: client().package.id }, owner())).rejects.toThrow('already been used')
+  await expect(clientService.recordProgressReportAction('c1', { ...action, packageId: addedPurchase().id }, owner())).rejects.toThrow('already been used')
   await expect(clientService.recordProgressReportAction('c1', { ...action, id: 'foreign', packageId: 'client-package-c2' }, owner())).rejects.toThrow('package not found')
   localStorage.setItem(MOCK_SESSION_KEY, JSON.stringify({ userId: 'u-marcus', expiresAt: Date.now() + 3600000 }))
   await expect(mockPortalAdapter.invoke({ service: 'clientService', operation: 'progressReportHistory', input: { id: 'c1', packageId: previousId } })).rejects.toThrow('owner')
   await expect(mockPortalAdapter.invoke({ service: 'clientService', operation: 'renewPackage', input: { id: 'c1', draft: draft() } })).rejects.toThrow('owner')
-  for (const method of ['deactivate', 'deactivatePackage', 'deletePackageSessions']) await expect(mockPortalAdapter.invoke({ service: 'clientService', operation: method, input: { id: 'c1', ...(method === 'deactivate' ? {} : { options: { packageId: client().package.id } }) } })).rejects.toThrow('owner')
+  for (const method of ['deactivate', 'deactivatePackage', 'deletePackageSessions']) await expect(mockPortalAdapter.invoke({ service: 'clientService', operation: method, input: { id: 'c1', ...(method === 'deactivate' ? {} : { options: { packageId: addedPurchase().id } }) } })).rejects.toThrow('owner')
   await expect(mockPortalAdapter.invoke({ service: 'clientService', operation: 'update', input: { id: 'c1', patch: { status: 'inactive' } } })).rejects.toThrow('owner')
 })
 
@@ -249,9 +252,9 @@ it('keeps inactive sessions immutable during trainer deactivation and retains co
 it('deactivates a package once with owner evidence, retains sessions by default and freezes only its own sessions', async () => {
   const oldId = client().package.id
   await buyJanuaryPackageAndAdvanceToMay()
-  const newId = client().package.id, before = mockDb.read()
+  const newId = addedPurchase().id, before = mockDb.read()
   await clientService.deactivatePackage('c1', { packageId: newId }, owner())
-  const inactive = client().package, after = mockDb.read()
+  const inactive = addedPurchase(), after = mockDb.read()
   expect(after.sessions).toEqual(before.sessions)
   expect(after.packageCreditTransactions).toEqual(before.packageCreditTransactions)
   expect(inactive).toMatchObject({ status: 'inactive', deactivatedAt: '2027-05-01T04:00:00.000Z', deactivatedBy: { id: owner().id, name: owner().name } })
@@ -262,11 +265,11 @@ it('deactivates a package once with owner evidence, retains sessions by default 
   await expect(sessionService.saveClientSummary(frozen.id, 'Changed', mockDb.read().users.find(user => user.role === 'owner'))).rejects.toThrow('Package inactive')
   await expect(sessionService.acknowledge(frozen.id, { method: 'late_no_show' }, owner())).rejects.toThrow('Package inactive')
   await sessionService.saveClientSummary('s1', 'Older active package remains editable', mockDb.read().users.find(user => user.role === 'owner'))
-  expect(client().packageHistory.find(item => item.id === oldId).status).not.toBe('inactive')
+  expect(clientPackages(client()).find(item => item.id === oldId).status).not.toBe('inactive')
   await renew(draft({ requestId: 'corrected-renewal', startDate: '2027-05-03' }))
   vi.setSystemTime(new Date('2027-05-03T04:00:00Z'))
   mockDb.reload()
-  expect(client().packageHistory[0]).toEqual(inactive)
+  expect(clientPackages(client()).find(item => item.id === newId)).toEqual(inactive)
 })
 
 it('hard-deletes only eligible future package sessions and preserves past, acknowledged, completed and credited evidence', async () => {
@@ -459,11 +462,13 @@ it('prefills current settings and applies a reviewed new trainer and schedule on
   const schedule = [{ id: 'replacement-slot', day: 'Monday', from, to }]
   const preferences = [{ id: 'replacement-preference', days: ['Monday'], from, to }]
   const result = await buyJanuaryPackageAndAdvanceToMay({ ...initial, trainerId: trainer.id, fixedWeeklySchedule: schedule, clientPreferences: preferences })
-  expect(result).toMatchObject({ trainerId: trainer.id, fixedWeeklySchedule: schedule, clientPreferences: preferences })
+  expect(result.trainerId).toBe(before.clients[0].trainerId)
+  expect(result.fixedWeeklySchedule).toEqual(before.clients[0].fixedWeeklySchedule)
+  expect(addedPurchase(result)).toMatchObject({ trainerId: trainer.id, fixedWeeklySchedule: schedule, clientPreferences: preferences })
   expect(result.phone).toEqual(client().phone)
-  expect(result.package).toMatchObject({ trainerId: trainer.id, fixedWeeklySchedule: schedule })
-  expect(mockDb.read().sessions.filter(item => item.packageId === result.package.id)).toHaveLength(12)
-  expect(mockDb.read().sessions.filter(item => item.packageId === result.package.id).every(item => item.trainerId === trainer.id && item.from === from && item.to === to)).toBe(true)
+  expect(addedPurchase(result)).toMatchObject({ trainerId: trainer.id, fixedWeeklySchedule: schedule })
+  expect(mockDb.read().sessions.filter(item => item.packageId === addedPurchase(result).id)).toHaveLength(12)
+  expect(mockDb.read().sessions.filter(item => item.packageId === addedPurchase(result).id).every(item => item.trainerId === trainer.id && item.from === from && item.to === to)).toBe(true)
   expect(mockDb.read().sessions.filter(item => before.sessions.some(old => old.id === item.id))).toEqual(before.sessions)
 })
 
@@ -538,7 +543,7 @@ it('allows overlapping purchases with independent Trainers and credits while rej
   expect(new Set(sessions.map(item => item.id)).size).toBe(sessions.length)
 })
 
-it('promotes a due additional package once and preserves both trainers historical access', async () => {
+it('keeps both package assignments unchanged across Singapore midnight', async () => {
   const { visibleClientsForUser } = await import('../app/status.js')
   vi.setSystemTime(new Date('2026-09-09T04:00:00Z'))
   const original = client(), trainer = mockDb.read().trainers.find(item => item.id !== original.trainerId && item.status === 'active' && item.availability.Monday?.length)
@@ -550,11 +555,11 @@ it('promotes a due additional package once and preserves both trainers historica
   expect(client().package).toEqual(original.package)
   vi.setSystemTime(new Date('2027-01-03T16:00:00Z'))
   const db = mockDb.reload()
-  expect(client().package.id).toBe(queued.id)
-  expect(client().packageHistory[0]).toEqual(original.package)
-  expect(client().trainerId).toBe(trainer.id)
-  expect(client().fixedWeeklySchedule).toEqual(queued.fixedWeeklySchedule)
-  expect(client().additionalPackages).toEqual([])
+  expect(client().package).toEqual(original.package)
+  expect(client().packageHistory).toEqual(original.packageHistory)
+  expect(client().trainerId).toBe(original.trainerId)
+  expect(client().fixedWeeklySchedule).toEqual(original.fixedWeeklySchedule)
+  expect(client().additionalPackages).toEqual([queued])
   for (const trainerId of [original.trainerId, trainer.id]) expect(visibleClientsForUser({ role: 'trainer', trainerId }, db.clients, db.sessions).some(item => item.id === 'c1')).toBe(true)
   expect(mockDb.reload()).toEqual(db)
 })
@@ -594,7 +599,7 @@ it('repairs identifiable legacy reactivations without enabling separately deacti
   expect(mockDb.reload().clients[0]).toEqual(client())
 })
 
-it('migrates the earlier future-package replacement by saved purchase and trainer identities', async () => {
+it('repairs missing historical trainer evidence without moving purchases or profile assignment', async () => {
   vi.setSystemTime(new Date('2026-09-09T04:00:00Z'))
   await renew()
   const db = mockDb.read(), target = db.clients[0], original = structuredClone(target.package)
@@ -606,9 +611,10 @@ it('migrates the earlier future-package replacement by saved purchase and traine
   delete target.packageHistory[0].fixedWeeklySchedule
   localStorage.setItem('fitfinity-m2-demo-db-v4', JSON.stringify(db))
   mockDb.reload()
-  expect(client().package.id).toBe(original.id)
-  expect(client().trainerId).toBe(original.trainerId)
-  expect(client().additionalPackages[0].id).toBe(target.package.id)
+  expect(client().package.id).toBe(target.package.id)
+  expect(client().trainerId).toBe('t2')
+  expect(client().additionalPackages).toEqual([])
+  expect(client().packageHistory.find(item => item.id === original.id).trainerId).toBe(original.trainerId)
   expect(mockDb.read().sessions).toEqual(db.sessions)
 })
 

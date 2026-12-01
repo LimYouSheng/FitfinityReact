@@ -1,3 +1,4 @@
+import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { useRef, useState } from 'react'
 import ConfirmDialog from '../../components/ConfirmDialog.jsx'
 
@@ -29,7 +30,7 @@ export default function PreviousPlanDialog({ available, onPreview, onCopy, onBeg
   }
   return <>
     {available && <button type="button" className="text-action" disabled={busy} onClick={open}>Previous Plan</button>}
-    {!preview && error && <p role="alert">{error}</p>}
+    {!preview && error && <FailureFeedback error={error} />}
     <ConfirmDialog open={Boolean(preview)} title="Previous exercise plan" onCancel={close} onConfirm={copy}
       cancelDisabled={busy || preview?.uncertain} hideConfirm={!preview?.source} confirmDisabled={busy || preview?.rejected}
       confirmLabel={busy ? 'Checking…' : preview?.uncertain ? 'Check original copy' : 'Replace Plan'}>
@@ -42,7 +43,7 @@ export default function PreviousPlanDialog({ available, onPreview, onCopy, onBeg
         </li>)}</ol>
       </> : <p>No previous exercise plan is available.</p>}
       {preview?.uncertain && <p role="status">The copy outcome is unknown. Check the original copy before making another change.</p>}
-      {error && <p role="alert">{error}</p>}
+      {error && <FailureFeedback error={error} />}
     </ConfirmDialog>
   </>
 }

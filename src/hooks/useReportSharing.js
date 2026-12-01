@@ -24,10 +24,10 @@ export default function useReportSharing(selection, source, prepare) {
       if (mounted.current && current.current.key === key && current.current.services === services) setState({ key, services, file, message: 'Report ready. Review or download the PDF, then tap Share PDF.' })
     } catch (error) {
       if (mounted.current && current.current.key === key && current.current.services === services) setState({ key, services, pending: error.code === 'APPROVAL_PENDING',
-        retry: error.code === 'SAVE_UNCERTAIN', message: error.code === 'APPROVAL_PENDING' ? 'Waiting for Owner approval. Check again after the report is approved.' : error.message })
+        retry: error.code === 'SAVE_UNCERTAIN', failed: error.code !== 'APPROVAL_PENDING', message: error.code === 'APPROVAL_PENDING' ? 'Waiting for Owner approval. Check again after the report is approved.' : error.message })
     } finally { acting.current = false }
   }
   return { enabled, file: result?.file, busy: Boolean(result?.busy), message: result?.message,
-    pending: result?.pending, retry: result?.retry, authorize,
+    pending: result?.pending, retry: result?.retry, failed: result?.failed, authorize,
     reset: () => setState(null) }
 }

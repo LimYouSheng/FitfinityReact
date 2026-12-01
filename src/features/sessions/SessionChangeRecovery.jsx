@@ -14,7 +14,7 @@ export default function SessionChangeRecovery({ pending, services }) {
         await runAction(() => services.sessionService[pending.kind === 'time' ? 'requestTimeChange' : 'requestTrainerChange'](input), { message: 'Original session change confirmed.' })
         await reload()
       } catch (error) {
-        if (error.status >= 400 && error.status < 500) { try { await reload() } catch { /* Shared loading failure owns Retry. */ } }
+        if (error.status >= 400 && error.status < 500) { try { await reload() } catch { /* Navigation recovers the failed read. */ } }
       } finally { locked.current = false; setBusy(false) }
     }} aria-label={busy ? 'Checking…' : 'Check original change'} className="secondary-button">{busy ? 'Checking…' : "Check Change"}</button>
   </section>

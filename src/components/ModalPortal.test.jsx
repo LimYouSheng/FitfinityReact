@@ -3,6 +3,7 @@ import { afterEach, expect, it } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ConfirmDialog from './ConfirmDialog.jsx'
+import ModalPortal from './ModalPortal.jsx'
 import { NotificationProvider, useNotifications } from './NotificationProvider.jsx'
 
 function Harness() {
@@ -18,6 +19,20 @@ function Harness() {
 }
 const renderHarness = () => render(<StrictMode><NotificationProvider><Harness /></NotificationProvider></StrictMode>)
 afterEach(cleanup)
+
+it('keeps an authentication blocker above late private dialogs and restores their focus afterward', () => {
+  const view = (locked, late) => <><input aria-label="Private draft" defaultValue="Retained" />
+    {locked && <ModalPortal blocking><section role="dialog" aria-label="Authentication"><input aria-label="Code" /></section></ModalPortal>}
+    {late && <ModalPortal><section role="dialog" aria-label="Late private result"><button>Review result</button></section></ModalPortal>}
+  </>
+  const rendered = render(view(true, false))
+  rendered.rerender(view(true, true))
+  expect(screen.getByLabelText('Code')).toHaveFocus()
+  expect(screen.getByRole('button', { name: 'Review result' }).closest('[inert]')).not.toBeNull()
+  expect(screen.getByLabelText('Private draft')).toHaveValue('Retained')
+  rendered.rerender(view(false, true))
+  expect(screen.getByRole('button', { name: 'Review result' })).toHaveFocus()
+})
 
 it('focuses a modal, contains Tab and Shift-Tab, isolates the page and restores its trigger', async () => {
   const user = userEvent.setup()

@@ -12,7 +12,6 @@ const compactLabels = {
   'Check original change': 'Check Change',
   'Check original copy': 'Check Copy',
   'Check Account Setup': 'Check Setup',
-  'Retry Original Save': 'Retry Save',
 }
 
 export default function ConfirmDialog({

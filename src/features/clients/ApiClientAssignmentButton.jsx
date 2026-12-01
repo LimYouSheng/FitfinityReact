@@ -1,3 +1,5 @@
+import FailureFeedback from '../../components/FailureFeedback.jsx'
+import ControlIcon from '../../components/ControlIcon.jsx'
 import useReviewLifetime from '../../hooks/useReviewLifetime.js'
 import { useEffect, useRef, useState } from 'react'
 import { useEditGuard } from '../../components/EditGuardProvider.jsx'
@@ -23,7 +25,7 @@ export default function ApiClientAssignmentButton({ client, workflow, timeZone, 
   }, [saved, activeEdit, workflow])
   if (saved) return null
   return <>
-    <button type="button" className="text-action" disabled={disabled || busy} onClick={async () => {
+    <button type="button" className="icon-button" aria-label={busy ? 'Checking Trainers…' : 'Reassign Trainer'} disabled={disabled || busy} onClick={async () => {
       if (locked.current) return
       const isCurrent = beginReview()
       locked.current = true; setBusy(true); setError('')
@@ -33,7 +35,7 @@ export default function ApiClientAssignmentButton({ client, workflow, timeZone, 
         setDraft(reviewed); onEditing(true)
       } catch (failure) { if (isCurrent()) setError(failure.message) }
       finally { locked.current = false; setBusy(false) }
-    }}>{busy ? 'Checking Trainers…' : 'Reassign Trainer'}</button>
+    }}><ControlIcon name="pencil" /></button>
     {draft && <ReassignTrainerDialog client={client} purchaseId={draft.reviewed.purchases[0].id} trainers={[]} sessions={[]} timeZone={timeZone}
       reviewed={draft.reviewed} initialTrainerId={draft.trainerId} uncertain={draft.uncertain}
       onSave={async value => {
@@ -43,6 +45,6 @@ export default function ApiClientAssignmentButton({ client, workflow, timeZone, 
           throw failure
         }
       }} onClose={() => { setDraft(null); onEditing(false) }} />}
-    {error && <p role="alert">{error}</p>}
+    {error && <FailureFeedback error={error} />}
   </>
 }

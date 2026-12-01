@@ -1,3 +1,4 @@
+import FailureFeedback from '../../components/FailureFeedback.jsx'
 import ReportEmailButton from './ReportEmailButton.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import { managesOperations } from '../../app/permissions.js'
@@ -93,10 +94,17 @@ export default function StrengthProgress({ client, user, timeZone, onRecordActio
     try { await saveHistory(unsavedAction) }
     finally { acting.current = false; setBusy(false) }
   }
-  const exportReport = () => recordAction('pdf_export', () => reportService.download(file))
+  const exportReport = () => {
+    if (unsavedAction) return retryHistory()
+    if (report.error) return report.retry()
+    return recordAction('pdf_export', () => reportService.download(file))
+  }
   const shareReport = () => {
-    if (acting.current || unsavedAction || !file) return
-    if (sharing.enabled && !sharing.file) return sharing.authorize()
+    if (acting.current) return
+    if (unsavedAction) return retryHistory()
+    if (report.error) return report.retry()
+    if (!file) return
+    if (sharing.enabled && !sharing.file) return sharing.authorize(sharing.retry)
     setShareFallback(!reportService.canShare(file))
     return recordAction('pdf_share_opened', () => reportService.share(file))
   }
@@ -105,9 +113,7 @@ export default function StrengthProgress({ client, user, timeZone, onRecordActio
     catch (error) { setActionError(error.message) }
   }
 
-  const actionFeedback = actionError && <div className="report-action-error" role="alert"><p>{actionError}</p>
-    {unsavedAction && <button type="button" className="secondary-button" disabled={busy} onClick={retryHistory}>Retry History Save</button>}
-  </div>
+  const actionFeedback = actionError && <FailureFeedback error={actionError} />
 
   return (
     <div className="stack-gap strength-progress" aria-label="Strength progress">
@@ -118,18 +124,17 @@ export default function StrengthProgress({ client, user, timeZone, onRecordActio
         </button>
         {historyOpen && <div id="progress-report-history" className="report-history" aria-label="Export/WhatsApp history">
           {historyState.loading && !historyState.loaded && <LoadingIndicator label="Loading history…" />}
-          {historyState.error && <div role="alert">
-            <p>{historyState.error}</p><button type="button" className="secondary-button" onClick={() => setHistoryRevision(current => current + 1)}>Retry History</button>
-          </div>}
+          {historyState.error && <>
+            <FailureFeedback error={historyState.error} onRecover={() => setHistoryRevision(value => value + 1)} reading />
+          </>}
           {historyState.loaded &&
             <ReportHistoryRows clientId={client.id} packageId={client.reportPackageId} items={historyState.items} timeZone={timeZone} />}
         </div>}
       </Panel>}
       {actionFeedback}
-      {sharing.message && <p role="status">{sharing.message}</p>}
-      {sharing.retry && <button type="button" className="secondary-button" disabled={sharing.busy} onClick={() => sharing.authorize(true)} aria-label="Retry Original Request">Retry Request</button>}
+      {sharing.message && (sharing.failed ? <FailureFeedback error={sharing.message} /> : <p role="status">{sharing.message}</p>)}
       {report.preparing && <LoadingIndicator label="Preparing PDF…" />}
-      {report.error && <div role="alert"><p>{report.error}</p><button type="button" className="secondary-button" onClick={report.retry}>Retry PDF</button></div>}
+      {report.error && <FailureFeedback error={report.error} />}
       {shareFallback && file && <div className="report-file-actions"><button type="button" className="secondary-button" disabled={busy || Boolean(unsavedAction)} onClick={openReport}>Open PDF</button></div>}
       {!exercises.length ? <Panel><div className="empty">No completed exercise loads yet.</div></Panel> : <Panel>
         <div className="strength-progress-head">
@@ -138,12 +143,12 @@ export default function StrengthProgress({ client, user, timeZone, onRecordActio
             <p>Completed exercise loads over time</p>
           </div>
           {reportsAvailable && <div className="strength-progress-actions">
-            <ReportEmailButton key={`${client.id}:${client.reportPackageId}`} clientId={client.id} purchaseId={client.reportPackageId} disabled={busy || sharing.busy || Boolean(unsavedAction) || !file} />
+            <ReportEmailButton key={`${client.id}:${client.reportPackageId}`} clientId={client.id} purchaseId={client.reportPackageId} disabled={busy || sharing.busy || (!file && !report.error)} />
             <button
               type="button"
               className="secondary-button strength-progress-export"
               aria-label="Download Progress Report PDF"
-              disabled={busy || sharing.busy || Boolean(unsavedAction) || !file}
+              disabled={busy || sharing.busy || (!file && !report.error)}
               onClick={exportReport}
             >
               <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -155,7 +160,7 @@ export default function StrengthProgress({ client, user, timeZone, onRecordActio
               type="button"
               className="secondary-button strength-progress-share"
               aria-label="Share Progress Report PDF"
-              disabled={busy || sharing.busy || Boolean(unsavedAction) || !file}
+              disabled={busy || sharing.busy || (!file && !report.error)}
               onClick={shareReport}
             >
               <svg viewBox="0 0 24 24" aria-hidden="true">

@@ -111,6 +111,7 @@ def test_current_trainer_can_remove_but_historical_recipient_cannot(
         session.add(other)
         session.flush()
         client.trainer_id = other.id
+        session.get(PackagePurchase, graph["purchase_id"]).trainer_id = other.id
         client.version += 1
     assert any(row["id"] == str(identity) for row in api.get("/api/messages").json())
     assert dismiss(api, identity, graph, key).status_code == 404

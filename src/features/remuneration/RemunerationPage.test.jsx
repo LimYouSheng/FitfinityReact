@@ -1,10 +1,11 @@
+import { render } from '../../test/renderWithNotifications.jsx'
 import { cycleTrainers, remunerationCycles, payCycle } from '../../app/remuneration.js'
 import { afterEach, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
 import { EditGuardProvider } from '../../components/EditGuardProvider.jsx'
-import { NotificationProvider, useNotifications } from '../../components/NotificationProvider.jsx'
+import { useNotifications } from '../../components/NotificationProvider.jsx'
 import RemunerationPage from './RemunerationPage.jsx'
 import { payFixture } from '../../test/fixtures/remuneration.js'
 const owner = {id:'owner',role:'owner'}
@@ -15,7 +16,7 @@ function NotifiedRemuneration(props) {
   return <RemunerationPage {...props} views={views} policy={policy} onApprove={(...args) => runAction(() => props.onApprove(...args), { message: 'Remuneration approved.' })} />
 }
 function pageFor(props) {
-  return (<NotificationProvider><ActionConfirmationProvider><EditGuardProvider><NotifiedRemuneration user={owner} data={payFixture()} cycleKey="2026-09" onNavigate={()=>{}} onOpenSession={()=>{}} {...props}/></EditGuardProvider></ActionConfirmationProvider></NotificationProvider>)
+  return (<><ActionConfirmationProvider><EditGuardProvider><NotifiedRemuneration user={owner} data={payFixture()} cycleKey="2026-09" onNavigate={()=>{}} onOpenSession={()=>{}} {...props}/></EditGuardProvider></ActionConfirmationProvider></>)
 }
 function show(props) { return render(pageFor(props)) }
 afterEach(cleanup)
@@ -44,7 +45,7 @@ it('shows a retryable error if the automatic total changes before approval', asy
   const dialog = screen.getByRole('dialog',{name:'Approve trainer remuneration?'})
   expect(approve).not.toHaveBeenCalled()
   await userEvent.click(within(dialog).getByRole('button',{name:'Approve Remuneration',exact:true}))
-  expect(await screen.findAllByRole('alert')).toHaveLength(2)
+  expect(await screen.findAllByRole('alert')).toHaveLength(1)
   expect(document.querySelector('.notification-error')).toHaveTextContent('Rates changed.')
   expect(screen.getByRole('button',{name:'Approve Remuneration',exact:true})).toBeEnabled()
 })
@@ -87,7 +88,7 @@ it('opens the paginated pay-cycle list before the owner trainer list and fixed t
   cleanup()
   show({ trainerId: 't1' })
   expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
-  expect(screen.getByText('16 08 2026 – 15 09 2026')).toBeVisible()
+  expect(screen.getByText('16/08/2026 – 15/09/2026')).toBeVisible()
   expect(screen.queryByRole('button', { name: 'Back to Pay Cycle' })).not.toBeInTheDocument()
 })
 
@@ -125,7 +126,7 @@ it('shows only the client, date, amount and View Session in each compact row and
   const {container} = show({trainerId:'t1',onOpenSession:open})
   const row = container.querySelector('.remuneration-session')
   expect(row).toHaveTextContent('Amanda')
-  expect(row.querySelector('time')).toHaveTextContent('20 08 2026')
+  expect(row.querySelector('time')).toHaveTextContent('20/08/2026')
   expect(row.querySelector('dl')).toBeNull()
   expect(within(row).queryByRole('combobox')).not.toBeInTheDocument()
   expect(row).not.toHaveTextContent(/Client type|Duration|Acknowledgement|18:00|Rate band/)

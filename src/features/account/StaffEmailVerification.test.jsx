@@ -1,4 +1,5 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { render } from '../../test/renderWithNotifications.jsx'
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import StaffEmailVerification from './StaffEmailVerification.jsx'
 
@@ -35,10 +36,10 @@ it('shows failed status reads with retry and ignores the previous account respon
   const current = { pendingEmailChange: vi.fn().mockRejectedValueOnce(new Error('Status unavailable')).mockResolvedValue(null) }
   const { rerender } = render(<StaffEmailVerification auth={old} onCompleted={vi.fn()} />)
   rerender(<StaffEmailVerification auth={current} onCompleted={vi.fn()} />)
-  await screen.findByText('Status unavailable')
+  await screen.findByText('Waiting for content…')
   await act(async () => resolveOld(pending))
   expect(screen.queryByText('new@example.test')).not.toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Retry Email Status' }))
+  window.dispatchEvent(new CustomEvent('fitfinity:navigation', { detail: { path: location.hash } }))
   await waitFor(() => expect(screen.queryByText('Status unavailable')).not.toBeInTheDocument())
 })
 

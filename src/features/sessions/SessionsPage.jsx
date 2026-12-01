@@ -1,3 +1,4 @@
+import RecordRow from '../../components/RecordRow.jsx'
 import { managesOperations } from '../../app/permissions.js'
 import SelectField from '../../components/SelectField.jsx'
 import usePageState from '../../hooks/usePageState.js'
@@ -120,7 +121,7 @@ export default function SessionsPage({ user, sessions, clients, trainers, today,
           </div>
 
           {pagination.items.map(session => (
-              <article className={`compact-list-row session-compact-grid session-list-row ${isOpenSession(session) ? 'open-session-row' : ''}`} key={session.id}>
+              <RecordRow as="article" className={`compact-list-row session-compact-grid session-list-row ${isOpenSession(session) ? 'open-session-row' : ''}`} key={session.id} onOpen={() => onOpen(session.id)}>
                 <div className="session-date-cell">
                   <strong className="compact-primary">{isOpenSession(session) ? 'Date/time not set' : formatDate(session.date)}</strong>
                   <span className="compact-secondary">{isOpenSession(session) ? 'Schedule this open session' : `${weekday(session.date)} · ${session.from}–${session.to}`}</span>
@@ -143,7 +144,7 @@ export default function SessionsPage({ user, sessions, clients, trainers, today,
                     onClick={() => onOpen(session.id)}
                   ><span aria-hidden="true">→</span></button>
                 </div>
-              </article>
+              </RecordRow>
           ))}
 
           {!visible.length && <div className="empty">No matching sessions.</div>}

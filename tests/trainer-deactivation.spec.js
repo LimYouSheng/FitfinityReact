@@ -52,17 +52,24 @@ test('trainer reassignment dropdown waits for release and permits scrolling from
   await select.dispatchEvent('pointermove', { pointerId: 1, pointerType: 'touch', clientX: 150, clientY: 100 })
   await select.dispatchEvent('pointercancel', { pointerId: 1, pointerType: 'touch' })
   await expect(select).toHaveAttribute('aria-expanded', 'false')
-  await expect.poll(() => dialog.evaluate(element => element.scrollHeight - element.clientHeight)).toBeGreaterThan(0)
-  const beforeScroll = await dialog.evaluate(element => element.scrollTop)
+  await expect.poll(() => dialog.locator('.modal-body').evaluate(element => element.scrollHeight - element.clientHeight)).toBeGreaterThan(0)
+  const beforeScroll = await dialog.locator('.modal-body').evaluate(element => element.scrollTop)
   if (browserName === 'chromium') {
     const input = await page.context().newCDPSession(page)
     try {
       await input.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 })
       const box = await select.boundingBox()
-      await input.send('Input.synthesizeScrollGesture', {
-        x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2),
-        yDistance: -140, gestureSourceType: 'touch',
-      })
+      // Dispatch the native touch sequence explicitly: synthesizeScrollGesture
+      // produced pointer moves but no touchmove/scroll in this nested scroller.
+      for (let step = 0; step <= 10; step += 1) {
+        await input.send('Input.dispatchTouchEvent', {
+          type: step === 0 ? 'touchStart' : 'touchMove',
+          touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 - step * 14 }],
+        })
+      }
+      await input.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+      expect(await page.evaluate(() => window.__reassignmentPointerEvents.some(event => event.trusted
+        && event.type === 'pointercancel' && event.pointerType === 'touch'))).toBe(true)
     } finally {
       await input.send('Emulation.setTouchEmulationEnabled', { enabled: false })
       await input.detach()
@@ -70,9 +77,9 @@ test('trainer reassignment dropdown waits for release and permits scrolling from
   } else {
     // Assert real modal overflow plus the cancelled pointer sequence on WebKit;
     // native swipe cancellation is exercised above with Chromium touch input.
-    await dialog.evaluate(element => { element.scrollTop += 140 })
+    await dialog.locator('.modal-body').evaluate(element => { element.scrollTop += 140 })
   }
-  await expect.poll(() => dialog.evaluate(element => element.scrollTop)).toBeGreaterThan(beforeScroll)
+  await expect.poll(() => dialog.locator('.modal-body').evaluate(element => element.scrollTop)).toBeGreaterThan(beforeScroll)
   await expect(page.getByRole('listbox')).toHaveCount(0)
   await expect(select).toHaveValue('')
   await select.scrollIntoViewIfNeeded()

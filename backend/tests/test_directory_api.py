@@ -1,14 +1,15 @@
 """Real HTTP/PostgreSQL directory scope, purchase evidence and temporary cover access."""
 
+from datetime import datetime
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.auth.errors import AuthError
 from app.authorization import Principal, session_record
 from app.models.people import Client, ClientPerson, Trainer
-from app.models.training import PackageTemplateRevision, TrainingSession
+from app.models.training import CreditDebit, PackageTemplateRevision, TrainingSession
 from app.persistence import acknowledge, add_client, add_purchase
 from tests.domain_fixtures import person, purchase_parts
 from tests.test_staff_api import api as api
@@ -84,6 +85,27 @@ def test_directory_uses_purchased_terms_and_real_credit_evidence(api, domain_db,
     assert "private historical health" not in response.text and "health_notes" not in response.text
     assert "assessments" not in response.text
     assert response.headers["cache-control"] == "no-store"
+    assert purchase["fully_used_at"] is None
+    with domain_db.transaction() as session:
+        second = session.scalar(
+            select(TrainingSession).where(
+                TrainingSession.purchase_id == graph["purchase_id"],
+                TrainingSession.id != graph["session_id"],
+            )
+        )
+        acknowledge(session, second.id, second.version, graph["owner_id"], method="late_no_show")
+        completed_at = session.scalar(
+            select(func.max(CreditDebit.created_at)).where(
+                CreditDebit.purchase_id == graph["purchase_id"]
+            )
+        )
+    final = api.get("/api/directory").json()["clients"][0]["purchases"][0]
+    assert final["used"] == final["total_sessions"] == 2
+    assert datetime.fromisoformat(final["fully_used_at"]) == completed_at
+    assert (
+        api.get("/api/directory").json()["clients"][0]["purchases"][0]["fully_used_at"]
+        == final["fully_used_at"]
+    )
 
 
 def test_couple_people_and_client_without_purchase_remain_explicit(api, domain_db, graph):

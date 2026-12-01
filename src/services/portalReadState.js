@@ -13,7 +13,7 @@ export function createPortalReadState(currentGeneration) {
     value(name, expected) { scope(expected); return entries.get(name)?.value },
     states(expected) {
       scope(expected)
-      return Object.fromEntries([...entries].map(([name, entry]) => [name, { ready: entry.value !== undefined, loading: Boolean(entry.pending), error: entry.error ?? '' }]))
+      return Object.fromEntries([...entries].map(([name, entry]) => [name, { ready: entry.value !== undefined, loading: Boolean(entry.pending), error: entry.error ?? '', errorCode: entry.errorCode ?? '' }]))
     },
     async read(name, expected, revision, fetchValue, changed) {
       scope(expected)
@@ -30,7 +30,7 @@ export function createPortalReadState(currentGeneration) {
         if (expected !== currentGeneration()) throw new ApiError('SESSION_CHANGED', 'Your sign-in changed. Reload before continuing.')
         if (current()) entry.value = value
       }).catch(error => {
-        if (current()) entry.error = error.message || 'Unable to load this section.'
+        if (current()) { entry.error = error.message || 'Unable to load this section.'; entry.errorCode = error.code ?? '' }
         throw error
       }).finally(() => {
         if (current()) { entry.pending = null; changed() }

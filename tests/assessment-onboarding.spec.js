@@ -142,7 +142,7 @@ test('long health popup scrolls independently, keeps actions reachable and conta
   await expect(birthday).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
   await firstPage.evaluate(element => { element.scrollLeft = 0 })
   await expect(dialog.getByRole('checkbox', { name: 'Asthma', exact: true })).not.toBeChecked()
-  expect(await dialog.evaluate(element => element.scrollHeight > element.clientHeight)).toBe(true)
+  expect(await dialog.locator('.modal-body').evaluate(element => element.scrollHeight > element.clientHeight)).toBe(true)
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
   await dialog.getByRole('region', { name: 'Paper page 4', exact: true }).scrollIntoViewIfNeeded()
   expect(await dialog.evaluate(element => ({ left: element.scrollLeft, overflow: element.scrollWidth - element.clientWidth })))

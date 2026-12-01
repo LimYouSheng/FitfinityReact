@@ -11,11 +11,10 @@ from pydantic import Field, StrictInt, StrictStr, model_validator
 from sqlalchemy import func, select
 
 from app.api.client_deactivation import target
-from app.api.client_notes import record
 from app.api.directory import MAX_RECORDS, bounded
 from app.api.schemas import Contract
 from app.auth.errors import AuthError
-from app.authorization import conflict
+from app.authorization import client_record, conflict, unavailable
 from app.models.people import Client, Trainer
 from app.models.training import (
     Acknowledgement,
@@ -82,12 +81,16 @@ class ClientWeeklyPreview(Contract):
 
 
 def inspect(session, principal, identity, *, write=False):
-    client = record(session, principal, identity, write=write)
+    client = client_record(session, principal, identity, write=write)
     client, purchases = target(session, client.id, write=write)
     if client.status != "active":
         raise conflict()
     purchase = next((p for p in purchases if p.stage == "current"), None)
     if purchase is None:
+        raise conflict()
+    if not principal.manages_operations and purchase.trainer_id != principal.trainer_id:
+        raise unavailable()
+    if not principal.manages_operations and purchase.status != "active":
         raise conflict()
     slots = bounded(
         session,
@@ -109,7 +112,7 @@ def inspect(session, principal, identity, *, write=False):
     trainers = bounded(
         session, select(Trainer).order_by(Trainer.id).with_for_update(read=not write)
     )
-    trainer = next(t for t in trainers if t.id == client.trainer_id)
+    trainer = next(t for t in trainers if t.id == purchase.trainer_id)
     if trainer.status != "active":
         raise conflict()
     now = (

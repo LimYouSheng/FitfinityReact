@@ -43,7 +43,7 @@ it('rechecks client assignment before committing coaching notes', async () => {
   database.delay.mockImplementationOnce(() => { entered.release(); return wait.promise })
   const pending = api.clientService.update({ id: 'c1', patch: { remarks: 'Must not persist' } })
   await entered.promise
-  mockDb.mutate(db => { db.clients.find(c => c.id === 'c1').trainerId = 't2' })
+  mockDb.mutate(db => { const target = db.clients.find(c => c.id === 'c1'); target.trainerId = 't2'; target.package.trainerId = 't2' })
   const before = mockDb.read(); wait.release()
   await expect(pending).rejects.toThrow('unavailable'); unchanged(before)
 })

@@ -225,7 +225,7 @@ test('M3 duplicate trainer email leaves the draft recoverable and writes nothing
   const before = await page.evaluate(key => localStorage.getItem(key), KEY)
   await confirm(page, 'M3 Duplicate Trainer')
   await expect(page.locator('.notification-error').getByRole('alert')).toContainText('already belongs')
-  await expect(page.locator('.onboarding-error[role="alert"]')).toContainText('already belongs')
+  await expect(page.locator('.onboarding-error[role="alert"]')).toHaveCount(0)
   expect(await page.evaluate(key => localStorage.getItem(key), KEY)).toBe(before)
   await page.getByRole('button', { name: 'Edit General Information', exact: true }).click()
   await expect(page.getByLabel('Trainer name', { exact: true })).toHaveValue('M3 Duplicate Trainer')

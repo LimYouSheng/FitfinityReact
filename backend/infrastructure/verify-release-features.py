@@ -52,6 +52,16 @@ class FeaturePlanTests(unittest.TestCase):
         for profile in (DEVELOPER, CLIENT):
             original, values = fixture(profile)
             before = deepcopy(original)
+            persistent = prepare(
+                original,
+                {**values, "authentication": {"session_hours": 87600, "daily_mfa_enabled": True}},
+                profile=profile,
+            )
+            env = persistent["candidate_template"]["Resources"]["ApiFunction"]["Properties"][
+                "Environment"
+            ]["Variables"]
+            self.assertEqual(env["FITFINITY_AUTH_SESSION_HOURS"], "87600")
+            self.assertEqual(env["FITFINITY_DAILY_MFA_ENABLED"], "true")
             result = prepare(original, values, profile=profile)
             candidate = result["candidate_template"]
             self.assertEqual(original, before)
@@ -196,6 +206,8 @@ class FeaturePlanTests(unittest.TestCase):
 
         for state in (
             {"PASSWORD": "secret"},
+            {"FITFINITY_AUTH_SESSION_HOURS": "87600", "FITFINITY_DAILY_MFA_ENABLED": "false"},
+            {"FITFINITY_AUTH_SESSION_HOURS": "invalid"},
             {"FITFINITY_MEDIA_ENABLED": "maybe"},
             {"FITFINITY_AWS_REGION": "foreign"},
             {"FITFINITY_MEDIA_BUCKET": "foreign"},

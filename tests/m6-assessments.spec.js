@@ -84,9 +84,9 @@ test('API assessment save stays committed when its follow-up record read fails',
   staffApi.state.assessmentRefreshFailure = true
   await balance(page).getByRole('button', { name: 'Complete Assessment', exact: true }).click()
   await expect(balance(page)).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Retry Assessments', exact: true })).toBeVisible()
+  await expect(page.getByText('Waiting for content…', { exact: true }).first()).toBeVisible()
   staffApi.state.assessmentReadFailure = false
-  await page.getByRole('button', { name: 'Retry Assessments', exact: true }).click()
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('fitfinity:navigation', { detail: { path: location.hash } })))
   await expect(page.getByRole('button', { name: 'Static Balance — Filled', exact: true })).toBeVisible()
   expect(writes(staffApi)).toHaveLength(1)
 })

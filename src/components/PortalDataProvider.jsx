@@ -4,19 +4,22 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { portalServices } from '../services/defaultPortalServices.js'
 import { readPendingMfa, rememberPendingMfa } from '../app/pendingMfa.js'
 import { businessClock } from '../app/clock.js'
-import { PortalData, PORTAL_SESSION_ENDED } from '../hooks/usePortalData.js'
+import { PortalData, PORTAL_SESSION_ENDED, PORTAL_NAVIGATION } from '../hooks/usePortalData.js'
 import { createAdminCreationState } from '../app/adminOnboarding.js'
 import { PORTAL_DRAFT_DISCARDED } from '../hooks/usePortalData.js'
-import { PORTAL_ACTION_FAILED, PORTAL_CONNECTION_RESTORED } from './NotificationProvider.jsx'
+import { PORTAL_ACTION_FAILED, PORTAL_CONNECTION_RESTORED, PORTAL_FAILURE_REPORTED } from './NotificationProvider.jsx'
 import { createCreationState } from '../app/creationState.js'
 
 const identityScope = (user, sessionGeneration) => user ? `${user.id}/${user.role}/${sessionGeneration ?? 'demo'}` : null
+const dailyLocked = error => ['MFA_SETUP_REQUIRED', 'DAILY_MFA_REQUIRED'].includes(error.code)
 const authorityLost = error => ['SESSION_EXPIRED', 'SESSION_RECHECK', 'SESSION_CHANGED', 'forbidden'].includes(error.code) || [401, 403].includes(error.status)
 
 export function PortalDataProvider({ services = portalServices, children }) {
   const [state, setState] = useState({ snapshot: null, error: '', loading: true })
   const [clock, setClock] = useState(() => new Date())
   const generation = useRef(0)
+  const connectionLost = useRef(false)
+  const readRecoveryNeeded = useRef(false)
   const mounted = useRef(false)
   const publicAuthentication = useRef(false)
   const realAuthentication = useRef(false)
@@ -51,11 +54,19 @@ export function PortalDataProvider({ services = portalServices, children }) {
       const request = ++generation.current
       const accept = snapshot => {
         if (mounted.current && request === generation.current) {
+          connectionLost.current = false
           realAuthentication.current = snapshot.capabilities?.realAuthentication === true
           const nextScope = identityScope(snapshot.user, snapshot.sessionGeneration)
-          if (nextScope !== sessionScope.current) retireWorkflows()
+          const sameScope = nextScope === sessionScope.current
+          if (!sameScope) retireWorkflows()
           sessionScope.current = nextScope
           verifiedScope.current = nextScope
+          if (snapshot.dailyMfa && snapshot.dailyMfa.state !== 'ready') {
+            verifiedScope.current = null
+            setState(current => ({ ...current, snapshot: sameScope && current.snapshot?.data ? { ...current.snapshot, dailyMfa: snapshot.dailyMfa, sessionExpiresAt: snapshot.sessionExpiresAt } : snapshot, error: '', errorCode: '', loading: false }))
+            pageReady(snapshot)
+            return
+          }
           if (nextScope || snapshot.authNotice) rememberPendingMfa(null)
           window.dispatchEvent(new Event(PORTAL_CONNECTION_RESTORED))
           const ownerId = snapshot.user?.role === 'owner' ? snapshot.user.id : null
@@ -81,6 +92,13 @@ export function PortalDataProvider({ services = portalServices, children }) {
         return snapshot
       } catch (error) {
         if (mounted.current && request === generation.current) {
+          if (dailyLocked(error)) {
+            verifiedScope.current = null
+            setState(current => ({ ...current, snapshot: current.snapshot ? { ...current.snapshot, dailyMfa: { state: error.code === 'MFA_SETUP_REQUIRED' ? 'enroll' : 'locked', nextCheckAt: null } } : null, error: '', errorCode: error.code, loading: false }))
+            return
+          }
+          readRecoveryNeeded.current = true
+          if (error.code === 'NETWORK_ERROR') connectionLost.current = true
           const nextScope = error.verifiedIdentity ? identityScope(error.verifiedIdentity, error.verifiedIdentity.sessionGeneration) : sessionScope.current
           const changedIdentity = nextScope !== sessionScope.current
           sessionScope.current = nextScope
@@ -99,19 +117,32 @@ export function PortalDataProvider({ services = portalServices, children }) {
   useEffect(() => {
     mounted.current = true
     let pending
-    const beginRefresh = () => {
-      const promise = refresh({ waitForBackground: true, coalesce: true }).catch(() => {})
+    const beginRefresh = (coalesce = true) => {
+      const promise = refresh({ waitForBackground: true, coalesce }).catch(() => {})
       pending = { promise, generation: generation.current }
       void promise.then(() => { if (pending?.promise === promise) pending = null })
     }
+    const disconnected = () => {
+      if (publicAuthentication.current || !sessionScope.current) return
+      // Connectivity loss is newer evidence than any read already in flight.
+      invalidateRequests()
+      connectionLost.current = true
+      setState(current => ({ ...current, error: 'Unable to reach the staff service. Check your connection and retry.', errorCode: 'NETWORK_ERROR', loading: false }))
+    }
     const synchronize = () => {
-      if (document.hidden || (pending && pending.generation === generation.current) || publicAuthentication.current || (!sessionScope.current && readPendingMfa())) return
+      if (document.hidden || publicAuthentication.current || (!sessionScope.current && readPendingMfa())) return
+      if (navigator.onLine === false) { disconnected(); return }
+      if (connectionLost.current || (pending && pending.generation === generation.current)) return
       setClock(new Date())
-      // Coalesce return events only within one authority/request generation. A superseded
-      // read must never prevent recovery after an account change or an explicit write.
       beginRefresh()
     }
     beginRefresh()
+    const navigated = event => {
+      const coalesce = !connectionLost.current && !readRecoveryNeeded.current
+      readRecoveryNeeded.current = false
+      void refresh({ path: event.detail.path, waitForBackground: true, coalesce }).catch(() => {})
+    }
+    window.addEventListener(PORTAL_NAVIGATION, navigated)
     const storageChanged = event => {
       if (!realAuthentication.current && (event.key === null || event.key === MOCK_SESSION_KEY || event.key === MOCK_DATABASE_KEY)) synchronize()
     }
@@ -119,8 +150,14 @@ export function PortalDataProvider({ services = portalServices, children }) {
       if (event.detail?.code !== 'NETWORK_ERROR') return
       // A read begun before this failure cannot announce a newer connection recovery.
       invalidateRequests()
+      connectionLost.current = true
       setState(current => ({ ...current, error: event.detail.message, errorCode: event.detail.code, loading: false }))
     }
+    const failedRead = event => {
+      if (event.detail.reading) readRecoveryNeeded.current = true
+      if (event.detail.reading && (event.detail.code === 'NETWORK_ERROR' || navigator.onLine === false)) disconnected()
+    }
+    window.addEventListener(PORTAL_FAILURE_REPORTED, failedRead)
     const restoredPage = event => { if (event.persisted) synchronize() }
     const discard = () => drafts.current.clear()
     const timer = setInterval(() => {
@@ -132,19 +169,37 @@ export function PortalDataProvider({ services = portalServices, children }) {
     document.addEventListener('visibilitychange', synchronize)
     window.addEventListener('storage', storageChanged)
     window.addEventListener('focus', synchronize)
+    window.addEventListener('offline', disconnected)
     window.addEventListener('pageshow', restoredPage)
     return () => {
+      window.removeEventListener(PORTAL_NAVIGATION, navigated)
       mounted.current = false
       invalidateRequests()
       clearInterval(timer)
       document.removeEventListener('visibilitychange', synchronize)
+      window.removeEventListener(PORTAL_FAILURE_REPORTED, failedRead)
       window.removeEventListener(PORTAL_ACTION_FAILED, failedAction)
       window.removeEventListener(PORTAL_DRAFT_DISCARDED, discard)
       window.removeEventListener('storage', storageChanged)
       window.removeEventListener('focus', synchronize)
+      window.removeEventListener('offline', disconnected)
       window.removeEventListener('pageshow', restoredPage)
     }
   }, [refresh, invalidateRequests])
+  const dailyDeadline = state.snapshot?.dailyMfa?.state === 'ready' ? state.snapshot.dailyMfa.checkAtMs : null
+  useEffect(() => {
+    if (!dailyDeadline) return
+    const lock = () => {
+      if (Date.now() < dailyDeadline) return
+      invalidateRequests()
+      verifiedScope.current = null
+      setState(current => ({ ...current, snapshot: current.snapshot ? { ...current.snapshot, dailyMfa: { ...current.snapshot.dailyMfa, state: 'locked' } } : null }))
+    }
+    const timer = setTimeout(lock, Math.max(0, dailyDeadline - Date.now()))
+    document.addEventListener('visibilitychange', lock)
+    window.addEventListener('focus', lock)
+    return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', lock); window.removeEventListener('focus', lock) }
+  }, [dailyDeadline, invalidateRequests])
   const sessionExpiresAt = state.snapshot?.sessionExpiresAt
   useEffect(() => {
     if (!sessionExpiresAt) return
@@ -157,9 +212,13 @@ export function PortalDataProvider({ services = portalServices, children }) {
       setState(current => ({ ...current, snapshot: current.snapshot ? { ...current.snapshot, user: null, data: null, sessionExpiresAt: null, authNotice: 'Your session has ended. Sign in again.' } : null, adminCreation: null, clientCreation: null, trainerCreation: null, error: '', loading: false }))
     }
     const remaining = Date.parse(sessionExpiresAt) - Date.now()
-    const timer = setTimeout(expire, Math.max(0, remaining))
+    // Browser timers overflow above ~24.8 days. Re-arm rather than expiring a long session now.
+    const timer = setTimeout(() => {
+      if (Date.now() >= Date.parse(sessionExpiresAt)) expire()
+      else setClock(new Date())
+    }, Math.min(2147483647, Math.max(0, remaining)))
     return () => clearTimeout(timer)
-  }, [sessionExpiresAt, services, invalidateRequests, retireWorkflows])
+  }, [sessionExpiresAt, services, invalidateRequests, retireWorkflows, clock])
   const renderedScope = identityScope(state.snapshot?.user, state.snapshot?.sessionGeneration)
   const renderedGeneration = state.snapshot?.sessionGeneration
   const guardedServices = useMemo(() => {
@@ -189,6 +248,11 @@ export function PortalDataProvider({ services = portalServices, children }) {
       const isCurrent = () => mounted.current && scopeAtStart === sessionScope.current
       try { const result = await operation(...args); if ((clearSession || result?.signedOut === true) && isCurrent()) signOutSnapshot(); return result }
       catch (error) {
+        if (dailyLocked(error) && isCurrent()) {
+          invalidateRequests()
+          verifiedScope.current = null
+          setState(current => ({ ...current, snapshot: current.snapshot ? { ...current.snapshot, dailyMfa: { state: error.code === 'MFA_SETUP_REQUIRED' ? 'enroll' : 'locked', nextCheckAt: null } } : null, loading: false }))
+        }
         if (authorityLost(error) && isCurrent()) drafts.current.clear()
         if (error.code === 'SESSION_CHANGED' && isCurrent()) {
           retireWorkflows()
@@ -217,5 +281,5 @@ export function PortalDataProvider({ services = portalServices, children }) {
     }
   }, [renderedScope])
   const today = state.snapshot?.businessDate ?? businessClock(clock, state.snapshot?.policy.timeZone).date
-  return <PortalData.Provider value={{ ...state, services: guardedServices, refresh, resumeSessionChecks, today, draftRecovery }}>{children}</PortalData.Provider>
+  return <PortalData.Provider value={{ ...state, noConnection: state.errorCode === 'NETWORK_ERROR', services: guardedServices, refresh, resumeSessionChecks, today, draftRecovery }}>{children}</PortalData.Provider>
 }

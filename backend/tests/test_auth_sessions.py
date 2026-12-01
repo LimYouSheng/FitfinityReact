@@ -598,7 +598,7 @@ def test_saved_auth_state_blocks_downgrade(auth_service, login, migrate):
         migrate("downgrade", "20260915_0002")
     assert count(auth_service, AuthSession) == 1
     with auth_service.db.transaction() as session:
-        assert session.scalar(text("SELECT version_num FROM alembic_version")) == "20261130_0057"
+        assert session.scalar(text("SELECT version_num FROM alembic_version")) == "20261201_0058"
 
 
 def test_session_identity_foreign_key_rejects_cross_account_link(auth_service, login, graph):
@@ -652,3 +652,381 @@ def test_maintenance_removes_only_expired_challenges_and_closed_revoked_sessions
     result = maintain(auth_service)
     assert result["expiredFlowsRemoved"] == 1
     assert result["closedSessionsRemoved"] == 1
+
+
+def daily_code(secret, now):
+    import base64
+
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.twofactor.totp import TOTP
+
+    return TOTP(base64.b32decode(secret), 6, hashes.SHA1(), 30).generate(now.timestamp()).decode()
+
+
+def daily_login(auth):
+    flow = auth.sign_in("owner@example.test", "initial-password")
+    return auth.challenge(flow.flow_handle, code="123456").session_handle
+
+
+def test_daily_gate_blocks_protected_access_but_allows_status_refresh_and_unlock(
+    auth_service, fake_cognito
+):
+    from uuid import uuid4
+
+    from app.auth.daily_mfa import DailyMfa
+
+    auth_service.settings.daily_mfa_enabled = True
+    auth_service.settings.auth_session_hours = 48
+    handle = daily_login(auth_service)
+    assert auth_service.me(handle).body["dailyMfa"]["state"] == "enroll"
+    with pytest.raises(AuthError) as failure:
+        auth_service.principal(handle)
+    assert failure.value.code == "MFA_SETUP_REQUIRED" and failure.value.status == 423
+    daily = DailyMfa(auth_service)
+    enrollment = daily.begin(handle)
+    daily.confirm(handle, daily_code(enrollment["secretCode"], auth_service.clock()), uuid4())
+    assert auth_service.principal(handle)[0]["role"] == "owner"
+    # A persisted session from yesterday with freshly refreshed, genuinely signed access JWT.
+    now = auth_service.clock()
+    auth_service.clock = lambda: now
+    with auth_service.db.transaction() as session:
+        record = session.scalar(select(AuthSession))
+        record.authenticated_at = now - timedelta(days=1)
+        record.daily_mfa_at = now - timedelta(days=1)
+        fake_cognito.auth_time = int(record.authenticated_at.timestamp())
+    auth_service.refresh(handle)
+    assert auth_service.me(handle).body["dailyMfa"]["state"] == "locked"
+    with pytest.raises(AuthError) as failure:
+        auth_service.principal(handle)
+    assert failure.value.code == "DAILY_MFA_REQUIRED"
+    auth_service.clock = lambda: now + timedelta(seconds=30)
+    result = daily.verify(
+        handle, daily_code(enrollment["secretCode"], auth_service.clock()), uuid4()
+    )
+    assert auth_service.principal(handle)[0]["role"] == "owner"
+    assert auth_service.me(handle).body["dailyMfa"]["state"] == "ready"
+    assert result["verifiedAt"] == auth_service.clock().isoformat()
+    auth_service.sign_out(handle)
+    with pytest.raises(AuthError) as failure:
+        daily.verify(handle, "123456", uuid4())
+    assert failure.value.code == "SESSION_EXPIRED"
+
+
+def test_daily_deadline_is_rechecked_inside_authorized_transaction(auth_service, fake_cognito):
+    from types import SimpleNamespace
+    from uuid import uuid4
+
+    from starlette.requests import Request
+
+    from app.api.dependencies import authorized_transaction
+    from app.auth.daily_mfa import DailyMfa
+
+    auth_service.settings.daily_mfa_enabled = True
+    auth_service.settings.auth_session_hours = 48
+    handle = daily_login(auth_service)
+    daily = DailyMfa(auth_service)
+    enrollment = daily.begin(handle)
+    daily.confirm(handle, daily_code(enrollment["secretCode"], auth_service.clock()), uuid4())
+    now = auth_service.clock()
+    with auth_service.db.transaction() as session:
+        record = session.scalar(select(AuthSession))
+        record.authenticated_at = now - timedelta(days=1)
+        record.daily_mfa_at = now - timedelta(days=1) + timedelta(seconds=1)
+        fake_cognito.auth_time = int(record.authenticated_at.timestamp())
+    auth_service.refresh(handle)
+    auth_service.clock = lambda: now
+    principal = auth_service.principal
+
+    def crossed_deadline(value):
+        result = principal(value)
+        auth_service.clock = lambda: now + timedelta(seconds=2)
+        return result
+
+    auth_service.principal = crossed_deadline
+    request = Request(
+        {
+            "type": "http",
+            "method": "GET",
+            "path": "/api/directory",
+            "headers": [(b"cookie", f"{auth_service.settings.session_cookie}={handle}".encode())],
+            "app": SimpleNamespace(
+                state=SimpleNamespace(auth=auth_service, auth_settings=auth_service.settings)
+            ),
+        }
+    )
+    with pytest.raises(AuthError) as failure, authorized_transaction(request):
+        pytest.fail("Protected transaction must not yield after the daily deadline")
+    assert failure.value.code == "DAILY_MFA_REQUIRED"
+
+
+def test_daily_enrollment_encrypts_seed_and_recovers_confirmation_without_extending(auth_service):
+    from uuid import uuid4
+
+    from app.auth.daily_mfa import DailyMfa
+    from app.models.authentication import AuthDailyFactor
+
+    handle = daily_login(auth_service)
+    service = DailyMfa(auth_service)
+    enrollment = service.begin(handle)
+    assert service.begin(handle) == enrollment
+    with auth_service.db.transaction() as session:
+        factor = session.scalar(select(AuthDailyFactor))
+        assert enrollment["secretCode"].encode() not in factor.pending_cipher
+        assert factor.secret_cipher is None
+        expires = session.scalar(select(AuthSession.expires_at))
+    request_id = uuid4()
+    result = service.confirm(
+        handle, daily_code(enrollment["secretCode"], auth_service.clock()), request_id
+    )
+    assert service.confirm(handle, "000000", request_id) == result
+    with auth_service.db.transaction() as session:
+        factor = session.scalar(select(AuthDailyFactor))
+        record = session.scalar(select(AuthSession))
+        assert factor.pending_cipher is None and factor.secret_cipher
+        assert factor.last_used_step == int(record.daily_mfa_at.timestamp()) // 30
+        assert record.expires_at == expires
+
+
+def test_daily_enrollment_rejects_foreign_session_and_stale_full_mfa(auth_service):
+    from uuid import uuid4
+
+    from app.auth.daily_mfa import DailyMfa
+
+    first, second = daily_login(auth_service), daily_login(auth_service)
+    service = DailyMfa(auth_service)
+    enrollment = service.begin(first)
+    with pytest.raises(AuthError) as failure:
+        service.begin(second)
+    assert failure.value.code == "AUTH_BUSY"
+    with pytest.raises(AuthError) as failure:
+        service.confirm(second, daily_code(enrollment["secretCode"], auth_service.clock()), uuid4())
+    assert failure.value.code == "MFA_SETUP_EXPIRED"
+    with auth_service.db.transaction() as session:
+        record = session.scalar(
+            select(AuthSession).where(AuthSession.handle_hash == handle_hash(first))
+        )
+        record.access_expires_at += timedelta(minutes=10)
+    now = auth_service.clock()
+    auth_service.clock = lambda: now + timedelta(minutes=5)
+    with pytest.raises(AuthError) as failure:
+        service.begin(first)
+    assert failure.value.code == "FRESH_MFA_REQUIRED"
+
+
+def test_daily_bad_code_limit_survives_calls_and_does_not_unlock(auth_service):
+    from uuid import uuid4
+
+    from app.auth.daily_mfa import DailyMfa
+    from app.models.authentication import AuthDailyFactor
+
+    handle = daily_login(auth_service)
+    service = DailyMfa(auth_service)
+    service.begin(handle)
+    for _ in range(6):
+        with pytest.raises(AuthError) as failure:
+            service.confirm(handle, "not-a-code", uuid4())
+        assert failure.value.code == "INVALID_CODE"
+    with pytest.raises(AuthError) as failure:
+        service.confirm(handle, "123456", uuid4())
+    assert failure.value.code == "MFA_RATE_LIMITED"
+    with auth_service.db.transaction() as session:
+        factor = session.scalar(select(AuthDailyFactor))
+        assert factor.attempts == 6 and factor.credential_id is None
+        assert session.scalar(select(AuthSession.daily_mfa_at)) is None
+
+
+def test_daily_code_is_consumed_across_sessions_and_unlock_is_session_specific(auth_service):
+    from uuid import uuid4
+
+    from app.auth.daily_mfa import DailyMfa
+
+    first, second = daily_login(auth_service), daily_login(auth_service)
+    service = DailyMfa(auth_service)
+    enrollment = service.begin(first)
+    code = daily_code(enrollment["secretCode"], auth_service.clock())
+    service.confirm(first, code, uuid4())
+    with pytest.raises(AuthError) as failure:
+        service.verify(second, code, uuid4())
+    assert failure.value.code == "INVALID_CODE"
+    with auth_service.db.transaction() as session:
+        other = session.scalar(
+            select(AuthSession).where(AuthSession.handle_hash == handle_hash(second))
+        )
+        assert other.daily_mfa_at is None
+    now = auth_service.clock()
+    auth_service.clock = lambda: now + timedelta(seconds=30)
+    result = service.verify(
+        second, daily_code(enrollment["secretCode"], auth_service.clock()), uuid4()
+    )
+    assert result["verifiedAt"] == auth_service.clock().isoformat()
+
+
+def test_daily_concurrent_verification_has_one_winner(auth_service):
+    from uuid import uuid4
+
+    from app.auth.daily_mfa import DailyMfa
+
+    first, second = daily_login(auth_service), daily_login(auth_service)
+    service = DailyMfa(auth_service)
+    enrollment = service.begin(first)
+    service.confirm(first, daily_code(enrollment["secretCode"], auth_service.clock()), uuid4())
+    now = auth_service.clock()
+    auth_service.clock = lambda: now + timedelta(seconds=30)
+    code = daily_code(enrollment["secretCode"], auth_service.clock())
+
+    def attempt(handle):
+        try:
+            service.verify(handle, code, uuid4())
+            return "verified"
+        except AuthError as error:
+            return error.code
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        outcomes = list(pool.map(attempt, [first, second]))
+    assert sorted(outcomes) == ["INVALID_CODE", "verified"]
+
+
+def test_daily_populated_migration_cannot_drop_pending_enrollment(auth_service, migrate):
+    from app.auth.daily_mfa import DailyMfa
+    from app.models.authentication import AuthDailyFactor
+
+    handle = daily_login(auth_service)
+    service = DailyMfa(auth_service)
+    enrollment = service.begin(handle)
+    with pytest.raises(DBAPIError, match="daily MFA state downgrade refused"):
+        migrate("downgrade", "20261130_0057")
+    assert service.begin(handle) == enrollment
+    with auth_service.db.transaction() as session:
+        assert session.scalar(select(func.count()).select_from(AuthDailyFactor)) == 1
+        assert session.scalar(text("SELECT version_num FROM alembic_version")) == "20261201_0058"
+
+
+def test_daily_factor_rejects_missing_replay_counter(auth_service, graph):
+    from uuid import uuid4
+
+    from app.models.authentication import AuthDailyFactor
+
+    with pytest.raises(IntegrityError), auth_service.db.transaction() as session:
+        session.add(
+            AuthDailyFactor(
+                user_id=graph["owner_id"],
+                credential_id=uuid4(),
+                secret_cipher=b"invalid",
+                last_used_step=None,
+            )
+        )
+
+
+def test_daily_concurrent_confirmation_recovers_same_request_once(auth_service):
+    from uuid import uuid4
+
+    from app.auth.daily_mfa import DailyMfa
+
+    handle = daily_login(auth_service)
+    service = DailyMfa(auth_service)
+    enrollment = service.begin(handle)
+    code, request_id = daily_code(enrollment["secretCode"], auth_service.clock()), uuid4()
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        replies = list(pool.map(lambda _: service.confirm(handle, code, request_id), range(2)))
+    assert replies[0] == replies[1]
+
+
+def test_daily_expired_enrollment_is_cleared_before_closed_session_cleanup(auth_service):
+    from app.auth.daily_mfa import DailyMfa
+    from app.models.authentication import AuthDailyFactor
+
+    handle = daily_login(auth_service)
+    DailyMfa(auth_service).begin(handle)
+    now = auth_service.clock()
+    with auth_service.db.transaction() as session:
+        record = session.scalar(select(AuthSession))
+        record.closed_at = now - timedelta(days=8)
+        record.access_cipher = record.refresh_cipher = None
+        factor = session.scalar(select(AuthDailyFactor))
+        factor.pending_until = now - timedelta(seconds=1)
+    assert maintain(auth_service)["closedSessionsRemoved"] == 1
+    with auth_service.db.transaction() as session:
+        factor = session.scalar(select(AuthDailyFactor))
+        assert factor.pending_cipher is None and factor.pending_session_id is None
+
+
+@pytest.mark.parametrize("action", ["enroll", "confirm", "verify"])
+def test_daily_http_requires_csrf_before_any_factor_mutation(auth_service, auth_settings, action):
+    from uuid import uuid4
+
+    from fastapi.testclient import TestClient
+
+    from app.main import create_app
+    from app.models.authentication import AuthDailyFactor
+
+    auth_settings.daily_mfa_enabled = True
+    handle = daily_login(auth_service)
+    app = create_app(auth_settings)
+    with TestClient(app, base_url="https://testserver") as client:
+        app.state.auth = auth_service
+        client.cookies.set(auth_settings.session_cookie, handle)
+        body = {} if action == "enroll" else {"code": "123456", "requestId": str(uuid4())}
+        response = client.post(
+            "/auth/daily-mfa/" + action, json=body, headers={"Origin": "https://staff.example"}
+        )
+    assert response.status_code == 403 and response.json()["error"]["code"] == "CSRF_REJECTED"
+    assert count(auth_service, AuthDailyFactor) == 0
+
+
+def test_daily_http_feature_is_disabled_by_default(auth_service, auth_settings):
+    from fastapi.testclient import TestClient
+
+    from app.auth.security import csrf_token
+    from app.main import create_app
+    from app.models.authentication import AuthDailyFactor
+
+    handle = daily_login(auth_service)
+    with TestClient(create_app(auth_settings), base_url="https://testserver") as client:
+        client.app.state.auth = auth_service
+        client.cookies.set(auth_settings.session_cookie, handle)
+        response = client.post(
+            "/auth/daily-mfa/enroll",
+            json={},
+            headers={"Origin": "https://staff.example", "X-CSRF-Token": csrf_token(handle)},
+        )
+    assert response.status_code == 404
+    assert count(auth_service, AuthDailyFactor) == 0
+
+
+def test_daily_http_enrollment_recovery_replay_and_signout(auth_service, auth_settings):
+    from uuid import uuid4
+
+    from fastapi.testclient import TestClient
+
+    from app.auth.security import csrf_token
+    from app.main import create_app
+
+    auth_settings.daily_mfa_enabled = True
+    handle = daily_login(auth_service)
+    headers = {"Origin": "https://staff.example", "X-CSRF-Token": csrf_token(handle)}
+    with TestClient(create_app(auth_settings), base_url="https://testserver") as client:
+        client.app.state.auth = auth_service
+        client.cookies.set(auth_settings.session_cookie, handle)
+        response = client.post("/auth/daily-mfa/enroll", json={}, headers=headers)
+        assert response.status_code == 200 and response.headers["cache-control"] == "no-store"
+        enrollment = response.json()
+        assert set(enrollment) == {"secretCode", "provisioningUri", "expiresAt"}
+        code = daily_code(enrollment["secretCode"], auth_service.clock())
+        body = {"code": code, "requestId": str(uuid4())}
+        verified = client.post("/auth/daily-mfa/confirm", json=body, headers=headers)
+        assert verified.status_code == 200 and set(verified.json()) == {"verifiedAt"}
+        assert "set-cookie" not in verified.headers
+        assert (
+            client.post("/auth/daily-mfa/confirm", json=body, headers=headers).json()
+            == verified.json()
+        )
+        replay = client.post(
+            "/auth/daily-mfa/verify", json={**body, "requestId": str(uuid4())}, headers=headers
+        )
+        assert replay.status_code == 400 and replay.json()["error"]["code"] == "INVALID_CODE"
+        malformed = client.post(
+            "/auth/daily-mfa/verify", json={**body, "code": "private-bad-code"}, headers=headers
+        )
+        assert malformed.status_code == 422 and "private-bad-code" not in malformed.text
+        auth_service.sign_out(handle)
+        assert client.post("/auth/daily-mfa/verify", json=body, headers=headers).status_code == 401

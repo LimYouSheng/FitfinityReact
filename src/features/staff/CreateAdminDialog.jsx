@@ -1,3 +1,4 @@
+import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { useEffect, useId, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import ConfirmDialog from '../../components/ConfirmDialog.jsx'
 import StaffPersonalFields from '../../components/StaffPersonalFields.jsx'
@@ -70,7 +71,7 @@ export default function CreateAdminDialog({ today, realAuthentication, creation,
       </fieldset>
       <p className="helper">Admin access includes daily operations. Trainer pay rates, remuneration and privileged account management are restricted.</p>
       {realAuthentication && <p className="helper">An access email will be sent to this address. Password setup and MFA are required.</p>}
-      {errors.save && <p className="onboarding-error" role="alert">{errors.save}</p>}
+      {errors.save && <FailureFeedback error={errors.save} />}
     </form>}
   </ConfirmDialog>
 }

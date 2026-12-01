@@ -1,5 +1,6 @@
+import { render } from '../../test/renderWithNotifications.jsx'
 import { afterEach, expect, it, vi } from 'vitest'
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import AddTrainerPage from './AddTrainerPage.jsx'
 import { createCreationState } from '../../app/creationState.js'
 import { mockPolicy } from '../../data/mockPolicy.js'

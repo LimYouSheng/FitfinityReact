@@ -30,7 +30,7 @@ test('API Owner Messages recovers an interrupted read and persists personal unre
   staffApi.state.messageUnknown = true
   await noticeButton(page).click()
   await expect(page.getByRole('dialog', { name: 'Saved staff notice', exact: true })).toHaveCount(0)
-  await expect(page.locator('.panel').filter({ has: page.getByRole('group', { name: 'Message categories', exact: true }) }).getByRole('alert')).toHaveText('Staff service unavailable. Please retry.')
+  await expect(page.getByRole('alert')).toHaveText('Staff service unavailable. Please retry.')
   await noticeButton(page).click()
   const dialog = page.getByRole('dialog', { name: 'Saved staff notice', exact: true })
   await expect(dialog).toBeVisible()
@@ -38,7 +38,7 @@ test('API Owner Messages recovers an interrupted read and persists personal unre
   await dialog.getByRole('button', { name: 'Mark as Unread', exact: true }).click()
   await expect(dialog).toHaveCount(0)
   await page.reload()
-  await expect(page.getByRole('button', { name: 'Unread Saved staff notice', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Open Saved staff notice', exact: true }).locator('xpath=ancestor::article[contains(concat(" ", normalize-space(@class), " "), " unread ")]')).toBeVisible()
   expect(writes(staffApi)).toHaveLength(2)
 })
 
@@ -71,7 +71,7 @@ test('API Trainer read stays committed through a follow-up outage and Owner-only
   await expectBackgroundReadFailure(page)
   staffApi.state.messageReadFailure = false
   await recoverPortalOnReturn(page)
-  await expect(page.getByRole('button', { name: 'Read Saved staff notice', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Open Saved staff notice', exact: true }).locator('xpath=ancestor::article[contains(concat(" ", normalize-space(@class), " "), " read ")]')).toBeVisible()
   const recovered = page.getByRole('dialog', { name: 'Saved staff notice', exact: true })
   if (!(await recovered.isVisible())) await noticeButton(page).click()
   await expect(recovered).toBeVisible()
@@ -82,14 +82,14 @@ test('API Messages retains a missing-receipt intent through a portal outage befo
   await openMessages(page, staffApi)
   staffApi.state.messageAbsentUnknown = true
   await noticeButton(page).click()
-  await expect(page.locator('.panel').filter({ has: page.getByRole('group', { name: 'Message categories', exact: true }) }).getByRole('alert')).toHaveText('Staff service unavailable. Please retry.')
+  await expect(page.getByRole('alert')).toHaveText('Staff service unavailable. Please retry.')
   staffApi.state.unavailable = true
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
   await expectBackgroundReadFailure(page)
   staffApi.state.unavailable = false
   await recoverPortalOnReturn(page)
   await page.getByRole('button', { name: 'Check Message Read State', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Read Saved staff notice', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Open Saved staff notice', exact: true }).locator('xpath=ancestor::article[contains(concat(" ", normalize-space(@class), " "), " read ")]')).toBeVisible()
   expect(writes(staffApi)).toHaveLength(2)
   expect(writes(staffApi)[1].body).toEqual(writes(staffApi)[0].body)
   expect(writes(staffApi)[1].key).toBe(writes(staffApi)[0].key)

@@ -1,3 +1,4 @@
+import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { useEffect, useRef, useState } from 'react'
 import ConfirmDialog from '../../components/ConfirmDialog.jsx'
 import { assessmentFields, assessmentForm } from '../../app/assessmentForms.js'
@@ -64,7 +65,7 @@ export default function AssessmentPdfExchange({ person, services, disabled, onSa
       </label>
     </div>
     {busy && <p role="status">Preparing forms…</p>}
-    {error && !state && <p role="alert">{error}</p>}
+    {error && !state && <FailureFeedback error={error} />}
     {state?.mode === 'history' && <ConfirmDialog open title={`Original returned forms for ${person.name}`} hideConfirm cancelLabel="Close" onCancel={close} cancelDisabled={busy}>
       {!state.page.items.length && <p>No PDFs have been imported.</p>}
       {state.page.items.map(row => <div key={row.id}><button type="button" className="secondary-button" disabled={busy} onClick={() => perform(async () => {
@@ -75,7 +76,7 @@ export default function AssessmentPdfExchange({ person, services, disabled, onSa
         <button type="button" className="secondary-button" disabled={busy || !state.page.offset} onClick={() => history(state.page.offset - 25)}>Previous</button>
         <button type="button" className="secondary-button" disabled={busy || !state.page.hasMore} onClick={() => history(state.page.offset + 25)}>Next</button>
       </div>
-      {error && <p role="alert">{error}</p>}
+      {error && <FailureFeedback error={error} />}
     </ConfirmDialog>}
     {state?.mode === 'export' && <ConfirmDialog open title={`Share forms for ${person.name}`} hideConfirm cancelLabel="Close" onCancel={close}>
       <p>Fill and save the PDF fields digitally. Keep all filenames unchanged. Return the original files, including any partly filled forms. Do not print, scan or flatten them.</p>
@@ -86,21 +87,21 @@ export default function AssessmentPdfExchange({ person, services, disabled, onSa
         <button type="button" className="secondary-button" onClick={() => browserReportService.download(state.archive)} aria-label="Download All as ZIP">Download ZIP</button>
       </div>
       {!canShare && <p>Download the ZIP and share its 11 PDFs using your email or messaging app.</p>}
-      {error && <p role="alert">{error}</p>}
+      {error && <FailureFeedback error={error} />}
     </ConfirmDialog>}
     {state?.mode === 'import' && <ConfirmDialog open title={`Review returned forms for ${person.name}`}
       confirmLabel={state.uncertain ? 'Check Original Import' : 'Save Drafts and Retain PDFs'}
       confirmDisabled={busy || disabled || state.preview?.rows.some(row => row.status === 'blocked')}
       cancelDisabled={busy} onConfirm={save} onCancel={close}>
       <p>Only the answers shown below will change. Blank fields preserve existing answers. Saved answers remain drafts for staff review.</p>
-      {state.uncertain && <p role="alert">The previous import needs checking. Its original files and request will be reused.</p>}
+      {state.uncertain && <FailureFeedback error="Save not confirmed. The original files and request will be reused." />}
       {state.preview?.rows.map(row => {
         const labels = Object.fromEntries(assessmentFields(assessmentForm(row.formId)).map(field => [field.id, field.label]))
         return <section key={row.formId}><h3>{row.title}</h3><p>{row.reason}</p>
           <dl>{Object.entries(row.changes).map(([name, value]) => <div key={name}><dt>{labels[name] ?? name}</dt><dd>{String(value)}</dd></div>)}</dl>
         </section>
       })}
-      {error && <p role="alert">{error}</p>}
+      {error && <FailureFeedback error={error} />}
     </ConfirmDialog>}
   </div>
 }

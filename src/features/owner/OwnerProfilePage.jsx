@@ -1,3 +1,4 @@
+import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { useEffect, useState } from 'react'
 import Panel from '../../components/Panel.jsx'
 import ProfileAvatar from '../../components/ProfileAvatar.jsx'
@@ -55,8 +56,8 @@ export default function OwnerProfilePage({ user, services, today, emailAuth, onS
     </div>
     <Panel className={draft || activeEdit ? 'editing-section' : ''}>
       <div className="section-head"><h2>General Information</h2>{record && !draft && <button type="button" className="text-action" disabled={Boolean(activeEdit)} onClick={() => { setErrors({}); setError(''); setDraft({ ...record, phone: { countryCode: record.phone_country_code, number: record.phone_number } }) }}>Edit</button>}{draft && <div className="exercise-edit-actions"><button className="secondary-button" type="button" disabled={busy || Boolean(attempt)} onClick={() => setDraft(null)}>Cancel</button><button className="primary-button" type="submit" form="owner-general-information" disabled={busy} aria-label={busy ? 'Saving…' : attempt ? 'Check Original Save' : 'Save'}>{busy ? 'Saving…' : attempt ? "Check Save" : 'Save'}</button></div>}</div>
-      {error && <p role="alert">{error}</p>}
-      {!record ? error ? <button className="text-action" onClick={() => { setError(''); setRevision(value => value + 1) }}>Retry Profile</button> : <LoadingIndicator label="Loading Owner profile…" />
+      {error && record && <FailureFeedback error={error} />}
+      {!record ? error ? <FailureFeedback error={error} onRecover={() => { setError(''); setRevision(value => value + 1) }} reading /> : <LoadingIndicator label="Loading Owner profile…" />
         : draft ? <form id="owner-general-information" autoComplete="off" onSubmit={save} noValidate><fieldset disabled={busy || Boolean(attempt)} className="onboarding-step-body"><div className="onboarding-grid"><StaffPersonalFields label="Owner" draft={draft} errors={errors} emailReadOnly onChange={patch => setDraft(value => ({ ...value, ...patch }))} /></div></fieldset>
         </form> : <div className="info-list profile-info-grid">{[
           ['Name', record.name], ['Mobile Number', record.phone_number ? `${record.phone_country_code} ${record.phone_number}` : '—'],

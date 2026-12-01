@@ -14,7 +14,7 @@ export default function TrainerAvailabilityRecovery({ pending, services }) {
         await runAction(() => services.trainerService.saveAvailability(pending), result => scheduleNotification('Availability', result))
         await reload()
       } catch (error) {
-        if (error.status >= 400 && error.status < 500) { try { await reload() } catch { /* Shared load error owns Retry. */ } }
+        if (error.status >= 400 && error.status < 500) { try { await reload() } catch { /* Navigation recovers the failed read. */ } }
       } finally { locked.current = false; setBusy(false) }
     }} aria-label={busy ? 'Checking Availability…' : 'Check Availability Save'} className="secondary-button">{busy ? "Checking…" : "Check Save"}</button>
   </section>

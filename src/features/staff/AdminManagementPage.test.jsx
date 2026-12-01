@@ -1,5 +1,6 @@
+import { render } from '../../test/renderWithNotifications.jsx'
 import { afterEach, expect, it, vi } from 'vitest'
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
 import { EditGuardProvider } from '../../components/EditGuardProvider.jsx'
 import { ADMIN_APPROVAL_FIELDS } from '../../app/adminApprovals.js'
@@ -32,7 +33,7 @@ it('keeps an uncertain Admin policy save frozen until the original attempt is re
   expect(screen.getByRole('checkbox', { name: 'Manage content', exact: true })).toBeDisabled()
   fireEvent.click(screen.getByRole('button', { name: 'General Details', exact: true }))
   expect(screen.getByRole('heading', { name: 'Approval Requirements', exact: true })).toBeVisible()
-  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Retry Original Save' })) })
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save' })) })
   await screen.findByRole('button', { name: 'Edit', exact: true })
   expect(screen.getByRole('checkbox', { name: 'Manage content', exact: true })).not.toBeChecked()
   expect(update).toHaveBeenCalledTimes(2)

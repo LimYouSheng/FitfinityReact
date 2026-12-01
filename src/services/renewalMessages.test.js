@@ -336,7 +336,12 @@ describe('renewal follow-up cleanup', () => {
   it('permits a new reminder for the next package without reviving the previous reminder', async () => {
     await dismiss(); const original = reminder(); await renew()
     vi.setSystemTime(new Date('2027-01-04T04:00:00Z')); login(); mockDb.reload()
-    mockDb.mutate(db => { amanda(db).package.used = 10; appendRenewalMessage(db, amanda(db)) })
+    mockDb.mutate(db => {
+      const client = amanda(db), purchased = client.additionalPackages[0]
+      client.package.used = client.package.total
+      purchased.used = 10
+      appendRenewalMessage(db, client, new Date().toISOString(), purchased)
+    })
     const messages = renewals(mockDb.read())
     expect(messages).toHaveLength(2)
     expect(renewalStatus(messages[0], current())).toBe('removed')
@@ -367,7 +372,7 @@ describe('renewal follow-up cleanup', () => {
     database.delay.mockImplementationOnce(() => new Promise(resolve => { release = resolve }))
     const pending = dismiss()
     if (reason === 'replacement login') localStorage.setItem(MOCK_SESSION_KEY, JSON.stringify({ userId: 'u-marcus', expiresAt: Date.now() + 3600000 }))
-    else mockDb.mutate(db => { if (reason === 'disabled') db.users.find(item => item.id === 'u-marcus').status = 'inactive'; else amanda(db).trainerId = 't2' })
+    else mockDb.mutate(db => { if (reason === 'disabled') db.users.find(item => item.id === 'u-marcus').status = 'inactive'; else { amanda(db).trainerId = 't2'; amanda(db).package.trainerId = 't2' } })
     const before = mockDb.read(); release()
     await expect(pending).rejects.toThrow(); expect(mockDb.read()).toEqual(before)
   })

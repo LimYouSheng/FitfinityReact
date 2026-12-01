@@ -43,14 +43,16 @@ function focusDialog(element) {
   }
 }
 
-export default function ModalPortal({ children }) {
+export default function ModalPortal({ children, blocking = false }) {
   const elementRef = useRef(null)
   usePageScrollLock()
   useLayoutEffect(() => {
-    const layer = { element: elementRef.current, opener: document.activeElement, parent: modalLayers.at(-1) }
-    modalLayers.push(layer)
+    const layer = { element: elementRef.current, opener: document.activeElement, parent: modalLayers.at(-1), blocking }
+    const blocker = modalLayers.findIndex(item => item.blocking)
+    if (!blocking && blocker >= 0) modalLayers.splice(blocker, 0, layer)
+    else modalLayers.push(layer)
     isolateLayers()
-    focusDialog(layer.element)
+    if (modalLayers.at(-1) === layer) focusDialog(layer.element)
 
     const isActive = () => modalLayers.at(-1) === layer
     const allowedRoots = () => [layer.element, ...document.querySelectorAll('.notification-region')]
@@ -97,6 +99,6 @@ export default function ModalPortal({ children }) {
         } else if (next) focusDialog(next.element)
       }
     }
-  }, [])
+  }, [blocking])
   return createPortal(<div ref={elementRef} data-modal-layer="">{children}</div>, document.body)
 }

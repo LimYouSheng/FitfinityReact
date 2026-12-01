@@ -14,7 +14,7 @@ export default function SessionPlanRecovery({ pending, services }) {
         await runAction(() => pending.copySource ? services.sessionService.copyPreviousPlan({ sessionId: pending.sessionId, reviewed: pending.reviewed, copySource: pending.copySource }) : services.sessionService.saveExercisePlan(pending), { message: 'Original exercise plan confirmed.' })
         await reload()
       } catch (error) {
-        if (error.status >= 400 && error.status < 500) { try { await reload() } catch { /* Shared loading failure owns Retry. */ } }
+        if (error.status >= 400 && error.status < 500) { try { await reload() } catch { /* Navigation recovers the failed read. */ } }
       } finally { locked.current = false; setBusy(false) }
     }} aria-label={busy ? 'Checking…' : 'Check original save'} className="secondary-button">{busy ? 'Checking…' : "Check Save"}</button>
   </section>

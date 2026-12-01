@@ -12,6 +12,7 @@ async function proposal(page, info, purpose, kind) {
   if (kind === 'trainer_availability') {
     response = await post(page, `/api/trainers/${trainer.id}/availability`, { expectedVersion: trainer.version, slots: [{ weekday: 1, startsAt: '09:00', endsAt: '12:00' }] })
   } else if (kind === 'fixed_weekly_schedule') {
+    expect((await page.request.get(`/api/clients/${client.id}/notes`)).status()).toBe(404)
     const review = await read(page, `/api/clients/${client.id}/weekly-schedule-review`)
     response = await post(page, `/api/clients/${client.id}/weekly-schedule`, { expected: review.expected, slots: review.slots.map(s => ({ ...s, startsAt: '12:00', endsAt: '13:00' })) })
   } else {
@@ -86,7 +87,7 @@ test('stale availability approval rejects, then explicit rejection retires the u
   const current = (await read(staffPage, '/api/directory')).trainers.find(t => t.id === before.trainer.id)
   expect((await post(staffPage, `/api/trainers/${current.id}/approvals`, { expectedVersion: current.version, approvalNeeded: { availability: false, sessionTime: current.approve_session_time, trainerReassignment: current.approve_session_trainer, fixedWeeklySchedule: current.approve_weekly_schedule, addClient: current.can_add_client } })).status()).toBe(200)
   await decide(staffPage)
-  await expect(staffPage.getByRole('region', { name: 'Requested change' }).getByRole('alert')).toBeVisible()
+  await expect(staffPage.getByRole('alert')).toBeVisible()
   await decide(staffPage, false)
   await expect(staffPage.getByText('Request rejected.', { exact: true })).toBeVisible()
   await assertState(staffPage, before.id, 'rejected')

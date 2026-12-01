@@ -147,7 +147,6 @@ def image_fixture(source, pinned_contract):
         "app/api/client_renewal.py",
         "app/api/client_renewal_save.py",
         "app/api/purchase_creation.py",
-        "app/api/purchase_activation.py",
     ):
         contract["files"][relative] = hashlib.sha256((source / relative).read_bytes()).hexdigest()
     contract["revisions"].append("20261013_0026")
@@ -412,6 +411,15 @@ def image_fixture(source, pinned_contract):
         "assessment_pdf_originals",
     ):
         contract["tables"][table] = ["SELECT", "INSERT"]
+    contract["revisions"].append("20261201_0058")
+    contract["tables"]["auth_daily_factors"] = ["SELECT", "INSERT", "UPDATE"]
+    for relative in (
+        "migrations/versions/20261201_0058_daily_mfa.py",
+        "app/auth/daily_mfa.py",
+        "app/auth/daily_totp.py",
+        "app/models/authentication.py",
+    ):
+        contract["files"][relative] = hashlib.sha256((source / relative).read_bytes()).hexdigest()
     with TemporaryDirectory(prefix="fitfinity-offline-image-") as directory:
         root = Path(directory)
         files = set(contract["files"]) | {"app/certificates/ap-southeast-1-bundle.pem"}

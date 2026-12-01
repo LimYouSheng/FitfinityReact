@@ -20,8 +20,18 @@ def target(session, principal, identity):
     if message.kind != "renewal" or not message.client_id or not message.purchase_id:
         raise unavailable()
     client = session.scalar(select(Client).where(Client.id == message.client_id).with_for_update())
-    if client is None or (
-        not principal.manages_operations and client.trainer_id != principal.trainer_id
+    purchase = session.scalar(
+        select(PackagePurchase)
+        .where(
+            PackagePurchase.id == message.purchase_id,
+            PackagePurchase.client_id == message.client_id,
+        )
+        .with_for_update(read=True)
+    )
+    if (
+        client is None
+        or purchase is None
+        or (not principal.manages_operations and purchase.trainer_id != principal.trainer_id)
     ):
         raise unavailable()
     return message, client

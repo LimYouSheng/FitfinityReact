@@ -15,7 +15,7 @@ export default function SessionAcknowledgementRecovery({ pending, services, sign
         await runAction(() => services.sessionService[signature ? 'signoff' : 'acknowledge'](pending), { message: `Original session ${label} confirmed.` })
         await reload()
       } catch (error) {
-        if (error.status >= 400 && error.status < 500) { try { await reload() } catch { /* Shared loading failure owns Retry. */ } }
+        if (error.status >= 400 && error.status < 500) { try { await reload() } catch { /* Navigation recovers the failed read. */ } }
       } finally { locked.current = false; setBusy(false) }
     }} className="secondary-button">{busy ? 'Checking…' : `Check original ${label}`}</button>
   </section>

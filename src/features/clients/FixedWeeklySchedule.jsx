@@ -1,3 +1,4 @@
+import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { useEffect, useState } from 'react'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 
@@ -98,7 +99,7 @@ export default function FixedWeeklySchedule({
         ))}
       </div>
 
-      {error && <p role="alert" className="onboarding-error">{error}</p>}
+      {error && <FailureFeedback error={error} />}
       <div className="schedule-list">
         {draft.map((slot, index) => (
           <div className="schedule-row" key={slot.id}>

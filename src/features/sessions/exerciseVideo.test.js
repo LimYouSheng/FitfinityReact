@@ -55,7 +55,7 @@ describe('exercise video rules', () => {
 
 
 // Exercise the real duration/conversion functions, not mocked exports.
-afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals() })
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 function mediaHarness(duration = 1) {
   const create = document.createElement.bind(document)
   const video = create('video'), canvas = create('canvas')
@@ -203,4 +203,21 @@ it('rejects an asynchronous frame drawing failure instead of finishing with a fr
   expect(stop).toHaveBeenCalledOnce()
   expect(revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:http://localhost/synthetic-media')
   expect(video.onended).toBeNull()
+})
+
+
+it('metadata timeout releases the video source and late events cannot settle it again', async () => {
+  vi.useFakeTimers()
+  const { video, revokeObjectURL } = mediaHarness()
+  const controller = new AbortController()
+  const result = readVideoDuration(new File(['clip'], 'clip.mp4', { type: 'video/mp4' }), { signal: controller.signal })
+  const lateMetadata = video.onloadedmetadata
+  const rejected = expect(result).rejects.toThrow('Use Prepare Video with the retained recording')
+  await vi.advanceTimersByTimeAsync(10_000)
+  await rejected
+  lateMetadata()
+  controller.abort()
+  expect(revokeObjectURL).toHaveBeenCalledTimes(1)
+  expect(video.hasAttribute('src')).toBe(false)
+  expect(video.onloadedmetadata).toBeNull()
 })

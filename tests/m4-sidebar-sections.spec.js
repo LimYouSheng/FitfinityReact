@@ -17,7 +17,11 @@ test('M4 hamburger locks background scrolling, restores its position and release
   const savedY = await page.evaluate(() => scrollY)
   const drawer = page.getByRole('button', { name: 'Open navigation' })
   const sidebar = page.locator('#portal-sidebar')
-  await drawer.click()
+  // Click the visible sticky control without Playwright scrollIntoView moving
+  // the document to satisfy its scroll-padding before the input is dispatched.
+  await expect(drawer).toBeInViewport()
+  const drawerBox = await drawer.boundingBox()
+  await page.mouse.click(drawerBox.x + drawerBox.width / 2, drawerBox.y + drawerBox.height / 2)
   await expect(page.locator('body')).toHaveCSS('position', 'fixed')
   await expect(page.locator('body')).toHaveCSS('top', `-${savedY}px`)
   await expect(page.locator('html')).toHaveCSS('overflow-y', 'hidden')

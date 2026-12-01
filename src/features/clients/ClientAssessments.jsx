@@ -1,3 +1,4 @@
+import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { memo, useCallback, useRef, useState } from 'react'
 import ConfirmDialog from '../../components/ConfirmDialog.jsx'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
@@ -34,6 +35,7 @@ const PaperField = memo(function PaperField({ placement, page, field, value, onC
 
 function AssessmentPaper({ definition, person, draft, errors, onChange, readOnly }) {
   const [failedPages, setFailedPages] = useState([])
+  const [pageRevisions, setPageRevisions] = useState({})
   const fields = FORM_FIELDS[definition.id]
   const pages = paperLayouts[definition.id]
   const headerValues = { $name: person.name, $birthday: person.birthday, $date: draft.date }
@@ -42,10 +44,10 @@ function AssessmentPaper({ definition, person, draft, errors, onChange, readOnly
     {!readOnly && definition.id === 'health_history' && <p className="onboarding-hint">Record weight in kg and circumferences in cm. Select an answer once; select it again to clear it.</p>}
     {pages.map((page, index) => <section key={page.asset} aria-label={`${definition.paperTitle} — page ${index + 1}`}>
       <p className="assessment-page-number">Page {index + 1} of {pages.length}</p>
-      {failedPages.includes(index) && <p role="alert" className="onboarding-error">This page could not load. Reopen the form or use Open original PDF to check its questions.</p>}
+      {failedPages.includes(index) && <FailureFeedback error="Assessment page unavailable." reading onRecover={() => { setFailedPages(current => current.filter(value => value !== index)); setPageRevisions(current => ({ ...current, [index]: (current[index] ?? 0) + 1 })) }} />}
       <div className="assessment-paper-scroll" data-no-swipe role="region" aria-label={`Paper page ${index + 1}`} tabIndex={0}>
         <div className="assessment-paper-page" style={{ aspectRatio: `${page.width} / ${page.height}` }}>
-          <img className="assessment-paper-art" src={`${import.meta.env.BASE_URL}assessment-forms/pages/${page.asset}`} alt=""
+          <img key={pageRevisions[index] ?? 0} className="assessment-paper-art" src={`${import.meta.env.BASE_URL}assessment-forms/pages/${page.asset}`} alt=""
             width={page.width} height={page.height} decoding="async" loading={index === 0 ? 'eager' : 'lazy'}
             onError={() => setFailedPages(current => current.includes(index) ? current : [...current, index])} />
           <p className="visually-hidden">{page.text}</p>
@@ -129,7 +131,8 @@ export function AssessmentDialog({ definition, person, record, onSave, onSaveDra
       </div>
       {!readOnly && <p className="onboarding-hint">The original paper layout is shown below. Leave unassessed items blank. Save returns to the form list.</p>}
       {definition.id === 'hurdle_step' && <p className="onboarding-hint">The hurdle-step pages contain the protocol and reference findings. {!readOnly && 'Tick only findings you observe in this client. '}Printed examples are not saved as results.</p>}
-      {Object.keys(errors).length > 0 && <p className="onboarding-error" role="alert" tabIndex={-1}>{Object.values(errors)[0]}</p>}
+      {errors.save && <FailureFeedback error={errors.save} />}
+      {Object.keys(errors).some(key => key !== 'save') && <p className="onboarding-error" role="alert" tabIndex={-1}>{Object.entries(errors).find(([key]) => key !== 'save')?.[1]}</p>}
       {actions}
       {!readOnly && onSaveDraft && <button type="button" className="secondary-button" disabled={saving || uncertain} onClick={() => save(false)}>Save Draft</button>}
       <div className="assessment-metadata" role="group" aria-label="Form details">

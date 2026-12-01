@@ -43,7 +43,7 @@ def test_worker_requests_reuse_only_their_own_application():
 
     created = []
 
-    def factory():
+    def factory(*, daily_mfa=False):
         records = []
         created.append(records)
 
@@ -62,7 +62,19 @@ def test_worker_requests_reuse_only_their_own_application():
         ]
         assert client.get("/records", headers=other).json() == []
         assert client.get("/records", headers=first).json() == [{"id": "owned"}]
-        assert len(created) == 3
+        daily = {**first, "X-Fitfinity-Browser-Daily-Mfa": "true"}
+        assert client.get("/records", headers=daily).json() == []
+        assert client.post("/records", headers=daily, json={"id": "daily"}).json() == [
+            {"id": "daily"}
+        ]
+        assert client.get("/records", headers=first).json() == [{"id": "owned"}]
+        assert (
+            client.get(
+                "/records", headers={**first, "X-Fitfinity-Browser-Daily-Mfa": "unknown"}
+            ).status_code
+            == 400
+        )
+        assert len(created) == 4
 
 
 @pytest.mark.parametrize("worker", ["", "-1", "256", "1,2"])

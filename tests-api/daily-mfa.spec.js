@@ -1,0 +1,57 @@
+import { createHmac } from 'node:crypto'
+import { test, expect, browserWorkerId } from './fixtures.js'
+
+function codeFor(secret, serverTime) {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
+  const bits = [...secret].map(character => alphabet.indexOf(character).toString(2).padStart(5, '0')).join('')
+  const key = Buffer.from(bits.match(/.{8}/g).map(byte => parseInt(byte, 2)))
+  const counter = Buffer.alloc(8)
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.parse(serverTime) / 30000)))
+  const digest = createHmac('sha1', key).update(counter).digest()
+  const offset = digest.at(-1) & 15
+  return String((digest.readUInt32BE(offset) & 0x7fffffff) % 1000000).padStart(6, '0')
+}
+
+test('daily enrollment gates real API reads and persists only after a valid authenticator code', async ({ browser }, info) => {
+  // A separate real application/database uses the supported long-session configuration.
+  const context = await browser.newContext({ ...info.project.use, baseURL: 'http://127.0.0.1:4180',
+    extraHTTPHeaders: { 'X-Fitfinity-Browser-Worker': browserWorkerId(info), 'X-Fitfinity-Browser-Daily-Mfa': 'true' } })
+  try {
+    const page = await context.newPage()
+    await page.goto('/')
+    await page.getByLabel('Email', { exact: true }).fill('owner@example.test')
+    await page.getByLabel('Password', { exact: true }).fill('browser-test-password-only')
+    await page.getByRole('button', { name: 'Sign In', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Verify your identity', exact: true })).toBeFocused()
+    await page.getByLabel('Authenticator code').fill('123456')
+    await page.getByRole('button', { name: 'Verify', exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: 'Set up daily authenticator' })
+    await expect(dialog).toBeVisible()
+    await expect(dialog.locator('form')).toHaveCSS('row-gap', '20px')
+    const key = dialog.getByLabel('Authenticator setup key')
+    await expect(key).toHaveValue(/^[A-Z2-7]{32}$/)
+    const secret = await key.inputValue()
+    expect((await page.request.get('/api/directory')).status()).toBe(423)
+    const me = await (await page.request.get('/me')).json()
+    expect(me.dailyMfa.state).toBe('enroll')
+    expect(Date.parse(me.expiresAt) - Date.parse(me.dailyMfa.serverTime)).toBeGreaterThan(3649 * 86400000)
+    const validWindow = [-30000, 0, 30000].map(offset => codeFor(secret, new Date(Date.parse(me.dailyMfa.serverTime) + offset).toISOString()))
+    const invalid = ['000000', '111111', '222222', '333333'].find(code => !validWindow.includes(code))
+    await dialog.getByLabel('Authenticator code').fill(invalid)
+    await dialog.getByRole('button', { name: 'Verify', exact: true }).click()
+    await expect(page.getByRole('alert')).toContainText('invalid or already used')
+    expect((await page.request.get('/api/directory')).status()).toBe(423)
+    const current = await (await page.request.get('/me')).json()
+    await dialog.getByLabel('Authenticator code').fill(codeFor(secret, current.dailyMfa.serverTime))
+    await dialog.getByRole('button', { name: 'Verify', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Owner Dashboard', exact: true })).toBeVisible()
+    await page.reload()
+    await expect(page.getByRole('heading', { name: 'Owner Dashboard', exact: true })).toBeVisible()
+    expect((await page.request.get('/api/directory')).status()).toBe(200)
+    const verified = await (await page.request.get('/me')).json()
+    expect(verified.dailyMfa.state).toBe('ready')
+    expect(Date.parse(verified.dailyMfa.nextCheckAt) - Date.parse(verified.dailyMfa.serverTime)).toBeGreaterThan(23 * 3600000)
+    expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))).not.toContain(secret)
+    await expect(page.getByLabel('Authenticator setup key')).toHaveCount(0)
+  } finally { await context.close() }
+})

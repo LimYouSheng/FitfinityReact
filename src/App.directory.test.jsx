@@ -1,3 +1,4 @@
+import { PORTAL_NAVIGATION } from './hooks/usePortalData.js'
 import { PortalDataProvider } from './components/PortalDataProvider.jsx'
 import usePortalData from './hooks/usePortalData.js'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -11,17 +12,18 @@ import { authPolicy, failure, jsonResponse, sessionInfo } from './test/api.js'
 import { directoryData, directoryId } from './test/directory.js'
 
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
-function show(route = 'dashboard', data = directoryData()) {
+function show(route = 'dashboard', data = directoryData(), authentication = {}) {
   window.history.replaceState({}, '', `/#${route}`)
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
-  const state = { data, unavailable: false, signedIn: true }
+  const state = { data, unavailable: false, signedIn: true, ...authentication }
   const fetchImpl = vi.fn(async url => {
     const path = new URL(url, 'https://api.example').pathname
     if (path === '/auth/policy') return jsonResponse(authPolicy)
     if (path === `/api/clients/${directoryId(7)}/progress` && state.data.sessionOutcomeWrites) return jsonResponse({ clientId: directoryId(7), exercises: [] })
     if (path === '/api/directory') return state.unavailable ? failure('service_unavailable', 503) : jsonResponse(state.data)
     if (path === '/auth/sign-out') { state.signedIn = false; return jsonResponse({ signedOut: true }) }
-    if (path === '/me' || path === '/auth/session') return state.signedIn ? jsonResponse(sessionInfo()) : failure('SESSION_EXPIRED')
+    if (path === '/auth/daily-mfa/verify') { state.dailyMfa = { state: 'ready', serverTime: new Date().toISOString(), nextCheckAt: new Date(Date.now() + 86400000).toISOString() }; return jsonResponse({ verifiedAt: new Date().toISOString() }) }
+    if (path === '/me' || path === '/auth/session') return state.signedIn ? jsonResponse({ ...sessionInfo(), ...(state.expiresAt ? { expiresAt: state.expiresAt } : {}), ...(state.dailyMfa ? { dailyMfa: state.dailyMfa } : {}) }) : failure('SESSION_EXPIRED')
     throw new Error(`Unexpected path ${path}`)
   })
   state.fetch = fetchImpl
@@ -34,6 +36,51 @@ function tab(label) {
   menu?.setAttribute('open', '')
   fireEvent.click(within(menu).getByRole('button', { name: label, exact: true }))
 }
+it('locks the mounted page on daily MFA and resumes the same search without replaying writes', async () => {
+  const state = show('clients')
+  const search = await screen.findByRole('textbox', { name: /search client/i })
+  fireEvent.change(search, { target: { value: 'Amanda' } })
+  state.dailyMfa = { state: 'locked', serverTime: new Date().toISOString(), nextCheckAt: new Date(Date.now() - 1000).toISOString() }
+  const before = state.fetch.mock.calls.length
+  await act(async () => { window.dispatchEvent(new Event('focus')) })
+  const lock = await screen.findByRole('dialog', { name: 'Unlock your account' })
+  expect(search).not.toBeVisible()
+  expect(search.closest('[inert]')).not.toBeNull()
+  expect(search).toHaveValue('Amanda')
+  expect(state.fetch.mock.calls.slice(before).filter(([url]) => url.includes('/api/'))).toHaveLength(0)
+  fireEvent.change(within(lock).getByLabelText('Authenticator code'), { target: { value: '123456' } })
+  fireEvent.click(within(lock).getByRole('button', { name: 'Verify' }))
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Unlock your account' })).not.toBeInTheDocument())
+  expect(screen.getByRole('textbox', { name: /search client/i })).toBe(search)
+  expect(search).toHaveValue('Amanda')
+  const writes = state.fetch.mock.calls.filter(([, options]) => options.method === 'POST')
+  expect(writes.map(([url]) => new URL(url).pathname)).toEqual(['/auth/daily-mfa/verify'])
+})
+
+it('locks on the server-relative daily deadline without a refresh or losing the page', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'Date'] })
+  const state = show('clients', directoryData(), { dailyMfa: { state: 'ready', serverTime: '2026-01-01T00:00:00Z', nextCheckAt: '2026-01-01T00:00:05Z' } })
+  await act(async () => {})
+  const search = screen.getByRole('textbox', { name: /search client/i })
+  state.fetch.mockClear()
+  await act(async () => { await vi.advanceTimersByTimeAsync(4999) })
+  expect(search).toBeVisible()
+  await act(async () => { await vi.advanceTimersByTimeAsync(1) })
+  expect(screen.getByRole('dialog', { name: 'Unlock your account' })).toBeVisible()
+  expect(search).not.toBeVisible()
+  expect(state.fetch).not.toHaveBeenCalled()
+})
+
+it('does not immediately expire a session beyond the browser timer maximum', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'Date'] })
+  const state = show('clients', directoryData(), { expiresAt: new Date(Date.now() + 3650 * 86400000).toISOString() })
+  await act(async () => {})
+  state.fetch.mockClear()
+  await act(async () => { await vi.advanceTimersByTimeAsync(60000) })
+  expect(screen.getByRole('textbox', { name: /search client/i })).toBeVisible()
+  expect(state.fetch).not.toHaveBeenCalled()
+  expect(screen.queryByText('Your session has ended. Sign in again.')).not.toBeInTheDocument()
+})
 it('shows real client/package details through existing pages and preserves Back navigation', async () => {
   show()
   await screen.findByRole('heading', { name: 'Your account' })
@@ -47,7 +94,7 @@ it('shows real client/package details through existing pages and preserves Back 
   expect(screen.queryByRole('button', { name: 'Edit', exact: true })).not.toBeInTheDocument()
   tab('Package')
   expect(screen.getByText('Purchased Twelve')).toBeVisible()
-  expect(screen.getByLabelText('25% package used')).toBeVisible()
+  expect(screen.getByRole('progressbar', { name: 'Sessions completed' })).toBeVisible()
   expect(screen.queryByRole('button', { name: 'Add Package' })).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Back', exact: true }))
   await screen.findByRole('heading', { name: 'Clients', exact: true })
@@ -70,14 +117,14 @@ it('retains the visible profile on a failed read and clears it on confirmed sess
   const state = show(`clients/${directoryId(7)}`, raw)
   await screen.findByRole('heading', { name: 'API Client' })
   tab('Package')
-  expect(screen.getByText('No active current package.')).toBeVisible()
+  expect(screen.getByText('No current packages.')).toBeVisible()
   state.unavailable = true
   await act(async () => { window.dispatchEvent(new Event('focus')) })
   expect(screen.getByRole('heading', { name: 'API Client' })).toBeVisible()
-  expect(screen.getByText('No active current package.')).toBeVisible()
-  expect(screen.getByRole('button', { name: 'Retry loading' })).toBeEnabled()
+  expect(screen.getByText('No current packages.')).toBeVisible()
+  expect(screen.queryByRole('button', { name: /Retry/ })).not.toBeInTheDocument()
   state.unavailable = false
-  fireEvent.click(screen.getByRole('button', { name: 'Retry loading' }))
+  window.dispatchEvent(new CustomEvent(PORTAL_NAVIGATION, { detail: { path: location.hash } }))
   await act(async () => {})
   expect(screen.queryByRole('button', { name: 'Retry loading' })).not.toBeInTheDocument()
   state.signedIn = false

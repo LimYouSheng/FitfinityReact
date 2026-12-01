@@ -21,7 +21,7 @@ async function save(page, name) {
   await button(dialog, name).click()
   await expect(dialog).toHaveCount(0)
   await expect(page.locator('.library-form fieldset[disabled]')).toHaveCount(0)
-  const errors = await page.locator('.library-form > [role="alert"]').allTextContents()
+  const errors = await page.getByRole('alert').allTextContents()
   expect(errors, `Exercise save failed: ${errors.join(' ')}`).toEqual([])
 }
 async function create(page, name = 'M3 Band Row') {

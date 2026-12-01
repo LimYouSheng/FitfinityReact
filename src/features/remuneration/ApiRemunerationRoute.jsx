@@ -1,3 +1,4 @@
+import FailureFeedback from '../../components/FailureFeedback.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import { useEffect, useState } from 'react'
 import usePortalData from '../../hooks/usePortalData.js'
@@ -25,7 +26,7 @@ export default function ApiRemunerationRoute({ cycleKey, trainerId, onNavigate, 
     return () => { active = false }
   }, [scope, cycleKey, selected, serverAt, services, attempt])
   if (!state || state.scope !== scope) return <LoadingIndicator label="Loading remuneration…" />
-  if (state.error) return <section role="alert"><p>{state.error.message}</p><button onClick={() => setAttempt(value => value + 1)} className="secondary-button">Retry remuneration</button></section>
+  if (state.error) return <FailureFeedback error={state.error} onRecover={() => setAttempt(value => value + 1)} reading />
   return <RemunerationPage user={user} views={state.views} policy={{ ...policy, currency: 'SGD', locale: 'en-SG' }} cycleKey={cycleKey} trainerId={trainerId} onNavigate={onNavigate} onOpenSession={onOpenSession} apiApprovalRecovery onApprove={async (cycle, trainer, revision) => {
     await runAction(() => services.remunerationService.approve({ cycle, trainerId: trainer, revision }), { message: 'Remuneration approved.' })
     setAttempt(value => value + 1)

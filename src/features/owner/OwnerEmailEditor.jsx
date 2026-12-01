@@ -1,3 +1,5 @@
+import FailureFeedback from '../../components/FailureFeedback.jsx'
+import ControlIcon from '../../components/ControlIcon.jsx'
 import { useEffect, useRef, useState } from 'react'
 import StaffEmailVerification from '../account/StaffEmailVerification.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
@@ -42,8 +44,8 @@ export default function OwnerEmailEditor({ auth, version, currentEmail, onComple
   }
   return <>
     {!editing && !pending && <strong>{currentEmail}</strong>}
-    {error && <p role="alert">{error}</p>}
-    {pending === undefined ? error ? <button className="text-action" onClick={() => { setError(''); setRevision(value => value + 1) }}>Retry Email Status</button> : <LoadingIndicator label="Checking email verification…" />
+    {error && pending !== undefined && <FailureFeedback error={error} />}
+    {pending === undefined ? error ? <FailureFeedback error={error} onRecover={() => { setError(''); setRevision(value => value + 1) }} reading /> : <LoadingIndicator label="Checking email verification…" />
       : pending ? <StaffEmailVerification key={pending.id} auth={auth} currentEmail={currentEmail} onCompleted={onCompleted} />
         : editing ? <>
           <button type="button" className="secondary-button profile-email-action" disabled={busy || Boolean(attempt.current)} onClick={() => { setEmail(''); setError(''); setEditing(false) }}>Cancel</button>
@@ -51,6 +53,6 @@ export default function OwnerEmailEditor({ auth, version, currentEmail, onComple
           <EmailChangeFields currentEmail={currentEmail} email={email} label="New Owner login email" disabled={busy || Boolean(attempt.current)} onChange={event => setEmail(event.target.value)} action={<button className="primary-button email-verify-arrow" aria-label={attempt.current ? 'Check Original Request' : 'Request email verification'} title={attempt.current ? 'Check Original Request' : 'Request email verification'} disabled={busy} type="submit">{busy ? '…' : '→'}</button>} />
           <p className="helper">Request verification, then send a code to the new address. Your existing login stays active until verification succeeds.</p>
 
-        </form></> : <button type="button" className="text-action profile-email-action" onClick={() => setEditing(true)} aria-label="Change Login Email">Change Email</button>}
+        </form></> : <button type="button" className="icon-button profile-email-pencil" onClick={() => setEditing(true)} aria-label="Change Login Email"><ControlIcon name="pencil" /></button>}
   </>
 }

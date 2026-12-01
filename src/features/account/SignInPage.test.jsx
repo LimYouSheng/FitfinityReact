@@ -1,10 +1,10 @@
+import { render } from '../../test/renderWithNotifications.jsx'
 import { emptyDirectory } from '../../test/directory.js'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import SignInPage from './SignInPage.jsx'
 import App from '../../App.jsx'
 import { createConfiguredPortalServices } from '../../services/defaultPortalServices.js'
-import { NotificationProvider } from '../../components/NotificationProvider.jsx'
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
 import { EditGuardProvider } from '../../components/EditGuardProvider.jsx'
 import { authPolicy, challenge, csrfToken, failure, jsonResponse, sessionInfo } from '../../test/api.js'
@@ -87,7 +87,7 @@ it('retries only account loading when MFA succeeded but the following read faile
   await screen.findByLabelText('Authenticator code')
   fill('Authenticator code', '123456'); fireEvent.click(screen.getByRole('button', { name: 'Verify' }))
   await screen.findByRole('alert')
-  fireEvent.click(screen.getByRole('button', { name: 'Retry loading account' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
   await waitFor(() => expect(actions.onAuthenticated).toHaveBeenCalledTimes(2))
   expect(actions.onChallenge).toHaveBeenCalledTimes(1)
 })
@@ -109,7 +109,7 @@ it('mounts the real account boundary, signs out after password change and never 
     throw new Error(`Unexpected path ${path}`)
   })
   const services = createConfiguredPortalServices({ mode: 'api', baseUrl: 'https://api.example', fetchImpl: fetch })
-  render(<NotificationProvider><ActionConfirmationProvider><EditGuardProvider><App services={services} /></EditGuardProvider></ActionConfirmationProvider></NotificationProvider>)
+  render(<><ActionConfirmationProvider><EditGuardProvider><App services={services} /></EditGuardProvider></ActionConfirmationProvider></>)
   await screen.findByRole('heading', { name: 'Your account' })
   expect(screen.queryByText('Reset Demo')).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Change Password', exact: true }))
@@ -134,7 +134,7 @@ it.each(['sign-out', 'change-password'])('preserves a replacement login and its 
     return jsonResponse({ ...sessionInfo(), csrfToken: token })
   })
   const services = createConfiguredPortalServices({ mode: 'api', baseUrl: 'https://api.example', fetchImpl: fetch })
-  render(<NotificationProvider><ActionConfirmationProvider><EditGuardProvider><App services={services} /></EditGuardProvider></ActionConfirmationProvider></NotificationProvider>)
+  render(<><ActionConfirmationProvider><EditGuardProvider><App services={services} /></EditGuardProvider></ActionConfirmationProvider></>)
   await screen.findByRole('heading', { name: 'Your account' })
   if (operation === 'sign-out') fireEvent.click(screen.getByRole('button', { name: 'Sign Out', exact: true }))
   else {
@@ -229,7 +229,7 @@ it('preserves the installed workspace for exactly thirty minutes away, then reti
   let hidden = false, now = Date.now()
   vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hidden)
   vi.spyOn(Date, 'now').mockImplementation(() => now)
-  const identity = sessionInfo()
+  const identity = { ...sessionInfo(), expiresAt: new Date(now + 86400000).toISOString() }
   let valid = true
   const writes = []
   const fetch = async (url, options) => {
@@ -241,7 +241,7 @@ it('preserves the installed workspace for exactly thirty minutes away, then reti
   }
   const services = createConfiguredPortalServices({ mode: 'api', baseUrl: 'https://api.example', fetchImpl: fetch })
   history.replaceState(null, '', '/#/change-password')
-  render(<NotificationProvider><ActionConfirmationProvider><EditGuardProvider><App services={services} /></EditGuardProvider></ActionConfirmationProvider></NotificationProvider>)
+  render(<><ActionConfirmationProvider><EditGuardProvider><App services={services} /></EditGuardProvider></ActionConfirmationProvider></>)
   const current = await screen.findByLabelText('Current password')
   fill('Current password', 'unsaved-edit')
   const visibility = async value => {
@@ -286,7 +286,7 @@ it('resumes account checks after leaving an MFA prompt and respects an early ser
   }
   const show = () => {
     const services = createConfiguredPortalServices({ mode: 'api', baseUrl: 'https://api.example', fetchImpl: fetch })
-    return render(<NotificationProvider><ActionConfirmationProvider><EditGuardProvider><App services={services} /></EditGuardProvider></ActionConfirmationProvider></NotificationProvider>)
+    return render(<><ActionConfirmationProvider><EditGuardProvider><App services={services} /></EditGuardProvider></ActionConfirmationProvider></>)
   }
   history.replaceState(null, '', '/#/dashboard')
   const first = show()
@@ -322,7 +322,7 @@ it('returns a recreated PWA to the dashboard after a hidden navigation replaced 
   const fetch = async url => jsonResponse(url.endsWith('/auth/policy') ? authPolicy : url.endsWith('/api/directory') ? emptyDirectory() : sessionInfo())
   const show = () => {
     const services = createConfiguredPortalServices({ mode: 'api', baseUrl: 'https://api.example', fetchImpl: fetch })
-    return render(<NotificationProvider><ActionConfirmationProvider><EditGuardProvider><App services={services} /></EditGuardProvider></ActionConfirmationProvider></NotificationProvider>)
+    return render(<><ActionConfirmationProvider><EditGuardProvider><App services={services} /></EditGuardProvider></ActionConfirmationProvider></>)
   }
   history.replaceState(null, '', '/#/account')
   const original = show()

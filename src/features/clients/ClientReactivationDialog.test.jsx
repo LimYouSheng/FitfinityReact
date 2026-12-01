@@ -1,5 +1,6 @@
+import { render } from '../../test/renderWithNotifications.jsx'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
 import { EditGuardProvider } from '../../components/EditGuardProvider.jsx'
 import { formatDate } from '../../utils/date.js'
@@ -22,11 +23,11 @@ it('labels each conflicting session separately and uses the calendar to resolve 
   const onSave = vi.fn().mockResolvedValue(), onClose = vi.fn()
   render(view({ ...fixture(), onSave, onClose }))
   const a = screen.getByRole('textbox', { name: /Session 1/ }), b = screen.getByRole('textbox', { name: /Session 2/ })
-  expect(a).toHaveValue('10 09 2026'); expect(b).toHaveValue('10 09 2026'); expect(saveButton()).toBeDisabled()
+  expect(a).toHaveValue('10/09/2026'); expect(b).toHaveValue('10/09/2026'); expect(saveButton()).toBeDisabled()
   fireEvent.keyDown(a, { key: 'Enter' })
   const calendar = screen.getByRole('dialog', { name: /Session 1.*calendar/ })
   fireEvent.click(within(calendar).getByRole('button', { name: formatDate('2026-09-11'), exact: true }))
-  expect(a).toHaveValue('11 09 2026'); expect(saveButton()).toBeDisabled()
+  expect(a).toHaveValue('11/09/2026'); expect(saveButton()).toBeDisabled()
   fireEvent.change(b, { target: { value: '2026-09-11' } })
   expect(saveButton()).toBeEnabled()
   fireEvent.click(saveButton())
@@ -40,7 +41,7 @@ it('keeps drafts and the dialog open when saving fails', async () => {
   fireEvent.click(saveButton())
   expect(await screen.findByRole('alert')).toHaveTextContent('A new booking conflicts.')
   expect(onClose).not.toHaveBeenCalled()
-  for (const field of screen.getAllByRole('textbox')) expect(field).toHaveValue('12 09 2026')
+  for (const field of screen.getAllByRole('textbox')) expect(field).toHaveValue('12/09/2026')
   expect(saveButton()).toBeEnabled()
 })
 it('blocks malformed dates and conflicts introduced by proposed moves', () => {
@@ -88,7 +89,7 @@ it('package reactivation reviews only the selected purchase and retains a failed
   fireEvent.click(save)
   expect(await screen.findByRole('alert')).toHaveTextContent('Storage full')
   expect(onClose).not.toHaveBeenCalled()
-  expect(screen.getAllByRole('textbox').every(field => field.value === '12 09 2026')).toBe(true)
+  expect(screen.getAllByRole('textbox').every(field => field.value === '12/09/2026')).toBe(true)
   fireEvent.click(save)
   await waitFor(() => expect(onClose).toHaveBeenCalledOnce())
   expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({ packageId: 'p1', dates: { a: '2026-09-12', b: '2026-09-12' } }))

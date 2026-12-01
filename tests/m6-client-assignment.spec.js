@@ -32,7 +32,7 @@ async function confirm(page) {
   await expect(confirmation).toContainText('1 eligible upcoming sessions')
   await confirmation.getByRole('button', { name: 'Reassign Trainer', exact: true }).click()
 }
-const assigned = page => expect(page.locator('.panel').filter({ has: page.getByRole('heading', { name: 'Current Package', exact: true }) }).getByText('Replacement Trainer', { exact: true })).toBeVisible()
+const assigned = page => expect(page.locator('.package-purchase').first().getByText('Replacement Trainer', { exact: true })).toBeVisible()
 for (const role of ['owner', 'admin']) test(`API ${role} permanently reassigns the reviewed client and preserves purchased terms across reload`, async ({ page, staffApi }) => {
   await open(page, staffApi, role)
   const before = structuredClone(staffApi.state.directory.clients[0].purchases[0])
@@ -89,7 +89,7 @@ test('API retains the original open review after background version change and r
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
   await expect(dialog(page)).toBeVisible()
   await confirm(page)
-  await expect(dialog(page).getByRole('alert')).toBeVisible()
+  await expect(page.getByRole('alert')).toBeVisible()
   expect(staffApi.state.directory.clients[0].trainer_id).toBe(directoryId(1))
 })
 test('API assigned Trainer cannot permanently reassign the client', async ({ page, staffApi }) => {

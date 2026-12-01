@@ -1,3 +1,5 @@
+import FailureFeedback from '../../components/FailureFeedback.jsx'
+import RecordRow from '../../components/RecordRow.jsx'
 import usePageState from '../../hooks/usePageState.js'
 import { useRef, useState } from 'react'
 import Panel from '../../components/Panel.jsx'
@@ -69,16 +71,16 @@ function TrainerBreakdown({ record, owner, hidden, money, onApprove, onOpenSessi
     {!approved && record.closed && record.reviewCount > 0 && <p className="validation-copy" role="alert">{record.reviewCount} session(s) need attention before approval. Check session completion, dates and the trainer’s preset rates.</p>}
     <div className="compact-list remuneration-session-list" aria-label="Cycle session breakdown">
       <div className="compact-list-head remuneration-session-grid" aria-hidden="true"><span>Client</span><span>Date</span><span>Amount</span><span>View</span></div>
-      {pagination.items.map(row => <article className="compact-list-row remuneration-session remuneration-session-grid" key={row.sessionId} data-session-id={row.sessionId}>
+      {pagination.items.map(row => <RecordRow as="article" className="compact-list-row remuneration-session remuneration-session-grid" key={row.sessionId} data-session-id={row.sessionId} onOpen={() => onOpenSession(row.sessionId)}>
         <strong className="remuneration-session-client">{row.clientName}</strong>
         <time className="remuneration-session-date" dateTime={row.date}>{formatDate(row.date)}</time>
         <strong className="remuneration-session-rate">{row.amountCents === null ? '—' : money(row.amountCents)}</strong>
         <button type="button" className="secondary-button compact-view action-icon" aria-label={`View Session · ${row.clientName} · ${formatDate(row.date)}`} onClick={() => onOpenSession(row.sessionId)}><span aria-hidden="true">→</span></button>
-      </article>)}
+      </RecordRow>)}
       {!record.rows.length && <p className="empty">No sessions in this cycle.</p>}
     </div>
     <PaginationControls {...pagination} onPage={pagination.setPage} />
-    {error && <p role="alert" className="validation-copy">{error}</p>}
+    {error && <FailureFeedback error={error} />}
     {owner && (!approved || uncertain) && <div className="remuneration-actions">
       <button className="primary-button" type="button" disabled={busy || (!uncertain && (!record.closed || !record.sessions || Boolean(record.reviewCount)))} onClick={approve} aria-label={uncertain ? 'Check original remuneration approval' : 'Approve Remuneration'}>{uncertain ? "Check Approval" : "Approve"}</button>
     </div>}
@@ -90,12 +92,12 @@ function PayCycleList({ views, user, money, onNavigate }) {
   return <Panel>
     <div className="compact-list" aria-label="Pay cycles">
       <div className="compact-list-head remuneration-cycle-grid" aria-hidden="true"><span>Pay cycle</span><span>Completed</span><span>Remuneration</span><span>View</span></div>
-      {pagination.items.map(view => <article className="compact-list-row remuneration-cycle-grid" key={view.key} data-cycle-key={view.key}>
+      {pagination.items.map(view => <RecordRow as="article" className="compact-list-row remuneration-cycle-grid" key={view.key} data-cycle-key={view.key} onOpen={() => onNavigate(`remuneration/${view.key}`)}>
         <strong>{cycleLabel(view.cycle)}</strong>
         <span>{view.trainers.reduce((total, record) => total + record.sessions, 0)}</span>
         <span>{money(view.trainers.reduce((total, record) => total + record.amountCents, 0))}</span>
         <div className="remuneration-cycle-actions">{view.isCurrent && <StatusBadge tone="blue">Current</StatusBadge>}<button type="button" className="secondary-button compact-view action-icon" aria-label={`View pay cycle ${view.key}`} onClick={() => onNavigate(`remuneration/${view.key}`)}><span aria-hidden="true">→</span></button></div>
-      </article>)}
+      </RecordRow>)}
       {!views.length && <p className="empty">No pay cycles available.</p>}
     </div>
     <PaginationControls {...pagination} onPage={pagination.setPage} />
@@ -109,9 +111,9 @@ function TrainerList({ view, user, money, onNavigate }) {
     <Totals records={records} money={money} />
     <div className="compact-list remuneration-table" role="table" aria-label="Trainer remuneration">
       <div className="compact-list-head remuneration-trainer-grid" role="row"><span role="columnheader">Name</span><span role="columnheader">Sessions</span><span role="columnheader">Remuneration</span><span role="columnheader">Status</span><span role="columnheader">View</span></div>
-      {pagination.items.map(record => <div className="compact-list-row remuneration-trainer-grid remuneration-trainer-row" role="row" key={record.trainerId}>
+      {pagination.items.map(record => <RecordRow className="compact-list-row remuneration-trainer-grid remuneration-trainer-row" role="row" key={record.trainerId} onOpen={() => onNavigate(`remuneration/${view.key}/${record.trainerId}`)}>
         <strong role="cell">{record.trainerName}</strong><span role="cell" data-label="Sessions">{record.sessions}</span><span role="cell" data-label="Remuneration">{money(record.amountCents)}{record.reviewCount > 0 && <small>Partial</small>}</span><span role="cell" data-label="Status"><StatusBadge className="remuneration-status" tone={tones[record.status]}>{record.status}</StatusBadge>{record.changed && <small>Review changes</small>}</span><span role="cell"><button type="button" className="secondary-button compact-view action-icon" aria-label={`View remuneration for ${record.trainerName}`} onClick={() => onNavigate(`remuneration/${view.key}/${record.trainerId}`)}><span aria-hidden="true">→</span></button></span>
-      </div>)}
+      </RecordRow>)}
     </div>
     {!records.length && <p className="empty">No trainer remuneration in this cycle.</p>}
     <PaginationControls {...pagination} onPage={pagination.setPage} />

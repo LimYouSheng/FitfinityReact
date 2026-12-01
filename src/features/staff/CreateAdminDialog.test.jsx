@@ -1,5 +1,6 @@
+import { render } from '../../test/renderWithNotifications.jsx'
 import { afterEach, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import CreateAdminDialog from './CreateAdminDialog.jsx'
 import { createAdminCreationState } from '../../app/adminOnboarding.js'
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'

@@ -1,3 +1,4 @@
+import FailureFeedback from '../../components/FailureFeedback.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import { useEffect, useState } from 'react'
 import { renewalMatchBody } from '../../services/apiClientRenewal.js'
@@ -33,7 +34,7 @@ export default function RenewPackageDialog({ client, clients = [], trainers, ses
   const [saving, setSaving] = useState(false)
   const cancel = () => { if (!saving) guardNavigation(onClose) }
   return <ConfirmDialog open title="Add Package" hideConfirm onCancel={cancel}>
-    {!initial && (error ? <div role="alert"><p>{error}</p><button type="button" onClick={() => { setError(''); setAttempt(value => value + 1) }} aria-label="Retry package review" className="secondary-button">Retry Review</button></div> : <LoadingIndicator label="Loading package details…" />)}
+    {!initial && (error ? <FailureFeedback error={error} onRecover={() => { setError(''); setAttempt(value => value + 1) }} reading /> : <LoadingIndicator label="Loading package details…" />)}
     {initial && <ClientOnboardingForm today={today} packageDraft={initial} previewMatches={renewalWorkflow?.preview} matchBody={renewalWorkflow ? renewalMatchBody : undefined} packages={packages} policy={policy} trainers={trainers} sessions={sessions} clients={clients}
       onCancel={cancel} onCreated={() => { onClose(); void renewalWorkflow?.saved() }} onCreate={async draft => {
         setSaving(true)

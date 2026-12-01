@@ -1,4 +1,5 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { render } from '../test/renderWithNotifications.jsx'
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { ActionConfirmationProvider } from './ActionConfirmationProvider.jsx'
 import { ProfileSaveRecoveryPanel } from './ProfileSaveRecovery.jsx'
@@ -10,14 +11,14 @@ it('checks without writing and requires confirmation before resuming the origina
   const services = { recoverProfileSaves: vi.fn().mockResolvedValue({ pending: [{ kind: 'notes', label: 'Notes' }], recovered: false }), resumeProfileSave: vi.fn().mockResolvedValue({}) }
   const onRecovered = vi.fn()
   render(view({ services, generation: 1, onRecovered }))
-  fireEvent.click(await screen.findByRole('button', { name: 'Check Previous Notes Save' }))
+  window.dispatchEvent(new CustomEvent('fitfinity:navigation', { detail: { path: location.hash } }))
   await waitFor(() => expect(services.recoverProfileSaves).toHaveBeenCalledTimes(2))
   expect(services.resumeProfileSave).not.toHaveBeenCalled()
-  fireEvent.click(screen.getByRole('button', { name: 'Retry Original Notes Save' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Save Notes' }))
   fireEvent.click(screen.getByRole('button', { name: 'Cancel', exact: true }))
   expect(services.resumeProfileSave).not.toHaveBeenCalled()
-  fireEvent.click(screen.getByRole('button', { name: 'Retry Original Notes Save' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Retry Original Save', exact: true }))
+  fireEvent.click(screen.getByRole('button', { name: 'Save Notes' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Save', exact: true }))
   await waitFor(() => expect(services.resumeProfileSave).toHaveBeenCalledExactlyOnceWith({ kind: 'notes' }))
   await waitFor(() => expect(onRecovered).toHaveBeenCalledTimes(1))
 })
@@ -30,7 +31,7 @@ it('ignores late recovery results from an old login', async () => {
   rerender(view({ services, generation: 2, onRecovered }))
   resolve({ pending: [{ kind: 'notes', label: 'Notes' }], recovered: true })
   await waitFor(() => expect(services.recoverProfileSaves).toHaveBeenCalledTimes(2))
-  expect(screen.queryByRole('button', { name: 'Retry Original Notes Save' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Save Notes' })).toBeNull()
   expect(onRecovered).not.toHaveBeenCalled()
 })
 

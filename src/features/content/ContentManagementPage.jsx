@@ -1,3 +1,5 @@
+import FailureFeedback from '../../components/FailureFeedback.jsx'
+import RecordRow from '../../components/RecordRow.jsx'
 import SelectField from '../../components/SelectField.jsx'
 import usePageState from '../../hooks/usePageState.js'
 import { useEffect, useRef, useState } from 'react'
@@ -62,7 +64,7 @@ function ContentEditor({ entry: loadedEntry, onSave, onNavigate, onBack, guardUn
         <label>Content<textarea autoComplete="off" aria-label="Content body" rows={10} maxLength={20000} value={draft.body} onChange={event => patch('body', event.target.value)} />{errors.body && <small role="alert">{errors.body}</small>}</label>
         <label>Status<SelectField aria-label="Content status" value={draft.status} onChange={event => patch('status', event.target.value)}>{Object.entries(statuses).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</SelectField></label>
       </fieldset>
-      {error && <p className="validation-copy" role="alert">{error}</p>}
+      {error && <FailureFeedback error={error} />}
       <div className="inline-actions"><button type="button" className="secondary-button" disabled={busy} onClick={onBack}>Cancel</button><button type="button" className="secondary-button" disabled={busy} onClick={() => setPreview(true)}>Preview</button><button type="submit" className="primary-button" disabled={busy || !dirty}>{uncertain ? 'Check Content Save' : 'Save Content'}</button></div>
     </form>
     <ConfirmDialog open={preview} title="Content preview" hideConfirm cancelLabel="Close Preview" onCancel={() => setPreview(false)}><article className="content-preview"><h2>{draft.title || 'Untitled'}</h2><p>{draft.body}</p></article></ConfirmDialog>
@@ -78,7 +80,7 @@ export default function ContentManagementPage({ entries, detailId, onSave, onNav
   return <><div className="page-head"><h1>Content Management</h1>{!detailId && <button type="button" className="primary-button" onClick={() => onNavigate('content/new')}>Add Content</button>}</div>
     {detailId ? detailId === 'new' || entry ? <ContentEditor key={detailId} entry={entry} onSave={onSave} onNavigate={onNavigate} onBack={onBack} guardUncertain={guardUncertain} /> : <Panel><p>This content entry is unavailable.</p><button type="button" onClick={onBack} className="secondary-button">Back to Content</button></Panel> : <Panel>
       <div className="content-filters"><input autoComplete="off" type="search" aria-label="Search content" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search content" /><SelectField aria-label="Filter content status" value={status} onChange={event => setStatus(event.target.value)}><option value="">All statuses</option>{Object.entries(statuses).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</SelectField></div>
-      <div className="content-list">{pagination.items.map(item => <article key={item.id}><div><strong>{item.title}</strong><small>{item.key} · {statuses[item.status]}</small></div><button type="button" className="secondary-button" aria-label={`Edit ${item.title}`} onClick={() => onNavigate(`content/${item.id}`)}>Edit</button></article>)}{!visible.length && <p className="empty">No matching content.</p>}</div>
+      <div className="content-list">{pagination.items.map(item => <RecordRow as="article" key={item.id} onOpen={() => onNavigate(`content/${item.id}`)}><div><strong>{item.title}</strong><small>{item.key} · {statuses[item.status]}</small></div><button type="button" className="secondary-button" aria-label={`Edit ${item.title}`} onClick={() => onNavigate(`content/${item.id}`)}>Edit</button></RecordRow>)}{!visible.length && <p className="empty">No matching content.</p>}</div>
       <PaginationControls {...pagination} onPage={pagination.setPage} />
     </Panel>}
   </>

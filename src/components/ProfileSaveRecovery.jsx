@@ -1,7 +1,9 @@
+import FailureFeedback from './FailureFeedback.jsx'
 import { useCallback, useEffect, useState } from 'react'
 import { useActionConfirmation } from './ActionConfirmationProvider.jsx'
 import { PORTAL_ACTION_FAILED } from './NotificationProvider.jsx'
 import { useEditGuard } from './EditGuardProvider.jsx'
+import { PORTAL_NAVIGATION } from '../hooks/usePortalData.js'
 import usePortalData from '../hooks/usePortalData.js'
 import usePortalActions from '../hooks/usePortalActions.js'
 
@@ -22,7 +24,8 @@ export function ProfileSaveRecoveryPanel({ services, generation, serverAt, onRec
   useEffect(() => {
     const failed = () => setRetry(value => value + 1)
     window.addEventListener(PORTAL_ACTION_FAILED, failed)
-    return () => window.removeEventListener(PORTAL_ACTION_FAILED, failed)
+    window.addEventListener(PORTAL_NAVIGATION, failed)
+    return () => { window.removeEventListener(PORTAL_ACTION_FAILED, failed); window.removeEventListener(PORTAL_NAVIGATION, failed) }
   }, [])
   useEffect(() => {
     // The original editor must consume its own successful retry. Clearing its
@@ -37,27 +40,18 @@ export function ProfileSaveRecoveryPanel({ services, generation, serverAt, onRec
   }, [services, generation, serverAt, retry, onRecovered, editing])
   if (editing || !state || state.generation !== generation) return null
   return <>
-    {state.error && <section role="alert"><p>{state.error}</p><button type="button" onClick={() => setRetry(value => value + 1)} aria-label="Refresh Save Recovery" className="secondary-button">Refresh Recovery</button></section>}
-    {state.pending.map(({ kind, label, error }) => <section role="alert" key={kind}>
-      <p>An earlier {label.toLowerCase()} save needs checking. Cancelling an editor does not cancel a request already sent.</p>
-      {error && <p>{error}</p>}
+    {state.error && <FailureFeedback error={state.error} reading />}
+    {state.pending.map(({ kind, label, error }) => <section key={kind}>
+      <FailureFeedback error={`Save not confirmed. Use Save ${label} to check and complete the original request.`} />
+      {error && <FailureFeedback error={error} />}
       <button type="button" disabled={checking} onClick={async () => {
-        setChecking(true)
-        try {
-          const result = await services.recoverProfileSaves({ kind })
-          setState({ generation, ...result })
-          if (result.recovered) await onRecovered()
-        } catch (error) { setState(current => ({ ...current, error: error.message })) }
-        finally { setChecking(false) }
-      }} className="secondary-button">Check Previous {label} Save</button>
-      <button type="button" disabled={checking} onClick={async () => {
-        const accepted = await confirm({ title: `Retry original ${label.toLowerCase()} save?`, message: 'Check the original receipt, then retry only the original values if no completed receipt exists. Later edits will not be sent.', confirmLabel: 'Retry Original Save' })
+        const accepted = await confirm({ title: `Save ${label.toLowerCase()}?`, message: 'Check the original receipt, then retry only the original values if no completed receipt exists. Later edits will not be sent.', confirmLabel: 'Save' })
         if (!accepted) return
         setChecking(true)
         try { const saved = await services.resumeProfileSave({ kind }); setRetry(value => value + 1); if (saved) await onRecovered() }
         catch (error) { const result = await services.recoverProfileSaves({}); setState({ generation, ...result, error: error.message }) }
         finally { setChecking(false) }
-      }} className="secondary-button">Retry Original {label} Save</button>
+      }} className="secondary-button">Save {label}</button>
     </section>)}
   </>
 }

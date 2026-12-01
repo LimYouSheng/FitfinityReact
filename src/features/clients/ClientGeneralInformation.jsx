@@ -1,8 +1,10 @@
+import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { useEffect, useRef, useState } from 'react'
 import Panel from '../../components/Panel.jsx'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 import ClientGeneralFields from './ClientGeneralFields.jsx'
 import { clientProfileDraft, clientStepErrors } from '../../app/clientOnboarding.js'
+import { clientPackageTrainers } from '../../app/clientPackages.js'
 import { formatDate } from '../../utils/date.js'
 
 function displayPhone(phone) {
@@ -71,8 +73,7 @@ export default function ClientGeneralInformation({ client, trainer, trainers = [
     if (Object.keys(generalErrors).length) generalFields.current?.querySelector('[aria-invalid="true"]')?.focus()
   }, [generalErrors, activePerson])
 
-  const trainerIds = [...new Set([client.package, ...(client.additionalPackages ?? [])]
-    .filter(item => item && item.status !== 'inactive').map(item => item.trainerId ?? client.trainerId))]
+  const assignedTrainers = clientPackageTrainers(client, trainer ? [...trainers, trainer] : trainers)
 
   return (
     <Panel className={activeEditor === 'general' ? 'editing-section' : ''}>
@@ -110,7 +111,7 @@ export default function ClientGeneralInformation({ client, trainer, trainers = [
         {client.type === 'Couple' && client.people?.length !== 2 && <p className="helper">This older couple profile has one combined record. Review both clients’ names and details before saving.</p>}
         <ClientGeneralFields editing draft={draft} errors={generalErrors} activePerson={activePerson} setActivePerson={setActivePerson}
           onChange={patch => { setDraft(current => ({ ...current, ...patch })); setGeneralErrors({}) }} />
-        {generalErrors.save && <p role="alert">{generalErrors.save}</p>}
+        {generalErrors.save && <FailureFeedback error={generalErrors.save} />}
       </div> : <div className="info-list profile-info-grid">
         <div className="info-row"><span>Name</span><strong>{client.name}</strong></div>
         <div className="info-row"><span>Phone</span><strong>{displayPhone(client.phone)}</strong></div>
@@ -128,7 +129,7 @@ export default function ClientGeneralInformation({ client, trainer, trainers = [
         <div className="info-row client-trainer-row">
           <span>Trainers</span>
           <div className="client-trainer-assignment" aria-label="Client Trainers">
-            {trainerIds.length ? trainerIds.map(id => <strong key={id}>{trainers.find(person => person.id === id)?.name ?? (trainer?.id === id ? trainer.name : '—')}</strong>) : <strong>{trainer?.name ?? '—'}</strong>}
+            {assignedTrainers.length ? assignedTrainers.map(person => <strong key={person.id}>{person.name}</strong>) : <strong>—</strong>}
           </div>
         </div>
 

@@ -1,8 +1,9 @@
+import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 import { formatTimestamp } from '../../utils/date.js'
 
-export default function MessageUndo({ message, timeZone, onUndo }) {
+export default function MessageUndo({ message, timeZone, onUndo, statusOnly = false }) {
   const confirm = useActionConfirmation()
   const [now, setNow] = useState(Date.now)
   const [busy, setBusy] = useState(false)
@@ -40,12 +41,13 @@ export default function MessageUndo({ message, timeZone, onUndo }) {
     }
     finally { locked.current = false; if (mounted.current) setBusy(false) }
   }
+  if (statusOnly) return undone ? <span role="status" className="status-badge neutral">Undone</span> : expired ? <span role="status" className="status-badge neutral">Undo expired</span> : null
   return <div className="message-undo-action">
     {undone ? <strong role="status">Undone</strong> : submitted ? <span role="status">Undo submitted for Owner approval. The original change remains.</span> : expired ? <span>Undo expired</span> : <>
       <span>Until {formatTimestamp(undo.expiresAt, timeZone)}</span>
       <button type="button" className="primary-button small" aria-label={`Undo ${message.title}`} disabled={busy || undo.status === 'blocked' || !onUndo} onClick={perform}>{busy ? 'Please wait…' : 'Undo'}</button>
       {undo.reason && <span>{undo.reason}</span>}
     </>}
-    {error && <p role="alert">{error}</p>}
+    {error && <FailureFeedback error={error} />}
   </div>
 }

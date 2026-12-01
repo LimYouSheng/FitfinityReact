@@ -13,7 +13,7 @@ export function parseDateOnly(value) {
 
 export function formatDate(value) {
   const date = parseDateOnly(value)
-  return Number.isFinite(date.getTime()) ? DATE_FORMAT.formatToParts(date).filter(part => ['day', 'month', 'year'].includes(part.type)).map(part => part.value).join(' ') : '—'
+  return Number.isFinite(date.getTime()) ? DATE_FORMAT.formatToParts(date).filter(part => ['day', 'month', 'year'].includes(part.type)).map(part => part.value).join('/') : '—'
 }
 
 export function formatMonth(value) {
@@ -29,7 +29,7 @@ export function formatTimestamp(value, timeZone) {
     timeZone, timeZoneName: 'short',
   }).formatToParts(date)
   const valueOf = type => parts.find(part => part.type === type)?.value ?? ''
-  return `${valueOf('day')} ${valueOf('month')} ${valueOf('year')}, ${valueOf('hour')}:${valueOf('minute')} ${valueOf('dayPeriod')} ${valueOf('timeZoneName')}`.trim()
+  return `${valueOf('day')}/${valueOf('month')}/${valueOf('year')}, ${valueOf('hour')}:${valueOf('minute')} ${valueOf('dayPeriod')} ${valueOf('timeZoneName')}`.trim()
 }
 
 export function weekday(value) {

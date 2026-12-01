@@ -1,3 +1,4 @@
+import { traceRecording } from '../../app/recordingTrace.js'
 import { MAX_PREPARED_EXERCISE_VIDEO_BYTES, MAX_EXERCISE_VIDEO_SECONDS } from '../../app/video.js'
 export { MAX_EXERCISE_VIDEO_BYTES, MAX_EXERCISE_VIDEO_SECONDS, exerciseVideoFileValidation, exerciseVideoValidation } from '../../app/video.js'
 
@@ -33,7 +34,12 @@ export function readVideoDuration(file, { signal } = {}) {
     if (signal?.aborted) { reject(new DOMException('Cancelled', 'AbortError')); return }
     const url = URL.createObjectURL(file)
     const video = document.createElement('video')
+    let finished = false
+    const timer = window.setTimeout(() => finish(new Error('Video details could not be read in time. Use Prepare Video with the retained recording.')), 10_000)
     const finish = value => {
+      if (finished) return
+      finished = true
+      window.clearTimeout(timer)
       signal?.removeEventListener('abort', abort)
       video.onloadedmetadata = null
       video.onerror = null
@@ -118,7 +124,7 @@ function drawCaptionPanel(context, captionLines, x, width, height) {
 }
 
 // Mix only this clip's audio into the captioned canvas; never capture a microphone.
-export function prepareExerciseVideo(file, captionLines, onProgress = () => {}, { signal, includeAudio = false } = {}) {
+export function prepareExerciseVideo(file, captionLines, onProgress = () => {}, { signal, includeAudio = false, traceAttempt = null } = {}) {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) { reject(new DOMException('Cancelled', 'AbortError')); return }
     if (!globalThis.MediaRecorder || !globalThis.HTMLCanvasElement?.prototype.captureStream) {
@@ -163,6 +169,7 @@ export function prepareExerciseVideo(file, captionLines, onProgress = () => {}, 
     }
 
     const fail = error => {
+      traceRecording(traceAttempt, 'encoder.failed', { error })
       if (settled) return
       settled = true
       cleanUp()
@@ -191,7 +198,7 @@ export function prepareExerciseVideo(file, captionLines, onProgress = () => {}, 
     // without an error event. Only advancing playback renews the stall deadline.
     const awaitProgress = () => {
       window.clearTimeout(stallTimer)
-      stallTimer = window.setTimeout(() => fail(new Error('Video preparation stopped progressing.')), 10_000)
+      stallTimer = window.setTimeout(() => { traceRecording(traceAttempt, 'encoder.stalled'); fail(new Error('Video preparation stopped progressing.')) }, 10_000)
     }
     let lastTime = 0
     video.ontimeupdate = () => {
@@ -204,8 +211,9 @@ export function prepareExerciseVideo(file, captionLines, onProgress = () => {}, 
     video.preload = 'auto'
     video.muted = true
     video.playsInline = true
-    video.onerror = () => fail(new Error('The video could not be read.'))
+    video.onerror = () => { traceRecording(traceAttempt, 'encoder.decoder-error', { mediaError: video.error?.code }); fail(new Error('The video could not be read.')) }
     video.onloadedmetadata = async () => {
+      traceRecording(traceAttempt, 'encoder.metadata', { duration: video.duration, readyState: video.readyState })
       const duration = video.duration
       if (!Number.isFinite(duration) || duration <= 0) {
         fail(new Error('The video duration could not be read.'))
@@ -233,7 +241,9 @@ export function prepareExerciseVideo(file, captionLines, onProgress = () => {}, 
           audioSource.connect(audioDestination)
           // No speaker connection: conversion stays quiet without muting the source.
           video.muted = false
+          traceRecording(traceAttempt, 'audio.resume-started')
           await audioContext.resume()
+          traceRecording(traceAttempt, 'audio.resumed')
           if (settled) return
           audioDestination.stream.getAudioTracks().forEach(track => stream.addTrack(track))
         }
@@ -242,7 +252,8 @@ export function prepareExerciseVideo(file, captionLines, onProgress = () => {}, 
           videoBitsPerSecond,
           ...(includeAudio ? { audioBitsPerSecond: 64000 } : {}),
         })
-      } catch {
+      } catch (error) {
+        traceRecording(traceAttempt, 'encoder.start-failed', { error })
         fail(new Error('Video preparation could not start in this browser.'))
         return
       }
@@ -252,6 +263,7 @@ export function prepareExerciseVideo(file, captionLines, onProgress = () => {}, 
       }
       recorder.onerror = () => fail(new Error('The video could not be prepared.'))
       recorder.onstop = () => {
+        traceRecording(traceAttempt, 'encoder.stopped')
         if (settled) return
         if (!video.ended) {
           fail(new Error('Recording stopped before the clip finished.'))
@@ -280,10 +292,14 @@ export function prepareExerciseVideo(file, captionLines, onProgress = () => {}, 
 
       try {
         if (!drawFrame()) return
+        traceRecording(traceAttempt, 'encoder.starting')
         recorder.start(500)
+        traceRecording(traceAttempt, 'encoder.play-requested')
         await video.play()
+        traceRecording(traceAttempt, 'encoder.playing')
         if (!settled) render()
-      } catch {
+      } catch (error) {
+        traceRecording(traceAttempt, 'encoder.play-failed', { error })
         fail(new Error('The browser could not play the video for preparation.'))
       }
     }

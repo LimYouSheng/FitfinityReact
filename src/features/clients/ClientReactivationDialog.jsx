@@ -1,3 +1,4 @@
+import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { useState } from 'react'
 import ConfirmDialog from '../../components/ConfirmDialog.jsx'
 import DateField from '../../components/DateField.jsx'
@@ -48,8 +49,8 @@ export default function ClientReactivationDialog({ client, clients, trainers, se
       })}
       {!review.conflicts.length && !review.packageError && <p role="status">All retained sessions are conflict-free.</p>}
       {review.packageError && <p role="alert" className="onboarding-error">{review.packageError}</p>}
-      {stale && <p role="alert" className="onboarding-error">The client packages or sessions changed. Close and reopen reactivation to review them.</p>}
-      {error && <p role="alert" className="onboarding-error">{error}</p>}
+      {stale && <FailureFeedback error="The client packages or sessions changed. Close and reopen reactivation to review them." />}
+      {error && <FailureFeedback error={error} />}
     </div>
   </ConfirmDialog>
 }

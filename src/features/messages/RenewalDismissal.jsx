@@ -1,3 +1,4 @@
+import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 
@@ -20,6 +21,6 @@ export default function RenewalDismissal({ message, onDismiss }) {
   }
   return <div className="renewal-remove-action">
     <button type="button" className="secondary-button small" aria-label={`Delete ${message.title} from renewals`} disabled={busy} onClick={remove}>Delete</button>
-    {error && <p role="alert">{error}</p>}
+    {error && <FailureFeedback error={error} />}
   </div>
 }
