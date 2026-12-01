@@ -378,8 +378,16 @@ test('client onboarding UI writes one durable client, purchase and complete sess
   await page.getByLabel('Client email', { exact: true }).fill(email)
   await page.getByLabel('Client birthday', { exact: true }).fill('1990-01-02')
   await page.getByLabel('Client gender', { exact: true }).selectOption('Female')
-  await page.getByLabel('Client emergency contact name', { exact: true }).fill('Emergency Contact')
+  // Exercise focus and native text input explicitly. A CI WebKit fill returned
+  // successfully with this field still empty; do not infer state from command completion.
+  const emergencyName = page.getByLabel('Client emergency contact name', { exact: true })
+  await emergencyName.click()
+  await expect(emergencyName).toBeFocused()
+  await emergencyName.pressSequentially('Emergency Contact')
+  await expect(emergencyName).toHaveValue('Emergency Contact')
   await page.getByLabel('Client emergency contact phone number', { exact: true }).fill('98765432')
+  await expect(emergencyName).toHaveValue('Emergency Contact')
+  await expect(page.getByLabel('Client emergency contact phone number', { exact: true })).toHaveValue('98765432')
   await page.getByRole('button', { name: 'Continue to Health & Assessments', exact: true }).click()
   await page.getByRole('button', { name: 'Continue to Package & Preferences', exact: true }).click()
   await page.getByLabel('PT Package', { exact: true }).selectOption(template.id)
@@ -410,6 +418,7 @@ test('client onboarding UI writes one durable client, purchase and complete sess
   expect(saved).toHaveLength(1)
   expect(saved[0].purchases).toHaveLength(1)
   expect(saved[0].people[0].email).toBe(email)
+  expect(saved[0].people[0]).toMatchObject({ emergency_name: 'Emergency Contact', emergency_number: '98765432' })
   const fresh = await freshContext(browser, page)
   try {
     const other = await fresh.newPage()
