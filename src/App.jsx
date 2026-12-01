@@ -1,8 +1,10 @@
+import { pageResources, resourceEnabled, resourceLabels } from './app/portalResources.js'
 import LoadingIndicator from './components/LoadingIndicator.jsx'
 import AdminManagementPage from './features/staff/AdminManagementPage.jsx'
 import SessionsRoute from './features/sessions/SessionsRoute.jsx'
 import ProfileSaveRecovery from './components/ProfileSaveRecovery.jsx'
 import ExerciseLibraryRecovery from './features/exercises/ExerciseLibraryRecovery.jsx'
+import { EXERCISE_EDIT_LABEL } from './app/exerciseCatalog.js'
 import ApiRemunerationRoute from './features/remuneration/ApiRemunerationRoute.jsx'
 import RemunerationRecovery from './features/remuneration/RemunerationRecovery.jsx'
 import ProgressReportRecovery from './features/clients/ProgressReportRecovery.jsx'
@@ -60,7 +62,7 @@ function PortalRoot() {
   const [viewRevision, setViewRevision] = useState(0)
   const expireView = useCallback(() => setViewRevision(current => current + 1), [])
   const { snapshot, loading, refresh, resumeSessionChecks, services, adminCreation, clientCreation, trainerCreation } = usePortalData()
-  if (loading) return <main className="account-loading"><LoadingIndicator label="Loading staff portal…" /></main>
+  if (loading) return <main className="account-loading"><LoadingIndicator variant="page" label="Loading staff portal…" /></main>
   const workspaceUserId = snapshot?.user?.id ?? adminCreation?.ownerId ?? clientCreation?.ownerId ?? trainerCreation?.ownerId
   if (workspaceUserId) return <PortalWorkspace key={`${workspaceUserId}/${viewRevision}`} userId={workspaceUserId} onViewExpired={expireView} />
   if (!snapshot) return <PortalUnavailable />
@@ -86,7 +88,7 @@ function PortalUnavailable({ recovery = 'admin' }) {
 
 function PortalWorkspace({ userId, onViewExpired }) {
   const { snapshot, error, refresh, adminCreation, clientCreation, trainerCreation } = usePortalData()
-  // One history owner survives directory outages without retaining private data.
+  // Same-account background failures preserve the mounted page and navigation.
   const { clear } = useNotifications()
   const navigation = useAppNavigation(userId, clear, onViewExpired)
   const creatingAdmin = ['owner-profile/create-admin', 'admins/new'].includes(navigation.path)
@@ -104,14 +106,14 @@ function PortalWorkspace({ userId, onViewExpired }) {
     if (navigation.path !== 'trainers/new' && !trainerCreation?.getSnapshot().form?.submitted) trainerCreation?.reset()
   }, [navigation.path, trainerCreation])
   if (!snapshot) return <PortalUnavailable recovery={navigation.path === 'clients/new' ? 'client' : navigation.path === 'trainers/new' ? 'trainer' : 'admin'} />
-  return <>{error && <div className="portal-load-error" role="alert">{error} <button onClick={() => void refresh().catch(() => {})}>Retry loading</button></div>}<StaffPortal navigation={navigation} /></>
+  return <>{error && <div className="portal-load-error" role="alert">{error} <button onClick={() => void refresh().catch(() => {})} className="secondary-button">Retry loading</button></div>}<StaffPortal navigation={navigation} /></>
 }
 
 function StaffPortal({ navigation }) {
   useZoomLock()
-  const { guardNavigation } = useEditGuard()
+  const { guardNavigation, activeEdit } = useEditGuard()
   const { runAction, notify, clear } = useNotifications()
-  const { snapshot, refresh: refreshData, services, today, adminCreation, clientCreation, trainerCreation } = usePortalData()
+  const { snapshot, readPath, refresh: refreshData, services, today, adminCreation, clientCreation, trainerCreation } = usePortalData()
   // A committed save stays successful even if its follow-up refresh fails.
   // The provider keeps a retry banner; do not invite duplicate writes.
   const reload = () => refreshData().catch(() => null)
@@ -125,6 +127,12 @@ function StaffPortal({ navigation }) {
   const switchingAccount = useRef(false)
   const { clientService, trainerService, exerciseLibraryService, packageService, messageService, requestService, remunerationService } = services
   const { path, navigate, goBack, replacePath, canGoBack, pageState } = navigation
+  const previousPath = useRef(readPath ?? path)
+  useEffect(() => {
+    if (previousPath.current === path) return
+    previousPath.current = path
+    void refreshData({ path }).catch(() => {})
+  }, [path, refreshData])
   const calendarState = pageState.values.calendar ?? { mode: 'week', date: today }
   const setCalendarState = next => pageState.setValue('calendar', next, calendarState)
 
@@ -387,7 +395,7 @@ function StaffPortal({ navigation }) {
         await reload()
       }}
     />
-  } else if (route === 'exercises' && apiMode && snapshot.exerciseLibraryPending) {
+  } else if (route === 'exercises' && apiMode && snapshot.exerciseLibraryPending && activeEdit !== EXERCISE_EDIT_LABEL) {
     page = <ExerciseLibraryRecovery key={`${user.id}/${snapshot.sessionGeneration}`} pending={snapshot.exerciseLibraryPending} services={services} onRecovered={saved => navigate(`exercises/${saved.id}`, { replace: true })} />
   } else if (route === 'exercises') {
     page = <ExerciseLibraryPage apiRecovery={apiMode} categories={policy.exerciseCategories} key={user.id} user={user} exercises={libraryExercises} detailId={detailId}
@@ -451,7 +459,7 @@ function StaffPortal({ navigation }) {
       onReset={reset}
     >
       <ProfileSaveRecovery />
-      {page}
+      <PortalResourceContent path={path} snapshot={snapshot} refresh={refreshData}>{page}</PortalResourceContent>
       {creatingAdmin && adminCreation && <CreateAdminDialog today={today} creation={adminCreation} realAuthentication={snapshot.capabilities?.realAuthentication === true}
         onClose={() => goBack('admins')} onCreate={async (body, key) => {
           const created = await services.staffService.createAdmin({ body, requestKey: key })
@@ -460,4 +468,17 @@ function StaffPortal({ navigation }) {
         }} />}
     </AppShell></PageState.Provider>
   )
+}
+
+
+/** Unavailable route prerequisites get local loading/error UI; loaded content stays mounted. */
+function PortalResourceContent({ path, snapshot, refresh, children }) {
+  const required = pageResources(path).filter(name => resourceEnabled(name, snapshot.capabilities))
+  if (!snapshot.resources) return children
+  const missing = required.filter(name => !snapshot.resources[name]?.ready)
+  if (missing.length) return <section aria-label="Page content">{missing.map(name => {
+    const state = snapshot.resources[name]
+    return state?.error ? <div key={name} className="resource-read-error" role="alert">{state.error}<button onClick={() => void refresh({ path }).catch(() => {})} className="secondary-button">Retry {resourceLabels[name]}</button></div> : <LoadingIndicator key={name} label={`Loading ${resourceLabels[name]}…`} />
+  })}</section>
+  return <>{required.filter(name => snapshot.resources[name]?.error).map(name => <div key={name} className="resource-read-error" role="alert">{snapshot.resources[name].error}<button onClick={() => void refresh({ path }).catch(() => {})} className="secondary-button">Retry {resourceLabels[name]}</button></div>)}{children}</>
 }

@@ -9,10 +9,9 @@ import PaginationControls from '../../components/PaginationControls.jsx'
 import usePagination from '../../hooks/usePagination.js'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 import { useEditGuard } from '../../components/EditGuardProvider.jsx'
-import { EXERCISE_MEDIA_TYPES, exerciseDraftErrors, exerciseMediaError, filterExerciseCatalog } from '../../app/exerciseCatalog.js'
+import { EXERCISE_EDIT_LABEL, EXERCISE_MEDIA_TYPES, exerciseDraftErrors, exerciseMediaError, filterExerciseCatalog } from '../../app/exerciseCatalog.js'
 import ExerciseLibraryMedia from './ExerciseLibraryMedia.jsx'
 
-const EXERCISE_EDIT_LABEL = 'Exercise library entry'
 const draftFor = (exercise, categories) => ({ name: exercise?.name ?? '', category: exercise?.category ?? categories[0] ?? '', description: exercise?.description ?? '', status: exercise?.status ?? 'active' })
 const mediaLabel = media => media ? media.type.startsWith('image/') ? 'Photo' : 'Video' : '—'
 
@@ -75,7 +74,7 @@ function ExerciseDetail({ exercise, exercises, categories, creating, onLoadMedia
     finally { pending.current = false; setBusy(false) }
   }
 
-  if (approvalSubmitted) return <Panel><h2>Exercise submitted for approval</h2><p role="status">The Owner will review the entry and attachment. The published library has not changed.</p><button type="button" onClick={onBack}>Back to Library</button></Panel>
+  if (approvalSubmitted) return <Panel><h2>Exercise submitted for approval</h2><p role="status">The Owner will review the entry and attachment. The published library has not changed.</p><button type="button" onClick={onBack} className="secondary-button">Back to Library</button></Panel>
   if (creating && created) return <Panel><LoadingIndicator label="Opening exercise…" /></Panel>
   if (!editing) return <Panel>
     <div className="section-head exercise-summary-head"><div className="heading-with-status"><h2>{exercise?.name ?? created?.name}</h2><StatusBadge tone={exercise?.status === 'inactive' ? 'neutral' : 'green'}>{exercise?.status === 'inactive' ? 'Inactive' : 'Active'}</StatusBadge></div>
@@ -84,8 +83,8 @@ function ExerciseDetail({ exercise, exercises, categories, creating, onLoadMedia
     <dl className="library-summary"><div><dt>Category</dt><dd>{exercise?.category}</dd></div><div><dt>Description</dt><dd>{exercise?.description || '—'}</dd></div><div><dt>Photo / video</dt><dd>{exercise?.media?.name || 'No attachment'}</dd></div></dl>
     <ExerciseLibraryMedia onLoad={onLoadMedia} media={exercise?.media} />
     {error && <p className="validation-copy" role="alert">{error}</p>}
-    {uncertain && <button disabled={busy} onClick={() => persist(draft)}>Check original exercise save</button>}
-    {exercise && <div className="library-lifecycle"><button className="secondary-button" type="button" disabled={busy || uncertain} onClick={() => persist({ ...draftFor(exercise, categories), status: exercise.status === 'active' ? 'inactive' : 'active' }, true)}>{exercise.status === 'active' ? 'Deactivate Exercise' : 'Reactivate Exercise'}</button></div>}
+    {uncertain && <button disabled={busy} onClick={() => persist(draft)} aria-label="Check original exercise save" className="secondary-button">Check Save</button>}
+    {exercise && <div className="library-lifecycle"><button className="secondary-button" type="button" disabled={busy || uncertain} onClick={() => persist({ ...draftFor(exercise, categories), status: exercise.status === 'active' ? 'inactive' : 'active' }, true)} aria-label={exercise.status === 'active' ? 'Deactivate Exercise' : 'Reactivate Exercise'}>{exercise.status === 'active' ? "Deactivate" : "Reactivate"}</button></div>}
   </Panel>
 
   return <Panel>
@@ -110,7 +109,7 @@ function ExerciseDetail({ exercise, exercises, categories, creating, onLoadMedia
           else { setEditing(false); setFile(null); setMediaError(''); setRemoveMedia(false); setErrors({}); setError('') }
         }}>Cancel</button><button className="primary-button" type="submit" disabled={!creating && !dirty}>{busy ? 'Saving…' : creating ? 'Create Exercise' : 'Save Exercise'}</button></div>
       </fieldset>
-      {uncertain && <button type="button" disabled={busy} onClick={() => persist(draft)}>Check original exercise save</button>}
+      {uncertain && <button type="button" disabled={busy} onClick={() => persist(draft)} aria-label="Check original exercise save" className="secondary-button">Check Save</button>}
       {error && <p className="validation-copy" role="alert">{error}</p>}
     </form>
   </Panel>
@@ -125,7 +124,7 @@ function OwnerExerciseLibrary({ exercises, categories, detailId, onNavigate, onB
   const selected = exercises.find(item => item.id === detailId)
   return <div className={`exercise-library-page${activeEdit === EXERCISE_EDIT_LABEL ? ' editing-section' : ''}`}>
     <div className={detailId ? 'page-head' : 'page-head directory-page-head'}><div><span className="eyebrow">Operations</span><h1>{creating ? 'Add Exercise' : 'Exercise Library'}</h1></div>{detailId
-      ? <button type="button" className="secondary-button" onClick={onBack}>Back to Exercise Library</button>
+      ? <button type="button" className="secondary-button" onClick={onBack} aria-label="Back to Exercise Library">Back to Library</button>
       : <button type="button" className="onboarding-button primary" onClick={() => onNavigate('exercises/new')}>Add Exercise</button>}</div>
     {detailId ? creating || selected ? <ExerciseDetail apiRecovery={apiRecovery} key={detailId} exercise={selected} exercises={exercises} categories={categories} creating={creating} onLoadMedia={onLoadMedia} onSave={onSave} onNavigate={onNavigate} onBack={onBack} /> : <Panel><p>Exercise not found.</p></Panel>
       : <Panel>
@@ -133,7 +132,7 @@ function OwnerExerciseLibrary({ exercises, categories, detailId, onNavigate, onB
         <p className="library-count">{visible.length} exercises</p>
         <div className="library-table" role="table" aria-label="Exercise library">
           <div className="library-grid library-table-head" role="row"><span role="columnheader">Exercise</span><span role="columnheader">Category</span><span className="library-media-cell" role="columnheader">Media</span><span role="columnheader">Status</span><span role="columnheader">View</span></div>
-          {pagination.items.map(exercise => <div className="library-grid library-row" role="row" key={exercise.id}><strong role="cell">{exercise.name}</strong><span role="cell">{exercise.category}</span><span className="library-media-cell" role="cell">{mediaLabel(exercise.media)}</span><span role="cell"><StatusBadge tone={exercise.status === 'active' ? 'green' : 'neutral'}>{exercise.status === 'active' ? 'Active' : 'Inactive'}</StatusBadge></span><span role="cell"><button type="button" className="secondary-button" aria-label={`View exercise ${exercise.name}`} onClick={() => onNavigate(`exercises/${exercise.id}`)}>View</button></span></div>)}
+          {pagination.items.map(exercise => <div className="library-grid library-row" role="row" key={exercise.id}><strong role="cell">{exercise.name}</strong><span role="cell">{exercise.category}</span><span className="library-media-cell" role="cell">{mediaLabel(exercise.media)}</span><span role="cell"><StatusBadge tone={exercise.status === 'active' ? 'green' : 'neutral'}>{exercise.status === 'active' ? 'Active' : 'Inactive'}</StatusBadge></span><span role="cell"><button type="button" className="secondary-button action-icon" aria-label={`View exercise ${exercise.name}`} onClick={() => onNavigate(`exercises/${exercise.id}`)}><span aria-hidden="true">→</span></button></span></div>)}
         </div>
         {!visible.length && <p className="empty">No exercises match your filters.</p>}
         <PaginationControls {...pagination} onPage={pagination.setPage} />

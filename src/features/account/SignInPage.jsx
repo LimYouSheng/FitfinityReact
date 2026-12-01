@@ -81,7 +81,7 @@ export default function SignInPage({ accounts = [], demoPassword, policy, authNo
   }
   const title = stage === 'authenticated' ? 'Loading your account' : stage === 'forgot' ? 'Reset password' : stage === 'reset' ? 'Enter recovery code' : needsNewPassword ? 'Choose a new password' : challenge?.challenge === 'MFA_SETUP' ? 'Set up your authenticator' : stage === 'challenge' ? 'Verify your identity' : 'Sign in'
   const button = stage === 'authenticated' ? 'Retry loading account' : stage === 'forgot' ? 'Send recovery code' : stage === 'reset' ? 'Reset Password' : stage === 'challenge' ? needsNewPassword ? 'Continue' : 'Verify' : 'Sign In'
-  if (busy && (stage === 'authenticated' || stage === 'challenge' && !needsNewPassword)) return <main className="account-loading"><LoadingIndicator label="Verifying your account…" /></main>
+  if (busy && (stage === 'authenticated' || stage === 'challenge' && !needsNewPassword)) return <main className="account-loading"><LoadingIndicator variant="page" label="Verifying your account…" /></main>
   return <main className="account-entry"><Panel className="auth-card">
     <BrandLogo className="auth-logo" /><h1 ref={heading} tabIndex={-1}>{title}</h1>
     {demoPassword && <p className="helper">Demo password: <strong>{demoPassword}</strong></p>}

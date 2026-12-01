@@ -25,7 +25,7 @@ export default function AssessmentHistoryDialog({ definition, person, services, 
     <p>{person.name} — {assessmentId ? 'Saved revisions of this occasion' : 'Assessment occasions'}</p>
     {assessmentId && <button type="button" className="secondary-button" onClick={() => { setAssessmentId(null); setOffset(0) }}>Back to Occasions</button>}
     {!ready && <LoadingIndicator label="Loading assessment history…" />}
-    {ready?.error && <div role="alert"><p>{ready.error.message}</p><button type="button" onClick={() => setAttempt(value => value + 1)}>Retry History</button></div>}
+    {ready?.error && <div role="alert"><p>{ready.error.message}</p><button type="button" onClick={() => setAttempt(value => value + 1)} className="secondary-button">Retry History</button></div>}
     {ready?.value && <>
       {!ready.value.items.length && <p>No saved records on this page.</p>}
       <ul className="stack-gap">{ready.value.items.map(record => <li key={record.revisionId}>
@@ -36,8 +36,8 @@ export default function AssessmentHistoryDialog({ definition, person, services, 
         {!assessmentId && <button type="button" className="text-action" onClick={() => { setAssessmentId(record.assessmentId); setOffset(0) }}>View Revisions</button>}
       </li>)}</ul>
       <div className="inline-actions">
-        <button type="button" disabled={offset === 0} onClick={() => setOffset(value => value - 25)}>Previous History Page</button>
-        <button type="button" disabled={!ready.value.hasMore || offset >= 10000} onClick={() => setOffset(value => value + 25)}>Next History Page</button>
+        <button type="button" disabled={offset === 0} onClick={() => setOffset(value => value - 25)} aria-label="Previous History Page" className="secondary-button">Previous Page</button>
+        <button type="button" disabled={!ready.value.hasMore || offset >= 10000} onClick={() => setOffset(value => value + 25)} className="secondary-button">Next History Page</button>
       </div>
     </>}
   </ConfirmDialog>

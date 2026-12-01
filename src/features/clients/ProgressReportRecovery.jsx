@@ -16,6 +16,6 @@ export default function ProgressReportRecovery({ pending, services }) {
       } catch (error) {
         if (error.status >= 400 && error.status < 500) { try { await reload() } catch { /* Shared loading failure owns Retry. */ } }
       } finally { locked.current = false; setBusy(false) }
-    }}>{busy ? 'Checking…' : 'Check original report history'}</button>
+    }} aria-label={busy ? 'Checking…' : 'Check original report history'} className="secondary-button">{busy ? 'Checking…' : "Check History"}</button>
   </section>
 }

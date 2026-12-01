@@ -267,3 +267,90 @@ it('reads authorized notes without a directory reload and rejects mismatched rev
   await expect(services.readClientNotes(client)).rejects.toMatchObject({ code: 'API_RESPONSE' })
   await expect(services.readClientNotes({ ...client, id: '../other' })).rejects.toMatchObject({ code: 'INVALID_REQUEST' })
 })
+
+
+it('shares the verified portal identity with library and inbox reads', async () => {
+  const fetch = vi.fn(async url => {
+    if (url.endsWith('/auth/policy')) return jsonResponse(authPolicy)
+    if (url.endsWith('/me')) return jsonResponse(sessionInfo())
+    if (url.endsWith('/api/directory')) return jsonResponse({ ...emptyDirectory(), personalMessages: true, exerciseLibraryWorkflows: true })
+    if (url.endsWith('/api/exercise-library')) return jsonResponse({ items: [], categories: ['Core'] })
+    if (url.endsWith('/api/messages')) return jsonResponse([])
+    throw new Error(`Unexpected request: ${url}`)
+  })
+  const services = createConfiguredPortalServices({ mode: 'api', baseUrl: 'https://api.example', fetchImpl: fetch })
+  const snapshot = await services.load()
+  expect(snapshot.data.exerciseLibrary).toEqual([])
+  expect(snapshot.data.messages).toEqual([])
+  expect(fetch.mock.calls.filter(([url]) => url.endsWith('/me'))).toHaveLength(1)
+  expect(fetch.mock.calls.filter(([url]) => url.includes('/api/'))).toHaveLength(3)
+})
+
+it('publishes the directory before a held inbox and reports its failure without losing the directory', async () => {
+  let release, entered
+  const held = new Promise(resolve => { release = resolve })
+  const requested = new Promise(resolve => { entered = resolve })
+  const fetch = vi.fn(async url => {
+    if (url.endsWith('/auth/policy')) return jsonResponse(authPolicy)
+    if (url.endsWith('/me')) return jsonResponse(sessionInfo())
+    if (url.endsWith('/api/directory')) return jsonResponse({ ...emptyDirectory(), personalMessages: true })
+    if (url.endsWith('/api/messages')) { entered(); await held; return failure('service_unavailable', 503) }
+    throw new Error(`Unexpected request: ${url}`)
+  })
+  const services = createConfiguredPortalServices({ mode: 'api', baseUrl: 'https://api.example', fetchImpl: fetch })
+  const updates = []
+  const loading = services.load({ onSnapshot: snapshot => updates.push(snapshot) })
+  const joinedUpdates = []
+  const joined = services.load({ onSnapshot: snapshot => joinedUpdates.push(snapshot) })
+  await requested
+  expect(joinedUpdates.at(-1).resources.inbox).toMatchObject({ ready: false, loading: true })
+  expect(updates.at(-1).user.email).toBe('owner@example.test')
+  expect(updates.at(-1).data.clients).toEqual([])
+  expect(updates.at(-1).resources.inbox).toMatchObject({ ready: false, loading: true })
+  release()
+  const result = await loading
+  expect(await joined).toEqual(result)
+  expect(result.user.email).toBe('owner@example.test')
+  expect(result.resources.inbox).toMatchObject({ ready: false, loading: false, error: expect.any(String) })
+  expect(result.resources.inbox.error).not.toBe('')
+})
+
+it('revalidates only requested resources while retaining other loaded data for the same session', async () => {
+  const fetch = vi.fn(async url => {
+    if (url.endsWith('/auth/policy')) return jsonResponse(authPolicy)
+    if (url.endsWith('/me')) return jsonResponse(sessionInfo())
+    if (url.endsWith('/api/directory')) return jsonResponse({ ...emptyDirectory(), personalMessages: true, exerciseLibraryWorkflows: true })
+    if (url.endsWith('/api/exercise-library')) return jsonResponse({ items: [], categories: ['Core'] })
+    if (url.endsWith('/api/messages')) return jsonResponse([])
+    throw new Error(`Unexpected request: ${url}`)
+  })
+  const adapter = make(fetch)
+  await adapter.load()
+  fetch.mockClear()
+  const result = await adapter.load({ resources: ['inbox'] })
+  expect(fetch.mock.calls.map(([url]) => new URL(url).pathname)).toEqual(['/me', '/api/messages'])
+  expect(result.data.exerciseLibrary).toEqual([])
+  expect(result.resources.library.ready).toBe(true)
+})
+
+it('ends the session immediately when one resource expires while another is still held', async () => {
+  let release
+  const held = new Promise(resolve => { release = resolve })
+  const fetch = async url => {
+    if (url.endsWith('/auth/policy')) return jsonResponse(authPolicy)
+    if (url.endsWith('/me')) return jsonResponse(sessionInfo())
+    if (url.endsWith('/api/directory')) return jsonResponse({ ...emptyDirectory(), personalMessages: true, exerciseLibraryWorkflows: true })
+    if (url.endsWith('/api/exercise-library')) { await held; return jsonResponse({ items: [], categories: [] }) }
+    return failure('SESSION_EXPIRED')
+  }
+  const updates = []
+  try {
+    const result = await make(fetch).load({ onSnapshot: snapshot => updates.push(snapshot) })
+    expect(result.user).toBeNull()
+    const published = updates.length
+    release()
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(updates).toHaveLength(published)
+  } finally { release() }
+})

@@ -15,6 +15,6 @@ export default function ClientReactivationRecovery({ pending, services, packageM
         await reload()
       } catch (error) { if (packageMode && error.status >= 400 && error.status < 500) await reload() }
       finally { locked.current = false; setBusy(false) }
-    }}>{busy ? `Checking ${target}…` : 'Check Reactivation'}</button>
+    }} className="secondary-button">{busy ? `Checking ${target}…` : 'Check Reactivation'}</button>
   </section>
 }

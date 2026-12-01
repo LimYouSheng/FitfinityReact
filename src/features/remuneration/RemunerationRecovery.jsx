@@ -15,6 +15,6 @@ export default function RemunerationRecovery({ pending, services }) {
       } catch (error) {
         if (error.status >= 400 && error.status < 500) { try { await reload() } catch { /* Shared loading failure owns Retry. */ } }
       } finally { locked.current = false; setBusy(false) }
-    }}>{busy ? 'Checking…' : 'Check original remuneration approval'}</button>
+    }} aria-label={busy ? 'Checking…' : 'Check original remuneration approval'} className="secondary-button">{busy ? 'Checking…' : "Check Approval"}</button>
   </section>
 }

@@ -31,8 +31,9 @@ async function expectCalendarHeaderLayout(page) {
       buttons: [...element.querySelectorAll('[aria-label="Calendar view"] button')].map(rect),
     }
   })
-  expect(modes.x).toBeGreaterThanOrEqual(title.x + title.width)
-  expect(Math.abs(modes.y + modes.height / 2 - title.y - title.height / 2)).toBeLessThanOrEqual(1)
+  const sameRow = Math.abs(modes.y + modes.height / 2 - title.y - title.height / 2) <= 1
+  expect(sameRow || modes.y >= title.y + title.height).toBe(true)
+  expect(modes.x).toBeGreaterThanOrEqual(header.x)
   expect(Math.abs(modes.x + modes.width - header.x - header.width)).toBeLessThanOrEqual(1)
   for (const button of buttons) expect(button.height).toBeGreaterThanOrEqual(44)
   expect(heading.x).toBeGreaterThanOrEqual(previous.x + previous.width)

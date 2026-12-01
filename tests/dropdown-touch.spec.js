@@ -31,8 +31,11 @@ async function selectValue(page, control, hasTouch, requested, beforeReopen = as
     : options.find(option => option.value === requested)
   expect(target, 'A real selectable option must exist').toBeTruthy()
   await cancelledPress(control, () => expect(control).toHaveAttribute('aria-expanded', 'false'))
+  await control.scrollIntoViewIfNeeded()
+  const scrollBefore = await page.evaluate(() => window.scrollY)
   await activate(control, hasTouch)
   await expect(control).toHaveAttribute('aria-expanded', 'true')
+  expect(await page.evaluate(() => window.scrollY)).toBeCloseTo(scrollBefore, 0)
   const id = await control.getAttribute('aria-controls')
   const menu = page.locator(`[id="${id}"]`)
   await expect(menu).toBeVisible()
@@ -41,18 +44,25 @@ async function selectValue(page, control, hasTouch, requested, beforeReopen = as
   await expect(control).toHaveAttribute('aria-expanded', 'false')
   await beforeReopen()
   await activate(control, hasTouch)
-  await expect(page.locator(`[id="${await control.getAttribute('aria-controls')}"]`)).toBeVisible()
+  const reopened = page.locator(`[id="${await control.getAttribute('aria-controls')}"]`)
+  await expect(reopened).toBeVisible()
+  const selected = reopened.getByRole('option', { name: target.text, exact: true })
+  const bounds = await reopened.boundingBox(), optionBounds = await selected.boundingBox()
+  expect(optionBounds.y).toBeGreaterThanOrEqual(bounds.y - 1)
+  expect(optionBounds.y + optionBounds.height).toBeLessThanOrEqual(bounds.y + bounds.height + 1)
   await page.keyboard.press('Escape')
   await expect(control).toHaveAttribute('aria-expanded', 'false')
 }
 
 async function dateValue(page, label, hasTouch) {
   const input = page.getByLabel(label, { exact: true })
-  await input.fill('1990-01-02')
+  await input.fill('02011990')
+  await expect(input).toHaveValue('02 01 1990')
   await cancelledPress(input, () => expect(input).toHaveAttribute('aria-expanded', 'false'))
   await activate(input, hasTouch)
   const calendar = page.getByRole('dialog', { name: `${label} calendar`, exact: true })
   await expect(calendar).toBeVisible()
+  await expect(input).not.toBeFocused()
   await selectValue(page, calendar.getByRole('combobox', { name: 'Calendar picker year', exact: true }), hasTouch, '1991')
   await expect(calendar).toBeVisible()
   await selectValue(page, calendar.getByRole('combobox', { name: 'Calendar picker month', exact: true }), hasTouch, '3')
@@ -242,6 +252,33 @@ test('dropdown touch: profile action menu and responsive profile navigation', as
   await expect(assigned).toBeVisible()
   await selectValue(page, assigned, hasTouch)
   await selectValue(page, page.getByRole('combobox', { name: 'Filter assigned clients by frequency', exact: true }), hasTouch)
+  for (const [route, tabs] of [
+    ['clients/c1', ['Overview', 'Package', 'Session History', 'Upcoming Sessions', 'Progress']],
+    ['trainers/t1', ['Overview', 'Availability', 'Assigned Clients', 'Monthly Activity']],
+  ]) {
+    await start(page, route)
+    for (const tab of tabs) {
+      const navigation = page.locator('.profile-menu')
+      const toggle = navigation.locator('summary')
+      if (await toggle.isVisible() && await navigation.getAttribute('open') === null) await activate(toggle, hasTouch)
+      await activate(navigation.getByRole('button', { name: tab, exact: true }), hasTouch)
+      const headings = page.locator('.panel h2')
+      expect(await headings.count(), `${route}: ${tab} has a section heading`).toBeGreaterThan(0)
+      for (const heading of await headings.all()) await expect(heading).toHaveCSS('font-size', '20px')
+      for (const action of await page.locator('.panel :is(.text-action,.primary-button,.secondary-button,.danger-button,.onboarding-button):visible').all()) {
+        await expect(action).toHaveCSS('font-size', '14px')
+        await expect(action).toHaveCSS('font-weight', '400')
+        await expect(action).toHaveCSS('border-radius', '6px')
+        expect((await action.boundingBox()).height).toBe(44)
+        const icon = await action.evaluate(element => element.classList.contains('action-icon') || element.classList.contains('compact-view'))
+        expect((await action.boundingBox()).width).toBe(icon ? 44 : 160)
+      }
+      for (const empty of await page.locator('.panel .empty').all()) {
+        await expect(empty).toHaveCSS('font-size', '16px')
+        await expect(empty).toHaveCSS('font-weight', '400')
+      }
+    }
+  }
   const trigger = page.getByRole('button', { name: 'Open profile menu', exact: true })
   await cancelledPress(trigger, () => expect(trigger).toHaveAttribute('aria-expanded', 'false'))
   await activate(trigger, hasTouch)

@@ -113,8 +113,8 @@ export default function StrengthProgress({ client, user, timeZone, onRecordActio
     <div className="stack-gap strength-progress" aria-label="Strength progress">
       {owner && <Panel className="report-history-panel">
         <button type="button" className="secondary-button small" aria-expanded={historyOpen}
-          aria-controls="progress-report-history" onClick={() => setHistoryOpen(open => !open)}>
-          {historyOpen ? 'Hide Export/WhatsApp History' : 'View Export/WhatsApp History'}
+          aria-controls="progress-report-history" onClick={() => setHistoryOpen(open => !open)} aria-label={historyOpen ? 'Hide Export/WhatsApp History' : 'View Export/WhatsApp History'}>
+          {historyOpen ? "Hide History" : "Share History"}
         </button>
         {historyOpen && <div id="progress-report-history" className="report-history" aria-label="Export/WhatsApp history">
           {historyState.loading && !historyState.loaded && <LoadingIndicator label="Loading history…" />}
@@ -127,7 +127,7 @@ export default function StrengthProgress({ client, user, timeZone, onRecordActio
       </Panel>}
       {actionFeedback}
       {sharing.message && <p role="status">{sharing.message}</p>}
-      {sharing.retry && <button type="button" className="secondary-button" disabled={sharing.busy} onClick={() => sharing.authorize(true)}>Retry Original Request</button>}
+      {sharing.retry && <button type="button" className="secondary-button" disabled={sharing.busy} onClick={() => sharing.authorize(true)} aria-label="Retry Original Request">Retry Request</button>}
       {report.preparing && <LoadingIndicator label="Preparing PDF…" />}
       {report.error && <div role="alert"><p>{report.error}</p><button type="button" className="secondary-button" onClick={report.retry}>Retry PDF</button></div>}
       {shareFallback && file && <div className="report-file-actions"><button type="button" className="secondary-button" disabled={busy || Boolean(unsavedAction)} onClick={openReport}>Open PDF</button></div>}

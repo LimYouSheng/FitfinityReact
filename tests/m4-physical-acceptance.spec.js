@@ -265,7 +265,7 @@ test('M4 cancelled file sharing is not logged and retrying failed export history
   await page.getByRole('button', { name: 'Retry History Save', exact: true }).click()
   await expect(page.getByRole('alert')).toHaveCount(0)
   await page.getByRole('button', { name: 'View Export/WhatsApp History', exact: true }).click()
-  await expect(page.getByLabel('Export/WhatsApp history').locator('article')).toHaveCount(1)
+  await expect(page.getByLabel('Export/WhatsApp history', { exact: true }).locator('article')).toHaveCount(1)
   expect(downloads).toBe(1)
   expect(await page.evaluate(() => window.__pdfShares.length)).toBe(1)
 })

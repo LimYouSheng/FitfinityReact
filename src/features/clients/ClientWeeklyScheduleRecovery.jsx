@@ -14,6 +14,6 @@ export default function ClientWeeklyScheduleRecovery({ pending, services }) {
         await reload()
       } catch (error) { if (error.status >= 400 && error.status < 500) await reload() }
       finally { locked.current = false; setBusy(false) }
-    }}>{busy ? 'Checking…' : 'Check Schedule'}</button>
+    }} className="secondary-button">{busy ? 'Checking…' : 'Check Schedule'}</button>
   </section>
 }

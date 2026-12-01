@@ -117,6 +117,7 @@ test('M4 trainer nested client navigation restores the trainer tab and search af
 })
 
 test('M4 dashboard renewal popup swipe closes only the popup then returns to the saved calendar', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-09-03T04:00:00Z'))
   await start(page)
   await page.getByRole('button', { name: 'Monthly', exact: true }).click()
   await page.getByRole('button', { name: 'Next calendar period', exact: true }).click()

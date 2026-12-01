@@ -1,6 +1,19 @@
 import ControlIcon from './ControlIcon.jsx'
-import { PageLoadingBoundary } from './LoadingIndicator.jsx'
 import ModalPortal from './ModalPortal.jsx'
+
+// Keep confirmation controls compact without losing their full accessible action names.
+const compactLabels = {
+  'Request Verification': 'Send Request',
+  'Create Admin & Send Invitation': 'Create & Invite',
+  'Save Drafts and Retain PDFs': 'Save Imports',
+  'Check Original Import': 'Check Import',
+  'Check Original Request': 'Check Request',
+  'Check original acknowledgement': 'Check Sign-off',
+  'Check original change': 'Check Change',
+  'Check original copy': 'Check Copy',
+  'Check Account Setup': 'Check Setup',
+  'Retry Original Save': 'Retry Save',
+}
 
 export default function ConfirmDialog({
   open,
@@ -30,7 +43,7 @@ export default function ConfirmDialog({
             <h2>{title}</h2>
             <button type="button" className="icon-button" aria-label="Close dialog" disabled={cancelDisabled} onClick={onCancel}><ControlIcon name="close" /></button>
           </div>
-          <div className="modal-body"><PageLoadingBoundary section>{children}</PageLoadingBoundary></div>
+          <div className="modal-body">{children}</div>
           <div className="modal-actions">
             <button type="button" className="secondary-button" disabled={cancelDisabled} onClick={onCancel}>{cancelLabel}</button>
             {!hideConfirm && (
@@ -40,8 +53,9 @@ export default function ConfirmDialog({
                 className={danger ? 'danger-button' : 'primary-button'}
                 disabled={confirmDisabled}
                 onClick={onConfirm}
+                aria-label={confirmLabel}
               >
-                {confirmLabel}
+                {compactLabels[confirmLabel] ?? confirmLabel}
               </button>
             )}
           </div>

@@ -103,16 +103,19 @@ it('rejects missing reviewed versions and stale rendered login commands', async 
   expect(fetch).not.toHaveBeenCalled()
 })
 
-it('a later Messages preflight detects account changes before requesting private notices', async () => {
+it('a later Messages command detects account changes before submitting a write', async () => {
   let identities = 0
-  const fetch = vi.fn(async url => {
+  const fetch = vi.fn(async (url, options) => {
     if (url.endsWith('/auth/policy')) return jsonResponse(authPolicy)
     if (url.endsWith('/me')) return jsonResponse(++identities === 1 ? sessionInfo() : { ...sessionInfo(), user: { ...staff, id: directoryId(99), role: 'admin' } })
     if (url.endsWith('/api/directory')) return jsonResponse({ ...directoryData(), personalMessages: true })
-    throw new Error('Must not request messages with old authority')
+    if (url.endsWith('/api/messages') && options.method === 'GET') return jsonResponse([])
+    throw new Error('Must not submit a command with old authority')
   })
-  await expect(createApiPortalAdapter({ fetchImpl: fetch }).load()).rejects.toMatchObject({ code: 'SESSION_CHANGED' })
-  expect(fetch.mock.calls.some(([url]) => url.endsWith('/api/messages'))).toBe(false)
+  const services = createPortalServices(createApiPortalAdapter({ fetchImpl: fetch }))
+  const snapshot = await services.load()
+  await expect(services.forSession(snapshot.sessionGeneration).messageService.markRead(input)).rejects.toMatchObject({ code: 'SESSION_CHANGED' })
+  expect(fetch.mock.calls.some(([, options]) => options.method === 'POST')).toBe(false)
 })
 
 const trainer = { ...staff, role: 'trainer', trainerId: directoryId(1) }

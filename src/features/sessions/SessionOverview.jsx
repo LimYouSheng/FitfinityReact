@@ -40,7 +40,7 @@ export default function SessionOverview({ children, session, client, trainer, tr
                 setDetailsError('')
                 setActiveEditor(null)
               }}>{isOwner ? 'Cancel' : 'Done'}</button>
-              {isOwner && <button type="button" className="text-action" disabled={saving} onClick={saveDetails}>{saving ? 'Saving…' : bookingUncertain ? 'Check original save' : 'Save'}</button>}
+              {isOwner && <button type="button" className="text-action" disabled={saving} onClick={saveDetails} aria-label={saving ? 'Saving…' : bookingUncertain ? 'Check original save' : 'Save'}>{saving ? 'Saving…' : bookingUncertain ? "Check Save" : 'Save'}</button>}
             </div>
           ) : (
             <button type="button" className="text-action" disabled={saving || !(isOwner ? bookingEditable : requestEditable) || Boolean(activeEditor || requestKind)}
@@ -55,7 +55,7 @@ export default function SessionOverview({ children, session, client, trainer, tr
           <div className="session-overview-value">
             <strong>{client.name}</strong>
             {clientInactive && <StatusBadge tone="amber">Client inactive</StatusBadge>}
-            {activeEditor !== 'details' && <button type="button" className="secondary-button small" aria-label="View Client" disabled={!onOpenClient} onClick={onOpenClient}>View</button>}
+            {activeEditor !== 'details' && <button type="button" className="secondary-button small action-icon" aria-label="View Client" disabled={!onOpenClient} onClick={onOpenClient}><span aria-hidden="true">→</span></button>}
           </div>
         </div>
 
@@ -68,7 +68,7 @@ export default function SessionOverview({ children, session, client, trainer, tr
               </SelectField>
             ) : <strong>{trainer.name}</strong>}
             {!isOwner && activeEditor === 'details' && <button type="button" className="text-action" disabled={saving || Boolean(requestKind)} onClick={() => void schedule.openRequest('trainer')}>Change Trainer</button>}
-            {activeEditor !== 'details' && <button type="button" className="secondary-button small" aria-label="View Trainer" disabled={!onOpenTrainer} onClick={onOpenTrainer}>View</button>}
+            {activeEditor !== 'details' && <button type="button" className="secondary-button small action-icon" aria-label="View Trainer" disabled={!onOpenTrainer} onClick={onOpenTrainer}><span aria-hidden="true">→</span></button>}
           </div>
         </div>
 

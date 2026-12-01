@@ -187,7 +187,7 @@ export default function ExercisePlanEditor({
     <>
       <button type="button" className="secondary-button" aria-label="Add Exercise" disabled={saving || uncertain || hasBlankName} onClick={addExercise}>+ Exercise</button>
       <button type="button" className="secondary-button" disabled={saving || uncertain} onClick={cancelEditing}>Cancel</button>
-      <button type="button" className="primary-button" disabled={saving || !draft.length || hasBlankName} onClick={save}>{saving ? 'Saving…' : uncertain ? 'Check original save' : 'Save'}</button>
+      <button type="button" className="primary-button" disabled={saving || !draft.length || hasBlankName} onClick={save} aria-label={saving ? 'Saving…' : uncertain ? 'Check original save' : 'Save'}>{saving ? 'Saving…' : uncertain ? "Check Save" : 'Save'}</button>
     </>
   ) : canEdit && items.length ? (
     <button
@@ -308,7 +308,7 @@ export default function ExercisePlanEditor({
                       <label className="exercise-custom-detail-field" key={detail.id}>
                         <span>
                           Details {detailIndex + 1}
-                          <button type="button" aria-label={`Remove detail ${detailIndex + 1} from exercise ${index + 1}`} onClick={() => removeDetail(item.id, detail.id)}><ControlIcon name="close" /></button>
+                          <button type="button" aria-label={`Remove detail ${detailIndex + 1} from exercise ${index + 1}`} onClick={() => removeDetail(item.id, detail.id)} className="secondary-button"><ControlIcon name="close" /></button>
                         </span>
                         <input autoComplete="off"
                           aria-label={`Exercise ${index + 1} details ${detailIndex + 1}`}

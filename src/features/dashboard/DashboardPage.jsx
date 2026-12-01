@@ -63,8 +63,8 @@ export default function DashboardPage({ user, sessions, clients, trainers, today
           <div className="section-head calendar-header">
             <h2>Calendar</h2>
             <div className="calendar-modes" aria-label="Calendar view">
-              <button type="button" aria-pressed={mode === 'week'} onClick={() => change({ mode: 'week' })}>Weekly</button>
-              <button type="button" aria-pressed={mode === 'month'} onClick={() => change({ mode: 'month' })}>Monthly</button>
+              <button type="button" aria-pressed={mode === 'week'} onClick={() => change({ mode: 'week' })} className="secondary-button">Weekly</button>
+              <button type="button" aria-pressed={mode === 'month'} onClick={() => change({ mode: 'month' })} className="secondary-button">Monthly</button>
             </div>
           </div>
 

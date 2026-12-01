@@ -17,6 +17,6 @@ export default function SessionAcknowledgementRecovery({ pending, services, sign
       } catch (error) {
         if (error.status >= 400 && error.status < 500) { try { await reload() } catch { /* Shared loading failure owns Retry. */ } }
       } finally { locked.current = false; setBusy(false) }
-    }}>{busy ? 'Checking…' : `Check original ${label}`}</button>
+    }} className="secondary-button">{busy ? 'Checking…' : `Check original ${label}`}</button>
   </section>
 }

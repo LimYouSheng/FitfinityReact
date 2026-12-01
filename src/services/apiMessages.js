@@ -138,7 +138,7 @@ export function messageCommands(http, actionSession) {
       return result
     },
   })
-  return {
+  const commands = {
     resolve(input, generation) {
       if (!uuid(input.id) || !version(input.expectedVersion) || !input.expectedVersion || !['approved', 'rejected'].includes(input.decision)) throw new ApiError('INVALID_REQUEST', 'Reload the request before deciding it.')
       return resolve(input, generation)
@@ -156,7 +156,11 @@ export function messageCommands(http, actionSession) {
       return save({ id, expectedVersion, read }, generation)
     },
     async read(generation) {
-      const session = await actionSession(generation)
+      return commands.readForSession(await actionSession(generation))
+    },
+    // Reuse only the current aggregate's identity; HTTP reads still enforce its generation.
+    async readForSession(session) {
+      if (session.sessionGeneration !== http.generation()) throw new ApiError('SESSION_CHANGED', 'Your sign-in changed. Reload before continuing.')
       if (save.pendingInput(session.sessionGeneration)) await save.reconcile(session.sessionGeneration)
       if (dismiss.pendingInput(session.sessionGeneration)) await dismiss.reconcile(session.sessionGeneration)
       if (resolve.pendingInput(session.sessionGeneration)) await resolve.reconcile(session.sessionGeneration)
@@ -168,4 +172,5 @@ export function messageCommands(http, actionSession) {
       return { messages, resolutionPending: resolve.pendingInput(session.sessionGeneration), cancellationPending: cancel.pendingInput(session.sessionGeneration), pending: save.pendingInput(session.sessionGeneration), dismissalPending: dismiss.pendingInput(session.sessionGeneration) }
     },
   }
+  return commands
 }

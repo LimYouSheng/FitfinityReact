@@ -59,6 +59,17 @@ export const test = base.extend({
       heldAdminExpiries.add(held)
       return held
     }
+    const heldReads = new Set()
+    const nextReads = new Map()
+    const holdNextRead = path => {
+      if (!['/api/directory', '/api/messages'].includes(path) || nextReads.has(path)) throw new Error('Choose an unqueued resource read.')
+      const held = {}
+      held.entered = new Promise(resolve => { held.started = resolve })
+      held.pending = new Promise(resolve => { held.release = resolve })
+      nextReads.set(path, held)
+      heldReads.add(held)
+      return held
+    }
     const server = createServer(async (request, response) => {
       const path = new URL(request.url, 'http://localhost').pathname
       response.setHeader('Cache-Control', 'no-store')
@@ -79,6 +90,15 @@ export const test = base.extend({
                 heldAnonymousSessions.delete(held)
               }
               if (!response.destroyed) error('SESSION_EXPIRED')
+              return
+            }
+            if (nextReads.has(path)) {
+              const held = nextReads.get(path)
+              nextReads.delete(path)
+              held.started()
+              const result = await held.pending
+              heldReads.delete(held)
+              if (!response.destroyed) json(result?.body ?? {}, result?.status ?? 503)
               return
             }
             if (clientRenewalApiFixture({ state, path, request, json, error })) return
@@ -206,10 +226,11 @@ export const test = base.extend({
       } catch { if (!response.headersSent) error('not_found', 404); else response.end() }
     })
     await new Promise(resolveListening => server.listen(0, '127.0.0.1', resolveListening))
-    try { await use({ origin: `http://127.0.0.1:${server.address().port}`, state, holdNextAdminExpiry, holdNextAnonymousSession }) }
+    try { await use({ origin: `http://127.0.0.1:${server.address().port}`, state, holdNextAdminExpiry, holdNextAnonymousSession, holdNextRead }) }
     finally {
       for (const held of heldAdminExpiries) held.release()
       for (const held of heldAnonymousSessions) held.release()
+      for (const held of heldReads) held.release()
       server.closeAllConnections()
       await new Promise(resolveClosed => server.close(resolveClosed))
     }

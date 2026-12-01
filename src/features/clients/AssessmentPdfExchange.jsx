@@ -57,7 +57,7 @@ export default function AssessmentPdfExchange({ person, services, disabled, onSa
   return <div className="assessment-pdf-exchange">
     <div className="inline-actions">
       <button type="button" className="secondary-button" disabled={disabled || busy || Boolean(state)} onClick={prepare}>Share All 11 Forms</button>
-      <button type="button" className="secondary-button" disabled={disabled || busy || Boolean(state)} onClick={() => history(0)}>Imported PDF History</button>
+      <button type="button" className="secondary-button" disabled={disabled || busy || Boolean(state)} onClick={() => history(0)} aria-label="Imported PDF History">Import History</button>
       <label className="secondary-button">Import Returned Forms
         <input autoComplete="off" type="file" multiple accept="application/pdf,.pdf" aria-label="Import returned assessment PDFs" disabled={disabled || busy || Boolean(state)}
           onChange={event => { const files = Array.from(event.target.files ?? []); event.target.value = ''; if (files.length) void review(files) }} />
@@ -83,7 +83,7 @@ export default function AssessmentPdfExchange({ person, services, disabled, onSa
         {canShare && <button type="button" className="primary-button" onClick={() => {
           void navigator.share({ files: state.files }).catch(failure => { if (failure.name !== 'AbortError' && live.current) setError(reportShareError(failure)) })
         }}>Share All 11 PDFs</button>}
-        <button type="button" className="secondary-button" onClick={() => browserReportService.download(state.archive)}>Download All as ZIP</button>
+        <button type="button" className="secondary-button" onClick={() => browserReportService.download(state.archive)} aria-label="Download All as ZIP">Download ZIP</button>
       </div>
       {!canShare && <p>Download the ZIP and share its 11 PDFs using your email or messaging app.</p>}
       {error && <p role="alert">{error}</p>}

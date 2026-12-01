@@ -194,8 +194,8 @@ export default function AddTrainerPage({ viewer, policy, trainers, onCancel, onC
           {Object.keys(errors).length > 0 && <p className="onboarding-error" role="alert">{Object.values(errors)[0]}</p>}
           <div className="onboarding-step-actions">
             {!returningToReview && previous && <button type="button" className="onboarding-button" disabled={saving || Boolean(submitted)} onClick={() => goTo(stepIndex - 1)}>Back to {previous.title}</button>}
-            <button type="submit" className="onboarding-button primary" disabled={saving}>
-              {saving ? 'Creating…' : submitted ? 'Check Trainer Creation' : reviewing ? 'Create Trainer' : returningToReview ? 'Return to Review & Confirm' : `Continue to ${next.title}`}
+            <button type="submit" className="onboarding-button primary" disabled={saving} aria-label={saving ? 'Creating…' : submitted ? 'Check Trainer Creation' : reviewing ? 'Create Trainer' : returningToReview ? 'Return to Review & Confirm' : `Continue to ${next.title}`}>
+              {saving ? 'Creating…' : submitted ? "Check Trainer" : reviewing ? 'Create Trainer' : returningToReview ? "Review & Confirm" : `Continue to ${next.title}`}
             </button>
           </div>
         </Panel>

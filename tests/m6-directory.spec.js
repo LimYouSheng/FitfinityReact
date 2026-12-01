@@ -1,4 +1,4 @@
-import { recoverPortalOnReturn } from './fixtures.js'
+import { recoverPortalOnReturn, expectBackgroundReadFailure } from './fixtures.js'
 import { directoryData, directoryId } from '../src/test/directory.js'
 import { expect, passwordSignIn, test, verifyAuthenticator } from './auth-api-fixture.js'
 import { fillClientRequiredFields } from './fixtures.js'
@@ -63,8 +63,8 @@ test('API client creation retries matching and recovers the original save throug
   await expect(page.getByRole('button', { name: 'Check Client Creation', exact: true })).toBeVisible()
   staffApi.state.unavailable = true
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
-  await expect(page.getByRole('heading', { name: 'Service temporarily unavailable', exact: true })).toBeVisible()
-  await expect(page.getByText(/Your client creation progress is retained/)).toBeVisible()
+  await expectBackgroundReadFailure(page)
+  await expect(page.getByRole('button', { name: 'Check Client Creation', exact: true })).toBeVisible()
   staffApi.state.unavailable = false
   await recoverPortalOnReturn(page)
   await page.getByRole('button', { name: 'Check Client Creation', exact: true }).click()
@@ -88,7 +88,7 @@ test('API Admin client creation remains successful when the follow-up directory 
   staffApi.state.clientCreateRefreshFailure = true
   await page.getByRole('button', { name: 'Create Client', exact: true }).click()
   await page.getByRole('dialog', { name: 'Create Created API Client?', exact: true }).getByRole('button', { name: 'Create Client', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Service temporarily unavailable', exact: true })).toBeVisible()
+  await expectBackgroundReadFailure(page)
   staffApi.state.unavailable = false
   await recoverPortalOnReturn(page)
   await expect(page).toHaveURL(new RegExp(`#/clients/${directoryId(100)}$`))
@@ -116,6 +116,7 @@ test('API trainer profile saves preserve verified email and cleared optional con
   const panel = page.locator('.panel').filter({ has: page.getByRole('heading', { name: 'General Information', exact: true }) })
   await panel.getByRole('button', { name: 'Edit', exact: true }).click()
   await expect(page.getByLabel('Trainer email', { exact: true })).toHaveAttribute('readonly', '')
+  await expect(page.getByLabel('Trainer email', { exact: true })).toBeDisabled()
   await page.getByLabel('Trainer name', { exact: true }).fill('Updated Trainer')
   await page.getByLabel('Trainer phone number', { exact: true }).fill('')
   await page.getByLabel('Trainer birthday', { exact: true }).click()
@@ -139,7 +140,7 @@ test('API trainer profile saves preserve verified email and cleared optional con
   await page.getByLabel('Trainer qualifications', { exact: true }).fill('Revised credentials')
   staffApi.state.trainerDetailRefreshFailure = true
   await save()
-  await expect(page.getByRole('heading', { name: 'Service temporarily unavailable' })).toBeVisible()
+  await expectBackgroundReadFailure(page)
   staffApi.state.unavailable = false
   await recoverPortalOnReturn(page)
   await expect(page.getByText('Revised credentials', { exact: true })).toBeVisible()
@@ -163,14 +164,22 @@ test('API trainer email stays pending until account-holder verification and reco
   expect(Math.abs(actionBox.y + actionBox.height / 2 - labelBox.y - labelBox.height / 2)).toBeLessThan(1)
   expect(Math.abs(actionBox.x + actionBox.width - rowBox.x - rowBox.width)).toBeLessThan(1)
   await emailAction.click()
-  await expect(emailRow.getByText('trainer@fixture.test', { exact: true })).toBeVisible()
+  await expect(emailRow.getByLabel('Current login email')).toHaveValue('trainer@fixture.test')
   const newEmail = emailRow.getByLabel('New trainer login email', { exact: true })
   await newEmail.fill('new@fixture.test')
   const inputBox = await newEmail.boundingBox()
-  expect(Math.abs(inputBox.x - rowBox.x)).toBeLessThan(1)
-  expect(Math.abs(inputBox.width - rowBox.width)).toBeLessThan(1)
+  const oldBox = await emailRow.getByLabel('Current login email').boundingBox()
+  const cancelBox = await emailRow.getByRole('button', { name: 'Cancel', exact: true }).boundingBox()
+  const arrowBox = await emailRow.getByRole('button', { name: 'Request email verification', exact: true }).boundingBox()
+  expect(Math.abs(inputBox.width - oldBox.width)).toBeLessThan(1)
+  expect(inputBox.height).toBe(44)
+  expect(oldBox.height).toBe(44)
+  expect(arrowBox.width).toBe(44)
+  expect(arrowBox.height).toBe(44)
+  expect(Math.abs(arrowBox.x + arrowBox.width - cancelBox.x - cancelBox.width)).toBeLessThan(1)
+  await expect(emailRow.getByRole('img', { name: 'Email verified' })).toHaveCount(0)
   const submit = async () => {
-    await page.getByRole('button', { name: 'Request Verification', exact: true }).click()
+    await page.getByRole('button', { name: 'Request email verification', exact: true }).click()
     await page.getByRole('dialog').getByRole('button', { name: 'Request Verification', exact: true }).click()
   }
   staffApi.state.emailRequestUnknown = true
@@ -219,11 +228,15 @@ test('API directory searches clients and opens purchased terms with working Back
   await page.getByLabel('Search client', { exact: true }).fill('API Client')
   await page.getByRole('button', { name: 'View API Client', exact: true }).click()
   await expect(page.getByText('client@fixture.test', { exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'General Information', exact: true })).toHaveCSS('font-size', '20px')
+  await expect(page.getByText('client@fixture.test', { exact: true })).toHaveCSS('font-size', '16px')
   await expect(page.getByRole('heading', { name: 'Health & Assessments' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0)
   await profileTab(page, 'Package')
   await expect(page.getByText('Purchased Twelve', { exact: true })).toBeVisible()
   await expect(page.getByLabel('25% package used')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Current Package', exact: true })).toHaveCSS('font-size', '20px')
+  await expect(page.getByText('No past packages.', { exact: true })).toHaveCSS('font-size', '16px')
   await expect(page.getByRole('button', { name: 'Add Package' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Back', exact: true }).click()
   await expect(page.getByLabel('Search client', { exact: true })).toHaveValue('API Client')
@@ -234,9 +247,12 @@ test('older API keeps trainer and package writes unavailable without the package
   await page.getByRole('button', { name: 'View Trainers', exact: true }).click()
   await page.getByRole('button', { name: 'View API Trainer', exact: true }).click()
   await expect(page.getByText('$80 / session', { exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'General Information', exact: true })).toHaveCSS('font-size', '20px')
+  await expect(page.getByText('$80 / session', { exact: true })).toHaveCSS('font-size', '16px')
   await expect(page.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0)
   await profileTab(page, 'Availability')
   await expect(page.getByText('10:00am–11:00am', { exact: true })).toBeVisible()
+  await expect(page.getByText('10:00am–11:00am', { exact: true })).toHaveCSS('font-size', '16px')
   await page.getByRole('button', { name: 'Home', exact: true }).click()
   await page.getByRole('button', { name: 'View Packages', exact: true }).click()
   await page.getByRole('button', { name: 'View package Current Template', exact: true }).click()
@@ -254,8 +270,8 @@ test('API empty purchase and interrupted refresh never become fabricated or cach
   await expect(page.getByText('No active current package.', { exact: true })).toBeVisible()
   staffApi.state.unavailable = true
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
-  await expect(page.getByRole('heading', { name: 'Service temporarily unavailable' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'API Client' })).toHaveCount(0)
+  await expectBackgroundReadFailure(page)
+  await expect(page.getByRole('heading', { name: 'API Client' })).toBeVisible()
   staffApi.state.unavailable = false
   await recoverPortalOnReturn(page)
   await expect(page.getByRole('heading', { name: 'API Client' })).toBeVisible()
@@ -290,7 +306,7 @@ test('API package setup reconciles interruption and retains a committed save thr
   await page.getByLabel('Package name', { exact: true }).fill('API Edited')
   staffApi.state.packageRefreshFailure = true
   await confirm('Save Package')
-  await expect(page.getByRole('heading', { name: 'Service temporarily unavailable' })).toBeVisible()
+  await expectBackgroundReadFailure(page)
   const saved = staffApi.state.directory.packages.find(p => p.name === 'API Edited')
   expect(saved.version).toBe(2)
   staffApi.state.unavailable = false
@@ -333,7 +349,7 @@ test('API approval settings reconcile interrupted saves and survive refresh fail
   await panel.getByRole('checkbox', { name: 'Session time changes' }).uncheck()
   staffApi.state.approvalRefreshFailure = true
   await save()
-  await expect(page.getByRole('heading', { name: 'Service temporarily unavailable' })).toBeVisible()
+  await expectBackgroundReadFailure(page)
   staffApi.state.unavailable = false
   await recoverPortalOnReturn(page)
   await expect(panel.getByRole('button', { name: 'Edit', exact: true })).toBeVisible()
@@ -393,7 +409,7 @@ test('API client contact edits preserve purchases and reconcile before retrying 
   await page.getByLabel('Client email', { exact: true }).fill('updated@fixture.test')
   staffApi.state.clientDetailRefreshFailure = true
   await save()
-  await expect(page.getByRole('heading', { name: 'Service temporarily unavailable' })).toBeVisible()
+  await expectBackgroundReadFailure(page)
   staffApi.state.unavailable = false
   await recoverPortalOnReturn(page)
   await expect(page.getByText('updated@fixture.test', { exact: true })).toBeVisible()
@@ -433,7 +449,7 @@ test('API general notes reconcile saves and survive reload without enabling asse
   await page.getByLabel('Health / Limitation Notes', { exact: true }).fill('')
   staffApi.state.clientNoteRefreshFailure = true
   await save()
-  await expect(page.getByRole('heading', { name: 'Service temporarily unavailable' })).toBeVisible()
+  await expectBackgroundReadFailure(page)
   staffApi.state.unavailable = false
   await recoverPortalOnReturn(page)
   await panel.getByRole('button', { name: 'Edit', exact: true }).click()
@@ -504,10 +520,93 @@ test('API Admin trainer reactivation remains successful after directory refresh 
   staffApi.state.trainerReactivationRefreshFailure = true
   await page.getByRole('button', { name: 'Reactivate Trainer', exact: true }).click()
   await page.getByRole('dialog', { name: 'Reactivate API Trainer?', exact: true }).getByRole('button', { name: 'Reactivate Trainer', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Service temporarily unavailable', exact: true })).toBeVisible()
+  await expectBackgroundReadFailure(page)
   staffApi.state.unavailable = false
   await recoverPortalOnReturn(page)
   await expect(page.getByLabel('Trainer status', { exact: true })).toContainText('Active')
   await expect(page.getByRole('heading', { name: 'Pay Rates', exact: true })).toHaveCount(0)
   expect(staffApi.state.mutations.filter(m => m.path.endsWith('/reactivation'))).toHaveLength(1)
+})
+
+test('API background directory failure preserves the visible profile throughout the request', async ({ page, context, staffApi }, testInfo) => {
+  staffApi.state.signedIn = true
+  staffApi.state.directory = directoryData()
+  await context.addCookies([{ name: 'staff-session', value: 'browser-test', url: staffApi.origin }])
+  const timeline = []
+  const started = performance.now()
+  const record = (event, request, extra = {}) => timeline.push({ event, atMs: performance.now() - started, path: new URL(request.url()).pathname, ...extra })
+  page.on('request', request => record('request', request))
+  page.on('response', response => record('response', response.request(), { status: response.status() }))
+  await page.goto(`${staffApi.origin}/#/clients/${directoryId(7)}`)
+  const profile = page.getByRole('heading', { name: 'API Client', exact: true })
+  await expect(profile).toBeVisible()
+  const hold = staffApi.holdNextRead('/api/directory')
+  const release = () => hold.release({ status: 503, body: { error: { code: 'service_unavailable', message: 'Directory temporarily unavailable.' } } })
+  const refreshStarted = performance.now() - started
+  await page.evaluate(() => {
+    window.refreshSamples = []
+    window.sampleRefresh = true
+    const sample = () => {
+      if (!window.sampleRefresh) return
+      const heading = [...document.querySelectorAll('h1,h2')].find(node => node.textContent === 'API Client')
+      const visible = Boolean(heading && heading.getBoundingClientRect().height && getComputedStyle(heading).visibility !== 'hidden' && !heading.closest('[inert],[aria-hidden="true"]'))
+      window.refreshSamples.push({ atMs: performance.now(), visible, fullLoader: Boolean(document.querySelector('.account-loading,.page-loading-overlay')) })
+      requestAnimationFrame(sample)
+    }
+    sample()
+    window.dispatchEvent(new Event('focus'))
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  try {
+    await hold.entered
+    await expect(profile).toBeVisible()
+    // Exercise navigation while the server response is deliberately held, without sleeps.
+    await profileTab(page, 'Package')
+    await expect(page.getByText('Purchased Twelve', { exact: true })).toBeVisible()
+    await profileTab(page, 'Overview')
+    await expect(page.getByRole('heading', { name: 'General Information' })).toBeVisible()
+    release()
+    await expect(page.getByRole('button', { name: 'Retry loading' })).toBeVisible()
+    await expect(profile).toBeVisible()
+    const samples = await page.evaluate(() => { window.sampleRefresh = false; return window.refreshSamples })
+    await testInfo.attach('refresh-timing', { body: JSON.stringify({ browser: context.browser().version(), timeline, samples }, null, 2), contentType: 'application/json' })
+    const refreshRequests = timeline.filter(event => event.event === 'request' && event.atMs >= refreshStarted)
+    expect(refreshRequests.filter(event => event.path === '/me')).toHaveLength(1)
+    expect(refreshRequests.filter(event => event.path === '/api/directory')).toHaveLength(1)
+    expect(samples.length).toBeGreaterThan(0)
+    expect(samples.every(sample => sample.visible && !sample.fullLoader)).toBe(true)
+  } finally {
+    release()
+  }
+})
+
+test('API cold client profile renders before a held inbox and survives its failure', async ({ page, context, staffApi }, testInfo) => {
+  staffApi.state.signedIn = true
+  staffApi.state.directory = { ...directoryData(), personalMessages: true }
+  await context.addCookies([{ name: 'staff-session', value: 'browser-test', url: staffApi.origin }])
+  const hold = staffApi.holdNextRead('/api/messages')
+  const release = () => hold.release({ status: 503, body: { error: { code: 'service_unavailable', message: 'Inbox temporarily unavailable.' } } })
+  const timings = []
+  const started = performance.now()
+  const record = event => timings.push({ event, atMs: performance.now() - started })
+  try {
+    record('navigation')
+    await page.goto(`${staffApi.origin}/#/clients/${directoryId(7)}`)
+    await hold.entered
+    record('inbox-request-held')
+    await expect(page.getByRole('heading', { name: 'API Client', exact: true })).toBeVisible()
+    record('client-visible-before-inbox')
+    await profileTab(page, 'Package')
+    await expect(page.getByText('Purchased Twelve', { exact: true })).toBeVisible()
+    record('profile-interactive-before-inbox')
+    const failed = page.waitForResponse(response => response.url().endsWith('/api/messages') && response.status() === 503)
+    release()
+    await failed
+    await expect(page.getByText('Purchased Twelve', { exact: true })).toBeVisible()
+    await expect(page.locator('.account-loading,.page-loading-overlay')).toHaveCount(0)
+    record('profile-visible-after-inbox-failure')
+  } finally {
+    release()
+    await testInfo.attach('cold-resource-timing', { body: JSON.stringify(timings, null, 2), contentType: 'application/json' })
+  }
 })

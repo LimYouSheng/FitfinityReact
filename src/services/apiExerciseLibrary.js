@@ -46,6 +46,11 @@ export function exerciseLibraryCommands(http, actionSession, fetchImpl = globalT
   const commands = {
     async catalogue(generation) {
       await sessionFor(generation)
+      return commands.readCatalogue(generation)
+    },
+    // Aggregate reads already verified this generation; standalone reads still use catalogue.
+    async readCatalogue(generation) {
+      assertCurrent(generation)
       const value = await http.get(base, { expectedGeneration: generation })
       if (!Array.isArray(value?.items) || !Array.isArray(value.categories) || value.categories.some(v => typeof v !== 'string')) fail()
       const items = value.items.map(libraryExercise)

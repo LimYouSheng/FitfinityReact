@@ -112,7 +112,14 @@ export async function expectRequiredFieldHighlights(page, count) {
   }
 }
 
-// Returning to the foreground recovers an outage without a manual Retry control.
+// Warm read failures leave the current workspace visible instead of replacing it.
+export async function expectBackgroundReadFailure(page) {
+  await expect(page.locator('.portal-load-error,.resource-read-error').first()).toBeVisible()
+  await expect(page.locator('.portal-shell')).toBeVisible()
+  await expect(page.locator('.account-loading,.page-loading-overlay')).toHaveCount(0)
+}
+
+// Returning to the foreground retries the failed reads without requiring a manual click.
 export async function recoverPortalOnReturn(page) {
   await expect(page.getByRole('button', { name: 'Retry', exact: true })).toHaveCount(0)
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))

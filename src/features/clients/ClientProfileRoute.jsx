@@ -26,10 +26,10 @@ export default function ClientProfileRoute({ selectedClient, parts, navigate, op
   const reviewRenewal = useCallback(() => runAction(() => services.reviewClientRenewal({ id: selectedClient.id, expectedVersion: selectedClient.version })), [services, selectedClient.id, selectedClient.version, runAction])
   const loadProgressReportHistory = useCallback(packageId =>
     clientService.progressReportHistory({ id: progressClientId, packageId }), [clientService, progressClientId])
-  if (notes.error && !notes.client) return <div role="alert"><p>{notes.error.message}</p><button type="button" onClick={async () => { await reload(); notes.retry() }}>Retry client notes</button></div>
+  if (notes.error && !notes.client) return <div role="alert"><p>{notes.error.message}</p><button type="button" onClick={async () => { await reload(); notes.retry() }} className="secondary-button">Retry client notes</button></div>
   if (!notes.client) return <LoadingIndicator label="Loading client notes…" />
   return (<>
-    {notes.error && <section role="alert"><p>{notes.error.message}</p><button type="button" onClick={async () => { await reload(); notes.retry() }}>Retry client notes</button></section>}
+    {notes.error && <section role="alert"><p>{notes.error.message}</p><button type="button" onClick={async () => { await reload(); notes.retry() }} className="secondary-button">Retry client notes</button></section>}
     <ClientProfilePage
       key={selectedClient.id}
       readOnly={apiMode}

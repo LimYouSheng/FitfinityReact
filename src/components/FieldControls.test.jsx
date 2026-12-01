@@ -128,6 +128,10 @@ it('uses a compact calendar with ISO values, date limits, clearing and no native
   fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
   expect(control).toHaveValue('')
   expect(control).toHaveAttribute('data-required-empty', 'true')
+  fireEvent.change(control, { target: { value: '14102026' } })
+  expect(control).toHaveValue('14 10 2026')
+  fireEvent.change(control, { target: { value: '14/10/2026' } })
+  expect(control).toHaveValue('14 10 2026')
   fireEvent.change(control, { target: { value: '2026-10-14' } })
   expect(control).toHaveValue('14 10 2026')
   expect(control).not.toHaveAttribute('data-required-empty')
@@ -176,7 +180,7 @@ it('keeps page dropdowns below the sticky header while preserving modal menu bou
     fireEvent.click(control)
     return screen.getByRole('listbox', { name: 'Country code' })
   }
-  const upperEdge = menu => window.innerHeight - parseFloat(menu.style.bottom) - parseFloat(menu.style.maxHeight)
+  const upperEdge = menu => parseFloat(menu.style.top)
   // Reproduce the native phone trace: the old 360px menu began at y=28.5,
   // placing its first option underneath the 62px sticky header.
   const menu = open(false)
@@ -189,7 +193,7 @@ it('keeps page dropdowns below the sticky header while preserving modal menu bou
   window.visualViewport.height = 430
   act(() => window.visualViewport.dispatchEvent(new Event('resize')))
   expect(upperEdge(menu)).toBeGreaterThanOrEqual(headerBottom + 12)
-  expect(window.innerHeight - parseFloat(menu.style.bottom)).toBeLessThanOrEqual(438)
+  expect(upperEdge(menu) + parseFloat(menu.style.maxHeight)).toBeLessThanOrEqual(438)
   anchorRect.top = 180
   anchorRect.bottom = 226
   fireEvent.scroll(window)

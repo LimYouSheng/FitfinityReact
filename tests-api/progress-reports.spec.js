@@ -42,7 +42,7 @@ for (const [purpose, role] of [['report', 'trainer'], ['reportadmin', 'admin']])
     expect(rows[0].by.name).toBeTruthy()
     await staff.goto(`/#/clients/${client.id}/progress/${session.purchaseId}`)
     await staff.getByRole('button', { name: 'View Export/WhatsApp History', exact: true }).click()
-    await expect(staff.getByLabel('Export/WhatsApp history')).toContainText('PDF export')
+    await expect(staff.getByLabel('Export/WhatsApp history', { exact: true })).toContainText('PDF export')
     await context.close()
   })
 }

@@ -20,7 +20,7 @@ it('Trainer cannot send a decision even if a button is forged', async () => {
   expect(http.post).not.toHaveBeenCalled()
 })
 it('unknown outcomes forbid a changed decision and reconcile the original without another write', async () => {
-  const http = { post: vi.fn().mockRejectedValue(new ApiError('NETWORK_ERROR', 'offline')), get: vi.fn().mockResolvedValue(result) }
+  const http = { generation: () => 1, post: vi.fn().mockRejectedValue(new ApiError('NETWORK_ERROR', 'offline')), get: vi.fn().mockResolvedValue(result) }
   const commands = messageCommands(http, session('owner'))
   await expect(commands.resolve(input, 1)).rejects.toThrow('offline')
   await expect(commands.resolve({ ...input, decision: 'rejected' }, 1)).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
@@ -54,7 +54,7 @@ it('dispatches the named portal operation through the real API adapter boundary'
 })
 
 it('snapshot recovery retains the exact unconfirmed decision without automatically resubmitting it', async () => {
-  const http = { post: vi.fn().mockRejectedValue(new ApiError('NETWORK_ERROR', 'offline')), get: vi.fn(async path => {
+  const http = { generation: () => 1, post: vi.fn().mockRejectedValue(new ApiError('NETWORK_ERROR', 'offline')), get: vi.fn(async path => {
     if (path.startsWith('/api/request-resolutions/')) throw new ApiError('not_found', 'missing', 404)
     return []
   }) }
@@ -64,7 +64,7 @@ it('snapshot recovery retains the exact unconfirmed decision without automatical
   expect(http.post).toHaveBeenCalledTimes(1)
 })
 it('snapshot recovery clears an already committed decision using its receipt only', async () => {
-  const http = { post: vi.fn().mockRejectedValue(new ApiError('NETWORK_ERROR', 'offline')), get: vi.fn(async path => path.startsWith('/api/request-resolutions/') ? result : []) }
+  const http = { generation: () => 1, post: vi.fn().mockRejectedValue(new ApiError('NETWORK_ERROR', 'offline')), get: vi.fn(async path => path.startsWith('/api/request-resolutions/') ? result : []) }
   const commands = messageCommands(http, session('owner'))
   await expect(commands.resolve(input, 1)).rejects.toThrow('offline')
   expect((await commands.read(1)).resolutionPending).toBeNull()

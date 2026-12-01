@@ -67,8 +67,8 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
     }).catch(error => { if (current) setState(previous => ({ id, generation: sessionGeneration, selectionScope, error, value: !scopeDenied(error) && previous?.id === id && previous.generation === sessionGeneration && previous.selectionScope === selectionScope ? previous.value : null })) })
     return () => { current = false }
   }, [id, version, sessionGeneration, serverAt, services, attempt, saved, selectionScope])
-  if (!state || state.id !== id || state.generation !== sessionGeneration || state.selectionScope !== selectionScope) return refreshError ? <section role="alert"><p>{refreshError}</p><button type="button" onClick={() => setRefreshError('')}>Retry refreshing</button></section> : <LoadingIndicator label={saved ? 'Saved. Updating details…' : 'Loading session…'} />
-  if (state.error && !state.value) return <section role="alert"><p>{state.error.message}</p><button type="button" onClick={() => setAttempt(n => n + 1)}>Retry session</button></section>
+  if (!state || state.id !== id || state.generation !== sessionGeneration || state.selectionScope !== selectionScope) return refreshError ? <section role="alert"><p>{refreshError}</p><button type="button" onClick={() => setRefreshError('')} className="secondary-button">Retry refreshing</button></section> : <LoadingIndicator label={saved ? 'Saved. Updating details…' : 'Loading session…'} />
+  if (state.error && !state.value) return <section role="alert"><p>{state.error.message}</p><button type="button" onClick={() => setAttempt(n => n + 1)} className="secondary-button">Retry session</button></section>
   const { session, client, trainer } = state.value
   const fullClient = data.clients.some(c => c.id === client.id)
   const fullTrainer = data.trainers.some(t => t.id === trainer.id)
@@ -232,9 +232,9 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
     trainers={change?.reviewed.trainers ?? booking?.reviewed.trainers ?? data.sessionTrainers ?? data.trainers} messages={data.messages ?? []}
     onOpenClient={fullClient ? () => openClient(client.id) : canLimited && !clientBusy ? openLimited : undefined}
     onOpenTrainer={fullTrainer ? () => navigate(managesOperations(user) ? `trainers/${trainer.id}` : 'my-profile') : undefined} />
-    {state.error && <section className="editing-section" role="alert"><p>{state.error.message}</p><button type="button" onClick={() => setAttempt(n => n + 1)}>Retry session</button></section>}
+    {state.error && <section className="editing-section" role="alert"><p>{state.error.message}</p><button type="button" onClick={() => setAttempt(n => n + 1)} className="secondary-button">Retry session</button></section>}
     {saved && !refreshError && <p role="status">Saved. Updating details…</p>}
-    {refreshError && <section role="alert"><p>{refreshError}</p><button type="button" onClick={() => setRefreshError('')}>Retry refreshing</button></section>}
+    {refreshError && <section role="alert"><p>{refreshError}</p><button type="button" onClick={() => setRefreshError('')} className="secondary-button">Retry refreshing</button></section>}
     {changeNotice && <p role="status">{changeNotice}</p>}
     {postponementNotice && <p role="status">{postponementNotice}</p>}
     {clientError && <p role="alert">{clientError}</p>}

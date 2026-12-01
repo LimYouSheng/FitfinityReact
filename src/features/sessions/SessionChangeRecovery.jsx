@@ -16,6 +16,6 @@ export default function SessionChangeRecovery({ pending, services }) {
       } catch (error) {
         if (error.status >= 400 && error.status < 500) { try { await reload() } catch { /* Shared loading failure owns Retry. */ } }
       } finally { locked.current = false; setBusy(false) }
-    }}>{busy ? 'Checking…' : 'Check original change'}</button>
+    }} aria-label={busy ? 'Checking…' : 'Check original change'} className="secondary-button">{busy ? 'Checking…' : "Check Change"}</button>
   </section>
 }

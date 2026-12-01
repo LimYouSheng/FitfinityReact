@@ -1,4 +1,4 @@
-import { recoverPortalOnReturn } from './fixtures.js'
+import { recoverPortalOnReturn, expectBackgroundReadFailure } from './fixtures.js'
 import { directoryData, directoryId } from '../src/test/directory.js'
 import { personalNotice } from '../src/test/messageApi.js'
 import { expect, passwordSignIn, test, verifyAuthenticator } from './auth-api-fixture.js'
@@ -27,12 +27,17 @@ async function confirmRemoval(page) {
   await page.getByRole('dialog', { name: 'Delete renewal follow-up?', exact: true }).getByRole('button', { name: 'Delete', exact: true }).click()
 }
 async function retainedNotice(page, origin) {
+  // Finish the removal's history-backed dialog close before changing routes.
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect.poll(() => page.evaluate(() => history.state?.fitfinityOverlay ?? null)).toBeNull()
   await page.goto(`${origin}/#/messages`)
   await expect(page.getByRole('button', { name: 'Open Renewal follow-up', exact: true })).toBeVisible()
-  const badge = page.getByText('Removed from renewals', { exact: true })
+  const row = page.getByLabel('Message list').getByRole('article').filter({
+    has: page.getByRole('button', { name: 'Open Renewal follow-up', exact: true }),
+  })
+  const badge = row.getByText('Removed from renewals', { exact: true })
   await expect(badge).toBeVisible()
   await expect(badge).toHaveClass(/status-badge neutral/)
-  const row = page.getByRole('article').filter({ has: badge })
   const state = row.getByRole('button', { name: /^(Read|Unread) Renewal follow-up$/ })
   const badgeBox = await badge.boundingBox(), stateBox = await state.boundingBox()
   expect(badgeBox.x + badgeBox.width).toBeLessThanOrEqual(stateBox.x)
@@ -62,7 +67,7 @@ test('API Admin confirmed renewal removal survives a failed follow-up read', asy
   await openRenewals(page, staffApi, 'admin')
   staffApi.state.dismissalRefreshFailure = true
   await confirmRemoval(page)
-  await expect(page.getByRole('heading', { name: 'Service temporarily unavailable', exact: true })).toBeVisible()
+  await expectBackgroundReadFailure(page)
   staffApi.state.messageReadFailure = false
   await recoverPortalOnReturn(page)
   await expect(page.getByRole('heading', { name: 'Messages', exact: true })).toBeVisible()
@@ -79,10 +84,6 @@ test('API Trainer renewal removal rechecks current assignment after confirmation
   expect(staffApi.state.renewalDismissalReceipts.size).toBe(0)
   staffApi.state.directory.clients[0].trainer_id = directoryId(1)
   await confirmRemoval(page)
-  // Successful removal closes a history-backed popup. Let that traversal finish
-  // before navigating, otherwise its pending back event can restore Renewals.
-  await expect(page.getByRole('dialog')).toHaveCount(0)
-  await expect.poll(() => page.evaluate(() => history.state?.fitfinityOverlay ?? null)).toBeNull()
   await retainedNotice(page, staffApi.origin)
   expect(staffApi.state.renewalDismissalAttempts).toHaveLength(2)
 })
@@ -94,6 +95,10 @@ test('API renewal dismissal retains an uncommitted intent through reload before 
   await expect(page.getByRole('alert').first()).toBeVisible()
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
   await page.getByRole('button', { name: 'Check Renewal Removal', exact: true }).click()
+  // Recovery remounts the message from its retained history entry.
+  const recoveredDialog = page.getByRole('dialog', { name: 'Renewal follow-up', exact: true })
+  await expect(recoveredDialog.getByText('Removed from renewals', { exact: true })).toBeVisible()
+  await recoveredDialog.getByRole('button', { name: 'Close message', exact: true }).click()
   await retainedNotice(page, staffApi.origin)
   const [first, second] = staffApi.state.renewalDismissalAttempts
   expect(second).toEqual(first)

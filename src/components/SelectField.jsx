@@ -1,5 +1,5 @@
 import ControlIcon from './ControlIcon.jsx'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import FieldPopover from './FieldPopover.jsx'
 import useFieldActivation from '../hooks/useFieldActivation.js'
 
@@ -10,14 +10,12 @@ export default function SelectField({ children, onChange, ...props }) {
   const keyboardOpened = useRef(false)
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
-  useEffect(() => {
-    if (open) document.getElementById(`${id}-${active}`)?.scrollIntoView?.({ block: 'nearest' })
-  }, [active, id, open])
   const options = open ? [...(ref.current?.options ?? [])] : []
   const openMenu = event => {
     event.preventDefault()
     if (ref.current?.matches(':disabled')) return
     keyboardOpened.current = event.type !== 'pointerup'
+    if (event.type !== 'keydown' && document.activeElement?.matches('input,textarea')) document.activeElement.blur()
     if (keyboardOpened.current) ref.current?.focus({ preventScroll: true })
     const items = [...ref.current.options]
     const selected = ref.current.selectedIndex
@@ -60,7 +58,7 @@ export default function SelectField({ children, onChange, ...props }) {
       {children}
     </select>
     <span className="select-field-chevron" aria-hidden="true"><ControlIcon name="chevron" /></span>
-    {open && <FieldPopover anchorRef={ref} onClose={() => setOpen(false)} role="listbox" id={id} aria-label={props['aria-label'] ?? 'Choose an option'}>
+    {open && <FieldPopover anchorRef={ref} onClose={() => setOpen(false)} role="listbox" id={id} activeOptionId={active >= 0 ? `${id}-${active}` : undefined} aria-label={props['aria-label'] ?? 'Choose an option'}>
       {options.map((option, index) => !option.hidden && <button key={`${index}-${option.value}`} id={`${id}-${index}`} type="button" role="option"
         aria-selected={String(props.value ?? '') === option.value} disabled={option.disabled} tabIndex={-1}
         className={active === index ? 'is-highlighted' : ''}

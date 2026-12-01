@@ -275,8 +275,8 @@ export function MessageInbox({
             <span aria-live="polite">{checkedIds.length} selected</span>
           </div>
           <div className="message-selection-buttons">
-            <button type="button" className="secondary-button small" disabled={bulkBusy || !checkedIds.length} onClick={() => markSelected(true)}>Mark selected as read</button>
-            <button type="button" className="secondary-button small" disabled={bulkBusy || !checkedIds.length} onClick={() => markSelected(false)}>Mark selected as unread</button>
+            <button type="button" className="secondary-button small" disabled={bulkBusy || !checkedIds.length} onClick={() => markSelected(true)} aria-label="Mark selected as read">Mark Read</button>
+            <button type="button" className="secondary-button small" disabled={bulkBusy || !checkedIds.length} onClick={() => markSelected(false)} aria-label="Mark selected as unread">Mark Unread</button>
           </div>
         </div>}
 
@@ -399,15 +399,18 @@ export function MessageInbox({
                     <span>Related records</span>
                     <div>
                       {relatedLinks.map(link => (
+                        <div className="message-related-item" key={`${link.type}-${link.id}`}>
+                        <span>{link.label}</span>
                         <button
                           type="button"
-                          key={`${link.type}-${link.id}`}
+                          aria-label={link.label}
                           title={link.label}
                           className="secondary-button small"
                           onClick={() => openRelated(link)}
                         >
-                          {link.label}
+                          Open
                         </button>
+                        </div>
                       ))}
                     </div>
                   </nav>

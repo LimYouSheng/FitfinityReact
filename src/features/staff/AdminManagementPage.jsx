@@ -26,7 +26,7 @@ export default function AdminManagementPage({ services, selectedId, today, onNav
     load().then(value => { if (current) setLoaded({ selection, value }) }).catch(failure => { if (current) setError(failure.message) })
     return () => { current = false }
   }, [selectedId, revision, selection])
-  if (!records) return <section aria-busy={!error}>{error ? <><p role="alert">{error}</p><button type="button" onClick={() => setRevision(value => value + 1)}>Retry</button></> : <LoadingIndicator label="Loading Admin details…" />}</section>
+  if (!records) return <section aria-busy={!error}>{error ? <><p role="alert">{error}</p><button type="button" onClick={() => setRevision(value => value + 1)} className="secondary-button">Retry</button></> : <LoadingIndicator label="Loading Admin details…" />}</section>
   if (selectedId) return <AdminProfile key={selectedId} record={records} today={today} onBack={onBack} onSave={body => services.staffService.update({ id: selectedId, body })} onSaved={value => setLoaded({ selection, value })} />
   return <AdminDirectory records={records} onNavigate={onNavigate} onCreate={onCreate} />
 }
@@ -75,9 +75,9 @@ function AdminProfile({ record, today, onBack, onSave, onSaved }) {
     } finally { setBusy(false) }
   }
   const supervised = Object.values(record.approvalNeeded).filter(Boolean).length
-  const heading = (label, kind) => <div className="section-head"><h2>{label}</h2><div className="inline-actions">
-    {editor === kind ? <><button type="button" className="text-action" disabled={busy || Boolean(attempt)} onClick={() => { setEditor(null); setAttempt(null); setErrors({}) }}>Cancel</button>
-      <button type="button" className="text-action" disabled={busy} onClick={() => save(kind)}>{busy ? 'Saving…' : attempt ? 'Retry Original Save' : 'Save'}</button></>
+  const heading = (label, kind) => <div className="section-head"><h2>{label}</h2><div className="exercise-edit-actions">
+    {editor === kind ? <><button type="button" className="secondary-button" disabled={busy || Boolean(attempt)} onClick={() => { setEditor(null); setAttempt(null); setErrors({}) }}>Cancel</button>
+      <button type="button" className="primary-button" disabled={busy} onClick={() => save(kind)} aria-label={busy ? 'Saving…' : attempt ? 'Retry Original Save' : 'Save'}>{busy ? 'Saving…' : attempt ? "Retry Save" : 'Save'}</button></>
       : record.status === 'active' && <button type="button" className="text-action" disabled={Boolean(editor) || busy} onClick={() => begin(kind)}>Edit</button>}
   </div></div>
   return <>
@@ -103,7 +103,7 @@ function AdminProfile({ record, today, onBack, onSave, onSaved }) {
         </Panel>}
         {tab === 'lifecycle' && <Panel><h2>{record.status === 'active' ? 'Deactivate Admin' : 'Reactivate Admin'}</h2>
           <p>The account and its recorded history are retained. Reactivation requires a fresh sign-in.</p>
-          <button type="button" className={record.status === 'active' ? 'danger-button' : 'secondary-button'} disabled={busy} onClick={() => save(record.status === 'active' ? 'deactivate' : 'reactivate')}>{attempt ? 'Retry Original Save' : record.status === 'active' ? 'Deactivate Admin' : 'Reactivate Admin'}</button>
+          <button type="button" className={record.status === 'active' ? 'danger-button' : 'secondary-button'} disabled={busy} onClick={() => save(record.status === 'active' ? 'deactivate' : 'reactivate')} aria-label={attempt ? 'Retry Original Save' : record.status === 'active' ? 'Deactivate Admin' : 'Reactivate Admin'}>{attempt ? "Retry Save" : record.status === 'active' ? 'Deactivate Admin' : 'Reactivate Admin'}</button>
         </Panel>}
         {errors.save && <p role="alert">{errors.save}</p>}
       </div>

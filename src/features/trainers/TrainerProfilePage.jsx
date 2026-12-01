@@ -236,12 +236,12 @@ export default function TrainerProfilePage({
               {!generalReadOnly && isManager && (activeEditor !== 'general' ? (
                 <button type="button" className="text-action" disabled={Boolean(activeEditor)} onClick={() => { generalVersion.current = trainer.version; setGeneralErrors({}); setActiveEditor('general') }}>Edit</button>
               ) : (
-                <div className="inline-actions">
-                  <button type="button" className="text-action muted-action" disabled={generalBusy} onClick={() => {
+                <div className="exercise-edit-actions">
+                  <button type="button" className="secondary-button" disabled={generalBusy} onClick={() => {
                     setGeneralDraft(trainerProfileDraft(trainer, policy))
                     setActiveEditor(null)
                   }}>Cancel</button>
-                  <button type="button" className="text-action" disabled={generalBusy} onClick={saveGeneral}>Save</button>
+                  <button type="button" className="primary-button" disabled={generalBusy} onClick={saveGeneral}>Save</button>
                 </div>
               ))}
             </div>
@@ -257,7 +257,7 @@ export default function TrainerProfilePage({
                 ['Gender', 'gender'], ['Trainer type', 'trainerType'], ['Qualifications', 'qualifications'], ['Public profile', 'publicProfile'],
               ].map(([label, key]) => key === 'email' && emailVerification && isManager
                 ? <section key={key} className="info-row profile-email-row" aria-label="Trainer login email">
-                  <span>{label}</span><strong>{trainer.email}</strong>
+                  <span>{label}</span>
                   <TrainerEmailEditor {...emailVerification} trainer={trainer} editing={activeEditor === 'email'} disabled={Boolean(activeEditor)} onEdit={() => setActiveEditor('email')} onClose={() => setActiveEditor(null)} />
                 </section>
                 : <div className="info-row" key={key}><span>{label}</span>
@@ -273,10 +273,10 @@ export default function TrainerProfilePage({
               {!ratesReadOnly && canEditRates && (activeEditor !== 'rates' ? (
                 <button type="button" className="text-action" disabled={Boolean(activeEditor)} onClick={() => { rateVersion.current = trainer.version; setRatesErrors({}); setActiveEditor('rates') }}>Edit</button>
               ) : (
-                <div className="inline-actions">
+                <div className="exercise-edit-actions">
                   <button
                     type="button"
-                    className="text-action muted-action"
+                    className="secondary-button"
                     disabled={ratesBusy}
                     onClick={() => {
                       setRatesDraft(trainer.rates)
@@ -285,7 +285,7 @@ export default function TrainerProfilePage({
                   >
                     Cancel
                   </button>
-                  <button type="button" className="text-action" disabled={ratesBusy} onClick={saveRates}>Save</button>
+                  <button type="button" className="primary-button" disabled={ratesBusy} onClick={saveRates}>Save</button>
                 </div>
               ))}
             </div>
@@ -345,13 +345,13 @@ export default function TrainerProfilePage({
               {!autonomyReadOnly && isManager && (activeEditor !== 'autonomy' ? (
                 <button type="button" className="text-action" disabled={Boolean(activeEditor)} onClick={() => { reviewedVersion.current = trainer.version; setActiveEditor('autonomy') }}>Edit</button>
               ) : (
-                <div className="inline-actions">
-                  <button type="button" className="text-action muted-action" disabled={autonomyBusy} onClick={() => {
+                <div className="exercise-edit-actions">
+                  <button type="button" className="secondary-button" disabled={autonomyBusy} onClick={() => {
                     if (autonomyBusy) return
                     setAutonomyDraft(trainer.approvalNeeded)
                     setActiveEditor(null)
                   }}>Cancel</button>
-                  <button type="button" className="text-action" disabled={autonomyBusy} onClick={async () => {
+                  <button type="button" className="primary-button" disabled={autonomyBusy} onClick={async () => {
                     if (autonomyReadOnly || !isManager || autonomyBusy) return
                     const confirmed = await confirmAction({
                       title: 'Save autonomy controls?',
@@ -411,7 +411,8 @@ export default function TrainerProfilePage({
       )}
 
       {tab === 'activity' && (
-        <div className="trainer-monthly-activity">
+        <Panel className="trainer-monthly-activity">
+          <div className="section-head"><h2>Monthly Activity</h2></div>
           <div className="trainer-activity-month">
             <span>Reporting month</span>
             <strong>{trainer.monthlyActivity.month ?? 'September 2026'}</strong>
@@ -422,7 +423,7 @@ export default function TrainerProfilePage({
             <Panel><span>Peak Sessions</span><strong>{trainer.monthlyActivity.peak}</strong></Panel>
             <Panel><span>Off-Peak Sessions</span><strong>{trainer.monthlyActivity.offPeak}</strong></Panel>
           </div>
-        </div>
+        </Panel>
       )}
 
       <TrainerDeactivationDialog trainer={trainer} trainers={trainers} clients={clients} sessions={sessions}

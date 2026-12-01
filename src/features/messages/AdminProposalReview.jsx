@@ -42,7 +42,7 @@ function ReportPreview({ report }) {
   return <div>
     {prepared.preparing && <LoadingIndicator label="Preparing reviewed PDF…" />}
     {prepared.error && <p role="alert">{prepared.error}</p>}
-    <button type="button" className="secondary-button" disabled={!prepared.file} onClick={() => service.download(prepared.file)}>Download Reviewed PDF</button>
+    <button type="button" className="secondary-button" disabled={!prepared.file} onClick={() => service.download(prepared.file)} aria-label="Download Reviewed PDF">Download PDF</button>
     <p>Approval permits the requesting Admin to share this report. It does not send the report.</p>
   </div>
 }

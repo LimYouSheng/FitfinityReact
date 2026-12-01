@@ -48,7 +48,8 @@ test('M3 top save banner survives the created profile, stays below navigation an
   expect(geometry.right).toBeLessThanOrEqual(geometry.width)
   expect(Math.abs(geometry.left - geometry.mainLeft)).toBeLessThanOrEqual(1)
   expect(Math.abs(geometry.right - geometry.mainRight)).toBeLessThanOrEqual(1)
-  expect(geometry.bannerHeight).toBeLessThanOrEqual(38)
+  expect(geometry.bannerHeight).toBeLessThanOrEqual(52)
+  await expect(page.getByRole('button', { name: 'Dismiss notification' })).toHaveCSS('height', '44px')
   expect(geometry.top).toBeGreaterThanOrEqual(geometry.headerBottom)
   expect(geometry.top).toBeLessThan(130)
   expect(geometry.bottom).toBeLessThan(geometry.height)
@@ -131,7 +132,7 @@ test('M3 client edit uses the global banner and keeps the top navigation clickab
       if (name === key) window.__profileRefreshReads += 1
       return originalGetItem.call(this, name)
     }
-    window.dispatchEvent(new Event('storage'))
+    window.dispatchEvent(new StorageEvent('storage', { key }))
   }, KEY)
   await expect.poll(() => page.evaluate(() => window.__profileRefreshReads)).toBeGreaterThan(0)
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))

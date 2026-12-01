@@ -32,6 +32,18 @@ for (const role of ['owner', 'admin']) test(`API ${role} dashboard opens real ca
   await dialog.getByRole('button', { name: /10:00–11:00, API Client/ }).click()
   await expect(page.getByText('Stored instruction', { exact: true })).toBeVisible()
   await expect(page.getByText('Stored outcome', { exact: true })).toBeVisible()
+  const sizes = await page.locator('.session-overview-panel').evaluate(panel => ({
+    heading: getComputedStyle(panel.querySelector('h2')).fontSize,
+    labels: [...panel.querySelectorAll('.session-fact-label')].map(node => getComputedStyle(node).fontSize),
+    values: [...panel.querySelectorAll('.session-overview-value strong,.session-overview-item>strong,.session-package-summary')].map(node => getComputedStyle(node).fontSize),
+  }))
+  expect(sizes.heading).toBe('20px')
+  expect(sizes.labels).toEqual(['14px', '14px', '14px', '14px'])
+  expect(sizes.values).toHaveLength(4)
+  expect(sizes.values.every(size => size === '16px')).toBe(true)
+  await expect(page.locator('.client-summary-copy')).toHaveCSS('font-size', '16px')
+  await expect(page.getByText('Pending acknowledgement', { exact: true })).toHaveCSS('font-size', '16px')
+
   await expect(page.getByRole('button', { name: 'Postpone', exact: true })).toBeDisabled()
   await expect(page.getByRole('button', { name: 'Export Summary', exact: true })).toBeDisabled()
   await expect(page.getByRole('button', { name: 'Client Sign', exact: true })).toHaveCount(0)

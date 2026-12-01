@@ -5,9 +5,12 @@ async function previousPlanInHeader(page) {
   await expect(previous).toBeVisible()
   const heading = await page.getByRole('heading', { name: 'Exercise Plan', exact: true }).boundingBox()
   const button = await previous.boundingBox()
-  expect(button.x).toBeGreaterThanOrEqual(heading.x + heading.width)
-  expect(button.y).toBeLessThan(heading.y + heading.height)
-  expect(button.y + button.height).toBeGreaterThan(heading.y)
+  const header = await page.locator('.exercise-plan-head').boundingBox()
+  expect(button.width).toBe(160)
+  expect(button.height).toBe(44)
+  expect(button.x).toBeGreaterThanOrEqual(header.x)
+  expect(button.x + button.width).toBeLessThanOrEqual(header.x + header.width)
+  expect(button.y).toBeGreaterThanOrEqual(heading.y)
   return previous
 }
 

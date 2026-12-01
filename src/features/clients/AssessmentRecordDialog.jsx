@@ -31,7 +31,7 @@ export default function AssessmentRecordDialog({ definition, person, record, bus
   const actions = !editing && current && <>
     {editable && !review.person.birthday && <p className="onboarding-hint">The current profile needs a date of birth before an assessment can be started or resumed. This saved form retains its original details.</p>}
     <div className="inline-actions">
-    <button type="button" className="secondary-button" onClick={() => setMode('history')}>View Assessment History</button>
+    <button type="button" className="secondary-button" onClick={() => setMode('history')} aria-label="View Assessment History">View History</button>
     {editable && review.person.birthday && current.status === 'draft' && <button type="button" className="primary-button" onClick={() => setMode('edit')}>Resume Draft</button>}
     {editable && review.person.birthday && current.status !== 'draft' && <button type="button" className="secondary-button" onClick={async () => {
       if (await confirmAction({ title: `Start a new ${definition.title} assessment?`, message: 'The previous occasion and its answers will remain in history. The new form starts blank.', confirmLabel: 'Start Reassessment' })) setMode('new')

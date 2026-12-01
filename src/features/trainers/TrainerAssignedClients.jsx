@@ -59,7 +59,7 @@ export default function TrainerAssignedClients({ trainer, clients, sessions, onO
           <div className={`compact-list-row client-compact-grid ${client.status === 'inactive' ? 'inactive-row' : ''}`} key={client.id}>
             <div className="compact-name-wrap"><strong className="compact-primary">{client.name}</strong>{client.status === 'inactive' && <span className="inline-inactive">Client inactive</span>}</div>
             <span className="compact-secondary">{client.package ? `${client.type} · ${client.package.total} sessions · ${client.package.sessionsPerWeek === 2 ? 'Twice' : 'Once'} weekly` : 'No current package'}</span>
-            <button type="button" className="secondary-button small compact-view" aria-label={`View ${client.name}`} onClick={() => onOpenClient(client.id)}>View</button>
+            <button type="button" className="secondary-button small compact-view action-icon" aria-label={`View ${client.name}`} onClick={() => onOpenClient(client.id)}><span aria-hidden="true">→</span></button>
           </div>
         ))}
         {!filteredAssignedClients.length && <div className="empty">No matching assigned clients.</div>}

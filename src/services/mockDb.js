@@ -1,3 +1,4 @@
+import { MOCK_DATABASE_KEY } from '../app/demoStorage.js'
 import { clientPackages, packageForRecord } from '../app/clientPackages.js'
 import { updateClientProgress } from '../app/progress.js'
 import { normalizePackageLifecycle } from '../app/packageLifecycle.js'
@@ -6,7 +7,7 @@ import { businessClock } from '../app/clock.js'
 import { migrateRenewalMessages } from '../app/renewals.js'
 import { normalizeMessageReceipts } from '../app/messageInbox.js'
 
-const KEY = 'fitfinity-m2-demo-db-v4'
+const KEY = MOCK_DATABASE_KEY
 const clone = value => JSON.parse(JSON.stringify(value))
 
 function normalizeSession(session) {

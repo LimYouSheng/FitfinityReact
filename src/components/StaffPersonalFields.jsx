@@ -10,7 +10,7 @@ export default function StaffPersonalFields({ draft, errors = {}, onChange: upda
       <input autoComplete="off" aria-label={`${label} name`} maxLength={200} value={draft.name} onChange={event => update({ name: event.target.value })} />
     </Field>
     <Field label="Email" required error={errors.email}>
-      <input autoComplete="off" aria-label={`${label} email`} type="email" maxLength={320} value={draft.email} readOnly={emailReadOnly} onChange={event => update({ email: event.target.value })} />
+      <input autoComplete="off" aria-label={`${label} email`} type="email" maxLength={320} value={draft.email} readOnly={emailReadOnly} disabled={emailReadOnly} onChange={event => update({ email: event.target.value })} />
     </Field>
     <Field label="Phone" required={requireComplete} group error={errors.phoneCountryCode || errors.phoneNumber}>
       <div className="onboarding-phone-grid">

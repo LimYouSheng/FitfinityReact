@@ -159,12 +159,10 @@ export default function TrainersPage({ trainers, onOpen, onAdd }) {
 
               <button
                 type="button"
-                className="secondary-button small compact-view"
+                className="secondary-button small compact-view action-icon"
                 onClick={() => onOpen(trainer.id)}
                 aria-label={`View ${trainer.name}`}
-              >
-                View
-              </button>
+              ><span aria-hidden="true">→</span></button>
             </div>
           ))}
 

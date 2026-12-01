@@ -1,7 +1,8 @@
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import { useEffect, useState } from 'react'
+import EmailChangeFields from '../../components/EmailChangeFields.jsx'
 
-export default function StaffEmailVerification({ auth, onCompleted }) {
+export default function StaffEmailVerification({ auth, currentEmail, onCompleted }) {
   const [change, setChange] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -39,12 +40,13 @@ export default function StaffEmailVerification({ auth, onCompleted }) {
   return <section aria-label="Email verification">
     <h2>Verify your new email</h2>
     <p>Requested address: <strong>{change.email}</strong></p>
+    <EmailChangeFields currentEmail={currentEmail} email={change.email} label="Requested login email" verified={change.state === 'completed'} />
     <p>Your current login and recovery email stays active until you verify this address.</p>
     {error && <p role="alert">{error}</p>}
     {uncertain && <p role="status">The last result is uncertain. Check its status before sending or verifying another code.</p>}
     {change.state === 'completed' ? <p role="status">Email verified. Sign in with your new email.</p> : <>
-      <div className="inline-actions"><button type="button" className="secondary-button" disabled={busy || uncertain} onClick={() => act('sendEmailCode')}>{change.state === 'requested' ? 'Send Verification Code' : 'Send New Code'}</button>
-        <button type="button" className="text-action" disabled={busy} onClick={() => act('reconcileEmailChange')}>Check Verification Status</button></div>
+      <div className="inline-actions"><button type="button" className="secondary-button" disabled={busy || uncertain} onClick={() => act('sendEmailCode')} aria-label={change.state === 'requested' ? 'Send Verification Code' : 'Send New Code'}>{change.state === 'requested' ? "Send Code" : 'Send New Code'}</button>
+        <button type="button" className="text-action" disabled={busy} onClick={() => act('reconcileEmailChange')} aria-label="Check Verification Status">Check Status</button></div>
       {change.state !== 'requested' && <form autoComplete="off" onSubmit={event => { event.preventDefault(); act('verifyEmailChange') }}>
         <label>Verification code<input autoComplete="off" aria-label="Email verification code" inputMode="numeric" pattern="[0-9]{6}" minLength={6} maxLength={6} required value={code} disabled={busy || uncertain} onChange={event => setCode(event.target.value)} /></label>
         <button type="submit" className="primary-button" disabled={busy || uncertain}>Verify New Email</button>

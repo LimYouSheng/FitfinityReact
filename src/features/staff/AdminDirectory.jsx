@@ -42,7 +42,7 @@ export default function AdminDirectory({ records, onNavigate, onCreate }) {
         {pagination.items.map(record => <div className={`compact-list-row trainer-compact-grid ${record.status === 'inactive' ? 'inactive-row' : ''}`.trim()} key={record.id}>
           <div className="compact-name-wrap"><strong className="compact-primary">{record.details.name}</strong>{record.status === 'inactive' && <span className="inline-inactive">Inactive</span>}</div>
           <span className="compact-secondary">{record.details.email}</span>
-          <button type="button" className="secondary-button small compact-view" aria-label={`View ${record.details.name}`} onClick={() => onNavigate(`admins/${record.id}`)}>View</button>
+          <button type="button" className="secondary-button small compact-view action-icon" aria-label={`View ${record.details.name}`} onClick={() => onNavigate(`admins/${record.id}`)}><span aria-hidden="true">→</span></button>
         </div>)}
         {!visible.length && <div className="empty">No matching admins.</div>}
       </div>
