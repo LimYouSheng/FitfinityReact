@@ -1,3 +1,4 @@
+import FailureFeedback from '../../components/FailureFeedback.jsx'
 import ControlIcon from '../../components/ControlIcon.jsx'
 import { useEffect, useState } from 'react'
 import { CUSTOM_EXERCISE, exerciseChoiceFor } from '../../app/exerciseLibrary.js'
@@ -330,7 +331,7 @@ export default function ExercisePlanEditor({
         </div>
       )}
 
-      {error && <p className="validation-copy" role="alert">{error}</p>}
+      {error && <FailureFeedback error={error} />}
       <ExerciseVideoDialog
         open={Boolean(videoExercise)}
         sessionId={sessionId}

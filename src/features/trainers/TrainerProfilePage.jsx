@@ -1,3 +1,4 @@
+import FailureFeedback from '../../components/FailureFeedback.jsx'
 import TrainerReactivationButton from './TrainerReactivationButton.jsx'
 import TrainerAssignedClients from './TrainerAssignedClients.jsx'
 import TrainerDeactivationDialog from './TrainerDeactivationDialog.jsx'
@@ -249,7 +250,7 @@ export default function TrainerProfilePage({
             {activeEditor === 'general' && <fieldset ref={generalFields} className="onboarding-step-body" disabled={generalBusy}>
               <TrainerGeneralFields draft={generalDraft} errors={generalErrors} policy={policy} trainers={trainers} emailReadOnly={readOnly}
                 onChange={patch => { setGeneralDraft(current => ({ ...current, ...patch })); setGeneralErrors({}) }} />
-              {generalErrors.save && <p role="alert">{generalErrors.save}</p>}
+              {generalErrors.save && <FailureFeedback error={generalErrors.save} />}
             </fieldset>}
             <div className="info-list profile-info-grid" hidden={activeEditor === 'general'}>
               {[

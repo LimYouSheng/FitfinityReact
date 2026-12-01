@@ -1,3 +1,4 @@
+import FailureFeedback from '../../components/FailureFeedback.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import { useEffect, useState } from 'react'
 import EmailChangeFields from '../../components/EmailChangeFields.jsx'
@@ -36,13 +37,13 @@ export default function StaffEmailVerification({ auth, currentEmail, onCompleted
     } finally { setBusy(false) }
   }
   if (loading) return <LoadingIndicator label="Checking email verification…" />
-  if (!change) return error ? <div role="alert">{error}<button type="button" className="text-action" onClick={() => setAttempt(value => value + 1)}>Retry Email Status</button></div> : null
+  if (!change) return error ? <FailureFeedback error={error} onRecover={() => setAttempt(value => value + 1)} reading /> : null
   return <section aria-label="Email verification">
     <h2>Verify your new email</h2>
     <p>Requested address: <strong>{change.email}</strong></p>
     <EmailChangeFields currentEmail={currentEmail} email={change.email} label="Requested login email" verified={change.state === 'completed'} />
     <p>Your current login and recovery email stays active until you verify this address.</p>
-    {error && <p role="alert">{error}</p>}
+    {error && <FailureFeedback error={error} />}
     {uncertain && <p role="status">The last result is uncertain. Check its status before sending or verifying another code.</p>}
     {change.state === 'completed' ? <p role="status">Email verified. Sign in with your new email.</p> : <>
       <div className="inline-actions"><button type="button" className="secondary-button" disabled={busy || uncertain} onClick={() => act('sendEmailCode')} aria-label={change.state === 'requested' ? 'Send Verification Code' : 'Send New Code'}>{change.state === 'requested' ? "Send Code" : 'Send New Code'}</button>

@@ -57,7 +57,7 @@ test('a changed source cannot replace the previewed target and foreign plans are
   const changed = await post(staff, `/api/sessions/${source.id}/plan`, { expected: reviewed.expected, items: [{ id: 'draft-changed', name: 'Newer prescription', weight: '', reps: '6', rounds: '2', rest: '30s', customDetails: [] }] })
   expect(changed.ok()).toBe(true)
   await dialog.getByRole('button', { name: 'Replace Plan', exact: true }).click()
-  await expect(dialog.getByRole('alert')).toBeVisible()
+  await expect(page.getByRole('alert')).toBeVisible()
   await expect(dialog.getByRole('button', { name: 'Replace Plan', exact: true })).toBeDisabled()
   expect((await read(staff, `/api/sessions/${target.id}/details`)).exercisePlan).toEqual([])
   const foreign = (await read(staff, '/api/session-calendar')).sessions.find(s => s.clientId !== target.clientId)

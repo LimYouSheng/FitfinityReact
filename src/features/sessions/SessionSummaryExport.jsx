@@ -1,3 +1,4 @@
+import FailureFeedback from '../../components/FailureFeedback.jsx'
 import ControlIcon from '../../components/ControlIcon.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import { useEffect, useState } from 'react'
@@ -33,8 +34,10 @@ export default function SessionSummaryExport({ client, session, displayedSummary
   }
 
   const exportSummary = async () => {
-    if (saving || !checkTrainingDate() || !hasExportSelection || !file) return
-    if (sharing.enabled && !sharing.file) return sharing.authorize()
+    if (saving || !checkTrainingDate() || !hasExportSelection) return
+    if (report.error) { report.retry(); return }
+    if (!file) return
+    if (sharing.enabled && !sharing.file) return sharing.authorize(sharing.retry)
     setShareError('')
     setSaving(true)
     try {
@@ -63,7 +66,7 @@ export default function SessionSummaryExport({ client, session, displayedSummary
             open={exportOpen}
             title="Export Summary"
             confirmLabel={saving ? 'Sharing…' : sharing.busy ? 'Checking report…' : sharing.pending ? 'Check Approval' : 'Share PDF'}
-            confirmDisabled={saving || sharing.busy || Boolean(dateError) || !hasExportSelection || !file}
+            confirmDisabled={saving || sharing.busy || Boolean(dateError) || !hasExportSelection || (!file && !report.error)}
             onCancel={() => { if (!saving) setExportOpen(false) }}
             onConfirm={exportSummary}
           >
@@ -102,10 +105,9 @@ export default function SessionSummaryExport({ client, session, displayedSummary
               {includeClientSummary && <div className="client-summary-copy">{displayedSummary}</div>}
             </fieldset>
             {report.preparing && <LoadingIndicator label="Preparing PDF…" />}
-            {report.error && <div role="alert"><p>{report.error}</p><button type="button" className="secondary-button" onClick={report.retry}>Retry PDF</button></div>}
-            {sharing.message && <p role="status">{sharing.message}</p>}
-            {sharing.retry && <button type="button" className="secondary-button" disabled={sharing.busy} onClick={() => sharing.authorize(true)} aria-label="Retry Original Request">Retry Request</button>}
-            {shareError && <p role="alert">{shareError}</p>}
+            {report.error && <FailureFeedback error={report.error} />}
+            {sharing.message && (sharing.failed ? <FailureFeedback error={sharing.message} /> : <p role="status">{sharing.message}</p>)}
+            {shareError && <FailureFeedback error={shareError} />}
             {file && <div className="report-file-actions"><button type="button" className="secondary-button" disabled={saving} onClick={() => {
               try { reportService.download(file); setShareError('') }
               catch (error) { setShareError(error.message) }

@@ -1,8 +1,9 @@
 import { PORTAL_SESSION_ENDED } from '../hooks/usePortalData.js'
 import ControlIcon from './ControlIcon.jsx'
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
+export const PORTAL_FAILURE_REPORTED = 'fitfinity:failure-reported'
 export const PORTAL_ACTION_FAILED = 'fitfinity:action-failed'
 export const PORTAL_CONNECTION_RESTORED = 'fitfinity:connection-restored'
 
@@ -15,10 +16,20 @@ const tones = {
 }
 
 function NotificationBanner({ notification, onDismiss }) {
+  const bannerRef = useRef(null)
   const [hovered, setHovered] = useState(false)
   const [focused, setFocused] = useState(false)
   const { tone, message } = notification
   const presentation = tones[tone]
+
+  useLayoutEffect(() => {
+    const element = bannerRef.current
+    const measure = () => document.documentElement.style.setProperty('--notification-height', `${element.getBoundingClientRect().height}px`)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => { observer.disconnect(); document.documentElement.style.removeProperty('--notification-height') }
+  }, [])
 
   useEffect(() => {
     if (hovered || focused || tone === 'error') return undefined
@@ -26,7 +37,7 @@ function NotificationBanner({ notification, onDismiss }) {
     return () => clearTimeout(timer)
   }, [focused, hovered, onDismiss, tone])
 
-  return <div className={`notification-banner notification-${tone}`} data-tone={tone}
+  return <div ref={bannerRef} className={`notification-banner notification-${tone}`} data-tone={tone}
     onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}
     onFocus={() => setFocused(true)} onBlur={event => {
       if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false)
@@ -48,8 +59,12 @@ export function NotificationProvider({ children }) {
     if (!preserveNotification) setNotification(null)
   }, [])
   const notify = useCallback(({ message, tone = 'success', connectionError = false }) => {
-    setNotification({ id: ++sequence.current, message, connectionError, tone: tones[tone] ? tone : 'info' })
+    const id = ++sequence.current
+    setNotification({ id, message, connectionError, tone: tones[tone] ? tone : 'info' })
+    return id
   }, [])
+
+  const dismissOwned = useCallback(id => setNotification(current => current?.id === id ? null : current), [])
 
   // Call only after confirmation and validation. A rejected operation never emits success.
   const runAction = useCallback(async (operation, outcome) => {
@@ -58,7 +73,7 @@ export function NotificationProvider({ children }) {
     try {
       result = await operation()
     } catch (error) {
-      if (scope.current === startedIn) notify({ tone: error?.code === 'APPROVAL_PENDING' ? 'info' : 'error', connectionError: error?.code === 'NETWORK_ERROR' && error?.requestMethod === 'GET', message: error?.message || 'Could not complete this action. Try again.' })
+      if (scope.current === startedIn && !(error?.code === 'NETWORK_ERROR' && error?.requestMethod === 'GET')) notify({ tone: error?.code === 'APPROVAL_PENDING' ? 'info' : 'error', connectionError: error?.code === 'NETWORK_ERROR' && error?.requestMethod === 'GET', message: error?.message || 'Could not complete this action. Try again.' })
       if (scope.current === startedIn) window.dispatchEvent(new CustomEvent(PORTAL_ACTION_FAILED, { detail: error }))
       throw error
     }
@@ -76,7 +91,7 @@ export function NotificationProvider({ children }) {
       window.removeEventListener(PORTAL_SESSION_ENDED, clear)
     }
   }, [clear])
-  const value = useMemo(() => ({ notify, runAction, clear }), [clear, notify, runAction])
+  const value = useMemo(() => ({ notify, runAction, clear, dismissOwned }), [clear, notify, runAction, dismissOwned])
   return <NotificationContext.Provider value={value}>
     {children}
     {notification && createPortal(<div className="notification-region">

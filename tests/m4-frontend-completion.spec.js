@@ -157,7 +157,7 @@ test('M4 Export Summary shares a real selected PDF and retains download fallback
   await page.getByRole('button', { name: 'Export Summary', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Export Summary' })
   await dialog.getByRole('button', { name: 'Share PDF', exact: true }).click()
-  await expect(dialog.getByRole('alert')).toContainText('Your browser blocked file sharing')
+  await expect(page.getByRole('alert')).toContainText('Your browser blocked file sharing')
   await expect(dialog.getByRole('button', { name: 'Download PDF', exact: true })).toBeEnabled()
   await dialog.getByRole('button', { name: 'Share PDF', exact: true }).click()
   await expect(dialog).toHaveCount(0)

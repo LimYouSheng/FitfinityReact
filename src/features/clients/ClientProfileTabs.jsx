@@ -1,3 +1,4 @@
+import FailureFeedback from '../../components/FailureFeedback.jsx'
 import ControlIcon from '../../components/ControlIcon.jsx'
 import RecordRow from '../../components/RecordRow.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
@@ -118,7 +119,7 @@ function PackageTab({ assignmentWorkflow, onReassignTrainer, readOnly = false, r
           finally { setDeactivating(false) }
         }}>
         {deletePackage && <p>Delete {eligibleCount(deletePackage)} unacknowledged upcoming sessions from {deletePackage.name ?? `${deletePackage.total} Sessions`}? Undo is available in Messages for 24 hours.</p>}
-        {deactivationError && <p role="alert">{deactivationError}</p>}
+        {deactivationError && <FailureFeedback error={deactivationError} />}
       </ConfirmDialog>
       <ConfirmDialog open={Boolean(deactivateOpen)} title="Deactivate Package?" confirmLabel={deactivating ? 'Deactivating…' : 'Deactivate Package'} danger
         confirmDisabled={deactivating} onCancel={() => { if (!deactivating) setDeactivateOpen(null) }} onConfirm={async () => {
@@ -131,7 +132,7 @@ function PackageTab({ assignmentWorkflow, onReassignTrainer, readOnly = false, r
         <p>{deactivateOpen?.name ?? `${deactivateOpen?.total} Sessions`} · {formatDate(deactivateOpen?.startDate)} – {formatDate(deactivateOpen?.endDate)}</p>
         <label className="export-summary-option"><input autoComplete="off" type="checkbox" checked={deleteUpcoming} disabled={deactivating}
           onChange={event => setDeleteUpcoming(event.target.checked)} />Delete unacknowledged upcoming sessions</label>
-        {deactivationError && <p role="alert">{deactivationError}</p>}
+        {deactivationError && <FailureFeedback error={deactivationError} />}
       </ConfirmDialog>
     </div>
   )
@@ -185,7 +186,7 @@ export default function ClientProfileTabs({ assignmentWorkflow, onReassignTraine
   if (tab === 'package') return <PackageTab assignmentWorkflow={assignmentWorkflow} onReassignTrainer={onReassignTrainer} clients={clients} readOnly={readOnly} renewalReadOnly={renewalReadOnly} renewalWorkflow={renewalWorkflow} packageActionWorkflow={packageActionWorkflow} packageReactivationWorkflow={packageReactivationWorkflow} client={client} today={today} user={user} trainers={trainers} sessions={sessions} packages={packages} policy={policy} onRenewPackage={onRenewPackage} onDeactivatePackage={onDeactivatePackage} onReactivatePackage={onReactivatePackage} onDeletePackageSessions={onDeletePackageSessions} packageCreditTransactions={packageCreditTransactions} />
   if (tab === 'history') return <SessionsTab title="Session History" history client={client} sessions={history} trainers={trainers} emptyCopy="No session history." onOpenSession={onOpenSession} />
   if (tab === 'upcoming') return <SessionsTab title="Upcoming Sessions" client={client} sessions={upcoming} trainers={trainers} emptyCopy="No upcoming sessions." onOpenSession={onOpenSession} />
-  if (tab === 'progress' && progressState?.error) return <section role="alert"><p>{progressState.error.message}</p><button type="button" onClick={progressState.retry} aria-label="Retry client progress" className="secondary-button">Retry Progress</button></section>
+  if (tab === 'progress' && progressState?.error) return <FailureFeedback error={progressState.error} onRecover={() => progressState.retry()} reading />
   if (tab === 'progress' && progressState?.loading) return <LoadingIndicator label="Loading client progress…" />
   if (tab === 'progress') return <PackageProgress progressData={progressData} reportsAvailable={progressReportsAvailable} packageId={progressPackageId} onOpenPackage={onOpenProgressPackage} client={client} sessions={sessions} user={user} timeZone={timeZone} onRecordAction={onRecordProgressReport} onLoadHistory={onLoadProgressReportHistory} />
   return null

@@ -89,7 +89,7 @@ test('API retains the original open review after background version change and r
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
   await expect(dialog(page)).toBeVisible()
   await confirm(page)
-  await expect(dialog(page).getByRole('alert')).toBeVisible()
+  await expect(page.getByRole('alert')).toBeVisible()
   expect(staffApi.state.directory.clients[0].trainer_id).toBe(directoryId(1))
 })
 test('API assigned Trainer cannot permanently reassign the client', async ({ page, staffApi }) => {

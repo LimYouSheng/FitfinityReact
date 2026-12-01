@@ -1,3 +1,4 @@
+import FailureFeedback from '../../components/FailureFeedback.jsx'
 import ControlIcon from '../../components/ControlIcon.jsx'
 import { useEffect, useRef, useState } from 'react'
 import StaffEmailVerification from '../account/StaffEmailVerification.jsx'
@@ -43,8 +44,8 @@ export default function OwnerEmailEditor({ auth, version, currentEmail, onComple
   }
   return <>
     {!editing && !pending && <strong>{currentEmail}</strong>}
-    {error && <p role="alert">{error}</p>}
-    {pending === undefined ? error ? <button className="text-action" onClick={() => { setError(''); setRevision(value => value + 1) }}>Retry Email Status</button> : <LoadingIndicator label="Checking email verification…" />
+    {error && pending !== undefined && <FailureFeedback error={error} />}
+    {pending === undefined ? error ? <FailureFeedback error={error} onRecover={() => { setError(''); setRevision(value => value + 1) }} reading /> : <LoadingIndicator label="Checking email verification…" />
       : pending ? <StaffEmailVerification key={pending.id} auth={auth} currentEmail={currentEmail} onCompleted={onCompleted} />
         : editing ? <>
           <button type="button" className="secondary-button profile-email-action" disabled={busy || Boolean(attempt.current)} onClick={() => { setEmail(''); setError(''); setEditing(false) }}>Cancel</button>

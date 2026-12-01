@@ -1,3 +1,4 @@
+import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { useMemo, useState } from 'react'
 import ConfirmDialog from '../../components/ConfirmDialog.jsx'
 import SelectField from '../../components/SelectField.jsx'
@@ -101,7 +102,7 @@ export default function TrainerDeactivationDialog({ trainer, trainers, clients, 
       )}
 
       {!allAssigned && <p className="validation-copy">Choose an available replacement for every remaining session.</p>}
-      {error && <p role="alert">{error}</p>}
+      {error && <FailureFeedback error={error} />}
     </ConfirmDialog>
   )
 }

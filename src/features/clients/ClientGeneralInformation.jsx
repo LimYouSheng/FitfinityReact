@@ -1,3 +1,4 @@
+import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { useEffect, useRef, useState } from 'react'
 import Panel from '../../components/Panel.jsx'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
@@ -110,7 +111,7 @@ export default function ClientGeneralInformation({ client, trainer, trainers = [
         {client.type === 'Couple' && client.people?.length !== 2 && <p className="helper">This older couple profile has one combined record. Review both clients’ names and details before saving.</p>}
         <ClientGeneralFields editing draft={draft} errors={generalErrors} activePerson={activePerson} setActivePerson={setActivePerson}
           onChange={patch => { setDraft(current => ({ ...current, ...patch })); setGeneralErrors({}) }} />
-        {generalErrors.save && <p role="alert">{generalErrors.save}</p>}
+        {generalErrors.save && <FailureFeedback error={generalErrors.save} />}
       </div> : <div className="info-list profile-info-grid">
         <div className="info-row"><span>Name</span><strong>{client.name}</strong></div>
         <div className="info-row"><span>Phone</span><strong>{displayPhone(client.phone)}</strong></div>

@@ -1,6 +1,7 @@
+import { render } from '../../test/renderWithNotifications.jsx'
 import { clearRecordingTrace, recordingTraceSnapshot, startRecordingTrace } from '../../app/recordingTrace.js'
 import { useLayoutEffect } from 'react'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import ExerciseVideoDialog from './ExerciseVideoDialog.jsx'
 import { prepareExerciseVideo, readVideoDuration } from './exerciseVideo.js'
@@ -17,8 +18,8 @@ function setup() {
     static createObjectURL() { return 'blob:synthetic' }
     static revokeObjectURL() {}
   })
-  readVideoDuration.mockResolvedValue(1)
-  prepareExerciseVideo.mockImplementation(async (_file, _lines, _progress, options) => ({
+  readVideoDuration.mockReset().mockResolvedValue(1)
+  prepareExerciseVideo.mockReset().mockImplementation(async (_file, _lines, _progress, options) => ({
     blob: new Blob(['converted'], { type: 'video/webm' }), duration: 1, audioIncluded: options.includeAudio,
   }))
   const onSaved = vi.fn().mockResolvedValue(undefined)
@@ -105,7 +106,7 @@ it('retries conversion of the retained original and prevents saving during prepa
   await choose(original)
   let finish
   prepareExerciseVideo.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
-  fireEvent.click(screen.getByRole('button', { name: 'Retry preparation' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Prepare Video' }))
   await waitFor(() => expect(finish).toBeTypeOf('function'))
   expect(screen.queryByRole('button', { name: 'Save Video' })).not.toBeInTheDocument()
   expect(saved).not.toHaveBeenCalled()
@@ -113,13 +114,13 @@ it('retries conversion of the retained original and prevents saving during prepa
   const converted = new Blob(['converted'], { type: 'video/webm' })
   await act(async () => finish({ blob: converted, duration: 1, audioIncluded: false }))
   expect(screen.queryByText(/Video conversion failed/)).not.toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'Retry preparation' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Prepare Video' })).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Save Video' }))
   await waitFor(() => expect(saved).toHaveBeenCalledExactlyOnceWith(converted, expect.objectContaining({ processingStatus: 'complete', audioIncluded: false })))
 })
 
 
-it.each(['missing', 'failed'])('keeps removal available after a %s saved preview without claiming it is still loading', async outcome => {
+it.each(['missing', 'failed'])('keeps removal and navigation recovery available after a %s saved preview', async outcome => {
   let finish
   const onLoad = vi.fn(() => new Promise((resolve, reject) => { finish = outcome === 'failed' ? reject : resolve }))
   const onRemoved = vi.fn().mockResolvedValue(undefined)
@@ -128,8 +129,10 @@ it.each(['missing', 'failed'])('keeps removal available after a %s saved preview
     onLoad={onLoad} onSaved={onSaved} onRemoved={onRemoved} onCancel={vi.fn()} />)
   expect(screen.getByText(/Loading saved video…/)).toBeVisible()
   finish(outcome === 'failed' ? new Error('Preview download failed') : null)
-  expect(await screen.findByRole('alert')).toHaveTextContent(outcome === 'failed' ? 'Preview download failed' : 'The saved video is no longer available.')
-  expect(screen.getByText(/Its local preview is unavailable/)).toBeVisible()
+  expect(await screen.findByText('Waiting for content…')).toBeVisible()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  fireEvent(window, new CustomEvent('fitfinity:navigation', { detail: { path: 'sessions/session' } }))
+  await waitFor(() => expect(onLoad).toHaveBeenCalledTimes(2))
   fireEvent.click(screen.getByRole('button', { name: 'Remove saved video' }))
   expect(onRemoved).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: 'Remove Video', exact: true }))
@@ -235,7 +238,7 @@ it.each([[0, 'positive duration'], [61, '1 minute']])('rejects a recording of %i
   vi.stubGlobal('MediaRecorder', undefined)
   readVideoDuration.mockResolvedValueOnce(seconds).mockResolvedValueOnce(60)
   const camera = screen.getByLabelText('Record new video for Squat')
-  fireEvent.change(camera, { target: { files: [new File(['long'], 'long.mp4', { type: 'video/mp4' })] } })
+  await act(async () => fireEvent.change(camera, { target: { files: [new File(['long'], 'long.mp4', { type: 'video/mp4' })] } }))
   expect(await screen.findByRole('alert')).toHaveTextContent(message)
   expect(screen.queryByRole('button', { name: 'Save Video' })).not.toBeInTheDocument()
   expect(saved).not.toHaveBeenCalled()
@@ -279,7 +282,7 @@ it('retains slow metadata past the old cutoff and retries the same recording aft
   expect(screen.getByRole('alert')).toHaveTextContent('Your recording is retained')
   expect(saved).not.toHaveBeenCalled()
   readVideoDuration.mockResolvedValueOnce(1)
-  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Retry preparation' })))
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Prepare Video' })))
   expect(prepareExerciseVideo).toHaveBeenLastCalledWith(file, expect.any(Array), expect.any(Function), expect.any(Object))
   expect(screen.getByRole('button', { name: 'Save Video' })).toBeEnabled()
   const events = recordingTraceSnapshot().events

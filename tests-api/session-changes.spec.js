@@ -123,7 +123,7 @@ test('stale Trainer review cannot overwrite an Owner booking change', async ({ p
   const response = await post(staff, `/api/sessions/${reviewed.id}/booking`, { expected: reviewed.expected, date: reviewed.session.date, startsAt: '14:00', endsAt: '15:00', trainerId: reviewed.session.trainerId })
   expect(response.status()).toBe(200)
   await submit(page, dialog, 'time')
-  await expect(page.getByRole('dialog', { name: 'Request Time Change', exact: true }).getByRole('alert')).toBeVisible()
+  await expect(page.getByRole('alert')).toBeVisible()
   await page.reload()
   expect((await read(page, '/api/session-calendar')).sessions.find(s => s.id === reviewed.id)).toMatchObject({ startsAt: '14:00', endsAt: '15:00' })
   await owner.close()
@@ -146,7 +146,7 @@ test('lost committed reassignment response keeps original receipt recoverable wi
   const before = await open(page, info, 'changeloss')
   await submit(page, await edit(page, 'trainer', `${info.project.name} changeloss Replacement`), 'trainer')
   const dialog = page.getByRole('dialog', { name: 'Request Trainer Change', exact: true })
-  await expect(dialog.getByRole('alert')).toBeVisible()
+  await expect(page.getByRole('alert')).toBeVisible()
   await expect(dialog.getByLabel('Requested replacement trainer')).toBeDisabled()
   // A normal focus refresh can observe the new assignment before the lost response is reconciled.
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))

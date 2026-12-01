@@ -700,7 +700,7 @@ test('M4 reassignment cancellation and booking conflict retain the draft and lea
   await dialog.getByRole('button', { name: 'Review Reassignment', exact: true }).click()
   review = page.getByRole('dialog', { name: 'Reassign trainer for Amanda Lim?', exact: true })
   await review.getByRole('button', { name: 'Reassign Trainer', exact: true }).click()
-  await expect(dialog.getByRole('alert')).toContainText('booking conflict')
+  await expect(page.getByRole('alert')).toContainText('booking conflict')
   await expect(dialog.getByLabel('New trainer', { exact: true })).toHaveValue('t2')
   expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)), KEY)).toEqual(before)
 })

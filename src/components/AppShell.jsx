@@ -1,3 +1,4 @@
+import ConnectionIndicator from './ConnectionIndicator.jsx'
 import ControlIcon from './ControlIcon.jsx'
 import BrandLogo from './BrandLogo.jsx'
 import LoadingIndicator from './LoadingIndicator.jsx'
@@ -39,6 +40,7 @@ export default function AppShell({
   route,
   routePath = route,
   accountBusy = false,
+  noConnection = false,
   canGoBack = false,
   onBack,
   messages,
@@ -271,6 +273,7 @@ export default function AppShell({
                 />
               </svg>
             </button>
+            <ConnectionIndicator offline={noConnection} />
 
           </div>
 

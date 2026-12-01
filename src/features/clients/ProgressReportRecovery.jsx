@@ -14,7 +14,7 @@ export default function ProgressReportRecovery({ pending, services }) {
         await runAction(() => services.clientService.recordProgressReportAction(pending), { message: 'Original report history confirmed.' })
         await reload()
       } catch (error) {
-        if (error.status >= 400 && error.status < 500) { try { await reload() } catch { /* Shared loading failure owns Retry. */ } }
+        if (error.status >= 400 && error.status < 500) { try { await reload() } catch { /* Navigation recovers the failed read. */ } }
       } finally { locked.current = false; setBusy(false) }
     }} aria-label={busy ? 'Checking…' : 'Check original report history'} className="secondary-button">{busy ? 'Checking…' : "Check History"}</button>
   </section>

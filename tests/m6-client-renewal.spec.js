@@ -24,9 +24,9 @@ async function openRenewal(page, staffApi, role = 'owner', reviewFailure = false
   await packageTab(page)
   await page.getByRole('button', { name: 'Add Package', exact: true }).click()
   if (reviewFailure) {
-    await expect(page.getByRole('dialog', { name: 'Add Package', exact: true }).getByRole('alert')).toBeVisible()
+    await expect(page.getByRole('dialog', { name: 'Add Package', exact: true }).getByText('Waiting for content…', { exact: true })).toBeVisible()
     await expect(page.getByLabel('Start date', { exact: true })).toHaveCount(0)
-    await page.getByRole('button', { name: 'Retry package review', exact: true }).click()
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('fitfinity:navigation', { detail: { path: location.hash } })))
   }
   const startDate = page.getByLabel('Start date', { exact: true })
   await expect(startDate).toHaveAttribute('min', '2026-09-23')
@@ -105,6 +105,6 @@ test('API renewal trusts an empty server match result and a rejected save keeps 
   staffApi.state.packageRenewalConflict = true
   await submit(page)
   await expect(page.getByRole('dialog', { name: 'Add Package', exact: true })).toBeVisible()
-  await expect(page.getByRole('dialog', { name: 'Add Package', exact: true }).getByRole('alert')).toBeVisible()
+  await expect(page.getByRole('alert')).toBeVisible()
   expect(staffApi.state.directory.clients[0].purchases).toHaveLength(1)
 })

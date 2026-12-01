@@ -1,3 +1,4 @@
+import FailureFeedback from '../../components/FailureFeedback.jsx'
 import SelectField from '../../components/SelectField.jsx'
 import { useState } from 'react'
 import ConfirmDialog from '../../components/ConfirmDialog.jsx'
@@ -48,7 +49,7 @@ export default function ReassignTrainerDialog({ client, purchaseId = client.pack
       {choices.length > 0 && !choices.some(trainer => !trainer.availabilityError) && <p>No trainer matches the saved schedules and preferences.</p>}
       {choices.filter(trainer => trainer.availabilityError).map(trainer => <p className="helper" key={trainer.id}>{trainer.name}: {trainer.availabilityError}</p>)}
       <p>{initial.expected.sessions.length} eligible upcoming sessions · {initial.expected.packages.length} selected package</p>
-      {error && <p role="alert" className="onboarding-error">{error}</p>}
+      {error && <FailureFeedback error={error} />}
       {Boolean(history.length) && <section aria-label="Trainer assignment history">
         <h3>Assignment History</h3>
         <div className="client-record-list">{[...history].reverse().map(entry => <div className="client-record-row" key={entry.id}>

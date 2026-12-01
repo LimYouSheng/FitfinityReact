@@ -1,4 +1,5 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { render } from '../../test/renderWithNotifications.jsx'
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { exerciseLibraryMedia } from '../../services/exerciseLibraryMedia.js'
 import ExerciseLibraryMedia from './ExerciseLibraryMedia.jsx'
@@ -16,7 +17,7 @@ it('loads stored reference media and revokes its preview on unmount', async () =
 it('reports missing stored media and handles leaving before a pending load resolves', async () => {
   exerciseLibraryMedia.load.mockResolvedValueOnce(undefined)
   const first = render(<ExerciseLibraryMedia onLoad={exerciseLibraryMedia.load} media={{ id: 'missing', type: 'image/png' }} />)
-  expect(await screen.findByRole('alert')).toHaveTextContent('not available'); first.unmount()
+  expect(await screen.findByText('Waiting for content…')).toBeInTheDocument(); expect(screen.queryByRole('alert')).not.toBeInTheDocument(); first.unmount()
   let finish
   exerciseLibraryMedia.load.mockReturnValue(new Promise(resolve => { finish = resolve }))
   const second = render(<ExerciseLibraryMedia onLoad={exerciseLibraryMedia.load} media={{ id: 'later', type: 'image/png' }} />)

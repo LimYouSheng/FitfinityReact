@@ -1,7 +1,8 @@
+import { render } from '../../test/renderWithNotifications.jsx'
 import { isPastPurchase } from '../../app/clientPackages.js'
 import ReassignTrainerDialog from './ReassignTrainerDialog.jsx'
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { seed } from '../../data/seed.js'
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
 import { EditGuardProvider } from '../../components/EditGuardProvider.jsx'
@@ -601,9 +602,10 @@ it('API renewal review failures provide an explicit retry without opening a fabr
   const review = vi.fn().mockRejectedValue(new Error('Review service unavailable'))
   render(<RenewPackageDialog client={seed.clients[0]} trainers={seed.trainers} sessions={[]} packages={seed.packages} policy={seed.settings} today="2026-09-09"
     onSave={vi.fn()} onClose={vi.fn()} renewalWorkflow={{ review }} />, { wrapper: Wrapper })
-  expect(await screen.findByRole('alert')).toHaveTextContent('Review service unavailable')
+  await screen.findByText('Waiting for content…')
+  expect(screen.queryByRole('button', { name: /Retry/ })).not.toBeInTheDocument()
   expect(screen.queryByLabelText('Start date')).not.toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Retry package review' }))
+  window.dispatchEvent(new CustomEvent('fitfinity:navigation', { detail: { path: location.hash } }))
   await waitFor(() => expect(review).toHaveBeenCalledTimes(2))
 })
 
@@ -620,7 +622,7 @@ it('API package reactivation retains its reviewed confirmation when background p
   rerender(<ClientProfileTabs {...props} client={{ ...client, version: 2, package: { ...client.package, version: 2 } }} />)
   const dialog = screen.getByRole('dialog', { name: 'Reactivate Package?' })
   fireEvent.click(within(dialog).getByRole('button', { name: 'Reactivate Package', exact: true }))
-  expect(await within(dialog).findByRole('alert')).toHaveTextContent('Review changed')
+  expect(await screen.findByRole('alert')).toHaveTextContent('Review changed')
   expect(workflow.save).toHaveBeenCalledWith({ id: client.id, reviewed, dates: {} })
   expect(workflow.saved).not.toHaveBeenCalled()
 })

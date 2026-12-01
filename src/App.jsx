@@ -1,3 +1,5 @@
+import { PORTAL_NAVIGATION } from './hooks/usePortalData.js'
+import FailureFeedback from './components/FailureFeedback.jsx'
 import DailyMfaScreen from './features/account/DailyMfaScreen.jsx'
 import { pageResources, resourceEnabled, resourceLabels } from './app/portalResources.js'
 import LoadingIndicator from './components/LoadingIndicator.jsx'
@@ -85,18 +87,18 @@ function PortalRoot() {
 
 function PortalUnavailable({ recovery = 'admin' }) {
   const { error, errorCode, refresh, adminCreation, clientCreation, trainerCreation } = usePortalData()
-  const unavailable = ['service_unavailable', 'MAINTENANCE'].includes(errorCode)
+  const unavailable = errorCode === 'MAINTENANCE'
   useEffect(() => {
     if (!unavailable) return
     const timer = setInterval(() => { if (!document.hidden) void refresh().catch(() => {}) }, 15000)
     return () => clearInterval(timer)
   }, [unavailable, refresh])
-  if (unavailable) return <main className="account-entry"><span className="maintenance-gear" aria-hidden="true">⚙</span><h1>{errorCode === 'MAINTENANCE' ? 'Maintenance in progress' : 'Service temporarily unavailable'}</h1><p role="status">Please wait—we’ll reconnect automatically.</p>{recovery === 'trainer' && trainerCreation ? <CreationRecovery creation={trainerCreation} noun="trainer" /> : recovery === 'client' && clientCreation ? <CreationRecovery creation={clientCreation} /> : adminCreation && <AdminCreationRecovery creation={adminCreation} />}</main>
-  return <main className="account-entry"><h1>Unable to load the portal</h1><p role="alert">{error}</p>{recovery === 'trainer' && trainerCreation ? <CreationRecovery creation={trainerCreation} noun="trainer" /> : recovery === 'client' && clientCreation ? <CreationRecovery creation={clientCreation} /> : adminCreation && <AdminCreationRecovery creation={adminCreation} />}<button className="primary-button" onClick={() => void refresh().catch(() => {})}>Retry</button></main>
+  if (unavailable) return <main className="account-entry"><span className="maintenance-gear" aria-hidden="true">⚙</span><h1>Maintenance in progress</h1><p role="status">Please wait—we’ll reconnect automatically.</p>{recovery === 'trainer' && trainerCreation ? <CreationRecovery creation={trainerCreation} noun="trainer" /> : recovery === 'client' && clientCreation ? <CreationRecovery creation={clientCreation} /> : adminCreation && <AdminCreationRecovery creation={adminCreation} />}</main>
+  return <main className="account-entry"><FailureFeedback error={{ message: error, code: errorCode }} reading />{recovery === 'trainer' && trainerCreation ? <CreationRecovery creation={trainerCreation} noun="trainer" /> : recovery === 'client' && clientCreation ? <CreationRecovery creation={clientCreation} /> : adminCreation && <AdminCreationRecovery creation={adminCreation} />}</main>
 }
 
 function PortalWorkspace({ userId, onViewExpired }) {
-  const { snapshot, error, refresh, adminCreation, clientCreation, trainerCreation } = usePortalData()
+  const { snapshot, error, errorCode, adminCreation, clientCreation, trainerCreation } = usePortalData()
   // Same-account background failures preserve the mounted page and navigation.
   const { clear } = useNotifications()
   const navigation = useAppNavigation(userId, clear, onViewExpired)
@@ -115,16 +117,16 @@ function PortalWorkspace({ userId, onViewExpired }) {
     if (navigation.path !== 'trainers/new' && !trainerCreation?.getSnapshot().form?.submitted) trainerCreation?.reset()
   }, [navigation.path, trainerCreation])
   if (!snapshot) return <PortalUnavailable recovery={navigation.path === 'clients/new' ? 'client' : navigation.path === 'trainers/new' ? 'trainer' : 'admin'} />
-  return <>{error && <div className="portal-load-error" role="alert">{error} <button onClick={() => void refresh().catch(() => {})} className="secondary-button">Retry loading</button></div>}<StaffPortal navigation={navigation} /></>
+  return <>{error && <FailureFeedback error={{ message: error, code: errorCode }} reading retained />}<StaffPortal navigation={navigation} /></>
 }
 
 function StaffPortal({ navigation }) {
   useZoomLock()
   const { guardNavigation, activeEdit } = useEditGuard()
   const { runAction, notify, clear } = useNotifications()
-  const { snapshot, readPath, refresh: refreshData, services, today, adminCreation, clientCreation, trainerCreation } = usePortalData()
+  const { snapshot, noConnection, readPath, refresh: refreshData, services, today, adminCreation, clientCreation, trainerCreation } = usePortalData()
   // A committed save stays successful even if its follow-up refresh fails.
-  // The provider keeps a retry banner; do not invite duplicate writes.
+  // Read recovery retains the page; do not invite duplicate writes.
   const reload = () => refreshData().catch(() => null)
   const { user, data: db, policy } = snapshot
   const apiMode = snapshot.capabilities?.apiBackedWorkflows === true
@@ -140,8 +142,8 @@ function StaffPortal({ navigation }) {
   useEffect(() => {
     if (previousPath.current === path) return
     previousPath.current = path
-    void refreshData({ path }).catch(() => {})
-  }, [path, refreshData])
+    window.dispatchEvent(new CustomEvent(PORTAL_NAVIGATION, { detail: { path } }))
+  }, [path])
   const calendarState = pageState.values.calendar ?? { mode: 'week', date: today }
   const setCalendarState = next => pageState.setValue('calendar', next, calendarState)
 
@@ -291,7 +293,7 @@ function StaffPortal({ navigation }) {
         }}
         onCreated={async id => {
           navigate(`clients/${id}`, { replace: true, preserveNotification: true })
-          try { await refreshData() } catch { notify({ tone: 'warning', message: 'Client created. Retry loading to view it.' }) }
+          try { await refreshData() } catch { notify({ tone: 'warning', message: 'Client created. Navigate to Clients to load it.' }) }
         }}
       />
     )
@@ -345,7 +347,7 @@ function StaffPortal({ navigation }) {
           navigate(`trainers/${id}`, { replace: true, preserveNotification: true })
           if (result.invitation === 'unknown') notify({ tone: 'warning', message: 'Trainer created. Invitation delivery is unconfirmed; contact support before sending another.' })
           if (apiMode) {
-            try { await refreshData() } catch { notify({ tone: 'warning', message: 'Trainer created. Retry loading to view it.' }) }
+            try { await refreshData() } catch { notify({ tone: 'warning', message: 'Trainer created. Navigate to Trainers to load it.' }) }
           }
         }}
       />
@@ -452,6 +454,7 @@ function StaffPortal({ navigation }) {
   return (
     <PageState.Provider value={pageState}><AppShell
       accountBusy={accountBusy}
+      noConnection={noConnection}
       enabledRoutes={enabledRoutes}
       routePath={path}
       demoControls={snapshot.capabilities?.demoControls === true}
@@ -468,7 +471,7 @@ function StaffPortal({ navigation }) {
       onReset={reset}
     >
       <ProfileSaveRecovery />
-      <PortalResourceContent path={path} snapshot={snapshot} refresh={refreshData}>{page}</PortalResourceContent>
+      <PortalResourceContent path={path} snapshot={snapshot}>{page}</PortalResourceContent>
       {creatingAdmin && adminCreation && <CreateAdminDialog today={today} creation={adminCreation} realAuthentication={snapshot.capabilities?.realAuthentication === true}
         onClose={() => goBack('admins')} onCreate={async (body, key) => {
           const created = await services.staffService.createAdmin({ body, requestKey: key })
@@ -481,13 +484,13 @@ function StaffPortal({ navigation }) {
 
 
 /** Unavailable route prerequisites get local loading/error UI; loaded content stays mounted. */
-function PortalResourceContent({ path, snapshot, refresh, children }) {
+function PortalResourceContent({ path, snapshot, children }) {
   const required = pageResources(path).filter(name => resourceEnabled(name, snapshot.capabilities))
   if (!snapshot.resources) return children
   const missing = required.filter(name => !snapshot.resources[name]?.ready)
   if (missing.length) return <section aria-label="Page content">{missing.map(name => {
     const state = snapshot.resources[name]
-    return state?.error ? <div key={name} className="resource-read-error" role="alert">{state.error}<button onClick={() => void refresh({ path }).catch(() => {})} className="secondary-button">Retry {resourceLabels[name]}</button></div> : <LoadingIndicator key={name} label={`Loading ${resourceLabels[name]}…`} />
+    return state?.error ? <FailureFeedback key={name} error={{ message: state.error, code: state.errorCode }} reading /> : <LoadingIndicator key={name} label={`Loading ${resourceLabels[name]}…`} />
   })}</section>
-  return <>{required.filter(name => snapshot.resources[name]?.error).map(name => <div key={name} className="resource-read-error" role="alert">{snapshot.resources[name].error}<button onClick={() => void refresh({ path }).catch(() => {})} className="secondary-button">Retry {resourceLabels[name]}</button></div>)}{children}</>
+  return <>{required.filter(name => snapshot.resources[name]?.error).map(name => <FailureFeedback key={name} error={{ message: snapshot.resources[name].error, code: snapshot.resources[name].errorCode }} reading retained />)}{children}</>
 }

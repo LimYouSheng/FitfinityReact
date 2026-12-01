@@ -21,7 +21,7 @@ function isolateLayers() {
   const active = modalLayers.at(-1)?.element
   for (const child of document.body.children) {
     if (!originalInert.has(child)) originalInert.set(child, child.hasAttribute('inert'))
-    if (active && child !== active && (modalLayers.at(-1)?.blocking || !child.matches('.notification-region'))) child.setAttribute('inert', '')
+    if (active && child !== active && !child.matches('.notification-region')) child.setAttribute('inert', '')
     else if (!originalInert.get(child)) child.removeAttribute('inert')
   }
   if (!active) {
@@ -55,7 +55,7 @@ export default function ModalPortal({ children, blocking = false }) {
     if (modalLayers.at(-1) === layer) focusDialog(layer.element)
 
     const isActive = () => modalLayers.at(-1) === layer
-    const allowedRoots = () => blocking ? [layer.element] : [layer.element, ...document.querySelectorAll('.notification-region')]
+    const allowedRoots = () => [layer.element, ...document.querySelectorAll('.notification-region')]
     const keepFocus = event => {
       if (isActive() && !allowedRoots().some(root => root.contains(event.target))) focusDialog(layer.element)
     }

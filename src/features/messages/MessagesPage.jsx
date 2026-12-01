@@ -1,3 +1,4 @@
+import FailureFeedback from '../../components/FailureFeedback.jsx'
 import ControlIcon from '../../components/ControlIcon.jsx'
 import { messageVisibleTo } from '../../app/messageInbox.js'
 import AdminApprovalInbox from './AdminApprovalInbox.jsx'
@@ -238,7 +239,7 @@ export function MessageInbox({
             {MESSAGE_CATEGORIES.filter(item => item.key !== 'remuneration' || canViewRemuneration(user)).map(item => <option key={item.key} value={item.key}>{item.label}</option>)}
           </SelectField>
         </div>}
-        {!selected && messageError && <p role="alert">{messageError}</p>}
+        {!selected && messageError && <FailureFeedback error={messageError} />}
         {!embedded && <div className="message-search-controls" aria-label="Message filters">
           <label>
             <span className="filter-label">Search</span>
@@ -405,7 +406,7 @@ export function MessageInbox({
                     </div>
                   </nav>
                 )}
-                {messageError && <p role="alert">{messageError}</p>}
+                {messageError && <FailureFeedback error={messageError} />}
                 <div className="message-popup-buttons">
                   {removeAction(selected)}
                   {selected.renewalStatus && selected.renewalStatus !== 'active' && <StatusBadge className="renewal-closed-status">{selected.renewalStatus === 'renewed' ? 'Renewed' : 'Removed from renewals'}</StatusBadge>}

@@ -24,6 +24,7 @@
   --size-title:32px;
   --sidebar:245px;
   --header-height:68px;
+  --notification-height:0px;
   --filter-control-height:44px;
 }
 
@@ -38,6 +39,7 @@ html{
   width:100%;
   max-width:100%;
   min-height:100%;
+  scroll-padding-top:calc(var(--header-height) + var(--notification-height,0px) + 16px);
   overflow-x:hidden;
   overscroll-behavior-x:none;
   overscroll-behavior-y:none;
@@ -424,7 +426,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   top:calc(100% + 10px);
   right:0;
   z-index:100;
-  width:44px;
+  width:min(260px,calc(100vw - 32px));
   overflow:hidden;
   border:1px solid light-dark(#bac3d1,#3b404b);
   border-radius:9px;
@@ -437,7 +439,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   padding:13px 14px;
   border-bottom:1px solid light-dark(#bac3d1,#2d313a);
 }
-.profile-popover-head strong{font-size:var(--size-label)}
+.profile-popover-head strong{font-size:var(--size-label);overflow-wrap:anywhere}
 .profile-popover-head span{font-size:var(--size-caption);color:light-dark(#202838,#9199a8);text-transform:uppercase;letter-spacing:.45px}
 .profile-popover>button{
   width:100%;
@@ -528,7 +530,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   isolation:isolate;
   max-width:1500px;
   margin:0 auto;
-  padding:26px 28px calc(30px + env(safe-area-inset-bottom));
+  padding:calc(26px + var(--notification-height,0px)) 28px calc(30px + env(safe-area-inset-bottom));
   touch-action:pan-y;
 }
 .content.edit-active::before{
@@ -753,7 +755,17 @@ button.calendar-agenda-date:hover,.calendar-today .calendar-agenda-date{color:li
 .account-form fieldset{display:grid;gap:16px;padding:0;border:0;min-width:0}
 .account-form label{display:grid;gap:8px}
 .account-form input,.account-form select{width:100%;min-width:0}
-.portal-load-error{position:relative;padding:12px;background:light-dark(#f0f3f8,#502f34);color:light-dark(#202838,#fff);z-index:60}
+.connection-indicator{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;flex-shrink:0;color:var(--grey);pointer-events:none}
+.connection-indicator svg{width:24px;height:24px;overflow:visible}
+.connection-cloud{animation:connection-separate 2.4s ease-in-out infinite}
+.connection-slash{opacity:.7}
+.connection-indicator[data-state="restored"]{color:light-dark(#16834f,#65dca1);animation:connection-restored 2s ease both}
+.connection-tick{stroke-dasharray:1;stroke-dashoffset:1;animation:connection-tick .35s ease .15s forwards}
+@keyframes connection-separate{0%,100%{transform:translate(0,0)}50%{transform:translate(-2px,-4px)}}
+@keyframes connection-restored{0%{opacity:0;transform:scale(.85)}15%,75%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(.95)}}
+@keyframes connection-tick{to{stroke-dashoffset:0}}
+@media(prefers-reduced-motion:reduce){.connection-cloud,.connection-indicator[data-state="restored"],.connection-tick{animation:none}.connection-tick{stroke-dashoffset:0}}
+
 
 /* Shared statuses and actions */
 .empty{font-size:var(--size-text);font-weight:var(--weight-regular);line-height:1.5;text-align:center;color:var(--grey);padding:24px}
@@ -1474,7 +1486,6 @@ button.onboarding-review-form:focus-visible{outline:2px solid #a4b0ff;outline-of
 .report-history-head{padding:8px 0;color:var(--grey);font-size:var(--size-label)}
 .report-history-row{padding:12px 0;border-top:1px solid var(--line);font-size:var(--size-text);overflow-wrap:anywhere}
 .report-history-row time{color:var(--grey)}
-.report-action-error{padding:12px;border:1px solid light-dark(#bac3d1,#8a6828);border-radius:12px}
 .progress-report-status{min-height:1.5em;margin:0;line-height:1.5}
 .report-file-actions{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
 .strength-progress-head{
@@ -1741,6 +1752,7 @@ button.onboarding-review-form:focus-visible{outline:2px solid #a4b0ff;outline-of
 
 /* Modals */
 .modal-backdrop{
+  --modal-notice-offset:0px;
   position:fixed;
   inset:0;
   width:100vw;
@@ -1750,17 +1762,20 @@ button.onboarding-review-form:focus-visible{outline:2px solid #a4b0ff;outline-of
   display:flex;
   align-items:center;
   justify-content:center;
-  padding:16px;
+  padding:calc(16px + var(--modal-notice-offset)) 16px 16px;
   background:rgba(0,0,0,.72);
   overflow-y:auto;
   overscroll-behavior:contain;
 }
+body:has(.notification-region) .modal-backdrop{--modal-notice-offset:calc(var(--header-height) + var(--notification-height))}
 .modal-card{
+  display:flex;
+  flex-direction:column;
   position:relative;
   z-index:1;
   width:min(720px,100%);
-  max-height:calc(100dvh - 32px);
-  overflow:auto;
+  max-height:calc(100dvh - 32px - var(--modal-notice-offset));
+  overflow:hidden;
   overscroll-behavior:contain;
   -webkit-overflow-scrolling:touch;
   border:1px solid light-dark(#bac3d1,#454a55);
@@ -1769,8 +1784,8 @@ button.onboarding-review-form:focus-visible{outline:2px solid #a4b0ff;outline-of
   box-shadow:0 22px 70px rgba(0,0,0,.48);
 }
 .modal-head{
-  position:sticky;
-  top:0;
+  flex:none;
+  position:relative;
   z-index:2;
   display:flex;
   align-items:center;
@@ -1792,11 +1807,11 @@ button.onboarding-review-form:focus-visible{outline:2px solid #a4b0ff;outline-of
   color:light-dark(#202838,#fff);
   font-size:22px;
 }
-.modal-body{padding:17px 18px;color:light-dark(#4b5568,#d9dde5);font-size:var(--size-label);line-height:1.55}
+.modal-body{min-height:0;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:17px 18px;color:light-dark(#4b5568,#d9dde5);font-size:var(--size-label);line-height:1.55}
 .modal-actions{
+  flex:none;
   flex-wrap:wrap;
-  position:sticky;
-  bottom:0;
+  position:relative;
   display:flex;
   justify-content:flex-end;
   gap:8px;
@@ -2618,7 +2633,7 @@ fieldset.session-request-fields legend{margin-bottom:8px;font-weight:var(--weigh
 /* Responsive */
 @media(max-width:1100px){
   :root{--sidebar:205px}
-  .content{padding:20px}
+  .content{padding:calc(20px + var(--notification-height,0px)) 20px 20px}
   .stats-grid.four{grid-template-columns:repeat(2,1fr)}
   .availability-grid{grid-template-columns:repeat(4,1fr)}
   .approval-grid{grid-template-columns:1fr}
@@ -2775,7 +2790,7 @@ fieldset.session-request-fields legend{margin-bottom:8px;font-weight:var(--weigh
   .message-count{font-size:var(--size-caption)}
   .user-avatar{width:44px;height:44px}
   .content{
-    padding:15px 13px calc(24px + env(safe-area-inset-bottom));
+    padding:calc(15px + var(--notification-height,0px)) 13px calc(24px + env(safe-area-inset-bottom));
   }
 
   .page-head{align-items:flex-start;flex-direction:column;gap:10px}
@@ -2848,8 +2863,8 @@ fieldset.session-request-fields legend{margin-bottom:8px;font-weight:var(--weigh
   .availability-grid{grid-template-columns:repeat(2,1fr)}
 
   .reassign-row{grid-template-columns:1fr}
-  .modal-backdrop{padding:10px}
-  .modal-card{max-height:calc(100dvh - 20px)}
+  .modal-backdrop{padding:calc(10px + var(--modal-notice-offset)) 10px 10px}
+  .modal-card{max-height:calc(100dvh - 20px - var(--modal-notice-offset))}
   .exercise-video-dialog{gap:10px}
   .exercise-video-preview{height:28dvh}
   .exercise-video-caption{padding:9px}
@@ -2875,10 +2890,11 @@ fieldset.session-request-fields legend{margin-bottom:8px;font-weight:var(--weigh
 
 /* Local placeholders reserve space without concealing mounted page content. */
 .resource-loading{display:flex;gap:8px;align-items:center;min-height:32px;width:100%;max-width:320px}
-.resource-loading-bar{display:block;height:9px;flex:1;border-radius:3px;background:linear-gradient(90deg,var(--line) 0%,var(--line) 30%,var(--grey) 50%,var(--line) 70%,var(--line) 100%);background-size:250% 100%;animation:resource-shimmer .9s linear infinite}
+.resource-loading-bar{position:relative;display:block;height:9px;flex:1;border-radius:3px;overflow:hidden;background:var(--line)}
+.resource-loading-bar::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent 0%,color-mix(in srgb,var(--grey) 45%,transparent) 50%,transparent 100%);transform:translateX(-100%);animation:resource-shimmer 1.4s linear infinite}
 .resource-loading-bar:nth-child(2){flex:.65}
-@keyframes resource-shimmer{from{background-position:100% 0}to{background-position:-100% 0}}
-@media(prefers-reduced-motion:reduce){.resource-loading-bar{animation:none;background:var(--line)}}
+@keyframes resource-shimmer{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+@media(prefers-reduced-motion:reduce){.resource-loading-bar::after{animation:none;display:none}}
 
 /* Transparent brand loading mark, with a left-to-right repeating pulse. */
 .loading-indicator{display:inline-flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;min-height:64px;padding:8px;vertical-align:middle}

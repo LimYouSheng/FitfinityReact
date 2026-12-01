@@ -1,0 +1,26 @@
+import { PORTAL_NAVIGATION } from '../hooks/usePortalData.js'
+import { useEffect, useEffectEvent } from 'react'
+import LoadingIndicator from './LoadingIndicator.jsx'
+import { PORTAL_FAILURE_REPORTED, useNotifications } from './NotificationProvider.jsx'
+
+/** Read failures retain local placeholders; action failures use the shared banner. */
+export default function FailureFeedback({ error, reading = false, retained = false, onRecover }) {
+  const recover = useEffectEvent(() => { if (reading && onRecover) void Promise.resolve(onRecover()).catch(() => {}) })
+  useEffect(() => {
+    const navigate = () => recover()
+    window.addEventListener(PORTAL_NAVIGATION, navigate)
+    return () => window.removeEventListener(PORTAL_NAVIGATION, navigate)
+  }, [])
+  const { notify, dismissOwned } = useNotifications()
+  const message = typeof error === 'string' ? error : error?.message
+  const code = error?.code
+  useEffect(() => {
+    if (!message) return
+    if (reading) window.dispatchEvent(new CustomEvent(PORTAL_FAILURE_REPORTED, { detail: { message, code, reading } }))
+    else {
+      const id = notify({ tone: 'error', message })
+      return () => dismissOwned(id)
+    }
+  }, [message, code, reading, notify, dismissOwned])
+  return reading && !retained ? <LoadingIndicator label="Waiting for content…" /> : null
+}

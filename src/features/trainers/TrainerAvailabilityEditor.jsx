@@ -1,3 +1,4 @@
+import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { useRef, useState } from 'react'
 import AvailabilityEditor from '../../components/AvailabilityEditor.jsx'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
@@ -50,6 +51,6 @@ export default function TrainerAvailabilityEditor({ policy, availability, approv
           if (!problem) { setBlocks(current => [...current, block]); setDays([]) }
         }} />
     </fieldset>
-    {error && <p role="alert" className="onboarding-error">{error}</p>}
+    {error && <FailureFeedback error={error} />}
   </>
 }

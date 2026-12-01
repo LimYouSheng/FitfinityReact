@@ -54,10 +54,10 @@ test('API Admin content save stays committed when the saved-record read fails', 
   await draft(page)
   staffApi.state.contentRefreshFailure = true
   await save(page)
-  await expect(page.getByRole('button', { name: 'Retry Content', exact: true })).toBeVisible()
+  await expect(page.getByText('Waiting for content…', { exact: true }).first()).toBeVisible()
   expect(writes(staffApi)).toHaveLength(1)
   staffApi.state.contentReadFailure = false
-  await page.getByRole('button', { name: 'Retry Content', exact: true }).click()
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('fitfinity:navigation', { detail: { path: location.hash } })))
   await expect(page.getByLabel('Content title', { exact: true })).toHaveValue('API studio')
   await page.reload()
   await expect(page.getByLabel('Content body', { exact: true })).toHaveValue('Saved staff content')

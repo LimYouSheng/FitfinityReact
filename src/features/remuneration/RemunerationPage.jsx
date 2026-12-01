@@ -1,3 +1,4 @@
+import FailureFeedback from '../../components/FailureFeedback.jsx'
 import RecordRow from '../../components/RecordRow.jsx'
 import usePageState from '../../hooks/usePageState.js'
 import { useRef, useState } from 'react'
@@ -79,7 +80,7 @@ function TrainerBreakdown({ record, owner, hidden, money, onApprove, onOpenSessi
       {!record.rows.length && <p className="empty">No sessions in this cycle.</p>}
     </div>
     <PaginationControls {...pagination} onPage={pagination.setPage} />
-    {error && <p role="alert" className="validation-copy">{error}</p>}
+    {error && <FailureFeedback error={error} />}
     {owner && (!approved || uncertain) && <div className="remuneration-actions">
       <button className="primary-button" type="button" disabled={busy || (!uncertain && (!record.closed || !record.sessions || Boolean(record.reviewCount)))} onClick={approve} aria-label={uncertain ? 'Check original remuneration approval' : 'Approve Remuneration'}>{uncertain ? "Check Approval" : "Approve"}</button>
     </div>}

@@ -39,7 +39,7 @@ test('daily enrollment gates real API reads and persists only after a valid auth
     const invalid = ['000000', '111111', '222222', '333333'].find(code => !validWindow.includes(code))
     await dialog.getByLabel('Authenticator code').fill(invalid)
     await dialog.getByRole('button', { name: 'Verify', exact: true }).click()
-    await expect(dialog.getByRole('alert')).toContainText('invalid or already used')
+    await expect(page.getByRole('alert')).toContainText('invalid or already used')
     expect((await page.request.get('/api/directory')).status()).toBe(423)
     const current = await (await page.request.get('/me')).json()
     await dialog.getByLabel('Authenticator code').fill(codeFor(secret, current.dailyMfa.serverTime))

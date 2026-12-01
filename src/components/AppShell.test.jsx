@@ -33,7 +33,7 @@ function shell(overrides = {}) {
 it('starts collapsed and opens only one section by keyboard without exposing hidden links', async () => {
   const user = userEvent.setup()
   const onRoute = vi.fn()
-  render(shell({ onRoute }))
+  const { rerender } = render(shell({ onRoute }))
   const operations = screen.getByRole('button', { name: 'Operations section' })
   const system = screen.getByRole('button', { name: 'System section' })
   expect(operations).toHaveAttribute('aria-expanded', 'false')
@@ -60,6 +60,24 @@ it('starts collapsed and opens only one section by keyboard without exposing hid
   expect(document.querySelectorAll('.nav-group-toggle[aria-expanded="true"]')).toHaveLength(1)
   expect(onRoute).not.toHaveBeenCalled()
   expect(screen.getByRole('heading', { name: 'Current page' })).toBeVisible()
+  vi.useFakeTimers()
+  try {
+    expect(screen.queryByRole('status', { name: 'Connection restored' })).not.toBeInTheDocument()
+    rerender(shell({ onRoute, noConnection: true }))
+    expect(screen.getByRole('status', { name: 'No connection' })).toBeVisible()
+    rerender(shell({ onRoute, noConnection: false }))
+    expect(screen.getByRole('status', { name: 'Connection restored' })).toBeVisible()
+    act(() => vi.advanceTimersByTime(1000))
+    rerender(shell({ onRoute, noConnection: true }))
+    act(() => vi.advanceTimersByTime(2000))
+    expect(screen.getByRole('status', { name: 'No connection' })).toBeVisible()
+    expect(screen.queryByRole('status', { name: 'Connection restored' })).not.toBeInTheDocument()
+    rerender(shell({ onRoute, noConnection: false }))
+    act(() => vi.advanceTimersByTime(1999))
+    expect(screen.getByRole('status', { name: 'Connection restored' })).toBeInTheDocument()
+    act(() => vi.advanceTimersByTime(1))
+    expect(screen.queryByRole('status', { name: 'Connection restored' })).not.toBeInTheDocument()
+  } finally { vi.useRealTimers() }
 })
 
 it('reveals the destination section and resets collapse state for another account', async () => {

@@ -1,3 +1,4 @@
+import FailureFeedback from '../../components/FailureFeedback.jsx'
 import ControlIcon from '../../components/ControlIcon.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import { useEffect, useRef, useState } from 'react'
@@ -44,7 +45,7 @@ export default function TrainerEmailEditor({ trainer, auth, onRequest, canCorrec
   }
   if (loading) return <LoadingIndicator label="Checking email verification…" />
   if (submitted) return <p role="status">Submitted for Owner approval. The current email is still active. Review the request in Messages.</p>
-  if (error && !editing) return <div role="alert">{error}<button type="button" className="text-action" onClick={() => setAttempt(value => value + 1)}>Retry Email Status</button></div>
+  if (error && !editing) return <FailureFeedback error={error} onRecover={() => setAttempt(value => value + 1)} reading />
   const activePending = pending && !['completed', 'superseded'].includes(pending.state) && trainer.email !== pending.email
   const verified = pending && (pending.state === 'completed' || trainer.email === pending.email)
   const begin = () => { version.current = trainer.version; correction.current = activePending ? pending.id : null; setEmail(activePending ? pending.email : ''); onEdit() }
@@ -64,7 +65,7 @@ export default function TrainerEmailEditor({ trainer, auth, onRequest, canCorrec
     <form autoComplete="off" onSubmit={submit} className="stack-gap email-change-form">
     <EmailChangeFields currentEmail={trainer.email} email={email} label="New trainer login email" disabled={busy || uncertain} onChange={event => setEmail(event.target.value)} action={<button className="primary-button email-verify-arrow" aria-label={uncertain ? 'Check Original Request' : 'Request email verification'} title={uncertain ? 'Check Original Request' : 'Request email verification'} disabled={busy} type="submit">{busy ? '…' : '→'}</button>} />
     <p className="helper">The trainer confirms the new address from Your account before login or recovery changes.</p>
-    {error && <p role="alert">{error}</p>}
+    {error && <FailureFeedback error={error} />}
 
   </form></> : <><strong>{trainer.email}</strong><button type="button" className="icon-button profile-email-pencil" disabled={disabled || trainer.status === 'inactive'} onClick={begin} aria-label="Change Login Email"><ControlIcon name="pencil" /></button></>
 }

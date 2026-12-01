@@ -1,6 +1,16 @@
 import { test as base, expect } from '@playwright/test'
 export { expect }
+const readFailures = new WeakMap()
 export const test = base.extend({
+  page: async ({ page }, use) => {
+    const failures = []
+    readFailures.set(page, failures)
+    const record = response => { if (response.request().method() === 'GET' && response.status() >= 500) failures.push(response.url()) }
+    page.on('response', record)
+    await use(page)
+    page.off('response', record)
+    readFailures.delete(page)
+  },
   demoSignedIn: [true, { option: true }],
   context: async ({ context, demoSignedIn }, use) => {
     if (demoSignedIn) await context.addInitScript(() => {
@@ -126,15 +136,16 @@ export async function expectRequiredFieldHighlights(page, count) {
 
 // Warm read failures leave the current workspace visible instead of replacing it.
 export async function expectBackgroundReadFailure(page) {
-  await expect(page.locator('.portal-load-error,.resource-read-error').first()).toBeVisible()
+  await expect.poll(() => readFailures.get(page)?.length ?? 0).toBeGreaterThan(0)
+  await expect(page.locator('.portal-load-error,.resource-read-error')).toHaveCount(0)
   await expect(page.locator('.portal-shell')).toBeVisible()
   await expect(page.locator('.account-loading,.page-loading-overlay')).toHaveCount(0)
 }
 
-// Returning to the foreground retries the failed reads without requiring a manual click.
+// Accepted navigation recovers reads without exposing refresh controls or replaying writes.
 export async function recoverPortalOnReturn(page) {
   await expect(page.getByRole('button', { name: 'Retry', exact: true })).toHaveCount(0)
-  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('fitfinity:navigation', { detail: { path: location.hash } })))
   await expect(page.getByRole('heading', { name: 'Service temporarily unavailable', exact: true })).toHaveCount(0)
 }
 

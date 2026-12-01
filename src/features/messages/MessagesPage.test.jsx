@@ -1,5 +1,6 @@
+import { render } from '../../test/renderWithNotifications.jsx'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
 import RenewalDismissal from './RenewalDismissal.jsx'
 import userEvent from '@testing-library/user-event'
@@ -260,7 +261,7 @@ it('renewal actions stay in the popup for every category and failure feedback ne
     const popup = within(await screen.findByRole('dialog', { name: renewal.title, exact: true }))
     fireEvent.click(popup.getByRole('button', { name: `Delete ${renewal.title} from renewals` }))
     fireEvent.click(within(await screen.findByRole('dialog', { name: 'Delete renewal follow-up?' })).getByRole('button', { name: 'Delete', exact: true }))
-    const error = await popup.findByRole('alert')
+    const error = await screen.findByRole('alert')
     fireEvent.click(error)
     expect(screen.getAllByRole('dialog', { name: renewal.title, exact: true })).toHaveLength(1)
     expect(props.onMarkRead).toHaveBeenCalledExactlyOnceWith(renewal.id)

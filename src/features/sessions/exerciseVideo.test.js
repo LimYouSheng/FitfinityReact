@@ -212,7 +212,7 @@ it('metadata timeout releases the video source and late events cannot settle it 
   const controller = new AbortController()
   const result = readVideoDuration(new File(['clip'], 'clip.mp4', { type: 'video/mp4' }), { signal: controller.signal })
   const lateMetadata = video.onloadedmetadata
-  const rejected = expect(result).rejects.toThrow('Retry preparation with the retained recording')
+  const rejected = expect(result).rejects.toThrow('Use Prepare Video with the retained recording')
   await vi.advanceTimersByTimeAsync(10_000)
   await rejected
   lateMetadata()

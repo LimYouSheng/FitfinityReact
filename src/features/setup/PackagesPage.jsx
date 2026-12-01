@@ -1,3 +1,4 @@
+import FailureFeedback from '../../components/FailureFeedback.jsx'
 import RecordRow from '../../components/RecordRow.jsx'
 import { useEffect, useRef, useState } from 'react'
 import Panel from '../../components/Panel.jsx'
@@ -73,13 +74,13 @@ export default function PackagesPage({ readOnly = false, packages, policy, selec
             <label className="package-required"><span>Validity (days) <span aria-hidden="true">*</span></span><input autoComplete="off" aria-label="Package validity in days" type="text" inputMode="numeric" pattern="[0-9]*" required value={draft.validityDays} aria-invalid={Boolean(errors.validityDays)} onChange={event => setDraft(value => ({ ...value, validityDays: event.target.value }))} />{errors.validityDays && <small>{errors.validityDays}</small>}</label>
           </fieldset>
           <div className="inline-actions"><button type="button" className="onboarding-button" disabled={busy} onClick={() => { if (current) { setEditing(false); setDraft({ name: current.name, total: current.total, validityDays: current.validityDays }) } else onBack() }}>Cancel</button><button className="onboarding-button primary" type="submit" disabled={busy}>{current ? 'Save Package' : 'Create Package'}</button></div>
-          {errors.form && <p className="validation-copy" role="alert">{errors.form}</p>}
+          {errors.form && <FailureFeedback error={errors.form} />}
         </form>
       </Panel> : current ? <Panel>
         <div className="section-head"><h2>Package details</h2><StatusBadge tone={current.status === 'active' ? 'green' : 'amber'}>{current.status === 'active' ? 'Active' : 'Inactive'}</StatusBadge></div>
         <dl className="package-details"><div><dt>Sessions</dt><dd>{current.total}</dd></div><div><dt>Validity</dt><dd>{current.validityDays} days</dd></div></dl>
         {!readOnly && <div className="inline-actions"><button className="text-action" aria-label="Edit Package" onClick={() => { setSaved(null); setReviewedVersion(current.version); setDraft({ name: current.name, total: current.total, validityDays: current.validityDays }); setEditing(true) }}>Edit</button><button className="onboarding-button" disabled={busy} onClick={() => void save(current.status === 'active' ? 'inactive' : 'active')}>{current.status === 'active' ? 'Deactivate Package' : 'Reactivate Package'}</button></div>}
-        {errors.form && <p className="validation-copy" role="alert">{errors.form}</p>}
+        {errors.form && <FailureFeedback error={errors.form} />}
       </Panel> : <Panel><div className="package-list" aria-label="Package list">{pagination.items.map(item => <RecordRow className="package-row" key={item.id} onOpen={() => onNavigate(`packages/${item.id}`)}>
         <div><strong>{item.name}</strong><span>{item.total} sessions · {item.validityDays} days</span></div><StatusBadge tone={item.status === 'active' ? 'green' : 'amber'}>{item.status === 'active' ? 'Active' : 'Inactive'}</StatusBadge><button className="secondary-button small action-icon" aria-label={`View package ${item.name}`} onClick={() => onNavigate(`packages/${item.id}`)}><span aria-hidden="true">→</span></button>
       </RecordRow>)}</div><PaginationControls {...pagination} onPage={pagination.setPage} /></Panel>}

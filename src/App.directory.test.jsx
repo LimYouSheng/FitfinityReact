@@ -1,3 +1,4 @@
+import { PORTAL_NAVIGATION } from './hooks/usePortalData.js'
 import { PortalDataProvider } from './components/PortalDataProvider.jsx'
 import usePortalData from './hooks/usePortalData.js'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -121,9 +122,9 @@ it('retains the visible profile on a failed read and clears it on confirmed sess
   await act(async () => { window.dispatchEvent(new Event('focus')) })
   expect(screen.getByRole('heading', { name: 'API Client' })).toBeVisible()
   expect(screen.getByText('No current packages.')).toBeVisible()
-  expect(screen.getByRole('button', { name: 'Retry loading' })).toBeEnabled()
+  expect(screen.queryByRole('button', { name: /Retry/ })).not.toBeInTheDocument()
   state.unavailable = false
-  fireEvent.click(screen.getByRole('button', { name: 'Retry loading' }))
+  window.dispatchEvent(new CustomEvent(PORTAL_NAVIGATION, { detail: { path: location.hash } }))
   await act(async () => {})
   expect(screen.queryByRole('button', { name: 'Retry loading' })).not.toBeInTheDocument()
   state.signedIn = false

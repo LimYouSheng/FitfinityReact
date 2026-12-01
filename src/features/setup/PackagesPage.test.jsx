@@ -1,6 +1,7 @@
+import { render } from '../../test/renderWithNotifications.jsx'
 import { mockPolicy } from '../../data/mockPolicy.js'
 import { afterEach, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, within, waitFor } from '@testing-library/react'
+import { cleanup, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
 import { EditGuardProvider } from '../../components/EditGuardProvider.jsx'

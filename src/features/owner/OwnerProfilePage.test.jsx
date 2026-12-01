@@ -1,5 +1,6 @@
+import { render } from '../../test/renderWithNotifications.jsx'
 import { afterEach, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import OwnerProfilePage from './OwnerProfilePage.jsx'
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'

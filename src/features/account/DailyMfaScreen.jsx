@@ -1,3 +1,4 @@
+import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { useEffect, useRef, useState } from 'react'
 import BrandLogo from '../../components/BrandLogo.jsx'
 import ModalPortal from '../../components/ModalPortal.jsx'
@@ -85,9 +86,9 @@ export default function DailyMfaScreen({ state, services, onUnlocked }) {
       {state === 'enroll' && setup && <div className="daily-mfa-setup"><label>Setup key<input ref={keyField} aria-label="Authenticator setup key" readOnly value={setup.secretCode} onClick={() => void copy()} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); void copy() } }} /></label><span role="status">{copied ? 'Copied ✓' : ''}</span></div>}
       <form autoComplete="off" className="account-form" onSubmit={submit}>
         {!confirmed && <label>Authenticator code<input autoComplete="off" data-modal-initial-focus inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required placeholder="6-digit code" value={code} disabled={busy || uncertain || state === 'enroll' && !setup} onChange={event => setCode(event.target.value)} /></label>}
-        {error && <p role="alert" className="validation-copy">{error}</p>}
+        {error && <FailureFeedback error={error} />}
         {state === 'enroll' && !confirmed && (!setup || errorCode === 'MFA_SETUP_EXPIRED') && errorCode !== 'FRESH_MFA_REQUIRED'
-          ? <button type="button" className="primary-button" disabled={busy} onClick={() => { request.current = null; setCode(''); setUncertain(false); setRevision(value => value + 1) }}>{busy ? 'Preparing…' : 'Retry Setup'}</button>
+          ? <button type="button" className="primary-button" disabled={busy} onClick={() => { request.current = null; setCode(''); setUncertain(false); setRevision(value => value + 1) }}>{busy ? 'Preparing…' : 'Set Up Authenticator'}</button>
           : errorCode !== 'FRESH_MFA_REQUIRED' && <button className="primary-button" disabled={busy} type="submit">{busy ? 'Verifying…' : confirmed ? 'Resume' : uncertain ? 'Check Attempt' : 'Verify'}</button>}
         <button className="secondary-button" type="button" disabled={busy} onClick={() => void signOut()}>{errorCode === 'FRESH_MFA_REQUIRED' ? 'Sign in again' : 'Sign out'}</button>
       </form>

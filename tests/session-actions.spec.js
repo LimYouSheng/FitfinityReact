@@ -87,7 +87,7 @@ test('session actions: Undo expires while confirmation is open', async ({ page, 
   const before = await read(page), expiry = before.sessionMutations.at(-1).expiresAt
   await page.clock.setFixedTime(new Date(expiry))
   await activate(page.getByRole('dialog', { name: 'Undo session change?', exact: true }).getByRole('button', { name: 'Undo Change', exact: true }), isMobile)
-  await expect(page.locator('.message-detail-modal').getByRole('alert')).toContainText('Undo expired')
+  await expect(page.getByRole('alert')).toContainText('Undo expired')
   expect((await read(page)).sessions).toEqual(before.sessions)
   await page.reload(); await waitForPortal(page)
   await expect(row.getByRole('button', { name: /^Undo / })).toHaveCount(0)
@@ -321,7 +321,7 @@ test('session actions: a new booking blocks Undo without partial restoration', a
   expect(before.sessions.some(item => item.id === 'conflicting-booking')).toBe(true)
   await openUndo(page, isMobile, row)
   await activate(page.getByRole('dialog', { name: 'Undo session change?', exact: true }).getByRole('button', { name: 'Undo Change', exact: true }), isMobile)
-  await expect(page.locator('.message-detail-modal').getByRole('alert')).toContainText('conflicts')
+  await expect(page.getByRole('alert')).toContainText('conflicts')
   expect((await read(page)).sessions).toEqual(before.sessions)
   expect((await read(page)).sessionMutations.at(-1).status).toBe('available')
 })

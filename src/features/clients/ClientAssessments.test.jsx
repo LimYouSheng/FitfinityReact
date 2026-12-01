@@ -1,6 +1,7 @@
+import { render } from '../../test/renderWithNotifications.jsx'
 import { useState } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, screen, within, waitFor } from '@testing-library/react'
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
 import ClientAssessments from './ClientAssessments.jsx'
 import { businessClock } from '../../app/clock.js'

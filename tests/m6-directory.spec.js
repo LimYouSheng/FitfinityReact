@@ -53,7 +53,7 @@ async function beginApiClient(page, staffApi, { admin = false, minutes = 45 } = 
 test('API client creation retries matching and recovers the original save through a directory outage', async ({ page, staffApi }) => {
   staffApi.state.clientMatchFailure = true
   await beginApiClient(page, staffApi)
-  await page.getByRole('button', { name: 'Retry Matching', exact: true }).click()
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('fitfinity:navigation', { detail: { path: location.hash } })))
   await expect(page.getByLabel('Matched trainer', { exact: true })).toHaveValue(directoryId(1))
   await expect(page.getByLabel('Fixed Weekly Schedule')).toContainText('10:00–10:45')
   await page.getByRole('button', { name: 'Continue to Review & Confirm', exact: true }).click()
@@ -127,7 +127,7 @@ test('API trainer profile saves preserve verified email and cleared optional con
   }
   staffApi.state.trainerDetailUnknown = true
   await save()
-  await expect(panel.getByRole('alert')).toHaveText('Staff service unavailable. Please retry.')
+  await expect(page.getByRole('alert')).toHaveText('Staff service unavailable. Please retry.')
   await save()
   await expect(page.getByRole('heading', { name: 'Updated Trainer', exact: true })).toBeVisible()
   await expect(panel.locator('.info-row').filter({ hasText: 'Mobile Number' }).locator('strong')).toHaveText('')
@@ -300,7 +300,7 @@ test('API package setup reconciles interruption and retains a committed save thr
   }
   staffApi.state.packageUnknown = true
   await confirm('Create Package')
-  await expect(page.locator('.package-form [role="alert"]')).toBeVisible()
+  await expect(page.getByRole('alert')).toBeVisible()
   await confirm('Create Package')
   await expect(page.getByRole('heading', { name: 'API Eighteen', exact: true })).toBeVisible()
   await expect(page.getByText('135 days', { exact: true })).toBeVisible()
@@ -404,7 +404,7 @@ test('API client contact edits preserve purchases and reconcile before retrying 
   }
   staffApi.state.clientDetailUnknown = true
   await save()
-  await expect(panel.getByRole('alert')).toHaveText('Staff service unavailable. Please retry.')
+  await expect(page.getByRole('alert')).toHaveText('Staff service unavailable. Please retry.')
   await save()
   await expect(page.getByRole('heading', { name: 'Updated API Client', exact: true })).toBeVisible()
   expect(staffApi.state.mutations.filter(m => m.path.endsWith('/personal-details'))).toHaveLength(1)
@@ -569,7 +569,8 @@ test('API background directory failure preserves the visible profile throughout 
     await profileTab(page, 'Overview')
     await expect(page.getByRole('heading', { name: 'General Information' })).toBeVisible()
     release()
-    await expect(page.getByRole('button', { name: 'Retry loading' })).toBeVisible()
+    await expect.poll(() => timeline.some(event => event.event === 'response' && event.path === '/api/directory' && event.status === 503 && event.atMs >= refreshStarted)).toBe(true)
+    await expect(page.getByRole('button', { name: /Retry/i })).toHaveCount(0)
     await expect(profile).toBeVisible()
     const samples = await page.evaluate(() => { window.sampleRefresh = false; return window.refreshSamples })
     await testInfo.attach('refresh-timing', { body: JSON.stringify({ browser: context.browser().version(), timeline, samples }, null, 2), contentType: 'application/json' })

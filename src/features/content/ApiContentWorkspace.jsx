@@ -1,3 +1,4 @@
+import FailureFeedback from '../../components/FailureFeedback.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import { useEffect, useState } from 'react'
 import usePortalActions from '../../hooks/usePortalActions.js'
@@ -17,8 +18,8 @@ export default function ApiContentWorkspace({ services, generation, detailId, on
   const retry = () => { setResult(null); setAttempt(value => value + 1) }
   const ready = result?.generation === generation && result.detailId === detailId ? result : null
   if (!ready) return <LoadingIndicator label="Loading content…" />
-  if (ready.error) return <div role="alert"><p>{ready.error.message}</p><button onClick={retry} className="secondary-button">Retry Content</button></div>
-  if (ready.value.pending) return <div role="alert"><p>A previous content save needs checking before another change can be saved.</p>
+  if (ready.error) return <FailureFeedback error={ready.error} onRecover={() => retry()} reading />
+  if (ready.value.pending) return <div><FailureFeedback error="Save not confirmed. Check the original content save before making another change." />
     <button disabled={checking} onClick={async () => {
       setChecking(true)
       try { await runAction(() => services.contentService.save(ready.value.pending), { message: 'Content save confirmed.' }); retry() }

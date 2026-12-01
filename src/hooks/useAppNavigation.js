@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { useEditGuard } from '../components/EditGuardProvider.jsx'
 import { trackPwaReturn } from '../app/pwaReturn.js'
-import { PORTAL_DRAFT_DISCARDED, PORTAL_SESSION_ENDED } from './usePortalData.js'
+import { PORTAL_DRAFT_DISCARDED, PORTAL_SESSION_ENDED, PORTAL_NAVIGATION } from './usePortalData.js'
 
 const cleanPath = value => String(value || 'dashboard').replace(/^\/+|\/+$/g, '') || 'dashboard'
 const locationPath = () => cleanPath(location.hash.replace(/^#\/?/, ''))
@@ -232,7 +232,10 @@ export default function useAppNavigation(userId = '', onLeave, onViewExpired) {
 
   const navigate = useCallback((next, options = {}) => {
     if (!mounted.current || pending.current || allowedTraversal.current) return Promise.resolve(false)
-    if (cleanPath(next) === current.current?.path && !history.state?.fitfinityOverlay) return Promise.resolve(false)
+    if (cleanPath(next) === current.current?.path && !history.state?.fitfinityOverlay) {
+      window.dispatchEvent(new CustomEvent(PORTAL_NAVIGATION, { detail: { path: cleanPath(next) } }))
+      return Promise.resolve(false)
+    }
     return guardNavigation(() => write(next, options.replace, options.preserveView, options.preserveNotification))
   }, [guardNavigation, write])
 

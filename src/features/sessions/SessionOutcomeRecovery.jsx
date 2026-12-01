@@ -15,7 +15,7 @@ export default function SessionOutcomeRecovery({ pending, services }) {
         await runAction(() => services.sessionService.saveOutcome(pending), { message: 'Original session outcome confirmed.' })
         await reload()
       } catch (error) {
-        if (error.status >= 400 && error.status < 500) { try { await reload() } catch { /* Shared loading failure owns Retry. */ } }
+        if (error.status >= 400 && error.status < 500) { try { await reload() } catch { /* Navigation recovers the failed read. */ } }
       } finally { locked.current = false; setBusy(false) }
     }} aria-label={busy ? 'Checking…' : 'Check original outcome'} className="secondary-button">{busy ? 'Checking…' : "Check Outcome"}</button>
   </section>

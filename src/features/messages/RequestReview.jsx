@@ -1,3 +1,4 @@
+import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { DAYS } from '../../app/constants.js'
 import { formatDate, weekday } from '../../utils/date.js'
 import { useRef, useState } from 'react'
@@ -75,7 +76,7 @@ export default function RequestReview({ message, trainers, sessions, onResolve, 
       </div>
       {isAvailability && <p className="request-effect">Availability controls future matching. Existing booked sessions keep their dates and times.</p>}
       {isWeekly && <p className="request-effect">Approval updates future sessions in the current package that still follow the previous weekly times. Completed, cancelled and individually rescheduled sessions remain unchanged.</p>}
-      {error && <p role="alert" className="onboarding-error">{error}</p>}
+      {error && <FailureFeedback error={error} />}
       {!settled && message.status === 'pending' && (onResolve || onCancel) && <div className="request-decision-actions">
         {onCancel && <button type="button" className="onboarding-button request-reject" disabled={busy} onClick={() => decide('cancelled')}>{uncertain ? 'Check Cancellation' : 'Cancel Request'}</button>}
         {onResolve && <>

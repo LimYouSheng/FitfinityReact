@@ -1,6 +1,7 @@
+import { render } from '../../test/renderWithNotifications.jsx'
 import { mockPolicy } from '../../data/mockPolicy.js'
 import { useState } from 'react'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
 import AppShell from '../../components/AppShell.jsx'

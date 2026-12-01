@@ -1,3 +1,4 @@
+import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { readPendingMfa, rememberPendingMfa } from '../../app/pendingMfa.js'
 import BrandLogo from '../../components/BrandLogo.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
@@ -80,7 +81,7 @@ export default function SignInPage({ accounts = [], demoPassword, policy, authNo
     } finally { pending.current = false; if (active.current) setBusy(false) }
   }
   const title = stage === 'authenticated' ? 'Loading your account' : stage === 'forgot' ? 'Reset password' : stage === 'reset' ? 'Enter recovery code' : needsNewPassword ? 'Choose a new password' : challenge?.challenge === 'MFA_SETUP' ? 'Set up your authenticator' : stage === 'challenge' ? 'Verify your identity' : 'Sign in'
-  const button = stage === 'authenticated' ? 'Retry loading account' : stage === 'forgot' ? 'Send recovery code' : stage === 'reset' ? 'Reset Password' : stage === 'challenge' ? needsNewPassword ? 'Continue' : 'Verify' : 'Sign In'
+  const button = stage === 'authenticated' ? 'Continue' : stage === 'forgot' ? 'Send recovery code' : stage === 'reset' ? 'Reset Password' : stage === 'challenge' ? needsNewPassword ? 'Continue' : 'Verify' : 'Sign In'
   if (busy && (stage === 'authenticated' || stage === 'challenge' && !needsNewPassword)) return <main className="account-loading"><LoadingIndicator variant="page" label="Verifying your account…" /></main>
   return <main className="account-entry"><Panel className="auth-card">
     <BrandLogo className="auth-logo" /><h1 ref={heading} tabIndex={-1}>{title}</h1>
@@ -95,7 +96,7 @@ export default function SignInPage({ accounts = [], demoPassword, policy, authNo
         {needsNewPassword && <><p className="helper">{passwordHelp}</p><label>New password<input autoComplete="off" type="password" required value={newPassword} onChange={event => setNewPassword(event.target.value)} /></label><label>Confirm new password<input autoComplete="off" type="password" required value={confirmation} onChange={event => setConfirmation(event.target.value)} /></label></>}
         {(stage === 'reset' || (stage === 'challenge' && !needsNewPassword)) && <label>{stage === 'reset' ? 'Recovery code' : 'Authentication code'}<input autoComplete="off" aria-label={stage === 'reset' ? 'Recovery code' : 'Authenticator code'} placeholder={stage === 'reset' ? 'Recovery code from email' : '6-digit code from authenticator app'} inputMode="numeric" required pattern={stage === 'reset' ? undefined : '[0-9]{6}'} maxLength={stage === 'reset' ? 64 : 6} value={code} onChange={event => setCode(event.target.value)} /></label>}
       </fieldset>
-      {error && <p className="validation-copy" role="alert">{error}</p>}
+      {error && <FailureFeedback error={error} />}
       <button type="submit" className="primary-button auth-submit" disabled={busy}>{busy ? 'Please wait…' : button}</button>
       {real && (stage === 'password' ? <button type="button" className="text-action auth-forgot" disabled={busy} onClick={() => { reset(); setStage('forgot') }}>Forgot password?</button> : <button type="button" className="text-action auth-back" disabled={busy} onClick={reset}>Back to sign in</button>)}
     </form>

@@ -1,3 +1,4 @@
+import FailureFeedback from '../../components/FailureFeedback.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import { useEffect, useMemo, useState } from 'react'
 import { managesOperations } from '../../app/permissions.js'
@@ -25,14 +26,14 @@ export default function ClientAssessmentWorkspace({ client, viewer, services, ge
   const retry = () => { setResult(null); setAttempt(value => value + 1) }
   const ready = result?.source === source && result.generation === generation ? result : null
   if (!ready) return <LoadingIndicator label="Loading assessment records…" />
-  if (ready.error) return <div role="alert"><p>{ready.error.message}</p><button type="button" onClick={retry} className="secondary-button">Retry Assessments</button></div>
+  if (ready.error) return <FailureFeedback error={ready.error} onRecover={() => retry()} reading />
   const data = ready.value
   return <>
     {editable && viewer.role === 'owner' && services.exportAssessmentPdfs && <AssessmentPdfExchange
       key={`${generation}-${data.people[activePerson]?.id}`} person={data.people[activePerson] ?? data.people[0]}
       services={services} disabled={disabled || Boolean(data.pending)} onSaved={retry} onEditChange={onEditChange} timeZone={timeZone} />}
     {editable && !data.people[activePerson]?.birthday && <p className="onboarding-hint">Add this client’s date of birth in General Information before starting or resuming an assessment.</p>}
-    {data.pending && <div role="alert"><p>A previous assessment save needs checking before another form can be saved.</p>
+    {data.pending && <div><FailureFeedback error="Save not confirmed. Check the original assessment save before making another change." />
       <button type="button" disabled={checking} onClick={async () => {
         setChecking(true)
         try { await runAction(() => services.clientService.saveAssessment(data.pending), { message: 'Assessment save confirmed.' }); retry() }

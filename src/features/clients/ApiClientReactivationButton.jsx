@@ -1,3 +1,4 @@
+import FailureFeedback from '../../components/FailureFeedback.jsx'
 import useReviewLifetime from '../../hooks/useReviewLifetime.js'
 import { useEffect, useRef, useState } from 'react'
 import ConfirmDialog from '../../components/ConfirmDialog.jsx'
@@ -78,9 +79,9 @@ export default function ApiClientReactivationButton({ disabled, workflow, onEdit
         })}
         {!review.packageError && !review.rows.some(r => r.error) && <p role="status">All retained sessions are conflict-free.</p>}
         {review.packageError && <p role="alert" className="onboarding-error">{review.packageError}</p>}
-        {error && <p role="alert" className="onboarding-error">{error}</p>}
+        {error && <FailureFeedback error={error} />}
       </div>
     </ConfirmDialog>}
-    {!review && error && <p role="alert">{error}</p>}
+    {!review && error && <FailureFeedback error={error} />}
   </>
 }

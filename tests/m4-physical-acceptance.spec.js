@@ -262,7 +262,7 @@ test('M4 cancelled file sharing is not logged and retrying failed export history
   await page.getByRole('button', { name: 'Download Progress Report PDF', exact: true }).click()
   await download
   await expect(page.getByRole('alert')).toContainText('PDF export started, but its history could not be saved.')
-  await page.getByRole('button', { name: 'Retry History Save', exact: true }).click()
+  await page.getByRole('button', { name: 'Download Progress Report PDF', exact: true }).click()
   await expect(page.getByRole('alert')).toHaveCount(0)
   await page.getByRole('button', { name: 'View Export/WhatsApp History', exact: true }).click()
   await expect(page.getByLabel('Export/WhatsApp history', { exact: true }).locator('article')).toHaveCount(1)

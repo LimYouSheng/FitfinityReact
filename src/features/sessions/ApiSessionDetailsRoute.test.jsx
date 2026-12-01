@@ -1,5 +1,6 @@
+import { render } from '../../test/renderWithNotifications.jsx'
 import { afterEach, expect, it, vi } from 'vitest'
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { PortalData } from '../../hooks/usePortalData.js'
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
 import { EditGuardProvider } from '../../components/EditGuardProvider.jsx'
@@ -96,7 +97,7 @@ it.each(['time', 'trainer'])('keeps the reviewed %s intent frozen after an uncer
   const confirmation = await screen.findByRole('dialog', { name: kind === 'time' ? 'Submit time-change request?' : 'Submit trainer-change request?', exact: true })
   fireEvent.click(within(confirmation).getByRole('button', { name: 'Submit Request', exact: true }))
   dialog = await screen.findByRole('dialog', { name: kind === 'time' ? 'Request Time Change' : 'Request Trainer Change', exact: true })
-  expect(within(dialog).getByRole('alert')).toHaveTextContent('Lost committed response')
+  expect(await screen.findByRole('alert')).toHaveTextContent('Lost committed response')
   expect(within(dialog).getByLabelText(kind === 'time' ? 'Requested start time' : 'Requested replacement trainer')).toBeDisabled()
   // Receipt recovery must remain possible even after the originally reviewed start passes.
   vi.setSystemTime(new Date('2026-10-21T06:00:00Z'))
@@ -254,7 +255,7 @@ it('acknowledgement recovery freezes the reviewed intent and never asks to confi
   const confirmation = await screen.findByRole('dialog', { name: 'Complete this session?' })
   expect(services.readSessionDetails).toHaveBeenCalledTimes(2)
   fireEvent.click(within(confirmation).getByRole('button', { name: 'Complete Session', exact: true }))
-  expect(await within(await screen.findByRole('dialog', { name: 'Trainer signature' })).findByRole('alert')).toHaveTextContent('Lost completion response')
+  expect(await screen.findByRole('alert')).toHaveTextContent('Lost completion response')
   expect(screen.getByLabelText('Acknowledgement note')).toBeDisabled()
   expect(within(screen.getByRole('dialog', { name: 'Trainer signature' })).getByRole('button', { name: 'Cancel', exact: true })).toBeDisabled()
   fireEvent.click(screen.getByRole('button', { name: 'Check original acknowledgement', exact: true }))
@@ -309,7 +310,8 @@ it('offers historical Trainer recording playback without replacement or removal 
   expect(within(dialog).queryByText('Remove saved video')).toBeNull()
   expect(within(dialog).queryByRole('button', { name: 'Save Video', exact: true })).toBeNull()
   expect(within(dialog).queryByLabelText(`Attach video for ${item.name}`)).toBeNull()
-  expect(await within(dialog).findByText('The saved video is no longer available.')).toBeVisible()
+  expect(await screen.findByText('Waiting for content…')).toBeVisible()
+  expect(screen.queryByRole('alert')).toBeNull()
   expect(services.sessionService.loadVideo).toHaveBeenCalledWith({ sessionId: value.session.id, exerciseId: item.id })
   expect(services.sessionService.saveVideo).not.toHaveBeenCalled()
   expect(services.sessionService.removeVideo).not.toHaveBeenCalled()
@@ -328,9 +330,10 @@ it('keeps saved session controls guarded until fresh details arrive and retries 
   show(services, { capabilities: { sessionPostponementWrites: true } })
   fireEvent.click(await screen.findByRole('button', { name: 'Postpone', exact: true }))
   fireEvent.click(await screen.findByRole('button', { name: 'Confirm Postponement', exact: true }))
-  expect(await screen.findByRole('button', { name: 'Retry refreshing', exact: true })).toBeEnabled()
+  await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(2))
+  expect(screen.queryByRole('button', { name: /Retry/ })).not.toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Postpone', exact: true })).toBeDisabled()
-  fireEvent.click(screen.getByRole('button', { name: 'Retry refreshing', exact: true }))
+  window.dispatchEvent(new CustomEvent('fitfinity:navigation', { detail: { path: location.hash } }))
   await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(3))
   expect(screen.getByRole('button', { name: 'Postpone', exact: true })).toBeDisabled()
   await act(async () => finishRead({ ...value, session: { ...value.session, scheduleState: 'open', date: null, from: null, to: null, sessionNo: null } }))
@@ -353,10 +356,10 @@ it.each(['plan', 'outcome', 'summary'])('retains an unsaved %s through a transie
   fireEvent.change(field, { target: { value: 'Unsaved independent draft' } })
   services.readSessionDetails.mockRejectedValueOnce(Object.assign(new Error('Temporary detail outage'), { status: 503 }))
   view.refresh()
-  await screen.findByText('Temporary detail outage')
+  await vi.waitFor(() => expect(services.readSessionDetails).toHaveBeenCalledTimes(2))
   expect(field).toBeInTheDocument()
   expect(field).toHaveValue('Unsaved independent draft')
-  fireEvent.click(screen.getByRole('button', { name: 'Retry session', exact: true }))
+  window.dispatchEvent(new CustomEvent('fitfinity:navigation', { detail: { path: location.hash } }))
   await vi.waitFor(() => expect(screen.queryByText('Temporary detail outage')).toBeNull())
   expect(field).toBeInTheDocument()
   expect(field).toHaveValue('Unsaved independent draft')
@@ -369,7 +372,7 @@ it.each([401, 403, 404])('retires private session details after a definitive %s 
   await screen.findByText('Stored instruction')
   services.readSessionDetails.mockRejectedValueOnce(Object.assign(new Error('Access retired'), { status }))
   view.refresh()
-  await screen.findByText('Access retired')
+  await screen.findByText('Waiting for content…')
   expect(screen.queryByText('Stored instruction')).toBeNull()
   expect(screen.queryByText('Stored client summary')).toBeNull()
 })
@@ -412,7 +415,7 @@ it.each(['assignment', 'completion'])('a calendar %s change hides the old editor
   services.readSessionDetails.mockRejectedValue(Object.assign(new Error('Temporary detail outage'), { status: 503 }))
   view.select({ id: value.session.id, version: 2, ...(change === 'assignment' ? { trainerId: directoryId(99) } : { status: 'completed' }) })
   expect(screen.queryByLabelText('Exercise 1 weight', { exact: true })).toBeNull()
-  await screen.findByText('Temporary detail outage')
+  await vi.waitFor(() => expect(services.readSessionDetails).toHaveBeenCalledTimes(2))
   expect(screen.queryByText('Stored client summary')).toBeNull()
 })
 
@@ -450,7 +453,7 @@ it('keeps committed-save refresh recovery reachable after the calendar changes s
   await vi.waitFor(() => expect(services.refresh).toHaveBeenCalledTimes(1))
   await act(async () => { view.select(changed.session); finishRefresh() })
   services.refresh.mockResolvedValue(undefined)
-  fireEvent.click(await screen.findByRole('button', { name: 'Retry refreshing', exact: true }))
+  window.dispatchEvent(new CustomEvent('fitfinity:navigation', { detail: { path: location.hash } }))
   await screen.findByText('Date/time not set')
   expect(screen.queryByText('Saved. Updating details…')).toBeNull()
   expect(save).toHaveBeenCalledTimes(1)

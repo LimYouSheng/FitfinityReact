@@ -321,7 +321,8 @@ it('M4 assembled app retries loads and uses an injected account for saves, refre
   }
   const localRecords = mockDb.read()
   show('content/new',false,services)
-  await screen.findByRole('heading',{name:'Unable to load the portal'});click('Retry')
+  await screen.findByText('Waiting for content…')
+  await act(async () => window.dispatchEvent(new CustomEvent('fitfinity:navigation', { detail: { path: location.hash } })))
   await screen.findByRole('heading',{name:'Sign in'})
   expect(screen.getByRole('option',{name:'External account'})).toHaveValue('external-id')
   expect(screen.queryByText(mockAccountPassword)).not.toBeInTheDocument()

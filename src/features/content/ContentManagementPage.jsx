@@ -1,3 +1,4 @@
+import FailureFeedback from '../../components/FailureFeedback.jsx'
 import RecordRow from '../../components/RecordRow.jsx'
 import SelectField from '../../components/SelectField.jsx'
 import usePageState from '../../hooks/usePageState.js'
@@ -63,7 +64,7 @@ function ContentEditor({ entry: loadedEntry, onSave, onNavigate, onBack, guardUn
         <label>Content<textarea autoComplete="off" aria-label="Content body" rows={10} maxLength={20000} value={draft.body} onChange={event => patch('body', event.target.value)} />{errors.body && <small role="alert">{errors.body}</small>}</label>
         <label>Status<SelectField aria-label="Content status" value={draft.status} onChange={event => patch('status', event.target.value)}>{Object.entries(statuses).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</SelectField></label>
       </fieldset>
-      {error && <p className="validation-copy" role="alert">{error}</p>}
+      {error && <FailureFeedback error={error} />}
       <div className="inline-actions"><button type="button" className="secondary-button" disabled={busy} onClick={onBack}>Cancel</button><button type="button" className="secondary-button" disabled={busy} onClick={() => setPreview(true)}>Preview</button><button type="submit" className="primary-button" disabled={busy || !dirty}>{uncertain ? 'Check Content Save' : 'Save Content'}</button></div>
     </form>
     <ConfirmDialog open={preview} title="Content preview" hideConfirm cancelLabel="Close Preview" onCancel={() => setPreview(false)}><article className="content-preview"><h2>{draft.title || 'Untitled'}</h2><p>{draft.body}</p></article></ConfirmDialog>

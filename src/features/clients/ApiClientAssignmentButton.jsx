@@ -1,3 +1,4 @@
+import FailureFeedback from '../../components/FailureFeedback.jsx'
 import ControlIcon from '../../components/ControlIcon.jsx'
 import useReviewLifetime from '../../hooks/useReviewLifetime.js'
 import { useEffect, useRef, useState } from 'react'
@@ -44,6 +45,6 @@ export default function ApiClientAssignmentButton({ client, workflow, timeZone, 
           throw failure
         }
       }} onClose={() => { setDraft(null); onEditing(false) }} />}
-    {error && <p role="alert">{error}</p>}
+    {error && <FailureFeedback error={error} />}
   </>
 }

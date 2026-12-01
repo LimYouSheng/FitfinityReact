@@ -1,6 +1,7 @@
+import { render } from '../../test/renderWithNotifications.jsx'
 import { File as NodeFile } from 'node:buffer'
 import { afterEach, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import AssessmentPdfExchange from './AssessmentPdfExchange.jsx'
 import { ASSESSMENT_FORMS } from '../../app/assessmentForms.js'
 

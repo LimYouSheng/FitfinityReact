@@ -81,7 +81,7 @@ test('stale package confirmation cannot delete bookings and Trainer cannot invok
   const review = await read(page, `${path}/action-review?operation=deactivate`)
   expect((await post(page, `${path}/actions`, { operation: 'deactivate', expected: review.expected, deleteUpcomingSessions: false })).status()).toBe(200)
   await dialog.getByRole('button', { name: 'Deactivate Package', exact: true }).click()
-  await expect(dialog.getByRole('alert')).toBeVisible()
+  await expect(page.getByRole('alert')).toBeVisible()
   expect((await read(page, '/api/session-calendar')).sessions.filter(row => row.clientId === client.id)).toHaveLength(2)
   expect((await read(page, '/api/session-calendar')).sessions.filter(row => row.clientId === foreign.id)).toEqual(before)
   expect((await page.request.get(`/api/clients/${foreign.id}/purchases/${client.purchases[0].id}/action-review?operation=deactivate`)).status()).toBe(404)

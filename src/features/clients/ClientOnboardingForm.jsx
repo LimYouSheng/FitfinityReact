@@ -1,3 +1,4 @@
+import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { businessClock } from '../../app/clock.js'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import useCreationForm from '../../hooks/useCreationForm.js'
@@ -317,7 +318,7 @@ export default function ClientOnboardingForm({ user, packages, policy, today, tr
                   </SelectField>
                 </Field>
                 {previewMatches && remoteMatches.loading && <LoadingIndicator label="Checking trainer availability…" />}
-                {previewMatches && remoteMatches.error && <><p role="alert">{remoteMatches.error}</p><button type="button" className="onboarding-button" onClick={remoteMatches.retry}>Retry Matching</button></>}
+                {previewMatches && remoteMatches.error && <FailureFeedback error={remoteMatches.error} onRecover={() => remoteMatches.retry()} reading />}
                 {!visibleMatches.length && !remoteMatches.loading && !remoteMatches.error && <p className="onboarding-hint" role="status">No active trainer is free for every session on these days and times. Go back to adjust the start date, session length, availability or preference.</p>}
                 {visibleMatches.length > 0 && (
                   <>
@@ -337,7 +338,8 @@ export default function ClientOnboardingForm({ user, packages, policy, today, tr
               key={`${reviewAssessment.personIndex}-${reviewAssessment.formId}`} definition={assessmentForm(reviewAssessment.formId)}
               person={reviewPerson} record={reviewRecord} readOnly onClose={() => setReviewAssessment(null)} />}
           </fieldset>
-          {Object.keys(errors).length > 0 && <p className="onboarding-error" role="alert">{Object.values(errors)[0]}</p>}
+          {errors.save && <FailureFeedback error={errors.save} />}
+          {Object.keys(errors).some(key => key !== 'save') && <p className="onboarding-error" role="alert">{Object.entries(errors).find(([key]) => key !== 'save')?.[1]}</p>}
           <div className="onboarding-step-actions">
             {!submitted && !returningToReview && previousStep && <button type="button" className="onboarding-button" disabled={saving} onClick={() => goToStep(stepIndex - 1)}>Back to {previousStep.title}</button>}
             <button type="submit" className="onboarding-button primary" disabled={saving} aria-label={saving ? 'Saving…' : submitted ? (addingPackage ? 'Check Package Addition' : 'Check Client Creation') : reviewing ? (addingPackage ? 'Add Package' : 'Create Client') : returningToReview ? 'Return to Review & Confirm' : `Continue to ${nextStep.title}`}>

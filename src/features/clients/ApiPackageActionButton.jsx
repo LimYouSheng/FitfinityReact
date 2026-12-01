@@ -1,3 +1,4 @@
+import FailureFeedback from '../../components/FailureFeedback.jsx'
 import useReviewLifetime from '../../hooks/useReviewLifetime.js'
 import { useRef, useState } from 'react'
 import ConfirmDialog from '../../components/ConfirmDialog.jsx'
@@ -43,13 +44,13 @@ export default function ApiPackageActionButton({ workflow, operation, disabled, 
   }
   return <>
     <button type="button" className="danger-button" aria-label={label} disabled={disabled || busy} onClick={open}>{operation === 'deactivate' ? 'Deactivate' : 'Delete Sessions'}</button>
-    {!draft && error && <p role="alert">{error}</p>}
+    {!draft && error && <FailureFeedback error={error} />}
     {draft && <ConfirmDialog open title={`${label}?`} danger confirmLabel={busy ? 'Checking…' : draft.uncertain ? 'Check Original Request' : operation === 'deactivate' ? 'Deactivate Package' : 'Delete Sessions'} confirmDisabled={busy} onConfirm={save} onCancel={() => { if (!busy) guardNavigation(close) }}>
       <p>{draft.reviewed.name}: {draft.reviewed.eligible.length} eligible upcoming sessions.</p>
       <p>Completed sessions, credits and purchased terms are retained.</p>
       {operation === 'deactivate' ? <label><input autoComplete="off" type="checkbox" checked={draft.deleteUpcomingSessions} disabled={busy || draft.uncertain} onChange={event => setDraft(current => ({ ...current, deleteUpcomingSessions: event.target.checked }))} /> Delete upcoming sessions too (cannot be undone)</label>
         : <p>The package stays inactive. Deletion can be undone in Messages within 24 hours while the original sessions remain eligible.</p>}
-      {error && <p role="alert">{error}</p>}
+      {error && <FailureFeedback error={error} />}
     </ConfirmDialog>}
   </>
 }

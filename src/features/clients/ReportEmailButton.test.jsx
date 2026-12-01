@@ -1,12 +1,13 @@
+import { render } from '../../test/renderWithNotifications.jsx'
 import { afterEach, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { PortalData } from '../../hooks/usePortalData.js'
 import { ApiError } from '../../services/apiClient.js'
 import ReportEmailButton from './ReportEmailButton.jsx'
 
 const { confirm, notify } = vi.hoisted(() => ({ confirm: vi.fn(), notify: vi.fn() }))
 vi.mock('../../components/ActionConfirmationProvider.jsx', () => ({ useActionConfirmation: () => confirm }))
-vi.mock('../../components/NotificationProvider.jsx', () => ({ useNotifications: () => ({ notify }) }))
+vi.mock('../../components/NotificationProvider.jsx', async original => ({ ...await original(), useNotifications: () => ({ notify, dismissOwned: () => {} }) }))
 vi.mock('../../components/LoadingIndicator.jsx', () => ({ default: () => <div role="status">Lifting the weights...</div> }))
 afterEach(() => { cleanup(); vi.resetAllMocks() })
 function setup() {
@@ -41,7 +42,8 @@ it('recovers uncertain approval preparation separately from an email submission'
   const services = setup()
   services.prepareReportSharing.mockRejectedValue(new ApiError('SAVE_UNCERTAIN', 'Check preparation'))
   fireEvent.click(screen.getByRole('button', { name: 'Email Report' }))
-  fireEvent.click(await screen.findByRole('button', { name: 'Retry Report Preparation' }))
+  await waitFor(() => expect(notify).toHaveBeenCalledWith(expect.objectContaining({ message: 'Check preparation' })))
+  fireEvent.click(screen.getByRole('button', { name: 'Email Report' }))
   await waitFor(() => expect(services.retryReportSharing).toHaveBeenCalledTimes(1))
   expect(services.recoverReportEmail).not.toHaveBeenCalled()
   expect(services.retryReportEmail).not.toHaveBeenCalled()

@@ -17,7 +17,6 @@ function ReportEmailAction({ services, clientId, purchaseId, disabled }) {
   const [uncertain, setUncertain] = useState(false)
   const [retry, setRetry] = useState(false)
   const [approvalRetry, setApprovalRetry] = useState(false)
-  const [approval, setApproval] = useState(false)
   const lock = useRef(false), lifetime = useRef(0)
   useEffect(() => { lifetime.current += 1; return () => { lifetime.current += 1 } }, [clientId, purchaseId, services])
   const send = async () => {
@@ -48,12 +47,11 @@ function ReportEmailAction({ services, clientId, purchaseId, disabled }) {
         }
       }
       if (current()) {
-        setUncertain(false); setRetry(false); setApproval(false)
+        setUncertain(false); setRetry(false)
         notify({ message: 'Progress report email queued. Delivery is not yet confirmed.' })
       }
     } catch (error) {
       if (current()) {
-        setApproval(error.code === 'APPROVAL_PENDING')
         if (error.code === 'SAVE_UNCERTAIN') {
           if (stage === 'email') setUncertain(true)
           else setApprovalRetry(true)
@@ -66,7 +64,7 @@ function ReportEmailAction({ services, clientId, purchaseId, disabled }) {
       if (current()) setBusy(false)
     }
   }
-  const label = uncertain ? (retry ? 'Retry Original Email' : 'Check Original Email') : approvalRetry ? 'Retry Report Preparation' : approval ? 'Check Email Approval' : 'Email Report'
+  const label = 'Email Report'
   return <>
     {busy && <LoadingIndicator label="Preparing report email…" />}
     <button type="button" className="secondary-button strength-progress-share" aria-label={label} title={label} disabled={busy || disabled} onClick={send}>

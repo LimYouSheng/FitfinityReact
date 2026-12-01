@@ -1,5 +1,6 @@
+import { render } from '../../test/renderWithNotifications.jsx'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
 import { mockPolicy } from '../../data/mockPolicy.js'
 import { formatTimestamp } from '../../utils/date.js'
@@ -72,7 +73,8 @@ it('offers read-only playback only when access is allowed and a saved video exis
 it('shows a stored-video loading failure without enabling edits and still lets the user close the dialog', async () => {
   const { props } = show({ onLoadVideo: vi.fn().mockRejectedValue(new Error('This recording has expired.')) })
   fireEvent.click(screen.getByRole('button', { name: 'View video for Squat' }))
-  expect(await screen.findByRole('alert')).toHaveTextContent('This recording has expired.')
+  expect(await screen.findByText('Waiting for content…')).toBeVisible()
+  expect(screen.queryByRole('alert')).toBeNull()
   const dialog = screen.getByRole('dialog', { name: 'Squat' })
   expect(dialog.querySelector('video')).toBeNull()
   expect(within(dialog).queryByLabelText(/Record new video|Attach video/)).toBeNull()

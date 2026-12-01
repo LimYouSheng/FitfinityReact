@@ -1,9 +1,10 @@
+import { render } from '../../test/renderWithNotifications.jsx'
 import { browserReportService } from '../../services/reportService.js'
 import { drawSignature } from '../../test/drawSignature.js'
 import { signatureFixture } from '../../test/fixtures/signature.js'
 import { mockPolicy } from '../../data/mockPolicy.js'
 import { StrictMode } from 'react'
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
 import AppShell from '../../components/AppShell.jsx'
@@ -397,7 +398,7 @@ it('previews the single postponed session and preserves the proposal on a retrya
   expect(dialog.getByRole('table')).toHaveTextContent('02/09/2026')
   expect(dialog.getByRole('table')).toHaveTextContent('Open session · Date/time not set')
   await act(async () => fireEvent.click(dialog.getByRole('button', { name: 'Confirm Postponement' })))
-  expect(dialog.getByRole('alert')).toHaveTextContent('Temporary save failure')
+  expect(screen.getByRole('alert')).toHaveTextContent('Temporary save failure')
   await act(async () => fireEvent.click(dialog.getByRole('button', { name: 'Confirm Postponement' })))
   expect(props.onPostpone.mock.calls[0]).toEqual(props.onPostpone.mock.calls[1])
   expect(props.onPostpone.mock.calls[0][0]).toBe(preview.expected)
@@ -445,7 +446,7 @@ it('postponement retains the reviewed open-state proposal when commit rejects st
   fireEvent.click(screen.getByRole('button', { name: 'Postpone', exact: true }))
   const dialog = within(await screen.findByRole('dialog', { name: 'Postpone this session?' }))
   await act(async () => fireEvent.click(dialog.getByRole('button', { name: 'Confirm Postponement' })))
-  expect(dialog.getByRole('alert')).toHaveTextContent('The schedule changed')
+  expect(screen.getByRole('alert')).toHaveTextContent('The schedule changed')
   expect(dialog.getByRole('table')).toHaveTextContent('Open session · Date/time not set')
   expect(props.onPostpone).toHaveBeenCalledTimes(1)
 })

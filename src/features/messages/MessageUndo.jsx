@@ -1,3 +1,4 @@
+import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 import { formatTimestamp } from '../../utils/date.js'
@@ -47,6 +48,6 @@ export default function MessageUndo({ message, timeZone, onUndo, statusOnly = fa
       <button type="button" className="primary-button small" aria-label={`Undo ${message.title}`} disabled={busy || undo.status === 'blocked' || !onUndo} onClick={perform}>{busy ? 'Please wait…' : 'Undo'}</button>
       {undo.reason && <span>{undo.reason}</span>}
     </>}
-    {error && <p role="alert">{error}</p>}
+    {error && <FailureFeedback error={error} />}
   </div>
 }

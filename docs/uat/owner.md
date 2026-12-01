@@ -221,7 +221,7 @@ These blank cases cover the [approved capped scope](../business-rules.md#approve
 
 | Area | Planned check | Result | Remarks |
 | --- | --- | --- | --- |
-| Authentication | Active use beyond5minutes, tab switching, background return and Retry recovery. After implementation, verify the PWA retains its screen for up to30minutes away and returns home after longer absence without invalidating login; daily MFA/180-day behavior only after implementation. | | |
+| Authentication | Active use beyond5minutes, tab switching, background return and navigation recovery. After implementation, verify the PWA retains its screen for up to30minutes away and returns home after longer absence without invalidating login; daily MFA/180-day behavior only after implementation. | | |
 | Client creation | Optional-email warning/no historical backfill; persistent name after step1; Add Client permission granted/denied cases. | | |
 | Forms | Share All11 forms; prefill/design fidelity; unchanged filenames and embedded identity; complete/partial/blank/duplicate/wrong-client/wrong-version imports; preview, no blank erasure and signed-record protection. | | |
 | iPad and dates | Landscape usable, portrait rotation prompt; custom date/month/year selectors; DD MM YYYY presentation. | | |
@@ -264,7 +264,7 @@ Action sizing check: compare available Add/Edit/Save/Cancel/Reassign/Deactivate 
 
 Local diagnostic preparation only: for a recording failure, use the [opt-in recording trace procedure](../runbook.md#local-recording-diagnostic-trace-prepared-not-deployed) when that candidate is available on the test target. Capture a physical success and failure, including device/browser and visible outcome. This is not a completed acceptance result or a deployed feature claim.
 
-Local recording repair checks (device execution pending): metadata reading remains visible beyond1.5seconds; failed reading offers Retry preparation using the original clip; conversion failure retains the clip for retry whether or not the original fits the upload limit; while retrying, Save is unavailable; a successful retry saves processed bytes, while saving the fallback explicitly uploads unchanged bytes without later conversion; preview playback failure displays an actionable error. Closing the dialog discards its unsaved file. Validate native camera return separately from injected-file browser tests.
+Local recording repair checks (device execution pending): metadata reading remains visible beyond1.5seconds; failed reading offers Prepare Video using the original clip; conversion failure retains the clip for retry whether or not the original fits the upload limit; while retrying, Save is unavailable; a successful retry saves processed bytes, while saving the fallback explicitly uploads unchanged bytes without later conversion; preview playback failure displays an actionable error. Closing the dialog discards its unsaved file. Validate native camera return separately from injected-file browser tests.
 
 
 ### Responsive navigation and message list — pending device acceptance
@@ -287,3 +287,11 @@ Local recording repair checks (device execution pending): metadata reading remai
 | Inspect session overview, client/trainer records and profile email controls. | Consistent heading/body hierarchy and slash-separated dates; email pencil beside its value, equal-width old/new fields and existing verification controls. | | |
 | Complete fresh sign-in and daily-factor enrollment on an explicitly enabled test target; reach the daily deadline with an unsaved edit. | Copy cue only after successful copy; daily gate conceals protected content, server rejects protected operations, wrong code stays locked, correct code restores eligible workspace without replaying saves. Existing30-minute Home-return rule still applies. | | |
 | With two purchases assigned to different trainers, reload after the new start date, old end date and one purchase’s deactivation. | Each purchase retains its trainer and credits; no automatic package/default promotion. Coaching access follows a started active assigned purchase with credits; historical visibility does not grant editing/signing authority. | | |
+
+### Offline presentation and navigation recovery — execution pending
+
+Using synthetic records, interrupt a read while a page and draft are already visible. Confirm the page remains usable with no refresh overlay, spinner or flash. Unavailable content alone shimmers; loaded content stays visible. Confirm the cloud immediately right of Home separates from its slash and returns continuously, with no change on navigation. Returning online alone must not trigger reconnect polling. Navigate to recover: after confirmed server recovery, the green check appears for two seconds and fades. Interrupt that confirmation with another outage and verify the offline cloud returns. Repeat with reduced motion.
+
+Confirm no Retry/Try Again buttons or inline operational error panels remain. A failed action appears in the shared banner, including inside dialogs; field validation remains by the field. Retain drafts and normal Save/Confirm controls, and confirm a recovered original save produces one persisted effect. Account changes and expiry must retire private content. These are unexecuted device/developer acceptance checks, not a claim of acceptance.
+
+Verify the profile popup remains readable at phone/iPad widths while offline. In a long dialog, trigger an action failure and verify the banner is readable while all dialog actions remain tappable; scroll the body and confirm the header/actions do not overlap its controls. Record device/browser and results in a separate completed worksheet.

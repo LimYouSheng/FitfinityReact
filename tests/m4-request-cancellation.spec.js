@@ -119,7 +119,7 @@ test('M4.1 an owner decision received during cancellation confirmation remains a
   expect(await background.evaluate(element => Boolean(element.closest('[inert]')))).toBe(true)
   const decided = await current(page)
   await page.getByRole('dialog', { name: 'Cancel this request?', exact: true }).getByRole('button', { name: 'Cancel Request', exact: true }).click()
-  await expect(dialog.locator('.request-review [role="alert"]')).toContainText('no longer pending')
+  await expect(page.getByRole('alert')).toContainText('no longer pending')
   expect(await current(page)).toEqual(decided)
   await expect(dialog.getByRole('button', { name: 'Cancel Request', exact: true })).toHaveCount(0)
 })
@@ -135,7 +135,7 @@ test('M4.1 cancellation save failure retains pending requests and a retry record
     }
   }, KEY)
   await confirmCancellation(page, dialog)
-  await expect(dialog.locator('.request-review [role="alert"]')).toContainText('Cancellation storage unavailable')
+  await expect(page.getByRole('alert')).toContainText('Cancellation storage unavailable')
   expect(await current(page)).toEqual(before)
   await expect(dialog.getByRole('button', { name: 'Cancel Request', exact: true })).toBeEnabled()
   await confirmCancellation(page, dialog)
