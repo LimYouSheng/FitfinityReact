@@ -180,6 +180,8 @@ const mutations = [
   ['missing semantic gate', setup => { setup.verify.jobs.quality.steps = setup.verify.jobs.quality.steps.filter(step => !step.run?.includes('verify:lint')) }],
   ['suppressed unit failure', setup => { setup.verify.jobs.unit.steps.find(step => step.name === 'Unit gate')['continue-on-error'] = true }],
   ['lost pipeline failure status', setup => { const step = setup.verify.jobs.unit.steps.find(step => step.name === 'Unit gate'); step.run = step.run.replace('set -euo pipefail', 'set -eu') }],
+  ['schema probe diagnostic runs worker', setup => { delete setup.schemaProbe.jobs.probe.steps.find(step => step.run?.includes('schema_probe_operator.py')).if }],
+  ['schema probe diagnostic suppressed', setup => { setup.schemaProbe.jobs.probe.steps.find(step => step.run?.includes('schema_probe_diagnostic.py'))['continue-on-error'] = true }],
   ['schema probe automatic event', setup => { setup.schemaProbe.on.push = {} }],
   ['schema probe activation bypass', setup => { setup.schemaProbe.jobs.probe.if = 'true' }],
   ['schema probe missing approval environment', setup => { delete setup.schemaProbe.jobs.probe.environment }],

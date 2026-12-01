@@ -10,7 +10,7 @@ from pathlib import Path
 
 from deployment_profile import DEVELOPER, identities, load
 from operator_checks import require
-from operator_errors import OperatorFailure, decode_response, safe_reason
+from operator_errors import OperatorFailure, decode_response, denial_detail, safe_reason
 from operator_errors import failure_code as failure_code
 from schema_probe_execution import execute
 
@@ -108,10 +108,11 @@ def aws(service, operation, parameters, *, profile=DEVELOPER, purpose="probe"):
                 return {"absent": True}
             raise OperatorFailure(
                 f"AWS {service}/{operation} failed; code={failure_code(result.stderr)}; "
-                f"exit_status={result.returncode}; inspect owned resource state before retry"
+                f"exit_status={result.returncode}; detail={denial_detail(result.stderr)}; "
+                "inspect owned resource state before retry"
             )
         value = decode_response(result.stdout, service, operation)
-        if operation == "invoke":
+        if operation == "invoke" and parameters.get("InvocationType") != "DryRun":
             require(response.stat().st_size <= 2 * 1024 * 1024, "Probe response too large")
             value["Payload"] = json.loads(response.read_text())
         return value

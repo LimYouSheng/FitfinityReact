@@ -10590,3 +10590,14 @@ Added coordinator/artifact/journal/observer regressions and a real-owner simulat
 
 
 PR183 published head064f489. CI46674308492 authenticated application-test reuse and passed infrastructure/backend checks/API reuse; CodeQL46674308546 passed both languages and preparation46674308599 passed. Quality failed because docs/versions.md retained the previous aws-release.yml SHA256 after the new input was added; frontend aggregate consequently failed. Refreshed exactly that workflow fingerprint, with no dependency-version changes. Dependency consistency, semantic/Hooks lint and quality-checker tests pass locally. The original failure is retained; corrected-head CI remains required before source acceptance.
+
+
+### 2 December 2026 — invocation denial diagnostic preparation
+
+PR183 merged as ad904843d835d68025465a7fbd352d4290763c6f after exact-head gates; main CI46675305891 passed. Ordinary coordinator46675751509 was cancelled before AWS execution. Authorized explicit recovery46679094218 failed at catalog Lambda Invoke with AccessDeniedException after replacing the observer. No image build/publication, migration replay or frontend/runtime rollout occurred in recovery. Original upload failure46654615671 remains distinct.
+
+User CloudShell simulation allowed the expected probe role's invocation, including its boundary; function state was Active and update Successful. The reported null ImageError came from an incorrect query path and is not evidence. These checks do not explain the original denial. Source inspection confirms the provider adapter retained only an allowlisted error code, discarding detailed denial reasons.
+
+Prepared existing schema-probe workflow mode diagnose: exact caller/account/function checks, one payload-free DryRun, separate local receipt, no coordinator journal mutation, worker execution or retry. Fixed categories preserve recognized IAM/ECR denial explanations without echoing arbitrary provider text; unknown denials remain unclassified. Five focused tests and1134 offline cases passed. Quality initially caught the stale workflow fingerprint; inventory refreshed before publication. Actual AWS diagnosis, deployment continuation and app acceptance remain pending.
+
+Final local diagnostic checks: quality209/209, workflow inputs4/4, Ruff/source health and dependency inventory passed. The workflow gate originally required unconditional lifecycle execution; its updated exact conditions enforce mutually exclusive diagnostic versus lifecycle paths, with negative rejection tests. Running the empty-payload regression against the original adapter fails with FileNotFoundError, demonstrating detection of the prior DryRun incompatibility.

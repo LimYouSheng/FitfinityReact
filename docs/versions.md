@@ -471,7 +471,7 @@ These SHA256 values identify the source inputs used above. The dependency guard 
 | [.github/workflows/aws-release-prepare.yml](../.github/workflows/aws-release-prepare.yml) | `6c5bd3982584f1ba2b7ac8da52e675ce88017a7b8892dd55070a85ee92986dfe` |
 | [.github/workflows/aws-release.yml](../.github/workflows/aws-release.yml) | `5eecc62cbeae06a28cef274ba0d2fe10ce83d99b40c968fea8f1046a1e00f598` |
 | [.github/workflows/aws-rollout.yml](../.github/workflows/aws-rollout.yml) | `a180679d823012377e1dc1053d020018110d736ab80877c4726fa6fc3e5fa6f8` |
-| [.github/workflows/aws-schema-probe.yml](../.github/workflows/aws-schema-probe.yml) | `187399a8fe0d6b63fc56abfdd9861cdd2bc666f4b300cee2e690fa59ebd9db3f` |
+| [.github/workflows/aws-schema-probe.yml](../.github/workflows/aws-schema-probe.yml) | `b11febdb17b6a1f3fe7ce7db3c10ba536841f03f8ac55e1593bf01588bd27bda` |
 | [.github/workflows/aws-schema-upgrade.yml](../.github/workflows/aws-schema-upgrade.yml) | `edec0c593fc9902dc275b8a2ad2b8dda9720ff8a95a56e81490a173794d6703d` |
 | [.github/workflows/aws-test-hosting.yml](../.github/workflows/aws-test-hosting.yml) | `32ed25a8dfc2009b37736113104ada54255727f988c0ea54f16f98ea55402dff` |
 | [.github/workflows/aws-verify.yml](../.github/workflows/aws-verify.yml) | `11fc66136ac01aa1c2ed93c56111e53be83509cdc867e4a1e978c4086f198697` |

@@ -14,12 +14,12 @@ on:
         required: true
       mode:
         type: choice
-        options: [create, collect, cleanup, cleanup-check]
+        options: [create, collect, cleanup, cleanup-check, diagnose]
         required: true
       review_run:
         description: Successful manual release-preparation run containing the reviewed probe package
         type: string
-        required: true
+        required: false
       image_run:
         description: Successful matching image-publication run (not needed for cleanup)
         type: string
@@ -27,11 +27,11 @@ on:
       template_sha256:
         description: Exact SHA256 from the reviewed probe template
         type: string
-        required: true
+        required: false
       operation_id:
         description: Durable 32 lowercase hexadecimal ID; retain for collect and cleanup
         type: string
-        required: true
+        required: false
       stack_id:
         description: Retained stack ARN; required for cleanup-check
         type: string
@@ -105,6 +105,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - name: Fetch exact reviewed evidence before AWS authentication
+        if: inputs.mode != 'diagnose'
         env:
           GH_TOKEN: ${{ github.token }}
           DEPLOYMENT_PROFILE: ${{ needs.target.outputs.profile }}
@@ -124,6 +125,7 @@ jobs:
           role-session-name: fitfinity-schema-${{ github.run_id }}-${{ github.run_attempt }}
           aws-region: ${{ needs.target.outputs.region }}
           unset-current-credentials: true
+          disable-retry: true
       - name: Verify authenticated AWS account
         env:
           ACTUAL_ACCOUNT: ${{ steps.aws_credentials.outputs.aws-account-id }}
@@ -133,7 +135,13 @@ jobs:
           set -euo pipefail
           test -n "$EXPECTED_ACCOUNT"
           test "$ACTUAL_ACCOUNT" = "$EXPECTED_ACCOUNT"
+      - name: Diagnose invocation permission without executing the worker
+        if: inputs.mode == 'diagnose'
+        env:
+          DEPLOYMENT_PROFILE: ${{ needs.target.outputs.profile }}
+        run: python3 backend/infrastructure/schema_probe_diagnostic.py
       - name: Execute one reviewed probe step
+        if: inputs.mode != 'diagnose'
         env:
           DEPLOYMENT_PROFILE: ${{ needs.target.outputs.profile }}
           PROBE_MODE: ${{ inputs.mode }}

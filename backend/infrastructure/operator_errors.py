@@ -73,6 +73,31 @@ def failure_code(stderr):
     return "UnclassifiedCliFailure"
 
 
+def denial_detail(stderr):
+    """Classify known AWS denial explanations without retaining provider-controlled text."""
+    if failure_code(stderr) not in {"AccessDenied", "AccessDeniedException"}:
+        return "not_access_denial"
+    message = stderr.lower()
+    for phrase, label in (
+        ("lambda does not have permission to access the ecr image", "lambda_ecr_image_access"),
+        ("explicit deny in a service control policy", "service_control_explicit_deny"),
+        ("no service control policy allows", "service_control_missing_allow"),
+        ("explicit deny in a permissions boundary", "boundary_explicit_deny"),
+        ("no permissions boundary allows", "boundary_missing_allow"),
+        ("explicit deny in a session policy", "session_explicit_deny"),
+        ("no session policy allows", "session_missing_allow"),
+        ("explicit deny in an identity-based policy", "identity_explicit_deny"),
+        ("no identity-based policy allows", "identity_missing_allow"),
+        ("explicit deny in a resource-based policy", "resource_explicit_deny"),
+        ("no resource-based policy allows", "resource_missing_allow"),
+        ("explicit deny in a vpc endpoint policy", "endpoint_explicit_deny"),
+        ("no vpc endpoint policy allows", "endpoint_missing_allow"),
+    ):
+        if phrase in message:
+            return label
+    return "unclassified_access_denial"
+
+
 class OperatorFailure(RuntimeError):
     """A diagnostic constructed only from fixed operation names and safe codes."""
 

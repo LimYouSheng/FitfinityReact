@@ -126,6 +126,12 @@ export function verifyQualitySetup({ dependabot, pages, verify, infrastructure, 
   if (!equal(probeJob.concurrency, { group: 'fitfinity-${{ needs.target.outputs.environment }}', 'cancel-in-progress': false }) || probeJob['timeout-minutes'] !== 10 || schemaProbe.jobs.offline.uses !== './.github/workflows/infrastructure.yml') fail('schema probe lifecycle concurrency or verification differs')
   const probeCredentials = probeJob.steps.find(step => step.uses?.startsWith('aws-actions/configure-aws-credentials@'))
   if (probeCredentials?.with?.['role-to-assume'] !== '${{ vars.AWS_SCHEMA_PROBE_ROLE_ARN }}' || credentialAccount(schemaProbe) !== '${{ needs.target.outputs.account }}' || probeCredentials.with['aws-region'] !== '${{ needs.target.outputs.region }}') fail('schema probe must use its dedicated exact account role')
+  const diagnostic = probeJob.steps.find(step => step.run?.includes('schema_probe_diagnostic.py'))
+  if (diagnostic?.if !== "inputs.mode == 'diagnose'" || diagnostic?.['continue-on-error'] || diagnostic?.env?.DEPLOYMENT_PROFILE !== '${{ needs.target.outputs.profile }}' || probeCredentials.with['disable-retry'] !== true) fail('probe diagnostic must use the target role without retries or suppressed errors')
+  for (const command of ['schema_probe_artifacts.py', 'schema_probe_operator.py']) {
+    if (probeJob.steps.find(step => step.run?.includes(command))?.if !== "inputs.mode != 'diagnose'") fail('probe diagnostic must not execute lifecycle operations')
+  }
+  requireGate(probeJob, 'python3 backend/infrastructure/schema_probe_diagnostic.py', "inputs.mode == 'diagnose'")
   const targetJob = schemaProbe.jobs.target
   if (targetJob?.if !== "github.ref == 'refs/heads/main'" || !equal(targetJob?.permissions, { contents: 'read' })) fail('target resolution must be main-only and credential-free')
   requireGate(targetJob, 'python3 backend/infrastructure/deployment_profile.py')
@@ -140,8 +146,8 @@ export function verifyQualitySetup({ dependabot, pages, verify, infrastructure, 
     const step = probeJob.steps.find(step => step.run?.includes(command))
     if (step?.env?.DEPLOYMENT_PROFILE !== '${{ needs.target.outputs.profile }}') fail('probe must consume resolved profile')
   }
-  requireGate(probeJob, 'python3 backend/infrastructure/schema_probe_artifacts.py')
-  requireGate(probeJob, 'python3 backend/infrastructure/schema_probe_operator.py')
+  requireGate(probeJob, 'python3 backend/infrastructure/schema_probe_artifacts.py', "inputs.mode != 'diagnose'")
+  requireGate(probeJob, 'python3 backend/infrastructure/schema_probe_operator.py', "inputs.mode != 'diagnose'")
   if (probeJob.steps.findIndex(step => step.run?.includes('schema_probe_artifacts.py')) > probeJob.steps.indexOf(probeCredentials)) fail('probe evidence must be fetched before authentication')
   const probeUpload = probeJob.steps.find(step => step.uses?.startsWith('actions/upload-artifact@'))
   if (probeUpload?.if !== 'always()' || probeUpload.with['retention-days'] !== 7 || probeUpload.with.path !== '${{ runner.temp }}/schema-probe-receipt.json') fail('probe must retain only its operational receipt')
