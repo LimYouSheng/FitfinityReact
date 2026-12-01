@@ -190,10 +190,32 @@ def main():
         args == ["--preflight"] or (len(args) == 2 and args[0] == "--stage" and args[1] in STAGES),
         "Unknown release arguments",
     )
+    recovery_run = os.environ.get("FITFINITY_RECOVERY_RUN", "")
+    recovery_metadata = Path(os.environ["RUNNER_TEMP"]) / "inline-recovery-producer.json"
+    if recovery_run:
+        require(
+            os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch"
+            and os.environ.get("GITHUB_RUN_ATTEMPT") == "1",
+            "Recovery requires a fresh manual approved run, never a rerun",
+        )
     if args == ["--preflight"]:
+        if recovery_run:
+            from inline_recovery_artifacts import frontend, producer
+
+            original = producer(recovery_run, profile, os.environ["GITHUB_SHA"])
+            destination = (
+                Path(os.environ["RUNNER_TEMP"])
+                / "release-evidence/rollout-artifacts/frontend/release-frontend/dist-api-test"
+            )
+            artifact = frontend(original, destination)
+            with recovery_metadata.open("x") as stream:
+                json.dump({"context": original, "artifact": artifact}, stream)
         print("Release bindings checked; no AWS requests made")
         return
-    source = os.environ["GITHUB_SHA"]
+    code_source = os.environ["GITHUB_SHA"]
+    original = json.loads(recovery_metadata.read_text())["context"] if recovery_run else None
+    require(original is None or original["run_id"] == recovery_run, "Recovery producer changed")
+    source = original["source_sha"] if original else code_source
     credentials = Credentials(profile)
     read, write = release_store(profile)
 
@@ -210,7 +232,7 @@ def main():
         "repository": profile["github_repository"],
         "run_id": os.environ["GITHUB_RUN_ID"],
         "attempt": os.environ["GITHUB_RUN_ATTEMPT"],
-        "source_sha": source,
+        "source_sha": code_source,
         "workflow_ref": os.environ["GITHUB_WORKFLOW_REF"],
     }
 
@@ -242,16 +264,42 @@ def main():
         )
     record = ReleaseRecord(profile, source, retained_read, retained_write)
     try:
-        result = drive(
-            record,
-            profile,
-            value,
-            Stages(Path.cwd(), root, profile, journal),
-            credentials,
-            lambda: discover(source, profile),
-            run_id=int(os.environ["GITHUB_RUN_ID"]),
-            only_stage=stage,
-        )
+        stages = Stages(Path.cwd(), root, profile, journal)
+        if original is not None:
+            from inline_recovery_runner import Recovery
+            from release_stage_inputs import document
+            from release_verification import verify
+
+            discover(code_source, profile)
+            record.refresh()
+            verify(str(record.value["verification"]["verification_run"]), source, profile)
+            image_folder = stages.artifacts / "image"
+            if stage == "image":
+                image_folder.mkdir(mode=0o700)
+                with (image_folder / "fitfinity-image-candidate.json").open("x") as stream:
+                    json.dump(
+                        document(record.value, "image", "fitfinity-image-candidate.json"), stream
+                    )
+            result = Recovery(
+                record,
+                profile,
+                value,
+                stages,
+                context,
+                original,
+                lambda operation, values: remote_call(operation, values),
+            ).run(stage)
+        else:
+            result = drive(
+                record,
+                profile,
+                value,
+                stages,
+                credentials,
+                lambda: discover(source, profile),
+                run_id=int(os.environ["GITHUB_RUN_ID"]),
+                only_stage=stage,
+            )
     except Exception as error:
         result = {
             "state": "held",

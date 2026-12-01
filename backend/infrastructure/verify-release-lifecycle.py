@@ -279,7 +279,17 @@ class LifecycleTests(unittest.TestCase):
                 clock=lambda: self.now,
             )
 
-    def deploy(self, bundle, evidence, operation, resumption, *, activate, batched=False):
+    def deploy(
+        self,
+        bundle,
+        evidence,
+        operation,
+        resumption,
+        *,
+        activate,
+        batched=False,
+        recover_upload=False,
+    ):
         host = self.host
         original = deepcopy(host.current_template)
         source = bundle.source["revision"]
@@ -407,7 +417,103 @@ class LifecycleTests(unittest.TestCase):
                 )
             return deepcopy(host.receipts[-1])
 
-        if batched:
+        if recover_upload:
+            from types import SimpleNamespace
+
+            from inline_recovery import begin
+            from inline_recovery_runner import Recovery
+            from release_record import STAGES, ReleaseRecord, initial
+
+            self.store.lose_response = True
+            with self.assertRaisesRegex(RuntimeError, "lost response"):
+                step("upload")
+            original_upload = {**deepcopy(host.receipts[-1]), "milestone_phase": "upload"}
+            self.store.remote.clear()
+            self.store.lose_response = False
+            self.now += 601
+            records = self.fixture("verify-release-record", "RecordTests")
+            record = ReleaseRecord(self.profile, source, records.read, records.write)
+            record.commit(
+                initial(
+                    self.profile,
+                    source,
+                    {
+                        "state": "source_verified",
+                        "source_sha": source,
+                        "repository": self.profile["github_repository"],
+                    },
+                    self.now,
+                )
+            )
+            for stage_name in STAGES[:11]:
+                record.intent(stage_name, "7" * 32, {}, self.now)
+                record.complete("7" * 32, {}, outcome="complete", now=self.now)
+            record.intent(
+                "rollout",
+                "8" * 32,
+                {
+                    "workflow": "aws-release.yml",
+                    "inputs": {"review_json": json.dumps(meta), "review_sha256": digest(meta)},
+                },
+                self.now,
+            )
+            begin(
+                record,
+                self.profile,
+                original_upload,
+                run_id=106,
+                code_source="c" * 40,
+                producer={},
+                now=self.now,
+            )
+            retained = deepcopy(record.value)
+            retained["inline_recovery"]["catalog_confirmation"] = {
+                "run": "106",
+                "observed_at": stamped(self.now),
+                "evidence_sha256": digest(evidence),
+            }
+            retained["generation"] += 1
+            record.commit(retained)
+            journal = SimpleNamespace(value=None)
+
+            def save_recovery(value):
+                host.receipts.append(deepcopy(value))
+                journal.value = deepcopy(value)
+
+            journal.save = save_recovery
+            recovery_root = bundle.root / "recovery"
+            recovery_root.mkdir()
+            stages = SimpleNamespace(
+                root=recovery_root, artifacts=bundle.destination, journal=lambda _: journal
+            )
+            runner = Recovery(
+                record,
+                self.profile,
+                {},
+                stages,
+                {"run_id": "106", "source_sha": "c" * 40},
+                {},
+                None,
+                clock=lambda: self.now,
+                pause=lambda _: None,
+            )
+            before_stages = deepcopy(record.value["stages"])
+            with (
+                patch("time.time", return_value=self.now),
+                patch(
+                    "inline_recovery_runner.hosting_aws",
+                    side_effect=lambda service, action, values, **kwargs: call(
+                        service, action, values
+                    ),
+                ),
+            ):
+                verified = runner.rollout()["rollout-receipt.json"]
+            self.assertEqual(record.value["stages"], before_stages)
+            self.assertEqual(record.value["pending"]["operation_id"], "8" * 32)
+            self.assertEqual(record.value["inline_recovery"]["original_review"], meta)
+            meta = json.loads(record.value["pending"]["inputs"]["inputs"]["review_json"])
+            host.review["expires_at"] = meta["expires_at"]
+        elif batched:
             from release_milestones import rollout_milestone
 
             verified = rollout_milestone("deploy", step, lambda value: None, clock=lambda: self.now)
@@ -536,6 +642,19 @@ class LifecycleTests(unittest.TestCase):
         self.assertEqual(self.operations.count(("cloudformation", "execute-change-set")), 2)
         self.assertEqual(self.public_reads, ["index.html", "health/live", "health/ready"] * 2)
         self.assertFalse(self.worker.calls)
+
+    def test_absent_upload_after_expiry_recovers_and_resumes_without_migration_replay(self):
+        self.schema = HEAD
+        bundle = self.prepare_artifacts("a" * 40, "sha256:" + "b" * 64, "recovered view")
+        bundle.upgrade = None
+        self.pause("a" * 40, "b" * 32, snapshot=False)
+        evidence = self.collect(bundle)
+        self.deploy(bundle, evidence, "d" * 32, "e" * 32, activate=True, recover_upload=True)
+        self.assertEqual(self.schema, HEAD)
+        self.assertEqual(self.host.concurrency, 2)
+        self.assertFalse(self.worker.calls)
+        self.assertEqual(self.operations.count(("cloudformation", "execute-change-set")), 2)
+        self.assertEqual(len(self.store.writes), len(inventory(bundle.folder)) + 1)
 
     def test_incompatible_rollback_holds_before_upload_or_traffic(self):
         self.schema = HEAD

@@ -1,0 +1,339 @@
+"""Continue one reviewed interrupted upload without replaying backup or migration."""
+
+import time
+import uuid
+from copy import deepcopy
+from pathlib import Path
+
+from deployment_profile import fingerprint, identities
+from hosting_frontend import inventory, manifest_hash
+from inline_recovery import begin, renew_rollout
+from inline_recovery_artifacts import upload_receipt
+from operator_checks import require
+from release_evidence import confirm_catalog, observed_catalog
+from release_execution import template
+from release_frontend import recovery_review, transfer
+from release_milestones import Milestone, rollout_milestone
+from release_observation import digest
+from release_record import STAGES
+from release_recovery import claim_key
+from release_stage_inputs import document, inputs, plan, worker_readiness
+from release_stage_results import validate
+from rollout_operator import execute_step
+from rollout_provider import aws as hosting_aws
+from schema_probe_execution import execute as probe_execute
+from schema_probe_operator import aws as probe_aws
+from schema_probe_plan import prepare_review
+
+
+class Recovery:
+    """Keep recovery evidence separate from the original completed stage ledger."""
+
+    def __init__(
+        self,
+        record,
+        profile,
+        configuration,
+        stages,
+        context,
+        producer,
+        journal_call,
+        *,
+        clock=time.time,
+        pause=time.sleep,
+    ):
+        self.record, self.profile, self.configuration = record, profile, configuration
+        self.stages, self.context, self.producer = stages, context, producer
+        self.journal_call, self.clock, self.pause = journal_call, clock, pause
+        self.run_id = int(context["run_id"])
+
+    def retain(self, **updates):
+        """Commit recovery metadata conditionally before allowing the next provider effect."""
+        value = deepcopy(self.record.value)
+        require(value["inline_recovery"]["run_id"] == self.run_id, "Recovery run changed")
+        value["inline_recovery"].update(deepcopy(updates))
+        value.update(generation=value["generation"] + 1, updated_at=self.clock())
+        self.record.commit(value)
+        self.record.refresh()
+        require(self.record.value == value, "Recovery persistence acknowledgement differs")
+
+    def owned(self):
+        """Reject a changed claim or a second recovery job before every stage."""
+        claim, _ = self.record.read(claim_key(self.profile))
+        require(claim["identity"] == self.record.identity, "Target claim changed")
+        self.record.refresh()
+        if "inline_recovery" in self.record.value:
+            proof = self.record.value["inline_recovery"]
+            require(
+                proof["run_id"] == self.run_id
+                and proof["code_source"] == self.context["source_sha"]
+                and proof["producer"]["context"] == self.producer,
+                "Another recovery owns the retained release; inspect original intent",
+            )
+
+    def virtual_record(self):
+        """Use the explicitly replaced observer without rewriting historical stage evidence."""
+        value = deepcopy(self.record.value)
+        proof = value["inline_recovery"]
+        if "probe_review" in proof:
+            value["stages"]["prepare"]["evidence"]["documents"][
+                "schema-probe-review/review.json"
+            ] = proof["probe_review"]
+        if "probe_created" in proof:
+            value["stages"]["probe_create"]["evidence"]["documents"][
+                "schema-probe-receipt.json"
+            ] = proof["probe_created"]
+            value["stages"]["probe_create"]["evidence"]["dispatch_inputs"]["operation_id"] = proof[
+                "probe_operation"
+            ]
+        return value
+
+    def paused(self):
+        """Verify the installed template and pause before replacing the observer."""
+        review = self.record.value["inline_recovery"]["original_review"]
+
+        def call(service, operation, values):
+            return hosting_aws(service, operation, values, profile=self.profile, read_only=True)
+
+        require(
+            digest(template(call, review["stack_arn"])) == review["original_template_sha256"],
+            "Original hosting template changed",
+        )
+        target = identities(self.profile)
+        function = target["runtime_function"]
+        require(
+            call("lambda", "get-function-concurrency", {"FunctionName": function}).get(
+                "ReservedConcurrentExecutions"
+            )
+            == 0,
+            "Original runtime is not paused",
+        )
+        tags = call("lambda", "get-function", {"FunctionName": function}).get("Tags", {})
+        require(
+            all(
+                tags.get(key) == review["maintenance_marker"]
+                for key in ("FitfinityMaintenance", "FitfinitySnapshot")
+            ),
+            "Original maintenance ownership changed",
+        )
+        self.retain(pause_verified=True)
+
+    def replace_probe(self):
+        """Replace only the reconciled observer under a fresh read-only review."""
+        value = self.record.value
+        proof = value["inline_recovery"]
+        require(
+            proof.get("pause_verified") is True and "probe_review" not in proof,
+            "Original observer replacement already started or pause unverified",
+        )
+        old = document(value, "prepare", "schema-probe-review/review.json")
+        source = value["identity"]["source_sha"]
+        sql = Path(__file__).with_name("read-schema.sql").read_bytes()
+        fresh = prepare_review(
+            {**old["bindings"], "expires_at": int(self.clock()) + 3600},
+            source,
+            sql,
+            profile=self.profile,
+            now=self.clock(),
+        )
+        operation = uuid.uuid4().hex
+        self.retain(probe_review=fresh, probe_operation=operation)
+        folder = self.stages.root / "recovery-probe"
+        folder.mkdir(mode=0o700)
+        journal = self.stages.journal(folder / "schema-probe-receipt.json")
+        original = document(value, "probe_create", "schema-probe-receipt.json")
+        image = document(value, "image", "fitfinity-image-candidate.json")
+
+        def call(service, action, values):
+            return probe_aws(service, action, values, profile=self.profile)
+
+        def run(mode, prior, persist):
+            selected = fresh if mode == "create" else old
+            op = operation if mode == "create" else inputs(value, "probe_create")["operation_id"]
+            result = probe_execute(
+                mode,
+                selected,
+                selected["template_sha256"],
+                source,
+                sql,
+                op,
+                image,
+                call,
+                profile=self.profile,
+                now=self.clock(),
+                stack_id=None if mode == "create" else original["stack_id"],
+                persist=persist,
+            )
+            persist(result)
+
+        runner = Milestone(run, journal.save, clock=self.clock, pause=self.pause)
+        deleted = runner.run("cleanup")
+        deleted = runner.wait(
+            "cleanup-check", deleted, lambda row: row.get("state") == "cleanup_verified"
+        )
+        self.retain(original_probe_deleted={**deleted, "stack_id": original["stack_id"]})
+        created = runner.run("create")
+        self.retain(probe_created=created)
+
+    def collect(self):
+        """Reconfirm identical schema and grants using the fresh observer; never migrate."""
+        virtual = self.virtual_record()
+        deadline = self.clock() + 1500
+        while worker_readiness("catalog", virtual, self.profile):
+            require(self.clock() < deadline, "Recovery observer readiness timed out")
+            self.pause(10)
+        arguments = plan("catalog", virtual, self.configuration, self.profile, now=self.clock())[
+            "inputs"
+        ]
+        documents = self.stages.run("catalog", arguments, virtual)
+        sql = Path(__file__).with_name("read-schema.sql")
+        binding = {
+            "source": self.record.identity["source_sha"],
+            "profile_sha256": fingerprint(self.profile),
+            "sql_path": sql,
+        }
+        baseline = observed_catalog(
+            document(self.record.value, "post_upgrade_catalog", "schema-probe-receipt.json"),
+            **binding,
+        )
+        current = observed_catalog(documents["schema-probe-receipt.json"], **binding)
+        confirm_catalog(baseline, current, self.clock())
+        self.retain(
+            fresh_catalog=documents["schema-probe-receipt.json"],
+            catalog_confirmation={
+                "run": str(self.run_id),
+                "observed_at": current["observed_at"],
+                "evidence_sha256": digest(
+                    self.record.value["inline_recovery"]["original_upload"]["evidence"]
+                ),
+            },
+        )
+
+    def rollout(self):
+        """Recover exact uploads, then perform a freshly approved unchanged paused rollout."""
+        proof = self.record.value["inline_recovery"]
+        fresh = renew_rollout(
+            self.record,
+            run_id=self.run_id,
+            confirmation=proof["catalog_confirmation"],
+            now=self.clock(),
+        )
+        original = proof["original_upload"]
+        evidence = original["evidence"]
+        folder = self.stages.root / "rollout"
+        folder.mkdir(mode=0o700)
+        journal = self.stages.journal(folder / "rollout-receipt.json")
+
+        def call(service, operation, values):
+            return hosting_aws(service, operation, values, profile=self.profile)
+
+        approval = recovery_review(original, now=self.clock())
+        self.retain(upload_review=approval)
+        uploaded = transfer(
+            original["identity"],
+            self.stages.artifacts / "frontend/release-frontend/dist-api-test",
+            self.profile,
+            call,
+            lambda value: journal.save({**value, "milestone_phase": "upload-recover"}),
+            prior=original,
+            recovery=approval,
+            clock=self.clock,
+        )
+
+        def step(mode, prior, persist):
+            return execute_step(
+                mode,
+                fresh,
+                evidence,
+                self.stages.artifacts,
+                call,
+                persist,
+                profile=self.profile,
+                prior=prior,
+                confirmation=proof["catalog_confirmation"],
+            )
+
+        rollout_milestone(
+            "deploy", step, journal.save, clock=self.clock, pause=self.pause, uploaded=uploaded
+        )
+        return {"rollout-receipt.json": journal.value}
+
+    def run(self, stage):
+        """Continue in stage order without replaying backup or migration."""
+        self.owned()
+        value = self.record.value
+        if stage == "image":
+            original, anchor = upload_receipt(self.profile, self.producer, self.journal_call)
+            files = inventory(self.stages.artifacts / "frontend/release-frontend/dist-api-test")
+            require(
+                files == document(value, "prepare", "release-readiness.json")["frontend_manifest"]
+                and manifest_hash(files) == original["identity"]["manifest_sha256"],
+                "Original frontend artifact bytes differ",
+            )
+            begin(
+                self.record,
+                self.profile,
+                original,
+                run_id=self.run_id,
+                code_source=self.context["source_sha"],
+                producer={"context": self.producer, "anchor": anchor},
+                now=self.clock(),
+            )
+        else:
+            require("inline_recovery" in value, "Original recovery initialization required")
+            if stage == "observation":
+                self.paused()
+            elif stage == "probe_create":
+                self.replace_probe()
+            elif stage == "catalog":
+                self.collect()
+            elif STAGES.index(stage) >= STAGES.index("rollout"):
+                proof = value["inline_recovery"]
+                self.stages.evidence = proof["original_upload"]["evidence"]
+                self.stages.confirmation = proof["catalog_confirmation"]
+                if stage == "rollout":
+                    documents = self.rollout()
+                else:
+                    require(value["pending"] is None, "Unresolved recovery stage; inspect journal")
+                    virtual = self.virtual_record()
+                    if (
+                        stage.startswith("cleanup_upgrade")
+                        and value["stages"]["upgrade"]["outcome"] == "not_required"
+                    ):
+                        self.record.skip(
+                            stage,
+                            {"reason": "schema_already_current", "recovery_run": self.run_id},
+                            self.clock(),
+                        )
+                        return {"state": "stage_complete", "stage": stage}
+                    deadline = self.clock() + 1500
+                    while worker_readiness(stage, virtual, self.profile):
+                        require(self.clock() < deadline, "Recovery worker readiness timed out")
+                        self.pause(10)
+                    arguments = plan(
+                        stage, virtual, self.configuration, self.profile, now=self.clock()
+                    )["inputs"]
+                    self.record.intent(
+                        stage,
+                        uuid.uuid4().hex,
+                        {"workflow": "aws-release.yml", "inputs": arguments},
+                        self.clock(),
+                    )
+                    documents = self.stages.run(stage, arguments, self.virtual_record())
+                bundle = {
+                    "source_sha": self.record.identity["source_sha"],
+                    "run_id": self.run_id,
+                    "attempt": int(self.context["attempt"]),
+                    "documents": documents,
+                }
+                result = validate(stage, bundle, self.record.value, self.profile, now=self.clock())
+                self.record.complete(
+                    self.record.value["pending"]["operation_id"],
+                    result["evidence"],
+                    outcome=result["outcome"],
+                    now=self.clock(),
+                )
+        return {
+            "state": "release_complete" if stage == STAGES[-1] else "stage_complete",
+            "stage": stage,
+        }

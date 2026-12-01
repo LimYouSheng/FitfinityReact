@@ -524,6 +524,116 @@ class FrontendTransferTests(unittest.TestCase):
             self.run_transfer(prior=self.receipts[-1])
         self.assertEqual(len(self.writes), 1)
 
+    def recovery_plan(self, prior):
+        from release_frontend import recovery_review
+
+        return recovery_review(prior, now=self.clock)
+
+    def absent_upload(self):
+        self.lose_response = True
+        with self.assertRaisesRegex(RuntimeError, "lost response"):
+            self.run_transfer()
+        self.remote.clear()
+        self.lose_response = False
+        return self.receipts[-1]
+
+    def test_reviewed_absent_upload_preserves_intent_and_original_expiry(self):
+        from copy import deepcopy
+
+        prior = deepcopy(self.absent_upload())
+        self.clock = 3000
+        plan = self.recovery_plan(prior)
+        result = self.run_transfer(prior=prior, recovery=plan)
+        self.assertEqual(result["state"], "verified")
+        self.assertEqual(result["identity"], self.review)
+        self.assertEqual(result["upload_recovery"]["original_receipt"], prior)
+        self.assertEqual(result["upload_recovery"]["review"], plan)
+        self.assertEqual(len(self.writes), 4)
+        self.assertEqual(self.writes[0], self.writes[1])
+        self.assertEqual(prior["objects"], {"index.html": "submitted"})
+
+    def test_recovery_lost_response_is_observed_without_second_replay(self):
+        prior = self.absent_upload()
+        plan = self.recovery_plan(prior)
+        self.lose_response = True
+        with self.assertRaisesRegex(RuntimeError, "lost response"):
+            self.run_transfer(prior=prior, recovery=plan)
+        recovered = self.receipts[-1]
+        self.lose_response = False
+        result = self.run_transfer(prior=recovered, recovery=plan)
+        self.assertEqual(result["state"], "verified")
+        self.assertEqual(len(self.writes), 4)
+
+    def test_recovery_absent_second_attempt_requires_new_review(self):
+        prior = self.absent_upload()
+        plan = self.recovery_plan(prior)
+        self.lose_response = True
+        with self.assertRaisesRegex(RuntimeError, "lost response"):
+            self.run_transfer(prior=prior, recovery=plan)
+        recovered = self.receipts[-1]
+        self.remote.clear()
+        self.lose_response = False
+        with self.assertRaisesRegex(RuntimeError, "unresolved"):
+            self.run_transfer(prior=recovered, recovery=plan)
+        self.assertEqual(len(self.writes), 2)
+
+    def test_recovery_wrong_receipt_or_expired_review_cannot_write(self):
+        from copy import deepcopy
+
+        prior = self.absent_upload()
+        plan = self.recovery_plan(prior)
+        changed = deepcopy(prior)
+        changed["bucket"] = "other-bucket"
+        with self.assertRaisesRegex(RuntimeError, "recovery receipt"):
+            self.run_transfer(prior=changed, recovery=plan)
+        self.clock = plan["expires_at"]
+        with self.assertRaisesRegex(RuntimeError, "expired"):
+            self.run_transfer(prior=prior, recovery=plan)
+        self.assertEqual(len(self.writes), 1)
+
+    def test_recovery_does_not_replace_verified_missing_or_changed_objects(self):
+        complete = self.run_transfer()
+        self.remote.clear()
+        with self.assertRaisesRegex(RuntimeError, "unresolved"):
+            self.run_transfer(prior=complete, recovery=self.recovery_plan(complete))
+        self.assertEqual(len(self.writes), 3)
+
+    def test_recovery_expiry_during_intent_persistence_prevents_put(self):
+        from release_frontend import transfer
+
+        prior = self.absent_upload()
+        plan = self.recovery_plan(prior)
+
+        def persist(value):
+            self.receipts.append(value)
+            self.clock = plan["expires_at"]
+
+        with self.assertRaisesRegex(RuntimeError, "expired"):
+            transfer(
+                self.review,
+                self.folder,
+                self.profile,
+                self.call,
+                persist,
+                prior=prior,
+                recovery=plan,
+                clock=lambda: self.clock,
+            )
+        self.assertEqual(len(self.writes), 1)
+
+    def test_recovery_changed_content_and_inspection_never_write(self):
+        self.lose_response = True
+        with self.assertRaisesRegex(RuntimeError, "lost response"):
+            self.run_transfer()
+        prior = self.receipts[-1]
+        plan = self.recovery_plan(prior)
+        next(iter(self.remote.values()))["ChecksumSHA256"] = "foreign"
+        with self.assertRaisesRegex(RuntimeError, "overwrite refused"):
+            self.run_transfer(prior=prior, recovery=plan)
+        with self.assertRaisesRegex(RuntimeError, "Inspection cannot"):
+            self.run_transfer(prior=prior, recovery=plan, inspect=True)
+        self.assertEqual(len(self.writes), 1)
+
     def test_expired_review_and_foreign_bucket_never_write(self):
         self.clock = 3000
         with self.assertRaisesRegex(RuntimeError, "expired"):

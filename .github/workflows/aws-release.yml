@@ -9,6 +9,11 @@ on:
         required: true
         type: string
         default: developer
+      recovery_run:
+        description: Original failed coordinator run; blank starts a new release. Recovery replaces its expired catalog observer and continues the original release.
+        required: false
+        type: string
+        default: ''
   workflow_run:
     workflows: [CI - Verify And Publish Staff Demo]
     types: [completed]
@@ -97,6 +102,7 @@ jobs:
       checks: read
       id-token: write
     env:
+      FITFINITY_RECOVERY_RUN: ${{ inputs.recovery_run || '' }}
       AWS_REGION: ${{ needs.eligibility.outputs.region }}
       DEPLOYMENT_PROFILE: ${{ needs.eligibility.outputs.profile }}
       FITFINITY_JOURNAL_BUCKET: ${{ vars.FITFINITY_JOURNAL_BUCKET }}

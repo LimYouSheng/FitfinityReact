@@ -7,9 +7,62 @@ from copy import deepcopy
 from deployment_profile import identities
 from hosting_frontend import inventory, manifest_hash
 from operator_checks import require
+from release_observation import digest
 
 
-def transfer(review, folder, profile, call, persist, *, prior=None, inspect=False, clock=time.time):
+def recovery_review(prior, *, now):
+    """Prepare bounded approval for exact immutable bytes without renewing rollout approval."""
+    require(isinstance(prior, dict) and prior.get("identity"), "Original upload receipt required")
+    return {
+        "kind": "frontend_upload_recovery",
+        "receipt_sha256": digest(prior),
+        "prepared_at": now,
+        "expires_at": now + 600,
+    }
+
+
+def recover_state(prior, approval, now):
+    """Retain original intent and allow at most one conditional retry per object and review."""
+    require(
+        isinstance(approval, dict)
+        and set(approval) == {"kind", "receipt_sha256", "prepared_at", "expires_at"}
+        and approval["kind"] == "frontend_upload_recovery"
+        and type(approval["prepared_at"]) in {int, float}
+        and type(approval["expires_at"]) in {int, float}
+        and approval["expires_at"] - approval["prepared_at"] == 600,
+        "Exact frontend recovery review required",
+    )
+    require(approval["prepared_at"] <= now < approval["expires_at"], "Upload recovery expired")
+    require(isinstance(prior, dict), "Original recovery receipt required")
+    state = deepcopy(prior)
+    retained = state.get("upload_recovery")
+    if retained and retained.get("review") == approval:
+        require(
+            digest(retained["original_receipt"]) == approval["receipt_sha256"],
+            "Original recovery receipt differs",
+        )
+    else:
+        require(digest(prior) == approval["receipt_sha256"], "Original recovery receipt differs")
+        state["upload_recovery"] = {
+            "review": deepcopy(approval),
+            "original_receipt": deepcopy(prior),
+            "submitted": [],
+        }
+    return state
+
+
+def transfer(
+    review,
+    folder,
+    profile,
+    call,
+    persist,
+    *,
+    prior=None,
+    inspect=False,
+    recovery=None,
+    clock=time.time,
+):
     """Verify owned storage and record each conditional write before calling S3."""
     target = identities(profile)
     require(
@@ -33,6 +86,9 @@ def transfer(review, folder, profile, call, persist, *, prior=None, inspect=Fals
     require(manifest_hash(files) == review["manifest_sha256"], "Frontend artifact changed")
     identity = dict(review)
     state = deepcopy(prior) if prior is not None else {"identity": identity, "objects": {}}
+    if recovery is not None:
+        require(not inspect, "Inspection cannot authorize upload recovery")
+        state = recover_state(prior, recovery, clock())
     require(state.get("identity") == identity, "Original frontend receipt required")
     require(set(state.get("objects", {})) <= set(files), "Unexpected frontend receipt object")
     caller = call("sts", "get-caller-identity", {})
@@ -74,6 +130,16 @@ def transfer(review, folder, profile, call, persist, *, prior=None, inspect=Fals
     )
     require(state.get("bucket", bucket) == bucket, "Frontend bucket changed during recovery")
     state["bucket"] = bucket
+
+    def unexpired():
+        if recovery is not None:
+            require(
+                recovery["prepared_at"] <= clock() < recovery["expires_at"],
+                "Upload recovery expired",
+            )
+        else:
+            require(0 < review["expires_at"] - clock() <= 3600, "Frontend review expired")
+
     prefix = f"releases/{review['source_sha']}/{review['manifest_sha256']}"
     for name, row in files.items():
         args = {
@@ -84,16 +150,24 @@ def transfer(review, folder, profile, call, persist, *, prior=None, inspect=Fals
         existing = call("s3api", "head-object", {**args, "ChecksumMode": "ENABLED"})
         if existing is None:
             require(not inspect, "Frontend object absent; inspection never uploads")
+            retry = state.get("upload_recovery") if recovery is not None else None
             require(
-                name not in state["objects"],
+                name not in state["objects"]
+                or (
+                    retry is not None
+                    and state["objects"][name] == "submitted"
+                    and name not in retry["submitted"]
+                ),
                 "Original upload is unresolved; inspect before recovery",
             )
-            require(0 < review["expires_at"] - clock() <= 3600, "Frontend review expired")
+            unexpired()
             require(inventory(folder) == files, "Frontend changed before upload")
             state["objects"][name] = "submitted"
+            if retry is not None:
+                retry["submitted"].append(name)
             state["state"] = "uploading"
             persist(deepcopy(state))
-            require(0 < review["expires_at"] - clock() <= 3600, "Frontend review expired")
+            unexpired()
             call(
                 "s3api",
                 "put-object",

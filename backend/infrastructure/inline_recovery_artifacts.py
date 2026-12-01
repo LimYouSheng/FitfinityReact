@@ -1,0 +1,144 @@
+"""Read exact completed coordinator artifacts and the original durable upload chain."""
+
+import hashlib
+import io
+import re
+import stat
+import subprocess
+import zipfile
+from pathlib import PurePosixPath
+
+from ci_scope import same_application
+from deployment_journal import MissingJournalObject, bucket_name, read_event
+from operator_checks import require
+from release_verification import api
+
+MAX_ARCHIVE = 256 * 1024 * 1024
+
+
+def producer(run_id, profile, current, *, read=api, compatible=same_application):
+    """Require a finished canonical producer and unchanged application inputs."""
+    require(re.fullmatch(r"[1-9][0-9]*", run_id or ""), "Exact recovery producer required")
+    repository = profile["github_repository"]
+    run = read(f"repos/{repository}/actions/runs/{run_id}")
+    source = run.get("head_sha", "")
+    require(
+        run.get("id") == int(run_id)
+        and run.get("status") == "completed"
+        and run.get("conclusion") in {"failure", "cancelled"}
+        and run.get("path") == ".github/workflows/aws-release.yml"
+        and run.get("head_branch") == "main"
+        and run.get("event") in {"workflow_dispatch", "workflow_run"}
+        and run.get("head_repository", {}).get("full_name") == repository
+        and run.get("run_attempt") == 1
+        and re.fullmatch(r"[a-f0-9]{40}", source)
+        and compatible(source, current),
+        "Original failed coordinator or application identity differs",
+    )
+    return {
+        "repository": repository,
+        "run_id": run_id,
+        "attempt": "1",
+        "source_sha": source,
+        "workflow_ref": repository + "/.github/workflows/aws-release.yml@refs/heads/main",
+    }
+
+
+def download(path):
+    """Fetch one bounded trusted artifact without executing its contents."""
+    result = subprocess.run(
+        ["gh", "api", "--hostname", "github.com", path],
+        capture_output=True,
+        timeout=120,
+    )
+    require(
+        result.returncode == 0 and len(result.stdout) <= MAX_ARCHIVE,
+        "Recovery artifact unavailable",
+    )
+    return result.stdout
+
+
+def frontend(context, destination, *, read=api, fetch_bytes=download):
+    """Extract only original frontend bytes after authenticating the complete archive digest."""
+    repository, run = context["repository"], context["run_id"]
+    listing = read(f"repos/{repository}/actions/runs/{run}/artifacts?per_page=100")
+    rows = listing.get("artifacts", [])
+    require(listing.get("total_count") == len(rows), "Incomplete recovery artifact inventory")
+    name = f"fitfinity-release-coordination-{run}-{context['attempt']}"
+    matches = [row for row in rows if row.get("name") == name]
+    require(len(matches) == 1, "Exact recovery artifact required")
+    artifact = matches[0]
+    require(
+        artifact.get("expired") is False
+        and type(artifact.get("id")) is int
+        and artifact["id"] > 0
+        and type(artifact.get("size_in_bytes")) is int
+        and 0 < artifact["size_in_bytes"] <= MAX_ARCHIVE,
+        "Recovery artifact expired or oversized",
+    )
+    body = fetch_bytes(f"repos/{repository}/actions/artifacts/{artifact['id']}/zip")
+    require(
+        isinstance(body, bytes)
+        and len(body) <= MAX_ARCHIVE
+        and artifact.get("digest") == "sha256:" + hashlib.sha256(body).hexdigest(),
+        "Recovery archive digest differs",
+    )
+    prefix = "rollout-artifacts/frontend/release-frontend/dist-api-test/"
+    with zipfile.ZipFile(io.BytesIO(body)) as archive:
+        entries = archive.infolist()
+        names = [entry.filename for entry in entries]
+        require(len(names) == len(set(names)), "Duplicate recovery archive member")
+        selected = [
+            entry for entry in entries if entry.filename.startswith(prefix) and not entry.is_dir()
+        ]
+        require(
+            selected and sum(entry.file_size for entry in selected) <= MAX_ARCHIVE,
+            "Invalid frontend archive",
+        )
+        for entry in entries:
+            path = PurePosixPath(entry.filename)
+            require(
+                not path.is_absolute()
+                and ".." not in path.parts
+                and "\\" not in entry.filename
+                and not stat.S_ISLNK(entry.external_attr >> 16),
+                "Redirected recovery archive member",
+            )
+        destination.mkdir(parents=True, exist_ok=False)
+        for entry in selected:
+            require(entry.file_size <= 20 * 1024 * 1024, "Oversized frontend object")
+            target = destination / entry.filename.removeprefix(prefix)
+            require(
+                target.resolve().is_relative_to(destination.resolve()),
+                "Frontend path escapes destination",
+            )
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with target.open("xb") as output:
+                output.write(archive.read(entry))
+    return {"artifact_id": artifact["id"], "digest": artifact["digest"]}
+
+
+def upload_receipt(profile, context, call):
+    """Verify the complete original journal chain; never select an arbitrary latest receipt."""
+    previous, retained = None, None
+    for sequence in range(4096):
+        try:
+            event, checksum = read_event(
+                profile,
+                run=context["run_id"],
+                attempt=context["attempt"],
+                name="rollout-receipt.json",
+                sequence=sequence,
+                context=context,
+                previous_sha256=previous,
+                call=call,
+            )
+        except MissingJournalObject:
+            require(retained is not None, "Original rollout journal missing")
+            return retained, {
+                "sequence": sequence - 1,
+                "sha256": previous,
+                "bucket": bucket_name(profile),
+            }
+        previous, retained = checksum, event["receipt"]
+    require(False, "Original rollout journal exceeds bounded inspection")

@@ -1,0 +1,589 @@
+"""Prove explicit inline recovery preserves migration history and refuses replay."""
+
+import hashlib
+import io
+import json
+import tempfile
+import unittest
+import zipfile
+from copy import deepcopy
+from importlib import import_module
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
+
+from deployment_profile import DEVELOPER, fingerprint
+from inline_recovery import begin, bindings, renew_rollout
+from inline_recovery_artifacts import frontend, producer, upload_receipt
+from inline_recovery_runner import Recovery
+from release_observation import digest
+from release_record import STAGES, claim_target, encode
+
+
+class RecoveryTests(unittest.TestCase):
+    def setUp(self):
+        self.fixture = import_module("verify-release-record").RecordTests()
+        self.fixture.setUp()
+        self.record = self.fixture.record
+        self.record.commit(self.fixture.seed)
+        claim_target(DEVELOPER, self.fixture.source, self.fixture.read, self.fixture.write, 100)
+        for stage in STAGES[:11]:
+            self.record.intent(stage, "1" * 32, {"workflow": "aws-release.yml", "inputs": {}}, 100)
+            self.record.complete(
+                "1" * 32, {"documents": {}, "dispatch_inputs": {}}, outcome="complete", now=100
+            )
+        self.review = {
+            "source_sha": self.fixture.source,
+            "profile_sha256": fingerprint(DEVELOPER),
+            "expires_at": 200,
+            "stack_arn": "original-stack",
+            "operation_id": "2" * 32,
+            "original_template_sha256": "3" * 64,
+            "candidate_template_sha256": "4" * 64,
+            "maintenance_marker": "original-marker",
+        }
+        self.record.intent(
+            "rollout",
+            "5" * 32,
+            {
+                "workflow": "aws-release.yml",
+                "inputs": {
+                    "review_json": json.dumps(self.review),
+                    "review_sha256": digest(self.review),
+                },
+            },
+            100,
+        )
+        self.original = {
+            "identity": {
+                **{
+                    k: self.review[k]
+                    for k in ("source_sha", "profile_sha256", "stack_arn", "expires_at")
+                },
+                "manifest_sha256": "6" * 64,
+            },
+            "state": "uploading",
+            "milestone_phase": "upload",
+            "original_release": None,
+            "objects": {"one.js": "verified", "two.js": "submitted"},
+            "review_sha256": digest(self.review),
+            "evidence": {
+                "source_sha": self.fixture.source,
+                "profile_sha256": fingerprint(DEVELOPER),
+                "frontend_sha256": "6" * 64,
+            },
+        }
+        self.before = deepcopy(self.record.value)
+        self.context = {"run_id": "12", "source_sha": "b" * 40, "attempt": "1"}
+        self.producer = {"run_id": "11"}
+
+    def begin(self):
+        return begin(
+            self.record,
+            DEVELOPER,
+            self.original,
+            run_id=12,
+            code_source="b" * 40,
+            producer={"context": self.producer},
+            now=300,
+        )
+
+    def runner(self):
+        stages = SimpleNamespace(run=Mock(side_effect=AssertionError("unexpected stage")))
+        return Recovery(
+            self.record,
+            DEVELOPER,
+            {},
+            stages,
+            self.context,
+            self.producer,
+            Mock(),
+            clock=lambda: 300,
+        )
+
+    def test_begin_preserves_completed_stages_and_pending_operation(self):
+        proof = self.begin()
+        self.assertEqual(self.record.value["stages"], self.before["stages"])
+        self.assertEqual(self.record.value["pending"], self.before["pending"])
+        self.assertEqual(proof["original_upload"], self.original)
+        self.assertEqual(self.record.value["generation"], self.before["generation"] + 1)
+
+    def test_second_recovery_cannot_claim_or_replay_existing_attempt(self):
+        self.begin()
+        writes = len(self.fixture.writes)
+        with self.assertRaisesRegex(RuntimeError, "already started"):
+            self.begin()
+        self.assertEqual(len(self.fixture.writes), writes)
+        runner = self.runner()
+        runner.run_id = 13
+        with self.assertRaisesRegex(RuntimeError, "Another recovery"):
+            runner.run("probe_create")
+        runner.stages.run.assert_not_called()
+
+    def test_post_creation_receipts_and_foreign_bindings_are_rejected(self):
+        for change in (
+            {"milestone_phase": "create"},
+            {"execution_requested": True},
+            {"change_set_id": "created"},
+            {"state": "template_verified"},
+            {"review_sha256": "0" * 64},
+            {"original_release": {"version": "10"}},
+            {"objects": {"one.js": "unknown"}},
+        ):
+            with self.subTest(change=change), self.assertRaises(RuntimeError):
+                bindings(self.record.value, DEVELOPER, {**self.original, **change})
+        self.assertEqual(self.record.value, self.before)
+
+    def test_renewal_retains_old_review_and_original_stage_operation(self):
+        self.begin()
+        confirmation = {"evidence_sha256": digest(self.original["evidence"])}
+        fresh = renew_rollout(self.record, run_id=12, confirmation=confirmation, now=300)
+        self.assertEqual(fresh, {**self.review, "expires_at": 3900})
+        self.assertEqual(self.record.value["stages"], self.before["stages"])
+        self.assertEqual(self.record.value["pending"]["operation_id"], "5" * 32)
+        self.assertEqual(
+            self.record.value["inline_recovery"]["original_pending"], self.before["pending"]
+        )
+        with self.assertRaisesRegex(RuntimeError, "Pending rollout changed"):
+            renew_rollout(self.record, run_id=12, confirmation=confirmation, now=301)
+
+    def test_wrong_catalog_and_foreign_recovery_cannot_renew(self):
+        self.begin()
+        for run, confirmation in ((13, {}), (12, {"evidence_sha256": "0" * 64})):
+            with self.assertRaises(RuntimeError):
+                renew_rollout(self.record, run_id=run, confirmation=confirmation, now=300)
+        self.assertEqual(self.record.value["pending"], self.before["pending"])
+
+    def test_old_backup_and_migration_stages_are_not_executed(self):
+        self.begin()
+        runner = self.runner()
+        for stage in (
+            "prepare",
+            "backup",
+            "upgrade_prepare",
+            "upgrade_create",
+            "upgrade_inspect",
+            "upgrade",
+            "post_upgrade_catalog",
+        ):
+            self.assertEqual(runner.run(stage), {"state": "stage_complete", "stage": stage})
+        runner.stages.run.assert_not_called()
+        self.assertEqual(self.record.value["stages"], self.before["stages"])
+
+    def test_lost_recovery_claim_acknowledgement_cannot_start_provider_actions(self):
+        original_write = self.record.write
+
+        def lose(key, body, **condition):
+            result = original_write(key, body, **condition)
+            if key.endswith("current.json"):
+                raise RuntimeError("lost acknowledgement")
+            return result
+
+        self.record.write = lose
+        with self.assertRaisesRegex(RuntimeError, "lost acknowledgement"):
+            self.begin()
+        self.record.refresh()
+        with self.assertRaisesRegex(RuntimeError, "already started"):
+            self.begin()
+
+    def test_absent_fresh_catalog_blocks_rollout_before_any_provider_call(self):
+        self.begin()
+        runner = self.runner()
+        with patch("inline_recovery_runner.hosting_aws") as aws:
+            with self.assertRaises(KeyError):
+                runner.run("rollout")
+            aws.assert_not_called()
+        self.assertEqual(self.record.value["pending"], self.before["pending"])
+
+    def test_manual_first_attempt_required_before_recovery_preflight(self):
+        import os
+
+        from release_inline import main
+
+        with tempfile.TemporaryDirectory() as temporary:
+            for event, attempt in (("workflow_run", "1"), ("workflow_dispatch", "2")):
+                with (
+                    patch("release_inline.configuration", return_value=(DEVELOPER, {})),
+                    patch("sys.argv", ["release_inline.py", "--preflight"]),
+                    patch.dict(
+                        os.environ,
+                        {
+                            "FITFINITY_RECOVERY_RUN": "11",
+                            "RUNNER_TEMP": temporary,
+                            "GITHUB_EVENT_NAME": event,
+                            "GITHUB_RUN_ATTEMPT": attempt,
+                        },
+                    ),
+                    patch("inline_recovery_artifacts.producer") as read,
+                ):
+                    with self.assertRaisesRegex(RuntimeError, "fresh manual"):
+                        main()
+                    read.assert_not_called()
+
+    def test_stage_entry_uses_original_record_and_current_code_handoff(self):
+        import os
+        from contextlib import nullcontext
+
+        from release_inline import main
+
+        value = deepcopy(self.record.value)
+        value["verification"]["verification_run"] = 9
+        value["stages"]["image"]["evidence"]["documents"]["fitfinity-image-candidate.json"] = {
+            "revision": self.fixture.source
+        }
+        value["stages"]["image"]["evidence_sha256"] = hashlib.sha256(
+            encode(value["stages"]["image"]["evidence"])
+        ).hexdigest()
+        value["generation"] += 1
+        self.record.commit(value)
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "release-evidence/rollout-artifacts").mkdir(parents=True)
+            (root / "inline-recovery-producer.json").write_text(
+                json.dumps({"context": {"run_id": "11", "source_sha": self.fixture.source}})
+            )
+            environment = {
+                "FITFINITY_RECOVERY_RUN": "11",
+                "RUNNER_TEMP": temporary,
+                "GITHUB_EVENT_NAME": "workflow_dispatch",
+                "GITHUB_RUN_ATTEMPT": "1",
+                "GITHUB_SHA": "b" * 40,
+                "GITHUB_RUN_ID": "12",
+                "GITHUB_WORKFLOW_REF": "reviewed-workflow",
+                "GITHUB_STEP_SUMMARY": str(root / "summary"),
+            }
+            with (
+                patch("release_inline.configuration", return_value=(DEVELOPER, {})),
+                patch("sys.argv", ["release_inline.py", "--stage", "image"]),
+                patch.dict(os.environ, environment),
+                patch(
+                    "release_inline.Credentials",
+                    return_value=SimpleNamespace(use=lambda _: nullcontext()),
+                ),
+                patch(
+                    "release_inline.release_store",
+                    return_value=(self.fixture.read, self.fixture.write),
+                ),
+                patch("release_inline.discover") as current,
+                patch("release_verification.verify") as original,
+                patch("release_inline.drive") as normal,
+                patch("inline_recovery_runner.Recovery") as recovered,
+            ):
+                recovered.return_value.run.return_value = {
+                    "state": "stage_complete",
+                    "stage": "image",
+                }
+                main()
+                normal.assert_not_called()
+                current.assert_called_once_with("b" * 40, DEVELOPER)
+                original.assert_called_once_with("9", self.fixture.source, DEVELOPER)
+                self.assertEqual(
+                    recovered.call_args.args[0].identity["source_sha"], self.fixture.source
+                )
+                recovered.return_value.run.assert_called_once_with("image")
+            handoff = json.loads((root / "release-evidence/step-handoff.json").read_text())
+            self.assertEqual(handoff["context"]["source_sha"], "b" * 40)
+            self.assertEqual(handoff["next_stage"], "observation")
+
+    def probe_setup(self):
+        from operation_journal import Journal
+        from release_inline_stages import Stages
+        from schema_probe_plan import prepare_review
+
+        probe = import_module("verify-schema-probe-execution").ExecutionTests()
+        probe.setUp()
+        probe.sql = Path(__file__).with_name("read-schema.sql").read_bytes()
+        probe.binding["sql_sha256"] = hashlib.sha256(probe.sql).hexdigest()
+        probe.review = prepare_review(probe.binding, "a" * 40, probe.sql, now=1000)
+        probe.tags["FitfinityTemplate"] = probe.review["template_sha256"]
+        probe.image["source_files"]["backend/infrastructure/read-schema.sql"] = probe.binding[
+            "sql_sha256"
+        ]
+        value = deepcopy(self.record.value)
+        value["stages"]["prepare"]["evidence"]["documents"]["schema-probe-review/review.json"] = (
+            deepcopy(probe.review)
+        )
+        value["stages"]["image"]["evidence"]["documents"]["fitfinity-image-candidate.json"] = (
+            deepcopy(probe.image)
+        )
+        value["stages"]["probe_create"]["evidence"]["documents"]["schema-probe-receipt.json"] = {
+            "stack_id": probe.stack
+        }
+        value["stages"]["probe_create"]["evidence"]["dispatch_inputs"] = {
+            "operation_id": probe.operation
+        }
+        for row in value["stages"].values():
+            row["evidence"]["run_id"] = 11
+            row["evidence_sha256"] = hashlib.sha256(encode(row["evidence"])).hexdigest()
+        value["generation"] += 1
+        self.record.commit(value)
+        self.begin()
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        stages = Stages(Path.cwd(), Path(folder.name), DEVELOPER, Journal)
+        runner = Recovery(
+            self.record,
+            DEVELOPER,
+            {"target": "developer", "profile_sha256": fingerprint(DEVELOPER)},
+            stages,
+            self.context,
+            self.producer,
+            Mock(),
+            clock=lambda: 3000,
+            pause=lambda _: None,
+        )
+        runner.retain(pause_verified=True)
+        return runner, probe
+
+    def test_expired_observer_is_deleted_once_and_replaced_with_fresh_owned_review(self):
+        runner, probe = self.probe_setup()
+        original_stack, original_review = probe.stack, deepcopy(probe.review)
+        calls = []
+
+        def provider(service, action, arguments, **kwargs):
+            calls.append(action)
+            self.assertIn("probe_review", self.record.refresh()["inline_recovery"])
+            result = probe.call(service, action, arguments)
+            if action == "delete-stack":
+                self.assertEqual(arguments["StackName"], original_stack)
+                probe.status = "DELETE_COMPLETE"
+            if action == "create-stack":
+                self.assertIn("original_probe_deleted", self.record.value["inline_recovery"])
+                self.assertEqual(
+                    json.loads(arguments["TemplateBody"])["Resources"]["Probe"]["Properties"][
+                        "Environment"
+                    ]["Variables"]["FITFINITY_PROBE_EXPIRES_AT"],
+                    "6600",
+                )
+                result = {"StackId": original_stack + "-replacement"}
+            return result
+
+        with patch("inline_recovery_runner.probe_aws", side_effect=provider):
+            runner.replace_probe()
+        self.assertEqual(calls.count("delete-stack"), 1)
+        self.assertEqual(calls.count("create-stack"), 1)
+        self.assertLess(calls.index("delete-stack"), calls.index("create-stack"))
+        self.assertNotIn("invoke", calls)
+        proof = self.record.value["inline_recovery"]
+        self.assertEqual(proof["probe_created"]["stack_id"], original_stack + "-replacement")
+        self.assertNotEqual(proof["probe_operation"], probe.operation)
+        self.assertEqual(
+            self.record.value["stages"]["prepare"]["evidence"]["documents"][
+                "schema-probe-review/review.json"
+            ],
+            original_review,
+        )
+        self.assertEqual(
+            runner.virtual_record()["stages"]["probe_create"]["evidence"]["documents"][
+                "schema-probe-receipt.json"
+            ]["stack_id"],
+            original_stack + "-replacement",
+        )
+
+    def test_fresh_catalog_must_match_original_schema_and_grants(self):
+        runner, probe = self.probe_setup()
+        original = {
+            "database": "fitfinity",
+            "transaction_read_only": "on",
+            "observed_at": "1970-01-01T00:16:40+00:00",
+            "alembic_revisions": ["expected"],
+            "grants": ["original"],
+        }
+
+        def receipt(catalog):
+            return {
+                "state": "observed",
+                "source_sha": self.fixture.source,
+                "profile_sha256": fingerprint(DEVELOPER),
+                "receipt": {
+                    "source_sha": self.fixture.source,
+                    "sql_sha256": probe.binding["sql_sha256"],
+                    "catalog": catalog,
+                },
+            }
+
+        value = deepcopy(self.record.value)
+        stage = value["stages"]["post_upgrade_catalog"]
+        stage["evidence"]["documents"]["schema-probe-receipt.json"] = receipt(original)
+        stage["evidence_sha256"] = hashlib.sha256(encode(stage["evidence"])).hexdigest()
+        value["generation"] += 1
+        self.record.commit(value)
+        current = {**original, "observed_at": "1970-01-01T00:50:00+00:00"}
+        documents = {"schema-probe-receipt.json": receipt(current)}
+        with (
+            patch("inline_recovery_runner.worker_readiness", return_value=None),
+            patch.object(runner.stages, "run", return_value=documents) as execute,
+        ):
+            runner.collect()
+            self.assertEqual(execute.call_args.args[0], "catalog")
+            self.assertEqual(execute.call_args.args[1]["mode"], "collect")
+            self.assertEqual(
+                self.record.value["inline_recovery"]["catalog_confirmation"]["observed_at"],
+                current["observed_at"],
+            )
+            before = deepcopy(self.record.value)
+            current["grants"] = ["changed"]
+            with self.assertRaisesRegex(RuntimeError, "Catalog contents changed"):
+                runner.collect()
+            self.assertEqual(self.record.value, before)
+
+    def test_uncertain_observer_deletion_does_not_create_or_repeat(self):
+        runner, probe = self.probe_setup()
+        probe.overrides["delete-stack"] = RuntimeError("lost delete response")
+        with patch(
+            "inline_recovery_runner.probe_aws",
+            side_effect=lambda service, action, values, **kwargs: probe.call(
+                service, action, values
+            ),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "lost delete response"):
+                runner.replace_probe()
+            with self.assertRaisesRegex(RuntimeError, "already started"):
+                runner.replace_probe()
+        self.assertEqual(sum(action == "delete-stack" for _, action, _ in probe.calls), 1)
+        self.assertFalse(any(action == "create-stack" for _, action, _ in probe.calls))
+
+
+class ArtifactTests(unittest.TestCase):
+    def setUp(self):
+        self.repository = DEVELOPER["github_repository"]
+        self.context = {
+            "repository": self.repository,
+            "run_id": "11",
+            "attempt": "1",
+            "source_sha": "a" * 40,
+            "workflow_ref": self.repository + "/.github/workflows/aws-release.yml@refs/heads/main",
+        }
+
+    def test_producer_requires_finished_original_run_and_unchanged_app(self):
+        run = {
+            "id": 11,
+            "status": "completed",
+            "conclusion": "failure",
+            "path": ".github/workflows/aws-release.yml",
+            "head_branch": "main",
+            "event": "workflow_run",
+            "head_repository": {"full_name": self.repository},
+            "head_sha": "a" * 40,
+            "run_attempt": 1,
+        }
+        self.assertEqual(
+            producer("11", DEVELOPER, "b" * 40, read=lambda _: run, compatible=lambda *_: True),
+            self.context,
+        )
+        for change in (
+            {"status": "in_progress"},
+            {"run_attempt": 2},
+            {"head_branch": "other"},
+            {"conclusion": "success"},
+        ):
+            with self.subTest(change=change), self.assertRaises(RuntimeError):
+                producer(
+                    "11",
+                    DEVELOPER,
+                    "b" * 40,
+                    read=lambda _, change=change: {**run, **change},
+                    compatible=lambda *_: True,
+                )
+        with self.assertRaises(RuntimeError):
+            producer("11", DEVELOPER, "b" * 40, read=lambda _: run, compatible=lambda *_: False)
+
+    def test_authenticated_archive_extracts_only_frontend_and_rejects_changed_digest(self):
+        stream = io.BytesIO()
+        with zipfile.ZipFile(stream, "w") as archive:
+            archive.writestr(
+                "rollout-artifacts/frontend/release-frontend/dist-api-test/index.html",
+                "exact bytes",
+            )
+            archive.writestr(
+                "rollout-artifacts/frontend/release-frontend/source.js", "not executed"
+            )
+        body = stream.getvalue()
+        row = {
+            "id": 44,
+            "expired": False,
+            "size_in_bytes": len(body),
+            "name": "fitfinity-release-coordination-11-1",
+            "digest": "sha256:" + hashlib.sha256(body).hexdigest(),
+        }
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary) / "site"
+            frontend(
+                self.context,
+                folder,
+                read=lambda _, row=row: {"total_count": 1, "artifacts": [row]},
+                fetch_bytes=lambda _, body=body: body,
+            )
+            self.assertEqual([p.name for p in folder.iterdir()], ["index.html"])
+            self.assertEqual((folder / "index.html").read_text(), "exact bytes")
+            with self.assertRaisesRegex(RuntimeError, "digest differs"):
+                frontend(
+                    self.context,
+                    Path(temporary) / "other",
+                    read=lambda _, row=row: {"total_count": 1, "artifacts": [row]},
+                    fetch_bytes=lambda _: body + b"changed",
+                )
+
+    def test_redirected_archive_cannot_write_outside_selected_frontend(self):
+        for suffix in ("../outside", "nested/../../outside", "bad\\name"):
+            stream = io.BytesIO()
+            with zipfile.ZipFile(stream, "w") as archive:
+                archive.writestr(
+                    "rollout-artifacts/frontend/release-frontend/dist-api-test/" + suffix,
+                    "untrusted",
+                )
+            body = stream.getvalue()
+            row = {
+                "id": 44,
+                "expired": False,
+                "size_in_bytes": len(body),
+                "name": "fitfinity-release-coordination-11-1",
+                "digest": "sha256:" + hashlib.sha256(body).hexdigest(),
+            }
+            with tempfile.TemporaryDirectory() as temporary:
+                folder = Path(temporary) / "site"
+                with self.assertRaisesRegex(RuntimeError, "Redirected"):
+                    frontend(
+                        self.context,
+                        folder,
+                        read=lambda _, row=row: {"total_count": 1, "artifacts": [row]},
+                        fetch_bytes=lambda _, body=body: body,
+                    )
+                self.assertEqual(list(Path(temporary).iterdir()), [])
+
+    def test_durable_upload_chain_is_verified_to_the_end(self):
+        from deployment_journal import MissingJournalObject
+
+        previous = None
+        rows = []
+        for index in range(3):
+            row = {
+                "schema_version": 1,
+                "context": self.context,
+                "sequence": index,
+                "previous_sha256": previous,
+                "receipt": {"state": str(index)},
+            }
+            body = json.dumps(row, sort_keys=True, separators=(",", ":")).encode()
+            rows.append(body)
+            previous = hashlib.sha256(body).hexdigest()
+
+        def read(operation, values):
+            self.assertEqual(operation, "get-object")
+            position = int(values["Key"].rsplit("/", 1)[1][:-5])
+            if position == len(rows):
+                raise MissingJournalObject("absent")
+            return rows[position]
+
+        receipt, anchor = upload_receipt(DEVELOPER, self.context, read)
+        self.assertEqual(receipt, {"state": "2"})
+        self.assertEqual(anchor["sha256"], previous)
+        broken = json.loads(rows[2])
+        broken["previous_sha256"] = "0" * 64
+        rows[2] = json.dumps(broken).encode()
+        with self.assertRaisesRegex(RuntimeError, "chain differs"):
+            upload_receipt(DEVELOPER, self.context, read)
+
+
+if __name__ == "__main__":
+    unittest.main()
