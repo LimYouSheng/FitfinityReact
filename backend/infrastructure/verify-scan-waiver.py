@@ -1,6 +1,7 @@
 """Verify developer acceptance and downstream rejection without AWS operations."""
 
 import copy
+import hashlib
 import json
 import unittest
 from collections import Counter
@@ -19,8 +20,8 @@ DEVELOPER = {**BASE_DEVELOPER, "github_owner_id": "141623519", "github_repositor
 class DeveloperWaiverChecks(unittest.TestCase):
     def setUp(self):
         self.policy = json.loads(scan_waiver.POLICY.read_text())
-        self.now = datetime(2026, 11, 26, tzinfo=UTC)
-        self.digest = "sha256:" + "a" * 64
+        self.now = datetime(2026, 12, 2, 16, tzinfo=UTC)
+        self.digest = "sha256:1d3116cce0c104ac94326227bca22e474e924ab77036ead117fdcd67e5b71290"
         self.files = json.loads(
             Path(__file__).with_name("scan-waiver-source-fixture.json").read_text()
         )
@@ -58,7 +59,7 @@ class DeveloperWaiverChecks(unittest.TestCase):
             kwargs.get("files", self.files),
         )
 
-    def test_reviewed_fifteen_findings_record_explicit_acceptance(self):
+    def test_reviewed_seven_findings_record_explicit_acceptance(self):
         decision = {}
         counts = scan_policy(
             [self.page()],
@@ -68,13 +69,13 @@ class DeveloperWaiverChecks(unittest.TestCase):
             decision=decision,
             profile=DEVELOPER,
         )
-        self.assertEqual(counts, {"HIGH": 9, "MEDIUM": 5, "UNDEFINED": 1})
+        self.assertEqual(counts, {"HIGH": 4, "MEDIUM": 2, "UNDEFINED": 1})
         self.assertEqual(decision["kind"], "developer_exception")
         self.assertEqual(decision["image_digest"], self.digest)
         self.assertEqual(decision["expires_at"], "2026-12-03T23:59:59+08:00")
         self.assertEqual(
             decision["runtime_sha256"],
-            "6a3fb3fbe45f7c022febb214be94c1569fb7ab40fafa72b9ccdf304a4fae54f3",
+            "e22c46ebf9e4a182e2b337dabedc32937890bdb1d630538cd86ecc70ed1e425b",
         )
 
     def test_expiry_and_future_approval_block(self):
@@ -170,6 +171,62 @@ class DeveloperWaiverChecks(unittest.TestCase):
         self.now = datetime(2026, 12, 4, tzinfo=UTC)
         with self.assertRaisesRegex(RuntimeError, "expired"):
             validate_scan_acceptance(receipt, [self.page()], self.now, profile=DEVELOPER)
+
+    def test_exact_original_receipt_reaccepted_without_mutation(self):
+        receipt = {
+            "image_digest": self.digest,
+            "source_files": self.files,
+            "scan_acceptance": {"kind": "strict"},
+            "revision": "a" * 40,
+        }
+        before = copy.deepcopy(receipt)
+        policy = {
+            **self.policy,
+            "approved_prior_receipt_sha256": hashlib.sha256(
+                json.dumps(receipt, sort_keys=True, separators=(",", ":")).encode()
+            ).hexdigest(),
+        }
+        with patch.object(Path, "read_bytes", return_value=json.dumps(policy).encode()):
+            validate_scan_acceptance(receipt, [self.page()], self.now, profile=DEVELOPER)
+        self.assertEqual(receipt, before)
+
+    def test_changed_prior_receipt_or_absent_reacceptance_blocks(self):
+        receipt = {
+            "image_digest": self.digest,
+            "source_files": self.files,
+            "scan_acceptance": {"kind": "strict"},
+            "revision": "a" * 40,
+        }
+        policy = {
+            **self.policy,
+            "approved_prior_receipt_sha256": hashlib.sha256(
+                json.dumps(receipt, sort_keys=True, separators=(",", ":")).encode()
+            ).hexdigest(),
+        }
+        for key, value in (
+            ("revision", "b" * 40),
+            ("scan_acceptance", {"kind": "other"}),
+            ("extra", True),
+        ):
+            with (
+                self.subTest(key=key),
+                patch.object(Path, "read_bytes", return_value=json.dumps(policy).encode()),
+                self.assertRaisesRegex(RuntimeError, "receipt differs"),
+            ):
+                validate_scan_acceptance(
+                    {**receipt, key: value}, [self.page()], self.now, profile=DEVELOPER
+                )
+        del policy["approved_prior_receipt_sha256"]
+        with (
+            patch.object(Path, "read_bytes", return_value=json.dumps(policy).encode()),
+            self.assertRaisesRegex(RuntimeError, "receipt differs"),
+        ):
+            validate_scan_acceptance(receipt, [self.page()], self.now, profile=DEVELOPER)
+
+    def test_other_digest_with_identical_runtime_and_findings_blocks(self):
+        self.digest = "sha256:" + "b" * 64
+        with self.assertRaisesRegex(RuntimeError, "image digest"):
+            self.accept()
 
 
 if __name__ == "__main__":

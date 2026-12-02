@@ -56,7 +56,7 @@ SUITES = {
     "verify-image.py": 35,
     "verify-deployment.py": 30,
     "verify-release-image.py": 37,
-    "verify-scan-waiver.py": 10,
+    "verify-scan-waiver.py": 13,
     "verify-release-readiness.py": 37,
     "verify-release-observation.py": 10,
     "verify-release-plan.py": 28,

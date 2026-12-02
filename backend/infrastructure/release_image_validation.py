@@ -1,5 +1,7 @@
 """Verify exact published image, source-file bindings and fresh complete scan evidence."""
 
+import hashlib
+import json
 import re
 from datetime import UTC, datetime
 
@@ -73,4 +75,13 @@ def validate_scan_acceptance(receipt, pages, now, *, profile):
         decision=decision,
     )
     if decision["kind"] == "developer_exception":
-        require(receipt.get("scan_acceptance") == decision, "Developer acceptance receipt differs")
+        # A separately reviewed hash can reaccept one unchanged historical receipt.
+        # The live policy above still verifies target, digest, runtime, findings and expiry.
+        prior_hash = hashlib.sha256(
+            json.dumps(receipt, sort_keys=True, separators=(",", ":")).encode()
+        ).hexdigest()
+        require(
+            receipt.get("scan_acceptance") == decision
+            or decision.get("approved_prior_receipt_sha256") == prior_hash,
+            "Developer acceptance receipt differs",
+        )
