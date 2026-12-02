@@ -6,7 +6,7 @@ from pathlib import Path
 
 from deployment_profile import identities, load
 from operator_checks import require
-from operator_errors import safe_reason
+from operator_errors import OperatorFailure, safe_reason
 from schema_probe_operator import aws
 
 
@@ -23,6 +23,7 @@ def diagnose(profile, call, persist):
             "Wrong diagnostic account or role",
         )
         result["caller_role"] = target["operator_role"]
+        result["caller_arn"] = identity["Arn"]
         function = call(
             "lambda", "get-function-configuration", {"FunctionName": target["probe_name"]}
         )
@@ -47,6 +48,8 @@ def diagnose(profile, call, persist):
         result["state"] = "dry_run_allowed"
     except Exception as error:
         result.update(state="diagnostic_failed", reason=safe_reason(error))
+        if isinstance(error, OperatorFailure) and error.evidence:
+            result["invocation_failure"] = error.evidence
     persist(dict(result))
     return result
 

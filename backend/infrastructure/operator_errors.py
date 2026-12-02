@@ -1,6 +1,7 @@
-"""Safe deployment diagnostics: static checks and allowlisted provider codes only."""
+"""Keep safe summaries and separately redacted Lambda service-error evidence."""
 
 import json
+import os
 import re
 import subprocess
 
@@ -60,6 +61,16 @@ PROVIDER_ERRORS = frozenset(
 
 def failure_code(stderr):
     """Return only static diagnostic labels; never copy provider messages or unknown tokens."""
+    try:
+        structured = json.loads(stderr)
+    except (ValueError, TypeError):
+        structured = None
+    if isinstance(structured, dict) and isinstance(structured.get("Code"), str):
+        if structured["Code"] == "ParamValidation":
+            return "CliParameterValidation"
+        return (
+            structured["Code"] if structured["Code"] in PROVIDER_ERRORS else "UnknownProviderError"
+        )
     match = re.search(
         r"An error occurred \(([A-Za-z0-9]+)\) when calling the [A-Za-z0-9]+ operation",
         stderr,
@@ -99,7 +110,80 @@ def denial_detail(stderr):
 
 
 class OperatorFailure(RuntimeError):
-    """A diagnostic constructed only from fixed operation names and safe codes."""
+    """Keep a safe summary and optional separately redacted invocation evidence."""
+
+    def __init__(self, message, *, evidence=None):
+        super().__init__(message)
+        self.evidence = evidence
+
+
+def invocation_failure_evidence(stderr, exit_status, *, timestamp, function):
+    """Retain the Invoke service explanation, excluding CLI debug and credential material."""
+    try:
+        structured = json.loads(stderr)
+    except (ValueError, TypeError):
+        structured = None
+    if isinstance(structured, dict) and isinstance(structured.get("Code"), str):
+        message = structured.get("Message")
+        message = message if isinstance(message, str) else None
+    else:
+        # Older CLIs ignore AWS_CLI_ERROR_FORMAT; accept only the service-error line.
+        match = re.match(
+            r"(?:aws: \[ERROR\]: )?An error occurred \(([A-Za-z0-9]+)\) "
+            r"when calling the Invoke operation: ([^\r\n]*)",
+            stderr.lstrip(),
+        )
+        message = match[2].strip() if match else None
+    if exit_status != 254:
+        message = None
+    request = re.search(r"(?i)request[ -]?id[:= ]+([a-f0-9-]{36})\b", message or "")
+    if message is not None:
+        # Only the service error is retained, never stdout, commands, payloads or debug logs.
+        for name, value in os.environ.items():
+            if len(value) >= 4 and any(
+                part in name.upper()
+                for part in (
+                    "SECRET",
+                    "TOKEN",
+                    "PASSWORD",
+                    "ACCESS_KEY",
+                    "CREDENTIAL",
+                )
+            ):
+                message = message.replace(value, "[REDACTED]")
+        message = re.sub(r"(?i)(https?://)[^\s/@]+:[^\s/@]+@", r"\1[REDACTED]@", message)
+        message = re.sub(
+            r"(?i)[\"']?\bAuthorization[\"']?\s*[:=].*", "Authorization=[REDACTED]", message
+        )
+        message = re.sub(r"(?i)\bBearer\s+\S+", "Bearer [REDACTED]", message)
+        message = re.sub(
+            r"(?i)([?&](?:X-Amz-[^=\s]+|token|signature|password)=)[^&#\s]*",
+            r"\1[REDACTED]",
+            message,
+        )
+        message = re.sub(
+            r"(?i)[\"']?\b(password|secret|token|credential|signature|"
+            r"aws_access_key_id|aws_secret_access_key|aws_session_token)[\"']?"
+            r"\s*[:=]\s*(?:\"[^\"]*\"|'[^']*'|[^\s,;]+)",
+            r"\1=[REDACTED]",
+            message,
+        )
+        message = re.sub(r"\b(?:AKIA|ASIA)[A-Z0-9]{16}\b", "[REDACTED]", message)
+        message = re.sub(
+            r"\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+", "[REDACTED]", message
+        )
+        message = " ".join(message.split())
+    encoded = message.encode("utf-8") if message else b""
+    return {
+        "timestamp": timestamp,
+        "function": function,
+        "code": failure_code(stderr),
+        "exit_status": exit_status,
+        "message": encoded[:16384].decode("utf-8", errors="ignore") if message else None,
+        "message_truncated": len(encoded) > 16384,
+        "request_id": request[1] if request else None,
+        "request_id_source": "service_message" if request else "not_returned_by_cli",
+    }
 
 
 def provider_failure(service, operation, stderr):
@@ -149,5 +233,13 @@ def safe_reason(error):
 
 def retain_failure(journal, error, stage):
     reason = safe_reason(error)
-    journal.save({**journal.value, "error": reason, "failed_stage": stage})
-    return OperatorFailure(f"{stage} failed: {reason}")
+    evidence = error.evidence if isinstance(error, OperatorFailure) else None
+    journal.save(
+        {
+            **journal.value,
+            "error": reason,
+            "failed_stage": stage,
+            **({"invocation_failure": evidence} if evidence else {}),
+        }
+    )
+    return OperatorFailure(f"{stage} failed: {reason}", evidence=evidence)

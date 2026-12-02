@@ -3,7 +3,9 @@
 import copy
 import hashlib
 import json
+import os
 import subprocess
+import tempfile
 import unittest
 from datetime import UTC, datetime
 from pathlib import Path
@@ -13,7 +15,7 @@ from unittest.mock import patch
 from deployment_profile import DEVELOPER, identities
 from schema_probe_artifacts import run_binding
 from schema_probe_execution import execute
-from schema_probe_operator import aws
+from schema_probe_operator import aws, main
 from schema_probe_plan import prepare_review
 
 TARGET = identities(DEVELOPER)
@@ -471,6 +473,130 @@ class ExecutionTests(unittest.TestCase):
             "cleanup_verified",
         )
         self.assert_no_write()
+
+    def collect_main(self, directory, *, expired=False):
+        root = Path(directory)
+        for name, value in (("review", self.review), ("image", self.image)):
+            (root / (name + ".json")).write_text(json.dumps(value))
+        receipt = root / "receipt.json"
+        args = [
+            "probe",
+            "--mode",
+            "collect",
+            "--profile",
+            "unused",
+            "--review",
+            str(root / "review.json"),
+            "--image-receipt",
+            str(root / "image.json"),
+            "--template-sha256",
+            self.review["template_sha256"],
+            "--operation-id",
+            self.operation,
+            "--stack-id",
+            self.stack,
+            "--receipt",
+            str(receipt),
+        ]
+
+        def provider(service, operation, parameters, **kwargs):
+            if operation == "invoke" and "invoke" in self.overrides:
+                # Exercise the real CLI error parser, not a fabricated OperatorFailure.
+                self.calls.append((service, operation, parameters))
+                with patch(
+                    "schema_probe_operator.subprocess.run", return_value=self.overrides["invoke"]
+                ):
+                    return aws(service, operation, parameters, **kwargs)
+            return self.call(service, operation, parameters)
+
+        with (
+            patch("sys.argv", args),
+            patch("operation_journal.configured", return_value=None),
+            patch("schema_probe_operator.Path.read_bytes", return_value=self.sql),
+            patch.dict(
+                os.environ,
+                {
+                    "GITHUB_REPOSITORY": DEVELOPER["github_repository"],
+                    "GITHUB_REF": "refs/heads/main",
+                    "GITHUB_EVENT_NAME": "workflow_dispatch",
+                    "GITHUB_SHA": "a" * 40,
+                    "GITHUB_WORKFLOW_REF": DEVELOPER["github_repository"]
+                    + "/.github/workflows/aws-schema-probe.yml@refs/heads/main",
+                },
+            ),
+            patch("schema_probe_operator.load", return_value=DEVELOPER),
+            patch(
+                "schema_probe_operator.subprocess.check_output",
+                side_effect=lambda command, **kwargs: (
+                    "a" * 40 if command[1] == "rev-parse" else self.sql
+                ),
+            ),
+            patch("schema_probe_operator.subprocess.run"),
+            patch("schema_probe_operator.aws", side_effect=provider),
+            patch("schema_probe_execution.time.time", return_value=3000 if expired else 1000),
+        ):
+            try:
+                main()
+            except RuntimeError:
+                pass
+        return json.loads(receipt.read_text())
+
+    def test_collect_entrypoint_retains_unknown_denial_and_caller_without_retry(self):
+        self.overrides["invoke"] = SimpleNamespace(
+            returncode=254,
+            stdout="PRIVATE-STDOUT",
+            stderr=json.dumps(
+                {
+                    "Code": "AccessDeniedException",
+                    "Message": "Synthetic service restriction not in classifier; "
+                    "password=PRIVATE-PASSWORD "
+                    "RequestId: 12345678-1234-1234-1234-123456789abc",
+                    "Type": "User",
+                }
+            ),
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            receipt = self.collect_main(directory)
+        evidence = receipt["invocation_failure"]
+        self.assertEqual(receipt["state"], "failed_or_uncertain")
+        self.assertEqual(receipt["caller_arn"], ROLE + "test")
+        self.assertEqual(evidence["caller_arn"], ROLE + "test")
+        self.assertIn("Synthetic service restriction not in classifier", evidence["message"])
+        self.assertEqual(evidence["request_id"], "12345678-1234-1234-1234-123456789abc")
+        self.assertEqual(evidence["exit_status"], 254)
+        self.assertNotIn("PRIVATE", json.dumps(receipt))
+        writes = [row for row in self.calls if row[1] in {"invoke", "create-stack", "delete-stack"}]
+        self.assertEqual(len(writes), 1)
+        self.assertEqual(writes[0][2]["InvocationType"], "RequestResponse")
+        self.assertEqual(writes[0][2]["Payload"], '{"operation":"observe-schema"}')
+
+    def test_collect_entrypoint_expired_review_stops_before_aws(self):
+        with tempfile.TemporaryDirectory() as directory:
+            receipt = self.collect_main(directory, expired=True)
+        self.assertEqual(receipt["state"], "failed_or_uncertain")
+        self.assertIn("future expiry", receipt["reason"])
+        self.assertEqual(self.calls, [])
+
+    def test_collect_entrypoint_success_and_wrong_identity_preserve_boundaries(self):
+        for wrong in (None, "role", "template", "image"):
+            with self.subTest(wrong=wrong), tempfile.TemporaryDirectory() as directory:
+                self.setUp()
+                if wrong == "role":
+                    self.overrides["get-caller-identity"] = {"Account": ACCOUNT}
+                    self.overrides["get-caller-identity"]["Arn"] = (
+                        "arn:aws:sts::000000000000:assumed-role/wrong/test"
+                    )
+                elif wrong == "template":
+                    self.overrides["get-template"] = {"TemplateBody": {}}
+                elif wrong == "image":
+                    self.image["image_digest"] = "sha256:" + "c" * 64
+                receipt = self.collect_main(directory)
+                self.assertEqual(receipt["state"], "failed_or_uncertain" if wrong else "observed")
+                if wrong:
+                    self.assert_no_write()
+                else:
+                    self.assertEqual(receipt["receipt"]["catalog"]["transaction_read_only"], "on")
+                    self.assertEqual([op for _, op, _ in self.calls].count("invoke"), 1)
 
     def test_cli_refuses_unknown_operation_and_suppresses_error_content(self):
         with self.assertRaises(RuntimeError):
