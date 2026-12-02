@@ -10619,3 +10619,12 @@ CI46816102377 on8d44b96 failed the quality npm audit, cascading to frontend; app
 Prepared exact override11.0.8, matcher dependency1.0.3→1.1.0 and updated minimum-safe-version guards plus generated inventory. Registry metadata and upstream v11.0.1...v11.0.8 commits were reviewed: caching/matcher fixes, bounded expansion with RangeError for excessive patterns, literal-escape fixes and Node18 support removal. Node support changes from18 ||20 ||>=22 to20 ||>=22; project Node24 remains configured and local24.19.0 is tested. Both packages retain BlueOak-1.0.0 licensing; the matcher declares no Node-engine range. This is lint-host tooling, not a shipped browser runtime or customer browser policy change. Unrelated npm-generated libc metadata churn was removed. Fresh local npm audit reports zero vulnerabilities; lint and quality validation precede repush; CI and AWS remain separate acceptance.
 
 Final local security-update validation: clean locked install, zero-vulnerability npm audit, semantic lint, quality214/214, source health and dependency inventory passed. No application source changed; required new-head CI remains pending.
+
+
+### 2 December 2026 — diagnose mode adapter failure
+
+PR184 merged2420c6f after all exact-head gates; main verification, CodeQL and preparation passed. Automatic coordinator46832411751 was cancelled before AWS execution. Explicitly authorized diagnostic46836970494 target/offline jobs passed; probe143308210021 verified the correct caller role then failed with `AWS operation refused`. No DryRun or worker execution occurred.
+
+The diagnostic requested get-function-configuration, omitted from schema_probe_operator.ALLOWED despite existing IAM setup authorizing it. Original tests mocked the adapter and missed this integration defect. Added the exact read-only operation and a complete-diagnostic regression through the real adapter with only subprocess responses stubbed. On original source it fails after STS in both success/denial cases; corrected source reaches the one payload-free DryRun and preserves safe denial classification. No IAM broadening, worker execution, journal rewrite or deployment replay is included. Original Invoke AccessDeniedException remains unexplained.
+
+Local correction validation:1135/1135 offline infrastructure cases, diagnostic6/6, Ruff, source health and dependency inventory pass. New regression was first observed failing on original source. Actual AWS diagnostic and new-head CI remain pending.

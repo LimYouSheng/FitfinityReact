@@ -503,3 +503,5 @@ Probe invocation diagnosis: `backend/infrastructure/schema_probe_diagnostic.py` 
 
 
 Partial CI reruns: `.github/workflows/verify.yml` owns producer artifact-ID handoff, immutable attempt evidence and same-run current successful group receipts. `scripts/verify-ci-groups.mjs` retains source/run identity and bounds producer attempts; `verify-api-shards.mjs` retains complete shard/case checks. `verify-quality.mjs` and its rejection tests enforce artifact routing and success-only receipt publication. [Evidence contract](../development.md#partial-ci-reruns-and-evidence).
+
+Diagnostic adapter regression: `verify-probe-diagnostic.py` drives the complete `diagnose` flow through `schema_probe_operator.aws`, mocking only subprocess responses. It enforces the STS/configuration/DryRun sequence, no payload/retry, and sanitized denial output; adapter allowlist mismatches must fail this test.

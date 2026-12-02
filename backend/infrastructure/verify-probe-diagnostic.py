@@ -1,5 +1,6 @@
 """Prove diagnostics cannot execute a worker or expose arbitrary provider text."""
 
+import json
 import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -86,6 +87,64 @@ class DiagnosticTests(unittest.TestCase):
         self.assertNotIn("--payload", command)
         self.assertEqual(run.call_args.kwargs["env"]["AWS_MAX_ATTEMPTS"], "1")
         run.assert_called_once()
+
+    def test_complete_diagnostic_uses_real_adapter_allowlist_and_cli_contract(self):
+        for denied in (False, True):
+            with self.subTest(denied=denied):
+                commands, receipts = [], []
+
+                def provider(command, commands=commands, denied=denied, **options):
+                    commands.append(command)
+                    self.assertEqual(options["env"]["AWS_MAX_ATTEMPTS"], "1")
+                    operation = tuple(command[1:3])
+                    replies = {
+                        ("sts", "get-caller-identity"): {
+                            "Account": "418638389566",
+                            "Arn": "arn:aws:sts::418638389566:assumed-role/"
+                            "fitfinity-test-github-schema-probe/test",
+                        },
+                        ("lambda", "get-function-configuration"): {
+                            "FunctionArn": "arn:aws:lambda:ap-southeast-1:418638389566:"
+                            "function:fitfinity-test-schema-observe",
+                            "State": "Active",
+                            "LastUpdateStatus": "Successful",
+                        },
+                        ("lambda", "invoke"): {"StatusCode": 204},
+                    }
+                    self.assertIn(operation, replies)
+                    if operation == ("lambda", "invoke"):
+                        self.assertEqual(command[command.index("--invocation-type") + 1], "DryRun")
+                        self.assertNotIn("--payload", command)
+                        if denied:
+                            return SimpleNamespace(
+                                returncode=254,
+                                stdout="",
+                                stderr=(
+                                    "An error occurred (AccessDeniedException) when calling the "
+                                    "Invoke operation: no identity-based policy allows SECRET"
+                                ),
+                            )
+                    return SimpleNamespace(
+                        returncode=0, stdout=json.dumps(replies[operation]), stderr=""
+                    )
+
+                with patch("schema_probe_operator.subprocess.run", side_effect=provider):
+                    result = diagnose(DEVELOPER, aws, receipts.append)
+                self.assertEqual(
+                    [command[2] for command in commands],
+                    [
+                        "get-caller-identity",
+                        "get-function-configuration",
+                        "invoke",
+                    ],
+                )
+                self.assertEqual(
+                    result["state"], "diagnostic_failed" if denied else "dry_run_allowed"
+                )
+                self.assertFalse(result["worker_executed"])
+                if denied:
+                    self.assertIn("identity_missing_allow", result["reason"])
+                    self.assertNotIn("SECRET", json.dumps(receipts))
 
     def test_safe_denial_categories_and_unrecognized_text(self):
         for phrase, expected in (

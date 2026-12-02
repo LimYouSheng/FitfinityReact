@@ -29,6 +29,7 @@ ALLOWED = {
     ("cloudformation", "describe-stack-resource"),
     ("cloudformation", "delete-stack"),
     ("lambda", "get-function"),
+    ("lambda", "get-function-configuration"),
     ("lambda", "get-account-settings"),
     ("lambda", "get-function-concurrency"),
     ("lambda", "get-policy"),
