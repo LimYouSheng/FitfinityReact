@@ -500,3 +500,6 @@ Inline upload recovery: `backend/infrastructure/inline_recovery_artifacts.py` au
 
 
 Probe invocation diagnosis: `backend/infrastructure/schema_probe_diagnostic.py` validates the exact caller and function before a single payload-free DryRun. `operator_errors.denial_detail` maps recognized denial phrases to safe fixed categories; `schema_probe_operator.aws` handles the empty DryRun payload. The existing schema-probe workflow routes diagnostics separately from lifecycle execution. `verify-probe-diagnostic.py` and workflow quality rejection cases guard non-execution, role scope, no retry, redaction and routing. [Procedure](../deployment/workflows/index.md#probe-invocation-permission-diagnosis).
+
+
+Partial CI reruns: `.github/workflows/verify.yml` owns producer artifact-ID handoff, immutable attempt evidence and same-run current successful group receipts. `scripts/verify-ci-groups.mjs` retains source/run identity and bounds producer attempts; `verify-api-shards.mjs` retains complete shard/case checks. `verify-quality.mjs` and its rejection tests enforce artifact routing and success-only receipt publication. [Evidence contract](../development.md#partial-ci-reruns-and-evidence).

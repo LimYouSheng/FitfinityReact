@@ -108,6 +108,8 @@ jobs:
           path: ${{ runner.temp }}/fitfinity-unit.log
           if-no-files-found: error
   browser-build:
+    outputs:
+      artifact_id: ${{ steps.browser_artifact.outputs.artifact-id }}
     needs: scope
     if: needs.scope.outputs.run_application == 'true'
     runs-on: macos-15
@@ -137,6 +139,7 @@ jobs:
           npm run verify:pwa -- dist-api-test /
           printf '%s\n' "$GITHUB_SHA" > browser-build-sha.txt
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        id: browser_artifact
         if: always()
         with:
           name: fitfinity-browser-build-${{ github.run_id }}-${{ github.run_attempt }}
@@ -160,9 +163,15 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      - name: Require retained browser build artifact ID
+        env:
+          BROWSER_BUILD_ARTIFACT_ID: ${{ needs.browser-build.outputs.artifact_id }}
+        shell: bash
+        run: '[[ "$BROWSER_BUILD_ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]]'
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: fitfinity-browser-build-${{ github.run_id }}-${{ github.run_attempt }}
+          artifact-ids: ${{ needs.browser-build.outputs.artifact_id }}
+          merge-multiple: true
           path: .
       - name: Verify build identity
         shell: bash
@@ -196,6 +205,13 @@ jobs:
             ${{ runner.temp }}/resources-*.txt
             test-results/
           if-no-files-found: error
+      - name: Publish current browser-profile result within this run
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: fitfinity-current-browser-profile-${{ github.run_id }}-${{ matrix.profile }}
+          path: ${{ runner.temp }}/browser-results.json
+          overwrite: true
+          if-no-files-found: error
     needs: [scope, browser-build]
     if: needs.scope.outputs.run_application == 'true'
     strategy:
@@ -228,7 +244,7 @@ jobs:
       - if: needs.scope.outputs.run_application == 'true'
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          pattern: fitfinity-browser-profile-${{ github.run_id }}-${{ github.run_attempt }}-*
+          pattern: fitfinity-current-browser-profile-${{ github.run_id }}-*
           path: ${{ runner.temp }}/browser-profiles
       - if: needs.scope.outputs.run_application == 'true'
         name: Verify all frontend groups
@@ -344,6 +360,13 @@ jobs:
             ${{ runner.temp }}/backend-group.log
             ${{ runner.temp }}/resources-*.txt
           if-no-files-found: error
+      - name: Publish current backend-group result within this run
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: fitfinity-current-backend-group-${{ github.run_id }}-${{ matrix.group }}
+          path: ${{ runner.temp }}/backend-group.json
+          overwrite: true
+          if-no-files-found: error
     strategy:
       fail-fast: false
       matrix:
@@ -374,7 +397,7 @@ jobs:
       - if: needs.scope.outputs.run_application == 'true'
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          pattern: fitfinity-backend-group-${{ github.run_id }}-${{ github.run_attempt }}-*
+          pattern: fitfinity-current-backend-group-${{ github.run_id }}-*
           path: ${{ runner.temp }}/backend-groups
       - if: needs.scope.outputs.run_application == 'true'
         name: Verify all backend groups
@@ -439,6 +462,13 @@ jobs:
             ${{ runner.temp }}/fitfinity-api-browser.log
             ${{ runner.temp }}/api-browser-results.json
           if-no-files-found: error
+      - name: Publish current api-browser result within this run
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: fitfinity-current-api-browser-${{ github.run_id }}-${{ matrix.shard }}
+          path: ${{ runner.temp }}/api-browser-results.json
+          overwrite: true
+          if-no-files-found: error
       - name: Retain shard traces
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -467,7 +497,7 @@ jobs:
       - if: needs.scope.outputs.run_application == 'true'
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          pattern: fitfinity-api-browser-${{ github.run_id }}-${{ github.run_attempt }}-*
+          pattern: fitfinity-current-api-browser-${{ github.run_id }}-*
           path: ${{ runner.temp }}/api-browser-shards
       - if: needs.scope.outputs.run_application == 'true'
         name: Verify every discovered case passed exactly once

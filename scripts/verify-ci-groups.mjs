@@ -57,7 +57,14 @@ export function verifyBackendGroups(reports, identity) {
   for (const report of reports) {
     assert.ok(Object.hasOwn(ownership, report.group) && !groups.has(report.group))
     groups.add(report.group)
-    assert.deepEqual(report.identity, identity)
+    assert.deepEqual(Object.keys(report.identity).sort(), Object.keys(identity).sort())
+    assert.equal(report.identity.GITHUB_SHA, identity.GITHUB_SHA)
+    assert.equal(report.identity.GITHUB_RUN_ID, identity.GITHUB_RUN_ID)
+    const producer = report.identity.GITHUB_RUN_ATTEMPT, consumer = identity.GITHUB_RUN_ATTEMPT
+    assert.match(producer, /^[1-9][0-9]*$/)
+    assert.match(consumer, /^[1-9][0-9]*$/)
+    assert.ok(Number.isSafeInteger(Number(producer)) && Number.isSafeInteger(Number(consumer)))
+    assert.ok(Number(producer) <= Number(consumer))
     assert.equal(report.exitstatus, 0)
     assert.equal(report.inventory.length, 1543)
     assert.equal(new Set(report.inventory).size, 1543)

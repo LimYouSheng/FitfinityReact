@@ -478,7 +478,7 @@ These SHA256 values identify the source inputs used above. The dependency guard 
 | [.github/workflows/codeql.yml](../.github/workflows/codeql.yml) | `f273e0ef326ecef0a50a86e1c3542244dbd94bd13611df6eac50253f6c70f0bc` |
 | [.github/workflows/infrastructure.yml](../.github/workflows/infrastructure.yml) | `dd2e7c7ed6840b7ba4369aa5ca1ddce347a152243a059e3efefc603babeaa644` |
 | [.github/workflows/pages.yml](../.github/workflows/pages.yml) | `e587ecdaad3a5079ab263a7cacadb7e37dc4b5470804a865fd0e126c2c7ddcb8` |
-| [.github/workflows/verify.yml](../.github/workflows/verify.yml) | `f0ff741ef20f3a540d14e8e05abc010ccb0040b258d0dd6641a9db9a834b2384` |
+| [.github/workflows/verify.yml](../.github/workflows/verify.yml) | `057f017d642c9464665b53cfb9fb0c7126a6030e6c11a043f83f0199c24f1422` |
 
 Browser-source helper fingerprint: `scripts/prepare-browser-apt.py` SHA-256 `baed4e39f99a47bb2d247a2d7f3a855fd3873abeb45d7b86ca9c24551417b76f`. PR117 replaces the unreachable US regional archive with the official main archive; package suites, signing keys, runner label and Playwright version are unchanged.
 

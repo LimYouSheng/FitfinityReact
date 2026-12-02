@@ -55,3 +55,16 @@ test('backend aggregate rejects omitted duplicated foreign and failed execution 
     const reports = backendEvidence(); mutate(reports); assert.throws(() => verifyBackendGroups(reports, identity))
   }
 })
+
+
+test('backend partial rerun accepts retained same-run groups and rejects foreign or future producers', () => {
+  const current = { ...identity, GITHUB_RUN_ATTEMPT: '2' }
+  const reports = backendEvidence()
+  reports[1].identity = { ...current }
+  verifyBackendGroups(reports, current)
+  for (const patch of [{ GITHUB_RUN_ID: '2' }, { GITHUB_SHA: 'foreign' }, { GITHUB_RUN_ATTEMPT: '3' }, { GITHUB_RUN_ATTEMPT: '0' }, { GITHUB_RUN_ATTEMPT: 'unknown' }]) {
+    const invalid = backendEvidence()
+    invalid[0].identity = { ...identity, ...patch }
+    assert.throws(() => verifyBackendGroups(invalid, current))
+  }
+})
