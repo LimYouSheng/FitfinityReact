@@ -147,6 +147,10 @@ const mutations = [
   ['runner expression before job scheduling', setup => { setup.verify.jobs['backend-group'].env.INVALID = '${{ runner.temp }}' }],
   ['unbound browser build', setup => { setup.verify.jobs['browser-profile'].steps = setup.verify.jobs['browser-profile'].steps.filter(step => step.name !== 'Verify build identity') }],
   ['lost failed group evidence', setup => { setup.verify.jobs['backend-group'].steps.find(step => step.uses?.startsWith('actions/upload-artifact@')).if = 'success()' }],
+  ['consumer-attempt build lookup', setup => { const step = setup.verify.jobs['browser-profile'].steps.find(step => step.uses?.startsWith('actions/download-artifact@')); delete step.with['artifact-ids']; step.with.name = 'fitfinity-browser-build-${{ github.run_id }}-${{ github.run_attempt }}' }],
+  ['consumer-attempt aggregate lookup', setup => { setup.verify.jobs['api-browser'].steps.find(step => step.uses?.startsWith('actions/download-artifact@')).with.pattern = 'fitfinity-api-browser-${{ github.run_id }}-${{ github.run_attempt }}-*' }],
+  ['failed result replaces current receipt', setup => { setup.verify.jobs['backend-group'].steps.find(step => step.with?.name?.startsWith('fitfinity-current-')).if = 'always()' }],
+  ['attempt history overwritten', setup => { setup.verify.jobs['browser-profile'].steps.find(step => step.with?.name?.startsWith('fitfinity-browser-profile-')).with.overwrite = true }],
   ['missing browser profile', setup => { setup.verify.jobs['browser-profile'].strategy.matrix.profile.pop() }],
   ['sequential independent checks', setup => { setup.verify.jobs.unit.needs = 'quality' }],
   ['missing backend domain group', setup => { setup.verify.jobs['backend-group'].strategy.matrix.group.pop() }],
@@ -180,6 +184,8 @@ const mutations = [
   ['missing semantic gate', setup => { setup.verify.jobs.quality.steps = setup.verify.jobs.quality.steps.filter(step => !step.run?.includes('verify:lint')) }],
   ['suppressed unit failure', setup => { setup.verify.jobs.unit.steps.find(step => step.name === 'Unit gate')['continue-on-error'] = true }],
   ['lost pipeline failure status', setup => { const step = setup.verify.jobs.unit.steps.find(step => step.name === 'Unit gate'); step.run = step.run.replace('set -euo pipefail', 'set -eu') }],
+  ['schema probe diagnostic runs worker', setup => { delete setup.schemaProbe.jobs.probe.steps.find(step => step.run?.includes('schema_probe_operator.py')).if }],
+  ['schema probe diagnostic suppressed', setup => { setup.schemaProbe.jobs.probe.steps.find(step => step.run?.includes('schema_probe_diagnostic.py'))['continue-on-error'] = true }],
   ['schema probe automatic event', setup => { setup.schemaProbe.on.push = {} }],
   ['schema probe activation bypass', setup => { setup.schemaProbe.jobs.probe.if = 'true' }],
   ['schema probe missing approval environment', setup => { delete setup.schemaProbe.jobs.probe.environment }],
@@ -262,12 +268,12 @@ test('manual release source gate executes only for the exact entered SHA', () =>
   }
 })
 
-test('lint consumers and the lock contain no minimatch version affected by GHSA-g3hv-75wg-m249', () => {
+test('lint consumers and the lock contain no minimatch version affected by reviewed minimatch advisories', () => {
   // Check actual resolution as well as the lock: a scoped override once left a nested copy behind.
   const require = createRequire(import.meta.url)
   const patched = version => {
     const [major, minor, patch] = version.split('.').map(Number)
-    assert(major > 11 || (major === 11 && (minor > 0 || patch >= 1)), `Affected minimatch ${version}`)
+    assert(major > 11 || (major === 11 && (minor > 0 || patch >= 8)), `Affected minimatch ${version}`)
   }
   const lock = JSON.parse(fs.readFileSync('package-lock.json', 'utf8'))
   const entries = Object.entries(lock.packages).filter(([name]) => name.endsWith('node_modules/minimatch'))
@@ -724,9 +730,9 @@ test('inventory refresh follows changed inputs and browser revisions instead of 
 
 test('a newer patched minimatch override is accepted only with matching lock resolution', () => {
   const state = readDependencies()
-  state.manifest.overrides.minimatch = '11.0.2'
+  state.manifest.overrides.minimatch = '11.0.9'
   assert.throws(() => validateDependencies(state), /minimatch override\/lock drift/)
-  for (const [name, entry] of Object.entries(state.lock.packages)) if (name.endsWith('node_modules/minimatch')) entry.version = '11.0.2'
+  for (const [name, entry] of Object.entries(state.lock.packages)) if (name.endsWith('node_modules/minimatch')) entry.version = '11.0.9'
   validateDependencies(state)
 })
 

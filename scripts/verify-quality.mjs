@@ -126,6 +126,12 @@ export function verifyQualitySetup({ dependabot, pages, verify, infrastructure, 
   if (!equal(probeJob.concurrency, { group: 'fitfinity-${{ needs.target.outputs.environment }}', 'cancel-in-progress': false }) || probeJob['timeout-minutes'] !== 10 || schemaProbe.jobs.offline.uses !== './.github/workflows/infrastructure.yml') fail('schema probe lifecycle concurrency or verification differs')
   const probeCredentials = probeJob.steps.find(step => step.uses?.startsWith('aws-actions/configure-aws-credentials@'))
   if (probeCredentials?.with?.['role-to-assume'] !== '${{ vars.AWS_SCHEMA_PROBE_ROLE_ARN }}' || credentialAccount(schemaProbe) !== '${{ needs.target.outputs.account }}' || probeCredentials.with['aws-region'] !== '${{ needs.target.outputs.region }}') fail('schema probe must use its dedicated exact account role')
+  const diagnostic = probeJob.steps.find(step => step.run?.includes('schema_probe_diagnostic.py'))
+  if (diagnostic?.if !== "inputs.mode == 'diagnose'" || diagnostic?.['continue-on-error'] || diagnostic?.env?.DEPLOYMENT_PROFILE !== '${{ needs.target.outputs.profile }}' || probeCredentials.with['disable-retry'] !== true) fail('probe diagnostic must use the target role without retries or suppressed errors')
+  for (const command of ['schema_probe_artifacts.py', 'schema_probe_operator.py']) {
+    if (probeJob.steps.find(step => step.run?.includes(command))?.if !== "inputs.mode != 'diagnose'") fail('probe diagnostic must not execute lifecycle operations')
+  }
+  requireGate(probeJob, 'python3 backend/infrastructure/schema_probe_diagnostic.py', "inputs.mode == 'diagnose'")
   const targetJob = schemaProbe.jobs.target
   if (targetJob?.if !== "github.ref == 'refs/heads/main'" || !equal(targetJob?.permissions, { contents: 'read' })) fail('target resolution must be main-only and credential-free')
   requireGate(targetJob, 'python3 backend/infrastructure/deployment_profile.py')
@@ -140,8 +146,8 @@ export function verifyQualitySetup({ dependabot, pages, verify, infrastructure, 
     const step = probeJob.steps.find(step => step.run?.includes(command))
     if (step?.env?.DEPLOYMENT_PROFILE !== '${{ needs.target.outputs.profile }}') fail('probe must consume resolved profile')
   }
-  requireGate(probeJob, 'python3 backend/infrastructure/schema_probe_artifacts.py')
-  requireGate(probeJob, 'python3 backend/infrastructure/schema_probe_operator.py')
+  requireGate(probeJob, 'python3 backend/infrastructure/schema_probe_artifacts.py', "inputs.mode != 'diagnose'")
+  requireGate(probeJob, 'python3 backend/infrastructure/schema_probe_operator.py', "inputs.mode != 'diagnose'")
   if (probeJob.steps.findIndex(step => step.run?.includes('schema_probe_artifacts.py')) > probeJob.steps.indexOf(probeCredentials)) fail('probe evidence must be fetched before authentication')
   const probeUpload = probeJob.steps.find(step => step.uses?.startsWith('actions/upload-artifact@'))
   if (probeUpload?.if !== 'always()' || probeUpload.with['retention-days'] !== 7 || probeUpload.with.path !== '${{ runner.temp }}/schema-probe-receipt.json') fail('probe must retain only its operational receipt')
@@ -197,9 +203,26 @@ export function verifyQualitySetup({ dependabot, pages, verify, infrastructure, 
   for (const command of ['npm run build', 'npm run build:pages-test', 'npm run build:api-test', 'npm run verify:pwa -- dist /', 'npm run verify:pwa -- dist-pages /FitfinityReact/', 'npm run verify:pwa -- dist-api-test /']) requireGate(jobs['browser-build'], command)
   for (const command of ['npx playwright install --with-deps chromium webkit', 'npx playwright test --project=${{ matrix.profile }} --workers=1 --reporter=list,json']) requireGate(browser, command)
   requireGate(browser, 'test "$(cat browser-build-sha.txt)" = "$GITHUB_SHA"')
-  for (const name of ['browser-profile', 'backend-group']) {
-    const retained = jobs[name].steps.filter(step => step.uses?.startsWith('actions/upload-artifact@'))
-    if (retained.length !== 1 || retained[0].if !== 'always()' || retained[0].with?.['if-no-files-found'] !== 'error') fail('group evidence must survive failures and reject missing reports')
+  const buildUpload = jobs['browser-build'].steps.find(step => step.id === 'browser_artifact')
+  const buildIdentity = browser.steps.find(step => step.name === 'Require retained browser build artifact ID')
+  if (buildIdentity?.env?.BROWSER_BUILD_ARTIFACT_ID !== '${{ needs.browser-build.outputs.artifact_id }}') fail('build artifact ID must be bound to its producer')
+  requireGate(browser, '[[ "$BROWSER_BUILD_ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]]')
+  const buildDownload = browser.steps.find(step => step.uses?.startsWith('actions/download-artifact@'))
+  if (!buildUpload?.uses?.startsWith('actions/upload-artifact@') || jobs['browser-build'].outputs?.artifact_id !== '${{ steps.browser_artifact.outputs.artifact-id }}' || buildDownload?.with?.['artifact-ids'] !== '${{ needs.browser-build.outputs.artifact_id }}' || buildDownload.with.name || buildDownload.with.pattern || buildDownload.with['merge-multiple'] !== true) fail('browser build must use the retained producer artifact ID')
+  for (const [producer, family, dimension, consumer, filename] of [
+    ['browser-profile', 'browser-profile', 'profile', 'frontend', 'browser-results.json'],
+    ['backend-group', 'backend-group', 'group', 'backend', 'backend-group.json'],
+    ['api-browser-shard', 'api-browser', 'shard', 'api-browser', 'api-browser-results.json'],
+  ]) {
+    const uploads = jobs[producer].steps.filter(step => step.uses?.startsWith('actions/upload-artifact@'))
+    const archiveName = `fitfinity-${family}-\${{ github.run_id }}-\${{ github.run_attempt }}-\${{ matrix.${dimension} }}`
+    const currentName = `fitfinity-current-${family}-\${{ github.run_id }}-\${{ matrix.${dimension} }}`
+    const archive = uploads.filter(step => step.with?.name === archiveName)
+    const current = uploads.filter(step => step.with?.name === currentName)
+    if (archive.length !== 1 || archive[0].if !== 'always()' || archive[0].with['if-no-files-found'] !== 'error' || archive[0].with.overwrite || archive[0]['continue-on-error']) fail('attempt-specific evidence must be retained unchanged')
+    if (current.length !== 1 || current[0].if || current[0]['continue-on-error'] || current[0].with.overwrite !== true || current[0].with['if-no-files-found'] !== 'error' || current[0].with.path !== `\${{ runner.temp }}/${filename}` || jobs[producer].steps.indexOf(current[0]) <= jobs[producer].steps.indexOf(archive[0])) fail('current result must publish only after successful execution and archived evidence')
+    const downloads = jobs[consumer].steps.filter(step => step.uses?.startsWith('actions/download-artifact@'))
+    if (downloads.length !== 1 || downloads[0].with?.pattern !== `fitfinity-current-${family}-\${{ github.run_id }}-*` || downloads[0].with['merge-multiple']) fail('aggregate must collect current results only from this run')
   }
   const auditArtifacts = quality.steps.filter(step => step.uses?.startsWith('actions/upload-artifact@') && step.with?.path?.split('\n').includes('${{ runner.temp }}/fitfinity-npm-audit.json'))
   if (auditArtifacts.length !== 1 || auditArtifacts[0].if !== 'always()') fail('npm audit evidence must survive failed verification')

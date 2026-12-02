@@ -215,7 +215,7 @@ Every non-root `packages` entry in [package-lock.json](../package-lock.json) is 
 | `@humanfs/types` | `0.15.0` | development | `node_modules/@humanfs/types` |
 | `@humanwhocodes/module-importer` | `1.0.1` | development | `node_modules/@humanwhocodes/module-importer` |
 | `@humanwhocodes/retry` | `0.4.3` | development | `node_modules/@humanwhocodes/retry` |
-| `@isaacs/nonrecursive-glob-match` | `1.0.3` | development | `node_modules/@isaacs/nonrecursive-glob-match` |
+| `@isaacs/nonrecursive-glob-match` | `1.1.0` | development | `node_modules/@isaacs/nonrecursive-glob-match` |
 | `@jridgewell/gen-mapping` | `0.3.13` | development | `node_modules/@jridgewell/gen-mapping` |
 | `@jridgewell/remapping` | `2.3.5` | development | `node_modules/@jridgewell/remapping` |
 | `@jridgewell/resolve-uri` | `3.1.2` | development | `node_modules/@jridgewell/resolve-uri` |
@@ -355,7 +355,7 @@ Every non-root `packages` entry in [package-lock.json](../package-lock.json) is 
 | `magic-string` | `0.30.21` | development | `node_modules/magic-string` |
 | `mdn-data` | `2.27.1` | development | `node_modules/mdn-data` |
 | `min-indent` | `1.0.1` | development | `node_modules/min-indent` |
-| `minimatch` | `11.0.1` | development | `node_modules/minimatch` |
+| `minimatch` | `11.0.8` | development | `node_modules/minimatch` |
 | `ms` | `2.1.3` | development | `node_modules/ms` |
 | `nanoid` | `3.3.20` | development | `node_modules/nanoid` |
 | `natural-compare` | `1.4.0` | development | `node_modules/natural-compare` |
@@ -450,8 +450,8 @@ These SHA256 values identify the source inputs used above. The dependency guard 
 
 | Input | SHA256 |
 | --- | --- |
-| [package.json](../package.json) | `b873092a77267d5cb58b16a12999f23d29d49b8b74c469c28a547c709985e2cb` |
-| [package-lock.json](../package-lock.json) | `fc6d2cb538aae311819d102ab801a83e97c17a5e1751e17c8bbf470baf2ebd9b` |
+| [package.json](../package.json) | `c9968aad8823ee8f574a5c6d610bda2033e76930821e42eed33d26d55e3a4219` |
+| [package-lock.json](../package-lock.json) | `1113257005ef85356d13f7bed92c033204c30b80edc4e5f9abe892993b5a6134` |
 | [.nvmrc](../.nvmrc) | `68ca3fba3b7e864770cb61aeb306d4bd4354b68ab4dd38450860c5d823e42a53` |
 | [.github/dependabot.yml](../.github/dependabot.yml) | `9d19275b4b5adc5b7c27af967b5c90299d983cd82799a04a638f1bf0e4024377` |
 | [backend/app/main.py](../backend/app/main.py) | `a38aade92623858909cfab69e43170c252dc9559a61f138669b71c718f87787d` |
@@ -471,14 +471,14 @@ These SHA256 values identify the source inputs used above. The dependency guard 
 | [.github/workflows/aws-release-prepare.yml](../.github/workflows/aws-release-prepare.yml) | `6c5bd3982584f1ba2b7ac8da52e675ce88017a7b8892dd55070a85ee92986dfe` |
 | [.github/workflows/aws-release.yml](../.github/workflows/aws-release.yml) | `5eecc62cbeae06a28cef274ba0d2fe10ce83d99b40c968fea8f1046a1e00f598` |
 | [.github/workflows/aws-rollout.yml](../.github/workflows/aws-rollout.yml) | `a180679d823012377e1dc1053d020018110d736ab80877c4726fa6fc3e5fa6f8` |
-| [.github/workflows/aws-schema-probe.yml](../.github/workflows/aws-schema-probe.yml) | `187399a8fe0d6b63fc56abfdd9861cdd2bc666f4b300cee2e690fa59ebd9db3f` |
+| [.github/workflows/aws-schema-probe.yml](../.github/workflows/aws-schema-probe.yml) | `b11febdb17b6a1f3fe7ce7db3c10ba536841f03f8ac55e1593bf01588bd27bda` |
 | [.github/workflows/aws-schema-upgrade.yml](../.github/workflows/aws-schema-upgrade.yml) | `edec0c593fc9902dc275b8a2ad2b8dda9720ff8a95a56e81490a173794d6703d` |
 | [.github/workflows/aws-test-hosting.yml](../.github/workflows/aws-test-hosting.yml) | `32ed25a8dfc2009b37736113104ada54255727f988c0ea54f16f98ea55402dff` |
 | [.github/workflows/aws-verify.yml](../.github/workflows/aws-verify.yml) | `11fc66136ac01aa1c2ed93c56111e53be83509cdc867e4a1e978c4086f198697` |
 | [.github/workflows/codeql.yml](../.github/workflows/codeql.yml) | `f273e0ef326ecef0a50a86e1c3542244dbd94bd13611df6eac50253f6c70f0bc` |
 | [.github/workflows/infrastructure.yml](../.github/workflows/infrastructure.yml) | `dd2e7c7ed6840b7ba4369aa5ca1ddce347a152243a059e3efefc603babeaa644` |
 | [.github/workflows/pages.yml](../.github/workflows/pages.yml) | `e587ecdaad3a5079ab263a7cacadb7e37dc4b5470804a865fd0e126c2c7ddcb8` |
-| [.github/workflows/verify.yml](../.github/workflows/verify.yml) | `f0ff741ef20f3a540d14e8e05abc010ccb0040b258d0dd6641a9db9a834b2384` |
+| [.github/workflows/verify.yml](../.github/workflows/verify.yml) | `057f017d642c9464665b53cfb9fb0c7126a6030e6c11a043f83f0199c24f1422` |
 
 Browser-source helper fingerprint: `scripts/prepare-browser-apt.py` SHA-256 `baed4e39f99a47bb2d247a2d7f3a855fd3873abeb45d7b86ca9c24551417b76f`. PR117 replaces the unreachable US regional archive with the official main archive; package suites, signing keys, runner label and Playwright version are unchanged.
 

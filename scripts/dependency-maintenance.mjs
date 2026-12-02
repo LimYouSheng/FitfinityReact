@@ -87,9 +87,9 @@ export function validateDependencies(state, nodeVersion = process.versions.node)
   if (!postgres.length || new Set(postgres).size !== 1) fail('Compose PostgreSQL images disagree')
   if (state.browserVersion !== lock.packages['node_modules/playwright-core'].version) fail('installed Playwright metadata does not match lock; run npm ci')
   const override = manifest.overrides?.minimatch
-  if (override && (!semver.valid(override) || semver.lt(override, '11.0.1'))) fail('minimatch override must be an exact patched version')
+  if (override && (!semver.valid(override) || semver.lt(override, '11.0.8'))) fail('minimatch override must be an exact patched version')
   for (const [name, entry] of Object.entries(lock.packages).filter(([name]) => name.endsWith('node_modules/minimatch'))) {
-    if (semver.lt(entry.version, '11.0.1') || (override && entry.version !== override)) fail(`minimatch override/lock drift: ${name}`)
+    if (semver.lt(entry.version, '11.0.8') || (override && entry.version !== override)) fail(`minimatch override/lock drift: ${name}`)
   }
 }
 

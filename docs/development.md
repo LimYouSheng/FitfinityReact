@@ -348,3 +348,8 @@ The protected rollout accepts a successful exact-current-main verification run I
 The shared verification workflow runs fresh quality/backend-check/infrastructure gates for every head. Heavy application jobs may reuse full main evidence under [the seven-day identical-input policy](deployment/workflows/index.md#application-ci-reuse); current-source CodeQL and required aggregate checks remain mandatory. The scope job summary identifies the baseline run or why full execution was selected. Never treat an arbitrary skipped job as acceptance.
 
 Workflow-file contract checks run in the host quality suite, where `.github/workflows` exists. Offline Python infrastructure tests must also pass in the backend-only `/app` container layout; a full-repository mount alone does not establish this. The PR infrastructure step streams and retains its log using `tee` with `pipefail`.
+
+
+### Partial CI reruns and evidence
+
+Browser build consumers use the artifact ID returned by the successful producer, which may belong to an earlier attempt of the same run. Each group retains its attempt-specific reports/logs and, only after success, publishes a current result artifact scoped to the run and group. Collectors use current results across retained and rerun jobs while still requiring all dependency jobs and every expected case to pass. Backend receipts must match the same source/run and have a positive producer attempt no later than the consumer. A failed rerun cannot use an older successful receipt to pass its aggregate. This does not explain or erase an earlier test failure; original artifacts remain available for diagnosis.

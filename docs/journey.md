@@ -10590,3 +10590,32 @@ Added coordinator/artifact/journal/observer regressions and a real-owner simulat
 
 
 PR183 published head064f489. CI46674308492 authenticated application-test reuse and passed infrastructure/backend checks/API reuse; CodeQL46674308546 passed both languages and preparation46674308599 passed. Quality failed because docs/versions.md retained the previous aws-release.yml SHA256 after the new input was added; frontend aggregate consequently failed. Refreshed exactly that workflow fingerprint, with no dependency-version changes. Dependency consistency, semantic/Hooks lint and quality-checker tests pass locally. The original failure is retained; corrected-head CI remains required before source acceptance.
+
+
+### 2 December 2026 — invocation denial diagnostic preparation
+
+PR183 merged as ad904843d835d68025465a7fbd352d4290763c6f after exact-head gates; main CI46675305891 passed. Ordinary coordinator46675751509 was cancelled before AWS execution. Authorized explicit recovery46679094218 failed at catalog Lambda Invoke with AccessDeniedException after replacing the observer. No image build/publication, migration replay or frontend/runtime rollout occurred in recovery. Original upload failure46654615671 remains distinct.
+
+User CloudShell simulation allowed the expected probe role's invocation, including its boundary; function state was Active and update Successful. The reported null ImageError came from an incorrect query path and is not evidence. These checks do not explain the original denial. Source inspection confirms the provider adapter retained only an allowlisted error code, discarding detailed denial reasons.
+
+Prepared existing schema-probe workflow mode diagnose: exact caller/account/function checks, one payload-free DryRun, separate local receipt, no coordinator journal mutation, worker execution or retry. Fixed categories preserve recognized IAM/ECR denial explanations without echoing arbitrary provider text; unknown denials remain unclassified. Five focused tests and1134 offline cases passed. Quality initially caught the stale workflow fingerprint; inventory refreshed before publication. Actual AWS diagnosis, deployment continuation and app acceptance remain pending.
+
+Final local diagnostic checks: quality209/209, workflow inputs4/4, Ruff/source health and dependency inventory passed. The workflow gate originally required unconditional lifecycle execution; its updated exact conditions enforce mutually exclusive diagnostic versus lifecycle paths, with negative rejection tests. Running the empty-payload regression against the original adapter fails with FileNotFoundError, demonstrating detection of the prior DryRun incompatibility.
+
+
+### 2 December 2026 — partial CI rerun artifact identity repair
+
+PR184 cdf0698 attempt1 CI46690850285 had two direct failures: Ubuntu mirror timeout downloading fonts-freefont-ttf before API shard1 ran, and phone trace-export download timeout in shard3 after recording recovery and persistence succeeded. On unchanged code the isolated real-API phone case passed1/1 and the complete phone recording file passed6/6 with dependency-matched local test images; original export cause remains unresolved. The failed-job rerun was requested without checking attempt-scoped artifact dependencies. Attempt2 phone job143228958850 failed looking up fitfinity-browser-build-46690850285-2; the unexpired actual artifact15509743950 belonged to attempt1.
+
+Repair preserves every attempt-specific artifact, binds browser consumers to the retained producer artifact ID, and adds same-run current successful result receipts for frontend/backend/API collectors. Failed jobs cannot publish current receipts or satisfy aggregate dependency checks. Backend receipts retain source/run equality and allow a valid earlier producer attempt. Regression guards cover old lookup behavior, missing/unsafe artifact bindings and foreign/future identities. No app behavior, tests budgets or assertion coverage is relaxed. AWS remains held; this repairs CI evidence handling, not the original invocation denial or export timeout.
+
+Attempt2 API shards1 and3 subsequently passed unchanged. Phone and desktop simulator jobs failed on the missing attempt2 build artifact. The phone export cause remains unproven. Local mixed-attempt aggregate tests6/6, quality214/214, lint, source health and refreshed workflow inventory pass; an explicit nonempty numeric build-artifact-ID check is included before download and final quality214/214 passes.
+
+
+### 2 December 2026 — PR184 minimatch security audit repair
+
+CI46816102377 on8d44b96 failed the quality npm audit, cascading to frontend; application/backend/API/browser/infrastructure and CodeQL checks passed. minimatch11.0.1 is affected by GHSA-cf2h-pxjq-68xw (quadratic wildcard compilation, fixed11.0.7) and GHSA-c859-jr93-m5j4 (incorrect escaped-literal matching, fixed11.0.8). Audit lists ESLint/config-array as transitive affected consumers, not independent root defects.
+
+Prepared exact override11.0.8, matcher dependency1.0.3→1.1.0 and updated minimum-safe-version guards plus generated inventory. Registry metadata and upstream v11.0.1...v11.0.8 commits were reviewed: caching/matcher fixes, bounded expansion with RangeError for excessive patterns, literal-escape fixes and Node18 support removal. Node support changes from18 ||20 ||>=22 to20 ||>=22; project Node24 remains configured and local24.19.0 is tested. Both packages retain BlueOak-1.0.0 licensing; the matcher declares no Node-engine range. This is lint-host tooling, not a shipped browser runtime or customer browser policy change. Unrelated npm-generated libc metadata churn was removed. Fresh local npm audit reports zero vulnerabilities; lint and quality validation precede repush; CI and AWS remain separate acceptance.
+
+Final local security-update validation: clean locked install, zero-vulnerability npm audit, semantic lint, quality214/214, source health and dependency inventory passed. No application source changed; required new-head CI remains pending.
