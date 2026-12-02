@@ -14,6 +14,11 @@ on:
         required: false
         type: string
         default: ''
+      continuation_run:
+        description: Failed recovery stopped at catalog; requires its original recovery_run. Retains history and replaces only its expired observer.
+        required: false
+        type: string
+        default: ''
   workflow_run:
     workflows: [CI - Verify And Publish Staff Demo]
     types: [completed]
@@ -103,6 +108,7 @@ jobs:
       id-token: write
     env:
       FITFINITY_RECOVERY_RUN: ${{ inputs.recovery_run || '' }}
+      FITFINITY_CONTINUATION_RUN: ${{ inputs.continuation_run || '' }}
       AWS_REGION: ${{ needs.eligibility.outputs.region }}
       DEPLOYMENT_PROFILE: ${{ needs.eligibility.outputs.profile }}
       FITFINITY_JOURNAL_BUCKET: ${{ vars.FITFINITY_JOURNAL_BUCKET }}

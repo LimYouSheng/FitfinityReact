@@ -13,8 +13,8 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from deployment_profile import DEVELOPER, fingerprint
-from inline_recovery import begin, bindings, renew_rollout
-from inline_recovery_artifacts import frontend, producer, upload_receipt
+from inline_recovery import begin, bindings, continue_catalog, renew_rollout
+from inline_recovery_artifacts import continuation_sources, frontend, producer, upload_receipt
 from inline_recovery_runner import Recovery
 from release_observation import digest
 from release_record import STAGES, claim_target, encode
@@ -220,7 +220,42 @@ class RecoveryTests(unittest.TestCase):
                         main()
                     read.assert_not_called()
 
+    def test_missing_recovery_context_cannot_fall_back_to_new_release(self):
+        import os
+
+        from release_inline import main
+
+        with tempfile.TemporaryDirectory() as temporary:
+            (Path(temporary) / "inline-recovery-producer.json").write_text("{}")
+            with (
+                patch("release_inline.configuration", return_value=(DEVELOPER, {})),
+                patch("sys.argv", ["release_inline.py", "--stage", "image"]),
+                patch.dict(
+                    os.environ,
+                    {
+                        "FITFINITY_RECOVERY_RUN": "11",
+                        "FITFINITY_CONTINUATION_RUN": "",
+                        "RUNNER_TEMP": temporary,
+                        "GITHUB_EVENT_NAME": "workflow_dispatch",
+                        "GITHUB_RUN_ATTEMPT": "1",
+                        "GITHUB_SHA": "b" * 40,
+                    },
+                ),
+                patch("release_inline.Credentials") as credentials,
+                patch("release_inline.drive") as drive,
+            ):
+                with self.assertRaisesRegex(RuntimeError, "Recovery producer changed"):
+                    main()
+                credentials.assert_not_called()
+                drive.assert_not_called()
+
     def test_stage_entry_uses_original_record_and_current_code_handoff(self):
+        self.stage_entry()
+
+    def test_continuation_stage_entry_preserves_sources_and_passes_predecessor(self):
+        self.stage_entry(continuation=True)
+
+    def stage_entry(self, *, continuation=False):
         import os
         from contextlib import nullcontext
 
@@ -240,9 +275,17 @@ class RecoveryTests(unittest.TestCase):
             root = Path(temporary)
             (root / "release-evidence/rollout-artifacts").mkdir(parents=True)
             (root / "inline-recovery-producer.json").write_text(
-                json.dumps({"context": {"run_id": "11", "source_sha": self.fixture.source}})
+                json.dumps(
+                    {
+                        "context": {"run_id": "11", "source_sha": self.fixture.source},
+                        "continuation": {"run_id": "10", "source_sha": "c" * 40}
+                        if continuation
+                        else None,
+                    }
+                )
             )
             environment = {
+                "FITFINITY_CONTINUATION_RUN": "10" if continuation else "",
                 "FITFINITY_RECOVERY_RUN": "11",
                 "RUNNER_TEMP": temporary,
                 "GITHUB_EVENT_NAME": "workflow_dispatch",
@@ -281,6 +324,10 @@ class RecoveryTests(unittest.TestCase):
                     recovered.call_args.args[0].identity["source_sha"], self.fixture.source
                 )
                 recovered.return_value.run.assert_called_once_with("image")
+                self.assertEqual(
+                    recovered.call_args.kwargs["continuation"],
+                    {"run_id": "10", "source_sha": "c" * 40} if continuation else None,
+                )
             handoff = json.loads((root / "release-evidence/step-handoff.json").read_text())
             self.assertEqual(handoff["context"]["source_sha"], "b" * 40)
             self.assertEqual(handoff["next_stage"], "observation")
@@ -443,6 +490,199 @@ class RecoveryTests(unittest.TestCase):
         self.assertEqual(sum(action == "delete-stack" for _, action, _ in probe.calls), 1)
         self.assertFalse(any(action == "create-stack" for _, action, _ in probe.calls))
 
+    def held_catalog(self):
+        runner, probe = self.probe_setup()
+        runner.retain(
+            probe_review=probe.review,
+            probe_operation=probe.operation,
+            probe_created={"state": "create_submitted", "stack_id": probe.stack},
+            original_probe_deleted={"state": "cleanup_verified", "stack_id": "already-deleted"},
+        )
+        receipt = {
+            "state": "invoke_requested",
+            "mode": "collect",
+            "source_sha": self.fixture.source,
+            "profile_sha256": fingerprint(DEVELOPER),
+            "operation_id": probe.operation,
+            "stack_id": probe.stack,
+            "identity": deepcopy(probe.tags),
+        }
+        arguments = {
+            "previous": deepcopy(self.context),
+            "receipt": receipt,
+            "anchor": {"sequence": 3, "sha256": "7" * 64},
+            "run_id": 13,
+            "code_source": "c" * 40,
+            "producer": {"context": self.producer},
+            "now": 3000,
+        }
+        return runner, probe, arguments
+
+    def test_runner_continuation_authenticates_both_journals_and_original_frontend(self):
+        from hosting_frontend import inventory, manifest_hash
+
+        runner, probe, arguments = self.held_catalog()
+        folder = runner.stages.artifacts / "frontend/release-frontend/dist-api-test"
+        folder.mkdir(parents=True)
+        (folder / "index.html").write_text("original immutable application")
+        (folder / "sw.js").write_text("// retained worker")
+        (folder / "manifest.webmanifest").write_text("{}")
+        manifest = inventory(folder)
+        self.original["identity"]["manifest_sha256"] = manifest_hash(manifest)
+        self.original["evidence"]["frontend_sha256"] = manifest_hash(manifest)
+        anchor = {"sequence": 8, "sha256": "8" * 64}
+        value = deepcopy(self.record.value)
+        proof = value["inline_recovery"]
+        proof["original_upload"] = deepcopy(self.original)
+        proof["producer"]["anchor"] = anchor
+        stage = value["stages"]["prepare"]
+        stage["evidence"]["documents"]["release-readiness.json"] = {"frontend_manifest": manifest}
+        stage["evidence_sha256"] = hashlib.sha256(encode(stage["evidence"])).hexdigest()
+        value["generation"] += 1
+        self.record.commit(value)
+        runner.continuation = deepcopy(self.context)
+        runner.run_id = 13
+        runner.context = {**self.context, "run_id": "13", "source_sha": "c" * 40}
+        with (
+            patch(
+                "inline_recovery_runner.upload_receipt", return_value=(self.original, anchor)
+            ) as original,
+            patch(
+                "inline_recovery_runner.receipt_chain",
+                return_value=(arguments["receipt"], arguments["anchor"]),
+            ) as held,
+            patch("inline_recovery_runner.probe_aws") as aws,
+        ):
+            (folder / "index.html").write_text("unreviewed replacement bytes")
+            with self.assertRaisesRegex(RuntimeError, "artifact bytes differ"):
+                runner.run("image")
+            held.assert_not_called()
+            self.assertEqual(self.record.refresh(), value)
+            (folder / "index.html").write_text("original immutable application")
+            result = runner.run("image")
+            self.assertEqual(result["state"], "stage_complete")
+            held.assert_called_once_with(
+                DEVELOPER, self.context, runner.journal_call, name="schema-probe-receipt.json"
+            )
+            self.assertEqual(original.call_count, 2)
+            aws.assert_not_called()
+        self.assertEqual(self.record.value["inline_recovery"]["run_id"], 13)
+        self.assertEqual(self.record.value["inline_recovery"]["continuation"]["previous"], proof)
+        self.assertEqual(self.record.value["stages"], value["stages"])
+
+    def test_continuation_preserves_full_history_and_original_pending(self):
+        runner, probe, arguments = self.held_catalog()
+        before = deepcopy(self.record.value)
+        continue_catalog(self.record, DEVELOPER, self.original, **arguments)
+        after = self.record.value
+        self.assertEqual(after["stages"], before["stages"])
+        self.assertEqual(after["pending"], before["pending"])
+        self.assertEqual(
+            after["inline_recovery"]["continuation"]["previous"], before["inline_recovery"]
+        )
+        self.assertEqual(after["inline_recovery"]["continuation"]["receipt"], arguments["receipt"])
+        self.assertEqual(after["inline_recovery"]["run_id"], 13)
+        self.assertNotIn("probe_review", after["inline_recovery"])
+        self.assertEqual(probe.calls, [])
+        with self.assertRaisesRegex(RuntimeError, "exact held"):
+            continue_catalog(self.record, DEVELOPER, self.original, **arguments)
+
+    def test_continuation_rejects_foreign_or_advanced_catalog_receipts_without_write(self):
+        runner, probe, arguments = self.held_catalog()
+        before = deepcopy(self.record.value)
+        for key, value in (
+            ("state", "observed"),
+            ("mode", "cleanup"),
+            ("operation_id", "0" * 32),
+            ("stack_id", "foreign"),
+            ("source_sha", "d" * 40),
+            ("profile_sha256", "0" * 64),
+            ("identity", {}),
+        ):
+            with self.subTest(key=key), self.assertRaisesRegex(RuntimeError, "receipt differs"):
+                continue_catalog(
+                    self.record,
+                    DEVELOPER,
+                    self.original,
+                    **{**arguments, "receipt": {**arguments["receipt"], key: value}},
+                )
+            self.assertEqual(self.record.refresh(), before)
+
+    def test_continuation_rejects_completed_catalog_or_changed_predecessor(self):
+        runner, probe, arguments = self.held_catalog()
+        for key in ("catalog_confirmation", "fresh_catalog", "rollout_review"):
+            before = deepcopy(self.record.value)
+            runner.retain(**{key: {}})
+            held = deepcopy(self.record.value)
+            with self.subTest(key=key), self.assertRaisesRegex(RuntimeError, "exact held"):
+                continue_catalog(self.record, DEVELOPER, self.original, **arguments)
+            self.assertEqual(self.record.refresh(), held)
+            self.record.commit({**before, "generation": held["generation"] + 1})
+        for change in ({"run_id": "99"}, {"source_sha": "d" * 40}):
+            with self.subTest(change=change), self.assertRaisesRegex(RuntimeError, "exact held"):
+                continue_catalog(
+                    self.record,
+                    DEVELOPER,
+                    self.original,
+                    **{**arguments, "previous": {**self.context, **change}},
+                )
+
+    def test_continuation_lost_claim_acknowledgement_refuses_reclaim(self):
+        runner, probe, arguments = self.held_catalog()
+        write = self.record.write
+
+        def lost(*args, **kwargs):
+            result = write(*args, **kwargs)
+            if args[0].endswith("current.json"):
+                raise RuntimeError("lost acknowledgement")
+            return result
+
+        self.record.write = lost
+        with self.assertRaisesRegex(RuntimeError, "lost acknowledgement"):
+            continue_catalog(self.record, DEVELOPER, self.original, **arguments)
+        self.record.write = write
+        self.record.refresh()
+        with self.assertRaisesRegex(RuntimeError, "exact held"):
+            continue_catalog(self.record, DEVELOPER, self.original, **arguments)
+        self.assertEqual(probe.calls, [])
+
+    def test_continuation_replaces_only_retained_observer_not_completed_original(self):
+        runner, probe, arguments = self.held_catalog()
+        prior = deepcopy(self.record.value["inline_recovery"])
+        continue_catalog(self.record, DEVELOPER, self.original, **arguments)
+        runner.run_id = 13
+        runner.context = {**runner.context, "run_id": "13", "source_sha": "c" * 40}
+        runner.retain(pause_verified=True)
+        deleted = []
+
+        def provider(service, action, values, **kwargs):
+            result = probe.call(service, action, values)
+            if action == "delete-stack":
+                deleted.append(values["StackName"])
+                probe.status = "DELETE_COMPLETE"
+            if action == "create-stack":
+                result = {"StackId": probe.stack + "-fresh"}
+            return result
+
+        with patch("inline_recovery_runner.probe_aws", side_effect=provider):
+            runner.run("probe_create")
+            with self.assertRaisesRegex(RuntimeError, "already started"):
+                runner.run("probe_create")
+        self.assertEqual(deleted, [prior["probe_created"]["stack_id"]])
+        self.assertNotIn("already-deleted", deleted)
+        self.assertEqual(sum(action == "create-stack" for _, action, _ in probe.calls), 1)
+        self.assertFalse(any(action == "invoke" for _, action, _ in probe.calls))
+        for stage in (
+            "backup",
+            "upgrade_prepare",
+            "upgrade_create",
+            "upgrade_inspect",
+            "upgrade",
+            "post_upgrade_catalog",
+        ):
+            runner.run(stage)
+        self.assertEqual(self.record.value["inline_recovery"]["continuation"]["previous"], prior)
+
 
 class ArtifactTests(unittest.TestCase):
     def setUp(self):
@@ -487,6 +727,40 @@ class ArtifactTests(unittest.TestCase):
                 )
         with self.assertRaises(RuntimeError):
             producer("11", DEVELOPER, "b" * 40, read=lambda _: run, compatible=lambda *_: False)
+
+    def test_continuation_sources_pin_old_artifact_without_claiming_current_app_equivalence(self):
+        def read(path):
+            run = int(path.rsplit("/", 1)[1])
+            return {
+                "id": run,
+                "status": "completed",
+                "conclusion": "failure",
+                "path": ".github/workflows/aws-release.yml",
+                "head_branch": "main",
+                "event": "workflow_dispatch",
+                "head_repository": {"full_name": self.repository},
+                "head_sha": ("a" if run == 11 else "b") * 40,
+                "run_attempt": 1,
+            }
+
+        with patch(
+            "inline_recovery_artifacts.subprocess.run", return_value=SimpleNamespace(returncode=0)
+        ) as git:
+            original, previous = continuation_sources("11", "12", DEVELOPER, "c" * 40, read=read)
+        self.assertEqual(original, self.context)
+        self.assertEqual(previous["run_id"], "12")
+        self.assertEqual(previous["source_sha"], "b" * 40)
+        self.assertEqual(
+            [call.args[0][-2:] for call in git.call_args_list],
+            [["b" * 40, "c" * 40], ["a" * 40, "b" * 40]],
+        )
+        with patch(
+            "inline_recovery_artifacts.subprocess.run", return_value=SimpleNamespace(returncode=1)
+        ):
+            with self.assertRaisesRegex(RuntimeError, "identity differs"):
+                continuation_sources("11", "12", DEVELOPER, "c" * 40, read=read)
+        with self.assertRaisesRegex(RuntimeError, "Distinct"):
+            continuation_sources("11", "11", DEVELOPER, "c" * 40, read=read)
 
     def test_authenticated_archive_extracts_only_frontend_and_rejects_changed_digest(self):
         stream = io.BytesIO()
