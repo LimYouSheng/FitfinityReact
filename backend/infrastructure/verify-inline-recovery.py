@@ -13,7 +13,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from deployment_profile import DEVELOPER, fingerprint
-from inline_recovery import begin, bindings, continue_catalog, renew_rollout
+from inline_recovery import begin, bindings, continue_observer, renew_rollout
 from inline_recovery_artifacts import continuation_sources, frontend, producer, upload_receipt
 from inline_recovery_runner import Recovery
 from release_observation import digest
@@ -410,6 +410,8 @@ class RecoveryTests(unittest.TestCase):
         self.assertEqual(calls.count("delete-stack"), 1)
         self.assertEqual(calls.count("create-stack"), 1)
         self.assertLess(calls.index("delete-stack"), calls.index("create-stack"))
+        self.assertLess(calls.index("describe-image-scan-findings"), calls.index("delete-stack"))
+        self.assertEqual(calls.count("describe-image-scan-findings"), 2)
         self.assertNotIn("invoke", calls)
         proof = self.record.value["inline_recovery"]
         self.assertEqual(proof["probe_created"]["stack_id"], original_stack + "-replacement")
@@ -425,6 +427,242 @@ class RecoveryTests(unittest.TestCase):
                 "schema-probe-receipt.json"
             ]["stack_id"],
             original_stack + "-replacement",
+        )
+
+    def test_stale_scan_stops_replacement_before_deletion(self):
+        runner, probe = self.probe_setup()
+        scan = probe.call("ecr", "describe-image-scan-findings", {})
+        scan["imageScanFindings"]["imageScanCompletedAt"] = "1969-12-30T00:00:00+00:00"
+        probe.overrides["describe-image-scan-findings"] = scan
+
+        def provider(service, action, values, **kwargs):
+            result = probe.call(service, action, values)
+            if action == "delete-stack":
+                probe.status = "DELETE_COMPLETE"
+            return result
+
+        with patch("inline_recovery_runner.probe_aws", side_effect=provider):
+            with self.assertRaisesRegex(RuntimeError, "Scan evidence is stale"):
+                runner.replace_probe()
+        self.assertFalse(
+            any(
+                action in {"delete-stack", "create-stack", "invoke"} for _, action, _ in probe.calls
+            )
+        )
+
+    def test_scan_expiring_during_deletion_still_blocks_creation(self):
+        runner, probe = self.probe_setup()
+
+        def provider(service, action, values, **kwargs):
+            result = probe.call(service, action, values)
+            if action == "delete-stack":
+                probe.status = "DELETE_COMPLETE"
+            if action == "describe-image-scan-findings" and probe.status == "DELETE_COMPLETE":
+                result["imageScanFindings"]["imageScanCompletedAt"] = "1969-12-30T00:00:00+00:00"
+            return result
+
+        with patch("inline_recovery_runner.probe_aws", side_effect=provider):
+            with self.assertRaisesRegex(RuntimeError, "Scan evidence is stale"):
+                runner.replace_probe()
+        self.assertEqual(sum(action == "delete-stack" for _, action, _ in probe.calls), 1)
+        self.assertFalse(any(action in {"create-stack", "invoke"} for _, action, _ in probe.calls))
+        receipt = json.loads(
+            (runner.stages.root / "recovery-probe/schema-probe-receipt.json").read_text()
+        )
+        self.assertEqual(receipt["state"], "cleanup_verified")
+        args = {
+            "previous": deepcopy(runner.context),
+            "receipt": receipt,
+            "anchor": {"sequence": 4, "sha256": "7" * 64},
+            "run_id": 13,
+            "code_source": "c" * 40,
+            "producer": {"context": self.producer},
+            "now": 3000,
+        }
+        self.resume_claim(runner, args)
+        self.assertTrue(self.record.value["inline_recovery"]["continuation"]["target"]["deleted"])
+
+    def test_preflight_capacity_rejection_can_continue_before_one_delete(self):
+        runner, probe = self.probe_setup()
+        probe.overrides["get-account-settings"] = {
+            "AccountLimit": {"UnreservedConcurrentExecutions": 100},
+        }
+
+        def provider(service, action, values, **kwargs):
+            result = probe.call(service, action, values)
+            if action == "delete-stack":
+                probe.status = "DELETE_COMPLETE"
+            return result
+
+        with patch("inline_recovery_runner.probe_aws", side_effect=provider):
+            with self.assertRaisesRegex(RuntimeError, "Account concurrency"):
+                runner.replace_probe()
+        self.assertFalse(
+            any(
+                action in {"create-stack", "delete-stack", "invoke"} for _, action, _ in probe.calls
+            )
+        )
+        receipt = json.loads(
+            (runner.stages.root / "recovery-probe/schema-probe-receipt.json").read_text()
+        )
+        args = {
+            "previous": deepcopy(runner.context),
+            "receipt": receipt,
+            "anchor": {"sequence": 1, "sha256": "7" * 64},
+            "run_id": 13,
+            "code_source": "c" * 40,
+            "producer": {"context": self.producer},
+            "now": 3000,
+        }
+        before = deepcopy(self.record.value)
+        for field in ("operation_id", "target_sha256"):
+            with self.assertRaisesRegex(RuntimeError, "receipt differs"):
+                continue_observer(
+                    self.record,
+                    DEVELOPER,
+                    self.original,
+                    **{**args, "receipt": {**receipt, field: "foreign"}},
+                )
+            self.assertEqual(self.record.refresh(), before)
+        self.resume_claim(runner, args)
+        probe.overrides.clear()
+        with patch("inline_recovery_runner.probe_aws", side_effect=provider):
+            runner.replace_probe()
+        self.assertEqual(sum(action == "delete-stack" for _, action, _ in probe.calls), 1)
+        self.assertEqual(sum(action == "create-stack" for _, action, _ in probe.calls), 1)
+
+    def deleted_replacement(self):
+        """Reproduce the old run's verified deletion before stale-scan create rejection."""
+        from schema_probe_plan import prepare_review
+
+        runner, probe, arguments = self.held_catalog()
+        continue_observer(self.record, DEVELOPER, self.original, **arguments)
+        runner.run_id = 13
+        runner.context = {**runner.context, "run_id": "13", "source_sha": "c" * 40}
+        receipt = {
+            "state": "cleanup_verified",
+            "stack_status": "DELETE_COMPLETE",
+            "milestone_phase": "cleanup-check",
+        }
+        runner.retain(
+            pause_verified=True,
+            probe_review=prepare_review(
+                {**probe.binding, "expires_at": 6600}, self.fixture.source, probe.sql, now=3000
+            ),
+            probe_operation="e" * 32,
+            original_probe_deleted={**receipt, "stack_id": probe.stack},
+        )
+        arguments.update(
+            previous=deepcopy(runner.context), receipt=receipt, run_id=14, code_source="d" * 40
+        )
+        probe.status = "DELETE_COMPLETE"
+        return runner, probe, arguments
+
+    def resume_claim(self, runner, arguments):
+        continue_observer(self.record, DEVELOPER, self.original, **arguments)
+        runner.run_id = arguments["run_id"]
+        runner.context = {
+            **runner.context,
+            "run_id": str(runner.run_id),
+            "source_sha": arguments["code_source"],
+        }
+        runner.retain(pause_verified=True)
+        # Each protected run has its own exclusive local/remote receipt namespace.
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        runner.stages.root = Path(folder.name)
+
+    def test_deleted_observer_continues_with_live_check_and_no_second_delete(self):
+        runner, probe, arguments = self.deleted_replacement()
+        before = deepcopy(self.record.value)
+        self.resume_claim(runner, arguments)
+
+        def provider(service, action, values, **kwargs):
+            result = probe.call(service, action, values)
+            if action == "create-stack":
+                return {"StackId": probe.stack + "-fresh"}
+            return result
+
+        with patch("inline_recovery_runner.probe_aws", side_effect=provider):
+            runner.replace_probe()
+        actions = [action for _, action, _ in probe.calls]
+        self.assertNotIn("delete-stack", actions)
+        self.assertNotIn("invoke", actions)
+        self.assertEqual(actions.count("create-stack"), 1)
+        self.assertLess(actions.index("describe-stacks"), actions.index("create-stack"))
+        proof = self.record.value["inline_recovery"]
+        self.assertEqual(proof["probe_created"]["stack_id"], probe.stack + "-fresh")
+        self.assertEqual(proof["continuation"]["previous"], before["inline_recovery"])
+        self.assertEqual(self.record.value["stages"], before["stages"])
+        self.assertEqual(self.record.value["pending"], before["pending"])
+
+    def test_repeated_preflight_failure_preserves_already_deleted_target(self):
+        runner, probe, arguments = self.deleted_replacement()
+        self.resume_claim(runner, arguments)
+        scan = probe.call("ecr", "describe-image-scan-findings", {})
+        scan["imageScanFindings"]["imageScanCompletedAt"] = "1969-12-30T00:00:00+00:00"
+        probe.overrides["describe-image-scan-findings"] = scan
+
+        def provider(service, action, values, **kwargs):
+            return probe.call(service, action, values)
+
+        with patch("inline_recovery_runner.probe_aws", side_effect=provider):
+            with self.assertRaisesRegex(RuntimeError, "Scan evidence is stale"):
+                runner.replace_probe()
+        receipt = json.loads(
+            (runner.stages.root / "recovery-probe/schema-probe-receipt.json").read_text()
+        )
+        self.assertEqual(receipt["state"], "replacement_preflight")
+        self.assertTrue(self.record.value["inline_recovery"]["replacement_target"]["deleted"])
+        arguments.update(
+            previous=deepcopy(runner.context), receipt=receipt, run_id=15, code_source="f" * 40
+        )
+        self.resume_claim(runner, arguments)
+        probe.overrides.clear()
+        with patch("inline_recovery_runner.probe_aws", side_effect=provider):
+            runner.replace_probe()
+        self.assertFalse(any(action == "delete-stack" for _, action, _ in probe.calls))
+        self.assertEqual(sum(action == "create-stack" for _, action, _ in probe.calls), 1)
+
+    def test_replacement_continuation_rejects_uncertain_or_foreign_receipts(self):
+        runner, probe, arguments = self.deleted_replacement()
+        before = deepcopy(self.record.value)
+        for receipt in (
+            {**arguments["receipt"], "state": "create_requested"},
+            {**arguments["receipt"], "state": "create_submitted"},
+            {**arguments["receipt"], "stack_id": "foreign"},
+            {**arguments["receipt"], "stack_status": "CREATE_COMPLETE"},
+            {**arguments["receipt"], "milestone_phase": "create"},
+        ):
+            with (
+                self.subTest(receipt=receipt),
+                self.assertRaisesRegex(RuntimeError, "receipt differs"),
+            ):
+                continue_observer(
+                    self.record, DEVELOPER, self.original, **{**arguments, "receipt": receipt}
+                )
+            self.assertEqual(self.record.refresh(), before)
+        runner.retain(original_probe_deleted={**arguments["receipt"], "stack_id": "foreign"})
+        with self.assertRaisesRegex(RuntimeError, "receipt differs"):
+            continue_observer(self.record, DEVELOPER, self.original, **arguments)
+        self.assertEqual(probe.calls, [])
+
+    def test_deleted_observer_live_drift_stops_without_create_or_delete(self):
+        runner, probe, arguments = self.deleted_replacement()
+        self.resume_claim(runner, arguments)
+        probe.status = "CREATE_COMPLETE"
+        with patch(
+            "inline_recovery_runner.probe_aws",
+            side_effect=lambda service, action, values, **kwargs: probe.call(
+                service, action, values
+            ),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "Retained deletion not complete"):
+                runner.replace_probe()
+        self.assertFalse(
+            any(
+                action in {"create-stack", "delete-stack", "invoke"} for _, action, _ in probe.calls
+            )
         )
 
     def test_fresh_catalog_must_match_original_schema_and_grants(self):
@@ -573,7 +811,7 @@ class RecoveryTests(unittest.TestCase):
     def test_continuation_preserves_full_history_and_original_pending(self):
         runner, probe, arguments = self.held_catalog()
         before = deepcopy(self.record.value)
-        continue_catalog(self.record, DEVELOPER, self.original, **arguments)
+        continue_observer(self.record, DEVELOPER, self.original, **arguments)
         after = self.record.value
         self.assertEqual(after["stages"], before["stages"])
         self.assertEqual(after["pending"], before["pending"])
@@ -585,7 +823,7 @@ class RecoveryTests(unittest.TestCase):
         self.assertNotIn("probe_review", after["inline_recovery"])
         self.assertEqual(probe.calls, [])
         with self.assertRaisesRegex(RuntimeError, "exact held"):
-            continue_catalog(self.record, DEVELOPER, self.original, **arguments)
+            continue_observer(self.record, DEVELOPER, self.original, **arguments)
 
     def test_continuation_rejects_foreign_or_advanced_catalog_receipts_without_write(self):
         runner, probe, arguments = self.held_catalog()
@@ -600,7 +838,7 @@ class RecoveryTests(unittest.TestCase):
             ("identity", {}),
         ):
             with self.subTest(key=key), self.assertRaisesRegex(RuntimeError, "receipt differs"):
-                continue_catalog(
+                continue_observer(
                     self.record,
                     DEVELOPER,
                     self.original,
@@ -615,12 +853,12 @@ class RecoveryTests(unittest.TestCase):
             runner.retain(**{key: {}})
             held = deepcopy(self.record.value)
             with self.subTest(key=key), self.assertRaisesRegex(RuntimeError, "exact held"):
-                continue_catalog(self.record, DEVELOPER, self.original, **arguments)
+                continue_observer(self.record, DEVELOPER, self.original, **arguments)
             self.assertEqual(self.record.refresh(), held)
             self.record.commit({**before, "generation": held["generation"] + 1})
         for change in ({"run_id": "99"}, {"source_sha": "d" * 40}):
             with self.subTest(change=change), self.assertRaisesRegex(RuntimeError, "exact held"):
-                continue_catalog(
+                continue_observer(
                     self.record,
                     DEVELOPER,
                     self.original,
@@ -639,17 +877,17 @@ class RecoveryTests(unittest.TestCase):
 
         self.record.write = lost
         with self.assertRaisesRegex(RuntimeError, "lost acknowledgement"):
-            continue_catalog(self.record, DEVELOPER, self.original, **arguments)
+            continue_observer(self.record, DEVELOPER, self.original, **arguments)
         self.record.write = write
         self.record.refresh()
         with self.assertRaisesRegex(RuntimeError, "exact held"):
-            continue_catalog(self.record, DEVELOPER, self.original, **arguments)
+            continue_observer(self.record, DEVELOPER, self.original, **arguments)
         self.assertEqual(probe.calls, [])
 
     def test_continuation_replaces_only_retained_observer_not_completed_original(self):
         runner, probe, arguments = self.held_catalog()
         prior = deepcopy(self.record.value["inline_recovery"])
-        continue_catalog(self.record, DEVELOPER, self.original, **arguments)
+        continue_observer(self.record, DEVELOPER, self.original, **arguments)
         runner.run_id = 13
         runner.context = {**runner.context, "run_id": "13", "source_sha": "c" * 40}
         runner.retain(pause_verified=True)

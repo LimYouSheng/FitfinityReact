@@ -97,10 +97,92 @@ def renew_rollout(record, *, run_id, confirmation, now):
     return review
 
 
-def continue_catalog(
+def observer_target(record, proof):
+    """Resolve the exact predecessor without selecting an already superseded observer."""
+    if "probe_created" in proof:
+        return {
+            "review": deepcopy(proof["probe_review"]),
+            "operation_id": proof["probe_operation"],
+            "stack_id": proof["probe_created"]["stack_id"],
+            "deleted": False,
+        }
+    if "replacement_target" in proof:
+        return deepcopy(proof["replacement_target"])
+    previous = proof.get("continuation", {}).get("previous", {})
+    if previous:
+        require("probe_created" in previous, "Retained predecessor observer missing")
+        return {
+            "review": deepcopy(previous["probe_review"]),
+            "operation_id": previous["probe_operation"],
+            "stack_id": previous["probe_created"]["stack_id"],
+            "deleted": False,
+        }
+    stages = record["stages"]
+    return {
+        "review": deepcopy(
+            stages["prepare"]["evidence"]["documents"]["schema-probe-review/review.json"]
+        ),
+        "operation_id": stages["probe_create"]["evidence"]["dispatch_inputs"]["operation_id"],
+        "stack_id": stages["probe_create"]["evidence"]["documents"]["schema-probe-receipt.json"][
+            "stack_id"
+        ],
+        "deleted": False,
+    }
+
+
+def held_observer(record, prior, receipt):
+    """Accept only authenticated catalog intent or replacement stops before create intent."""
+    target = observer_target(record.value, prior)
+    if "probe_created" in prior:
+        require(
+            prior.get("original_probe_deleted", {}).get("state") == "cleanup_verified"
+            and prior["probe_created"].get("state") == "create_submitted"
+            and receipt.get("state") == "invoke_requested"
+            and receipt.get("mode") == "collect"
+            and receipt.get("source_sha") == record.identity["source_sha"]
+            and receipt.get("profile_sha256") == record.identity["profile_sha256"]
+            and receipt.get("operation_id") == prior["probe_operation"]
+            and receipt.get("stack_id") == target["stack_id"]
+            and receipt.get("identity")
+            == {
+                "FitfinityOperation": prior["probe_operation"],
+                "FitfinitySource": record.identity["source_sha"],
+                "FitfinityTemplate": prior["probe_review"]["template_sha256"],
+                "FitfinityProfile": record.identity["profile_sha256"],
+            },
+            "Authenticated held catalog receipt differs",
+        )
+        return "catalog", target
+    require("probe_review" in prior and "probe_operation" in prior, "Replacement review missing")
+    preflight = {
+        "state": "replacement_preflight",
+        "operation_id": prior["probe_operation"],
+        "target_sha256": digest(target),
+    }
+    if receipt == preflight and "replacement_target" in prior:
+        require("original_probe_deleted" not in prior, "Replacement deletion phase differs")
+        return "replacement_preflight", target
+    deleted = {
+        "state": "cleanup_verified",
+        "stack_status": "DELETE_COMPLETE",
+        "milestone_phase": "cleanup-check",
+    }
+    require(
+        receipt == deleted
+        and prior.get("original_probe_deleted")
+        == {
+            **deleted,
+            "stack_id": target["stack_id"],
+        },
+        "Authenticated held replacement receipt differs; create intent cannot be replayed",
+    )
+    return "replacement_deleted", {**target, "deleted": True}
+
+
+def continue_observer(
     record, profile, original, *, previous, receipt, anchor, run_id, code_source, producer, now
 ):
-    """Transfer only a held catalog recovery, preserving its entire prior proof."""
+    """Transfer an authenticated observer stop, preserving its entire prior proof."""
     review = bindings(record.value, profile, original)
     prior = record.value.get("inline_recovery", {})
     require(
@@ -111,29 +193,12 @@ def continue_catalog(
         and prior.get("original_pending") == record.value["pending"]
         and prior.get("original_review") == review
         and prior.get("pause_verified") is True
-        and prior.get("original_probe_deleted", {}).get("state") == "cleanup_verified"
-        and prior.get("probe_created", {}).get("state") == "create_submitted"
         and "catalog_confirmation" not in prior
         and "rollout_review" not in prior
         and "fresh_catalog" not in prior,
-        "Only the exact held catalog recovery can continue",
+        "Only the exact held observer recovery can continue",
     )
-    require(
-        receipt.get("state") == "invoke_requested"
-        and receipt.get("mode") == "collect"
-        and receipt.get("source_sha") == record.identity["source_sha"]
-        and receipt.get("profile_sha256") == record.identity["profile_sha256"]
-        and receipt.get("operation_id") == prior["probe_operation"]
-        and receipt.get("stack_id") == prior["probe_created"]["stack_id"]
-        and receipt.get("identity")
-        == {
-            "FitfinityOperation": prior["probe_operation"],
-            "FitfinitySource": record.identity["source_sha"],
-            "FitfinityTemplate": prior["probe_review"]["template_sha256"],
-            "FitfinityProfile": record.identity["profile_sha256"],
-        },
-        "Authenticated held catalog receipt differs",
-    )
+    phase, target = held_observer(record, prior, receipt)
     require(
         type(run_id) is int and run_id > 0 and run_id != prior["run_id"],
         "Fresh continuation run required",
@@ -148,6 +213,8 @@ def continue_catalog(
         "original_review": review,
         "started_at": now,
         "continuation": {
+            "phase": phase,
+            "target": target,
             "previous": deepcopy(prior),
             "context": deepcopy(previous),
             "receipt": deepcopy(receipt),
