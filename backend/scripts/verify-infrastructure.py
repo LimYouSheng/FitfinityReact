@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "infrastructure")]
 SUITES = {
     "verify-probe-diagnostic.py": 6,
-    "verify-inline-recovery.py": 17,
+    "verify-inline-recovery.py": 26,
     "verify-release-completion.py": 18,
     "verify-email.py": 10,
     "verify-backup-handover.py": 5,

@@ -7,8 +7,8 @@ from pathlib import Path
 
 from deployment_profile import fingerprint, identities
 from hosting_frontend import inventory, manifest_hash
-from inline_recovery import begin, renew_rollout
-from inline_recovery_artifacts import upload_receipt
+from inline_recovery import begin, continue_catalog, renew_rollout
+from inline_recovery_artifacts import receipt_chain, upload_receipt
 from operator_checks import require
 from release_evidence import confirm_catalog, observed_catalog
 from release_execution import template
@@ -41,11 +41,13 @@ class Recovery:
         *,
         clock=time.time,
         pause=time.sleep,
+        continuation=None,
     ):
         self.record, self.profile, self.configuration = record, profile, configuration
         self.stages, self.context, self.producer = stages, context, producer
         self.journal_call, self.clock, self.pause = journal_call, clock, pause
         self.run_id = int(context["run_id"])
+        self.continuation = continuation
 
     def retain(self, **updates):
         """Commit recovery metadata conditionally before allowing the next provider effect."""
@@ -57,7 +59,7 @@ class Recovery:
         self.record.refresh()
         require(self.record.value == value, "Recovery persistence acknowledgement differs")
 
-    def owned(self):
+    def owned(self, *, continuing=False):
         """Reject a changed claim or a second recovery job before every stage."""
         claim, _ = self.record.read(claim_key(self.profile))
         require(claim["identity"] == self.record.identity, "Target claim changed")
@@ -65,8 +67,9 @@ class Recovery:
         if "inline_recovery" in self.record.value:
             proof = self.record.value["inline_recovery"]
             require(
-                proof["run_id"] == self.run_id
-                and proof["code_source"] == self.context["source_sha"]
+                proof["run_id"] == (int(self.continuation["run_id"]) if continuing else self.run_id)
+                and proof["code_source"]
+                == (self.continuation["source_sha"] if continuing else self.context["source_sha"])
                 and proof["producer"]["context"] == self.producer,
                 "Another recovery owns the retained release; inspect original intent",
             )
@@ -126,7 +129,12 @@ class Recovery:
             proof.get("pause_verified") is True and "probe_review" not in proof,
             "Original observer replacement already started or pause unverified",
         )
-        old = document(value, "prepare", "schema-probe-review/review.json")
+        previous = proof.get("continuation", {}).get("previous")
+        old = (
+            previous["probe_review"]
+            if previous
+            else document(value, "prepare", "schema-probe-review/review.json")
+        )
         source = value["identity"]["source_sha"]
         sql = Path(__file__).with_name("read-schema.sql").read_bytes()
         fresh = prepare_review(
@@ -141,7 +149,11 @@ class Recovery:
         folder = self.stages.root / "recovery-probe"
         folder.mkdir(mode=0o700)
         journal = self.stages.journal(folder / "schema-probe-receipt.json")
-        original = document(value, "probe_create", "schema-probe-receipt.json")
+        original = (
+            previous["probe_created"]
+            if previous
+            else document(value, "probe_create", "schema-probe-receipt.json")
+        )
         image = document(value, "image", "fitfinity-image-candidate.json")
 
         def call(service, action, values):
@@ -149,7 +161,12 @@ class Recovery:
 
         def run(mode, prior, persist):
             selected = fresh if mode == "create" else old
-            op = operation if mode == "create" else inputs(value, "probe_create")["operation_id"]
+            old_operation = (
+                previous["probe_operation"]
+                if previous
+                else inputs(value, "probe_create")["operation_id"]
+            )
+            op = operation if mode == "create" else old_operation
             result = probe_execute(
                 mode,
                 selected,
@@ -260,7 +277,7 @@ class Recovery:
 
     def run(self, stage):
         """Continue in stage order without replaying backup or migration."""
-        self.owned()
+        self.owned(continuing=stage == "image" and self.continuation is not None)
         value = self.record.value
         if stage == "image":
             original, anchor = upload_receipt(self.profile, self.producer, self.journal_call)
@@ -270,7 +287,17 @@ class Recovery:
                 and manifest_hash(files) == original["identity"]["manifest_sha256"],
                 "Original frontend artifact bytes differ",
             )
-            begin(
+            extra = {}
+            if self.continuation is not None:
+                receipt, held_anchor = receipt_chain(
+                    self.profile,
+                    self.continuation,
+                    self.journal_call,
+                    name="schema-probe-receipt.json",
+                )
+                extra = {"previous": self.continuation, "receipt": receipt, "anchor": held_anchor}
+            claim = continue_catalog if self.continuation is not None else begin
+            claim(
                 self.record,
                 self.profile,
                 original,
@@ -278,6 +305,7 @@ class Recovery:
                 code_source=self.context["source_sha"],
                 producer={"context": self.producer, "anchor": anchor},
                 now=self.clock(),
+                **extra,
             )
         else:
             require("inline_recovery" in value, "Original recovery initialization required")

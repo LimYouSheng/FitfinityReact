@@ -95,3 +95,66 @@ def renew_rollout(record, *, run_id, confirmation, now):
     record.refresh()
     require(record.value == value, "Rollout renewal acknowledgement differs")
     return review
+
+
+def continue_catalog(
+    record, profile, original, *, previous, receipt, anchor, run_id, code_source, producer, now
+):
+    """Transfer only a held catalog recovery, preserving its entire prior proof."""
+    review = bindings(record.value, profile, original)
+    prior = record.value.get("inline_recovery", {})
+    require(
+        prior.get("run_id") == int(previous["run_id"])
+        and prior.get("code_source") == previous["source_sha"]
+        and prior.get("producer") == producer
+        and prior.get("original_upload") == original
+        and prior.get("original_pending") == record.value["pending"]
+        and prior.get("original_review") == review
+        and prior.get("pause_verified") is True
+        and prior.get("original_probe_deleted", {}).get("state") == "cleanup_verified"
+        and prior.get("probe_created", {}).get("state") == "create_submitted"
+        and "catalog_confirmation" not in prior
+        and "rollout_review" not in prior
+        and "fresh_catalog" not in prior,
+        "Only the exact held catalog recovery can continue",
+    )
+    require(
+        receipt.get("state") == "invoke_requested"
+        and receipt.get("mode") == "collect"
+        and receipt.get("source_sha") == record.identity["source_sha"]
+        and receipt.get("profile_sha256") == record.identity["profile_sha256"]
+        and receipt.get("operation_id") == prior["probe_operation"]
+        and receipt.get("stack_id") == prior["probe_created"]["stack_id"]
+        and receipt.get("identity")
+        == {
+            "FitfinityOperation": prior["probe_operation"],
+            "FitfinitySource": record.identity["source_sha"],
+            "FitfinityTemplate": prior["probe_review"]["template_sha256"],
+            "FitfinityProfile": record.identity["profile_sha256"],
+        },
+        "Authenticated held catalog receipt differs",
+    )
+    require(
+        type(run_id) is int and run_id > 0 and run_id != prior["run_id"],
+        "Fresh continuation run required",
+    )
+    value = deepcopy(record.value)
+    value["inline_recovery"] = {
+        "run_id": run_id,
+        "code_source": code_source,
+        "producer": deepcopy(producer),
+        "original_pending": deepcopy(prior["original_pending"]),
+        "original_upload": deepcopy(original),
+        "original_review": review,
+        "started_at": now,
+        "continuation": {
+            "previous": deepcopy(prior),
+            "context": deepcopy(previous),
+            "receipt": deepcopy(receipt),
+            "anchor": deepcopy(anchor),
+        },
+    }
+    value.update(generation=value["generation"] + 1, updated_at=now)
+    record.commit(value)
+    record.refresh()
+    require(record.value == value, "Continuation claim acknowledgement differs")

@@ -118,7 +118,7 @@ def frontend(context, destination, *, read=api, fetch_bytes=download):
     return {"artifact_id": artifact["id"], "digest": artifact["digest"]}
 
 
-def upload_receipt(profile, context, call):
+def receipt_chain(profile, context, call, *, name="rollout-receipt.json"):
     """Verify the complete original journal chain; never select an arbitrary latest receipt."""
     previous, retained = None, None
     for sequence in range(4096):
@@ -127,7 +127,7 @@ def upload_receipt(profile, context, call):
                 profile,
                 run=context["run_id"],
                 attempt=context["attempt"],
-                name="rollout-receipt.json",
+                name=name,
                 sequence=sequence,
                 context=context,
                 previous_sha256=previous,
@@ -142,3 +142,33 @@ def upload_receipt(profile, context, call):
             }
         previous, retained = checksum, event["receipt"]
     require(False, "Original rollout journal exceeds bounded inspection")
+
+
+def upload_receipt(profile, context, call):
+    """Read the original upload chain using the shared authenticated reader."""
+    return receipt_chain(profile, context, call)
+
+
+def continuation_sources(original_run, previous_run, profile, current, *, read=api):
+    """Bind explicit continuation to finished ancestor runs and immutable original artifacts.
+
+    Current dependency changes do not rebuild or relabel the retained application.
+    The durable recovery claim and receipt chain are checked before any write.
+    """
+
+    def ancestor(source, target):
+        return (
+            subprocess.run(
+                ["git", "merge-base", "--is-ancestor", source, target],
+                capture_output=True,
+                check=False,
+            ).returncode
+            == 0
+        )
+
+    require(original_run != previous_run, "Distinct original and recovery runs required")
+    previous = producer(previous_run, profile, current, read=read, compatible=ancestor)
+    original = producer(
+        original_run, profile, previous["source_sha"], read=read, compatible=ancestor
+    )
+    return original, previous

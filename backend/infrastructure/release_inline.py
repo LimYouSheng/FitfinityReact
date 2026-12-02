@@ -191,6 +191,8 @@ def main():
         "Unknown release arguments",
     )
     recovery_run = os.environ.get("FITFINITY_RECOVERY_RUN", "")
+    continuation_run = os.environ.get("FITFINITY_CONTINUATION_RUN", "")
+    require(not continuation_run or recovery_run, "Continuation requires the original release run")
     recovery_metadata = Path(os.environ["RUNNER_TEMP"]) / "inline-recovery-producer.json"
     if recovery_run:
         require(
@@ -200,21 +202,40 @@ def main():
         )
     if args == ["--preflight"]:
         if recovery_run:
-            from inline_recovery_artifacts import frontend, producer
+            from inline_recovery_artifacts import continuation_sources, frontend, producer
 
-            original = producer(recovery_run, profile, os.environ["GITHUB_SHA"])
+            previous = None
+            if continuation_run:
+                original, previous = continuation_sources(
+                    recovery_run, continuation_run, profile, os.environ["GITHUB_SHA"]
+                )
+            else:
+                original = producer(recovery_run, profile, os.environ["GITHUB_SHA"])
             destination = (
                 Path(os.environ["RUNNER_TEMP"])
                 / "release-evidence/rollout-artifacts/frontend/release-frontend/dist-api-test"
             )
             artifact = frontend(original, destination)
             with recovery_metadata.open("x") as stream:
-                json.dump({"context": original, "artifact": artifact}, stream)
+                json.dump(
+                    {"context": original, "artifact": artifact, "continuation": previous}, stream
+                )
         print("Release bindings checked; no AWS requests made")
         return
     code_source = os.environ["GITHUB_SHA"]
-    original = json.loads(recovery_metadata.read_text())["context"] if recovery_run else None
-    require(original is None or original["run_id"] == recovery_run, "Recovery producer changed")
+    metadata = json.loads(recovery_metadata.read_text()) if recovery_run else {}
+    original = metadata.get("context")
+    previous = metadata.get("continuation")
+    require((previous or {}).get("run_id", "") == continuation_run, "Continuation producer changed")
+    require(
+        (not recovery_run and original is None)
+        or (
+            bool(recovery_run)
+            and isinstance(original, dict)
+            and original.get("run_id") == recovery_run
+        ),
+        "Recovery producer changed",
+    )
     source = original["source_sha"] if original else code_source
     credentials = Credentials(profile)
     read, write = release_store(profile)
@@ -288,6 +309,7 @@ def main():
                 context,
                 original,
                 lambda operation, values: remote_call(operation, values),
+                continuation=previous,
             ).run(stage)
         else:
             result = drive(
