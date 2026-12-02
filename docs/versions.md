@@ -215,7 +215,7 @@ Every non-root `packages` entry in [package-lock.json](../package-lock.json) is 
 | `@humanfs/types` | `0.15.0` | development | `node_modules/@humanfs/types` |
 | `@humanwhocodes/module-importer` | `1.0.1` | development | `node_modules/@humanwhocodes/module-importer` |
 | `@humanwhocodes/retry` | `0.4.3` | development | `node_modules/@humanwhocodes/retry` |
-| `@isaacs/nonrecursive-glob-match` | `1.0.3` | development | `node_modules/@isaacs/nonrecursive-glob-match` |
+| `@isaacs/nonrecursive-glob-match` | `1.1.0` | development | `node_modules/@isaacs/nonrecursive-glob-match` |
 | `@jridgewell/gen-mapping` | `0.3.13` | development | `node_modules/@jridgewell/gen-mapping` |
 | `@jridgewell/remapping` | `2.3.5` | development | `node_modules/@jridgewell/remapping` |
 | `@jridgewell/resolve-uri` | `3.1.2` | development | `node_modules/@jridgewell/resolve-uri` |
@@ -355,7 +355,7 @@ Every non-root `packages` entry in [package-lock.json](../package-lock.json) is 
 | `magic-string` | `0.30.21` | development | `node_modules/magic-string` |
 | `mdn-data` | `2.27.1` | development | `node_modules/mdn-data` |
 | `min-indent` | `1.0.1` | development | `node_modules/min-indent` |
-| `minimatch` | `11.0.1` | development | `node_modules/minimatch` |
+| `minimatch` | `11.0.8` | development | `node_modules/minimatch` |
 | `ms` | `2.1.3` | development | `node_modules/ms` |
 | `nanoid` | `3.3.20` | development | `node_modules/nanoid` |
 | `natural-compare` | `1.4.0` | development | `node_modules/natural-compare` |
@@ -450,8 +450,8 @@ These SHA256 values identify the source inputs used above. The dependency guard 
 
 | Input | SHA256 |
 | --- | --- |
-| [package.json](../package.json) | `b873092a77267d5cb58b16a12999f23d29d49b8b74c469c28a547c709985e2cb` |
-| [package-lock.json](../package-lock.json) | `fc6d2cb538aae311819d102ab801a83e97c17a5e1751e17c8bbf470baf2ebd9b` |
+| [package.json](../package.json) | `c9968aad8823ee8f574a5c6d610bda2033e76930821e42eed33d26d55e3a4219` |
+| [package-lock.json](../package-lock.json) | `1113257005ef85356d13f7bed92c033204c30b80edc4e5f9abe892993b5a6134` |
 | [.nvmrc](../.nvmrc) | `68ca3fba3b7e864770cb61aeb306d4bd4354b68ab4dd38450860c5d823e42a53` |
 | [.github/dependabot.yml](../.github/dependabot.yml) | `9d19275b4b5adc5b7c27af967b5c90299d983cd82799a04a638f1bf0e4024377` |
 | [backend/app/main.py](../backend/app/main.py) | `a38aade92623858909cfab69e43170c252dc9559a61f138669b71c718f87787d` |
