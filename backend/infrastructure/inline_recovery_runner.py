@@ -7,7 +7,7 @@ from pathlib import Path
 
 from deployment_profile import fingerprint, identities
 from hosting_frontend import inventory, manifest_hash
-from inline_recovery import begin, continue_catalog, renew_rollout
+from inline_recovery import begin, continue_observer, observer_target, renew_rollout
 from inline_recovery_artifacts import receipt_chain, upload_receipt
 from operator_checks import require
 from release_evidence import confirm_catalog, observed_catalog
@@ -17,11 +17,12 @@ from release_milestones import Milestone, rollout_milestone
 from release_observation import digest
 from release_record import STAGES
 from release_recovery import claim_key
-from release_stage_inputs import document, inputs, plan, worker_readiness
+from release_stage_inputs import document, plan, worker_readiness
 from release_stage_results import validate
 from rollout_operator import execute_step
 from rollout_provider import aws as hosting_aws
 from schema_probe_execution import execute as probe_execute
+from schema_probe_execution import preflight, validate_image
 from schema_probe_operator import aws as probe_aws
 from schema_probe_plan import prepare_review
 
@@ -129,12 +130,8 @@ class Recovery:
             proof.get("pause_verified") is True and "probe_review" not in proof,
             "Original observer replacement already started or pause unverified",
         )
-        previous = proof.get("continuation", {}).get("previous")
-        old = (
-            previous["probe_review"]
-            if previous
-            else document(value, "prepare", "schema-probe-review/review.json")
-        )
+        target = proof.get("continuation", {}).get("target") or observer_target(value, {})
+        old = target["review"]
         source = value["identity"]["source_sha"]
         sql = Path(__file__).with_name("read-schema.sql").read_bytes()
         fresh = prepare_review(
@@ -145,28 +142,29 @@ class Recovery:
             now=self.clock(),
         )
         operation = uuid.uuid4().hex
-        self.retain(probe_review=fresh, probe_operation=operation)
+        self.retain(probe_review=fresh, probe_operation=operation, replacement_target=target)
         folder = self.stages.root / "recovery-probe"
         folder.mkdir(mode=0o700)
         journal = self.stages.journal(folder / "schema-probe-receipt.json")
-        original = (
-            previous["probe_created"]
-            if previous
-            else document(value, "probe_create", "schema-probe-receipt.json")
-        )
         image = document(value, "image", "fitfinity-image-candidate.json")
 
         def call(service, action, values):
             return probe_aws(service, action, values, profile=self.profile)
 
+        journal.save(
+            {
+                "state": "replacement_preflight",
+                "operation_id": operation,
+                "target_sha256": digest(target),
+            }
+        )
+        # Validate creation prerequisites before deleting any existing observer.
+        preflight(fresh["bindings"], call, profile=self.profile)
+        validate_image(image, fresh["bindings"], call, self.clock(), profile=self.profile)
+
         def run(mode, prior, persist):
             selected = fresh if mode == "create" else old
-            old_operation = (
-                previous["probe_operation"]
-                if previous
-                else inputs(value, "probe_create")["operation_id"]
-            )
-            op = operation if mode == "create" else old_operation
+            op = operation if mode == "create" else target["operation_id"]
             result = probe_execute(
                 mode,
                 selected,
@@ -178,17 +176,21 @@ class Recovery:
                 call,
                 profile=self.profile,
                 now=self.clock(),
-                stack_id=None if mode == "create" else original["stack_id"],
+                stack_id=None if mode == "create" else target["stack_id"],
                 persist=persist,
             )
             persist(result)
 
         runner = Milestone(run, journal.save, clock=self.clock, pause=self.pause)
-        deleted = runner.run("cleanup")
-        deleted = runner.wait(
-            "cleanup-check", deleted, lambda row: row.get("state") == "cleanup_verified"
-        )
-        self.retain(original_probe_deleted={**deleted, "stack_id": original["stack_id"]})
+        if target["deleted"]:
+            deleted = runner.run("cleanup-check")
+            require(deleted.get("state") == "cleanup_verified", "Retained deletion not complete")
+        else:
+            deleted = runner.run("cleanup")
+            deleted = runner.wait(
+                "cleanup-check", deleted, lambda row: row.get("state") == "cleanup_verified"
+            )
+        self.retain(original_probe_deleted={**deleted, "stack_id": target["stack_id"]})
         created = runner.run("create")
         self.retain(probe_created=created)
 
@@ -296,7 +298,7 @@ class Recovery:
                     name="schema-probe-receipt.json",
                 )
                 extra = {"previous": self.continuation, "receipt": receipt, "anchor": held_anchor}
-            claim = continue_catalog if self.continuation is not None else begin
+            claim = continue_observer if self.continuation is not None else begin
             claim(
                 self.record,
                 self.profile,

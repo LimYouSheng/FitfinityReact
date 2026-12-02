@@ -15,7 +15,7 @@ on:
         type: string
         default: ''
       continuation_run:
-        description: Failed recovery stopped at catalog; requires its original recovery_run. Retains history and replaces only its expired observer.
+        description: Failed recovery stopped at catalog or before observer creation; requires its original recovery_run. Preserves history and reconciles only its bound observer.
         required: false
         type: string
         default: ''
