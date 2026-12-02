@@ -68,6 +68,7 @@ def developer_exception(findings, digest, now, profile, source_files):
         runtime_fingerprint(source_files) == policy["runtime_sha256"],
         "Developer waiver runtime inputs changed",
     )
+    require(digest == policy["evidence_digest"], "Developer waiver image digest differs")
     actual = [finding_identity(finding) for finding in findings]
 
     def canonical(rows):
@@ -79,7 +80,7 @@ def developer_exception(findings, digest, now, profile, source_files):
         "Developer waiver finding set changed",
     )
     require(all(row["severity"] != "CRITICAL" for row in actual), "Critical findings are blocked")
-    return {
+    decision = {
         "kind": "developer_exception",
         "id": policy["id"],
         "expires_at": policy["expires_at"],
@@ -87,3 +88,7 @@ def developer_exception(findings, digest, now, profile, source_files):
         "policy_sha256": hashlib.sha256(policy_bytes).hexdigest(),
         "runtime_sha256": policy["runtime_sha256"],
     }
+
+    if "approved_prior_receipt_sha256" in policy:
+        decision["approved_prior_receipt_sha256"] = policy["approved_prior_receipt_sha256"]
+    return decision
