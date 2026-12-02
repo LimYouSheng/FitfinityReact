@@ -14,7 +14,7 @@ from email_deployment import configured
 from hosting_frontend import source_check
 from operation_journal import Journal
 from operator_checks import require
-from operator_errors import safe_reason
+from operator_errors import OperatorFailure, safe_reason
 from release_coordinator import load_or_start, source_evidence
 from release_credentials import Credentials, configured_roles
 from release_inline_stages import Stages
@@ -328,6 +328,8 @@ def main():
             "reason": safe_reason(error),
             "next": "Inspect retained stage intent and receipts; do not replay mutations",
         }
+        if isinstance(error, OperatorFailure) and error.evidence:
+            result["invocation_failure"] = error.evidence
     if result["state"] in {"stage_complete", "release_complete"}:
         index = STAGES.index(stage)
         heads = dict(prior.get("journals", {}))

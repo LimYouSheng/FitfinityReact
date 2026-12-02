@@ -7,6 +7,7 @@ import time
 
 from deployment_profile import DEVELOPER, identities
 from operator_checks import require
+from operator_errors import OperatorFailure
 from release_image_validation import validate_image as validate_published_image
 from schema_probe_plan import prepare_review
 
@@ -306,16 +307,21 @@ def execute(
     validate_image(image_receipt, binding, call, now, profile=profile)
     inspect_function(review, binding, stack, call, profile=profile)
     persist({"state": "invoke_requested", "identity": tags, "stack_id": stack["StackId"]})
-    result = call(
-        "lambda",
-        "invoke",
-        {
-            "FunctionName": name,
-            "InvocationType": "RequestResponse",
-            "LogType": "None",
-            "Payload": compact(review["invoke_payload"]),
-        },
-    )
+    try:
+        result = call(
+            "lambda",
+            "invoke",
+            {
+                "FunctionName": name,
+                "InvocationType": "RequestResponse",
+                "LogType": "None",
+                "Payload": compact(review["invoke_payload"]),
+            },
+        )
+    except OperatorFailure as error:
+        if error.evidence:
+            error.evidence = {**error.evidence, "caller_arn": identity["Arn"]}
+        raise
     require(
         result.get("StatusCode") == 200 and not result.get("FunctionError"),
         "Probe invocation failed",

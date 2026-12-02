@@ -6,11 +6,18 @@ import os
 import re
 import subprocess
 import tempfile
+from datetime import UTC, datetime
 from pathlib import Path
 
 from deployment_profile import DEVELOPER, identities, load
 from operator_checks import require
-from operator_errors import OperatorFailure, decode_response, denial_detail, safe_reason
+from operator_errors import (
+    OperatorFailure,
+    decode_response,
+    denial_detail,
+    invocation_failure_evidence,
+    safe_reason,
+)
 from operator_errors import failure_code as failure_code
 from schema_probe_execution import execute
 
@@ -94,13 +101,14 @@ def aws(service, operation, parameters, *, profile=DEVELOPER, purpose="probe"):
                     "AWS_MAX_ATTEMPTS": "1",
                     "AWS_IGNORE_CONFIGURED_ENDPOINT_URLS": "true",
                     "AWS_CLI_AUTO_PROMPT": "off",
+                    **({"AWS_CLI_ERROR_FORMAT": "json"} if operation == "invoke" else {}),
                 },
             )
         except subprocess.TimeoutExpired:
             raise OperatorFailure(
                 f"AWS {service}/{operation} failed; code=LocalProcessTimeout; "
                 "exit_status=unavailable; outcome uncertain; "
-                "inspect owned resource state before retry"
+                "inspect owned resource state before retry",
             ) from None
         if result.returncode:
             if (service, operation) == ("lambda", "get-policy") and re.search(
@@ -110,7 +118,15 @@ def aws(service, operation, parameters, *, profile=DEVELOPER, purpose="probe"):
             raise OperatorFailure(
                 f"AWS {service}/{operation} failed; code={failure_code(result.stderr)}; "
                 f"exit_status={result.returncode}; detail={denial_detail(result.stderr)}; "
-                "inspect owned resource state before retry"
+                "inspect owned resource state before retry",
+                evidence=invocation_failure_evidence(
+                    result.stderr,
+                    result.returncode,
+                    timestamp=datetime.now(UTC).isoformat(),
+                    function=parameters.get("FunctionName"),
+                )
+                if (service, operation) == ("lambda", "invoke")
+                else None,
             )
         value = decode_response(result.stdout, service, operation)
         if operation == "invoke" and parameters.get("InvocationType") != "DryRun":
@@ -123,7 +139,9 @@ def main():
     """Preserve a sanitized receipt even when a lifecycle step fails."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--mode", choices=["create", "collect", "cleanup", "cleanup-check"], required=True
+        "--mode",
+        choices=["create", "collect", "cleanup", "cleanup-check"],
+        required=True,
     )
     parser.add_argument("--profile", type=Path, required=True)
     parser.add_argument("--review", type=Path, required=True)
@@ -175,6 +193,12 @@ def main():
         receipt.update(value)
         journal.save(receipt)
 
+    def call(service, operation, params):
+        value = aws(service, operation, params, profile=profile)
+        if (service, operation) == ("sts", "get-caller-identity"):
+            receipt["caller_arn"] = value["Arn"]
+        return value
+
     try:
         receipt.update(
             execute(
@@ -185,7 +209,7 @@ def main():
                 sql,
                 args.operation_id,
                 json.loads(args.image_receipt.read_text()) if args.image_receipt else {},
-                lambda service, operation, params: aws(service, operation, params, profile=profile),
+                call,
                 stack_id=args.stack_id,
                 profile=profile,
                 persist=save,
@@ -193,6 +217,8 @@ def main():
         )
     except Exception as error:
         receipt["reason"] = safe_reason(error)
+        if isinstance(error, OperatorFailure) and error.evidence:
+            receipt["invocation_failure"] = error.evidence
         receipt["state"] = "failed_or_uncertain"
         receipt["next"] = "Inspect owned stack; do not infer rollback or replay mutations"
         raise RuntimeError("Probe step failed: " + receipt["reason"]) from None

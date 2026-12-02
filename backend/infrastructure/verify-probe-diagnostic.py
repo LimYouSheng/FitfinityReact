@@ -96,6 +96,8 @@ class DiagnosticTests(unittest.TestCase):
                 def provider(command, commands=commands, denied=denied, **options):
                     commands.append(command)
                     self.assertEqual(options["env"]["AWS_MAX_ATTEMPTS"], "1")
+                    if command[2] == "invoke":
+                        self.assertEqual(options["env"]["AWS_CLI_ERROR_FORMAT"], "json")
                     operation = tuple(command[1:3])
                     replies = {
                         ("sts", "get-caller-identity"): {
@@ -121,7 +123,8 @@ class DiagnosticTests(unittest.TestCase):
                                 stdout="",
                                 stderr=(
                                     "An error occurred (AccessDeniedException) when calling the "
-                                    "Invoke operation: no identity-based policy allows SECRET"
+                                    "Invoke operation: no identity-based policy allows "
+                                    "lambda:InvokeFunction password=SECRET"
                                 ),
                             )
                     return SimpleNamespace(
@@ -144,6 +147,7 @@ class DiagnosticTests(unittest.TestCase):
                 self.assertFalse(result["worker_executed"])
                 if denied:
                     self.assertIn("identity_missing_allow", result["reason"])
+                    self.assertIn("lambda:InvokeFunction", result["invocation_failure"]["message"])
                     self.assertNotIn("SECRET", json.dumps(receipts))
 
     def test_safe_denial_categories_and_unrecognized_text(self):
