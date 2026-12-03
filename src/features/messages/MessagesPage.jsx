@@ -1,3 +1,5 @@
+import LoadingIndicator from '../../components/LoadingIndicator.jsx'
+import usePendingResource from '../../hooks/usePendingResource.js'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import ControlIcon from '../../components/ControlIcon.jsx'
 import { messageVisibleTo } from '../../app/messageInbox.js'
@@ -26,11 +28,12 @@ import { relatedMessageLinks } from './messageLinks.js'
 import { formatTimestamp } from '../../utils/date.js'
 
 export default function MessagesPage({ category, onCategoryChange, ...props }) {
+  const pending = usePendingResource('inbox')
   const [localCategory, setLocalCategory] = useState('all')
   const unread = props.messages.filter(message => messageVisibleTo(props.user, message) && !message.read).length
   return <>
     <div className="page-head">
-      <div><span className="eyebrow">Updates</span><div className="heading-with-status"><h1>Messages</h1><StatusBadge tone="blue">{unread} new</StatusBadge></div></div>
+      <div><span className="eyebrow">Updates</span><div className="heading-with-status"><h1>Messages</h1>{pending ? <LoadingIndicator label="Loading unread count…" /> : <StatusBadge tone="blue">{unread} new</StatusBadge>}</div></div>
     </div>
     <MessageInbox {...props} category={category ?? localCategory} onCategoryChange={onCategoryChange ?? setLocalCategory} />
     {(category ?? localCategory) === 'approvals' && props.adminApprovalServices && managesOperations(props.user) && <AdminApprovalInbox services={props.adminApprovalServices} user={props.user} />}
@@ -59,6 +62,7 @@ export function MessageInbox({
   onDismissRenewal,
   onOpenRelated,
 }) {
+  const pending = usePendingResource('inbox')
   const [renewalStates, setRenewalStates] = useState({})
   const [selectedId, setSelectedId] = useState(() =>
     history.state?.fitfinityOverlay === 'message'
@@ -230,7 +234,7 @@ export function MessageInbox({
       <Panel className={embedded ? 'dashboard-renewals' : ''}>
         {embedded ? <div className="section-head renewal-heading">
           <div className="renewal-total" role="status" aria-label="Total renewal follow-ups" aria-atomic="true">
-            <strong className="renewal-count">{visible.length}</strong>
+            <strong className="renewal-count">{pending ? <LoadingIndicator label="Loading renewal count…" /> : visible.length}</strong>
             <div><h2>Renewals</h2><span>Total follow-ups</span></div>
           </div>
           <button type="button" className="secondary-button small" onClick={onViewAll}>View All Renewals</button>
@@ -289,6 +293,7 @@ export function MessageInbox({
             <span>Status</span>
           </div>}
 
+          {pending && <LoadingIndicator label={embedded ? "Loading renewals…" : "Loading messages…"} />}
           {(embedded ? visible.slice(0, 3) : pagination.items).map(message => (
             <article
               key={message.id}
@@ -322,7 +327,7 @@ export function MessageInbox({
             </article>
           ))}
 
-          {!visible.length && (
+          {!pending && !visible.length && (
             <div className="empty">
               {embedded ? 'No renewal messages.' : query || fromDate || toDate || category !== 'all' ? 'No messages match these filters.' : 'No messages.'}
             </div>

@@ -233,7 +233,7 @@ export default function useAppNavigation(userId = '', onLeave, onViewExpired) {
   const navigate = useCallback((next, options = {}) => {
     if (!mounted.current || pending.current || allowedTraversal.current) return Promise.resolve(false)
     if (cleanPath(next) === current.current?.path && !history.state?.fitfinityOverlay) {
-      window.dispatchEvent(new CustomEvent(PORTAL_NAVIGATION, { detail: { path: cleanPath(next) } }))
+      window.dispatchEvent(new CustomEvent(PORTAL_NAVIGATION, { detail: { path: cleanPath(next), reselect: true } }))
       return Promise.resolve(false)
     }
     return guardNavigation(() => write(next, options.replace, options.preserveView, options.preserveNotification))

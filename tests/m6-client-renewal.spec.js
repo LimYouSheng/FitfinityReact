@@ -74,7 +74,7 @@ test('API absent renewal receipt requires explicit retry with the exact original
   await openRenewal(page, staffApi)
   staffApi.state.packageRenewalAbsentUnknown = true
   await submit(page)
-  await page.getByRole('button', { name: 'Check Package Addition', exact: true }).click()
+  await page.getByRole('button', { name: 'Save original request', exact: true }).click()
   await added(page)
   const attempts = staffApi.state.packageRenewalAttempts
   expect(attempts).toHaveLength(2)

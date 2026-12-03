@@ -1,3 +1,5 @@
+import SavingLabel from '../../components/SavingLabel.jsx'
+import SaveRecoveryPanel from '../../components/SaveRecoveryPanel.jsx'
 import { useRef, useState } from 'react'
 import usePortalActions from '../../hooks/usePortalActions.js'
 
@@ -5,7 +7,7 @@ export default function SessionSummaryRecovery({ pending, services }) {
   const { runAction, reload } = usePortalActions()
   const locked = useRef(false)
   const [busy, setBusy] = useState(false)
-  return <section><h1>Client-facing summary</h1><p>Check the original summary save before making another change.</p>
+  return <SaveRecoveryPanel title="Client-facing summary">
     <p>{pending.summary}</p>
     <button disabled={busy} onClick={async () => {
       if (locked.current) return
@@ -16,6 +18,6 @@ export default function SessionSummaryRecovery({ pending, services }) {
       } catch (error) {
         if (error.status >= 400 && error.status < 500) { try { await reload() } catch { /* Navigation recovers the failed read. */ } }
       } finally { locked.current = false; setBusy(false) }
-    }} aria-label={busy ? 'Checking…' : 'Check original summary'} className="secondary-button">{busy ? 'Checking…' : "Check Summary"}</button>
-  </section>
+    }} aria-label={busy ? 'Saving' : 'Save original request'} className="primary-button">{busy ? <SavingLabel /> : 'Save'}</button>
+  </SaveRecoveryPanel>
 }

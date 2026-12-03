@@ -24,7 +24,7 @@ Trainer A requires approval for schedule changes; Trainer B has the permitted ap
 
 | Case | What to do | What should happen | Result | Remarks |
 | --- | --- | --- | --- | --- |
-| UAT-001 | Sign in. Refresh the page. Sign out, then press Back. | You see only your permitted information. Private pages do not return after sign-out. | | |
+| UAT-001 | Sign in. Refresh the page. Sign out, then press Back. Also leave an unsaved Remarks draft, sign into a designated Admin account in another tab, and return to the original tab while navigating. | You see only your permitted information. Private pages do not return after sign-out. The original tab settles on the verified replacement account without remaining on a loading screen; the Owner draft is unavailable to Admin. | | |
 | UAT-002 | Try a wrong password, wrong code and expired code. Then sign in correctly. | Clear errors appear. Correct details let you sign in; another person’s information never appears. | | |
 | UAT-003 | Use your designated developer AWS account. Complete password and authenticator setup using your authenticator app. Try fewer than 15 characters, a space, then a valid 15–128-character password. | Invalid passwords are rejected. A valid password works. Authenticator setup cannot be skipped. | | |
 | UAT-004 | Change your password: try the wrong current password, mismatched confirmation, then correct details. Sign in again. | Only the valid change succeeds. Your new password works at the next sign-in. | | |
@@ -135,7 +135,7 @@ Trainer A requires approval for schedule changes; Trainer B has the permitted ap
 | Case | What to do | What should happen | Result | Remarks |
 | --- | --- | --- | --- | --- |
 | UAT-076 | Work with the other manager in a separate browser. Both edit the same record; Owner saves first, then Admin saves the older edit. Repeat for client details, plan and schedule. | First save stays. Second user sees a clear message that changes have been made and must review them; no silent overwrite occurs. | | |
-| UAT-077 | Keep an unsaved edit open while the other person saves a change. Wait for refresh, then Cancel and reopen. | Your draft is not silently replaced. Trying to save an outdated edit requires review. Cancel/reopen shows the latest saved information. | | |
+| UAT-077 | Keep an unsaved edit open while the other person saves a change. Also begin a Remarks edit while assessment records are still loading. Wait for refresh/loading to finish, then Cancel and reopen. | Your editor remains open and the draft is not silently replaced. Assessment controls becoming ready cannot cancel another editor. Trying to save an outdated edit requires review. Cancel/reopen shows the latest saved information. | | |
 | UAT-078 | Ask the assigned Trainer to join you. While Trainer edits, manager reassigns or deactivates the record. Trainer tries Save and Back. | The old edit cannot save after access is lost. Private information does not return through Back or a late response. | | |
 | UAT-079 | With assistance: Open confirmation, then leave or sign out while loading is delayed. Open a different confirmation afterwards. | The old dialog does not reopen or confirm the new action. No action saves without its required confirmation. | | |
 | UAT-080 | With the organiser, arrange a lost confirmation after a real developer-site save has finished. Repeat for client creation, profile, plan, completion, request approval and recording and remuneration approval. Use Check, refresh and sign in afresh. | The original saved result is recovered once. No duplicate record, credit, approval, message or recording appears. If the organiser cannot confirm the save finished, mark Blocked. | | |
@@ -262,7 +262,7 @@ General Information UI check: enter Owner and Trainer general edit; verify the l
 Action sizing check: compare available Add/Edit/Save/Cancel/Reassign/Deactivate controls across record tabs, exercise library and remuneration. Expect160×44px text actions,44px icon actions/single-line controls,14px regular button text and6px corners. Short labels remain readable and action groups wrap on phone/tablet. Result/remarks: __________.
 
 
-Local diagnostic preparation only: for a recording failure, use the [opt-in recording trace procedure](../runbook.md#local-recording-diagnostic-trace-prepared-not-deployed) when that candidate is available on the test target. Capture a physical success and failure, including device/browser and visible outcome. This is not a completed acceptance result or a deployed feature claim.
+Recording acceptance remains unexecuted: check [automatic save and reopened playback](../runbook.md#recording-save-and-playback-checks) on the physical device. Confirm successful preparation saves once, reopened Play renders video, failed conversion requires explicit original-file consent, and a lost save response recovers without a second upload. Record device/browser and visible result; no trace-export control should remain.
 
 Local recording repair checks (device execution pending): metadata reading remains visible beyond1.5seconds; failed reading offers Prepare Video using the original clip; conversion failure retains the clip for retry whether or not the original fits the upload limit; while retrying, Save is unavailable; a successful retry saves processed bytes, while saving the fallback explicitly uploads unchanged bytes without later conversion; preview playback failure displays an actionable error. Closing the dialog discards its unsaved file. Validate native camera return separately from injected-file browser tests.
 
@@ -295,3 +295,19 @@ Using synthetic records, interrupt a read while a page and draft are already vis
 Confirm no Retry/Try Again buttons or inline operational error panels remain. A failed action appears in the shared banner, including inside dialogs; field validation remains by the field. Retain drafts and normal Save/Confirm controls, and confirm a recovered original save produces one persisted effect. Account changes and expiry must retire private content. These are unexecuted device/developer acceptance checks, not a claim of acceptance.
 
 Verify the profile popup remains readable at phone/iPad widths while offline. In a long dialog, trigger an action failure and verify the banner is readable while all dialog actions remain tappable; scroll the body and confirm the header/actions do not overlap its controls. Record device/browser and results in a separate completed worksheet.
+
+
+### UI correction review — not yet accepted
+
+| Check | Expected result | Result / remarks |
+| --- | --- | --- |
+| Phone/iPad/desktop layouts and expanded selectors | No clipped controls or horizontal page overflow; compact Edit/pencils remain distinct from equal-width form actions. | |
+| Session acknowledgement | Status, eligibility explanation and signing actions share one section; existing signing permissions remain enforced. | |
+| Missing resource and original-save recovery | Section labels remain visible with value shimmers; recovery feedback uses the banner and Save continues only the retained original request. | |
+| Assessment entry | Responsive fields retain all paper identities, original PDF access, separated dates and zero-valued answers after Save/reopen. | |
+
+
+Latest control acceptance (unexecuted physical-device worksheet): check the email pencil beside the value and disabled email during general profile edit; full-width Sign In/Verify; equal half-width signing actions with availability above/right; circled password information inside the new-password field, keyboard-operable without submitting.
+
+
+Banner layout follow-up (not executed on a physical device): check an authentication error at full viewport width; a signed-in action banner aligned to the full main area with navigation expanded and collapsed; phone full width; and daily unlock with a retained hidden workspace. Text and dismiss control must remain visible and tappable. Record actual device/browser/source and outcome.

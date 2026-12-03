@@ -1,0 +1,14 @@
+import { mergeConfig } from 'vite'
+import applicationConfig from '../../vite.config.js'
+
+// Screenshot artifacts are written under the checkout during capture. They
+// must never trigger HMR/reloads in the browser being measured.
+export default mergeConfig(applicationConfig, {
+  server: { watch: null, hmr: false },
+  plugins: [{
+    name: 'visual-video-outcomes', enforce: 'pre',
+    resolveId(source, importer) {
+      if (source === './exerciseVideo.js' && importer?.endsWith('/ExerciseVideoDialog.jsx')) return new URL('./video-preparation.fixture.js', import.meta.url).pathname
+    },
+  }],
+})

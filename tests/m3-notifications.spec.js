@@ -55,6 +55,16 @@ test('M3 top save banner survives the created profile, stays below navigation an
   expect(geometry.bottom).toBeLessThan(geometry.height)
   expect(geometry.overflow).toBeLessThanOrEqual(1)
   expect(geometry.background).toBe('rgb(18, 60, 44)')
+  if (page.viewportSize().width > 780) {
+    for (const label of ['Collapse navigation', 'Expand navigation']) {
+      await page.getByRole('button', { name: label, exact: true }).click()
+      await expect.poll(() => banner(page).evaluate(element => {
+        const rect = element.getBoundingClientRect()
+        const main = document.querySelector('.portal-main').getBoundingClientRect()
+        return Math.abs(rect.left - main.left) + Math.abs(rect.right - main.right)
+      })).toBeLessThanOrEqual(1)
+    }
+  }
   await button(page, 'Dismiss notification').click()
   await button(page, 'Edit Exercise').click()
   await page.getByLabel('Description', { exact: true }).fill('Banner save check')

@@ -19,7 +19,11 @@ function show(route = 'dashboard', data = directoryData(), authentication = {}) 
   const fetchImpl = vi.fn(async url => {
     const path = new URL(url, 'https://api.example').pathname
     if (path === '/auth/policy') return jsonResponse(authPolicy)
+    if (path === '/auth/refresh') { state.accessExpired = false; return jsonResponse({ refreshed: true }) }
+    if (path === '/me' && state.accessExpired) return failure('TOKEN_EXPIRED')
     if (path === `/api/clients/${directoryId(7)}/progress` && state.data.sessionOutcomeWrites) return jsonResponse({ clientId: directoryId(7), exercises: [] })
+    if (path.endsWith('/notes') && state.notesRead) return state.notesRead
+    if (path === '/api/exercise-library' && state.libraryRead) return state.libraryRead
     if (path === '/api/directory') return state.unavailable ? failure('service_unavailable', 503) : jsonResponse(state.data)
     if (path === '/auth/sign-out') { state.signedIn = false; return jsonResponse({ signedOut: true }) }
     if (path === '/auth/daily-mfa/verify') { state.dailyMfa = { state: 'ready', serverTime: new Date().toISOString(), nextCheckAt: new Date(Date.now() + 86400000).toISOString() }; return jsonResponse({ verifiedAt: new Date().toISOString() }) }
@@ -55,6 +59,40 @@ it('locks the mounted page on daily MFA and resumes the same search without repl
   expect(search).toHaveValue('Amanda')
   const writes = state.fetch.mock.calls.filter(([, options]) => options.method === 'POST')
   expect(writes.map(([url]) => new URL(url).pathname)).toEqual(['/auth/daily-mfa/verify'])
+})
+
+it.each(['ready', 'locked'])('preserves a persistent %s session when returning from the authenticator with an expired access token', async mode => {
+  let hidden = false
+  vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hidden)
+  const now = Date.now()
+  const state = show('clients', directoryData(), {
+    expiresAt: new Date(now + 3650 * 86400000).toISOString(),
+    dailyMfa: { state: mode, serverTime: new Date(now).toISOString(), nextCheckAt: new Date(now + (mode === 'ready' ? 86400000 : -1000)).toISOString() },
+  })
+  const label = mode === 'locked' ? 'Unlock your account' : null
+  if (label) await screen.findByRole('dialog', { name: label })
+  else await screen.findByRole('textbox', { name: /search client/i })
+  const prompt = label ? screen.getByLabelText('Authenticator code') : null
+  if (prompt) fireEvent.change(prompt, { target: { value: '123' } })
+  const before = state.fetch.mock.calls.length
+  hidden = true
+  await act(async () => document.dispatchEvent(new Event('visibilitychange')))
+  state.accessExpired = true
+  hidden = false
+  await act(async () => {
+    document.dispatchEvent(new Event('visibilitychange'))
+    window.dispatchEvent(new Event('focus'))
+  })
+  await waitFor(() => expect(state.accessExpired).toBe(false))
+  expect(screen.queryByLabelText('Password')).not.toBeInTheDocument()
+  if (prompt) {
+    expect(screen.getByLabelText('Authenticator code')).toBe(prompt)
+    expect(prompt).toHaveValue('123')
+    expect(screen.getByRole('dialog', { name: label })).toBeVisible()
+  } else expect(screen.getByRole('textbox', { name: /search client/i })).toBeVisible()
+  const calls = state.fetch.mock.calls.slice(before)
+  expect(calls.filter(([, options]) => options.method === 'POST').map(([url]) => new URL(url).pathname)).toEqual(['/auth/refresh'])
+  if (label) expect(calls.filter(([url]) => new URL(url).pathname.startsWith('/api/'))).toHaveLength(0)
 })
 
 it('locks on the server-relative daily deadline without a refresh or losing the page', async () => {
@@ -210,4 +248,44 @@ it.each(['success', 'expired', 'required'])('awaits only required page reads and
     else await waitFor(() => expect(current.snapshot.resources.inbox.loading).toBe(false))
     await waitFor(() => expect(completed).toBe(true))
   } finally { await act(async () => { release() }) }
+})
+
+it('does not reload a healthy page when its current navigation item is selected again', async () => {
+  const state = show('clients')
+  const search = await screen.findByRole('textbox', { name: /search client/i })
+  fireEvent.change(search, { target: { value: 'Amanda' } })
+  state.fetch.mockClear()
+  await act(async () => window.dispatchEvent(new CustomEvent(PORTAL_NAVIGATION, { detail: { path: 'clients', reselect: true } })))
+  expect(state.fetch).not.toHaveBeenCalled()
+  expect(screen.getByRole('textbox', { name: /search client/i })).toBe(search)
+  expect(search).toHaveValue('Amanda')
+})
+
+it('mounts exercise creation safely before its catalogue arrives and uses only provider categories', async () => {
+  let release
+  const libraryRead = new Promise(resolve => { release = resolve })
+  show('exercises/new', { ...directoryData(), exerciseLibraryWorkflows: true }, { libraryRead })
+  const name = await screen.findByLabelText('Exercise name', { exact: false })
+  expect(name).toBeDisabled()
+  await act(async () => release(jsonResponse({ items: [], categories: ['Provider category'] })))
+  await waitFor(() => expect(name).toBeEnabled())
+  expect(screen.getByLabelText('Category', { exact: false })).toHaveValue('Provider category')
+  expect(screen.getByLabelText('Exercise name', { exact: false })).toBe(name)
+})
+
+it('retains the real client identity and open package while notes are pending and then resolve', async () => {
+  let release
+  const notesRead = new Promise(resolve => { release = resolve })
+  const data = { ...directoryData(), clientNoteWrites: true }
+  show(`clients/${directoryId(7)}`, data, { notesRead })
+  const identity = await screen.findByRole('heading', { name: 'API Client', exact: true })
+  tab('Package')
+  const purchased = screen.getByRole('button', { name: /Purchased Twelve/ })
+  expect(purchased).toHaveAttribute('aria-expanded', 'true')
+  const client = data.clients[0]
+  await act(async () => release(jsonResponse({ id: client.id, version: client.version, healthNotes: '', remarks: client.remarks,
+    people: client.people.map(({ id, version }) => ({ id, version, healthNotes: '' })) })))
+  expect(screen.getByRole('heading', { name: 'API Client', exact: true })).toBe(identity)
+  expect(screen.getByRole('button', { name: /Purchased Twelve/ })).toBe(purchased)
+  expect(purchased).toHaveAttribute('aria-expanded', 'true')
 })

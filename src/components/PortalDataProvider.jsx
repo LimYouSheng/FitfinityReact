@@ -138,6 +138,7 @@ export function PortalDataProvider({ services = portalServices, children }) {
     }
     beginRefresh()
     const navigated = event => {
+      if (event.detail.reselect && !connectionLost.current && !readRecoveryNeeded.current) return
       const coalesce = !connectionLost.current && !readRecoveryNeeded.current
       readRecoveryNeeded.current = false
       void refresh({ path: event.detail.path, waitForBackground: true, coalesce }).catch(() => {})
@@ -257,14 +258,14 @@ export function PortalDataProvider({ services = portalServices, children }) {
         if (error.code === 'SESSION_CHANGED' && isCurrent()) {
           retireWorkflows()
           invalidateRequests()
-          setState(current => ({ ...current, adminCreation: null, clientCreation: null, trainerCreation: null, snapshot: null, error: error.message, loading: false }))
+          setState(current => ({ ...current, adminCreation: null, clientCreation: null, trainerCreation: null, snapshot: null, error: error.message, errorCode: error.code, loading: false }))
           void refresh().catch(() => {})
         } else if (error.code === 'SESSION_EXPIRED' && isCurrent()) {
           signOutSnapshot()
         } else if (creationType && recoveryAtStart === recovery() && authorityLost(error) && isCurrent()) {
           retireWorkflows()
           invalidateRequests()
-          setState(current => ({ ...current, adminCreation: null, clientCreation: null, trainerCreation: null, snapshot: null, error: error.message, loading: false }))
+          setState(current => ({ ...current, adminCreation: null, clientCreation: null, trainerCreation: null, snapshot: null, error: error.message, errorCode: error.code, loading: false }))
         }
         throw error
       }

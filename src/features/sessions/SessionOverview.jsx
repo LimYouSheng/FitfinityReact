@@ -1,3 +1,4 @@
+import SavingLabel from '../../components/SavingLabel.jsx'
 import { isOpenSession, sessionSequence } from '../../app/sessionRules.js'
 import Panel from '../../components/Panel.jsx'
 import DateField from '../../components/DateField.jsx'
@@ -40,7 +41,7 @@ export default function SessionOverview({ children, session, client, trainer, tr
                 setDetailsError('')
                 setActiveEditor(null)
               }}>{isOwner ? 'Cancel' : 'Done'}</button>
-              {isOwner && <button type="button" className="text-action" disabled={saving} onClick={saveDetails} aria-label={saving ? 'Saving…' : bookingUncertain ? 'Check original save' : 'Save'}>{saving ? 'Saving…' : bookingUncertain ? "Check Save" : 'Save'}</button>}
+              {isOwner && <button type="button" className="text-action" disabled={saving} onClick={saveDetails} aria-label={saving ? 'Saving' : bookingUncertain ? 'Check original save' : 'Save'}>{saving ? <SavingLabel /> : bookingUncertain ? "Check Save" : 'Save'}</button>}
             </div>
           ) : (
             <button type="button" className="text-action" disabled={saving || !(isOwner ? bookingEditable : requestEditable) || Boolean(activeEditor || requestKind)}

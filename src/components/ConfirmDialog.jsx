@@ -1,3 +1,4 @@
+import SavingLabel from './SavingLabel.jsx'
 import ControlIcon from './ControlIcon.jsx'
 import ModalPortal from './ModalPortal.jsx'
 
@@ -54,7 +55,7 @@ export default function ConfirmDialog({
                 onClick={onConfirm}
                 aria-label={confirmLabel}
               >
-                {compactLabels[confirmLabel] ?? confirmLabel}
+                {confirmLabel === 'Saving' ? <SavingLabel /> : compactLabels[confirmLabel] ?? confirmLabel}
               </button>
             )}
           </div>

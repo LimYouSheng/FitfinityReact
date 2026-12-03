@@ -258,10 +258,21 @@ test('M3 current section scrolls without CSS overrides on desktop and mobile Web
       await page.setViewportSize({ width: 390, height: 480 })
       await input.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 })
       await page.evaluate(() => scrollTo(0, 0))
-      await input.send('Input.synthesizeScrollGesture', { x: 368, y: 360, yDistance: -240, gestureSourceType: 'touch' })
+      // Send the actual move sequence: synthesizeScrollGesture in Chromium
+      // 1248 emitted start/end without touchmove and never exercised scrolling.
+      const swipe = async (start, end) => {
+        await input.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 368, y: start }] })
+        const step = Math.sign(end - start) * 20
+        for (let y = start + step; step > 0 ? y <= end : y >= end; y += step) {
+          await input.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 368, y }] })
+          await page.evaluate(() => new Promise(requestAnimationFrame))
+        }
+        await input.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+      }
+      await swipe(360, 120)
       await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
       const lowerPosition = await page.evaluate(() => window.scrollY)
-      await input.send('Input.synthesizeScrollGesture', { x: 368, y: 140, yDistance: 160, gestureSourceType: 'touch' })
+      await swipe(140, 300)
       await expect.poll(() => page.evaluate(() => window.scrollY)).toBeLessThan(lowerPosition)
     } finally {
       await input.send('Emulation.setTouchEmulationEnabled', { enabled: false })

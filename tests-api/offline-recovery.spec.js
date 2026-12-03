@@ -99,9 +99,26 @@ test('notes navigation refreshes stale directory authority after another device 
     await notes.getByRole('button', { name: 'Edit', exact: true }).waitFor()
     // Hold a real earlier directory snapshot; normal route reads now refresh it automatically.
     await page.route('**/api/directory', route => route.fulfill({ json: staleDirectory }))
+    await page.evaluate(() => {
+      window.notesReadFailure = new Promise(resolve => {
+        const failed = event => {
+          if (event.detail.code !== 'API_RESPONSE' || !event.detail.message.startsWith('Client notes could not be verified.')) return
+          window.removeEventListener('fitfinity:failure-reported', failed)
+          resolve()
+        }
+        window.addEventListener('fitfinity:failure-reported', failed)
+      })
+    })
     await page.goto(`/#/clients/${client.id}`)
-    await expect(page.getByText('Waiting for content…', { exact: true }).first()).toBeVisible()
-    const shimmer = await page.locator('.resource-loading-bar').first().evaluate(bar => {
+    for (const title of ['General Information', 'Health & Assessments', 'Health / Limitation Notes', 'Remarks']) {
+      await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible()
+    }
+    // The real profile remains mounted. Only unavailable note values shimmer;
+    // the pending notes must not enable an edit against an unreviewed version.
+    await expect(panel.getByRole('status')).toHaveText('Loading remarks…')
+    await expect(panel.getByRole('button', { name: 'Edit', exact: true })).toBeDisabled()
+    await expect(page.locator('.resource-scaffold')).toHaveCount(0)
+    const shimmer = await panel.locator('.resource-loading-bar').first().evaluate(bar => {
       const animation = bar.getAnimations({ subtree: true }).find(item => item.animationName === 'resource-shimmer')
       if (!animation) throw new Error('Resource shimmer animation is missing')
       const duration = animation.effect.getTiming().duration
@@ -118,6 +135,9 @@ test('notes navigation refreshes stale directory authority after another device 
     for (let index = 1; index < shimmer.positions.length; index++) expect(shimmer.positions[index]).toBeGreaterThan(shimmer.positions[index - 1])
     expect(shimmer.positions.at(-1)).toBeGreaterThan(shimmer.width * .99)
 
+    // The real structure appears before the request fails. Recovery must follow
+    // the reported stale-version failure, not merely the first loading frame.
+    await page.evaluate(() => window.notesReadFailure)
     await page.unroute('**/api/directory')
     await page.evaluate(() => window.dispatchEvent(new CustomEvent('fitfinity:navigation', { detail: { path: location.hash } })))
     await expect(panel.getByText(value, { exact: true })).toBeVisible()
@@ -162,6 +182,7 @@ for (const committed of [true, false]) test(`cancelled notes recover their origi
   const { client, panel } = await notesPage(page, info, purpose)
   const original = `Original uncertain ${committed} ${info.project.name}`
   await page.getByRole('textbox', { name: 'Remarks', exact: true }).fill(original)
+  await expect(page.getByRole('textbox', { name: 'Remarks', exact: true })).toHaveValue(original)
   const writes = []
   await page.route(`**/api/clients/${client.id}/notes`, async route => {
     if (route.request().method() !== 'POST') return route.continue()
@@ -176,6 +197,7 @@ for (const committed of [true, false]) test(`cancelled notes recover their origi
   await panel.getByRole('button', { name: 'Cancel', exact: true }).click()
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('fitfinity:navigation', { detail: { path: location.hash } })))
   expect(writes).toHaveLength(1)
+  expect(JSON.parse(writes[0].body)).toEqual({ expectedVersion: client.version, patch: { remarks: original } })
   if (!committed) {
     await page.getByRole('button', { name: 'Save Notes', exact: true }).click()
     await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click()

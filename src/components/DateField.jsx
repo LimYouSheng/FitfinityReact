@@ -57,7 +57,7 @@ export default function DateField({ value = '', onChange, min, max, ...props }) 
       aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? id : undefined}
       {...activation}
       onKeyDown={event => { if (event.key === 'Enter' || event.key === 'ArrowDown') show(event) }} />
-    {open && <FieldPopover anchorRef={ref} onClose={() => setOpen(false)} width={310} role="dialog" id={id} aria-label={`${props['aria-label'] ?? 'Date'} calendar`} className="date-calendar">
+    {open && <FieldPopover anchorRef={ref} onClose={() => setOpen(false)} width={310} fitContent role="dialog" id={id} aria-label={`${props['aria-label'] ?? 'Date'} calendar`} className="date-calendar">
       <div className="date-calendar-heading">
         <button type="button" aria-label="Previous month" onClick={() => changeMonth(-1)} disabled={Boolean(min && month <= min.slice(0, 7))} className="icon-button"><ControlIcon name="back" /></button>
         <SelectField aria-label="Calendar picker month" value={monthNumber} onChange={event => setMonth(`${year}-${String(event.target.value).padStart(2, '0')}`)}>

@@ -1,3 +1,5 @@
+import SavingLabel from '../../components/SavingLabel.jsx'
+import SaveRecoveryPanel from '../../components/SaveRecoveryPanel.jsx'
 import { useRef, useState } from 'react'
 import usePortalActions from '../../hooks/usePortalActions.js'
 
@@ -5,7 +7,7 @@ export default function ExerciseLibraryRecovery({ pending, services, onRecovered
   const { runAction, reload } = usePortalActions()
   const locked = useRef(false)
   const [busy, setBusy] = useState(false)
-  return <section><h1>Exercise Library</h1><p>Check the original exercise save before making another change.</p><p>{pending.draft.name}</p>
+  return <SaveRecoveryPanel title="Exercise Library"><p>{pending.draft.name}</p>
     <button disabled={busy} onClick={async () => {
       if (locked.current) return
       locked.current = true; setBusy(true)
@@ -16,6 +18,6 @@ export default function ExerciseLibraryRecovery({ pending, services, onRecovered
       } catch (error) {
         if (error.status >= 400 && error.status < 500) { try { await reload() } catch { /* Navigation recovers the failed read. */ } }
       } finally { locked.current = false; setBusy(false) }
-    }} aria-label={busy ? 'Checking…' : 'Check original exercise save'} className="secondary-button">{busy ? 'Checking…' : "Check Save"}</button>
-  </section>
+    }} aria-label={busy ? 'Saving' : 'Save original request'} className="primary-button">{busy ? <SavingLabel /> : 'Save'}</button>
+  </SaveRecoveryPanel>
 }

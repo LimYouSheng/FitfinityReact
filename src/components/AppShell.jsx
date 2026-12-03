@@ -167,7 +167,7 @@ export default function AppShell({
         onClick={() => setDrawerOpen(false)}
       />
 
-      <aside id="portal-sidebar" className={`sidebar ${drawerOpen ? 'mobile-open' : ''}`} inert={accountBusy}>
+      <aside id="portal-sidebar" className={`sidebar ${drawerOpen ? 'mobile-open' : ''}`} inert={accountBusy || (!wideNavigation && !drawerOpen)}>
         {wideNavigation && <button type="button" className="sidebar-toggle" aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'} aria-expanded={!collapsed} aria-controls="sidebar-content" onClick={toggleSidebar}>
           <ControlIcon name={collapsed ? 'next' : 'back'} />
         </button>}

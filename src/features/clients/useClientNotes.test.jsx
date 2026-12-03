@@ -17,7 +17,7 @@ it('discards late notes after changing client or login generation', async () => 
   const { result, rerender } = renderHook(({ client, generation }) => useClientNotes(client, true, service, generation), { initialProps: { client: one, generation: 1 } })
   rerender({ client: two, generation: 2 })
   await act(async () => first.resolve({ ...one, healthNotes: 'Old private note' }))
-  expect(result.current.client).toBeFalsy()
+  expect(result.current.client).toBeNull()
   await act(async () => second.resolve({ ...two, healthNotes: 'Current note' }))
   expect(result.current.client).toEqual({ ...two, healthNotes: 'Current note' })
 })
@@ -27,7 +27,7 @@ it('keeps failed scoped reads unavailable and retries explicitly', async () => {
   const service = { getById: vi.fn().mockRejectedValueOnce(new Error('Unavailable')).mockResolvedValueOnce({ ...client, healthNotes: '' }) }
   const { result } = renderHook(() => useClientNotes(client, true, service, 1))
   await waitFor(() => expect(result.current.error?.message).toBe('Unavailable'))
-  expect(result.current.client).toBeFalsy()
+  expect(result.current.client).toBeNull()
   act(() => result.current.retry())
   await waitFor(() => expect(result.current.client).toEqual({ ...client, healthNotes: '' }))
   expect(service.getById).toHaveBeenCalledTimes(2)
@@ -51,7 +51,7 @@ it('retires old notes immediately when directory authority or a person version c
   const { result, rerender } = renderHook(({ value }) => useClientNotes(value, true, service, 1), { initialProps: { value: client } })
   await waitFor(() => expect(result.current.client?.healthNotes).toBe('Old'))
   rerender({ value: { ...client, trainerId: 'new', people: [{ id: 'person', version: 2 }] } })
-  expect(result.current.client).toBeFalsy()
+  expect(result.current.client).toBeNull()
   expect(service.getById).toHaveBeenCalledTimes(2)
 })
 
@@ -106,7 +106,7 @@ it.each([
   const { result, rerender } = renderHook(({ row }) => useClientNotes(row, true, service, 1, undefined, true), { initialProps: { row: client } })
   await waitFor(() => expect(result.current.client).toEqual(client))
   rerender({ row: { ...client, ...patch } })
-  expect(result.current.client).toBeFalsy()
+  expect(result.current.client).toBeNull()
 })
 
 it.each([401, 403, 404])('removes a previously loaded client after a %s scoped read rejection', async status => {
@@ -116,5 +116,5 @@ it.each([401, 403, 404])('removes a previously loaded client after a %s scoped r
   await waitFor(() => expect(result.current.client).toEqual(client))
   rerender({ row: { ...client, version: 2 } })
   await waitFor(() => expect(result.current.error?.status).toBe(status))
-  expect(result.current.client).toBeFalsy()
+  expect(result.current.client).toBeNull()
 })

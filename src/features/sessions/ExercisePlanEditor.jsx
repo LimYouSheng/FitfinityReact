@@ -1,3 +1,4 @@
+import SavingLabel from '../../components/SavingLabel.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import ControlIcon from '../../components/ControlIcon.jsx'
 import { useEffect, useState } from 'react'
@@ -188,7 +189,7 @@ export default function ExercisePlanEditor({
     <>
       <button type="button" className="secondary-button" aria-label="Add Exercise" disabled={saving || uncertain || hasBlankName} onClick={addExercise}>+ Exercise</button>
       <button type="button" className="secondary-button" disabled={saving || uncertain} onClick={cancelEditing}>Cancel</button>
-      <button type="button" className="primary-button" disabled={saving || !draft.length || hasBlankName} onClick={save} aria-label={saving ? 'Saving…' : uncertain ? 'Check original save' : 'Save'}>{saving ? 'Saving…' : uncertain ? "Check Save" : 'Save'}</button>
+      <button type="button" className="primary-button" disabled={saving || !draft.length || hasBlankName} onClick={save} aria-label={saving ? 'Saving' : uncertain ? 'Check original save' : 'Save'}>{saving ? <SavingLabel /> : uncertain ? "Check Save" : 'Save'}</button>
     </>
   ) : canEdit && items.length ? (
     <button

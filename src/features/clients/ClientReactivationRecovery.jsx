@@ -1,3 +1,5 @@
+import SavingLabel from '../../components/SavingLabel.jsx'
+import SaveRecoveryPanel from '../../components/SaveRecoveryPanel.jsx'
 import { useRef, useState } from 'react'
 import usePortalActions from '../../hooks/usePortalActions.js'
 
@@ -6,7 +8,8 @@ export default function ClientReactivationRecovery({ pending, services, packageM
   const locked = useRef(false)
   const [busy, setBusy] = useState(false)
   const target = packageMode ? 'Package' : 'Client'
-  return <section><h1>Check {target} Reactivation</h1><p>The previous reactivation of {pending.reviewed.name} needs checking before another {target.toLowerCase()} can be reactivated.</p>
+  return <SaveRecoveryPanel title={<>{target} Reactivation</>}>
+    <p className="assessment-answer"><strong>Client</strong><span>{pending.reviewed.name}</span></p>
     <button type="button" disabled={busy} onClick={async () => {
       if (locked.current) return
       locked.current = true; setBusy(true)
@@ -15,6 +18,6 @@ export default function ClientReactivationRecovery({ pending, services, packageM
         await reload()
       } catch (error) { if (packageMode && error.status >= 400 && error.status < 500) await reload() }
       finally { locked.current = false; setBusy(false) }
-    }} className="secondary-button">{busy ? `Checking ${target}…` : 'Check Reactivation'}</button>
-  </section>
+    }} aria-label={busy ? 'Saving' : 'Save original request'} className="primary-button">{busy ? <SavingLabel /> : 'Save'}</button>
+  </SaveRecoveryPanel>
 }

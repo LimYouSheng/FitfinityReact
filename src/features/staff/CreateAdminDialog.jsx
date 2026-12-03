@@ -21,7 +21,7 @@ function useCreation(creation) {
 
 export function AdminCreationRecovery({ creation }) {
   const { dirty, submitted, created } = useCreation(creation)
-  return dirty || submitted || created ? <p role="status">Your Admin setup progress is retained in this tab. We’ll verify your account and resume when the connection returns.</p> : null
+  return dirty || submitted || created ? <FailureFeedback error="Your Admin setup progress is retained in this tab. We’ll verify your account and resume when the connection returns." /> : null
 }
 
 export default function CreateAdminDialog({ today, realAuthentication, creation, onCreate, onClose }) {

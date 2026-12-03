@@ -173,7 +173,7 @@ These cases require the UI refinement release; results remain blank until tested
 | Case | What to do | What should happen | Result | Remarks |
 | --- | --- | --- | --- | --- |
 | UI-MSG-01 | Choose a message category with the dropdown. Select two rows, mark them read, then mark a selected read row unread. Change page and category. | Only selected messages change. Successful selections clear; newly displayed unread messages are unchecked. Related records appear in the detail footer, leaving the message body clear. | | |
-| UI-LOAD-01 | Open a page that loads remotely, then enable the device’s reduced-motion setting and repeat. | A transparent brand ripple indicates loading. Reduced motion uses a static mark; assistive technology still announces the loading status. | | |
+| UI-LOAD-01 | Open a page that loads remotely, then enable the device’s reduced-motion setting and repeat. | The real page headings, controls and sections remain visible; only unavailable values shimmer. Background reads preserve loaded values. Reduced motion stops the shimmer; assistive technology still announces local loading. | | |
 
 | UI-PKG-01 | Create or propose a package with 47 validity days, then edit the catalogue validity after a test purchase. | Confirmation includes 47 days; approval requirements remain enforced. The existing purchase retains its purchased terms. | | |
 | UI-CLIENT-01 | Open New Client on desktop and phone. Compare client and emergency-contact name/phone fields. | Names and phone controls use matching widths; relationship follows the emergency mobile number, to its right where space permits. | | |
@@ -242,7 +242,7 @@ Record hierarchy acceptance: visit each available client/trainer profile tab and
 Action sizing check: compare available Add/Edit/Save/Cancel/Reassign/Deactivate controls across record tabs, exercise library and remuneration. Expect160×44px text actions,44px icon actions/single-line controls,14px regular button text and6px corners. Short labels remain readable and action groups wrap on phone/tablet. Result/remarks: __________.
 
 
-Local diagnostic preparation only: for a recording failure, use the [opt-in recording trace procedure](../runbook.md#local-recording-diagnostic-trace-prepared-not-deployed) when that candidate is available on the test target. Capture a physical success and failure, including device/browser and visible outcome. This is not a completed acceptance result or a deployed feature claim.
+Recording acceptance remains unexecuted: check [automatic save and reopened playback](../runbook.md#recording-save-and-playback-checks) on the physical device. Confirm successful preparation saves once, reopened Play renders video, failed conversion requires explicit original-file consent, and a lost save response recovers without a second upload. Record device/browser and visible result; no trace-export control should remain.
 
 Local recording repair checks (device execution pending): metadata reading remains visible beyond1.5seconds; failed reading offers Prepare Video using the original clip; conversion failure retains the clip for retry whether or not the original fits the upload limit; while retrying, Save is unavailable; a successful retry saves processed bytes, while saving the fallback explicitly uploads unchanged bytes without later conversion; preview playback failure displays an actionable error. Closing the dialog discards its unsaved file. Validate native camera return separately from injected-file browser tests.
 
@@ -275,3 +275,16 @@ Using synthetic records, interrupt a read while a page and draft are already vis
 Confirm no Retry/Try Again buttons or inline operational error panels remain. A failed action appears in the shared banner, including inside dialogs; field validation remains by the field. Retain drafts and normal Save/Confirm controls, and confirm a recovered original save produces one persisted effect. Account changes and expiry must retire private content. These are unexecuted device/developer acceptance checks, not a claim of acceptance.
 
 Verify the profile popup remains readable at phone/iPad widths while offline. In a long dialog, trigger an action failure and verify the banner is readable while all dialog actions remain tappable; scroll the body and confirm the header/actions do not overlap its controls. Record device/browser and results in a separate completed worksheet.
+
+
+### UI correction review — not yet accepted
+
+| Check | Expected result | Result / remarks |
+| --- | --- | --- |
+| Phone/iPad/desktop layouts and expanded selectors | No clipped controls or horizontal page overflow; compact Edit/pencils remain distinct from equal-width form actions. | |
+| Session acknowledgement | Status, eligibility explanation and signing actions share one section; existing signing permissions remain enforced. | |
+| Missing resource and original-save recovery | Section labels remain visible with value shimmers; recovery feedback uses the banner and Save continues only the retained original request. | |
+| Assessment entry | Responsive fields retain all paper identities, original PDF access, separated dates and zero-valued answers after Save/reopen. | |
+
+
+Banner layout follow-up (not executed on a physical device): check an authentication error at full viewport width; a signed-in action banner aligned to the full main area with navigation expanded and collapsed; phone full width; and daily unlock with a retained hidden workspace. Text and dismiss control must remain visible and tappable. Record actual device/browser/source and outcome.

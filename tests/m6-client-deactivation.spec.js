@@ -77,8 +77,8 @@ test('API client deactivation retains a missing-receipt review across refresh be
   await confirm(page)
   await expect(page.getByRole('alert').first()).toBeVisible()
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
-  await expect(page.getByRole('heading', { name: 'Check Client Deactivation', exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Check Deactivation', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Client Deactivation', exact: true })).toBeVisible()
+  await page.locator('.recovery-panel').getByRole('button', { name: 'Save original request', exact: true }).click()
   await expect(page.getByText('Inactive', { exact: true }).first()).toBeVisible()
   await retainedClient(page, staffApi)
   const [first, second] = staffApi.state.clientDeactivationAttempts

@@ -30,9 +30,9 @@ export default function StaffAccountPage({ user, profile = false, emailVerificat
       </div>
     </Panel>
   </>
-  return <Panel>
+  return <Panel className="account-editor-panel">
     <span className="eyebrow">Staff portal</span><h1>Your account</h1>
-    <dl><dt>Name</dt><dd>{user.name}</dd><dt>Email</dt><dd>{user.email}</dd><dt>Role</dt><dd>{staffRoleLabel(user)}</dd></dl>
+    <dl className="account-details"><div><dt>Name</dt><dd>{user.name}</dd></div><div><dt>Email</dt><dd>{user.email}</dd></div><div><dt>Role</dt><dd>{staffRoleLabel(user)}</dd></div></dl>
     {emailVerification && <StaffEmailVerification {...emailVerification} currentEmail={user.email} />}
     <div className="inline-actions"><button className="secondary-button" onClick={() => onNavigate('clients')}>View Clients</button>
       {managesOperations(user) && <><button className="secondary-button" onClick={() => onNavigate('trainers')}>View Trainers</button><button className="secondary-button" onClick={() => onNavigate('packages')}>View Packages</button></>}

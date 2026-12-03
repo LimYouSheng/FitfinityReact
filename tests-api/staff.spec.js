@@ -66,8 +66,14 @@ test('Owner Admin creation retains one database identity and original receipt af
   const headingBox = await general.getByRole('heading').boundingBox(), editBox = await general.getByRole('button', { name: 'Edit', exact: true }).boundingBox()
   const head = general.locator('.section-head')
   const headBox = await head.boundingBox()
-  expect(editBox.width).toBe(160)
-  expect(editBox.height).toBe(44)
+  expect(editBox.height).toBe(32)
+  await expect(general.getByRole('button', { name: 'Edit', exact: true })).toHaveCSS('font-size', '13px')
+  const editContent = await general.getByRole('button', { name: 'Edit', exact: true }).evaluate(node => ({
+    width: node.clientWidth, content: node.scrollWidth,
+  }))
+  expect(editContent.content).toBeLessThanOrEqual(editContent.width)
+  await expect(general.getByRole('button', { name: 'Edit', exact: true })).toHaveCSS('padding-inline-start', '10px')
+  await expect(general.getByRole('button', { name: 'Edit', exact: true })).toHaveCSS('padding-inline-end', '10px')
   expect(Math.abs(editBox.x + editBox.width - headBox.x - headBox.width)).toBeLessThanOrEqual(1)
   expect(editBox.y).toBeGreaterThanOrEqual(headingBox.y)
   await general.getByRole('button', { name: 'Edit', exact: true }).click()

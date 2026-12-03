@@ -1,3 +1,4 @@
+import usePendingResource from '../../hooks/usePendingResource.js'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import ControlIcon from '../../components/ControlIcon.jsx'
 import RecordRow from '../../components/RecordRow.jsx'
@@ -51,7 +52,7 @@ function PackageTab({ assignmentWorkflow, onReassignTrainer, readOnly = false, r
 
   const assignment = purchased => client.status !== 'inactive' && managesOperations(user) && purchased?.status !== 'inactive' && (
     assignmentWorkflow ? <ApiClientAssignmentButton key={purchased.id} client={client} workflow={assignmentWorkflow(purchased.id)} timeZone={policy.timeZone} disabled={Boolean(activeEdit)} onEditing={editing => setActiveEdit(editing ? 'Package Trainer reassignment' : null)} />
-      : !readOnly && <button type="button" className="icon-button" aria-label="Reassign Trainer" disabled={Boolean(activeEdit)} onClick={() => setAssignmentPackage(purchased.id)}><ControlIcon name="pencil" /></button>
+      : !readOnly && <button type="button" className="pencil-button" aria-label="Reassign Trainer" disabled={Boolean(activeEdit)} onClick={() => setAssignmentPackage(purchased.id)}><ControlIcon name="pencil" /></button>
   )
   const trainerName = purchased => trainers.find(person => person.id === (purchased?.trainerId ?? client.trainerId))?.name ?? '—'
   const renderPurchase = item => {
@@ -139,6 +140,7 @@ function PackageTab({ assignmentWorkflow, onReassignTrainer, readOnly = false, r
 }
 
 function SessionsTab({ title, history = false, client, sessions, trainers, emptyCopy, onOpenSession }) {
+  const loading = usePendingResource('calendar')
   const scope = `client.${client.id}.${title}`
   const [fromDate, setFromDate] = usePageState(`${scope}.from`, '')
   const [toDate, setToDate] = usePageState(`${scope}.to`, '')
@@ -169,7 +171,8 @@ function SessionsTab({ title, history = false, client, sessions, trainers, empty
             </div>
           </RecordRow>
         })}
-        {!filtered.length && <div className="empty">{fromDate || toDate ? 'No sessions in this date range.' : emptyCopy}</div>}
+        {loading && <LoadingIndicator label="Loading sessions…" />}
+        {!loading && !filtered.length && <div className="empty">{fromDate || toDate ? 'No sessions in this date range.' : emptyCopy}</div>}
       </div>
       <PaginationControls {...pagination} onPage={pagination.setPage} />
     </Panel>

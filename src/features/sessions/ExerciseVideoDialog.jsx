@@ -1,5 +1,5 @@
+import ExerciseVideoPreview from './ExerciseVideoPreview.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
-import { RECORDING_TRACE_CHANGED, associateRecordingFile, downloadRecordingTrace, beginRecordingAttempt, recordingTraceEnabled, startRecordingTrace, traceRecording } from '../../app/recordingTrace.js'
 import { MAX_EXERCISE_VIDEO_SECONDS, exerciseVideoDurationValidation, exerciseVideoSourceValidation } from '../../app/video.js'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import { useEffect, useLayoutEffect, useEffectEvent, useRef, useState } from 'react'
@@ -14,7 +14,6 @@ import {
   readVideoDuration,
 } from './exerciseVideo.js'
 
-
 const formatDuration = seconds => `${Math.max(0, Math.ceil(seconds))} sec`
 const formatSize = bytes => `${(bytes / (1024 * 1024)).toFixed(2)} MB`
 const browserCanProcessVideo = () => Boolean(
@@ -22,17 +21,15 @@ const browserCanProcessVideo = () => Boolean(
 )
 
 export default function ExerciseVideoDialog({ open, sessionId, timeZone, exercise, editable = true, uncertain = false, onRecover, onResume, onLoad, onCancel, onSaved, onRemoved }) {
-  const [traceEnabled, setTraceEnabled] = useState(recordingTraceEnabled)
-  const traceAttempt = useRef(null)
-  useEffect(() => {
-    const changed = () => setTraceEnabled(recordingTraceEnabled())
-    window.addEventListener(RECORDING_TRACE_CHANGED, changed)
-    return () => window.removeEventListener(RECORDING_TRACE_CHANGED, changed)
-  }, [])
   const originalSelection = useRef(null)
   const processing = useRef(null)
   const savedPreviewLoad = useRef(null)
   const committing = useRef(false)
+  const access = useRef({ editable, uncertain })
+  useLayoutEffect(() => {
+    access.current = { editable, uncertain }
+    if (!editable || uncertain) processing.current?.abort()
+  }, [editable, uncertain])
   const [mode, setMode] = useState('choose')
   const [includeAudio, setIncludeAudio] = useState(false)
   const [candidate, setCandidate] = useState(null)
@@ -44,15 +41,6 @@ export default function ExerciseVideoDialog({ open, sessionId, timeZone, exercis
   const [resumable, setResumable] = useState(false)
   const [compressionProgress, setCompressionProgress] = useState(0)
   const loadVideo = useEffectEvent(() => onLoad())
-
-  useEffect(() => {
-    if (!open) return undefined
-    traceRecording(traceAttempt.current, 'dialog.opened')
-    return () => traceRecording(traceAttempt.current, 'dialog.closed-or-unmounted')
-  }, [open])
-  useEffect(() => {
-    if (open) traceRecording(traceAttempt.current, `view.${mode}`, { candidate: Boolean(candidate), saving, uncertain, hasError: Boolean(error), hasPreview: Boolean(previewUrl) })
-  }, [open, mode, candidate, saving, uncertain, error, previewUrl])
 
   // Initialize before file selection can synchronously accept a deferred preview.
   useLayoutEffect(() => {
@@ -98,21 +86,19 @@ export default function ExerciseVideoDialog({ open, sessionId, timeZone, exercis
   const captionLines = exerciseVideoCaptionLines(exercise)
 
   const chooseVideoFile = async (event, source) => {
-    const attempt = traceAttempt.current ?? beginRecordingAttempt(source)
-    traceAttempt.current = attempt
     const file = event.target.files?.[0]
-    traceRecording(attempt, 'input.changed', { hasFile: Boolean(file), bytes: file?.size, mime: file?.type })
+
     event.target.value = ''
-    if (!editable || uncertain) return
+    if (!editable || uncertain || committing.current) return
     if (!file) {
       if (source === 'recorded') setMode('no-recording')
       return
     }
     originalSelection.current = { file, source }
-    await prepareSelection(file, source, attempt)
+    await prepareSelection(file, source)
   }
 
-  const prepareSelection = async (file, source, attempt) => {
+  const prepareSelection = async (file, source) => {
     setError('')
     setCandidate(null)
     setMode('metadata')
@@ -120,32 +106,29 @@ export default function ExerciseVideoDialog({ open, sessionId, timeZone, exercis
     const operation = new AbortController()
     processing.current = operation
 
-    traceRecording(attempt, 'source.validation')
     const fileError = exerciseVideoSourceValidation(file)
     if (fileError) {
-      traceRecording(attempt, 'source.rejected')
       setMode('choose')
       setError(fileError)
       return
     }
 
-    const acceptCandidate = prepared => {
-      traceRecording(attempt, 'preview.ready', { bytes: prepared.blob.size, duration: prepared.duration, processed: prepared.processed })
+    const acceptCandidate = async prepared => {
       savedPreviewLoad.current?.abort()
       setError('')
       setPreviewUnavailable(false)
       setCandidate(prepared)
       setPreviewUrl(URL.createObjectURL(prepared.blob))
       setMode('preview')
+      if (prepared.processed) await commitVideo(prepared)
     }
     const keepOriginalForDeferredProcessing = (duration, preparationIssue) => {
       if (exerciseVideoFileValidation(file)) {
-        traceRecording(attempt, 'original.rejected-size')
         setMode('preparation-error')
         setError('This browser could not compress the recording below the 10 MB upload limit. Choose a lower-resolution recording. Nothing has been saved.')
         return
       }
-      traceRecording(attempt, 'original.offered')
+
       acceptCandidate({
         blob: file,
         duration: Number.isFinite(duration) ? duration : null,
@@ -158,18 +141,16 @@ export default function ExerciseVideoDialog({ open, sessionId, timeZone, exercis
 
     let duration
     try {
-      traceRecording(attempt, 'metadata.started')
       duration = await readVideoDuration(file, { signal: operation.signal })
       if (!Number.isFinite(duration)) throw new Error('The recording duration could not be read.')
     } catch (failure) {
       if (operation.signal.aborted) return
-      traceRecording(attempt, 'metadata.failed', { error: failure })
+
       setMode('preparation-error')
       setError(`${failure.message} Nothing has been saved. Your recording is retained; use Prepare Video or choose another clip.`)
       return
     }
     if (operation.signal.aborted) return
-    traceRecording(attempt, 'metadata.result', { duration })
 
     const sourceValidation = exerciseVideoDurationValidation(duration)
     if (sourceValidation) {
@@ -180,7 +161,6 @@ export default function ExerciseVideoDialog({ open, sessionId, timeZone, exercis
 
     // Decoding metadata and encoding the captioned video are separate capabilities.
     if (!browserCanProcessVideo()) {
-      traceRecording(attempt, 'encoder.unavailable')
       keepOriginalForDeferredProcessing(duration, 'This browser cannot convert the recording.')
       return
     }
@@ -188,18 +168,13 @@ export default function ExerciseVideoDialog({ open, sessionId, timeZone, exercis
     try {
       setMode('compressing')
       setCompressionProgress(0)
-      traceRecording(attempt, 'preparation.started', { includeAudio })
-      let milestone = -1
-      const compressed = await prepareExerciseVideo(file, captionLines, value => {
-        setCompressionProgress(value)
-        const next = Math.floor(value / 10)
-        if (next !== milestone) { milestone = next; traceRecording(attempt, 'preparation.progress', { progress: value }) }
-      }, { signal: operation.signal, includeAudio, traceAttempt: attempt })
-      traceRecording(attempt, 'preparation.finished', { bytes: compressed.blob.size, duration: compressed.duration })
+
+      const compressed = await prepareExerciseVideo(file, captionLines, setCompressionProgress, { signal: operation.signal, includeAudio })
+
       if (operation.signal.aborted) return
       const validation = exerciseVideoValidation(compressed.blob, compressed.duration)
       if (validation) throw new Error(validation)
-      acceptCandidate({
+      await acceptCandidate({
         blob: compressed.blob,
         duration: compressed.duration,
         source,
@@ -207,41 +182,40 @@ export default function ExerciseVideoDialog({ open, sessionId, timeZone, exercis
         processed: true,
         audioIncluded: compressed.audioIncluded,
       })
-    } catch (videoError) {
-      traceRecording(attempt, 'preparation.failed', { error: videoError })
+    } catch {
       if (operation.signal.aborted) return
       keepOriginalForDeferredProcessing(duration, 'Video conversion failed.')
     }
   }
 
-
   const saveVideo = async () => {
-    if (!editable || committing.current) return
+    if (!editable || uncertain || committing.current) return
     if (!candidate && originalSelection.current && mode === 'preparation-error') {
       const { file, source } = originalSelection.current
-      await prepareSelection(file, source, traceAttempt.current)
+      await prepareSelection(file, source)
       return
     }
-    if (!candidate) return
+    if (candidate) await commitVideo(candidate)
+  }
+
+  const commitVideo = async prepared => {
+    if (!access.current.editable || access.current.uncertain || committing.current || processing.current?.signal.aborted) return
     committing.current = true
     setSaving(true)
     try {
-      traceRecording(traceAttempt.current, 'save.requested')
-      associateRecordingFile(candidate.blob, traceAttempt.current)
-      await onSaved(candidate.blob, {
-        name: candidate.name,
-        type: candidate.blob.type,
-        size: candidate.blob.size,
-        duration: Number.isFinite(candidate.duration) ? Math.ceil(candidate.duration) : null,
-        source: candidate.source,
+      await onSaved(prepared.blob, {
+        name: prepared.name,
+        type: prepared.blob.type,
+        size: prepared.blob.size,
+        duration: Number.isFinite(prepared.duration) ? Math.ceil(prepared.duration) : null,
+        source: prepared.source,
         caption,
-        audioIncluded: candidate.processed ? candidate.audioIncluded : null,
-        processingStatus: candidate.processed ? 'complete' : 'deferred',
+        audioIncluded: prepared.processed ? prepared.audioIncluded : null,
+        processingStatus: prepared.processed ? 'complete' : 'deferred',
       })
-      traceRecording(traceAttempt.current, 'save.confirmed')
+
       onCancel()
     } catch (saveError) {
-      traceRecording(traceAttempt.current, 'save.failed', { error: saveError })
       const rejected = saveError.status >= 400 && saveError.status < 500 && saveError.status !== 408
       const preserved = exercise.videoAttached && rejected ? 'Replacement not saved. Your previous video is still saved. ' : ''
       setError(preserved + (saveError.message || 'The video could not be saved.'))
@@ -271,21 +245,19 @@ export default function ExerciseVideoDialog({ open, sessionId, timeZone, exercis
     if (committing.current) return
     committing.current = true; setSaving(true); setError('')
     try {
-      traceRecording(traceAttempt.current, resume ? 'recovery.resume' : 'recovery.check')
       const result = await (resume ? onResume() : onRecover())
-      traceRecording(traceAttempt.current, result ? 'recovery.confirmed' : 'recovery.not-completed')
+
       if (result) onCancel()
       else { setResumable(true); setError('The original save has not completed. Resume its original upload to finish.') }
-    } catch (failure) { traceRecording(traceAttempt.current, 'recovery.failed', { error: failure }); setError(failure.message) }
+    } catch (failure) { setError(failure.message) }
     finally { committing.current = false; setSaving(false) }
   }
   const removing = mode === 'remove'
-  const visibleState = uncertain ? 'Save not confirmed. Check Original Request before trying again.'
+  const visibleState = uncertain ? ''
     : saving ? (removing ? 'Removing video…' : 'Saving video… Keep this popup open.')
       : error ? ''
-        : mode === 'metadata' ? 'Reading video details… Nothing has been saved yet.'
-        : mode === 'compressing' ? 'Preparing video… Nothing has been saved yet.'
-          : candidate ? 'Ready to save. This video has not been saved yet.'
+        : ['metadata', 'compressing'].includes(mode) ? ''
+          : candidate ? 'This video has not been saved yet.'
             : exercise.videoAttached ? 'Video saved.' : ''
 
   return (
@@ -294,16 +266,15 @@ export default function ExerciseVideoDialog({ open, sessionId, timeZone, exercis
       title={exercise.name}
       cancelLabel={candidate || removing || ['metadata', 'compressing'].includes(mode) ? 'Cancel' : 'Close'}
       cancelDisabled={saving}
-      confirmLabel={mode === 'preparation-error' ? 'Prepare Video' : uncertain ? (saving ? 'Checking…' : 'Check Original Request') : removing ? (saving ? 'Removing…' : 'Remove Video') : (saving ? 'Saving…' : 'Save Video')}
+      confirmLabel={mode === 'preparation-error' ? 'Prepare Video' : uncertain ? (saving ? 'Checking…' : 'Check Original Request') : removing ? (saving ? 'Removing…' : 'Remove Video') : (saving ? 'Saving' : 'Save Video')}
       confirmDisabled={saving || (!uncertain && !removing && !candidate && mode !== 'preparation-error')}
       hideConfirm={!editable || (!uncertain && !candidate && !removing && mode !== 'preparation-error')}
       danger={removing}
-      onCancel={() => { if (!committing.current) { traceRecording(traceAttempt.current, 'dialog.cancel-requested'); processing.current?.abort(); onCancel() } }}
+      onCancel={() => { if (!committing.current) { processing.current?.abort(); onCancel() } }}
       onConfirm={uncertain ? () => recover(false) : removing ? removeVideo : saveVideo}
     >
-      {!traceEnabled && <button type="button" className="secondary-button" onClick={() => { startRecordingTrace(); traceAttempt.current = null; }}>Trace recording</button>}
-      {traceEnabled && <button type="button" className="secondary-button" onClick={downloadRecordingTrace}>Export trace</button>}
       {visibleState && <p className="exercise-video-state" role="status" aria-live="polite">{visibleState}</p>}
+      {(error || uncertain) && <FailureFeedback error={error || 'Save not confirmed. Check the original request before making another change.'} reading={readFailure && !uncertain} retained onRecover={() => setPreviewRevision(value => value + 1)} />}
       {uncertain && resumable && <button type="button" className="secondary-button" disabled={saving} onClick={() => recover(true)} aria-label="Resume Original Upload">Resume Upload</button>}
       {removing ? (
         <p>Remove the saved video from <strong>{exercise.name}</strong>? The planned exercise details remain unchanged.</p>
@@ -323,8 +294,8 @@ export default function ExerciseVideoDialog({ open, sessionId, timeZone, exercis
               <p>Keep this popup open. Processing takes approximately the length of the clip.</p>
             </div>
           ) : previewUrl ? (
-            <video className="exercise-video-preview" src={previewUrl} controls playsInline preload="none" onPlaying={() => traceRecording(traceAttempt.current, 'preview.playing')}
-              onError={event => { traceRecording(traceAttempt.current, 'preview.failed', { mediaError: event.currentTarget.error?.code }); setError('This browser could not play the video preview. The recording has not been discarded.'); }} />
+            <ExerciseVideoPreview key={previewUrl} url={previewUrl}
+              onFailure={() => setError('This browser could not play the video preview. The recording has not been discarded.')} />
           ) : exercise.videoAttached ? (
             <div className="exercise-video-preview exercise-video-placeholder"><LoadingIndicator label={previewUnavailable ? 'Waiting for content…' : 'Loading saved video…'} /></div>
           ) : editable && !uncertain ? (
@@ -351,8 +322,8 @@ export default function ExerciseVideoDialog({ open, sessionId, timeZone, exercis
                   accept="video/*"
                   capture="environment"
                   aria-label={`Record new video for ${exercise.name}`}
-                  onClick={() => { traceAttempt.current = beginRecordingAttempt('recorded') }}
-                  onCancelCapture={() => { traceRecording(traceAttempt.current, 'input.cancelled'); setMode('no-recording') }}
+
+                  onCancelCapture={() => { setMode('no-recording') }}
                   onChange={event => chooseVideoFile(event, 'recorded')}
                 />
               </label>
@@ -362,8 +333,7 @@ export default function ExerciseVideoDialog({ open, sessionId, timeZone, exercis
                   type="file"
                   accept="video/*"
                   aria-label={`Attach video for ${exercise.name}`}
-                  onClick={() => { traceAttempt.current = beginRecordingAttempt('attached') }}
-                  onCancelCapture={() => traceRecording(traceAttempt.current, 'input.cancelled')}
+
                   onChange={event => chooseVideoFile(event, 'attached')}
                 />
               </label>
@@ -382,8 +352,8 @@ export default function ExerciseVideoDialog({ open, sessionId, timeZone, exercis
           )}
 
           {candidate && !candidate.processed && <p role="status">{candidate.preparationIssue} This is the original file: captions and your audio option have not been applied. Save Video uploads this original unchanged; it will not be converted later. Use Prepare Video to apply captions and your audio option, or cancel to choose another clip.</p>}
-          {candidate && !candidate.processed && originalSelection.current && editable && !uncertain && <button type="button" className="secondary-button" disabled={saving} onClick={() => prepareSelection(originalSelection.current.file, originalSelection.current.source, traceAttempt.current)}>Prepare Video</button>}
-          {error && <FailureFeedback error={error} reading={readFailure} retained onRecover={() => setPreviewRevision(value => value + 1)} />}
+          {candidate && !candidate.processed && originalSelection.current && editable && !uncertain && <button type="button" className="secondary-button" disabled={saving} onClick={() => prepareSelection(originalSelection.current.file, originalSelection.current.source)}>Prepare Video</button>}
+
           {!candidate && exercise.video?.expiresAt && (
             <p>Available until <time dateTime={exercise.video.expiresAt}>{formatTimestamp(exercise.video.expiresAt, timeZone)}</time></p>
           )}

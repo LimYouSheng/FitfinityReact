@@ -40,6 +40,20 @@ async function confirm(name) {
   fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name, exact: true }))
 }
 describe('exercise library form and summary', () => {
+  it('keeps creation disabled before catalogue readiness is published and submits the displayed category once ready', async () => {
+    const save = vi.fn().mockResolvedValue({ id: 'created' })
+    const view = categories => <ActionConfirmationProvider><EditGuardProvider><ExerciseLibraryPage
+      user={{ id: 'u-owner', role: 'owner' }} exercises={[]} categories={categories} detailId="new"
+      onSave={save} onNavigate={vi.fn()} onBack={vi.fn()} /></EditGuardProvider></ActionConfirmationProvider>
+    const { rerender } = render(view([]))
+    expect(nameField()).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Create Exercise', exact: true })).toBeDisabled()
+    rerender(view(['Provider category']))
+    await waitFor(() => expect(nameField()).toBeEnabled())
+    setName('Provider movement'); click('Create Exercise'); await confirm('Create Exercise')
+    await waitFor(() => expect(save).toHaveBeenCalledOnce())
+    expect(save.mock.calls[0][0].draft).toMatchObject({ name: 'Provider movement', category: 'Provider category' })
+  })
   it('freezes an uncertain API draft and checks its original values without another confirmation', async () => {
     const save = vi.fn().mockRejectedValueOnce(new Error('Lost response')).mockResolvedValue(undefined)
     mount({ detailId: 'new', apiRecovery: true, onSave: save })

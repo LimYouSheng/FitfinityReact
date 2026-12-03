@@ -1,5 +1,5 @@
 import FailureFeedback from '../../components/FailureFeedback.jsx'
-import LoadingIndicator from '../../components/LoadingIndicator.jsx'
+import SessionDetailsLoading from './SessionDetailsLoading.jsx'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import usePortalData from '../../hooks/usePortalData.js'
 import SessionDetailsPage from './SessionDetailsPage.jsx'
@@ -68,8 +68,12 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
     }).catch(error => { if (current) setState(previous => ({ id, generation: sessionGeneration, selectionScope, error, value: !scopeDenied(error) && previous?.id === id && previous.generation === sessionGeneration && previous.selectionScope === selectionScope ? previous.value : null })) })
     return () => { current = false }
   }, [id, version, sessionGeneration, serverAt, services, attempt, saved, selectionScope])
-  if (!state || state.id !== id || state.generation !== sessionGeneration || state.selectionScope !== selectionScope) return refreshError ? <FailureFeedback error={refreshError} onRecover={() => setRefreshError('')} reading /> : <LoadingIndicator label={saved ? 'Saved. Updating details…' : 'Loading session…'} />
-  if (state.error && !state.value) return <FailureFeedback error={state.error} onRecover={() => setAttempt(n => n + 1)} reading />
+  const detailPending = !state || state.id !== id || state.generation !== sessionGeneration || state.selectionScope !== selectionScope
+  const detailError = refreshError || (!detailPending && state.error)
+  if (detailPending || (state.error && !state.value)) return <>
+    {detailError && <FailureFeedback error={detailError} onRecover={() => { setRefreshError(''); setAttempt(n => n + 1) }} reading retained />}
+    <SessionDetailsLoading label={detailError ? 'Waiting for content…' : 'Loading session…'} />
+  </>
   const { session, client, trainer } = state.value
   const fullClient = data.clients.some(c => c.id === client.id)
   const fullTrainer = data.trainers.some(t => t.id === trainer.id)

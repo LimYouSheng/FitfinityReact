@@ -11,6 +11,7 @@ test('completed MFA loads independently of a pending anonymous account read', as
     // automatic refresh; it must not block MFA or replace the verified account.
     await page.evaluate(() => window.dispatchEvent(new Event('focus')))
     await expect.poll(() => held.request).toEqual({ path: '/me', signedIn: false })
+    await expectFullWidthSubmit(page, 'Sign In')
     await passwordSignIn(page)
     await expect(page.getByLabel('Authenticator code')).toBeVisible()
     const spacing = await page.locator('.auth-card').evaluate(card => {
@@ -21,6 +22,7 @@ test('completed MFA loads independently of a pending anonymous account read', as
       return { before: label.top - title.bottom, after: button.top - field.bottom }
     })
     expect(spacing).toEqual({ before: 32, after: 32 })
+    await expectFullWidthSubmit(page, 'Verify')
     await verifyAuthenticator(page)
     expect(held.sent).toBe(false)
     const stale = page.waitForResponse(response => response.url().endsWith('/me') && response.status() === 401)
@@ -82,6 +84,23 @@ test('verified-email recovery and authenticated password change return to sign-i
   expect(staffApi.state.mutations.filter(row => row.path === '/auth/sign-in')).toHaveLength(1)
   expect(staffApi.state.mutations.filter(row => row.path === '/auth/challenge')).toHaveLength(1)
   await page.getByRole('button', { name: 'Change Password', exact: true }).click()
+  const password = page.getByLabel('New password', { exact: true })
+  const info = page.getByRole('button', { name: 'Password requirements', exact: true })
+  await expect(info).toBeVisible()
+  const fieldBox = await password.boundingBox()
+  const infoBox = await info.boundingBox()
+  expect(infoBox.x).toBeGreaterThan(fieldBox.x + fieldBox.width / 2)
+  expect(infoBox.x + infoBox.width).toBeLessThanOrEqual(fieldBox.x + fieldBox.width)
+  expect(infoBox.y).toBeGreaterThanOrEqual(fieldBox.y)
+  expect(infoBox.y + infoBox.height).toBeLessThanOrEqual(fieldBox.y + fieldBox.height)
+  await expect(info.locator('svg circle')).toHaveCount(1)
+  await expect(page.getByRole('button', { name: 'Password Rules', exact: true })).toHaveCount(0)
+  const writesBeforeHelp = staffApi.state.mutations.length
+  await info.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('status')).toContainText('characters for the new password')
+  expect(staffApi.state.mutations).toHaveLength(writesBeforeHelp)
+  await expect(password).toHaveValue('')
   await page.getByLabel('Current password').fill('recovered-passphrase')
   await page.getByLabel('New password', { exact: true }).fill('replacement-passphrase')
   await page.getByLabel('Confirm new password').fill('replacement-passphrase')
@@ -126,4 +145,41 @@ test('expired-access reload recovers CSRF; private responses stay out of storage
   staffApi.state.unavailable = false
   await recoverPortalOnReturn(page)
   await expect(page.getByRole('heading', { name: 'Your account', exact: true })).toBeVisible()
+})
+
+// Measure the form's content edges, so a rendered but compact submit fails.
+async function expectFullWidthSubmit(page, name) {
+  const button = page.getByRole('button', { name, exact: true })
+  await expect(button).toBeVisible()
+  const geometry = await button.evaluate(element => {
+    const form = element.closest('form').getBoundingClientRect()
+    const bounds = element.getBoundingClientRect()
+    return { left: bounds.left - form.left, right: form.right - bounds.right }
+  })
+  expect(Math.abs(geometry.left)).toBeLessThan(1)
+  expect(Math.abs(geometry.right)).toBeLessThan(1)
+}
+
+test('selecting an already-open healthy directory preserves its search without refreshing', async ({ page, staffApi }) => {
+  staffApi.state.step = 'SOFTWARE_TOKEN_MFA'
+  await page.goto(staffApi.origin)
+  await passwordSignIn(page)
+  await verifyAuthenticator(page)
+  const initialDirectory = page.waitForResponse(response => response.url().endsWith('/api/directory') && response.ok())
+  await page.getByRole('button', { name: 'View Clients', exact: true }).click()
+  await initialDirectory
+  const search = page.getByRole('textbox', { name: /search client/i })
+  await expect(search).toBeVisible()
+  await search.fill('Retained search')
+  const requests = []
+  const record = request => { if (new URL(request.url()).pathname === '/me' || new URL(request.url()).pathname.startsWith('/api/')) requests.push(request.url()) }
+  page.on('request', record)
+  const nav = page.getByRole('navigation', { name: 'Portal navigation' })
+  const sidebarToggle = page.getByRole('button', { name: 'Open navigation', exact: true })
+  if (await sidebarToggle.isVisible()) await sidebarToggle.click()
+  await nav.getByRole('button', { name: 'Clients', exact: true }).click()
+  await expect(search).toHaveValue('Retained search')
+  await expect(page.locator('.account-loading')).toHaveCount(0)
+  expect(requests).toEqual([])
+  page.off('request', record)
 })

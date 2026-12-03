@@ -1,5 +1,6 @@
+import { render } from '../../test/renderWithNotifications.jsx'
 import { afterEach, expect, it, vi } from 'vitest'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen } from '@testing-library/react'
 import ClientRenewalRecovery from './ClientRenewalRecovery.jsx'
 import ClientProfileRoute from './ClientProfileRoute.jsx'
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
@@ -16,8 +17,8 @@ it('coalesces checks and retries exactly the retained renewal command', async ()
   let finish
   const renewPackage = vi.fn(() => new Promise(resolve => { finish = resolve }))
   render(<ClientRenewalRecovery pending={pending} services={{ clientService: { renewPackage } }} />)
-  fireEvent.click(screen.getByRole('button', { name: 'Check Package Addition' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Checking Package…' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Save original request' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Saving' }))
   expect(renewPackage).toHaveBeenCalledExactlyOnceWith(pending)
   await act(async () => finish({ id: pending.id }))
   expect(actions.reload).toHaveBeenCalledTimes(1)
@@ -25,9 +26,9 @@ it('coalesces checks and retries exactly the retained renewal command', async ()
 it.each([409, 503])('clears a definitive rejection but retains unknown status %i', async status => {
   const renewPackage = vi.fn().mockRejectedValue({ status })
   render(<ClientRenewalRecovery pending={pending} services={{ clientService: { renewPackage } }} />)
-  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Check Package Addition' })))
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save original request' })))
   expect(actions.reload).toHaveBeenCalledTimes(status === 409 ? 1 : 0)
-  expect(screen.getByRole('button', { name: 'Check Package Addition' })).toBeEnabled()
+  expect(screen.getByRole('button', { name: 'Save original request' })).toBeEnabled()
 })
 it.each(['NETWORK_ERROR', 'SAVE_UNCERTAIN'])('accepts only the original reconciled save after %s', async code => {
   const result = { id: 'client', version: 3, purchaseId: 'purchase' }

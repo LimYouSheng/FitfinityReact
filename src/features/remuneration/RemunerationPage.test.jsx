@@ -1,7 +1,9 @@
+import { PortalData } from '../../hooks/usePortalData.js'
+import ApiRemunerationRoute from './ApiRemunerationRoute.jsx'
 import { render } from '../../test/renderWithNotifications.jsx'
 import { cycleTrainers, remunerationCycles, payCycle } from '../../app/remuneration.js'
 import { afterEach, expect, it, vi } from 'vitest'
-import { cleanup, screen, within } from '@testing-library/react'
+import { act, cleanup, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
 import { EditGuardProvider } from '../../components/EditGuardProvider.jsx'
@@ -21,7 +23,12 @@ function pageFor(props) {
 function show(props) { return render(pageFor(props)) }
 afterEach(cleanup)
 it('hides amounts until requested and scopes trainer rows and deep links to the signed-in trainer', async () => {
-  show({user:{id:'trainer',role:'trainer',trainerId:'t1'}})
+  const initial = show({user:{id:'trainer',role:'trainer',trainerId:'t1'}, views: [], loading: true, cycleKey: undefined})
+  expect(screen.getByRole('heading', { name: 'Remuneration', exact: true })).toBeVisible()
+  expect(screen.getByText('Pay cycle', { exact: true })).toBeVisible()
+  expect(screen.getByText('Loading pay cycles…')).toBeInTheDocument()
+  expect(screen.queryByText('No pay cycles available.')).not.toBeInTheDocument()
+  initial.rerender(pageFor({user:{id:'trainer',role:'trainer',trainerId:'t1'}}))
   expect(screen.queryByRole('button',{name:'View remuneration for Marcus'})).not.toBeInTheDocument()
   expect(screen.getByLabelText('Cycle session breakdown')).toHaveTextContent('Amanda')
   expect(screen.queryByRole('table',{name:'Trainer remuneration'})).not.toBeInTheDocument()
@@ -178,4 +185,32 @@ it('checks uncertain API approval with the original review without a second conf
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(approve).toHaveBeenCalledTimes(2)
   expect(approve.mock.calls[1]).toEqual(approve.mock.calls[0])
+})
+
+it('retains pay values during transient refresh but clears denied or changed account scope', async () => {
+  const data = payFixture()
+  const row = { key: '2026-09', cycle: payCycle('2026-09', data.settings.remuneration), trainers: cycleTrainers(data, '2026-09', owner) }
+  const list = vi.fn().mockResolvedValue([row])
+  const services = { remunerationService: { list } }
+  const node = (serverAt, sessionGeneration = 0) => <PortalData value={{ snapshot: { user: owner, policy: data.settings, serverAt, sessionGeneration }, services, refresh: vi.fn() }}><ApiRemunerationRoute onNavigate={vi.fn()} onOpenSession={vi.fn()} /></PortalData>
+  const view = render(node('first'))
+  const cycle = () => screen.queryByRole('button', { name: 'View pay cycle 2026-09' })
+  expect(await screen.findByRole('button', { name: 'View pay cycle 2026-09' })).toBeVisible()
+  let rejectRefresh
+  list.mockImplementationOnce(() => new Promise((resolve, reject) => { rejectRefresh = reject }))
+  view.rerender(node('refresh'))
+  expect(cycle()).toBeVisible()
+  await act(async () => rejectRefresh(new TypeError('Network unavailable')))
+  expect(cycle()).toBeVisible()
+  expect(screen.queryByText('Loading pay cycles…')).not.toBeInTheDocument()
+  list.mockRejectedValueOnce(Object.assign(new Error('Access denied'), { status: 403 }))
+  await act(async () => view.rerender(node('denied')))
+  expect(cycle()).not.toBeInTheDocument()
+  expect(screen.getByText('Loading pay cycles…')).toBeInTheDocument()
+  await act(async () => view.rerender(node('restored')))
+  expect(cycle()).toBeVisible()
+  list.mockImplementationOnce(() => new Promise(() => {}))
+  view.rerender(node('other-session', 1))
+  expect(cycle()).not.toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Remuneration', exact: true })).toBeVisible()
 })

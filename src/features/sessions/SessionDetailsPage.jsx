@@ -314,28 +314,24 @@ export default function SessionDetailsPage({
             {entry.method === 'signature' && entry !== session.acknowledgement && session.acknowledgementReversals?.length > 0 && <button type="button" className="text-action" onClick={() => setSignatureOpen(entry)} aria-label="View recorded signature">View Signature</button>}
           </li>)}
         </ol> : <p className="empty">Pending acknowledgement</p>}
+        {signingError && <p className="helper">{signingError}</p>}
+        <div className={`session-primary-actions ${acknowledgementMethod ? 'editing-section' : ''}`}>
+          {canSign && (
+            <button
+              type="button"
+              className="session-action-button session-acknowledge-button"
+              disabled={Boolean(activeEditor || requestKind || signingError || saving)}
+              title={signingError ?? undefined}
+              onClick={() => beginSigning('client')}
+            >
+              Client Sign
+            </button>
+          )}
+
+          {canSign && <button type="button" className="session-action-button session-acknowledge-button"
+            title={assignedTrainer ? undefined : 'Only the assigned trainer can sign'} disabled={!assignedTrainer || Boolean(activeEditor || requestKind || signingError || saving)} onClick={() => beginSigning('trainer')}>Trainer Sign</button>}
+        </div>
       </Panel>
-
-      {signingError && <p className="helper">{signingError}</p>}
-      <div className={`session-primary-actions ${acknowledgementMethod ? 'editing-section' : ''}`}>
-        {canSign && (
-          <button
-            type="button"
-            className="session-action-button session-acknowledge-button"
-            disabled={Boolean(activeEditor || requestKind || signingError || saving)}
-            title={signingError ?? undefined}
-            onClick={() => beginSigning('client')}
-          >
-            Client Sign
-          </button>
-        )}
-
-        {canSign && <button type="button" className="session-action-button session-acknowledge-button"
-          title={assignedTrainer ? undefined : 'Only the assigned trainer can sign'} disabled={!assignedTrainer || Boolean(activeEditor || requestKind || signingError || saving)} onClick={() => beginSigning('trainer')}>Trainer Sign</button>}
-
-
-
-      </div>
 
       <ConfirmDialog open={Boolean(signatureOpen)} title={signatureOpen?.kind === 'trainer' ? 'Trainer signature' : 'Client signature'} hideConfirm cancelLabel="Close" onCancel={() => setSignatureOpen(null)}>
         {signatureOpen?.signature && <SignaturePreview strokes={signatureOpen.signature} label={signatureOpen.kind === 'trainer' ? 'Saved trainer signature' : 'Saved client signature'} />}
@@ -346,7 +342,7 @@ export default function SessionDetailsPage({
       <ConfirmDialog
         open={Boolean(acknowledgementMethod)}
         title={signingKind === 'trainer' ? 'Trainer signature' : 'Client signature'}
-        confirmLabel={saving ? 'Saving…' : acknowledgementUncertain ? 'Check original acknowledgement' : completionReview ? 'Confirm' : 'Save Signature'}
+        confirmLabel={saving ? 'Saving' : acknowledgementUncertain ? 'Check original acknowledgement' : completionReview ? 'Confirm' : 'Save Signature'}
         confirmDisabled={saving || (completionReview && acknowledgementMethod === 'signature' && !currentSignoffs.some(row => row.kind === 'client')) || (!signerName.trim() || !validSignature(signature))}
         cancelDisabled={saving || acknowledgementUncertain}
         onCancel={() => { if (!saving && !acknowledgementUncertain) setAcknowledgementMethod(null) }}

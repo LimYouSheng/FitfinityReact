@@ -1,0 +1,28 @@
+name: UI - Strict Visual Regression
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  screenshots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Build the pinned screenshot renderer
+        run: tar -c package.json package-lock.json node_modules tests/visual/Dockerfile | docker build -f tests/visual/Dockerfile -t fitfinity-visual -
+      - name: Compare every screenshot without baseline updates
+        run: docker run --rm --ipc=host -v "$PWD:/app" -v /app/node_modules fitfinity-visual sh -c 'node --test scripts/verify-visual.test.mjs && node scripts/verify-visual.mjs'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: visual-diffs-${{ github.sha }}
+          path: work/visual-results
+          if-no-files-found: error

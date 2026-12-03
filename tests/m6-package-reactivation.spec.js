@@ -68,8 +68,8 @@ test('API package restoration retains an absent receipt through refresh for expl
   await confirm(page)
   await expect(page.getByRole('alert')).toBeVisible()
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
-  await expect(page.getByRole('heading', { name: 'Check Package Reactivation', exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Check Reactivation', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Package Reactivation', exact: true })).toBeVisible()
+  await page.locator('.recovery-panel').getByRole('button', { name: 'Save original request', exact: true }).click()
   await packageTab(page)
   await restored(page)
   const attempts = staffApi.state.packageReactivationAttempts

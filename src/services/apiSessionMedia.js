@@ -1,4 +1,3 @@
-import { recordingAttemptForFile, recordingStep, traceRecording } from '../app/recordingTrace.js'
 import { MAX_EXERCISE_VIDEO_BYTES } from '../app/video.js'
 import { ApiError } from './apiClient.js'
 import { fileDigest, getProtectedMedia, putLibraryMedia } from './apiLibraryMedia.js'
@@ -27,13 +26,13 @@ export function sessionMediaCommands(http, actionSession, fetchImpl = globalThis
   const accept = (attempt, value) => {
     if (!value || value.sessionId !== attempt.body.sessionId || value.exerciseId !== attempt.body.exerciseId || !positive(value.version) || value.version <= attempt.input.reviewed.version || !stamp(value.savedAt) || !mediaValid(value.media)) fail()
     if (attempt.body.remove ? value.media !== null : !value.media || value.media.name !== attempt.body.upload.name || value.media.type !== attempt.body.upload.type || value.media.size !== attempt.body.upload.size) fail()
-    traceRecording(attempt.diagnosticAttempt, 'save.receipt-validated')
+
     if (pending === attempt) pending = null
     return value
   }
   const inspect = async attempt => {
     try {
-      const value = await recordingStep(attempt.diagnosticAttempt, 'save.receipt', () => http.get(`${base}/intents/${attempt.key}`, { expectedGeneration: attempt.generation }))
+      const value = await http.get(`${base}/intents/${attempt.key}`, { expectedGeneration: attempt.generation })
       if (!value || value.key !== attempt.key || !['pending', 'completed', 'expired'].includes(value.state) || !stamp(value.uploadUntil) || (value.state === 'completed') !== (value.result !== null)) fail()
       if (value.state === 'expired') { pending = null; throw new ApiError('SAVE_EXPIRED', 'The original recording save expired. Review a new save.', 409) }
       return value.state === 'completed' ? accept(attempt, value.result) : null
@@ -57,9 +56,8 @@ export function sessionMediaCommands(http, actionSession, fetchImpl = globalThis
       if (!validTarget(input) || !reviewValid(input.reviewed) || input.reviewed.sessionId !== input.sessionId || input.reviewed.exerciseId !== input.exerciseId) throw new ApiError('INVALID_REQUEST', 'Review this recording before saving.', 422)
       starting = true
       let attempt
-      const diagnosticAttempt = recordingAttemptForFile(input.file)
       try {
-        await recordingStep(diagnosticAttempt, 'save.authority', () => current(generation))
+        await current(generation)
         if (pending) {
           if (pending.body.sessionId !== input.sessionId || pending.body.exerciseId !== input.exerciseId) throw new ApiError('SAVE_UNCERTAIN', 'Check the original recording first.')
           throw new ApiError('SAVE_UNCERTAIN', 'Check the original recording before submitting another save.')
@@ -72,18 +70,18 @@ export function sessionMediaCommands(http, actionSession, fetchImpl = globalThis
         if (!remove && (!(file instanceof Blob) || !file.size || file.size > MAX_EXERCISE_VIDEO_BYTES || !['video/mp4', 'video/webm', 'video/quicktime'].includes(file.type))) throw new ApiError('INVALID_REQUEST', 'Choose a supported non-empty video up to 10 MB.', 422)
         const metadata = input.metadata ?? {}
         const body = { sessionId: input.sessionId, exerciseId: input.exerciseId, expected: input.reviewed.expected, remove,
-          upload: file ? { name: metadata.name || supplied.name || 'Training video', type: file.type, size: file.size, sha256: await recordingStep(diagnosticAttempt, 'save.digest', () => fileDigest(file)) } : null,
+          upload: file ? { name: metadata.name || supplied.name || 'Training video', type: file.type, size: file.size, sha256: await fileDigest(file) } : null,
           duration: metadata.duration ?? null, source: metadata.source ?? 'attached', caption: metadata.caption ?? '',
           processingStatus: metadata.processingStatus ?? 'deferred', audioIncluded: metadata.audioIncluded ?? null }
         assertCurrent(generation)
-        attempt = { diagnosticAttempt: diagnosticAttempt ?? null, key: crypto.randomUUID(), body, file, input: { sessionId: input.sessionId, exerciseId: input.exerciseId, reviewed: structuredClone(input.reviewed) }, generation, inFlight: true }
+        attempt = { key: crypto.randomUUID(), body, file, input: { sessionId: input.sessionId, exerciseId: input.exerciseId, reviewed: structuredClone(input.reviewed) }, generation, inFlight: true }
         pending = attempt
-        await recordingStep(attempt.diagnosticAttempt, 'save.intent', () => http.post(`${base}/intents`, body, options(attempt)))
+        await http.post(`${base}/intents`, body, options(attempt))
         if (file) {
-          const lease = await recordingStep(attempt.diagnosticAttempt, 'save.upload-lease', () => http.post(`${base}/intents/${attempt.key}/upload`, {}, options(attempt)))
-          await recordingStep(attempt.diagnosticAttempt, 'save.upload', () => putLibraryMedia(fetchImpl, lease, file, body.upload.sha256, () => assertCurrent(generation)))
+          const lease = await http.post(`${base}/intents/${attempt.key}/upload`, {}, options(attempt))
+          await putLibraryMedia(fetchImpl, lease, file, body.upload.sha256, () => assertCurrent(generation))
         }
-        return accept(attempt, await recordingStep(attempt.diagnosticAttempt, 'save.commit', () => http.post(`${base}/intents/${attempt.key}/commit`, {}, options(attempt))))
+        return accept(attempt, await http.post(`${base}/intents/${attempt.key}/commit`, {}, options(attempt)))
       } catch (error) {
         if (attempt && error.status >= 400 && error.status < 500 && error.code !== 'MEDIA_MISSING' && pending === attempt) pending = null
         throw error
@@ -103,12 +101,12 @@ export function sessionMediaCommands(http, actionSession, fetchImpl = globalThis
       try {
         const saved = await inspect(attempt)
         if (saved) return saved
-        await recordingStep(attempt.diagnosticAttempt, 'save.intent', () => http.post(`${base}/intents`, attempt.body, options(attempt)))
-        try { return accept(attempt, await recordingStep(attempt.diagnosticAttempt, 'save.commit', () => http.post(`${base}/intents/${attempt.key}/commit`, {}, options(attempt)))) }
+        await http.post(`${base}/intents`, attempt.body, options(attempt))
+        try { return accept(attempt, await http.post(`${base}/intents/${attempt.key}/commit`, {}, options(attempt))) }
         catch (error) { if (error.code !== 'MEDIA_MISSING' || !attempt.file) throw error }
-        const lease = await recordingStep(attempt.diagnosticAttempt, 'save.upload-lease', () => http.post(`${base}/intents/${attempt.key}/upload`, {}, options(attempt)))
-        await recordingStep(attempt.diagnosticAttempt, 'save.upload', () => putLibraryMedia(fetchImpl, lease, attempt.file, attempt.body.upload.sha256, () => assertCurrent(generation)))
-        return accept(attempt, await recordingStep(attempt.diagnosticAttempt, 'save.commit', () => http.post(`${base}/intents/${attempt.key}/commit`, {}, options(attempt))))
+        const lease = await http.post(`${base}/intents/${attempt.key}/upload`, {}, options(attempt))
+        await putLibraryMedia(fetchImpl, lease, attempt.file, attempt.body.upload.sha256, () => assertCurrent(generation))
+        return accept(attempt, await http.post(`${base}/intents/${attempt.key}/commit`, {}, options(attempt)))
       } catch (error) {
         if (error.status >= 400 && error.status < 500 && error.code !== 'MEDIA_MISSING' && pending === attempt) pending = null
         throw error

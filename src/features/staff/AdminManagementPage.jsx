@@ -1,3 +1,4 @@
+import SavingLabel from '../../components/SavingLabel.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import { useEffect, useEffectEvent, useState } from 'react'
@@ -78,7 +79,7 @@ function AdminProfile({ record, today, onBack, onSave, onSaved }) {
   const supervised = Object.values(record.approvalNeeded).filter(Boolean).length
   const heading = (label, kind) => <div className="section-head"><h2>{label}</h2><div className="exercise-edit-actions">
     {editor === kind ? <><button type="button" className="secondary-button" disabled={busy || Boolean(attempt)} onClick={() => { setEditor(null); setAttempt(null); setErrors({}) }}>Cancel</button>
-      <button type="button" className="primary-button" disabled={busy} onClick={() => save(kind)} aria-label={busy ? 'Saving…' : 'Save'}>{busy ? 'Saving…' : 'Save'}</button></>
+      <button type="button" className="primary-button" disabled={busy} onClick={() => save(kind)} aria-label={busy ? 'Saving' : 'Save'}>{busy ? <SavingLabel /> : 'Save'}</button></>
       : record.status === 'active' && <button type="button" className="text-action" disabled={Boolean(editor) || busy} onClick={() => begin(kind)}>Edit</button>}
   </div></div>
   return <>

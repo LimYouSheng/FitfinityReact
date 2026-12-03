@@ -193,9 +193,24 @@ test('M4 Progress package drill-in preserves independent package, exercise and a
   const packages = page.getByLabel('Progress packages', { exact: true })
   await expect(packages.locator('article')).toHaveCount(10)
   for (const row of await packages.locator('article').all()) {
-    const bounds = await row.evaluate(node => [...node.children].map(cell => cell.getBoundingClientRect()))
-    const overlap = Math.min(...bounds.map(b => b.bottom)) - Math.max(...bounds.map(b => b.top))
-    expect(overlap).toBeGreaterThan(0)
+    const { bounds, container } = await row.evaluate(node => ({
+      bounds: [...node.children].map(cell => cell.getBoundingClientRect()), container: node.getBoundingClientRect(),
+    }))
+    for (const cell of bounds) {
+      expect(cell.left).toBeGreaterThanOrEqual(container.left)
+      expect(cell.right).toBeLessThanOrEqual(container.right)
+      expect(cell.top).toBeGreaterThanOrEqual(container.top)
+      expect(cell.bottom).toBeLessThanOrEqual(container.bottom)
+    }
+    if (page.viewportSize().width <= 780) {
+      // Phone rows stack name, dates and completion; the View control stays to their right.
+      expect(bounds[1].top).toBeGreaterThanOrEqual(bounds[0].bottom)
+      expect(bounds[2].top).toBeGreaterThanOrEqual(bounds[1].bottom)
+      for (const cell of bounds.slice(0, 3)) expect(cell.right).toBeLessThanOrEqual(bounds[3].left)
+    } else {
+      const overlap = Math.min(...bounds.map(b => b.bottom)) - Math.max(...bounds.map(b => b.top))
+      expect(overlap).toBeGreaterThan(0)
+    }
   }
   await expect(page.getByRole('heading', { name: 'Strength Progress', exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: 'Next', exact: true }).click()

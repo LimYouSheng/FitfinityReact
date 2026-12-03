@@ -113,7 +113,7 @@ test('committed lost plan response freezes fields and focus refresh recovers the
   await expect(page.getByRole('button', { name: 'Add Exercise', exact: true })).toBeDisabled()
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
   await expect(page.getByRole('heading', { name: 'Exercise plan', exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Check original save', exact: true }).click()
+  await page.getByRole('button', { name: 'Save original request', exact: true }).click()
   await expect(page.getByText('Original exercise plan confirmed.', { exact: true })).toBeVisible()
   expect(await page.evaluate(() => window.planWrites)).toBe(1)
   const key = await page.evaluate(() => window.planKey)

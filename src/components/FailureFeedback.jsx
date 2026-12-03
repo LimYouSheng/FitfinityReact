@@ -7,7 +7,11 @@ import { PORTAL_FAILURE_REPORTED, useNotifications } from './NotificationProvide
 export default function FailureFeedback({ error, reading = false, retained = false, onRecover }) {
   const recover = useEffectEvent(() => { if (reading && onRecover) void Promise.resolve(onRecover()).catch(() => {}) })
   useEffect(() => {
-    const navigate = () => recover()
+    const path = location.hash.replace(/^#?\/?/, '') || 'dashboard'
+    const navigate = event => {
+      const target = event.detail?.path?.replace(/^#?\/?/, '') || 'dashboard'
+      if (target === path) recover()
+    }
     window.addEventListener(PORTAL_NAVIGATION, navigate)
     return () => window.removeEventListener(PORTAL_NAVIGATION, navigate)
   }, [])

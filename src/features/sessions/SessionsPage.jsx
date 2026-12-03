@@ -1,3 +1,5 @@
+import LoadingIndicator from '../../components/LoadingIndicator.jsx'
+import usePendingResource from '../../hooks/usePendingResource.js'
 import RecordRow from '../../components/RecordRow.jsx'
 import { managesOperations } from '../../app/permissions.js'
 import SelectField from '../../components/SelectField.jsx'
@@ -11,6 +13,7 @@ import usePagination from '../../hooks/usePagination.js'
 import DateFilterField from '../../components/DateFilterField.jsx'
 
 export default function SessionsPage({ user, sessions, clients, trainers, today, onOpen }) {
+  const pending = usePendingResource('calendar')
   const [query, setQuery] = usePageState('SessionsPage.query', '')
   const [period, setPeriod] = usePageState('SessionsPage.period', 'upcoming')
   const [statusFilter, setStatusFilter] = usePageState('SessionsPage.statusFilter', '')
@@ -120,6 +123,7 @@ export default function SessionsPage({ user, sessions, clients, trainers, today,
             <span>View</span>
           </div>
 
+          {pending && <LoadingIndicator label="Loading sessions…" />}
           {pagination.items.map(session => (
               <RecordRow as="article" className={`compact-list-row session-compact-grid session-list-row ${isOpenSession(session) ? 'open-session-row' : ''}`} key={session.id} onOpen={() => onOpen(session.id)}>
                 <div className="session-date-cell">
@@ -147,7 +151,7 @@ export default function SessionsPage({ user, sessions, clients, trainers, today,
               </RecordRow>
           ))}
 
-          {!visible.length && <div className="empty">No matching sessions.</div>}
+          {!pending && !visible.length && <div className="empty">No matching sessions.</div>}
         </div>
 
         <PaginationControls {...pagination} onPage={pagination.setPage} />
