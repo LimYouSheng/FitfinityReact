@@ -30,6 +30,7 @@ export default function ClientProfilePage({
   reactivationWorkflow,
   personalReadOnly = readOnly,
   notesReadOnly = readOnly,
+  notesPending = false,
   onNotesSaved,
   onUpdateGeneral,
   onGeneralSaved,
@@ -195,8 +196,9 @@ export default function ClientProfilePage({
               return onSaveAssessment({ personIndex, formId, record, expectedPerson: { name: person.name, birthday: person.birthday } })
             }} />}
         </Panel>}
-        {(client.healthNotes || client.notesAvailable) && <ClientEditableText
+        {(client.healthNotes || client.notesAvailable || notesPending) && <ClientEditableText
           title="Health / Limitation Notes"
+          loading={notesPending}
           recoveryKey={`client/${client.id}/health`}
           value={client.healthNotes}
           editable={notesEditable}
@@ -212,6 +214,7 @@ export default function ClientProfilePage({
 
         <ClientEditableText
           title="Remarks"
+          loading={notesPending}
           recoveryKey={`client/${client.id}/remarks`}
           value={client.remarks}
           editable={notesEditable}

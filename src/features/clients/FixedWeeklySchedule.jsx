@@ -1,3 +1,4 @@
+import SavingLabel from '../../components/SavingLabel.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { useEffect, useState } from 'react'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
@@ -93,7 +94,7 @@ export default function FixedWeeklySchedule({
               disabled={saving}
               onClick={save}
             >
-              {saving ? 'Saving…' : uncertain ? 'Check Schedule' : 'Save'}
+              {saving ? <SavingLabel /> : uncertain ? 'Check Schedule' : 'Save'}
             </button>
           </div>
         ))}

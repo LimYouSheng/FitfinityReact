@@ -1,3 +1,5 @@
+import usePendingResource from '../../hooks/usePendingResource.js'
+import SessionDetailsLoading from './SessionDetailsLoading.jsx'
 import { useMemo } from 'react'
 import usePortalData from '../../hooks/usePortalData.js'
 import { visibleSessionsForUser } from '../../app/sessionRules.js'
@@ -15,6 +17,7 @@ import SessionsPage from './SessionsPage.jsx'
 export default function SessionsRoute({ detailId, clients, trainers, navigate, openClient, onChangeSaved }) {
   const { snapshot, services, today } = usePortalData()
   const { user, data, sessionGeneration, capabilities } = snapshot
+  const calendarPending = usePendingResource('calendar')
   const sessions = data.sessions
   const apiMode = capabilities?.apiBackedWorkflows === true
   const selectedSession = useMemo(() => detailId
@@ -30,6 +33,7 @@ export default function SessionsRoute({ detailId, clients, trainers, navigate, o
   if (selectedSession) return apiMode
     ? <ApiSessionDetailsRoute key={selectedSession.id} selectedSession={selectedSession} navigate={navigate} openClient={openClient} onChangeSaved={onChangeSaved} />
     : <SessionDetailsRoute key={selectedSession.id} selectedSession={selectedSession} navigate={navigate} openClient={openClient} />
+  if (detailId && calendarPending) return <SessionDetailsLoading />
   if (detailId) return <UnavailablePage message="This session is unavailable for your account." />
   return <SessionsPage today={today} user={user} sessions={sessions ?? []} clients={clients} trainers={trainers} onOpen={id => navigate(`sessions/${id}`)} />
 }

@@ -342,7 +342,7 @@ export default function SessionDetailsPage({
       <ConfirmDialog
         open={Boolean(acknowledgementMethod)}
         title={signingKind === 'trainer' ? 'Trainer signature' : 'Client signature'}
-        confirmLabel={saving ? 'Saving…' : acknowledgementUncertain ? 'Check original acknowledgement' : completionReview ? 'Confirm' : 'Save Signature'}
+        confirmLabel={saving ? 'Saving' : acknowledgementUncertain ? 'Check original acknowledgement' : completionReview ? 'Confirm' : 'Save Signature'}
         confirmDisabled={saving || (completionReview && acknowledgementMethod === 'signature' && !currentSignoffs.some(row => row.kind === 'client')) || (!signerName.trim() || !validSignature(signature))}
         cancelDisabled={saving || acknowledgementUncertain}
         onCancel={() => { if (!saving && !acknowledgementUncertain) setAcknowledgementMethod(null) }}

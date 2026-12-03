@@ -1,3 +1,5 @@
+import usePendingResource from '../../hooks/usePendingResource.js'
+import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import RecordRow from '../../components/RecordRow.jsx'
 import { useMemo } from 'react'
 import usePageState from '../../hooks/usePageState.js'
@@ -8,6 +10,7 @@ import Panel from '../../components/Panel.jsx'
 import { clientAssignedToTrainer } from '../../app/clientPackages.js'
 
 export default function TrainerAssignedClients({ trainer, clients, sessions, onOpenClient }) {
+  const loading = usePendingResource('calendar')
   const [assignedQuery, setAssignedQuery] = usePageState('TrainerProfilePage.assignedQuery', '')
   const [assignedType, setAssignedType] = usePageState('TrainerProfilePage.assignedType', '')
   const [assignedFrequency, setAssignedFrequency] = usePageState('TrainerProfilePage.assignedFrequency', '')
@@ -63,7 +66,8 @@ export default function TrainerAssignedClients({ trainer, clients, sessions, onO
             <button type="button" className="secondary-button small compact-view action-icon" aria-label={`View ${client.name}`} onClick={() => onOpenClient(client.id)}><span aria-hidden="true">→</span></button>
           </RecordRow>
         ))}
-        {!filteredAssignedClients.length && <div className="empty">No matching assigned clients.</div>}
+        {loading && <LoadingIndicator label="Loading assigned client sessions…" />}
+        {!loading && !filteredAssignedClients.length && <div className="empty">No matching assigned clients.</div>}
       </div>
       <PaginationControls {...assignedClientPagination} onPage={assignedClientPagination.setPage} />
     </Panel>

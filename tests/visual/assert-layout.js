@@ -6,6 +6,7 @@ export async function assertLayout(page) {
     const bounds = button.getBoundingClientRect()
     const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT)
     const failures = []
+    if (!button.closest('[inert]') && (bounds.left < -1 || bounds.right > innerWidth + 1)) failures.push('Control outside viewport: ' + (button.getAttribute('aria-label') || button.textContent.trim()))
     while (walker.nextNode()) {
       const node = walker.currentNode
       if (!node.textContent.trim() || node.parentElement.closest('.visually-hidden,.loading-status-text')) continue

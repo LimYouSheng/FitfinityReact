@@ -1,6 +1,6 @@
 import { render } from '../../test/renderWithNotifications.jsx'
 import { useLayoutEffect } from 'react'
-import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import ExerciseVideoDialog from './ExerciseVideoDialog.jsx'
 import { prepareExerciseVideo, readVideoDuration } from './exerciseVideo.js'
@@ -251,6 +251,9 @@ it('requires checking each original request before offering to resume its upload
   const first = { id: 'first', name: 'Squat' }, second = { id: 'second', name: 'Row' }
   const props = { sessionId: 'session', uncertain: true, onRecover: vi.fn().mockResolvedValue(null), onResume: vi.fn() }
   const dialog = render(<ExerciseVideoDialog {...props} open exercise={first} />)
+  expect(screen.getAllByRole('alert')).toHaveLength(1)
+  expect(screen.getByRole('alert')).toHaveTextContent('Save not confirmed')
+  expect(within(screen.getByRole('dialog')).queryByText(/Save not confirmed/)).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Check Original Request' }))
   expect(await screen.findByRole('button', { name: 'Resume Original Upload' })).toBeEnabled()
   dialog.rerender(<ExerciseVideoDialog {...props} open={false} exercise={null} />)
@@ -292,10 +295,11 @@ it('automatically saves one prepared clip and blocks duplicate actions while awa
   saved.mockImplementation(() => new Promise(resolve => { confirm = resolve }))
   fireEvent.change(screen.getByLabelText('Attach video for Squat'), { target: { files: [new File(['source'], 'clip.webm', { type: 'video/webm' })] } })
   await waitFor(() => expect(saved).toHaveBeenCalledTimes(1))
-  expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Saving' })).toBeDisabled()
   expect(screen.getByRole('button', { name: 'Cancel', exact: true })).toBeDisabled()
   expect(screen.getByRole('button', { name: 'Close dialog' })).toBeDisabled()
-  fireEvent.click(screen.getByRole('button', { name: 'Saving…' }))
+  expect(screen.getByRole('button', { name: 'Saving' }).querySelector('.saving-spinner')).toHaveAttribute('aria-hidden', 'true')
+  fireEvent.click(screen.getByRole('button', { name: 'Saving' }))
   expect(saved).toHaveBeenCalledTimes(1)
   await act(async () => confirm())
   expect(saved).toHaveBeenCalledTimes(1)

@@ -142,7 +142,7 @@ it('profile Save awaits persistence, retains a failed draft and opens completed 
   expect(onEdit).toHaveBeenLastCalledWith(true)
   expect(screen.queryByText(/until you select Create Client/)).not.toBeInTheDocument()
   fireEvent.click(actions().getByRole('button', { name: 'Save', exact: true }))
-  expect(actions().getByRole('button', { name: 'Saving…' })).toBeDisabled()
+  expect(actions().getByRole('button', { name: 'Saving' })).toBeDisabled()
   fireEvent.click(actions().getByRole('button', { name: 'Cancel', exact: true }))
   expect(screen.getByRole('dialog', { name: 'Static Balance' })).toBeVisible()
   reject(new Error('Storage unavailable'))

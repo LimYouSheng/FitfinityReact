@@ -1,5 +1,4 @@
 import FailureFeedback from '../../components/FailureFeedback.jsx'
-import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import { useEffect, useState } from 'react'
 import usePortalData from '../../hooks/usePortalData.js'
 import usePortalActions from '../../hooks/usePortalActions.js'
@@ -22,14 +21,16 @@ export default function ApiRemunerationRoute({ cycleKey, trainerId, onNavigate, 
       }
       return services.remunerationService.list({})
     }
-    load().then(views => { if (active) setState({ scope, views }) }).catch(error => { if (active) setState({ scope, error }) })
+    load().then(views => { if (active) setState({ scope, views }) }).catch(error => { if (active) setState(previous => ({ scope, error, views: ![401, 403, 404].includes(error.status) && !['SESSION_CHANGED', 'SESSION_EXPIRED', 'forbidden', 'unauthorized', 'not_found'].includes(error.code) && previous?.scope === scope ? previous.views : undefined })) })
     return () => { active = false }
   }, [scope, cycleKey, selected, serverAt, services, attempt])
-  if (!state || state.scope !== scope) return <LoadingIndicator label="Loading remuneration…" />
-  if (state.error) return <FailureFeedback error={state.error} onRecover={() => setAttempt(value => value + 1)} reading />
-  return <RemunerationPage user={user} views={state.views} policy={{ ...policy, currency: 'SGD', locale: 'en-SG' }} cycleKey={cycleKey} trainerId={trainerId} onNavigate={onNavigate} onOpenSession={onOpenSession} apiApprovalRecovery onApprove={async (cycle, trainer, revision) => {
+  const current = state?.scope === scope ? state : null
+  return <>
+    {current?.error && <FailureFeedback error={current.error} onRecover={() => setAttempt(value => value + 1)} reading retained />}
+    <RemunerationPage loading={!current?.views} user={user} views={current?.views ?? []} policy={{ ...policy, currency: 'SGD', locale: 'en-SG' }} cycleKey={cycleKey} trainerId={trainerId} onNavigate={onNavigate} onOpenSession={onOpenSession} apiApprovalRecovery onApprove={async (cycle, trainer, revision) => {
     await runAction(() => services.remunerationService.approve({ cycle, trainerId: trainer, revision }), { message: 'Remuneration approved.' })
     setAttempt(value => value + 1)
     await reload()
   }} />
+  </>
 }

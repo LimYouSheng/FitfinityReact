@@ -1,6 +1,5 @@
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { canReadClientCoachingNotes } from '../../app/permissions.js'
-import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import useClientProgress from './useClientProgress.js'
 import useClientNotes from './useClientNotes.js'
 import usePortalData from '../../hooks/usePortalData.js'
@@ -28,14 +27,6 @@ export default function ClientProfileRoute({ selectedClient, parts, navigate, op
   const reviewRenewal = useCallback(() => runAction(() => services.reviewClientRenewal({ id: selectedClient.id, expectedVersion: selectedClient.version })), [services, selectedClient.id, selectedClient.version, runAction])
   const loadProgressReportHistory = useCallback(packageId =>
     clientService.progressReportHistory({ id: progressClientId, packageId }), [clientService, progressClientId])
-  if (!notes.client) return <>
-    {notes.error && <FailureFeedback error={notes.error} onRecover={notes.retry} reading retained />}
-    <LoadingIndicator label="Loading client notes…" sections={[
-      { title: 'General Information', fields: ['Client name', 'Mobile number', 'Email', 'Birthday', 'Gender'] },
-      { title: 'General Notes', fields: ['Notes'] },
-      { title: 'Health Assessments', fields: ['Assessments'] },
-    ]} />
-  </>
   return (<>
     {notes.error && <FailureFeedback error={notes.error} onRecover={notes.retry} reading retained />}
     <ClientProfilePage
@@ -126,7 +117,8 @@ export default function ClientProfileRoute({ selectedClient, parts, navigate, op
         }
       }}
       user={user}
-      client={notes.client}
+      client={notes.client ?? selectedClient}
+      notesPending={!notes.client}
       clients={db.clients}
       trainer={trainers.find(item => item.id === selectedClient.trainerId)}
       trainers={trainers}

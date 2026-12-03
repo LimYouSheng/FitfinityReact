@@ -12,6 +12,7 @@ for (const state of ['login', 'verify', 'password', 'enroll', 'unlock']) test(`a
     await expect(page.getByRole('heading', { name: 'Choose a new password' })).toBeVisible()
   }
   if (['verify', 'password'].includes(state)) {
+    await expect(page.locator('.auth-card h1')).toHaveCSS('outline-style', 'none')
     const back = page.getByRole('button', { name: 'Back to sign in', exact: true })
     await expect(back).toBeVisible()
     const style = await back.evaluate(node => { const s = getComputedStyle(node); return { border: s.borderTopWidth, background: s.backgroundColor } })
@@ -35,6 +36,14 @@ for (const state of ['buttons', 'fields', 'owner-email-view', 'trainer-email-vie
   await page.clock.setFixedTime(new Date('2026-09-02T10:00:00Z'))
   await page.goto('/tests/visual/controls.fixture.html?state=' + state)
   await expect(page.getByRole('heading', { name: 'Component state review', exact: true })).toBeVisible()
+  if (state === 'resource-loading') {
+    await expect(page.getByRole('heading', { name: 'Sessions', exact: true })).toBeVisible()
+    await expect(page.getByRole('textbox', { name: 'Search sessions' })).toBeVisible()
+    await expect(page.getByLabel('Filter sessions by period')).toBeVisible()
+    await expect(page.locator('.resource-loading')).toBeVisible()
+    await expect(page.getByText('No matching sessions.')).toHaveCount(0)
+    await expect(page.locator('.loading-indicator')).toHaveCount(0)
+  }
   if (state.startsWith('banner-') || ['write-failure'].includes(state)) {
     const banner = page.locator('.notification-banner')
     await expect(banner).toBeVisible()
@@ -60,6 +69,8 @@ for (const state of ['buttons', 'fields', 'owner-email-view', 'trainer-email-vie
     expect(bounds.width).toBe(page.viewportSize().width)
   }
   if (state === 'buttons') {
+    await expect(page.locator('.saving-spinner')).toHaveCount(4)
+    await expect(page.getByRole('button', { name: 'Saving', exact: true })).toHaveCount(4)
     const save = page.locator('.primary-button:not(:disabled)').first()
     await save.focus()
     await assertLayout(page)

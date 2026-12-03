@@ -94,7 +94,7 @@ export function AssessmentDialog({ definition, person, record, onSave, onSaveDra
     setDraft(current => ({ ...current, answers: { ...current.answers, [id]: value } }))
     setErrors(current => Object.keys(current).length ? {} : current)
   }, [])
-  return <ConfirmDialog open title={definition.title} className="assessment-dialog" confirmLabel={saving ? 'Saving…' : uncertain ? 'Check Assessment Save' : saveLabel} confirmDisabled={saving}
+  return <ConfirmDialog open title={definition.title} className="assessment-dialog" confirmLabel={saving ? 'Saving' : uncertain ? 'Check Assessment Save' : saveLabel} confirmDisabled={saving}
     cancelLabel={readOnly ? 'Close' : 'Cancel'} hideConfirm={readOnly} onConfirm={() => save()} onCancel={close}
     onKeyDown={event => { if (event.key === 'Escape' && !event.defaultPrevented) { event.preventDefault(); event.stopPropagation(); void close() } }}>
     <div ref={body} className="assessment-form">

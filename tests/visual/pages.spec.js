@@ -3,7 +3,7 @@ import { assertLayout } from './assert-layout.js'
 import { mockPhysicalOrientation } from '../fixtures.js'
 import { seed } from '../../src/data/seed.js'
 
-const routes = ['dashboard', 'clients', 'clients/new', 'clients/c1', 'trainers', 'trainers/new', 'trainers/t1', 'sessions', 'exercises', 'messages', 'remuneration', 'packages', 'packages/new', 'content', 'admins', 'owner-profile', 'account', 'change-password']
+const routes = ['dashboard', 'clients', 'clients/new', 'clients/c1', 'trainers', 'trainers/new', 'trainers/t1', 'sessions', 'exercises', 'messages', 'remuneration', 'remuneration/2026-09', 'packages', 'packages/new', 'content', 'admins', 'owner-profile', 'account', 'change-password']
 
 test.beforeEach(async ({ page }) => {
   await mockPhysicalOrientation(page)
@@ -85,6 +85,9 @@ for (const [name, route, button] of [
     if (await toggle.isVisible()) await toggle.click()
   }
   await page.getByRole('button', { name: button, exact: true }).first().click()
+  if (name === 'session-postpone') await expect(page.getByRole('dialog', { name: 'Postpone this session?' })).toBeVisible()
+  if (name === 'session-edit') await expect(page.getByLabel('Session date', { exact: true })).toBeVisible()
+  if (name === 'session-plan') await expect(page.getByRole('button', { name: 'Add Exercise', exact: true })).toBeVisible()
   await screenshot(page, name)
 })
 

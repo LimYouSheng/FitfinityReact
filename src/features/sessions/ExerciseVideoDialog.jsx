@@ -253,11 +253,10 @@ export default function ExerciseVideoDialog({ open, sessionId, timeZone, exercis
     finally { committing.current = false; setSaving(false) }
   }
   const removing = mode === 'remove'
-  const visibleState = uncertain ? 'Save not confirmed. Check Original Request before trying again.'
+  const visibleState = uncertain ? ''
     : saving ? (removing ? 'Removing video…' : 'Saving video… Keep this popup open.')
       : error ? ''
-        : mode === 'metadata' ? 'Reading video details… Nothing has been saved yet.'
-        : mode === 'compressing' ? 'Preparing video… Nothing has been saved yet.'
+        : ['metadata', 'compressing'].includes(mode) ? ''
           : candidate ? 'This video has not been saved yet.'
             : exercise.videoAttached ? 'Video saved.' : ''
 
@@ -267,7 +266,7 @@ export default function ExerciseVideoDialog({ open, sessionId, timeZone, exercis
       title={exercise.name}
       cancelLabel={candidate || removing || ['metadata', 'compressing'].includes(mode) ? 'Cancel' : 'Close'}
       cancelDisabled={saving}
-      confirmLabel={mode === 'preparation-error' ? 'Prepare Video' : uncertain ? (saving ? 'Checking…' : 'Check Original Request') : removing ? (saving ? 'Removing…' : 'Remove Video') : (saving ? 'Saving…' : 'Save Video')}
+      confirmLabel={mode === 'preparation-error' ? 'Prepare Video' : uncertain ? (saving ? 'Checking…' : 'Check Original Request') : removing ? (saving ? 'Removing…' : 'Remove Video') : (saving ? 'Saving' : 'Save Video')}
       confirmDisabled={saving || (!uncertain && !removing && !candidate && mode !== 'preparation-error')}
       hideConfirm={!editable || (!uncertain && !candidate && !removing && mode !== 'preparation-error')}
       danger={removing}
@@ -275,6 +274,7 @@ export default function ExerciseVideoDialog({ open, sessionId, timeZone, exercis
       onConfirm={uncertain ? () => recover(false) : removing ? removeVideo : saveVideo}
     >
       {visibleState && <p className="exercise-video-state" role="status" aria-live="polite">{visibleState}</p>}
+      {(error || uncertain) && <FailureFeedback error={error || 'Save not confirmed. Check the original request before making another change.'} reading={readFailure && !uncertain} retained onRecover={() => setPreviewRevision(value => value + 1)} />}
       {uncertain && resumable && <button type="button" className="secondary-button" disabled={saving} onClick={() => recover(true)} aria-label="Resume Original Upload">Resume Upload</button>}
       {removing ? (
         <p>Remove the saved video from <strong>{exercise.name}</strong>? The planned exercise details remain unchanged.</p>
@@ -353,7 +353,7 @@ export default function ExerciseVideoDialog({ open, sessionId, timeZone, exercis
 
           {candidate && !candidate.processed && <p role="status">{candidate.preparationIssue} This is the original file: captions and your audio option have not been applied. Save Video uploads this original unchanged; it will not be converted later. Use Prepare Video to apply captions and your audio option, or cancel to choose another clip.</p>}
           {candidate && !candidate.processed && originalSelection.current && editable && !uncertain && <button type="button" className="secondary-button" disabled={saving} onClick={() => prepareSelection(originalSelection.current.file, originalSelection.current.source)}>Prepare Video</button>}
-          {error && <FailureFeedback error={error} reading={readFailure} retained onRecover={() => setPreviewRevision(value => value + 1)} />}
+
           {!candidate && exercise.video?.expiresAt && (
             <p>Available until <time dateTime={exercise.video.expiresAt}>{formatTimestamp(exercise.video.expiresAt, timeZone)}</time></p>
           )}

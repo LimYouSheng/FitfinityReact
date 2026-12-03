@@ -1,5 +1,5 @@
 import FailureFeedback from '../../components/FailureFeedback.jsx'
-import LoadingIndicator from '../../components/LoadingIndicator.jsx'
+import SessionDetailsLoading from './SessionDetailsLoading.jsx'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import usePortalData from '../../hooks/usePortalData.js'
 import SessionDetailsPage from './SessionDetailsPage.jsx'
@@ -72,13 +72,7 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
   const detailError = refreshError || (!detailPending && state.error)
   if (detailPending || (state.error && !state.value)) return <>
     {detailError && <FailureFeedback error={detailError} onRecover={() => { setRefreshError(''); setAttempt(n => n + 1) }} reading retained />}
-    <LoadingIndicator label={detailError ? 'Waiting for content…' : 'Loading session…'} sections={[
-      { title: 'Session Overview', fields: ['Client', 'Trainer', 'Date & Time', 'Package Details'] },
-      { title: 'Exercise Plan', fields: ['Exercises'] },
-      { title: 'Session Outcome', fields: ['Duration', 'Trainer comments'] },
-      { title: 'Client-Facing Summary', fields: ['Summary'] },
-      { title: 'Acknowledgement', fields: ['Client signature', 'Trainer signature'] },
-    ]} />
+    <SessionDetailsLoading label={detailError ? 'Waiting for content…' : 'Loading session…'} />
   </>
   const { session, client, trainer } = state.value
   const fullClient = data.clients.some(c => c.id === client.id)

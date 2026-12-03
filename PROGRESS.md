@@ -1,5 +1,61 @@
 # Fitfinity current progress and handover
 
+## Cumulative UI audit — retained scope, 3 December 2026
+
+This table is cumulative: never remove a row because it passed or because a newer issue appeared. Evidence is not design approval. Base of this local follow-up: PR190 `dcb4e4f`. Historical report integrity scan covered714 captures /11,737 button records;33 captures are stale or unproven. Fresh main/auth captures75. Full individual visual certification remains incomplete. The follow-up is locally verified and prepared for PR190 publication; new-head CI, merge and deployment are not claimed.
+
+| Evidence checked | Area retained | Completed evidence | Remaining finding / acceptance |
+| --- | --- | --- | --- |
+| ☑ | Dashboard | Fresh capture; strict baseline | Actual calendar retained while values load; local unit/strict verification passed; new-head CI pending |
+| ☑ | Client list / creation | Fresh captures; strict baselines | Aggregate route replacement removed; local unit/strict verification passed; new-head CI pending |
+| ☑ | Client overview / general edit | Capture and baseline coverage | Actual profile retained; note edits disabled until reviewed values arrive; three-profile real-API loading/recovery check passed |
+| ☑ | Client packages | Strict baseline / responsive checks | Individual full-report review pending |
+| ☑ | Client session history / upcoming sessions | Strict baselines | Individual full-report review pending |
+| ☑ | Client progress / package / chart / history | Phone detail images inspected | History loading is not completed-history evidence |
+| ☑ | Trainer list / creation | Fresh captures; strict baselines | Aggregate route replacement removed; local unit/strict verification passed; new-head CI pending |
+| ☑ | Trainer overview / general edit | Capture and baseline coverage | Aggregate route replacement removed; local unit/strict verification passed; new-head CI pending |
+| ☑ | Trainer availability / assigned clients / monthly activity | Strict baselines | Individual full-report review pending |
+| ☑ | Owner profile / general edit | Fresh capture / strict baseline | Individual full-report review pending |
+| ☑ | Owner and trainer email pencils / verification | Component baseline states | All busy/error/confirmation PDF states require current recapture |
+| ☑ | Account / change password / password information | Fresh captures / strict baselines | Individual full-report review pending |
+| ☑ | Sign-in / verification / new password / recovery | 21 fresh auth captures across seven states | Header outline fixed; revised references inspected; 315-case strict run passed |
+| ☑ | Daily MFA enrolment / unlock / setup key | Fresh fixture captures | Actual Cognito/device acceptance separate |
+| ☑ | Offline authentication | Fixture inspected | Standalone cloud fixture is not actual offline flow evidence |
+| ☑ | Sessions list / overview / outcome / summary | Fresh list capture; detail baseline | Full individual report review pending |
+| ☑ | Session edit / postpone / plan editor | Strict suite states exist | Nine historical PDF editor captures invalid; current strict cases now assert opened editors |
+| ☑ | Client and trainer signature popups | Report captures; client strict baseline | Full trainer-state visual coverage pending |
+| ☑ | Exercise bank / creation | Fresh page / popup baseline | Aggregate route replacement removed; local unit/strict verification passed; new-head CI pending |
+| ☑ | Messages list / detail / statuses / Undo | List baseline; detail report capture | Complete detail/control review pending |
+| ☑ | Remuneration list / cycle / trainer / amount toggle | Fresh list; phone detail review | Stacked phone labels implemented; pagination clipping also fixed; 315-case strict comparison passed |
+| ☑ | Package catalogue / creation / client accordion | Baseline coverage | Full expanded-state review pending |
+| ☑ | Content list / creation / preview | Capture coverage | Creation is inline, not a popup; preview coverage pending |
+| ☑ | Admin list / creation / profile | List / creation baseline | Full profile/state review pending |
+| ☑ | All 11 health forms / scroll continuations | 303 fields; screenshots and geometry | Every individual image approval pending |
+| ☑ | Calendar / month / year / nested dropdown | Strict baseline states | Physical keyboard/device acceptance separate |
+| ☑ | Other selects / filters / profile tab dropdown | Selected capture coverage | Full expanded-control mapping pending |
+| ☑ | Navbar expanded sections / collapsed rail / chevron | Strict baselines and motion checks | Historical sheets must not be reused as current |
+| ☑ | Account menu / offline menu sizing | Baseline coverage | Physical offline acceptance pending |
+| ☑ | Client / trainer deactivation and reassignment | Popup and component captures | All role/error states not visually certified |
+| ☑ | Primary / secondary / danger / compact / pencil / icon controls | Source audit and screenshot coverage | 12 PDF button-state captures stale |
+| ☑ | Saving / disabled / focus / hover / pressed states | Shared spinner locally implemented; focused tests | Revised references inspected; 315-case strict run passed |
+| ☑ | Confirmations normal / destructive / busy | Strict component baselines | Saving reference inspected; 315-case strict run passed |
+| ☑ | Success / info / warning / error banners | Baseline and width checks | Every caller audit incomplete |
+| ☑ | Resource loading / read failure / write failure / empty | Nine loading routes inspected in three sizes | Generic route replacement deleted; actual controls retained with local resource readiness |
+| ☑ | Connection split / rejoin / green restoration | Motion checks and captures | Physical acceptance separate |
+| ☑ | Video empty / cancelled / metadata / preparing / saving | Local fixture captures | 23-state strict suite added; 315-case strict comparison passed |
+| ☑ | Video saved / read-only / loading / unavailable / playback error | Geometry and scroll/hit checks | Full individual visual approval pending |
+| ☑ | Video original / oversized / duration / metadata failure | Captured with retained-file behavior | Strict visual cases added; 315-case strict comparison passed |
+| ☑ | Video uncertain / checking / resume / remove / errors | Captured; duplicate message confirmed | Single failure banner implemented; original-request recovery retained |
+| ☑ | Original-request recovery ready / busy / failed | 207 historical captures | Full current visual certification pending |
+| ☑ | Historical PDF / stale code separation | 714 artifact records scanned | 33 stale/unproven captures identified; rebuild required |
+| ☑ | Stale UI and obsolete tests | Committed deletion diff inspected | Exhaustive dead-code certification not complete |
+| ☑ | Samsung installed-app return / persistent login | User physical failure retained | Not fixed by these presentation changes |
+Latest follow-up: actual pages now mount immediately during optional reads, with local shimmers and no false empty counts; session-detail pending structure is shared. Same-scope remuneration values survive transient failures but are cleared on denied or changed scope. The verification heading keeps accessibility focus without its rectangle. One shared SavingLabel replaces ellipsis save labels with a12px rotating circle and respects reduced motion. Video failures use one banner. Mobile pagination fits its container and the closed phone drawer is inert. Superseded pageScaffold/resourceLabels and duplicate video status messages are deleted.
+
+Current local evidence: full units1622/1622 in167files, including added remuneration retention/denial/scope regression;216 quality/visual verifier checks; lint610files and code health613files pass. First full-unit failure after the drawer change identified an obsolete desktop media-query fixture; its original log is retained, the fixture now covers the current desktop breakpoint, and the full rerun passes. New strict suite has105 scenarios×3sizes=315cases, adding remuneration-cycle and23video states; the full strict comparison passed315/315 with zero skips, retries or reference updates, and the actual API note loading/recovery case passed all3 browser profiles. The complete execution receipt was checked against independently discovered case identities.120 changed/new reference images were inspected, including scroll continuations, with original references preserved. These are implementation regression references, not physical-device or user design acceptance. Publication is next; no new-head CI or deployment claim is made.
+
+The44-area table above remains cumulative. Historical checkpoints below retain prior evidence and limitations; they do not supersede this follow-up. CodeQL's exact preview finding is assessed as false positive, but dismissal remains unavailable to this integration (403). Samsung installed-app restart and live persistent-login configuration remain separate unresolved work.
+
 ## Immediate priority — finish UI restoration and activate persistent login (3 December 2026)
 
 Latest scope (3 December): approved bare top-left auth Back chevron implemented, with44px tap target and no square border. Successfully prepared/validated video now saves automatically once; an unprocessed original still requires explicit consent. Trace/export UI and instrumentation are deleted. Saved preview preloads and exposes Play without autoplay. The user clarified the black/white player was observed before tapping Play; do not claim a confirmed physical playback failure or a physical-device fix. The popup loading grid was found collapsing shimmer to zero width and corrected. Review captures cover23 states at phone/iPad/desktop using actual popup components and synthetic held/failing callbacks; the fixture's post-close page is not the production Session page. No capture alone establishes design approval. These23 new popup review states are not yet approved screenshot baselines; the existing strict screenshot gate covers its243 established scenarios.

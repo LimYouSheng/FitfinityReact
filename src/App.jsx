@@ -1,7 +1,8 @@
+import ResourceReadiness from './app/ResourceReadiness.js'
 import { PORTAL_NAVIGATION } from './hooks/usePortalData.js'
 import FailureFeedback from './components/FailureFeedback.jsx'
 import DailyMfaScreen from './features/account/DailyMfaScreen.jsx'
-import { pageResources, pageScaffold, resourceEnabled, resourceLabels } from './app/portalResources.js'
+import { pageResources, resourceEnabled } from './app/portalResources.js'
 import LoadingIndicator from './components/LoadingIndicator.jsx'
 import AdminManagementPage from './features/staff/AdminManagementPage.jsx'
 import SessionsRoute from './features/sessions/SessionsRoute.jsx'
@@ -486,14 +487,8 @@ function StaffPortal({ navigation }) {
 /** Unavailable route prerequisites get local loading/error UI; loaded content stays mounted. */
 function PortalResourceContent({ path, snapshot, children }) {
   const required = pageResources(path).filter(name => resourceEnabled(name, snapshot.capabilities))
-  if (!snapshot.resources) return children
-  const missing = required.filter(name => !snapshot.resources[name]?.ready)
-  if (missing.length) {
-    const scaffold = pageScaffold(path)
-    return <section aria-label="Page content">
-      {missing.filter(name => snapshot.resources[name]?.error).map(name => <FailureFeedback key={name} error={{ message: snapshot.resources[name].error, code: snapshot.resources[name].errorCode }} reading retained />)}
-      <LoadingIndicator label={`Loading ${missing.map(name => resourceLabels[name]).join(', ')}…`} pageTitle={scaffold.title} sections={scaffold.sections} />
-    </section>
-  }
-  return <>{required.filter(name => snapshot.resources[name]?.error).map(name => <FailureFeedback key={name} error={{ message: snapshot.resources[name].error, code: snapshot.resources[name].errorCode }} reading retained />)}{children}</>
+  return <ResourceReadiness value={snapshot.resources}>
+    {required.filter(name => snapshot.resources?.[name]?.error).map(name => <FailureFeedback key={name} error={{ message: snapshot.resources[name].error, code: snapshot.resources[name].errorCode }} reading retained />)}
+    {children}
+  </ResourceReadiness>
 }

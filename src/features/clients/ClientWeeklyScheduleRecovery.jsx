@@ -1,3 +1,4 @@
+import SavingLabel from '../../components/SavingLabel.jsx'
 import SaveRecoveryPanel from '../../components/SaveRecoveryPanel.jsx'
 import { useRef, useState } from 'react'
 import usePortalActions from '../../hooks/usePortalActions.js'
@@ -16,6 +17,6 @@ export default function ClientWeeklyScheduleRecovery({ pending, services }) {
         await reload()
       } catch (error) { if (error.status >= 400 && error.status < 500) await reload() }
       finally { locked.current = false; setBusy(false) }
-    }} aria-label={busy ? 'Saving…' : 'Save original request'} className="primary-button">{busy ? 'Saving…' : 'Save'}</button>
+    }} aria-label={busy ? 'Saving' : 'Save original request'} className="primary-button">{busy ? <SavingLabel /> : 'Save'}</button>
   </SaveRecoveryPanel>
 }

@@ -1,3 +1,5 @@
+import usePendingResource from '../../hooks/usePendingResource.js'
+import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import ControlIcon from '../../components/ControlIcon.jsx'
 import { managesOperations } from '../../app/permissions.js'
 import SelectField from '../../components/SelectField.jsx'
@@ -9,6 +11,7 @@ import { sessionStatus } from '../../app/sessionRules.js'
 import { formatDate, formatMonth, parseDateOnly, weekday } from '../../utils/date.js'
 
 export default function DashboardPage({ user, sessions, clients, trainers, today, state, onState, onOpenSession, onAddClient, onAddTrainer, renewals, selectedDay, onOpenDay, onCloseDay }) {
+  const pending = usePendingResource('calendar')
   const { mode } = state
   const date = state.date.slice(0, 4) === today.slice(0, 4) ? state.date : today
   const trainerWeek = user.role === 'trainer' && mode === 'week'
@@ -86,9 +89,10 @@ export default function DashboardPage({ user, sessions, clients, trainers, today
                   {daySessions.length > 0 ? <button type="button" className="calendar-agenda-date" aria-label={`Show sessions for ${day}`} aria-haspopup="dialog" aria-current={day === today ? 'date' : undefined} onClick={() => onOpenDay(day)}>
                     {agendaHeading}<span className="calendar-date-action" aria-hidden="true">View day ›</span>
                   </button> : <div className="calendar-agenda-date">{agendaHeading}</div>}
-                  <div className="calendar-day-events">{daySessions.map(event)}{!daySessions.length && <p className="empty">No sessions</p>}</div>
+                  <div className="calendar-day-events">{daySessions.map(event)}{pending ? <LoadingIndicator label="Loading sessions…" /> : !daySessions.length && <p className="empty">No sessions</p>}</div>
                 </> : <>
                   <div className="calendar-day-head"><span>{day === today ? 'Today' : weekday(day).slice(0, 3)}</span><time dateTime={day}>{Number(day.slice(-2))}</time></div>
+                  {pending && <LoadingIndicator label="Loading session count…" />}
                   {daySessions.length > 0 && <button type="button" className="calendar-date" aria-label={`Show sessions for ${day}`} aria-describedby={`calendar-count-${day} calendar-count-label-${day}`} aria-haspopup="dialog" aria-current={day === today ? 'date' : undefined} onClick={() => onOpenDay(day)}>
                     <strong id={`calendar-count-${day}`}>{daySessions.length}</strong>
                     <span className="calendar-count-label" id={`calendar-count-label-${day}`}>{daySessions.length === 1 ? 'session' : 'sessions'}</span>
@@ -113,7 +117,7 @@ export default function DashboardPage({ user, sessions, clients, trainers, today
                 <h3>{group.name}</h3>
                 {group.sessions.map(event)}
               </section>) : dayRecords.map(event)}
-              {!dayRecords.length && <p className="empty">No sessions for this day.</p>}
+              {pending ? <LoadingIndicator label="Loading sessions…" /> : !dayRecords.length && <p className="empty">No sessions for this day.</p>}
             </div>
           </section>
         </div>

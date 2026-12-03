@@ -1,9 +1,10 @@
+import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import { useContext, useEffect, useRef, useState } from 'react'
 import { PortalData } from '../../hooks/usePortalData.js'
 import Panel from '../../components/Panel.jsx'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 
-export default function ClientEditableText({ title, value, editable, multiline = false, editing, editDisabled, onBeginEdit, onEndEdit, onSave, version, onSaved, recoveryKey }) {
+export default function ClientEditableText({ title, value, editable, loading = false, multiline = false, editing, editDisabled, onBeginEdit, onEndEdit, onSave, version, onSaved, recoveryKey }) {
   const recovery = useContext(PortalData)?.draftRecovery
   const confirmAction = useActionConfirmation()
   const [draft, setDraft] = useState(value)
@@ -53,7 +54,7 @@ export default function ClientEditableText({ title, value, editable, multiline =
         <h2>{title}</h2>
 
         {editable && (!editing ? (
-          <button type="button" className="text-action" disabled={editDisabled} onClick={begin}>
+          <button type="button" className="text-action" disabled={editDisabled || loading} onClick={begin}>
             Edit
           </button>
         ) : (
@@ -82,7 +83,7 @@ export default function ClientEditableText({ title, value, editable, multiline =
             ? <textarea autoComplete="off" aria-label={title} disabled={busy} value={draft} onChange={changeDraft} />
             : <input autoComplete="off" aria-label={title} disabled={busy} value={draft} onChange={changeDraft} />
         )
-        : <div className="notice">{value}</div>}
+        : loading ? <LoadingIndicator label={`Loading ${title.toLowerCase()}…`} /> : <div className="notice">{value}</div>}
     </Panel>
   )
 }

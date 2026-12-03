@@ -1,3 +1,4 @@
+import SavingLabel from '../../components/SavingLabel.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { businessClock } from '../../app/clock.js'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
@@ -342,8 +343,8 @@ export default function ClientOnboardingForm({ user, packages, policy, today, tr
           {Object.keys(errors).some(key => key !== 'save') && <p className="onboarding-error" role="alert">{Object.entries(errors).find(([key]) => key !== 'save')?.[1]}</p>}
           <div className="onboarding-step-actions">
             {!submitted && !returningToReview && previousStep && <button type="button" className="onboarding-button" disabled={saving} onClick={() => goToStep(stepIndex - 1)}>Back to {previousStep.title}</button>}
-            <button type="submit" className="onboarding-button primary" disabled={saving} aria-label={saving ? 'Saving…' : submitted ? (addingPackage ? 'Check Package Addition' : 'Check Client Creation') : reviewing ? (addingPackage ? 'Add Package' : 'Create Client') : returningToReview ? 'Return to Review & Confirm' : `Continue to ${nextStep.title}`}>
-              {saving ? 'Saving…' : submitted ? (addingPackage ? "Check Package" : "Check Client") : reviewing ? (addingPackage ? 'Add Package' : 'Create Client') : returningToReview ? "Review & Confirm" : 'Continue'}
+            <button type="submit" className="onboarding-button primary" disabled={saving} aria-label={saving ? 'Saving' : submitted ? (addingPackage ? 'Check Package Addition' : 'Check Client Creation') : reviewing ? (addingPackage ? 'Add Package' : 'Create Client') : returningToReview ? 'Return to Review & Confirm' : `Continue to ${nextStep.title}`}>
+              {saving ? <SavingLabel /> : submitted ? (addingPackage ? "Check Package" : "Check Client") : reviewing ? (addingPackage ? 'Add Package' : 'Create Client') : returningToReview ? "Review & Confirm" : 'Continue'}
             </button>
           </div>
         </Panel>

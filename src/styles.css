@@ -618,6 +618,10 @@ body:has(.portal-shell.sidebar-collapsed:not([hidden], [hidden] *)) .notificatio
   font-weight:var(--weight-regular);
 }
 .text-action{width:auto;height:32px;padding:6px 10px;border-radius:6px;font-size:var(--size-compact);line-height:1.4;border:1px solid #4c5ee9;background:light-dark(#cbd4ff,#222a66);color:light-dark(#202838,#fff)}
+.saving-label{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.saving-spinner{display:inline-block;width:12px;height:12px;flex:none;border:1.5px solid currentColor;border-right-color:transparent;border-radius:50%;animation:saving-spin .7s linear infinite}
+@keyframes saving-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.saving-spinner{animation:none}}
 .muted-action{border-color:light-dark(#687b9a,#3c414d);background:light-dark(#dbe3f1,#191c23);color:light-dark(#202838,#bbc1cd)}
 .primary-button{border:1px solid light-dark(#293ba8,#7282ff);background:light-dark(#3444bd,#4254dd);color:#fff}
 .secondary-button{border:1px solid light-dark(#687b9a,#3b404a);background:light-dark(#dbe3f1,#15171d);color:light-dark(#202838,#d3d7e0)}
@@ -747,6 +751,7 @@ button.calendar-agenda-date:hover,.calendar-today .calendar-agenda-date{color:li
 .daily-mfa-setup [role="status"]{display:block;min-height:24px;font-size:var(--size-label);color:var(--grey)}
 .auth-logo{display:block;width:108px;height:auto;margin:0 auto 24px}
 .auth-card h1{text-align:center;font-size:var(--size-title);line-height:1.3;margin:0 0 32px}
+.auth-card h1[tabindex="-1"]:focus{outline:none}
 .auth-card .account-form{gap:var(--auth-form-gap,0px)}
 .auth-card .account-form label{text-align:center;font-size:var(--size-label);font-weight:var(--weight-semibold)}
 .auth-card input{height:44px;font-size:var(--size-text);text-align:center}
@@ -2567,7 +2572,13 @@ fieldset.session-request-fields legend{margin-bottom:8px;font-weight:var(--weigh
 @media(max-width:720px){
   .remuneration-cycle-grid,.remuneration-trainer-grid,.remuneration-session-grid{gap:5px}
   .remuneration-cycle-grid{grid-template-columns:minmax(0,1.7fr) minmax(0,.6fr) minmax(0,.9fr) 110px}
-  .remuneration-trainer-grid{grid-template-columns:minmax(0,1.1fr) minmax(0,.5fr) minmax(0,.9fr) minmax(0,1.1fr) 50px}
+  .remuneration-trainer-grid{grid-template-columns:minmax(0,1fr) 44px;gap:8px 12px}
+  .remuneration-trainer-grid.compact-list-head{display:none}
+  .remuneration-trainer-row>[role="cell"]{grid-column:1;overflow-wrap:normal}
+  .remuneration-trainer-row>[data-label]{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+  .remuneration-trainer-row>[data-label]::before{content:attr(data-label);color:var(--grey);font-size:var(--size-caption);min-width:90px}
+  .remuneration-trainer-row>[role="cell"]:last-child{grid-column:2;grid-row:1 / 5;align-self:center}
+  .remuneration-trainer-row>strong{overflow-wrap:anywhere}
   .remuneration-session-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,.75fr) 50px}
   .remuneration-page .compact-list-row,.remuneration-session-client,.remuneration-session-rate{font-size:var(--size-compact)}
   .remuneration-session-date{font-size:var(--size-caption)}
@@ -2904,8 +2915,8 @@ fieldset.session-request-fields legend{margin-bottom:8px;font-weight:var(--weigh
   .exercise-field-grid{grid-template-columns:1fr}
   .session-primary-actions{gap:7px}
 
-  .pagination-controls{justify-content:space-between}
-  .pagination-controls button{padding-inline:9px}
+  .pagination-controls{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
+  .pagination-controls button{width:100%;min-width:0;padding-inline:9px}
 }
 
 @media(display-mode:standalone){

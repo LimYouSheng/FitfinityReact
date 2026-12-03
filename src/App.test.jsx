@@ -191,7 +191,7 @@ function fixCalendarClock() {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date('2026-09-02T04:00:00Z'))
 }
-beforeEach(()=>{localStorage.clear();mockDb.reset();mockDb.mutate(db => { db.sessions.find(item => item.id === 's1').date = '2026-09-02'; db.sessions.find(item => item.id === 's2').date = '2026-09-07' });vi.stubGlobal('crypto',webcrypto);window.scrollTo=vi.fn();vi.stubGlobal('matchMedia', query => ({ matches: query === '(min-width: 700px)', addEventListener() {}, removeEventListener() {} }))})
+beforeEach(()=>{localStorage.clear();mockDb.reset();mockDb.mutate(db => { db.sessions.find(item => item.id === 's1').date = '2026-09-02'; db.sessions.find(item => item.id === 's2').date = '2026-09-07' });vi.stubGlobal('crypto',webcrypto);window.scrollTo=vi.fn();vi.stubGlobal('matchMedia', query => ({ matches: ['(min-width: 700px)', '(min-width: 781px)'].includes(query), addEventListener() {}, removeEventListener() {} }))})
 afterEach(()=>{cleanup();vi.useRealTimers();vi.restoreAllMocks();vi.unstubAllGlobals()})
 
 it('blocks account actions until a delayed switch commits and restores the current account after failure', async () => {

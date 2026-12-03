@@ -1,3 +1,4 @@
+import SavingLabel from '../../components/SavingLabel.jsx'
 import SaveRecoveryPanel from '../../components/SaveRecoveryPanel.jsx'
 import { formatDate } from '../../utils/date.js'
 import { useRef, useState } from 'react'
@@ -19,6 +20,6 @@ export default function ClientRenewalRecovery({ pending, services }) {
       } catch (error) {
         if (error.status >= 400 && error.status < 500) await reload()
       } finally { locked.current = false; setBusy(false) }
-    }} aria-label={busy ? 'Saving…' : 'Save original request'} className="primary-button">{busy ? 'Saving…' : 'Save'}</button>
+    }} aria-label={busy ? 'Saving' : 'Save original request'} className="primary-button">{busy ? <SavingLabel /> : 'Save'}</button>
   </SaveRecoveryPanel>
 }
