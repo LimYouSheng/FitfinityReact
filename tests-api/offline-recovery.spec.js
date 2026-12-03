@@ -100,7 +100,12 @@ test('notes navigation refreshes stale directory authority after another device 
     // Hold a real earlier directory snapshot; normal route reads now refresh it automatically.
     await page.route('**/api/directory', route => route.fulfill({ json: staleDirectory }))
     await page.goto(`/#/clients/${client.id}`)
-    await expect(page.getByText('Waiting for content…', { exact: true }).first()).toBeVisible()
+    const scaffold = page.getByLabel('Loading client notes…', { exact: true })
+    await expect(scaffold).toBeVisible()
+    for (const title of ['General Information', 'General Notes', 'Health Assessments']) {
+      await expect(scaffold.getByRole('heading', { name: title, exact: true })).toBeVisible()
+    }
+    await expect(scaffold.getByRole('status')).toHaveCount(7)
     const shimmer = await page.locator('.resource-loading-bar').first().evaluate(bar => {
       const animation = bar.getAnimations({ subtree: true }).find(item => item.animationName === 'resource-shimmer')
       if (!animation) throw new Error('Resource shimmer animation is missing')

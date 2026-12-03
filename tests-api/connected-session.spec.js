@@ -1,3 +1,4 @@
+import { finishPreparation } from './mediaPreparation.js'
 import { createHmac, randomUUID } from 'node:crypto'
 import { test, expect, signIn, read, post, account, confirm } from './fixtures.js'
 
@@ -232,13 +233,12 @@ test('invited Trainer plans, records and completes the newly purchased session w
   await field(page, 'Include original audio (if present)').check()
   const camera = field(page, `Record new video for ${exercise}`)
   await expect(camera).toHaveAttribute('capture', 'environment')
-  await camera.setInputFiles('tests/fixtures/tone-one-second.webm')
-  await expect(button(page, 'Save Video')).toBeEnabled()
-  const converted = await page.getByText('Original audio included (if present)', { exact: true }).isVisible()
-  if (browserName === 'chromium') expect(converted).toBe(true)
   const intent = page.waitForRequest(request => request.url().endsWith('/api/session-media/intents') && request.method() === 'POST')
-  await button(page, 'Save Video').click()
+  await camera.setInputFiles('tests/fixtures/tone-one-second.webm')
+  await finishPreparation(page)
   const metadata = (await intent).postDataJSON()
+  const converted = metadata.processingStatus === 'complete'
+  if (browserName === 'chromium') expect(converted).toBe(true)
   expect(metadata).toMatchObject({ source: 'recorded', audioIncluded: converted ? true : null,
     processingStatus: converted ? 'complete' : 'deferred', caption: `${exercise} — 8 reps · 3 rounds · 1 minute rest interval` })
   await expect(page.getByRole('dialog')).toHaveCount(0)

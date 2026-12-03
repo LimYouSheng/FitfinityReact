@@ -88,7 +88,7 @@ for (const recovery of ['inline', 'refresh']) test(`lost audit response uses ${r
   await expect(page.getByRole('button', { name: 'Download Progress Report PDF', exact: true })).toBeEnabled()
   if (recovery === 'refresh') {
     await page.evaluate(() => window.dispatchEvent(new Event('focus')))
-    await page.getByRole('button', { name: 'Check original report history', exact: true }).click()
+    await page.getByRole('button', { name: 'Save original request', exact: true }).click()
     await expect(page.getByText('Original report history confirmed.', { exact: true })).toBeVisible()
   } else await page.getByRole('button', { name: 'Download Progress Report PDF', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Retry History Save', exact: true })).toHaveCount(0)

@@ -151,7 +151,7 @@ test('lost committed reassignment response keeps original receipt recoverable wi
   // A normal focus refresh can observe the new assignment before the lost response is reconciled.
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
   await expect(page.getByRole('heading', { name: 'Session change', exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Check original change', exact: true }).click()
+  await page.getByRole('button', { name: 'Save original request', exact: true }).click()
   await expect(page.getByText('Original session change confirmed.', { exact: true })).toBeVisible()
   expect(await page.evaluate(() => window.sessionChangeWrites)).toBe(1)
   const key = await page.evaluate(() => window.originalSessionChangeKey)

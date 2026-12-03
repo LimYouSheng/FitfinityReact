@@ -1,3 +1,4 @@
+import { finishPreparation } from './mediaPreparation.js'
 import { fetchRoute, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
 
 async function saveSummary(page, info, purpose) {
@@ -165,7 +166,7 @@ test('recording removal Undo restores original media identity and expiry with pl
   const item = details.exercisePlan[0], path = `/api/sessions/${sessions[0].id}/exercises/${item.id}/video`
   await page.getByRole('button', { name: 'Manage video for Recorded squat', exact: true }).click()
   await page.getByLabel('Attach video for Recorded squat', { exact: true }).setInputFiles('tests/fixtures/silent-one-second.webm')
-  await page.getByRole('dialog').getByRole('button', { name: 'Save Video', exact: true }).click()
+  await finishPreparation(page)
   await expect(page.getByRole('dialog')).toHaveCount(0)
   const original = (await read(page, `${path}/review`)).media
   await page.reload()
