@@ -165,7 +165,9 @@ test('selecting an already-open healthy directory preserves its search without r
   await page.goto(staffApi.origin)
   await passwordSignIn(page)
   await verifyAuthenticator(page)
+  const initialDirectory = page.waitForResponse(response => response.url().endsWith('/api/directory') && response.ok())
   await page.getByRole('button', { name: 'View Clients', exact: true }).click()
+  await initialDirectory
   const search = page.getByRole('textbox', { name: /search client/i })
   await expect(search).toBeVisible()
   await search.fill('Retained search')

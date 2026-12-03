@@ -167,7 +167,7 @@ function StaffPortal({ navigation }) {
     clear(); notify({ tone: 'warning', message: 'Demo data reset.' })
     replacePath('dashboard'); await reload()
   })
-  const libraryExercises = db.exerciseLibrary
+  const libraryExercises = db.exerciseLibrary ?? []
 
   const clients = db.clients
   const trainers = db.trainers
@@ -410,7 +410,7 @@ function StaffPortal({ navigation }) {
   } else if (route === 'exercises' && apiMode && snapshot.exerciseLibraryPending && activeEdit !== EXERCISE_EDIT_LABEL) {
     page = <ExerciseLibraryRecovery key={`${user.id}/${snapshot.sessionGeneration}`} pending={snapshot.exerciseLibraryPending} services={services} onRecovered={saved => navigate(`exercises/${saved.id}`, { replace: true })} />
   } else if (route === 'exercises') {
-    page = <ExerciseLibraryPage apiRecovery={apiMode} categories={policy.exerciseCategories} key={user.id} user={user} exercises={libraryExercises} detailId={detailId}
+    page = <ExerciseLibraryPage apiRecovery={apiMode} categories={policy.exerciseCategories ?? []} key={user.id} user={user} exercises={libraryExercises} detailId={detailId}
       onNavigate={navigate} onBack={() => goBack('exercises')} onLoadMedia={id => exerciseLibraryService.loadMedia({ id })}
       onSave={async options => {
         const saved = await runAction(() => exerciseLibraryService.save(options), saved => exerciseNotification(libraryExercises.find(item => item.id === options.id), saved))

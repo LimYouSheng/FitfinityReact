@@ -22,6 +22,6 @@ export default function useClientNotes(client, enabled, clientService, generatio
     return () => { current = false }
   }, [source, clientId, clientService, enabled, generation, retry, readClientNotes, editing, scope, holding])
   const matched = result?.scope === scope
-  return { client: enabled ? matched && result.value : client, error: enabled && matched && result.error,
+  return { client: enabled ? (matched ? result.value : null) : client, error: enabled && matched && result.error,
     retry: () => setRetry(value => value + 1) }
 }

@@ -22,6 +22,8 @@ function show(route = 'dashboard', data = directoryData(), authentication = {}) 
     if (path === '/auth/refresh') { state.accessExpired = false; return jsonResponse({ refreshed: true }) }
     if (path === '/me' && state.accessExpired) return failure('TOKEN_EXPIRED')
     if (path === `/api/clients/${directoryId(7)}/progress` && state.data.sessionOutcomeWrites) return jsonResponse({ clientId: directoryId(7), exercises: [] })
+    if (path.endsWith('/notes') && state.notesRead) return state.notesRead
+    if (path === '/api/exercise-library' && state.libraryRead) return state.libraryRead
     if (path === '/api/directory') return state.unavailable ? failure('service_unavailable', 503) : jsonResponse(state.data)
     if (path === '/auth/sign-out') { state.signedIn = false; return jsonResponse({ signedOut: true }) }
     if (path === '/auth/daily-mfa/verify') { state.dailyMfa = { state: 'ready', serverTime: new Date().toISOString(), nextCheckAt: new Date(Date.now() + 86400000).toISOString() }; return jsonResponse({ verifiedAt: new Date().toISOString() }) }
@@ -257,4 +259,33 @@ it('does not reload a healthy page when its current navigation item is selected 
   expect(state.fetch).not.toHaveBeenCalled()
   expect(screen.getByRole('textbox', { name: /search client/i })).toBe(search)
   expect(search).toHaveValue('Amanda')
+})
+
+it('mounts exercise creation safely before its catalogue arrives and uses only provider categories', async () => {
+  let release
+  const libraryRead = new Promise(resolve => { release = resolve })
+  show('exercises/new', { ...directoryData(), exerciseLibraryWorkflows: true }, { libraryRead })
+  const name = await screen.findByLabelText('Exercise name', { exact: false })
+  expect(name).toBeDisabled()
+  await act(async () => release(jsonResponse({ items: [], categories: ['Provider category'] })))
+  await waitFor(() => expect(name).toBeEnabled())
+  expect(screen.getByLabelText('Category', { exact: false })).toHaveValue('Provider category')
+  expect(screen.getByLabelText('Exercise name', { exact: false })).toBe(name)
+})
+
+it('retains the real client identity and open package while notes are pending and then resolve', async () => {
+  let release
+  const notesRead = new Promise(resolve => { release = resolve })
+  const data = { ...directoryData(), clientNoteWrites: true }
+  show(`clients/${directoryId(7)}`, data, { notesRead })
+  const identity = await screen.findByRole('heading', { name: 'API Client', exact: true })
+  tab('Package')
+  const purchased = screen.getByRole('button', { name: /Purchased Twelve/ })
+  expect(purchased).toHaveAttribute('aria-expanded', 'true')
+  const client = data.clients[0]
+  await act(async () => release(jsonResponse({ id: client.id, version: client.version, healthNotes: '', remarks: client.remarks,
+    people: client.people.map(({ id, version }) => ({ id, version, healthNotes: '' })) })))
+  expect(screen.getByRole('heading', { name: 'API Client', exact: true })).toBe(identity)
+  expect(screen.getByRole('button', { name: /Purchased Twelve/ })).toBe(purchased)
+  expect(purchased).toHaveAttribute('aria-expanded', 'true')
 })

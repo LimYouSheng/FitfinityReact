@@ -95,8 +95,18 @@ test('M3 remuneration cycle list has compact ordered columns and a money toggle 
     const rect = cell.getBoundingClientRect()
     return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom }
   }))
-  for (let index = 1; index < trainerCells.length; index++) expect(trainerCells[index - 1].right).toBeLessThanOrEqual(trainerCells[index].left)
-  expect(Math.max(...trainerCells.map(cell => cell.top))).toBeLessThan(Math.min(...trainerCells.map(cell => cell.bottom)))
+  if (page.viewportSize().width <= 720) {
+    const values = trainerCells.slice(0, -1), action = trainerCells.at(-1)
+    for (let index = 1; index < values.length; index++) expect(values[index - 1].bottom).toBeLessThanOrEqual(values[index].top)
+    for (const cell of values) expect(cell.right).toBeLessThanOrEqual(action.left)
+    expect(action.top).toBeGreaterThanOrEqual(values[0].top)
+    expect(action.bottom).toBeLessThanOrEqual(values.at(-1).bottom)
+    const labels = table.locator('.remuneration-trainer-row').first().locator('[data-label]')
+    expect(await labels.evaluateAll(elements => elements.map(el => getComputedStyle(el, '::before').content))).toEqual(['"Sessions"', '"Remuneration"', '"Status"'])
+  } else {
+    for (let index = 1; index < trainerCells.length; index++) expect(trainerCells[index - 1].right).toBeLessThanOrEqual(trainerCells[index].left)
+    expect(Math.max(...trainerCells.map(cell => cell.top))).toBeLessThan(Math.min(...trainerCells.map(cell => cell.bottom)))
+  }
   await page.getByRole('button',{name:'View remuneration for Marcus Tan',exact:true}).click()
   await expect(page.getByRole('heading',{name:'Marcus Tan',exact:true})).toBeVisible()
   await expect(page.locator('.remuneration-session')).toHaveCount(2)
