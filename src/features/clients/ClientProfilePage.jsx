@@ -76,7 +76,7 @@ export default function ClientProfilePage({
   const requestedTab = progressRoute ? 'progress' : savedTab
   const tab = (!sessionViewsAvailable && !['overview', 'package'].includes(requestedTab) && !(requestedTab === 'progress' && progressViewsAvailable)) || (!progressViewsAvailable && requestedTab === 'progress') ? 'overview' : requestedTab
   const [activeEditor, setActiveEditor] = useState(null)
-  const onAssessmentEditChange = useCallback(editing => setActiveEditor(editing ? 'assessment' : null), [])
+  const onAssessmentEditChange = useCallback(editing => setActiveEditor(current => editing ? 'assessment' : current === 'assessment' ? null : current), [])
   const [assessmentPerson, setAssessmentPerson] = useState(0)
   const [deactivateOpen, setDeactivateOpen] = useState(false)
 

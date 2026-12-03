@@ -2,13 +2,14 @@ import { render } from '../../test/renderWithNotifications.jsx'
 import { isPastPurchase } from '../../app/clientPackages.js'
 import ReassignTrainerDialog from './ReassignTrainerDialog.jsx'
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { seed } from '../../data/seed.js'
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
 import { EditGuardProvider } from '../../components/EditGuardProvider.jsx'
 import { progressReportPdf } from './progressReportPdf.jsx'
 import PackageProgress from './PackageProgress.jsx'
 import { useState } from 'react'
+import { PortalData } from '../../hooks/usePortalData.js'
 import { PageState } from '../../hooks/usePageState.js'
 import RenewPackageDialog from './RenewPackageDialog.jsx'
 import ClientProfilePage from './ClientProfilePage.jsx'
@@ -702,4 +703,23 @@ it('returns an expired package date to its field when the business date advances
   expect(screen.getByLabelText('Start date')).toHaveAttribute('min', '2026-12-01')
   expect(props.previewMatches).not.toHaveBeenCalled()
   expect(props.onCreate).not.toHaveBeenCalled()
+})
+
+it('keeps the remarks editor and entered draft when pending assessment controls mount', async () => {
+  let resolveAssessments
+  const pending = new Promise(resolve => { resolveAssessments = resolve })
+  const client = { ...seed.clients[0], notesAvailable: true, version: 3 }
+  const people = [{ id: 'person', name: client.name, birthday: '1990-01-01', assessments: {} }]
+  const services = { readClientAssessments: vi.fn(() => pending), exportAssessmentPdfs: vi.fn(), recoverAssessmentPdfImport: vi.fn().mockResolvedValue(null) }
+  render(<PortalData.Provider value={{ refresh: vi.fn() }}><ClientProfilePage client={client} user={owner}
+    trainer={seed.trainers[0]} trainers={seed.trainers} sessions={seed.sessions} policy={seed.settings}
+    packages={seed.packages} today="2026-09-09" timeZone="Asia/Singapore"
+    assessmentApi={{ services, generation: 1 }} /></PortalData.Provider>, { wrapper: Wrapper })
+  const remarks = within(screen.getByRole('heading', { name: 'Remarks', exact: true }).closest('.panel'))
+  fireEvent.click(remarks.getByRole('button', { name: 'Edit', exact: true }))
+  fireEvent.change(remarks.getByRole('textbox', { name: 'Remarks' }), { target: { value: 'Keep this draft while assessments finish' } })
+  await act(async () => resolveAssessments({ businessDate: '2026-09-09', people, pending: null }))
+  expect(remarks.getByRole('textbox', { name: 'Remarks' })).toHaveValue('Keep this draft while assessments finish')
+  expect(remarks.getByRole('button', { name: 'Save', exact: true })).toBeEnabled()
+  expect(screen.getByRole('button', { name: 'Share All 11 Forms' })).toBeDisabled()
 })

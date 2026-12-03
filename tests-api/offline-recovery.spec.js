@@ -118,7 +118,7 @@ test('notes navigation refreshes stale directory authority after another device 
     await expect(panel.getByRole('status')).toHaveText('Loading remarks…')
     await expect(panel.getByRole('button', { name: 'Edit', exact: true })).toBeDisabled()
     await expect(page.locator('.resource-scaffold')).toHaveCount(0)
-    const shimmer = await page.locator('.resource-loading-bar').first().evaluate(bar => {
+    const shimmer = await panel.locator('.resource-loading-bar').first().evaluate(bar => {
       const animation = bar.getAnimations({ subtree: true }).find(item => item.animationName === 'resource-shimmer')
       if (!animation) throw new Error('Resource shimmer animation is missing')
       const duration = animation.effect.getTiming().duration
@@ -182,6 +182,7 @@ for (const committed of [true, false]) test(`cancelled notes recover their origi
   const { client, panel } = await notesPage(page, info, purpose)
   const original = `Original uncertain ${committed} ${info.project.name}`
   await page.getByRole('textbox', { name: 'Remarks', exact: true }).fill(original)
+  await expect(page.getByRole('textbox', { name: 'Remarks', exact: true })).toHaveValue(original)
   const writes = []
   await page.route(`**/api/clients/${client.id}/notes`, async route => {
     if (route.request().method() !== 'POST') return route.continue()
@@ -196,6 +197,7 @@ for (const committed of [true, false]) test(`cancelled notes recover their origi
   await panel.getByRole('button', { name: 'Cancel', exact: true }).click()
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('fitfinity:navigation', { detail: { path: location.hash } })))
   expect(writes).toHaveLength(1)
+  expect(JSON.parse(writes[0].body)).toEqual({ expectedVersion: client.version, patch: { remarks: original } })
   if (!committed) {
     await page.getByRole('button', { name: 'Save Notes', exact: true }).click()
     await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click()
