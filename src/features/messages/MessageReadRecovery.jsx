@@ -1,3 +1,4 @@
+import SaveRecoveryPanel from '../../components/SaveRecoveryPanel.jsx'
 import { useRef, useState } from 'react'
 import usePortalActions from '../../hooks/usePortalActions.js'
 
@@ -5,7 +6,7 @@ export default function MessageReadRecovery({ pending, services, renewal = false
   const { runAction, reload } = usePortalActions()
   const [busy, setBusy] = useState(false)
   const locked = useRef(false)
-  return <section><h1>Messages</h1><p>{resolution ? 'A previous request decision needs checking before another decision can be made.' : cancellation ? 'A previous request cancellation needs checking before another request can be cancelled.' : renewal ? 'A previous renewal removal needs checking before another follow-up can be removed.' : 'A previous read-state change needs checking before another message can be changed.'}</p>
+  return <SaveRecoveryPanel title="Messages">
     <button disabled={busy} onClick={async () => {
       if (locked.current) return
       locked.current = true; setBusy(true)
@@ -19,6 +20,6 @@ export default function MessageReadRecovery({ pending, services, renewal = false
         if ((cancellation || resolution) && error.status >= 400 && error.status < 500) { try { await reload() } catch { /* Navigation recovers the failed read. */ } }
       }
       finally { locked.current = false; setBusy(false) }
-    }} aria-label={busy ? 'Checking Message…' : resolution ? 'Check Request Decision' : cancellation ? 'Check Request Cancellation' : renewal ? 'Check Renewal Removal' : 'Check Message Read State'} className="secondary-button">{busy ? 'Checking Message…' : resolution ? "Check Decision" : cancellation ? "Check Cancellation" : renewal ? "Check Removal" : "Check Read State"}</button>
-  </section>
+    }} aria-label={busy ? 'Saving…' : 'Save original request'} className="primary-button">{busy ? 'Saving…' : 'Save'}</button>
+  </SaveRecoveryPanel>
 }

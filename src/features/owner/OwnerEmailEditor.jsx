@@ -53,6 +53,6 @@ export default function OwnerEmailEditor({ auth, version, currentEmail, onComple
           <EmailChangeFields currentEmail={currentEmail} email={email} label="New Owner login email" disabled={busy || Boolean(attempt.current)} onChange={event => setEmail(event.target.value)} action={<button className="primary-button email-verify-arrow" aria-label={attempt.current ? 'Check Original Request' : 'Request email verification'} title={attempt.current ? 'Check Original Request' : 'Request email verification'} disabled={busy} type="submit">{busy ? '…' : '→'}</button>} />
           <p className="helper">Request verification, then send a code to the new address. Your existing login stays active until verification succeeds.</p>
 
-        </form></> : <button type="button" className="icon-button profile-email-pencil" onClick={() => setEditing(true)} aria-label="Change Login Email"><ControlIcon name="pencil" /></button>}
+        </form></> : <button type="button" className="pencil-button profile-email-pencil" onClick={() => setEditing(true)} aria-label="Change Login Email"><ControlIcon name="pencil" /></button>}
   </>
 }

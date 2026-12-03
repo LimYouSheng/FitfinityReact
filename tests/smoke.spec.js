@@ -914,9 +914,9 @@ test('video attaches after planning and remains available for read-only playback
   await expect(attachInput).toBeAttached()
   await expect(videoDialog).toContainText('Maximum video length: 1 minute')
   await attachInput.setInputFiles('tests/fixtures/silent-one-second.webm')
-  await expect(videoDialog.getByRole('button', { name: 'Save Video' })).toBeEnabled({ timeout: 15000 })
-  await expect(videoDialog.locator('.exercise-video-preview')).toBeVisible()
-  await videoDialog.getByRole('button', { name: 'Save Video' }).click()
+  const originalWarning = videoDialog.getByText(/captions and your audio option have not been applied/)
+  await expect.poll(async () => !await videoDialog.count() || await originalWarning.isVisible(), { timeout: 15000 }).toBe(true)
+  if (await originalWarning.isVisible()) await videoDialog.getByRole('button', { name: 'Save Video' }).click()
   await expect(videoDialog).toHaveCount(0)
   await expect(plan.locator('.exercise-display-camera.attached').first()).toBeVisible()
   const cameraColours = await plan.locator('.exercise-display-camera svg').evaluateAll(elements =>

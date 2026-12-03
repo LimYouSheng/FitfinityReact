@@ -1,4 +1,4 @@
-"""Bind optional email activation to reviewed configuration and actual stack templates."""
+"""Bind optional email and authentication activation to the reviewed release configuration."""
 
 import json
 import os
@@ -6,16 +6,18 @@ import os
 import email_runtime
 from deployment_profile import identities, load
 from operator_checks import require
-from portable_hosting import bindings
+from portable_hosting import authentication, bindings
 from release_execution import template
 from release_features import FEATURE_FLAGS, external_identity
 from release_observation import digest
 
 
 def configured(configuration, profile):
-    """Reject incomplete email configuration before any release is paused."""
+    """Reject incomplete feature configuration before any release is paused."""
+    if "authentication" in configuration:
+        authentication(configuration)
     value = configuration.get("email")
-    if value is None:
+    if value is None and "authentication" not in configuration:
         require("email_boundary" not in configuration, "Email boundary requires email bindings")
         return None
     email_runtime.checked(identities(profile), value)
@@ -31,7 +33,7 @@ def configured(configuration, profile):
 
 
 def hosting_values(installed, profile, email):
-    """Preserve all existing hosting/feature bindings; only email is newly configured."""
+    """Reconstruct installed hosting bindings without disabling omitted email settings."""
     resources = installed["Resources"]
     function = resources["ApiFunction"]["Properties"]
     env = function["Environment"]["Variables"]
@@ -54,18 +56,21 @@ def hosting_values(installed, profile, email):
         security_groups=function["VpcConfig"]["SecurityGroupIds"],
         stage=resources["ApiStage"]["Properties"]["StageName"],
         features={key: value == "true" for key, value in flags.items()},
-        email=email,
     )
+    if email is not None:
+        values["email"] = email
     bindings(profile, values)
     return values
 
 
 def rollout_arguments(configuration, installed, profile, call):
-    """Freeze email and boundary inputs in the same hashed review used by child workflows."""
+    """Freeze requested features and boundary inputs in the child workflow review."""
     email = configured(configuration, profile)
-    if email is None:
+    if email is None and "authentication" not in configuration:
         return {}, {}
     values = hosting_values(installed, profile, email)
+    if "authentication" in configuration:
+        values["authentication"] = dict(authentication(configuration))
     args = {"feature_values": values}
     review = {"feature_values": values}
     boundary = installed["Resources"]["ApiRole"]["Properties"]["PermissionsBoundary"]
@@ -86,7 +91,12 @@ def verify_review(configuration, review, profile):
     email = configured(configuration, profile)
     requested = review.get("feature_values", {}).get("email")
     require(requested == email, "Reviewed email settings differ from release configuration")
-    if email is not None:
+    require(
+        review.get("feature_values", {}).get("authentication")
+        == configuration.get("authentication"),
+        "Reviewed authentication settings differ from release configuration",
+    )
+    if email is not None or "authentication" in configuration:
         require(
             review.get("external_boundary") == configuration.get("email_boundary"),
             "Reviewed email boundary differs from release configuration",

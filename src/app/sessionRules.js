@@ -115,7 +115,7 @@ export function hasSessionDebit(transactions, sessionId) {
 export function sessionActionError(session, today) {
   if (isOpenSession(session)) return 'Schedule this open session before completion or acknowledgement.'
   if (!/^\d{4}-\d{2}-\d{2}$/.test(session.date ?? '') || !/^\d{4}-\d{2}-\d{2}$/.test(today ?? '')) return 'The training date is unavailable.'
-  return session.date > today ? 'Available from the training date.' : null
+  return session.date > today ? 'Available from the start date.' : null
 }
 
 export function sessionSigningError(session, clock) {

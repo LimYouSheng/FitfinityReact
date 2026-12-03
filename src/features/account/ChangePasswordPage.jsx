@@ -36,9 +36,15 @@ export default function ChangePasswordPage({ policy, onSave, onBack }) {
   }
   return <>
     <div className="page-head"><h1>Change Password</h1></div>
-    <Panel className={dirty ? 'editing-section' : ''}><form autoComplete="off" className="account-form" onSubmit={submit} noValidate>
-      <fieldset disabled={busy}>{[['currentPassword', 'Current password'], ['newPassword', 'New password'], ['confirmation', 'Confirm new password']].map(([key, label]) => <label key={key}>{label}<input autoComplete="off" aria-label={label} type="password" required value={draft[key]} onFocus={key === 'newPassword' ? showRequirements : undefined} onChange={event => { setDraft(value => ({ ...value, [key]: event.target.value })); setError('') }} /></label>)}</fieldset>
-      <button type="button" className="text-action" disabled={busy} onClick={showRequirements} aria-label="Password requirements">Password Rules</button>
+    <Panel className={`account-editor-panel${dirty ? ' editing-section' : ''}`}><form autoComplete="off" className="account-form" onSubmit={submit} noValidate>
+      <fieldset disabled={busy}>{[['currentPassword', 'Current password'], ['newPassword', 'New password'], ['confirmation', 'Confirm new password']].map(([key, label]) => <label key={key}>{label}
+        <span className="password-input-wrap">
+          <input autoComplete="off" aria-label={label} type="password" required value={draft[key]} onChange={event => { setDraft(value => ({ ...value, [key]: event.target.value })); setError('') }} />
+          {key === 'newPassword' && <button type="button" className="password-rules-info" disabled={busy} onClick={showRequirements} aria-label="Password requirements" title="Password requirements">
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6"><circle cx="12" cy="12" r="9" /><path d="M12 10v7M12 6.5v1.5" /></svg>
+          </button>}
+        </span>
+      </label>)}</fieldset>
       {error && <FailureFeedback error={error} />}
       <div className="inline-actions"><button type="button" className="secondary-button" disabled={busy} onClick={onBack}>Cancel</button><button type="submit" className="primary-button" disabled={busy}>Save Password</button></div>
     </form></Panel>

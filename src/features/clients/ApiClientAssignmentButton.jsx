@@ -25,7 +25,7 @@ export default function ApiClientAssignmentButton({ client, workflow, timeZone, 
   }, [saved, activeEdit, workflow])
   if (saved) return null
   return <>
-    <button type="button" className="icon-button" aria-label={busy ? 'Checking Trainers…' : 'Reassign Trainer'} disabled={disabled || busy} onClick={async () => {
+    <button type="button" className="pencil-button" aria-label={busy ? 'Checking Trainers…' : 'Reassign Trainer'} disabled={disabled || busy} onClick={async () => {
       if (locked.current) return
       const isCurrent = beginReview()
       locked.current = true; setBusy(true); setError('')

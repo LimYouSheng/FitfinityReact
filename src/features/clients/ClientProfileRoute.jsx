@@ -28,8 +28,14 @@ export default function ClientProfileRoute({ selectedClient, parts, navigate, op
   const reviewRenewal = useCallback(() => runAction(() => services.reviewClientRenewal({ id: selectedClient.id, expectedVersion: selectedClient.version })), [services, selectedClient.id, selectedClient.version, runAction])
   const loadProgressReportHistory = useCallback(packageId =>
     clientService.progressReportHistory({ id: progressClientId, packageId }), [clientService, progressClientId])
-  if (notes.error && !notes.client) return <FailureFeedback error={notes.error} onRecover={notes.retry} reading />
-  if (!notes.client) return <LoadingIndicator label="Loading client notes…" />
+  if (!notes.client) return <>
+    {notes.error && <FailureFeedback error={notes.error} onRecover={notes.retry} reading retained />}
+    <LoadingIndicator label="Loading client notes…" sections={[
+      { title: 'General Information', fields: ['Client name', 'Mobile number', 'Email', 'Birthday', 'Gender'] },
+      { title: 'General Notes', fields: ['Notes'] },
+      { title: 'Health Assessments', fields: ['Assessments'] },
+    ]} />
+  </>
   return (<>
     {notes.error && <FailureFeedback error={notes.error} onRecover={notes.retry} reading retained />}
     <ClientProfilePage

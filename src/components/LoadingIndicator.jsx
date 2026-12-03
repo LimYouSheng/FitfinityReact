@@ -1,5 +1,13 @@
 /** Resource placeholders stay local; only authentication uses the full brand mark. */
-export default function LoadingIndicator({ label = 'Loading…', variant = 'resource' }) {
+export default function LoadingIndicator({ label = 'Loading…', variant = 'resource', sections, pageTitle }) {
+  if (sections) return <div className="resource-scaffold" aria-busy="true" aria-label={label}>
+    <span className="loading-status-text">{label}</span>
+    {pageTitle && <div className="page-head"><h1>{pageTitle}</h1></div>}
+    {sections.map(({ title, fields }) => <section className="panel" key={title}>
+      {title !== pageTitle && <div className="section-head"><h2>{title}</h2></div>}
+      <dl className="resource-scaffold-fields">{fields.map(field => <div key={field}><dt>{field}</dt><dd><LoadingIndicator label={`Loading ${field.toLowerCase()}…`} /></dd></div>)}</dl>
+    </section>)}
+  </div>
   if (variant === 'page') return <LoadingMark label={label} />
   return <span className="resource-loading" role="status">
     <span className="resource-loading-bar" aria-hidden="true" />

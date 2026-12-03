@@ -93,7 +93,7 @@ test('API renewal dismissal retains an uncommitted intent through reload before 
   await confirmRemoval(page)
   await expect(page.getByRole('alert').first()).toBeVisible()
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
-  await page.getByRole('button', { name: 'Check Renewal Removal', exact: true }).click()
+  await page.getByRole('button', { name: 'Save original request', exact: true }).click()
   // Recovery remounts the message from its retained history entry.
   const recoveredDialog = page.getByRole('dialog', { name: 'Renewal follow-up', exact: true })
   await expect(recoveredDialog.getByText('Removed from renewals', { exact: true })).toBeVisible()

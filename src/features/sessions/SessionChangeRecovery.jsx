@@ -1,3 +1,4 @@
+import SaveRecoveryPanel from '../../components/SaveRecoveryPanel.jsx'
 import { useRef, useState } from 'react'
 import usePortalActions from '../../hooks/usePortalActions.js'
 
@@ -5,7 +6,7 @@ export default function SessionChangeRecovery({ pending, services }) {
   const { runAction, reload } = usePortalActions()
   const locked = useRef(false)
   const [busy, setBusy] = useState(false)
-  return <section><h1>Session change</h1><p>Check the original change before starting another. Its booking may already have changed.</p>
+  return <SaveRecoveryPanel title="Session change">
     <button disabled={busy} onClick={async () => {
       if (locked.current) return
       locked.current = true; setBusy(true)
@@ -16,6 +17,6 @@ export default function SessionChangeRecovery({ pending, services }) {
       } catch (error) {
         if (error.status >= 400 && error.status < 500) { try { await reload() } catch { /* Navigation recovers the failed read. */ } }
       } finally { locked.current = false; setBusy(false) }
-    }} aria-label={busy ? 'Checking…' : 'Check original change'} className="secondary-button">{busy ? 'Checking…' : "Check Change"}</button>
-  </section>
+    }} aria-label={busy ? 'Saving…' : 'Save original request'} className="primary-button">{busy ? 'Saving…' : 'Save'}</button>
+  </SaveRecoveryPanel>
 }

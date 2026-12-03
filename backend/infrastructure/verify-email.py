@@ -166,10 +166,15 @@ class EmailInfrastructureTests(unittest.TestCase):
             "logical_id": "ApiBoundary",
             "template_sha256": digest(desired),
         }
-        config = {"email": binding(fixtures.CLIENT), "email_boundary": owner}
+        config = {
+            "email": binding(fixtures.CLIENT),
+            "email_boundary": owner,
+            "authentication": {"session_hours": 87600, "daily_mfa_enabled": True},
+        }
         call = Mock(return_value={"TemplateBody": desired})
         args, review = rollout_arguments(config, original, fixtures.CLIENT, call)
         self.assertEqual(review["external_boundary"], owner)
+        self.assertEqual(review["feature_values"]["authentication"], config["authentication"])
         self.assertEqual(review["feature_values"]["email"], binding(fixtures.CLIENT))
         planned = prepare(
             original,
@@ -192,6 +197,67 @@ class EmailInfrastructureTests(unittest.TestCase):
         for config, review in (({}, {"feature_values": {"email": email}}), ({"email": email}, {})):
             with self.subTest(config=config), self.assertRaises(RuntimeError):
                 verify_review(config, review, fixtures.CLIENT)
+
+    def test_authentication_rollout_preserves_email_and_updates_both_runtime_settings(self):
+        from email_deployment import rollout_arguments, verify_review
+
+        original, values = fixtures.fixture(fixtures.CLIENT)
+        original = prepare(
+            original, {**values, "email": binding(fixtures.CLIENT)}, profile=fixtures.CLIENT
+        )["candidate_template"]
+        before = deepcopy(original)
+        auth = {"session_hours": 87600, "daily_mfa_enabled": True}
+        config = {"authentication": auth}
+        args, review = rollout_arguments(config, original, fixtures.CLIENT, Mock())
+        self.assertEqual(review["feature_values"]["authentication"], auth)
+        verify_review(config, review, fixtures.CLIENT)
+        candidate = prepare(original, args["feature_values"], profile=fixtures.CLIENT)[
+            "candidate_template"
+        ]
+        env = candidate["Resources"]["ApiFunction"]["Properties"]["Environment"]["Variables"]
+        self.assertEqual(env["FITFINITY_AUTH_SESSION_HOURS"], "87600")
+        self.assertEqual(env["FITFINITY_DAILY_MFA_ENABLED"], "true")
+        self.assertEqual(
+            email_runtime.from_environment(identities(fixtures.CLIENT), env),
+            binding(fixtures.CLIENT),
+        )
+        self.assertEqual(candidate["Resources"]["ApiRole"], original["Resources"]["ApiRole"])
+        self.assertEqual(
+            candidate["Resources"]["RuntimeBoundary"], original["Resources"]["RuntimeBoundary"]
+        )
+        self.assertEqual(original, before)
+        self.assertEqual(
+            restore_state(
+                candidate, recovery_state(original, fixtures.CLIENT), values, fixtures.CLIENT
+            ),
+            original,
+        )
+
+    def test_authentication_intent_is_validated_before_pause(self):
+        from email_deployment import configured
+
+        for auth in (
+            None,
+            {},
+            {"session_hours": 87600, "daily_mfa_enabled": False},
+            {"session_hours": 87601, "daily_mfa_enabled": True},
+        ):
+            with self.subTest(auth=auth), self.assertRaises(RuntimeError):
+                configured({"authentication": auth}, fixtures.CLIENT)
+
+    def test_manual_authentication_review_rejects_added_removed_or_changed_intent(self):
+        from email_deployment import verify_review
+
+        auth = {"session_hours": 87600, "daily_mfa_enabled": True}
+        review = {"feature_values": {"authentication": auth}}
+        verify_review({"authentication": auth}, review, fixtures.CLIENT)
+        for config, frozen in (
+            ({}, review),
+            ({"authentication": auth}, {}),
+            ({"authentication": {"session_hours": 24, "daily_mfa_enabled": True}}, review),
+        ):
+            with self.subTest(config=config), self.assertRaises(RuntimeError):
+                verify_review(config, frozen, fixtures.CLIENT)
 
     def test_coordinator_setup_only_adds_exact_boundary_read(self):
         from email_setup import coordinator_read

@@ -16,7 +16,7 @@ SUITES = {
     "verify-probe-diagnostic.py": 6,
     "verify-inline-recovery.py": 33,
     "verify-release-completion.py": 18,
-    "verify-email.py": 10,
+    "verify-email.py": 13,
     "verify-backup-handover.py": 5,
     "verify-release-retirement.py": 22,
     "verify-release-recovery.py": 7,

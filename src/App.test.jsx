@@ -399,6 +399,8 @@ it('password notifications reflect loaded requirements and block invalid drafts 
   await screen.findByLabelText('New password')
   expect(document.querySelector('.account-form .helper')).toBeNull()
   fireEvent.focus(screen.getByLabelText('New password'))
+  expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  click('Password requirements')
   expect(screen.getByRole('status')).toHaveTextContent('16–20 characters')
   click('Dismiss notification'); click('Password requirements')
   expect(screen.getByRole('status')).toHaveTextContent('differ from your current password and match the confirmation')

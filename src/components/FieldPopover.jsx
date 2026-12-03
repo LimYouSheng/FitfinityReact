@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 /** One anchored, scrollable surface for field menus; stays inside its existing modal layer. */
-export default function FieldPopover({ anchorRef, onClose, width, children, activeOptionId, ...props }) {
+export default function FieldPopover({ anchorRef, onClose, width, fitContent = false, children, activeOptionId, ...props }) {
   const ref = useRef(null)
   const scrolledOption = useRef(null)
   const [position, setPosition] = useState({ visibility: 'hidden' })
@@ -27,11 +27,13 @@ export default function FieldPopover({ anchorRef, onClose, width, children, acti
       const below = Math.max(0, bottom - rect.bottom - 5)
       const above = Math.max(0, rect.top - minimumTop - 5)
       const upwards = below < 240 && above > below
-      const maxHeight = Math.max(0, Math.min(360, height * .6, bottom - minimumTop, upwards ? above : below))
+      const maxHeight = Math.max(0, fitContent
+        ? bottom - minimumTop
+        : Math.min(360, height * .6, bottom - minimumTop, upwards ? above : below))
       const menuTop = upwards ? rect.top - 5 - Math.min(ref.current?.scrollHeight || maxHeight, maxHeight) : rect.bottom + 5
       setPosition({ width: menuWidth, maxHeight,
         left: Math.max(left + 12, Math.min(rect.left, left + availableWidth - menuWidth - 12)),
-        top: Math.max(minimumTop, Math.min(menuTop, bottom - maxHeight)) })
+        top: Math.max(minimumTop, Math.min(menuTop, bottom - Math.min(ref.current?.scrollHeight || maxHeight, maxHeight))) })
     }
     place()
     window.addEventListener('resize', place)
@@ -44,7 +46,7 @@ export default function FieldPopover({ anchorRef, onClose, width, children, acti
       window.visualViewport?.removeEventListener('resize', place)
       window.visualViewport?.removeEventListener('scroll', place)
     }
-  }, [anchorRef, width])
+  }, [anchorRef, width, fitContent])
   useLayoutEffect(() => {
     if (!activeOptionId || position.visibility === 'hidden' || scrolledOption.current === activeOptionId) return
     const menu = ref.current

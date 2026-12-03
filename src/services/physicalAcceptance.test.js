@@ -23,16 +23,16 @@ afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks() })
 
 it('rejects future signature, no-show and WhatsApp calls without changing sessions, credits or messages', async () => {
   const before = mockDb.read()
-  await expect(sessionService.acknowledge('s1', signature, acknowledgementActor())).rejects.toThrow('training date')
-  await expect(sessionService.acknowledge('s1', { method: 'late_no_show' }, acknowledgementActor())).rejects.toThrow('training date')
-  await expect(sessionService.markWhatsAppOpened('s1', mockDb.read().users.find(user => user.role === 'owner'))).rejects.toThrow('training date')
+  await expect(sessionService.acknowledge('s1', signature, acknowledgementActor())).rejects.toThrow('start date')
+  await expect(sessionService.acknowledge('s1', { method: 'late_no_show' }, acknowledgementActor())).rejects.toThrow('start date')
+  await expect(sessionService.markWhatsAppOpened('s1', mockDb.read().users.find(user => user.role === 'owner'))).rejects.toThrow('start date')
   expect(mockDb.read()).toEqual(before)
 })
 
 it('keeps WhatsApp date-based and opens signing at the scheduled Singapore start', async () => {
   vi.setSystemTime(new Date('2026-09-01T16:00:00Z'))
   mockDb.mutate(db => { db.settings.timeZone = 'UTC' })
-  await expect(sessionService.markWhatsAppOpened('s1', mockDb.read().users.find(user => user.role === 'owner'))).rejects.toThrow('training date')
+  await expect(sessionService.markWhatsAppOpened('s1', mockDb.read().users.find(user => user.role === 'owner'))).rejects.toThrow('start date')
   mockDb.mutate(db => { db.settings.timeZone = 'Asia/Singapore' })
   await sessionService.markWhatsAppOpened('s1', mockDb.read().users.find(user => user.role === 'owner'))
   vi.setSystemTime(new Date('2026-09-02T09:59:59Z'))

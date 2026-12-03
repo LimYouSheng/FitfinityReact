@@ -19,3 +19,6 @@ __pycache__/
 .ruff_cache/
 
 test-results-api/
+
+# Local review evidence and scratch files; committed references live in tests/visual/snapshots.
+work/

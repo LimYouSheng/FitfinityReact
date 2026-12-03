@@ -88,7 +88,7 @@ test('API Messages retains a missing-receipt intent through a portal outage befo
   await expectBackgroundReadFailure(page)
   staffApi.state.unavailable = false
   await recoverPortalOnReturn(page)
-  await page.getByRole('button', { name: 'Check Message Read State', exact: true }).click()
+  await page.getByRole('button', { name: 'Save original request', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Open Saved staff notice', exact: true }).locator('xpath=ancestor::article[contains(concat(" ", normalize-space(@class), " "), " read ")]')).toBeVisible()
   expect(writes(staffApi)).toHaveLength(2)
   expect(writes(staffApi)[1].body).toEqual(writes(staffApi)[0].body)

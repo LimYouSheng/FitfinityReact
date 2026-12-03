@@ -266,12 +266,14 @@ test('dropdown touch: profile action menu and responsive profile navigation', as
       expect(await headings.count(), `${route}: ${tab} has a section heading`).toBeGreaterThan(0)
       for (const heading of await headings.all()) await expect(heading).toHaveCSS('font-size', '20px')
       for (const action of await page.locator('.panel :is(.text-action,.primary-button,.secondary-button,.danger-button,.onboarding-button):visible').all()) {
-        await expect(action).toHaveCSS('font-size', '14px')
+        const compact = await action.evaluate(element => element.classList.contains('text-action'))
+        await expect(action).toHaveCSS('font-size', compact ? '13px' : '14px')
         await expect(action).toHaveCSS('font-weight', '400')
         await expect(action).toHaveCSS('border-radius', '6px')
-        expect((await action.boundingBox()).height).toBe(44)
+        expect((await action.boundingBox()).height).toBe(compact ? 32 : 44)
         const icon = await action.evaluate(element => element.classList.contains('action-icon') || element.classList.contains('compact-view'))
-        expect((await action.boundingBox()).width).toBe(icon ? 44 : 160)
+        if (compact) expect((await action.boundingBox()).width).toBeLessThan(100)
+        else expect((await action.boundingBox()).width).toBe(icon ? 44 : 160)
       }
       for (const empty of await page.locator('.panel .empty').all()) {
         await expect(empty).toHaveCSS('font-size', '16px')

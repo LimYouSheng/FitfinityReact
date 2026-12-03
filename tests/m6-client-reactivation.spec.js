@@ -82,8 +82,8 @@ test('API client reactivation retains a missing receipt across refresh before an
   await expect(page.getByRole('dialog', { name: 'Reactivate API Client?', exact: true })).toBeVisible()
   await expect(page.getByRole('alert')).toBeVisible()
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
-  await expect(page.getByRole('heading', { name: 'Check Client Reactivation', exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Check Reactivation', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Client Reactivation', exact: true })).toBeVisible()
+  await page.locator('.recovery-panel').getByRole('button', { name: 'Save original request', exact: true }).click()
   await expect(page.getByText('Active', { exact: true }).first()).toBeVisible()
   await retainedClient(page, staffApi)
   const [first, second] = staffApi.state.clientReactivationAttempts

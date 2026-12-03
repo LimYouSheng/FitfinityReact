@@ -321,7 +321,7 @@ Media["Protected original media ownership"]
   Media --> Evidence["models/media.py + session_media.py<br/>Private media intents, attachments and retention evidence"]
 ```
 
-Source owners: [library UI](../../src/features/exercises/ExerciseLibraryPage.jsx), [library transport](../../src/services/apiLibraryMedia.js), [video dialog](../../src/features/sessions/ExerciseVideoDialog.jsx), [recording transport](../../src/services/apiSessionMedia.js).
+Source owners: [library UI](../../src/features/exercises/ExerciseLibraryPage.jsx), [library transport](../../src/services/apiLibraryMedia.js), [video dialog](../../src/features/sessions/ExerciseVideoDialog.jsx), [explicit playback control](../../src/features/sessions/ExerciseVideoPreview.jsx), [recording transport](../../src/services/apiSessionMedia.js).
 
 Source owners: [library routes](../../backend/app/api/library_routes.py), [library operations](../../backend/app/api/exercise_library.py), [publication approval](../../backend/app/api/library_approval.py), [recording routes](../../backend/app/api/session_media_routes.py), [recording operations](../../backend/app/api/session_media.py), [storage adapter](../../backend/app/media_storage.py), [library cleanup](../../backend/app/library_cleanup.py), [recording cleanup](../../backend/app/session_media_cleanup.py).
 
@@ -505,3 +505,5 @@ Probe invocation diagnosis: `backend/infrastructure/schema_probe_diagnostic.py` 
 Partial CI reruns: `.github/workflows/verify.yml` owns producer artifact-ID handoff, immutable attempt evidence and same-run current successful group receipts. `scripts/verify-ci-groups.mjs` retains source/run identity and bounds producer attempts; `verify-api-shards.mjs` retains complete shard/case checks. `verify-quality.mjs` and its rejection tests enforce artifact routing and success-only receipt publication. [Evidence contract](../development.md#partial-ci-reruns-and-evidence).
 
 Diagnostic adapter regression: `verify-probe-diagnostic.py` drives the complete `diagnose` flow through `schema_probe_operator.aws`, mocking only subprocess responses. It enforces the STS/configuration/DryRun sequence, no payload/retry, and sanitized denial output; adapter allowlist mismatches must fail this test.
+
+The [strict screenshot suite](../../tests/visual/pages.spec.js) and [control-state suite](../../tests/visual/controls.spec.js) protect rendered presentation. [Visual configuration](../../playwright.visual.config.js), [receipt verifier](../../scripts/verify-visual.mjs) and [CI workflow](../../.github/workflows/ui-visual.yml) own the approved colour bound, zero differing pixels beyond it, and complete execution. The [development procedure](../development.md#strict-ui-screenshot-regression) separates candidate reference review from verification.

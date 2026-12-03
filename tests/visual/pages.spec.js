@@ -1,0 +1,120 @@
+import { test, expect } from '@playwright/test'
+import { assertLayout } from './assert-layout.js'
+import { mockPhysicalOrientation } from '../fixtures.js'
+import { seed } from '../../src/data/seed.js'
+
+const routes = ['dashboard', 'clients', 'clients/new', 'clients/c1', 'trainers', 'trainers/new', 'trainers/t1', 'sessions', 'exercises', 'messages', 'remuneration', 'packages', 'packages/new', 'content', 'admins', 'owner-profile', 'account', 'change-password']
+
+test.beforeEach(async ({ page }) => {
+  await mockPhysicalOrientation(page)
+  await page.clock.setFixedTime(new Date('2026-09-02T10:00:00Z'))
+  const data = structuredClone(seed)
+  Object.assign(data.sessions.find(session => session.id === 's1'), { date: '2026-09-02', from: '18:00', to: '19:00' })
+  await page.addInitScript(data => {
+    localStorage.setItem('fitfinity-m2-demo-db-v4', JSON.stringify(data))
+    localStorage.setItem('fitfinity-demo-session-v1', JSON.stringify({ userId: 'u-owner', expiresAt: Date.now() + 86400000 }))
+  }, data)
+})
+
+async function open(page, route) {
+  await page.goto('/#/' + route)
+  await expect(page.locator('.portal-shell')).toHaveAttribute('aria-busy', 'false')
+  await page.evaluate(() => document.fonts.ready)
+  await expect(page.locator('.portrait-orientation')).toHaveCount(0)
+}
+
+async function screenshot(page, name, fullPage = true) {
+  await assertLayout(page)
+  await expect(page).toHaveScreenshot(name + '.png', { fullPage })
+}
+
+for (const route of routes) test(`page ${route}`, async ({ page }) => {
+  await open(page, route)
+  await screenshot(page, route.replaceAll('/', '-'))
+})
+
+for (const [route, tabs] of [['clients/c1', ['Package', 'Session History', 'Upcoming Sessions', 'Progress']], ['trainers/t1', ['Availability', 'Assigned Clients', 'Monthly Activity']]]) {
+  for (const tab of tabs) test(`${route} ${tab}`, async ({ page }) => {
+    await open(page, route)
+    const toggle = page.locator('.profile-menu summary')
+    if (await toggle.isVisible()) await toggle.click()
+    await page.locator('.profile-tabs').getByRole('button', { name: tab, exact: true }).click()
+    await screenshot(page, route.replace('/', '-') + '-' + tab.replaceAll(' ', '-'))
+  })
+}
+for (const route of ['clients/c1', 'trainers/t1', 'owner-profile']) test(`edit ${route}`, async ({ page }) => {
+  await open(page, route)
+  await page.getByRole('button', { name: 'Edit', exact: true }).first().click()
+  await screenshot(page, 'edit-' + route.replace('/', '-'))
+})
+for (const section of ['Operations', 'Remuneration', 'System', 'Management']) test(`navigation ${section}`, async ({ page }) => {
+  await open(page, 'dashboard')
+  const drawer = page.getByRole('button', { name: 'Open navigation', exact: true })
+  if (await drawer.isVisible()) await drawer.click()
+  const toggle = page.getByRole('button', { name: section + ' section', exact: true })
+  if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click()
+  await screenshot(page, 'navigation-' + section)
+  if (section === 'Operations' && page.viewportSize().width >= 700) {
+    const collapse = page.getByRole('button', { name: 'Collapse navigation', exact: true })
+    await expect(collapse).toHaveCSS('border-width', '0px')
+    await expect(collapse).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+    await collapse.click()
+    await screenshot(page, 'navigation-collapsed')
+  }
+})
+for (const state of ['calendar', 'month', 'year']) test(`birthday ${state}`, async ({ page }) => {
+  await open(page, 'clients/new')
+  await page.getByLabel('Client birthday', { exact: true }).fill('02/01/1990')
+  await page.getByLabel('Client birthday', { exact: true }).click()
+  if (state !== 'calendar') await page.getByRole('combobox', { name: 'Calendar picker ' + state, exact: true }).click()
+  // Calendar placement follows the visible viewport. Full-page capture briefly
+  // resizes it to 1px, triggering genuine repositioning during the photograph.
+  await screenshot(page, 'birthday-' + state, false)
+})
+for (const [name, route, button] of [
+  ['account-menu', 'dashboard', 'Open profile menu'], ['client-deactivation', 'clients/c1', 'Deactivate Client'],
+  ['trainer-deactivation', 'trainers/t1', 'Deactivate Trainer'], ['session-postpone', 'sessions', 'Postpone'],
+  ['session-edit', 'sessions', 'Edit'], ['session-plan', 'sessions', 'Edit exercise plan'],
+  ['admin-create', 'admins', 'Create Admin'], ['content-create', 'content', 'Add Content'],
+  ['exercise-create', 'exercises', 'Add Exercise'],
+]) test(`popup ${name}`, async ({ page }) => {
+  if (name === 'session-postpone') await page.clock.setFixedTime(new Date('2026-09-02T09:00:00Z'))
+  await open(page, route === 'sessions' ? 'sessions/s1' : route)
+  if (name.endsWith('deactivation')) {
+    const toggle = page.locator('.profile-menu summary')
+    if (await toggle.isVisible()) await toggle.click()
+  }
+  await page.getByRole('button', { name: button, exact: true }).first().click()
+  await screenshot(page, name)
+})
+
+test('session detail and signing controls', async ({ page }) => {
+  await open(page, 'sessions/s1')
+  await expect(page.getByRole('button', { name: 'Client Sign', exact: true })).toBeEnabled()
+  await screenshot(page, 'session-detail')
+  await page.getByRole('button', { name: 'Client Sign', exact: true }).click()
+  await expect(page.getByRole('img', { name: 'Draw client signature' })).toBeVisible()
+  await screenshot(page, 'session-client-signature')
+})
+
+for (let index = 0; index < 11; index += 1) test(`health form ${index + 1}`, async ({ page }) => {
+  await open(page, 'clients/c1')
+  await page.locator('.assessment-card').nth(index).click()
+  const dialog = page.locator('.assessment-dialog')
+  await expect(dialog).toBeVisible()
+  const sections = dialog.locator('.assessment-answer-section')
+  expect(await sections.count()).toBeGreaterThan(0)
+  for (const section of await sections.all()) expect(await section.evaluate(element => element.scrollWidth - element.clientWidth)).toBe(0)
+  const body = dialog.locator('.modal-body')
+  const dimensions = await body.evaluate(element => ({ height: element.clientHeight, total: element.scrollHeight }))
+  expect(dimensions.height).toBeGreaterThan(80)
+  const offsets = []
+  for (let top = 0; top < dimensions.total; top += dimensions.height - 80) {
+    const bounded = Math.min(top, dimensions.total - dimensions.height)
+    if (!offsets.includes(bounded)) offsets.push(bounded)
+  }
+  for (let part = 0; part < offsets.length; part += 1) {
+    await body.evaluate((element, top) => { element.scrollTop = top }, offsets[part])
+    await expect(page).toHaveScreenshot(`health-${index + 1}-segment-${part + 1}.png`)
+  }
+})

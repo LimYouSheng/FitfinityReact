@@ -57,7 +57,7 @@ test('API availability keeps an uncommitted intent until its explicit original r
   await openAvailability(page, staffApi)
   staffApi.state.availabilityAbsentUnknown = true
   await submit(page)
-  await page.getByRole('button', { name: 'Check Availability Save', exact: true }).click()
+  await page.getByRole('button', { name: 'Save original request', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Approved Availability', exact: true })).toBeVisible()
   const attempts = staffApi.state.availabilityAttempts
   expect(attempts).toHaveLength(2)

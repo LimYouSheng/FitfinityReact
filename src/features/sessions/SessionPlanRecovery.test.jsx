@@ -1,5 +1,6 @@
+import { render } from '../../test/renderWithNotifications.jsx'
 import { afterEach, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { portalRequest } from '../../services/portalContracts.js'
 import SessionPlanRecovery from './SessionPlanRecovery.jsx'
 
@@ -11,7 +12,7 @@ it('copy recovery dispatches only its declared named input while retaining the d
   const copyPreviousPlan = vi.fn(async input => portalRequest({ service: 'sessionService', operation: 'copyPreviousPlan', input }, 'api'))
   render(<SessionPlanRecovery pending={pending} services={{ sessionService: { copyPreviousPlan } }} />)
   expect(screen.getByText('Original squat')).toBeVisible()
-  fireEvent.click(screen.getByRole('button', { name: 'Check original save' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Save original request' }))
   await waitFor(() => expect(reload).toHaveBeenCalledTimes(1))
   expect(copyPreviousPlan).toHaveBeenCalledWith({ sessionId: 'target', reviewed: {}, copySource: {} })
 })

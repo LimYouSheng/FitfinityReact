@@ -1,0 +1,99 @@
+import { test, expect } from '@playwright/test'
+import { assertLayout } from './assert-layout.js'
+
+for (const state of ['login', 'verify', 'password', 'enroll', 'unlock']) test(`authentication ${state}`, async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-09-02T10:00:00Z'))
+  await page.goto('/tests/visual/auth.fixture.html?state=' + state)
+  await expect(page.locator('.auth-card')).toBeVisible()
+  if (state === 'password') {
+    await page.getByLabel('Email', { exact: true }).fill('review@example.test')
+    await page.getByLabel('Password', { exact: true }).fill('review-password')
+    await page.getByRole('button', { name: 'Sign In', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Choose a new password' })).toBeVisible()
+  }
+  if (['verify', 'password'].includes(state)) {
+    const back = page.getByRole('button', { name: 'Back to sign in', exact: true })
+    await expect(back).toBeVisible()
+    const style = await back.evaluate(node => { const s = getComputedStyle(node); return { border: s.borderTopWidth, background: s.backgroundColor } })
+    expect(style).toEqual({ border: '0px', background: 'rgba(0, 0, 0, 0)' })
+    const card = await page.locator('.auth-card').boundingBox(), button = await back.boundingBox()
+    expect(button.x - card.x).toBeLessThan(20)
+    expect(button.y - card.y).toBeLessThan(20)
+    expect(button.width).toBe(44)
+    expect(button.height).toBe(44)
+  }
+  await assertLayout(page)
+  await expect(page).toHaveScreenshot('auth-' + state + '.png', { fullPage: true })
+  if (['verify', 'password'].includes(state)) {
+    await page.getByRole('button', { name: 'Back to sign in', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Sign In', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Back to sign in', exact: true })).toHaveCount(0)
+  }
+})
+
+for (const state of ['buttons', 'fields', 'owner-email-view', 'trainer-email-view', 'email-verified', 'connection', 'resource-loading', 'read-failure', 'write-failure', 'empty', 'confirm-normal', 'confirm-danger', 'confirm-busy', 'banner-info', 'banner-success', 'banner-warning', 'banner-error', 'time-change', 'trainer-change', 'reassign-package']) test(`control ${state}`, async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-09-02T10:00:00Z'))
+  await page.goto('/tests/visual/controls.fixture.html?state=' + state)
+  await expect(page.getByRole('heading', { name: 'Component state review', exact: true })).toBeVisible()
+  if (state.startsWith('banner-') || ['write-failure'].includes(state)) {
+    const banner = page.locator('.notification-banner')
+    await expect(banner).toBeVisible()
+    const bounds = await banner.boundingBox()
+    expect(bounds.x).toBe(0)
+    expect(bounds.width).toBe(page.viewportSize().width)
+  }
+  await assertLayout(page)
+  await expect(page).toHaveScreenshot('control-' + state + '.png', { fullPage: true })
+  if (state === 'banner-error') {
+    // Daily MFA retains the prior workspace under a hidden ancestor. That rail
+    // must not reserve banner space on the visible unlock screen.
+    await page.evaluate(() => {
+      const retained = document.createElement('div')
+      retained.hidden = true
+      const shell = document.createElement('div')
+      shell.className = 'portal-shell sidebar-collapsed'
+      retained.append(shell)
+      document.body.append(retained)
+    })
+    const bounds = await page.locator('.notification-banner').boundingBox()
+    expect(bounds.x).toBe(0)
+    expect(bounds.width).toBe(page.viewportSize().width)
+  }
+  if (state === 'buttons') {
+    const save = page.locator('.primary-button:not(:disabled)').first()
+    await save.focus()
+    await assertLayout(page)
+    await expect(page).toHaveScreenshot('buttons-focus.png', { fullPage: true })
+    await save.hover()
+    await assertLayout(page)
+    await expect(page).toHaveScreenshot('buttons-hover.png', { fullPage: true })
+    await page.mouse.down()
+    await assertLayout(page)
+    await expect(page).toHaveScreenshot('buttons-pressed.png', { fullPage: true })
+    await page.mouse.up()
+  }
+  if (state === 'connection') {
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    const cloud = page.locator('.connection-indicator')
+    const positions = async time => cloud.evaluate((element, at) => {
+      for (const animation of element.getAnimations({ subtree: true })) { animation.pause(); animation.currentTime = at }
+      return [...element.querySelectorAll('.connection-cloud')].map(path => {
+        const rect = path.getBoundingClientRect(); return { x: rect.x, y: rect.y }
+      })
+    }, time)
+    const joined = await positions(0), split = await positions(1200)
+    expect(joined).toHaveLength(2)
+    expect(split[0].x).toBeLessThan(joined[0].x)
+    expect(split[1].x).toBeGreaterThan(joined[1].x)
+    expect(split.map(point => point.y)).toEqual(joined.map(point => point.y))
+    await assertLayout(page)
+    await expect(page).toHaveScreenshot('cloud-split.png', { animations: 'allow', fullPage: true })
+    expect(await positions(2400)).toEqual(joined)
+  }
+  if (state.endsWith('email-view')) {
+    await page.getByRole('button', { name: 'Change Login Email', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Request email verification', exact: true })).toBeVisible()
+    await assertLayout(page)
+    await expect(page).toHaveScreenshot('control-' + state + '-editing.png', { fullPage: true })
+  }
+})

@@ -51,7 +51,7 @@ function PackageTab({ assignmentWorkflow, onReassignTrainer, readOnly = false, r
 
   const assignment = purchased => client.status !== 'inactive' && managesOperations(user) && purchased?.status !== 'inactive' && (
     assignmentWorkflow ? <ApiClientAssignmentButton key={purchased.id} client={client} workflow={assignmentWorkflow(purchased.id)} timeZone={policy.timeZone} disabled={Boolean(activeEdit)} onEditing={editing => setActiveEdit(editing ? 'Package Trainer reassignment' : null)} />
-      : !readOnly && <button type="button" className="icon-button" aria-label="Reassign Trainer" disabled={Boolean(activeEdit)} onClick={() => setAssignmentPackage(purchased.id)}><ControlIcon name="pencil" /></button>
+      : !readOnly && <button type="button" className="pencil-button" aria-label="Reassign Trainer" disabled={Boolean(activeEdit)} onClick={() => setAssignmentPackage(purchased.id)}><ControlIcon name="pencil" /></button>
   )
   const trainerName = purchased => trainers.find(person => person.id === (purchased?.trainerId ?? client.trainerId))?.name ?? '—'
   const renderPurchase = item => {

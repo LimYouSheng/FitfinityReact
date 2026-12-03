@@ -1,0 +1,30 @@
+import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react'
+import { afterEach, expect, it, vi } from 'vitest'
+import ExerciseVideoPreview from './ExerciseVideoPreview.jsx'
+afterEach(() => { cleanup(); vi.restoreAllMocks() })
+it('loads the saved clip without autoplay and exposes play until playback actually starts', async () => {
+  const failure = vi.fn()
+  render(<ExerciseVideoPreview url="blob:stored" onFailure={failure} />)
+  const video = document.querySelector('video')
+  expect(video).toHaveAttribute('preload', 'auto')
+  expect(video).not.toHaveAttribute('autoplay')
+  const play = vi.spyOn(video, 'play').mockResolvedValue()
+  fireEvent.click(screen.getByRole('button', { name: 'Play video' }))
+  await waitFor(() => expect(play).toHaveBeenCalledTimes(1))
+  fireEvent.play(video)
+  expect(screen.queryByRole('button', { name: 'Play video' })).not.toBeInTheDocument()
+  fireEvent.pause(video)
+  expect(screen.getByRole('button', { name: 'Play video' })).toBeVisible()
+  expect(failure).not.toHaveBeenCalled()
+})
+it('reports rejected playback and decoder errors without discarding the saved source', async () => {
+  const failure = vi.fn()
+  render(<ExerciseVideoPreview url="blob:stored" onFailure={failure} />)
+  const video = document.querySelector('video')
+  vi.spyOn(video, 'play').mockRejectedValue(new Error('Unsupported codec'))
+  fireEvent.click(screen.getByRole('button', { name: 'Play video' }))
+  await waitFor(() => expect(failure).toHaveBeenCalledTimes(1))
+  fireEvent.error(video)
+  expect(failure).toHaveBeenCalledTimes(2)
+  expect(video).toHaveAttribute('src', 'blob:stored')
+})

@@ -51,7 +51,7 @@ export default function TrainerEmailEditor({ trainer, auth, onRequest, canCorrec
   const begin = () => { version.current = trainer.version; correction.current = activePending ? pending.id : null; setEmail(activePending ? pending.email : ''); onEdit() }
   if (verified && !editing) return <>
     <EmailChangeFields email={pending.email} label="Verified login email" verified />
-    <button type="button" className="icon-button profile-email-pencil" disabled={disabled || trainer.status === 'inactive'} onClick={begin} aria-label="Change Login Email"><ControlIcon name="pencil" /></button>
+    <button type="button" className="pencil-button profile-email-pencil" disabled={disabled || trainer.status === 'inactive'} onClick={begin} aria-label="Change Login Email"><ControlIcon name="pencil" /></button>
   </>
   if (activePending && !editing) return <div>
     <EmailChangeFields currentEmail={trainer.email} email={pending.email} label="Requested login email" />
@@ -67,5 +67,5 @@ export default function TrainerEmailEditor({ trainer, auth, onRequest, canCorrec
     <p className="helper">The trainer confirms the new address from Your account before login or recovery changes.</p>
     {error && <FailureFeedback error={error} />}
 
-  </form></> : <><strong>{trainer.email}</strong><button type="button" className="icon-button profile-email-pencil" disabled={disabled || trainer.status === 'inactive'} onClick={begin} aria-label="Change Login Email"><ControlIcon name="pencil" /></button></>
+  </form></> : <><strong>{trainer.email}</strong><button type="button" className="pencil-button profile-email-pencil" disabled={disabled || trainer.status === 'inactive'} onClick={begin} aria-label="Change Login Email"><ControlIcon name="pencil" /></button></>
 }

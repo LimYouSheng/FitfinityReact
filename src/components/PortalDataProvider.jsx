@@ -138,6 +138,7 @@ export function PortalDataProvider({ services = portalServices, children }) {
     }
     beginRefresh()
     const navigated = event => {
+      if (event.detail.reselect && !connectionLost.current && !readRecoveryNeeded.current) return
       const coalesce = !connectionLost.current && !readRecoveryNeeded.current
       readRecoveryNeeded.current = false
       void refresh({ path: event.detail.path, waitForBackground: true, coalesce }).catch(() => {})

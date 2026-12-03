@@ -1,6 +1,7 @@
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { readPendingMfa, rememberPendingMfa } from '../../app/pendingMfa.js'
 import BrandLogo from '../../components/BrandLogo.jsx'
+import ControlIcon from '../../components/ControlIcon.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import SelectField from '../../components/SelectField.jsx'
 import { useEffect, useRef, useState } from 'react'
@@ -83,7 +84,8 @@ export default function SignInPage({ accounts = [], demoPassword, policy, authNo
   const title = stage === 'authenticated' ? 'Loading your account' : stage === 'forgot' ? 'Reset password' : stage === 'reset' ? 'Enter recovery code' : needsNewPassword ? 'Choose a new password' : challenge?.challenge === 'MFA_SETUP' ? 'Set up your authenticator' : stage === 'challenge' ? 'Verify your identity' : 'Sign in'
   const button = stage === 'authenticated' ? 'Continue' : stage === 'forgot' ? 'Send recovery code' : stage === 'reset' ? 'Reset Password' : stage === 'challenge' ? needsNewPassword ? 'Continue' : 'Verify' : 'Sign In'
   if (busy && (stage === 'authenticated' || stage === 'challenge' && !needsNewPassword)) return <main className="account-loading"><LoadingIndicator variant="page" label="Verifying your account…" /></main>
-  return <main className="account-entry"><Panel className="auth-card">
+  return <main className="account-entry"><Panel className={`auth-card${real && stage !== 'password' ? ' auth-card-with-back' : ''}`}>
+    {real && stage !== 'password' && <button type="button" className="auth-back" aria-label="Back to sign in" title="Back to sign in" disabled={busy} onClick={reset}><ControlIcon name="back" /></button>}
     <BrandLogo className="auth-logo" /><h1 ref={heading} tabIndex={-1}>{title}</h1>
     {demoPassword && <p className="helper">Demo password: <strong>{demoPassword}</strong></p>}
     {notice && <p role="status" className="helper">{notice}</p>}
@@ -98,7 +100,7 @@ export default function SignInPage({ accounts = [], demoPassword, policy, authNo
       </fieldset>
       {error && <FailureFeedback error={error} />}
       <button type="submit" className="primary-button auth-submit" disabled={busy}>{busy ? 'Please wait…' : button}</button>
-      {real && (stage === 'password' ? <button type="button" className="text-action auth-forgot" disabled={busy} onClick={() => { reset(); setStage('forgot') }}>Forgot password?</button> : <button type="button" className="text-action auth-back" disabled={busy} onClick={reset}>Back to sign in</button>)}
+      {real && stage === 'password' && <button type="button" className="text-action auth-forgot" disabled={busy} onClick={() => { reset(); setStage('forgot') }}>Forgot password?</button>}
     </form>
   </Panel></main>
 }
