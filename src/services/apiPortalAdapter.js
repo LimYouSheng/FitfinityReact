@@ -62,6 +62,16 @@ export function createApiPortalAdapter(options = {}) {
   let directoryGeneration
   let policyPromise
   let loading
+  let identityRead
+  const loadIdentity = async () => {
+    // Overlapping page loads share verification, including its account transition.
+    // Mutations still verify their own rendered session and cannot adopt this result.
+    if (identityRead?.generation === http.generation()) return identityRead.promise
+    const read = { generation: http.generation(), promise: http.session() }
+    identityRead = read
+    try { return await read.promise }
+    finally { if (identityRead === read) identityRead = null }
+  }
   const policy = () => {
     if (!policyPromise) policyPromise = http.get('/auth/policy', { authenticated: false }).then(value => {
       if (value?.password?.minimumLength !== 15 || value.password.maximumLength !== 128 || value.password.spacesAllowed !== false || value?.mfa?.required !== true || value.mfa.method !== 'totp') throw new ApiError('API_RESPONSE', 'The staff sign-in policy could not be verified.')
@@ -262,7 +272,7 @@ export function createApiPortalAdapter(options = {}) {
         let verifiedIdentity
         let publishing = true
         try {
-          const { user, sessionGeneration, expiresAt, dailyMfa } = await http.session()
+          const { user, sessionGeneration, expiresAt, dailyMfa } = await loadIdentity()
           verifiedIdentity = { id: user.id, role: user.role, sessionGeneration }
           if (dailyMfa && dailyMfa.state !== 'ready') {
             return { ...snapshot, user, sessionGeneration, sessionExpiresAt: expiresAt, dailyMfa }

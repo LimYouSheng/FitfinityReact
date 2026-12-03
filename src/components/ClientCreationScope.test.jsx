@@ -2,6 +2,9 @@ import { act, cleanup, render, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { PortalDataProvider } from './PortalDataProvider.jsx'
 import usePortalData from '../hooks/usePortalData.js'
+import { createConfiguredPortalServices } from '../services/defaultPortalServices.js'
+import { authPolicy, jsonResponse, sessionInfo } from '../test/api.js'
+import { emptyDirectory } from '../test/directory.js'
 
 afterEach(cleanup)
 const snapshot = () => ({ user: { id: 'verified-owner', role: 'owner' }, sessionGeneration: 0, policy: { timeZone: 'Asia/Singapore' }, businessDate: '2026-10-13', data: {}, capabilities: { realAuthentication: true, clientCreation: true, trainerCreation: true } })
@@ -101,4 +104,34 @@ it('loads once at bootstrap and once per focus event without a second identity-t
   expect(services.load).toHaveBeenCalledTimes(1)
   await act(async () => { window.dispatchEvent(new Event('focus')) })
   expect(services.load).toHaveBeenCalledTimes(2)
+})
+
+it('shows the replacement account when navigation overlaps an identity-changing refresh', async () => {
+  let current, changing = false
+  const waiting = []
+  const fetch = vi.fn(async url => {
+    if (url.endsWith('/auth/policy')) return jsonResponse(authPolicy)
+    if (url.endsWith('/api/directory')) return jsonResponse({ ...emptyDirectory(), ...(changing ? { viewerId: '00000000-0000-4000-8000-000000000002' } : {}) })
+    if (url.endsWith('/me') && changing) return new Promise(resolve => waiting.push(resolve))
+    return jsonResponse(sessionInfo())
+  })
+  const services = createConfiguredPortalServices({ mode: 'api', baseUrl: 'https://api.example', fetchImpl: fetch })
+  function Probe() { current = usePortalData(); return null }
+  render(<PortalDataProvider services={services}><Probe /></PortalDataProvider>)
+  await waitFor(() => expect(current.snapshot?.user.role).toBe('owner'))
+  current.draftRecovery.set('remarks', { draft: 'Owner only' })
+  changing = true
+  let first, second
+  await act(async () => {
+    first = current.refresh({ waitForBackground: true }).catch(error => error)
+    second = current.refresh({ waitForBackground: true }).catch(error => error)
+  })
+  expect(waiting.length).toBeGreaterThan(0)
+  const replacement = { ...sessionInfo(), csrfToken: 'b'.repeat(64), user: { ...sessionInfo().user, id: '00000000-0000-4000-8000-000000000002', role: 'admin' } }
+  await act(async () => {
+    for (const finish of waiting) finish(jsonResponse(replacement))
+    await Promise.all([first, second])
+  })
+  expect({ role: current.snapshot?.user.role, error: current.error, code: current.errorCode }).toEqual({ role: 'admin', error: '', code: '' })
+  expect(current.draftRecovery.get('remarks')).toBeUndefined()
 })

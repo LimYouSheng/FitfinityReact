@@ -6,8 +6,16 @@ async function open(page, info, purpose, role = 'owner') {
   const client = directory.clients.find(row => row.name === `${info.project.name} ${purpose}`)
   const sessions = (await read(page, '/api/session-calendar')).sessions.filter(row => row.clientId === client.id).sort((a, b) => a.sessionNumber - b.sessionNumber)
   expect(sessions).toHaveLength(2)
+  // The real page appears before its optional reads finish. A later focus test
+  // must start a new cycle, not join those still-pending initial reads.
+  const initialReads = ['directory', 'session-calendar', 'exercise-library', 'messages'].map(resource =>
+    page.waitForResponse(response => response.url().endsWith(`/api/${resource}`)).then(async response => {
+      expect(response.status()).toBe(200)
+      await response.finished()
+    }))
   await page.goto(`/#/sessions/${sessions[0].id}`)
   await expect(page.getByRole('heading', { name: 'Session Overview', exact: true })).toBeVisible()
+  await Promise.all(initialReads)
   return { id: sessions[0].id, client, directory }
 }
 async function planDraft(page) {
@@ -40,7 +48,10 @@ for (const kind of ['plan', 'outcome', 'summary']) test(`${kind} draft survives 
     interrupted = true
     await route.abort('failed')
   })
+  const failedRead = page.waitForEvent('requestfailed', request => request.url().endsWith(`/api/sessions/${id}/details`))
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await failedRead
+  expect(interrupted).toBe(true)
   await expect(page.getByRole('status', { name: 'No connection', exact: true })).toBeVisible()
   await expect(field).toHaveValue(kind === 'plan' ? '17 kg' : `Retained ${kind} draft`)
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('fitfinity:navigation', { detail: { path: location.hash } })))
