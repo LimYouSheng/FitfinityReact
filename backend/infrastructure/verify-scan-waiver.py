@@ -20,8 +20,8 @@ DEVELOPER = {**BASE_DEVELOPER, "github_owner_id": "141623519", "github_repositor
 class DeveloperWaiverChecks(unittest.TestCase):
     def setUp(self):
         self.policy = json.loads(scan_waiver.POLICY.read_text())
-        self.now = datetime(2026, 12, 2, 16, tzinfo=UTC)
-        self.digest = "sha256:1d3116cce0c104ac94326227bca22e474e924ab77036ead117fdcd67e5b71290"
+        self.now = datetime.fromisoformat(self.policy["approved_at"]) + timedelta(seconds=1)
+        self.digest = "sha256:ee42d5356d0a1b4b08b72316cc36bea06d1d0692ed4887ac659436b50764b696"
         self.files = json.loads(
             Path(__file__).with_name("scan-waiver-source-fixture.json").read_text()
         )
@@ -72,7 +72,7 @@ class DeveloperWaiverChecks(unittest.TestCase):
         self.assertEqual(counts, {"HIGH": 4, "MEDIUM": 2, "UNDEFINED": 1})
         self.assertEqual(decision["kind"], "developer_exception")
         self.assertEqual(decision["image_digest"], self.digest)
-        self.assertEqual(decision["expires_at"], "2026-12-03T23:59:59+08:00")
+        self.assertEqual(decision["expires_at"], "2026-12-07T23:59:59+08:00")
         self.assertEqual(
             decision["runtime_sha256"],
             "e22c46ebf9e4a182e2b337dabedc32937890bdb1d630538cd86ecc70ed1e425b",
@@ -81,7 +81,7 @@ class DeveloperWaiverChecks(unittest.TestCase):
     def test_expiry_and_future_approval_block(self):
         for now in (
             datetime(2026, 11, 24, tzinfo=UTC),
-            datetime(2026, 12, 3, 15, 59, 59, tzinfo=UTC),
+            datetime(2026, 12, 7, 15, 59, 59, tzinfo=UTC),
         ):
             with self.subTest(now=now), self.assertRaisesRegex(RuntimeError, "expired or future"):
                 self.accept(now=now)
