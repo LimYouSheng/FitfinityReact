@@ -37,6 +37,33 @@ class StageTests(unittest.TestCase):
             now=1000,
         )
 
+    def test_recovered_cleanup_requires_observed_deletion_not_an_invented_submission(self):
+        self.record["pending"]["inputs"]["inputs"] = {
+            "operation_id": "b" * 32,
+            "stack_id": "owned-stack",
+        }
+        value = {
+            "source_sha": self.source,
+            "profile_sha256": self.target["profile_sha256"],
+            "operation_id": "b" * 32,
+            "stack_id": "owned-stack",
+            "state": "cleanup_observed",
+            "recovered_by_observation": True,
+            "stack_status": "DELETE_COMPLETE",
+        }
+        self.documents["schema-probe-receipt.json"] = value
+        self.assertEqual(self.check("cleanup_probe")["outcome"], "complete")
+        for key, changed in (
+            ("stack_status", "CREATE_COMPLETE"),
+            ("recovered_by_observation", False),
+            ("stack_id", "foreign"),
+        ):
+            original = value[key]
+            value[key] = changed
+            with self.subTest(key=key), self.assertRaises(RuntimeError):
+                self.check("cleanup_probe")
+            value[key] = original
+
     def test_image_must_be_published_and_accepted_at_exact_target(self):
         value = {
             "revision": self.source,

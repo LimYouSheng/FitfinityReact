@@ -207,7 +207,8 @@ def execute(
         status = stack["StackStatus"]
         if mode == "cleanup-check":
             receipt.update(
-                state="cleanup_verified" if status == "DELETE_COMPLETE" else "cleanup_pending"
+                state="cleanup_verified" if status == "DELETE_COMPLETE" else "cleanup_pending",
+                stack_status=status,
             )
         elif mode == "cleanup":
             require(

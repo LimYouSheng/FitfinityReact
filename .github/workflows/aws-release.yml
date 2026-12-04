@@ -10,7 +10,7 @@ on:
         type: string
         default: developer
       recovery_run:
-        description: Original failed coordinator run; blank starts a new release. Recovery accepts a retained image after a scan hold, or continues an interrupted upload with a fresh catalog.
+        description: Original failed coordinator run; blank starts a new release. Recovery accepts a retained image after a scan hold, continues an interrupted upload, or verifies an applied resume and completes cleanup without redeploying.
         required: false
         type: string
         default: ''
@@ -67,7 +67,7 @@ jobs:
 
           **What It Does:** Checks current-main application and CodeQL evidence after verification completes, or on manual request.
 
-          **What To Expect:** Verified main CI is reused. One protected job runs the existing guarded stages sequentially after one approval. It verifies rollout completion, resumes and health-checks traffic, then verifies temporary-worker cleanup. It stops on failure or uncertain writes. Journal installation and release configuration are prerequisites.
+          **What To Expect:** Verified main CI is reused. One protected job runs the existing guarded stages sequentially after one approval. It verifies rollout completion, resumes and health-checks traffic, then verifies temporary-worker cleanup. Public health uses one 60-second transient-read window. For a failed resume/cleanup, dispatch recovery_run with that failed run to verify the retained release and continue only unfinished work. It stops on changed identity or an unresolvable uncertain write. Journal installation and release configuration are prerequisites.
 
           Separate AWS workflows remain available for explicit recovery. See `docs/deployment/workflows/index.md` for the implementation boundary.
           GUIDE
