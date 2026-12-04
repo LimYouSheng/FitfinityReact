@@ -708,8 +708,8 @@ it('returns an expired package date to its field when the business date advances
 it('keeps the remarks editor and entered draft when pending assessment controls mount', async () => {
   let resolveAssessments
   const pending = new Promise(resolve => { resolveAssessments = resolve })
-  const client = { ...seed.clients[0], notesAvailable: true, version: 3 }
-  const people = [{ id: 'person', name: client.name, birthday: '1990-01-01', assessments: {} }]
+  const people = [{ id: 'person', version: 1, name: seed.clients[0].name, birthday: '1990-01-01', assessments: {} }]
+  const client = { ...seed.clients[0], notesAvailable: true, version: 3, people }
   const services = { readClientAssessments: vi.fn(() => pending), exportAssessmentPdfs: vi.fn(), recoverAssessmentPdfImport: vi.fn().mockResolvedValue(null) }
   render(<PortalData.Provider value={{ refresh: vi.fn() }}><ClientProfilePage client={client} user={owner}
     trainer={seed.trainers[0]} trainers={seed.trainers} sessions={seed.sessions} policy={seed.settings}
