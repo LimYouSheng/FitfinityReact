@@ -9,6 +9,8 @@ async function openApprovals(page) {
 }
 
 test('Owner policy and approval persist through real API while Admin proposal leaves content unchanged', async ({ page, browser }) => {
+  // Retain this complete multi-account journey; CI traces reach final persistence checks at 30s.
+  test.setTimeout(60000)
   await signIn(page, 'owner', account('adminapproval'))
   const admin = (await read(page, '/api/staff/admins')).find(row => row.details.email === account('adminapproval', 'admin'))
   expect(admin).toBeTruthy()

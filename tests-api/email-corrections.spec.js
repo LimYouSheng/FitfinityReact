@@ -115,6 +115,8 @@ test('lost correction response recovers one original request and survives fresh 
 })
 
 test('supervised email change recovers lost submission and requires Trainer verification after Owner approval', async ({ page, browser }, info) => {
+  // Retain this complete multi-account journey; CI traces reach final persistence checks at 30s.
+  test.setTimeout(60000)
   const scope = 'emailapproval'
   const trainer = await openTrainer(page, info, scope)
   const admin = (await read(page, '/api/staff/admins')).find(item => item.details.email === account(scope, 'admin'))
