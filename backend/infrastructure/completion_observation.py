@@ -9,7 +9,7 @@ from deployment_journal import aws as journal_aws
 from deployment_profile import identities
 from operator_checks import require
 from recovered_observation import quiescent, workers
-from release_completion import bindings, frontend_index
+from release_completion import bindings, frontend_index, schema_current
 from release_health import read_url, verify_installed
 from release_observation import digest
 from release_record import identity, validate
@@ -111,11 +111,14 @@ def observe(record, profile, original, github, aws, *, read=read_url):
     require(caller.get("Account") == target["account"], "Wrong recovery account")
     quiescent(profile["github_repository"], github)
     workers(target, aws)
+    no_upgrade = schema_current(record)
     deleted = []
     for stage, name, resource in (
         ("probe_create", "schema-probe-receipt.json", "probe_name"),
         ("upgrade_create", "schema-upgrade-receipt.json", "upgrade_name"),
     ):
+        if stage == "upgrade_create" and no_upgrade:
+            continue
         prior = record["stages"][stage]["evidence"]["documents"][name]
         arn = prior["stack_id"]
         require(

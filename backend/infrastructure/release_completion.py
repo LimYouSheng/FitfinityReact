@@ -11,6 +11,48 @@ from release_retirement import digest
 
 KIND = "recovered_inline_completion"
 TAIL = STAGES[12:]
+UPGRADE = STAGES[6:10]
+
+
+def schema_current(record):
+    """Accept only the complete upgrade branch or four catalog-bound skip receipts."""
+    stages = record["stages"]
+    require(
+        all(stages[name]["outcome"] == "complete" for name in STAGES[:12] if name not in UPGRADE),
+        "Required deployment stage was skipped",
+    )
+    if all(stages[name]["outcome"] == "complete" for name in UPGRADE):
+        return False
+    catalog = stages["catalog"]
+    proof = stages["upgrade"]["evidence"]
+    revision = proof.get("revision")
+    revisions = (
+        catalog["evidence"]
+        .get("documents", {})
+        .get("schema-probe-receipt.json", {})
+        .get("receipt", {})
+        .get("catalog", {})
+        .get("alembic_revisions")
+    )
+    require(
+        isinstance(revision, str)
+        and bool(revision)
+        and revisions == [revision]
+        and proof
+        == {
+            "reason": "schema_already_current",
+            "revision": revision,
+            "catalog_evidence_sha256": catalog["evidence_sha256"],
+        }
+        and all(
+            stages[name]["outcome"] == "not_required"
+            and stages[name].get("operation_id") is None
+            and stages[name]["evidence"] == proof
+            for name in UPGRADE
+        ),
+        "Upgrade skip evidence differs from the original catalog",
+    )
+    return True
 
 
 def bindings(record, profile, receipt):
@@ -18,10 +60,7 @@ def bindings(record, profile, receipt):
     validate(record, identity(profile, record["identity"]["source_sha"]))
     require(not record.get("retirement"), "Retired release cannot be completed")
     require(set(record["stages"]) == set(STAGES[:12]), "Only post-rollout recovery is supported")
-    require(
-        all(v["outcome"] == "complete" for v in record["stages"].values()),
-        "Completed upgrade path required",
-    )
+    schema_current(record)
     pending = record["pending"]
     require(
         pending and pending["stage"] == "resume" and pending["state"] == "dispatch_intent",
@@ -112,17 +151,23 @@ def reconcile(record, plan, health, caller, now):
         "completed_at": now,
     }
     require(health["maintenance_tags"] == {}, "Maintenance finalization not verified")
+    no_upgrade = schema_current(value)
     for stage in TAIL:
+        unnecessary = no_upgrade and stage in {"cleanup_upgrade", "cleanup_upgrade_check"}
         evidence = {
             "recovery": proof,
             "stage": stage,
-            "observed_outcome": "maintenance_finalized"
+            "observed_outcome": "not_required"
+            if unnecessary
+            else "maintenance_finalized"
             if stage == "resume"
             else "worker_deletion_verified",
         }
         value["stages"][stage] = {
-            "outcome": "complete",
-            "operation_id": value["pending"]["operation_id"]
+            "outcome": "not_required" if unnecessary else "complete",
+            "operation_id": None
+            if unnecessary
+            else value["pending"]["operation_id"]
             if stage == "resume"
             else digest(plan)[:32],
             "evidence": evidence,

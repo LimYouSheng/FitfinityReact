@@ -18,6 +18,29 @@ from release_record import STAGES, next_stage
 from release_retirement import digest
 
 
+def without_upgrade(record):
+    """Model the actual coordinator skip receipts, not synthetic successful upgrades."""
+    catalog = record["stages"]["catalog"]
+    catalog["evidence"] = {
+        "documents": {
+            "schema-probe-receipt.json": {"receipt": {"catalog": {"alembic_revisions": ["0058"]}}}
+        }
+    }
+    catalog["evidence_sha256"] = digest(catalog["evidence"])
+    proof = {
+        "reason": "schema_already_current",
+        "revision": "0058",
+        "catalog_evidence_sha256": catalog["evidence_sha256"],
+    }
+    for name in STAGES[6:10]:
+        record["stages"][name] = {
+            "outcome": "not_required",
+            "operation_id": None,
+            "evidence": deepcopy(proof),
+            "evidence_sha256": digest(proof),
+        }
+
+
 class CompletionTests(unittest.TestCase):
     def setUp(self):
         self.fixture = import_module("verify-release-record").RecordTests()
@@ -133,6 +156,26 @@ class CompletionTests(unittest.TestCase):
         self.assertEqual(proof["original_pending"], previous["pending"])
         self.assertTrue(self.run_apply()["already_complete"])
         self.assertEqual(len(self.effects), 1)
+
+    def test_schema_current_rejects_partial_unbound_or_unrelated_skips(self):
+        for problem in ("partial", "catalog", "revision", "operation", "rollout"):
+            with self.subTest(problem=problem):
+                record = deepcopy(self.record.value)
+                without_upgrade(record)
+                if problem == "partial":
+                    record["stages"]["upgrade_create"]["outcome"] = "complete"
+                if problem == "catalog":
+                    record["stages"]["catalog"]["evidence"] = {}
+                if problem == "revision":
+                    record["stages"]["upgrade"]["evidence"]["revision"] = "foreign"
+                if problem == "operation":
+                    record["stages"]["upgrade"]["operation_id"] = "a" * 32
+                if problem == "rollout":
+                    record["stages"]["rollout"]["outcome"] = "not_required"
+                for stage in record["stages"].values():
+                    stage["evidence_sha256"] = digest(stage["evidence"])
+                with self.assertRaises(RuntimeError):
+                    bindings(record, DEVELOPER, self.original)
 
     def test_cli_prepare_then_apply_uses_saved_review_and_original_receipt(self):
         from completion_operator import main
@@ -596,6 +639,38 @@ class ObservationTests(unittest.TestCase):
             record["stages"]["prepare"]["evidence"]
         )
         with self.assertRaisesRegex(RuntimeError, "manifest"):
+            self.observed()
+
+    def test_schema_current_missing_health_completes_without_invented_upgrade_worker(self):
+        record = self.base.record.value
+        without_upgrade(record)
+        upgrade = next(
+            arn
+            for arn, row in self.worker_rows.items()
+            if row["StackName"] == self.target["upgrade_name"]
+        )
+        del self.worker_rows[upgrade]
+        previous = deepcopy(record["stages"])
+        # Exercise observation, manifest verification, prepare/apply and process re-entry.
+        self.test_failed_health_uses_original_manifest_and_preserves_failed_receipt()
+        self.base.record.refresh()
+        for name in STAGES[6:10]:
+            self.assertEqual(self.base.record.value["stages"][name], previous[name])
+        for name in ("cleanup_upgrade", "cleanup_upgrade_check"):
+            stage = self.base.record.value["stages"][name]
+            self.assertEqual(stage["outcome"], "not_required")
+            self.assertIsNone(stage["operation_id"])
+            self.assertEqual(stage["evidence"]["observed_outcome"], "not_required")
+        workers = self.base.plan["observation"]["workers"]
+        self.assertEqual(len(workers), 1)
+        self.assertNotEqual(workers[0]["stack_id"], upgrade)
+
+    def test_schema_current_still_rejects_an_active_unexpected_upgrade_worker(self):
+        without_upgrade(self.base.record.value)
+        for row in self.worker_rows.values():
+            if row["StackName"] == self.target["upgrade_name"]:
+                row["StackStatus"] = "CREATE_COMPLETE"
+        with self.assertRaises(RuntimeError):
             self.observed()
 
     def test_installed_health_and_both_deleted_workers_are_actually_read(self):
