@@ -1,5 +1,13 @@
 # Fitfinity current progress and handover
 
+## Retained resume completion — 4 December 2026 Singapore
+
+PR194 merged as `69eb9d36cdb2b5a48ffb9c3a68a76a0d4fe287e1`. All four main runs passed: application47318107413, visual47318105517, CodeQL47318109930 and release preparation47318105503. The user prioritized recovery of original release `dd75a0f1f48bd4ea3854babaeb8ea01527a98e06` before deploying that main. Waiting coordinator47322174713 was cancelled to keep recovery exclusive; do not approve a replacement until completion is verified.
+
+Branch `fix/recovered-resume-completion` repairs two observed gaps: image recovery uses a newer operator source than the deployed application, and failed public health leaves no successful health receipt. Completion now binds the split source through the durable image-stage recovery proof and derives the expected index from the original preparation manifest when health was not recorded. Existing release/template/image/worker/tag/journal guards remain. The failed receipt is preserved; fresh health is separate evidence. New regression tests reproduce the prior rejection and verify completion followed by fresh-process re-entry without repeated provider writes. All1182 offline infrastructure tests passed; these are simulated AWS operations, not live recovery.
+
+Current live evidence remains the user's generation21 snapshot: resume pending, version14 Active/Successful, original maintenance tags and the exact observation worker still present. CloudShell cleanup and completion are not executed. The requested60-second transient health window remains the next implementation slice after the user-prioritized recovery/deployment; it is not in main or this narrow recovery change yet.
+
 ## Compact action sizing — 4 December 2026 Singapore
 
 Branch `fix/compact-action-sizing` starts from merged main `d90ed7b` (PR193). The user approved 22 reviewed button groups for phone/iPad with desktop following iPad, then requested implementation, screenshot-test updates, checks and push. This change replaces 160×44 defaults with shared semantic width variants and 32px/13px action geometry. Edit stays natural-width, group actions match widths, and authentication/signing retain full/equal-half width at 32px height. Field-aligned controls remain 44px; structural rows/cards retain their geometry. ConfirmDialog owns equal intrinsic footer columns. Long labels become Back, Discard Changes and compact operation labels while accessible names preserve meaning. No authentication, API or deployment behavior is intentionally changed; the later orientation-overlay removal is recorded below.

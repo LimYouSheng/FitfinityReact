@@ -111,7 +111,7 @@ def main():
             "Exact reviewed journal anchor required",
         )
         anchor = {"run_id": args.run_id, "sequence": args.sequence, "sha256": args.journal_sha256}
-        original = receipt(profile, anchor, github)
+        original = receipt(profile, anchor, github, record=record.value)
         observed = observe(record.value, profile, original, github, aws)
         plan = prepare(
             record.value, profile, original, anchor, observed, etag, record.etag, time.time()
@@ -139,7 +139,7 @@ def main():
         plan = json.loads(args.review.read_text())
 
         def observed():
-            original = receipt(profile, plan["anchor"], github)
+            original = receipt(profile, plan["anchor"], github, record=record.value)
             return observe(record.value, profile, original, github, aws)
 
         result = apply(

@@ -9,13 +9,14 @@ from deployment_journal import aws as journal_aws
 from deployment_profile import identities
 from operator_checks import require
 from recovered_observation import quiescent, workers
-from release_completion import bindings
+from release_completion import bindings, frontend_index
 from release_health import read_url, verify_installed
 from release_observation import digest
+from release_record import identity, validate
 from retirement_observation import stack, template
 
 
-def receipt(profile, anchor, github, read=None):
+def receipt(profile, anchor, github, read=None, *, record=None):
     """Authenticate a reviewed checkpoint and every subsequent same-run journal event."""
     run_id, sequence = anchor["run_id"], anchor["sequence"]
     require(
@@ -59,8 +60,23 @@ def receipt(profile, anchor, github, read=None):
         },
         "Journal producer differs",
     )
+    source = run["head_sha"]
+    if record is not None:
+        validate(record, identity(profile, record["identity"]["source_sha"]))
+        source = record["identity"]["source_sha"]
+        if source != run["head_sha"]:
+            evidence = record["stages"].get("image", {}).get("evidence", {})
+            proof = evidence.get("image_recovery", {})
+            require(
+                evidence.get("source_sha") == source
+                and evidence.get("run_id") == run_id
+                and evidence.get("attempt") == attempt
+                and proof.get("context") == event["context"]
+                and proof.get("producer", {}).get("source_sha") == source,
+                "Original image recovery producer differs",
+            )
     require(
-        event["receipt"].get("identity", {}).get("source_sha") == run["head_sha"],
+        event["receipt"].get("identity", {}).get("source_sha") == source,
         "Journal receipt source differs from its producer",
     )
     previous = anchor["sha256"]
@@ -79,8 +95,7 @@ def receipt(profile, anchor, github, read=None):
             and successor.get("previous_sha256") == previous
             and (
                 successor.get("receipt") == {"state": "not_started", "deployment_decision": "HOLD"}
-                or successor.get("receipt", {}).get("identity", {}).get("source_sha")
-                == run["head_sha"]
+                or successor.get("receipt", {}).get("identity", {}).get("source_sha") == source
             ),
             "Journal continuation identity or hash chain differs",
         )
@@ -141,14 +156,17 @@ def observe(record, profile, original, github, aws, *, read=read_url):
         original["evidence"],
         lambda service, operation, values: aws(service, operation.replace("-", "_"), values),
         read,
-        original["health"]["frontend_sha256"],
+        original["health"]["frontend_sha256"]
+        if "health" in original
+        else frontend_index(record, original),
         profile=profile,
     )
-    require(
-        health["function_version"] == original["health"]["function_version"]
-        and health["domain"] == original["health"]["domain"],
-        "Serving identity changed",
-    )
+    if "health" in original:
+        require(
+            health["function_version"] == original["health"]["function_version"]
+            and health["domain"] == original["health"]["domain"],
+            "Serving identity changed",
+        )
     function = aws("lambda", "get_function", {"FunctionName": target["runtime_function"]})
     arn = (
         f"arn:aws:lambda:{target['region']}:{target['account']}:function:"
