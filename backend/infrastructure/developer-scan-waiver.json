@@ -1,15 +1,15 @@
 {
-  "id": "developer-retained-image-2026-12-02",
+  "id": "developer-image-review-2026-12-04",
   "status": "approved",
   "approver": "LimYouSheng",
-  "approval_reference": "User instruction on 2 December 2026: We still need to waive, this is pure development; Go. Exact seven findings from the 15:35:23 UTC ECR scan reviewed in CloudShell screenshots.",
-  "approved_at": "2026-12-02T15:48:41+00:00",
-  "expires_at": "2026-12-03T23:59:59+08:00",
+  "approval_reference": "User instruction on 4 December 2026: Approve the developer waiver until 7 December, 11:59pm Singapore time. Approval covers only retained image ee42d5356d0a1b4b08b72316cc36bea06d1d0692ed4887ac659436b50764b696 and the seven compared findings.",
+  "approved_at": "2026-12-04T04:42:22+00:00",
+  "expires_at": "2026-12-07T23:59:59+08:00",
   "profile_sha256": "245756c67e91b18701966520374db8884b44a5de5ca7b643780122cea2fc5491",
   "runtime_sha256": "e22c46ebf9e4a182e2b337dabedc32937890bdb1d630538cd86ecc70ed1e425b",
-  "evidence_run": 46654615671,
-  "evidence_digest": "sha256:1d3116cce0c104ac94326227bca22e474e924ab77036ead117fdcd67e5b71290",
-  "purpose": "Exact retained image and original publication receipt reaccepted for synthetic developer testing only; no client production. Residual vulnerability risk accepted, not remediation or proven unreachability. Original publication receipt remains unchanged; fresh complete findings, target, runtime and expiry must still match.",
+  "evidence_run": 47267161352,
+  "evidence_digest": "sha256:ee42d5356d0a1b4b08b72316cc36bea06d1d0692ed4887ac659436b50764b696",
+  "purpose": "Exact retained image from coordinator run47267161352, attempt1, approved for developer testing only through the stated expiry. Same seven CVE/package/version/severity findings and runtime inputs as the previous waiver. Residual vulnerability risk accepted; not remediation or proven unreachability. No production scope. Fresh complete scan, target, runtime, digest and expiry checks remain mandatory.",
   "findings": [
     {
       "cve": "CVE-2026-91094",
@@ -53,6 +53,5 @@
       "version": "3.5.9-1~deb13u1",
       "severity": "UNDEFINED"
     }
-  ],
-  "approved_prior_receipt_sha256": "e368be81e32310c12abb3902eee354d86a89bd8fad68ed76929210b9559c16c6"
+  ]
 }
