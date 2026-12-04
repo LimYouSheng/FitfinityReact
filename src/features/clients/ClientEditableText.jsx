@@ -54,12 +54,12 @@ export default function ClientEditableText({ title, value, editable, loading = f
         <h2>{title}</h2>
 
         {editable && (!editing ? (
-          <button type="button" className="text-action" disabled={editDisabled || loading} onClick={begin}>
+          <button data-action-size="edit" type="button" className="text-action" disabled={editDisabled || loading} onClick={begin}>
             Edit
           </button>
         ) : (
           <div className="inline-actions">
-            <button
+            <button data-action-size="form"
               type="button"
               className="text-action muted-action"
               disabled={busy}
@@ -71,7 +71,7 @@ export default function ClientEditableText({ title, value, editable, loading = f
             >
               Cancel
             </button>
-            <button type="button" className="text-action" disabled={busy} onClick={save}>Save</button>
+            <button data-action-size="form" type="button" className="text-action" disabled={busy} onClick={save}>Save</button>
           </div>
         ))}
       </div>

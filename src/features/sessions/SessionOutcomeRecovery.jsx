@@ -10,7 +10,7 @@ export default function SessionOutcomeRecovery({ pending, services }) {
   return <SaveRecoveryPanel title="Session outcome">
     <p>{pending.outcome.trainerComments}</p>
     <ul>{pending.outcome.exerciseResults.map(row => <li key={row.id}>{row.name}: {row.loadKg} kg · {row.reps} reps · {row.sets} sets</li>)}</ul>
-    <button disabled={busy} onClick={async () => {
+    <button data-action-size="recovery" disabled={busy} onClick={async () => {
       if (locked.current) return
       locked.current = true; setBusy(true)
       try {

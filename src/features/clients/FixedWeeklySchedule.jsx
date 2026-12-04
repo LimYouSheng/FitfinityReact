@@ -76,10 +76,10 @@ export default function FixedWeeklySchedule({
         <h2>Fixed Weekly Schedule</h2>
 
         {editable && (!editing ? (
-          <button type="button" className="text-action" disabled={editDisabled || loading} onClick={begin}>{loading ? 'Checking…' : 'Edit'}</button>
+          <button data-action-size="edit" type="button" className="text-action" disabled={editDisabled || loading} onClick={begin}>{loading ? 'Checking…' : 'Edit'}</button>
         ) : (
           <div className="inline-actions">
-            <button
+            <button data-action-size="form"
               type="button"
               className="text-action muted-action"
               disabled={saving}
@@ -88,13 +88,14 @@ export default function FixedWeeklySchedule({
               Cancel
             </button>
 
-            <button
+            <button data-action-size="form"
               type="button"
               className="text-action"
               disabled={saving}
               onClick={save}
+              aria-label={uncertain ? 'Check Schedule' : saving ? 'Saving' : 'Save'}
             >
-              {saving ? <SavingLabel /> : uncertain ? 'Check Schedule' : 'Save'}
+              {saving ? <SavingLabel /> : uncertain ? 'Check' : 'Save'}
             </button>
           </div>
         ))}

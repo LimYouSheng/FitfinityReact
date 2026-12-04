@@ -217,7 +217,7 @@ Browser simulation and controlled HTTP receipts do not complete these phone/iPad
 
 Record hierarchy acceptance: visit each available client/trainer profile tab and Session Overview, Exercise Plan, Outcome, Client-Facing Summary and Acknowledgement. Section headings should be20px, body/values and empty records16px, labels14px; inspect phone/iPad wrapping and confirm empty messages never resemble headings. Physical results remain unrecorded.
 
-Action sizing check: compare available Add/Edit/Save/Cancel/Reassign/Deactivate controls across record tabs, exercise library and remuneration. Expect160×44px text actions,44px icon actions/single-line controls,14px regular button text and6px corners. Short labels remain readable and action groups wrap on phone/tablet. Result/remarks: __________.
+Action sizing check: compare available Add/Edit/Save/Cancel/Reassign/Deactivate controls across record tabs, exercise library and remuneration. Expect32px action height,13px regular text, equal widths within each semantic group and6px corners; Edit stays natural-width. Icons are32px, while field-aligned controls and single-line inputs remain44px. Short labels remain readable and action groups wrap on phone/tablet. Result/remarks: __________.
 
 
 Recording acceptance remains unexecuted: check [automatic save and reopened playback](../runbook.md#recording-save-and-playback-checks) on the physical device. Confirm successful preparation saves once, reopened Play renders video, failed conversion requires explicit original-file consent, and a lost save response recovers without a second upload. Record device/browser and visible result; no trace-export control should remain.
@@ -269,3 +269,5 @@ Latest control acceptance (unexecuted physical-device worksheet): check the emai
 
 
 Banner layout follow-up (not executed on a physical device): check an authentication error at full viewport width; a signed-in action banner aligned to the full main area with navigation expanded and collapsed; phone full width; and daily unlock with a retained hidden workspace. Text and dismiss control must remain visible and tappable. Record actual device/browser/source and outcome.
+
+Compact-action acceptance (4 December, unexecuted worksheet): on phone and iPad, compare the22 reviewed groups, including disabled/saving controls, Record/Attach labels and confirmation popups. Ordinary actions are32px high; Edit stays compact; group widths are equal and stable. Sign In/Verify fill the form width, and signing splits the row equally, both32px high. Email arrow matches its44px field. Back/Continue and Discard Changes fit on one line. Check page/popup containment and actual taps; desktop follows iPad. Result/remarks: __________.

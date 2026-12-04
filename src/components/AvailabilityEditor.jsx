@@ -21,21 +21,21 @@ export default function AvailabilityEditor({
       <div className="onboarding-time-row">
         <Field label="From" required><input autoComplete="off" aria-label="Availability from" type="time" value={from} onChange={event => onFrom(event.target.value)} /></Field>
         <Field label="To" required><input autoComplete="off" aria-label="Availability to" type="time" value={to} onChange={event => onTo(event.target.value)} /></Field>
-        <button type="button" className="onboarding-button primary" onClick={onAdd}>Add Time</button>
+        <button data-action-size="schedule" type="button" className="onboarding-button primary" onClick={onAdd}>Add Time</button>
       </div>
       {blocks.length > 0 ? (
         <div className="onboarding-preference-list" aria-label={listLabel}>
           {blocks.map(item => (
             <div className="onboarding-preference-row" key={item.id}>
               <div><strong>{item.days.join(', ')}</strong><span>{item.from}–{item.to}</span></div>
-              <button type="button" className="onboarding-button"
+              <button data-action-size="schedule" type="button" className="onboarding-button"
                 aria-label={`Remove ${item.days.join(', ')} ${item.from}–${item.to}`}
                 onClick={() => onRemove(item.id)}>Remove</button>
             </div>
           ))}
         </div>
       ) : <p className="onboarding-hint">No availability blocks added yet.</p>}
-      <button type="button" className="onboarding-button" onClick={onReset}>Reset Availability</button>
+      <button data-action-size="schedule" type="button" className="onboarding-button" onClick={onReset}>Reset Availability</button>
     </div>
   )
 }

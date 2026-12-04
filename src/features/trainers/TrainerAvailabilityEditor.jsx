@@ -35,8 +35,8 @@ export default function TrainerAvailabilityEditor({ policy, availability, approv
     <div className="section-head">
       <h2>Edit Availability</h2>
       <div className="exercise-edit-actions">
-        <button type="button" className="secondary-button" disabled={busy} onClick={onCancel}>Cancel</button>
-        <button type="button" className="primary-button" disabled={busy} onClick={save}>{approvalNeeded ? 'Send Request' : 'Save'}</button>
+        <button data-action-size="schedule" type="button" className="secondary-button" disabled={busy} onClick={onCancel}>Cancel</button>
+        <button data-action-size="schedule" type="button" className="primary-button" disabled={busy} onClick={save}>{approvalNeeded ? 'Send Request' : 'Save'}</button>
       </div>
     </div>
     <fieldset className="availability-editor-fields" disabled={busy}>

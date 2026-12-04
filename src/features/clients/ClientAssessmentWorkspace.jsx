@@ -13,7 +13,9 @@ export default function ClientAssessmentWorkspace({ client, viewer, services, ge
   const [attempt, setAttempt] = useState(0)
   const [activePerson, setActivePerson] = useState(0)
   const [checking, setChecking] = useState(false)
-  const source = JSON.stringify(client)
+  // Coaching-note enrichment must not replace an open assessment or its draft.
+  const source = JSON.stringify({ id: client.id, version: client.version, status: client.status, trainerId: client.trainerId,
+    people: client.people.map(({ id, version, name, birthday }) => ({ id, version, name, birthday })) })
   const reviewedClient = useMemo(() => JSON.parse(source), [source])
   const editable = managesOperations(viewer) && client.status === 'active'
   useEffect(() => {
@@ -34,7 +36,7 @@ export default function ClientAssessmentWorkspace({ client, viewer, services, ge
       services={services} disabled={disabled || Boolean(data.pending)} onSaved={retry} onEditChange={onEditChange} timeZone={timeZone} />}
     {editable && !data.people[activePerson]?.birthday && <p className="onboarding-hint">Add this client’s date of birth in General Information before starting or resuming an assessment.</p>}
     {data.pending && <div><FailureFeedback error="Save not confirmed. Check the original assessment save before making another change." />
-      <button type="button" disabled={checking} onClick={async () => {
+      <button data-action-size="assessment" type="button" disabled={checking} onClick={async () => {
         setChecking(true)
         try { await runAction(() => services.clientService.saveAssessment(data.pending), { message: 'Assessment save confirmed.' }); retry() }
         catch { /* The action banner preserves the error and the original pending command. */ }

@@ -10,7 +10,7 @@ export default function ClientReactivationRecovery({ pending, services, packageM
   const target = packageMode ? 'Package' : 'Client'
   return <SaveRecoveryPanel title={<>{target} Reactivation</>}>
     <p className="assessment-answer"><strong>Client</strong><span>{pending.reviewed.name}</span></p>
-    <button type="button" disabled={busy} onClick={async () => {
+    <button data-action-size="recovery" type="button" disabled={busy} onClick={async () => {
       if (locked.current) return
       locked.current = true; setBusy(true)
       try {

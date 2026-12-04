@@ -67,7 +67,7 @@ export default function TrainersPage({ trainers, onOpen, onAdd }) {
           <span className="eyebrow">Operations</span>
           <h1>Trainers</h1>
         </div>
-        {onAdd && <button type="button" className="onboarding-button primary" onClick={onAdd}>Add Trainer</button>}
+        {onAdd && <button data-action-size="creation" type="button" className="onboarding-button primary" onClick={onAdd}>Add Trainer</button>}
       </div>
 
       <Panel>

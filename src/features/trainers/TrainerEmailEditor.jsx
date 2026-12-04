@@ -57,11 +57,11 @@ export default function TrainerEmailEditor({ trainer, auth, onRequest, canCorrec
     <EmailChangeFields currentEmail={trainer.email} email={pending.email} label="Requested login email" />
     <p role="status">Awaiting the trainer’s verification of {pending.email}. The current email is still active.</p>
     {canCorrect && ['requested', 'pending'].includes(pending.state)
-      ? <button type="button" className="text-action" disabled={disabled || trainer.status === 'inactive'} onClick={begin} aria-label="Correct Pending Email">Correct Email</button>
+      ? <button data-action-size="email" type="button" className="text-action" disabled={disabled || trainer.status === 'inactive'} onClick={begin} aria-label="Correct Pending Email">Correct Email</button>
       : canCorrect && <p className="helper">The trainer must check the pending verification in Your account before this address can be corrected.</p>}
   </div>
   return editing ? <>
-    <button type="button" className="secondary-button profile-email-action" disabled={busy || uncertain} onClick={onClose}>Cancel</button>
+    <button data-action-size="form" type="button" className="secondary-button profile-email-action" disabled={busy || uncertain} onClick={onClose}>Cancel</button>
     <form autoComplete="off" onSubmit={submit} className="stack-gap email-change-form">
     <EmailChangeFields currentEmail={trainer.email} email={email} label="New trainer login email" disabled={busy || uncertain} onChange={event => setEmail(event.target.value)} action={<button className="primary-button email-verify-arrow" aria-label={uncertain ? 'Check Original Request' : 'Request email verification'} title={uncertain ? 'Check Original Request' : 'Request email verification'} disabled={busy} type="submit">{busy ? '…' : '→'}</button>} />
     <p className="helper">The trainer confirms the new address from Your account before login or recovery changes.</p>

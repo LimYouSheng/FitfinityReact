@@ -8,7 +8,7 @@ export default function ExerciseLibraryRecovery({ pending, services, onRecovered
   const locked = useRef(false)
   const [busy, setBusy] = useState(false)
   return <SaveRecoveryPanel title="Exercise Library"><p>{pending.draft.name}</p>
-    <button disabled={busy} onClick={async () => {
+    <button data-action-size="recovery" disabled={busy} onClick={async () => {
       if (locked.current) return
       locked.current = true; setBusy(true)
       try {

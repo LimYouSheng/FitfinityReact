@@ -96,7 +96,7 @@ it('keeps the current label when leaving an edit is cancelled and changes it aft
   expect(summary).toHaveTextContent('Overview')
   fireEvent.click(summary)
   fireEvent.click(screen.getByRole('button', { name: 'Session History' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Leave Without Saving' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Discard Changes' }))
   await waitFor(() => expect(summary).toHaveTextContent('Session History'))
 })
 

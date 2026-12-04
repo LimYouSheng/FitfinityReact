@@ -218,8 +218,8 @@ test('M3 Add Client keeps Client name clear of Client type and uses compact acti
   await expect(calendar).toHaveCount(0)
   if (isMobile) {
     await page.evaluate(() => { screen.orientation.type = /iPad/.test(navigator.userAgent) ? 'portrait-primary' : 'landscape-primary'; screen.orientation.dispatchEvent(new Event('change')) })
-    await expect(page.getByRole('dialog', { name: 'Please rotate your device' })).toBeVisible()
-    await expect(page.locator('#root')).toHaveAttribute('inert', '')
+    await expect(page.getByRole('dialog', { name: 'Please rotate your device' })).toHaveCount(0)
+    await expect(page.locator('#root')).not.toHaveAttribute('inert', '')
     await page.evaluate(() => { screen.orientation.type = /iPad/.test(navigator.userAgent) ? 'landscape-primary' : 'portrait-primary'; screen.orientation.dispatchEvent(new Event('change')) })
     await expect(page.getByRole('dialog', { name: 'Please rotate your device' })).toHaveCount(0)
     await expect(page.getByLabel('Client name', { exact: true })).toHaveValue('Size Test')
@@ -231,9 +231,9 @@ test('M3 Add Client keeps Client name clear of Client type and uses compact acti
   for (const name of ['Add Time', 'Reset Availability']) {
     const button = page.getByRole('button', { name, exact: true })
     const box = await button.boundingBox()
-    expect(box.height).toBe(44)
-    expect(box.width).toBe(160)
-    await expect(button).toHaveCSS('font-size', '14px')
+    expect(box.height).toBe(32)
+    expect(box.width).toBe(121)
+    await expect(button).toHaveCSS('font-size', '13px')
   }
   await noHorizontalOverflow(page)
 })
@@ -376,7 +376,7 @@ test('M3 cancel uses the existing unsaved-edit guard without losing the draft wh
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
   await expect(page.getByLabel('Client name', { exact: true })).toHaveValue('Keep My Draft')
   await page.getByRole('button', { name: 'Cancel', exact: true }).click()
-  await dialog.getByRole('button', { name: 'Leave Without Saving', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Discard Changes', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Clients', level: 1, exact: true })).toBeVisible()
 })
 
@@ -440,7 +440,7 @@ test('M3 owner dashboard Add Client quick action opens the canonical form and re
   const action = page.getByRole('button', { name: 'Add Client', exact: true })
   await expect(action).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Calendar', exact: true })).toBeVisible()
-  expect((await action.boundingBox()).height).toBe(44)
+  expect((await action.boundingBox()).height).toBe(32)
   await noHorizontalOverflow(page)
   await action.click()
   await expect(page).toHaveURL(/#\/clients\/new$/)

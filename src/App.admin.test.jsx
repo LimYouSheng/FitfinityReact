@@ -64,7 +64,7 @@ it('guards a dirty Admin form through native Back and Cancel without losing its 
   expect(screen.getByLabelText('Staff name')).toHaveValue('Unsaved staff')
   await act(async () => { history.back() })
   const confirmedLeave = await screen.findByRole('dialog', { name: 'Leave this edit?' })
-  await act(async () => { fireEvent.click(within(confirmedLeave).getByRole('button', { name: 'Leave Without Saving' })) })
+  await act(async () => { fireEvent.click(within(confirmedLeave).getByRole('button', { name: 'Discard Changes' })) })
   await waitFor(() => {
     expect(location.hash).toBe('#/admins')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -342,7 +342,7 @@ it('ignores a late Admin response after sign-out and cannot revive it for a late
   fireEvent.click(screen.getByRole('button', { name: 'Open profile menu' }))
   fireEvent.click(screen.getByRole('menuitem', { name: 'Sign Out' }))
   const leave = await screen.findByRole('dialog', { name: 'Leave this edit?' })
-  await act(async () => { fireEvent.click(within(leave).getByRole('button', { name: 'Leave Without Saving' })) })
+  await act(async () => { fireEvent.click(within(leave).getByRole('button', { name: 'Discard Changes' })) })
   await act(async () => { finish(createdAdminResponse()) })
   expect(screen.queryByText(/has been created as an Admin/)).not.toBeInTheDocument()
   state.user = original
@@ -415,7 +415,7 @@ it('explicitly discards an outage draft through Back, preserves Forward, and gua
   // Add a real forward destination, then return to the empty form before editing again.
   fireEvent.click(screen.getByRole('button', { name: 'Cancel', exact: true }))
   let leave = await screen.findByRole('dialog', { name: 'Leave this edit?' })
-  await act(async () => { fireEvent.click(within(leave).getByRole('button', { name: 'Leave Without Saving' })) })
+  await act(async () => { fireEvent.click(within(leave).getByRole('button', { name: 'Discard Changes' })) })
   await waitFor(() => {
     expect(location.hash).toBe('#/admins')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -435,7 +435,7 @@ it('explicitly discards an outage draft through Back, preserves Forward, and gua
   }
   await act(async () => { history.back() })
   leave = await screen.findByRole('dialog', { name: 'Leave this edit?' })
-  await act(async () => { fireEvent.click(within(leave).getByRole('button', { name: 'Leave Without Saving' })) })
+  await act(async () => { fireEvent.click(within(leave).getByRole('button', { name: 'Discard Changes' })) })
   await waitFor(() => expect(location.hash).toBe('#/admins'))
   expect(screen.queryByText(/Your Admin setup progress is retained/)).not.toBeInTheDocument()
   await act(async () => { history.forward() })

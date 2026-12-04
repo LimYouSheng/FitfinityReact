@@ -44,10 +44,10 @@ export default function ConfirmDialog({
             <button type="button" className="icon-button" aria-label="Close dialog" disabled={cancelDisabled} onClick={onCancel}><ControlIcon name="close" /></button>
           </div>
           <div className="modal-body">{children}</div>
-          <div className="modal-actions">
-            <button type="button" className="secondary-button" disabled={cancelDisabled} onClick={onCancel}>{cancelLabel}</button>
+          <div className="modal-actions"><div className="modal-action-group">
+            <button data-action-size="confirmation" type="button" className="secondary-button" disabled={cancelDisabled} onClick={onCancel}>{cancelLabel}</button>
             {!hideConfirm && (
-              <button
+              <button data-action-size="confirmation"
                 type={confirmForm ? 'submit' : 'button'}
                 form={confirmForm}
                 className={danger ? 'danger-button' : 'primary-button'}
@@ -58,7 +58,7 @@ export default function ConfirmDialog({
                 {confirmLabel === 'Saving' ? <SavingLabel /> : compactLabels[confirmLabel] ?? confirmLabel}
               </button>
             )}
-          </div>
+          </div></div>
         </section>
       </div>
     </ModalPortal>

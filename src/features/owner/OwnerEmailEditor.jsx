@@ -48,7 +48,7 @@ export default function OwnerEmailEditor({ auth, version, currentEmail, onComple
     {pending === undefined ? error ? <FailureFeedback error={error} onRecover={() => { setError(''); setRevision(value => value + 1) }} reading /> : <LoadingIndicator label="Checking email verification…" />
       : pending ? <StaffEmailVerification key={pending.id} auth={auth} currentEmail={currentEmail} onCompleted={onCompleted} />
         : editing ? <>
-          <button type="button" className="secondary-button profile-email-action" disabled={busy || Boolean(attempt.current)} onClick={() => { setEmail(''); setError(''); setEditing(false) }}>Cancel</button>
+          <button data-action-size="form" type="button" className="secondary-button profile-email-action" disabled={busy || Boolean(attempt.current)} onClick={() => { setEmail(''); setError(''); setEditing(false) }}>Cancel</button>
           <form autoComplete="off" onSubmit={submit} className="stack-gap email-change-form">
           <EmailChangeFields currentEmail={currentEmail} email={email} label="New Owner login email" disabled={busy || Boolean(attempt.current)} onChange={event => setEmail(event.target.value)} action={<button className="primary-button email-verify-arrow" aria-label={attempt.current ? 'Check Original Request' : 'Request email verification'} title={attempt.current ? 'Check Original Request' : 'Request email verification'} disabled={busy} type="submit">{busy ? '…' : '→'}</button>} />
           <p className="helper">Request verification, then send a code to the new address. Your existing login stays active until verification succeeds.</p>

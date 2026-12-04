@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import SelectField from './SelectField.jsx'
 import Field from './OnboardingField.jsx'
 import DateField from './DateField.jsx'
-import PortraitOrientation from './PortraitOrientation.jsx'
+import DeviceOrientationLock from './DeviceOrientationLock.jsx'
 import SuggestionField from './SuggestionField.jsx'
 import AppShell from './AppShell.jsx'
 import { ActionConfirmationProvider } from './ActionConfirmationProvider.jsx'
@@ -319,20 +319,20 @@ it.each(['client', 'trainer'])('reopens %s search suggestions on click or typing
   expect(screen.getByRole('listbox')).toBeVisible()
 })
 
-it('requests the installed portrait lock and preserves mounted draft input through unsupported rotation', async () => {
+it('requests device-specific native locks without blocking drafts when unsupported', async () => {
   const orientation = Object.assign(new EventTarget(), { type: 'portrait-primary', lock: vi.fn().mockRejectedValue(new Error('Unsupported')) })
   vi.stubGlobal('screen', { orientation, width: 390, height: 844 })
   vi.stubGlobal('matchMedia', query => ({ matches: ['(pointer: coarse)', '(display-mode: standalone)'].includes(query) }))
   window.scrollTo = vi.fn()
-  render(<><PortraitOrientation /><input aria-label="Draft" defaultValue="Keep my draft" /></>)
+  render(<><DeviceOrientationLock /><input aria-label="Draft" defaultValue="Keep my draft" /></>)
   await act(async () => {})
   expect(orientation.lock).toHaveBeenCalledWith('portrait')
   const draft = screen.getByLabelText('Draft')
   fireEvent.focus(draft)
   act(() => { orientation.type = 'landscape-primary'; orientation.dispatchEvent(new Event('change')) })
-  expect(screen.getByRole('dialog', { name: 'Please rotate your device' })).toBeVisible()
+  expect(screen.queryByRole('dialog')).toBeNull()
   expect(draft).toHaveValue('Keep my draft')
-  expect(draft.closest('[inert]')).not.toBeNull()
+  expect(draft.closest('[inert]')).toBeNull()
   act(() => { orientation.type = 'portrait-primary'; orientation.dispatchEvent(new Event('change')) })
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(draft).toHaveValue('Keep my draft')
@@ -343,14 +343,15 @@ it('requests the installed portrait lock and preserves mounted draft input throu
   orientation.type = 'landscape-primary'
   vi.stubGlobal('matchMedia', () => ({ matches: false }))
   vi.stubGlobal('navigator', { userAgent: 'iPhone', platform: 'iPhone', maxTouchPoints: 0 })
-  render(<PortraitOrientation />)
+  render(<DeviceOrientationLock />)
   expect(screen.queryByRole('dialog')).toBeNull()
   cleanup()
-  // iPad with a precision pointer still uses landscape, and preserves the draft behind the portrait prompt.
-  vi.stubGlobal('navigator', { userAgent: 'Macintosh', platform: 'MacIntel', maxTouchPoints: 5 })
-  render(<PortraitOrientation />)
+  // iPad with a precision pointer still uses landscape, and requests landscape without a blocking portrait prompt.
+  vi.stubGlobal('navigator', { userAgent: 'Macintosh', platform: 'MacIntel', maxTouchPoints: 5, standalone: true })
+  render(<DeviceOrientationLock />)
   expect(screen.queryByRole('dialog')).toBeNull()
   act(() => { orientation.type = 'portrait-primary'; orientation.dispatchEvent(new Event('change')) })
-  expect(screen.getByRole('dialog', { name: 'Please rotate your device' })).toHaveTextContent('landscape')
+  expect(orientation.lock).toHaveBeenLastCalledWith('landscape')
+  expect(screen.queryByRole('dialog')).toBeNull()
   await act(async () => {})
 })

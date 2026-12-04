@@ -20,12 +20,12 @@ export default function ApiContentWorkspace({ services, generation, detailId, on
   if (!ready) return <LoadingIndicator label="Loading content…" />
   if (ready.error) return <FailureFeedback error={ready.error} onRecover={() => retry()} reading />
   if (ready.value.pending) return <div><FailureFeedback error="Save not confirmed. Check the original content save before making another change." />
-    <button disabled={checking} onClick={async () => {
+    <button data-action-size="form" disabled={checking} onClick={async () => {
       setChecking(true)
       try { await runAction(() => services.contentService.save(ready.value.pending), { message: 'Content save confirmed.' }); retry() }
       catch { /* Original intent remains in the adapter; the action banner reports the error. */ }
       finally { setChecking(false) }
-    }} aria-label={checking ? 'Checking Content…' : 'Check Previous Content Save'} className="secondary-button">{checking ? 'Checking Content…' : "Check Save"}</button>
+    }} aria-label={checking ? 'Checking Content…' : 'Check Previous Content Save'} className="secondary-button">{checking ? 'Checking' : "Check"}</button>
   </div>
   return <ContentManagementPage entries={ready.value.entries} detailId={detailId} onNavigate={onNavigate} onBack={onBack} guardUncertain
     onSave={options => runAction(() => services.contentService.save(options), { message: 'Content saved.' })} />

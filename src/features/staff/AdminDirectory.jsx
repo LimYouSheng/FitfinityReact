@@ -19,7 +19,7 @@ export default function AdminDirectory({ records, onNavigate, onCreate }) {
   const pagination = usePagination(visible, `${query}|${status}|${gender}`, 'AdminDirectory.page')
   return <>
     <div className="page-head directory-page-head"><div><span className="eyebrow">System</span><h1>Admin</h1></div>
-      <button type="button" className="onboarding-button primary" onClick={onCreate}>Create Admin</button>
+      <button data-action-size="creation" type="button" className="onboarding-button primary" onClick={onCreate}>Create Admin</button>
     </div>
     <Panel>
       <div className="list-controls admin-controls">

@@ -268,7 +268,7 @@ export default function ClientOnboardingForm({ user, packages, policy, today, tr
     <div className={`client-onboarding${dirty ? ' editing-section' : ''}`}>
       {!addingPackage && <div className="page-head compact-page-head">
         <div><span className="eyebrow">Operations</span><h1>{addingPackage ? 'Add Package' : 'Add Client'}</h1>{stepIndex > 0 && <p className="onboarding-client-name">{draft.people.slice(0, draft.type === 'Couple' ? 2 : 1).map(person => person.name).join(' & ')}</p>}</div>
-        <button type="button" className="onboarding-button" disabled={saving} onClick={onCancel}>Cancel</button>
+        <button data-action-size="creation" type="button" className="onboarding-button" disabled={saving} onClick={onCancel}>Cancel</button>
       </div>}
       <form autoComplete="off" ref={formRef} noValidate onSubmit={handleSubmit} aria-label={addingPackage ? 'Add package' : 'Client creation'}>
         <Panel>
@@ -342,8 +342,8 @@ export default function ClientOnboardingForm({ user, packages, policy, today, tr
           {errors.save && <FailureFeedback error={errors.save} />}
           {Object.keys(errors).some(key => key !== 'save') && <p className="onboarding-error" role="alert">{Object.entries(errors).find(([key]) => key !== 'save')?.[1]}</p>}
           <div className="onboarding-step-actions">
-            {!submitted && !returningToReview && previousStep && <button type="button" className="onboarding-button" disabled={saving} onClick={() => goToStep(stepIndex - 1)}>Back to {previousStep.title}</button>}
-            <button type="submit" className="onboarding-button primary" disabled={saving} aria-label={saving ? 'Saving' : submitted ? (addingPackage ? 'Check Package Addition' : 'Check Client Creation') : reviewing ? (addingPackage ? 'Add Package' : 'Create Client') : returningToReview ? 'Return to Review & Confirm' : `Continue to ${nextStep.title}`}>
+            {!submitted && !returningToReview && previousStep && <button data-action-size="creation" type="button" className="onboarding-button" disabled={saving} onClick={() => goToStep(stepIndex - 1)} aria-label={`Back to ${previousStep.title}`}>Back</button>}
+            <button data-action-size="creation" type="submit" className="onboarding-button primary" disabled={saving} aria-label={saving ? 'Saving' : submitted ? (addingPackage ? 'Check Package Addition' : 'Check Client Creation') : reviewing ? (addingPackage ? 'Add Package' : 'Create Client') : returningToReview ? 'Return to Review & Confirm' : `Continue to ${nextStep.title}`}>
               {saving ? <SavingLabel /> : submitted ? (addingPackage ? "Check Package" : "Check Client") : reviewing ? (addingPackage ? 'Add Package' : 'Create Client') : returningToReview ? "Review & Confirm" : 'Continue'}
             </button>
           </div>

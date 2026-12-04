@@ -9,7 +9,7 @@ export default function OnboardingReview({ sections, onEdit, onOpen }) {
         <section key={section.key} className="onboarding-review-section" aria-labelledby={`${id}-${section.key}`}>
           <div className="onboarding-review-head">
             <h3 id={`${id}-${section.key}`}>{section.title}</h3>
-            <button type="button" className="onboarding-review-edit" aria-label={`Edit ${section.title}`} onClick={() => onEdit(section.key)}>Edit</button>
+            <button data-action-size="edit" type="button" className="onboarding-review-edit" aria-label={`Edit ${section.title}`} onClick={() => onEdit(section.key)}>Edit</button>
           </div>
           {section.groups.map((group, index) => (
             <div key={group.title ?? index} className="onboarding-review-group">

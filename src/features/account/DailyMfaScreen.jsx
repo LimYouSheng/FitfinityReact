@@ -88,9 +88,9 @@ export default function DailyMfaScreen({ state, services, onUnlocked }) {
         {!confirmed && <label>Authenticator code<input autoComplete="off" data-modal-initial-focus inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required placeholder="6-digit code" value={code} disabled={busy || uncertain || state === 'enroll' && !setup} onChange={event => setCode(event.target.value)} /></label>}
         {error && <FailureFeedback error={error} />}
         {state === 'enroll' && !confirmed && (!setup || errorCode === 'MFA_SETUP_EXPIRED') && errorCode !== 'FRESH_MFA_REQUIRED'
-          ? <button type="button" className="primary-button" disabled={busy} onClick={() => { request.current = null; setCode(''); setUncertain(false); setRevision(value => value + 1) }}>{busy ? 'Preparing…' : 'Set Up Authenticator'}</button>
-          : errorCode !== 'FRESH_MFA_REQUIRED' && <button className="primary-button" disabled={busy} type="submit">{busy ? 'Verifying…' : confirmed ? 'Resume' : uncertain ? 'Check Attempt' : 'Verify'}</button>}
-        <button className="secondary-button" type="button" disabled={busy} onClick={() => void signOut()}>{errorCode === 'FRESH_MFA_REQUIRED' ? 'Sign in again' : 'Sign out'}</button>
+          ? <button data-action-size="auth" type="button" className="primary-button" disabled={busy} onClick={() => { request.current = null; setCode(''); setUncertain(false); setRevision(value => value + 1) }}>{busy ? 'Preparing…' : 'Set Up Authenticator'}</button>
+          : errorCode !== 'FRESH_MFA_REQUIRED' && <button data-action-size="auth" className="primary-button" disabled={busy} type="submit">{busy ? 'Verifying…' : confirmed ? 'Resume' : uncertain ? 'Check Attempt' : 'Verify'}</button>}
+        <button data-action-size="auth" className="secondary-button" type="button" disabled={busy} onClick={() => void signOut()}>{errorCode === 'FRESH_MFA_REQUIRED' ? 'Sign in again' : 'Sign out'}</button>
       </form>
     </Panel>
   </main></ModalPortal>

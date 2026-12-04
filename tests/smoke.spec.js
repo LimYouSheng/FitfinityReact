@@ -467,8 +467,8 @@ test('message becomes read and loses blue border after opening', async ({ page }
   const footerButtons = reopenedDialog.locator('.message-popup-actions button')
   const sizes = await footerButtons.evaluateAll(buttons => buttons.map(button => ({ width: button.getBoundingClientRect().width, height: button.getBoundingClientRect().height })))
   expect(sizes).toHaveLength(4)
-  expect(sizes.map(size => size.height)).toEqual([44, 44, 44, 44])
-  expect(sizes.slice(2).map(size => size.width)).toEqual([160, 160])
+  expect(sizes.map(size => size.height)).toEqual([32, 32, 32, 32])
+  expect(sizes.slice(2).map(size => size.width)).toEqual([115, 115])
   expect(sizes[0].width).toBe(sizes[1].width)
   expect(sizes[2].width).toBe(sizes[3].width)
   await reopenedDialog.getByRole('button', { name: 'Client · Nadia Koh' }).click()
@@ -993,7 +993,7 @@ test('only one section edits at a time and navigation warns before discarding it
     buttons.find(button => button.textContent.trim() === 'Sessions').click()
   })
   await expect(page.getByRole('dialog', { name: 'Leave this edit?' })).toHaveCount(1)
-  await confirmAction(page, 'Leave this edit?', 'Leave Without Saving')
+  await confirmAction(page, 'Leave this edit?', 'Discard Changes')
   await expect(page.getByRole('heading', { name: 'Clients' })).toBeVisible()
   await expect(page.locator('.sidebar nav button.active')).toHaveCount(1)
   await expect(page.locator('.content')).not.toHaveClass(/edit-active/)
@@ -1325,8 +1325,9 @@ test('client profile navigation tabs contain package session and progress data',
   if (page.viewportSize().width <= 620) {
     const exportBox = await page.getByRole('button', { name: 'Download Progress Report PDF' }).boundingBox()
     const titleBox = await page.getByRole('heading', { name: 'Strength Progress' }).boundingBox()
-    expect(Math.abs(exportBox.width - exportBox.height)).toBeLessThanOrEqual(1)
-    expect(exportBox.x).toBeGreaterThan(titleBox.x)
+    expect(exportBox.width).toBe(132)
+    expect(exportBox.height).toBe(32)
+    expect(exportBox.y).toBeGreaterThan(titleBox.y)
   }
 
   // Chart removal precedes the closing chevron's transition; measure its settled edge.

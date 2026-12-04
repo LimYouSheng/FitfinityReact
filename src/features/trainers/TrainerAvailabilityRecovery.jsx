@@ -9,7 +9,7 @@ export default function TrainerAvailabilityRecovery({ pending, services }) {
   const locked = useRef(false)
   const [busy, setBusy] = useState(false)
   return <SaveRecoveryPanel title="Availability">
-    <button type="button" disabled={busy} onClick={async () => {
+    <button data-action-size="recovery" type="button" disabled={busy} onClick={async () => {
       if (locked.current) return
       locked.current = true; setBusy(true)
       try {

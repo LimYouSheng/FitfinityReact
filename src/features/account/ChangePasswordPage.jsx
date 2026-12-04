@@ -46,7 +46,7 @@ export default function ChangePasswordPage({ policy, onSave, onBack }) {
         </span>
       </label>)}</fieldset>
       {error && <FailureFeedback error={error} />}
-      <div className="inline-actions"><button type="button" className="secondary-button" disabled={busy} onClick={onBack}>Cancel</button><button type="submit" className="primary-button" disabled={busy}>Save Password</button></div>
+      <div className="inline-actions"><button data-action-size="form" type="button" className="secondary-button" disabled={busy} onClick={onBack}>Cancel</button><button data-action-size="form" type="submit" className="primary-button" disabled={busy} aria-label="Save Password">Save</button></div>
     </form></Panel>
   </>
 }

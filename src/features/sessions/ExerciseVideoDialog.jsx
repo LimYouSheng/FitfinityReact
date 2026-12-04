@@ -275,7 +275,7 @@ export default function ExerciseVideoDialog({ open, sessionId, timeZone, exercis
     >
       {visibleState && <p className="exercise-video-state" role="status" aria-live="polite">{visibleState}</p>}
       {(error || uncertain) && <FailureFeedback error={error || 'Save not confirmed. Check the original request before making another change.'} reading={readFailure && !uncertain} retained onRecover={() => setPreviewRevision(value => value + 1)} />}
-      {uncertain && resumable && <button type="button" className="secondary-button" disabled={saving} onClick={() => recover(true)} aria-label="Resume Original Upload">Resume Upload</button>}
+      {uncertain && resumable && <button data-action-size="video" type="button" className="secondary-button" disabled={saving} onClick={() => recover(true)} aria-label="Resume Original Upload">Resume Upload</button>}
       {removing ? (
         <p>Remove the saved video from <strong>{exercise.name}</strong>? The planned exercise details remain unchanged.</p>
       ) : (
@@ -315,7 +315,7 @@ export default function ExerciseVideoDialog({ open, sessionId, timeZone, exercis
           )}
           {editable && !uncertain && !['metadata', 'compressing'].includes(mode) && !candidate && (
             <div className="exercise-video-choices">
-              <label className="primary-button exercise-video-file-action">
+              <label data-action-size="video" className="primary-button exercise-video-file-action">
                 Record
                 <input autoComplete="off"
                   type="file"
@@ -327,7 +327,7 @@ export default function ExerciseVideoDialog({ open, sessionId, timeZone, exercis
                   onChange={event => chooseVideoFile(event, 'recorded')}
                 />
               </label>
-              <label className="secondary-button exercise-video-file-action">
+              <label data-action-size="video" className="secondary-button exercise-video-file-action">
                 Attach
                 <input autoComplete="off"
                   type="file"
@@ -352,14 +352,14 @@ export default function ExerciseVideoDialog({ open, sessionId, timeZone, exercis
           )}
 
           {candidate && !candidate.processed && <p role="status">{candidate.preparationIssue} This is the original file: captions and your audio option have not been applied. Save Video uploads this original unchanged; it will not be converted later. Use Prepare Video to apply captions and your audio option, or cancel to choose another clip.</p>}
-          {candidate && !candidate.processed && originalSelection.current && editable && !uncertain && <button type="button" className="secondary-button" disabled={saving} onClick={() => prepareSelection(originalSelection.current.file, originalSelection.current.source)}>Prepare Video</button>}
+          {candidate && !candidate.processed && originalSelection.current && editable && !uncertain && <button data-action-size="video" type="button" className="secondary-button" disabled={saving} onClick={() => prepareSelection(originalSelection.current.file, originalSelection.current.source)}>Prepare Video</button>}
 
           {!candidate && exercise.video?.expiresAt && (
             <p>Available until <time dateTime={exercise.video.expiresAt}>{formatTimestamp(exercise.video.expiresAt, timeZone)}</time></p>
           )}
 
           {editable && !uncertain && exercise.videoAttached && !candidate && (
-            <button type="button" className="text-action exercise-video-remove" onClick={() => setMode('remove')}>Remove saved video</button>
+            <button data-action-size="video" type="button" className="text-action exercise-video-remove" onClick={() => setMode('remove')} aria-label="Remove saved video">Remove Video</button>
           )}
         </div>
       )}

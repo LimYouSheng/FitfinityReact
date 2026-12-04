@@ -9,7 +9,7 @@ export default function SessionSummaryRecovery({ pending, services }) {
   const [busy, setBusy] = useState(false)
   return <SaveRecoveryPanel title="Client-facing summary">
     <p>{pending.summary}</p>
-    <button disabled={busy} onClick={async () => {
+    <button data-action-size="recovery" disabled={busy} onClick={async () => {
       if (locked.current) return
       locked.current = true; setBusy(true)
       try {

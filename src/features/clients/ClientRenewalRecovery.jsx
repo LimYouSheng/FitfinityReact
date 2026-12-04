@@ -11,7 +11,7 @@ export default function ClientRenewalRecovery({ pending, services }) {
   return <SaveRecoveryPanel title="Package Addition">
     <p>{pending.draft.packageName} · Start date: {formatDate(pending.draft.startDate)}</p>
     <p className="assessment-answer"><strong>Client</strong><span>{pending.draft.clientName ?? 'This client'}</span></p>
-    <button type="button" disabled={busy} onClick={async () => {
+    <button data-action-size="recovery" type="button" disabled={busy} onClick={async () => {
       if (locked.current) return
       locked.current = true; setBusy(true)
       try {

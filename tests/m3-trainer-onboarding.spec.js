@@ -196,8 +196,8 @@ test('M3 trainer availability blocks overlaps and pending days and retains compa
   await expect(page.getByRole('alert')).toContainText('Select Add Time')
   for (const name of ['Add Time', 'Reset Availability']) {
     const box = await page.getByRole('button', { name, exact: true }).boundingBox()
-    expect(box.height).toBe(44)
-    expect(box.width).toBe(160)
+    expect(box.height).toBe(32)
+    expect(box.width).toBe(121)
   }
   await noOverflow(page)
 })
@@ -246,7 +246,7 @@ test('M3 trainer Cancel uses the existing unsaved-edit guard and returns to Trai
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
   await expect(page.getByLabel('Trainer name', { exact: true })).toHaveValue('Keep Trainer Draft')
   await page.getByRole('button', { name: 'Cancel', exact: true }).click()
-  await dialog.getByRole('button', { name: 'Leave Without Saving', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Discard Changes', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Trainers', level: 1, exact: true })).toBeVisible()
 })
 
@@ -370,8 +370,8 @@ test('M3 long form summary wraps without overflow and Cancel retains the whole d
   await noOverflow(page)
   for (const button of await page.locator('.onboarding-review-edit').all()) {
     const box = await button.boundingBox()
-    expect(box.height).toBe(44)
-    expect(box.width).toBe(160)
+    expect(box.height).toBe(32)
+    expect(box.width).toBeLessThan(60)
   }
   const before = await page.evaluate(key => localStorage.getItem(key), KEY)
   await page.getByRole('button', { name: 'Cancel', exact: true }).click()

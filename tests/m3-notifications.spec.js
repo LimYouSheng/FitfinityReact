@@ -49,7 +49,7 @@ test('M3 top save banner survives the created profile, stays below navigation an
   expect(Math.abs(geometry.left - geometry.mainLeft)).toBeLessThanOrEqual(1)
   expect(Math.abs(geometry.right - geometry.mainRight)).toBeLessThanOrEqual(1)
   expect(geometry.bannerHeight).toBeLessThanOrEqual(52)
-  await expect(page.getByRole('button', { name: 'Dismiss notification' })).toHaveCSS('height', '44px')
+  await expect(page.getByRole('button', { name: 'Dismiss notification' })).toHaveCSS('height', '32px')
   expect(geometry.top).toBeGreaterThanOrEqual(geometry.headerBottom)
   expect(geometry.top).toBeLessThan(130)
   expect(geometry.bottom).toBeLessThan(geometry.height)

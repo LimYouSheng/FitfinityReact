@@ -187,12 +187,12 @@ export default function ExercisePlanEditor({
 
   const headerActions = editing ? (
     <>
-      <button type="button" className="secondary-button" aria-label="Add Exercise" disabled={saving || uncertain || hasBlankName} onClick={addExercise}>+ Exercise</button>
-      <button type="button" className="secondary-button" disabled={saving || uncertain} onClick={cancelEditing}>Cancel</button>
-      <button type="button" className="primary-button" disabled={saving || !draft.length || hasBlankName} onClick={save} aria-label={saving ? 'Saving' : uncertain ? 'Check original save' : 'Save'}>{saving ? <SavingLabel /> : uncertain ? "Check Save" : 'Save'}</button>
+      <button data-action-size="plan" type="button" className="secondary-button" aria-label="Add Exercise" disabled={saving || uncertain || hasBlankName} onClick={addExercise}>+ Exercise</button>
+      <button data-action-size="form" type="button" className="secondary-button" disabled={saving || uncertain} onClick={cancelEditing}>Cancel</button>
+      <button data-action-size="form" type="button" className="primary-button" disabled={saving || !draft.length || hasBlankName} onClick={save} aria-label={saving ? 'Saving' : uncertain ? 'Check original save' : 'Save'}>{saving ? <SavingLabel /> : uncertain ? "Check" : 'Save'}</button>
     </>
   ) : canEdit && items.length ? (
-    <button
+    <button data-action-size="edit"
       type="button"
       className="text-action"
       aria-label="Edit exercise plan"
@@ -279,7 +279,7 @@ export default function ExercisePlanEditor({
             {draft.map((item, index) => (
                 <article className={`exercise-editor-row ${pendingId === item.id ? 'pending' : ''}`} key={item.id}>
                   <div className="exercise-editor-head">
-                    <button type="button" className="muted-action text-action" onClick={() => remove(item.id)}>
+                    <button data-action-size="plan" type="button" className="muted-action text-action" onClick={() => remove(item.id)}>
                       {pendingId === item.id ? 'Cancel' : 'Remove'}
                     </button>
                   </div>
@@ -310,7 +310,7 @@ export default function ExercisePlanEditor({
                       <label className="exercise-custom-detail-field" key={detail.id}>
                         <span>
                           Details {detailIndex + 1}
-                          <button type="button" aria-label={`Remove detail ${detailIndex + 1} from exercise ${index + 1}`} onClick={() => removeDetail(item.id, detail.id)} className="secondary-button"><ControlIcon name="close" /></button>
+                          <button type="button" aria-label={`Remove detail ${detailIndex + 1} from exercise ${index + 1}`} onClick={() => removeDetail(item.id, detail.id)} className="secondary-button action-icon"><ControlIcon name="close" /></button>
                         </span>
                         <input autoComplete="off"
                           aria-label={`Exercise ${index + 1} details ${detailIndex + 1}`}

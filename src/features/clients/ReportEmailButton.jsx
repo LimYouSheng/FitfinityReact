@@ -67,7 +67,7 @@ function ReportEmailAction({ services, clientId, purchaseId, disabled }) {
   const label = 'Email Report'
   return <>
     {busy && <LoadingIndicator label="Preparing report email…" />}
-    <button type="button" className="secondary-button strength-progress-share" aria-label={label} title={label} disabled={busy || disabled} onClick={send}>
+    <button data-action-size="report" type="button" className="secondary-button strength-progress-share" aria-label={label} title={label} disabled={busy || disabled} onClick={send}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 5l9 7 9-7" /></svg>
       <span>{label}</span>
     </button>

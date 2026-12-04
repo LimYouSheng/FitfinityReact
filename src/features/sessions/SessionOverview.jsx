@@ -32,19 +32,19 @@ export default function SessionOverview({ children, session, client, trainer, tr
         <div className="session-detail-actions">
           <div className="session-share-postpone">
             {children}
-            <button type="button" className="secondary-button small session-postpone" title={postponementError || undefined} disabled={saving || !postponementEditable || Boolean(activeEditor) || Boolean(requestKind) || Boolean(postponementError) || pendingChanges.length > 0} onClick={schedule.openPostponement}>Postpone</button>
+            <button data-action-size="section" type="button" className="secondary-button small session-postpone" title={postponementError || undefined} disabled={saving || !postponementEditable || Boolean(activeEditor) || Boolean(requestKind) || Boolean(postponementError) || pendingChanges.length > 0} onClick={schedule.openPostponement}>Postpone</button>
           </div>
           {activeEditor === 'details' ? (
             <div className="inline-actions">
-              <button type="button" className="text-action muted-action" disabled={saving || Boolean(requestKind)} onClick={() => {
+              <button data-action-size="form" type="button" className="text-action muted-action" disabled={saving || Boolean(requestKind)} onClick={() => {
                 setDetailsDraft({ date: session.date ?? '', from: session.from ?? '', to: session.to ?? '', trainerId: session.trainerId })
                 setDetailsError('')
                 setActiveEditor(null)
               }}>{isOwner ? 'Cancel' : 'Done'}</button>
-              {isOwner && <button type="button" className="text-action" disabled={saving} onClick={saveDetails} aria-label={saving ? 'Saving' : bookingUncertain ? 'Check original save' : 'Save'}>{saving ? <SavingLabel /> : bookingUncertain ? "Check Save" : 'Save'}</button>}
+              {isOwner && <button data-action-size="form" type="button" className="text-action" disabled={saving} onClick={saveDetails} aria-label={saving ? 'Saving' : bookingUncertain ? 'Check original save' : 'Save'}>{saving ? <SavingLabel /> : bookingUncertain ? "Check" : 'Save'}</button>}
             </div>
           ) : (
-            <button type="button" className="text-action" disabled={saving || !(isOwner ? bookingEditable : requestEditable) || Boolean(activeEditor || requestKind)}
+            <button data-action-size="edit" type="button" className="text-action" disabled={saving || !(isOwner ? bookingEditable : requestEditable) || Boolean(activeEditor || requestKind)}
               onClick={isOwner ? schedule.beginDetails : () => setActiveEditor('details')}>Edit</button>
           )}
         </div>
@@ -68,7 +68,7 @@ export default function SessionOverview({ children, session, client, trainer, tr
                 {trainers.filter(item => item.status !== 'inactive').map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
               </SelectField>
             ) : <strong>{trainer.name}</strong>}
-            {!isOwner && activeEditor === 'details' && <button type="button" className="text-action" disabled={saving || Boolean(requestKind)} onClick={() => void schedule.openRequest('trainer')}>Change Trainer</button>}
+            {!isOwner && activeEditor === 'details' && <button data-action-size="package" type="button" className="text-action" disabled={saving || Boolean(requestKind)} onClick={() => void schedule.openRequest('trainer')}>Change Trainer</button>}
             {activeEditor !== 'details' && <button type="button" className="secondary-button small action-icon" aria-label="View Trainer" disabled={!onOpenTrainer} onClick={onOpenTrainer}><span aria-hidden="true">→</span></button>}
           </div>
         </div>
@@ -82,7 +82,7 @@ export default function SessionOverview({ children, session, client, trainer, tr
               <label>To<input autoComplete="off" aria-label="Session end time" type="time" disabled={saving || bookingUncertain} value={detailsDraft.to} onChange={event => setDetailsDraft(current => ({ ...current, to: event.target.value }))} /></label>
             </div>
           ) : <strong>{isOpenSession(session) ? 'Date/time not set' : `${weekday(session.date)}, ${formatDate(session.date)} · ${session.from}–${session.to}`}</strong>}
-          {!isOwner && activeEditor === 'details' && <button type="button" className="text-action" disabled={saving || Boolean(requestKind) || (Boolean(timeChangeError) && !schedule.requestUncertain)} title={timeChangeError || undefined} onClick={() => void schedule.openRequest('time')}>Change Date & Time</button>}
+          {!isOwner && activeEditor === 'details' && <button data-action-size="package" type="button" className="text-action" disabled={saving || Boolean(requestKind) || (Boolean(timeChangeError) && !schedule.requestUncertain)} title={timeChangeError || undefined} onClick={() => void schedule.openRequest('time')}>Change Date & Time</button>}
         </div>
 
         <div className="session-overview-item" aria-label="Session package details">

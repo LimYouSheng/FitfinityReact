@@ -89,7 +89,7 @@ demoTest('Admin popup validates required fields and dirty browser Back preserves
   await expect(page.getByLabel('Staff name', { exact: true })).toHaveValue('Unsaved staff')
   const dialog = page.getByRole('dialog', { name: 'Create Admin' })
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
-  await guard.getByRole('button', { name: 'Leave Without Saving', exact: true }).click()
+  await guard.getByRole('button', { name: 'Discard Changes', exact: true }).click()
   await expect(dialog).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Admin', exact: true })).toBeVisible()
 })

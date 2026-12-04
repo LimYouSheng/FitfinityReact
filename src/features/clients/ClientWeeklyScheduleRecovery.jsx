@@ -9,7 +9,7 @@ export default function ClientWeeklyScheduleRecovery({ pending, services }) {
   const locked = useRef(false), [busy, setBusy] = useState(false)
   return <SaveRecoveryPanel title="Weekly Schedule">
     <p className="assessment-answer"><strong>Client</strong><span>{pending.reviewed.name}</span></p>
-    <button type="button" disabled={busy} onClick={async () => {
+    <button data-action-size="recovery" type="button" disabled={busy} onClick={async () => {
       if (locked.current) return
       locked.current = true; setBusy(true)
       try {

@@ -44,14 +44,14 @@ export function ProfileSaveRecoveryPanel({ services, generation, serverAt, onRec
     {state.pending.map(({ kind, label, error }) => <section key={kind}>
       <FailureFeedback error={`Save not confirmed. Use Save ${label} to check and complete the original request.`} />
       {error && <FailureFeedback error={error} />}
-      <button type="button" disabled={checking} onClick={async () => {
+      <button data-action-size="form" type="button" disabled={checking} onClick={async () => {
         const accepted = await confirm({ title: `Save ${label.toLowerCase()}?`, message: 'Check the original receipt, then retry only the original values if no completed receipt exists. Later edits will not be sent.', confirmLabel: 'Save' })
         if (!accepted) return
         setChecking(true)
         try { const saved = await services.resumeProfileSave({ kind }); setRetry(value => value + 1); if (saved) await onRecovered() }
         catch (error) { const result = await services.recoverProfileSaves({}); setState({ generation, ...result, error: error.message }) }
         finally { setChecking(false) }
-      }} className="secondary-button">Save {label}</button>
+      }} className="secondary-button" aria-label={`Save ${label}`}>Save</button>
     </section>)}
   </>
 }

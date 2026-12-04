@@ -78,12 +78,12 @@ function AdminProfile({ record, today, onBack, onSave, onSaved }) {
   }
   const supervised = Object.values(record.approvalNeeded).filter(Boolean).length
   const heading = (label, kind) => <div className="section-head"><h2>{label}</h2><div className="exercise-edit-actions">
-    {editor === kind ? <><button type="button" className="secondary-button" disabled={busy || Boolean(attempt)} onClick={() => { setEditor(null); setAttempt(null); setErrors({}) }}>Cancel</button>
-      <button type="button" className="primary-button" disabled={busy} onClick={() => save(kind)} aria-label={busy ? 'Saving' : 'Save'}>{busy ? <SavingLabel /> : 'Save'}</button></>
-      : record.status === 'active' && <button type="button" className="text-action" disabled={Boolean(editor) || busy} onClick={() => begin(kind)}>Edit</button>}
+    {editor === kind ? <><button data-action-size="form" type="button" className="secondary-button" disabled={busy || Boolean(attempt)} onClick={() => { setEditor(null); setAttempt(null); setErrors({}) }}>Cancel</button>
+      <button data-action-size="form" type="button" className="primary-button" disabled={busy} onClick={() => save(kind)} aria-label={busy ? 'Saving' : 'Save'}>{busy ? <SavingLabel /> : 'Save'}</button></>
+      : record.status === 'active' && <button data-action-size="edit" type="button" className="text-action" disabled={Boolean(editor) || busy} onClick={() => begin(kind)}>Edit</button>}
   </div></div>
   return <>
-    <button type="button" className="text-action" disabled={busy || Boolean(attempt)} onClick={() => guardNavigation(onBack)}>Back to Admin</button>
+    <button data-action-size="form" type="button" className="text-action" disabled={busy || Boolean(attempt)} onClick={() => guardNavigation(onBack)} aria-label="Back to Admin">Back</button>
     <div className="page-head profile-identity-card"><div className="profile-identity-main"><ProfileAvatar name={record.details.name} /><div><span className="eyebrow">Admin</span><h1>{record.details.name}</h1></div></div>
       <div className="profile-card-statuses" aria-label="Admin status"><StatusBadge className="profile-autonomy-badge" tone={supervised ? 'amber' : 'green'}>{supervised ? `${supervised} approval controls` : 'Fully autonomous'}</StatusBadge><StatusBadge tone={record.status === 'active' ? 'green' : 'amber'}>{record.status === 'active' ? 'Active' : 'Inactive'}</StatusBadge></div>
     </div>
@@ -105,7 +105,7 @@ function AdminProfile({ record, today, onBack, onSave, onSaved }) {
         </Panel>}
         {tab === 'lifecycle' && <Panel><h2>{record.status === 'active' ? 'Deactivate Admin' : 'Reactivate Admin'}</h2>
           <p>The account and its recorded history are retained. Reactivation requires a fresh sign-in.</p>
-          <button type="button" className={record.status === 'active' ? 'danger-button' : 'secondary-button'} disabled={busy} onClick={() => save(record.status === 'active' ? 'deactivate' : 'reactivate')} aria-label={record.status === 'active' ? 'Deactivate Admin' : 'Reactivate Admin'}>{record.status === 'active' ? 'Deactivate Admin' : 'Reactivate Admin'}</button>
+          <button data-action-size="package" type="button" className={record.status === 'active' ? 'danger-button' : 'secondary-button'} disabled={busy} onClick={() => save(record.status === 'active' ? 'deactivate' : 'reactivate')} aria-label={record.status === 'active' ? 'Deactivate Admin' : 'Reactivate Admin'}>{record.status === 'active' ? 'Deactivate Admin' : 'Reactivate Admin'}</button>
         </Panel>}
         {errors.save && <FailureFeedback error={errors.save} />}
       </div>
