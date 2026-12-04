@@ -149,9 +149,20 @@ test('lost committed acknowledgement freezes intent and recovers one private rec
 
 test('another-tab logout retires the private signature confirmation without completing or debiting', async ({ page, browser }, info) => {
   await page.goto('/')
-  const observerContext = await freshContext(browser, page), observer = await observerContext.newPage()
+  const observerContext = await freshContext(browser, page), observer = { request: observerContext.request }
   try {
-  await Promise.all([signIn(page, 'trainer', `${info.project.name}-acklogout@example.test`), signIn(observer, 'owner', account('acklogout'))])
+  // The independent Owner only audits records; it does not need a rendered dashboard.
+  const authenticateObserver = async () => {
+    const headers = { Origin: new URL(page.url()).origin, Connection: 'close' }
+    const login = await observer.request.post('/auth/sign-in', {
+      headers, data: { email: account('acklogout'), password: 'browser-test-password-only' },
+    })
+    expect(login.status()).toBe(200)
+    const challenge = await observer.request.post('/auth/challenge', { headers, data: { code: '123456' } })
+    expect(challenge.status()).toBe(200)
+    expect((await read(observer, '/me')).user.email).toBe(account('acklogout'))
+  }
+  await Promise.all([signIn(page, 'trainer', `${info.project.name}-acklogout@example.test`), authenticateObserver()])
   const [directory, calendar] = await Promise.all([
     read(observer, '/api/directory'), read(observer, '/api/session-calendar'),
   ])

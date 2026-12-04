@@ -33,6 +33,10 @@ The original roadmap groups M8/M9 as staging/UAT followed by launch/operations; 
 
 ## Complete journey
 
+### 4 December 2026 UTC — first timing improvement insufficient
+
+PR191 candidate69a8dbc passes local24cases and guards but repeats the tablet signature/logout30-second deadline in CI47247698542, artifact15797101219. Both prior and new traces reach successful signing before timing out at final persistence verification. Independent read overlap did not resolve it; this failed candidate is retained. The next local fixture change removes the unrelated Owner dashboard renderer: its separate cookie jar signs in through real auth endpoints and completes MFA, verifies /me, and performs the same record/foreign-record audit reads. The trainer's complete UI logout and fresh-login signing journey is unchanged. This changes observer setup, not application behavior, scenario deadlines or assertions. Revised focused execution passes3/3 (9.2/13.5/12.6seconds); complete affected suites pass24/24 in3.7minutes, including tablet logout10.4seconds. The earlier243guard receipt remains applicable to unchanged guards and inventories; new-head CI remains pending.
+
 ### 4 December 2026 UTC — merged PR190 and main rerun diagnosis
 
 PR190 merged as a687c085 after exact-head d4a5c43 frontend/backend/API, CodeQL, strict315screenshots and release-evidence gates passed. Branch run47214320929 required a targeted rerun after hosted runner allocation failed before browser build began; no source change was made to conceal it. Main run47223258959 attempt1 then had a phone approval timeout and cancelled API shard1; phone389browser cases passed but GitHub artifact creation timed out. Its downstream gates failed and coordinator47227306826 skipped. Main strict visuals, CodeQL and prepare-evidence passed; AWS activation did not occur.
