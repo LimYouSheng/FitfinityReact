@@ -149,17 +149,32 @@ test('lost committed acknowledgement freezes intent and recovers one private rec
 
 test('another-tab logout retires the private signature confirmation without completing or debiting', async ({ page, browser }, info) => {
   await page.goto('/')
-  const observerContext = await freshContext(browser, page), observer = await observerContext.newPage()
+  const observerContext = await freshContext(browser, page), observer = { request: observerContext.request }
   try {
-  await Promise.all([signIn(page, 'trainer', `${info.project.name}-acklogout@example.test`), signIn(observer, 'owner', account('acklogout'))])
-  const directory = await read(observer, '/api/directory')
+  // The independent Owner only audits records; it does not need a rendered dashboard.
+  const authenticateObserver = async () => {
+    const headers = { Origin: new URL(page.url()).origin, Connection: 'close' }
+    const login = await observer.request.post('/auth/sign-in', {
+      headers, data: { email: account('acklogout'), password: 'browser-test-password-only' },
+    })
+    expect(login.status()).toBe(200)
+    const challenge = await observer.request.post('/auth/challenge', { headers, data: { code: '123456' } })
+    expect(challenge.status()).toBe(200)
+    expect((await read(observer, '/me')).user.email).toBe(account('acklogout'))
+  }
+  await Promise.all([signIn(page, 'trainer', `${info.project.name}-acklogout@example.test`), authenticateObserver()])
+  const [directory, calendar] = await Promise.all([
+    read(observer, '/api/directory'), read(observer, '/api/session-calendar'),
+  ])
   const client = directory.clients.find(row => row.name === `${info.project.name} acklogout`)
-  const sessions = (await read(observer, '/api/session-calendar')).sessions
+  const sessions = calendar.sessions
   const session = sessions.find(row => row.clientId === client.id && row.sessionNumber === 1)
   const foreign = sessions.find(row => row.clientId !== client.id)
   expect(foreign).toBeTruthy()
-  const before = await read(page, `/api/sessions/${session.id}/details`)
-  const foreignBefore = await read(observer, `/api/sessions/${foreign.id}/details`)
+  const [before, foreignBefore] = await Promise.all([
+    read(page, `/api/sessions/${session.id}/details`),
+    read(observer, `/api/sessions/${foreign.id}/details`),
+  ])
   const writes = []
   page.on('request', request => { if (request.method() === 'POST' && request.url().endsWith('/acknowledgement')) writes.push(request.url()) })
   await page.goto(`/#/sessions/${session.id}`)
@@ -187,11 +202,14 @@ test('another-tab logout retires the private signature confirmation without comp
   try {
     const next = await context.newPage()
     await signIn(next, 'trainer', `${info.project.name}-acklogout@example.test`)
-    const after = await read(next, `/api/sessions/${session.id}/details`)
+    const [after, foreignAfter] = await Promise.all([
+      read(next, `/api/sessions/${session.id}/details`),
+      read(observer, `/api/sessions/${foreign.id}/details`),
+    ])
     expect(after.session.status).toBe(before.session.status)
     expect(after.purchase.used).toBe(before.purchase.used)
     expect(after.acknowledgementHistory).toEqual(before.acknowledgementHistory)
-    expect(await read(observer, `/api/sessions/${foreign.id}/details`)).toEqual(foreignBefore)
+    expect(foreignAfter).toEqual(foreignBefore)
     await next.goto(`/#/sessions/${session.id}`)
     await next.getByRole('button', { name: 'Client Sign', exact: true }).click()
     await draw(next)
