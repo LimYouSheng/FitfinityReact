@@ -144,7 +144,7 @@ test('single-purchase reactivation UI restores only its real retained purchase',
   await expect(page.getByRole('dialog', { name: 'Reactivate Package?', exact: true })).toHaveCount(0)
   await expect(deletion).toBeVisible()
   await deletion.getByRole('button', { name: 'Cancel', exact: true }).click()
-  await page.getByRole('dialog', { name: 'Leave this edit?', exact: true }).getByRole('button', { name: 'Leave Without Saving', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Leave this edit?', exact: true }).getByRole('button', { name: 'Discard Changes', exact: true }).click()
   await expect(deletion).toHaveCount(0)
   await page.getByRole('button', { name: 'Reactivate Package', exact: true }).click()
   await page.getByRole('dialog', { name: 'Reactivate Package?', exact: true }).getByRole('button', { name: 'Reactivate Package', exact: true }).click()

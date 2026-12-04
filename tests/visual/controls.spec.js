@@ -58,6 +58,8 @@ for (const state of ['buttons', 'fields', 'owner-email-view', 'trainer-email-vie
   if (state.startsWith('banner-') || ['write-failure'].includes(state)) {
     const banner = page.locator('.notification-banner')
     await expect(banner).toBeVisible()
+    await expect(banner.getByRole('button', { name: 'Dismiss notification' })).toHaveCSS('width', '32px')
+    await expect(banner.getByRole('button', { name: 'Dismiss notification' })).toHaveCSS('height', '32px')
     const bounds = await banner.boundingBox()
     expect(bounds.x).toBe(0)
     expect(bounds.width).toBe(page.viewportSize().width)

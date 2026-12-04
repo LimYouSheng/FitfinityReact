@@ -514,9 +514,9 @@ body:has(.portal-shell.sidebar-collapsed:not([hidden], [hidden] *)) .notificatio
 .notification-banner p{flex:1;min-width:0;margin:0;font-size:var(--size-text);line-height:1.35;font-weight:var(--weight-semibold);overflow-wrap:anywhere}
 .notification-banner button{
   display:flex;align-items:center;justify-content:center;
-  flex:0 0 44px;
-  width:44px;
-  height:44px;
+  flex:0 0 var(--action-height);
+  width:var(--action-height);
+  height:var(--action-height);
   padding:0;
   border:0;
   border-radius:6px;

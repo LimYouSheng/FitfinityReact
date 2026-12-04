@@ -9,7 +9,7 @@ const client = { id: 'client', version: 1, status: 'active', people: [{ id: 'per
 const viewer = { name: 'Owner', role: 'owner' }
 const records = { businessDate: '2026-10-13', people: client.people.map(person => ({ ...person, assessments: {} })), pending: null }
 
-it('retains edited answers across an equivalent directory refresh without another record load', async () => {
+it('retains edited answers across directory and unrelated notes refreshes without another record load', async () => {
   const services = { readClientAssessments: vi.fn().mockResolvedValue(records), clientService: {} }
   const onEditChange = vi.fn()
   const view = value => <ActionConfirmationProvider><ClientAssessmentWorkspace client={value} viewer={viewer} services={services} generation={1} timeZone="Asia/Singapore" onEditChange={onEditChange} /></ActionConfirmationProvider>
@@ -17,6 +17,7 @@ it('retains edited answers across an equivalent directory refresh without anothe
   fireEvent.click(await screen.findByRole('button', { name: 'Static Balance — Not filled', exact: true }))
   fireEvent.change(screen.getByRole('spinbutton', { name: 'Eyes open — trial 1 (seconds)', exact: true }), { target: { value: '7' } })
   rerender(view(structuredClone(client)))
+  rerender(view({ ...client, notesAvailable: true, healthNotes: 'Arrived after the form opened', people: client.people.map(person => ({ ...person, healthNotes: 'Private coaching notes' })) }))
   expect(screen.getByRole('spinbutton', { name: 'Eyes open — trial 1 (seconds)', exact: true }).value).toBe('7')
   expect(services.readClientAssessments).toHaveBeenCalledTimes(1)
 })
