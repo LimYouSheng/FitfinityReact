@@ -469,7 +469,7 @@ These SHA256 values identify the source inputs used above. The dependency guard 
 | [.github/workflows/aws-private-runtime.yml](../.github/workflows/aws-private-runtime.yml) | `9e62d05b3a9378301311fd0b7559281bb148209487d53a281e795a9ac1b657ae` |
 | [.github/workflows/aws-release-observe.yml](../.github/workflows/aws-release-observe.yml) | `9ad48f592989a8648dafa73c514055fe1b8a836d5e35b3db70247b70905d3702` |
 | [.github/workflows/aws-release-prepare.yml](../.github/workflows/aws-release-prepare.yml) | `6c5bd3982584f1ba2b7ac8da52e675ce88017a7b8892dd55070a85ee92986dfe` |
-| [.github/workflows/aws-release.yml](../.github/workflows/aws-release.yml) | `99ed6ff87ce6569eed10b7a02827b11463a2231caf2d40ce281e0de2a0ed833f` |
+| [.github/workflows/aws-release.yml](../.github/workflows/aws-release.yml) | `93d34a7b558aa0b187108da41fb11d60cf9487f684eee5c20cea8063ef2313c1` |
 | [.github/workflows/aws-rollout.yml](../.github/workflows/aws-rollout.yml) | `a180679d823012377e1dc1053d020018110d736ab80877c4726fa6fc3e5fa6f8` |
 | [.github/workflows/aws-schema-probe.yml](../.github/workflows/aws-schema-probe.yml) | `b11febdb17b6a1f3fe7ce7db3c10ba536841f03f8ac55e1593bf01588bd27bda` |
 | [.github/workflows/aws-schema-upgrade.yml](../.github/workflows/aws-schema-upgrade.yml) | `edec0c593fc9902dc275b8a2ad2b8dda9720ff8a95a56e81490a173794d6703d` |
@@ -478,7 +478,7 @@ These SHA256 values identify the source inputs used above. The dependency guard 
 | [.github/workflows/codeql.yml](../.github/workflows/codeql.yml) | `f273e0ef326ecef0a50a86e1c3542244dbd94bd13611df6eac50253f6c70f0bc` |
 | [.github/workflows/infrastructure.yml](../.github/workflows/infrastructure.yml) | `dd2e7c7ed6840b7ba4369aa5ca1ddce347a152243a059e3efefc603babeaa644` |
 | [.github/workflows/pages.yml](../.github/workflows/pages.yml) | `e587ecdaad3a5079ab263a7cacadb7e37dc4b5470804a865fd0e126c2c7ddcb8` |
-| [.github/workflows/ui-visual.yml](../.github/workflows/ui-visual.yml) | `83eead048cb6617235b210e501c28338f0f16530501fc72a5509a737363d2953` |
+| [.github/workflows/ui-visual.yml](../.github/workflows/ui-visual.yml) | `b771d2418f8c5b2a0718e8d9fdd00a8d59290ce43b08e2322b17ae12a9ac05d8` |
 | [.github/workflows/verify.yml](../.github/workflows/verify.yml) | `057f017d642c9464665b53cfb9fb0c7126a6030e6c11a043f83f0199c24f1422` |
 
 Browser-source helper fingerprint: `scripts/prepare-browser-apt.py` SHA-256 `baed4e39f99a47bb2d247a2d7f3a855fd3873abeb45d7b86ca9c24551417b76f`. PR117 replaces the unreachable US regional archive with the official main archive; package suites, signing keys, runner label and Playwright version are unchanged.
