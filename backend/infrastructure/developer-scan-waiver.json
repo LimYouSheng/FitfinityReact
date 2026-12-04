@@ -1,15 +1,15 @@
 {
-  "id": "developer-image-review-2026-12-04",
+  "id": "developer-image-review-2026-12-04-run47346081481",
   "status": "approved",
   "approver": "LimYouSheng",
-  "approval_reference": "User instruction on 4 December 2026: Approve the developer waiver until 7 December, 11:59pm Singapore time. Approval covers only retained image ee42d5356d0a1b4b08b72316cc36bea06d1d0692ed4887ac659436b50764b696 and the seven compared findings.",
-  "approved_at": "2026-12-04T04:42:22+00:00",
+  "approval_reference": "User explicitly approved on 4 December 2026 applying the existing 7 December 23:59 Singapore expiry to retained image 6432d6f714efc958b65f28b4c607c64de5090020ccac40f7360ce0fb2a8c22f8 and its six compared findings after deployment run47346081481 was held.",
+  "approved_at": "2026-12-04T13:48:16+00:00",
   "expires_at": "2026-12-07T23:59:59+08:00",
   "profile_sha256": "245756c67e91b18701966520374db8884b44a5de5ca7b643780122cea2fc5491",
   "runtime_sha256": "e22c46ebf9e4a182e2b337dabedc32937890bdb1d630538cd86ecc70ed1e425b",
-  "evidence_run": 47267161352,
-  "evidence_digest": "sha256:ee42d5356d0a1b4b08b72316cc36bea06d1d0692ed4887ac659436b50764b696",
-  "purpose": "Exact retained image from coordinator run47267161352, attempt1, approved for developer testing only through the stated expiry. Same seven CVE/package/version/severity findings and runtime inputs as the previous waiver. Residual vulnerability risk accepted; not remediation or proven unreachability. No production scope. Fresh complete scan, target, runtime, digest and expiry checks remain mandatory.",
+  "evidence_run": 47346081481,
+  "evidence_digest": "sha256:6432d6f714efc958b65f28b4c607c64de5090020ccac40f7360ce0fb2a8c22f8",
+  "purpose": "Exact retained image from coordinator run47346081481, attempt1, approved for developer testing only through the unchanged expiry. Six findings (4 HIGH, 2 MEDIUM) are a subset of the prior seven with identical CVE/package/version/severity; CVE-2026-120666 is absent from the new scan, without claiming remediation. Runtime inputs are unchanged. Residual vulnerability risk accepted; no production scope. Fresh complete scan, target, runtime, digest and expiry checks remain mandatory.",
   "findings": [
     {
       "cve": "CVE-2026-91094",
@@ -46,12 +46,6 @@
       "package": "util-linux",
       "version": "2.41.5-0+deb13u1",
       "severity": "HIGH"
-    },
-    {
-      "cve": "CVE-2026-120666",
-      "package": "openssl",
-      "version": "3.5.9-1~deb13u1",
-      "severity": "UNDEFINED"
     }
   ]
 }

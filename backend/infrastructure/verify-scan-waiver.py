@@ -21,7 +21,7 @@ class DeveloperWaiverChecks(unittest.TestCase):
     def setUp(self):
         self.policy = json.loads(scan_waiver.POLICY.read_text())
         self.now = datetime.fromisoformat(self.policy["approved_at"]) + timedelta(seconds=1)
-        self.digest = "sha256:ee42d5356d0a1b4b08b72316cc36bea06d1d0692ed4887ac659436b50764b696"
+        self.digest = "sha256:6432d6f714efc958b65f28b4c607c64de5090020ccac40f7360ce0fb2a8c22f8"
         self.files = json.loads(
             Path(__file__).with_name("scan-waiver-source-fixture.json").read_text()
         )
@@ -59,7 +59,7 @@ class DeveloperWaiverChecks(unittest.TestCase):
             kwargs.get("files", self.files),
         )
 
-    def test_reviewed_seven_findings_record_explicit_acceptance(self):
+    def test_reviewed_six_findings_record_explicit_acceptance(self):
         decision = {}
         counts = scan_policy(
             [self.page()],
@@ -69,7 +69,7 @@ class DeveloperWaiverChecks(unittest.TestCase):
             decision=decision,
             profile=DEVELOPER,
         )
-        self.assertEqual(counts, {"HIGH": 4, "MEDIUM": 2, "UNDEFINED": 1})
+        self.assertEqual(counts, {"HIGH": 4, "MEDIUM": 2})
         self.assertEqual(decision["kind"], "developer_exception")
         self.assertEqual(decision["image_digest"], self.digest)
         self.assertEqual(decision["expires_at"], "2026-12-07T23:59:59+08:00")
