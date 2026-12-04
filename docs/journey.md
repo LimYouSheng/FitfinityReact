@@ -10944,3 +10944,6 @@ Final application checks: 116 focused Chromium browser cases passed; the phone r
 
 
 Final strict screenshot receipt: 315/315 scenarios passed in 7.7 minutes in the pinned Linux Node 24.19.0 / Playwright 1.64.1 renderer, with no baseline updates, skips, retries or failures. The preceding final page reference regeneration passed 171/171 scenarios; 429 PNG references changed across the 315-scenario inventory. Comparison tolerances and the scenario count were not weakened. Final lint, source/CSS health, build, PWA and dependency consistency passed. The original interrupted/timing failures, renderer disk-space failure, wrong-device scratch run and semantic icon-size failures remain in local evidence and this history. Current-head CI, merge, deployment and physical-device acceptance remain separate.
+
+
+PR194 was published at 16a7fc2. During CI monitoring, the pending report-share label was shortened from Check Approval to Check because the icon plus full label exceeds the 132px action inner width; its accessible operation name and behavior are unchanged. The production build and focused phone progress browser case passed after this correction. The earlier 315-case strict receipt remains the sizing/reference baseline receipt; final-head CI must validate this one-line follow-up.

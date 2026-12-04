@@ -166,7 +166,7 @@ export default function StrengthProgress({ client, user, timeZone, onRecordActio
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M12 16V3m0 0-4 4m4-4 4 4M7 10H4v11h16V10h-3" />
               </svg>
-              <span>{sharing.busy ? 'Checking' : sharing.pending ? 'Check Approval' : 'Share PDF'}</span>
+              <span>{sharing.busy ? 'Checking' : sharing.pending ? 'Check' : 'Share PDF'}</span>
             </button>
           </div>}
         </div>
