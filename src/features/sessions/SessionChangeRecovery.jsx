@@ -8,7 +8,7 @@ export default function SessionChangeRecovery({ pending, services }) {
   const locked = useRef(false)
   const [busy, setBusy] = useState(false)
   return <SaveRecoveryPanel title="Session change">
-    <button disabled={busy} onClick={async () => {
+    <button data-action-size="recovery" disabled={busy} onClick={async () => {
       if (locked.current) return
       locked.current = true; setBusy(true)
       try {

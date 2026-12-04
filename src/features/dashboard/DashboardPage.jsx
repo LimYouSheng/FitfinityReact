@@ -54,8 +54,8 @@ export default function DashboardPage({ user, sessions, clients, trainers, today
         </div>
         {managesOperations(user) && (
           <div className="dashboard-quick-actions">
-            <button type="button" className="onboarding-button primary" onClick={onAddClient}>Add Client</button>
-            <button type="button" className="onboarding-button primary" onClick={onAddTrainer}>Add Trainer</button>
+            <button data-action-size="creation" type="button" className="onboarding-button primary" onClick={onAddClient}>Add Client</button>
+            <button data-action-size="creation" type="button" className="onboarding-button primary" onClick={onAddTrainer}>Add Trainer</button>
           </div>
         )}
       </div>
@@ -66,18 +66,18 @@ export default function DashboardPage({ user, sessions, clients, trainers, today
           <div className="section-head calendar-header">
             <h2>Calendar</h2>
             <div className="calendar-modes" aria-label="Calendar view">
-              <button type="button" aria-pressed={mode === 'week'} onClick={() => change({ mode: 'week' })} className="secondary-button">Weekly</button>
-              <button type="button" aria-pressed={mode === 'month'} onClick={() => change({ mode: 'month' })} className="secondary-button">Monthly</button>
+              <button data-action-size="form" type="button" aria-pressed={mode === 'week'} onClick={() => change({ mode: 'week' })} className="secondary-button">Weekly</button>
+              <button data-action-size="form" type="button" aria-pressed={mode === 'month'} onClick={() => change({ mode: 'month' })} className="secondary-button">Monthly</button>
             </div>
           </div>
 
           <div className="calendar-toolbar">
-            <button type="button" className="secondary-button" aria-label="Previous calendar period" disabled={!allowed(shifted(-1))} onClick={() => move(-1)}><ControlIcon name="back" /></button>
+            <button data-action-size="form" type="button" className="secondary-button action-icon" aria-label="Previous calendar period" disabled={!allowed(shifted(-1))} onClick={() => move(-1)}><ControlIcon name="back" /></button>
             <SelectField className="calendar-range" aria-label={mode === 'month' ? 'Calendar month' : 'Calendar week'} value={periodValue} onChange={event => change({ date: event.target.value })}>
               {!periods.some(period => period.value === periodValue) && <option hidden value={periodValue}>{rangeLabel}</option>}
               {periods.map(period => <option key={period.value} value={period.value}>{period.label}</option>)}
             </SelectField>
-            <button type="button" className="secondary-button" aria-label="Next calendar period" disabled={!allowed(shifted(1))} onClick={() => move(1)}><ControlIcon name="next" /></button>
+            <button data-action-size="form" type="button" className="secondary-button action-icon" aria-label="Next calendar period" disabled={!allowed(shifted(1))} onClick={() => move(1)}><ControlIcon name="next" /></button>
           </div>
           <div className={`calendar-grid calendar-${mode}${trainerWeek ? ' calendar-agenda' : ''}`} aria-label={`${mode === 'week' ? 'Weekly' : 'Monthly'} calendar`}>
             {mode === 'month' && Array.from({ length: monthStartColumn - 1 }, (_, index) => <div key={`leading-${index}`} className="calendar-leading-blank" aria-hidden="true" />)}

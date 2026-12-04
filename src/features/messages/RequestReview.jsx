@@ -78,10 +78,10 @@ export default function RequestReview({ message, trainers, sessions, onResolve, 
       {isWeekly && <p className="request-effect">Approval updates future sessions in the current package that still follow the previous weekly times. Completed, cancelled and individually rescheduled sessions remain unchanged.</p>}
       {error && <FailureFeedback error={error} />}
       {!settled && message.status === 'pending' && (onResolve || onCancel) && <div className="request-decision-actions">
-        {onCancel && <button type="button" className="onboarding-button request-reject" disabled={busy} onClick={() => decide('cancelled')}>{uncertain ? 'Check Cancellation' : 'Cancel Request'}</button>}
+        {onCancel && <button data-action-size="message" type="button" className="onboarding-button request-reject" disabled={busy} onClick={() => decide('cancelled')} aria-label={uncertain ? 'Check Cancellation' : 'Cancel Request'}>{uncertain ? 'Check' : 'Cancel Request'}</button>}
         {onResolve && <>
-          <button type="button" className="onboarding-button request-reject" disabled={busy || Boolean(uncertain && uncertain !== 'rejected')} onClick={() => decide('rejected')}>{uncertain === 'rejected' ? 'Check Rejection' : 'Reject Request'}</button>
-          <button type="button" className="onboarding-button request-approve" disabled={busy || Boolean(uncertain && uncertain !== 'approved')} onClick={() => decide('approved')}>{uncertain === 'approved' ? 'Check Approval' : 'Approve Request'}</button>
+          <button data-action-size="message" type="button" className="onboarding-button request-reject" disabled={busy || Boolean(uncertain && uncertain !== 'rejected')} onClick={() => decide('rejected')} aria-label={uncertain === 'rejected' ? 'Check Rejection' : 'Reject Request'}>{uncertain === 'rejected' ? 'Check' : 'Reject'}</button>
+          <button data-action-size="message" type="button" className="onboarding-button request-approve" disabled={busy || Boolean(uncertain && uncertain !== 'approved')} onClick={() => decide('approved')} aria-label={uncertain === 'approved' ? 'Check Approval' : 'Approve Request'}>{uncertain === 'approved' ? 'Check' : 'Approve'}</button>
         </>}
       </div>}
     </section>

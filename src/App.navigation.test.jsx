@@ -157,7 +157,7 @@ it('guards an unsaved content swipe, retains the draft on Cancel and leaves exac
   expect(location.hash).toBe('#/content/new')
   swipe()
   await screen.findByRole('dialog', { name: 'Leave this edit?' })
-  click('Leave Without Saving'); await route('content')
+  click('Discard Changes'); await route('content')
   expect(history.state.fitfinityDepth).toBe(0)
 })
 
@@ -167,7 +167,7 @@ it.each([
   await show(path)
   click(add); await route(`${path}/new`)
   click('Cancel')
-  if (screen.queryByRole('dialog', { name: 'Leave this edit?' })) click('Leave Without Saving')
+  if (screen.queryByRole('dialog', { name: 'Leave this edit?' })) click('Discard Changes')
   await route(path)
   expect(history.state.fitfinityDepth).toBe(0)
 })

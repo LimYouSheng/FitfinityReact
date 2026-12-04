@@ -104,7 +104,7 @@ describe('exercise library form and summary', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel', exact: true }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(nameField()).toHaveValue('Draft movement')
-    click('Back to Exercise Library'); await confirm('Leave Without Saving')
+    click('Back to Exercise Library'); await confirm('Discard Changes')
     expect(await screen.findByRole('table')).toBeVisible(); expect(save).not.toHaveBeenCalled()
   })
   it('requires confirmation to deactivate and keeps the summary available for reactivation', async () => {
@@ -124,7 +124,7 @@ describe('exercise library form and summary', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Create Exercise?' })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel', exact: true }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    click('Cancel'); await confirm('Leave Without Saving')
+    click('Cancel'); await confirm('Discard Changes')
     await screen.findByRole('table')
     click('Outside action'); expect(outside).toHaveBeenCalledOnce()
   })

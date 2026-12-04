@@ -15,9 +15,9 @@ import { formatDate } from '../../utils/date.js'
 const tones = { Approved: 'green', 'Pending approval': 'amber', 'Pending review': 'red', 'In progress': 'blue' }
 const cycleLabel = cycle => { return `${formatDate(cycle.start)} – ${formatDate(cycle.end)}` }
 function MoneyToggle({ hidden, onClick }) {
-  return <button type="button" className="secondary-button remuneration-money-toggle" aria-label={hidden ? 'Show remuneration amounts' : 'Hide remuneration amounts'} aria-pressed={hidden} onClick={onClick}>
+  return <button data-action-size="remuneration" type="button" className="secondary-button remuneration-money-toggle" aria-label={hidden ? 'Show remuneration amounts' : 'Hide remuneration amounts'} aria-pressed={hidden} onClick={onClick}>
     <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" />{hidden && <path d="m3 3 18 18" />}</svg>
-    <span>{hidden ? 'Show amounts' : 'Hide amounts'}</span>
+    <span>{hidden ? 'Show' : 'Hide'}</span>
   </button>
 }
 function Totals({ records, money, loading = false }) {
@@ -90,7 +90,7 @@ function TrainerBreakdown({ record, owner, hidden, money, onApprove, onOpenSessi
     <PaginationControls {...pagination} onPage={pagination.setPage} />
     {error && <FailureFeedback error={error} />}
     {owner && (!approved || uncertain) && <div className="remuneration-actions">
-      <button className="primary-button" type="button" disabled={busy || (!uncertain && (!record.closed || !record.sessions || Boolean(record.reviewCount)))} onClick={approve} aria-label={uncertain ? 'Check original remuneration approval' : 'Approve Remuneration'}>{uncertain ? "Check Approval" : "Approve"}</button>
+      <button data-action-size="remuneration" className="primary-button" type="button" disabled={busy || (!uncertain && (!record.closed || !record.sessions || Boolean(record.reviewCount)))} onClick={approve} aria-label={uncertain ? 'Check original remuneration approval' : 'Approve Remuneration'}>{uncertain ? "Check" : "Approve"}</button>
     </div>}
   </>
 }
@@ -144,7 +144,7 @@ export default function RemunerationPage({ user, views, policy, cycleKey, traine
       <Panel><Totals records={[]} money={money} loading /><div className={`compact-list ${selectedId ? 'remuneration-session-list' : 'remuneration-table'}`}>
         <BreakdownHead trainer={!selectedId} /><LoadingIndicator label="Loading remuneration details…" />
       </div></Panel>
-    </> : inaccessible && !loading ? <Panel><p>This remuneration record is unavailable for your account.</p><button className="secondary-button" onClick={() => onNavigate('remuneration')} aria-label="Back to Remuneration">Back</button></Panel>
+    </> : inaccessible && !loading ? <Panel><p>This remuneration record is unavailable for your account.</p><button data-action-size="remuneration" className="secondary-button" onClick={() => onNavigate('remuneration')} aria-label="Back to Remuneration">Back</button></Panel>
       : !cycleKey ? <PayCycleList loading={loading} views={views} user={user} money={money} onNavigate={onNavigate} />
         : <>
           <div className="remuneration-toolbar"><p className="remuneration-cycle-caption">{cycleLabel(view.cycle)}</p>{view.isCurrent && <StatusBadge tone="blue">Current</StatusBadge>}</div>

@@ -84,10 +84,10 @@ function PackageTab({ assignmentWorkflow, onReassignTrainer, readOnly = false, r
             <div className="package-footer-actions">
               {item.status !== 'inactive' ? <>
                 {packageActionWorkflow && client.status !== 'inactive' && <ApiPackageActionButton recordId={item.id} operation="deactivate" disabled={Boolean(activeEdit)} workflow={packageActionWorkflow(item.id, 'deactivate')} />}
-                {!readOnly && managesOperations(user) && client.status !== 'inactive' && <button type="button" className="danger-button" aria-label="Deactivate Package" onClick={() => { setDeleteUpcoming(false); setDeactivationError(''); setDeactivateOpen(item) }}>Deactivate</button>}
+                {!readOnly && managesOperations(user) && client.status !== 'inactive' && <button data-action-size="section" type="button" className="danger-button" aria-label="Deactivate Package" onClick={() => { setDeleteUpcoming(false); setDeactivationError(''); setDeactivateOpen(item) }}>Deactivate</button>}
               </> : <>
-                {!readOnly && managesOperations(user) && <button type="button" className="text-action" disabled={!eligibleCount(item)} onClick={() => { setDeactivationError(''); setDeletePackage(item) }} aria-label={`Delete Upcoming Sessions (${eligibleCount(item)})`}>Delete Sessions ({eligibleCount(item)})</button>}
-                {!readOnly && managesOperations(user) && client.status !== 'inactive' && <button type="button" className="secondary-button" onClick={() => setReactivateOpen(item.id)}>Reactivate Package</button>}
+                {!readOnly && managesOperations(user) && <button data-action-size="package" type="button" className="text-action" disabled={!eligibleCount(item)} onClick={() => { setDeactivationError(''); setDeletePackage(item) }} aria-label={`Delete Upcoming Sessions (${eligibleCount(item)})`}>Delete Sessions ({eligibleCount(item)})</button>}
+                {!readOnly && managesOperations(user) && client.status !== 'inactive' && <button data-action-size="package" type="button" className="secondary-button" onClick={() => setReactivateOpen(item.id)}>Reactivate Package</button>}
                 {packageActionWorkflow && <ApiPackageActionButton recordId={item.id} operation="delete_sessions" disabled={Boolean(activeEdit)} workflow={packageActionWorkflow(item.id, 'delete_sessions')} />}
                 {packageReactivationWorkflow && managesOperations(user) && client.status !== 'inactive' && <ApiClientReactivationButton recordId={item.id} packageName={item.name ?? `${item.total} Sessions`} disabled={Boolean(activeEdit)} workflow={packageReactivationWorkflow(item.id)} onEditing={editing => setActiveEdit(editing ? 'Package reactivation' : null)} />}
               </>}
@@ -103,7 +103,7 @@ function PackageTab({ assignmentWorkflow, onReassignTrainer, readOnly = false, r
         key={reactivateOpen} packageId={reactivateOpen} client={client} clients={clients} trainers={trainers} sessions={sessions}
         packageCreditTransactions={packageCreditTransactions} onSave={onReactivatePackage} onClose={() => setReactivateOpen(null)} />}
       <div className="section-head package-section-head"><h2>Packages</h2>
-        {!renewalReadOnly && managesOperations(user) && client.status !== 'inactive' && <button type="button" className="secondary-button" aria-label="Add Package" onClick={() => setRenewOpen(true)}>Add New</button>}
+        {!renewalReadOnly && managesOperations(user) && client.status !== 'inactive' && <button data-action-size="section" type="button" className="secondary-button" aria-label="Add Package" onClick={() => setRenewOpen(true)}>Add New</button>}
       </div>
       {current.map(renderPurchase)}
       {!current.length && <Panel><p className="empty">No current packages.</p></Panel>}

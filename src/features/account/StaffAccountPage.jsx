@@ -34,8 +34,8 @@ export default function StaffAccountPage({ user, profile = false, emailVerificat
     <span className="eyebrow">Staff portal</span><h1>Your account</h1>
     <dl className="account-details"><div><dt>Name</dt><dd>{user.name}</dd></div><div><dt>Email</dt><dd>{user.email}</dd></div><div><dt>Role</dt><dd>{staffRoleLabel(user)}</dd></div></dl>
     {emailVerification && <StaffEmailVerification {...emailVerification} currentEmail={user.email} />}
-    <div className="inline-actions"><button className="secondary-button" onClick={() => onNavigate('clients')}>View Clients</button>
-      {managesOperations(user) && <><button className="secondary-button" onClick={() => onNavigate('trainers')}>View Trainers</button><button className="secondary-button" onClick={() => onNavigate('packages')}>View Packages</button></>}
-      <button className="secondary-button" onClick={() => onNavigate('change-password')}>Change Password</button><button className="danger-button" disabled={busy} onClick={onSignOut}>Sign Out</button></div>
+    <div className="inline-actions"><button data-action-size="creation" className="secondary-button" onClick={() => onNavigate('clients')}>View Clients</button>
+      {managesOperations(user) && <><button data-action-size="creation" className="secondary-button" onClick={() => onNavigate('trainers')}>View Trainers</button><button data-action-size="creation" className="secondary-button" onClick={() => onNavigate('packages')}>View Packages</button></>}
+      <button data-action-size="creation" className="secondary-button" onClick={() => onNavigate('change-password')} aria-label="Change Password">Password</button><button data-action-size="creation" className="danger-button" disabled={busy} onClick={onSignOut}>Sign Out</button></div>
   </Panel>
 }

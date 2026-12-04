@@ -8,7 +8,7 @@ export default function MessageReadRecovery({ pending, services, renewal = false
   const [busy, setBusy] = useState(false)
   const locked = useRef(false)
   return <SaveRecoveryPanel title="Messages">
-    <button disabled={busy} onClick={async () => {
+    <button data-action-size="recovery" disabled={busy} onClick={async () => {
       if (locked.current) return
       locked.current = true; setBusy(true)
       try {

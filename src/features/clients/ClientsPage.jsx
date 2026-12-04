@@ -77,7 +77,7 @@ export default function ClientsPage({ user, clients, trainers, sessions = [], on
         </div>
 
         {canAddClient(user, trainers) && onAdd && (
-          <button type="button" className="onboarding-button primary" onClick={onAdd}>
+          <button data-action-size="creation" type="button" className="onboarding-button primary" onClick={onAdd}>
             Add Client
           </button>
         )}

@@ -34,7 +34,7 @@ describe('edit navigation guard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Sessions' }))
 
     expect(screen.getAllByRole('dialog', { name: 'Leave this edit?' })).toHaveLength(1)
-    fireEvent.click(screen.getByRole('button', { name: 'Leave Without Saving' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Discard Changes' }))
     await waitFor(() => expect(destinations).toEqual(['clients']))
   })
 })
@@ -54,7 +54,7 @@ it.each([null, 'Replacement record'])('cancels the old navigation decision when 
   fireEvent.click(screen.getByRole('button', { name: 'Sessions', exact: true }))
   if (edit) {
     expect(screen.getByRole('dialog')).toHaveTextContent('Replacement record')
-    fireEvent.click(screen.getByRole('button', { name: 'Leave Without Saving', exact: true }))
+    fireEvent.click(screen.getByRole('button', { name: 'Discard Changes', exact: true }))
   }
   await waitFor(() => expect(destinations).toEqual(['sessions']))
 })

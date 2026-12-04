@@ -29,7 +29,7 @@ export default function PreviousPlanDialog({ available, onPreview, onCopy, onBeg
     } finally { locked.current = false; setBusy(false) }
   }
   return <>
-    {available && <button type="button" className="text-action" disabled={busy} onClick={open}>Previous Plan</button>}
+    {available && <button data-action-size="plan" type="button" className="text-action" disabled={busy} onClick={open}>Previous Plan</button>}
     {!preview && error && <FailureFeedback error={error} />}
     <ConfirmDialog open={Boolean(preview)} title="Previous exercise plan" onCancel={close} onConfirm={copy}
       cancelDisabled={busy || preview?.uncertain} hideConfirm={!preview?.source} confirmDisabled={busy || preview?.rejected}

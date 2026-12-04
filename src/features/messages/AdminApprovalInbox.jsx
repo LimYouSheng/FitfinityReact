@@ -63,14 +63,14 @@ export default function AdminApprovalInbox({ services, user }) {
   const domainReview = reviewableOperation(selected)
   const reviewable = contentReview || packageReview || domainReview
   return <Panel>
-    <div className="section-heading"><h2>Approval decisions</h2><button type="button" className="text-action" disabled={busy || Boolean(attempt)} onClick={() => { setItems(null); setRevision(value => value + 1) }}>Refresh Requests</button></div>
+    <div className="section-heading"><h2>Approval decisions</h2><button data-action-size="message" type="button" className="text-action" disabled={busy || Boolean(attempt)} onClick={() => { setItems(null); setRevision(value => value + 1) }} aria-label="Refresh Requests">Refresh</button></div>
     {error && <FailureFeedback error={error} />}
     {!items && !error && <LoadingIndicator label="Loading Admin requests…" />}
     {items?.length === 0 && <p className="empty">No Admin requests.</p>}
     {!selected && <>
       <div className="info-list">{pagination.items.map(item => <RecordRow className="info-row" key={item.id} onOpen={() => setSelected(item)}>
         <span>{item.actorName} · {ADMIN_APPROVAL_FIELDS.find(([area]) => area === item.area)?.[1]} · {item.status}</span>
-        <button type="button" className="text-action" onClick={() => setSelected(item)}>Review</button>
+        <button data-action-size="message" type="button" className="text-action" onClick={() => setSelected(item)}>Review</button>
       </RecordRow>)}</div><PaginationControls {...pagination} onPage={pagination.setPage} />
     </>}
     {selected && <div className="stack-gap">
@@ -81,13 +81,13 @@ export default function AdminApprovalInbox({ services, user }) {
         : domainReview ? <AdminProposalReview proposal={selected} services={services} />
         : <p>This request cannot be fully reviewed in this version. Approval is unavailable.</p>}
       {selected.status === 'pending' && (attempt ? <div className="section-actions">
-        <button type="button" disabled={busy} onClick={check} aria-label="Check Original Decision" className="secondary-button">Check Decision</button>
-        <button type="button" disabled={busy} onClick={() => decide(attempt.decision)} aria-label={attempt.decision === 'approved' ? 'Approve' : attempt.decision === 'rejected' ? 'Reject' : 'Cancel Request'} className="secondary-button">{attempt.decision === 'approved' ? 'Approve' : attempt.decision === 'rejected' ? 'Reject' : 'Cancel Request'}</button>
+        <button data-action-size="recovery" type="button" disabled={busy} onClick={check} aria-label="Check Original Decision" className="secondary-button">Check Decision</button>
+        <button data-action-size="message" type="button" disabled={busy} onClick={() => decide(attempt.decision)} aria-label={attempt.decision === 'approved' ? 'Approve' : attempt.decision === 'rejected' ? 'Reject' : 'Cancel Request'} className="secondary-button">{attempt.decision === 'approved' ? 'Approve' : attempt.decision === 'rejected' ? 'Reject' : 'Cancel Request'}</button>
       </div> : <div className="section-actions">
-        {user.role === 'owner' && <><button type="button" className="primary-button" disabled={busy || !reviewable} onClick={() => decide('approved')}>Approve</button><button type="button" className="secondary-button" disabled={busy} onClick={() => decide('rejected')}>Reject</button></>}
-        {user.role === 'admin' && selected.actorId === user.id && <button type="button" disabled={busy} onClick={() => decide('cancelled')} className="secondary-button">Cancel Request</button>}
+        {user.role === 'owner' && <><button data-action-size="message" type="button" className="primary-button" disabled={busy || !reviewable} onClick={() => decide('approved')}>Approve</button><button data-action-size="message" type="button" className="secondary-button" disabled={busy} onClick={() => decide('rejected')}>Reject</button></>}
+        {user.role === 'admin' && selected.actorId === user.id && <button data-action-size="message" type="button" disabled={busy} onClick={() => decide('cancelled')} className="secondary-button">Cancel Request</button>}
       </div>)}
-      <button type="button" className="text-action" disabled={busy || Boolean(attempt)} onClick={() => setSelected(null)}>Back to Requests</button>
+      <button data-action-size="message" type="button" className="text-action" disabled={busy || Boolean(attempt)} onClick={() => setSelected(null)} aria-label="Back to Requests">Back</button>
     </div>}
   </Panel>
 }

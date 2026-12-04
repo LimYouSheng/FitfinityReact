@@ -35,7 +35,7 @@ async function expectCalendarHeaderLayout(page) {
   expect(sameRow || modes.y >= title.y + title.height).toBe(true)
   expect(modes.x).toBeGreaterThanOrEqual(header.x)
   expect(Math.abs(modes.x + modes.width - header.x - header.width)).toBeLessThanOrEqual(1)
-  for (const button of buttons) expect(button.height).toBeGreaterThanOrEqual(44)
+  for (const button of buttons) expect(button.height).toBe(32)
   expect(heading.x).toBeGreaterThanOrEqual(previous.x + previous.width)
   expect(heading.x + heading.width).toBeLessThanOrEqual(next.x)
   expect(previous.y).toBeGreaterThanOrEqual(modes.y + modes.height)

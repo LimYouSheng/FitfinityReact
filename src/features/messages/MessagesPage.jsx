@@ -237,7 +237,7 @@ export function MessageInbox({
             <strong className="renewal-count">{pending ? <LoadingIndicator label="Loading renewal count…" /> : visible.length}</strong>
             <div><h2>Renewals</h2><span>Total follow-ups</span></div>
           </div>
-          <button type="button" className="secondary-button small" onClick={onViewAll}>View All Renewals</button>
+          <button data-action-size="message" type="button" className="secondary-button small" onClick={onViewAll} aria-label="View All Renewals">All Renewals</button>
         </div> : <div role="group" aria-label="Message categories">
           <SelectField aria-label="Message category" value={category} onChange={event => onCategoryChange(event.target.value)}>
             {MESSAGE_CATEGORIES.filter(item => item.key !== 'remuneration' || canViewRemuneration(user)).map(item => <option key={item.key} value={item.key}>{item.label}</option>)}
@@ -280,8 +280,8 @@ export function MessageInbox({
             <span aria-live="polite">{checkedIds.length} selected</span>
           </div>
           <div className="message-selection-buttons">
-            <button type="button" className="secondary-button small" disabled={bulkBusy || !checkedIds.length} onClick={() => markSelected(true)} aria-label="Mark selected as read">Mark Read</button>
-            <button type="button" className="secondary-button small" disabled={bulkBusy || !checkedIds.length} onClick={() => markSelected(false)} aria-label="Mark selected as unread">Mark Unread</button>
+            <button data-action-size="message" type="button" className="secondary-button small" disabled={bulkBusy || !checkedIds.length} onClick={() => markSelected(true)} aria-label="Mark selected as read">Mark Read</button>
+            <button data-action-size="message" type="button" className="secondary-button small" disabled={bulkBusy || !checkedIds.length} onClick={() => markSelected(false)} aria-label="Mark selected as unread">Mark Unread</button>
           </div>
         </div>}
 
@@ -397,7 +397,7 @@ export function MessageInbox({
                       {relatedLinks.map(link => (
                         <div className="message-related-item" key={`${link.type}-${link.id}`}>
                         <span>{link.label}</span>
-                        <button
+                        <button data-action-size="message"
                           type="button"
                           aria-label={link.label}
                           title={link.label}
@@ -415,7 +415,7 @@ export function MessageInbox({
                 <div className="message-popup-buttons">
                   {removeAction(selected)}
                   {selected.renewalStatus && selected.renewalStatus !== 'active' && <StatusBadge className="renewal-closed-status">{selected.renewalStatus === 'renewed' ? 'Renewed' : 'Removed from renewals'}</StatusBadge>}
-                  <button type="button" className="secondary-button" disabled={unreadBusy} onClick={markSelectedUnread}>
+                  <button data-action-size="message" type="button" className="secondary-button" disabled={unreadBusy} onClick={markSelectedUnread}>
                     {unreadBusy ? 'Marking…' : 'Mark as Unread'}
                   </button>
                 </div>

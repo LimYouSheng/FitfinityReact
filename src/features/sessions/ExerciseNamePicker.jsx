@@ -86,8 +86,8 @@ export default function ExerciseNamePicker({ catalog = [], index, choice, name, 
                 onChange={event => onCustomName(event.target.value)}
                 placeholder="Enter custom exercise name"
               />
-              <button type="button" className="secondary-button" disabled={!name.trim()} onClick={() => setOpen(false)} aria-label="Use Custom Exercise">
-                Use Exercise
+              <button data-action-size="form" type="button" className="secondary-button" disabled={!name.trim()} onClick={() => setOpen(false)} aria-label="Use Custom Exercise">
+                Use
               </button>
             </div>
           )}

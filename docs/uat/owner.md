@@ -224,7 +224,7 @@ These blank cases cover the [approved capped scope](../business-rules.md#approve
 | Authentication | Active use beyond5minutes, tab switching, background return and navigation recovery. After implementation, verify the PWA retains its screen for up to30minutes away and returns home after longer absence without invalidating login; daily MFA/180-day behavior only after implementation. | | |
 | Client creation | Optional-email warning/no historical backfill; persistent name after step1; Add Client permission granted/denied cases. | | |
 | Forms | Share All11 forms; prefill/design fidelity; unchanged filenames and embedded identity; complete/partial/blank/duplicate/wrong-client/wrong-version imports; preview, no blank erasure and signed-record protection. | | |
-| iPad and dates | Landscape usable, portrait rotation prompt; custom date/month/year selectors; DD MM YYYY presentation. | | |
+| iPad and dates | Native landscape request where supported, no blocking rotation overlay; custom date/month/year selectors; DD MM YYYY presentation. | | |
 | Session | PT and client sign-off, missing-signature rejection and agreed amendment behavior. | | |
 
 Additional planned UI checks: buttons use non-bold text across states; monthly calendar top line renders consistently. Results remain blank until implemented and tested.
@@ -259,7 +259,7 @@ Record hierarchy acceptance: visit each available client/trainer profile tab and
 
 General Information UI check: enter Owner and Trainer general edit; verify the login email is grey and disabled. Owner actions use top-right Cancel/Save matching the exercise planner. Cancel leaves the record unchanged; separate email verification remains available outside general edit. Result/remarks: __________.
 
-Action sizing check: compare available Add/Edit/Save/Cancel/Reassign/Deactivate controls across record tabs, exercise library and remuneration. Expect160×44px text actions,44px icon actions/single-line controls,14px regular button text and6px corners. Short labels remain readable and action groups wrap on phone/tablet. Result/remarks: __________.
+Action sizing check: compare available Add/Edit/Save/Cancel/Reassign/Deactivate controls across record tabs, exercise library and remuneration. Expect32px action height,13px regular text, equal widths within each semantic group and6px corners; Edit stays natural-width. Icons are32px, while field-aligned controls and single-line inputs remain44px. Short labels remain readable and action groups wrap on phone/tablet. Result/remarks: __________.
 
 
 Recording acceptance remains unexecuted: check [automatic save and reopened playback](../runbook.md#recording-save-and-playback-checks) on the physical device. Confirm successful preparation saves once, reopened Play renders video, failed conversion requires explicit original-file consent, and a lost save response recovers without a second upload. Record device/browser and visible result; no trace-export control should remain.
@@ -311,3 +311,5 @@ Latest control acceptance (unexecuted physical-device worksheet): check the emai
 
 
 Banner layout follow-up (not executed on a physical device): check an authentication error at full viewport width; a signed-in action banner aligned to the full main area with navigation expanded and collapsed; phone full width; and daily unlock with a retained hidden workspace. Text and dismiss control must remain visible and tappable. Record actual device/browser/source and outcome.
+
+Compact-action acceptance (4 December, unexecuted worksheet): on phone and iPad, compare the22 reviewed groups, including disabled/saving controls, Record/Attach labels and confirmation popups. Ordinary actions are32px high; Edit stays compact; group widths are equal and stable. Sign In/Verify fill the form width, and signing splits the row equally, both32px high. Email arrow matches its44px field. Back/Continue and Discard Changes fit on one line. Check page/popup containment and actual taps; desktop follows iPad. Result/remarks: __________.

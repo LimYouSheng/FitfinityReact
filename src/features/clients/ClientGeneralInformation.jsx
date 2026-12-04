@@ -81,7 +81,7 @@ export default function ClientGeneralInformation({ client, trainer, trainers = [
         <h2>General Information</h2>
 
         {personalEditable && (activeEditor !== 'general' ? (
-          <button
+          <button data-action-size="edit"
             type="button"
             className="text-action"
             disabled={Boolean(activeEditor)}
@@ -91,7 +91,7 @@ export default function ClientGeneralInformation({ client, trainer, trainers = [
           </button>
         ) : (
           <div className="exercise-edit-actions">
-            <button
+            <button data-action-size="form"
               type="button"
               className="secondary-button"
               disabled={busy}
@@ -102,7 +102,7 @@ export default function ClientGeneralInformation({ client, trainer, trainers = [
             >
               Cancel
             </button>
-            <button type="button" className="primary-button" disabled={busy} onClick={saveGeneral}>Save</button>
+            <button data-action-size="form" type="button" className="primary-button" disabled={busy} onClick={saveGeneral}>Save</button>
           </div>
         ))}
       </div>

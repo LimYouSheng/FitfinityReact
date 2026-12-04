@@ -38,6 +38,6 @@ export default function SignaturePad({ strokes, onChange, disabled = false, titl
       }} onPointerUp={finish} onPointerCancel={finish} onLostPointerCapture={() => { current.current = null }}>
       {strokes.map((stroke, index) => <path key={index} d={signaturePath(stroke)} />)}
     </svg>
-    <div className="inline-actions"><button type="button" className="secondary-button" disabled={disabled || !strokes.length} onClick={() => { current.current = null; onChange([]) }}>Clear Signature</button></div>
+    <div className="inline-actions"><button data-action-size="form" type="button" className="secondary-button" disabled={disabled || !strokes.length} onClick={() => { current.current = null; onChange([]) }} aria-label="Clear Signature">Clear</button></div>
   </div>
 }

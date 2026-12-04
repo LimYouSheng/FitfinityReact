@@ -9,7 +9,7 @@ export default function ProgressReportRecovery({ pending, services }) {
   const [busy, setBusy] = useState(false)
   return <SaveRecoveryPanel title="Report history" notice="The original export or share will not be opened again.">
 
-    <button disabled={busy} onClick={async () => {
+    <button data-action-size="recovery" disabled={busy} onClick={async () => {
       if (locked.current) return
       locked.current = true; setBusy(true)
       try {

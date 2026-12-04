@@ -163,12 +163,12 @@ test('M3 owner System is reachable from the menu and both roles have a compact l
     await expect(page.locator('.remuneration-page .page-head p')).toHaveCount(0)
     const eye = page.getByRole('button', { name: 'Show remuneration amounts', exact: true })
     await expect(eye).toBeVisible()
-    await expect(eye).toHaveText('Show amounts')
+    await expect(eye).toHaveText('Show')
     await expect(eye).toHaveAttribute('aria-pressed', 'true')
     const size = await eye.boundingBox()
     const mobile = page.viewportSize().width <= 720
-    expect(size.height).toBe(44)
-    expect(size.width).toBe(160)
+    expect(size.height).toBe(32)
+    expect(size.width).toBe(109)
     expect(await eye.locator('svg').evaluate(element => getComputedStyle(element).width)).toBe(mobile ? '15px' : '17px')
     if (mobile) {
       const header = await page.locator('.remuneration-page .page-head').boundingBox()
@@ -177,11 +177,11 @@ test('M3 owner System is reachable from the menu and both roles have a compact l
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
     }
     expect(await eye.evaluate(element => getComputedStyle(element).borderTopWidth)).toBe('1px')
-    expect(await eye.evaluate(element => getComputedStyle(element).fontSize)).toBe('14px')
+    expect(await eye.evaluate(element => getComputedStyle(element).fontSize)).toBe('13px')
     await eye.click()
     const hide = page.getByRole('button', { name: 'Hide remuneration amounts', exact: true })
     await expect(hide).toBeVisible()
-    await expect(hide).toHaveText('Hide amounts')
+    await expect(hide).toHaveText('Hide')
     await expect(hide).toHaveAttribute('aria-pressed', 'false')
     expect((await hide.boundingBox()).height).toBe(size.height)
     if (trainer) {
@@ -212,7 +212,7 @@ test('M3 native Back preserves edits until confirmed, and confirmation focus can
   await expect(field).toHaveValue('Keep this draft')
   await expect(field).toBeFocused()
   await page.goBack()
-  await confirm(page, 'Leave this edit?', 'Leave Without Saving')
+  await confirm(page, 'Leave this edit?', 'Discard Changes')
   await expect(page).toHaveURL(/#\/packages$/)
   await page.goForward()
   await expect(page.getByLabel('Package name', { exact: true })).toHaveValue('')

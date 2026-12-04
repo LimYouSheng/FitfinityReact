@@ -29,7 +29,7 @@ import PackagesPage from './features/setup/PackagesPage.jsx'
 import { packageDefinitions, activePackages } from './app/packages.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import AppShell from './components/AppShell.jsx'
-import PortraitOrientation from './components/PortraitOrientation.jsx'
+import DeviceOrientationLock from './components/DeviceOrientationLock.jsx'
 import DashboardPage from './features/dashboard/DashboardPage.jsx'
 import ClientsPage from './features/clients/ClientsPage.jsx'
 import AddClientPage from './features/clients/AddClientPage.jsx'
@@ -59,7 +59,7 @@ import { useNotifications } from './components/NotificationProvider.jsx'
 import { exerciseNotification } from './app/actionNotifications.js'
 
 export default function App({ services }) {
-  return <PortalDataProvider services={services}><PortraitOrientation /><PortalRoot /></PortalDataProvider>
+  return <PortalDataProvider services={services}><DeviceOrientationLock /><PortalRoot /></PortalDataProvider>
 }
 
 function PortalRoot() {

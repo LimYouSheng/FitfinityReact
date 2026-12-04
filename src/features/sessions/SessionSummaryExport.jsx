@@ -108,7 +108,7 @@ export default function SessionSummaryExport({ client, session, displayedSummary
             {report.error && <FailureFeedback error={report.error} />}
             {sharing.message && (sharing.failed ? <FailureFeedback error={sharing.message} /> : <p role="status">{sharing.message}</p>)}
             {shareError && <FailureFeedback error={shareError} />}
-            {file && <div className="report-file-actions"><button type="button" className="secondary-button" disabled={saving} onClick={() => {
+            {file && <div className="report-file-actions"><button data-action-size="report" type="button" className="secondary-button" disabled={saving} onClick={() => {
               try { reportService.download(file); setShareError('') }
               catch (error) { setShareError(error.message) }
             }}>Download PDF</button></div>}

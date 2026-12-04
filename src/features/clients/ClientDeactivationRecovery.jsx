@@ -9,7 +9,7 @@ export default function ClientDeactivationRecovery({ pending, services }) {
   const [busy, setBusy] = useState(false)
   return <SaveRecoveryPanel title="Client Deactivation">
     <p className="assessment-answer"><strong>Client</strong><span>{pending.reviewed.name}</span></p>
-    <button type="button" disabled={busy} onClick={async () => {
+    <button data-action-size="recovery" type="button" disabled={busy} onClick={async () => {
       if (locked.current) return
       locked.current = true; setBusy(true)
       try {

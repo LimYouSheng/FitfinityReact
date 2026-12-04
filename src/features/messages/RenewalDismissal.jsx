@@ -20,7 +20,7 @@ export default function RenewalDismissal({ message, onDismiss }) {
     finally { locked.current = false; if (mounted.current) setBusy(false) }
   }
   return <div className="renewal-remove-action">
-    <button type="button" className="secondary-button small" aria-label={`Delete ${message.title} from renewals`} disabled={busy} onClick={remove}>Delete</button>
+    <button data-action-size="message" type="button" className="secondary-button small" aria-label={`Delete ${message.title} from renewals`} disabled={busy} onClick={remove}>Delete</button>
     {error && <FailureFeedback error={error} />}
   </div>
 }

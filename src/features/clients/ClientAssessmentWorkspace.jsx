@@ -34,7 +34,7 @@ export default function ClientAssessmentWorkspace({ client, viewer, services, ge
       services={services} disabled={disabled || Boolean(data.pending)} onSaved={retry} onEditChange={onEditChange} timeZone={timeZone} />}
     {editable && !data.people[activePerson]?.birthday && <p className="onboarding-hint">Add this client’s date of birth in General Information before starting or resuming an assessment.</p>}
     {data.pending && <div><FailureFeedback error="Save not confirmed. Check the original assessment save before making another change." />
-      <button type="button" disabled={checking} onClick={async () => {
+      <button data-action-size="assessment" type="button" disabled={checking} onClick={async () => {
         setChecking(true)
         try { await runAction(() => services.clientService.saveAssessment(data.pending), { message: 'Assessment save confirmed.' }); retry() }
         catch { /* The action banner preserves the error and the original pending command. */ }

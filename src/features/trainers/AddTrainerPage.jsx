@@ -140,14 +140,14 @@ export default function AddTrainerPage({ viewer, policy, trainers, onCancel, onC
 
   if (approvalSubmitted) return <Panel><h1>Trainer request submitted</h1>
     <p role="status">Submitted for Owner approval. No Trainer account has been created yet. Owner approval will automatically request the login invitation.</p>
-    <button type="button" className="onboarding-button" onClick={onCancel}>Done</button>
+    <button data-action-size="creation" type="button" className="onboarding-button" onClick={onCancel}>Done</button>
   </Panel>
 
   return (
     <div className={`trainer-onboarding${dirty ? ' editing-section' : ''}`}>
       <div className="page-head compact-page-head">
         <div><span className="eyebrow">Operations</span><h1>Add Trainer</h1>{stepIndex > 0 && <p className="onboarding-client-name">{draft.name}</p>}</div>
-        <button type="button" className="onboarding-button" disabled={saving} onClick={onCancel}>Cancel</button>
+        <button data-action-size="creation" type="button" className="onboarding-button" disabled={saving} onClick={onCancel}>Cancel</button>
       </div>
       <form autoComplete="off" ref={formRef} noValidate onSubmit={submit} aria-label="Trainer creation">
         <Panel>
@@ -195,8 +195,8 @@ export default function AddTrainerPage({ viewer, policy, trainers, onCancel, onC
           {errors.save && <FailureFeedback error={errors.save} />}
           {Object.keys(errors).some(key => key !== 'save') && <p className="onboarding-error" role="alert">{Object.entries(errors).find(([key]) => key !== 'save')?.[1]}</p>}
           <div className="onboarding-step-actions">
-            {!returningToReview && previous && <button type="button" className="onboarding-button" disabled={saving || Boolean(submitted)} onClick={() => goTo(stepIndex - 1)}>Back to {previous.title}</button>}
-            <button type="submit" className="onboarding-button primary" disabled={saving} aria-label={saving ? 'Creating…' : submitted ? 'Check Trainer Creation' : reviewing ? 'Create Trainer' : returningToReview ? 'Return to Review & Confirm' : `Continue to ${next.title}`}>
+            {!returningToReview && previous && <button data-action-size="creation" type="button" className="onboarding-button" disabled={saving || Boolean(submitted)} onClick={() => goTo(stepIndex - 1)} aria-label={`Back to ${previous.title}`}>Back</button>}
+            <button data-action-size="creation" type="submit" className="onboarding-button primary" disabled={saving} aria-label={saving ? 'Creating…' : submitted ? 'Check Trainer Creation' : reviewing ? 'Create Trainer' : returningToReview ? 'Return to Review & Confirm' : `Continue to ${next.title}`}>
               {saving ? 'Creating…' : submitted ? "Check Trainer" : reviewing ? 'Create Trainer' : returningToReview ? "Review & Confirm" : 'Continue'}
             </button>
           </div>

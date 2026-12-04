@@ -10,7 +10,7 @@ export default function SessionAcknowledgementRecovery({ pending, services, sign
   const label = signature ? 'signature' : 'acknowledgement'
   return <SaveRecoveryPanel title={<>Session {label}</>}>
     <p>{signature ? pending.signoff.kind === 'trainer' ? 'Trainer sign-off' : 'Client signature' : pending.acknowledgement.method === 'signature' ? 'Client signature' : 'Late / no-show'}</p>
-    <button disabled={busy} onClick={async () => {
+    <button data-action-size="recovery" disabled={busy} onClick={async () => {
       if (locked.current) return
       locked.current = true; setBusy(true)
       try {

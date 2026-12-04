@@ -99,7 +99,7 @@ export function AssessmentDialog({ definition, person, record, onSave, onSaveDra
     onKeyDown={event => { if (event.key === 'Escape' && !event.defaultPrevented) { event.preventDefault(); event.stopPropagation(); void close() } }}>
     <div ref={body} className="assessment-form">
       <div className="assessment-form-heading"><div><h3 tabIndex={-1} data-modal-initial-focus>{definition.paperTitle}</h3><p className="assessment-person">{definition.subtitle}</p></div>
-        <a className="secondary-button assessment-source" href={`${import.meta.env.BASE_URL}assessment-forms/${definition.source}`}
+        <a data-action-size="assessment" className="secondary-button assessment-source" href={`${import.meta.env.BASE_URL}assessment-forms/${definition.source}`}
           target="_blank" rel="noopener noreferrer">Open original PDF <span className="visually-hidden">(opens in a new tab)</span></a>
       </div>
       {!readOnly && <p className="onboarding-hint">Leave unassessed items blank. The original PDF contains the assessment instructions and reference illustrations.</p>}
@@ -107,7 +107,7 @@ export function AssessmentDialog({ definition, person, record, onSave, onSaveDra
       {errors.save && <FailureFeedback error={errors.save} />}
       {Object.keys(errors).some(key => key !== 'save') && <p className="onboarding-error" role="alert" tabIndex={-1}>{Object.entries(errors).find(([key]) => key !== 'save')?.[1]}</p>}
       {actions}
-      {!readOnly && onSaveDraft && <button type="button" className="secondary-button" disabled={saving || uncertain} onClick={() => save(false)}>Save Draft</button>}
+      {!readOnly && onSaveDraft && <button data-action-size="assessment" type="button" className="secondary-button" disabled={saving || uncertain} onClick={() => save(false)}>Save Draft</button>}
       <div className="assessment-metadata" role="group" aria-label="Form details">
         <p className="assessment-answer"><strong>Name</strong><span>{person.name}</span></p>
         <p className="assessment-answer"><strong>Date of birth</strong><span>{person.birthday ? formatDate(person.birthday) : 'Not recorded'}</span></p>

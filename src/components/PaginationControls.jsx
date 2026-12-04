@@ -3,7 +3,7 @@ export default function PaginationControls({ currentPage, pageCount, onPage }) {
 
   return (
     <nav className="pagination-controls" aria-label="List pages">
-      <button
+      <button data-action-size="pagination"
         type="button"
         className="secondary-button"
         disabled={currentPage === 1}
@@ -12,7 +12,7 @@ export default function PaginationControls({ currentPage, pageCount, onPage }) {
         Previous
       </button>
       <span>Page {currentPage} of {pageCount}</span>
-      <button
+      <button data-action-size="pagination"
         type="button"
         className="secondary-button"
         disabled={currentPage === pageCount}

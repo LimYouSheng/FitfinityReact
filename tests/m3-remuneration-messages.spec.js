@@ -48,8 +48,8 @@ test('M3 a newly created Test client never attaches itself to unrelated messages
   expect(recordBoxes).toHaveLength(3)
   for (const box of recordBoxes) {
     expect(box.y).toBeGreaterThanOrEqual(recordBoxes[0].y)
-    expect(box.height).toBe(44)
-    expect(box.width).toBe(160)
+    expect(box.height).toBe(32)
+    expect(box.width).toBe(115)
     expect(Math.abs(box.width - recordBoxes[0].width)).toBeLessThan(1)
   }
   const actionsBox = await dialog.locator('.message-popup-buttons').boundingBox()

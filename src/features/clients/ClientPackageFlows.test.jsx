@@ -433,7 +433,7 @@ it('retains the renewal draft after a service rejection and guards cancellation 
   fireEvent.click(screen.getByRole('button', { name: 'Cancel', exact: true }))
   const leave = await screen.findByRole('dialog', { name: 'Leave this edit?' })
   expect(onClose).not.toHaveBeenCalled()
-  fireEvent.click(within(leave).getByRole('button', { name: 'Leave Without Saving' }))
+  fireEvent.click(within(leave).getByRole('button', { name: 'Discard Changes' }))
   await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
 })
 

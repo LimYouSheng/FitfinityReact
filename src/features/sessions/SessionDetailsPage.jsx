@@ -293,14 +293,14 @@ export default function SessionDetailsPage({
       <Panel className="top-gap session-acknowledgement-panel">
         <div className="section-head">
           <h2>Acknowledgement</h2>
-          {signed && <button type="button" className="secondary-button small" onClick={() => setSignatureOpen(session.acknowledgement)} aria-label="View Client Signature">View Signature</button>}
+          {signed && <button data-action-size="video" type="button" className="secondary-button small" onClick={() => setSignatureOpen(session.acknowledgement)} aria-label="View Client Signature">View Signature</button>}
         </div>
         {Boolean(session.signoffHistory?.length) && <ol className="acknowledgement-history" aria-label="Session signature history">
           {session.signoffHistory.map(entry => <li key={entry.id}>
             <strong>{entry.kind === 'trainer' ? 'Trainer sign-off' : 'Client signature'}</strong>
             <span>{entry.signerName}</span>
             <time dateTime={entry.recordedAt}>{formatTimestamp(entry.recordedAt, policy.timeZone)}</time>
-            <button type="button" className="text-action" onClick={() => setSignatureOpen(entry)}>View Signature</button>
+            <button data-action-size="video" type="button" className="text-action" onClick={() => setSignatureOpen(entry)}>View Signature</button>
           </li>)}
         </ol>}
         {acknowledgementHistory.length ? <ol className="acknowledgement-history" aria-label="Acknowledgement history">
@@ -311,7 +311,7 @@ export default function SessionDetailsPage({
             {entry.recordedBy?.name && <span>Recorded by {entry.recordedBy.name}</span>}
             {entry.note && <p>{entry.note}</p>}
             {session.acknowledgementReversals?.filter(reversal => reversal.acknowledgement?.recordedAt === entry.recordedAt && reversal.acknowledgement?.method === entry.method).map(reversal => <span key={reversal.operationId}>Reversed · {formatTimestamp(reversal.at, policy.timeZone)}</span>)}
-            {entry.method === 'signature' && entry !== session.acknowledgement && session.acknowledgementReversals?.length > 0 && <button type="button" className="text-action" onClick={() => setSignatureOpen(entry)} aria-label="View recorded signature">View Signature</button>}
+            {entry.method === 'signature' && entry !== session.acknowledgement && session.acknowledgementReversals?.length > 0 && <button data-action-size="video" type="button" className="text-action" onClick={() => setSignatureOpen(entry)} aria-label="View recorded signature">View Signature</button>}
           </li>)}
         </ol> : <p className="empty">Pending acknowledgement</p>}
         {signingError && <p className="helper">{signingError}</p>}

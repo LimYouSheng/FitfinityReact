@@ -57,9 +57,9 @@ export default function AssessmentPdfExchange({ person, services, disabled, onSa
   try { canShare = Boolean(state?.files && navigator.share && navigator.canShare?.({ files: state.files })) } catch { /* Download remains available. */ }
   return <div className="assessment-pdf-exchange">
     <div className="inline-actions">
-      <button type="button" className="secondary-button" disabled={disabled || busy || Boolean(state)} onClick={prepare}>Share All 11 Forms</button>
-      <button type="button" className="secondary-button" disabled={disabled || busy || Boolean(state)} onClick={() => history(0)} aria-label="Imported PDF History">Import History</button>
-      <label className="secondary-button">Import Returned Forms
+      <button data-action-size="assessment" type="button" className="secondary-button" disabled={disabled || busy || Boolean(state)} onClick={prepare}>Share All 11 Forms</button>
+      <button data-action-size="assessment" type="button" className="secondary-button" disabled={disabled || busy || Boolean(state)} onClick={() => history(0)} aria-label="Imported PDF History">Import History</button>
+      <label data-action-size="assessment" className="secondary-button">Import Forms
         <input autoComplete="off" type="file" multiple accept="application/pdf,.pdf" aria-label="Import returned assessment PDFs" disabled={disabled || busy || Boolean(state)}
           onChange={event => { const files = Array.from(event.target.files ?? []); event.target.value = ''; if (files.length) void review(files) }} />
       </label>
@@ -68,23 +68,23 @@ export default function AssessmentPdfExchange({ person, services, disabled, onSa
     {error && !state && <FailureFeedback error={error} />}
     {state?.mode === 'history' && <ConfirmDialog open title={`Original returned forms for ${person.name}`} hideConfirm cancelLabel="Close" onCancel={close} cancelDisabled={busy}>
       {!state.page.items.length && <p>No PDFs have been imported.</p>}
-      {state.page.items.map(row => <div key={row.id}><button type="button" className="secondary-button" disabled={busy} onClick={() => perform(async () => {
+      {state.page.items.map(row => <div key={row.id}><p>{row.filename}</p><button aria-label={row.filename} data-action-size="assessment" type="button" className="secondary-button" disabled={busy} onClick={() => perform(async () => {
         const value = await services.readOriginalAssessmentPdf({ id: row.id })
         if (live.current) browserReportService.download(formFiles([value])[0])
-      })}>{row.filename}</button><p>{formatTimestamp(row.createdAt, timeZone)}</p></div>)}
+      })}>Download PDF</button><p>{formatTimestamp(row.createdAt, timeZone)}</p></div>)}
       <div className="inline-actions">
-        <button type="button" className="secondary-button" disabled={busy || !state.page.offset} onClick={() => history(state.page.offset - 25)}>Previous</button>
-        <button type="button" className="secondary-button" disabled={busy || !state.page.hasMore} onClick={() => history(state.page.offset + 25)}>Next</button>
+        <button data-action-size="assessment" type="button" className="secondary-button" disabled={busy || !state.page.offset} onClick={() => history(state.page.offset - 25)}>Previous</button>
+        <button data-action-size="assessment" type="button" className="secondary-button" disabled={busy || !state.page.hasMore} onClick={() => history(state.page.offset + 25)}>Next</button>
       </div>
       {error && <FailureFeedback error={error} />}
     </ConfirmDialog>}
     {state?.mode === 'export' && <ConfirmDialog open title={`Share forms for ${person.name}`} hideConfirm cancelLabel="Close" onCancel={close}>
       <p>Fill and save the PDF fields digitally. Keep all filenames unchanged. Return the original files, including any partly filled forms. Do not print, scan or flatten them.</p>
       <div className="inline-actions">
-        {canShare && <button type="button" className="primary-button" onClick={() => {
+        {canShare && <button data-action-size="assessment" type="button" className="primary-button" onClick={() => {
           void navigator.share({ files: state.files }).catch(failure => { if (failure.name !== 'AbortError' && live.current) setError(reportShareError(failure)) })
         }}>Share All 11 PDFs</button>}
-        <button type="button" className="secondary-button" onClick={() => browserReportService.download(state.archive)} aria-label="Download All as ZIP">Download ZIP</button>
+        <button data-action-size="assessment" type="button" className="secondary-button" onClick={() => browserReportService.download(state.archive)} aria-label="Download All as ZIP">Download ZIP</button>
       </div>
       {!canShare && <p>Download the ZIP and share its 11 PDFs using your email or messaging app.</p>}
       {error && <FailureFeedback error={error} />}

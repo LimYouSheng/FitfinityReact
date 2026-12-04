@@ -20,8 +20,8 @@ for (const state of ['login', 'verify', 'password', 'enroll', 'unlock']) test(`a
     const card = await page.locator('.auth-card').boundingBox(), button = await back.boundingBox()
     expect(button.x - card.x).toBeLessThan(20)
     expect(button.y - card.y).toBeLessThan(20)
-    expect(button.width).toBe(44)
-    expect(button.height).toBe(44)
+    expect(button.width).toBe(32)
+    expect(button.height).toBe(32)
   }
   await assertLayout(page)
   await expect(page).toHaveScreenshot('auth-' + state + '.png', { fullPage: true })
@@ -36,6 +36,17 @@ for (const state of ['buttons', 'fields', 'owner-email-view', 'trainer-email-vie
   await page.clock.setFixedTime(new Date('2026-09-02T10:00:00Z'))
   await page.goto('/tests/visual/controls.fixture.html?state=' + state)
   await expect(page.getByRole('heading', { name: 'Component state review', exact: true })).toBeVisible()
+  if (state === 'buttons') {
+    for (const action of await page.locator('[data-action-size="form"]').all()) {
+      await expect(action).toHaveCSS('width', '80px')
+      await expect(action).toHaveCSS('height', '32px')
+      await expect(action).toHaveCSS('font-size', '13px')
+    }
+    for (const icon of await page.locator('.pencil-button,.icon-button').all()) {
+      await expect(icon).toHaveCSS('width', '32px')
+      await expect(icon).toHaveCSS('height', '32px')
+    }
+  }
   if (state === 'resource-loading') {
     await expect(page.getByRole('heading', { name: 'Sessions', exact: true })).toBeVisible()
     await expect(page.getByRole('textbox', { name: 'Search sessions' })).toBeVisible()

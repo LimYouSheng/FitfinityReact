@@ -88,7 +88,7 @@ for (const [route, search, query, open, ready] of [
     }
     else await expect(page.getByRole('heading', { name: ready, exact: true })).toBeVisible()
     await back(page)
-    if (route === 'content') await page.getByRole('dialog', { name: 'Leave this edit?' }).getByRole('button', { name: 'Leave Without Saving', exact: true }).click()
+    if (route === 'content') await page.getByRole('dialog', { name: 'Leave this edit?' }).getByRole('button', { name: 'Discard Changes', exact: true }).click()
     await expect(page.getByLabel(search, { exact: true })).toHaveValue(query)
   })
 }

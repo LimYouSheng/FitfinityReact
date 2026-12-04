@@ -118,7 +118,7 @@ export default function StrengthProgress({ client, user, timeZone, onRecordActio
   return (
     <div className="stack-gap strength-progress" aria-label="Strength progress">
       {owner && <Panel className="report-history-panel">
-        <button type="button" className="secondary-button small" aria-expanded={historyOpen}
+        <button data-action-size="report" type="button" className="secondary-button small" aria-expanded={historyOpen}
           aria-controls="progress-report-history" onClick={() => setHistoryOpen(open => !open)} aria-label={historyOpen ? 'Hide Export/WhatsApp History' : 'View Export/WhatsApp History'}>
           {historyOpen ? "Hide History" : "Share History"}
         </button>
@@ -135,7 +135,7 @@ export default function StrengthProgress({ client, user, timeZone, onRecordActio
       {sharing.message && (sharing.failed ? <FailureFeedback error={sharing.message} /> : <p role="status">{sharing.message}</p>)}
       {report.preparing && <LoadingIndicator label="Preparing PDF…" />}
       {report.error && <FailureFeedback error={report.error} />}
-      {shareFallback && file && <div className="report-file-actions"><button type="button" className="secondary-button" disabled={busy || Boolean(unsavedAction)} onClick={openReport}>Open PDF</button></div>}
+      {shareFallback && file && <div className="report-file-actions"><button data-action-size="report" type="button" className="secondary-button" disabled={busy || Boolean(unsavedAction)} onClick={openReport}>Open PDF</button></div>}
       {!exercises.length ? <Panel><div className="empty">No completed exercise loads yet.</div></Panel> : <Panel>
         <div className="strength-progress-head">
           <div className="strength-progress-title">
@@ -144,7 +144,7 @@ export default function StrengthProgress({ client, user, timeZone, onRecordActio
           </div>
           {reportsAvailable && <div className="strength-progress-actions">
             <ReportEmailButton key={`${client.id}:${client.reportPackageId}`} clientId={client.id} purchaseId={client.reportPackageId} disabled={busy || sharing.busy || (!file && !report.error)} />
-            <button
+            <button data-action-size="report"
               type="button"
               className="secondary-button strength-progress-export"
               aria-label="Download Progress Report PDF"
@@ -156,7 +156,7 @@ export default function StrengthProgress({ client, user, timeZone, onRecordActio
               </svg>
               <span>Download PDF</span>
             </button>
-            <button
+            <button data-action-size="report"
               type="button"
               className="secondary-button strength-progress-share"
               aria-label="Share Progress Report PDF"
@@ -166,7 +166,7 @@ export default function StrengthProgress({ client, user, timeZone, onRecordActio
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M12 16V3m0 0-4 4m4-4 4 4M7 10H4v11h16V10h-3" />
               </svg>
-              <span>{sharing.busy ? 'Checking report…' : sharing.pending ? 'Check Approval' : 'Share PDF'}</span>
+              <span>{sharing.busy ? 'Checking' : sharing.pending ? 'Check Approval' : 'Share PDF'}</span>
             </button>
           </div>}
         </div>

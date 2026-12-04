@@ -82,11 +82,11 @@ export default function SessionNotes({ session, outcome, displayedSummary, activ
               <h2>Session Outcome</h2>
               {activeEditor === 'outcome' ? (
                 <div className="inline-actions">
-                  <button type="button" className="text-action muted-action" disabled={saving || outcomeUncertain} onClick={() => setActiveEditor(null)}>Cancel</button>
-                  <button type="button" className="text-action" disabled={saving} onClick={saveOutcome} aria-label={saving ? 'Saving' : outcomeUncertain ? 'Check original outcome' : 'Save'}>{saving ? <SavingLabel /> : outcomeUncertain ? "Check Outcome" : 'Save'}</button>
+                  <button data-action-size="form" type="button" className="text-action muted-action" disabled={saving || outcomeUncertain} onClick={() => setActiveEditor(null)}>Cancel</button>
+                  <button data-action-size="form" type="button" className="text-action" disabled={saving} onClick={saveOutcome} aria-label={saving ? 'Saving' : outcomeUncertain ? 'Check original outcome' : 'Save'}>{saving ? <SavingLabel /> : outcomeUncertain ? "Check" : 'Save'}</button>
                 </div>
               ) : canEditOutcome && (
-                <button type="button" className="text-action" disabled={Boolean(activeEditor) || saving} onClick={beginOutcome}>Edit</button>
+                <button data-action-size="edit" type="button" className="text-action" disabled={Boolean(activeEditor) || saving} onClick={beginOutcome}>Edit</button>
               )}
             </div>
 
@@ -116,11 +116,11 @@ export default function SessionNotes({ session, outcome, displayedSummary, activ
               <h2>Client-Facing Summary</h2>
               {activeEditor === 'summary' ? (
                 <div className="inline-actions">
-                  <button type="button" className="text-action muted-action" disabled={saving || summaryUncertain} onClick={() => setActiveEditor(null)}>Cancel</button>
-                  <button type="button" className="text-action" disabled={saving || !summaryDraft.trim()} onClick={saveSummary} aria-label={summaryUncertain ? 'Check original summary' : saving ? 'Saving' : 'Save'}>{summaryUncertain ? "Check Summary" : saving ? <SavingLabel /> : 'Save'}</button>
+                  <button data-action-size="form" type="button" className="text-action muted-action" disabled={saving || summaryUncertain} onClick={() => setActiveEditor(null)}>Cancel</button>
+                  <button data-action-size="form" type="button" className="text-action" disabled={saving || !summaryDraft.trim()} onClick={saveSummary} aria-label={summaryUncertain ? 'Check original summary' : saving ? 'Saving' : 'Save'}>{summaryUncertain ? "Check" : saving ? <SavingLabel /> : 'Save'}</button>
                 </div>
               ) : canEditSummary && (
-                <button type="button" className="text-action" disabled={Boolean(activeEditor)} onClick={beginSummary}>Edit</button>
+                <button data-action-size="edit" type="button" className="text-action" disabled={Boolean(activeEditor)} onClick={beginSummary}>Edit</button>
               )}
             </div>
 
