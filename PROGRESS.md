@@ -1,5 +1,13 @@
 # Fitfinity current progress and handover
 
+## Schema-current CloudShell completion correction — 4 December 2026
+
+Branch `fix/schema-current-completion` follows merged PR195 (`8a513310dc8eb81d596d232f12ceafe89a64aa43`). The supplied CloudShell command stopped in `bindings` before any AWS mutation. Retained workspace `/tmp/fitfinity-completion-B5kBmTCo` contains the original record: upgrade_prepare/create/inspect/upgrade are `not_required`; all other pre-resume stages are complete and resume remains pending. The prior assumption that this historical release ran an upgrade was wrong. No cleanup/finalization success is claimed.
+
+The manual completion owner now verifies all four skips against the original catalog hash and revision, requires all other stages complete, observes only actually created workers, and preserves both upgrade-cleanup outcomes as not_required with no operation IDs. Unexpected active upgrade workers still block. Existing ownership, full journal chain, manifest, health, expiry and uncertain-write guards remain. Three added regressions cover schema-current missing-health prepare/apply/fresh-process re-entry, mixed/tampered skips and unexpected workers. The exact positive regression rejects the original implementation at its completed-upgrade guard. All23 completion cases and1,204 offline infrastructure cases passed locally; CI, merge and live recovery remain pending. Only infrastructure/test inventory and operational documentation change, so application reuse requires the green main baseline; screenshots should skip under PR195's scope policy.
+
+PR195's PR CI passed after a targeted API-shard replay. Its first tablet trainer-creation phone fill remained empty; unchanged local journey and three controlled refresh-overlap diagnostics passed, so the original cause remains unconfirmed. Do not call that event fixed. Main verification and recovery acceptance are separate.
+
 ## Resume recovery workflow and visual CI scope — 4 December 2026 Singapore
 
 Branch `fix/recovered-resume-completion` builds on PR194 main `69eb9d36cdb2b5a48ffb9c3a68a76a0d4fe287e1`. Its application47318107413, visual47318105517, CodeQL47318109930 and release-preparation47318105503 runs all passed. Waiting deployment47322174713 was cancelled for exclusive recovery. No AWS mutation has been executed from this workspace; the old dd75a0f release remains pending from the user's generation21 snapshot (version14, original maintenance tags and observation worker).
