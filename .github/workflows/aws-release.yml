@@ -10,7 +10,7 @@ on:
         type: string
         default: developer
       recovery_run:
-        description: Original failed coordinator run; blank starts a new release. Recovery replaces its expired catalog observer and continues the original release.
+        description: Original failed coordinator run; blank starts a new release. Recovery accepts a retained image after a scan hold, or continues an interrupted upload with a fresh catalog.
         required: false
         type: string
         default: ''

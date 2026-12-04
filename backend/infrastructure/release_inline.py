@@ -202,7 +202,12 @@ def main():
         )
     if args == ["--preflight"]:
         if recovery_run:
-            from inline_recovery_artifacts import continuation_sources, frontend, producer
+            from inline_recovery_artifacts import (
+                continuation_sources,
+                frontend,
+                image_candidate,
+                producer,
+            )
 
             previous = None
             if continuation_run:
@@ -215,10 +220,29 @@ def main():
                 Path(os.environ["RUNNER_TEMP"])
                 / "release-evidence/rollout-artifacts/frontend/release-frontend/dist-api-test"
             )
-            artifact = frontend(original, destination)
+            material = None if previous else image_candidate(original)
+            if material is not None:
+                from image_recovery_source import prepare
+
+                prepare(
+                    Path.cwd(),
+                    Path(os.environ["RUNNER_TEMP"]) / "release-original-source",
+                    original,
+                    material,
+                    profile,
+                )
+                artifact = material["artifact"]
+            else:
+                artifact = frontend(original, destination)
             with recovery_metadata.open("x") as stream:
                 json.dump(
-                    {"context": original, "artifact": artifact, "continuation": previous}, stream
+                    {
+                        "context": original,
+                        "artifact": artifact,
+                        "continuation": previous,
+                        "image": material,
+                    },
+                    stream,
                 )
         print("Release bindings checked; no AWS requests made")
         return
@@ -285,8 +309,53 @@ def main():
         )
     record = ReleaseRecord(profile, source, retained_read, retained_write)
     try:
-        stages = Stages(Path.cwd(), root, profile, journal)
-        if original is not None:
+        repo = (
+            Path(os.environ["RUNNER_TEMP"]) / "release-original-source"
+            if metadata.get("image")
+            else Path.cwd()
+        )
+        stages = Stages(repo, root, profile, journal)
+        if metadata.get("image"):
+            from image_recovery import continuation, recover
+            from image_recovery_source import source_files
+            from release_verification import verify
+
+            discover(code_source, profile)
+            record.refresh()
+            verification = verify(
+                str(record.value["verification"]["verification_run"]), source, profile
+            )
+            if stage == "image":
+                accepted = recover(
+                    record,
+                    profile,
+                    value,
+                    context,
+                    metadata,
+                    source_files(repo, source),
+                    now=time.time(),
+                )
+                folder = root / "image"
+                folder.mkdir(mode=0o700)
+                (folder / "fitfinity-image-candidate.json").write_text(json.dumps(accepted))
+                (folder / "original-image-candidate.json").write_text(
+                    json.dumps(metadata["image"]["candidate"])
+                )
+                result = {"state": "stage_complete", "stage": stage}
+            else:
+                source_check(repo, source)
+                continuation(record, profile, context, metadata)
+                result = drive(
+                    record,
+                    profile,
+                    value,
+                    stages,
+                    credentials,
+                    lambda: verification,
+                    run_id=int(context["run_id"]),
+                    only_stage=stage,
+                )
+        elif original is not None:
             from inline_recovery_runner import Recovery
             from release_stage_inputs import document
             from release_verification import verify

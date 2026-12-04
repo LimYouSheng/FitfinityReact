@@ -2,6 +2,7 @@
 
 import hashlib
 import io
+import json
 import re
 import stat
 import subprocess
@@ -58,8 +59,8 @@ def download(path):
     return result.stdout
 
 
-def frontend(context, destination, *, read=api, fetch_bytes=download):
-    """Extract only original frontend bytes after authenticating the complete archive digest."""
+def retained_archive(context, *, read=api, fetch_bytes=download):
+    """Authenticate one complete coordinator archive before selecting recovery material."""
     repository, run = context["repository"], context["run_id"]
     listing = read(f"repos/{repository}/actions/runs/{run}/artifacts?per_page=100")
     rows = listing.get("artifacts", [])
@@ -83,6 +84,30 @@ def frontend(context, destination, *, read=api, fetch_bytes=download):
         and artifact.get("digest") == "sha256:" + hashlib.sha256(body).hexdigest(),
         "Recovery archive digest differs",
     )
+    return body, {"artifact_id": artifact["id"], "digest": artifact["digest"]}
+
+
+def image_candidate(context, *, read=api, fetch_bytes=download):
+    """Select only a held image-only artifact; upload recovery retains its existing path."""
+    body, proof = retained_archive(context, read=read, fetch_bytes=fetch_bytes)
+    with zipfile.ZipFile(io.BytesIO(body)) as archive:
+        names = archive.namelist()
+        if any(name.startswith("rollout-artifacts/frontend/") for name in names):
+            return None
+        require(
+            sorted(names) == ["image/fitfinity-image-candidate.json", "release-result.json"]
+            and all(entry.file_size <= 5_000_000 for entry in archive.infolist()),
+            "Recovery requires an image-only failure or retained upload",
+        )
+        candidate = json.loads(archive.read("image/fitfinity-image-candidate.json"))
+        result = json.loads(archive.read("release-result.json"))
+        require(result.get("state") == "held", "Original image failure result missing")
+    return {"artifact": proof, "candidate": candidate, "result": result}
+
+
+def frontend(context, destination, *, read=api, fetch_bytes=download):
+    """Extract only original frontend bytes after authenticating the complete archive digest."""
+    body, proof = retained_archive(context, read=read, fetch_bytes=fetch_bytes)
     prefix = "rollout-artifacts/frontend/release-frontend/dist-api-test/"
     with zipfile.ZipFile(io.BytesIO(body)) as archive:
         entries = archive.infolist()
@@ -115,7 +140,7 @@ def frontend(context, destination, *, read=api, fetch_bytes=download):
             target.parent.mkdir(parents=True, exist_ok=True)
             with target.open("xb") as output:
                 output.write(archive.read(entry))
-    return {"artifact_id": artifact["id"], "digest": artifact["digest"]}
+    return proof
 
 
 def receipt_chain(profile, context, call, *, name="rollout-receipt.json"):

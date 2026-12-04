@@ -13,6 +13,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "infrastructure")]
 SUITES = {
+    "verify-image-recovery.py": 17,
     "verify-probe-diagnostic.py": 6,
     "verify-inline-recovery.py": 33,
     "verify-release-completion.py": 18,
