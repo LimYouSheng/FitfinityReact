@@ -49,3 +49,18 @@ test('retirement requires a genuinely mandatory archived input without a default
   assert.throws(() => missingReviewContract(source + '        default: old-value\n'))
   assert.throws(() => missingReviewContract('on: push'))
 })
+
+
+test('visual renderer is scoped before installation and scope failure cannot hide screenshots', () => {
+  const workflow = parse(fs.readFileSync(new URL('../../.github/workflows/ui-visual.yml', import.meta.url), 'utf8'))
+  const { scope, screenshots } = workflow.jobs
+  assert.equal(screenshots.needs, 'scope')
+  assert.equal(scope.outputs.required, '${{ steps.scope.outputs.required }}')
+  const classify = scope.steps.find(step => step.id === 'scope')
+  assert.match(classify.run, /python3 backend\/infrastructure\/visual_scope\.py/)
+  assert.equal(classify['continue-on-error'], undefined)
+  assert.equal(scope.steps[0].with['fetch-depth'], 0)
+  assert.match(screenshots.if, /needs\.scope\.result != 'success'/)
+  assert.match(screenshots.if, /needs\.scope\.outputs\.required == 'true'/)
+  assert.equal(scope.steps.some(step => step.run?.includes('npm ci')), false)
+})

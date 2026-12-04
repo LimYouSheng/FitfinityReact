@@ -385,7 +385,7 @@ class LifecycleTests(unittest.TestCase):
                 return {}
             return host.call(service, action, args)
 
-        def read(url):
+        def read(url, *, timeout=15):
             path = url.removeprefix("https://client123.cloudfront.net/")
             self.public_reads.append(path)
             if path == "index.html":

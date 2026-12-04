@@ -3,8 +3,9 @@
 import hashlib
 import json
 import re
+import sys
 import time
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from deployment_profile import identities
@@ -22,7 +23,11 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def read_url(url):
+class TransientHealthFailure(OperatorFailure):
+    """A read-only readiness request may be retried within the shared deadline."""
+
+
+def read_url(url, *, timeout=15):
     """Fetch bounded HTTPS health bytes without retries, redirects or credentials."""
     require(
         re.fullmatch(
@@ -33,7 +38,7 @@ def read_url(url):
     endpoint = url.split(".cloudfront.net/", 1)[1]
     request = Request(url, headers={"Cache-Control": "no-cache"})
     try:
-        with build_opener(NoRedirect).open(request, timeout=15) as response:
+        with build_opener(NoRedirect).open(request, timeout=timeout) as response:
             body = response.read(2 * 1024 * 1024 + 1)
             require(
                 response.status == 200 and len(body) <= 2 * 1024 * 1024,
@@ -41,12 +46,23 @@ def read_url(url):
             )
             return body
     except HTTPError as error:
-        raise OperatorFailure(
+        failure = (
+            TransientHealthFailure
+            if error.code in {408, 429, 500, 502, 503, 504}
+            else OperatorFailure
+        )
+        raise failure(
             f"Health {endpoint}: HTTP {error.code}; inspect CloudFront/API readiness. "
             "Release identity has not been accepted; no deployment replay is authorized."
         ) from None
-    except TimeoutError:
-        raise OperatorFailure(f"Health {endpoint}: request timed out after 15 seconds.") from None
+    except (TimeoutError, ConnectionResetError, ConnectionRefusedError):
+        raise TransientHealthFailure(f"Health {endpoint}: request timed out.") from None
+    except URLError as error:
+        if isinstance(error.reason, (TimeoutError, ConnectionResetError, ConnectionRefusedError)):
+            raise TransientHealthFailure(f"Health {endpoint}: request timed out.") from None
+        raise OperatorFailure(
+            f"Health {endpoint}: connection, DNS or TLS request failed."
+        ) from None
     except OSError:
         raise OperatorFailure(
             f"Health {endpoint}: connection, DNS or TLS request failed; "
@@ -142,21 +158,10 @@ def verify_installed(review, evidence, call, read, index_hash, *, profile, now=N
         "Reviewed active capacity required",
     )
     base = "https://" + domain
-    require(
-        hashlib.sha256(read(base + "/index.html")).hexdigest() == index_hash,
-        "Public frontend bytes differ",
-    )
-    for path, status in (("live", "alive"), ("ready", "ready")):
-        try:
-            payload = json.loads(read(base + "/health/" + path))
-        except (ValueError, UnicodeError):
-            raise OperatorFailure(f"Health health/{path}: response is not valid JSON.") from None
-        require(
-            payload == {"status": status},
-            f"Health health/{path}: expected status '{status}'; readiness is not verified",
-        )
+    attempts = public_health(base, index_hash, read)
     return {
         "state": "health_verified",
+        "attempts": attempts,
         "review_sha256": digest(review),
         "evidence_sha256": digest(evidence),
         "observed_at": time.time() if now is None else now,
@@ -164,3 +169,62 @@ def verify_installed(review, evidence, call, read, index_hash, *, profile, now=N
         "function_version": version,
         "domain": domain,
     }
+
+
+def public_health(base, index_hash, read, *, clock=time.monotonic, pause=time.sleep):
+    """Give all public reads one 60-second window; retry only transient GET failures."""
+    started = clock()
+    deadline = started + 60
+    attempts = []
+    for path, status in (("index.html", None), ("health/live", "alive"), ("health/ready", "ready")):
+        while True:
+            remaining = deadline - clock()
+            if remaining <= 0:
+                raise OperatorFailure(
+                    "Public health deadline exceeded (60 seconds)",
+                    evidence={"health_attempts": attempts},
+                )
+            try:
+                body = (
+                    read(base + "/" + path, timeout=min(15, remaining))
+                    if read is read_url
+                    else read(base + "/" + path)
+                )
+                if clock() > deadline:
+                    attempts.append({"path": path, "outcome": "response exceeded deadline"})
+                    raise OperatorFailure(
+                        "Public health response exceeded the 60-second deadline",
+                        evidence={"health_attempts": attempts},
+                    )
+            except TransientHealthFailure as error:
+                entry = {
+                    "path": path,
+                    "outcome": str(error),
+                    "elapsed_seconds": round(clock() - started, 3),
+                }
+                attempts.append(entry)
+                print(json.dumps({"health_attempt": entry}), file=sys.stderr, flush=True)
+                pause(min(2, max(0, deadline - clock())))
+                continue
+            if status is None:
+                require(
+                    hashlib.sha256(body).hexdigest() == index_hash, "Public frontend bytes differ"
+                )
+            else:
+                try:
+                    payload = json.loads(body)
+                except (ValueError, UnicodeError):
+                    raise OperatorFailure(f"Health {path}: response is not valid JSON.") from None
+                require(
+                    payload == {"status": status},
+                    f"Health {path}: expected status '{status}'; readiness is not verified",
+                )
+            entry = {
+                "path": path,
+                "outcome": "verified",
+                "elapsed_seconds": round(clock() - started, 3),
+            }
+            attempts.append(entry)
+            print(json.dumps({"health_attempt": entry}), file=sys.stderr, flush=True)
+            break
+    return attempts

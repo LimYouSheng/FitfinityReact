@@ -21,9 +21,9 @@ STATES = {
     "upgrade": {"upgraded", "already_at_target"},
     "rollout": {"template_verified"},
     "resume": {"maintenance_finalized"},
-    "cleanup_upgrade": {"cleanup_submitted"},
+    "cleanup_upgrade": {"cleanup_submitted", "cleanup_observed"},
     "cleanup_upgrade_check": {"cleanup_verified"},
-    "cleanup_probe": {"cleanup_submitted"},
+    "cleanup_probe": {"cleanup_submitted", "cleanup_observed"},
     "cleanup_probe_check": {"cleanup_verified"},
 }
 
@@ -183,6 +183,12 @@ def validate(stage, bundle, record, profile, *, now):
         )
     else:
         raise RuntimeError("Unknown release stage")
+    if stage in {"cleanup_probe", "cleanup_upgrade"} and value.get("state") == "cleanup_observed":
+        require(
+            value.get("recovered_by_observation") is True
+            and value.get("stack_status") in {"DELETE_IN_PROGRESS", "DELETE_COMPLETE"},
+            "Exact observed worker deletion required",
+        )
     if stage in STATES:
         require(
             value.get("state") in STATES[stage] and not value.get("error"),

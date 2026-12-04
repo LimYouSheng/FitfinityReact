@@ -307,6 +307,26 @@ def main():
             prior["context"] == context and prior["next_stage"] == stage,
             "Original same-run stage handoff required",
         )
+    if original is not None and not metadata.get("image"):
+        from release_recovery import claim_key
+
+        claim, _ = retained_read(claim_key(profile))
+        claimed_source = claim["identity"]["source_sha"]
+        if claimed_source != source:
+            candidate = ReleaseRecord(profile, claimed_source, retained_read, retained_write)
+            candidate.refresh()
+            image_proof = (
+                candidate.value["stages"]
+                .get("image", {})
+                .get("evidence", {})
+                .get("image_recovery", {})
+            )
+            tail_proof = candidate.value.get("tail_recovery", {})
+            require(
+                image_proof.get("context") == original or tail_proof.get("context") == original,
+                "Recovery producer does not own the claimed application",
+            )
+            source = claimed_source
     record = ReleaseRecord(profile, source, retained_read, retained_write)
     try:
         repo = (
@@ -370,15 +390,27 @@ def main():
                     json.dump(
                         document(record.value, "image", "fitfinity-image-candidate.json"), stream
                     )
-            result = Recovery(
+            from release_tail_recovery import TailRecovery
+
+            recovery_type = (
+                TailRecovery
+                if "rollout" in record.value["stages"]
+                and (
+                    record.value["pending"] is None
+                    or record.value["pending"]["stage"] in STAGES[12:]
+                )
+                else Recovery
+            )
+            options = {} if recovery_type is TailRecovery else {"continuation": previous}
+            result = recovery_type(
                 record,
                 profile,
                 value,
                 stages,
                 context,
-                original,
+                (previous or original) if recovery_type is TailRecovery else original,
                 lambda operation, values: remote_call(operation, values),
-                continuation=previous,
+                **options,
             ).run(stage)
         else:
             result = drive(
@@ -398,7 +430,8 @@ def main():
             "next": "Inspect retained stage intent and receipts; do not replay mutations",
         }
         if isinstance(error, OperatorFailure) and error.evidence:
-            result["invocation_failure"] = error.evidence
+            key = "health_failure" if "health_attempts" in error.evidence else "invocation_failure"
+            result[key] = error.evidence
     if result["state"] in {"stage_complete", "release_complete"}:
         index = STAGES.index(stage)
         heads = dict(prior.get("journals", {}))

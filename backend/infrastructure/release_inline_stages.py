@@ -234,3 +234,59 @@ class Stages:
 
         rollout_milestone("deploy" if stage == "rollout" else "resume", run, journal.save)
         documents[journal.path.name] = journal.value
+
+    def recover_resume(self, inputs, record, prior, approval):
+        """Verify applied resumption and finalize once; never create/execute a change set."""
+        from release_completion import frontend_index
+        from release_execution import template
+        from release_health import read_url, verify_installed
+        from release_milestones import Milestone
+        from release_observation import digest
+        from resumption_operator import execute_step as resume_step
+
+        folder = self.root / "resume"
+        folder.mkdir(mode=0o700)
+        journal = self.journal(folder / "rollout-receipt.json")
+        verified = document(record, "rollout", "rollout-receipt.json")
+        review = json.loads(inputs["review_json"])
+
+        def call(service, operation, values):
+            return rollout_aws(service, operation, values, profile=self.profile)
+
+        def step(mode, previous, persist):
+            return resume_step(
+                mode,
+                review,
+                verified["evidence"],
+                self.artifacts,
+                call,
+                persist,
+                profile=self.profile,
+                verified=verified,
+                prior=previous,
+                approval=approval,
+            )
+
+        runner = Milestone(step, journal.save)
+        if prior.get("finalization_requested"):
+            candidate = template(call, review["stack_arn"])
+            require(
+                digest(candidate) == prior["candidate_template_sha256"], "Resumed template changed"
+            )
+            verify_installed(
+                {"stack_arn": review["stack_arn"], "candidate_template": candidate},
+                verified["evidence"],
+                call,
+                read_url,
+                frontend_index(record, verified),
+                profile=self.profile,
+            )
+        else:
+            prior = runner.run("resume-health", prior)
+            prior = runner.run("resume-finalize", prior)
+        result = runner.run("resume-finalize-inspect", prior)
+        require(
+            result.get("state") == "maintenance_finalized",
+            "Original tag removal is uncertain; do not replay",
+        )
+        return {"rollout-receipt.json": result}

@@ -43,7 +43,18 @@ def validate(value, *, recovery=False):
 
 
 def execute_step(
-    mode, review, evidence, root, call, persist, *, profile, verified, prior=None, confirmation=None
+    mode,
+    review,
+    evidence,
+    root,
+    call,
+    persist,
+    *,
+    profile,
+    verified,
+    prior=None,
+    confirmation=None,
+    approval=None,
 ):
     """Recover hashed templates without persisting runtime secrets in Actions artifacts."""
     from rollout_operator import expanded_rollout, restore_original
@@ -51,7 +62,12 @@ def execute_step(
 
     bind_marker(review, evidence)
     require(mode in MODES, "Unknown resumption step")
-    settings = validate(review["resumption"], recovery=mode in RECOVERY)
+    if approval is not None:
+        from release_finalize import approval_deadline
+
+        require(mode in RECOVERY | {"resume-finalize"}, "Recovery cannot replay resumption writes")
+        approval_deadline(review, approval, time.time())
+    settings = validate(review["resumption"], recovery=mode in RECOVERY or approval is not None)
     original_review = {key: value for key, value in review.items() if key != "resumption"}
     require(
         verified.get("review_sha256") == digest(original_review)
@@ -105,7 +121,7 @@ def execute_step(
         operation_id=settings["operation_id"],
         expires_at=settings["expires_at"],
         concurrency=settings["concurrency"],
-        recovery=mode in RECOVERY,
+        recovery=mode in RECOVERY or approval is not None,
     )
 
     def save(receipt):
@@ -152,6 +168,7 @@ def execute_step(
             call,
             save,
             profile=profile,
+            approval={**approval, "review_sha256": digest(plan["review"])} if approval else None,
         )
     result = resume(
         "verify" if mode == "resume-health" else mode.removeprefix("resume-"),

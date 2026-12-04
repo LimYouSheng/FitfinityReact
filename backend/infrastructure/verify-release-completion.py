@@ -332,6 +332,32 @@ class AnchorTests(unittest.TestCase):
             {"original": True, "identity": {"source_sha": "a" * 40}},
         )
 
+    def test_image_recovery_operator_source_requires_durable_proof(self):
+        base = CompletionTests()
+        base.setUp()
+        record = base.record.value
+        event = json.loads(self.body)
+        application = record["identity"]["source_sha"]
+        self.run["head_sha"] = "b" * 40
+        event["context"]["source_sha"] = self.run["head_sha"]
+        event["receipt"]["identity"]["source_sha"] = application
+        self.body = json.dumps(event).encode()
+        self.anchor["sha256"] = hashlib.sha256(self.body).hexdigest()
+        proof = {
+            "context": deepcopy(event["context"]),
+            "producer": {"source_sha": application},
+        }
+        evidence = {"run_id": 123, "attempt": 1, "source_sha": application, "image_recovery": proof}
+        record["stages"]["image"].update(evidence=evidence, evidence_sha256=digest(evidence))
+        self.assertEqual(
+            receipt(DEVELOPER, self.anchor, lambda _: self.run, self.read, record=record),
+            event["receipt"],
+        )
+        proof["context"]["run_id"] = "999"
+        record["stages"]["image"]["evidence_sha256"] = digest(evidence)
+        with self.assertRaisesRegex(RuntimeError, "recovery producer"):
+            receipt(DEVELOPER, self.anchor, lambda _: self.run, self.read, record=record)
+
     def test_failed_stage_continuation_is_authenticated_after_completed_handoff(self):
         checkpoint = json.loads(self.body)
         checkpoint["receipt"]["milestone_phase"] = "rollout-verify"
@@ -498,6 +524,79 @@ class ObservationTests(unittest.TestCase):
             self.aws,
             read=self.health.read,
         )
+
+    def test_failed_health_uses_original_manifest_and_preserves_failed_receipt(self):
+        del self.base.original["health"]
+        record = self.base.record.value
+        documents = record["stages"]["prepare"]["evidence"]["documents"]
+        documents["release-readiness.json"] = {
+            "frontend_manifest": import_module("hosting_frontend").inventory(self.health.folder)
+        }
+        record["stages"]["prepare"]["evidence_sha256"] = digest(
+            record["stages"]["prepare"]["evidence"]
+        )
+        original = deepcopy(self.base.original)
+        self.assertEqual(self.observed()["health"]["state"], "health_verified")
+        self.assertEqual(self.base.original, original)
+        record = deepcopy(record)
+        self.base.record.refresh()
+        record["generation"] += 1
+        self.base.record.commit(record)
+        with patch("release_health.time.time", return_value=1000):
+            observed = self.observed()
+            self.base.plan = prepare(
+                self.base.record.value,
+                DEVELOPER,
+                original,
+                {},
+                observed,
+                "claim-etag",
+                self.base.record.etag,
+                1000,
+            )
+            effects = []
+
+            def remove(service, operation, values):
+                self.assertEqual((service, operation), ("lambda", "untag_resource"))
+                effects.append(operation)
+                self.tags.clear()
+
+            result = apply(
+                self.base.record,
+                self.base.plan,
+                digest(self.base.plan),
+                self.base.claim,
+                self.observed,
+                remove,
+                lambda: 1001,
+            )
+            self.assertEqual(result["state"], "release_complete")
+            # A fresh record instance and no available provider proves no replay on re-entry.
+            self.base.record = import_module("release_record").ReleaseRecord(
+                DEVELOPER,
+                self.base.record.identity["source_sha"],
+                self.base.record.read,
+                self.base.record.write,
+            )
+            result = apply(
+                self.base.record,
+                self.base.plan,
+                digest(self.base.plan),
+                self.base.claim,
+                Mock(side_effect=AssertionError("must not observe again")),
+                Mock(side_effect=AssertionError("must not mutate again")),
+                lambda: 2000,
+            )
+            self.assertTrue(result["already_complete"])
+            self.assertEqual(effects, ["untag_resource"])
+        self.base.record.value = record
+        documents = record["stages"]["prepare"]["evidence"]["documents"]
+        documents["release-readiness.json"]["frontend_manifest"]["index.html"]["sha256"] = "0" * 64
+        record["stages"]["prepare"]["evidence_sha256"] = digest(
+            record["stages"]["prepare"]["evidence"]
+        )
+        with self.assertRaisesRegex(RuntimeError, "manifest"):
+            self.observed()
 
     def test_installed_health_and_both_deleted_workers_are_actually_read(self):
         result = self.observed()

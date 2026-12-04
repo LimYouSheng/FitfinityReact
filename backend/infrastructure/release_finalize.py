@@ -1,5 +1,6 @@
 """Retire only the reviewed maintenance tags after verified release health."""
 
+import os
 import re
 import time
 
@@ -9,12 +10,48 @@ from release_execution import review_identity
 from release_observation import digest
 
 
-def finish(mode, review, evidence, prior, health, call, persist, *, profile, now=None):
+def approval_deadline(review, approval, now):
+    """Bind renewed finalization authority to this freshly approved canonical job."""
+    if approval is None:
+        return review["expires_at"]
+    context = approval.get("context", {})
+    repository = os.environ.get("GITHUB_REPOSITORY")
+    require(
+        isinstance(repository, str)
+        and os.environ.get("GITHUB_ACTIONS") == "true"
+        and os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch"
+        and os.environ.get("GITHUB_REF") == "refs/heads/main"
+        and os.environ.get("GITHUB_RUN_ATTEMPT") == "1"
+        and context
+        == {
+            "repository": repository,
+            "run_id": os.environ.get("GITHUB_RUN_ID"),
+            "attempt": "1",
+            "source_sha": os.environ.get("GITHUB_SHA"),
+            "workflow_ref": repository + "/.github/workflows/aws-release.yml@refs/heads/main",
+        }
+        and os.environ.get("GITHUB_WORKFLOW_REF") == context["workflow_ref"]
+        and approval.get("review_sha256") == digest(review)
+        and type(approval.get("expires_at")) is int
+        and 0 < approval["expires_at"] - now <= 3600,
+        "Fresh protected finalization recovery approval required",
+    )
+    return approval["expires_at"]
+
+
+def finish(
+    mode, review, evidence, prior, health, call, persist, *, profile, now=None, approval=None
+):
     """Record removal intent once and inspect uncertain tag removal without replay."""
     require(mode in {"finalize", "inspect"}, "Unknown maintenance finalization action")
     clock = time.time if now is None else lambda: now
     target = identities(profile)
-    identity = review_identity(review, profile, clock(), recovery=mode == "inspect")
+    deadline = (
+        approval_deadline(review, approval, clock()) if mode != "inspect" else review["expires_at"]
+    )
+    identity = review_identity(
+        review, profile, clock(), recovery=mode == "inspect" or approval is not None
+    )
     require(
         review["mode"] == "resume"
         and prior is not None
@@ -83,8 +120,7 @@ def finish(mode, review, evidence, prior, health, call, persist, *, profile, now
     persist(dict(receipt))
     observed = clock()
     require(
-        0 < review["expires_at"] - observed <= 3600
-        and 0 <= observed - health["observed_at"] <= 300,
+        0 < deadline - observed <= 3600 and 0 <= observed - health["observed_at"] <= 300,
         "Review or health expired before tag removal",
     )
     call("lambda", "untag-resource", {"Resource": arn, "TagKeys": keys})

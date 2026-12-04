@@ -3,6 +3,7 @@
 import json
 from copy import deepcopy
 
+from hosting_frontend import manifest_hash
 from operator_checks import require
 from release_observation import digest as receipt_digest
 from release_record import STAGES, identity, validate
@@ -43,7 +44,10 @@ def bindings(record, profile, receipt):
         and receipt["identity"]["operation_id"] == review["resumption"]["operation_id"],
         "Original successful resume-health receipt required",
     )
-    health = receipt.get("health", {})
+    health = receipt.get("health")
+    if health is None:
+        frontend_index(record, receipt)
+        return review
     require(
         health.get("state") == "health_verified"
         and health.get("review_sha256") == receipt["identity"]["review_sha256"]
@@ -51,6 +55,20 @@ def bindings(record, profile, receipt):
         "Original health evidence differs",
     )
     return review
+
+
+def frontend_index(record, receipt):
+    """Recover the index digest from the original authenticated preparation manifest."""
+    manifest = (
+        record["stages"]["prepare"]["evidence"]["documents"]
+        .get("release-readiness.json", {})
+        .get("frontend_manifest", {})
+    )
+    require(
+        manifest and manifest_hash(manifest) == receipt["evidence"].get("frontend_sha256"),
+        "Original frontend manifest differs",
+    )
+    return manifest["index.html"]["sha256"]
 
 
 def prepare(record, profile, receipt, anchor, observation, claim_etag, record_etag, now):

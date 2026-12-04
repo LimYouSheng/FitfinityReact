@@ -1287,6 +1287,14 @@ class ExecutionTests(unittest.TestCase):
         self.assertEqual(self.concurrency, 0)
 
     def test_actions_resumption_recovers_original_templates_and_lost_reply(self):
+        self.exercise_actions_resumption()
+
+    def test_actions_recovery_renews_expired_finalization_without_redeploy(self):
+        self.exercise_actions_resumption(renewed=True)
+
+    def exercise_actions_resumption(self, *, renewed=False):
+        import os
+
         from release_rollout import resumption_plan
         from resumption_operator import execute_step
         from rollout_operator import original_metadata
@@ -1394,14 +1402,14 @@ class ExecutionTests(unittest.TestCase):
                 return {"TemplateBody": original["candidate_template"]}
             return self.rollout_call(service, operation, arguments)
 
-        def read(url):
+        def read(url, *, timeout=15):
             return {
                 "https://d123.cloudfront.net/index.html": (folder / "index.html").read_bytes(),
                 "https://d123.cloudfront.net/health/live": b'{"status":"alive"}',
                 "https://d123.cloudfront.net/health/ready": b'{"status":"ready"}',
             }[url]
 
-        def run(mode, prior=None, now=1500):
+        def run(mode, prior=None, now=1500, approval=None):
             with patch("time.time", return_value=now), patch("release_health.read_url", read):
                 execute_step(
                     mode,
@@ -1413,6 +1421,7 @@ class ExecutionTests(unittest.TestCase):
                     profile=self.profile,
                     verified=verified,
                     prior=prior,
+                    approval=approval,
                 )
             return self.receipts[-1]
 
@@ -1441,12 +1450,40 @@ class ExecutionTests(unittest.TestCase):
         index.write_bytes(reviewed_index)
         healthy = run("resume-health", observed, now=1600)
         self.assertEqual(healthy["health"]["state"], "health_verified")
-        with self.assertRaisesRegex(TimeoutError, "lost finalization reply"):
-            run("resume-finalize", healthy, now=1601)
-        intent = deepcopy(self.receipts[-1])
-        for mode in ("resume-inspect", "resume-verify", "resume-health", "resume-finalize"):
-            with self.subTest(mode=mode), self.assertRaisesRegex(RuntimeError, "finalization"):
-                run(mode, intent, now=1602)
+        deployment_writes = [
+            c for c in self.calls if c[1] in {"create-change-set", "execute-change-set"}
+        ]
+        finalized_at = 5000 if renewed else 1601
+        repository = self.profile["github_repository"]
+        context = {
+            "repository": repository,
+            "run_id": "987",
+            "attempt": "1",
+            "source_sha": "f" * 40,
+            "workflow_ref": repository + "/.github/workflows/aws-release.yml@refs/heads/main",
+        }
+        approval = (
+            {"context": context, "review_sha256": digest(review), "expires_at": 5600}
+            if renewed
+            else None
+        )
+        env = {
+            "GITHUB_ACTIONS": "true",
+            "GITHUB_EVENT_NAME": "workflow_dispatch",
+            "GITHUB_REF": "refs/heads/main",
+            "GITHUB_RUN_ATTEMPT": "1",
+            "GITHUB_RUN_ID": "987",
+            "GITHUB_SHA": "f" * 40,
+            "GITHUB_REPOSITORY": repository,
+            "GITHUB_WORKFLOW_REF": context["workflow_ref"],
+        }
+        with patch.dict(os.environ, env):
+            with self.assertRaisesRegex(TimeoutError, "lost finalization reply"):
+                run("resume-finalize", healthy, now=finalized_at, approval=approval)
+            intent = deepcopy(self.receipts[-1])
+            for mode in ("resume-inspect", "resume-verify", "resume-health", "resume-finalize"):
+                with self.subTest(mode=mode), self.assertRaisesRegex(RuntimeError, "finalization"):
+                    run(mode, intent, now=finalized_at + 1, approval=approval)
         # A later health outage or expired frontend artifact must not obscure the original write.
         (folder / "index.html").unlink()
         pending = run("resume-finalize-inspect", intent, now=9000)
@@ -1456,7 +1493,11 @@ class ExecutionTests(unittest.TestCase):
             del self.function["Tags"][key]
         finalized = run("resume-finalize-inspect", pending, now=9010)
         self.assertEqual(finalized["state"], "maintenance_finalized")
-        self.assertEqual(finalized["health"]["observed_at"], 1601)
+        self.assertEqual(finalized["health"]["observed_at"], finalized_at)
+        self.assertEqual(
+            [c for c in self.calls if c[1] in {"create-change-set", "execute-change-set"}],
+            deployment_writes,
+        )
         self.assertEqual(self.function["Tags"], {"Keep": "unrelated"})
         self.assertEqual(len(removals), 1)
         self.assertNotIn('"Environment"', json.dumps(self.receipts))
@@ -1579,6 +1620,81 @@ class ExecutionTests(unittest.TestCase):
             "observed_at": 1000,
         }
         return prior, evidence, health
+
+    def test_expired_resume_finalization_requires_fresh_bound_protected_approval(self):
+        import os
+
+        from release_finalize import finish
+
+        prior, evidence, health = self.finalization_fixture()
+        now = self.review["expires_at"] + 100
+        health["observed_at"] = now
+        repository = self.profile["github_repository"]
+        context = {
+            "repository": repository,
+            "run_id": "987",
+            "attempt": "1",
+            "source_sha": "f" * 40,
+            "workflow_ref": repository + "/.github/workflows/aws-release.yml@refs/heads/main",
+        }
+        approval = {
+            "context": context,
+            "review_sha256": digest(self.review),
+            "expires_at": now + 600,
+        }
+        env = {
+            "GITHUB_ACTIONS": "true",
+            "GITHUB_EVENT_NAME": "workflow_dispatch",
+            "GITHUB_REF": "refs/heads/main",
+            "GITHUB_RUN_ATTEMPT": "1",
+            "GITHUB_RUN_ID": "987",
+            "GITHUB_SHA": "f" * 40,
+            "GITHUB_REPOSITORY": repository,
+            "GITHUB_WORKFLOW_REF": context["workflow_ref"],
+        }
+        removals = []
+
+        def call(service, operation, values):
+            if operation == "untag-resource":
+                removals.append(values)
+                return {}
+            return self.call(service, operation, values)
+
+        with patch.dict(os.environ, env):
+            for invalid in (
+                None,
+                {**approval, "review_sha256": "0" * 64},
+                {**approval, "expires_at": now},
+                {**approval, "context": {**context, "run_id": "988"}},
+            ):
+                with self.subTest(invalid=invalid), self.assertRaises(RuntimeError):
+                    finish(
+                        "finalize",
+                        self.review,
+                        evidence,
+                        prior,
+                        health,
+                        call,
+                        self.receipts.append,
+                        profile=self.profile,
+                        now=now,
+                        approval=invalid,
+                    )
+            self.assertFalse(any(op == "untag-resource" for _, op, _ in self.calls))
+            result = finish(
+                "finalize",
+                self.review,
+                evidence,
+                prior,
+                health,
+                call,
+                self.receipts.append,
+                profile=self.profile,
+                now=now,
+                approval=approval,
+            )
+            self.assertEqual(result["state"], "finalize_submitted")
+            self.assertEqual(len(removals), 1)
 
     def test_finalization_recovers_lost_tag_removal_without_replay(self):
         from release_finalize import finish
