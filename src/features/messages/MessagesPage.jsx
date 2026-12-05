@@ -2,6 +2,7 @@ import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import useResourcePage from '../../hooks/useResourcePage.js'
 import { inboxQuery, inboxPageKey } from '../../services/apiPortalInbox.js'
 import usePendingResource from '../../hooks/usePendingResource.js'
+import { PortalData } from '../../hooks/usePortalData.js'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import ControlIcon from '../../components/ControlIcon.jsx'
 import { messageVisibleTo } from '../../app/messageInbox.js'
@@ -15,7 +16,7 @@ import RenewalDismissal from './RenewalDismissal.jsx'
 import { canDismissRenewal } from '../../app/renewals.js'
 import MessageUndo from './MessageUndo.jsx'
 import { requestTypes } from '../../app/requestTypes.js'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import StatusBadge from '../../components/StatusBadge.jsx'
 import Panel from '../../components/Panel.jsx'
 import useSwipeBack from '../../hooks/useSwipeBack.js'
@@ -72,7 +73,10 @@ export function MessageInbox({
   onOpenRelated,
 }) {
   const legacyPending = usePendingResource('inbox')
+  const portal = useContext(PortalData)
+  const scope = JSON.stringify([user.id, user.role, portal?.snapshot?.sessionGeneration])
   const [renewalStates, setRenewalStates] = useState({})
+  const [openedMessage, setOpenedMessage] = useState(null)
   const [selectedId, setSelectedId] = useState(() =>
     history.state?.fitfinityOverlay === 'message'
       ? history.state?.messageId ?? null
@@ -104,7 +108,10 @@ export function MessageInbox({
   )
 
   const selectedDetail = useMemo(() => direct ? { value: direct.items[0], error: direct.error } : null, [direct])
-  const selected = useMemo(() => readPage && selectedId ? selectedDetail?.value ?? (selectedDetail?.error?.resourceDenied ? null : userMessages.find(message => message.id === selectedId)) ?? { id: selectedId, loading: !selectedDetail?.error, unavailable: Boolean(selectedDetail?.error), title: 'Message unavailable', body: '' } : userMessages.find(message => message.id === selectedId) ?? null, [readPage, selectedId, selectedDetail, userMessages])
+  // Marking read can move this row off-page before its direct read finishes.
+  // Keep the opened control mounted, but never retain it across an access denial.
+  const opened = openedMessage?.scope === scope && openedMessage.message.id === selectedId && (user.role !== 'trainer' || openedMessage.revision === revision) ? openedMessage.message : null
+  const selected = useMemo(() => readPage && selectedId ? selectedDetail?.value ?? (selectedDetail?.error?.resourceDenied ? null : userMessages.find(message => message.id === selectedId) ?? opened) ?? { id: selectedId, loading: !selectedDetail?.error, unavailable: Boolean(selectedDetail?.error), title: 'Message unavailable', body: '' } : userMessages.find(message => message.id === selectedId) ?? null, [readPage, selectedId, selectedDetail, userMessages, opened])
   const relatedLinks = useMemo(
     () => relatedMessageLinks(selected, { user, clients, trainers, sessions, exercises, packages, contentEntries }),
     [clients, contentEntries, exercises, packages, selected, sessions, trainers, user],
@@ -186,6 +193,7 @@ export function MessageInbox({
         location.href,
       )
 
+      setOpenedMessage({ scope, revision, message })
       setSelectedId(message.id)
     } catch (error) {
       setMessageError(error.message || 'Could not open the message. Try again.')

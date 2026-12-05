@@ -10,8 +10,44 @@ import { directoryId } from '../../test/directory.js'
 import { personalNotice } from '../../test/messageApi.js'
 import { jsonResponse, sessionInfo, staff } from '../../test/api.js'
 import MessagesPage from './MessagesPage.jsx'
+import { PortalData } from '../../hooks/usePortalData.js'
 
 afterEach(() => { cleanup(); history.replaceState({}, '', '/'); vi.restoreAllMocks() })
+
+it.each(['available', 'denied', 'retired session'])('retains an opened off-page Undo until its detail is %s', async outcome => {
+  const item = personalNotice({ undo: { id: 'mutation', status: 'available', count: 2, expiresAt: new Date(Date.now() + 86400000).toISOString() } })
+  let completeDetail, removeFromPage = false
+  const detail = new Promise((resolve, reject) => { completeDetail = outcome !== 'available' ? () => reject(Object.assign(new Error('Access removed'), { resourceDenied: true })) : () => resolve({ items: [item] }) })
+  const readPage = vi.fn(query => query.subject ? detail : Promise.resolve({ items: removeFromPage ? [] : [item], currentPage: 1, pageCount: 1, total: removeFromPage ? 0 : 1 }))
+  const onUndo = vi.fn().mockResolvedValue(undefined)
+  const props = { user: staff, messages: [], readPage, onMarkRead: vi.fn(), onUndo }
+  const surface = (revision, sessionGeneration = 1) => <PortalData.Provider value={{ snapshot: { user: staff, sessionGeneration } }}><ActionConfirmationProvider><MessagesPage {...props} revision={revision} /></ActionConfirmationProvider></PortalData.Provider>
+  const view = render(surface(0))
+  const open = await screen.findByRole('button', { name: `Open ${item.title}`, exact: true })
+  await act(async () => fireEvent.click(open))
+  fireEvent.click(screen.getByRole('button', { name: `Undo ${item.title}`, exact: true }))
+  expect(screen.getByRole('dialog', { name: 'Undo session change?', exact: true })).toBeVisible()
+  removeFromPage = true
+  await act(async () => view.rerender(surface(1)))
+  expect(screen.queryByRole('button', { name: `Open ${item.title}`, exact: true })).not.toBeInTheDocument()
+  expect(screen.getByRole('dialog', { name: 'Undo session change?', exact: true })).toBeVisible()
+  expect(onUndo).not.toHaveBeenCalled()
+  if (outcome === 'retired session') {
+    await act(async () => view.rerender(surface(1, 2)))
+    expect(screen.queryByRole('dialog', { name: 'Undo session change?', exact: true })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: `Undo ${item.title}`, exact: true })).not.toBeInTheDocument()
+  }
+  await act(async () => completeDetail())
+  if (outcome !== 'available') {
+    expect(screen.queryByRole('dialog', { name: 'Undo session change?', exact: true })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: `Undo ${item.title}`, exact: true })).not.toBeInTheDocument()
+    expect(onUndo).not.toHaveBeenCalled()
+  } else {
+    await act(async () => fireEvent.click(within(screen.getByRole('dialog', { name: 'Undo session change?', exact: true })).getByRole('button', { name: 'Undo Change', exact: true })))
+    expect(onUndo).toHaveBeenCalledExactlyOnceWith(item.id)
+    expect(within(screen.getByRole('dialog', { name: item.title, exact: true })).getByRole('status')).toHaveTextContent('Undone')
+  }
+})
 
 function setup(patch = {}, beforeDetail = async () => {}) {
   const rows = Array.from({ length: 11 }, (_, index) => personalNotice({ id: directoryId(100 + index), title: `Notice ${index + 1}`, version: index + 1, ...(index === 10 ? patch : {}) }))
