@@ -11,7 +11,7 @@ async function openApprovals(page) {
 test('Owner policy and approval persist through real API while Admin proposal leaves content unchanged', async ({ page, browser }) => {
   // Retain this complete multi-account journey; CI traces reach final persistence checks at 30s.
   test.setTimeout(60000)
-  await signIn(page, 'owner', account('adminapproval'))
+  await signIn(page, 'owner', account('adminapproval'), '/#/admins')
   const admin = (await read(page, '/api/staff/admins')).find(row => row.details.email === account('adminapproval', 'admin'))
   expect(admin).toBeTruthy()
   await page.goto(`/#/admins/${admin.id}`)
@@ -27,9 +27,8 @@ test('Owner policy and approval persist through real API while Admin proposal le
   const context = await freshContext(browser, page)
   try {
     const adminPage = await context.newPage()
-    await signIn(adminPage, 'admin', account('adminapproval', 'admin'))
+    await signIn(adminPage, 'admin', account('adminapproval', 'admin'), '/#/content/new')
     const key = `approval/${randomUUID()}`, title = `Reviewed ${randomUUID()}`
-    await adminPage.goto('/#/content/new')
     await adminPage.getByLabel('Content title', { exact: true }).fill(title)
     await adminPage.getByLabel('Content key', { exact: true }).fill(key)
     await adminPage.getByLabel('Content body', { exact: true }).fill('Frozen proposal for Owner review')
@@ -60,7 +59,7 @@ test('Owner policy and approval persist through real API while Admin proposal le
 })
 
 test('package catalogue approval applies reviewed terms once and persists after reload', async ({ page, browser }) => {
-  await signIn(page, 'owner', account('admincatalogue'))
+  await signIn(page, 'owner', account('admincatalogue'), '/#/admins')
   const admin = (await read(page, '/api/staff/admins')).find(row => row.details.email === account('admincatalogue', 'admin'))
   await page.goto(`/#/admins/${admin.id}`)
   await expect(page.getByRole('heading', { name: 'admincatalogue admin', exact: true })).toBeVisible()
@@ -75,9 +74,8 @@ test('package catalogue approval applies reviewed terms once and persists after 
   const context = await freshContext(browser, page)
   try {
     const adminPage = await context.newPage()
-    await signIn(adminPage, 'admin', account('admincatalogue', 'admin'))
+    await signIn(adminPage, 'admin', account('admincatalogue', 'admin'), '/#/packages/new')
     const name = `Reviewed package ${randomUUID()}`
-    await adminPage.goto('/#/packages/new')
     await adminPage.getByLabel('Package name', { exact: true }).fill(name)
     await adminPage.getByLabel('Package session count', { exact: true }).fill('18')
     await adminPage.getByLabel('Package validity in days', { exact: true }).fill('135')
@@ -106,7 +104,7 @@ test('package catalogue approval applies reviewed terms once and persists after 
 
 
 test('Admin package proposal applies its reviewed schedule once and preserves the existing purchase', async ({ page, browser }, info) => {
-  await signIn(page, 'owner', account('adminpurchase'))
+  await signIn(page, 'owner', account('adminpurchase'), '/#/admins')
   const admin = (await read(page, '/api/staff/admins')).find(row => row.details.email === account('adminpurchase', 'admin'))
   await page.goto(`/#/admins/${admin.id}`)
   await expect(page.getByRole('heading', { name: 'adminpurchase admin', exact: true })).toBeVisible()
@@ -121,7 +119,7 @@ test('Admin package proposal applies its reviewed schedule once and preserves th
   const context = await freshContext(browser, page)
   try {
     const adminPage = await context.newPage()
-    await signIn(adminPage, 'admin', account('adminpurchase', 'admin'))
+    await signIn(adminPage, 'admin', account('adminpurchase', 'admin'), '/#/clients')
     const before = await read(adminPage, '/api/directory')
     const client = before.clients.find(row => row.name === `${info.project.name} adminpurchase`)
     await adminPage.goto(`/#/clients/${client.id}`)
