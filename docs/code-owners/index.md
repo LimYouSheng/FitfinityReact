@@ -7,7 +7,7 @@ Source review: **3 November 2026**, accepted main `1ba1573` plus the Admin/Train
 
 This document owns code navigation. [Database schema](../architecture/database-schema.md) owns the table/key/relationship inventory. [System topology](../architecture/diagram.md) owns infrastructure/test topology, [Architecture](../architecture/adr.md) records stack rationale and runtime relationships, and [Business rules](../business-rules.md) owns requirements, [API contracts](../api-contracts.md) owns the55-operation matrix and schemas, and [Journey](../journey.md) owns full history. [Progress](../../PROGRESS.md) owns acceptance and planned work; [Versions](../versions.md) owns dependency versions. Update this map when responsibilities move. Source ownership does not establish deployed/provider/device acceptance.
 
-See [Technical behavior](technical-behavior.md) for named functions, visible behavior, guards, failures, recovery and evidence. Retained image-scan recovery is owned by `image_recovery.py`, `image_recovery_source.py` and the shared authenticated archive reader in `inline_recovery_artifacts.py`; see its [function map](technical-behavior.md#retained-image-scan-recovery).
+See [Technical behavior](technical-behavior.md) for named functions, visible behavior, guards, failures, recovery and evidence. Retained image-scan recovery is owned by `image_recovery.py`, `image_recovery_source.py` and the shared authenticated archive reader in `inline_recovery_artifacts.py`; see its [function map](technical-behavior.md#retained-image-scan-recovery). Explicit standalone scan holds use `standalone_image.py` and the existing coordinator/stage owners; see [standalone handoff](technical-behavior.md#standalone-image-handoff).
 
 ## 1. Overview
 

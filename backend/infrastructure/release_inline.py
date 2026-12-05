@@ -126,6 +126,17 @@ def drive(
                 "attempt": int(os.environ["GITHUB_RUN_ATTEMPT"]),
                 "documents": documents,
             }
+            if "standalone-image-provenance.json" in documents:
+                bundle["standalone_image"] = {
+                    "context": {
+                        "run_id": str(run_id),
+                        "attempt": os.environ["GITHUB_RUN_ATTEMPT"],
+                        "source_sha": os.environ["GITHUB_SHA"],
+                        "repository": profile["github_repository"],
+                        "workflow_ref": os.environ["GITHUB_WORKFLOW_REF"],
+                    },
+                    "material": documents["standalone-image-provenance.json"],
+                }
             result = validate(stage, bundle, record.value, profile, now=clock())
             record.complete(operation, result["evidence"], outcome=result["outcome"], now=clock())
             if only_stage:
@@ -192,15 +203,35 @@ def main():
     )
     recovery_run = os.environ.get("FITFINITY_RECOVERY_RUN", "")
     continuation_run = os.environ.get("FITFINITY_CONTINUATION_RUN", "")
+    image_run = os.environ.get("FITFINITY_IMAGE_RUN", "")
+    require(
+        not image_run or not (recovery_run or continuation_run),
+        "Standalone image input cannot be combined with recovery",
+    )
     require(not continuation_run or recovery_run, "Continuation requires the original release run")
     recovery_metadata = Path(os.environ["RUNNER_TEMP"]) / "inline-recovery-producer.json"
-    if recovery_run:
+    image_metadata = Path(os.environ["RUNNER_TEMP"]) / "standalone-image-producer.json"
+    if recovery_run or image_run:
         require(
             os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch"
             and os.environ.get("GITHUB_RUN_ATTEMPT") == "1",
             "Recovery requires a fresh manual approved run, never a rerun",
         )
     if args == ["--preflight"]:
+        if image_run:
+            from image_recovery_source import prepare
+            from standalone_image import retained
+
+            material = retained(image_run, profile, os.environ["GITHUB_SHA"])
+            prepare(
+                Path.cwd(),
+                Path(os.environ["RUNNER_TEMP"]) / "release-original-source",
+                material["context"],
+                material,
+                profile,
+            )
+            with image_metadata.open("x") as stream:
+                json.dump(material, stream)
         if recovery_run:
             from inline_recovery_artifacts import (
                 continuation_sources,
@@ -248,6 +279,11 @@ def main():
         return
     code_source = os.environ["GITHUB_SHA"]
     metadata = json.loads(recovery_metadata.read_text()) if recovery_run else {}
+    imported_image = json.loads(image_metadata.read_text()) if image_run else None
+    require(
+        imported_image is None or imported_image["context"]["run_id"] == image_run,
+        "Standalone image producer changed",
+    )
     original = metadata.get("context")
     previous = metadata.get("continuation")
     require((previous or {}).get("run_id", "") == continuation_run, "Continuation producer changed")
@@ -260,7 +296,13 @@ def main():
         ),
         "Recovery producer changed",
     )
-    source = original["source_sha"] if original else code_source
+    source = (
+        imported_image["context"]["source_sha"]
+        if imported_image
+        else original["source_sha"]
+        if original
+        else code_source
+    )
     credentials = Credentials(profile)
     read, write = release_store(profile)
 
@@ -322,8 +364,16 @@ def main():
                 .get("image_recovery", {})
             )
             tail_proof = candidate.value.get("tail_recovery", {})
+            imported_proof = (
+                candidate.value["stages"]
+                .get("image", {})
+                .get("evidence", {})
+                .get("standalone_image", {})
+            )
             require(
-                image_proof.get("context") == original or tail_proof.get("context") == original,
+                image_proof.get("context") == original
+                or tail_proof.get("context") == original
+                or imported_proof.get("context") == original,
                 "Recovery producer does not own the claimed application",
             )
             source = claimed_source
@@ -331,11 +381,32 @@ def main():
     try:
         repo = (
             Path(os.environ["RUNNER_TEMP"]) / "release-original-source"
-            if metadata.get("image")
+            if metadata.get("image") or imported_image
             else Path.cwd()
         )
-        stages = Stages(repo, root, profile, journal)
-        if metadata.get("image"):
+        stages = Stages(repo, root, profile, journal, retained_image=imported_image)
+        if imported_image:
+            from release_verification import verify
+
+            discover(code_source, profile)
+            verification = verify(
+                str(imported_image["verification"]["verification_run"]), source, profile
+            )
+            source_check(repo, source)
+            if stage == "image":
+                with credentials.use("image"):
+                    stages.prepare_retained_image(source)
+            result = drive(
+                record,
+                profile,
+                value,
+                stages,
+                credentials,
+                lambda: verification,
+                run_id=int(context["run_id"]),
+                only_stage=stage,
+            )
+        elif metadata.get("image"):
             from image_recovery import continuation, recover
             from image_recovery_source import source_files
             from release_verification import verify

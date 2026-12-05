@@ -27,13 +27,33 @@ from schema_upgrade_plan import prepare as prepare_upgrade
 class Stages:
     """Keep same-run files alongside source-bound receipts, without child dispatches."""
 
-    def __init__(self, repo, root, profile, journal):
+    def __init__(self, repo, root, profile, journal, *, retained_image=None):
         self.repo, self.root, self.profile = repo, root, profile
         self.journal = journal
         self.frontend = root / "prepare/release-frontend"
         self.artifacts = root / "rollout-artifacts"
         self.evidence = None
         self.confirmation = None
+        self.retained_image = retained_image
+        self.accepted_image = None
+
+    def prepare_retained_image(self, source):
+        """Read and accept the exact retained image before any new journal write."""
+        from image_recovery import accept
+        from image_recovery_source import source_files
+
+        material = self.retained_image
+        require(
+            material is not None and material["context"]["source_sha"] == source,
+            "Standalone image source differs from release",
+        )
+        self.accepted_image = accept(
+            material["candidate"],
+            material["context"],
+            self.profile,
+            source_files(self.repo, source),
+            now=time.time(),
+        )
 
     def run(self, stage, inputs, record):
         """Execute exactly one selected stage; return only independently checked evidence."""
@@ -51,8 +71,18 @@ class Stages:
 
         if stage == "image":
             path = folder / "fitfinity-image-candidate.json"
-            create_candidate(path, profile=self.profile)
-            documents[path.name] = json.loads(path.read_text())
+            if self.retained_image is None:
+                create_candidate(path, profile=self.profile)
+                documents[path.name] = json.loads(path.read_text())
+            else:
+                material = self.retained_image
+                require(
+                    self.accepted_image is not None and self.accepted_image["revision"] == source,
+                    "Standalone image must be accepted before release intent",
+                )
+                save_document(path.name, self.accepted_image)
+                save_document("original-image-candidate.json", material["candidate"])
+                save_document("standalone-image-provenance.json", material)
         elif stage == "observation":
             value = observe(profile=self.profile)
             save_document("release-observation.json", {**value, "source_sha": source})

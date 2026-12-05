@@ -16,6 +16,7 @@ test('maintenance rejects the original missing hash and accepts the complete inp
 test('all coordinator child workflow contracts are enforced', () => {
   const common = { target: 'developer', review_run: '123', template_sha256: 'a'.repeat(64) }
   const cases = [
+    ['aws-release.yml', { target: 'developer', image_run: '123' }],
     ['aws-image.yml', { target: 'developer', source_sha: 'b'.repeat(40), verification_run: '123' }],
     ['aws-release-observe.yml', { target: 'developer' }],
     ['aws-release-prepare.yml', { target: 'developer', probe_bindings: '{}' }],
