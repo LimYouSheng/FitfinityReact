@@ -1,11 +1,13 @@
+import useReviewLifetime from '../../hooks/useReviewLifetime.js'
 import { useEffect, useRef, useState } from 'react'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 import { AssessmentDialog } from './ClientAssessments.jsx'
 import AssessmentHistoryDialog from './AssessmentHistoryDialog.jsx'
 
 export default function AssessmentRecordDialog({ definition, person, record, businessDate, viewer, timeZone,
-  editable, services, onSave, onClose, onSaved, onEditChange }) {
+  editable, saveDisabled = false, services, onSave, onClose, onSaved, onEditChange }) {
   const confirmAction = useActionConfirmation()
+  const beginReview = useReviewLifetime(saveDisabled || !editable)
   const [review] = useState(() => ({ person: structuredClone(person), record: record ? structuredClone(record) : null, businessDate }))
   const [mode, setMode] = useState(record ? 'view' : 'edit')
   const saved = useRef(false)
@@ -32,13 +34,15 @@ export default function AssessmentRecordDialog({ definition, person, record, bus
     {editable && !review.person.birthday && <p className="onboarding-hint">The current profile needs a date of birth before an assessment can be started or resumed. This saved form retains its original details.</p>}
     <div className="inline-actions">
     <button data-action-size="assessment" type="button" className="secondary-button" onClick={() => setMode('history')} aria-label="View Assessment History">View History</button>
-    {editable && review.person.birthday && current.status === 'draft' && <button data-action-size="assessment" type="button" className="primary-button" onClick={() => setMode('edit')}>Resume Draft</button>}
-    {editable && review.person.birthday && current.status !== 'draft' && <button data-action-size="assessment" type="button" className="secondary-button" onClick={async () => {
-      if (await confirmAction({ title: `Start a new ${definition.title} assessment?`, message: 'The previous occasion and its answers will remain in history. The new form starts blank.', confirmLabel: 'Start Reassessment' })) setMode('new')
+    {editable && review.person.birthday && current.status === 'draft' && <button data-action-size="assessment" type="button" className="primary-button" disabled={saveDisabled} onClick={() => setMode('edit')}>Resume Draft</button>}
+    {editable && review.person.birthday && current.status !== 'draft' && <button data-action-size="assessment" type="button" className="secondary-button" disabled={saveDisabled} onClick={async () => {
+      if (saveDisabled) return
+      const isCurrent = beginReview()
+      if (await confirmAction({ title: `Start a new ${definition.title} assessment?`, message: 'The previous occasion and its answers will remain in history. The new form starts blank.', confirmLabel: 'Start Reassessment' }) && isCurrent()) setMode('new')
     }}>Start Reassessment</button>}
     </div>
   </>
   return <AssessmentDialog key={mode} definition={definition} person={displayPerson} record={draft} assessor={viewer.name}
-    timeZone={timeZone} readOnly={!editing} onSave={save('completed')} onSaveDraft={editing ? save('draft') : undefined}
+    timeZone={timeZone} saveDisabled={saveDisabled} readOnly={!editing} onSave={save('completed')} onSaveDraft={editing ? save('draft') : undefined}
     saveLabel="Complete Assessment" guardUncertain actions={actions} onClose={close} />
 }

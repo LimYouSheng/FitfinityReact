@@ -1,12 +1,14 @@
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
+import useReviewLifetime from '../../hooks/useReviewLifetime.js'
 import { useContext, useEffect, useRef, useState } from 'react'
 import { PortalData } from '../../hooks/usePortalData.js'
 import Panel from '../../components/Panel.jsx'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 
-export default function ClientEditableText({ title, value, editable, loading = false, multiline = false, editing, editDisabled, onBeginEdit, onEndEdit, onSave, version, onSaved, recoveryKey }) {
+export default function ClientEditableText({ title, value, editable, loading = false, saveDisabled = false, multiline = false, editing, editDisabled, onBeginEdit, onEndEdit, onSave, version, onSaved, recoveryKey }) {
   const recovery = useContext(PortalData)?.draftRecovery
   const confirmAction = useActionConfirmation()
+  const beginReview = useReviewLifetime(loading || saveDisabled || !editable, recoveryKey)
   const [draft, setDraft] = useState(value)
 
   const reviewed = useRef(null)
@@ -31,13 +33,14 @@ export default function ClientEditableText({ title, value, editable, loading = f
     onBeginEdit()
   }
   const save = async () => {
-    if (busy) return
+    if (busy || loading || saveDisabled || !editable) return
+    const isCurrent = beginReview()
     const confirmed = await confirmAction({
       title: `Save ${title.toLowerCase()}?`,
       message: `This will replace the client’s current ${title.toLowerCase()}.`,
       confirmLabel: 'Save Changes',
     })
-    if (!confirmed) return
+    if (!confirmed || !isCurrent()) return
     try {
       setBusy(true)
       await onSave(draft, reviewed.current)
@@ -54,7 +57,7 @@ export default function ClientEditableText({ title, value, editable, loading = f
         <h2>{title}</h2>
 
         {editable && (!editing ? (
-          <button data-action-size="edit" type="button" className="text-action" disabled={editDisabled || loading} onClick={begin}>
+          <button data-action-size="edit" type="button" className="text-action" disabled={editDisabled || loading || saveDisabled} onClick={begin}>
             Edit
           </button>
         ) : (
@@ -71,7 +74,7 @@ export default function ClientEditableText({ title, value, editable, loading = f
             >
               Cancel
             </button>
-            <button data-action-size="form" type="button" className="text-action" disabled={busy} onClick={save}>Save</button>
+            <button data-action-size="form" type="button" className="text-action" disabled={busy || loading || saveDisabled} onClick={save}>Save</button>
           </div>
         ))}
       </div>
@@ -83,7 +86,7 @@ export default function ClientEditableText({ title, value, editable, loading = f
             ? <textarea autoComplete="off" aria-label={title} disabled={busy} value={draft} onChange={changeDraft} />
             : <input autoComplete="off" aria-label={title} disabled={busy} value={draft} onChange={changeDraft} />
         )
-        : loading ? <LoadingIndicator label={`Loading ${title.toLowerCase()}…`} /> : <div className="notice">{value}</div>}
+        : <div className="notice">{loading ? <LoadingIndicator label={`Loading ${title.toLowerCase()}…`} /> : value}</div>}
     </Panel>
   )
 }

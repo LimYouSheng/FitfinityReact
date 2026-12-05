@@ -112,3 +112,13 @@ it('does not navigate to a fabricated saved package after an approval submission
   await user.click(screen.getByRole('button', { name: 'View Requests' }))
   expect(onNavigate).toHaveBeenCalledExactlyOnceWith('messages')
 })
+
+it('loads a direct off-page package with its real detail scaffold', async () => {
+  const readPage = vi.fn().mockResolvedValue({ items: [{ id: 'selected', version: 3, name: 'Off-page package', total: 24, validityDays: 180, status: 'active' }], currentPage: 1, pageCount: 1, total: 1 })
+  show({ selectedId: 'selected', packages: [], readPage })
+  expect(screen.getByText('Package details')).toBeVisible()
+  expect(screen.getByText('Loading package sessions…')).toBeVisible()
+  expect(await screen.findByRole('heading', { name: 'Off-page package' })).toBeVisible()
+  expect(readPage).toHaveBeenCalledWith({ resource: 'packages', subject: 'selected' })
+  expect(screen.getByText('24')).toBeVisible()
+})

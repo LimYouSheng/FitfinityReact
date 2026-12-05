@@ -97,6 +97,7 @@ from app.api.schemas import (
 from app.authorization import (
     client_record,
     client_scope,
+    limited_session_client,
     session_record,
     session_scope,
     trainer_record,
@@ -388,12 +389,7 @@ def session_client(session_id: UUID, request: Request):
         record = session_record(session, principal, session_id)
         client = session.get(Client, record.client_id)
         purchase = session.get(PackagePurchase, record.purchase_id)
-        if (
-            record.status not in {"scheduled", "planned"}
-            or client.status != "active"
-            or purchase.status != "active"
-            or (not principal.manages_operations and record.trainer_id != principal.trainer_id)
-        ):
+        if not limited_session_client(principal, record, client, purchase):
             raise unavailable()
         return SessionClient(
             session_id=record.id,
@@ -548,10 +544,17 @@ def reconcile_trainer_rates(request_key: UUID, request: Request):
     response_model=client_matching.MatchResult,
     operation_id="previewClientTrainerMatches",
 )
-def preview_client_matches(body: client_matching.MatchRequest, request: Request, key: RequestKey):
+def preview_client_matches(
+    body: client_matching.MatchRequest,
+    request: Request,
+    key: RequestKey,
+    include_trainer_names: bool = False,
+):
     """Owner/Admin preview; every eventual creation must recheck availability at commit."""
     with authorized_transaction(request) as (session, principal):
-        return client_matching.preview(session, principal, body)
+        return client_matching.preview(
+            session, principal, body, include_trainer_names=include_trainer_names
+        )
 
 
 @router.post(
@@ -897,11 +900,17 @@ def review_client_package_renewal(client_id: UUID, request: Request):
     operation_id="previewClientRenewalMatches",
 )
 def preview_client_renewal_matches(
-    client_id: UUID, body: client_renewal.RenewalMatchRequest, request: Request, key: RequestKey
+    client_id: UUID,
+    body: client_renewal.RenewalMatchRequest,
+    request: Request,
+    key: RequestKey,
+    include_trainer_names: bool = False,
 ):
     """Recheck the client and trainer calendars; this preview does not create a purchase."""
     with authorized_transaction(request) as (session, principal):
-        return client_renewal.matches(session, principal, client_id, body)
+        return client_renewal.matches(
+            session, principal, client_id, body, include_trainer_names=include_trainer_names
+        )
 
 
 @router.post(
@@ -1354,13 +1363,15 @@ def reconcile_trainer_session_change(request_key: UUID, request: Request):
 
 
 @router.get("/sessions/{session_id}/plan-review", response_model=session_plans.PlanReview)
-def review_session_plan(session_id: UUID, request: Request):
+def review_session_plan(session_id: UUID, request: Request, include_catalogue: bool = False):
     """Review only a currently editable plan; bind scope and stored item versions."""
     with authorized_transaction(request, advisory_lock=session_plans.PLAN_LOCK) as (
         session,
         principal,
     ):
-        return session_plans.review(session, principal, session_id)
+        return session_plans.review(
+            session, principal, session_id, include_catalogue=include_catalogue
+        )
 
 
 @router.post(
@@ -1460,10 +1471,10 @@ def reconcile_session_outcome(request_key: UUID, request: Request):
 
 
 @router.get("/clients/{client_id}/progress", response_model=session_progress.ClientProgress)
-def read_client_progress(client_id: UUID, request: Request):
+def read_client_progress(client_id: UUID, request: Request, include_counts: bool = False):
     """Project only permitted persisted signed-session measurements."""
     with authorized_transaction(request) as (session, principal):
-        return session_progress.read(session, principal, client_id)
+        return session_progress.read(session, principal, client_id, include_counts=include_counts)
 
 
 @router.get("/sessions/{session_id}/summary-review", response_model=session_summaries.SummaryReview)

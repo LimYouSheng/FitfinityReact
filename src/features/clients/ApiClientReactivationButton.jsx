@@ -7,7 +7,7 @@ import Field from '../../components/OnboardingField.jsx'
 import { useEditGuard } from '../../components/EditGuardProvider.jsx'
 import { formatDate } from '../../utils/date.js'
 
-export default function ApiClientReactivationButton({ disabled, workflow, onEditing, packageName, recordId }) {
+export default function ApiClientReactivationButton({ disabled, saveDisabled = false, workflow, onEditing, packageName, recordId }) {
   const { guardNavigation, activeEdit } = useEditGuard()
   const target = packageName === undefined ? 'Client' : 'Package'
   const actionLabel = `Reactivate ${target}`
@@ -49,7 +49,7 @@ export default function ApiClientReactivationButton({ disabled, workflow, onEdit
     finally { locked.current = false; setBusy(false) }
   }
   const save = async () => {
-    if (locked.current) return
+    if (locked.current || saveDisabled) return
     locked.current = true; setBusy(true); setError('')
     try {
       await workflow.save({ id: review.id, reviewed: review, dates })
@@ -63,7 +63,7 @@ export default function ApiClientReactivationButton({ disabled, workflow, onEdit
   return <>
     <button type="button" className={packageName === undefined ? 'profile-menu-reactivate' : 'secondary-button'} disabled={disabled || busy} onClick={open}>{busy ? `Checking ${target}…` : uncertain ? 'Check Reactivation' : actionLabel}</button>
     {review && <ConfirmDialog open title={packageName === undefined ? `Reactivate ${review.name}?` : 'Reactivate Package?'} confirmLabel={busy ? 'Checking…' : uncertain ? 'Check Reactivation' : actionLabel}
-      confirmDisabled={busy || (!uncertain && (Boolean(error) || Boolean(review.packageError) || review.rows.some(r => r.error)))} onConfirm={save}
+      confirmDisabled={busy || saveDisabled || (!uncertain && (Boolean(error) || Boolean(review.packageError) || review.rows.some(r => r.error)))} onConfirm={save}
       onCancel={() => { if (!busy) guardNavigation(close) }}>
       <div className="stack-gap">
         {packageName !== undefined ? <p>{packageName} will become active again. Used credits and the expiry date stay the same. Deleted sessions are not recreated.</p> : <p>Packages disabled with this client and their retained sessions will become active again. Separately deactivated packages stay inactive. Deleted sessions are not recreated; used credits and purchased terms stay unchanged.</p>}

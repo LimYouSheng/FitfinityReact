@@ -6,6 +6,7 @@ export function relatedMessageLinks(
   { user, clients = [], trainers = [], sessions = [], exercises = [], packages = [], contentEntries = [] },
 ) {
   if (!message) return []
+  if (Array.isArray(message.relatedLinks)) return message.relatedLinks
 
   const request = message.request ?? {}
   const clientIds = new Set([message.clientId, request.clientId].filter(Boolean))

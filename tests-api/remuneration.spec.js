@@ -1,18 +1,37 @@
 import { test, expect, signIn, read, post, account, freshContext, confirm } from './fixtures.js'
 
+/** Bounded private reads require the same current-session binding as the application. */
+async function readBound(page, path) {
+  const session = await read(page, '/auth/session')
+  const response = await page.request.get(path, { headers: {
+    Connection: 'close', Origin: new URL(page.url()).origin, 'X-CSRF-Token': session.csrfToken,
+  } })
+  expect(response.status()).toBe(200)
+  return response.json()
+}
+
 async function open(page, info, purpose) {
   await signIn(page, 'owner', account(purpose))
   const trainer = (await read(page, '/api/directory')).trainers.find(t => t.name === `${info.project.name} ${purpose} Trainer`)
   expect(trainer).toBeTruthy()
-  const views = await read(page, '/api/remuneration')
-  expect(views.some(view => view.trainers.some(row => row.trainerId !== trainer.id))).toBe(true)
-  const view = views.find(view => view.trainers.some(row => row.trainerId === trainer.id && row.sessions === 2))
-  expect(view).toBeTruthy()
-  await page.goto(`/#/remuneration/${view.key}/${trainer.id}`)
+  // Read bounded cycle pages and this trainer's review, not the legacy all-trainer matrix.
+  let review, cycle
+  for (let number = 1; !review; number++) {
+    const cycles = await readBound(page, `/api/portal/remuneration-cycles?page=${number}`)
+    for (const item of cycles.items) {
+      const candidate = await read(page, `/api/remuneration/${item.key}/${trainer.id}`)
+      if (candidate.sessions === 2) { review = candidate; cycle = item.key; break }
+    }
+    if (number >= cycles.pageCount) break
+  }
+  expect(review).toBeTruthy()
+  const overview = await readBound(page, `/api/portal/remuneration?cycle=${cycle}`)
+  expect(overview.trainers.some(row => row.trainerId !== trainer.id)).toBe(true)
+  await page.goto(`/#/remuneration/${cycle}/${trainer.id}`)
   await expect(page.getByRole('heading', { name: trainer.name, exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Show remuneration amounts' }).click()
   await expect(page.getByRole('button', { name: 'Approve Remuneration', exact: true })).toBeEnabled()
-  return { trainer, cycle: view.key, review: view.trainers.find(row => row.trainerId === trainer.id) }
+  return { trainer, cycle, review }
 }
 
 test('Owner approval survives fresh Trainer login with original amounts and Admin financial denial', async ({ page, browser }, info) => {
@@ -57,11 +76,11 @@ test('changed rates reject stale UI approval and Trainer cannot read foreign pay
   await expect(page.getByText(new Intl.NumberFormat('en-SG', { style: 'currency', currency: 'SGD' }).format(revisedTotal / 100), { exact: true })).toBeVisible()
   await confirm(page, 'Approve Remuneration')
   await expect(page.getByText('Approved', { exact: true })).toBeVisible()
-  const foreign = (await read(page, '/api/remuneration')).flatMap(v => v.trainers).find(r => r.trainerId !== trainer.id)
+  const foreign = (await readBound(page, `/api/portal/remuneration?cycle=${cycle}`)).trainers.find(r => r.trainerId !== trainer.id)
   expect(foreign).toBeTruthy()
   const context = await freshContext(browser, page), staff = await context.newPage()
   await signIn(staff, 'trainer', `${info.project.name}-paystale@example.test`)
-  expect((await staff.request.get(`/api/remuneration/${foreign.cycle.key}/${foreign.trainerId}`)).status()).toBe(404)
+  expect((await staff.request.get(`/api/remuneration/${cycle}/${foreign.trainerId}`)).status()).toBe(404)
   expect((await post(staff, `/api/remuneration/${cycle}/${trainer.id}/approval`, { revision: review.revision })).status()).toBe(403)
   expect((await staff.request.get(`/api/remuneration-approvals/${crypto.randomUUID()}`)).status()).toBe(403)
   await context.close()

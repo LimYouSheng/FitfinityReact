@@ -1,6 +1,5 @@
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { canReadClientCoachingNotes } from '../../app/permissions.js'
-import useClientProgress from './useClientProgress.js'
 import useClientNotes from './useClientNotes.js'
 import usePortalData from '../../hooks/usePortalData.js'
 import usePortalActions from '../../hooks/usePortalActions.js'
@@ -11,7 +10,7 @@ import { activePackages } from '../../app/packages.js'
 import { visibleSessionsForUser } from '../../app/sessionRules.js'
 import { scheduleNotification } from '../../app/actionNotifications.js'
 
-export default function ClientProfileRoute({ selectedClient, parts, navigate, openSession }) {
+export default function ClientProfileRoute({ selectedClient, parts, navigate, openSession, loading = false, authorityPending = false }) {
   const { snapshot, services, today } = usePortalData()
   const { runAction, reload } = usePortalActions()
   const { user, data: db, policy } = snapshot
@@ -20,8 +19,7 @@ export default function ClientProfileRoute({ selectedClient, parts, navigate, op
   const apiMode = snapshot.capabilities?.apiBackedWorkflows === true
   const { clientService } = services
   const { activeEdit } = useEditGuard()
-  const notes = useClientNotes(selectedClient, Boolean(snapshot.capabilities?.clientNoteWrites && canReadClientCoachingNotes(user, selectedClient)), clientService, snapshot.sessionGeneration, services.readClientNotes, Boolean(activeEdit))
-  const progress = useClientProgress(selectedClient.id, Boolean(apiMode && snapshot.capabilities?.sessionOutcomeWrites), services, snapshot.sessionGeneration, snapshot.serverAt)
+  const notes = useClientNotes(selectedClient, Boolean(!loading && snapshot.capabilities?.clientNoteWrites && canReadClientCoachingNotes(user, selectedClient)), clientService, snapshot.sessionGeneration, services.readClientNotes, Boolean(activeEdit))
   const progressClientId = selectedClient.id
   const previewRenewal = useCallback(draft => services.previewClientRenewalMatches({ id: selectedClient.id, draft }), [services, selectedClient.id])
   const reviewRenewal = useCallback(() => runAction(() => services.reviewClientRenewal({ id: selectedClient.id, expectedVersion: selectedClient.version })), [services, selectedClient.id, selectedClient.version, runAction])
@@ -31,6 +29,8 @@ export default function ClientProfileRoute({ selectedClient, parts, navigate, op
     {notes.error && <FailureFeedback error={notes.error} onRecover={notes.retry} reading retained />}
     <ClientProfilePage
       key={selectedClient.id}
+      loading={loading}
+      authorityPending={authorityPending}
       readOnly={apiMode}
       weeklyScheduleWorkflow={apiMode && snapshot.capabilities?.clientWeeklyScheduleWrites ? {
         review: () => runAction(() => services.reviewClientWeeklySchedule({ id: selectedClient.id, expectedVersion: selectedClient.version })),
@@ -74,8 +74,6 @@ export default function ClientProfileRoute({ selectedClient, parts, navigate, op
       assessmentsAvailable={!apiMode || Boolean(snapshot.capabilities?.clientAssessmentWorkflows)}
       assessmentApi={apiMode && snapshot.capabilities?.clientAssessmentWorkflows ? { services, generation: snapshot.sessionGeneration } : undefined}
       progressViewsAvailable={!apiMode || Boolean(snapshot.capabilities?.sessionOutcomeWrites)}
-      progressData={progress.exercises}
-      progressState={progress}
       progressReportsAvailable={!apiMode || Boolean(snapshot.capabilities?.progressReportWrites)}
       sessionViewsAvailable={!apiMode || Boolean(snapshot.capabilities?.sessionReads)}
       progressRoute={parts[2] === 'progress'}
@@ -118,7 +116,7 @@ export default function ClientProfileRoute({ selectedClient, parts, navigate, op
       }}
       user={user}
       client={notes.client ?? selectedClient}
-      notesPending={!notes.client}
+      notesPending={loading || !notes.client}
       clients={db.clients}
       trainer={trainers.find(item => item.id === selectedClient.trainerId)}
       trainers={trainers}

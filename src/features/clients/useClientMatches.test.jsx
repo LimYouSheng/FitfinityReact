@@ -37,3 +37,13 @@ it('does not request matching while a creation is being reconciled', () => {
   expect(result.current.matches).toEqual([])
   expect(preview).not.toHaveBeenCalled()
 })
+
+it('uses authorized match labels without roster membership or refetching for unrelated roster edits', async () => {
+  const preview = vi.fn().mockResolvedValue([{ ...match, trainerName: 'Scoped matching label' }])
+  const { result, rerender } = renderHook(({ rows }) => useClientMatches(preview, draft, rows, true), { initialProps: { rows: [] } })
+  await waitFor(() => expect(result.current.matches[0]?.trainer.name).toBe('Scoped matching label'))
+  rerender({ rows: [{ ...trainer, version: 9, name: 'Unrelated old roster label' }] })
+  expect(preview).toHaveBeenCalledTimes(1)
+  expect(result.current.matches[0].trainer.version).toBe(1)
+  expect(result.current.matches[0].trainer.name).toBe('Scoped matching label')
+})

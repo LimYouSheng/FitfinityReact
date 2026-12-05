@@ -1,0 +1,37 @@
+import useReadRetention from '../../hooks/useReadRetention.js'
+import { portalViewKey } from '../../services/apiPortalViews.js'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import usePortalData from '../../hooks/usePortalData.js'
+import FailureFeedback from '../../components/FailureFeedback.jsx'
+import UnavailablePage from '../placeholders/UnavailablePage.jsx'
+import SessionDetailsLoading from './SessionDetailsLoading.jsx'
+import ApiSessionDetailsRoute from './ApiSessionDetailsRoute.jsx'
+
+/** A direct authorized detail never depends on inclusion in a cached calendar window. */
+export default function ApiSessionEntry({ id, ...actions }) {
+  useReadRetention([portalViewKey({ view: 'session', subject: id })])
+  const { snapshot, services } = usePortalData()
+  const { sessionGeneration, serverAt } = snapshot
+  const [state, setState] = useState(null)
+  const mounted = useRef(false)
+  const request = useRef(0)
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
+  const readDetail = useCallback(async () => {
+    const ticket = ++request.current
+    try {
+      const result = await services.readPortalView({ view: 'session', subject: id })
+      if (mounted.current && ticket === request.current) setState({ id, sessionGeneration, result })
+      return result.data
+    } catch (error) {
+      if (mounted.current && ticket === request.current && error.code !== 'READ_SUPERSEDED') setState(previous => ({ id, sessionGeneration, error, result: error.resourceDenied || [401, 403, 404].includes(error.status) || ['SESSION_CHANGED', 'SESSION_EXPIRED', 'SESSION_RECHECK', 'CSRF_REJECTED'].includes(error.code) ? null : previous?.id === id && previous.sessionGeneration === sessionGeneration ? previous.result : null }))
+      throw error
+    }
+  }, [id, sessionGeneration, services])
+  useEffect(() => { void readDetail().catch(() => {}) }, [readDetail, serverAt])
+  const current = state?.id === id && state.sessionGeneration === sessionGeneration ? state : null
+  if (current?.error?.resourceDenied) return <UnavailablePage message="This session is unavailable for your account." />
+  return <>
+    {current?.error && <FailureFeedback error={current.error} reading retained />}
+    {current?.result ? <ApiSessionDetailsRoute key={`${id}/${current.result.scope.authority}`} selectedSession={current.result.data.session} verifiedDetail={current.result.data} viewScope={current.result.scope} readDetail={readDetail} {...actions} /> : <SessionDetailsLoading />}
+  </>
+}

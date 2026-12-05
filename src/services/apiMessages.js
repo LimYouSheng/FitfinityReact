@@ -159,17 +159,21 @@ export function messageCommands(http, actionSession) {
       return commands.readForSession(await actionSession(generation))
     },
     // Reuse only the current aggregate's identity; HTTP reads still enforce its generation.
-    async readForSession(session) {
+    async reconcileForSession(session) {
       if (session.sessionGeneration !== http.generation()) throw new ApiError('SESSION_CHANGED', 'Your sign-in changed. Reload before continuing.')
       if (save.pendingInput(session.sessionGeneration)) await save.reconcile(session.sessionGeneration)
       if (dismiss.pendingInput(session.sessionGeneration)) await dismiss.reconcile(session.sessionGeneration)
       if (resolve.pendingInput(session.sessionGeneration)) await resolve.reconcile(session.sessionGeneration)
       if (cancel.pendingInput(session.sessionGeneration)) await cancel.reconcile(session.sessionGeneration)
+      return { resolutionPending: resolve.pendingInput(session.sessionGeneration), cancellationPending: cancel.pendingInput(session.sessionGeneration), pending: save.pendingInput(session.sessionGeneration), dismissalPending: dismiss.pendingInput(session.sessionGeneration) }
+    },
+    async readForSession(session) {
+      const recovery = await commands.reconcileForSession(session)
       const value = await http.get('/api/messages', { expectedGeneration: session.sessionGeneration })
       if (!Array.isArray(value) || value.length > 2000) fail()
       const messages = value.map(row => personalMessage(row, session.user))
       if (new Set(messages.map(row => row.id)).size !== messages.length) fail()
-      return { messages, resolutionPending: resolve.pendingInput(session.sessionGeneration), cancellationPending: cancel.pendingInput(session.sessionGeneration), pending: save.pendingInput(session.sessionGeneration), dismissalPending: dismiss.pendingInput(session.sessionGeneration) }
+      return { messages, ...recovery }
     },
   }
   return commands

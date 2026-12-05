@@ -57,6 +57,7 @@ export function assessmentCommands(http, actionSession) {
     },
   })
   return {
+    hasPending: (id, generation) => save.pendingInput(generation)?.clientId === id,
     save: (input, generation) => save(commandInput(input), generation),
     async read(client, generation) {
       const current = await authorize(generation)

@@ -1,0 +1,45 @@
+"""Share Trainer field grants and their identity-bound fingerprint across read envelopes."""
+
+import hashlib
+import json
+
+
+def profile_writable(principal, trainer, *, name=False):
+    """Use the command's field-sensitive role and lifecycle authority."""
+    return principal.manages_operations or (
+        principal.role == "trainer"
+        and principal.trainer_id == trainer.id
+        and trainer.status == "active"
+        and not name
+    )
+
+
+def trainer_scope(principal, trainer, *, email_corrections=False):
+    """Fingerprint grants, not mutable profile values or a cached write permission."""
+    grants = {
+        "coachingNotes": False,
+        "personalWrite": profile_writable(principal, trainer),
+        "personalNameWrite": profile_writable(principal, trainer, name=True),
+        "rates": principal.role in {"owner", "trainer"},
+        "ownAvailability": principal.role == "trainer"
+        and trainer.id == principal.trainer_id
+        and trainer.status == "active",
+    }
+    facts = [
+        str(principal.user_id),
+        principal.role,
+        str(principal.trainer_id),
+        str(trainer.id),
+        trainer.status,
+        *grants.values(),
+        principal.manages_operations and email_corrections,
+        trainer.approve_availability,
+        trainer.approve_session_time,
+        trainer.approve_session_trainer,
+        trainer.approve_weekly_schedule,
+        trainer.can_add_client,
+    ]
+    return {
+        **grants,
+        "authority": hashlib.sha256(json.dumps(facts, separators=(",", ":")).encode()).hexdigest(),
+    }

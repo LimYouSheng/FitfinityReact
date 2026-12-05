@@ -31,12 +31,14 @@ it('rejects financial inconsistencies, foreign scope and Admin access', async ()
 })
 it('recovers original approval without repeating the write or accepting a changed review', async () => {
   const http = { post: vi.fn(async () => { throw new ApiError('NETWORK_ERROR', 'Lost response') }), get: vi.fn(async () => result()) }
-  const commands = remunerationCommands(http, actor('owner'))
+  const reconciled = vi.fn()
+  const commands = remunerationCommands(http, actor('owner'), reconciled)
   await expect(commands.approve(input(), 0)).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
   expect(commands.pendingInput(0)).toEqual(input())
   await expect(commands.approve({ ...input(), revision: 'b'.repeat(64) }, 0)).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
   expect(await commands.approve(input(), 0)).toEqual(result())
   expect(http.post).toHaveBeenCalledTimes(1)
+  expect(reconciled).toHaveBeenCalledExactlyOnceWith({ result: result(), input: input() }, 0)
   expect(commands.pendingInput(0)).toBeNull()
 })
 it('rejects wrong approval receipts and malformed review identities', async () => {

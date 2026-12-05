@@ -1,6 +1,6 @@
 import { render } from '../../test/renderWithNotifications.jsx'
 import { afterEach, expect, it, vi } from 'vitest'
-import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { PortalData } from '../../hooks/usePortalData.js'
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
 import { EditGuardProvider } from '../../components/EditGuardProvider.jsx'
@@ -10,14 +10,15 @@ import { sessionDetailData } from '../../test/sessionReads.js'
 import { directoryId } from '../../test/directory.js'
 import { sessionDetail } from '../../services/apiSessionReads.js'
 import ApiSessionDetailsRoute from './ApiSessionDetailsRoute.jsx'
+import ApiSessionEntry from './ApiSessionEntry.jsx'
 afterEach(() => { cleanup(); vi.useRealTimers() })
 function show(services, patch = {}, onChangeSaved) {
   const snapshot = { user: staff, policy: { timeZone: 'Asia/Singapore' }, sessionGeneration: 0, serverAt: '2026-10-13T06:00:00Z', data: { clients: [], trainers: [], messages: [] }, ...patch }
-  const node = selectedSession => <PortalData.Provider value={{ snapshot, services, refresh: services.refresh ?? (async () => snapshot), today: '2026-10-13' }}><ActionConfirmationProvider><EditGuardProvider><ApiSessionDetailsRoute onChangeSaved={onChangeSaved} selectedSession={selectedSession} navigate={vi.fn()} openClient={vi.fn()} /></EditGuardProvider></ActionConfirmationProvider></PortalData.Provider>
+  const node = selectedSession => <PortalData.Provider value={{ snapshot, services, refresh: services.refresh ?? (async () => snapshot), today: '2026-10-13' }}><ActionConfirmationProvider><EditGuardProvider>{patch.conditional ? <ApiSessionEntry id={selectedSession.id} onChangeSaved={onChangeSaved} navigate={vi.fn()} openClient={vi.fn()} /> : <ApiSessionDetailsRoute onChangeSaved={onChangeSaved} selectedSession={selectedSession} navigate={vi.fn()} openClient={vi.fn()} />}</EditGuardProvider></ActionConfirmationProvider></PortalData.Provider>
   let selected = { id: directoryId(30), version: 1, ...patch.selectedSession }
   const rendered = render(node(selected))
   const select = next => { selected = next; rendered.rerender(node(selected)) }
-  return { ...rendered, select, update: id => select({ id, version: 1 }), refresh: () => { snapshot.serverAt = '2026-10-13T06:00:01Z'; rendered.rerender(node(selected)) } }
+  return { ...rendered, select, update: id => select({ id, version: 1 }), refresh: () => { snapshot.serverAt = new Date(Date.parse(snapshot.serverAt) + 1000).toISOString(); rendered.rerender(node(selected)) } }
 }
 it('shows stored plan/outcome evidence and keeps every unavailable mutation disabled', async () => {
   const services = { readSessionDetails: vi.fn().mockResolvedValue(sessionDetail(sessionDetailData(), directoryId(30), staff)) }
@@ -34,14 +35,16 @@ it('opens only limited cover names and keeps completed cover profile access disa
   const value = sessionDetail(sessionDetailData(), directoryId(30), staff)
   const services = { readSessionDetails: vi.fn().mockResolvedValue(value), readSessionClient: vi.fn().mockResolvedValue({ name: 'Covered Couple', person_names: ['First', 'Second'] }) }
   const view = show(services)
-  fireEvent.click(await screen.findByRole('button', { name: 'View Client' }))
+  await waitFor(() => expect(screen.getByRole('button', { name: 'View Client' })).toBeEnabled())
+  fireEvent.click(screen.getByRole('button', { name: 'View Client' }))
   const dialog = await screen.findByRole('dialog', { name: 'Session Client' })
   expect(within(dialog).getByText('First')).toBeVisible()
   expect(within(dialog).getByText('Second')).toBeVisible()
   cleanup()
   services.readSessionDetails.mockResolvedValue({ ...value, session: { ...value.session, status: 'completed' } })
   show(services)
-  expect(await screen.findByRole('button', { name: 'View Client' })).toBeDisabled()
+  await screen.findByText('Stored instruction')
+  expect(screen.getByRole('button', { name: 'View Client' })).toBeDisabled()
   expect(services.readSessionClient).toHaveBeenCalledTimes(1)
   view.unmount()
 })
@@ -65,7 +68,8 @@ it('keeps the reviewed postponement dialog mounted through a background detail r
   const services = { readSessionDetails: vi.fn().mockResolvedValueOnce(value).mockImplementation(() => new Promise(resolve => { complete = resolve })),
     sessionService: { previewPostponement: vi.fn().mockResolvedValue({ expected: 'original-review', changes: [{ sessionId: value.session.id, before: { date: value.session.date, from: '10:00', to: '11:00' }, next: { scheduleState: 'open' } }] }) } }
   const view = show(services, { capabilities: { sessionPostponementWrites: true } })
-  fireEvent.click(await screen.findByRole('button', { name: 'Postpone', exact: true }))
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Postpone', exact: true })).toBeEnabled())
+  fireEvent.click(screen.getByRole('button', { name: 'Postpone', exact: true }))
   const dialog = await screen.findByRole('dialog', { name: 'Postpone this session?', exact: true })
   view.refresh()
   expect(dialog).toBeInTheDocument()
@@ -241,7 +245,8 @@ it('acknowledgement recovery freezes the reviewed intent and never asks to confi
   const refresh = vi.fn()
   const services = { refresh, readSessionDetails: vi.fn().mockResolvedValue(value), reviewSessionAcknowledgement: vi.fn().mockResolvedValue({ reviewed }), sessionService: { acknowledge: save, signoff: signature } }
   show(services, { user: { ...staff, role: 'trainer', trainerId: value.session.trainerId }, capabilities: { sessionAcknowledgementWrites: true } }, notice)
-  fireEvent.click(await screen.findByRole('button', { name: 'Client Sign', exact: true }))
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Client Sign', exact: true })).toBeEnabled())
+  fireEvent.click(screen.getByRole('button', { name: 'Client Sign', exact: true }))
   drawSignature(await screen.findByRole('img', { name: 'Draw client signature' }))
   fireEvent.click(screen.getByRole('button', { name: 'Save Signature' }))
   await vi.waitFor(() => expect(signature).toHaveBeenCalledOnce())
@@ -328,7 +333,8 @@ it('keeps saved session controls guarded until fresh details arrive and retries 
     previewPostponement: vi.fn().mockResolvedValue({ reviewed: {}, expected: 'review', changes: [{ sessionId: value.session.id, before: { date: value.session.date, from: '10:00', to: '11:00' }, next: { scheduleState: 'open' } }] }), postpone: save,
   } }
   show(services, { capabilities: { sessionPostponementWrites: true } })
-  fireEvent.click(await screen.findByRole('button', { name: 'Postpone', exact: true }))
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Postpone', exact: true })).toBeEnabled())
+  fireEvent.click(screen.getByRole('button', { name: 'Postpone', exact: true }))
   fireEvent.click(await screen.findByRole('button', { name: 'Confirm Postponement', exact: true }))
   await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(2))
   expect(screen.queryByRole('button', { name: /Retry/ })).not.toBeInTheDocument()
@@ -372,7 +378,7 @@ it.each([401, 403, 404])('retires private session details after a definitive %s 
   await screen.findByText('Stored instruction')
   services.readSessionDetails.mockRejectedValueOnce(Object.assign(new Error('Access retired'), { status }))
   view.refresh()
-  await screen.findByText('Waiting for content…')
+  await screen.findByLabelText('Waiting for content…')
   expect(screen.queryByText('Stored instruction')).toBeNull()
   expect(screen.queryByText('Stored client summary')).toBeNull()
 })
@@ -391,19 +397,25 @@ it.each(['assignment', 'completion'])('retires the active plan editor when a bac
 })
 
 it('keeps reviewed booking times through an ordinary refresh, then loads the latest after Cancel', async () => {
+  for (const conditional of [false, true]) {
   const value = sessionDetail(sessionDetailData(), directoryId(30), staff)
-  const services = { readSessionDetails: vi.fn().mockResolvedValue(value), reviewSessionBooking: vi.fn().mockResolvedValue({ reviewed: { trainers: [] }, draft: { date: value.session.date, from: '10:00', to: '11:00', trainerId: value.session.trainerId } }) }
-  const view = show(services, { capabilities: { sessionBookingWrites: true } })
+  const services = { readPortalView: vi.fn().mockResolvedValue({ data: value, scope: conditionalScope }), readSessionDetails: vi.fn().mockResolvedValue(value), reviewSessionBooking: vi.fn().mockResolvedValue({ reviewed: { trainers: [] }, draft: { date: value.session.date, from: '10:00', to: '11:00', trainerId: value.session.trainerId } }) }
+  const view = show(services, { conditional, capabilities: { sessionBookingWrites: true } })
   await screen.findByText('Stored instruction')
   const panel = document.querySelector('.session-overview-panel')
   fireEvent.click(within(panel).getByRole('button', { name: 'Edit', exact: true }))
   const field = await screen.findByLabelText('Session start time', { exact: true })
   fireEvent.change(field, { target: { value: '14:00' } })
-  services.readSessionDetails.mockResolvedValue({ ...value, session: { ...value.session, version: 2, from: '16:00', to: '17:00' } })
+  const updated = { ...value, session: { ...value.session, version: 2, from: '16:00', to: '17:00' } }
+  services.readSessionDetails.mockResolvedValue(updated)
+  services.readPortalView.mockResolvedValue({ data: updated, scope: conditionalScope })
   await act(async () => view.refresh())
   expect(field).toHaveValue('14:00')
   fireEvent.click(within(panel).getByRole('button', { name: 'Cancel', exact: true }))
   await vi.waitFor(() => expect(panel).toHaveTextContent('16:00–17:00'))
+  if (conditional) expect(services.readSessionDetails).not.toHaveBeenCalled()
+  cleanup()
+  }
 })
 
 it.each(['assignment', 'completion'])('a calendar %s change hides the old editor even when its detail read fails', async change => {
@@ -447,14 +459,74 @@ it('keeps committed-save refresh recovery reachable after the calendar changes s
     readSessionDetails: vi.fn().mockResolvedValueOnce(value).mockRejectedValueOnce(new Error('Refresh failed')).mockResolvedValue(changed),
     sessionService: { previewPostponement: vi.fn().mockResolvedValue({ reviewed: {}, expected: 'review', changes: [{ sessionId: value.session.id, before: { date: value.session.date, from: '10:00', to: '11:00' }, next: { scheduleState: 'open' } }] }), postpone: save },
   }
-  const view = show(services, { selectedSession: value.session, capabilities: { sessionPostponementWrites: true } })
-  fireEvent.click(await screen.findByRole('button', { name: 'Postpone', exact: true }))
+  const onChangeSaved = vi.fn()
+  const view = show(services, { selectedSession: value.session, capabilities: { sessionPostponementWrites: true } }, onChangeSaved)
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Postpone', exact: true })).toBeEnabled())
+  fireEvent.click(screen.getByRole('button', { name: 'Postpone', exact: true }))
   fireEvent.click(await screen.findByRole('button', { name: 'Confirm Postponement', exact: true }))
   await vi.waitFor(() => expect(services.refresh).toHaveBeenCalledTimes(1))
+  expect(onChangeSaved).toHaveBeenCalledExactlyOnceWith('Session postponed.')
   await act(async () => { view.select(changed.session); finishRefresh() })
   services.refresh.mockResolvedValue(undefined)
   window.dispatchEvent(new CustomEvent('fitfinity:navigation', { detail: { path: location.hash } }))
   await screen.findByText('Date/time not set')
   expect(screen.queryByText('Saved. Updating details…')).toBeNull()
   expect(save).toHaveBeenCalledTimes(1)
+})
+
+
+const conditionalScope = { authority: 'a'.repeat(64), clientProfile: true, trainerProfile: true, limitedClient: false, outcomeCorrection: true }
+it('uses direct conditional detail without a calendar member or duplicate legacy fetch', async () => {
+  const data = sessionDetail(sessionDetailData(), directoryId(30), staff)
+  const services = { readPortalView: vi.fn().mockResolvedValue({ data, scope: conditionalScope }), readSessionDetails: vi.fn() }
+  show(services, { conditional: true })
+  expect(await screen.findByText('Stored client summary')).toBeVisible()
+  expect(services.readPortalView).toHaveBeenCalledTimes(1)
+  expect(services.readPortalView).toHaveBeenCalledWith({ view: 'session', subject: directoryId(30) })
+  expect(services.readSessionDetails).not.toHaveBeenCalled()
+})
+
+it('keeps a conditional summary draft through a transient read but retires it on a changed grant', async () => {
+  const data = sessionDetail(sessionDetailData(), directoryId(30), staff)
+  const services = { readPortalView: vi.fn().mockResolvedValue({ data, scope: conditionalScope }), readSessionDetails: vi.fn(), reviewSessionSummary: vi.fn().mockResolvedValue({ reviewed: {}, draft: 'Original summary' }) }
+  const view = show(services, { conditional: true, capabilities: { sessionSummaryWrites: true } })
+  await screen.findByText('Stored client summary')
+  fireEvent.click(within(document.querySelector('.client-summary-panel')).getByRole('button', { name: 'Edit', exact: true }))
+  const field = await screen.findByLabelText('Client-facing summary', { exact: true })
+  fireEvent.change(field, { target: { value: 'Unsaved independent draft' } })
+  services.readPortalView.mockRejectedValueOnce(Object.assign(new Error('Temporary detail outage'), { status: 503 }))
+  view.refresh()
+  await waitFor(() => expect(services.readPortalView).toHaveBeenCalledTimes(2))
+  expect(field).toHaveValue('Unsaved independent draft')
+  const updated = { ...data, session: { ...data.session, clientSummary: 'Newer cached summary' } }
+  services.readPortalView.mockResolvedValue({ data: updated, scope: conditionalScope })
+  view.refresh()
+  await waitFor(() => expect(services.readPortalView).toHaveBeenCalledTimes(3))
+  expect(field).toHaveValue('Unsaved independent draft')
+  fireEvent.click(within(document.querySelector('.client-summary-panel')).getByRole('button', { name: 'Cancel', exact: true }))
+  expect(await screen.findByText('Newer cached summary')).toBeVisible()
+  fireEvent.click(within(document.querySelector('.client-summary-panel')).getByRole('button', { name: 'Edit', exact: true }))
+  fireEvent.change(await screen.findByLabelText('Client-facing summary', { exact: true }), { target: { value: 'Unsaved independent draft' } })
+  services.readPortalView.mockResolvedValue({ data, scope: { ...conditionalScope, authority: 'b'.repeat(64), outcomeCorrection: false } })
+  view.refresh()
+  await waitFor(() => expect(screen.queryByDisplayValue('Unsaved independent draft')).toBeNull())
+  expect(services.readSessionDetails).not.toHaveBeenCalled()
+})
+
+it('updates the parent conditional detail after a signature save without a stale reversion', async () => {
+  const data = sessionDetail(sessionDetailData(), directoryId(30), staff)
+  data.session.date = '2026-01-01'
+  const updated = { ...data, session: { ...data.session, clientSummary: 'Updated after signature' } }
+  const services = { readPortalView: vi.fn().mockResolvedValueOnce({ data, scope: conditionalScope }).mockResolvedValue({ data: updated, scope: conditionalScope }), readSessionDetails: vi.fn(), reviewSessionAcknowledgement: vi.fn().mockResolvedValue({ reviewed: { sessionId: data.session.id, version: data.session.version, expected: 'a'.repeat(64), signoffs: [] } }), sessionService: { signoff: vi.fn(async ({ signoff }) => signoff) } }
+  const view = show(services, { conditional: true, user: { ...staff, role: 'trainer', trainerId: data.session.trainerId }, capabilities: { sessionAcknowledgementWrites: true } })
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Client Sign', exact: true })).toBeEnabled())
+  fireEvent.click(screen.getByRole('button', { name: 'Client Sign', exact: true }))
+  drawSignature(await screen.findByRole('img', { name: 'Draw client signature' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Save Signature' }))
+  await screen.findByText('Updated after signature')
+  expect(services.readPortalView).toHaveBeenCalledTimes(2)
+  view.refresh()
+  await waitFor(() => expect(services.readPortalView).toHaveBeenCalledTimes(3))
+  expect(screen.getByText('Updated after signature')).toBeVisible()
+  expect(services.readSessionDetails).not.toHaveBeenCalled()
 })

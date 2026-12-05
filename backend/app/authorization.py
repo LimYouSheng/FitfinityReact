@@ -25,6 +25,18 @@ def unavailable():
     return AuthError("not_found", "The requested resource was not found.", 404)
 
 
+def client_profile_scope(principal):
+    """Keep full-profile navigation separate from temporary or historical session access."""
+    return (
+        true()
+        if principal.manages_operations
+        else exists().where(
+            PackagePurchase.client_id == Client.id,
+            PackagePurchase.trainer_id == principal.trainer_id,
+        )
+    )
+
+
 def conflict():
     return AuthError(
         "state_conflict", "Record changed or is read-only. Refresh and review it.", 409
@@ -179,6 +191,37 @@ def session_scope(principal: Principal):
     )
 
 
+def limited_session_client(principal, record, client, purchase):
+    """Permit only active current session cover to expose minimal client names."""
+    return (
+        record.status in {"scheduled", "planned"}
+        and client.status == "active"
+        and purchase.status == "active"
+        and (principal.manages_operations or record.trainer_id == principal.trainer_id)
+    )
+
+
+def session_write_actor(principal, record, client, *, allow_final_notes=False):
+    """Retain historical evidence without granting terminal cover coaching edits."""
+    return principal.manages_operations or (
+        record.trainer_id == principal.trainer_id
+        and (
+            not allow_final_notes
+            or record.status not in {"completed", "cancelled"}
+            or client.trainer_id == principal.trainer_id
+        )
+    )
+
+
+def session_write_state(record, client, purchase, *, allow_final_notes=False):
+    """Keep inactive scope and finality checks shared with the conditional read grants."""
+    return (
+        client.status == "active"
+        and purchase.status == "active"
+        and (allow_final_notes or record.status not in {"completed", "cancelled"})
+    )
+
+
 def session_record(
     session: Session, principal: Principal, identity: UUID, *, write=False, allow_final_notes=False
 ):
@@ -208,21 +251,9 @@ def session_record(
     if record is None:
         raise unavailable()
     if write:
-        if not principal.manages_operations and record.trainer_id != principal.trainer_id:
+        if not session_write_actor(principal, record, client, allow_final_notes=allow_final_notes):
             raise unavailable()
-        # Terminal ad-hoc coverage retains evidence access, never coaching edits.
-        if (
-            allow_final_notes
-            and record.status in {"completed", "cancelled"}
-            and not principal.manages_operations
-            and client.trainer_id != principal.trainer_id
-        ):
-            raise unavailable()
-        if (
-            client.status != "active"
-            or purchase.status != "active"
-            or (not allow_final_notes and record.status in {"completed", "cancelled"})
-        ):
+        if not session_write_state(record, client, purchase, allow_final_notes=allow_final_notes):
             raise conflict()
     return record
 

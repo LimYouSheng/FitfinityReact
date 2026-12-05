@@ -4,9 +4,11 @@ import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 import EmailChangeFields from '../../components/EmailChangeFields.jsx'
+import useReviewLifetime from '../../hooks/useReviewLifetime.js'
 
-export default function TrainerEmailEditor({ trainer, auth, onRequest, canCorrect = false, editing, disabled, onEdit, onClose }) {
+export default function TrainerEmailEditor({ trainer, auth, onRequest, canCorrect = false, editing, disabled, onEdit, onClose, recordLoading = false, saveDisabled = false }) {
   const confirm = useActionConfirmation()
+  const beginReview = useReviewLifetime(saveDisabled || recordLoading, trainer.id)
   const [pending, setPending] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -18,6 +20,7 @@ export default function TrainerEmailEditor({ trainer, auth, onRequest, canCorrec
   const version = useRef(null)
   const correction = useRef(null)
   useEffect(() => {
+    if (recordLoading) return
     let current = true
     setLoading(true)
     setError('')
@@ -26,11 +29,13 @@ export default function TrainerEmailEditor({ trainer, auth, onRequest, canCorrec
       .catch(reason => { if (current) setError(reason.message) })
       .finally(() => { if (current) setLoading(false) })
     return () => { current = false }
-  }, [auth, trainer.id, attempt])
+  }, [auth, trainer.id, attempt, recordLoading])
   const submit = async event => {
     event.preventDefault()
-    if (busy) return
+    if (busy || saveDisabled || recordLoading) return
+    const isCurrent = beginReview()
     if (!uncertain && !await confirm({ title: correction.current ? 'Correct the pending email?' : 'Request an email change?', message: 'The trainer must sign in to Your account and request a new code for the reviewed address. The current login and recovery email stays active until verification.', confirmLabel: 'Request Verification' })) return
+    if (!isCurrent()) return
     setBusy(true); setError('')
     try {
       const value = await onRequest({ email, ...(correction.current ? { supersedes: correction.current } : {}) }, version.current)
@@ -43,6 +48,7 @@ export default function TrainerEmailEditor({ trainer, auth, onRequest, canCorrec
     }
     finally { setBusy(false) }
   }
+  if (recordLoading) return <><strong><LoadingIndicator label="Loading trainer email…" /></strong><button type="button" className="pencil-button profile-email-pencil" disabled aria-label="Change Login Email"><ControlIcon name="pencil" /></button></>
   if (loading) return <LoadingIndicator label="Checking email verification…" />
   if (submitted) return <p role="status">Submitted for Owner approval. The current email is still active. Review the request in Messages.</p>
   if (error && !editing) return <FailureFeedback error={error} onRecover={() => setAttempt(value => value + 1)} reading />
@@ -63,7 +69,7 @@ export default function TrainerEmailEditor({ trainer, auth, onRequest, canCorrec
   return editing ? <>
     <button data-action-size="form" type="button" className="secondary-button profile-email-action" disabled={busy || uncertain} onClick={onClose}>Cancel</button>
     <form autoComplete="off" onSubmit={submit} className="stack-gap email-change-form">
-    <EmailChangeFields currentEmail={trainer.email} email={email} label="New trainer login email" disabled={busy || uncertain} onChange={event => setEmail(event.target.value)} action={<button className="primary-button email-verify-arrow" aria-label={uncertain ? 'Check Original Request' : 'Request email verification'} title={uncertain ? 'Check Original Request' : 'Request email verification'} disabled={busy} type="submit">{busy ? '…' : '→'}</button>} />
+    <EmailChangeFields currentEmail={trainer.email} email={email} label="New trainer login email" disabled={busy || uncertain} onChange={event => setEmail(event.target.value)} action={<button className="primary-button email-verify-arrow" aria-label={uncertain ? 'Check Original Request' : 'Request email verification'} title={uncertain ? 'Check Original Request' : 'Request email verification'} disabled={busy || saveDisabled || recordLoading} type="submit">{busy ? '…' : '→'}</button>} />
     <p className="helper">The trainer confirms the new address from Your account before login or recovery changes.</p>
     {error && <FailureFeedback error={error} />}
 

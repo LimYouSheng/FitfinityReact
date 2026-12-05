@@ -49,3 +49,30 @@ it.each(['APPROVAL_PENDING', 'approval_closed'])('retires an uncertain submissio
   expect(http.post).toHaveBeenCalledTimes(1)
   expect(http.get).toHaveBeenCalledTimes(1)
 })
+
+
+it('publishes validated new commits separately from historical receipt recovery', async () => {
+  const committed = vi.fn()
+  const http = { reconcileMutation: vi.fn(), post: vi.fn().mockResolvedValueOnce({ version: 2 }).mockRejectedValueOnce(new ApiError('NETWORK_ERROR', 'Lost response')), get: vi.fn().mockResolvedValue({ version: 3 }) }
+  const command = reconciledCommand(http, async () => ({ user: { role: 'owner' }, sessionGeneration: 1 }), {
+    label: 'Profile', path: () => '/write', receiptPath: '/receipt', validate: value => value, committed,
+  })
+  await command({ expectedVersion: 1 }, 1)
+  expect(committed).toHaveBeenCalledExactlyOnceWith({ version: 2 }, { expectedVersion: 1 }, 1)
+  expect(http.reconcileMutation).not.toHaveBeenCalled()
+  await expect(command({ expectedVersion: 2 }, 1)).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
+  expect(await command.reconcile(1)).toEqual({ input: { expectedVersion: 2 }, result: { version: 3 } })
+  expect(committed).toHaveBeenCalledTimes(1)
+  expect(http.reconcileMutation).toHaveBeenCalledExactlyOnceWith('/write', 1)
+})
+
+it('does not publish a pending proposal as committed domain data', async () => {
+  const committed = vi.fn()
+  const http = { post: vi.fn().mockResolvedValue({ pending: true }), get: vi.fn() }
+  const command = reconciledCommand(http, async () => ({ user: { role: 'owner' }, sessionGeneration: 1 }), {
+    label: 'Proposal', path: () => '/write', receiptPath: '/receipt', validate: value => value, complete: value => !value.pending, committed,
+  })
+  await expect(command({ value: 'proposed' }, 1)).rejects.toMatchObject({ code: 'SAVE_PENDING' })
+  expect(committed).not.toHaveBeenCalled()
+  expect(command.pendingInput(1)).toEqual({ value: 'proposed' })
+})

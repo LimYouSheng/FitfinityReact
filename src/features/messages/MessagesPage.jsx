@@ -1,4 +1,6 @@
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
+import useResourcePage from '../../hooks/useResourcePage.js'
+import { inboxQuery, inboxPageKey } from '../../services/apiPortalInbox.js'
 import usePendingResource from '../../hooks/usePendingResource.js'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import ControlIcon from '../../components/ControlIcon.jsx'
@@ -27,15 +29,18 @@ import { orderMessages } from './messageOrdering.js'
 import { relatedMessageLinks } from './messageLinks.js'
 import { formatTimestamp } from '../../utils/date.js'
 
-export default function MessagesPage({ category, onCategoryChange, ...props }) {
+export default function MessagesPage({ category, onCategoryChange, sharedUnread = false, ...props }) {
   const pending = usePendingResource('inbox')
   const [localCategory, setLocalCategory] = useState('all')
-  const unread = props.messages.filter(message => messageVisibleTo(props.user, message) && !message.read).length
+  const [pageCount, setPageCount] = useState(null)
+  const { readPage, revision } = props
+  const onUnreadCount = useCallback(count => setPageCount({ readPage, revision, count }), [readPage, revision])
+  const unread = sharedUnread ? props.unreadCount : (pageCount?.readPage === readPage && pageCount?.revision === revision ? pageCount?.count : undefined) ?? props.unreadCount ?? props.messages.filter(message => messageVisibleTo(props.user, message) && !message.read).length
   return <>
     <div className="page-head">
-      <div><span className="eyebrow">Updates</span><div className="heading-with-status"><h1>Messages</h1>{pending ? <LoadingIndicator label="Loading unread count…" /> : <StatusBadge tone="blue">{unread} new</StatusBadge>}</div></div>
+      <div><span className="eyebrow">Updates</span><div className="heading-with-status"><h1>Messages</h1>{pending || (sharedUnread && unread === undefined) ? <LoadingIndicator label="Loading unread count…" /> : <StatusBadge tone="blue">{unread} new</StatusBadge>}</div></div>
     </div>
-    <MessageInbox {...props} category={category ?? localCategory} onCategoryChange={onCategoryChange ?? setLocalCategory} />
+    <MessageInbox {...props} onUnreadCount={onUnreadCount} category={category ?? localCategory} onCategoryChange={onCategoryChange ?? setLocalCategory} />
     {(category ?? localCategory) === 'approvals' && props.adminApprovalServices && managesOperations(props.user) && <AdminApprovalInbox services={props.adminApprovalServices} user={props.user} />}
   </>
 }
@@ -47,7 +52,11 @@ export function MessageInbox({
   onViewAll,
   user,
   timeZone,
-  messages,
+  messages: initialMessages,
+  readPage,
+  revision,
+  onUnreadCount,
+  totalCount,
   clients = [],
   trainers = [],
   sessions = [],
@@ -62,7 +71,7 @@ export function MessageInbox({
   onDismissRenewal,
   onOpenRelated,
 }) {
-  const pending = usePendingResource('inbox')
+  const legacyPending = usePendingResource('inbox')
   const [renewalStates, setRenewalStates] = useState({})
   const [selectedId, setSelectedId] = useState(() =>
     history.state?.fitfinityOverlay === 'message'
@@ -78,6 +87,12 @@ export function MessageInbox({
   const [query, setQuery] = usePageState('MessagesPage.query', '')
   const [fromDate, setFromDate] = usePageState('MessagesPage.fromDate', '')
   const [toDate, setToDate] = usePageState('MessagesPage.toDate', '')
+  const direct = useResourcePage({ subject: selectedId }, `message/${selectedId ?? ''}`, selectedId ? readPage : undefined, revision, inboxQuery, inboxPageKey)
+  const resetKey = `${user.id}|${category}|${query}|${fromDate}|${toDate}`
+  const remote = useResourcePage({ category, query, start: fromDate, end: toDate }, resetKey, embedded ? undefined : readPage, revision, inboxQuery, inboxPageKey, 120000)
+  const messages = remote ? remote.items : initialMessages
+  const pending = remote ? remote.pending : legacyPending
+  useEffect(() => { if (remote?.error?.resourceDenied) onUnreadCount?.(undefined); else if (remote?.unread !== undefined) onUnreadCount?.(remote.unread) }, [remote?.unread, remote?.error?.resourceDenied, onUnreadCount])
 
   const userMessages = useMemo(
     () => orderMessages(messages.filter(message => messageVisibleTo(user, message)).map(message => renewalStates[message.id] ? { ...message, renewalStatus: renewalStates[message.id] } : message)),
@@ -88,12 +103,13 @@ export function MessageInbox({
     [category, fromDate, query, toDate, userMessages, timeZone],
   )
 
-  const selected = userMessages.find(message => message.id === selectedId) ?? null
+  const selectedDetail = useMemo(() => direct ? { value: direct.items[0], error: direct.error } : null, [direct])
+  const selected = useMemo(() => readPage && selectedId ? selectedDetail?.value ?? (selectedDetail?.error?.resourceDenied ? null : userMessages.find(message => message.id === selectedId)) ?? { id: selectedId, loading: !selectedDetail?.error, unavailable: Boolean(selectedDetail?.error), title: 'Message unavailable', body: '' } : userMessages.find(message => message.id === selectedId) ?? null, [readPage, selectedId, selectedDetail, userMessages])
   const relatedLinks = useMemo(
     () => relatedMessageLinks(selected, { user, clients, trainers, sessions, exercises, packages, contentEntries }),
     [clients, contentEntries, exercises, packages, selected, sessions, trainers, user],
   )
-  const pagination = usePagination(visible, `${user.id}|${category}|${query}|${fromDate}|${toDate}`)
+  const pagination = usePagination(visible, resetKey, 'pagination', remote)
   const [selection, setSelection] = useState({ scope: '', ids: [] })
   const [bulkBusy, setBulkBusy] = useState(false)
   const bulkPending = useRef(false)
@@ -111,7 +127,7 @@ export function MessageInbox({
     let completed = 0
     try {
       for (const message of targets) {
-        await (read ? onMarkRead : onMarkUnread)(message.id)
+        await (read ? onMarkRead : onMarkUnread)(message.id, ...(readPage ? [message] : []))
         completed += 1
         if (!mounted.current) return
         setSelection(value => ({ ...value, ids: value.ids.filter(id => id !== message.id) }))
@@ -148,7 +164,7 @@ export function MessageInbox({
     setMessageError('')
     try {
       if (!message.read) {
-        await onMarkRead(message.id)
+        await onMarkRead(message.id, ...(readPage ? [message] : []))
       }
 
       // A delayed read receipt must not open a popup over a different page.
@@ -188,8 +204,8 @@ export function MessageInbox({
     }
   }, [])
 
-  const dismissRenewal = async id => {
-    const result = await onDismissRenewal(id)
+  const dismissRenewal = async (id, reviewed) => {
+    const result = await onDismissRenewal(id, ...(readPage ? [reviewed] : []))
     if (!mounted.current) return
     setRenewalStates(current => ({ ...current, [id]: result?.renewalStatus ?? 'removed' }))
     if (history.state?.fitfinityOverlay === 'message' && history.state.messageId === id) {
@@ -197,7 +213,7 @@ export function MessageInbox({
     }
   }
   const removeAction = message => onDismissRenewal && canDismissRenewal(user, message, clients.find(client => client.id === message.clientId))
-    ? <RenewalDismissal key={`${user.id}:${message.id}`} message={message} onDismiss={dismissRenewal} /> : null
+    ? <RenewalDismissal key={`${user.id}:${message.id}`} message={message} disabled={Boolean(readPage && (direct?.pending || !message.renewalClientVersion))} onDismiss={id => dismissRenewal(id, message)} /> : null
 
   const markSelectedUnread = async () => {
     if (!selected || markingUnread.current) return
@@ -206,7 +222,7 @@ export function MessageInbox({
     setUnreadBusy(true)
     setMessageError('')
     try {
-      await onMarkUnread(messageId)
+      await onMarkUnread(messageId, ...(readPage ? [selected] : []))
       setSelectedId(current => current === messageId ? null : current)
       if (history.state?.fitfinityOverlay === 'message' && history.state.messageId === messageId) history.back()
     } catch (error) {
@@ -234,7 +250,7 @@ export function MessageInbox({
       <Panel className={embedded ? 'dashboard-renewals' : ''}>
         {embedded ? <div className="section-head renewal-heading">
           <div className="renewal-total" role="status" aria-label="Total renewal follow-ups" aria-atomic="true">
-            <strong className="renewal-count">{pending ? <LoadingIndicator label="Loading renewal count…" /> : visible.length}</strong>
+            <strong className="renewal-count">{pending ? <LoadingIndicator label="Loading renewal count…" /> : totalCount ?? visible.length}</strong>
             <div><h2>Renewals</h2><span>Total follow-ups</span></div>
           </div>
           <button data-action-size="message" type="button" className="secondary-button small" onClick={onViewAll} aria-label="View All Renewals">All Renewals</button>
@@ -244,6 +260,7 @@ export function MessageInbox({
           </SelectField>
         </div>}
         {!selected && messageError && <FailureFeedback error={messageError} />}
+        {remote?.error && <FailureFeedback error={remote.error} onRecover={remote.retry} reading retained={Boolean(remote.items.length)} />}
         {!embedded && <div className="message-search-controls" aria-label="Message filters">
           <label>
             <span className="filter-label">Search</span>
@@ -293,7 +310,12 @@ export function MessageInbox({
             <span>Status</span>
           </div>}
 
-          {pending && <LoadingIndicator label={embedded ? "Loading renewals…" : "Loading messages…"} />}
+          {pending && !visible.length && <article className={`message-title-row message-title-grid ${embedded ? 'message-title-preview' : ''}`}>
+            {!embedded && <input type="checkbox" disabled aria-label="Select message" />}
+            <div className="message-title-content"><LoadingIndicator label="Loading message…" /></div>
+            <span className="message-title-time"><LoadingIndicator label="Loading message date and time…" /></span>
+            {!embedded && <span className="message-approval-status"><StatusBadge><LoadingIndicator label="Loading message status…" /></StatusBadge></span>}
+          </article>}
           {(embedded ? visible.slice(0, 3) : pagination.items).map(message => (
             <article
               key={message.id}
@@ -349,10 +371,10 @@ export function MessageInbox({
               role="dialog"
               onClick={event => event.stopPropagation()}
               aria-modal="true"
-              aria-label={selected.title}
+              aria-label={selected.loading ? 'Message' : selected.title}
             >
               <div className="modal-head">
-                <h2>{selected.title}</h2>
+                <h2>{selected.loading ? <LoadingIndicator label="Loading message title…" /> : selected.title}</h2>
 
                 <button
                   type="button"
@@ -366,7 +388,7 @@ export function MessageInbox({
 
               <div className="modal-body message-detail-body">
                 <div className="message-detail-meta">
-                  <span>{formatTimestamp(selected.createdAt, timeZone)}</span>
+                  <span>{selected.loading ? <LoadingIndicator label="Loading message time…" /> : formatTimestamp(selected.createdAt, timeZone)}</span>
 
                   {messageCategory(selected) === 'renewals' && (
                     <StatusBadge tone="amber">Renewal</StatusBadge>
@@ -375,15 +397,16 @@ export function MessageInbox({
                   <RequestStatusBadge message={selected} />
                 </div>
 
-                <p>{selected.body}</p>
+                {selectedDetail?.error && <FailureFeedback error={selectedDetail.error} onRecover={direct?.retry} reading retained={Boolean(selectedDetail.value)} />}
+                <p>{selected.loading ? <LoadingIndicator label="Loading message content…" /> : selected.body}</p>
                 {selected.undo && <MessageUndo key={`${user.id}:${selected.undo.id}`} message={selected} timeZone={timeZone} onUndo={onUndo} />}
                 {selected.cancelledAt && selected.cancelledBy && <p>
                   Cancelled by {selected.cancelledBy.name} · <time dateTime={selected.cancelledAt}>{formatTimestamp(selected.cancelledAt, timeZone)}</time>
                 </p>}
                 {requestTypes.includes(selected.request?.type) && (managesOperations(user) || selected.request.trainerId === user.trainerId) && (
                   <RequestReview key={selected.id} message={selected} trainers={trainers} sessions={sessions}
-                    onResolve={managesOperations(user) ? onResolveRequest : undefined}
-                    onCancel={user.role === 'trainer' && selected.request.trainerId === user.trainerId ? onCancelRequest : undefined} />
+                    onResolve={managesOperations(user) && onResolveRequest ? (id, decision, version) => onResolveRequest(id, decision, version, ...(readPage ? [selected] : [])) : undefined}
+                    onCancel={onCancelRequest && user.role === 'trainer' && selected.request.trainerId === user.trainerId ? id => onCancelRequest(id, ...(readPage ? [selected] : [])) : undefined} />
                 )}
 
 
@@ -415,7 +438,7 @@ export function MessageInbox({
                 <div className="message-popup-buttons">
                   {removeAction(selected)}
                   {selected.renewalStatus && selected.renewalStatus !== 'active' && <StatusBadge className="renewal-closed-status">{selected.renewalStatus === 'renewed' ? 'Renewed' : 'Removed from renewals'}</StatusBadge>}
-                  <button data-action-size="message" type="button" className="secondary-button" disabled={unreadBusy} onClick={markSelectedUnread}>
+                  <button data-action-size="message" type="button" className="secondary-button" disabled={unreadBusy || selected.loading || selected.unavailable} onClick={markSelectedUnread}>
                     {unreadBusy ? 'Marking…' : 'Mark as Unread'}
                   </button>
                 </div>

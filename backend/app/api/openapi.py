@@ -26,7 +26,10 @@ def configure_openapi(app, settings):
                     "type": "apiKey",
                     "in": "header",
                     "name": "X-CSRF-Token",
-                    "description": "Session-bound CSRF token; required on mutations.",
+                    "description": (
+                        "Session-bound CSRF token; required on mutations "
+                        "and bound portal view reads."
+                    ),
                 },
             }
         public = {
@@ -44,7 +47,7 @@ def configure_openapi(app, settings):
                 operation.setdefault("description", operation.get("summary", "Staff API contract"))
                 if path not in public:
                     security = {"StaffFlow" if path in flow else "StaffSession": []}
-                    if method == "post" and path not in flow:
+                    if (method == "post" and path not in flow) or path.startswith("/api/portal/"):
                         security["SessionCSRF"] = []
                     operation["security"] = [security]
                 if method == "post":

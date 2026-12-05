@@ -3,6 +3,7 @@
 import hashlib
 import json
 from datetime import date, datetime, time
+from typing import Literal
 from uuid import UUID
 
 from pydantic import Field, StrictStr, model_validator
@@ -22,6 +23,7 @@ from app.models.people import Client
 from app.models.training import (
     Acknowledgement,
     CreditDebit,
+    Exercise,
     ExercisePlanDetail,
     ExercisePlanItem,
     PackagePurchase,
@@ -66,6 +68,9 @@ class SavePlan(Contract):
 
 
 class PlanReview(Contract):
+    exerciseChoices: dict[str, Literal["active", "inactive", "custom"]] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     sessionId: UUID
     version: int
     expected: str
@@ -122,8 +127,21 @@ def inspect(session, principal, identity, *, write=True):
     )
 
 
-def review(session, principal, identity):
-    return inspect(session, principal, identity)[0]
+def review(session, principal, identity, *, include_catalogue=False):
+    viewed = inspect(session, principal, identity)[0]
+    if include_catalogue:
+        names = {item.name for item in viewed.items}
+        known = (
+            dict(
+                session.execute(
+                    select(Exercise.name, Exercise.status).where(Exercise.name.in_(names))
+                ).all()
+            )
+            if names
+            else {}
+        )
+        viewed.exerciseChoices = {name: known.get(name, "custom") for name in names}
+    return viewed
 
 
 def receipt(session, principal, key):

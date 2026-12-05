@@ -83,10 +83,14 @@ test('an outage draft cannot cross a verified account change', async ({ page, co
 })
 
 test('notes navigation refreshes stale directory authority after another device saves', async ({ page, context }, info) => {
+  const originalProfile = page.waitForResponse(response => {
+    const url = new URL(response.url())
+    return url.pathname === '/api/portal/directory' && url.searchParams.get('resource') === 'clients' && url.searchParams.has('subject') && response.ok()
+  })
   const { client, panel } = await notesPage(page, info)
   await panel.getByRole('button', { name: 'Cancel', exact: true }).click()
   await page.getByRole('button', { name: 'Home', exact: true }).click()
-  const staleDirectory = await read(page, '/api/directory')
+  const staleDirectory = await (await originalProfile).json()
   const another = await context.newPage()
   try {
     await another.goto(`/#/clients/${client.id}`)
@@ -97,9 +101,17 @@ test('notes navigation refreshes stale directory authority after another device 
     await notes.getByRole('button', { name: 'Save', exact: true }).click()
     await another.getByRole('dialog').getByRole('button', { name: 'Save Changes', exact: true }).click()
     await notes.getByRole('button', { name: 'Edit', exact: true }).waitFor()
-    // Hold a real earlier directory snapshot; normal route reads now refresh it automatically.
-    await page.route('**/api/directory', route => route.fulfill({ json: staleDirectory }))
-    await page.evaluate(() => {
+    // Start cold against an earlier scoped record and newer notes from another device.
+    const stalePath = url => url.pathname === '/api/portal/directory' && url.searchParams.get('subject') === client.id
+    await page.route(stalePath, route => route.fulfill({ json: staleDirectory }))
+    let releaseNotes
+    const heldNotes = new Promise(resolve => { releaseNotes = resolve })
+    await page.route(`**/api/clients/${client.id}/notes`, async route => {
+      const response = await fetchRoute(route)
+      await heldNotes
+      await route.fulfill({ response })
+    })
+    await page.addInitScript(() => {
       window.notesReadFailure = new Promise(resolve => {
         const failed = event => {
           if (event.detail.code !== 'API_RESPONSE' || !event.detail.message.startsWith('Client notes could not be verified.')) return
@@ -110,6 +122,7 @@ test('notes navigation refreshes stale directory authority after another device 
       })
     })
     await page.goto(`/#/clients/${client.id}`)
+    await page.reload()
     for (const title of ['General Information', 'Health & Assessments', 'Health / Limitation Notes', 'Remarks']) {
       await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible()
     }
@@ -137,14 +150,15 @@ test('notes navigation refreshes stale directory authority after another device 
 
     // The real structure appears before the request fails. Recovery must follow
     // the reported stale-version failure, not merely the first loading frame.
+    releaseNotes()
     await page.evaluate(() => window.notesReadFailure)
-    await page.unroute('**/api/directory')
+    await page.unroute(stalePath)
     await page.evaluate(() => window.dispatchEvent(new CustomEvent('fitfinity:navigation', { detail: { path: location.hash } })))
     await expect(panel.getByText(value, { exact: true })).toBeVisible()
     expect((await read(page, `/api/clients/${client.id}/notes`)).version).toBe(client.version + 1)
     await openNotesEditor(page, panel)
     await page.getByRole('textbox', { name: 'Remarks', exact: true }).fill('Unsaved after refreshed review')
-    const refreshed = page.waitForResponse(response => response.url().endsWith('/api/session-calendar'))
+    const refreshed = page.waitForResponse(response => new URL(response.url()).pathname === '/me')
     await page.evaluate(() => window.dispatchEvent(new Event('focus')))
     await refreshed
     await expect(page.getByRole('textbox', { name: 'Remarks', exact: true })).toHaveValue('Unsaved after refreshed review')
@@ -164,7 +178,7 @@ test('an active notes draft survives a concurrent directory version and still re
     await otherPanel.getByRole('button', { name: 'Save', exact: true }).click()
     await another.getByRole('dialog').getByRole('button', { name: 'Save Changes', exact: true }).click()
     await expect(otherPanel.getByRole('button', { name: 'Edit', exact: true })).toBeVisible()
-    const refreshed = page.waitForResponse(response => response.url().endsWith('/api/session-calendar'))
+    const refreshed = page.waitForResponse(response => new URL(response.url()).pathname === '/me')
     await page.evaluate(() => window.dispatchEvent(new Event('focus')))
     await refreshed
     await expect(page.getByRole('textbox', { name: 'Remarks', exact: true })).toHaveValue(draft)
@@ -251,7 +265,7 @@ for (const editor of ['general information', 'assessment']) test(`${editor} draf
     await otherPanel.getByRole('button', { name: 'Save', exact: true }).click()
     await another.getByRole('dialog').getByRole('button', { name: 'Save Changes', exact: true }).click()
     await expect(otherPanel.getByRole('button', { name: 'Edit', exact: true })).toBeVisible()
-    const refreshed = page.waitForResponse(response => response.url().endsWith('/api/session-calendar'))
+    const refreshed = page.waitForResponse(response => new URL(response.url()).pathname === '/me')
     await page.evaluate(() => window.dispatchEvent(new Event('focus')))
     await refreshed
     await expect(field).toHaveValue(editor === 'assessment' ? '17' : 'preserve-unsaved@example.test')

@@ -38,3 +38,26 @@ it.each(['trainer', 'admin'])('refuses clinical PDF exchange for %s before any d
   await expect(adapter.importAssessmentPdfs(input)).rejects.toMatchObject({ code: 'forbidden' })
   expect(fetch.mock.calls.every(([url]) => url.endsWith('/me'))).toBe(true)
 })
+
+
+it('caches each original-PDF history page and refreshes it after a confirmed import', async () => {
+  let imported = false
+  const fetch = vi.fn(async (raw, options) => {
+    const url = new URL(raw)
+    if (url.pathname === '/me') return jsonResponse(sessionInfo())
+    if (options.method === 'POST') { imported = true; return jsonResponse(saved) }
+    const offset = Number(url.searchParams.get('offset'))
+    return jsonResponse({ offset, hasMore: false, items: imported ? [{ id: directoryId(50), filename: files[0].filename, createdAt: '2026-12-01T00:00:00Z' }] : [] })
+  })
+  const adapter = createApiPortalAdapter({ fetchImpl: fetch })
+  const [first, same] = await Promise.all([adapter.readOriginalAssessmentPdfs({ personId }), adapter.readOriginalAssessmentPdfs({ personId })])
+  expect(first).toBe(same)
+  expect(first.items).toEqual([])
+  await adapter.readOriginalAssessmentPdfs({ personId, offset: 25 })
+  const calls = fetch.mock.calls.length
+  await adapter.readOriginalAssessmentPdfs({ personId })
+  await adapter.readOriginalAssessmentPdfs({ personId, offset: 25 })
+  expect(fetch).toHaveBeenCalledTimes(calls)
+  await adapter.importAssessmentPdfs(input)
+  expect((await adapter.readOriginalAssessmentPdfs({ personId })).items[0].id).toBe(directoryId(50))
+})

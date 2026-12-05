@@ -90,3 +90,18 @@ it('rejects source identity drift, reused source item IDs and fabricated copied 
     await expect(service.copy(copyInput(), 0)).rejects.toMatchObject({ code: 'API_RESPONSE' })
   }
 })
+
+it('uses negotiated batched choices for off-page active, archived and custom names without changing write intent', async () => {
+  const names = ['Managed active', 'Managed archived', 'My custom movement']
+  const items = names.map((name, index) => ({ ...result().items[0], id: id(10 + index), name }))
+  const viewed = { ...review(), items, exerciseChoices: { 'Managed active': 'active', 'Managed archived': 'inactive', 'My custom movement': 'custom' } }
+  const http = { get: vi.fn(async () => viewed) }
+  const commands = sessionPlanCommands(http, actor)
+  const value = await commands.review({ id: id(1), expectedVersion: 2, includeCatalogue: true }, 0)
+  expect(value.draft.map(item => item.exerciseChoice)).toEqual(['Managed active', '__custom__', '__custom__'])
+  expect(value.draft.map(item => item.name)).toEqual(names)
+  expect(value.reviewed).toBe(viewed)
+  expect(http.get).toHaveBeenCalledExactlyOnceWith(`/api/sessions/${id(1)}/plan-review?include_catalogue=true`, { expectedGeneration: 0 })
+  delete viewed.exerciseChoices['Managed active']
+  await expect(commands.review({ id: id(1), expectedVersion: 2, includeCatalogue: true }, 0)).rejects.toMatchObject({ code: 'API_RESPONSE' })
+})

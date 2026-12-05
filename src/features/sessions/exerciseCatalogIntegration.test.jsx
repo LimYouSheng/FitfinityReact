@@ -1,3 +1,6 @@
+import { PortalData } from '../../hooks/usePortalData.js'
+import { createPortalReadState } from '../../services/portalReadState.js'
+import { catalogueKey } from '../../services/apiPortalCatalogue.js'
 import { mockPolicy } from '../../data/mockPolicy.js'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -21,4 +24,28 @@ it('keeps a saved inactive exercise name when editing another plan field', async
   fireEvent.click(screen.getByRole('button', { name: 'Save', exact: true }))
   fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Save Plan' }))
   await waitFor(() => expect(onSave).toHaveBeenCalledWith([expect.objectContaining({ id: 'old', name: 'Historical movement', weight: '12 kg' })]))
+})
+
+
+it('loads bounded exercise pages on opening and reuses the shared cache on reopening', async () => {
+  const reads = createPortalReadState(() => 0)
+  const transport = vi.fn(async query => ({ items: [{ id: `exercise-${query.page}`, name: `Page ${query.page} movement`, status: 'active', category: 'Core' }], currentPage: query.page, pageCount: 2, total: 11 }))
+  const readCataloguePage = query => reads.read(catalogueKey(query), 0, 0, () => transport(query), undefined, { maxAge: 900000 })
+  const choose = vi.fn()
+  render(<PortalData value={{ snapshot: { capabilities: { readCaching: true } }, services: { readCataloguePage } }}><ExerciseNamePicker catalog={[]} index={1} name="Saved historical name" choice="Saved historical name" onChoose={choose} onCustomName={vi.fn()} /></PortalData>)
+  expect(transport).not.toHaveBeenCalled()
+  const trigger = screen.getByRole('combobox', { name: 'Exercise 1 name' })
+  fireEvent.click(trigger)
+  await screen.findByRole('button', { name: 'Page 1 movement' })
+  fireEvent.click(screen.getByRole('button', { name: 'Next', exact: true }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Page 2 movement' }))
+  expect(choose).toHaveBeenCalledExactlyOnceWith('Page 2 movement')
+  expect(transport).toHaveBeenCalledTimes(2)
+  fireEvent.click(trigger)
+  await screen.findByRole('button', { name: 'Page 2 movement' })
+  expect(transport).toHaveBeenCalledTimes(2)
+  fireEvent.click(screen.getByRole('button', { name: 'Previous', exact: true }))
+  await screen.findByRole('button', { name: 'Page 1 movement' })
+  expect(transport).toHaveBeenCalledTimes(2)
+  expect(trigger).toHaveTextContent('Saved historical name')
 })

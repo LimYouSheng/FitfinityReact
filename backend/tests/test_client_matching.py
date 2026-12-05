@@ -61,6 +61,15 @@ def test_matches_real_occupied_dates_and_touching_intervals_without_writing(api,
         "/api/client-onboarding/matches", json=body, headers={"Idempotency-Key": str(uuid4())}
     )
     assert response.status_code == 200, response.text
+    labelled = api.post(
+        "/api/client-onboarding/matches?include_trainer_names=true",
+        json=body,
+        headers={"Idempotency-Key": str(uuid4())},
+    )
+    assert labelled.status_code == 200, labelled.text
+    assert labelled.json()["matches"] == [
+        {**row, "trainerName": "Trainer One"} for row in response.json()["matches"]
+    ]
     assert response.json() == {
         "matches": [
             {

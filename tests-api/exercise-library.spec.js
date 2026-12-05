@@ -9,7 +9,7 @@ async function create(page, name, media = false, filename = 'reference.png', bef
   await page.goto('/#/exercises/new')
   await page.getByLabel('Exercise name', { exact: false }).fill(name)
   if (media) await page.getByLabel('Photo / video', { exact: true }).setInputFiles({ name: filename, mimeType: 'image/png', buffer: png })
-  const refreshed = page.waitForResponse(async response => response.url().endsWith('/api/exercise-library') && response.request().method() === 'GET' && response.ok() && (await response.json()).items.some(item => item.name === name))
+  const refreshed = page.waitForResponse(async response => new URL(response.url()).pathname === '/api/portal/catalogue/exercises' && response.request().method() === 'GET' && response.ok() && (await response.json()).items.some(item => item.name === name))
   beforeSave()
   await confirm(page, 'Create Exercise')
   await refreshed
@@ -18,13 +18,13 @@ async function create(page, name, media = false, filename = 'reference.png', bef
 }
 
 for (const role of ['owner', 'admin']) test(`${role} library UI stores real media and retains it after fresh login`, async ({ page, browser }, info) => {
-  let holdInbox = false, release, entered
+  let holdInbox = true, release, entered
   const held = new Promise(resolve => { release = resolve })
   const requested = new Promise(resolve => { entered = resolve })
   const timings = []
   const started = performance.now()
   const record = event => timings.push({ event, atMs: performance.now() - started })
-  await page.route('**/api/messages', async route => {
+  await page.route('**/api/portal/inbox?*', async route => {
     if (!holdInbox) return route.continue()
     const response = await fetchRoute(route)
     record('inbox-response-held'); entered()
@@ -37,9 +37,8 @@ for (const role of ['owner', 'admin']) test(`${role} library UI stores real medi
   const filename = '"><img src=x onerror=globalThis.mediaInjected=true>.png'
   let saved
   try {
-    const saving = create(page, name, true, filename, () => { holdInbox = true; record('save-click') })
     await requested
-    saved = await saving
+    saved = await create(page, name, true, filename, () => record('save-click'))
     await expect(page.getByRole('button', { name: 'Edit Exercise', exact: true })).toBeEnabled()
     await expect(page.locator('.account-loading,.page-loading-overlay')).toHaveCount(0)
     record('saved-detail-interactive-before-inbox-release')
@@ -206,6 +205,7 @@ test('Admin library upload waits for reviewed publication and recovers a lost Ow
     expect(proposals).toHaveLength(1)
     const proposal = proposals[0]
     await page.goto('/#/messages/approvals')
+    await page.getByRole('button', { name: 'Refresh Requests', exact: true }).click()
     const row = page.locator('.info-row').filter({ hasText: proposal.actorName }).filter({ hasText: 'Manage the Exercise Library' }).filter({ hasText: 'pending' })
     await row.getByRole('button', { name: 'Review', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Save Exercise Library entry', exact: true })).toBeVisible()

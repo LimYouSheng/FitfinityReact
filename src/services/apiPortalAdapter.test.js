@@ -1,3 +1,4 @@
+import { portalContextData } from '../test/directory.js'
 import { emptyDirectory } from '../test/directory.js'
 import { afterEach, expect, it, vi } from 'vitest'
 import { createConfiguredPortalServices } from './defaultPortalServices.js'
@@ -7,6 +8,28 @@ import { authPolicy, challenge, csrfToken, failure, jsonResponse, sessionInfo } 
 
 afterEach(() => vi.restoreAllMocks())
 const make = fetchImpl => createApiPortalAdapter({ baseUrl: 'https://api.example', fetchImpl })
+
+it('continues independent roster warming after a session page service failure', async () => {
+  const identity = { ...sessionInfo(), user: { ...sessionInfo().user, role: 'admin' } }
+  const directory = { ...emptyDirectory(), readCaching: true, sessionReads: true, personalMessages: true }
+  const fetch = vi.fn(async raw => {
+    const url = new URL(raw)
+    if (url.pathname === '/auth/policy') return jsonResponse(authPolicy)
+    if (url.pathname === '/me') return jsonResponse(identity)
+    if (url.pathname === '/api/directory') return jsonResponse(directory)
+    if (url.pathname === '/api/portal/summary') return jsonResponse({ identity, unread: 0, renewalCount: 0, approvalCount: 0, renewals: [] })
+    if (url.pathname === '/api/portal/view') return jsonResponse({ identity, view: 'calendar', subject: null, start: url.searchParams.get('start'), end: url.searchParams.get('end'), scope: null, unchanged: false, revision: 'a'.repeat(64), value: { viewerId: identity.user.id, sessions: [], clients: [], trainers: [], purchases: [] } })
+    if (url.pathname === '/api/portal/sessions') return failure('service_unavailable', 503)
+    if (url.pathname === '/api/portal/directory') return jsonResponse({ identity, resource: url.searchParams.get('resource'), subject: null, page: 1, pageCount: 1, total: 0, query: '', status: 'all', kind: '', gender: '', trainer: null, trainerChoices: [], typeChoices: [], value: directory })
+    throw new Error(`Unexpected request ${raw}`)
+  })
+  const adapter = make(fetch)
+  await adapter.load({ path: 'dashboard', calendar: { mode: 'week', date: '2026-10-20' }, resources: ['calendar'] })
+  await vi.waitFor(() => expect(fetch.mock.calls.filter(([raw]) => new URL(raw).pathname === '/api/portal/directory')).toHaveLength(2))
+  const before = fetch.mock.calls.length
+  await adapter.load({ path: 'dashboard', calendar: { mode: 'week', date: '2026-10-20' }, resources: ['calendar'] })
+  expect(fetch.mock.calls.slice(before).filter(([raw]) => new URL(raw).pathname === '/api/portal/sessions')).toHaveLength(0)
+})
 
 it('does not fetch private resources when daily enrollment is required', async () => {
   const fetch = vi.fn(async url => jsonResponse(url.endsWith('/auth/policy') ? authPolicy : { ...sessionInfo(), dailyMfa: { state: 'enroll', nextCheckAt: null, serverTime: new Date().toISOString() } }))
@@ -259,8 +282,8 @@ it.each([false, true])('post-write refresh cannot reuse a snapshot begun before 
   else await expect(save).resolves.toMatchObject({ id: packageRecord.id })
   const afterWrite = services.load()
   releaseOld()
-  const [old, fresh] = await Promise.all([beforeWrite, afterWrite])
-  expect(old.data.packages).toEqual([])
+  const [old, fresh] = await Promise.all([beforeWrite.catch(error => error), afterWrite])
+  expect(old).toMatchObject({ code: 'READ_SUPERSEDED' })
   expect(fresh.data.packages).toEqual([expect.objectContaining({ id: packageRecord.id, name: packageRecord.name })])
   expect(directoryReads).toBe(2)
   expect(writes).toBe(1)
@@ -268,14 +291,52 @@ it.each([false, true])('post-write refresh cannot reuse a snapshot begun before 
 
 it('reads authorized notes without a directory reload and rejects mismatched reviewed versions', async () => {
   const client = { id: '00000000-0000-4000-8000-000000000111', version: 2, people: [] }
-  let version = 2
-  const fetch = vi.fn(async url => jsonResponse(url.endsWith('/me') ? sessionInfo() : { id: client.id, version, people: [], healthNotes: 'Private note', remarks: '' }))
+  let version = 2, holdNotes = false, releaseNotes, enteredNotes
+  const pendingRead = new Promise(resolve => { enteredNotes = resolve })
+  const identity = { ...sessionInfo(), readCaching: true, user: { ...sessionInfo().user, role: 'admin' } }
+  const fetch = vi.fn(async raw => {
+    const path = new URL(raw).pathname
+    if (path === '/me') return jsonResponse(identity)
+    if (path === '/auth/policy') return jsonResponse(authPolicy)
+    if (path === '/api/portal/context') return jsonResponse(portalContextData(identity))
+    if (path === '/api/portal/summary') return jsonResponse({ identity, unread: 0, renewalCount: 0, approvalCount: 0, renewals: [] })
+    if (path === `/api/clients/${client.id}/notes`) {
+      if (holdNotes) await new Promise(resolve => { releaseNotes = resolve; enteredNotes() })
+      return jsonResponse({ id: client.id, version, people: [], healthNotes: 'Private note', remarks: '' })
+    }
+    throw new Error(`Unexpected read ${raw}`)
+  })
   const services = createPortalServices(make(fetch))
   expect(await services.readClientNotes(client)).toMatchObject({ healthNotes: 'Private note', notesAvailable: true })
   expect(fetch.mock.calls.map(([url]) => new URL(url).pathname)).toEqual(['/me', `/api/clients/${client.id}/notes`])
+  const requestCount = fetch.mock.calls.length
+  await services.readClientNotes(client)
+  expect(fetch).toHaveBeenCalledTimes(requestCount)
   version = 3
-  await expect(services.readClientNotes(client)).rejects.toMatchObject({ code: 'API_RESPONSE' })
+  await expect(services.readClientNotes({ ...client, version: 4 })).rejects.toMatchObject({ code: 'API_RESPONSE' })
   await expect(services.readClientNotes({ ...client, id: '../other' })).rejects.toMatchObject({ code: 'INVALID_REQUEST' })
+  const failedChanged = vi.fn(), freshChanged = vi.fn()
+  await services.observeRead({ key: `details/clients/${client.id}/notes/[4,[]]`, onChange: failedChanged })
+  await services.observeRead({ key: `details/clients/${client.id}/notes/[2,[]]`, onChange: freshChanged })
+  failedChanged.mockClear(); freshChanged.mockClear()
+  version = 4
+  holdNotes = true
+  const overlapping = services.readClientNotes({ ...client, version: 4 }).catch(error => error)
+  await pendingRead
+  try {
+    await services.load({ fresh: true, resources: [] })
+    expect(failedChanged).toHaveBeenCalledWith({ invalidated: true })
+    expect(freshChanged).not.toHaveBeenCalled()
+  } finally { holdNotes = false; releaseNotes() }
+  expect(await overlapping).toMatchObject({ code: 'READ_SUPERSEDED' })
+  expect(await services.readClientNotes({ ...client, version: 4 })).toMatchObject({ version: 4, notesAvailable: true })
+  const afterRecovery = fetch.mock.calls.length
+  await services.readClientNotes({ ...client, version: 4 })
+  await services.readClientNotes(client)
+  expect(fetch).toHaveBeenCalledTimes(afterRecovery)
+  failedChanged.mockClear()
+  await services.load({ fresh: true, resources: [] })
+  expect(failedChanged).not.toHaveBeenCalled()
 })
 
 
@@ -363,4 +424,146 @@ it('ends the session immediately when one resource expires while another is stil
     await Promise.resolve()
     expect(updates).toHaveLength(published)
   } finally { release() }
+})
+
+it.each([undefined, { mode: 'week', date: '2026-10-20' }])('warms four complete weeks from the selected anchor %j sequentially and shares fresh windows', async calendar => {
+  const identity = { ...sessionInfo(), user: { ...sessionInfo().user, role: 'admin' } }
+  const directory = { ...emptyDirectory(), readCaching: true, sessionReads: true, personalMessages: true }
+  const windows = [], releases = []
+  const fetch = vi.fn(async raw => {
+    const url = new URL(raw)
+    if (url.pathname === '/auth/policy') return jsonResponse(authPolicy)
+    if (url.pathname === '/me') return jsonResponse(identity)
+    if (url.pathname === '/api/directory') return jsonResponse(directory)
+    if (url.pathname === '/api/portal/summary') return jsonResponse({ identity, unread: 0, renewalCount: 0, approvalCount: 0, renewals: [] })
+    if (url.pathname === '/api/portal/view') {
+      windows.push([url.searchParams.get('start'), url.searchParams.get('end')])
+      const result = jsonResponse({ identity, view: 'calendar', subject: null, start: windows.at(-1)[0], end: windows.at(-1)[1], scope: null, unchanged: false, revision: 'a'.repeat(64), value: { viewerId: identity.user.id, sessions: [], clients: [], trainers: [], purchases: [] } })
+      if (windows.length === 1) return result
+      return new Promise(resolve => releases.push(() => resolve(result)))
+    }
+    throw new Error(`Unexpected request ${raw}`)
+  })
+  const adapter = make(fetch)
+  await adapter.load({ path: 'dashboard', calendar, resources: ['calendar'] })
+  await vi.waitFor(() => expect(windows).toHaveLength(2))
+  expect(releases).toHaveLength(1)
+  releases[0]()
+  await vi.waitFor(() => expect(windows).toHaveLength(3))
+  releases[1]()
+  await vi.waitFor(() => expect(windows).toHaveLength(4))
+  releases[2]()
+  await Promise.resolve(); await Promise.resolve()
+  await adapter.load({ path: 'dashboard', calendar, resources: ['calendar'] })
+  expect(windows).toHaveLength(4)
+  for (let index = 0; index < windows.length; index++) {
+    expect(Date.parse(windows[index][1]) - Date.parse(windows[index][0])).toBe(6 * 86400000)
+    if (index) expect(Date.parse(windows[index][0]) - Date.parse(windows[index - 1][0])).toBe(7 * 86400000)
+  }
+  expect(fetch.mock.calls.filter(([url]) => url.endsWith('/api/messages'))).toHaveLength(0)
+})
+
+
+it('warms permitted catalogue, Admin, inbox and content pages in order and reuses them on opening', async () => {
+  const identity = sessionInfo()
+  const directory = { ...emptyDirectory(), readCaching: true, sessionReads: true, personalMessages: true, exerciseLibraryWorkflows: true, contentWorkflows: true }
+  const fetch = vi.fn(async raw => {
+    const url = new URL(raw), path = url.pathname, params = Object.fromEntries(url.searchParams)
+    const page = { identity, page: 1, pageCount: 1, total: 0, query: '', items: [] }
+    if (path === '/auth/policy') return jsonResponse(authPolicy)
+    if (path === '/me') return jsonResponse(identity)
+    if (path === '/api/owner-profile') return jsonResponse({ id: identity.user.id, version: 1, name: 'Owner', email: identity.user.email, phone_country_code: '+65', phone_number: '91234567', birthday: '1990-01-02', gender: 'Other' })
+    if (path === '/auth/email-change') return jsonResponse({ change: null })
+    if (path === '/api/directory') return jsonResponse(directory)
+    if (path === '/api/portal/summary') return jsonResponse({ identity, unread: 0, renewalCount: 0, approvalCount: 0, renewals: [] })
+    if (path === '/api/portal/view') return jsonResponse({ identity, view: 'calendar', subject: null, start: params.start, end: params.end, scope: null, unchanged: false, revision: 'a'.repeat(64), value: { viewerId: identity.user.id, sessions: [], clients: [], trainers: [], purchases: [] } })
+    if (path === '/api/portal/sessions') return failure('service_unavailable', 503)
+    if (path === '/api/portal/directory') return jsonResponse({ ...page, resource: params.resource, subject: null, status: 'all', kind: '', gender: '', trainer: null, trainerChoices: [], typeChoices: [], value: directory })
+    if (path.startsWith('/api/portal/catalogue/')) return jsonResponse({ ...page, resource: path.split('/').at(-1), subject: null, status: params.status ?? '', category: '', categories: [] })
+    if (path === '/api/portal/admins') return jsonResponse({ ...page, status: 'all', gender: '' })
+    if (path === '/api/portal/inbox') return jsonResponse({ ...page, subject: null, category: 'all', start: null, end: null, unread: 0 })
+    if (path === '/api/portal/approvals') return jsonResponse({ identity, page: 1, pageCount: 1, total: 0, subject: null, items: [] })
+    if (path === '/api/portal/content') return jsonResponse({ ...page, subject: null, status: '' })
+    throw new Error(`Unexpected request ${raw}`)
+  })
+  const adapter = make(fetch)
+  await adapter.load({ path: 'dashboard', calendar: { mode: 'week', date: '2026-10-20' }, resources: ['calendar', 'library'] })
+  const expected = ['/api/portal/catalogue/packages', '/api/portal/catalogue/exercises', '/api/portal/admins', '/api/portal/inbox', '/api/portal/approvals', '/api/portal/content']
+  await vi.waitFor(() => expect(fetch.mock.calls.map(([raw]) => new URL(raw).pathname).filter(path => expected.includes(path))).toEqual(expected))
+  // Join any final in-flight warm read, then every re-open must be wholly local.
+  await adapter.readContentPage({})
+  const count = fetch.mock.calls.length
+  await adapter.readCataloguePage({ resource: 'packages' })
+  await adapter.readCataloguePage({ resource: 'exercises', status: 'active' })
+  await adapter.readAdminPage({})
+  await adapter.readAdminRequests({})
+  await adapter.readInboxPage({})
+  await adapter.readContentPage({})
+  expect(fetch).toHaveBeenCalledTimes(count)
+  expect(fetch.mock.calls.some(([url]) => new URL(url).pathname === '/api/exercise-library')).toBe(false)
+})
+
+
+it('bootstraps negotiated caching with bounded policy and reuses it without full directory or library reads', async () => {
+  const identity = { ...sessionInfo(), readCaching: true }
+  const context = portalContextData(identity, { ...emptyDirectory(), exerciseLibraryWorkflows: true })
+  const fetch = vi.fn(async raw => {
+    const path = new URL(raw).pathname
+    if (path === '/auth/policy') return jsonResponse(authPolicy)
+    if (path === '/me') return jsonResponse(identity)
+    if (path === '/api/portal/context') return jsonResponse(context)
+    if (path === '/api/portal/summary') return jsonResponse({ identity, unread: 0, renewalCount: 0, approvalCount: 0, renewals: [] })
+    if (path === '/api/owner-profile') return jsonResponse({ id: identity.user.id, version: 1, name: 'Owner', email: identity.user.email, phone_country_code: '+65', phone_number: '91234567', birthday: '1990-01-02', gender: 'Other' })
+    if (path === '/auth/email-change') return jsonResponse({ change: null })
+    throw new Error(`Unexpected request ${raw}`)
+  })
+  const adapter = make(fetch)
+  const first = await adapter.load({ resources: ['directory', 'library'] })
+  expect(first.data.clients).toEqual([])
+  expect(first.capabilities.readCaching).toBe(true)
+  const businessCalls = () => fetch.mock.calls.map(([raw]) => new URL(raw).pathname)
+  const initial = businessCalls()
+  await adapter.load({ resources: ['directory', 'library'] })
+  expect(businessCalls()).toEqual(initial)
+  expect(initial.filter(path => path === '/api/portal/context')).toHaveLength(1)
+  expect(initial).not.toContain('/api/directory')
+  expect(initial).not.toContain('/api/exercise-library')
+  await adapter.load({ resources: ['directory'], fresh: true })
+  expect(businessCalls().filter(path => path === '/me')).toHaveLength(2)
+  const later = Date.now() + 120001
+  vi.spyOn(Date, 'now').mockReturnValue(later)
+  await adapter.load({ resources: ['directory'] })
+  expect(businessCalls().filter(path => path === '/me')).toHaveLength(3)
+})
+
+it.each(['freshness', 'dailyMfa', 'session'])('does not reuse identity beyond its %s boundary', async boundary => {
+  const started = Date.now()
+  let now = started
+  vi.spyOn(Date, 'now').mockImplementation(() => now)
+  const identity = { ...sessionInfo(), readCaching: true,
+    expiresAt: new Date(started + (boundary === 'session' ? 1000 : 3600000)).toISOString(),
+    dailyMfa: { state: 'ready', serverTime: new Date(started).toISOString(), nextCheckAt: new Date(started + (boundary === 'dailyMfa' ? 1000 : 3600000)).toISOString() } }
+  const fetch = vi.fn(async raw => {
+    const path = new URL(raw).pathname
+    if (path === '/auth/policy') return jsonResponse(authPolicy)
+    if (path === '/me') {
+      if (now > started && boundary === 'session') return failure('SESSION_EXPIRED')
+      return jsonResponse(now > started && boundary === 'dailyMfa' ? { ...identity, dailyMfa: { ...identity.dailyMfa, state: 'locked', nextCheckAt: null } } : identity)
+    }
+    if (path === '/api/portal/context') return jsonResponse(portalContextData(identity))
+    if (path === '/api/portal/summary') return jsonResponse({ identity, unread: 0, renewalCount: 0, approvalCount: 0, renewals: [] })
+    if (path === '/api/owner-profile') return jsonResponse({ id: identity.user.id, version: 1, name: 'Owner', email: identity.user.email, phone_country_code: '+65', phone_number: '91234567', birthday: '1990-01-02', gender: 'Other' })
+    if (path === '/auth/email-change') return jsonResponse({ change: null })
+    throw new Error(`Unexpected request ${raw}`)
+  })
+  const adapter = make(fetch)
+  await adapter.load({ resources: ['directory'] })
+  const before = fetch.mock.calls.length
+  await adapter.load({ resources: ['directory'] })
+  expect(fetch).toHaveBeenCalledTimes(before)
+  now += boundary === 'freshness' ? 120000 : 1000
+  const result = await adapter.load({ resources: ['directory'] })
+  expect(fetch.mock.calls.filter(([raw]) => new URL(raw).pathname === '/me')).toHaveLength(2)
+  if (boundary === 'dailyMfa') expect(result).toMatchObject({ data: null, dailyMfa: { state: 'locked' } })
+  if (boundary === 'session') expect(result.user).toBeNull()
 })

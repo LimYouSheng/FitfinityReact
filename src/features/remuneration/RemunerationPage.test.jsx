@@ -22,11 +22,43 @@ function pageFor(props) {
 }
 function show(props) { return render(pageFor(props)) }
 afterEach(cleanup)
+it('uses the bounded cycle page and global totals without loading historical breakdowns', async () => {
+  const data = payFixture()
+  const records = cycleTrainers(data, '2026-09', owner)
+  const readPayPage = vi.fn().mockResolvedValue({
+    cycle: payCycle('2026-09', data.settings.remuneration), isCurrent: false,
+    items: records.slice(0, 1), currentPage: 1, pageCount: 2,
+    totals: { sessions: 42, minutes: 2520, amountCents: 123400, anyReview: false },
+  })
+  const list = vi.fn()
+  const services = { readPayPage, remunerationService: { list } }
+  render(<PortalData value={{ snapshot: { user: owner, policy: data.settings, sessionGeneration: 0, capabilities: { readCaching: true } }, services }}><ApiRemunerationRoute cycleKey="2026-09" onNavigate={vi.fn()} onOpenSession={vi.fn()} /></PortalData>)
+  expect(await screen.findByRole('table', { name: 'Trainer remuneration' })).toBeVisible()
+  expect(readPayPage).toHaveBeenCalledExactlyOnceWith({ cycle: '2026-09', page: 1 })
+  expect(list).not.toHaveBeenCalled()
+  expect(document.querySelector('.remuneration-totals')).toHaveTextContent('42')
+  expect(screen.getByText('Page 1 of 2')).toBeVisible()
+  await userEvent.click(screen.getByRole('button', { name: 'Show remuneration amounts' }))
+  expect(document.querySelector('.remuneration-totals')).toHaveTextContent('1,234.00')
+  vi.useFakeTimers()
+  try {
+    await act(async () => { await vi.advanceTimersByTimeAsync(11 * 60 * 1000) })
+    expect(readPayPage).toHaveBeenCalledTimes(1)
+  } finally { vi.useRealTimers() }
+})
+it.each([undefined, '2026-09'])('keeps the financial scaffold on a cold operational read failure (%s)', async cycleKey => {
+  const readPayPage = vi.fn().mockRejectedValue(Object.assign(new Error('Temporarily unavailable'), { status: 503 }))
+  render(<PortalData value={{ snapshot: { user: owner, policy: payFixture().settings, sessionGeneration: 0, capabilities: { readCaching: true } }, services: { readPayPage } }}><ApiRemunerationRoute cycleKey={cycleKey} onNavigate={vi.fn()} onOpenSession={vi.fn()} /></PortalData>)
+  await act(async () => {})
+  expect(screen.queryByText('No pay cycles available.')).not.toBeInTheDocument()
+  expect(screen.queryByText('This remuneration record is unavailable for your account.')).not.toBeInTheDocument()
+  expect(screen.getByText(cycleKey ? 'Loading pay cycle dates…' : 'Loading pay cycle…')).toBeInTheDocument()
+})
 it('hides amounts until requested and scopes trainer rows and deep links to the signed-in trainer', async () => {
   const initial = show({user:{id:'trainer',role:'trainer',trainerId:'t1'}, views: [], loading: true, cycleKey: undefined})
   expect(screen.getByRole('heading', { name: 'Remuneration', exact: true })).toBeVisible()
   expect(screen.getByText('Pay cycle', { exact: true })).toBeVisible()
-  expect(screen.getByText('Loading pay cycles…')).toBeInTheDocument()
+  expect(screen.getByText('Loading pay cycle…')).toBeInTheDocument()
   expect(screen.queryByText('No pay cycles available.')).not.toBeInTheDocument()
   initial.rerender(pageFor({user:{id:'trainer',role:'trainer',trainerId:'t1'}}))
   expect(screen.queryByRole('button',{name:'View remuneration for Marcus'})).not.toBeInTheDocument()
@@ -187,6 +219,19 @@ it('checks uncertain API approval with the original review without a second conf
   expect(approve.mock.calls[1]).toEqual(approve.mock.calls[0])
 })
 
+it('keeps a confirmed approval disabled while its canonical refresh is unavailable', async () => {
+  const db = payFixture(); db.sessions[0].date = '2020-08-20'
+  const approve = vi.fn().mockResolvedValue(undefined)
+  show({ data: db, cycleKey: '2020-09', trainerId: 't1', onApprove: approve, apiApprovalRecovery: true })
+  await userEvent.click(screen.getByRole('button', { name: 'Show remuneration amounts' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Approve Remuneration', exact: true }))
+  await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Approve Remuneration', exact: true }))
+  expect(approve).toHaveBeenCalledTimes(1)
+  expect(document.querySelector('.remuneration-section-head')).toHaveTextContent('Approved')
+  expect(screen.queryByRole('button', { name: 'Approve Remuneration', exact: true })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Check original remuneration approval' })).not.toBeInTheDocument()
+})
+
 it('retains pay values during transient refresh but clears denied or changed account scope', async () => {
   const data = payFixture()
   const row = { key: '2026-09', cycle: payCycle('2026-09', data.settings.remuneration), trainers: cycleTrainers(data, '2026-09', owner) }
@@ -206,11 +251,27 @@ it('retains pay values during transient refresh but clears denied or changed acc
   list.mockRejectedValueOnce(Object.assign(new Error('Access denied'), { status: 403 }))
   await act(async () => view.rerender(node('denied')))
   expect(cycle()).not.toBeInTheDocument()
-  expect(screen.getByText('Loading pay cycles…')).toBeInTheDocument()
+  expect(screen.getByText('Loading pay cycle…')).toBeInTheDocument()
   await act(async () => view.rerender(node('restored')))
   expect(cycle()).toBeVisible()
   list.mockImplementationOnce(() => new Promise(() => {}))
   view.rerender(node('other-session', 1))
   expect(cycle()).not.toBeInTheDocument()
   expect(screen.getByRole('heading', { name: 'Remuneration', exact: true })).toBeVisible()
+})
+
+it('uses a warmed self summary for actual totals while its independently authorized lines load', async () => {
+  const data = payFixture(), trainerId = data.trainers[0].id
+  const readPayDetail = vi.fn(() => new Promise(() => {})), readPayPage = vi.fn()
+  const observeRead = vi.fn(async ({ key, onChange }) => {
+    if (key.startsWith('remuneration/')) onChange({ serverTime: Date.parse('2026-09-10T00:00:00Z'), retained: { validatedAt: Date.now(), value: { businessDate: '2026-09-10', cycle: { key: '2026-09' }, items: [{ trainerId }], totals: { sessions: 17, minutes: 1020, amountCents: 123400, anyReview: false } } } })
+    return () => {}
+  })
+  const services = { readPayDetail, readPayPage, observeRead, remunerationService: {} }
+  render(<PortalData value={{ snapshot: { user: { id: 'self', role: 'trainer', trainerId }, policy: data.settings, sessionGeneration: 0, capabilities: { readCaching: true } }, services }}><ApiRemunerationRoute cycleKey="2026-09" onNavigate={vi.fn()} onOpenSession={vi.fn()} /></PortalData>)
+  expect(await screen.findByText('17.0')).toBeVisible()
+  expect(document.querySelector('.remuneration-totals')).toHaveTextContent('17')
+  expect(screen.getByText('Loading client…')).toBeInTheDocument()
+  expect(readPayDetail).toHaveBeenCalledTimes(1)
+  expect(readPayPage).not.toHaveBeenCalled()
 })

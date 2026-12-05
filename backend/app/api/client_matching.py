@@ -87,6 +87,7 @@ class MatchedSlot(Contract):
 class TrainerMatch(Contract):
     trainerId: UUID
     trainerVersion: int
+    trainerName: str | None = Field(default=None, exclude_if=lambda value: value is None)
     matches: int
     total: int
     schedule: list[MatchedSlot]
@@ -126,7 +127,14 @@ def package_terms(session, body):
 
 
 def preview(
-    session, principal, body, *, client_id=None, retained_trainer=None, retained_slots=None
+    session,
+    principal,
+    body,
+    *,
+    client_id=None,
+    retained_trainer=None,
+    retained_slots=None,
+    include_trainer_names=False,
 ):
     if client_id is None:
         require_client_creation(session, principal)
@@ -230,6 +238,7 @@ def preview(
                 TrainerMatch(
                     trainerId=trainer.id,
                     trainerVersion=trainer.version,
+                    trainerName=trainer.name if include_trainer_names else None,
                     matches=sum(
                         any(shared_windows(block.slots(), hours, body.sessionMinutes))
                         or any(covered(slot, block.slots()) for slot in schedule)

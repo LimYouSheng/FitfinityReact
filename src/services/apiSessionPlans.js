@@ -1,12 +1,14 @@
 import { ApiError } from './apiClient.js'
 import { reconciledCommand } from './apiCommand.js'
 import { validPlanItem } from './apiSessionReads.js'
+import { CUSTOM_EXERCISE } from '../app/exerciseLibrary.js'
 import { normalizeExercisePlan } from '../app/sessionRules.js'
 
 const uuid = v => typeof v === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(v)
 const fail = () => { throw new ApiError('API_RESPONSE', 'The exercise plan could not be verified. Check the original save.') }
 const itemsValid = v => Array.isArray(v) && v.length <= 2000 && v.every(validPlanItem) && new Set(v.map(p => p.id)).size === v.length
-const validReview = v => v && Object.keys(v).length === 4 && uuid(v.sessionId) && Number.isSafeInteger(v.version) && v.version > 0 && /^[0-9a-f]{64}$/.test(v.expected) && itemsValid(v.items)
+const validChoices = v => v.exerciseChoices === undefined || (v.exerciseChoices && typeof v.exerciseChoices === 'object' && !Array.isArray(v.exerciseChoices) && Object.keys(v.exerciseChoices).length === new Set(v.items.map(item => item.name)).size && v.items.every(item => Object.hasOwn(v.exerciseChoices, item.name) && ['active', 'inactive', 'custom'].includes(v.exerciseChoices[item.name])))
+const validReview = v => v && Object.keys(v).length === (v.exerciseChoices === undefined ? 4 : 5) && uuid(v.sessionId) && Number.isSafeInteger(v.version) && v.version > 0 && /^[0-9a-f]{64}$/.test(v.expected) && itemsValid(v.items) && validChoices(v)
 const validSource = v => v && Object.keys(v).length === 6 && validReview({ sessionId: v.sessionId, version: v.version, expected: v.expected, items: v.items }) && v.items.length > 0 && /^\d{4}-\d{2}-\d{2}$/.test(v.date) && /^\d{2}:\d{2}:\d{2}$/.test(v.startsAt)
 const writable = items => normalizeExercisePlan(items).map(({ id, name, weight, reps, rounds, rest, customDetails }) => ({ id, name, weight, reps, rounds, rest, customDetails }))
 
@@ -28,7 +30,7 @@ export function sessionPlanCommands(http, actionSession) {
     },
   })
   return {
-    async review({ id, expectedVersion }, generation) {
+    async review({ id, expectedVersion, includeCatalogue = false }, generation) {
       if (!uuid(id) || !Number.isSafeInteger(expectedVersion) || expectedVersion < 1) throw new ApiError('INVALID_REQUEST', 'Reload this session before editing its plan.')
       const { sessionGeneration } = await actionSession(generation)
       const pending = command.pendingInput(sessionGeneration)
@@ -36,10 +38,10 @@ export function sessionPlanCommands(http, actionSession) {
         if (pending.copySource || pending.sessionId !== id) throw new ApiError('SAVE_UNCERTAIN', 'Check the original plan before editing another.')
         return { reviewed: pending.reviewed, draft: pending.items, uncertain: true }
       }
-      const viewed = await http.get(`/api/sessions/${id}/plan-review`, { expectedGeneration: sessionGeneration })
-      if (!validReview(viewed) || viewed.sessionId !== id) fail()
+      const viewed = await http.get(`/api/sessions/${id}/plan-review${includeCatalogue ? '?include_catalogue=true' : ''}`, { expectedGeneration: sessionGeneration })
+      if (!validReview(viewed) || viewed.sessionId !== id || (includeCatalogue && !viewed.exerciseChoices)) fail()
       if (viewed.version !== expectedVersion) throw new ApiError('VERSION_CONFLICT', 'This session changed. Reload before editing its plan.', 409)
-      return { reviewed: viewed, draft: viewed.items, uncertain: false }
+      return { reviewed: viewed, draft: viewed.items.map(item => viewed.exerciseChoices ? { ...item, exerciseChoice: viewed.exerciseChoices[item.name] === 'active' ? item.name : CUSTOM_EXERCISE } : item), uncertain: false }
     },
     async previous({ sessionId }, generation) {
       if (!uuid(sessionId)) throw new ApiError('INVALID_REQUEST', 'Reload this session before previewing a plan.')

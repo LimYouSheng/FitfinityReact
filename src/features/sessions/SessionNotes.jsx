@@ -1,10 +1,11 @@
+import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import SavingLabel from '../../components/SavingLabel.jsx'
 import { useEffect, useState } from 'react'
 import Panel from '../../components/Panel.jsx'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 import { sessionDurationMinutes } from '../../app/sessionRules.js'
 
-export default function SessionNotes({ session, outcome, displayedSummary, activeEditor, setActiveEditor, saving, setSaving, setDetailsError, canEditNotes, canEditSummary = canEditNotes, summaryUncertain = false, onBeginSummary, canEditOutcome = canEditNotes, outcomeUncertain = false, onBeginOutcome, onSaveOutcome, onSaveClientSummary }) {
+export default function SessionNotes({ loading = false, session, outcome, displayedSummary, activeEditor, setActiveEditor, saving, setSaving, setDetailsError, canEditNotes, canEditSummary = canEditNotes, summaryUncertain = false, onBeginSummary, canEditOutcome = canEditNotes, outcomeUncertain = false, onBeginOutcome, onSaveOutcome, onSaveClientSummary }) {
   const confirmAction = useActionConfirmation()
   const [outcomeDraft, setOutcomeDraft] = useState(outcome)
   const [summaryDraft, setSummaryDraft] = useState(displayedSummary)
@@ -104,8 +105,8 @@ export default function SessionNotes({ session, outcome, displayedSummary, activ
               </div>
             ) : (
               <dl className="session-outcome-list">
-                <div><dt>Duration</dt><dd>{outcome.durationMinutes} minutes</dd></div>
-                <div><dt>Trainer comments</dt><dd>{outcome.trainerComments || 'No comments yet.'}</dd></div>
+                <div><dt>Duration</dt><dd>{loading ? <LoadingIndicator label="Loading duration…" /> : `${outcome.durationMinutes} minutes`}</dd></div>
+                <div><dt>Trainer comments</dt><dd>{loading ? <LoadingIndicator label="Loading trainer comments…" /> : outcome.trainerComments || 'No comments yet.'}</dd></div>
                 {(session.exerciseResults ?? []).map(result => <div key={result.id}><dt>{result.name}</dt><dd>{result.loadKg} kg · {result.reps} reps · {result.sets} sets</dd></div>)}
               </dl>
             )}
@@ -120,7 +121,7 @@ export default function SessionNotes({ session, outcome, displayedSummary, activ
                   <button data-action-size="form" type="button" className="text-action" disabled={saving || !summaryDraft.trim()} onClick={saveSummary} aria-label={summaryUncertain ? 'Check original summary' : saving ? 'Saving' : 'Save'}>{summaryUncertain ? "Check" : saving ? <SavingLabel /> : 'Save'}</button>
                 </div>
               ) : canEditSummary && (
-                <button data-action-size="edit" type="button" className="text-action" disabled={Boolean(activeEditor)} onClick={beginSummary}>Edit</button>
+                <button data-action-size="edit" type="button" className="text-action" disabled={loading || Boolean(activeEditor)} onClick={beginSummary}>Edit</button>
               )}
             </div>
 
@@ -129,7 +130,7 @@ export default function SessionNotes({ session, outcome, displayedSummary, activ
                 <textarea autoComplete="off" aria-label="Client-facing summary" rows="8" disabled={saving || summaryUncertain} value={summaryDraft} onChange={event => setSummaryDraft(event.target.value)} />
               </div>
             ) : (
-              <div className="client-summary-copy">{displayedSummary}</div>
+              <div className="client-summary-copy">{loading ? <LoadingIndicator label="Loading client summary…" /> : displayedSummary}</div>
             )}
 
           </Panel>

@@ -1,3 +1,4 @@
+import LoadingIndicator from './LoadingIndicator.jsx'
 import { Children, cloneElement, isValidElement, useId } from 'react'
 
 function requiredTreatment(children) {
@@ -14,7 +15,7 @@ function requiredTreatment(children) {
 }
 
 /** One owner for the labels, required treatment and errors in onboarding forms. */
-export default function OnboardingField({ label, required = false, error, group = false, className = '', children }) {
+export default function OnboardingField({ loading = false, label, required = false, error, group = false, className = '', children }) {
   const id = useId()
   const classes = ['onboarding-field', required && 'required', error && 'has-error', className].filter(Boolean).join(' ')
   const caption = <span>{label}{required && <span className="onboarding-required" aria-hidden="true">{'\u00a0'}*</span>}</span>
@@ -32,7 +33,7 @@ export default function OnboardingField({ label, required = false, error, group 
   return (
     <div className={classes}>
       <label className="onboarding-label" htmlFor={id}>{caption}</label>
-      {requiredTreatment(cloneElement(children, {
+      {loading ? <div className="pending-field"><LoadingIndicator label={`Loading ${label.toLowerCase()}…`} /></div> : requiredTreatment(cloneElement(children, {
         id,
         required,
         'aria-required': required || undefined,

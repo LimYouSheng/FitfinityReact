@@ -1,4 +1,6 @@
 import SavingLabel from '../../components/SavingLabel.jsx'
+import LoadingIndicator from '../../components/LoadingIndicator.jsx'
+import useReviewLifetime from '../../hooks/useReviewLifetime.js'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { useEffect, useState } from 'react'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
@@ -17,8 +19,11 @@ export default function FixedWeeklySchedule({
   onSave,
   onReviewSave,
   uncertain = false,
+  recordLoading = false,
+  saveDisabled = false,
 }) {
   const confirmAction = useActionConfirmation()
+  const beginReview = useReviewLifetime(recordLoading || saveDisabled || !editable)
   const [draft, setDraft] = useState(() => cloneSlots(slots))
   const [saving, setSaving] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -45,7 +50,8 @@ export default function FixedWeeklySchedule({
   }
 
   const save = async () => {
-    if (saving) return
+    if (saving || recordLoading || saveDisabled || !editable) return
+    const isCurrent = beginReview()
     setError('')
     setSaving(true)
     try {
@@ -55,7 +61,7 @@ export default function FixedWeeklySchedule({
         message: message ?? 'This will update the weekly times and all upcoming sessions, or send the change for owner approval when required.',
         confirmLabel: 'Save Schedule',
       })
-      if (!confirmed) return
+      if (!confirmed || !isCurrent()) return
       const result = await onSave(draft)
 
       if (result?.outcome === 'requested') {
@@ -76,7 +82,7 @@ export default function FixedWeeklySchedule({
         <h2>Fixed Weekly Schedule</h2>
 
         {editable && (!editing ? (
-          <button data-action-size="edit" type="button" className="text-action" disabled={editDisabled || loading} onClick={begin}>{loading ? 'Checking…' : 'Edit'}</button>
+          <button data-action-size="edit" type="button" className="text-action" disabled={editDisabled || loading || recordLoading || saveDisabled} onClick={begin}>{loading ? 'Checking…' : 'Edit'}</button>
         ) : (
           <div className="inline-actions">
             <button data-action-size="form"
@@ -91,7 +97,7 @@ export default function FixedWeeklySchedule({
             <button data-action-size="form"
               type="button"
               className="text-action"
-              disabled={saving}
+              disabled={saving || recordLoading || saveDisabled}
               onClick={save}
               aria-label={uncertain ? 'Check Schedule' : saving ? 'Saving' : 'Save'}
             >
@@ -103,6 +109,7 @@ export default function FixedWeeklySchedule({
 
       {error && <FailureFeedback error={error} />}
       <div className="schedule-list">
+        {recordLoading && <div className="schedule-row"><span><LoadingIndicator label="Loading schedule day…" /></span><strong><LoadingIndicator label="Loading schedule times…" /></strong></div>}
         {draft.map((slot, index) => (
           <div className="schedule-row" key={slot.id}>
             <span>{slot.day}</span>

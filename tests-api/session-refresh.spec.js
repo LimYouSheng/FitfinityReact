@@ -1,22 +1,27 @@
 import { test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
 
 async function open(page, info, purpose, role = 'owner') {
+  // Install the clock before the cache captures its time source.
+  await page.clock.setFixedTime(new Date())
   await signIn(page, role, role === 'trainer' ? `${info.project.name}-${purpose}@example.test` : account(purpose))
   const directory = await read(page, '/api/directory')
   const client = directory.clients.find(row => row.name === `${info.project.name} ${purpose}`)
   const sessions = (await read(page, '/api/session-calendar')).sessions.filter(row => row.clientId === client.id).sort((a, b) => a.sessionNumber - b.sessionNumber)
   expect(sessions).toHaveLength(2)
-  // The real page appears before its optional reads finish. A later focus test
-  // must start a new cycle, not join those still-pending initial reads.
-  const initialReads = ['directory', 'session-calendar', 'exercise-library', 'messages'].map(resource =>
-    page.waitForResponse(response => response.url().endsWith(`/api/${resource}`)).then(async response => {
-      expect(response.status()).toBe(200)
-      await response.finished()
-    }))
+  const initialRead = page.waitForResponse(response => sessionView(response.url(), sessions[0].id) && response.ok())
   await page.goto(`/#/sessions/${sessions[0].id}`)
   await expect(page.getByRole('heading', { name: 'Session Overview', exact: true })).toBeVisible()
-  await Promise.all(initialReads)
+  await (await initialRead).finished()
   return { id: sessions[0].id, client, directory }
+}
+/** Exercise the approved five-minute detail freshness boundary without sleeping. */
+async function staleFocus(page) {
+  await page.clock.setFixedTime(new Date(await page.evaluate(() => Date.now()) + 301000))
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+}
+function sessionView(raw, id) {
+  const url = new URL(raw)
+  return url.pathname === '/api/portal/view' && url.searchParams.get('view') === 'session' && url.searchParams.get('subject') === id
 }
 async function planDraft(page) {
   await page.getByRole('button', { name: 'Start Plan', exact: true }).click()
@@ -43,13 +48,13 @@ for (const kind of ['plan', 'outcome', 'summary']) test(`${kind} draft survives 
     await field.fill(`Retained ${kind} draft`)
   }
   let interrupted = false
-  await page.route(`**/api/sessions/${id}/details`, async route => {
+  await page.route(url => sessionView(url, id), async route => {
     if (interrupted) return route.continue()
     interrupted = true
     await route.abort('failed')
   })
-  const failedRead = page.waitForEvent('requestfailed', request => request.url().endsWith(`/api/sessions/${id}/details`))
-  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  const failedRead = page.waitForEvent('requestfailed', request => sessionView(request.url(), id))
+  await staleFocus(page)
   await failedRead
   expect(interrupted).toBe(true)
   await expect(page.getByRole('status', { name: 'No connection', exact: true })).toBeVisible()
@@ -81,8 +86,8 @@ test('competing booking refresh preserves reviewed draft and stale rejection, th
   await page.getByLabel('Session end time', { exact: true }).fill('15:00')
   const review = await read(page, `/api/sessions/${id}/booking-review`)
   expect((await post(page, `/api/sessions/${id}/booking`, { expected: review.expected, date: review.session.date, startsAt: '16:00', endsAt: '17:00', trainerId: review.session.trainerId })).status()).toBe(200)
-  const refreshed = page.waitForResponse(response => response.url().endsWith(`/api/sessions/${id}/details`))
-  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  const refreshed = page.waitForResponse(response => sessionView(response.url(), id))
+  await staleFocus(page)
   expect((await refreshed).status()).toBe(200)
   await expect(page.getByLabel('Session start time', { exact: true })).toHaveValue('14:00')
   await panel.getByRole('button', { name: 'Save', exact: true }).click()
@@ -123,7 +128,7 @@ test('assignment change retires a Trainer plan draft while retaining only histor
     await expect(overview).toContainText('16:00–17:00')
     await expect(overview).toContainText(replacement.name)
     expect((await read(owner, `/api/sessions/${id}/details`)).session.trainerId).toBe(replacement.id)
-    await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+    await staleFocus(page)
     await expect(page.getByLabel('Exercise 1 weight', { exact: true })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Start Plan', exact: true })).toHaveCount(0)
     await expect(page.getByRole('heading', { name: 'Session Overview', exact: true })).toBeVisible()

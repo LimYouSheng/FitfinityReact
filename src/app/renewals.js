@@ -22,6 +22,7 @@ export function renewalStatus(message, client) {
 }
 
 export function canDismissRenewal(user, message, client) {
+  if (typeof message?.canDismissRenewal === 'boolean') return message.canDismissRenewal && message.kind === 'renewal' && message.renewalStatus === 'active'
   return message?.kind === 'renewal' && (!message.renewalStatus || message.renewalStatus === 'active') &&
     (managesOperations(user) || (user?.role === 'trainer' && Boolean(user.trainerId) && client && clientPackages(client).some(purchased => purchased.id === renewalPurchaseId(message) && purchased.trainerId === user.trainerId)))
 }

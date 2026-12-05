@@ -1,0 +1,37 @@
+import { useMemo } from 'react'
+import usePortalData, { PortalData } from '../../hooks/usePortalData.js'
+import useResourcePage from '../../hooks/useResourcePage.js'
+import { directoryQuery, directoryPageKey } from '../../services/apiPortalDirectory.js'
+import FailureFeedback from '../../components/FailureFeedback.jsx'
+import TrainerProfileRoute from './TrainerProfileRoute.jsx'
+import { portalResourcePolicy } from '../../services/portalResourcePolicy.js'
+import { useEditGuard } from '../../components/EditGuardProvider.jsx'
+
+/** Prove the selected profile directly; unrelated directory-page membership is not authority. */
+export default function ApiTrainerProfileEntry({ subject, ownerMode, navigate, openClient }) {
+  const portal = usePortalData()
+  const { snapshot, services } = portal
+  const { activeEdit } = useEditGuard()
+  const ownProfile = snapshot.accountReads?.trainerProfile
+  const self = snapshot.user.role === 'trainer' && snapshot.user.trainerId === subject
+  const initial = snapshot.user.role === 'trainer' && snapshot.user.trainerId === subject && ownProfile?.scope?.authority === snapshot.user.selfProfileAuthority && ownProfile?.items?.[0]?.id === subject && Date.now() - ownProfile.validatedAt < portalResourcePolicy.ownProfile.freshFor ? ownProfile : null
+  const revision = self ? `${snapshot.serverAt}/${snapshot.user.selfProfileAuthority ?? 'unproven'}` : snapshot.serverAt
+  const remote = useResourcePage({ resource: 'trainers', subject }, subject, services.readDirectoryPage, revision, directoryQuery, directoryPageKey, 0, true, initial, 'pagination', Boolean(activeEdit))
+  const selected = remote.items[0]
+  const empty = useMemo(() => ({ id: subject, rates: {}, approvalNeeded: {}, availability: {} }), [subject])
+  const scope = remote.scope
+  const context = useMemo(() => ({ ...portal, snapshot: {
+    ...snapshot,
+    data: { ...snapshot.data, trainers: selected ? [...snapshot.data.trainers.filter(row => row.id !== subject), selected] : snapshot.data.trainers },
+    capabilities: scope ? { ...snapshot.capabilities,
+      trainerPersonalWrites: snapshot.capabilities.trainerPersonalWrites && scope.personalWrite,
+      trainerRateWrites: snapshot.capabilities.trainerRateWrites && scope.rates,
+      trainerAvailabilityWrites: snapshot.capabilities.trainerAvailabilityWrites && scope.ownAvailability,
+    } : snapshot.capabilities,
+  } }), [portal, snapshot, selected, subject, scope])
+  if (remote.error?.resourceDenied || remote.error?.status === 403) return <p>This trainer is unavailable for your account.</p>
+  return <PortalData value={context}>
+    {remote.error && <FailureFeedback error={remote.error} onRecover={remote.retry} reading retained />}
+    <TrainerProfileRoute key={`${subject}/${scope?.authority ?? 'pending'}`} trainer={selected ?? empty} loading={!selected} authorityPending={remote.authorityPending} ownerMode={ownerMode} navigate={navigate} openClient={openClient} />
+  </PortalData>
+}

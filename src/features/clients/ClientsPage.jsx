@@ -1,3 +1,6 @@
+import useDirectoryPage from '../../hooks/useDirectoryPage.js'
+import LoadingIndicator from '../../components/LoadingIndicator.jsx'
+import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { clientPackageTrainers } from '../../app/clientPackages.js'
 import RecordRow from '../../components/RecordRow.jsx'
 import { canAddClient, managesOperations } from '../../app/permissions.js'
@@ -9,25 +12,29 @@ import PaginationControls from '../../components/PaginationControls.jsx'
 import { isActive, visibleClientsForUser } from '../../app/status.js'
 import usePagination from '../../hooks/usePagination.js'
 
-export default function ClientsPage({ user, clients, trainers, sessions = [], onOpen, onAdd }) {
+export default function ClientsPage({ user, clients, trainers, sessions = [], onOpen, onAdd, creationAllowed, readPage, revision }) {
   const [query, setQuery] = usePageState('ClientsPage.query', '')
   const [searchOpen, setSearchOpen] = useState(false)
   const [statusFilter, setStatusFilter] = usePageState('ClientsPage.statusFilter', 'all')
   const [typeFilter, setTypeFilter] = usePageState('ClientsPage.typeFilter', '')
   const [trainerFilter, setTrainerFilter] = usePageState('ClientsPage.trainerFilter', '')
 
-  const assignedTrainers = useCallback(client => clientPackageTrainers(client, trainers), [trainers])
+  const resetKey = `${user.id}|${query}|${statusFilter}|${typeFilter}|${managesOperations(user) ? trainerFilter : ''}`
+  const remote = useDirectoryPage({ resource: 'clients', query, status: statusFilter, kind: typeFilter, ...(managesOperations(user) && trainerFilter ? { trainer: trainerFilter } : {}) }, resetKey, readPage, revision)
+  const pageTrainers = remote?.directory?.data.trainers ?? trainers
+  const assignedTrainers = useCallback(client => clientPackageTrainers(client, pageTrainers), [pageTrainers])
   const trainerName = useCallback(client => assignedTrainers(client).map(trainer => trainer.name).join(', ') || '—', [assignedTrainers])
 
   const base = useMemo(
-    () => visibleClientsForUser(user, clients, sessions),
-    [clients, user, sessions]
+    () => remote ? remote.items : visibleClientsForUser(user, clients, sessions),
+    [clients, user, sessions, remote]
   )
 
   const trainerOptions = useMemo(() => {
+    if (remote?.trainerChoices) return remote.trainerChoices
     const assigned = new Map(base.flatMap(client => assignedTrainers(client)).map(trainer => [trainer.id, trainer]))
     return [...assigned.values()].sort((a, b) => a.name.localeCompare(b.name))
-  }, [base, assignedTrainers])
+  }, [base, assignedTrainers, remote])
 
   const suggestions = useMemo(() => {
     const value = query.trim().toLowerCase()
@@ -65,18 +72,19 @@ export default function ClientsPage({ user, clients, trainers, sessions = [], on
 
   const pagination = usePagination(
     visible,
-    `${user.id}|${query}|${effectiveStatus}|${typeFilter}|${effectiveTrainer}`,
+    resetKey, 'pagination', remote,
   )
 
   return (
     <>
+      {remote?.error && <FailureFeedback error={remote.error} onRecover={remote.retry} reading retained />}
       <div className="page-head directory-page-head">
         <div>
           <span className="eyebrow">Operations</span>
           <h1>Clients</h1>
         </div>
 
-        {canAddClient(user, trainers) && onAdd && (
+        {(creationAllowed ?? canAddClient(user, trainers)) && onAdd && (
           <button data-action-size="creation" type="button" className="onboarding-button primary" onClick={onAdd}>
             Add Client
           </button>
@@ -159,6 +167,7 @@ export default function ClientsPage({ user, clients, trainers, sessions = [], on
             <span>View</span>
           </div>
 
+          {remote?.pending && <div className="compact-list-row client-compact-grid"><strong className="compact-primary"><LoadingIndicator label="Loading client name…" /></strong><span className="compact-secondary"><LoadingIndicator label="Loading trainer name…" /></span><button type="button" disabled className="secondary-button small compact-view action-icon" aria-label="View client">→</button></div>}
           {pagination.items.map(client => (
             <RecordRow
               className={`compact-list-row client-compact-grid ${isActive(client) ? '' : 'inactive-row'}`.trim()}
@@ -181,7 +190,7 @@ export default function ClientsPage({ user, clients, trainers, sessions = [], on
             </RecordRow>
           ))}
 
-          {!visible.length && <div className="empty">No matching clients.</div>}
+          {!remote?.pending && !(remote?.items ?? visible).length && <div className="empty">No matching clients.</div>}
         </div>
 
         <PaginationControls {...pagination} onPage={pagination.setPage} />

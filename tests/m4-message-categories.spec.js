@@ -232,11 +232,13 @@ test('message category rows share aligned columns and keep Delete inside the pop
       const headers = [...heading.children].map(node => node.getBoundingClientRect())
       return [...element.querySelectorAll('article')].map(row => {
         const cells = [...row.children].map(node => node.getBoundingClientRect())
+        const box = row.getBoundingClientRect(), style = getComputedStyle(row)
         const text = row.querySelector('.message-title-button strong')
         const action = row.querySelector('.renewal-remove-action button')
         return { headerVisible, fits: row.scrollWidth <= row.clientWidth, textFits: text.scrollWidth <= text.clientWidth, centers: cells.map(cell => cell.y + cell.height / 2),
           aligned: cells.map((cell, i) => Math.abs(cell.x - headers[i].x)),
           dateCenterDelta: Math.abs(cells[2].x + cells[2].width / 2 - headers[2].x - headers[2].width / 2),
+          statusBottomDelta: Math.abs(cells[3].bottom - box.bottom + parseFloat(style.paddingBottom) + parseFloat(style.borderBottomWidth)),
           textHeight: text.getBoundingClientRect().height, lineHeight: parseFloat(getComputedStyle(text).lineHeight),
           deleteCenter: action ? action.getBoundingClientRect().y + action.getBoundingClientRect().height / 2 : null }
       })
@@ -245,7 +247,8 @@ test('message category rows share aligned columns and keep Delete inside the pop
       if (row.headerVisible) {
         for (const delta of row.aligned) expect(delta).toBeLessThanOrEqual(1)
         expect(row.dateCenterDelta).toBeLessThanOrEqual(1)
-        for (const center of row.centers) expect(Math.abs(center - row.centers[0])).toBeLessThanOrEqual(1)
+        for (const center of row.centers.slice(0, 3)) expect(Math.abs(center - row.centers[0])).toBeLessThanOrEqual(1)
+        expect(row.statusBottomDelta).toBeLessThanOrEqual(1)
       }
       expect(row.fits).toBe(true)
       expect(row.textFits).toBe(true)

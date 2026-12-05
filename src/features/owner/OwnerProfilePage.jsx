@@ -1,3 +1,4 @@
+import useReadRetention from '../../hooks/useReadRetention.js'
 import SavingLabel from '../../components/SavingLabel.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { useEffect, useState } from 'react'
@@ -12,8 +13,9 @@ import { adminErrors, adminPayload } from '../../app/adminOnboarding.js'
 import { formatDate } from '../../utils/date.js'
 import OwnerEmailEditor from './OwnerEmailEditor.jsx'
 
-export default function OwnerProfilePage({ user, services, today, emailAuth, onSaved }) {
-  const [record, setRecord] = useState(null)
+export default function OwnerProfilePage({ user, services, today, emailAuth, onSaved, cachedProfile, cachedEmailChange }) {
+  useReadRetention(['ownProfile', 'ownEmail'])
+  const [record, setRecord] = useState(cachedProfile ?? null)
   const [draft, setDraft] = useState(null)
   const [error, setError] = useState('')
   const [errors, setErrors] = useState({})
@@ -23,10 +25,11 @@ export default function OwnerProfilePage({ user, services, today, emailAuth, onS
   const confirm = useActionConfirmation()
   const { activeEdit, setActiveEdit } = useEditGuard()
   useEffect(() => {
+    if (cachedProfile !== undefined && revision === 0) { setRecord(cachedProfile); return }
     let current = true
     services.ownerService.getProfile().then(value => { if (current) setRecord(value) }).catch(reason => { if (current) setError(reason.message) })
     return () => { current = false }
-  }, [services, user.id, revision])
+  }, [services, user.id, revision, cachedProfile])
   useEffect(() => {
     if (!draft) return
     setActiveEdit('Owner details')
@@ -38,7 +41,7 @@ export default function OwnerProfilePage({ user, services, today, emailAuth, onS
     const invalid = adminErrors(draft, today)
     setErrors(invalid)
     if (Object.keys(invalid).length) return
-    const input = attempt ?? { id: user.id, expectedVersion: record.version, details: adminPayload(draft) }
+    const input = attempt ?? { id: user.id, expectedVersion: draft.version, details: adminPayload(draft) }
     if (!attempt && !await confirm({ title: 'Save Owner details?', message: 'Update your contact profile. Login email is changed separately through verification.', confirmLabel: 'Save Changes' })) return
     setBusy(true); setError(''); setAttempt(input)
     try {
@@ -56,19 +59,18 @@ export default function OwnerProfilePage({ user, services, today, emailAuth, onS
       <div className="profile-card-statuses" aria-label="Account status"><StatusBadge tone={user.status === 'inactive' ? 'amber' : 'green'}>{user.status === 'inactive' ? 'Inactive' : 'Active'}</StatusBadge></div>
     </div>
     <Panel className={draft || activeEdit ? 'editing-section' : ''}>
-      <div className="section-head"><h2>General Information</h2>{record && !draft && <button data-action-size="edit" type="button" className="text-action" disabled={Boolean(activeEdit)} onClick={() => { setErrors({}); setError(''); setDraft({ ...record, phone: { countryCode: record.phone_country_code, number: record.phone_number } }) }}>Edit</button>}{draft && <div className="exercise-edit-actions"><button data-action-size="form" className="secondary-button" type="button" disabled={busy || Boolean(attempt)} onClick={() => setDraft(null)}>Cancel</button><button data-action-size="form" className="primary-button" type="submit" form="owner-general-information" disabled={busy} aria-label={busy ? 'Saving' : attempt ? 'Check Original Save' : 'Save'}>{busy ? <SavingLabel /> : attempt ? "Check" : 'Save'}</button></div>}</div>
-      {error && record && <FailureFeedback error={error} />}
-      {!record ? error ? <FailureFeedback error={error} onRecover={() => { setError(''); setRevision(value => value + 1) }} reading /> : <LoadingIndicator label="Loading Owner profile…" />
-        : draft ? <form id="owner-general-information" autoComplete="off" onSubmit={save} noValidate><fieldset disabled={busy || Boolean(attempt)} className="onboarding-step-body"><div className="onboarding-grid"><StaffPersonalFields label="Owner" draft={draft} errors={errors} emailReadOnly onChange={patch => setDraft(value => ({ ...value, ...patch }))} /></div></fieldset>
+      <div className="section-head"><h2>General Information</h2>{!draft && <button data-action-size="edit" type="button" className="text-action" disabled={!record || Boolean(activeEdit)} onClick={() => { setErrors({}); setError(''); setDraft({ ...record, phone: { countryCode: record?.phone_country_code, number: record?.phone_number } }) }}>Edit</button>}{draft && <div className="exercise-edit-actions"><button data-action-size="form" className="secondary-button" type="button" disabled={busy || Boolean(attempt)} onClick={() => setDraft(null)}>Cancel</button><button data-action-size="form" className="primary-button" type="submit" form="owner-general-information" disabled={busy} aria-label={busy ? 'Saving' : attempt ? 'Check Original Save' : 'Save'}>{busy ? <SavingLabel /> : attempt ? "Check" : 'Save'}</button></div>}</div>
+      {error && <FailureFeedback error={error} onRecover={() => { setError(''); setRevision(value => value + 1) }} reading={!record} />}
+      {draft ? <form id="owner-general-information" autoComplete="off" onSubmit={save} noValidate><fieldset disabled={busy || Boolean(attempt)} className="onboarding-step-body"><div className="onboarding-grid"><StaffPersonalFields label="Owner" draft={draft} errors={errors} emailReadOnly onChange={patch => setDraft(value => ({ ...value, ...patch }))} /></div></fieldset>
         </form> : <div className="info-list profile-info-grid">{[
-          ['Name', record.name], ['Mobile Number', record.phone_number ? `${record.phone_country_code} ${record.phone_number}` : '—'],
-          ['Email', record.email], ['Birthday', record.birthday ? formatDate(record.birthday) : '—'], ['Gender', record.gender || '—'], ['Role', 'Owner'],
-        ].map(([label, value]) => label === 'Email' && emailAuth
+          ['Name', record?.name], ['Mobile Number', record?.phone_number ? `${record?.phone_country_code} ${record?.phone_number}` : '—'],
+          ['Email', record?.email], ['Birthday', record?.birthday ? formatDate(record?.birthday) : '—'], ['Gender', record?.gender || '—'], ['Role', 'Owner'],
+        ].map(([label, value]) => label === 'Email' && emailAuth && record
           ? <section key={label} className="info-row profile-email-row" aria-label="Owner login email">
             <span>{label}</span>
-            <OwnerEmailEditor auth={emailAuth} version={record.version} currentEmail={value} onCompleted={onSaved} />
+            <OwnerEmailEditor cachedChange={cachedEmailChange} auth={emailAuth} version={record.version} currentEmail={value} onCompleted={onSaved} />
           </section>
-          : <div className="info-row" key={label}><span>{label}</span><strong>{value}</strong></div>)}</div>}
+          : <div className="info-row" key={label}><span>{label}</span><strong>{!record && label !== 'Role' ? <LoadingIndicator label={`Loading ${label.toLowerCase()}…`} /> : value}</strong></div>)}</div>}
     </Panel>
   </>
 }

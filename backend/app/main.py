@@ -19,6 +19,16 @@ from app.api.library_routes import router as library_router
 from app.api.openapi import configure_openapi
 from app.api.owner_profile import router as owner_profile_router
 from app.api.package_action_routes import router as package_action_router
+from app.api.portal_admins import router as portal_admins_router
+from app.api.portal_catalogue import router as portal_catalogue_router
+from app.api.portal_content import router as portal_content_router
+from app.api.portal_context import router as portal_context_router
+from app.api.portal_directory import router as portal_directory_router
+from app.api.portal_inbox import router as portal_inbox_router
+from app.api.portal_pay import router as portal_pay_router
+from app.api.portal_pay_cycles import router as portal_pay_cycles_router
+from app.api.portal_reads import router as portal_reads_router
+from app.api.portal_session_page import router as portal_session_page_router
 from app.api.report_email import router as report_email_router
 from app.api.report_sharing import router as report_sharing_router
 from app.api.routes import router as staff_router
@@ -86,6 +96,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.include_router(access_router)
         app.include_router(admin_router)
         app.include_router(owner_profile_router)
+        app.include_router(portal_reads_router)
+        app.include_router(portal_directory_router)
+        app.include_router(portal_inbox_router)
+        app.include_router(portal_context_router)
+        app.include_router(portal_pay_router)
+        app.include_router(portal_pay_cycles_router)
+        app.include_router(portal_catalogue_router)
+        app.include_router(portal_content_router)
+        app.include_router(portal_admins_router)
+        app.include_router(portal_session_page_router)
         app.include_router(admin_requests_router)
         app.include_router(report_sharing_router)
         app.include_router(report_email_router)

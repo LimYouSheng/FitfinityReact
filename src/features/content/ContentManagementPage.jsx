@@ -1,3 +1,6 @@
+import useResourcePage from '../../hooks/useResourcePage.js'
+import { contentPageQuery, contentPageKey } from '../../services/apiPortalContent.js'
+import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import RecordRow from '../../components/RecordRow.jsx'
 import SelectField from '../../components/SelectField.jsx'
@@ -14,7 +17,12 @@ import { contentErrors } from '../../app/content.js'
 const draftFor = entry => ({ title: entry?.title ?? '', key: entry?.key ?? '', body: entry?.body ?? '', status: entry?.status ?? 'draft' })
 const statuses = { draft: 'Draft', ready: 'Ready', archived: 'Archived' }
 
-function ContentEditor({ entry: loadedEntry, onSave, onNavigate, onBack, guardUncertain }) {
+function PendingContentValue({ loading, label, children }) {
+  if (!loading) return children
+  return <span className="pending-content-value"><span aria-hidden="true" className="pending-content-control">{children}</span><LoadingIndicator label={`Loading content ${label}…`} /></span>
+}
+
+function ContentEditor({ loading = false, entry: loadedEntry, onSave, onNavigate, onBack, guardUncertain }) {
   const [entry, setEntry] = useState(() => loadedEntry)
   const [draft, setDraft] = useState(() => draftFor(entry))
   const [errors, setErrors] = useState({})
@@ -28,12 +36,17 @@ function ContentEditor({ entry: loadedEntry, onSave, onNavigate, onBack, guardUn
   const { setActiveEdit, activeEdit } = useEditGuard()
   const confirm = useActionConfirmation()
   const dirty = !saved && !approvalSubmitted && JSON.stringify(draft) !== JSON.stringify(draftFor(entry))
+  useEffect(() => {
+    if (!dirty && !busy && !uncertain && !saved && !approvalSubmitted && loadedEntry && loadedEntry.id === entry?.id && loadedEntry.version > entry.version) {
+      setEntry(loadedEntry); setDraft(draftFor(loadedEntry))
+    }
+  }, [loadedEntry, entry, dirty, busy, uncertain, saved, approvalSubmitted])
   useEffect(() => { setActiveEdit(dirty ? 'Website content' : null); return () => setActiveEdit(null) }, [dirty, setActiveEdit])
   useEffect(() => { if (saved && !activeEdit) onNavigate(`content/${saved.id}`, { replace: true }) }, [saved, activeEdit, onNavigate])
   const patch = (field, value) => { setDraft(current => ({ ...current, [field]: value })); setErrors({}); setError('') }
   const submit = async event => {
     event.preventDefault()
-    if (pending.current) return
+    if (loading || pending.current) return
     const validation = contentErrors(draft); setErrors(validation)
     if (Object.keys(validation).length) return
     pending.current = true; setBusy(true)
@@ -58,29 +71,32 @@ function ContentEditor({ entry: loadedEntry, onSave, onNavigate, onBack, guardUn
   if (saved) return <Panel><h2>{saved.title}</h2><p>{saved.key} · {statuses[saved.status]}</p><article className="content-preview"><p>{saved.body}</p></article><button data-action-size="edit" type="button" className="text-action" aria-label="Edit Content" onClick={() => { setEntry(saved); setSaved(null); setDraft(draftFor(saved)) }}>Edit</button><button data-action-size="form" type="button" className="secondary-button" onClick={onBack} aria-label="Back to Content">Back</button></Panel>
   return <Panel className={dirty ? 'editing-section' : ''}>
     <form autoComplete="off" className="content-form" onSubmit={submit} noValidate>
-      <fieldset disabled={busy || Boolean(uncertain)}>
-        <label>Title<input autoComplete="off" aria-label="Content title" value={draft.title} maxLength={180} onChange={event => patch('title', event.target.value)} />{errors.title && <small role="alert">{errors.title}</small>}</label>
-        <label>Content key<input autoComplete="off" aria-label="Content key" value={draft.key} maxLength={120} onChange={event => patch('key', event.target.value)} />{errors.key && <small role="alert">{errors.key}</small>}</label>
-        <label>Content<textarea autoComplete="off" aria-label="Content body" rows={10} maxLength={20000} value={draft.body} onChange={event => patch('body', event.target.value)} />{errors.body && <small role="alert">{errors.body}</small>}</label>
-        <label>Status<SelectField aria-label="Content status" value={draft.status} onChange={event => patch('status', event.target.value)}>{Object.entries(statuses).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</SelectField></label>
+      <fieldset disabled={loading || busy || Boolean(uncertain)}>
+        <label>Title<PendingContentValue loading={loading} label="title"><input autoComplete="off" aria-label="Content title" value={draft.title} maxLength={180} onChange={event => patch('title', event.target.value)} /></PendingContentValue>{errors.title && <small role="alert">{errors.title}</small>}</label>
+        <label>Content key<PendingContentValue loading={loading} label="key"><input autoComplete="off" aria-label="Content key" value={draft.key} maxLength={120} onChange={event => patch('key', event.target.value)} /></PendingContentValue>{errors.key && <small role="alert">{errors.key}</small>}</label>
+        <label>Content<PendingContentValue loading={loading} label="body"><textarea autoComplete="off" aria-label="Content body" rows={10} maxLength={20000} value={draft.body} onChange={event => patch('body', event.target.value)} /></PendingContentValue>{errors.body && <small role="alert">{errors.body}</small>}</label>
+        <label>Status<PendingContentValue loading={loading} label="status"><SelectField aria-label="Content status" value={draft.status} onChange={event => patch('status', event.target.value)}>{Object.entries(statuses).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</SelectField></PendingContentValue></label>
       </fieldset>
       {error && <FailureFeedback error={error} />}
-      <div className="inline-actions"><button data-action-size="form" type="button" className="secondary-button" disabled={busy} onClick={onBack}>Cancel</button><button data-action-size="form" type="button" className="secondary-button" disabled={busy} onClick={() => setPreview(true)}>Preview</button><button data-action-size="form" type="submit" className="primary-button" disabled={busy || !dirty} aria-label={uncertain ? 'Check Content Save' : 'Save Content'}>{uncertain ? 'Check' : 'Save'}</button></div>
+      <div className="inline-actions"><button data-action-size="form" type="button" className="secondary-button" disabled={loading || busy} onClick={onBack}>Cancel</button><button data-action-size="form" type="button" className="secondary-button" disabled={loading || busy} onClick={() => setPreview(true)}>Preview</button><button data-action-size="form" type="submit" className="primary-button" disabled={loading || busy || !dirty} aria-label={uncertain ? 'Check Content Save' : 'Save Content'}>{uncertain ? 'Check' : 'Save'}</button></div>
     </form>
     <ConfirmDialog open={preview} title="Content preview" hideConfirm cancelLabel="Close Preview" onCancel={() => setPreview(false)}><article className="content-preview"><h2>{draft.title || 'Untitled'}</h2><p>{draft.body}</p></article></ConfirmDialog>
   </Panel>
 }
 
-export default function ContentManagementPage({ entries, detailId, onSave, onNavigate, onBack, guardUncertain = false }) {
+export default function ContentManagementPage({ loading = false, entries, detailId, readPage, revision, onSave, onNavigate, onBack, guardUncertain = false }) {
   const [query, setQuery] = usePageState('ContentManagementPage.query', '')
   const [status, setStatus] = usePageState('ContentManagementPage.status', '')
-  const visible = entries.filter(entry => (!status || entry.status === status) && `${entry.title} ${entry.key} ${entry.body}`.toLowerCase().includes(query.trim().toLowerCase()))
-  const pagination = usePagination(visible, `${query}|${status}`)
+  const remote = useResourcePage({ query, status }, `${query}|${status}`, detailId ? undefined : readPage, revision, contentPageQuery, contentPageKey)
+  loading = loading || Boolean(remote?.pending)
+  const visible = remote ? remote.items : entries.filter(entry => (!status || entry.status === status) && `${entry.title} ${entry.key} ${entry.body}`.toLowerCase().includes(query.trim().toLowerCase()))
+  const pagination = usePagination(visible, `${query}|${status}`, undefined, remote)
   const entry = entries.find(item => item.id === detailId)
   return <><div className="page-head"><h1>Content Management</h1>{!detailId && <button data-action-size="creation" type="button" className="primary-button" onClick={() => onNavigate('content/new')}>Add Content</button>}</div>
-    {detailId ? detailId === 'new' || entry ? <ContentEditor key={detailId} entry={entry} onSave={onSave} onNavigate={onNavigate} onBack={onBack} guardUncertain={guardUncertain} /> : <Panel><p>This content entry is unavailable.</p><button data-action-size="form" type="button" onClick={onBack} className="secondary-button" aria-label="Back to Content">Back</button></Panel> : <Panel>
+    {loading && detailId ? <ContentEditor key="loading" loading onBack={onBack} onNavigate={onNavigate} /> : detailId ? detailId === 'new' || entry ? <ContentEditor key={detailId} entry={entry} onSave={onSave} onNavigate={onNavigate} onBack={onBack} guardUncertain={guardUncertain} /> : <Panel><p>This content entry is unavailable.</p><button data-action-size="form" type="button" onClick={onBack} className="secondary-button" aria-label="Back to Content">Back</button></Panel> : <Panel>
       <div className="content-filters"><input autoComplete="off" type="search" aria-label="Search content" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search content" /><SelectField aria-label="Filter content status" value={status} onChange={event => setStatus(event.target.value)}><option value="">All statuses</option>{Object.entries(statuses).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</SelectField></div>
-      <div className="content-list">{pagination.items.map(item => <RecordRow as="article" key={item.id} onOpen={() => onNavigate(`content/${item.id}`)}><div><strong>{item.title}</strong><small>{item.key} · {statuses[item.status]}</small></div><button data-action-size="edit" type="button" className="secondary-button" aria-label={`Edit ${item.title}`} onClick={() => onNavigate(`content/${item.id}`)}>Edit</button></RecordRow>)}{!visible.length && <p className="empty">No matching content.</p>}</div>
+      {remote?.error && <FailureFeedback error={remote.error} onRecover={remote.retry} reading />}
+      <div className="content-list">{pagination.items.map(item => <RecordRow as="article" key={item.id} onOpen={() => onNavigate(`content/${item.id}`)}><div><strong>{item.title}</strong><small>{item.key} · {statuses[item.status]}</small></div><button data-action-size="edit" type="button" className="secondary-button" aria-label={`Edit ${item.title}`} onClick={() => onNavigate(`content/${item.id}`)}>Edit</button></RecordRow>)}{loading && <article className="record-row"><div><strong><LoadingIndicator label="Loading content title…" /></strong><small><LoadingIndicator label="Loading content key and status…" /></small></div><button data-action-size="edit" className="secondary-button" disabled>Edit</button></article>}{!loading && !remote?.error && !visible.length && <p className="empty">No matching content.</p>}</div>
       <PaginationControls {...pagination} onPage={pagination.setPage} />
     </Panel>}
   </>

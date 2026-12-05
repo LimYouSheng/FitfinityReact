@@ -1,22 +1,13 @@
 /** Resource placeholders stay local; only authentication uses the full brand mark. */
-export default function LoadingIndicator({ label = 'Loading…', variant = 'resource', sections, pageTitle }) {
-  if (sections) return <div className="resource-scaffold" aria-busy="true" aria-label={label}>
-    <span className="loading-status-text">{label}</span>
-    {pageTitle && <div className="page-head"><h1>{pageTitle}</h1></div>}
-    {sections.map(({ title, fields }) => <section className="panel" key={title}>
-      {title !== pageTitle && <div className="section-head"><h2>{title}</h2></div>}
-      <dl className="resource-scaffold-fields">{fields.map(field => <div key={field}><dt>{field}</dt><dd><LoadingIndicator label={`Loading ${field.toLowerCase()}…`} /></dd></div>)}</dl>
-    </section>)}
-  </div>
-  if (variant === 'page') return <LoadingMark label={label} />
+export default function LoadingIndicator({ label = 'Loading…', variant = 'resource', caption = 'Lifting the weights...' }) {
+  if (variant === 'page') return <LoadingMark label={label} caption={caption} />
   return <span className="resource-loading" role="status">
-    <span className="resource-loading-bar" aria-hidden="true" />
     <span className="resource-loading-bar" aria-hidden="true" />
     <span className="loading-status-text">{label}</span>
   </span>
 }
 
-function LoadingMark({ label }) {
+function LoadingMark({ label, caption }) {
   return <span className="loading-indicator" role="status">
     <svg viewBox="0 0 108 80" aria-hidden="true" focusable="false">
       <path className="loading-wave" d="M6 29v28" />
@@ -28,7 +19,7 @@ function LoadingMark({ label }) {
       <path className="loading-wave" d="M87 16v54" />
       <path className="loading-wave" d="M102 29v28" />
     </svg>
-    <span className="loading-caption" aria-hidden="true">Lifting the weights...</span>
+    <span className="loading-caption" aria-hidden="true">{caption}</span>
     <span className="loading-status-text">{label}</span>
   </span>
 }

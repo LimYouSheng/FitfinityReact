@@ -6,6 +6,7 @@ from collections import defaultdict
 from datetime import UTC, datetime
 
 from sqlalchemy import and_, exists, func, or_, select, text
+from sqlalchemy.orm import aliased
 
 from app.api.directory import bounded
 from app.api.message_schemas import (
@@ -69,6 +70,24 @@ def scope(principal):
     )
 
 
+def active_renewal_scope():
+    """Shared renewal eligibility for bounded Home preview and full inbox filters."""
+    original = aliased(PackagePurchase)
+    renewed = exists(
+        select(original.id).where(
+            original.id == Message.purchase_id,
+            exists(
+                select(PackagePurchase.id).where(
+                    PackagePurchase.client_id == original.client_id,
+                    PackagePurchase.id != original.id,
+                    usable_purchase(),
+                )
+            ),
+        )
+    )
+    return ~renewed & ~exists().where(RenewalDismissal.message_id == Message.id)
+
+
 def mutation_projections(session, principal, message_ids):
     """Only operations or the original Trainer receive a permitted-change Undo entry."""
     rows = session.scalars(
@@ -123,11 +142,41 @@ def read_state(message_id, receipt):
     )
 
 
-def records(session, principal):
+def notice_fields(row, receipt, principal):
+    """Shared nonfinancial notification fields; callers own associated evidence."""
+    return {
+        **read_state(row.id, receipt).model_dump(),
+        "recipientUserId": principal.user_id,
+        "kind": row.kind,
+        "title": row.title,
+        "body": row.body,
+        "createdAt": row.created_at,
+        "actorId": row.actor_id,
+        "actorName": row.actor_name,
+        "clientId": row.client_id,
+        "purchaseId": row.purchase_id,
+        "sessionId": row.session_id,
+        "trainerId": row.trainer_id,
+        "requestId": row.request_id,
+        "exerciseId": row.exercise_id,
+        "packageId": row.package_template_id,
+        "contentId": row.content_id,
+    }
+
+
+def records(session, principal, *, ids=None):
+    if ids is not None and not ids:
+        return []
+    statement = select(Message).where(scope(principal))
+    if ids is not None:
+        statement = statement.where(Message.id.in_(ids))
     messages = bounded(
         session,
-        select(Message).where(scope(principal)).order_by(Message.created_at.desc(), Message.id),
+        statement.order_by(Message.created_at.desc(), Message.id),
     )
+    if ids is not None:
+        positions = {identity: index for index, identity in enumerate(ids)}
+        messages.sort(key=lambda row: positions[row.id])
     ids = [row.id for row in messages]
     receipts = {
         row.message_id: row
@@ -252,7 +301,7 @@ def records(session, principal):
             )
         result.append(
             PersonalMessage(
-                **read_state(row.id, receipts.get(row.id)).model_dump(),
+                **notice_fields(row, receipts.get(row.id), principal),
                 undo=(
                     {
                         "id": actions[row.id].id,
@@ -267,21 +316,6 @@ def records(session, principal):
                     if row.id in actions
                     else mutations.get(row.id)
                 ),
-                recipientUserId=principal.user_id,
-                kind=row.kind,
-                title=row.title,
-                body=row.body,
-                createdAt=row.created_at,
-                actorId=row.actor_id,
-                actorName=row.actor_name,
-                clientId=row.client_id,
-                purchaseId=row.purchase_id,
-                sessionId=row.session_id,
-                trainerId=row.trainer_id,
-                requestId=row.request_id,
-                exerciseId=row.exercise_id,
-                packageId=row.package_template_id,
-                contentId=row.content_id,
                 remunerationCycle=cycles.get(row.remuneration_id),
                 request=requests.get(row.request_id),
                 reversedAt=reversals.get(row.request_id),

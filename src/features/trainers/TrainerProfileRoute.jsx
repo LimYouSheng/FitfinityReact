@@ -3,7 +3,7 @@ import usePortalActions from '../../hooks/usePortalActions.js'
 import TrainerProfilePage from './TrainerProfilePage.jsx'
 import { scheduleNotification } from '../../app/actionNotifications.js'
 
-export default function TrainerProfileRoute({ trainer, ownerMode, navigate, openClient }) {
+export default function TrainerProfileRoute({ trainer, ownerMode, navigate, openClient, loading = false, authorityPending = false }) {
   const { snapshot, services } = usePortalData()
   const { runAction, reload } = usePortalActions()
   const { user, data: db, policy } = snapshot
@@ -14,6 +14,8 @@ export default function TrainerProfileRoute({ trainer, ownerMode, navigate, open
   return (
     <TrainerProfilePage
       key={trainer.id}
+      loading={loading}
+      authorityPending={authorityPending}
       readOnly={apiMode}
       deactivationWorkflow={apiMode && snapshot.capabilities?.trainerDeactivationWrites ? {
         review: () => runAction(() => services.reviewTrainerDeactivation({ id: trainer.id, expectedVersion: trainer.version })),

@@ -3,15 +3,16 @@ import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import { useEffect, useState } from 'react'
 import EmailChangeFields from '../../components/EmailChangeFields.jsx'
 
-export default function StaffEmailVerification({ auth, currentEmail, onCompleted }) {
-  const [change, setChange] = useState(null)
-  const [loading, setLoading] = useState(true)
+export default function StaffEmailVerification({ auth, currentEmail, onCompleted, initialChange }) {
+  const [change, setChange] = useState(initialChange ?? null)
+  const [loading, setLoading] = useState(initialChange === undefined)
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [uncertain, setUncertain] = useState(false)
   useEffect(() => {
+    if (initialChange !== undefined && attempt === 0) { setChange(initialChange); setUncertain(['sending', 'verifying'].includes(initialChange?.state)); setLoading(false); return }
     let current = true
     setLoading(true)
     setError('')
@@ -19,7 +20,7 @@ export default function StaffEmailVerification({ auth, currentEmail, onCompleted
       .catch(reason => { if (current) setError(reason.message) })
       .finally(() => { if (current) setLoading(false) })
     return () => { current = false }
-  }, [auth, attempt])
+  }, [auth, attempt, initialChange])
   const act = async operation => {
     if (busy || !change) return
     setBusy(true); setError('')

@@ -3,6 +3,8 @@ import { test, expect, signIn, read, post, account, freshContext } from './fixtu
 async function previousPlanInHeader(page) {
   const previous = page.getByRole('button', { name: 'Previous Plan', exact: true })
   await expect(previous).toBeVisible()
+  // The structure-first loading view includes this disabled action before data arrives.
+  await expect(previous).toBeEnabled()
   const heading = await page.getByRole('heading', { name: 'Exercise Plan', exact: true }).boundingBox()
   const button = await previous.boundingBox()
   const header = await page.locator('.exercise-plan-head').boundingBox()

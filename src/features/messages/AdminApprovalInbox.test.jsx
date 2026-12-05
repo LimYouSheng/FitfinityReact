@@ -1,6 +1,6 @@
 import { render } from '../../test/renderWithNotifications.jsx'
 import { afterEach, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
 import AdminApprovalInbox from './AdminApprovalInbox.jsx'
 
@@ -18,7 +18,10 @@ function show(overrides = {}, role = 'owner') {
   render(<ActionConfirmationProvider><AdminApprovalInbox services={services} user={{ id: role, role }} /></ActionConfirmationProvider>)
   return services
 }
-async function review() { fireEvent.click(await screen.findByRole('button', { name: 'Review', exact: true })) }
+async function review() {
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Review', exact: true })).toBeEnabled())
+  fireEvent.click(screen.getByRole('button', { name: 'Review', exact: true }))
+}
 async function approve() {
   fireEvent.click(screen.getByRole('button', { name: 'Approve', exact: true }))
   fireEvent.click(within(await screen.findByRole('dialog', { name: 'Approve?' })).getByRole('button', { name: 'Approve', exact: true }))
@@ -59,4 +62,25 @@ it('blocks approval when the current screen cannot fully review the requested op
   await review()
   expect(screen.getByRole('button', { name: 'Approve', exact: true })).toBeDisabled()
   expect(screen.getByRole('button', { name: 'Reject', exact: true })).toBeEnabled()
+})
+
+it('reads the next server page without reverting to the previous page', async () => {
+  const readAdminRequests = vi.fn(async ({ page }) => ({
+    items: [{ ...proposal, id: `page-${page}`, actorName: `Page ${page}` }],
+    currentPage: page, pageCount: 2, total: 11, pending: null,
+  }))
+  show({ readAdminRequests })
+  await screen.findByText('Page 1 · Manage content · pending')
+  fireEvent.click(screen.getByRole('button', { name: 'Next', exact: true }))
+  await screen.findByText('Page 2 · Manage content · pending')
+  expect(readAdminRequests).toHaveBeenLastCalledWith({ page: 2, force: false })
+  expect(screen.queryByText('Page 1 · Manage content · pending')).not.toBeInTheDocument()
+})
+
+
+it('restores the original uncertain decision even when its request is outside the current page', async () => {
+  show({ readAdminRequests: vi.fn().mockResolvedValue({ items: [], currentPage: 1, pageCount: 1, total: 0, pending: { id: proposal.id, expectedVersion: 1, decision: 'approved' }, selected: proposal }) })
+  expect(await screen.findByRole('heading', { name: 'Reviewed title' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Check Original Decision' })).toBeEnabled()
+  expect(screen.getByRole('button', { name: 'Back to Requests' })).toBeDisabled()
 })

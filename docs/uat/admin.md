@@ -270,7 +270,7 @@ Local recording repair checks (device execution pending): metadata reading remai
 
 ### Offline presentation and navigation recovery — execution pending
 
-Using synthetic records, interrupt a read while a page and draft are already visible. Confirm the page remains usable with no refresh overlay, spinner or flash. Unavailable content alone shimmers; loaded content stays visible. Confirm the cloud immediately right of Home separates from its slash and returns continuously, with no change on navigation. Returning online alone must not trigger reconnect polling. Navigate to recover: after confirmed server recovery, the green check appears for two seconds and fades. Interrupt that confirmation with another outage and verify the offline cloud returns. Repeat with reduced motion.
+Using synthetic records, interrupt a read while a page and draft are already visible. Confirm the page remains usable with no refresh overlay, spinner or flash. Unavailable content alone shimmers; loaded content stays visible. Confirm the cloud immediately right of Home splits into two halves and rejoins continuously, with no change on navigation. Beside it, “Looks like you might be offline...” uses smaller text in the same grey colour; on phone widths it wraps without covering header controls. Returning online alone must not trigger reconnect polling. Navigate to recover: after confirmed server recovery, the green check appears for two seconds and fades. Interrupt that confirmation with another outage and verify the offline cloud returns. Repeat with reduced motion.
 
 Confirm no Retry/Try Again buttons or inline operational error panels remain. A failed action appears in the shared banner, including inside dialogs; field validation remains by the field. Retain drafts and normal Save/Confirm controls, and confirm a recovered original save produces one persisted effect. Account changes and expiry must retire private content. These are unexecuted device/developer acceptance checks, not a claim of acceptance.
 
@@ -290,3 +290,26 @@ Verify the profile popup remains readable at phone/iPad widths while offline. In
 Banner layout follow-up (not executed on a physical device): check an authentication error at full viewport width; a signed-in action banner aligned to the full main area with navigation expanded and collapsed; phone full width; and daily unlock with a retained hidden workspace. Text and dismiss control must remain visible and tappable. Record actual device/browser/source and outcome.
 
 Compact-action acceptance (4 December, unexecuted worksheet): on phone and iPad, compare the22 reviewed groups, including disabled/saving controls, Record/Attach labels and confirmation popups. Ordinary actions are32px high; Edit stays compact; group widths are equal and stable. Sign In/Verify fill the form width, and signing splits the row equally, both32px high. Email arrow matches its44px field. Back/Continue and Discard Changes fit on one line. Check page/popup containment and actual taps; desktop follows iPad. Result/remarks: __________.
+
+## Structure-first loading and installed-app updates
+
+| Check | Expected result | Result | Remarks |
+| --- | --- | --- | --- |
+| Open an authorized profile, session and each available tab on a slow connection | The actual headings, labels, grids and controls remain visible. Each unavailable value has one correctly positioned shimmer; unknown status has no semantic colour. Loaded values remain visible during background refresh. | | |
+| Open Account and choose Check for updates on the installed app | A newer prepared version offers Update now / Later; Later retains the current app. Explicit Update now reloads once. Returning from another app never triggers an automatic update reload. | | |
+| Check for updates while editing or recording, and with a second Fitfinity window open | Unsaved work stays open; save/cancel before activation. Another app window blocks activation with guidance. | | |
+| Open exercise video on phone and iPad, including errors | Record and Attach each fill half the row at the agreed action height; both remain reachable without divider clipping. | | |
+| Open Messages on phone | Timestamp and SGT stay together on the next line; status sits bottom right. | | |
+
+
+## Private caching and quiet revalidation (unexecuted worksheet)
+
+| Check | Expected result | Result | Remarks |
+| --- | --- | --- | --- |
+| Sign in, open your profile, return Home, then reopen it | Relevant own values warm after login; fresh repeated visits do not repeat business reads or show a full loader. Account and MFA requirements remain enforced. | | |
+| Visit an available list's next page and return to it; open a permitted profile tab/history twice | First visit loads its exact scoped query; a fresh revisit reuses it. Search, filters, page and selected IDs never exchange data. | | |
+| Make a permitted edit, then revisit its list and detail | The confirmed result or revalidated affected data appears; unrelated cached pages remain reusable. An uncertain save checks its original receipt, without automatically submitting another write. | | |
+| Leave the app hidden/offline, then return; cross the daily MFA deadline | No repeated background polling or automatic full reload. Actual page structure stays mounted; required MFA blocks private interaction until verified. | | |
+| Withdraw access or switch accounts while a read is pending | Old/denied values and disallowed editors cannot reappear. Same-session transient failures retain permitted drafts. | | |
+
+Admin-specific: no remuneration prefetch; approvals show only this Admin’s permitted proposals. Result/remarks: __________.

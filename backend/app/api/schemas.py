@@ -1,7 +1,7 @@
 """Public shapes. Health answers appear only in scoped assessment responses."""
 
 from datetime import date, datetime, time
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import (
@@ -63,6 +63,9 @@ class Staff(Contract):
     email: str
     role: Literal["owner", "admin", "trainer"]
     trainerId: UUID | None
+    selfProfileAuthority: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
 
 
 class SignedIn(Contract):
@@ -78,6 +81,7 @@ class DailyMfaState(Contract):
 
 
 class SessionInfo(SignedIn):
+    readCaching: Literal[True] = True
     accessExpiresAt: datetime
     dailyMfa: DailyMfaState | None = None
 
@@ -406,12 +410,9 @@ class ClientOnboardingPolicy(Contract):
     availability: OnboardingAvailability = Field(default_factory=OnboardingAvailability)
 
 
-class DirectorySnapshot(ServerClock):
-    schemaVersion: Literal[1]
-    viewerId: UUID
-    clients: list[DirectoryClient]
-    trainers: list[DirectoryTrainer | OperationalTrainer]
-    packages: list[DirectoryPackage]
+class PortalCapabilities(Contract):
+    currentPayCycle: str | None = None
+    readCaching: Literal[True] = True
     packagePolicy: PackagePolicy
     trainerApprovalWrites: Literal[True] = True
     trainerRateWrites: Literal[True] = True
@@ -454,6 +455,14 @@ class DirectorySnapshot(ServerClock):
     contentWorkflows: Literal[True] = True
     clientAssessmentWorkflows: Literal[True] = True
     clientOnboardingPolicy: ClientOnboardingPolicy = Field(default_factory=ClientOnboardingPolicy)
+
+
+class DirectorySnapshot(PortalCapabilities, ServerClock):
+    schemaVersion: Literal[1]
+    viewerId: UUID
+    clients: list[DirectoryClient]
+    trainers: list[DirectoryTrainer | OperationalTrainer]
+    packages: list[DirectoryPackage]
 
 
 class SessionClient(Contract):

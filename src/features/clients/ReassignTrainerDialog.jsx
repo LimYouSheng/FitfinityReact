@@ -1,4 +1,5 @@
 import FailureFeedback from '../../components/FailureFeedback.jsx'
+import useReviewLifetime from '../../hooks/useReviewLifetime.js'
 import SelectField from '../../components/SelectField.jsx'
 import { useState } from 'react'
 import ConfirmDialog from '../../components/ConfirmDialog.jsx'
@@ -9,8 +10,9 @@ import { businessClock } from '../../app/clock.js'
 import { trainerReassignmentAvailabilityError, trainerReassignmentSnapshot } from '../../app/trainerReassignment.js'
 import { formatTimestamp } from '../../utils/date.js'
 
-export default function ReassignTrainerDialog({ client, purchaseId = client.package?.id, trainers, sessions, packageCreditTransactions = [], timeZone, onSave, onClose, reviewed, initialTrainerId = '', uncertain = false }) {
+export default function ReassignTrainerDialog({ client, purchaseId = client.package?.id, trainers, sessions, packageCreditTransactions = [], timeZone, onSave, onClose, reviewed, initialTrainerId = '', uncertain = false, saveDisabled = false }) {
   const confirmAction = useActionConfirmation()
+  const beginReview = useReviewLifetime(saveDisabled, `${client.id}/${purchaseId}`)
   const { guardNavigation } = useEditGuard()
   const [initial] = useState(() => ({
     purchaseId,
@@ -26,19 +28,20 @@ export default function ReassignTrainerDialog({ client, purchaseId = client.pack
   const previous = reviewed?.current ?? trainers.find(item => item.id === initial.expected.trainerId)
   const selected = choices.find(item => item.id === trainerId)
   const save = async () => {
-    if (saving || !selected || selected.availabilityError) return
+    if (saving || saveDisabled || !selected || selected.availabilityError) return
+    const isCurrent = beginReview()
     setSaving(true); setError('')
     try {
       const confirmed = uncertain || await confirmAction({ title: `Reassign trainer for ${client.name}?`, confirmLabel: 'Reassign Trainer',
         message: `${previous?.name ?? 'Unknown trainer'} → ${selected.name}. Update ${initial.expected.sessions.length} eligible upcoming sessions and ${initial.expected.packages.length} selected package. Completed and acknowledged sessions keep their recorded trainer.` })
-      if (!confirmed) return
+      if (!confirmed || !isCurrent()) return
       await onSave({ ...initial, ...(reviewed ? { reviewed } : {}), trainerId })
       onClose()
     } catch (failure) { setError(failure.message || 'Trainer reassignment failed.') }
     finally { setSaving(false) }
   }
   return <ConfirmDialog open title="Permanently Reassign Trainer" confirmLabel={saving ? 'Reassigning…' : uncertain ? 'Check Reassignment' : 'Review Reassignment'}
-    confirmDisabled={saving || !selected || Boolean(selected.availabilityError)} onConfirm={save} onCancel={() => { if (!saving) guardNavigation(onClose) }}>
+    confirmDisabled={saving || saveDisabled || !selected || Boolean(selected.availabilityError)} onConfirm={save} onCancel={() => { if (!saving) guardNavigation(onClose) }}>
     <div className="stack-gap">
       <p>Package: <strong>{reviewed?.purchases[0]?.name ?? [client.package, ...(client.additionalPackages ?? [])].find(item => item?.id === purchaseId)?.name ?? purchaseId}</strong></p>
       <p>Current trainer: <strong>{previous?.name ?? 'Unknown trainer'}</strong></p>

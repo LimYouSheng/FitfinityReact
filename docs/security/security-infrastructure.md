@@ -305,3 +305,8 @@ The protected schema-probe `diagnose` mode validates the caller and exact functi
 
 
 The minimatch security override is11.0.8 for GHSA-cf2h-pxjq-68xw and GHSA-c859-jr93-m5j4, covering ESLint and config-array resolution. The dependency guard rejects earlier versions and mismatched lock resolutions. Retain the override until upstream consumers resolve a reviewed safe release without it; removing it solely to satisfy upstream ranges is not remediation. This addresses lint-host dependency exposure, not deployed application acceptance.
+
+
+### Bounded read-cache authority (December local candidate)
+
+Private read reuse is in-memory and scoped to account/role/login generation. Responses are schema/scope validated before storage; generation, authority and cache-entry ownership reject obsolete completions. Portal GETs require the session-binding token as well as the cookie, including approval pages. Ordinary navigation may reuse recently verified identity only within context freshness and before hard-session/daily-MFA deadlines; explicit checks and writes retain server verification. Actual resource denial evicts affected values and membership evidence, and locked/offline/hidden states park speculative reads. No service-worker caching of private API bodies, new cloud resources or extra authorization powers are introduced. Remaining source/CI/device acceptance is tracked in Progress.

@@ -60,7 +60,7 @@ export function clientRenewalCommands(http, actionSession) {
       if (!uuid(id) || !digest(draft?.expected ?? draft?.renewalExpected)) throw new ApiError('INVALID_REQUEST', 'Review the client before matching trainers.')
       if (save.pendingInput(current)) throw new ApiError('SAVE_UNCERTAIN', 'Check the original package addition before changing its schedule.')
       const query = renewalMatchBody(draft)
-      return decodeClientMatches(await http.post(`/api/clients/${id}/renewal-matches`, query, { csrf: true, idempotencyKey: crypto.randomUUID(), expectedGeneration: current }), query)
+      return decodeClientMatches(await http.post(`/api/clients/${id}/renewal-matches?include_trainer_names=true`, query, { csrf: true, idempotencyKey: crypto.randomUUID(), expectedGeneration: current }), query)
     },
     save(input, generation) {
       const d = input?.draft

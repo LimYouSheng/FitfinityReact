@@ -53,6 +53,7 @@ async function beginApiClient(page, staffApi, { admin = false, minutes = 45 } = 
 test('API client creation retries matching and recovers the original save through a directory outage', async ({ page, staffApi }) => {
   staffApi.state.clientMatchFailure = true
   await beginApiClient(page, staffApi)
+  await expect(page.locator('.onboarding-matching').getByText('Waiting for content…', { exact: true })).toBeVisible()
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('fitfinity:navigation', { detail: { path: location.hash } })))
   await expect(page.getByLabel('Matched trainer', { exact: true })).toHaveValue(directoryId(1))
   await expect(page.getByLabel('Fixed Weekly Schedule')).toContainText('10:00–10:45')

@@ -5,7 +5,7 @@ import ConfirmDialog from '../../components/ConfirmDialog.jsx'
 import { useEditGuard } from '../../components/EditGuardProvider.jsx'
 
 // Freeze the original review on response loss; recovery reads its receipt without a new write.
-export default function ApiPackageActionButton({ workflow, operation, disabled, recordId }) {
+export default function ApiPackageActionButton({ workflow, operation, disabled, saveDisabled = false, recordId }) {
   const { setActiveEdit, guardNavigation } = useEditGuard()
   const beginReview = useReviewLifetime(disabled, `${recordId}/${operation}`)
   const locked = useRef(false)
@@ -15,7 +15,7 @@ export default function ApiPackageActionButton({ workflow, operation, disabled, 
   const label = operation === 'deactivate' ? 'Deactivate Package' : 'Delete Upcoming Sessions'
   const close = () => { setDraft(null); setActiveEdit(null) }
   const open = async () => {
-    if (locked.current) return
+    if (locked.current || disabled || saveDisabled) return
     const isCurrent = beginReview()
     locked.current = true; setBusy(true); setError('')
     try {
@@ -26,7 +26,7 @@ export default function ApiPackageActionButton({ workflow, operation, disabled, 
     finally { locked.current = false; setBusy(false) }
   }
   const save = async () => {
-    if (locked.current) return
+    if (locked.current || saveDisabled) return
     locked.current = true; setBusy(true); setError('')
     try {
       if (draft.uncertain) {
@@ -45,7 +45,7 @@ export default function ApiPackageActionButton({ workflow, operation, disabled, 
   return <>
     <button data-action-size="package" type="button" className="danger-button" aria-label={label} disabled={disabled || busy} onClick={open}>{operation === 'deactivate' ? 'Deactivate' : 'Delete Sessions'}</button>
     {!draft && error && <FailureFeedback error={error} />}
-    {draft && <ConfirmDialog open title={`${label}?`} danger confirmLabel={busy ? 'Checking…' : draft.uncertain ? 'Check Original Request' : operation === 'deactivate' ? 'Deactivate Package' : 'Delete Sessions'} confirmDisabled={busy} onConfirm={save} onCancel={() => { if (!busy) guardNavigation(close) }}>
+    {draft && <ConfirmDialog open title={`${label}?`} danger confirmLabel={busy ? 'Checking…' : draft.uncertain ? 'Check Original Request' : operation === 'deactivate' ? 'Deactivate Package' : 'Delete Sessions'} confirmDisabled={busy || saveDisabled} onConfirm={save} onCancel={() => { if (!busy) guardNavigation(close) }}>
       <p>{draft.reviewed.name}: {draft.reviewed.eligible.length} eligible upcoming sessions.</p>
       <p>Completed sessions, credits and purchased terms are retained.</p>
       {operation === 'deactivate' ? <label><input autoComplete="off" type="checkbox" checked={draft.deleteUpcomingSessions} disabled={busy || draft.uncertain} onChange={event => setDraft(current => ({ ...current, deleteUpcomingSessions: event.target.checked }))} /> Delete upcoming sessions too (cannot be undone)</label>

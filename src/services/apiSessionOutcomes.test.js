@@ -64,3 +64,26 @@ it('client progress uses the configured profile read and rejects repeated or pri
   value = { clientId: id(5), exercises: [exercise, { ...exercise, id: id(8) }] }
   await expect(readClientProgress({ get: async () => value }, actor, { id: id(5) }, 0)).rejects.toMatchObject({ code: 'API_RESPONSE' })
 })
+
+
+it.each(['owner', 'admin', 'trainer'])('reuses scoped %s progress without another identity or business GET', async role => {
+  const value = { clientId: id(5), exercises: [], completedByPackage: { [id(4)]: 3 } }
+  const identity = sessionInfo()
+  identity.user = { ...identity.user, role, ...(role === 'trainer' ? { trainerId: id(9) } : {}) }
+  const fetch = vi.fn(async url => jsonResponse(url.endsWith('/me') ? identity : value))
+  const services = createConfiguredPortalServices({ mode: 'api', fetchImpl: fetch }).forSession(0)
+  const query = { id: id(5), includeCounts: true }
+  expect(await services.readClientProgress(query)).toEqual({ exercises: [], completedByPackage: { [id(4)]: 3 } })
+  const calls = fetch.mock.calls.length
+  await services.readClientProgress(query)
+  expect(fetch).toHaveBeenCalledTimes(calls)
+  expect(fetch.mock.calls.filter(([url]) => url.includes('/progress'))).toHaveLength(1)
+  expect(fetch.mock.calls.find(([url]) => url.includes('/progress'))[0]).toContain('?include_counts=true')
+})
+
+it('rejects missing, invalid or foreign-shaped progress count projections', async () => {
+  for (const completedByPackage of [null, [], { invalid: 1 }, { [id(4)]: -1 }, { [id(4)]: 1.5 }]) {
+    await expect(readClientProgress({ get: async () => ({ clientId: id(5), exercises: [], completedByPackage }) }, actor,
+      { id: id(5), includeCounts: true }, 0)).rejects.toMatchObject({ code: 'API_RESPONSE' })
+  }
+})

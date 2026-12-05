@@ -23,19 +23,20 @@ export function sessionMediaCommands(http, actionSession, fetchImpl = globalThis
     return session
   }
   const options = attempt => ({ csrf: true, expectedGeneration: attempt.generation, idempotencyKey: attempt.key })
-  const accept = (attempt, value) => {
+  const accept = (attempt, value, recovered = false) => {
     if (!value || value.sessionId !== attempt.body.sessionId || value.exerciseId !== attempt.body.exerciseId || !positive(value.version) || value.version <= attempt.input.reviewed.version || !stamp(value.savedAt) || !mediaValid(value.media)) fail()
     if (attempt.body.remove ? value.media !== null : !value.media || value.media.name !== attempt.body.upload.name || value.media.type !== attempt.body.upload.type || value.media.size !== attempt.body.upload.size) fail()
 
+    if (recovered) http.reconcileMutation?.(base, attempt.generation)
     if (pending === attempt) pending = null
     return value
   }
   const inspect = async attempt => {
     try {
-      const value = await http.get(`${base}/intents/${attempt.key}`, { expectedGeneration: attempt.generation })
+      const value = await http.get(`${base}/intents/${attempt.key}`, { expectedGeneration: attempt.generation , readPriority: 'recovery' })
       if (!value || value.key !== attempt.key || !['pending', 'completed', 'expired'].includes(value.state) || !stamp(value.uploadUntil) || (value.state === 'completed') !== (value.result !== null)) fail()
       if (value.state === 'expired') { pending = null; throw new ApiError('SAVE_EXPIRED', 'The original recording save expired. Review a new save.', 409) }
-      return value.state === 'completed' ? accept(attempt, value.result) : null
+      return value.state === 'completed' ? accept(attempt, value.result, true) : null
     } catch (error) { if (error.code === 'not_found') return null; throw error }
   }
   const commands = {

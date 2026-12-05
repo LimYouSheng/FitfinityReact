@@ -97,3 +97,49 @@ it('denies Trainer reads, histories and writes before any assessment request', a
   await expect(services.clientService.saveAssessment(input)).rejects.toMatchObject({ code: 'forbidden' })
   expect(fetch.mock.calls.every(([url]) => url.endsWith('/me'))).toBe(true)
 })
+
+
+it('shares concurrent assessment reads and reuses records and both history page kinds without identity IO', async () => {
+  const fetch = vi.fn(async url => jsonResponse(url.endsWith('/me') ? sessionInfo() : url.endsWith('/assessment-records')
+    ? assessmentSnapshot(client, [assessmentRevision()])
+    : { items: [assessmentRevision()], offset: Number(new URL(url, 'https://example.test').searchParams.get('offset')), limit: 25, hasMore: false }))
+  const services = createPortalServices(createApiPortalAdapter({ fetchImpl: fetch }))
+  const results = await Promise.all([services.readClientAssessments(client), services.readClientAssessments(client)])
+  expect(results[0].people[0].assessments.balance.answers).toEqual({ eyes_open_1: 0 })
+  expect(fetch.mock.calls.filter(([url]) => url.endsWith('/assessment-records'))).toHaveLength(1)
+  for (const query of [
+    { personId: assessment.personId, formId: 'balance' },
+    { personId: assessment.personId, formId: 'balance', offset: 25 },
+    { assessmentId: directoryId(20), formId: 'balance' },
+  ]) {
+    await services.readAssessmentHistory(query)
+    const count = fetch.mock.calls.length
+    await services.readAssessmentHistory(query)
+    expect(fetch).toHaveBeenCalledTimes(count)
+  }
+  const count = fetch.mock.calls.length
+  await services.readClientAssessments(client)
+  expect(fetch).toHaveBeenCalledTimes(count)
+})
+
+
+it.each([false, true])('does not let a cached pending assessment hide a subsequently available original receipt (negotiated: %s)', async readCaching => {
+  let receiptReady = false
+  const fetch = vi.fn(async (url, options) => {
+    if (url.endsWith('/me')) return jsonResponse({ ...sessionInfo(), readCaching })
+    if (options.method === 'POST') throw new Error('lost response')
+    if (url.includes('/assessment-saves/')) return receiptReady ? jsonResponse(assessmentRevision()) : failure('not_found', 404)
+    return jsonResponse(assessmentSnapshot(client, receiptReady ? [assessmentRevision()] : []))
+  })
+  const services = createPortalServices(createApiPortalAdapter({ fetchImpl: fetch }))
+  await expect(services.clientService.saveAssessment(input)).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
+  expect((await services.readClientAssessments(client)).pending).not.toBeNull()
+  receiptReady = true
+  const recovered = await services.readClientAssessments(client)
+  expect(recovered.pending).toBeNull()
+  expect(recovered.people[0].assessments.balance.answers).toEqual({ eyes_open_1: 0 })
+  expect(fetch.mock.calls.filter(([, options]) => options.method === 'POST')).toHaveLength(1)
+  const count = fetch.mock.calls.length
+  await services.readClientAssessments(client)
+  expect(fetch).toHaveBeenCalledTimes(count)
+})

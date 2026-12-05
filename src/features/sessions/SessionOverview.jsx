@@ -1,3 +1,4 @@
+import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import SavingLabel from '../../components/SavingLabel.jsx'
 import { isOpenSession, sessionSequence } from '../../app/sessionRules.js'
 import Panel from '../../components/Panel.jsx'
@@ -7,7 +8,7 @@ import StatusBadge from '../../components/StatusBadge.jsx'
 import { hasSessionAcknowledgement } from '../../app/signature.js'
 import { formatDate, weekday } from '../../utils/date.js'
 
-export default function SessionOverview({ children, session, client, trainer, trainers, purchased, clientInactive, packageInactive, status, pendingChanges, isOwner, sessionEditable, requestEditable = sessionEditable, bookingEditable = sessionEditable, postponementEditable = sessionEditable, bookingUncertain = false, activeEditor, setActiveEditor, saving, setDetailsError, schedule, onOpenClient, onOpenTrainer }) {
+export default function SessionOverview({ loading = false, children, session, client, trainer, trainers, purchased, clientInactive, packageInactive, status, pendingChanges, isOwner, sessionEditable, requestEditable = sessionEditable, bookingEditable = sessionEditable, postponementEditable = sessionEditable, bookingUncertain = false, activeEditor, setActiveEditor, saving, setDetailsError, schedule, onOpenClient, onOpenTrainer }) {
   const { detailsDraft, setDetailsDraft, requestKind, timeChangeError, saveDetails } = schedule
 
   const postponementError = isOpenSession(session) ? 'This session is already open.' : !purchased || purchased.id !== client.package?.id ? 'Postpone is available only for the current package.' : timeChangeError
@@ -19,8 +20,8 @@ export default function SessionOverview({ children, session, client, trainer, tr
           <h2>Session Overview</h2>
           <div className={`session-status-groups ${pendingChanges.length ? 'has-pending' : ''}`}>
             <div className="session-overview-statuses" aria-label="Session status summary">
-              <StatusBadge tone={status.tone}>Session · {status.label}</StatusBadge>
-              {session.status === 'completed'
+              <StatusBadge tone={loading ? 'neutral' : status.tone}>{loading ? <LoadingIndicator label="Loading session status…" /> : `Session · ${status.label}`}</StatusBadge>
+              {loading ? <StatusBadge><LoadingIndicator label="Loading acknowledgement status…" /></StatusBadge> : session.status === 'completed'
                 ? <StatusBadge tone={session.whatsappOpenedAt ? 'green' : 'amber'}>WhatsApp · {session.whatsappOpenedAt ? 'Opened' : 'Not opened'}</StatusBadge>
                 : <StatusBadge tone={hasSessionAcknowledgement(session) ? 'green' : 'amber'}>{hasSessionAcknowledgement(session) ? 'Acknowledged' : 'Not acknowledged'}</StatusBadge>}
             </div>
@@ -54,7 +55,7 @@ export default function SessionOverview({ children, session, client, trainer, tr
         <div className="session-overview-item">
           <span className="session-fact-label">Client</span>
           <div className="session-overview-value">
-            <strong>{client.name}</strong>
+            <strong>{loading ? <LoadingIndicator label="Loading client…" /> : client.name}</strong>
             {clientInactive && <StatusBadge tone="amber">Client inactive</StatusBadge>}
             {activeEditor !== 'details' && <button type="button" className="secondary-button small action-icon" aria-label="View Client" disabled={!onOpenClient} onClick={onOpenClient}><span aria-hidden="true">→</span></button>}
           </div>
@@ -67,7 +68,7 @@ export default function SessionOverview({ children, session, client, trainer, tr
               <SelectField aria-label="Session trainer" disabled={saving || bookingUncertain} value={detailsDraft.trainerId} onChange={event => setDetailsDraft(current => ({ ...current, trainerId: event.target.value }))}>
                 {trainers.filter(item => item.status !== 'inactive').map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
               </SelectField>
-            ) : <strong>{trainer.name}</strong>}
+            ) : <strong>{loading ? <LoadingIndicator label="Loading trainer…" /> : trainer.name}</strong>}
             {!isOwner && activeEditor === 'details' && <button data-action-size="package" type="button" className="text-action" disabled={saving || Boolean(requestKind)} onClick={() => void schedule.openRequest('trainer')}>Change Trainer</button>}
             {activeEditor !== 'details' && <button type="button" className="secondary-button small action-icon" aria-label="View Trainer" disabled={!onOpenTrainer} onClick={onOpenTrainer}><span aria-hidden="true">→</span></button>}
           </div>
@@ -81,13 +82,13 @@ export default function SessionOverview({ children, session, client, trainer, tr
               <label>From<input autoComplete="off" aria-label="Session start time" type="time" disabled={saving || bookingUncertain} value={detailsDraft.from} onChange={event => setDetailsDraft(current => ({ ...current, from: event.target.value }))} /></label>
               <label>To<input autoComplete="off" aria-label="Session end time" type="time" disabled={saving || bookingUncertain} value={detailsDraft.to} onChange={event => setDetailsDraft(current => ({ ...current, to: event.target.value }))} /></label>
             </div>
-          ) : <strong>{isOpenSession(session) ? 'Date/time not set' : `${weekday(session.date)}, ${formatDate(session.date)} · ${session.from}–${session.to}`}</strong>}
+          ) : <strong>{loading ? <LoadingIndicator label="Loading date and time…" /> : isOpenSession(session) ? 'Date/time not set' : `${weekday(session.date)}, ${formatDate(session.date)} · ${session.from}–${session.to}`}</strong>}
           {!isOwner && activeEditor === 'details' && <button data-action-size="package" type="button" className="text-action" disabled={saving || Boolean(requestKind) || (Boolean(timeChangeError) && !schedule.requestUncertain)} title={timeChangeError || undefined} onClick={() => void schedule.openRequest('time')}>Change Date & Time</button>}
         </div>
 
         <div className="session-overview-item" aria-label="Session package details">
           <span className="session-fact-label">Package details</span>
-          {purchased ? <div className="session-package-summary">
+          {loading ? <div className="session-package-summary"><strong><LoadingIndicator label="Loading package…" /></strong><span><LoadingIndicator label="Loading package dates…" /></span></div> : purchased ? <div className="session-package-summary">
             <strong>{purchased.name ?? `${purchased.total} Sessions`} · {sessionSequence(session)} / {purchased.total}</strong>
             <span><time dateTime={purchased.startDate}>{formatDate(purchased.startDate)}</time> – <time dateTime={purchased.endDate}>{formatDate(purchased.endDate)}</time></span>
           </div> : <strong>Package details unavailable</strong>}

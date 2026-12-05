@@ -29,9 +29,8 @@ export function emailCommands(http, actionSession) {
     if (!uuid(id)) throw new ApiError('INVALID_REQUEST', 'Reload the email verification request.')
     return id
   }
-  const pending = async (input, generation, trainer = false) => {
-    const { sessionGeneration } = await actionSession(generation)
-    const response = await http.get(trainer ? `/api/trainers/${checkedId(input.id)}/email-change` : '/auth/email-change', { expectedGeneration: sessionGeneration })
+  const pendingForSession = async (input, { sessionGeneration }, trainer = false, readPriority = 'foreground') => {
+    const response = await http.get(trainer ? `/api/trainers/${checkedId(input.id)}/email-change` : '/auth/email-change', { expectedGeneration: sessionGeneration, sessionBound: true, readPriority })
     if (!response || Object.keys(response).length !== 1 || !Object.hasOwn(response, 'change')) throw new ApiError('API_RESPONSE', 'The pending email could not be loaded.')
     return response.change === null ? null : emailChangeState(response.change)
   }
@@ -58,8 +57,9 @@ export function emailCommands(http, actionSession) {
       const correction = patch.supersedes === undefined ? {} : { supersedes: checkedId(patch.supersedes) }
       return request({ id: checkedId(id), email, expectedVersion, ...correction }, generation)
     },
-    pendingEmailChange: (input, generation) => pending(input, generation),
-    pendingTrainerEmailChange: (input, generation) => pending(input, generation, true),
+    pendingEmailForSession: (session, readPriority) => pendingForSession({}, session, false, readPriority),
+    pendingEmailChange: async (input, generation) => pendingForSession(input, await actionSession(generation)),
+    pendingTrainerEmailChange: async (input, generation) => pendingForSession(input, await actionSession(generation), true),
     sendEmailCode: (input, generation) => act('send', input, generation),
     verifyEmailChange: (input, generation) => act('verify', input, generation),
     reconcileEmailChange: (input, generation) => act('reconcile', input, generation),

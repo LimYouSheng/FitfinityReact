@@ -1,4 +1,6 @@
 import FailureFeedback from '../../components/FailureFeedback.jsx'
+import useReadRetention from '../../hooks/useReadRetention.js'
+import { assessmentHistoryKey } from '../../services/apiPortalClientReads.js'
 import RecordRow from '../../components/RecordRow.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import { useEffect, useState } from 'react'
@@ -9,6 +11,7 @@ import { AssessmentDialog } from './ClientAssessments.jsx'
 export default function AssessmentHistoryDialog({ definition, person, services, onClose, timeZone }) {
   const [assessmentId, setAssessmentId] = useState(null)
   const [offset, setOffset] = useState(0)
+  useReadRetention([assessmentHistoryKey({ personId: person.id, formId: definition.id, assessmentId, offset })])
   const [attempt, setAttempt] = useState(0)
   const [result, setResult] = useState(null)
   const [selected, setSelected] = useState(null)
@@ -26,7 +29,7 @@ export default function AssessmentHistoryDialog({ definition, person, services, 
   return <ConfirmDialog open title={`${definition.title} history`} hideConfirm cancelLabel="Back to Form" onCancel={onClose}>
     <p>{person.name} — {assessmentId ? 'Saved revisions of this occasion' : 'Assessment occasions'}</p>
     {assessmentId && <button data-action-size="assessment" type="button" className="secondary-button" onClick={() => { setAssessmentId(null); setOffset(0) }}>Back to Occasions</button>}
-    {!ready && <LoadingIndicator label="Loading assessment history…" />}
+    {!ready && <><ul className="stack-gap"><li className="record-row"><p><LoadingIndicator label="Loading assessment date…" /></p><p><LoadingIndicator label="Loading assessment status…" /></p><p><LoadingIndicator label="Loading revision…" /></p><p><LoadingIndicator label="Loading author and saved time…" /></p><button data-action-size="assessment" className="secondary-button" disabled>View Saved Form</button>{!assessmentId && <button data-action-size="assessment" className="text-action" disabled>View Revisions</button>}</li></ul><div className="inline-actions"><button data-action-size="assessment" className="secondary-button" disabled>Previous Page</button><button data-action-size="assessment" className="secondary-button" disabled>Next History Page</button></div></>}
     {ready?.error && <FailureFeedback error={ready.error} onRecover={() => setAttempt(value => value + 1)} reading />}
     {ready?.value && <>
       {!ready.value.items.length && <p>No saved records on this page.</p>}

@@ -2,7 +2,7 @@ import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 
-export default function RenewalDismissal({ message, onDismiss }) {
+export default function RenewalDismissal({ message, onDismiss, disabled = false }) {
   const confirm = useActionConfirmation()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -10,7 +10,7 @@ export default function RenewalDismissal({ message, onDismiss }) {
   useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
   const remove = async event => {
     event.stopPropagation()
-    if (locked.current) return
+    if (locked.current || disabled) return
     locked.current = true; setBusy(true); setError('')
     try {
       const accepted = await confirm({ title: 'Delete renewal follow-up?', confirmLabel: 'Delete',
@@ -20,7 +20,7 @@ export default function RenewalDismissal({ message, onDismiss }) {
     finally { locked.current = false; if (mounted.current) setBusy(false) }
   }
   return <div className="renewal-remove-action">
-    <button data-action-size="message" type="button" className="secondary-button small" aria-label={`Delete ${message.title} from renewals`} disabled={busy} onClick={remove}>Delete</button>
+    <button data-action-size="message" type="button" className="secondary-button small" aria-label={`Delete ${message.title} from renewals`} disabled={busy || disabled} onClick={remove}>Delete</button>
     {error && <FailureFeedback error={error} />}
   </div>
 }

@@ -89,9 +89,32 @@ it('opens occasion and immutable revision history without exposing editing contr
   const services = { readAssessmentHistory: vi.fn().mockResolvedValue({ items: [record], offset: 0, hasMore: false }) }
   show({ record, services })
   fireEvent.click(screen.getByRole('button', { name: 'View Assessment History' }))
-  fireEvent.click(await screen.findByRole('button', { name: 'View Revisions' }))
+  await waitFor(() => expect(screen.getByRole('button', { name: 'View Revisions' })).toBeEnabled())
+  fireEvent.click(screen.getByRole('button', { name: 'View Revisions' }))
   await waitFor(() => expect(services.readAssessmentHistory).toHaveBeenLastCalledWith({ personId: person.id, formId: 'balance', assessmentId: record.assessmentId, offset: 0 }))
-  fireEvent.click(await screen.findByRole('button', { name: 'View Saved Form' }))
+  await waitFor(() => expect(screen.getByRole('button', { name: 'View Saved Form' })).toBeEnabled())
+  fireEvent.click(screen.getByRole('button', { name: 'View Saved Form' }))
   expect(screen.getAllByText('Original client').length).toBeGreaterThan(0)
   expect(screen.queryByRole('button', { name: 'Complete Assessment' })).toBeNull()
+})
+
+
+it('retains assessment answers while authority revalidation blocks draft and completion saves', async () => {
+  const onSave = vi.fn().mockResolvedValue({}), onClose = vi.fn(), onSaved = vi.fn(), onEditChange = vi.fn()
+  const page = saveDisabled => <ActionConfirmationProvider><AssessmentRecordDialog definition={definition} person={person}
+    businessDate="2026-10-13" viewer={{ name: 'Current owner' }} timeZone="Asia/Singapore" editable services={{}}
+    saveDisabled={saveDisabled} onSave={onSave} onClose={onClose} onSaved={onSaved} onEditChange={onEditChange} /></ActionConfirmationProvider>
+  const view = render(page(false))
+  fireEvent.change(screen.getByLabelText('Eyes open — trial 1 (seconds)', { exact: true }), { target: { value: '7' } })
+  view.rerender(page(true))
+  expect(screen.getByRole('button', { name: 'Complete Assessment' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Save Draft' })).toBeDisabled()
+  expect(screen.getByLabelText('Eyes open — trial 1 (seconds)', { exact: true })).toHaveValue(7)
+  fireEvent.click(screen.getByRole('button', { name: 'Complete Assessment' }))
+  expect(onSave).not.toHaveBeenCalled()
+  view.rerender(page(false))
+  fireEvent.click(screen.getByRole('button', { name: 'Complete Assessment' }))
+  await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
+  expect(onSave).toHaveBeenCalledTimes(1)
+  expect(onSave.mock.calls[0][0]).toMatchObject({ expectedPersonVersion: 4, record: { answers: { eyes_open_1: 7 } } })
 })

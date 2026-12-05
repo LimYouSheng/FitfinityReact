@@ -1,43 +1,153 @@
+import { portalResourcePolicy, readFamily, readDomain, readSubject, readChildSubject, readMembership, membershipContains, READ_CACHE_BYTES } from './portalResourcePolicy.js'
 import { ApiError } from './apiClient.js'
 
-/** Account-scoped in-memory reads. Late results cannot replace a newer read or login. */
-export function createPortalReadState(currentGeneration) {
+/** Private validated representations, scoped to one login; commands live elsewhere. */
+export function createPortalReadState(currentGeneration, { revision: currentRevision, authority: currentAuthority = () => 0, now = Date.now, maxBytes = READ_CACHE_BYTES } = {}) {
   let generation
   let entries = new Map()
+  let listeners = new Map()
+  let leases = new Map()
+  let consumers = new Map()
   const scope = expected => {
     if (expected !== currentGeneration()) throw new ApiError('SESSION_CHANGED', 'Your sign-in changed. Reload before continuing.')
-    if (generation !== expected) { generation = expected; entries = new Map() }
+    if (generation !== expected) { generation = expected; entries = new Map(); listeners = new Map(); leases = new Map(); consumers = new Map() }
+  }
+  const notify = (name, event) => { for (const listener of listeners.get(name) ?? []) listener(event) }
+  // Approximate the serialized working set; pinned current views and in-flight reads survive.
+  const prune = (reserve = 0) => {
+    const rows = [...entries].sort((a, b) => (a[1].usedAt ?? 0) - (b[1].usedAt ?? 0))
+    const counts = new Map()
+    let bytes = 0
+    for (const [name, entry] of rows) { const family = readFamily(name); counts.set(family, (counts.get(family) ?? 0) + 1); bytes += entry.bytes ?? 0 }
+    for (const [name, entry] of rows) {
+      const family = readFamily(name)
+      if (entry.pending || consumers.has(entry) || [...leases.values()].some(keys => keys.has(name))) continue
+      if (bytes + reserve <= maxBytes && counts.get(family) <= (portalResourcePolicy[family]?.retained ?? 3)) continue
+      entries.delete(name); counts.set(family, counts.get(family) - 1); bytes -= entry.bytes ?? 0; notify(name)
+    }
   }
   return {
-    clear() { entries = new Map(); generation = undefined },
-    value(name, expected) { scope(expected); return entries.get(name)?.value },
+    clear() { entries = new Map(); consumers = new Map(); leases = new Map(); for (const name of listeners.keys()) notify(name) },
+    retain(owner, names, expected) {
+      // Cleanup from a retired login must never adopt it or trigger a recheck.
+      if (expected !== currentGeneration()) return
+      scope(expected)
+      if (names.length) leases.set(owner, new Set(names))
+      else leases.delete(owner)
+      prune()
+    },
+    value(name, expected) { scope(expected); const entry = entries.get(name); if (entry) entry.usedAt = now(); return entry?.value },
+    retained(name, expected) {
+      scope(expected)
+      const entry = entries.get(name)
+      if (!entry?.value || entry.authority !== currentAuthority() || !Number.isFinite(entry.validatedAt)) return null
+      entry.usedAt = now()
+      return { value: entry.value, validatedAt: entry.validatedAt }
+    },
+    subscribe(name, expected, listener) {
+      scope(expected)
+      if (!listeners.has(name)) listeners.set(name, new Set())
+      const group = listeners.get(name)
+      group.add(listener)
+      return () => group.delete(listener)
+    },
+    retireSpeculation(expected, names) {
+      if (expected !== currentGeneration()) return
+      scope(expected)
+      for (const name of names) {
+        const entry = entries.get(name)
+        if (entry?.pending && entry.speculative && ![...leases.values()].some(keys => keys.has(name))) { entries.delete(name); notify(name) }
+      }
+    },
+    commit(name, expected, revision, value, previousVersion) {
+      // Only a validated new write may advance the exact reviewed cached entity.
+      // Receipts do not call this path; an absent or newer representation is never seeded.
+      if (expected !== currentGeneration() || (currentRevision && revision !== currentRevision())) return false
+      scope(expected)
+      const previous = entries.get(name)?.value
+      if (!previous || previous.id !== value.id || previous.version !== previousVersion || value.version !== previousVersion + 1) return false
+      entries.set(name, { value, revision, authority: currentAuthority(), stale: false, validatedAt: now(), usedAt: now(), bytes: JSON.stringify(value).length * 2 })
+      notify(name); prune()
+      return true
+    },
+    remove(name, expected) { scope(expected); entries.delete(name); notify(name) },
+    // Replace the entry identity so even a previously dispatched reply loses ownership.
+    invalidate(expected, matches = () => true) {
+      scope(expected)
+      for (const [name, entry] of entries) if (matches(name)) {
+        entries.set(name, { value: entry.value, stale: true, validatedAt: entry.validatedAt, bytes: entry.bytes, usedAt: entry.usedAt })
+        notify(name, { invalidated: true })
+      }
+    },
     states(expected) {
       scope(expected)
-      return Object.fromEntries([...entries].map(([name, entry]) => [name, { ready: entry.value !== undefined, loading: Boolean(entry.pending), error: entry.error ?? '', errorCode: entry.errorCode ?? '' }]))
+      return Object.fromEntries([...entries].map(([name, entry]) => [name, { ready: entry.value !== undefined, loading: Boolean(entry.pending), stale: Boolean(entry.stale), validatedAt: entry.validatedAt, error: entry.error ?? '', errorCode: entry.errorCode ?? '' }]))
     },
-    async read(name, expected, revision, fetchValue, changed) {
+    async read(name, expected, revision, fetchValue, changed = () => {}, { maxAge = 0, force = false, speculative = false } = {}) {
       scope(expected)
+      const consuming = consumers
+      let consumed
+      const consume = entry => { consumed = entry; consuming.set(entry, (consuming.get(entry) ?? 0) + 1) }
+      try {
       const previous = entries.get(name)
-      if (previous?.pending && previous.revision === revision) {
+      const authority = currentAuthority()
+      if (previous) previous.usedAt = now()
+      if (!force && previous?.value !== undefined && !previous.stale && previous.revision === revision && (!currentRevision || revision === currentRevision()) && previous.authority === authority && now() - previous.validatedAt < maxAge) return previous.value
+      const owner = entries
+      const accepted = entry => {
+        scope(expected)
+        if (authority !== currentAuthority() || entries !== owner || entries.get(name) !== entry || entry.stale || (currentRevision && revision !== currentRevision())) throw new ApiError('READ_SUPERSEDED', 'The data changed while it was loading.')
+        return entry.value
+      }
+      if (previous?.pending && previous.revision === revision && previous.authority === authority) {
+        consume(previous)
+        if (!speculative) previous.speculative = false
         await previous.pending
         changed()
-        return
+        return accepted(previous)
       }
-      const entry = { value: previous?.value, revision, error: '' }
-      const owner = entries
+      if (speculative) prune(1)
+      if (speculative && [...entries.values()].reduce((sum, entry) => sum + (entry.bytes ?? 0), 0) >= maxBytes) throw new ApiError('READ_DEFERRED', 'The protected cache working set is full.')
+      const entry = { value: previous?.value, validatedAt: previous?.validatedAt, revision, authority, bytes: previous?.bytes, usedAt: now(), speculative, stale: true, error: previous?.error ?? '', errorCode: previous?.errorCode ?? '' }
+      consume(entry)
       const current = () => expected === currentGeneration() && entries === owner && entries.get(name) === entry
-      entry.pending = Promise.resolve().then(fetchValue).then(value => {
+      const acceptable = () => current() && authority === currentAuthority() && (!currentRevision || revision === currentRevision())
+      entry.pending = Promise.resolve().then(() => fetchValue({ speculative: entry.speculative })).then(value => {
         if (expected !== currentGeneration()) throw new ApiError('SESSION_CHANGED', 'Your sign-in changed. Reload before continuing.')
-        if (current()) entry.value = value
+        if (acceptable()) { entry.value = value; entry.validatedAt = now(); entry.stale = false; entry.error = ''; entry.errorCode = ''; entry.bytes = JSON.stringify(value)?.length * 2 || 0 }
       }).catch(error => {
-        if (current()) { entry.error = error.message || 'Unable to load this section.'; entry.errorCode = error.code ?? '' }
+        // The transport retires its generation after accepting a real expiry response.
+        if (error.code === 'SESSION_EXPIRED') throw error
+        scope(expected)
+        if (['DAILY_MFA_REQUIRED', 'MFA_SETUP_REQUIRED', 'SESSION_RECHECK', 'CSRF_REJECTED'].includes(error.code) && authority === currentAuthority()) throw error
+        if (authority !== currentAuthority() || !acceptable()) throw new ApiError('READ_SUPERSEDED', 'The data changed while it was loading.')
+        if (error.code === 'forbidden' && error.status === 403) {
+          error.resourceDenied = true
+          for (const candidate of entries.keys()) if (readDomain(candidate) === readDomain(name)) { entries.delete(candidate); notify(candidate, { denied: error, domain: true }) }
+        } else if (error.resourceDenied) {
+          const subject = readSubject(name)
+          for (const candidate of entries.keys()) if (candidate === name || (subject && (readSubject(candidate) === subject || readChildSubject(candidate) === subject))) { entries.delete(candidate); notify(candidate, { denied: error }) }
+          if (subject) for (const [candidate, membership] of entries) if (readMembership(candidate) === readDomain(name)) {
+            const withhold = membershipContains(candidate, membership.value, subject)
+            entries.set(candidate, { ...membership, ...(withhold ? { value: undefined, validatedAt: undefined, bytes: 0 } : {}), stale: true, pending: null })
+            notify(candidate, { invalidated: true, withhold })
+          }
+        }
+        else { entry.error = error.message || 'Unable to load this section.'; entry.errorCode = error.code ?? '' }
         throw error
       }).finally(() => {
-        if (current()) { entry.pending = null; changed() }
+        if (current()) { entry.pending = null; prune(); changed(); notify(name) }
       })
       entries.set(name, entry)
-      changed()
+      changed(); notify(name)
       await entry.pending
+      return accepted(entry)
+      } finally {
+        const remaining = (consuming.get(consumed) ?? 1) - 1
+        if (remaining) consuming.set(consumed, remaining)
+        else consuming.delete(consumed)
+        if (consumers === consuming) prune()
+      }
     },
   }
 }

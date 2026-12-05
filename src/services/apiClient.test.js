@@ -179,3 +179,29 @@ it('distinguishes a verified pending approval from a saved domain record and rej
   await expect(http.post('/api/content', {})).rejects.toMatchObject({ code: 'APPROVAL_PENDING', approvalId: '12345678-1234-1234-1234-123456789abc', message: 'Submitted for Owner approval. No changes have been applied.' })
   await expect(http.post('/api/content', {})).rejects.toMatchObject({ code: 'API_RESPONSE' })
 })
+
+it('does not let an identity read sent before ambiguous rotation unlock another consuming refresh', async () => {
+  let release, requests = 0, renewals = 0
+  const http = make(async url => {
+    if (url.endsWith('/auth/refresh')) { renewals++; throw new TypeError('Lost consuming response') }
+    requests++
+    if (requests === 1) return new Promise(resolve => { release = () => resolve(jsonResponse(sessionInfo())) })
+    return failure('TOKEN_EXPIRED')
+  })
+  http.remember(sessionInfo())
+  const older = http.session()
+  await expect(http.session()).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
+  release(); await older
+  await expect(http.session()).rejects.toMatchObject({ code: 'SESSION_RECHECK' })
+  expect(renewals).toBe(1)
+})
+
+it('retires a held identity lock after explicit daily authentication advances', async () => {
+  let release
+  const http = make(() => new Promise(resolve => { release = () => resolve(jsonResponse({ ...sessionInfo(), dailyMfa: { state: 'locked', serverTime: new Date().toISOString(), nextCheckAt: null } })) }))
+  http.remember(sessionInfo())
+  const pending = http.session()
+  const checked = expect(pending).rejects.toMatchObject({ code: 'READ_SUPERSEDED' })
+  http.advanceAuthority()
+  release(); await checked
+})

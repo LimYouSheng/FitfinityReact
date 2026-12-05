@@ -13,7 +13,7 @@ import { packageForRecord } from '../../app/clientPackages.js'
 const recordScope = ({ session, client, trainer }) => JSON.stringify([session.id, session.clientId, session.trainerId, session.packageId, session.scheduleState, ['completed', 'cancelled'].includes(session.status) ? session.status : 'editable', client.status, trainer.status, packageForRecord(client, session)?.status, packageForRecord(client, session)?.stage, session.acknowledgement?.id])
 const scopeDenied = error => [401, 403, 404].includes(error.status) || ['SESSION_CHANGED', 'SESSION_EXPIRED', 'forbidden', 'unauthorized', 'not_found'].includes(error.code)
 
-export default function ApiSessionDetailsRoute({ selectedSession, navigate, openClient, onChangeSaved }) {
+export default function ApiSessionDetailsRoute({ selectedSession, navigate, openClient, onChangeSaved, verifiedDetail, viewScope, readDetail }) {
   const { snapshot, services, today, refresh } = usePortalData()
   const { user, policy, sessionGeneration, serverAt, data } = snapshot
   const { activeEdit } = useEditGuard()
@@ -30,7 +30,14 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
   const [refreshError, setRefreshError] = useState('')
   const editing = useRef(false)
   useEffect(() => { editing.current = Boolean(activeEdit) }, [activeEdit])
-  const inlineEditorClosed = useCallback(() => { if (!saved) setAttempt(n => n + 1) }, [saved])
+  const inlineEditorClosed = useCallback(() => {
+    if (saved) return
+    editing.current = false
+    // A cache hit can return the same parent object that arrived while editing.
+    // Release the reviewed projection even when that reference does not change.
+    if (readDetail) void readDetail().then(() => setAttempt(n => n + 1)).catch(() => {})
+    else setAttempt(n => n + 1)
+  }, [saved, readDetail])
   const lifetime = useRef(null)
   const refreshedDetail = useRef(null)
   useEffect(() => { const token = {}; lifetime.current = token; return () => { if (lifetime.current === token) lifetime.current = null } }, [])
@@ -38,7 +45,7 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
   const id = selectedSession.id, version = selectedSession.version
   const calendarClient = data.sessionClients?.find(client => client.id === selectedSession.clientId)
   const assignedClient = data.clients.find(client => client.id === selectedSession.clientId)
-  const selectionScope = JSON.stringify([id, sessionGeneration, user.id, user.role, user.trainerId, selectedSession.clientId, selectedSession.trainerId, selectedSession.packageId, selectedSession.scheduleState, ['completed', 'cancelled'].includes(selectedSession.status) ? selectedSession.status : 'editable', assignedClient?.trainerId, assignedClient?.status, calendarClient?.status, calendarClient && packageForRecord(calendarClient, selectedSession)?.status, calendarClient && packageForRecord(calendarClient, selectedSession)?.stage])
+  const selectionScope = viewScope ? JSON.stringify([id, sessionGeneration, viewScope.authority]) : JSON.stringify([id, sessionGeneration, user.id, user.role, user.trainerId, selectedSession.clientId, selectedSession.trainerId, selectedSession.packageId, selectedSession.scheduleState, ['completed', 'cancelled'].includes(selectedSession.status) ? selectedSession.status : 'editable', assignedClient?.trainerId, assignedClient?.status, calendarClient?.status, calendarClient && packageForRecord(calendarClient, selectedSession)?.status, calendarClient && packageForRecord(calendarClient, selectedSession)?.stage])
   useEffect(() => {
     if (!saved || activeEdit || finishing.current || refreshError) return
     finishing.current = true
@@ -48,7 +55,7 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
       try {
         // Signatures append detail history without changing calendar, client or credit state.
         if (saved === 'portal') await refresh()
-        const value = await services.readSessionDetails({ id })
+        const value = await (readDetail ? readDetail() : services.readSessionDetails({ id }))
         if (lifetime.current !== token) return
         refreshedDetail.current = selectionScope
         setState({ id, generation: sessionGeneration, selectionScope, value })
@@ -57,27 +64,28 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
         if (lifetime.current === token) setRefreshError('Saved. The latest details could not be loaded. Navigate to load the latest details; do not repeat the save.')
       } finally { finishing.current = false }
     })()
-  }, [saved, activeEdit, refresh, services, id, sessionGeneration, refreshError, selectionScope])
+  }, [saved, activeEdit, refresh, services, id, sessionGeneration, refreshError, selectionScope, readDetail])
   useEffect(() => {
     if (finishing.current || saved) return
     if (refreshedDetail.current) { const matched = refreshedDetail.current === selectionScope; refreshedDetail.current = null; if (matched) return }
     let current = true
     // Keep same-session drafts mounted while refreshing; identity/generation checks below still hide stale scope.
-    services.readSessionDetails({ id }).then(value => {
+    const reading = verifiedDetail ? Promise.resolve(verifiedDetail) : services.readSessionDetails({ id })
+    reading.then(value => {
       if (current) setState(previous => ({ id, generation: sessionGeneration, selectionScope, value: editing.current && previous?.id === id && previous.generation === sessionGeneration && previous.selectionScope === selectionScope && previous.value && recordScope(previous.value) === recordScope(value) ? previous.value : value }))
     }).catch(error => { if (current) setState(previous => ({ id, generation: sessionGeneration, selectionScope, error, value: !scopeDenied(error) && previous?.id === id && previous.generation === sessionGeneration && previous.selectionScope === selectionScope ? previous.value : null })) })
     return () => { current = false }
-  }, [id, version, sessionGeneration, serverAt, services, attempt, saved, selectionScope])
+  }, [id, version, sessionGeneration, serverAt, services, attempt, saved, selectionScope, verifiedDetail])
   const detailPending = !state || state.id !== id || state.generation !== sessionGeneration || state.selectionScope !== selectionScope
   const detailError = refreshError || (!detailPending && state.error)
   if (detailPending || (state.error && !state.value)) return <>
-    {detailError && <FailureFeedback error={detailError} onRecover={() => { setRefreshError(''); setAttempt(n => n + 1) }} reading retained />}
+    {detailError && <FailureFeedback error={detailError} onRecover={() => { setRefreshError(''); if (readDetail) void readDetail().catch(() => {}); else setAttempt(n => n + 1) }} reading retained />}
     <SessionDetailsLoading label={detailError ? 'Waiting for content…' : 'Loading session…'} />
   </>
   const { session, client, trainer } = state.value
-  const fullClient = data.clients.some(c => c.id === client.id)
-  const fullTrainer = data.trainers.some(t => t.id === trainer.id)
-  const canLimited = !fullClient && !['completed', 'cancelled'].includes(session.status) && client.status === 'active' && state.value.session.packageId && [client.package, ...client.additionalPackages, ...client.packageHistory].some(p => p?.id === session.packageId && p.status === 'active')
+  const fullClient = viewScope?.clientProfile ?? data.clients.some(c => c.id === client.id)
+  const fullTrainer = viewScope?.trainerProfile ?? data.trainers.some(t => t.id === trainer.id)
+  const canLimited = viewScope ? !fullClient && viewScope.limitedClient : !fullClient && !['completed', 'cancelled'].includes(session.status) && client.status === 'active' && state.value.session.packageId && [client.package, ...client.additionalPackages, ...client.packageHistory].some(p => p?.id === session.packageId && p.status === 'active')
   const openLimited = async () => {
     if (clientBusy) return
     setClientBusy(true); setClientError('')
@@ -85,7 +93,7 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
     catch (error) { setClientError(error.message) }
     finally { setClientBusy(false) }
   }
-  const canCorrectOutcome = managesOperations(user) || !['completed', 'cancelled'].includes(session.status) || data.clients.some(c => c.id === client.id && c.trainerId === user.trainerId)
+  const canCorrectOutcome = viewScope?.outcomeCorrection ?? (managesOperations(user) || !['completed', 'cancelled'].includes(session.status) || data.clients.some(c => c.id === client.id && c.trainerId === user.trainerId))
   const beginAcknowledgement = async (signing = false) => {
     const viewed = await services.reviewSessionAcknowledgement({ id, expectedVersion: session.version, ...(signing ? { signing: true } : {}) })
     setAcknowledgement(viewed)
@@ -148,7 +156,7 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
     }
   }
   const beginPlan = async () => {
-    const viewed = await services.reviewSessionPlan({ id, expectedVersion: session.version })
+    const viewed = await services.reviewSessionPlan({ id, expectedVersion: session.version, ...(snapshot.capabilities?.readCaching ? { includeCatalogue: true } : {}) })
     setPlan(viewed)
     return viewed.draft
   }
@@ -192,7 +200,10 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
   }
   const postpone = async (expected, requestKey) => {
     const result = await services.sessionService.postpone({ sessionId: id, expected, requestKey, reviewed: postponement.reviewed })
-    setPostponementNotice(result.outcome === 'requested' ? 'Postponement requested. The booking stays unchanged until approved.' : 'Session postponed. Updating details…')
+    const message = result.outcome === 'requested' ? 'Postponement requested. The booking stays unchanged until approved.' : 'Session postponed.'
+    // The refreshed booking scope can remount this route; the shared notice survives it.
+    if (onChangeSaved) onChangeSaved(message)
+    else setPostponementNotice(message)
     setSaved('portal')
     return result
   }

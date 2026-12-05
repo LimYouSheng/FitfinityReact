@@ -1,3 +1,7 @@
+import LoadingIndicator from '../../components/LoadingIndicator.jsx'
+import FailureFeedback from '../../components/FailureFeedback.jsx'
+import useResourcePage from '../../hooks/useResourcePage.js'
+import { adminPageQuery, adminPageKey } from '../../services/apiPortalAdmins.js'
 import RecordRow from '../../components/RecordRow.jsx'
 import { useState } from 'react'
 import Panel from '../../components/Panel.jsx'
@@ -8,20 +12,25 @@ import usePagination from '../../hooks/usePagination.js'
 import { GENDERS } from '../../app/contact.js'
 
 /** Owner-only directory: preserve navigation filters without storing editable staff data. */
-export default function AdminDirectory({ records, onNavigate, onCreate }) {
+export default function AdminDirectory({ loading = false, records: initialRecords, readPage, revision, onNavigate, onCreate }) {
   const [query, setQuery] = usePageState('AdminDirectory.query', '')
   const [status, setStatus] = usePageState('AdminDirectory.status', 'all')
   const [gender, setGender] = usePageState('AdminDirectory.gender', '')
   const [searchOpen, setSearchOpen] = useState(false)
+  const resetKey = `${query}|${status}|${gender}`
+  const remote = useResourcePage({ query, status, gender }, resetKey, readPage, revision, adminPageQuery, adminPageKey)
+  const records = remote ? remote.items : initialRecords
+  const pending = remote ? remote.pending : loading
   const matches = record => `${record.details.name} ${record.details.email}`.toLowerCase().includes(query.trim().toLowerCase())
   const suggestions = query.trim() ? records.filter(matches).slice(0, 6) : []
   const visible = records.filter(record => matches(record) && (status === 'all' || record.status === status) && (!gender || record.details.gender === gender))
-  const pagination = usePagination(visible, `${query}|${status}|${gender}`, 'AdminDirectory.page')
+  const pagination = usePagination(visible, resetKey, 'AdminDirectory.page', remote)
   return <>
     <div className="page-head directory-page-head"><div><span className="eyebrow">System</span><h1>Admin</h1></div>
       <button data-action-size="creation" type="button" className="onboarding-button primary" onClick={onCreate}>Create Admin</button>
     </div>
     <Panel>
+      {remote?.error && <FailureFeedback error={remote.error} onRecover={remote.retry} reading retained={Boolean(records.length)} />}
       <div className="list-controls admin-controls">
         <div className="search-suggest-wrap" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setSearchOpen(false) }}>
           <input autoComplete="off" aria-label="Search admin" aria-autocomplete="list" placeholder="Search admin or email" value={query}
@@ -45,7 +54,7 @@ export default function AdminDirectory({ records, onNavigate, onCreate }) {
           <span className="compact-secondary">{record.details.email}</span>
           <button type="button" className="secondary-button small compact-view action-icon" aria-label={`View ${record.details.name}`} onClick={() => onNavigate(`admins/${record.id}`)}><span aria-hidden="true">→</span></button>
         </RecordRow>)}
-        {!visible.length && <div className="empty">No matching admins.</div>}
+        {pending && <div className="compact-list-row trainer-compact-grid"><strong><LoadingIndicator label="Loading admin name…" /></strong><span><LoadingIndicator label="Loading admin email…" /></span><button className="secondary-button small compact-view action-icon" disabled aria-label="View admin">→</button></div>}{!pending && !remote?.error && !visible.length && <div className="empty">No matching admins.</div>}
       </div>
       <PaginationControls {...pagination} onPage={pagination.setPage} />
     </Panel>

@@ -23,8 +23,9 @@ export function decodeClientMatches(value, query) {
   const duration = query.sessionMinutes ?? DEFAULT_SESSION_MINUTES
   const validMatch = match => {
     if (!uuid(match?.trainerId) || !Number.isSafeInteger(match.trainerVersion) || match.trainerVersion < 1 ||
+        (match.trainerName !== undefined && (typeof match.trainerName !== 'string' || !match.trainerName.trim())) ||
         !Number.isSafeInteger(match.matches) || match.matches < 1 || match.total !== query.clientPreferences.length ||
-        match.matches > match.total || Object.keys(match).some(key => !['trainerId', 'trainerVersion', 'matches', 'total', 'schedule'].includes(key))) return false
+        match.matches > match.total || Object.keys(match).some(key => !['trainerId', 'trainerVersion', 'trainerName', 'matches', 'total', 'schedule'].includes(key))) return false
     const schedule = match.schedule
     if (!Array.isArray(schedule) || schedule.length !== Number(query.sessionsPerWeek) ||
         !schedule.every(interval) || new Set(schedule.map(slot => slot.day)).size !== schedule.length) return false
@@ -54,7 +55,7 @@ export function clientCreationCommands(http, actionSession) {
       const { user, sessionGeneration } = await actionSession(generation)
       if (!['owner', 'admin', 'trainer'].includes(user.role)) throw new ApiError('forbidden', 'Client matching is unavailable for this account.', 403)
       const query = clientMatchBody(draft)
-      const value = await http.post('/api/client-onboarding/matches', query, { csrf: true, idempotencyKey: crypto.randomUUID(), expectedGeneration: sessionGeneration })
+      const value = await http.post('/api/client-onboarding/matches?include_trainer_names=true', query, { csrf: true, idempotencyKey: crypto.randomUUID(), expectedGeneration: sessionGeneration })
       return decodeClientMatches(value, query)
     },
     create({ draft }, generation) {

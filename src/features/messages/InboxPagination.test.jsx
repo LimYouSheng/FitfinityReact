@@ -1,0 +1,93 @@
+import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
+import { afterEach, expect, it, vi } from 'vitest'
+import { act, cleanup, fireEvent, screen, within, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { render } from '../../test/renderWithNotifications.jsx'
+import { createApiClient } from '../../services/apiClient.js'
+import { createPortalReadState } from '../../services/portalReadState.js'
+import { portalInbox } from '../../services/apiPortalInbox.js'
+import { directoryId } from '../../test/directory.js'
+import { personalNotice } from '../../test/messageApi.js'
+import { jsonResponse, sessionInfo, staff } from '../../test/api.js'
+import MessagesPage from './MessagesPage.jsx'
+
+afterEach(() => { cleanup(); history.replaceState({}, '', '/'); vi.restoreAllMocks() })
+
+function setup(patch = {}, beforeDetail = async () => {}) {
+  const rows = Array.from({ length: 11 }, (_, index) => personalNotice({ id: directoryId(100 + index), title: `Notice ${index + 1}`, version: index + 1, ...(index === 10 ? patch : {}) }))
+  const fetch = vi.fn(async raw => {
+    const query = new URL(raw).searchParams
+    const subject = query.get('subject')
+    const page = Number(query.get('page') ?? 1)
+    if (subject) await beforeDetail()
+    return jsonResponse({ identity: sessionInfo(), subject, category: 'all', query: '', start: null, end: null, page: subject ? 1 : page, pageCount: subject ? 1 : 2, total: subject ? 1 : 11, unread: 11, context: subject ? { links: [], canDismissRenewal: patch.kind === 'renewal', renewalClientVersion: patch.kind === 'renewal' ? 7 : null } : null, items: subject ? rows.filter(row => row.id === subject) : rows.slice((page - 1) * 10, page * 10) })
+  })
+  const http = createApiClient({ baseUrl: 'https://api.example', fetchImpl: fetch })
+  http.acceptSession(sessionInfo())
+  const read = portalInbox(http, createPortalReadState(http.generation), () => 0)
+  return { rows, fetch, readPage: query => read(query, 0) }
+}
+
+it('reuses earlier pages and submits only the selected visible reviewed message', async () => {
+  const { rows, fetch, readPage } = setup()
+  const markRead = vi.fn().mockResolvedValue(undefined)
+  render(<MessagesPage user={staff} messages={[]} unreadCount={11} readPage={readPage} onMarkRead={markRead} />)
+  expect(await screen.findByRole('button', { name: 'Open Notice 1', exact: true })).toBeVisible()
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Next', exact: true })))
+  expect(await screen.findByRole('button', { name: 'Open Notice 11', exact: true })).toBeVisible()
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Select all messages on this page' }))
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Mark selected as read' })))
+  expect(markRead).toHaveBeenCalledExactlyOnceWith(rows[10].id, expect.objectContaining({ version: 11 }))
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Previous', exact: true })))
+  expect(await screen.findByRole('button', { name: 'Open Notice 1', exact: true })).toBeVisible()
+  expect(fetch).toHaveBeenCalledTimes(2)
+})
+
+it('reopens a history message outside the first page through a separately authorized read', async () => {
+  const { rows, fetch, readPage } = setup()
+  history.replaceState({ fitfinityOverlay: 'message', messageId: rows[10].id }, '', '/')
+  render(<MessagesPage user={staff} messages={[]} unreadCount={11} readPage={readPage} />)
+  expect(screen.getByRole('dialog', { name: 'Message', exact: true })).toBeVisible()
+  expect(await screen.findByRole('dialog', { name: 'Notice 11', exact: true })).toBeVisible()
+  expect(fetch.mock.calls.some(([url]) => new URL(url).searchParams.get('subject') === rows[10].id)).toBe(true)
+  expect(screen.queryByRole('button', { name: 'Open Notice 11', exact: true })).not.toBeInTheDocument()
+})
+
+
+it('waits for reviewed renewal context before dismissing an off-page record', async () => {
+  const user = userEvent.setup()
+  let release
+  const gate = new Promise(resolve => { release = resolve })
+  const { rows, readPage } = setup({ kind: 'renewal', renewalStatus: 'active', clientId: directoryId(20), purchaseId: directoryId(21) }, () => gate)
+  const dismiss = vi.fn().mockResolvedValue({ renewalStatus: 'removed' })
+  render(<ActionConfirmationProvider><MessagesPage user={staff} messages={[]} clients={[]} readPage={readPage} onMarkRead={vi.fn()} onDismissRenewal={dismiss} /></ActionConfirmationProvider>)
+  await screen.findByRole('button', { name: 'Open Notice 1', exact: true })
+  await user.click(screen.getByRole('button', { name: 'Next', exact: true }))
+  await user.click(await screen.findByRole('button', { name: 'Open Notice 11', exact: true }))
+  const message = await screen.findByRole('dialog', { name: 'Notice 11', exact: true })
+  const remove = within(message).getByRole('button', { name: 'Delete Notice 11 from renewals' })
+  try {
+    expect(remove).toBeDisabled()
+    await user.click(remove)
+    expect(screen.queryByRole('dialog', { name: 'Delete renewal follow-up?' })).not.toBeInTheDocument()
+    expect(dismiss).not.toHaveBeenCalled()
+  } finally { await act(async () => release()) }
+  await waitFor(() => expect(remove).toBeEnabled())
+  await user.click(remove)
+  const confirmation = await screen.findByRole('dialog', { name: 'Delete renewal follow-up?' })
+  expect(dismiss).not.toHaveBeenCalled()
+  await user.click(within(confirmation).getByRole('button', { name: 'Delete', exact: true }))
+  await waitFor(() => expect(dismiss).toHaveBeenCalledExactlyOnceWith(rows[10].id, expect.objectContaining({ clientId: directoryId(20), purchaseId: directoryId(21), version: 11, renewalClientVersion: 7 })))
+})
+
+it('defers a restored direct message until the page becomes visible', async () => {
+  const { rows, fetch, readPage } = setup()
+  const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+  history.replaceState({ fitfinityOverlay: 'message', messageId: rows[10].id }, '', '/')
+  render(<MessagesPage user={staff} messages={[]} readPage={readPage} />)
+  await act(async () => {})
+  expect(fetch).not.toHaveBeenCalled()
+  hidden.mockReturnValue(false)
+  await act(async () => document.dispatchEvent(new Event('visibilitychange')))
+  expect(await screen.findByRole('dialog', { name: 'Notice 11', exact: true })).toBeVisible()
+})

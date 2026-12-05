@@ -9,14 +9,15 @@ import { EditGuardProvider } from './components/EditGuardProvider.jsx'
 import { NotificationProvider } from './components/NotificationProvider.jsx'
 import { createConfiguredPortalServices } from './services/defaultPortalServices.js'
 import { authPolicy, failure, jsonResponse, sessionInfo } from './test/api.js'
-import { directoryData, directoryId } from './test/directory.js'
+import { portalContextData, directoryData, directoryId } from './test/directory.js'
 
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 function show(route = 'dashboard', data = directoryData(), authentication = {}) {
   window.history.replaceState({}, '', `/#${route}`)
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
   const state = { data, unavailable: false, signedIn: true, ...authentication }
-  const fetchImpl = vi.fn(async url => {
+  const fetchImpl = vi.fn(async (url, options) => {
+    if (state.networkDown) throw new TypeError('Network unavailable')
     const path = new URL(url, 'https://api.example').pathname
     if (path === '/auth/policy') return jsonResponse(authPolicy)
     if (path === '/auth/refresh') { state.accessExpired = false; return jsonResponse({ refreshed: true }) }
@@ -24,10 +25,12 @@ function show(route = 'dashboard', data = directoryData(), authentication = {}) 
     if (path === `/api/clients/${directoryId(7)}/progress` && state.data.sessionOutcomeWrites) return jsonResponse({ clientId: directoryId(7), exercises: [] })
     if (path.endsWith('/notes') && state.notesRead) return state.notesRead
     if (path === '/api/exercise-library' && state.libraryRead) return state.libraryRead
+    if (path === '/api/directory' && state.changeBinding) { state.csrfToken = 'b'.repeat(64); state.changeBinding = state.keepRejecting; return failure('CSRF_REJECTED', 403) }
+    if (path === '/api/directory' && state.csrfToken) expect(new Headers(options.headers).get('X-CSRF-Token')).toBe(state.csrfToken)
     if (path === '/api/directory') return state.unavailable ? failure('service_unavailable', 503) : jsonResponse(state.data)
     if (path === '/auth/sign-out') { state.signedIn = false; return jsonResponse({ signedOut: true }) }
     if (path === '/auth/daily-mfa/verify') { state.dailyMfa = { state: 'ready', serverTime: new Date().toISOString(), nextCheckAt: new Date(Date.now() + 86400000).toISOString() }; return jsonResponse({ verifiedAt: new Date().toISOString() }) }
-    if (path === '/me' || path === '/auth/session') return state.signedIn ? jsonResponse({ ...sessionInfo(), ...(state.expiresAt ? { expiresAt: state.expiresAt } : {}), ...(state.dailyMfa ? { dailyMfa: state.dailyMfa } : {}) }) : failure('SESSION_EXPIRED')
+    if (path === '/me' || path === '/auth/session') return state.signedIn ? jsonResponse({ ...sessionInfo(), ...(state.csrfToken ? { csrfToken: state.csrfToken } : {}), ...(state.expiresAt ? { expiresAt: state.expiresAt } : {}), ...(state.dailyMfa ? { dailyMfa: state.dailyMfa } : {}) }) : failure('SESSION_EXPIRED')
     throw new Error(`Unexpected path ${path}`)
   })
   state.fetch = fetchImpl
@@ -40,6 +43,34 @@ function tab(label) {
   menu?.setAttribute('open', '')
   fireEvent.click(within(menu).getByRole('button', { name: label, exact: true }))
 }
+it.each([true, false])('uses the ripple connection entry after a cold-open network failure (browser online: %s)', async online => {
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(online)
+  const state = show('clients', directoryData(), { networkDown: true })
+  await waitFor(() => expect(document.querySelector('.loading-caption')).toHaveTextContent('Checking your connection…'))
+  await act(async () => {})
+  expect(document.querySelector('.loading-indicator svg')).toBeInTheDocument()
+  expect(document.querySelector('.resource-loading')).toBeNull()
+  expect(screen.queryByText('Lifting the weights...')).not.toBeInTheDocument()
+  const calls = state.fetch.mock.calls.length
+  await act(async () => { window.dispatchEvent(new Event('focus')); window.dispatchEvent(new Event('online')); document.dispatchEvent(new Event('visibilitychange')) })
+  expect(state.fetch).toHaveBeenCalledTimes(calls)
+  state.networkDown = false
+  await act(async () => { window.dispatchEvent(new CustomEvent(PORTAL_NAVIGATION, { detail: { path: 'clients' } })) })
+  await screen.findByRole('textbox', { name: /search client/i })
+  expect(document.querySelector('.account-loading')).toBeNull()
+})
+
+it('does not replace an already-open page with the connection entry loader', async () => {
+  show('clients')
+  const search = await screen.findByRole('textbox', { name: /search client/i })
+  fireEvent.change(search, { target: { value: 'Amanda' } })
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  await act(async () => { window.dispatchEvent(new Event('offline')) })
+  expect(search).toBeVisible()
+  expect(search).toHaveValue('Amanda')
+  expect(document.querySelector('.account-loading,.loading-indicator')).toBeNull()
+})
+
 it('locks the mounted page on daily MFA and resumes the same search without replaying writes', async () => {
   const state = show('clients')
   const search = await screen.findByRole('textbox', { name: /search client/i })
@@ -288,4 +319,105 @@ it('retains the real client identity and open package while notes are pending an
   expect(screen.getByRole('heading', { name: 'API Client', exact: true })).toBe(identity)
   expect(screen.getByRole('button', { name: /Purchased Twelve/ })).toBe(purchased)
   expect(purchased).toHaveAttribute('aria-expanded', 'true')
+})
+
+it('shows the authenticator on a cold account lock before any directory data is released', async () => {
+  window.history.replaceState({}, '', '/#dashboard')
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
+  let releaseDirectory, lockProfile
+  const fetchImpl = vi.fn(async url => {
+    const path = new URL(url).pathname
+    if (path === '/auth/policy') return jsonResponse(authPolicy)
+    if (path === '/me') return jsonResponse({ ...sessionInfo(), readCaching: true })
+    if (path === '/api/portal/context') return new Promise(resolve => { releaseDirectory = () => resolve(jsonResponse(portalContextData({ ...sessionInfo(), readCaching: true }, directoryData()))) })
+    if (path === '/api/owner-profile') return new Promise(resolve => { lockProfile = () => resolve(failure('DAILY_MFA_REQUIRED', 423)) })
+    if (path === '/auth/email-change') return jsonResponse({ change: null })
+    throw new Error(`Unexpected path ${path}`)
+  })
+  const services = createConfiguredPortalServices({ mode: 'api', baseUrl: 'https://api.example', fetchImpl })
+  render(<NotificationProvider><ActionConfirmationProvider><EditGuardProvider><App services={services} /></EditGuardProvider></ActionConfirmationProvider></NotificationProvider>)
+  await waitFor(() => expect(releaseDirectory).toEqual(expect.any(Function)))
+  await act(async () => lockProfile())
+  expect(await screen.findByLabelText('Authenticator code')).toBeVisible()
+  expect(document.querySelector('.portal-main')).toBeNull()
+  const before = fetchImpl.mock.calls.length
+  await act(async () => releaseDirectory())
+  expect(screen.getByLabelText('Authenticator code')).toBeVisible()
+  expect(fetchImpl.mock.calls).toHaveLength(before)
+})
+
+it('quietly polls only visible Home data and stops ordinary polling when hidden or disconnected', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'Date'] })
+  window.history.replaceState({}, '', '/#dashboard')
+  let hidden = false
+  vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hidden)
+  const identity = sessionInfo()
+  const snapshot = { user: identity.user, sessionGeneration: 0, sessionExpiresAt: identity.expiresAt, data: { clients: [], trainers: [], messages: [] }, policy: { timeZone: 'Asia/Singapore' }, capabilities: { realAuthentication: true, readCaching: true } }
+  const services = { load: vi.fn(async () => snapshot), setReadActivity: vi.fn() }
+  render(<PortalDataProvider services={services}><div>Mounted structure</div></PortalDataProvider>)
+  await act(async () => {})
+  expect(services.load).toHaveBeenCalledTimes(1)
+  await act(async () => { await vi.advanceTimersByTimeAsync(119999) })
+  expect(services.load).toHaveBeenCalledTimes(1)
+  await act(async () => { await vi.advanceTimersByTimeAsync(1) })
+  expect(services.load).toHaveBeenCalledTimes(2)
+  expect(services.load.mock.calls[1][0]).toMatchObject({ passive: true, resources: ['calendar'] })
+  expect(screen.getByText('Mounted structure')).toBeVisible()
+  hidden = true
+  await act(async () => { document.dispatchEvent(new Event('visibilitychange')); await vi.advanceTimersByTimeAsync(240000) })
+  expect(services.load).toHaveBeenCalledTimes(2)
+  hidden = false
+  await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+  expect(services.load).toHaveBeenCalledTimes(3)
+  await act(async () => { window.dispatchEvent(new Event('offline')); await vi.advanceTimersByTimeAsync(240000); window.dispatchEvent(new Event('focus')); window.dispatchEvent(new Event('online')) })
+  expect(services.load).toHaveBeenCalledTimes(3)
+  expect(screen.getByText('Mounted structure')).toBeVisible()
+})
+
+
+it.each([false, true])('rechecks a changed cookie once without looping or replaying writes (continued rejection: %s)', async keepRejecting => {
+  const state = show('clients')
+  await screen.findByRole('textbox', { name: /search client/i })
+  const before = state.fetch.mock.calls.length
+  state.changeBinding = true
+  state.keepRejecting = keepRejecting
+  await act(async () => window.dispatchEvent(new Event('focus')))
+  await waitFor(() => expect(state.fetch.mock.calls.slice(before).filter(([url]) => new URL(url).pathname === '/api/directory')).toHaveLength(2))
+  if (!keepRejecting) await screen.findByRole('textbox', { name: /search client/i })
+  else expect(screen.queryByRole('textbox', { name: /search client/i })).toBeNull()
+  const calls = state.fetch.mock.calls.slice(before)
+  expect(calls.map(([url]) => new URL(url).pathname)).toEqual(['/me', '/api/directory', '/me', '/api/directory'])
+  expect(calls.every(([, options]) => options.method === 'GET')).toBe(true)
+})
+
+
+it('does not start follow-on business reads after its mounted load owner retires', async () => {
+  window.history.replaceState({}, '', '/#dashboard')
+  let releaseDirectory
+  const fetchImpl = vi.fn(async url => {
+    const path = new URL(url).pathname
+    if (path === '/auth/policy') return jsonResponse(authPolicy)
+    if (path === '/me') return jsonResponse(sessionInfo())
+    if (path === '/api/directory') return new Promise(resolve => { releaseDirectory = () => resolve(jsonResponse({ ...directoryData(), readCaching: true })) })
+    throw new Error(`Unexpected follow-on request: ${path}`)
+  })
+  const services = createConfiguredPortalServices({ mode: 'api', baseUrl: 'https://api.example', fetchImpl })
+  const view = render(<PortalDataProvider services={services}><span>Mounted</span></PortalDataProvider>)
+  await waitFor(() => expect(releaseDirectory).toEqual(expect.any(Function)))
+  view.unmount()
+  const before = fetchImpl.mock.calls.length
+  await act(async () => releaseDirectory())
+  expect(fetchImpl).toHaveBeenCalledTimes(before)
+})
+
+
+it('does not begin identity verification after an abandoned cold policy read resolves', async () => {
+  let release
+  const fetchImpl = vi.fn(() => new Promise(resolve => { release = () => resolve(jsonResponse(authPolicy)) }))
+  const services = createConfiguredPortalServices({ mode: 'api', baseUrl: 'https://api.example', fetchImpl })
+  const view = render(<PortalDataProvider services={services}><span>Mounted</span></PortalDataProvider>)
+  await waitFor(() => expect(release).toEqual(expect.any(Function)))
+  view.unmount()
+  await act(async () => release())
+  expect(fetchImpl).toHaveBeenCalledTimes(1)
 })

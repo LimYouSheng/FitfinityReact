@@ -1,4 +1,5 @@
 import ApiFixedWeeklySchedule from './ApiFixedWeeklySchedule.jsx'
+import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import ApiClientReactivationButton from './ApiClientReactivationButton.jsx'
 import ClientDeactivationButton from './ClientDeactivationButton.jsx'
 import ClientAssessmentWorkspace from './ClientAssessmentWorkspace.jsx'
@@ -21,6 +22,8 @@ import { managesOperations, canEditClientCoachingNotes, canEditClientGeneral } f
 
 export default function ClientProfilePage({
   user,
+  loading = false,
+  authorityPending = false,
   readOnly = false,
   renewalReadOnly = readOnly,
   renewalWorkflow,
@@ -108,13 +111,13 @@ export default function ClientProfilePage({
 
           <div>
             <span className="eyebrow">Client</span>
-            <h1>{client.name}</h1>
+            <h1>{loading ? <LoadingIndicator label="Loading client name…" /> : client.name}</h1>
           </div>
         </div>
 
         <div className="profile-card-statuses" aria-label="Client status">
-          <StatusBadge tone={client.status === 'inactive' ? 'amber' : 'green'}>
-            {client.status === 'inactive' ? 'Inactive' : 'Active'}
+          <StatusBadge tone={loading ? 'neutral' : client.status === 'inactive' ? 'amber' : 'green'}>
+            {loading ? <LoadingIndicator label="Loading client status…" /> : client.status === 'inactive' ? 'Inactive' : 'Active'}
           </StatusBadge>
         </div>
       </div>
@@ -134,8 +137,8 @@ export default function ClientProfilePage({
         })}
       >
 
-          {reactivationWorkflow && managesOperations(user) && client.status === 'inactive' && <ApiClientReactivationButton recordId={client.id} disabled={Boolean(activeEditor)} workflow={reactivationWorkflow} onEditing={editing => { setActiveEditor(editing ? 'reactivation' : null); setActiveEdit(editing ? 'Client reactivation' : null) }} />}
-          {onReviewDeactivation && managesOperations(user) && client.status !== 'inactive' && <ClientDeactivationButton disabled={Boolean(activeEditor)} onReview={onReviewDeactivation} onDeactivate={onDeactivate} />}
+          {reactivationWorkflow && managesOperations(user) && client.status === 'inactive' && <ApiClientReactivationButton saveDisabled={loading || authorityPending} recordId={client.id} disabled={Boolean(activeEditor)} workflow={reactivationWorkflow} onEditing={editing => { setActiveEditor(editing ? 'reactivation' : null); setActiveEdit(editing ? 'Client reactivation' : null) }} />}
+          {onReviewDeactivation && managesOperations(user) && client.status !== 'inactive' && <ClientDeactivationButton disabled={loading || authorityPending || Boolean(activeEditor)} onReview={onReviewDeactivation} onDeactivate={onDeactivate} />}
           {!readOnly && managesOperations(user) && client.status !== 'inactive' && (
             <button
               type="button"
@@ -166,13 +169,15 @@ export default function ClientProfilePage({
       {tab === 'overview' && <>
       <div className="profile-overview-stack">
         <ClientGeneralInformation client={client} trainer={trainer} trainers={trainers} policy={policy}
+          loading={loading} saveDisabled={authorityPending}
           ownerEditable={ownerEditable} personalEditable={!personalReadOnly && canEditClientGeneral(user, client)} activeEditor={activeEditor} setActiveEditor={setActiveEditor} onUpdate={onUpdateGeneral ?? onUpdate} onSaved={onGeneralSaved} />
 
-        {weeklyScheduleWorkflow ? <ApiFixedWeeklySchedule client={client} workflow={weeklyScheduleWorkflow}
+        {weeklyScheduleWorkflow ? <ApiFixedWeeklySchedule client={client} workflow={weeklyScheduleWorkflow} loading={loading} saveDisabled={authorityPending}
           editable={client.status !== 'inactive' && (managesOperations(user) || assignedTrainerEditable)}
-          editing={activeEditor === 'schedule'} disabled={Boolean(activeEditor)}
+          editing={activeEditor === 'schedule'} disabled={loading || authorityPending || Boolean(activeEditor)}
           onEditing={editing => setActiveEditor(editing ? 'schedule' : null)} /> : <FixedWeeklySchedule
           slots={client.fixedWeeklySchedule}
+          recordLoading={loading} saveDisabled={authorityPending}
           editable={scheduleEditable}
           editing={activeEditor === 'schedule'}
           editDisabled={Boolean(activeEditor)}
@@ -186,8 +191,9 @@ export default function ClientProfilePage({
         {assessmentsAvailable && <Panel>
           <div className="section-head"><h2>Health & Assessments</h2></div>
           {assessmentApi ? <ClientAssessmentWorkspace client={client} viewer={user} services={assessmentApi.services}
+            loading={loading}
             generation={assessmentApi.generation} timeZone={timeZone} onEditChange={onAssessmentEditChange}
-            disabled={Boolean(activeEditor) && activeEditor !== 'assessment'} /> : <ClientAssessments people={clientProfileDraft(client, policy).people} activePerson={assessmentPerson}
+            disabled={authorityPending || (Boolean(activeEditor) && activeEditor !== 'assessment')} /> : <ClientAssessments loading={loading} people={clientProfileDraft(client, policy).people} activePerson={assessmentPerson}
             setActivePerson={setAssessmentPerson} readOnly fillUnfilled={ownerEditable && Boolean(onSaveAssessment)}
             disabled={Boolean(activeEditor) && activeEditor !== 'assessment'} assessor={user.name} timeZone={timeZone}
             onEditChange={onAssessmentEditChange}
@@ -199,6 +205,7 @@ export default function ClientProfilePage({
         {(client.healthNotes || client.notesAvailable || notesPending) && <ClientEditableText
           title="Health / Limitation Notes"
           loading={notesPending}
+          saveDisabled={loading || authorityPending}
           recoveryKey={`client/${client.id}/health`}
           value={client.healthNotes}
           editable={notesEditable}
@@ -215,6 +222,7 @@ export default function ClientProfilePage({
         <ClientEditableText
           title="Remarks"
           loading={notesPending}
+          saveDisabled={loading || authorityPending}
           recoveryKey={`client/${client.id}/remarks`}
           value={client.remarks}
           editable={notesEditable}
@@ -232,6 +240,8 @@ export default function ClientProfilePage({
 
       {tab !== 'overview' && (
         <ClientProfileTabs
+          recordLoading={loading}
+          authorityPending={authorityPending}
           assignmentWorkflow={assignmentWorkflow}
           onReassignTrainer={onReassignTrainer}
           clients={clients}

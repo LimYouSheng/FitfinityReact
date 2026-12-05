@@ -54,11 +54,17 @@ export function sessionOutcomeCommands(http, actionSession) {
 }
 
 /** A profile-only projection; report export/history remain separate operations. */
-export async function readClientProgress(http, actionSession, { id }, generation) {
+export const clientProgressQuery = ({ id }) => ({ id, includeCounts: true })
+export const clientProgressKey = ({ id }) => `details/clients/${id}/progress`
+
+export async function readClientProgress(http, actionSession, { id, includeCounts = false }, generation) {
   if (!uuid(id)) invalid()
   const { sessionGeneration } = await actionSession(generation)
-  const value = await http.get(`/api/clients/${id}/progress`, { expectedGeneration: sessionGeneration })
-  if (!keys(value, ['clientId', 'exercises']) || value.clientId !== id || !rows(value.exercises)) fail()
+  let value
+  try { value = await http.get(`/api/clients/${id}/progress${includeCounts ? '?include_counts=true' : ''}`, { expectedGeneration: sessionGeneration, sessionBound: true }) }
+  catch (error) { if ([403, 404].includes(error.status)) error.resourceDenied = true; throw error }
+  if (!keys(value, ['clientId', 'exercises', ...(includeCounts ? ['completedByPackage'] : [])]) || value.clientId !== id || !rows(value.exercises)) fail()
+  if (includeCounts && (!value.completedByPackage || Array.isArray(value.completedByPackage) || typeof value.completedByPackage !== 'object' || Object.keys(value.completedByPackage).length > 2000 || Object.entries(value.completedByPackage).some(([key, count]) => !uuid(key) || !integer(count, 1, Number.MAX_SAFE_INTEGER)))) fail()
   const seen = new Set()
   for (const exercise of value.exercises) {
     if (!keys(exercise, ['id', 'name', 'points']) || !uuid(exercise.id) || typeof exercise.name !== 'string' || !rows(exercise.points) || !exercise.points.length) fail()
@@ -68,5 +74,5 @@ export async function readClientProgress(http, actionSession, { id }, generation
     }
   }
   if (seen.size > 2000) fail()
-  return value.exercises
+  return includeCounts ? { exercises: value.exercises, completedByPackage: value.completedByPackage } : value.exercises
 }

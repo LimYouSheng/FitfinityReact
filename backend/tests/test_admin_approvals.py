@@ -402,3 +402,47 @@ def test_package_policy_freezes_review_without_cross_domain_receipt_leak(
             == 1
         )
         assert session.scalar(select(func.count()).select_from(PackageSaveReceipt)) == 1
+
+
+def test_approval_pages_bound_rows_and_preserve_actor_scope(api, domain_db, identities):
+    admin_id, use = identities
+    with domain_db.transaction() as session:
+        from app.models.people import StaffUser
+
+        foreign = StaffUser(name="Other Admin", email="other-admin@example.test", role="admin")
+        session.add(foreign)
+        session.flush()
+        own_ids = []
+        foreign_id = None
+        for index in range(13):
+            row = AdminOperationRequest(
+                actor_id=admin_id if index < 12 else foreign.id,
+                actor_name="Test Admin" if index < 12 else "Other Admin",
+                request_key=uuid4(),
+                request_sha256="a" * 64,
+                operation="content.save",
+                area="content",
+                body={"body": {"draft": DRAFT}},
+            )
+            session.add(row)
+            session.flush()
+            if index < 12:
+                own_ids.append(str(row.id))
+            else:
+                foreign_id = str(row.id)
+    first = api.get("/api/portal/approvals")
+    assert first.status_code == 200, first.text
+    assert first.json()["total"] == 12
+    assert first.json()["pageCount"] == 2
+    assert len(first.json()["items"]) == 10
+    second = api.get("/api/portal/approvals", params={"page": 2}).json()
+    assert len(second["items"]) == 2
+    assert {row["id"] for row in first.json()["items"] + second["items"]} == set(own_ids)
+    direct = api.get("/api/portal/approvals", params={"subject": second["items"][0]["id"]})
+    assert direct.status_code == 200
+    assert direct.json()["items"] == [second["items"][0]]
+    assert api.get("/api/portal/approvals", params={"subject": foreign_id}).status_code == 404
+    assert api.get("/api/portal/approvals", headers={"X-CSRF-Token": "f" * 64}).status_code == 403
+    use("owner")
+    assert api.get("/api/portal/approvals").json()["total"] == 13
+    assert api.get("/api/portal/approvals", params={"subject": foreign_id}).status_code == 200

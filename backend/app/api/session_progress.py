@@ -3,7 +3,8 @@
 from datetime import date
 from uuid import UUID
 
-from sqlalchemy import exists, select
+from pydantic import Field
+from sqlalchemy import exists, func, select
 
 from app.api.schemas import Contract
 from app.auth.errors import AuthError
@@ -30,9 +31,10 @@ class ProgressExercise(Contract):
 class ClientProgress(Contract):
     clientId: UUID
     exercises: list[ProgressExercise]
+    completedByPackage: dict[UUID, int] | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
-def read(session, principal, identity):
+def read(session, principal, identity, *, include_counts=False):
     """Full-profile authority is required; temporary cover never expands client-history access."""
     client = client_record(session, principal, identity)
     if not can_coach_client(session, principal, client.id):
@@ -71,4 +73,23 @@ def read(session, principal, identity):
                 sets=result.sets,
             )
         )
-    return ClientProgress(clientId=identity, exercises=list(groups.values()))
+    counts = None
+    if include_counts:
+        completed = session.execute(
+            select(TrainingSession.purchase_id, func.count(TrainingSession.id))
+            .where(
+                TrainingSession.client_id == identity,
+                TrainingSession.status == "completed",
+                session_scope(principal),
+            )
+            .group_by(TrainingSession.purchase_id)
+            .limit(2001)
+        ).all()
+        if len(completed) > 2000:
+            raise AuthError(
+                "progress_capacity", "Client progress could not be loaded completely.", 503
+            )
+        counts = dict(completed)
+    return ClientProgress(
+        clientId=identity, exercises=list(groups.values()), completedByPackage=counts
+    )
