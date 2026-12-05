@@ -355,7 +355,7 @@ Every non-root `packages` entry in [package-lock.json](../package-lock.json) is 
 | `magic-string` | `0.30.21` | development | `node_modules/magic-string` |
 | `mdn-data` | `2.27.1` | development | `node_modules/mdn-data` |
 | `min-indent` | `1.0.1` | development | `node_modules/min-indent` |
-| `minimatch` | `11.0.8` | development | `node_modules/minimatch` |
+| `minimatch` | `11.0.10` | development | `node_modules/minimatch` |
 | `ms` | `2.1.3` | development | `node_modules/ms` |
 | `nanoid` | `3.3.20` | development | `node_modules/nanoid` |
 | `natural-compare` | `1.4.0` | development | `node_modules/natural-compare` |
@@ -450,8 +450,8 @@ These SHA256 values identify the source inputs used above. The dependency guard 
 
 | Input | SHA256 |
 | --- | --- |
-| [package.json](../package.json) | `c9968aad8823ee8f574a5c6d610bda2033e76930821e42eed33d26d55e3a4219` |
-| [package-lock.json](../package-lock.json) | `1113257005ef85356d13f7bed92c033204c30b80edc4e5f9abe892993b5a6134` |
+| [package.json](../package.json) | `a16dc3161ef41e62425d3b11ffe4521563b03c190be62cca6f55fa0735219301` |
+| [package-lock.json](../package-lock.json) | `6002b13f224de7598ee66f2ec75fc4538ce7146a4fbd6da72de70feb6e53c21f` |
 | [.nvmrc](../.nvmrc) | `68ca3fba3b7e864770cb61aeb306d4bd4354b68ab4dd38450860c5d823e42a53` |
 | [.github/dependabot.yml](../.github/dependabot.yml) | `9d19275b4b5adc5b7c27af967b5c90299d983cd82799a04a638f1bf0e4024377` |
 | [backend/app/main.py](../backend/app/main.py) | `d8146ac16ab9a7053be55ef088ba62eb23ba54f8a67d51348eea0494678caf8e` |
@@ -479,7 +479,7 @@ These SHA256 values identify the source inputs used above. The dependency guard 
 | [.github/workflows/infrastructure.yml](../.github/workflows/infrastructure.yml) | `dd2e7c7ed6840b7ba4369aa5ca1ddce347a152243a059e3efefc603babeaa644` |
 | [.github/workflows/pages.yml](../.github/workflows/pages.yml) | `e587ecdaad3a5079ab263a7cacadb7e37dc4b5470804a865fd0e126c2c7ddcb8` |
 | [.github/workflows/ui-visual.yml](../.github/workflows/ui-visual.yml) | `b771d2418f8c5b2a0718e8d9fdd00a8d59290ce43b08e2322b17ae12a9ac05d8` |
-| [.github/workflows/verify.yml](../.github/workflows/verify.yml) | `057f017d642c9464665b53cfb9fb0c7126a6030e6c11a043f83f0199c24f1422` |
+| [.github/workflows/verify.yml](../.github/workflows/verify.yml) | `4e565ce5b4f9f56af08861703af3fa7f3a2276b533f4702c2cdce3129ef3e399` |
 
 Browser-source helper fingerprint: `scripts/prepare-browser-apt.py` SHA-256 `baed4e39f99a47bb2d247a2d7f3a855fd3873abeb45d7b86ca9c24551417b76f`. PR117 replaces the unreachable US regional archive with the official main archive; package suites, signing keys, runner label and Playwright version are unchanged.
 

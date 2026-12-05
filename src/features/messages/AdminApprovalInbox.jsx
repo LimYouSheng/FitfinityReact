@@ -14,16 +14,18 @@ import { contentErrors } from '../../app/content.js'
 import { ADMIN_APPROVAL_FIELDS } from '../../app/adminApprovals.js'
 
 export default function AdminApprovalInbox({ services, user }) {
-  const [items, setItems] = useState(null)
   const [page, setPage] = usePageState('messages.adminApprovalsPage', () => 1)
-  const [pageInfo, setPageInfo] = useState(null)
+  const retained = services.peekRead?.({ key: approvalKey({ page }) })
+  const recovery = services.peekRecovery?.({ resource: 'approvals' })
+  const [items, setItems] = useState(() => retained?.value.items ?? null)
+  const [pageInfo, setPageInfo] = useState(() => retained ? { ...retained.value, requestedPage: page } : null)
   const forceRead = useRef(false)
   useReadRetention([approvalKey({ page })])
   const [selected, setSelected] = useState(null)
   const [error, setError] = useState('')
   const [revision, setRevision] = useState(0)
   const [busy, setBusy] = useState(false)
-  const [attempt, setAttempt] = useState(null)
+  const [attempt, setAttempt] = useState(() => recovery?.pending ?? null)
   const confirm = useActionConfirmation()
   const load = useEffectEvent(() => {
     const force = forceRead.current
@@ -40,7 +42,9 @@ export default function AdminApprovalInbox({ services, user }) {
     }).catch(failure => { if (current) setError(failure.message) })
     return () => { current = false }
   }, [revision, page])
-  const pagination = usePagination(items ?? [], user.id, 'messages.adminApprovalsLocalPage', pageInfo?.pageCount ? { ...pageInfo, items: pageInfo.requestedPage === page ? items ?? [] : [], pending: pageInfo.requestedPage !== page, requestedPage: page, setPage } : null)
+  const visiblePage = pageInfo?.requestedPage === page ? pageInfo : retained ? { ...retained.value, requestedPage: page } : pageInfo
+  const visibleItems = pageInfo?.requestedPage === page ? items : retained?.value.items ?? null
+  const pagination = usePagination(visibleItems ?? [], user.id, 'messages.adminApprovalsLocalPage', visiblePage?.pageCount ? { ...visiblePage, items: visiblePage.requestedPage === page ? visibleItems ?? [] : [], pending: visiblePage.requestedPage !== page, requestedPage: page, setPage } : null)
   const accept = result => {
     setItems(rows => (rows ?? []).map(row => row.id === result.id ? result : row))
     setSelected(result); setAttempt(null); setError('')
@@ -77,8 +81,8 @@ export default function AdminApprovalInbox({ services, user }) {
   return <Panel>
     <div className="section-heading"><h2>Approval decisions</h2><button data-action-size="message" type="button" className="text-action" disabled={busy || Boolean(attempt)} onClick={() => { forceRead.current = true; setRevision(value => value + 1) }} aria-label="Refresh Requests">Refresh</button></div>
     {error && <FailureFeedback error={error} />}
-    {!items && <div className="info-list"><div className="info-row"><span><LoadingIndicator label="Loading requesting staff…" /><LoadingIndicator label="Loading request area…" /><LoadingIndicator label="Loading request status…" /></span><button data-action-size="message" className="text-action" disabled>Review</button></div></div>}
-    {items?.length === 0 && <p className="empty">No Admin requests.</p>}
+    {!visibleItems && <div className="info-list"><div className="info-row"><span><LoadingIndicator label="Loading requesting staff, area and status…" /></span><button data-action-size="message" className="text-action" disabled>Review</button></div></div>}
+    {visibleItems?.length === 0 && <p className="empty">No Admin requests.</p>}
     {!selected && <>
       <div className="info-list">{pagination.items.map(item => <RecordRow className="info-row" key={item.id} onOpen={() => setSelected(item)}>
         <span>{item.actorName} · {ADMIN_APPROVAL_FIELDS.find(([area]) => area === item.area)?.[1]} · {item.status}</span>

@@ -20,6 +20,17 @@ export const portalResourcePolicy = Object.freeze({
 export const readFamily = name => name.startsWith('view/calendar/') ? 'calendar' : name.startsWith('view/session/') ? 'details' : name.split('/')[0]
 export const READ_CACHE_BYTES = 8 * 1024 * 1024
 
+/** Page windows belong to one subject/filter/sort collection, not a whole feature. */
+export const readCollection = name => {
+  const family = readFamily(name)
+  if (family === 'details' || family === 'calendar') return family
+  const query = new URLSearchParams(name.slice(name.indexOf('/') + 1))
+  if (!query.has('page')) return family
+  query.delete('page')
+  query.sort()
+  return `${family}/${query}`
+}
+
 // A withdrawn cycle retires all its pages while unrelated financial history remains cached.
 export const readSubject = name => {
   if (!name.startsWith('remuneration/')) return null

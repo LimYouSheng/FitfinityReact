@@ -1441,6 +1441,7 @@ button.onboarding-review-form:focus-visible{outline:2px solid #a4b0ff;outline-of
   gap:14px;
   min-width:0;
 }
+.profile-identity-main>div{min-width:0}
 .profile-avatar{
   width:52px;
   height:52px;
@@ -1487,6 +1488,7 @@ button.onboarding-review-form:focus-visible{outline:2px solid #a4b0ff;outline-of
 .profile-tabs button.active{background:#2736a3;color:#fff;border-color:#5968e7}
 .package-purchase{min-width:0}
 .package-purchase-toggle{display:grid;grid-template-columns:minmax(0,1fr) 24px;gap:8px;width:100%;height:auto;min-height:44px;text-align:left;border:0;background:transparent;color:inherit;padding:0}
+.package-purchase-toggle:disabled{background:transparent}
 .package-purchase-title{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}
 .package-purchase-title>strong{font-size:var(--size-text);font-weight:var(--weight-bold);overflow-wrap:anywhere}
 .package-purchase-dates{grid-column:1;font-size:var(--size-compact);font-weight:var(--weight-regular)}
@@ -1618,6 +1620,7 @@ button.onboarding-review-form:focus-visible{outline:2px solid #a4b0ff;outline-of
 }
 .strength-progress-row>*{min-width:0;overflow-wrap:anywhere}
 .strength-progress-row:hover,.strength-progress-row[aria-expanded="true"]{background:light-dark(#f0f3f8,#171d30)}
+.strength-progress-row:disabled{background:transparent}
 .strength-progress-row:focus-visible{outline:2px solid #8191ff;outline-offset:-2px}
 .strength-progress-name{text-align:left;line-height:1.4;font-size:var(--size-text)}
 .strength-progress-row small,.strength-chart-summary strong small{color:light-dark(#202838,#a2abbb);font-size:var(--size-caption)}
@@ -1731,6 +1734,7 @@ button.onboarding-review-form:focus-visible{outline:2px solid #a4b0ff;outline-of
   text-transform:uppercase;
 }
 .schedule-row>strong{font-size:var(--size-text);text-align:right}
+.schedule-row>strong>.resource-loading{margin-inline-start:auto}
 .time-fields{
   min-width:0;
   display:grid;
@@ -2430,6 +2434,8 @@ fieldset.session-request-fields legend{margin-bottom:8px;font-weight:var(--weigh
     opacity 160ms ease;
 }
 
+.message-title-row[aria-busy="true"]{border-color:var(--line);background:light-dark(#ffffff,#101218);cursor:default}
+
 .message-title-row.unread{
   border:1px solid #5873dd;
   background:light-dark(#e9eafb,#131d38);
@@ -2493,6 +2499,7 @@ fieldset.session-request-fields legend{margin-bottom:8px;font-weight:var(--weigh
 }
 .message-title-row.read .message-title-time{color:light-dark(#202838,#818997)}
 
+.message-title-button:disabled{background:transparent}
 .message-title-button:focus-visible{outline:2px solid #8da0f7;outline-offset:-2px}
 .message-title-row:focus-within{outline:2px solid #8da0f7;outline-offset:-2px}
 @media(max-width:600px){
@@ -2938,9 +2945,13 @@ fieldset.session-request-fields legend{margin-bottom:8px;font-weight:var(--weigh
 .pending-content-value{display:block;position:relative}
 .pending-content-control{visibility:hidden;display:block}
 .pending-content-value > .resource-loading{position:absolute;top:12px;left:12px}
-.pending-field{border:1px solid var(--line);border-radius:8px;padding:10px;min-height:40px}
+.pending-field{position:relative;min-width:0}
+.pending-field-control{display:block}
+.pending-field-control>:is(.select-field,.date-field,input,textarea){width:100%}
+.pending-field-control :is(input,select,textarea){color:transparent}
+.pending-field>.resource-loading{position:absolute;left:12px;top:50%;transform:translateY(-50%);max-width:calc(100% - 48px);pointer-events:none}
 .status-badge .resource-loading{width:7em;max-width:100%}
-.resource-loading{display:flex;gap:8px;align-items:center;min-height:1.35em;width:12ch;max-width:100%}
+.resource-loading{display:inline-flex;vertical-align:middle;gap:8px;align-items:center;min-height:1.35em;width:12ch;max-width:100%}
 .resource-loading-bar{position:relative;display:block;height:9px;flex:1;border-radius:3px;overflow:hidden;background:var(--line)}
 .resource-loading-bar::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent 0%,color-mix(in srgb,var(--grey) 45%,transparent) 50%,transparent 100%);transform:translateX(-100%);animation:resource-shimmer 1.4s linear infinite}
 @keyframes resource-shimmer{from{transform:translateX(-100%)}to{transform:translateX(100%)}}

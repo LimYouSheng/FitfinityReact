@@ -99,7 +99,7 @@ Trainer A requires approval for schedule changes; Trainer B has the permitted ap
 | UAT-053 | Reactivate that client after reviewing the schedule. Inspect separately inactive purchases and prepared older purchases with unclear history. | Only purchases disabled by that client action reactivate. Others remain inactive. Expiry/used credits stay the same; deleted sessions do not return. | | |
 | UAT-054 | Deactivate one purchase, then review and reactivate it. Check other purchases and completed sessions. | Only that purchase changes. Expiry, used credits and history stay the same. Conflicts prevent reactivation; deactivation has no general Undo. | | |
 | UAT-055 | On an inactive purchase, preview and confirm Delete Upcoming Sessions. Include Open, future, completed, cancelled and acknowledged sessions. | Only eligible unfinished Open/future sessions are deleted. Protected sessions and credits remain. Related pending requests are rejected; history remains. | | |
-| UAT-056 | Use prepared developer records: Undo deletion within 24 hours with unchanged information and available recordings. Then try expired, changed and missing-recording examples. | Eligible Undo restores the original sessions but leaves the purchase inactive. Expired/conflicting cases are rejected without restoring only part of the records. | | |
+| UAT-056 | Use prepared developer records: Undo deletion within 24 hours with unchanged information and available recordings. Then try expired, changed and missing-recording examples. Open the newest unread deletion notice and immediately choose Undo while marking read moves it off the inbox page. | Eligible Undo restores the original sessions but leaves the purchase inactive. Expired/conflicting cases are rejected without restoring only part of the records. The confirmation stays open during the detail read; loss of access cancels it without submitting. | | |
 | UAT-057 | Deactivate a Trainer with future and Open sessions. Try missing replacements, unavailable replacements, then valid replacements for the complete list. | Incomplete/conflicting choices change nothing. Valid confirmation moves all eligible sessions and disables the Trainer’s access. It does not silently change permanent client assignment. | | |
 | UAT-058 | Ask the Trainer to try existing and new sign-in after deactivation. Reactivate the test Trainer, then ask them to sign in afresh and inspect assignments. | Old sign-ins stay ended. Fresh sign-in is required. Reassigned sessions are not reclaimed. A separately disabled login is not silently re-enabled. | | |
 
@@ -329,8 +329,29 @@ Compact-action acceptance (4 December, unexecuted worksheet): on phone and iPad,
 
 | Check | Expected result | Result | Remarks |
 | --- | --- | --- | --- |
-| Sign in, open your profile, return Home, then reopen it | Relevant own values warm after login; fresh repeated visits do not repeat business reads or show a full loader. Account and MFA requirements remain enforced. | | |
+| Sign in, open your profile, return Home, then reopen it | Dashboard waits for the authorized initial groups and complete first-page records. Open their profiles/tabs immediately: no transient shimmer, blank values or repeat display-data reads. Revisit them with the same result. Account and MFA requirements remain enforced. | | |
 | Visit an available list's next page and return to it; open a permitted profile tab/history twice | First visit loads its exact scoped query; a fresh revisit reuses it. Search, filters, page and selected IDs never exchange data. | | |
+| Open a direct record URL in a new app instance | The requested record loads without waiting for unrelated Dashboard groups. Subsequent Dashboard entry prepares its complete working set. | | |
+| Interrupt initial preparation, then retry | Dashboard is not published with incomplete groups; retry completes without an endless loader. | | |
 | Make a permitted edit, then revisit its list and detail | The confirmed result or revalidated affected data appears; unrelated cached pages remain reusable. An uncertain save checks its original receipt, without automatically submitting another write. | | |
 | Leave the app hidden/offline, then return; cross the daily MFA deadline | No repeated background polling or automatic full reload. Actual page structure stays mounted; required MFA blocks private interaction until verified. | | |
 | Withdraw access or switch accounts while a read is pending | Old/denied values and disallowed editors cannot reappear. Same-session transient failures retain permitted drafts. | | |
+
+
+### Subsequent session-page preparation
+
+| Check | Expected | Result | Remarks |
+| --- | --- | --- | --- |
+| Open Next on an authorized session list, allow detail preparation to finish, then open each session and revisit it. | All prepared session sections appear immediately; no repeat detail GET solely from reopening, shimmer or document reload. A first open during preparation joins the existing request. | | |
+| Switch away during page preparation, return, and exercise session expiry or sign-out. | No new background work starts while hidden; visible work resumes within the existing request limit. Retired account/session work cannot appear. | | |
+
+
+### Pending value and retained history checks
+
+Use only pages/actions permitted to this role; record actual device results separately.
+
+| Check | Expected outcome | Result | Remarks |
+| --- | --- | --- | --- |
+| Open an uncached permitted form while its review is delayed or unavailable | Actual input, dropdown and date-field outlines remain in place, disabled with no fabricated value. One shimmer sits inside each missing value; dropdown arrows remain visible. | | |
+| Reopen a previously fetched permitted history page, including an empty page | Cached rows or the known empty result appear immediately. Ordinary background read failure preserves them; lost access clears protected data. | | |
+| Interrupt a cold list read | One real placeholder row remains with its labels/controls; no additional generic waiting shimmer replaces or precedes it. | | |

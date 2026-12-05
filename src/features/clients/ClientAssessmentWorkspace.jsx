@@ -29,8 +29,9 @@ export default function ClientAssessmentWorkspace({ client, viewer, services, ge
     return () => { current = false }
   }, [reviewedClient, source, services, generation, attempt, loading])
   const retry = () => { setResult(null); setAttempt(value => value + 1) }
-  const ready = result?.source === source && result.generation === generation ? result : null
-  if (!ready || ready.error) return <>{ready?.error && <FailureFeedback error={ready.error} onRecover={retry} reading />}<ClientAssessments people={client.people} activePerson={activePerson} setActivePerson={setActivePerson} readOnly loading /></>
+  const retained = !loading ? services.peekRead?.({ key: clientReadKey('assessments', client) }) : null
+  const ready = result?.source === source && result.generation === generation ? result : retained ? { source, generation, value: retained.value } : null
+  if (!ready || ready.error) return <>{ready?.error && <FailureFeedback error={ready.error} onRecover={retry} reading retained />}<ClientAssessments people={client.people} activePerson={activePerson} setActivePerson={setActivePerson} readOnly loading /></>
   const data = ready.value
   return <>
     {editable && viewer.role === 'owner' && services.exportAssessmentPdfs && <AssessmentPdfExchange

@@ -32,7 +32,7 @@ import DateFilterField from '../../components/DateFilterField.jsx'
 import { businessClock } from '../../app/clock.js'
 import { deletablePackageSessions, clientPackages, packageDisplayStatus, isPastPurchase, packageForRecord } from '../../app/clientPackages.js'
 
-function PackageTab({ saveDisabled = false, assignmentWorkflow, onReassignTrainer, readOnly = false, renewalReadOnly = readOnly, renewalWorkflow, packageActionWorkflow, packageReactivationWorkflow, client, clients, user, trainers, sessions, packages, policy, today, onRenewPackage, onDeactivatePackage, onReactivatePackage, onDeletePackageSessions, packageCreditTransactions = [] }) {
+function PackageTab({ recordLoading = false, saveDisabled = false, assignmentWorkflow, onReassignTrainer, readOnly = false, renewalReadOnly = readOnly, renewalWorkflow, packageActionWorkflow, packageReactivationWorkflow, client, clients, user, trainers, sessions, packages, policy, today, onRenewPackage, onDeactivatePackage, onReactivatePackage, onDeletePackageSessions, packageCreditTransactions = [] }) {
   const { activeEdit, setActiveEdit } = useEditGuard()
   const [assignmentPackage, setAssignmentPackage] = useState(null)
   useEffect(() => {
@@ -60,33 +60,33 @@ function PackageTab({ saveDisabled = false, assignmentWorkflow, onReassignTraine
       : !readOnly && <button type="button" className="pencil-button" aria-label="Reassign Trainer" disabled={saveDisabled || Boolean(activeEdit)} onClick={() => setAssignmentPackage(purchased.id)}><ControlIcon name="pencil" /></button>
   )
   const trainerName = purchased => trainers.find(person => person.id === (purchased?.trainerId ?? client.trainerId))?.name ?? '—'
-  const renderPurchase = item => {
-        const expanded = expandedPackage === item.id
-        const status = packageDisplayStatus(item, today)
+  const renderPurchase = (item, pending = false) => {
+        const expanded = pending ? item.id === 'pending-current' : expandedPackage === item.id
+        const status = pending ? null : packageDisplayStatus(item, today)
         const usage = item.total ? Math.min(100, Math.max(0, item.used / item.total * 100)) : 0
         return <Panel key={item.id} className="package-purchase" data-package-id={item.id}>
           <button type="button" className="package-purchase-toggle" disabled={saveDisabled || Boolean(activeEdit)} aria-expanded={expanded} aria-controls={`purchase-${item.id}`} onClick={() => setExpandedPackage(expanded ? null : item.id)}>
-            <span className="package-purchase-title"><strong>{item.name ?? `${item.total} Sessions`}</strong><StatusBadge tone={status === 'Active' ? 'green' : status === 'Upcoming' ? 'blue' : 'neutral'}>{status}</StatusBadge></span>
-            <span className="package-purchase-dates"><time dateTime={item.startDate}>{formatDate(item.startDate)}</time> – <time dateTime={item.endDate}>{formatDate(item.endDate)}</time></span>
+            <span className="package-purchase-title"><strong>{pending ? <LoadingIndicator label="Loading package name…" /> : item.name ?? `${item.total} Sessions`}</strong><StatusBadge tone={status === 'Active' ? 'green' : status === 'Upcoming' ? 'blue' : 'neutral'}>{pending ? <LoadingIndicator label="Loading package status…" /> : status}</StatusBadge></span>
+            <span className="package-purchase-dates">{pending ? <LoadingIndicator label="Loading package dates…" /> : <><time dateTime={item.startDate}>{formatDate(item.startDate)}</time> – <time dateTime={item.endDate}>{formatDate(item.endDate)}</time></>}</span>
             <span className="package-purchase-chevron" aria-hidden="true">{expanded ? '⌃' : '⌄'}</span>
           </button>
           {expanded && <div id={`purchase-${item.id}`} className="package-purchase-body">
             <dl className="package-facts">
-              <div className="package-fact-trainer"><dt>Trainer</dt><dd><strong>{trainerName(item)}</strong>{assignment(item)}</dd></div>
-              <div><dt>Validity</dt><dd>{packageDayProgress(item.startDate, item.validityDays, today)} / {item.validityDays} days</dd></div>
-              <div><dt>Frequency</dt><dd>{weeklyFrequencyLabel(item.sessionsPerWeek, true)}</dd></div>
-              <div><dt>Gym Membership</dt><dd>{item.freeGym ? 'Included' : 'Not included'}</dd></div>
-              <div><dt>Start Date</dt><dd><time dateTime={item.startDate}>{formatDate(item.startDate)}</time></dd></div>
-              <div><dt>End Date</dt><dd><time dateTime={item.endDate}>{formatDate(item.endDate)}</time></dd></div>
+              <div className="package-fact-trainer"><dt>Trainer</dt><dd><strong>{pending ? <LoadingIndicator label="Loading package trainer…" /> : trainerName(item)}</strong>{!pending && assignment(item)}</dd></div>
+              <div><dt>Validity</dt><dd>{pending ? <LoadingIndicator label="Loading validity…" /> : <>{packageDayProgress(item.startDate, item.validityDays, today)} / {item.validityDays} days</>}</dd></div>
+              <div><dt>Frequency</dt><dd>{pending ? <LoadingIndicator label="Loading frequency…" /> : <>{weeklyFrequencyLabel(item.sessionsPerWeek, true)}</>}</dd></div>
+              <div><dt>Gym Membership</dt><dd>{pending ? <LoadingIndicator label="Loading gym membership…" /> : <>{item.freeGym ? 'Included' : 'Not included'}</>}</dd></div>
+              <div><dt>Start Date</dt><dd>{pending ? <LoadingIndicator label="Loading start date…" /> : <><time dateTime={item.startDate}>{formatDate(item.startDate)}</time></>}</dd></div>
+              <div><dt>End Date</dt><dd>{pending ? <LoadingIndicator label="Loading end date…" /> : <><time dateTime={item.endDate}>{formatDate(item.endDate)}</time></>}</dd></div>
             </dl>
-            <div className="client-package-progress" role="progressbar" aria-label="Sessions completed" aria-valuemin={0} aria-valuemax={item.total} aria-valuenow={item.used}>
-              <span style={{ width: `${usage}%` }} /><strong>{item.used} / {item.total} sessions completed</strong>
+            <div className="client-package-progress" role="progressbar" aria-label="Sessions completed" aria-valuemin={0} aria-valuemax={item.total} aria-valuenow={pending ? undefined : item.used}>
+              <span style={{ width: `${usage}%` }} /><strong>{pending ? <LoadingIndicator label="Loading sessions completed…" /> : <>{item.used} / {item.total} sessions completed</>}</strong>
             </div>
             {item.status === 'inactive' && <div className="package-purchase-history">
               {item.deactivatedAt && <p>Deactivated <time dateTime={item.deactivatedAt}>{formatTimestamp(item.deactivatedAt, policy.timeZone)}</time> · {item.deactivatedBy?.name}</p>}
               {(item.sessionDeletionHistory ?? []).map(entry => <p key={entry.at}>{entry.sessionIds.length} upcoming sessions deleted · <time dateTime={entry.at}>{formatTimestamp(entry.at, policy.timeZone)}</time> · {entry.by.name}</p>)}
             </div>}
-            <div className="package-footer-actions">
+            {!pending && <div className="package-footer-actions">
               {item.status !== 'inactive' ? <>
                 {packageActionWorkflow && client.status !== 'inactive' && <ApiPackageActionButton saveDisabled={saveDisabled} recordId={item.id} operation="deactivate" disabled={saveDisabled || Boolean(activeEdit)} workflow={packageActionWorkflow(item.id, 'deactivate')} />}
                 {!readOnly && managesOperations(user) && client.status !== 'inactive' && <button data-action-size="section" type="button" className="danger-button" aria-label="Deactivate Package" onClick={() => { setDeleteUpcoming(false); setDeactivationError(''); setDeactivateOpen(item) }}>Deactivate</button>}
@@ -96,7 +96,7 @@ function PackageTab({ saveDisabled = false, assignmentWorkflow, onReassignTraine
                 {packageActionWorkflow && <ApiPackageActionButton saveDisabled={saveDisabled} recordId={item.id} operation="delete_sessions" disabled={saveDisabled || Boolean(activeEdit)} workflow={packageActionWorkflow(item.id, 'delete_sessions')} />}
                 {packageReactivationWorkflow && managesOperations(user) && client.status !== 'inactive' && <ApiClientReactivationButton saveDisabled={saveDisabled} recordId={item.id} packageName={item.name ?? `${item.total} Sessions`} disabled={saveDisabled || Boolean(activeEdit)} workflow={packageReactivationWorkflow(item.id)} onEditing={editing => setActiveEdit(editing ? 'Package reactivation' : null)} />}
               </>}
-            </div>
+            </div>}
           </div>}
         </Panel>
   }
@@ -110,11 +110,13 @@ function PackageTab({ saveDisabled = false, assignmentWorkflow, onReassignTraine
       <div className="section-head package-section-head"><h2>Packages</h2>
         {!renewalReadOnly && managesOperations(user) && client.status !== 'inactive' && <button data-action-size="section" type="button" className="secondary-button" aria-label="Add Package" disabled={saveDisabled} onClick={() => setRenewOpen(true)}>Add New</button>}
       </div>
-      {current.map(renderPurchase)}
-      {!current.length && <Panel><p className="empty">No current packages.</p></Panel>}
+      {current.map(item => renderPurchase(item))}
+      {recordLoading && !purchases.length && renderPurchase({ id: 'pending-current' }, true)}
+      {!recordLoading && !current.length && <Panel><p className="empty">No current packages.</p></Panel>}
       <div className="section-head"><h2>Past Packages</h2></div>
-      {pagination.items.map(renderPurchase)}
-      {!past.length && <Panel><p className="empty">No past packages.</p></Panel>}
+      {pagination.items.map(item => renderPurchase(item))}
+      {recordLoading && !purchases.length && renderPurchase({ id: 'pending-past' }, true)}
+      {!recordLoading && !past.length && <Panel><p className="empty">No past packages.</p></Panel>}
       <PaginationControls {...pagination} onPage={pagination.setPage} />
       <ConfirmDialog open={Boolean(deletePackage)} title="Delete Upcoming Package Sessions?" confirmLabel={deactivating ? 'Deleting…' : 'Delete Sessions'} danger
         confirmDisabled={deactivating} onCancel={() => { if (!deactivating) setDeletePackage(null) }} onConfirm={async () => {
@@ -199,9 +201,9 @@ export default function ClientProfileTabs({ recordLoading = false, authorityPend
     .sort((a, b) => `${b.date}T${b.from}`.localeCompare(`${a.date}T${a.from}`))
   const upcoming = sortSessions(clientSessions.filter(session => !isSessionHistory(session, today)), today)
 
-  if (tab === 'package') return <PackageTab saveDisabled={recordLoading || authorityPending} assignmentWorkflow={assignmentWorkflow} onReassignTrainer={onReassignTrainer} clients={clients} readOnly={readOnly} renewalReadOnly={renewalReadOnly} renewalWorkflow={renewalWorkflow} packageActionWorkflow={packageActionWorkflow} packageReactivationWorkflow={packageReactivationWorkflow} client={client} today={today} user={user} trainers={trainers} sessions={sessions} packages={packages} policy={policy} onRenewPackage={onRenewPackage} onDeactivatePackage={onDeactivatePackage} onReactivatePackage={onReactivatePackage} onDeletePackageSessions={onDeletePackageSessions} packageCreditTransactions={packageCreditTransactions} />
+  if (tab === 'package') return <PackageTab recordLoading={recordLoading} saveDisabled={recordLoading || authorityPending} assignmentWorkflow={assignmentWorkflow} onReassignTrainer={onReassignTrainer} clients={clients} readOnly={readOnly} renewalReadOnly={renewalReadOnly} renewalWorkflow={renewalWorkflow} packageActionWorkflow={packageActionWorkflow} packageReactivationWorkflow={packageReactivationWorkflow} client={client} today={today} user={user} trainers={trainers} sessions={sessions} packages={packages} policy={policy} onRenewPackage={onRenewPackage} onDeactivatePackage={onDeactivatePackage} onReactivatePackage={onReactivatePackage} onDeletePackageSessions={onDeletePackageSessions} packageCreditTransactions={packageCreditTransactions} />
   if (tab === 'history') return <SessionsTab title="Session History" history client={client} sessions={history} trainers={trainers} emptyCopy="No session history." onOpenSession={onOpenSession} />
   if (tab === 'upcoming') return <SessionsTab title="Upcoming Sessions" client={client} sessions={upcoming} trainers={trainers} emptyCopy="No upcoming sessions." onOpenSession={onOpenSession} />
-  if (tab === 'progress') return <>{progress?.error && <FailureFeedback error={progress.error} onRecover={() => progress.retry()} reading />}<PackageProgress loading={recordLoading || Boolean(progress?.loading || progress?.error)} progressData={progressData ?? progress.exercises} completedByPackage={progress.completedByPackage} reportsAvailable={progressReportsAvailable} packageId={progressPackageId} onOpenPackage={onOpenProgressPackage} client={client} sessions={sessions} user={user} timeZone={timeZone} onRecordAction={onRecordProgressReport} onLoadHistory={onLoadProgressReportHistory} /></>
+  if (tab === 'progress') return <>{progress?.error && <FailureFeedback error={progress.error} onRecover={() => progress.retry()} reading retained />}<PackageProgress loading={recordLoading || Boolean(progress?.loading || progress?.error)} progressData={progressData ?? progress.exercises} completedByPackage={progress.completedByPackage} reportsAvailable={progressReportsAvailable} packageId={progressPackageId} onOpenPackage={onOpenProgressPackage} client={client} sessions={sessions} user={user} timeZone={timeZone} onRecordAction={onRecordProgressReport} onLoadHistory={onLoadProgressReportHistory} /></>
   return null
 }

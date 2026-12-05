@@ -1,7 +1,7 @@
 import { fetchRoute, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
 
 async function openPackage(page, info, purpose) {
-  await signIn(page, 'owner', account(purpose))
+  await signIn(page, 'owner', account(purpose), '/#/clients')
   const directory = await read(page, '/api/directory')
   const client = directory.clients.find(row => row.name === `${info.project.name} ${purpose}`)
   expect(client).toBeDefined()
@@ -36,7 +36,8 @@ test('package deactivation, deletion and Messages Undo persist after fresh login
   const context = await freshContext(browser, page)
   try {
     const fresh = await context.newPage()
-    await signIn(fresh, 'owner', account('packagedelete'))
+    await signIn(fresh, 'owner', account('packagedelete'), `/#/clients/${client.id}`)
+    await expect(fresh.getByRole('heading', { name: client.name, exact: true })).toBeVisible()
     const restored = (await read(fresh, '/api/session-calendar')).sessions.filter(row => row.clientId === client.id)
     expect(restored.map(row => row.id).sort()).toEqual(original.map(row => row.id).sort())
     const saved = (await read(fresh, '/api/directory')).clients.find(row => row.id === client.id)

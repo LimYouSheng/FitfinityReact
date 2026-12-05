@@ -152,7 +152,7 @@ export default function TrainersPage({ trainers, onOpen, onAdd, readPage, revisi
             <span>View</span>
           </div>
 
-          {remote?.pending && <div className="compact-list-row trainer-compact-grid"><strong className="compact-primary"><LoadingIndicator label="Loading trainer name…" /></strong><span className="compact-secondary"><LoadingIndicator label="Loading trainer type…" /></span><button type="button" disabled className="secondary-button small compact-view action-icon" aria-label="View trainer">→</button></div>}
+          {remote?.pending && <div className="compact-list-row trainer-compact-grid"><div className="compact-name-wrap"><strong className="compact-primary"><LoadingIndicator label="Loading trainer name…" /></strong></div><span className="compact-secondary"><LoadingIndicator label="Loading trainer type…" /></span><button type="button" disabled className="secondary-button small compact-view action-icon" aria-label="View trainer">→</button></div>}
           {pagination.items.map(trainer => (
             <RecordRow
               className={`compact-list-row trainer-compact-grid ${isActive(trainer) ? '' : 'inactive-row'}`.trim()}

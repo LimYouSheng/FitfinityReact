@@ -146,8 +146,17 @@ export default function RemunerationPage({ user, views, policy, cycleKey, traine
     <div className="page-head"><div><span className="eyebrow">Monthly pay cycles</span><h1>Remuneration</h1></div><MoneyToggle hidden={hidden} onClick={() => setHidden(value => !value)} /></div>
     {loading && cycleKey ? <>
       <div className="remuneration-toolbar"><LoadingIndicator label="Loading pay cycle dates…" /></div>
-      <Panel><Totals records={[]} money={money} loading={!loadingTotals} totals={loadingTotals} /><div className={`compact-list ${selectedId ? 'remuneration-session-list' : 'remuneration-table'}`}>
-        <BreakdownHead trainer={!selectedId} /><div className={`compact-list-row remuneration-${selectedId ? 'session' : 'trainer'}-grid`}>{(selectedId ? ['Client', 'Date', 'Amount'] : ['Name', 'Sessions', 'Remuneration', 'Status']).map(label => <span key={label}><LoadingIndicator label={`Loading ${label.toLowerCase()}…`} /></span>)}<button className="secondary-button compact-view action-icon" disabled aria-label="View remuneration">→</button></div>
+      <Panel>{selectedId && <div className="remuneration-section-head"><h2><LoadingIndicator label="Loading trainer name…" /></h2><StatusBadge className="remuneration-status"><LoadingIndicator label="Loading remuneration status…" /></StatusBadge></div>}<Totals records={[]} money={money} loading={!loadingTotals} totals={loadingTotals} /><div className={`compact-list ${selectedId ? 'remuneration-session-list' : 'remuneration-table'}`}>
+        <BreakdownHead trainer={!selectedId} />{selectedId ? <article className="compact-list-row remuneration-session remuneration-session-grid">
+          <strong className="remuneration-session-client"><LoadingIndicator label="Loading client…" /></strong>
+          <span className="remuneration-session-date"><LoadingIndicator label="Loading date…" /></span>
+          <strong className="remuneration-session-rate"><LoadingIndicator label="Loading amount…" /></strong>
+          <button className="secondary-button compact-view action-icon" disabled aria-label="View session">→</button>
+        </article> : <div className="compact-list-row remuneration-trainer-grid remuneration-trainer-row" role="row">
+          <strong role="cell"><LoadingIndicator label="Loading trainer name…" /></strong>
+          {['Sessions', 'Remuneration', 'Status'].map(label => <span role="cell" data-label={label} key={label}>{label === 'Status' ? <StatusBadge className="remuneration-status"><LoadingIndicator label="Loading remuneration status…" /></StatusBadge> : <LoadingIndicator label={`Loading ${label.toLowerCase()}…`} />}</span>)}
+          <span role="cell"><button className="secondary-button compact-view action-icon" disabled aria-label="View remuneration">→</button></span>
+        </div>}
       </div></Panel>
     </> : inaccessible && !loading ? <Panel><p>This remuneration record is unavailable for your account.</p><button data-action-size="remuneration" className="secondary-button" onClick={() => onNavigate('remuneration')} aria-label="Back to Remuneration">Back</button></Panel>
       : !cycleKey ? <PayCycleList loading={loading} views={views} user={user} money={money} onNavigate={onNavigate} remote={remote} />

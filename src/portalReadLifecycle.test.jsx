@@ -71,7 +71,8 @@ it.each(['succeeds', 'loses its connection'])('finishes warming for the replacem
     expect(currentWeek.revision).toBe('b'.repeat(64))
     expect(fetchImpl).toHaveBeenCalledTimes(requests)
     expect(activity.mock.calls.some(([state]) => state.connected === false)).toBe(false)
-    expect(screen.getByRole('status')).toHaveTextContent(identity.user.name)
+    // The replacement is still preparing its held session page; no partial Dashboard.
+    expect(screen.getByRole('status')).toHaveTextContent('Loading')
   } finally {
     view.unmount()
     releaseWeek()
@@ -108,4 +109,26 @@ it('uses the inbox count without a Home summary and rejects reversed older obser
   services.readInboxPage.mockResolvedValue({ unread: 9, validatedAt: 200, observedAt: 40 })
   await act(async () => portal.services.readInboxPage({}))
   expect(screen.getByText('7')).toBeVisible()
+})
+
+
+it.each(['dashboard', 'sessions/prepared'])('keeps cache peeks synchronous and prioritizes the requested %s route', async path => {
+  window.history.replaceState({}, '', `/#/${path}`)
+  const retained = { value: { items: [{ id: 'prepared' }] }, validatedAt: Date.now() }
+  const recovery = { pending: null }
+  const observed = []
+  function Probe() {
+    const { services, snapshot } = usePortalData()
+    if (snapshot?.user) observed.push([services.peekRead({ key: 'clients/page=1' }), services.peekRecovery({ resource: 'content' })])
+    return <output>{snapshot?.user ? 'Ready' : 'Loading'}</output>
+  }
+  const services = {
+    load: vi.fn().mockResolvedValue({ user: sessionInfo().user, sessionGeneration: 1, data: {}, policy: {} }),
+    peekRead: vi.fn(() => retained), peekRecovery: vi.fn(() => recovery),
+  }
+  render(<PortalDataProvider services={services}><Probe /></PortalDataProvider>)
+  await screen.findByText('Ready')
+  expect(services.load).toHaveBeenCalledWith(expect.objectContaining({ prepareInitial: path === 'dashboard' }))
+  expect(observed.length).toBeGreaterThan(0)
+  for (const [value, command] of observed) { expect(value).toBe(retained); expect(command).toBe(recovery) }
 })

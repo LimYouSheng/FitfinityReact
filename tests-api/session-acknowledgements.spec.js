@@ -2,7 +2,7 @@ import { signatureFixture } from '../src/test/fixtures/signature.js'
 import { test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
 
 async function open(page, browser, info, purpose, role = 'trainer') {
-  await signIn(page, role, role === 'trainer' ? `${info.project.name}-${purpose}@example.test` : account(purpose, role))
+  await signIn(page, role, role === 'trainer' ? `${info.project.name}-${purpose}@example.test` : account(purpose, role), '/#/sessions')
   const directory = await read(page, '/api/directory')
   const client = directory.clients.find(c => c.name === `${info.project.name} ${purpose}`)
   expect(client).toBeTruthy()
@@ -72,7 +72,7 @@ for (const [purpose, role] of [['ack', 'trainer'], ['ackadmin', 'admin']]) {
     await submit(page)
     await expect(page.getByRole('button', { name: 'View Client Signature' })).toBeVisible()
     const context = await freshContext(browser, page), next = await context.newPage()
-    await signIn(next, role, role === 'trainer' ? `${info.project.name}-${purpose}@example.test` : account(purpose, role))
+    await signIn(next, role, role === 'trainer' ? `${info.project.name}-${purpose}@example.test` : account(purpose, role), `/#/sessions/${session.id}`)
     const after = await read(next, `/api/sessions/${session.id}/details`)
     expect(after.session.status).toBe('completed')
     expect(after.purchase.used).toBe(1)

@@ -1,6 +1,6 @@
 import { render } from '../../test/renderWithNotifications.jsx'
 import { afterEach, expect, it, vi } from 'vitest'
-import { cleanup, screen, within } from '@testing-library/react'
+import { cleanup, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import OwnerProfilePage from './OwnerProfilePage.jsx'
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
@@ -16,11 +16,17 @@ function show(saveProfile, emailAuth) {
 
 it('uses shared contact fields and saves the reviewed version while keeping email read-only', async () => {
   const save = vi.fn(async input => ({ ...record, ...input.details, version: 2 }))
-  const onSaved = show(save, { pendingEmailChange: vi.fn().mockResolvedValue(null) })
+  let resolveStatus
+  const onSaved = show(save, { pendingEmailChange: vi.fn(() => new Promise(resolve => { resolveStatus = resolve })) })
   const emailRow = within(await screen.findByRole('region', { name: 'Owner login email' }))
   expect(emailRow.getByText('Email', { exact: true })).toBeVisible()
   expect(emailRow.getByText(record.email)).toBeVisible()
-  const pencil = await emailRow.findByRole('button', { name: 'Change Login Email' })
+  let pencil = await emailRow.findByRole('button', { name: 'Change Login Email' })
+  expect(pencil).toBeDisabled()
+  expect(emailRow.queryByText('Checking email verification…')).not.toBeInTheDocument()
+  resolveStatus(null)
+  await waitFor(() => expect(emailRow.getByRole('button', { name: 'Change Login Email' })).toBeEnabled())
+  pencil = emailRow.getByRole('button', { name: 'Change Login Email' })
   expect(pencil.textContent).toBe('')
   expect(pencil.querySelector('svg')).not.toBeNull()
   await userEvent.click(pencil)

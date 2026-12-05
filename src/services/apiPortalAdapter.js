@@ -1,3 +1,5 @@
+import { createSessionPagePreparation } from './portalSessionPagePreparation.js'
+import { prepareInitialDetails } from './portalInitialDetails.js'
 import { portalContext } from './apiPortalContext.js'
 import { portalApprovals, approvalKey } from './apiPortalApprovals.js'
 import { portalCatalogue, catalogueKey } from './apiPortalCatalogue.js'
@@ -66,6 +68,7 @@ import { directorySnapshot } from './apiDirectory.js'
 import { portalRequest, authRequest } from './portalContracts.js'
 
 export function createApiPortalAdapter(options = {}) {
+  let sessionPagePreparation
   const transport = createApiClient(options)
   let writeRevision = 0
   let authorityRevision = 0
@@ -89,7 +92,7 @@ export function createApiPortalAdapter(options = {}) {
       if (matches(cachedDirectory?.readCaching ? 'context' : 'directory')) cachedDirectory = undefined
     },
     promoteRead(path, expected) { scheduler.promote(`${expected}/${path}`) },
-    clear() { transport.clear(); scheduler.clear(); reads.clear(); cachedDirectory = undefined }, async post(...args) {
+    clear() { sessionPagePreparation?.clear(); transport.clear(); scheduler.clear(); reads.clear(); cachedDirectory = undefined }, async post(...args) {
     if (args[0].startsWith('/auth/daily-mfa/')) return transport.post(...args)
     const startedGeneration = transport.generation()
     const matches = mutationReads(args[0])
@@ -122,6 +125,8 @@ export function createApiPortalAdapter(options = {}) {
   let identityValidatedAt = 0
   let identityAuthority = -1
   let warming
+  let preparedGeneration
+  const preparedViews = {}
   const activeReadOwners = new Set()
   const rememberReadIdentity = (value, currentContext = false) => {
     if (value.sessionGeneration === http.generation()) {
@@ -137,15 +142,19 @@ export function createApiPortalAdapter(options = {}) {
     }
     return value
   }
-  const loadIdentity = async (reuse = false) => {
+  const retainedIdentity = () => {
     const elapsed = Date.now() - identityValidatedAt
     const identity = currentIdentity
     const serverNow = Date.parse(identity?.dailyMfa?.serverTime) + elapsed
     const now = Number.isFinite(serverNow) ? serverNow : Date.now()
-    if (reuse && identity?.readCaching === true && identity.sessionGeneration === http.generation() && identityAuthority === authorityRevision
-      && elapsed >= 0 && elapsed < portalResourcePolicy.context.freshFor && now < Date.parse(identity.expiresAt)
+    if (identity?.readCaching === true && identity.sessionGeneration === http.generation() && identityAuthority === authorityRevision
+      && elapsed >= 0 && now < Date.parse(identity.expiresAt)
       && (!identity.dailyMfa || identity.dailyMfa.state === 'ready' && now < Date.parse(identity.dailyMfa.nextCheckAt))) return identity
-
+    return null
+  }
+  const loadIdentity = async (reuse = false) => {
+    const identity = reuse && Date.now() - identityValidatedAt < portalResourcePolicy.context.freshFor && retainedIdentity()
+    if (identity) return identity
     // Overlapping page loads share verification, including its account transition.
     // Mutations still verify their own rendered session and cannot adopt this result.
     if (identityRead?.generation === http.generation() && identityRead.authority === authorityRevision) return identityRead.promise
@@ -191,7 +200,7 @@ export function createApiPortalAdapter(options = {}) {
     const selfAuthority = identity?.readCaching === true && identity.user.role === 'trainer' && query.resource === 'trainers' && query.subject === identity.user.trainerId ? identity.user.selfProfileAuthority : null
     return readDirectory(query, expectedGeneration, { ...options, selfAuthority, force: Boolean(options.force) })
   }
-  const adminManagement = adminManagementCommands(http, actionSession)
+  const adminManagement = adminManagementCommands(http, actionSession, readSession)
   const saveTrainerRates = trainerRateCommands(http, actionSession)
   const sessionPostponement = sessionPostponementCommands(http, actionSession)
   const sessionPlans = sessionPlanCommands(http, actionSession)
@@ -210,7 +219,7 @@ export function createApiPortalAdapter(options = {}) {
   const trainerDeactivation = trainerDeactivationCommands(http, actionSession)
   const trainerReactivation = trainerReactivationCommands(http, actionSession)
   const saveTrainerDetails = trainerDetailCommands(http, actionSession)
-  const { request: requestEmailChange, ...emailMethods } = emailCommands(http, actionSession)
+  const { request: requestEmailChange, ...emailMethods } = emailCommands(http, actionSession, readSession)
   const ownerProfile = ownerProfileCommands(http, actionSession, (value, input, expected) => reads.commit('ownProfile', expected, 0, value, input.expectedVersion))
   const saveTrainerApprovals = trainerApprovalCommands(http, actionSession)
   const saveClientNotes = clientNoteCommands(http, actionSession)
@@ -224,9 +233,9 @@ export function createApiPortalAdapter(options = {}) {
   const reportEmail = reportEmailCommands(http, actionSession)
   const adminRequests = adminRequestCommands(http, actionSession, options.fetchImpl)
   const savePackage = packageCommands(http, actionSession)
-  const clientAssessments = assessmentCommands(http, actionSession)
+  const clientAssessments = assessmentCommands(http, actionSession, readSession)
   const assessmentPdfs = assessmentPdfCommands(http, actionSession)
-  const clientReads = portalClientReads(http, reads, actionSession, () => 0, clientAssessments, progressReports, assessmentPdfs)
+  const clientReads = portalClientReads(http, reads, readSession, () => 0, clientAssessments, progressReports, assessmentPdfs)
   const clientCreation = clientCreationCommands(http, actionSession)
   const clientAssignment = clientAssignmentCommands(http, actionSession)
   const trainerCreation = trainerCreationCommands(http, actionSession)
@@ -255,6 +264,9 @@ export function createApiPortalAdapter(options = {}) {
     ...emailMethods,
     async pendingEmailChange(input, expected) {
       return cachingEnabled(expected) ? ownEmail(expected) : emailMethods.pendingEmailChange(input, expected)
+    },
+    async pendingTrainerEmailChange(input, expected) {
+      return cachedDetail(`details/trainers/${input.id}/email-change`, expected, () => emailMethods.pendingTrainerEmailChange(input, expected))
     },
     async signIn({ identifier, password }) {
       http.clear()
@@ -285,6 +297,19 @@ export function createApiPortalAdapter(options = {}) {
       }
     },
   }
+  sessionPagePreparation = createSessionPagePreparation({
+    reads, scope: () => `${http.generation()}/${authorityRevision}/${writeRevision}`,
+    available: () => Boolean(retainedIdentity()) && readActivity.visible && readActivity.connected && readActivity.ready && !globalThis.document?.hidden && globalThis.navigator?.onLine !== false,
+    readDetail: (subject, expected) => readView({ view: 'session', subject }, expected, { speculative: true }),
+    onFailure(error, expected) {
+      if ((expected !== http.generation() && error.code !== 'SESSION_EXPIRED') || !currentIdentity) return
+      if (error.code === 'NETWORK_ERROR') { readActivity.connected = false; scheduler.pause() }
+      if (['NETWORK_ERROR', 'MFA_SETUP_REQUIRED', 'DAILY_MFA_REQUIRED', 'SESSION_EXPIRED', 'SESSION_RECHECK', 'SESSION_CHANGED', 'CSRF_REJECTED'].includes(error.code)) {
+        if (error.code !== 'NETWORK_ERROR') { readActivity.ready = false; scheduler.pause() }
+        globalThis.window?.dispatchEvent(new CustomEvent(PORTAL_READ_FAILED, { detail: { error, scope: portalReadScope(currentIdentity.user, expected) } }))
+      }
+    },
+  })
   return {
     endLocalSession() { http.clear() },
     setReadActivity(activity) {
@@ -293,12 +318,16 @@ export function createApiPortalAdapter(options = {}) {
         else {
           activeReadOwners.delete(activity.owner)
           reads.retain(activity.owner, [], http.generation())
-          if (warming?.owner === activity.owner) { reads.retireSpeculation(warming.generation, warming.requests); warming = null }
+          if (warming?.owner === activity.owner) {
+            if (preparedGeneration !== warming.generation) reads.retain(preparedViews, [], warming.generation)
+            reads.retireSpeculation(warming.generation, warming.requests); warming = null
+          }
         }
       }
       if (activity.connected === true && !readActivity.connected && warming?.failure === 'NETWORK_ERROR') warming = null
       readActivity = { ...readActivity, ...activity }
       scheduler.pause(!readActivity.visible || !readActivity.connected || !readActivity.ready)
+      sessionPagePreparation.resume()
     },
     observeRead({ key, onChange }, { expectedGeneration = http.generation() } = {}) {
       const retainedEvent = retained => ({ retained, serverTime: cachedDirectory ? Date.parse(cachedDirectory.serverAt) + Date.now() - directoryReceivedAt : null })
@@ -313,6 +342,19 @@ export function createApiPortalAdapter(options = {}) {
       if (retained) onChange(retainedEvent(retained))
       return unsubscribe
     },
+    peekRecovery({ resource }, { expectedGeneration = http.generation() } = {}) {
+      if (expectedGeneration !== http.generation() || !retainedIdentity() || !['owner', 'admin'].includes(currentIdentity.user.role)) return null
+      if (resource === 'content') return { pending: content.pending(expectedGeneration) }
+      if (resource === 'approvals') return { pending: adminRequests.pending(expectedGeneration) }
+      return null
+    },
+    peekRead({ key }, { expectedGeneration = http.generation() } = {}) {
+      if (expectedGeneration !== http.generation() || !retainedIdentity()) return null
+      const retained = reads.retained(key, expectedGeneration)
+      const age = retained && Date.now() - retained.validatedAt
+      // Freshness schedules IO; verified retained values remain displayable during refresh.
+      return retained && age >= 0 ? retained : null
+    },
     retainReads({ owner, keys }, { expectedGeneration = http.generation() } = {}) { reads.retain(owner, keys, expectedGeneration) },
     async readCataloguePage(query, { expectedGeneration = http.generation() } = {}) { return readCatalogue(query, expectedGeneration) },
     async readPayPage(query, { expectedGeneration = http.generation() } = {}) { return readPay(query, expectedGeneration) },
@@ -325,6 +367,7 @@ export function createApiPortalAdapter(options = {}) {
     },
     async readSessionPage(query, { expectedGeneration = http.generation() } = {}) {
       const value = await readSessionPage(query, expectedGeneration)
+      if (cachingEnabled(expectedGeneration)) sessionPagePreparation.prepare(sessionPageKey(query), value, expectedGeneration)
       return { ...value, validatedAt: reads.states(expectedGeneration)[sessionPageKey(query)]?.validatedAt }
     },
     async readDirectoryPage(query, { expectedGeneration = http.generation() } = {}) { return readProfileDirectory(query, expectedGeneration) },
@@ -401,9 +444,9 @@ export function createApiPortalAdapter(options = {}) {
     async reviewSessionSummary(input, { expectedGeneration = http.generation() } = {}) { return sessionSummaries.review(input, expectedGeneration) },
     async reviewSessionOutcome(input, { expectedGeneration = http.generation() } = {}) { return sessionOutcomes.review(input, expectedGeneration) },
     async readClientProgress(input, { expectedGeneration = http.generation() } = {}) {
-      if (!input.includeCounts) return readClientProgress(http, actionSession, input, expectedGeneration)
+      if (!input.includeCounts) return readClientProgress(http, readSession, input, expectedGeneration)
       return reads.read(clientProgressKey(input), expectedGeneration, 0,
-        () => readClientProgress(http, actionSession, input, expectedGeneration), undefined,
+        () => readClientProgress(http, readSession, input, expectedGeneration), undefined,
         { maxAge: portalResourcePolicy.details.freshFor })
     },
     async reviewSessionMedia(input, { expectedGeneration = http.generation() } = {}) { return sessionMedia.review(input, expectedGeneration) },
@@ -422,9 +465,9 @@ export function createApiPortalAdapter(options = {}) {
     async previewClientMatches(draft, { expectedGeneration = http.generation() } = {}) {
       return clientCreation.preview(draft, expectedGeneration)
     },
-    async load({ owner, resources = ['directory', 'calendar', 'library', 'inbox'], onSnapshot, fresh = false, path, calendar, calendarOwner, passive = false } = {}) {
+    async load({ owner, resources = ['directory', 'calendar', 'library', 'inbox'], onSnapshot, fresh = false, path, calendar, calendarOwner, passive = false, prepareInitial = false } = {}) {
       const alive = () => !owner || activeReadOwners.has(owner)
-      const key = JSON.stringify([[...resources].sort(), path, calendar, calendarOwner, passive])
+      const key = JSON.stringify([[...resources].sort(), path, calendar, calendarOwner, passive, prepareInitial])
       if (!fresh && loading && loading.owner === owner && loading.key === key && loading.generation === http.generation() && loading.revision === writeRevision && loading.authority === authorityRevision) {
         if (onSnapshot) {
           loading.listeners.add(onSnapshot)
@@ -449,6 +492,13 @@ export function createApiPortalAdapter(options = {}) {
           if (!alive()) throw new ApiError('READ_SUPERSEDED', 'The view was closed.')
           if (dailyMfa && dailyMfa.state !== 'ready') {
             return { ...snapshot, user, sessionGeneration, sessionExpiresAt: expiresAt, dailyMfa }
+          }
+          const preparing = prepareInitial && verifiedSession.readCaching === true && preparedGeneration !== sessionGeneration
+          const preparedKeys = new Set(preparing ? ['context', 'summary', 'ownProfile', 'ownEmail', ...(user.role === 'trainer' && user.trainerId ? [directoryPageKey({ resource: 'trainers', subject: user.trainerId })] : [])] : [])
+          if (preparing) {
+            reads.retain(preparedViews, [...preparedKeys], sessionGeneration)
+            readActivity = { ...readActivity, ready: true, connected: true }
+            scheduler.pause(!readActivity.visible || globalThis.document?.hidden)
           }
           if (fresh && !passive && verifiedSession.readCaching) {
             const retry = new Set()
@@ -526,6 +576,7 @@ export function createApiPortalAdapter(options = {}) {
           const dates = home ? dayRoute ? [dayRoute] : calendarDays(selection.date, selection.mode) : null
           const calendarQuery = dates ? { view: 'calendar', start: dates[0], end: dates.at(-1) } : null
           const calendarKey = calendarQuery ? portalViewKey(calendarQuery) : 'calendar'
+          if (preparing) { preparedKeys.add(calendarKey); reads.retain(preparedViews, [...preparedKeys], sessionGeneration) }
           const verifyCalendar = Boolean(calendarQuery && fresh && !directory.readCaching)
           let calendarAuthorized = !verifyCalendar
           const resourceStates = () => {
@@ -545,7 +596,7 @@ export function createApiPortalAdapter(options = {}) {
           }
           const pendingResources = new Set()
           const publish = () => {
-            if (!alive() || !publishing || dataRevision !== writeRevision || load.authority !== authorityRevision) return
+            if (preparing || !alive() || !publishing || dataRevision !== writeRevision || load.authority !== authorityRevision) return
             assertSession(sessionGeneration)
             load.latest = { ...compose(), resources: resourceStates(), pendingResources: [...pendingResources] }
             for (const listener of load.listeners) listener(load.latest)
@@ -561,8 +612,8 @@ export function createApiPortalAdapter(options = {}) {
             if (user.role === 'owner') loaders.ownProfile = ({ speculative }) => ownerProfile.readForSession(verifiedSession, speculative ? 'speculative' : 'foreground')
             if (user.role === 'owner' || directory.trainerEmailWrites) loaders.ownEmail = ({ speculative }) => emailMethods.pendingEmailForSession(verifiedSession, speculative ? 'speculative' : 'foreground')
           }
-          const pagedRoute = /^#?\/?(?:sessions(?:\/|$)|(?:clients|trainers)\/?$)/.test(path ?? '')
-          const selectedResources = directory.readCaching && pagedRoute ? resources.filter(name => name !== 'calendar') : resources
+          const boundedRoute = /^#?\/?(?:sessions|clients|trainers|my-profile|remuneration)(?:\/|$)/.test(path ?? '')
+          const selectedResources = directory.readCaching && boundedRoute ? resources.filter(name => name !== 'calendar') : resources
           const routeResources = directory.readCaching ? selectedResources.filter(name => name !== 'inbox' || /^#?\/?messages(?:\/|$)/.test(path ?? '')) : selectedResources
           const selected = [...new Set([...routeResources, ...(directory.readCaching ? ['summary'] : []), ...Object.keys(loaders).filter(name => !passive && name.startsWith('own'))])].filter(name => loaders[name])
           if (alive() && loading === load && owner) reads.retain(owner, [...routeResources.filter(name => loaders[name]).map(name => name === 'calendar' ? calendarKey : name), ...(home ? ['summary'] : [])], sessionGeneration)
@@ -577,26 +628,31 @@ export function createApiPortalAdapter(options = {}) {
           }).finally(() => { pendingResources.delete(name); publish() }))))
           // A terminal identity failure retires the view immediately, even if another read hangs.
           // Ordinary resource failures remain scoped for progressive UI consumers.
-          if (!load.listeners.size && failures.some(Boolean)) throw failures.find(Boolean)
+          if ((preparing || !load.listeners.size) && failures.some(Boolean)) throw failures.find(Boolean)
           assertSession(sessionGeneration)
           if (dataRevision !== writeRevision || load.authority !== authorityRevision) throw new ApiError('READ_SUPERSEDED', 'The data changed while it was loading.')
           const warmAnchor = dayRoute ?? (selection.mode === 'month' ? `${selection.date.slice(0, 7)}-01` : selection.date)
           const warmKey = `${selection.mode}/${warmAnchor}`
-          if (alive() && path && directory.readCaching && readActivity.visible && readActivity.connected && readActivity.ready && (!warming || warming.generation !== sessionGeneration || warming.key !== warmKey || warming.authority !== authorityRevision || (warming.retryAt && Date.now() >= warming.retryAt))) {
-            const warm = { generation: sessionGeneration, key: warmKey, authority: authorityRevision, owner, requests: new Set() }
+          if (alive() && path && directory.readCaching && (preparing || (readActivity.visible && readActivity.connected && readActivity.ready)) && (preparing || !warming || warming.generation !== sessionGeneration || warming.key !== warmKey || warming.authority !== authorityRevision || (warming.retryAt && Date.now() >= warming.retryAt))) {
+            const warm = { generation: sessionGeneration, key: warmKey, authority: authorityRevision, owner, requests: preparedKeys }
             warming = warm
             const warmRead = async (key, read) => {
+              await scheduler.run(() => {
+                assertSession(sessionGeneration)
+                if (!alive() || warming !== warm || authorityRevision !== warm.authority) throw new ApiError('READ_SUPERSEDED', 'The view was closed.')
+              }, { speculative: true })
               warm.requests.add(key)
-              try { await read() }
+              if (preparing) reads.retain(preparedViews, [...warm.requests], sessionGeneration)
+              try { return await read() }
               catch (error) {
-                if (['NETWORK_ERROR', 'MFA_SETUP_REQUIRED', 'DAILY_MFA_REQUIRED', 'SESSION_EXPIRED', 'SESSION_RECHECK', 'SESSION_CHANGED', 'CSRF_REJECTED', 'READ_DEFERRED', 'READ_SUPERSEDED'].includes(error.code)) throw error
+                if (preparing) warmFailed(error)
+                if (preparing || ['NETWORK_ERROR', 'MFA_SETUP_REQUIRED', 'DAILY_MFA_REQUIRED', 'SESSION_EXPIRED', 'SESSION_RECHECK', 'SESSION_CHANGED', 'CSRF_REJECTED', 'READ_DEFERRED', 'READ_SUPERSEDED'].includes(error.code)) throw error
                 // A failed resource does not suppress independent later groups.
                 warm.retryAt = Math.min(warm.retryAt ?? Infinity, Date.now() + portalResourcePolicy.calendar.freshFor)
               }
             }
-            // Complete one detailed week before starting the next. The scheduler
-            // reserves a separate foreground slot and pauses queued hidden work.
-            void (async () => {
+            // Weeks stay sequential; the visibility checkpoint parks hidden preparation.
+            const preparation = (async () => {
               for (let week = 0; week < 4; week++) {
                 if (!alive() || warming !== warm || http.generation() !== sessionGeneration || authorityRevision !== warm.authority) return
                 const start = shiftCalendarDate(warmAnchor, week * 7)
@@ -605,22 +661,44 @@ export function createApiPortalAdapter(options = {}) {
               }
               // Pages are independent bounded representations, warmed in usage order.
               const pages = [
-                { key: sessionPageKey({}), read: () => readSessionPage({}, sessionGeneration, { speculative: true }) },
-                { key: directoryPageKey({ resource: 'clients' }), read: () => readDirectory({ resource: 'clients' }, sessionGeneration, { speculative: true }) },
-                { key: directoryPageKey({ resource: 'trainers' }), read: () => readDirectory({ resource: 'trainers' }, sessionGeneration, { speculative: true }) },
+                { kind: 'sessions', key: sessionPageKey({}), read: () => readSessionPage({}, sessionGeneration, { speculative: true }) },
+                { kind: 'clients', key: directoryPageKey({ resource: 'clients' }), read: () => readDirectory({ resource: 'clients' }, sessionGeneration, { speculative: true }) },
+                { kind: 'trainers', key: directoryPageKey({ resource: 'trainers' }), read: () => readDirectory({ resource: 'trainers' }, sessionGeneration, { speculative: true }) },
                 ...(['owner', 'trainer'].includes(user.role) && directory.currentPayCycle ? [{ key: payPageKey({ cycle: directory.currentPayCycle }), read: () => readPay({ cycle: directory.currentPayCycle }, sessionGeneration, { speculative: true }) }] : []),
-                ...((directory.canAddClient ?? canAddClient(user, directory.data.trainers)) ? [{ key: catalogueKey({ resource: 'packages' }), read: () => readCatalogue({ resource: 'packages' }, sessionGeneration, { speculative: true }) }] : []),
-                ...(directory.exerciseLibraryWorkflows ? [{ key: catalogueKey({ resource: 'exercises', status: 'active' }), read: () => readCatalogue({ resource: 'exercises', status: 'active' }, sessionGeneration, { speculative: true }) }] : []),
-                ...(user.role === 'owner' ? [{ key: adminPageKey({}), read: () => readAdmins({}, sessionGeneration, { speculative: true }) }] : []),
+                ...((directory.canAddClient ?? canAddClient(user, directory.data.trainers)) ? [{ kind: 'packages', key: catalogueKey({ resource: 'packages' }), read: () => readCatalogue({ resource: 'packages' }, sessionGeneration, { speculative: true }) }] : []),
+                ...(directory.exerciseLibraryWorkflows ? [{ kind: 'exercises', key: catalogueKey({ resource: 'exercises', status: 'active' }), read: () => readCatalogue({ resource: 'exercises', status: 'active' }, sessionGeneration, { speculative: true }) }] : []),
+                ...(user.role === 'owner' ? [{ kind: 'admins', key: adminPageKey({}), read: () => readAdmins({}, sessionGeneration, { speculative: true }) }] : []),
                 ...(directory.personalMessages ? [{ key: inboxPageKey({}), read: () => readInbox({}, sessionGeneration, { speculative: true }) }] : []),
                 ...(['owner', 'admin'].includes(user.role) ? [{ key: approvalKey({}), read: () => readApprovals({}, sessionGeneration, { speculative: true }) }] : []),
-                ...(directory.contentWorkflows && ['owner', 'admin'].includes(user.role) ? [{ key: contentPageKey({}), read: () => readContentPage({}, sessionGeneration, { speculative: true }) }] : []),
+                ...(directory.contentWorkflows && ['owner', 'admin'].includes(user.role) ? [{ kind: 'content', key: contentPageKey({}), read: () => readContentPage({}, sessionGeneration, { speculative: true }) }] : []),
               ]
               for (const page of pages) {
                 if (!alive() || warming !== warm || http.generation() !== sessionGeneration || authorityRevision !== warm.authority) return
-                await warmRead(page.key, page.read)
+                const value = await warmRead(page.key, page.read)
+                if (preparing) await prepareInitialDetails(page.kind, value, {
+                  user, capabilities: compose().capabilities, retain: warmRead,
+                  read: {
+                    session: id => readView({ view: 'session', subject: id }, sessionGeneration),
+                    directory: query => readProfileDirectory(query, sessionGeneration),
+                    notes: client => clientReads.notes(client, sessionGeneration),
+                    assessments: client => clientReads.assessments(client, sessionGeneration),
+                    progress: id => reads.read(clientProgressKey({ id, includeCounts: true }), sessionGeneration, 0, () => readClientProgress(http, readSession, { id, includeCounts: true }, sessionGeneration), undefined, { maxAge: portalResourcePolicy.details.freshFor }),
+                    sessions: query => readSessionPage(query, sessionGeneration),
+                    email: id => methods.pendingTrainerEmailChange({ id }, sessionGeneration),
+                    catalogue: (query, validatedPage) => validatedPage ? reads.read(catalogueKey(query), sessionGeneration, 0, async () => validatedPage, undefined, { maxAge: portalResourcePolicy.packages.freshFor }) : readCatalogue(query, sessionGeneration),
+                    admin: item => cachedDetail(`details/admins/${JSON.stringify(item.id)}`, sessionGeneration, async () => item),
+                    content: query => readContentPage(query, sessionGeneration),
+                  },
+                })
               }
-            })().catch(error => {
+              if (preparing) {
+                assertSession(sessionGeneration)
+                if (!alive() || warming !== warm || dataRevision !== writeRevision || authorityRevision !== warm.authority) throw new ApiError('READ_SUPERSEDED', 'The data changed while it was loading.')
+                preparedGeneration = sessionGeneration
+              }
+            })()
+            const background = preparation.catch(error => {
+              if (preparing) { if (warming === warm) reads.retain(preparedViews, [], sessionGeneration); return }
               if (warming === warm) { warm.failure = error.code; warm.retryAt = error.code === 'NETWORK_ERROR' ? null : Date.now() + portalResourcePolicy.calendar.freshFor }
               // Authentication signals must retire the current account through its
               // owning load; ordinary warming failures leave foreground data intact.
@@ -629,7 +707,10 @@ export function createApiPortalAdapter(options = {}) {
                 globalThis.window?.dispatchEvent(new CustomEvent(PORTAL_READ_FAILED, { detail: { error, scope: portalReadScope(user, sessionGeneration) } }))
               }
             })
+            if (preparing) await guarded(() => preparation)
+            else void background
           }
+          if (preparing && preparedGeneration !== sessionGeneration) throw new ApiError('READ_SUPERSEDED', 'Initial views have not finished loading.')
           return { ...compose(), resources: resourceStates() }
 
         }

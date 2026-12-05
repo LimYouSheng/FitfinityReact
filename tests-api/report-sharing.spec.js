@@ -2,7 +2,7 @@ import { fetchRoute, test, expect, signIn, read, post, account, freshContext } f
 
 for (const kind of ['progress', 'session']) test(`${kind} sharing waits for exact Owner approval and lost-response recovery never launches sharing`, async ({ page, browser }, info) => {
   const purpose = `reportshare${kind}`
-  await signIn(page, 'owner', account(purpose))
+  await signIn(page, 'owner', account(purpose), '/#/messages/approvals')
   const admin = (await read(page, '/api/staff/admins')).find(item => item.details.email === account(purpose, 'admin'))
   const current = await read(page, `/api/staff/admins/${admin.id}`)
   expect((await post(page, `/api/staff/admins/${admin.id}`, { expectedVersion: current.version, operation: 'approvals',
@@ -22,9 +22,10 @@ for (const kind of ['progress', 'session']) test(`${kind} sharing waits for exac
         window.reportShareCalls++
       } })
     })
-    await signIn(staff, 'admin', account(purpose, 'admin'))
+    const destination = kind === 'progress' ? `/#/clients/${client.id}/progress/${booking.purchaseId}` : `/#/sessions/${booking.id}`
+    await signIn(staff, 'admin', account(purpose, 'admin'), destination)
     const open = async () => {
-      await staff.goto(kind === 'progress' ? `/#/clients/${client.id}/progress/${booking.purchaseId}` : `/#/sessions/${booking.id}`)
+      await staff.goto(destination)
       if (kind === 'session') await staff.getByRole('button', { name: 'Export Summary', exact: true }).click()
     }
     const share = () => staff.getByRole('button', { name: kind === 'progress' ? 'Share Progress Report PDF' : 'Share PDF', exact: true })

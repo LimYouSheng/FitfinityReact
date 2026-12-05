@@ -1,4 +1,4 @@
-import { test, expect, signIn, read, account, freshContext, fetchRoute } from './fixtures.js'
+import { test, expect, preparedDashboard, signIn, read, account, freshContext, fetchRoute } from './fixtures.js'
 
 async function password(page, email, value = 'browser-test-password-only') {
   await page.goto('/')
@@ -10,7 +10,7 @@ async function mfa(page) {
   await expect(page.getByRole('heading', { name: 'Verify your identity', exact: true })).toBeFocused()
   await page.getByLabel('Authenticator code').fill('123456')
   await page.getByRole('button', { name: 'Verify', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Owner Dashboard', exact: true })).toBeVisible()
+  await preparedDashboard(page)
 }
 
 test('temporary password and MFA enrollment persist a real session; logout prevents private back navigation', async ({ page }) => {
@@ -29,7 +29,7 @@ test('temporary password and MFA enrollment persist a real session; logout preve
   expect((await page.request.get('/me')).status()).toBe(401)
   await page.getByLabel('Authenticator code').fill('123456')
   await page.getByRole('button', { name: 'Verify', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Owner Dashboard', exact: true })).toBeVisible()
+  await preparedDashboard(page)
   const identity = (await read(page, '/me')).user.id
   await page.reload()
   expect((await read(page, '/me')).user.id).toBe(identity)
@@ -46,12 +46,14 @@ test('temporary password and MFA enrollment persist a real session; logout preve
 
 for (const mode of ['change', 'reset']) test(`password ${mode} revokes existing real sessions and requires MFA for the next login`, async ({ page, browser }) => {
   const email = account(`auth${mode}`), nextPassword = `new-${mode}-passphrase-only`
-  await signIn(page, 'owner', email)
-  const identity = (await read(page, '/me')).user.id
+  await page.goto('/')
   const context = await freshContext(browser, page)
   try {
     const other = await context.newPage()
-    await signIn(other, 'owner', email)
+    // Both independent sessions must be live before the password mutation.
+    await Promise.all([signIn(page, 'owner', email), signIn(other, 'owner', email, '/#/account')])
+    await expect(other.getByRole('heading', { name: 'Your account', exact: true })).toBeVisible()
+    const identity = (await read(page, '/me')).user.id
     if (mode === 'change') {
       await page.goto('/#/change-password')
       await page.getByLabel('Current password').fill('browser-test-password-only')
@@ -144,7 +146,7 @@ test('real directory pagination and Back survive reload but do not cross account
         expect(authWrites).toEqual(['/auth/sign-in'])
         await code.fill('123456')
         await page.getByRole('button', { name: 'Verify', exact: true }).click()
-        await expect(page.getByRole('heading', { name: 'Owner Dashboard', exact: true })).toBeVisible()
+        await preparedDashboard(page)
         expect(authWrites).toEqual(['/auth/sign-in', '/auth/challenge'])
       } finally { await other.close() }
     } finally { page.off('request', record) }

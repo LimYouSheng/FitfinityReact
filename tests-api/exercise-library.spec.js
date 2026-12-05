@@ -9,16 +9,14 @@ async function create(page, name, media = false, filename = 'reference.png', bef
   await page.goto('/#/exercises/new')
   await page.getByLabel('Exercise name', { exact: false }).fill(name)
   if (media) await page.getByLabel('Photo / video', { exact: true }).setInputFiles({ name: filename, mimeType: 'image/png', buffer: png })
-  const refreshed = page.waitForResponse(async response => new URL(response.url()).pathname === '/api/portal/catalogue/exercises' && response.request().method() === 'GET' && response.ok() && (await response.json()).items.some(item => item.name === name))
   beforeSave()
   await confirm(page, 'Create Exercise')
-  await refreshed
   await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
   return (await catalogue(page)).items.find(item => item.name === name)
 }
 
 for (const role of ['owner', 'admin']) test(`${role} library UI stores real media and retains it after fresh login`, async ({ page, browser }, info) => {
-  let holdInbox = true, release, entered
+  let holdInbox = false, release, entered
   const held = new Promise(resolve => { release = resolve })
   const requested = new Promise(resolve => { entered = resolve })
   const timings = []
@@ -33,7 +31,11 @@ for (const role of ['owner', 'admin']) test(`${role} library UI stores real medi
   })
   const scope = role === 'owner' ? 'library' : 'libraryadmin', email = account(scope, role)
   const name = `${info.project.name} ${role} persisted movement`
-  await signIn(page, role, email)
+  await signIn(page, role, email, '/#/exercises')
+  // Hold a new filtered inbox read only after the authenticated library entry.
+  holdInbox = true
+  await page.goto('/#/messages')
+  await page.getByPlaceholder('Search message content').fill('library background read')
   const filename = '"><img src=x onerror=globalThis.mediaInjected=true>.png'
   let saved
   try {
@@ -55,8 +57,8 @@ for (const role of ['owner', 'admin']) test(`${role} library UI stores real medi
   const context = await freshContext(browser, page)
   try {
     const fresh = await context.newPage()
-    await signIn(fresh, role, email)
-    await fresh.goto(`/#/exercises/${saved.id}`)
+    // A fresh authenticated deep link reads the saved record before unrelated warming.
+    await signIn(fresh, role, email, `/#/exercises/${saved.id}`)
     await expect(fresh.getByRole('heading', { name, exact: true })).toBeVisible()
     await expect(fresh.getByAltText('Exercise reference')).toBeVisible()
     expect(await fresh.getByAltText('Exercise reference').evaluate(image => image.naturalWidth)).toBe(1)

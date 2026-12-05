@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { resolve } from 'node:path'
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
-import { API_BROWSER_PROJECTS, mergeApiProjectReports } from './verify-api-shards.mjs'
+import { API_BROWSER_PROJECTS, API_BROWSER_SHARDS, mergeApiProjectReports } from './verify-api-shards.mjs'
 
 // Every invocation owns its Compose project and ephemeral DB. Never use a deployment URL.
 const root = resolve(import.meta.dirname, '..')
@@ -16,7 +16,7 @@ let failure
 try {
   run('docker', [...compose, 'up', '-d', '--wait', ...(process.env.FITFINITY_BROWSER_BACKEND_IMAGE ? ['--no-build'] : ['--build']), 'browser-api'])
   const requested = process.argv.slice(2), shard = requested.find(arg => arg.startsWith('--shard='))
-  if (shard && (!/^--shard=[123]\/3$/.test(shard) || requested.some(arg => arg.startsWith('--project')))) throw new Error('API shards require one of 1/3, 2/3 or 3/3 across all devices.')
+  if (shard && (!API_BROWSER_SHARDS.some(index => shard === `--shard=${index}/${API_BROWSER_SHARDS.length}`) || requested.some(arg => arg.startsWith('--project')))) throw new Error('API shards require one of 1/4, 2/4, 3/4 or 4/4 across all devices.')
   const runBrowser = args => {
     if (process.env.FITFINITY_BROWSER_RUNNER_IMAGE) {
       const container = execFileSync('docker', [...compose, 'ps', '-q', 'browser-api'], { cwd: root, encoding: 'utf8' }).trim()

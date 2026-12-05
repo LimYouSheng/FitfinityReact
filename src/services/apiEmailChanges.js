@@ -7,7 +7,7 @@ function emailChangeState(value) {
   return value
 }
 
-export function emailCommands(http, actionSession) {
+export function emailCommands(http, actionSession, readSession = actionSession) {
   const request = reconciledCommand(http, actionSession, {
     label: 'Trainer email', path: input => `/api/trainers/${input.id}/email-change`, receiptPath: '/api/trainer-email-requests',
     bodyFor: ({ id: _id, ...body }) => body,
@@ -58,8 +58,8 @@ export function emailCommands(http, actionSession) {
       return request({ id: checkedId(id), email, expectedVersion, ...correction }, generation)
     },
     pendingEmailForSession: (session, readPriority) => pendingForSession({}, session, false, readPriority),
-    pendingEmailChange: async (input, generation) => pendingForSession(input, await actionSession(generation)),
-    pendingTrainerEmailChange: async (input, generation) => pendingForSession(input, await actionSession(generation), true),
+    pendingEmailChange: async (input, generation) => pendingForSession(input, await readSession(generation)),
+    pendingTrainerEmailChange: async (input, generation) => pendingForSession(input, await readSession(generation), true),
     sendEmailCode: (input, generation) => act('send', input, generation),
     verifyEmailChange: (input, generation) => act('verify', input, generation),
     reconcileEmailChange: (input, generation) => act('reconcile', input, generation),

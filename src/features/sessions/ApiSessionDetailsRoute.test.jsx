@@ -284,18 +284,21 @@ it('enables persisted summary PDF export without enabling unrelated mutations', 
   value.session = { ...value.session, date: '2026-10-12' }
   const services = { readSessionDetails: vi.fn().mockResolvedValue(value) }
   show(services, { capabilities: { sessionSummaryWrites: true } })
-  expect(await screen.findByRole('button', { name: 'Export Summary', exact: true })).toBeEnabled()
+  await screen.findByText('Stored client summary')
+  expect(screen.getByRole('button', { name: 'Export Summary', exact: true })).toBeEnabled()
   expect(screen.getByRole('button', { name: 'Postpone', exact: true })).toBeDisabled()
   expect(screen.queryByRole('button', { name: /WhatsApp/ })).toBeNull()
   expect(screen.queryByRole('button', { name: 'Client Sign', exact: true })).toBeNull()
   cleanup()
   services.readSessionDetails.mockResolvedValue({ ...value, client: { ...value.client, status: 'inactive' } })
   show(services, { capabilities: { sessionSummaryWrites: true } })
-  expect(await screen.findByRole('button', { name: 'Export Summary', exact: true })).toBeDisabled()
+  await screen.findByText('Stored client summary')
+  expect(screen.getByRole('button', { name: 'Export Summary', exact: true })).toBeDisabled()
   cleanup()
   services.readSessionDetails.mockResolvedValue({ ...value, session: { ...value.session, date: '2026-10-20' } })
   show(services, { capabilities: { sessionSummaryWrites: true } })
-  expect(await screen.findByRole('button', { name: 'Export Summary', exact: true })).toBeDisabled()
+  await screen.findByText('Stored client summary')
+  expect(screen.getByRole('button', { name: 'Export Summary', exact: true })).toBeDisabled()
 })
 
 it('offers historical Trainer recording playback without replacement or removal controls', async () => {

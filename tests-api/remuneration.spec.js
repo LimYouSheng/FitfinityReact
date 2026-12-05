@@ -11,7 +11,7 @@ async function readBound(page, path) {
 }
 
 async function open(page, info, purpose) {
-  await signIn(page, 'owner', account(purpose))
+  await signIn(page, 'owner', account(purpose), '/#/remuneration')
   const trainer = (await read(page, '/api/directory')).trainers.find(t => t.name === `${info.project.name} ${purpose} Trainer`)
   expect(trainer).toBeTruthy()
   // Read bounded cycle pages and this trainer's review, not the legacy all-trainer matrix.
@@ -43,7 +43,7 @@ test('Owner approval survives fresh Trainer login with original amounts and Admi
   await page.reload()
   await expect(page.getByText('Approved', { exact: true })).toBeVisible()
   const context = await freshContext(browser, page), staff = await context.newPage()
-  await signIn(staff, 'trainer', `${info.project.name}-pay@example.test`)
+  await signIn(staff, 'trainer', `${info.project.name}-pay@example.test`, `/#/remuneration/${cycle}`)
   const views = await read(staff, '/api/remuneration')
   expect(views.every(v => v.trainers.every(r => r.trainerId === trainer.id))).toBe(true)
   await staff.goto(`/#/remuneration/${cycle}`)
@@ -53,7 +53,8 @@ test('Owner approval survives fresh Trainer login with original amounts and Admi
   expect(saved).toMatchObject({ amountCents: review.amountCents, minutes: review.minutes, sessions: 2, status: 'Approved' })
   await context.close()
   const adminContext = await freshContext(browser, page), admin = await adminContext.newPage()
-  await signIn(admin, 'admin', account('pay', 'admin'))
+  await signIn(admin, 'admin', account('pay', 'admin'), '/#/account')
+  await expect(admin.getByRole('heading', { name: 'pay admin', exact: true })).toBeVisible()
   expect((await admin.request.get('/api/remuneration')).status()).toBe(403)
   expect((await admin.request.get(`/api/remuneration/${cycle}/${trainer.id}`)).status()).toBe(403)
   expect((await post(admin, `/api/remuneration/${cycle}/${trainer.id}/approval`, { revision: review.revision })).status()).toBe(403)

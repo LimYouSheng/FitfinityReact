@@ -33,7 +33,7 @@ export default function RenewPackageDialog({ saveDisabled = false, client, clien
   const [saving, setSaving] = useState(false)
   const cancel = () => { if (!saving) guardNavigation(onClose) }
   return <ConfirmDialog open title="Add Package" hideConfirm onCancel={cancel}>
-    {!initial && error && <FailureFeedback error={error} onRecover={() => { setError(''); setAttempt(value => value + 1) }} reading />}
+    {!initial && error && <FailureFeedback error={error} onRecover={() => { setError(''); setAttempt(value => value + 1) }} reading retained />}
     {<ClientOnboardingForm saveDisabled={saveDisabled} key={initial ? 'reviewed' : 'loading'} loading={!initial} today={today} packageDraft={initial ?? packageDraftForClient(client, sessions, packages, today)} previewMatches={renewalWorkflow?.preview} matchBody={renewalWorkflow ? renewalMatchBody : undefined} packages={packages} policy={policy} trainers={trainers} sessions={sessions} clients={clients}
       onCancel={cancel} onCreated={() => { onClose(); void renewalWorkflow?.saved() }} onCreate={async draft => {
         setSaving(true)

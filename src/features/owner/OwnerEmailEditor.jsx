@@ -2,7 +2,6 @@ import FailureFeedback from '../../components/FailureFeedback.jsx'
 import ControlIcon from '../../components/ControlIcon.jsx'
 import { useEffect, useRef, useState } from 'react'
 import StaffEmailVerification from '../account/StaffEmailVerification.jsx'
-import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import { useEditGuard } from '../../components/EditGuardProvider.jsx'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 import EmailChangeFields from '../../components/EmailChangeFields.jsx'
@@ -47,7 +46,7 @@ export default function OwnerEmailEditor({ auth, version, currentEmail, onComple
   return <>
     {!editing && !pending && <strong>{currentEmail}</strong>}
     {error && pending !== undefined && <FailureFeedback error={error} />}
-    {pending === undefined ? error ? <FailureFeedback error={error} onRecover={() => { setError(''); setRevision(value => value + 1) }} reading /> : <LoadingIndicator label="Checking email verification…" />
+    {pending === undefined ? <><button type="button" className="pencil-button profile-email-pencil" disabled aria-label="Change Login Email"><ControlIcon name="pencil" /></button>{error && <FailureFeedback error={error} onRecover={() => { setError(''); setRevision(value => value + 1) }} reading retained />}</>
       : pending ? <StaffEmailVerification key={pending.id} auth={auth} initialChange={pending} currentEmail={currentEmail} onCompleted={onCompleted} />
         : editing ? <>
           <button data-action-size="form" type="button" className="secondary-button profile-email-action" disabled={busy || Boolean(attempt.current)} onClick={() => { setEmail(''); setError(''); setEditing(false) }}>Cancel</button>

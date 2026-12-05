@@ -12,7 +12,8 @@ export default function ApiSessionEntry({ id, ...actions }) {
   useReadRetention([portalViewKey({ view: 'session', subject: id })])
   const { snapshot, services } = usePortalData()
   const { sessionGeneration, serverAt } = snapshot
-  const [state, setState] = useState(null)
+  const retained = services.peekRead?.({ key: portalViewKey({ view: 'session', subject: id }) })
+  const [state, setState] = useState(() => retained ? { id, sessionGeneration, result: retained.value } : null)
   const mounted = useRef(false)
   const request = useRef(0)
   useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
@@ -28,7 +29,7 @@ export default function ApiSessionEntry({ id, ...actions }) {
     }
   }, [id, sessionGeneration, services])
   useEffect(() => { void readDetail().catch(() => {}) }, [readDetail, serverAt])
-  const current = state?.id === id && state.sessionGeneration === sessionGeneration ? state : null
+  const current = state?.id === id && state.sessionGeneration === sessionGeneration ? state : retained ? { id, sessionGeneration, result: retained.value } : null
   if (current?.error?.resourceDenied) return <UnavailablePage message="This session is unavailable for your account." />
   return <>
     {current?.error && <FailureFeedback error={current.error} reading retained />}

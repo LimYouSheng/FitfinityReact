@@ -1,11 +1,12 @@
 import useReadRetention from '../../hooks/useReadRetention.js'
+import { PortalData } from '../../hooks/usePortalData.js'
 import { reportHistoryKey } from '../../services/apiPortalClientReads.js'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import ReportEmailButton from './ReportEmailButton.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import { managesOperations } from '../../app/permissions.js'
 import usePageState from '../../hooks/usePageState.js'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useContext, useEffect, useId, useRef, useState } from 'react'
 import Panel from '../../components/Panel.jsx'
 import { PROGRESS_REPORT_ACTIONS } from '../../app/progress.js'
 import PaginationControls from '../../components/PaginationControls.jsx'
@@ -30,8 +31,10 @@ export default function StrengthProgress({ loading = false, client, user, timeZo
   useReadRetention(historyOpen ? [reportHistoryKey({ id: client.id, packageId: client.reportPackageId })] : [])
   // Empty results are loaded too; a different actor or purchase must load its own history.
   const historyScope = `${user.id}.${client.id}.${client.reportPackageId ?? 'legacy'}`
+  const peekRead = useContext(PortalData)?.services?.peekRead
+  const retainedHistory = owner && historyOpen && peekRead?.({ key: reportHistoryKey({ id: client.id, packageId: client.reportPackageId }) })
   const [historyResult, setHistoryResult] = useState(null)
-  const historyState = historyResult?.scope === historyScope ? historyResult : { items: [], loading: true, loaded: false, error: '' }
+  const historyState = historyResult?.scope === historyScope ? historyResult : { items: retainedHistory?.value ?? [], loading: !retainedHistory, loaded: Boolean(retainedHistory), error: '' }
   const [historyRevision, setHistoryRevision] = useState(0)
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState('')
@@ -46,14 +49,15 @@ export default function StrengthProgress({ loading = false, client, user, timeZo
   useEffect(() => {
     if (!owner || !historyOpen) return
     let current = true
-    setHistoryResult(previous => ({ ...(previous?.scope === historyScope ? previous : { items: [], loaded: false }), scope: historyScope, loading: true, error: '' }))
+    const retained = peekRead?.({ key: reportHistoryKey({ id: client.id, packageId: client.reportPackageId }) })
+    setHistoryResult(previous => ({ ...(previous?.scope === historyScope ? previous : { items: retained?.value ?? [], loaded: Boolean(retained) }), scope: historyScope, loading: true, error: '' }))
     Promise.resolve().then(() => onLoadHistory(client.reportPackageId)).then(items => {
       if (current) setHistoryResult({ scope: historyScope, items, loading: false, loaded: true, error: '' })
     }).catch(error => {
-      if (current) setHistoryResult(previous => ({ ...previous, loading: false, error: error.message || 'Could not load report history.' }))
+      if (current) setHistoryResult(previous => ({ ...previous, ...(error.resourceDenied || [401, 403, 404].includes(error.status) ? { items: [], loaded: false } : {}), loading: false, error: error.message || 'Could not load report history.' }))
     })
     return () => { current = false }
-  }, [owner, historyOpen, historyScope, client.reportPackageId, onLoadHistory, historyRevision])
+  }, [owner, historyOpen, historyScope, client.id, client.reportPackageId, onLoadHistory, historyRevision, peekRead])
 
   const saveHistory = async action => {
     try {
@@ -118,9 +122,9 @@ export default function StrengthProgress({ loading = false, client, user, timeZo
           {historyOpen ? "Hide History" : "Share History"}
         </button>
         {historyOpen && <div id="progress-report-history" className="report-history" aria-label="Export/WhatsApp history">
-          {historyState.loading && !historyState.loaded && <><div className="report-history-head" aria-hidden="true"><span>Action</span><span>Date &amp; time</span><span>Staff</span></div><article className="report-history-row"><strong><LoadingIndicator label="Loading report action…" /></strong><span><LoadingIndicator label="Loading report date and time…" /></span><span><LoadingIndicator label="Loading report staff…" /></span></article></>}
+          {!historyState.loaded && <><div className="report-history-head" aria-hidden="true"><span>Action</span><span>Date &amp; time</span><span>Staff</span></div><article className="report-history-row"><strong><LoadingIndicator label="Loading report action…" /></strong><span><LoadingIndicator label="Loading report date and time…" /></span><span><LoadingIndicator label="Loading report staff…" /></span></article></>}
           {historyState.error && <>
-            <FailureFeedback error={historyState.error} onRecover={() => setHistoryRevision(value => value + 1)} reading />
+            <FailureFeedback error={historyState.error} onRecover={() => setHistoryRevision(value => value + 1)} reading retained />
           </>}
           {historyState.loaded &&
             <ReportHistoryRows clientId={client.id} packageId={client.reportPackageId} items={historyState.items} timeZone={timeZone} />}
@@ -170,7 +174,7 @@ export default function StrengthProgress({ loading = false, client, user, timeZo
           <div className="strength-progress-columns" aria-hidden="true">
             <span>Exercise</span><span>Latest</span><span>Change</span><span>Completed</span><span />
           </div>
-          {loading && <article className="strength-progress-item"><div className="strength-progress-row">{['Exercise', 'Latest', 'Change', 'Completed'].map(label => <span key={label}><LoadingIndicator label={`Loading ${label.toLowerCase()}…`} /></span>)}<button type="button" className="action-icon secondary-button" disabled aria-label="Expand progress">⌄</button></div></article>}
+          {loading && !exercisePages.items.length && <ExerciseProgressRow loading exercise={{ name: '', points: [] }} expanded={false} />}
           {exercisePages.items.map(exercise => <ExerciseProgressRow key={exercise.id} exercise={exercise} expanded={exercise.id === selectedId}
             onToggle={() => setSelectedId(current => current === exercise.id ? '' : exercise.id)} />)}
         </div>
@@ -197,16 +201,16 @@ function ReportHistoryRows({ clientId, packageId, items, timeZone }) {
   </>
 }
 
-function ExerciseProgressRow({ exercise, expanded, onToggle }) {
+function ExerciseProgressRow({ exercise, expanded, onToggle, loading = false }) {
   const chartId = useId()
   const summary = progressSummary(exercise)
   return <article className="strength-progress-item">
     <button type="button" className="strength-progress-row" aria-expanded={expanded} aria-controls={chartId}
-      aria-label={`${expanded ? 'Hide' : 'Show'} ${exercise.name} progress chart`} onClick={onToggle}>
-      <strong className="strength-progress-name">{exercise.name}</strong>
-      <span>{progressNumber(summary.latest)} <small>kg</small></span>
-      <em className={summary.change < 0 ? 'negative' : undefined}>{progressChange(summary.change)} <small>kg</small></em>
-      <span>{exercise.points.length}</span>
+      disabled={loading} aria-label={loading ? 'Loading exercise progress' : `${expanded ? 'Hide' : 'Show'} ${exercise.name} progress chart`} onClick={onToggle}>
+      <strong className="strength-progress-name">{loading ? <LoadingIndicator label="Loading exercise…" /> : exercise.name}</strong>
+      <span>{loading ? <LoadingIndicator label="Loading latest weight…" /> : <>{progressNumber(summary.latest)} <small>kg</small></>}</span>
+      <em className={summary.change < 0 ? 'negative' : undefined}>{loading ? <LoadingIndicator label="Loading weight change…" /> : <>{progressChange(summary.change)} <small>kg</small></>}</em>
+      <span>{loading ? <LoadingIndicator label="Loading completed count…" /> : exercise.points.length}</span>
       <span className="strength-progress-chevron" aria-hidden="true">›</span>
     </button>
     <div className="strength-chart-panel" id={chartId} hidden={!expanded}>

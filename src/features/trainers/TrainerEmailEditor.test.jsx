@@ -4,9 +4,10 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { useState } from 'react'
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
 import TrainerEmailEditor from './TrainerEmailEditor.jsx'
+import { PORTAL_FAILURE_REPORTED } from '../../components/NotificationProvider.jsx'
 
 afterEach(cleanup)
-const trainer = { id: 'trainer-id', version: 1, status: 'active' }
+const trainer = { id: 'trainer-id', version: 1, status: 'active', email: 'current@example.test' }
 const pending = { id: 'pending-id', email: 'new@example.test', state: 'requested', signedOut: false }
 function Wrapper({ trainer: current, auth, request, canCorrect = true }) {
   const [editing, setEditing] = useState(false)
@@ -14,10 +15,16 @@ function Wrapper({ trainer: current, auth, request, canCorrect = true }) {
 }
 
 it('captures the reviewed version and shows pending verification without claiming an email switch', async () => {
-  const auth = { pendingTrainerEmailChange: vi.fn().mockResolvedValue(null) }
+  let resolveStatus
+  const auth = { pendingTrainerEmailChange: vi.fn(() => new Promise(resolve => { resolveStatus = resolve })) }
   const request = vi.fn().mockResolvedValue(pending)
   const { rerender } = render(<Wrapper trainer={trainer} auth={auth} request={request} />)
-  fireEvent.click(await screen.findByRole('button', { name: 'Change Login Email' }))
+  expect(screen.getByText('current@example.test')).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Change Login Email' })).toBeDisabled()
+  expect(screen.queryByText('Checking email verification…')).not.toBeInTheDocument()
+  resolveStatus(null)
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Change Login Email' })).toBeEnabled())
+  fireEvent.click(screen.getByRole('button', { name: 'Change Login Email' }))
   expect(screen.queryByText('New login email')).toBeNull()
   expect(screen.getByRole('button', { name: 'Cancel' })).toHaveClass('profile-email-action')
   expect(screen.getByRole('button', { name: 'Request email verification' })).toHaveTextContent('→')
@@ -37,6 +44,20 @@ it('restores the pending request after reload and does not create another reques
   render(<Wrapper trainer={trainer} auth={auth} request={request} />)
   await screen.findByText(/Awaiting the trainer’s verification/)
   expect(screen.queryByRole('button', { name: 'Change Login Email' })).not.toBeInTheDocument()
+  expect(request).not.toHaveBeenCalled()
+})
+
+it('retains the known email and disabled pencil when verification status cannot be read', async () => {
+  const auth = { pendingTrainerEmailChange: vi.fn().mockRejectedValue(new Error('Status unavailable')) }
+  const request = vi.fn()
+  const failure = vi.fn()
+  window.addEventListener(PORTAL_FAILURE_REPORTED, failure, { once: true })
+  render(<Wrapper trainer={trainer} auth={auth} request={request} />)
+  await waitFor(() => expect(failure).toHaveBeenCalled())
+  expect(failure.mock.calls[0][0].detail.message).toBe('Status unavailable')
+  expect(screen.getByText(trainer.email)).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Change Login Email' })).toBeDisabled()
+  expect(screen.queryByText('Waiting for content…')).not.toBeInTheDocument()
   expect(request).not.toHaveBeenCalled()
 })
 
@@ -100,7 +121,8 @@ it.each([false, true])('confirmed approval submission retires the email editor w
   const request = vi.fn().mockRejectedValue(approval)
   if (lost) request.mockRejectedValueOnce(new Error('Lost response'))
   render(<Wrapper trainer={trainer} auth={auth} request={request} />)
-  fireEvent.click(await screen.findByRole('button', { name: 'Change Login Email' }))
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Change Login Email' })).toBeEnabled())
+  fireEvent.click(screen.getByRole('button', { name: 'Change Login Email' }))
   fireEvent.change(screen.getByLabelText('New trainer login email'), { target: { value: 'reviewed@example.test' } })
   fireEvent.click(screen.getByRole('button', { name: 'Request email verification' }))
   fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Request Verification' }))

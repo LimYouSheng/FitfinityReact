@@ -30,7 +30,7 @@ export default function AdminDirectory({ loading = false, records: initialRecord
       <button data-action-size="creation" type="button" className="onboarding-button primary" onClick={onCreate}>Create Admin</button>
     </div>
     <Panel>
-      {remote?.error && <FailureFeedback error={remote.error} onRecover={remote.retry} reading retained={Boolean(records.length)} />}
+      {remote?.error && <FailureFeedback error={remote.error} onRecover={remote.retry} reading retained />}
       <div className="list-controls admin-controls">
         <div className="search-suggest-wrap" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setSearchOpen(false) }}>
           <input autoComplete="off" aria-label="Search admin" aria-autocomplete="list" placeholder="Search admin or email" value={query}
@@ -54,7 +54,7 @@ export default function AdminDirectory({ loading = false, records: initialRecord
           <span className="compact-secondary">{record.details.email}</span>
           <button type="button" className="secondary-button small compact-view action-icon" aria-label={`View ${record.details.name}`} onClick={() => onNavigate(`admins/${record.id}`)}><span aria-hidden="true">→</span></button>
         </RecordRow>)}
-        {pending && <div className="compact-list-row trainer-compact-grid"><strong><LoadingIndicator label="Loading admin name…" /></strong><span><LoadingIndicator label="Loading admin email…" /></span><button className="secondary-button small compact-view action-icon" disabled aria-label="View admin">→</button></div>}{!pending && !remote?.error && !visible.length && <div className="empty">No matching admins.</div>}
+        {pending && <div className="compact-list-row trainer-compact-grid"><div className="compact-name-wrap"><strong className="compact-primary"><LoadingIndicator label="Loading admin name…" /></strong></div><span className="compact-secondary"><LoadingIndicator label="Loading admin email…" /></span><button type="button" className="secondary-button small compact-view action-icon" disabled aria-label="View admin"><span aria-hidden="true">→</span></button></div>}{!pending && !remote?.error && !visible.length && <div className="empty">No matching admins.</div>}
       </div>
       <PaginationControls {...pagination} onPage={pagination.setPage} />
     </Panel>

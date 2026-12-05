@@ -47,6 +47,7 @@ export function contentCommands(http, actionSession, reconciled = () => {}) {
   return {
     save: (input, generation) => save(commandInput(input), generation),
     recover,
+    pending: generation => save.pendingInput(generation),
     async read(generation) {
       const { session, pending } = await recover(generation)
       const value = await http.get('/api/content', { expectedGeneration: session.sessionGeneration })

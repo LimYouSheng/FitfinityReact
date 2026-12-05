@@ -10,7 +10,7 @@ import { activePackages } from '../../app/packages.js'
 import { visibleSessionsForUser } from '../../app/sessionRules.js'
 import { scheduleNotification } from '../../app/actionNotifications.js'
 
-export default function ClientProfileRoute({ selectedClient, parts, navigate, openSession, loading = false, authorityPending = false }) {
+export default function ClientProfileRoute({ selectedClient, parts, navigate, openSession, loading = false, authorityPending = false, progressAuthorized = true }) {
   const { snapshot, services, today } = usePortalData()
   const { runAction, reload } = usePortalActions()
   const { user, data: db, policy } = snapshot
@@ -73,7 +73,7 @@ export default function ClientProfileRoute({ selectedClient, parts, navigate, op
       }), { message: 'Client details saved.' })}
       assessmentsAvailable={!apiMode || Boolean(snapshot.capabilities?.clientAssessmentWorkflows)}
       assessmentApi={apiMode && snapshot.capabilities?.clientAssessmentWorkflows ? { services, generation: snapshot.sessionGeneration } : undefined}
-      progressViewsAvailable={!apiMode || Boolean(snapshot.capabilities?.sessionOutcomeWrites)}
+      progressViewsAvailable={!apiMode || Boolean(snapshot.capabilities?.sessionOutcomeWrites && progressAuthorized)}
       progressReportsAvailable={!apiMode || Boolean(snapshot.capabilities?.progressReportWrites)}
       sessionViewsAvailable={!apiMode || Boolean(snapshot.capabilities?.sessionReads)}
       progressRoute={parts[2] === 'progress'}

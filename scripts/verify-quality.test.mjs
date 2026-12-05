@@ -9,7 +9,7 @@ import { parse } from 'yaml'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { API_BROWSER_CASES, API_BROWSER_PROJECTS, mergeApiProjectReports, cases as discoveredCases, verifyApiShards } from './verify-api-shards.mjs'
+import { API_BROWSER_CASES, API_BROWSER_PROJECTS, API_BROWSER_SHARDS, mergeApiProjectReports, cases as discoveredCases, verifyApiShards } from './verify-api-shards.mjs'
 import { BROWSER_CASES, verifyTestResults } from './verify-test-results.mjs'
 import { test } from 'node:test'
 import { ESLint } from 'eslint'
@@ -273,7 +273,7 @@ test('lint consumers and the lock contain no minimatch version affected by revie
   const require = createRequire(import.meta.url)
   const patched = version => {
     const [major, minor, patch] = version.split('.').map(Number)
-    assert(major > 11 || (major === 11 && (minor > 0 || patch >= 8)), `Affected minimatch ${version}`)
+    assert(major > 11 || (major === 11 && (minor > 0 || patch >= 10)), `Affected minimatch ${version}`)
   }
   const lock = JSON.parse(fs.readFileSync('package-lock.json', 'utf8'))
   const entries = Object.entries(lock.packages).filter(([name]) => name.endsWith('node_modules/minimatch'))
@@ -282,7 +282,12 @@ test('lint consumers and the lock contain no minimatch version affected by revie
   for (const owner of ['eslint', '@eslint/config-array']) {
     const consumer = createRequire(require.resolve(owner))
     patched(consumer('minimatch/package.json').version)
-    const { Minimatch } = consumer('minimatch')
+    const { Minimatch, minimatch } = consumer('minimatch')
+    const pattern = `security-${owner.replaceAll('/', '-')}`
+    const options = JSON.parse('{"__proto__":{"nocase":true}}')
+    assert.equal(minimatch(pattern.toUpperCase(), pattern, options), false)
+    assert.equal(minimatch(pattern.toUpperCase(), pattern), false)
+    assert.equal(minimatch(pattern.toUpperCase(), pattern, {}), false)
     const matcher = new Minimatch('src/**/*.{js,jsx}', { dot: true })
     assert(matcher.match('src/features/clients/ClientDetails.jsx'))
     assert(matcher.match('src/.internal/helper.js'))
@@ -301,11 +306,11 @@ function receipt(kind, contents, valid) {
   } finally { fs.rmSync(folder, { recursive: true, force: true }) }
 }
 test('complete unit and browser receipts pass exact inventory validation', () => {
-  receipt('unit', 'Test Files 191 passed (191)\nTests 1853 passed (1853)', true)
+  receipt('unit', 'Test Files 194 passed (194)\nTests 1894 passed (1894)', true)
   receipt('unit', 'Test Files 166 passed (166)\nTests 1619 passed (1619)', false)
   receipt('browser', '1167 passed (1m)', true)
   receipt('browser', '1164 passed (1m)', false)
-  receipt('api-browser', '423 passed (1m)', true)
+  receipt('api-browser', '441 passed (1m)', true)
 })
 test('unit receipt rejects old totals, missing files, truncation and skipped tests', () => {
   for (const text of [
@@ -315,9 +320,10 @@ test('unit receipt rejects old totals, missing files, truncation and skipped tes
     'Test Files 159 passed (159)\nTests 1569 passed (1569)',
     'Test Files 166 passed (166)\nTests 1578 passed (1578)',
     'Test Files 161 passed (161)\nTests 1619 passed (1619)',
-    'Test Files 191 passed (191)\nTests 1852 passed (1852)',
-    'Test Files 190 passed (190)\nTests 1853 passed (1853)',
-    'Test Files 191 passed (191)\nTests 1853 passed (1853)\n1 skipped',
+    'Test Files 193 passed (193)\nTests 1874 passed (1874)',
+    'Test Files 193 passed (193)\nTests 1870 passed (1870)',
+    'Test Files 192 passed (192)\nTests 1894 passed (1894)',
+    'Test Files 194 passed (194)\nTests 1894 passed (1894)\n1 skipped',
     'Test Files 167 passed (167)\nTests 1621 passed (1621)',
     'Test Files 167 passed (167)\nTests 1625 passed (1625)',
     'Test Files 167 passed (167)\nTests 1626 passed (1626)',
@@ -326,7 +332,7 @@ test('unit receipt rejects old totals, missing files, truncation and skipped tes
     'Test Files 167 passed (167)\nTests 1623 passed (1623)', 'Test Files 159 passed (159)\nTests 1543 passed (1543)', 'Test Files 155 passed (155)\nTests 1519 passed (1519)', 'Test Files 155 passed (155)\nTests 1518 passed (1518)', 'Test Files 155 passed (155)\nTests 1517 passed (1517)', 'Test Files 155 passed (155)\nTests 1515 passed (1515)', 'Test Files 155 passed (155)\nTests 1513 passed (1513)', 'Test Files 155 passed (155)\nTests 1511 passed (1511)', 'Test Files 155 passed (155)\nTests 1504 passed (1504)', 'Test Files 155 passed (155)\nTests 1503 passed (1503)', 'Test Files 155 passed (155)\nTests 1504 passed (1504)\n1 skipped', 'Test Files 154 passed (154)\nTests 1499 passed (1499)', 'Test Files 155 passed (155)\nTests 1503 passed (1503)\n1 skipped', 'Test Files 153 passed (153)\nTests 1495 passed (1495)', 'Test Files 154 passed (154)\nTests 1499 passed (1499)\n1 skipped', 'Test Files 153 passed (153)\nTests 1494 passed (1494)', 'Test Files 153 passed (153)\nTests 1492 passed (1492)', 'Test Files 153 passed (153)\nTests 1490 passed (1490)', 'Test Files 153 passed (153)\nTests 1488 passed (1488)', 'Test Files 153 passed (153)\nTests 1486 passed (1486)', 'Test Files 151 passed (151)\nTests 1478 passed (1478)', 'Test Files 151 passed (151)\nTests 1476 passed (1476)', 'Test Files 150 passed (150)\nTests 1472 passed (1472)', 'Test Files 149 passed (149)\nTests 1436 passed (1436)', 'Test Files 149 passed (149)\nTests 1423 passed (1423)', 'Test Files 146 passed (146)\nTests 1392 passed (1392)', 'Test Files 145 passed (145)\nTests 1387 passed (1387)', 'Test Files 141 passed (141)\nTests 1247 passed (1247)', 'Test Files 86 passed (86)\nTests 940 passed (940)', 'Test Files 86 passed (86)\nTests 913 passed (913)', 'Test Files 86 passed (86)\nTests 899 passed (899)', 'Test Files 86 passed (86)\nTests 895 passed (895)', 'Test Files 86 passed (86)\nTests 887 passed (872)', 'Test Files 86 passed (86)\nTests 855 passed (855)', 'Test Files 84 passed (84)\nTests 781 passed (781)', 'Test Files 86 passed (86)\nTests 854 passed (854)', 'Test Files 86 passed (86)\nTests 780 passed (780)', 'Test Files 86 passed (86)\nTests 769 passed (769)', 'Test Files 86 passed (86)\nTests 767 passed (767)', 'Test Files 86 passed (86)\nTests 758 passed (758)', 'Test Files 86 passed (86)\nTests 750 passed (750)', 'Test Files 86 passed (86)\nTests 734 passed (734)', 'Test Files 86 passed (86)\nTests 717 passed (717)', 'Test Files 86 passed (86)\nTests 691 passed (691)', 'Test Files 80 passed (80)\nTests 595 passed (595)', 'Test Files 80 passed (80)\nTests 948 passed (948)', 'Tests 948 passed (948)', 'Test Files 153 passed (153)\nTests 1495 passed (1495)\n1 skipped']) receipt('unit', text, false)
 })
 test('browser receipt rejects partial totals, retries, skipped tests and errors', () => {
-  for (const text of ['420 passed', '408 passed', '411 passed', '414 passed', '417 passed', '423 passed\n1 skipped', '423 passed\n(retry #1)', '423 passed\nError: incomplete', '396 passed', '393 passed', '402 passed\n1 skipped', '402 passed\n(retry #1)', '402 passed\nError: incomplete', '387 passed', '384 passed', '381 passed', '378 passed', '12 passed', '62 passed', '282 passed', '294 passed', '300 passed', '303 passed', '351 passed', '366 passed', '369 passed', '372 passed', '375 passed', '387 passed\n1 skipped', '387 passed\n(retry #1)', '387 passed\nError: incomplete']) receipt('api-browser', text, false)
+  for (const text of ['423 passed', '420 passed', '408 passed', '411 passed', '414 passed', '417 passed', '441 passed\n1 skipped', '441 passed\n(retry #1)', '441 passed\nError: incomplete', '396 passed', '393 passed', '402 passed\n1 skipped', '402 passed\n(retry #1)', '402 passed\nError: incomplete', '387 passed', '384 passed', '381 passed', '378 passed', '12 passed', '62 passed', '282 passed', '294 passed', '300 passed', '303 passed', '351 passed', '366 passed', '369 passed', '372 passed', '375 passed', '387 passed\n1 skipped', '387 passed\n(retry #1)', '387 passed\nError: incomplete']) receipt('api-browser', text, false)
   for (const text of ['1155 passed', '1152 passed', '1153 passed', '849 passed', '837 passed', '819 passed', '810 passed', '804 passed', '792 passed', '791 passed', '765 passed', '791 passed', '723 passed', '717 passed', '714 passed', '711 passed', '708 passed', '696 passed', '707 passed', '1167 passed\n(retry #1)', '1167 passed\n1 skipped', '1167 passed\nError: incomplete']) receipt('browser', text, false)
 })
 
@@ -452,8 +458,8 @@ for (const [config, expected] of [['playwright.config.js', BROWSER_CASES], ['pla
   assert.equal(inventory.size, expected)
   if (config === 'playwright.api.config.js') {
     const seen = new Set()
-    for (const shard of [1, 2, 3]) for (const project of API_BROWSER_PROJECTS) {
-      const selected = spawnSync(process.execPath, ['node_modules/@playwright/test/cli.js', 'test', `--config=${config}`, '--list', `--project=${project}`, `--shard=${shard}/3`, '--reporter=json'], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 })
+    for (const shard of API_BROWSER_SHARDS) for (const project of API_BROWSER_PROJECTS) {
+      const selected = spawnSync(process.execPath, ['node_modules/@playwright/test/cli.js', 'test', `--config=${config}`, '--list', `--project=${project}`, `--shard=${shard}/${API_BROWSER_SHARDS.length}`, '--reporter=json'], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 })
       assert.equal(selected.status, 0, selected.stderr)
       const actual = discoveredCases(JSON.parse(selected.stdout))
       const profiles = new Set([...actual.values()].map(item => item.projectId))
@@ -467,10 +473,10 @@ for (const [config, expected] of [['playwright.config.js', BROWSER_CASES], ['pla
   }
 })
 
-function shardFixture(count = 423) {
+function shardFixture(count = 441) {
   const specs = Array.from({ length: count }, (_, index) => ({ id: `case-${index}`, file: 'workflow.spec.js', line: index + 1, column: 1, title: `Case ${index}`, tests: [{ projectId: ['desktop-chromium', 'phone', 'tablet'][index % 3], expectedStatus: 'passed', status: 'expected', results: [{ status: 'passed', retry: 0, errors: [] }] }] }))
-  const report = (items, current) => ({ errors: [], config: { shard: current ? { current, total: 3 } : null, workers: 2, projects: [{ retries: 0, repeatEach: 1 }] }, suites: [{ title: 'workflow.spec.js', specs: items }], stats: { expected: items.length, unexpected: 0, flaky: 0, skipped: 0, duration: 1 } })
-  return { inventory: report(specs), reports: [report(structuredClone(specs.slice(0, 141)), 1), report(structuredClone(specs.slice(141, 282)), 2), report(structuredClone(specs.slice(282)), 3)] }
+  const report = (items, current) => ({ errors: [], config: { shard: current ? { current, total: API_BROWSER_SHARDS.length } : null, workers: 2, projects: [{ retries: 0, repeatEach: 1 }] }, suites: [{ title: 'workflow.spec.js', specs: items }], stats: { expected: items.length, unexpected: 0, flaky: 0, skipped: 0, duration: 1 } })
+  return { inventory: report(specs), reports: API_BROWSER_SHARDS.map((current, index) => report(structuredClone(specs.slice(Math.floor(index * count / API_BROWSER_SHARDS.length), Math.floor(current * count / API_BROWSER_SHARDS.length))), current)) }
 }
 
 function deviceReports(report) {
@@ -500,7 +506,7 @@ if (project === 'phone' && process.env.SHARD_OUTCOME === 'failed') {
 fs.writeFileSync(process.env.PLAYWRIGHT_JSON_OUTPUT_FILE, JSON.stringify(report));
 if (project === 'phone' && process.env.SHARD_OUTCOME === 'failed') process.exit(1);
 `, { mode: 0o755 })
-    const run = spawnSync(process.execPath, ['scripts/verify-api-browser.mjs', '--shard=1/3', '--reporter=list,json'], {
+    const run = spawnSync(process.execPath, ['scripts/verify-api-browser.mjs', '--shard=1/4', '--reporter=list,json'], {
       encoding: 'utf8', env: { ...process.env, PATH: `${folder}${path.delimiter}${process.env.PATH}`, FITFINITY_BROWSER_RUNNER_IMAGE: '',
         FITFINITY_BROWSER_BACKEND_IMAGE: 'synthetic-test-only', SHARD_CALLS: calls, SHARD_FIXTURES: fixtures, SHARD_OUTCOME: outcome, PLAYWRIGHT_JSON_OUTPUT_FILE: output },
     })
@@ -508,13 +514,13 @@ if (project === 'phone' && process.env.SHARD_OUTCOME === 'failed') process.exit(
     const commands = fs.readFileSync(calls, 'utf8').trim().split('\n').map(line => JSON.parse(line))
     const browsers = commands.filter(([name]) => name === 'npx').map(([, args]) => args)
     assert.deepEqual(browsers.map(args => args.find(arg => arg.startsWith('--project='))), (outcome === 'missing' ? API_BROWSER_PROJECTS.slice(0, 2) : API_BROWSER_PROJECTS).map(name => `--project=${name}`))
-    assert.ok(browsers.every(args => args.includes('--shard=1/3')))
+    assert.ok(browsers.every(args => args.includes('--shard=1/4')))
     assert.equal(commands.filter(([name, args]) => name === 'docker' && args.includes('up')).length, 1)
     assert.ok(commands.at(-1)[1].includes('down'), 'owned backend cleanup must execute')
     if (outcome === 'missing') assert.equal(fs.existsSync(output), false)
     else {
       const combined = JSON.parse(fs.readFileSync(output, 'utf8'))
-      assert.equal(discoveredCases(combined).size, 141)
+      assert.equal(discoveredCases(combined).size, 110)
       assert.equal(combined.stats.unexpected, outcome === 'failed' ? 1 : 0)
     }
   } finally { fs.rmSync(folder, { recursive: true, force: true }) }
@@ -547,14 +553,15 @@ for (const [name, mutate] of [
 
 test('complete complementary shard identities pass regardless of report order', () => {
   const { inventory, reports } = shardFixture()
-  assert.equal(verifyApiShards(inventory, reports.reverse(), 'success'), 423)
+  assert.equal(verifyApiShards(inventory, reports.reverse(), 'success'), 441)
 })
 test('matching discovery and shard receipts for the old API inventory fail', () => {
   const { inventory, reports } = shardFixture(408)
-  assert.throws(() => verifyApiShards(inventory, reports, 'success'), /full inventory must contain exactly 423 cases/)
+  assert.throws(() => verifyApiShards(inventory, reports, 'success'), /full inventory must contain exactly 441 cases/)
 })
 for (const [name, mutate] of [
   ['missing shard', data => data.reports.pop()],
+  ['old shard total', data => { data.reports[0].config.shard.total = 3 }],
   ['duplicate shard', data => { data.reports[1].config.shard.current = 1 }],
   ['missing case', data => { data.reports[1].suites[0].specs.pop(); data.reports[1].stats.expected-- }],
   ['duplicate substituted case with unchanged total', data => { data.reports[1].suites[0].specs[0] = structuredClone(data.reports[0].suites[0].specs[0]) }],
@@ -739,10 +746,15 @@ test('inventory refresh follows changed inputs and browser revisions instead of 
 
 test('a newer patched minimatch override is accepted only with matching lock resolution', () => {
   const state = readDependencies()
-  state.manifest.overrides.minimatch = '11.0.9'
+  state.manifest.overrides.minimatch = '11.0.11'
   assert.throws(() => validateDependencies(state), /minimatch override\/lock drift/)
-  for (const [name, entry] of Object.entries(state.lock.packages)) if (name.endsWith('node_modules/minimatch')) entry.version = '11.0.9'
+  for (const [name, entry] of Object.entries(state.lock.packages)) if (name.endsWith('node_modules/minimatch')) entry.version = '11.0.11'
   validateDependencies(state)
+  for (const affected of ['11.0.8', '11.0.9']) {
+    state.manifest.overrides.minimatch = affected
+    for (const [name, entry] of Object.entries(state.lock.packages)) if (name.endsWith('node_modules/minimatch')) entry.version = affected
+    assert.throws(() => validateDependencies(state), /minimatch/)
+  }
 })
 
 for (const name of ['image', 'preparation', 'observation', 'schemaProbe', 'schemaUpgrade', 'maintenance']) test(`deployment ${name} rejects missing repository target configuration`, () => {

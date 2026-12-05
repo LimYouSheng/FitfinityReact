@@ -9,9 +9,9 @@ import { cases } from './verify-api-shards.mjs'
 export function verifyVisualReport(report, inventory) {
   const actual = cases(report), expected = cases(inventory)
   assert.deepEqual([...actual.keys()].sort(), [...expected.keys()].sort(), 'Executed identities differ from discovery')
-  for (const project of ['desktop', 'ipad', 'phone']) assert.equal([...actual.values()].filter(test => test.projectId === project).length, 115)
+  for (const project of ['desktop', 'ipad', 'phone']) assert.equal([...actual.values()].filter(test => test.projectId === project).length, 138)
 
-  assert.equal(report.stats.expected, 345, 'All 115 scenarios must execute at three viewport sizes')
+  assert.equal(report.stats.expected, 414, 'All 138 scenarios must execute at three viewport sizes')
   for (const key of ['unexpected', 'flaky', 'skipped']) assert.equal(report.stats[key], 0, key)
   assert.deepEqual(report.errors, [])
   let count = 0
@@ -28,7 +28,7 @@ export function verifyVisualReport(report, inventory) {
     for (const child of suite.suites ?? []) visit(child)
   }
   for (const suite of report.suites) visit(suite)
-  assert.equal(count, 345)
+  assert.equal(count, 414)
 }
 
 export function verifyVisualConfig(candidate) {
@@ -54,5 +54,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   writeFileSync('work/visual-results/renderer.json', JSON.stringify({ node: process.version, platform: process.platform, exitStatus: result.status }))
   assert.equal(result.status, 0, 'Screenshot execution failed')
   verifyVisualReport(JSON.parse(readFileSync(report, 'utf8')), inventory)
-  console.log('Strict screenshot verification: 345 cases passed without skips, retries or baseline updates.')
+  console.log('Strict screenshot verification: 414 cases passed without skips, retries or baseline updates.')
 }

@@ -82,9 +82,14 @@ test('API assessment save stays committed when its follow-up record read fails',
   await page.getByRole('button', { name: 'Static Balance — Not filled', exact: true }).click()
   await balance(page).getByRole('spinbutton', { name: 'Eyes open — trial 1 (seconds)', exact: true }).fill('8')
   staffApi.state.assessmentRefreshFailure = true
+  const failedRead = page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/assessment-records') && response.request().method() === 'GET' && response.status() === 503)
   await balance(page).getByRole('button', { name: 'Complete Assessment', exact: true }).click()
   await expect(balance(page)).toHaveCount(0)
-  await expect(page.getByText('Waiting for content…', { exact: true }).first()).toBeVisible()
+  await (await failedRead).finished()
+  await expect(page.locator('.assessment-card')).toHaveCount(11)
+  await expect(page.getByRole('button', { name: 'Static Balance — Loading', exact: true })).toBeDisabled()
+  await expect(page.locator('.assessment-card .resource-loading-bar')).toHaveCount(11)
+  await expect(page.getByText('Waiting for content…', { exact: true })).toHaveCount(0)
   staffApi.state.assessmentReadFailure = false
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('fitfinity:navigation', { detail: { path: location.hash } })))
   await expect(page.getByRole('button', { name: 'Static Balance — Filled', exact: true })).toBeVisible()
