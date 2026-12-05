@@ -304,7 +304,7 @@ Local daily-MFA preparation adds encrypted per-account active/pending secrets, s
 The protected schema-probe `diagnose` mode validates the caller and exact function, then issues one payload-free Lambda DryRun. It does not execute the worker, write the remote release journal or broaden IAM. Unknown denial text remains suppressed and unclassified; a successful permission check does not establish runtime or historical failure causation.
 
 
-The minimatch security override is11.0.8 for GHSA-cf2h-pxjq-68xw and GHSA-c859-jr93-m5j4, covering ESLint and config-array resolution. The dependency guard rejects earlier versions and mismatched lock resolutions. Retain the override until upstream consumers resolve a reviewed safe release without it; removing it solely to satisfy upstream ranges is not remediation. This addresses lint-host dependency exposure, not deployed application acceptance.
+The minimatch security override is11.0.10 for GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4 and GHSA-3924-r96c-gp9w, covering ESLint and config-array resolution. The dependency guard rejects earlier versions and mismatched lock resolutions. Retain the override until upstream consumers resolve a reviewed safe release without it; removing it solely to satisfy upstream ranges is not remediation. This addresses lint-host dependency exposure, not deployed application acceptance.
 
 
 ### Bounded read-cache authority (December local candidate)

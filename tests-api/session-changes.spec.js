@@ -1,7 +1,7 @@
 import { test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
 
 async function open(page, info, purpose) {
-  await signIn(page, 'trainer', `${info.project.name}-${purpose}@example.test`)
+  await signIn(page, 'trainer', `${info.project.name}-${purpose}@example.test`, '/#/sessions')
   const directory = await read(page, '/api/directory')
   expect(directory.clients.map(c => c.name)).toEqual([`${info.project.name} ${purpose}`])
   const client = directory.clients[0]
@@ -32,7 +32,8 @@ async function submit(page, dialog, kind) {
 }
 async function freshTrainer(browser, page, info, purpose, replacement = false) {
   const context = await freshContext(browser, page), next = await context.newPage()
-  await signIn(next, 'trainer', `${info.project.name}-${purpose}${replacement ? '-replacement' : ''}@example.test`)
+  await signIn(next, 'trainer', `${info.project.name}-${purpose}${replacement ? '-replacement' : ''}@example.test`, '/#/account')
+  await expect(next.getByRole('heading', { name: 'Your account', exact: true })).toBeVisible()
   return { context, page: next }
 }
 
@@ -67,7 +68,7 @@ for (const [purpose, kind] of [['changetime', 'time'], ['changetrainer', 'traine
       expect((await post(page, `/api/sessions/${before.sessions[0].id}/trainer-change`, { expected: '0'.repeat(64), trainerId: before.sessions[0].trainerId })).status()).toBe(404)
     }
     const owner = await freshContext(browser, page), staff = await owner.newPage()
-    await signIn(staff, 'owner', account(purpose))
+    await signIn(staff, 'owner', account(purpose), '/#/messages/approvals')
     const all = (await read(staff, '/api/session-calendar')).sessions
     const foreign = all.find(s => s.clientId !== before.client.id)
     expect(foreign).toBeTruthy()
@@ -89,7 +90,7 @@ for (const [purpose, kind] of [['changetimesupervised', 'time'], ['changetrainer
     const notice = (await read(page, '/api/messages')).find(m => m.request?.kind === `session_${kind}` && m.request.session_id === before.sessions[0].id)
     expect(notice.request.status).toBe('pending')
     const owner = await freshContext(browser, page), staff = await owner.newPage()
-    await signIn(staff, 'owner', account(purpose))
+    await signIn(staff, 'owner', account(purpose), '/#/messages/approvals')
     const allBefore = (await read(staff, '/api/session-calendar')).sessions
     await staff.getByRole('banner').getByRole('button', { name: 'Messages', exact: true }).click()
     await staff.getByRole('button', { name: `Open ${notice.title}`, exact: true }).click()
@@ -118,7 +119,7 @@ test('stale Trainer review cannot overwrite an Owner booking change', async ({ p
   const before = await open(page, info, 'changestale')
   const dialog = await edit(page, 'time')
   const owner = await freshContext(browser, page), staff = await owner.newPage()
-  await signIn(staff, 'owner', account('changestale'))
+  await signIn(staff, 'owner', account('changestale'), `/#/sessions/${before.sessions[0].id}`)
   const reviewed = await read(staff, `/api/sessions/${before.sessions[0].id}/booking-review`)
   const response = await post(staff, `/api/sessions/${reviewed.id}/booking`, { expected: reviewed.expected, date: reviewed.session.date, startsAt: '14:00', endsAt: '15:00', trainerId: reviewed.session.trainerId })
   expect(response.status()).toBe(200)

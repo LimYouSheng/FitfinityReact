@@ -22,8 +22,19 @@ async function openRenewal(page, staffApi, role = 'owner', reviewFailure = false
   await verifyAuthenticator(page)
   await page.goto(`${staffApi.origin}/#/clients/${directoryId(7)}`)
   await packageTab(page)
+  if (reviewFailure) await page.evaluate(() => {
+    window.renewalReadFailed = new Promise(resolve => {
+      const reported = event => {
+        if (!event.detail.reading) return
+        window.removeEventListener('fitfinity:failure-reported', reported)
+        resolve()
+      }
+      window.addEventListener('fitfinity:failure-reported', reported)
+    })
+  })
   await page.getByRole('button', { name: 'Add Package', exact: true }).click()
   if (reviewFailure) {
+    await page.evaluate(() => window.renewalReadFailed)
     await expect(page.getByLabel('Start date', { exact: true })).toBeDisabled()
     await expect(page.getByLabel('Start date', { exact: true })).toHaveValue('')
     await expect(page.getByRole('dialog', { name: 'Add Package', exact: true }).getByText('Waiting for content…', { exact: true })).toHaveCount(0)

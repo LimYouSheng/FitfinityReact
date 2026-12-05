@@ -273,7 +273,7 @@ test('lint consumers and the lock contain no minimatch version affected by revie
   const require = createRequire(import.meta.url)
   const patched = version => {
     const [major, minor, patch] = version.split('.').map(Number)
-    assert(major > 11 || (major === 11 && (minor > 0 || patch >= 8)), `Affected minimatch ${version}`)
+    assert(major > 11 || (major === 11 && (minor > 0 || patch >= 10)), `Affected minimatch ${version}`)
   }
   const lock = JSON.parse(fs.readFileSync('package-lock.json', 'utf8'))
   const entries = Object.entries(lock.packages).filter(([name]) => name.endsWith('node_modules/minimatch'))
@@ -282,7 +282,12 @@ test('lint consumers and the lock contain no minimatch version affected by revie
   for (const owner of ['eslint', '@eslint/config-array']) {
     const consumer = createRequire(require.resolve(owner))
     patched(consumer('minimatch/package.json').version)
-    const { Minimatch } = consumer('minimatch')
+    const { Minimatch, minimatch } = consumer('minimatch')
+    const pattern = `security-${owner.replaceAll('/', '-')}`
+    const options = JSON.parse('{"__proto__":{"nocase":true}}')
+    assert.equal(minimatch(pattern.toUpperCase(), pattern, options), false)
+    assert.equal(minimatch(pattern.toUpperCase(), pattern), false)
+    assert.equal(minimatch(pattern.toUpperCase(), pattern, {}), false)
     const matcher = new Minimatch('src/**/*.{js,jsx}', { dot: true })
     assert(matcher.match('src/features/clients/ClientDetails.jsx'))
     assert(matcher.match('src/.internal/helper.js'))
@@ -741,10 +746,15 @@ test('inventory refresh follows changed inputs and browser revisions instead of 
 
 test('a newer patched minimatch override is accepted only with matching lock resolution', () => {
   const state = readDependencies()
-  state.manifest.overrides.minimatch = '11.0.9'
+  state.manifest.overrides.minimatch = '11.0.11'
   assert.throws(() => validateDependencies(state), /minimatch override\/lock drift/)
-  for (const [name, entry] of Object.entries(state.lock.packages)) if (name.endsWith('node_modules/minimatch')) entry.version = '11.0.9'
+  for (const [name, entry] of Object.entries(state.lock.packages)) if (name.endsWith('node_modules/minimatch')) entry.version = '11.0.11'
   validateDependencies(state)
+  for (const affected of ['11.0.8', '11.0.9']) {
+    state.manifest.overrides.minimatch = affected
+    for (const [name, entry] of Object.entries(state.lock.packages)) if (name.endsWith('node_modules/minimatch')) entry.version = affected
+    assert.throws(() => validateDependencies(state), /minimatch/)
+  }
 })
 
 for (const name of ['image', 'preparation', 'observation', 'schemaProbe', 'schemaUpgrade', 'maintenance']) test(`deployment ${name} rejects missing repository target configuration`, () => {
