@@ -1,7 +1,11 @@
 import usePendingResource from '../../hooks/usePendingResource.js'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import RecordRow from '../../components/RecordRow.jsx'
-import { useMemo } from 'react'
+import { useContext, useMemo } from 'react'
+import { PortalData } from '../../hooks/usePortalData.js'
+import useResourcePage from '../../hooks/useResourcePage.js'
+import { directoryPageKey, directoryQuery } from '../../services/apiPortalDirectory.js'
+import FailureFeedback from '../../components/FailureFeedback.jsx'
 import usePageState from '../../hooks/usePageState.js'
 import usePagination from '../../hooks/usePagination.js'
 import PaginationControls from '../../components/PaginationControls.jsx'
@@ -9,11 +13,15 @@ import SelectField from '../../components/SelectField.jsx'
 import Panel from '../../components/Panel.jsx'
 import { clientAssignedToTrainer } from '../../app/clientPackages.js'
 
-export default function TrainerAssignedClients({ trainer, clients, sessions, onOpenClient }) {
-  const loading = usePendingResource('calendar')
+export default function TrainerAssignedClients({ trainer, clients, sessions, onOpenClient, loading: recordLoading = false }) {
+  const pending = usePendingResource('calendar')
+  const portal = useContext(PortalData)
   const [assignedQuery, setAssignedQuery] = usePageState('TrainerProfilePage.assignedQuery', '')
   const [assignedType, setAssignedType] = usePageState('TrainerProfilePage.assignedType', '')
   const [assignedFrequency, setAssignedFrequency] = usePageState('TrainerProfilePage.assignedFrequency', '')
+  const query = { resource: 'clients', trainer: trainer.id, assigned: true, query: assignedQuery, kind: assignedType, frequency: assignedFrequency }
+  const remote = useResourcePage(query, JSON.stringify(query), !recordLoading && portal?.snapshot.capabilities?.readCaching ? portal.services.readDirectoryPage : null, portal?.snapshot.serverAt, directoryQuery, directoryPageKey)
+  const loading = recordLoading || (remote ? remote.pending : pending)
   const assignedClients = clients
     .filter(client =>
       clientAssignedToTrainer(client, trainer.id, sessions)
@@ -30,7 +38,7 @@ export default function TrainerAssignedClients({ trainer, clients, sessions, onO
     })
   }, [assignedClients, assignedFrequency, assignedQuery, assignedType])
 
-  const assignedClientPagination = usePagination(filteredAssignedClients, `${trainer.id}|${assignedQuery}|${assignedType}|${assignedFrequency}`, 'trainer.assignedPage')
+  const assignedClientPagination = usePagination(filteredAssignedClients, `${trainer.id}|${assignedQuery}|${assignedType}|${assignedFrequency}`, 'trainer.assignedPage', remote)
 
   return (
     <Panel>
@@ -38,6 +46,7 @@ export default function TrainerAssignedClients({ trainer, clients, sessions, onO
         <div><h2>Assigned Clients</h2></div>
       </div>
 
+      {remote?.error && <FailureFeedback error={remote.error} onRecover={remote.retry} reading retained />}
       <div className="list-controls assigned-client-controls">
         <input autoComplete="off"
           aria-label="Search assigned clients"
@@ -66,8 +75,8 @@ export default function TrainerAssignedClients({ trainer, clients, sessions, onO
             <button type="button" className="secondary-button small compact-view action-icon" aria-label={`View ${client.name}`} onClick={() => onOpenClient(client.id)}><span aria-hidden="true">→</span></button>
           </RecordRow>
         ))}
-        {loading && <LoadingIndicator label="Loading assigned client sessions…" />}
-        {!loading && !filteredAssignedClients.length && <div className="empty">No matching assigned clients.</div>}
+        {loading && !assignedClientPagination.items.length && <div className="compact-list-row client-compact-grid"><strong className="compact-primary"><LoadingIndicator label="Loading assigned client…" /></strong><span className="compact-secondary"><LoadingIndicator label="Loading client package…" /></span><button className="secondary-button small compact-view action-icon" disabled aria-label="View client">→</button></div>}
+        {!loading && !remote?.error && !assignedClientPagination.items.length && <div className="empty">No matching assigned clients.</div>}
       </div>
       <PaginationControls {...assignedClientPagination} onPage={assignedClientPagination.setPage} />
     </Panel>

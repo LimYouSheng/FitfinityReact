@@ -9,9 +9,13 @@ export function activeTrainers(trainers) {
 }
 
 const compareStatus = (a, b) => Number(!isActive(a)) - Number(!isActive(b))
-const compareNames = (a, b) => String(a.name ?? '').localeCompare(String(b.name ?? ''))
+const compareText = (a, b) => a < b ? -1 : a > b ? 1 : 0
+const compareNames = (a, b) => compareText(String(a.name ?? '').toLowerCase(), String(b.name ?? '').toLowerCase())
+  || compareText(String(a.name ?? ''), String(b.name ?? ''))
+  || compareText(String(a.id ?? ''), String(b.id ?? ''))
 const compareClientOrder = (a, b) => compareStatus(a, b)
-  || (a.startDate && b.startDate ? b.startDate.localeCompare(a.startDate) : 0)
+  || Number(!a.startDate) - Number(!b.startDate)
+  || (a.startDate && b.startDate ? compareText(b.startDate, a.startDate) : 0)
   || compareNames(a, b)
 
 export function sortActiveFirst(records) {

@@ -1,10 +1,24 @@
-import { useEffect, useState } from 'react'
+import { useContext, useEffect, useState } from 'react'
+import { PortalData } from '../../hooks/usePortalData.js'
+import useReadRetention from '../../hooks/useReadRetention.js'
+import { clientReadKey } from '../../services/apiPortalClientReads.js'
 
 // Preserve the reviewed profile while editing so background versions cannot erase
 // child drafts. A changed identity, assignment or active status retires it immediately.
 export default function useClientNotes(client, enabled, clientService, generation, readClientNotes, editing = false) {
+  useReadRetention(enabled ? [clientReadKey('notes', client)] : [])
   const [result, setResult] = useState(null)
   const [retry, setRetry] = useState(0)
+  const observeRead = useContext(PortalData)?.services?.observeRead
+  const readKey = enabled ? clientReadKey('notes', client) : null
+  useEffect(() => {
+    if (!readKey || !observeRead) return
+    let active = true, dispose
+    Promise.resolve(observeRead({ key: readKey, onChange: event => {
+      if (active && event?.invalidated) setRetry(value => value + 1)
+    } })).then(unsubscribe => { if (active) dispose = unsubscribe; else unsubscribe?.() }, () => {})
+    return () => { active = false; dispose?.() }
+  }, [readKey, observeRead])
   const source = JSON.stringify(client)
   const clientId = client.id
   const scope = JSON.stringify([clientId, generation, client.trainerId, client.status, client.people?.map(person => person.id)])

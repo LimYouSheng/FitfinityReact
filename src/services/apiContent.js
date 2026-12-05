@@ -5,16 +5,19 @@ import { reconciledCommand } from './apiCommand.js'
 const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value)
 const version = value => Number.isSafeInteger(value) && value > 0
 const invalid = () => { throw new ApiError('API_RESPONSE', 'The content record could not be verified. Check the original save again.') }
-export function contentRecord(value) {
+function projectContent(value, full) {
   if (!value || !uuid(value.id) || !version(value.version)
-    || !['key', 'title', 'body', 'status'].every(key => typeof value[key] === 'string')
-    || Object.keys(contentErrors(value)).length
-    || Object.keys(value).some(key => !['id', 'version', 'key', 'title', 'body', 'status', 'created_at', 'updated_at'].includes(key))
+    || !['key', 'title', 'status', ...(full ? ['body'] : [])].every(key => typeof value[key] === 'string')
+    || !/^[a-z0-9]+(?:[-/][a-z0-9]+)*$/.test(value.key) || value.key.length > 120 || !value.title.trim() || value.title.length > 180 || !['draft', 'ready', 'archived'].includes(value.status)
+    || (full && Object.keys(contentErrors(value)).length)
+    || Object.keys(value).some(key => !['id', 'version', 'key', 'title', 'status', 'created_at', 'updated_at', ...(full ? ['body'] : [])].includes(key))
     || !['created_at', 'updated_at'].every(key => typeof value[key] === 'string' && Number.isFinite(Date.parse(value[key])))
     || Date.parse(value.updated_at) < Date.parse(value.created_at)) invalid()
-  return { id: value.id, version: value.version, key: value.key, title: value.title, body: value.body, status: value.status,
+  return { id: value.id, version: value.version, key: value.key, title: value.title, ...(full ? { body: value.body } : {}), status: value.status,
     createdAt: value.created_at, updatedAt: value.updated_at }
 }
+export const contentRecord = value => projectContent(value, true)
+export const contentSummary = value => projectContent(value, false)
 function commandInput({ id, expectedVersion, draft }) {
   if ((id == null) !== (expectedVersion == null) || (id != null && (!uuid(id) || !version(expectedVersion)))
     || !draft || !['key', 'title', 'body', 'status'].every(key => typeof draft[key] === 'string')
@@ -24,9 +27,9 @@ function commandInput({ id, expectedVersion, draft }) {
   return { ...(id ? { id, expectedVersion } : {}), draft: { ...draft, title: draft.title.trim(), body: draft.body.trim() } }
 }
 
-export function contentCommands(http, actionSession) {
+export function contentCommands(http, actionSession, reconciled = () => {}) {
   const save = reconciledCommand(http, actionSession, {
-    label: 'Content', path: () => '/api/content', receiptPath: '/api/content-saves',
+    label: 'Content', reconciled: (saved, input, generation) => reconciled({ result: saved, input }, generation), path: () => '/api/content', receiptPath: '/api/content-saves',
     validate(value, input) {
       const record = contentRecord(value)
       if (record.version !== (input.id ? input.expectedVersion + 1 : 1) || (input.id && record.id !== input.id)
@@ -34,17 +37,23 @@ export function contentCommands(http, actionSession) {
       return record
     },
   })
+  async function recover(generation, verifiedSession) {
+    if (generation !== http.generation()) throw new ApiError('SESSION_CHANGED', 'Your sign-in changed. Reload before continuing.')
+    const session = verifiedSession ?? await actionSession(generation)
+    if (!['owner', 'admin'].includes(session.user.role)) throw new ApiError('forbidden', 'Only the Owner or Admin can manage content.', 403)
+    if (save.pendingInput(session.sessionGeneration)) await save.reconcile(session.sessionGeneration)
+    return { session, pending: save.pendingInput(session.sessionGeneration) }
+  }
   return {
     save: (input, generation) => save(commandInput(input), generation),
+    recover,
     async read(generation) {
-      const session = await actionSession(generation)
-      if (!['owner', 'admin'].includes(session.user.role)) throw new ApiError('forbidden', 'Only the Owner or Admin can manage content.', 403)
-      await save.reconcile(session.sessionGeneration)
+      const { session, pending } = await recover(generation)
       const value = await http.get('/api/content', { expectedGeneration: session.sessionGeneration })
       if (!Array.isArray(value) || value.length > 2000) invalid()
       const entries = value.map(contentRecord)
       if (new Set(entries.map(row => row.id)).size !== entries.length || new Set(entries.map(row => row.key)).size !== entries.length) invalid()
-      return { entries, pending: save.pendingInput(session.sessionGeneration) }
+      return { entries, pending }
     },
   }
 }

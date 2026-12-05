@@ -33,7 +33,7 @@ it('preserves exact saved intervals in matching without trusting display identit
   const fetch = vi.fn(async url => jsonResponse(url.endsWith('/me') ? sessionInfo() : { matches }))
   const adapter = createApiPortalAdapter({ fetchImpl: fetch })
   expect(await adapter.previewClientRenewalMatches({ id: id(20), draft: draft() })).toEqual(matches)
-  const [, options] = fetch.mock.calls.find(([url]) => url.endsWith('/renewal-matches'))
+  const [, options] = fetch.mock.calls.find(([url]) => url.endsWith('/renewal-matches?include_trainer_names=true'))
   const body = JSON.parse(options.body)
   expect(body.expected).toBe('a'.repeat(64))
   expect(body.fixedWeeklySchedule).toEqual(matches[0].schedule)

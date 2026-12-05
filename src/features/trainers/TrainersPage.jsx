@@ -1,3 +1,6 @@
+import useDirectoryPage from '../../hooks/useDirectoryPage.js'
+import LoadingIndicator from '../../components/LoadingIndicator.jsx'
+import FailureFeedback from '../../components/FailureFeedback.jsx'
 import RecordRow from '../../components/RecordRow.jsx'
 import SelectField from '../../components/SelectField.jsx'
 import usePageState from '../../hooks/usePageState.js'
@@ -7,21 +10,23 @@ import PaginationControls from '../../components/PaginationControls.jsx'
 import { isActive, visibleTrainersForOwner } from '../../app/status.js'
 import usePagination from '../../hooks/usePagination.js'
 
-export default function TrainersPage({ trainers, onOpen, onAdd }) {
+export default function TrainersPage({ trainers, onOpen, onAdd, readPage, revision }) {
   const [query, setQuery] = usePageState('TrainersPage.query', '')
   const [searchOpen, setSearchOpen] = useState(false)
   const [statusFilter, setStatusFilter] = usePageState('TrainersPage.statusFilter', 'all')
   const [typeFilter, setTypeFilter] = usePageState('TrainersPage.typeFilter', '')
   const [genderFilter, setGenderFilter] = usePageState('TrainersPage.genderFilter', '')
 
+  const resetKey = `${query}|${statusFilter}|${typeFilter}|${genderFilter}`
+  const remote = useDirectoryPage({ resource: 'trainers', query, status: statusFilter, kind: typeFilter, gender: genderFilter }, resetKey, readPage, revision)
   const base = useMemo(
-    () => visibleTrainersForOwner(trainers),
-    [trainers]
+    () => remote ? remote.items : visibleTrainersForOwner(trainers),
+    [trainers, remote]
   )
 
   const types = useMemo(
-    () => [...new Set(base.map(trainer => trainer.trainerType).filter(Boolean))].sort(),
-    [base]
+    () => remote?.typeChoices ?? [...new Set(base.map(trainer => trainer.trainerType).filter(Boolean))].sort(),
+    [base, remote?.typeChoices]
   )
 
   const suggestions = useMemo(() => {
@@ -57,11 +62,12 @@ export default function TrainersPage({ trainers, onOpen, onAdd }) {
 
   const pagination = usePagination(
     visible,
-    `${query}|${statusFilter}|${typeFilter}|${genderFilter}`,
+    resetKey, 'pagination', remote,
   )
 
   return (
     <>
+      {remote?.error && <FailureFeedback error={remote.error} onRecover={remote.retry} reading retained />}
       <div className="page-head directory-page-head">
         <div>
           <span className="eyebrow">Operations</span>
@@ -146,6 +152,7 @@ export default function TrainersPage({ trainers, onOpen, onAdd }) {
             <span>View</span>
           </div>
 
+          {remote?.pending && <div className="compact-list-row trainer-compact-grid"><strong className="compact-primary"><LoadingIndicator label="Loading trainer name…" /></strong><span className="compact-secondary"><LoadingIndicator label="Loading trainer type…" /></span><button type="button" disabled className="secondary-button small compact-view action-icon" aria-label="View trainer">→</button></div>}
           {pagination.items.map(trainer => (
             <RecordRow
               className={`compact-list-row trainer-compact-grid ${isActive(trainer) ? '' : 'inactive-row'}`.trim()}
@@ -168,7 +175,7 @@ export default function TrainersPage({ trainers, onOpen, onAdd }) {
             </RecordRow>
           ))}
 
-          {!visible.length && <div className="empty">No matching trainers.</div>}
+          {!remote?.pending && !(remote?.items ?? visible).length && <div className="empty">No matching trainers.</div>}
         </div>
 
         <PaginationControls {...pagination} onPage={pagination.setPage} />

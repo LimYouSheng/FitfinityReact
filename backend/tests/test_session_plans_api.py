@@ -332,3 +332,68 @@ def test_removing_video_item_preserves_original_media_identity_and_downgrade_ref
     sql = runpy.run_path("migrations/versions/20261023_0036_session_plans.py")["DOWNGRADE_SQL"]
     with pytest.raises(DBAPIError, match="downgrade refused"), domain_db.transaction() as session:
         session.execute(text(sql))
+
+
+def test_negotiated_plan_choices_classify_all_names_without_changing_legacy_review(
+    api, domain_db, graph
+):
+    from sqlalchemy import event
+
+    from app.models.training import Exercise
+
+    identity = graph["session_id"]
+    with domain_db.transaction() as session:
+        session.add_all(
+            [
+                Exercise(
+                    name="Managed active",
+                    category="Core",
+                    description="Active example",
+                    status="active",
+                ),
+                Exercise(
+                    name="Managed archived",
+                    category="Core",
+                    description="Archived example",
+                    status="inactive",
+                ),
+            ]
+        )
+    saved = save(
+        api,
+        identity,
+        {
+            "expected": review(api, identity)["expected"],
+            "items": [
+                item("draft-active", "Managed active"),
+                item("draft-archived", "Managed archived"),
+                item("draft-custom", "My custom movement"),
+            ],
+        },
+    )
+    assert saved.status_code == 200, saved.text
+    legacy = review(api, identity)
+    assert "exerciseChoices" not in legacy
+    statements = []
+
+    def capture(_connection, _cursor, statement, _parameters, _context, _many):
+        if "FROM exercises" in statement:
+            statements.append(statement)
+
+    event.listen(domain_db.engine, "before_cursor_execute", capture)
+    try:
+        response = api.get(
+            f"/api/sessions/{identity}/plan-review", params={"include_catalogue": True}
+        )
+    finally:
+        event.remove(domain_db.engine, "before_cursor_execute", capture)
+    assert response.status_code == 200, response.text
+    assert response.json() == {
+        **legacy,
+        "exerciseChoices": {
+            "Managed active": "active",
+            "Managed archived": "inactive",
+            "My custom movement": "custom",
+        },
+    }
+    assert len(statements) == 1

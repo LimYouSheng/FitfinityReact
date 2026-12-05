@@ -1,4 +1,6 @@
 import FailureFeedback from '../../components/FailureFeedback.jsx'
+import LoadingIndicator from '../../components/LoadingIndicator.jsx'
+import useReviewLifetime from '../../hooks/useReviewLifetime.js'
 import { useEffect, useRef, useState } from 'react'
 import Panel from '../../components/Panel.jsx'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
@@ -18,8 +20,10 @@ function displayEmergency(contact) {
   return [contact.name, contact.relationship, displayPhone(contact)].filter(Boolean).join(' · ')
 }
 
-export default function ClientGeneralInformation({ client, trainer, trainers = [], policy, ownerEditable, personalEditable = ownerEditable, activeEditor, setActiveEditor, onUpdate, onSaved }) {
+export default function ClientGeneralInformation({ client, trainer, trainers = [], policy, ownerEditable, personalEditable = ownerEditable, activeEditor, setActiveEditor, onUpdate, onSaved, loading = false, saveDisabled = false }) {
   const confirmAction = useActionConfirmation()
+  const beginReview = useReviewLifetime(loading || saveDisabled || !personalEditable, client.id)
+  const value = (label, content) => loading ? <LoadingIndicator label={`Loading ${label.toLowerCase()}…`} /> : content
   const [draft, setDraft] = useState(() => clientProfileDraft(client, policy))
   const [activePerson, setActivePerson] = useState(0)
   const [generalErrors, setGeneralErrors] = useState({})
@@ -43,7 +47,8 @@ export default function ClientGeneralInformation({ client, trainer, trainers = [
   }, [saved, activeEditor, onSaved])
 
   const saveGeneral = async () => {
-    if (!personalEditable || busy) return
+    if (!personalEditable || busy || loading || saveDisabled) return
+    const isCurrent = beginReview()
     const errors = clientStepErrors(draft, 'general', { requireComplete: false })
     if (Object.keys(errors).length) {
       setGeneralErrors(errors)
@@ -55,7 +60,7 @@ export default function ClientGeneralInformation({ client, trainer, trainers = [
       message: 'This will update the client’s contact and personal information.',
       confirmLabel: 'Save Changes',
     })
-    if (!confirmed) return
+    if (!confirmed || !isCurrent()) return
     try {
       setBusy(true)
       await onUpdate({
@@ -84,7 +89,7 @@ export default function ClientGeneralInformation({ client, trainer, trainers = [
           <button data-action-size="edit"
             type="button"
             className="text-action"
-            disabled={Boolean(activeEditor)}
+            disabled={loading || saveDisabled || Boolean(activeEditor)}
             onClick={() => { reviewed.current = { ...(client.notesAvailable ? { notesEnabled: true } : {}), expectedVersion: client.version, people: (client.people ?? []).map(person => ({ id: person.id, expectedVersion: person.version })) }; setGeneralErrors({}); setActivePerson(0); setActiveEditor('general') }}
           >
             Edit
@@ -102,7 +107,7 @@ export default function ClientGeneralInformation({ client, trainer, trainers = [
             >
               Cancel
             </button>
-            <button data-action-size="form" type="button" className="primary-button" disabled={busy} onClick={saveGeneral}>Save</button>
+            <button data-action-size="form" type="button" className="primary-button" disabled={busy || saveDisabled || loading} onClick={saveGeneral}>Save</button>
           </div>
         ))}
       </div>
@@ -113,23 +118,23 @@ export default function ClientGeneralInformation({ client, trainer, trainers = [
           onChange={patch => { setDraft(current => ({ ...current, ...patch })); setGeneralErrors({}) }} />
         {generalErrors.save && <FailureFeedback error={generalErrors.save} />}
       </div> : <div className="info-list profile-info-grid">
-        <div className="info-row"><span>Name</span><strong>{client.name}</strong></div>
-        <div className="info-row"><span>Phone</span><strong>{displayPhone(client.phone)}</strong></div>
+        <div className="info-row"><span>Name</span><strong>{value('Name', client.name)}</strong></div>
+        <div className="info-row"><span>Phone</span><strong>{value('Phone', displayPhone(client.phone))}</strong></div>
         {[['Email', 'email'], ['Birthday', 'birthday'], ['Gender', 'gender']].map(([label, key]) => (
-          <div className="info-row" key={key}><span>{label}</span><strong>{key === 'birthday' ? formatDate(client[key]) : client[key]}</strong></div>
+          <div className="info-row" key={key}><span>{label}</span><strong>{value(label, key === 'birthday' ? formatDate(client[key]) : client[key])}</strong></div>
         ))}
-        <div className="info-row emergency-contact-row"><span>Emergency contact</span><strong>{displayEmergency(client.emergencyContact)}</strong></div>
-        <div className="info-row"><span>Gender preference</span><strong>{client.genderPreference}</strong></div>
+        <div className="info-row emergency-contact-row"><span>Emergency contact</span><strong>{value('Emergency contact', displayEmergency(client.emergencyContact))}</strong></div>
+        <div className="info-row"><span>Gender preference</span><strong>{value('Gender preference', client.genderPreference)}</strong></div>
 
         <div className="info-row">
           <span>Start date</span>
-          <strong>{formatDate(client.startDate)}</strong>
+          <strong>{value('Start date', formatDate(client.startDate))}</strong>
         </div>
 
         <div className="info-row client-trainer-row">
           <span>Trainers</span>
           <div className="client-trainer-assignment" aria-label="Client Trainers">
-            {assignedTrainers.length ? assignedTrainers.map(person => <strong key={person.id}>{person.name}</strong>) : <strong>—</strong>}
+            {loading ? <LoadingIndicator label="Loading trainers…" /> : assignedTrainers.length ? assignedTrainers.map(person => <strong key={person.id}>{person.name}</strong>) : <strong>—</strong>}
           </div>
         </div>
 

@@ -1,3 +1,4 @@
+import ApiSessionEntry from './ApiSessionEntry.jsx'
 import usePendingResource from '../../hooks/usePendingResource.js'
 import SessionDetailsLoading from './SessionDetailsLoading.jsx'
 import { useMemo } from 'react'
@@ -30,10 +31,11 @@ export default function SessionsRoute({ detailId, clients, trainers, navigate, o
   if (apiMode && snapshot.sessionOutcomePending) return <SessionOutcomeRecovery key={recoveryKey} pending={snapshot.sessionOutcomePending} services={services} />
   if (apiMode && snapshot.sessionPlanPending) return <SessionPlanRecovery key={recoveryKey} pending={snapshot.sessionPlanPending} services={services} />
   if (apiMode && snapshot.sessionChangePending) return <SessionChangeRecovery key={recoveryKey} pending={snapshot.sessionChangePending} services={services} />
+  if (apiMode && capabilities?.readCaching && detailId) return <ApiSessionEntry key={detailId} id={detailId} navigate={navigate} openClient={openClient} onChangeSaved={onChangeSaved} />
   if (selectedSession) return apiMode
     ? <ApiSessionDetailsRoute key={selectedSession.id} selectedSession={selectedSession} navigate={navigate} openClient={openClient} onChangeSaved={onChangeSaved} />
     : <SessionDetailsRoute key={selectedSession.id} selectedSession={selectedSession} navigate={navigate} openClient={openClient} />
   if (detailId && calendarPending) return <SessionDetailsLoading />
   if (detailId) return <UnavailablePage message="This session is unavailable for your account." />
-  return <SessionsPage today={today} user={user} sessions={sessions ?? []} clients={clients} trainers={trainers} onOpen={id => navigate(`sessions/${id}`)} />
+  return <SessionsPage readPage={capabilities?.readCaching ? services.readSessionPage : undefined} revision={snapshot.serverAt} today={today} user={user} sessions={sessions ?? []} clients={clients} trainers={trainers} onOpen={id => navigate(`sessions/${id}`)} />
 }

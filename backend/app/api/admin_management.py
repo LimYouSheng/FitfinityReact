@@ -74,15 +74,16 @@ def target(session, identity, *, write=False):
     return user, profile
 
 
-def project(session, user, profile):
-    requirements = dict(
-        session.execute(
-            select(
-                AdminApprovalRequirement.area,
-                AdminApprovalRequirement.required,
-            ).where(AdminApprovalRequirement.user_id == user.id)
-        ).all()
-    )
+def project(session, user, profile, *, requirements=None):
+    if requirements is None:
+        requirements = dict(
+            session.execute(
+                select(
+                    AdminApprovalRequirement.area,
+                    AdminApprovalRequirement.required,
+                ).where(AdminApprovalRequirement.user_id == user.id)
+            ).all()
+        )
     # Older Admins retain their previously granted direct operational workflow.
     return AdminDetails(
         id=user.id,

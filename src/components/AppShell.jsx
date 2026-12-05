@@ -44,6 +44,7 @@ export default function AppShell({
   canGoBack = false,
   onBack,
   messages,
+  unreadCount,
   onRoute,
   onUserChange,
   onReset,
@@ -133,7 +134,7 @@ export default function AppShell({
 
   const visibleMessages = messages.filter(message => messageVisibleTo(user, message))
 
-  const unread = visibleMessages.filter(message => !message.read).length
+  const unread = unreadCount ?? visibleMessages.filter(message => !message.read).length
 
   const renderNavItem = item => (
     <button

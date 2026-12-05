@@ -1,7 +1,7 @@
 """Real HTTP/PostgreSQL directory scope, purchase evidence and temporary cover access."""
 
 from datetime import datetime
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from sqlalchemy import func, select
@@ -12,6 +12,8 @@ from app.models.people import Client, ClientPerson, Trainer
 from app.models.training import CreditDebit, PackageTemplateRevision, TrainingSession
 from app.persistence import acknowledge, add_client, add_purchase
 from tests.domain_fixtures import person, purchase_parts
+from tests.test_admin_api import create_admin, login_admin
+from tests.test_admin_api import invitations as invitations
 from tests.test_staff_api import api as api
 from tests.test_staff_api import trainer_login
 
@@ -177,10 +179,12 @@ def test_original_trainer_can_read_cover_but_not_mutate_it_and_guessed_ids_are_h
 def test_directory_does_not_load_assessment_answers_or_manufacture_other_domains(api):
     data = api.get("/api/directory").json()
     assert set(data) == {
+        "readCaching",
         "schemaVersion",
         "viewerId",
         "serverAt",
         "businessDate",
+        "currentPayCycle",
         "timeZone",
         "clients",
         "trainers",
@@ -229,6 +233,13 @@ def test_directory_does_not_load_assessment_answers_or_manufacture_other_domains
         "clientNoteWrites",
     }
     assert data["packagePolicy"] == {"minimum": 1, "maximum": 365, "sessions": 12, "days": 90}
+    business_date = datetime.fromisoformat(data["businessDate"])
+    cycle_year, cycle_month = business_date.year, business_date.month
+    if business_date.day > 15:
+        cycle_month += 1
+        if cycle_month == 13:
+            cycle_year, cycle_month = cycle_year + 1, 1
+    assert data["currentPayCycle"] == f"{cycle_year:04d}-{cycle_month:02d}"
     assert data["sessionUndoWrites"] is True
     assert data["sessionMediaWorkflows"] is True
     assert data["packageActionWrites"] is True
@@ -292,3 +303,252 @@ def test_queued_purchases_are_read_from_database_in_date_order(api, domain_db, g
     rows = api.get("/api/directory").json()["clients"][0]["purchases"]
     assert [p["stage"] for p in rows] == ["current", "queued"]
     assert rows[1]["id"] == str(next_id) and rows[1]["used"] == 0
+
+
+def test_directory_pages_are_bounded_and_detail_does_not_depend_on_page_membership(
+    api, domain_db, graph
+):
+    with domain_db.transaction() as session:
+        expected = {
+            str(
+                add_client(
+                    session,
+                    Client(
+                        kind="individual",
+                        name=f"Paged Client {index}",
+                        trainer_id=graph["trainer_id"],
+                    ),
+                    [person(f"Paged person {index}")],
+                ).id
+            )
+            for index in range(11)
+        }
+    params = {"resource": "clients", "query": "Paged Client"}
+    first = api.get("/api/portal/directory", params=params)
+    assert first.status_code == 200, first.text
+    second = api.get("/api/portal/directory", params={**params, "page": 2})
+    assert second.status_code == 200, second.text
+    first, second = first.json(), second.json()
+    assert first["total"] == second["total"] == 11
+    assert first["pageCount"] == 2
+    assert len(first["value"]["clients"]) == 10
+    assert len(second["value"]["clients"]) == 1
+    assert {row["id"] for page in [first, second] for row in page["value"]["clients"]} == expected
+    identity = second["value"]["clients"][0]["id"]
+    detail = api.get("/api/portal/directory", params={"resource": "clients", "subject": identity})
+    assert detail.status_code == 200, detail.text
+    assert detail.json()["value"]["clients"] == second["value"]["clients"]
+    assert api.get("/api/portal/directory", params={**params, "query": "%"}).json()["total"] == 0
+    assert (
+        api.get(
+            "/api/portal/directory", params={"resource": "clients", "subject": str(uuid4())}
+        ).status_code
+        == 404
+    )
+
+
+def test_directory_page_and_direct_subject_keep_temporary_cover_private(
+    api, domain_db, graph, auth_settings, auth_service, fake_cognito
+):
+    covered_client, _, _ = covered_session(domain_db, graph)
+    trainer_login(api, domain_db, graph, auth_settings, auth_service, fake_cognito)
+    response = api.get("/api/portal/directory", params={"resource": "clients"})
+    assert response.status_code == 200, response.text
+    assert str(covered_client) not in [row["id"] for row in response.json()["value"]["clients"]]
+    assert (
+        api.get(
+            "/api/portal/directory", params={"resource": "clients", "subject": str(covered_client)}
+        ).status_code
+        == 404
+    )
+    trainers = api.get("/api/portal/directory", params={"resource": "trainers"})
+    assert trainers.status_code == 200, trainers.text
+    assert [row["id"] for row in trainers.json()["value"]["trainers"]] == [str(graph["trainer_id"])]
+
+
+def test_portal_context_has_no_entity_collections_and_keeps_bound_owner_policy(api, graph):
+    response = api.get("/api/portal/context")
+    assert response.status_code == 200, response.text
+    value = response.json()
+    assert value["identity"]["user"]["id"] == str(graph["owner_id"])
+    assert value["canAddClient"] is True
+    assert value["remunerationWorkflows"] is True
+    assert value["readCaching"] is True
+    assert not {"clients", "trainers", "packages", "purchases", "sessions"} & set(value)
+    assert value["timeZone"] == "Asia/Singapore"
+    assert len(response.content) < 5000
+    assert api.get("/api/portal/context", headers={"X-CSRF-Token": "f" * 64}).status_code == 403
+
+
+def test_portal_context_uses_current_own_trainer_add_client_grant(
+    api, domain_db, graph, auth_settings, auth_service, fake_cognito
+):
+    trainer_login(api, domain_db, graph, auth_settings, auth_service, fake_cognito)
+    assert api.get("/api/portal/context").json()["canAddClient"] is False
+    with domain_db.transaction() as session:
+        session.get(Trainer, graph["trainer_id"]).can_add_client = True
+    value = api.get("/api/portal/context").json()
+    assert value["canAddClient"] is True
+    assert value["identity"]["user"]["trainerId"] == str(graph["trainer_id"])
+    assert "trainerRates" not in value["trainerOnboardingPolicy"]
+
+
+def test_direct_directory_revalidates_full_values_and_separate_authority(api, domain_db, graph):
+    params = {"resource": "clients", "subject": str(graph["client_id"])}
+    first = api.get("/api/portal/directory", params=params)
+    assert first.status_code == 200, first.text
+    original = first.json()
+    assert original["scope"]["coachingNotes"] is True
+    conditional = {**params, "revision": original["revision"]}
+    unchanged = api.get("/api/portal/directory", params=conditional).json()
+    assert unchanged["unchanged"] is True
+    assert unchanged["value"] is None
+    with domain_db.transaction() as session:
+        client = session.get(Client, graph["client_id"])
+        client.name = "Changed ordinary value"
+    changed = api.get("/api/portal/directory", params=conditional).json()
+    assert changed["unchanged"] is False
+    assert changed["revision"] != original["revision"]
+    assert changed["scope"]["authority"] == original["scope"]["authority"]
+    assert changed["value"]["clients"][0]["name"] == "Changed ordinary value"
+    from tests.test_client_deactivation_api import command, review, save
+
+    deactivated = save(api, graph, command(review(api, graph)))
+    assert deactivated.status_code == 200, deactivated.text
+    revoked = api.get(
+        "/api/portal/directory", params={**params, "revision": changed["revision"]}
+    ).json()
+    assert revoked["unchanged"] is False
+    assert revoked["scope"]["personalWrite"] is False
+    assert revoked["scope"]["authority"] != changed["scope"]["authority"]
+
+
+@pytest.mark.parametrize(
+    "grant",
+    [
+        "approve_availability",
+        "approve_session_time",
+        "approve_session_trainer",
+        "approve_weekly_schedule",
+        "can_add_client",
+    ],
+)
+def test_trainer_detail_revalidates_changed_approval_authority(
+    api, domain_db, graph, auth_settings, auth_service, fake_cognito, grant
+):
+    trainer_login(api, domain_db, graph, auth_settings, auth_service, fake_cognito)
+    params = {"resource": "trainers", "subject": str(graph["trainer_id"])}
+    first = api.get("/api/portal/directory", params=params)
+    assert first.status_code == 200, first.text
+    original = first.json()
+    assert original["scope"]["ownAvailability"] is True
+    assert original["scope"]["personalWrite"] is True
+    assert original["scope"]["personalNameWrite"] is False
+    assert original["identity"]["user"]["selfProfileAuthority"] == original["scope"]["authority"]
+    assert api.get("/me").json()["user"]["selfProfileAuthority"] == original["scope"]["authority"]
+    with domain_db.transaction() as session:
+        trainer = session.get(Trainer, graph["trainer_id"])
+        trainer.qualifications = "Ordinary updated qualifications"
+    changed = api.get(
+        "/api/portal/directory", params={**params, "revision": original["revision"]}
+    ).json()
+    assert changed["unchanged"] is False
+    assert changed["scope"]["authority"] == original["scope"]["authority"]
+    assert api.get("/me").json()["user"]["selfProfileAuthority"] == original["scope"]["authority"]
+    with domain_db.transaction() as session:
+        trainer = session.get(Trainer, graph["trainer_id"])
+        setattr(trainer, grant, not getattr(trainer, grant))
+    authority = api.get(
+        "/api/portal/directory", params={**params, "revision": changed["revision"]}
+    ).json()
+    assert authority["unchanged"] is False
+    assert authority["revision"] != changed["revision"]
+    assert authority["scope"]["authority"] != changed["scope"]["authority"]
+    assert api.get("/me").json()["user"]["selfProfileAuthority"] == authority["scope"]["authority"]
+
+
+@pytest.mark.parametrize("role", ["owner", "admin"])
+def test_direct_trainer_grants_match_manager_inactive_edit_rules(
+    api, invitations, domain_db, graph, auth_service, auth_settings, fake_cognito, role
+):
+    if role == "admin":
+        identity = create_admin(api).json()["id"]
+        login_admin(api, auth_service, auth_settings, fake_cognito, identity)
+    with domain_db.transaction() as session:
+        session.get(Trainer, graph["trainer_id"]).status = "inactive"
+    response = api.get(
+        "/api/portal/directory",
+        params={"resource": "trainers", "subject": str(graph["trainer_id"])},
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["scope"]["personalWrite"] is True
+    assert response.json()["scope"]["personalNameWrite"] is True
+    assert response.json()["scope"]["rates"] is (role == "owner")
+
+
+def test_directory_pages_sort_names_before_limiting_and_keep_hydrated_order(api, domain_db, graph):
+    names = [f"Alphabet {number:02}" for number in range(12)]
+    with domain_db.transaction() as session:
+        for index, name in enumerate(reversed(names)):
+            add_client(
+                session,
+                Client(
+                    id=UUID(f"20000000-0000-4000-8000-{index:012}"),
+                    kind="individual",
+                    name=name,
+                    trainer_id=graph["trainer_id"],
+                ),
+                [person(name)],
+            )
+    pages = [
+        api.get(
+            "/api/portal/directory",
+            params={
+                "resource": "clients",
+                "query": "Alphabet",
+                "page": page,
+            },
+        )
+        for page in [1, 2]
+    ]
+    assert all(response.status_code == 200 for response in pages)
+    assert [[row["name"] for row in response.json()["value"]["clients"]] for response in pages] == [
+        names[:10],
+        names[10:],
+    ]
+
+
+def test_assigned_client_page_includes_session_coverage_without_expanding_trainer_profile_rights(
+    api, domain_db, graph, auth_settings, auth_service, fake_cognito
+):
+    covered_client, _, _ = covered_session(domain_db, graph)
+    params = {"resource": "clients", "trainer": str(graph["trainer_id"]), "assigned": "true"}
+    response = api.get("/api/portal/directory", params=params)
+    assert response.status_code == 200, response.text
+    rows = response.json()["value"]["clients"]
+    assert {str(graph["client_id"]), str(covered_client)} <= {row["id"] for row in rows}
+    assert response.json()["trainerChoices"] == []
+    regular = api.get(
+        "/api/portal/directory", params={"resource": "clients", "trainer": str(graph["trainer_id"])}
+    )
+    assert str(covered_client) not in {row["id"] for row in regular.json()["value"]["clients"]}
+    with domain_db.transaction() as session:
+        person_row = session.scalar(
+            select(ClientPerson).where(
+                ClientPerson.client_id == covered_client, ClientPerson.position == 1
+            )
+        )
+        person_row.email = "assigned-search@example.test"
+    searched = api.get(
+        "/api/portal/directory", params={**params, "query": "assigned-search@example.test"}
+    )
+    assert searched.status_code == 200, searched.text
+    assert [row["id"] for row in searched.json()["value"]["clients"]] == [str(covered_client)]
+    trainer_login(api, domain_db, graph, auth_settings, auth_service, fake_cognito)
+    assert api.get("/api/portal/directory", params=params).status_code == 403
+    assert (
+        api.get(
+            "/api/portal/directory", params={"resource": "clients", "subject": str(covered_client)}
+        ).status_code
+        == 404
+    )

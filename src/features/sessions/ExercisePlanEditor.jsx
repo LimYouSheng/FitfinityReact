@@ -1,3 +1,4 @@
+import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import SavingLabel from '../../components/SavingLabel.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import ControlIcon from '../../components/ControlIcon.jsx'
@@ -30,7 +31,7 @@ const editableItems = (items, catalog, defaults) => items.map(item => ({
   reps: item.reps || defaults.reps,
   rounds: item.rounds || defaults.rounds,
   rest: item.rest || defaults.rest,
-  exerciseChoice: exerciseChoiceFor(item.name, catalog),
+  exerciseChoice: item.exerciseChoice ?? exerciseChoiceFor(item.name, catalog),
   customDetails: (item.customDetails ?? []).map((detail, index) => ({
     id: detail.id ?? `detail-${item.id}-${index + 1}`,
     value: typeof detail === 'string' ? detail : detail.value ?? '',
@@ -48,6 +49,7 @@ function CameraIcon() {
 
 export default function ExercisePlanEditor({
   items,
+  loading = false,
   previousPlan,
   defaults,
   catalog,
@@ -185,7 +187,7 @@ export default function ExercisePlanEditor({
     }
   }
 
-  const headerActions = editing ? (
+  const headerActions = loading ? <button data-action-size="edit" type="button" className="text-action" disabled>Edit</button> : editing ? (
     <>
       <button data-action-size="plan" type="button" className="secondary-button" aria-label="Add Exercise" disabled={saving || uncertain || hasBlankName} onClick={addExercise}>+ Exercise</button>
       <button data-action-size="form" type="button" className="secondary-button" disabled={saving || uncertain} onClick={cancelEditing}>Cancel</button>
@@ -208,14 +210,14 @@ export default function ExercisePlanEditor({
       <div className="section-head exercise-plan-head">
         <div>
           <h2>Exercise Plan</h2>
-          {!editing && <p>{items.length
+          {!editing && <p>{loading ? <LoadingIndicator label="Loading exercise count…" /> : items.length
               ? `${items.length} exercise${items.length === 1 ? '' : 's'}`
               : 'No exercise plan yet.'}</p>}
         </div>
         <div className="exercise-edit-actions">{previousPlan}{headerActions}</div>
       </div>
 
-      {!editing && !items.length && (
+      {!loading && !editing && !items.length && (
         canEdit ? (
           <button type="button" className="exercise-plan-empty" aria-label="Start Plan" disabled={saving} onClick={startPlan}>
             <span className="exercise-plan-plus" aria-hidden="true">+</span>
@@ -226,12 +228,12 @@ export default function ExercisePlanEditor({
         )
       )}
 
-      {!editing && items.length > 0 && (
+      {!editing && (loading || items.length > 0) && (
         <div className="exercise-display-list" aria-label="Exercise plan">
-          {items.map(item => (
+          {(loading ? [{ id: 'pending-exercise' }] : items).map(item => (
             <article className="exercise-display-row" key={item.id}>
               <div className="exercise-display-title">
-                <strong>{item.name}</strong>
+                <strong>{loading ? <LoadingIndicator label="Loading exercise name…" /> : item.name}</strong>
                 {mediaEditable || (canViewVideo && item.videoAttached) ? (
                   <button
                     type="button"
@@ -250,17 +252,17 @@ export default function ExercisePlanEditor({
                     {item.videoAttached && <span className="exercise-video-saved-badge" aria-hidden="true">✓</span>}
                   </button>
                 ) : (
-                  <span className={`exercise-display-camera ${item.videoAttached ? 'attached' : ''}`} aria-label={item.videoAttached ? 'Video saved' : 'No video'}>
+                  <span className={`exercise-display-camera ${item.videoAttached ? 'attached' : ''}`} aria-label={loading ? 'Video status loading' : item.videoAttached ? 'Video saved' : 'No video'}>
                     <CameraIcon />
                     {item.videoAttached && <span className="exercise-video-saved-badge" aria-hidden="true">✓</span>}
                   </span>
                 )}
               </div>
               <dl>
-                <div><dt>Weight</dt><dd>{item.weight || '—'}</dd></div>
-                <div><dt>Reps</dt><dd>{item.reps || '—'}</dd></div>
-                <div><dt>Rounds</dt><dd>{item.rounds || '—'}</dd></div>
-                <div><dt>Rest</dt><dd>{item.rest || '—'}</dd></div>
+                <div><dt>Weight</dt><dd>{loading ? <LoadingIndicator label="Loading weight…" /> : item.weight || '—'}</dd></div>
+                <div><dt>Reps</dt><dd>{loading ? <LoadingIndicator label="Loading reps…" /> : item.reps || '—'}</dd></div>
+                <div><dt>Rounds</dt><dd>{loading ? <LoadingIndicator label="Loading rounds…" /> : item.rounds || '—'}</dd></div>
+                <div><dt>Rest</dt><dd>{loading ? <LoadingIndicator label="Loading rest…" /> : item.rest || '—'}</dd></div>
                 {(item.customDetails ?? []).map((detail, index) => (
                   <div key={detail.id ?? `${item.id}-detail-${index}`}>
                     <dt>Details {index + 1}</dt>

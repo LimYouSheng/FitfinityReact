@@ -9,8 +9,9 @@ function profile(value, userId) {
   return value
 }
 
-export function ownerProfileCommands(http, actionSession) {
+export function ownerProfileCommands(http, actionSession, committed) {
   const save = reconciledCommand(http, actionSession, {
+    committed,
     label: 'Owner profile', roles: ['owner'], path: () => '/api/owner-profile', receiptPath: '/api/owner-profile/saves',
     bodyFor: ({ expectedVersion, details }) => ({ expectedVersion, details }),
     validate(value, input) {
@@ -19,11 +20,14 @@ export function ownerProfileCommands(http, actionSession) {
       return result
     },
   })
+  const readForSession = async ({ user, sessionGeneration }, readPriority = 'foreground') => {
+    if (user.role !== 'owner') throw new ApiError('forbidden', 'Owner profile is unavailable.', 403)
+    return profile(await http.get('/api/owner-profile', { expectedGeneration: sessionGeneration, sessionBound: true, readPriority }), user.id)
+  }
   return {
+    readForSession,
     async read(generation) {
-      const { user, sessionGeneration } = await actionSession(generation)
-      if (user.role !== 'owner') throw new ApiError('forbidden', 'Owner profile is unavailable.', 403)
-      return profile(await http.get('/api/owner-profile', { expectedGeneration: sessionGeneration }), user.id)
+      return readForSession(await actionSession(generation))
     },
     save,
   }

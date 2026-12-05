@@ -4,14 +4,15 @@ from datetime import date, time
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import event, func, select
 
 from app.api import remuneration
 from app.models.communications import Message
 from app.models.evidence import RemunerationApproval, RemunerationLine
-from app.models.people import Trainer
+from app.models.people import Client, Trainer
 from app.models.training import TrainingSession
-from app.persistence import acknowledge
+from app.persistence import acknowledge, add_client, add_purchase
+from tests.domain_fixtures import person, purchase_parts
 from tests.test_admin_api import create_admin, login_admin
 from tests.test_admin_api import invitations as invitations
 from tests.test_core_schema import DRAWING
@@ -176,6 +177,9 @@ def test_trainer_reads_only_own_pay_and_never_approves_or_recovers_owner_receipt
         for view in views
         for record in view["trainers"]
     )
+    bounded = api.get("/api/portal/remuneration", params={"cycle": key})
+    assert bounded.status_code == 200, bounded.text
+    assert [row["trainerId"] for row in bounded.json()["trainers"]] == [str(graph["trainer_id"])]
     assert api.get(f"/api/remuneration/{key}/{uuid4()}").status_code == 404
     assert save(api, graph, key, viewed).status_code == 403
     assert api.get(f"/api/remuneration-approvals/{request_key}").status_code == 403
@@ -190,6 +194,8 @@ def test_admin_cannot_read_list_detail_or_approve(
     login_admin(api, auth_service, auth_settings, fake_cognito, identity)
     for path in (
         "/api/remuneration",
+        "/api/portal/remuneration",
+        "/api/portal/remuneration-cycles",
         f"/api/remuneration/{key}/{graph['trainer_id']}",
         f"/api/remuneration-approvals/{uuid4()}",
     ):
@@ -277,3 +283,257 @@ def test_cycle_boundary_and_current_cycle_cannot_be_approved(api, graph):
     assert viewed["closed"] is False
     assert save(api, graph, current["key"], viewed).status_code == 409
     assert api.get(f"/api/remuneration/2026-13/{graph['trainer_id']}").status_code == 422
+
+
+@pytest.mark.parametrize("method", ["signature", "late_no_show"])
+def test_bounded_overview_matches_canonical_draft_and_frozen_detail(api, domain_db, graph, method):
+    key = complete(domain_db, graph, method=method)
+    canonical = detail(api, graph, key)
+    from app.api.portal_pay import overview
+    from app.authorization import Principal
+
+    with domain_db.transaction() as session:
+        overview(
+            session,
+            Principal(graph["owner_id"], "Owner", "owner", None),
+            key,
+            1,
+            remuneration.today(session),
+        )
+    response = api.get("/api/portal/remuneration", params={"cycle": key})
+    assert response.status_code == 200, response.text
+    overview = response.json()
+    row = next(row for row in overview["trainers"] if row["trainerId"] == str(graph["trainer_id"]))
+    for name in [
+        "trainerName",
+        "sessions",
+        "totalSessions",
+        "minutes",
+        "amountCents",
+        "reviewCount",
+        "status",
+        "changed",
+    ]:
+        assert row[name] == canonical[name], name
+    assert "rows" not in row and "revision" not in row
+    assert overview["totals"]["amountCents"] == canonical["amountCents"]
+    assert save(api, graph, key, canonical).status_code == 200
+    frozen = detail(api, graph, key)
+    response = api.get("/api/portal/remuneration", params={"cycle": key})
+    assert response.status_code == 200, response.text
+    row = next(
+        row for row in response.json()["trainers"] if row["trainerId"] == str(graph["trainer_id"])
+    )
+    for name in [
+        "trainerName",
+        "sessions",
+        "totalSessions",
+        "minutes",
+        "amountCents",
+        "reviewCount",
+        "status",
+        "changed",
+    ]:
+        assert row[name] == frozen[name], name
+    assert (
+        api.get("/api/portal/remuneration", headers={"X-CSRF-Token": "f" * 64}).status_code == 403
+    )
+
+
+def test_overview_pages_keep_global_totals_and_relevant_inactive_trainers(api, domain_db, graph):
+    key = complete(domain_db, graph)
+    canonical = detail(api, graph, key)
+    with domain_db.transaction() as session:
+        earning = session.get(Trainer, graph["trainer_id"])
+        earning.name = "Z earning inactive trainer"
+        earning.status = "inactive"
+        for index in range(12):
+            session.add(
+                Trainer(
+                    name=f"A zero-session trainer {index:02}",
+                    email=f"paged-pay-{index}@example.test",
+                    phone_country_code="+65",
+                    phone_number=f"800000{index:02}",
+                    gender="Other",
+                    trainer_type="Personal trainer",
+                    peak_rate_cents=8000,
+                    off_peak_rate_cents=5500,
+                )
+            )
+    first = api.get("/api/portal/remuneration", params={"cycle": key})
+    second = api.get("/api/portal/remuneration", params={"cycle": key, "page": 2})
+    assert first.status_code == second.status_code == 200
+    first, second = first.json(), second.json()
+    assert len(first["trainers"]) == 10 and second["pageCount"] == 2
+    assert (
+        first["totals"]
+        == second["totals"]
+        == {
+            "sessions": 2,
+            "minutes": 120,
+            "amountCents": canonical["amountCents"],
+            "anyReview": False,
+        }
+    )
+    assert all(row["amountCents"] == 0 for row in first["trainers"])
+    assert any(row["trainerId"] == str(graph["trainer_id"]) for row in second["trainers"])
+    assert not (
+        {row["trainerId"] for row in first["trainers"]}
+        & {row["trainerId"] for row in second["trainers"]}
+    )
+
+
+def test_cycle_page_preserves_frozen_totals_without_loading_line_reports(api, domain_db, graph):
+    key = complete(domain_db, graph)
+    canonical = detail(api, graph, key)
+    assert save(api, graph, key, canonical).status_code == 200
+    with domain_db.transaction() as session:
+        trainer = session.get(Trainer, graph["trainer_id"])
+        trainer.peak_rate_cents = trainer.off_peak_rate_cents = 99999
+    response = api.get("/api/portal/remuneration-cycles")
+    assert response.status_code == 200, response.text
+    result = response.json()
+    found = next(row for row in result["items"] if row["key"] == key)
+    assert found["totals"] == {
+        "sessions": canonical["sessions"],
+        "minutes": canonical["minutes"],
+        "amountCents": canonical["amountCents"],
+        "anyReview": False,
+    }
+    assert "trainers" not in found
+    assert result["items"][0]["isCurrent"] is True
+    assert len(result["items"]) <= 10
+    assert (
+        api.get("/api/portal/remuneration-cycles", headers={"X-CSRF-Token": "f" * 64}).status_code
+        == 403
+    )
+
+
+def test_cycle_overview_rejects_unrepresented_history(api, domain_db, graph):
+    assert api.get("/api/portal/remuneration", params={"cycle": "2010-01"}).status_code == 404
+    with domain_db.transaction() as session:
+        for identity in [graph["session_id"], graph["second_session_id"]]:
+            session.get(TrainingSession, identity).status = "cancelled"
+    key = remuneration.cycle_for(graph["start_date"])
+    assert api.get("/api/portal/remuneration", params={"cycle": key}).status_code == 404
+
+
+def test_bounded_pay_rejects_unrepresentable_current_amount_even_with_frozen_approval(
+    api, domain_db, graph
+):
+    key = complete(domain_db, graph)
+    assert save(api, graph, key, detail(api, graph, key)).status_code == 200
+    with domain_db.transaction() as session:
+        trainer = session.get(Trainer, graph["trainer_id"])
+        trainer.peak_rate_cents = trainer.off_peak_rate_cents = 9007199254740991
+    for path in [
+        f"/api/remuneration/{key}/{graph['trainer_id']}",
+        f"/api/portal/remuneration?cycle={key}",
+        "/api/portal/remuneration-cycles",
+    ]:
+        response = api.get(path)
+        assert response.status_code == 503, response.text
+        assert response.json()["error"]["code"] == "pay_capacity"
+
+
+def test_bounded_pay_matches_canonical_minutes_for_stored_second_precision(api, domain_db, graph):
+    with domain_db.transaction() as session:
+        booking = session.get(TrainingSession, graph["session_id"])
+        booking.starts_at = time(10, 0, 59)
+        booking.ends_at = time(11)
+    key = complete(domain_db, graph)
+    canonical = detail(api, graph, key)
+    overview = api.get("/api/portal/remuneration", params={"cycle": key})
+    history = api.get("/api/portal/remuneration-cycles")
+    assert overview.status_code == history.status_code == 200
+    assert overview.json()["totals"]["minutes"] == canonical["minutes"]
+    cycle = next(row for row in history.json()["items"] if row["key"] == key)
+    assert cycle["totals"]["minutes"] == canonical["minutes"]
+
+
+def test_approved_overview_hash_comparison_excludes_signature_and_note_payloads(
+    api, domain_db, graph
+):
+    key = complete(domain_db, graph)
+    assert save(api, graph, key, detail(api, graph, key)).status_code == 200
+    statements = []
+
+    def capture(_connection, _cursor, statement, _parameters, _context, _many):
+        statements.append(statement)
+
+    event.listen(domain_db.engine, "before_cursor_execute", capture)
+    try:
+        response = api.get("/api/portal/remuneration", params={"cycle": key})
+    finally:
+        event.remove(domain_db.engine, "before_cursor_execute", capture)
+    assert response.status_code == 200, response.text
+    assert any("acknowledgements.id" in statement for statement in statements)
+    assert all("acknowledgements.signature" not in statement for statement in statements)
+    assert all("acknowledgements.note" not in statement for statement in statements)
+    assert all("training_sessions.trainer_comments" not in statement for statement in statements)
+    assert all("training_sessions.client_summary" not in statement for statement in statements)
+
+
+def test_bounded_trainer_pay_excludes_foreign_earnings_and_foreign_only_cycles(
+    api, domain_db, graph, auth_settings, auth_service, fake_cognito
+):
+    from tests.test_staff_api import trainer_login
+
+    key = complete(domain_db, graph)
+    canonical = detail(api, graph, key)
+    with domain_db.transaction() as session:
+        foreign = Trainer(
+            name="Foreign pay trainer",
+            email="foreign-pay@example.test",
+            phone_country_code="+65",
+            phone_number="81234567",
+            gender="Other",
+            trainer_type="Strength",
+            peak_rate_cents=36000,
+            off_peak_rate_cents=36000,
+        )
+        session.add(foreign)
+        session.flush()
+        for start in [graph["start_date"], date(2010, 1, 16)]:
+            client = add_client(
+                session,
+                Client(kind="individual", name=f"Foreign {start}", trainer_id=foreign.id),
+                [person()],
+            )
+            foreign_graph = {**graph, "trainer_id": foreign.id, "client_id": client.id}
+            purchase, slots, preferences, bookings = purchase_parts(
+                foreign_graph, start, stage="current"
+            )
+            add_purchase(
+                session,
+                purchase,
+                slots,
+                preferences,
+                bookings,
+                expected_client_version=client.version,
+            )
+            for booking in bookings:
+                acknowledge(
+                    session,
+                    booking.id,
+                    booking.version,
+                    graph["owner_id"],
+                    method="signature",
+                    signer_name="Client",
+                    strokes=DRAWING,
+                )
+        foreign_id = foreign.id
+    foreign_view = detail(api, {"trainer_id": foreign_id}, "2010-02")
+    assert save(api, {"trainer_id": foreign_id}, "2010-02", foreign_view).status_code == 200
+    trainer_login(api, domain_db, graph, auth_settings, auth_service, fake_cognito)
+    overview = api.get("/api/portal/remuneration", params={"cycle": key})
+    history = api.get("/api/portal/remuneration-cycles")
+    assert overview.status_code == history.status_code == 200
+    assert overview.json()["totalTrainers"] == 1
+    assert overview.json()["totals"]["amountCents"] == canonical["amountCents"]
+    assert all(row["key"] != "2010-02" for row in history.json()["items"])
+    assert (
+        next(row for row in history.json()["items"] if row["key"] == key)["totals"]["amountCents"]
+        == canonical["amountCents"]
+    )
+    assert api.get("/api/portal/remuneration", params={"cycle": "2010-02"}).status_code == 404

@@ -9,6 +9,7 @@ import OwnerEmailEditor from '../../src/features/owner/OwnerEmailEditor.jsx'
 import TrainerEmailEditor from '../../src/features/trainers/TrainerEmailEditor.jsx'
 import EmailChangeFields from '../../src/components/EmailChangeFields.jsx'
 import ConnectionIndicator from '../../src/components/ConnectionIndicator.jsx'
+import AppShell from '../../src/components/AppShell.jsx'
 import ResourceReadiness from '../../src/app/ResourceReadiness.js'
 import SessionsPage from '../../src/features/sessions/SessionsPage.jsx'
 import FailureFeedback from '../../src/components/FailureFeedback.jsx'
@@ -23,6 +24,7 @@ const auth={pendingEmailChange:async()=>null,pendingTrainerEmailChange:async()=>
 function Review(){const{notify}=useNotifications();const[editing,setEditing]=useState(state!=='trainer-email-view');const[offline,setOffline]=useState(true);
 useEffect(()=>{if(state.startsWith('banner-'))notify({tone:state.slice(7),message:state==='banner-error'?'Save not done. Try again.':state==='banner-warning'?'Review the changes before continuing.':state==='banner-info'?'Submitted for Owner approval.':'Changes saved.'})},[notify]);
 const schedule={requestKind:state==='time-change'?'time':'trainer',setRequestKind:noop,timeRequestDraft:{date:'2026-12-08',from:'09:00',to:'10:00'},setTimeRequestDraft:noop,trainerRequestId:'',setTrainerRequestId:noop,clock:{date:'2026-12-02',time:'09:00'},validSchedule:()=>true,submitTimeRequest:noop,submitTrainerRequest:noop}
+if(state==='connection'&&new URLSearchParams(location.search).has('shell'))return <AppShell user={{id:'owner',role:'owner',name:'Review Owner'}} route="dashboard" messages={[]} noConnection={offline} canGoBack onBack={noop} onRoute={noop}><h1>Connection review</h1><button className="secondary-button" onClick={()=>setOffline(false)}>Restore</button></AppShell>
 return <main style={{maxWidth:960,margin:(state.startsWith('banner-')||state==='write-failure')?'calc(var(--header-height) + var(--notification-height) + 16px) auto 32px':'32px auto',padding:16}}><section className="card"><h2>Component state review</h2><p className="helper">Synthetic review fixture • {state}</p>
 {state.startsWith('banner-')&&<><h3>General Information</h3><p>Existing content stays visible beneath the notification.</p><button className="text-action">Edit</button></>}
 {state.startsWith('buttons')&&<div className="stack-gap">{['primary-button','secondary-button','danger-button','text-action'].map((cl,i)=><div className="inline-actions" key={cl}><button data-action-size={cl === 'text-action' ? 'edit' : 'form'} className={cl}>{['Save','Cancel','Deactivate','Edit'][i]}</button><button data-action-size={cl === 'text-action' ? 'edit' : 'form'} className={cl} disabled>{['Save','Cancel','Deactivate','Edit'][i]}</button><button data-action-size={cl === 'text-action' ? 'edit' : 'form'} className={cl} disabled><SavingLabel /></button></div>)}<div className="inline-actions"><button className="pencil-button" aria-label="Edit value"><ControlIcon name="pencil"/></button><button className="icon-button" aria-label="Close"><ControlIcon name="close"/></button></div></div>}

@@ -4,9 +4,11 @@ import AvailabilityEditor from '../../components/AvailabilityEditor.jsx'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 import { availabilityBlockError } from '../../app/availability.js'
 import { availabilityBlocks, validateAvailability } from '../../app/scheduleChanges.js'
+import useReviewLifetime from '../../hooks/useReviewLifetime.js'
 
-export default function TrainerAvailabilityEditor({ policy, availability, approvalNeeded, onSave, onCancel }) {
+export default function TrainerAvailabilityEditor({ policy, availability, approvalNeeded, onSave, onCancel, saveDisabled = false }) {
   const confirm = useActionConfirmation()
+  const beginReview = useReviewLifetime(saveDisabled)
   const [blocks, setBlocks] = useState(() => availabilityBlocks(availability))
   const [days, setDays] = useState([])
   const [from, setFrom] = useState(policy.availability.from)
@@ -16,7 +18,8 @@ export default function TrainerAvailabilityEditor({ policy, availability, approv
   const locked = useRef(false)
   const reset = () => { setBlocks([]); setDays([]); setFrom(policy.availability.from); setTo(policy.availability.to); setError('') }
   const save = async () => {
-    if (locked.current) return
+    if (locked.current || saveDisabled) return
+    const isCurrent = beginReview()
     locked.current = true
     setBusy(true)
     setError('')
@@ -26,7 +29,7 @@ export default function TrainerAvailabilityEditor({ policy, availability, approv
       if (await confirm({ title: approvalNeeded ? 'Request availability change?' : 'Save availability?',
         message: `${blocks.length ? 'Save these availability blocks?' : 'Set every day to unavailable?'} Existing booked sessions keep their dates and times.`,
         confirmLabel: approvalNeeded ? 'Send Request' : 'Save Availability' })) {
-        await onSave(blocks)
+        if (isCurrent()) await onSave(blocks)
       }
     } catch (failure) { setError(failure.message) }
     finally { locked.current = false; setBusy(false) }
@@ -36,7 +39,7 @@ export default function TrainerAvailabilityEditor({ policy, availability, approv
       <h2>Edit Availability</h2>
       <div className="exercise-edit-actions">
         <button data-action-size="schedule" type="button" className="secondary-button" disabled={busy} onClick={onCancel}>Cancel</button>
-        <button data-action-size="schedule" type="button" className="primary-button" disabled={busy} onClick={save}>{approvalNeeded ? 'Send Request' : 'Save'}</button>
+        <button data-action-size="schedule" type="button" className="primary-button" disabled={busy || saveDisabled} onClick={save}>{approvalNeeded ? 'Send Request' : 'Save'}</button>
       </div>
     </div>
     <fieldset className="availability-editor-fields" disabled={busy}>

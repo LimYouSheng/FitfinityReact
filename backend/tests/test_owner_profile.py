@@ -1,5 +1,6 @@
 """Owner contact persistence and verified same-identity email changes with fake Cognito."""
 
+from copy import deepcopy
 from uuid import uuid4
 
 import pytest
@@ -145,3 +146,30 @@ def test_owner_profile_blocks_populated_downgrade(api, migrate):
     with pytest.raises(DBAPIError, match="populated owner profile downgrade refused"):
         migrate("downgrade", "20261101_0052")
     assert api.get("/api/owner-profile").json() == saved.json()
+
+
+def test_cached_private_reads_bind_to_verified_cookie(
+    api, domain_db, graph, auth_service, auth_settings, fake_cognito
+):
+    """Reject A's verified binding when another tab has switched the cookie to B."""
+    original_claims = deepcopy(fake_cognito.claims)
+    original_user = deepcopy(fake_cognito.user_changes)
+    original_token = api.get("/me").json()["csrfToken"]
+    original_cookie = api.cookies.get(auth_settings.session_cookie)
+    assert api.get("/auth/email-change", headers={"X-CSRF-Token": original_token}).json() == {
+        "change": None
+    }
+    trainer_login(api, domain_db, graph, auth_settings, auth_service, fake_cognito)
+    switched_token = api.get("/me").json()["csrfToken"]
+    assert switched_token != original_token
+    for path in ("/auth/email-change", "/api/owner-profile", "/api/directory"):
+        response = api.get(path, headers={"X-CSRF-Token": original_token})
+        assert response.status_code == 403
+        assert response.json()["error"]["code"] == "CSRF_REJECTED"
+    api.cookies.clear()
+    api.cookies.set(auth_settings.session_cookie, original_cookie)
+    fake_cognito.claims = original_claims
+    fake_cognito.user_changes = original_user
+    assert api.get("/auth/email-change", headers={"X-CSRF-Token": original_token}).json() == {
+        "change": None
+    }

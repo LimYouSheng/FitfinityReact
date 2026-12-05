@@ -40,7 +40,10 @@ async function retainedNotice(page, origin) {
   await expect(badge).toHaveClass(/status-badge neutral/)
   await expect(row.getByRole('button', { name: /^(Read|Unread) Renewal follow-up$/ })).toHaveCount(0)
   const dateBox = await row.locator('time').boundingBox(), badgeBox = await badge.boundingBox()
-  expect(dateBox.x + dateBox.width).toBeLessThanOrEqual(badgeBox.x)
+  if (page.viewportSize().width <= 600) {
+    expect(dateBox.y + dateBox.height).toBeLessThanOrEqual(badgeBox.y)
+    expect(Math.abs(dateBox.x + dateBox.width - badgeBox.x - badgeBox.width)).toBeLessThanOrEqual(1)
+  } else expect(dateBox.x + dateBox.width).toBeLessThanOrEqual(badgeBox.x)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   await expect(remove(page)).toHaveCount(0)
   await row.getByRole('button', { name: 'Open Renewal follow-up', exact: true }).click()

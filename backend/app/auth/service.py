@@ -10,10 +10,32 @@ from sqlalchemy.dialects.postgresql import insert
 
 from app.auth.errors import AuthError, busy, expired
 from app.auth.security import TokenVault, csrf_token, handle_hash, new_handle, validate_password
+from app.authorization import Principal
 from app.models.authentication import AuthAccount, AuthDailyFactor, AuthFlow, AuthSession
 from app.models.people import StaffIdentity, StaffUser, Trainer
+from app.trainer_scope import trainer_scope
 
 FLOW_SECONDS = 300
+
+
+def staff_view(user, trainer_id=None, *, trainer=None):
+    """Project a verified staff row without reading another identity or provider."""
+    return {
+        "id": str(user.id),
+        "name": user.name,
+        "email": user.email,
+        "role": user.role,
+        "trainerId": str(trainer_id) if trainer_id else None,
+        **(
+            {
+                "selfProfileAuthority": trainer_scope(
+                    Principal(user.id, user.name, user.role, trainer.id), trainer
+                )["authority"]
+            }
+            if trainer is not None and user.role == "trainer"
+            else {}
+        ),
+    }
 
 
 @dataclass
@@ -69,18 +91,13 @@ class AuthService:
         if not user or user.status != "active" or user.role not in {"owner", "admin", "trainer"}:
             raise expired()
         trainer_id = None
+        trainer = None
         if user.role == "trainer":
             trainer = session.scalar(select(Trainer).where(Trainer.user_id == user.id))
             if not trainer or trainer.status != "active":
                 raise expired()
             trainer_id = str(trainer.id)
-        return {
-            "id": str(user.id),
-            "name": user.name,
-            "email": user.email,
-            "role": user.role,
-            "trainerId": trainer_id,
-        }
+        return staff_view(user, trainer_id, trainer=trainer)
 
     def _usable(self, session, account, record):
         if record is None:
@@ -387,6 +404,7 @@ class AuthService:
         if state and state["state"] != "ready":
             code = "MFA_SETUP_REQUIRED" if state["state"] == "enroll" else "DAILY_MFA_REQUIRED"
             raise AuthError(code, "Verify your authenticator to continue.", 423)
+        return state
 
     def principal(self, handle):
         return self._principal(handle, allow_daily_lock=False)
@@ -449,6 +467,7 @@ class AuthService:
                 "csrfToken": csrf_token(handle),
                 "expiresAt": record.expires_at.isoformat(),
                 "accessExpiresAt": record.access_expires_at.isoformat(),
+                "readCaching": True,
                 **({"dailyMfa": daily} if daily else {}),
             }
         )

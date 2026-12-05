@@ -171,3 +171,10 @@ Deployment setup, configuration, workflow explanations, rollback and infrastruct
 Record/attach a short synthetic clip. Successful preparation saves automatically and closes only after the original save is confirmed. Reopen and tap Play; a blank frame before playback is not proof that the upload failed. Check fresh-login playback and the stored attachment before declaring persistence accepted. Record the device/browser and installed-app mode for physical acceptance.
 
 Failed metadata/preparation retains the original File while the dialog stays open. A fitting unprocessed original requires explicit Save Video consent: captions and the requested audio transformation have not been applied, and no later conversion occurs. Failed or uncertain saves retain their original recovery rules; do not create a second upload to resolve a lost receipt. Closing the dialog releases unsaved bytes. Recording trace/export UI has been retired; no trace download is required.
+
+
+### Installed app update prompt
+
+Use **Your account → Check for updates** to ask for a new app release. A prepared update offers **Update now** and **Later**. Save or cancel an active edit or recording first. If another Fitfinity window is open, save its work and close it before checking again. Explicit acceptance activates the waiting service worker and reloads the accepting window once; returning to the foreground only checks for a release and never automatically reloads. A failed check leaves the current version available. No reinstall, app-data clearing, API caching, credential changes or business-write replay is part of this flow. Physical iPad/Samsung acceptance remains separate from local browser evidence.
+
+The prompt becomes available once this release has loaded. A window still running the older prompt-free bundle cannot display new UI retroactively; save its work, close all Fitfinity windows and reopen once to let the normal waiting-worker activation complete. Subsequent releases use the explicit prompt above.

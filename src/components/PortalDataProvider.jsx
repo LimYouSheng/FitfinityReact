@@ -1,3 +1,5 @@
+import { portalResourcePolicy } from '../services/portalResourcePolicy.js'
+import { PORTAL_READ_FAILED } from '../services/portalReadEvents.js'
 import { MOCK_DATABASE_KEY, MOCK_SESSION_KEY } from '../app/demoStorage.js'
 import { pageResources } from '../app/portalResources.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -12,12 +14,17 @@ import { createCreationState } from '../app/creationState.js'
 
 const identityScope = (user, sessionGeneration) => user ? `${user.id}/${user.role}/${sessionGeneration ?? 'demo'}` : null
 const dailyLocked = error => ['MFA_SETUP_REQUIRED', 'DAILY_MFA_REQUIRED'].includes(error.code)
-const authorityLost = error => ['SESSION_EXPIRED', 'SESSION_RECHECK', 'SESSION_CHANGED', 'forbidden'].includes(error.code) || [401, 403].includes(error.status)
+const authorityLost = error => !error.resourceDenied && (['SESSION_EXPIRED', 'SESSION_RECHECK', 'SESSION_CHANGED', 'forbidden'].includes(error.code) || [401, 403].includes(error.status))
 
 export function PortalDataProvider({ services = portalServices, children }) {
   const [state, setState] = useState({ snapshot: null, error: '', loading: true })
   const [clock, setClock] = useState(() => new Date())
   const generation = useRef(0)
+  const requiredRead = useRef(null)
+  const readOwner = useRef({})
+  const nextVisibleRead = useRef(0)
+  const lastPassiveAttempt = useRef(0)
+  const cachingEnabled = useRef(false)
   const connectionLost = useRef(false)
   const readRecoveryNeeded = useRef(false)
   const mounted = useRef(false)
@@ -44,17 +51,45 @@ export function PortalDataProvider({ services = portalServices, children }) {
   const retireWorkflows = useCallback(() => { verifiedScope.current = null; drafts.current.clear(); retireAdminCreation(); retireClientCreation(); retireTrainerCreation() }, [retireAdminCreation, retireClientCreation, retireTrainerCreation])
   const resumeSessionChecks = useCallback(() => { publicAuthentication.current = false }, [])
   const invalidateRequests = useCallback(() => { ++generation.current }, [])
-  const refresh = useCallback(({ path = location.hash, waitForBackground = false, coalesce = false } = {}) => {
+  const applyAuthenticationFailure = useCallback((error, scope) => {
+    if (!mounted.current || scope !== sessionScope.current || !["MFA_SETUP_REQUIRED", "DAILY_MFA_REQUIRED", "SESSION_CHANGED", "CSRF_REJECTED", "SESSION_EXPIRED", "SESSION_RECHECK"].includes(error.code)) return null
+    invalidateRequests()
+    void services.setReadActivity?.({ ready: false })
+    verifiedScope.current = null
+    if (dailyLocked(error)) {
+      setState(current => ({ ...current, snapshot: current.snapshot ? { ...current.snapshot, dailyMfa: { state: error.code === 'MFA_SETUP_REQUIRED' ? 'enroll' : 'locked', nextCheckAt: null } } : null, error: '', errorCode: error.code, loading: false }))
+      return 'locked'
+    }
+    retireWorkflows()
+    if (['SESSION_CHANGED', 'CSRF_REJECTED'].includes(error.code)) {
+      setState(current => ({ ...current, adminCreation: null, clientCreation: null, trainerCreation: null, snapshot: null, error: error.message, errorCode: error.code, loading: false }))
+      return 'recheck'
+    }
+    rememberPendingMfa(null)
+    publicAuthentication.current = false
+    sessionScope.current = null
+    window.dispatchEvent(new Event(PORTAL_SESSION_ENDED))
+    setState(current => ({ ...current, adminCreation: null, clientCreation: null, trainerCreation: null, snapshot: current.snapshot ? { ...current.snapshot, user: null, data: null, authNotice: error.code === 'SESSION_RECHECK' ? error.message : undefined } : null, error: '', errorCode: '', loading: false }))
+    return 'ended'
+  }, [invalidateRequests, retireWorkflows, services])
+  const refresh = useCallback(function refresh({ path = location.hash, calendar = history.state?.fitfinityPageState?.calendar, calendarOwner = history.state?.fitfinityUserId, waitForBackground = false, coalesce = false, passive = false, recheckBinding = true } = {}) {
     const required = pageResources(path)
-    let pageReady
-    const ready = new Promise(resolve => { pageReady = resolve })
+    let pageReady, owner
+    const ready = new Promise(resolve => { pageReady = value => { if (requiredRead.current === owner) requiredRead.current = null; resolve(value) } })
     const operation = (async () => {
       // Explicit refresh after authentication re-verifies identity before private UI returns.
       publicAuthentication.current = false
       const request = ++generation.current
+      owner = { generation: request }
+      requiredRead.current = owner
       const accept = snapshot => {
         if (mounted.current && request === generation.current) {
           connectionLost.current = false
+          void services.setReadActivity?.({ visible: !document.hidden, connected: true, ready: !snapshot.dailyMfa || snapshot.dailyMfa.state === 'ready' })
+          cachingEnabled.current = snapshot.capabilities?.readCaching === true
+          const validationTimes = ['calendar', 'summary'].map(name => snapshot.resources?.[name]?.validatedAt).filter(Number.isFinite)
+          if (validationTimes.length) nextVisibleRead.current = Math.min(...validationTimes) + portalResourcePolicy.calendar.freshFor
+          else if (!nextVisibleRead.current || passive) nextVisibleRead.current = Date.now() + portalResourcePolicy.calendar.freshFor
           realAuthentication.current = snapshot.capabilities?.realAuthentication === true
           const nextScope = identityScope(snapshot.user, snapshot.sessionGeneration)
           const sameScope = nextScope === sessionScope.current
@@ -72,33 +107,35 @@ export function PortalDataProvider({ services = portalServices, children }) {
           const ownerId = snapshot.user?.role === 'owner' ? snapshot.user.id : null
           if (adminRecovery.current?.ownerId !== ownerId) retireAdminCreation()
           if (ownerId && !adminRecovery.current) adminRecovery.current = createAdminCreationState(ownerId)
-          const clientOwner = ['owner', 'admin'].includes(snapshot.user?.role) && snapshot.capabilities?.clientCreation ? snapshot.user.id : null
+          const clientOwner = ['owner', 'admin', 'trainer'].includes(snapshot.user?.role) && snapshot.capabilities?.clientCreation ? snapshot.user.id : null
           if (clientRecovery.current?.ownerId !== clientOwner) retireClientCreation()
           if (clientOwner && !clientRecovery.current) clientRecovery.current = createCreationState(clientOwner)
           const trainerOwner = ['owner', 'admin'].includes(snapshot.user?.role) && snapshot.capabilities?.trainerCreation ? snapshot.user.id : null
           if (trainerRecovery.current?.ownerId !== trainerOwner) retireTrainerCreation()
           if (trainerOwner && !trainerRecovery.current) trainerRecovery.current = createCreationState(trainerOwner)
           if (!snapshot.user) window.dispatchEvent(new Event(PORTAL_SESSION_ENDED))
-          setState({ snapshot, readPath: path.replace(/^#?\/?/, '') || 'dashboard', adminCreation: adminRecovery.current, clientCreation: clientRecovery.current, trainerCreation: trainerRecovery.current, error: '', errorCode: '', loading: false })
+          setState(current => ({ inboxCount: sameScope ? current.inboxCount : undefined, snapshot, readPath: path.replace(/^#?\/?/, '') || 'dashboard', adminCreation: adminRecovery.current, clientCreation: clientRecovery.current, trainerCreation: trainerRecovery.current, error: '', errorCode: '', loading: false }))
           // Wait for this cycle's page reads, not cached readiness or unrelated notifications.
           if (snapshot.pendingResources && !required.some(name => snapshot.pendingResources.includes(name))) pageReady(snapshot)
         }
       }
       try {
         const route = path.replace(/^#?\/?/, '').split('/')[0]
-        const resources = [...new Set([...pageResources(path), 'inbox', ...(!['exercises', 'messages', 'account', 'change-password'].includes(route) ? ['directory'] : [])])]
-        const snapshot = await services.load({ resources, onSnapshot: accept, fresh: !coalesce })
+        const resources = passive ? pageResources(path) : [...new Set([...pageResources(path), 'inbox', ...(!['exercises', 'messages', 'account', 'change-password'].includes(route) ? ['directory'] : [])])]
+        const snapshot = await services.load({ owner: readOwner.current, resources, path: path.replace(/^#?\/?/, '') || 'dashboard', calendar, calendarOwner, passive, onSnapshot: accept, fresh: !coalesce })
         accept(snapshot)
         return snapshot
       } catch (error) {
+        if (error.code === 'READ_SUPERSEDED') return
         if (mounted.current && request === generation.current) {
-          if (dailyLocked(error)) {
-            verifiedScope.current = null
-            setState(current => ({ ...current, snapshot: current.snapshot ? { ...current.snapshot, dailyMfa: { state: error.code === 'MFA_SETUP_REQUIRED' ? 'enroll' : 'locked', nextCheckAt: null } } : null, error: '', errorCode: error.code, loading: false }))
-            return
+          if (dailyLocked(error)) { applyAuthenticationFailure(error, sessionScope.current); return }
+          // A current cookie may have changed after /me. Verify once, never loop or replay a write.
+          if (recheckBinding && ['CSRF_REJECTED', 'SESSION_CHANGED'].includes(error.code)) {
+            applyAuthenticationFailure(error, sessionScope.current)
+            return refresh({ path, calendar, calendarOwner, waitForBackground: true, recheckBinding: false })
           }
           readRecoveryNeeded.current = true
-          if (error.code === 'NETWORK_ERROR') connectionLost.current = true
+          if (error.code === 'NETWORK_ERROR') { connectionLost.current = true; void services.setReadActivity?.({ connected: false }) }
           const nextScope = error.verifiedIdentity ? identityScope(error.verifiedIdentity, error.verifiedIdentity.sessionGeneration) : sessionScope.current
           const changedIdentity = nextScope !== sessionScope.current
           sessionScope.current = nextScope
@@ -110,38 +147,47 @@ export function PortalDataProvider({ services = portalServices, children }) {
         }
         throw error
       }
-    })()
+    })().finally(() => { if (requiredRead.current === owner) requiredRead.current = null })
     // The complete operation retains its error/session handling after the caller can continue.
     return waitForBackground ? operation : Promise.race([ready, operation])
-  }, [services, retireAdminCreation, retireClientCreation, retireTrainerCreation, retireWorkflows])
+  }, [services, retireAdminCreation, retireClientCreation, retireTrainerCreation, retireWorkflows, applyAuthenticationFailure])
   useEffect(() => {
     mounted.current = true
-    let pending
+    const owner = {}
+    readOwner.current = owner
+    void services.setReadActivity?.({ owner, active: true })
+    let lastResumeAt = -Infinity
+    let lastResumeType
     const beginRefresh = (coalesce = true) => {
-      const promise = refresh({ waitForBackground: true, coalesce }).catch(() => {})
-      pending = { promise, generation: generation.current }
-      void promise.then(() => { if (pending?.promise === promise) pending = null })
+      const promise = refresh({ waitForBackground: false, coalesce }).catch(() => {})
+      void promise
     }
     const disconnected = () => {
       if (publicAuthentication.current || !sessionScope.current) return
       // Connectivity loss is newer evidence than any read already in flight.
       invalidateRequests()
       connectionLost.current = true
+      void services.setReadActivity?.({ connected: false })
       setState(current => ({ ...current, error: 'Unable to reach the staff service. Check your connection and retry.', errorCode: 'NETWORK_ERROR', loading: false }))
     }
-    const synchronize = () => {
+    const synchronize = event => {
+      void services.setReadActivity?.({ visible: !document.hidden })
+      if (document.hidden) lastResumeAt = -Infinity
       if (document.hidden || publicAuthentication.current || (!sessionScope.current && readPendingMfa())) return
       if (navigator.onLine === false) { disconnected(); return }
-      if (connectionLost.current || (pending && pending.generation === generation.current)) return
+      if (connectionLost.current || (requiredRead.current && requiredRead.current.generation === generation.current)) return
+      if (event?.type === 'focus' && lastResumeType === 'visibilitychange' && performance.now() - lastResumeAt < 250) return
+      lastResumeAt = performance.now()
+      lastResumeType = event?.type
       setClock(new Date())
-      beginRefresh()
+      beginRefresh(false)
     }
     beginRefresh()
     const navigated = event => {
       if (event.detail.reselect && !connectionLost.current && !readRecoveryNeeded.current) return
       const coalesce = !connectionLost.current && !readRecoveryNeeded.current
       readRecoveryNeeded.current = false
-      void refresh({ path: event.detail.path, waitForBackground: true, coalesce }).catch(() => {})
+      void refresh({ path: event.detail.path, calendar: event.detail.calendar, waitForBackground: true, coalesce }).catch(() => {})
     }
     window.addEventListener(PORTAL_NAVIGATION, navigated)
     const storageChanged = event => {
@@ -152,18 +198,30 @@ export function PortalDataProvider({ services = portalServices, children }) {
       // A read begun before this failure cannot announce a newer connection recovery.
       invalidateRequests()
       connectionLost.current = true
+      void services.setReadActivity?.({ connected: false })
       setState(current => ({ ...current, error: event.detail.message, errorCode: event.detail.code, loading: false }))
     }
     const failedRead = event => {
       if (event.detail.reading) readRecoveryNeeded.current = true
       if (event.detail.reading && (event.detail.code === 'NETWORK_ERROR' || navigator.onLine === false)) disconnected()
     }
+    const failedBackgroundRead = event => {
+      if (event.detail.scope === sessionScope.current && event.detail.error.code === 'NETWORK_ERROR') { disconnected(); return }
+      if (applyAuthenticationFailure(event.detail.error, event.detail.scope) === 'recheck') void refresh().catch(() => {})
+    }
+    window.addEventListener(PORTAL_READ_FAILED, failedBackgroundRead)
     window.addEventListener(PORTAL_FAILURE_REPORTED, failedRead)
     const restoredPage = event => { if (event.persisted) synchronize() }
     const discard = () => drafts.current.clear()
     const timer = setInterval(() => {
       if (document.hidden) return
       setClock(new Date())
+      const home = /^#?\/?dashboard(?:\/|$)/.test(location.hash || 'dashboard')
+      if (home && cachingEnabled.current && verifiedScope.current && !publicAuthentication.current && !connectionLost.current && navigator.onLine !== false && !(requiredRead.current && requiredRead.current.generation === generation.current) && Date.now() >= nextVisibleRead.current && Date.now() - lastPassiveAttempt.current >= 30000) {
+        lastPassiveAttempt.current = Date.now()
+        const promise = refresh({ passive: true, waitForBackground: false, coalesce: true }).catch(() => {})
+        void promise
+      }
     }, 30000)
     window.addEventListener(PORTAL_ACTION_FAILED, failedAction)
     window.addEventListener(PORTAL_DRAFT_DISCARDED, discard)
@@ -175,9 +233,11 @@ export function PortalDataProvider({ services = portalServices, children }) {
     return () => {
       window.removeEventListener(PORTAL_NAVIGATION, navigated)
       mounted.current = false
+      void services.setReadActivity?.({ owner, active: false })
       invalidateRequests()
       clearInterval(timer)
       document.removeEventListener('visibilitychange', synchronize)
+      window.removeEventListener(PORTAL_READ_FAILED, failedBackgroundRead)
       window.removeEventListener(PORTAL_FAILURE_REPORTED, failedRead)
       window.removeEventListener(PORTAL_ACTION_FAILED, failedAction)
       window.removeEventListener(PORTAL_DRAFT_DISCARDED, discard)
@@ -186,7 +246,7 @@ export function PortalDataProvider({ services = portalServices, children }) {
       window.removeEventListener('offline', disconnected)
       window.removeEventListener('pageshow', restoredPage)
     }
-  }, [refresh, invalidateRequests])
+  }, [refresh, invalidateRequests, services, applyAuthenticationFailure])
   const dailyDeadline = state.snapshot?.dailyMfa?.state === 'ready' ? state.snapshot.dailyMfa.checkAtMs : null
   useEffect(() => {
     if (!dailyDeadline) return
@@ -194,13 +254,14 @@ export function PortalDataProvider({ services = portalServices, children }) {
       if (Date.now() < dailyDeadline) return
       invalidateRequests()
       verifiedScope.current = null
+      void services.setReadActivity?.({ ready: false })
       setState(current => ({ ...current, snapshot: current.snapshot ? { ...current.snapshot, dailyMfa: { ...current.snapshot.dailyMfa, state: 'locked' } } : null }))
     }
     const timer = setTimeout(lock, Math.max(0, dailyDeadline - Date.now()))
     document.addEventListener('visibilitychange', lock)
     window.addEventListener('focus', lock)
     return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', lock); window.removeEventListener('focus', lock) }
-  }, [dailyDeadline, invalidateRequests])
+  }, [dailyDeadline, invalidateRequests, services])
   const sessionExpiresAt = state.snapshot?.sessionExpiresAt
   useEffect(() => {
     if (!sessionExpiresAt) return
@@ -235,7 +296,7 @@ export function PortalDataProvider({ services = portalServices, children }) {
       window.dispatchEvent(new Event(PORTAL_SESSION_ENDED))
       setState(current => ({ ...current, adminCreation: null, clientCreation: null, trainerCreation: null, snapshot: current.snapshot ? { ...current.snapshot, user: null, data: null } : null, error: '', errorCode: '', loading: false }))
     }
-    const wrap = (operation, clearSession = false, creationType = null, authenticationStep = false) => async (...args) => {
+    const wrap = (operation, clearSession = false, creationType = null, authenticationStep = false, readName = null) => async (...args) => {
       if (authenticationStep) {
         // Retire both late successes and errors before the adapter advances its session
         // generation. Focus/storage refreshes must not dismantle an MFA/recovery form.
@@ -247,22 +308,26 @@ export function PortalDataProvider({ services = portalServices, children }) {
       const recoveryAtStart = recovery()
       const scopeAtStart = renderedScope
       const isCurrent = () => mounted.current && scopeAtStart === sessionScope.current
-      try { const result = await operation(...args); if ((clearSession || result?.signedOut === true) && isCurrent()) signOutSnapshot(); return result }
-      catch (error) {
-        if (dailyLocked(error) && isCurrent()) {
-          invalidateRequests()
-          verifiedScope.current = null
-          setState(current => ({ ...current, snapshot: current.snapshot ? { ...current.snapshot, dailyMfa: { state: error.code === 'MFA_SETUP_REQUIRED' ? 'enroll' : 'locked', nextCheckAt: null } } : null, loading: false }))
+      if (readName === 'observeRead' && args[0]) {
+        const input = args[0]
+        args = [{ ...input, onChange: event => {
+          if (event?.denied && event.domain && isCurrent() && /^(inbox|details\/message)\//.test(input.key)) setState(current => ({ ...current, inboxCount: undefined, snapshot: current.snapshot ? { ...current.snapshot, homeSummary: undefined } : null }))
+          input.onChange(event)
+        } }, ...args.slice(1)]
+      }
+      try {
+        const result = await operation(...args)
+        if (readName === 'readInboxPage' && isCurrent() && Number.isSafeInteger(result?.unread) && Number.isFinite(result.validatedAt)) {
+          setState(current => current.inboxCount?.scope === scopeAtStart && (current.inboxCount.observedAt ?? current.inboxCount.validatedAt) > (result.observedAt ?? result.validatedAt) ? current : { ...current, inboxCount: { scope: scopeAtStart, unread: result.unread, observedAt: result.observedAt, validatedAt: result.validatedAt } })
         }
-        if (authorityLost(error) && isCurrent()) drafts.current.clear()
-        if (error.code === 'SESSION_CHANGED' && isCurrent()) {
-          retireWorkflows()
-          invalidateRequests()
-          setState(current => ({ ...current, adminCreation: null, clientCreation: null, trainerCreation: null, snapshot: null, error: error.message, errorCode: error.code, loading: false }))
-          void refresh().catch(() => {})
-        } else if (error.code === 'SESSION_EXPIRED' && isCurrent()) {
-          signOutSnapshot()
-        } else if (creationType && recoveryAtStart === recovery() && authorityLost(error) && isCurrent()) {
+        if ((clearSession || result?.signedOut === true) && isCurrent()) signOutSnapshot()
+        return result
+      }
+      catch (error) {
+        const handled = isCurrent() && applyAuthenticationFailure(error, scopeAtStart)
+        if (handled === 'recheck') void refresh().catch(() => {})
+        if (!handled && authorityLost(error) && isCurrent()) drafts.current.clear()
+        if (!handled && creationType && recoveryAtStart === recovery() && authorityLost(error) && isCurrent()) {
           retireWorkflows()
           invalidateRequests()
           setState(current => ({ ...current, adminCreation: null, clientCreation: null, trainerCreation: null, snapshot: null, error: error.message, errorCode: error.code, loading: false }))
@@ -270,8 +335,8 @@ export function PortalDataProvider({ services = portalServices, children }) {
         throw error
       }
     }
-    return Object.fromEntries(Object.entries(scopedServices).filter(([key]) => key !== 'forSession').map(([key, value]) => [key, key === 'reportService' ? value : typeof value === 'function' ? wrap(value) : Object.fromEntries(Object.entries(value).map(([method, operation]) => [method, wrap(operation, key === 'auth' && method === 'signOut', key === 'staffService' && method === 'createAdmin' ? 'admin' : key === 'clientService' && method === 'create' ? 'client' : key === 'trainerService' && method === 'create' ? 'trainer' : null, key === 'auth' && ['signIn', 'challenge', 'forgotPassword', 'resetPassword'].includes(method))]))]))
-  }, [services, renderedScope, renderedGeneration, refresh, invalidateRequests, retireWorkflows])
+    return Object.fromEntries(Object.entries(scopedServices).filter(([key]) => key !== 'forSession').map(([key, value]) => [key, key === 'reportService' ? value : typeof value === 'function' ? wrap(value, false, null, false, key) : Object.fromEntries(Object.entries(value).map(([method, operation]) => [method, wrap(operation, key === 'auth' && method === 'signOut', key === 'staffService' && method === 'createAdmin' ? 'admin' : key === 'clientService' && method === 'create' ? 'client' : key === 'trainerService' && method === 'create' ? 'trainer' : null, key === 'auth' && ['signIn', 'challenge', 'forgotPassword', 'resetPassword'].includes(method))]))]))
+  }, [services, renderedScope, renderedGeneration, refresh, invalidateRequests, retireWorkflows, applyAuthenticationFailure])
   // Drafts never leave memory and are inaccessible until this exact login is verified again.
   const draftRecovery = useMemo(() => {
     const current = () => renderedScope && renderedScope === verifiedScope.current
@@ -282,5 +347,7 @@ export function PortalDataProvider({ services = portalServices, children }) {
     }
   }, [renderedScope])
   const today = state.snapshot?.businessDate ?? businessClock(clock, state.snapshot?.policy.timeZone).date
-  return <PortalData.Provider value={{ ...state, noConnection: state.errorCode === 'NETWORK_ERROR', services: guardedServices, refresh, resumeSessionChecks, today, draftRecovery }}>{children}</PortalData.Provider>
+  const hasNewerInboxCount = state.inboxCount?.scope === renderedScope && (state.inboxCount.observedAt ?? state.inboxCount.validatedAt) >= (state.snapshot?.homeSummary?.observedAt ?? state.snapshot?.resources?.summary?.validatedAt ?? 0)
+  const snapshot = state.snapshot ? { ...state.snapshot, unreadCount: hasNewerInboxCount ? state.inboxCount.unread : state.snapshot.homeSummary?.unread } : state.snapshot
+  return <PortalData.Provider value={{ ...state, snapshot, noConnection: state.errorCode === 'NETWORK_ERROR', services: guardedServices, refresh, resumeSessionChecks, today, draftRecovery }}>{children}</PortalData.Provider>
 }

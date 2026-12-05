@@ -1,5 +1,9 @@
-import { isOpenSession } from './sessionRules.js'
+import { isOpenSession, validSessionDate } from './sessionRules.js'
 import { formatDate, formatMonth, parseDateOnly } from '../utils/date.js'
+
+export function calendarSelection(value, today) {
+  return { mode: value?.mode === 'month' ? 'month' : 'week', date: validSessionDate(value?.date) && value.date.slice(0, 4) === today.slice(0, 4) ? value.date : today }
+}
 
 const iso = date => date.toISOString().slice(0, 10)
 export function shiftCalendarDate(value, amount, unit = 'day') {

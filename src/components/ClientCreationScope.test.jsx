@@ -148,3 +148,22 @@ it.each(['page', 'notes'])('shows the replacement account when a %s read overlap
   }
   expect(current.draftRecovery.get('remarks')).toBeUndefined()
 })
+
+
+it('retains permitted Trainer creation in the same login and retires it when the grant is withdrawn', async () => {
+  let current, allowed = true
+  const services = { load: vi.fn(async () => ({ ...snapshot(), user: { id: 'trainer-user', role: 'trainer', trainerId: 'own' },
+    capabilities: { realAuthentication: true, clientCreation: allowed } })) }
+  function Probe() { current = usePortalData(); return null }
+  render(<PortalDataProvider services={services}><Probe /></PortalDataProvider>)
+  await waitFor(() => expect(current.clientCreation).toBeTruthy())
+  const original = current.clientCreation
+  original.update({ form: { draft: { name: 'Retained client' } } })
+  await act(async () => current.refresh())
+  expect(current.clientCreation).toBe(original)
+  expect(original.getSnapshot().form.draft.name).toBe('Retained client')
+  allowed = false
+  await act(async () => current.refresh())
+  expect(current.clientCreation).toBeNull()
+  expect(original.getSnapshot()).toEqual({})
+})

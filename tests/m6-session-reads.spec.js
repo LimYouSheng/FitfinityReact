@@ -99,7 +99,10 @@ test('API session background refresh displays the newer persisted evidence', asy
 test('API failed detail read retries the authorized record without a demo fallback', async ({ page, staffApi }) => {
   await open(page, staffApi); staffApi.state.sessionReadUnavailable = true
   await page.goto(`${staffApi.origin}/#/sessions/${directoryId(30)}`)
-  await expect(page.getByText('Waiting for content…', { exact: true }).first()).toBeVisible()
+  const waiting = page.getByLabel('Waiting for content…', { exact: true })
+  await expect(waiting).toHaveAttribute('aria-busy', 'true')
+  await expect(waiting.getByRole('heading', { name: 'Session Overview', exact: true })).toBeVisible()
+  await expect(waiting.getByRole('heading', { name: 'Exercise Plan', exact: true })).toBeVisible()
   await expect(page.getByText('Stored client summary', { exact: true })).toHaveCount(0)
   staffApi.state.sessionReadUnavailable = false
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('fitfinity:navigation', { detail: { path: location.hash } })))

@@ -1,0 +1,38 @@
+/** Approved read freshness/working-set defaults; never an authorization lifetime. */
+export const portalResourcePolicy = Object.freeze({
+  context: { freshFor: 120000, retained: 1 },
+  calendar: { freshFor: 120000, retained: 5 },
+  summary: { freshFor: 120000, retained: 1 },
+  sessions: { freshFor: 120000, retained: 3 },
+  clients: { freshFor: 300000, retained: 3 },
+  trainers: { freshFor: 300000, retained: 3 },
+  approvals: { freshFor: 120000, retained: 3 },
+  admins: { freshFor: 300000, retained: 3 },
+  details: { freshFor: 300000, retained: 24 },
+  remuneration: { freshFor: 300000, retained: 3 },
+  ownProfile: { freshFor: 900000, retained: 1 },
+  ownEmail: { freshFor: 300000, retained: 1 },
+  library: { freshFor: 900000, retained: 3 },
+  packages: { freshFor: 900000, retained: 3 },
+  content: { freshFor: 900000, retained: 3 },
+  inbox: { freshFor: 120000, retained: 3 },
+})
+export const readFamily = name => name.startsWith('view/calendar/') ? 'calendar' : name.startsWith('view/session/') ? 'details' : name.split('/')[0]
+export const READ_CACHE_BYTES = 8 * 1024 * 1024
+
+// A withdrawn cycle retires all its pages while unrelated financial history remains cached.
+export const readSubject = name => {
+  if (!name.startsWith('remuneration/')) return null
+  const cycle = new URLSearchParams(name.slice('remuneration/'.length)).get('cycle')
+  return cycle ? `remuneration/${cycle}` : null
+}
+export const readChildSubject = name => name.startsWith('details/remuneration/') ? readSubject(name.slice('details/'.length)) : null
+export const readMembership = name => name.startsWith('remuneration/') && new URLSearchParams(name.slice('remuneration/'.length)).get('history') === 'true' ? 'remuneration' : null
+export const membershipContains = (name, value, subject) => readMembership(name) === 'remuneration' && value?.items?.some(row => `remuneration/${row.key}` === subject)
+
+// Domain eviction follows authorization ownership, independently of retention buckets.
+export const readDomain = name => {
+  const parts = name.split('/')
+  const domain = ['details', 'view'].includes(parts[0]) ? parts[1] : parts[0]
+  return ({ message: 'inbox', session: 'sessions', exercises: 'library', exercise: 'library' })[domain] ?? domain
+}

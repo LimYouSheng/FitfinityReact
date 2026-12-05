@@ -4,8 +4,9 @@ from collections import defaultdict
 from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import exists, func, select
+from sqlalchemy import func, select
 
+from app.api.remuneration import cycle_for
 from app.api.schemas import (
     DirectoryPackage,
     DirectorySnapshot,
@@ -14,7 +15,7 @@ from app.api.schemas import (
     TrainerOnboardingPolicy,
 )
 from app.auth.errors import AuthError
-from app.authorization import coaching_scope
+from app.authorization import client_profile_scope, coaching_scope
 from app.models.people import Client, ClientPerson, Trainer, TrainerAvailability
 from app.models.training import (
     CreditDebit,
@@ -40,18 +41,32 @@ def fields(record):
     return {column.key: getattr(record, column.key) for column in record.__table__.columns}
 
 
-def snapshot(session, principal, *, email_corrections=False):
-    client_query = select(Client).order_by(Client.id)
-    trainer_query = select(Trainer).order_by(Trainer.id)
-    if not principal.manages_operations:
-        # Package assignment grants basic visibility even before training starts.
-        client_query = client_query.where(
-            exists().where(
-                PackagePurchase.client_id == Client.id,
-                PackagePurchase.trainer_id == principal.trainer_id,
-            )
-        )
-        trainer_query = trainer_query.where(Trainer.id == principal.trainer_id)
+def client_records(principal):
+    return select(Client).where(client_profile_scope(principal))
+
+
+def trainer_records(principal):
+    query = select(Trainer)
+    return (
+        query if principal.manages_operations else query.where(Trainer.id == principal.trainer_id)
+    )
+
+
+def snapshot(
+    session,
+    principal,
+    *,
+    email_corrections=False,
+    client_ids=None,
+    trainer_ids=None,
+    include_packages=True,
+):
+    client_query = client_records(principal).order_by(Client.id)
+    trainer_query = trainer_records(principal).order_by(Trainer.id)
+    if client_ids is not None:
+        client_query = client_query.where(Client.id.in_(client_ids))
+    if trainer_ids is not None:
+        trainer_query = trainer_query.where(Trainer.id.in_(trainer_ids))
     clients = bounded(session, client_query.with_for_update(read=True))
     trainers = bounded(session, trainer_query.with_for_update(read=True))
     client_ids, trainer_ids = [c.id for c in clients], [t.id for t in trainers]
@@ -132,8 +147,9 @@ def snapshot(session, principal, *, email_corrections=False):
     ):
         availability[slot.trainer_id].append(fields(slot))
     packages = []
-    if principal.manages_operations or any(
-        t.can_add_client and t.status == "active" for t in trainers
+    if include_packages and (
+        principal.manages_operations
+        or any(t.can_add_client and t.status == "active" for t in trainers)
     ):
         templates = bounded(
             session, select(PackageTemplate).order_by(PackageTemplate.id).with_for_update(read=True)
@@ -226,6 +242,7 @@ def snapshot(session, principal, *, email_corrections=False):
     return DirectorySnapshot(
         trainerEmailCorrections=email_corrections,
         remunerationWorkflows=principal.role in {"owner", "trainer"},
+        currentPayCycle=cycle_for(now.astimezone(ZoneInfo("Asia/Singapore")).date()),
         schemaVersion=1,
         viewerId=principal.user_id,
         serverAt=now,

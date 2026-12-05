@@ -293,3 +293,204 @@ def test_video_presence_respects_expiry_without_exposing_storage_or_mutating_med
     assert "private-fixture" not in response.text and "private-object" not in response.text
     with domain_db.transaction() as session:
         assert session.get(MediaAsset, media_id).status == "ready"
+
+
+def test_conditional_calendar_returns_complete_bounded_values_and_fresh_identity(api, graph):
+    assert api.get("/me").json()["readCaching"] is True
+    all_rows = api.get("/api/session-calendar").json()["sessions"]
+    first_date = min(row["date"] for row in all_rows)
+    params = {"view": "calendar", "start": first_date, "end": first_date}
+    first = api.get("/api/portal/view", params=params)
+    assert first.status_code == 200, first.text
+    result = first.json()
+    assert result["identity"]["user"]["id"] == str(graph["owner_id"])
+    assert result["unchanged"] is False
+    assert len(result["value"]["sessions"]) == 1
+    assert all(row["date"] == first_date for row in result["value"]["sessions"])
+    second = api.get("/api/portal/view", params={**params, "revision": result["revision"]})
+    assert second.status_code == 200, second.text
+    assert second.json()["unchanged"] is True
+    assert second.json()["value"] is None
+    assert second.json()["identity"]["csrfToken"] == result["identity"]["csrfToken"]
+    assert api.get("/api/portal/view", params={**params, "end": "2099-01-01"}).status_code == 422
+    assert api.get("/api/portal/view", params={"view": "calendar"}).status_code == 422
+
+
+def test_conditional_session_includes_child_changes_without_parent_version(api, domain_db, graph):
+    with domain_db.transaction() as session:
+        session.add(
+            ExercisePlanItem(session_id=graph["session_id"], position=1, name="Original child")
+        )
+    params = {"view": "session", "subject": str(graph["session_id"])}
+    first = api.get("/api/portal/view", params=params)
+    assert first.status_code == 200, first.text
+    first = first.json()
+    with domain_db.transaction() as session:
+        plan = session.scalar(
+            select(ExercisePlanItem).where(ExercisePlanItem.session_id == graph["session_id"])
+        )
+        plan.name = "Updated child without parent bump"
+    second = api.get("/api/portal/view", params={**params, "revision": first["revision"]})
+    assert second.status_code == 200, second.text
+    second = second.json()
+    assert second["unchanged"] is False
+    assert second["value"]["session"]["version"] == first["value"]["session"]["version"]
+    assert second["revision"] != first["revision"]
+    assert second["scope"]["authority"] == first["scope"]["authority"]
+    assert any(
+        row["name"] == "Updated child without parent bump"
+        for row in second["value"]["exercisePlan"]
+    )
+
+
+def test_conditional_foreign_session_does_not_accept_an_old_revision(
+    api, domain_db, graph, auth_settings, auth_service, fake_cognito
+):
+    _, _, other_trainer = covered_session(domain_db, graph)
+    params = {"view": "session", "subject": str(graph["session_id"])}
+    with domain_db.transaction() as session:
+        session.get(TrainingSession, graph["session_id"]).trainer_id = other_trainer
+    trainer_login(api, domain_db, graph, auth_settings, auth_service, fake_cognito)
+    response = api.get("/api/portal/view", params={**params, "revision": "0" * 64})
+    assert response.status_code == 200, response.text
+    # Historical read is legitimate; it must not grant current cover or editing.
+    assert response.json()["scope"]["limitedClient"] is False
+    assert response.json()["scope"]["outcomeCorrection"] is False
+    missing = api.get(
+        "/api/portal/view",
+        params={
+            "view": "session",
+            "subject": str(uuid4()),
+            "revision": response.json()["revision"],
+        },
+    )
+    assert missing.status_code == 404
+
+
+def test_conditional_view_requires_current_session_binding(api, graph):
+    params = {"view": "session", "subject": str(graph["session_id"])}
+    revision = api.get("/api/portal/view", params=params).json()["revision"]
+    token = api.headers.pop("X-CSRF-Token")
+    try:
+        for headers in ({}, {"X-CSRF-Token": "0" * 64}):
+            response = api.get(
+                "/api/portal/view", params={**params, "revision": revision}, headers=headers
+            )
+            assert response.status_code == 403, response.text
+            assert response.json()["error"]["code"] == "CSRF_REJECTED"
+    finally:
+        api.headers["X-CSRF-Token"] = token
+    security = api.app.openapi()["paths"]["/api/portal/view"]["get"]["security"]
+    assert security == [{"StaffSession": [], "SessionCSRF": []}]
+
+
+def test_bounded_calendar_never_silently_truncates(api, monkeypatch):
+    rows = api.get("/api/session-calendar").json()["sessions"]
+    monkeypatch.setattr(session_reads, "MAX_RECORDS", 1)
+    response = api.get(
+        "/api/portal/view",
+        params={
+            "view": "calendar",
+            "start": min(row["date"] for row in rows),
+            "end": max(row["date"] for row in rows),
+        },
+    )
+    assert response.status_code == 503, response.text
+    assert response.json()["error"]["code"] == "calendar_capacity"
+    assert "value" not in response.json()
+
+
+def test_session_pages_filter_before_pagination_and_keep_complete_minimal_labels(
+    api, domain_db, graph
+):
+    from datetime import timedelta
+
+    from app.models.people import Client
+    from app.persistence import add_purchase
+    from tests.domain_fixtures import purchase_parts
+
+    for index in range(5):
+        with domain_db.transaction() as session:
+            client = session.get(Client, graph["client_id"])
+            purchase, slots, preferences, bookings = purchase_parts(
+                graph, graph["end_date"] + timedelta(days=1 + index * 100)
+            )
+            add_purchase(
+                session,
+                purchase,
+                slots,
+                preferences,
+                bookings,
+                expected_client_version=client.version,
+            )
+    params = {"period": "all", "status": "not_planned", "query": "Client One"}
+    first = api.get("/api/portal/sessions", params=params)
+    assert first.status_code == 200, first.text
+    second = api.get("/api/portal/sessions", params={**params, "page": 2})
+    assert second.status_code == 200, second.text
+    a, b = first.json(), second.json()
+    assert a["total"] == b["total"] == 12
+    assert a["pageCount"] == b["pageCount"] == 2
+    assert len(a["value"]["sessions"]) == 10
+    assert len(b["value"]["sessions"]) == 2
+    rows = a["value"]["sessions"] + b["value"]["sessions"]
+    assert len({row["id"] for row in rows}) == 12
+    assert [row["date"] for row in rows] == sorted([row["date"] for row in rows], reverse=True)
+    for envelope in [a, b]:
+        assert envelope["identity"]["user"]["id"] == str(graph["owner_id"])
+        assert {c["id"] for c in envelope["value"]["clients"]} == {
+            r["clientId"] for r in envelope["value"]["sessions"]
+        }
+    assert api.get("/api/portal/sessions", params={**params, "query": "%"}).json()["total"] == 0
+    assert api.get("/api/portal/sessions", params={**params, "page": 999}).json()["page"] == 2
+    assert (
+        api.get(
+            "/api/portal/sessions", params={"start": "2027-02-01", "end": "2027-01-01"}
+        ).status_code
+        == 422
+    )
+
+
+def test_session_page_retains_role_scope_and_requires_binding(
+    api, domain_db, graph, auth_settings, auth_service, fake_cognito
+):
+    covered_session(domain_db, graph)
+    trainer_login(api, domain_db, graph, auth_settings, auth_service, fake_cognito)
+    expected = api.get("/api/session-calendar").json()
+    response = api.get("/api/portal/sessions", params={"period": "all"})
+    assert response.status_code == 200, response.text
+    value = response.json()["value"]
+    assert {r["id"] for r in value["sessions"]} == {r["id"] for r in expected["sessions"]}
+    assert all(set(client) == {"id", "name", "kind", "status"} for client in value["clients"])
+    assert api.get("/api/portal/sessions", headers={"X-CSRF-Token": "f" * 64}).status_code == 403
+
+
+def test_client_session_pages_require_full_profile_scope_and_keep_foreign_rows_out(
+    api, domain_db, graph, auth_settings, auth_service, fake_cognito
+):
+    covered_client, _, _ = covered_session(domain_db, graph)
+    params = {"period": "all", "client": str(graph["client_id"])}
+    response = api.get("/api/portal/sessions", params=params)
+    assert response.status_code == 200, response.text
+    rows = response.json()["value"]["sessions"]
+    assert rows and all(row["clientId"] == str(graph["client_id"]) for row in rows)
+    assert response.json()["client"] == str(graph["client_id"])
+    assert (
+        api.get("/api/portal/sessions", params={**params, "client": str(covered_client)}).json()[
+            "total"
+        ]
+        > 0
+    )
+    trainer_login(api, domain_db, graph, auth_settings, auth_service, fake_cognito)
+    response = api.get("/api/portal/sessions", params=params)
+    assert response.status_code == 200, response.text
+    assert response.json()["value"]["sessions"]
+    assert all(
+        row["trainerId"] == str(graph["trainer_id"]) for row in response.json()["value"]["sessions"]
+    )
+    assert (
+        api.get(
+            "/api/portal/sessions", params={**params, "client": str(covered_client)}
+        ).status_code
+        == 404
+    )

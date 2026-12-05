@@ -1,24 +1,25 @@
+import useResourcePage from '../../hooks/useResourcePage.js'
+import { contentPageQuery, contentPageKey } from '../../services/apiPortalContent.js'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
-import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import { useEffect, useState } from 'react'
 import usePortalActions from '../../hooks/usePortalActions.js'
 import ContentManagementPage from './ContentManagementPage.jsx'
 
-export default function ApiContentWorkspace({ services, generation, detailId, onNavigate, onBack }) {
+export default function ApiContentWorkspace({ services, readPage, revision, generation, detailId, onNavigate, onBack }) {
   const { runAction } = usePortalActions()
   const [result, setResult] = useState(null)
   const [attempt, setAttempt] = useState(0)
   const [checking, setChecking] = useState(false)
+  const ready = result?.generation === generation && result.detailId === detailId ? result : null
+  const direct = useResourcePage({ subject: detailId }, detailId, ready?.value && !ready.value.pending && readPage && detailId && detailId !== 'new' ? readPage : undefined, revision, contentPageQuery, contentPageKey)
   useEffect(() => {
     let current = true
-    services.readContent().then(value => { if (current) setResult({ generation, detailId, value }) })
+    services.readContent(readPage ? { recoveryOnly: true } : undefined).then(value => { if (current) setResult({ generation, detailId, value }) })
       .catch(error => { if (current) setResult({ generation, detailId, error }) })
     return () => { current = false }
-  }, [services, generation, detailId, attempt])
+  }, [services, readPage, generation, detailId, attempt])
   const retry = () => { setResult(null); setAttempt(value => value + 1) }
-  const ready = result?.generation === generation && result.detailId === detailId ? result : null
-  if (!ready) return <LoadingIndicator label="Loading content…" />
-  if (ready.error) return <FailureFeedback error={ready.error} onRecover={() => retry()} reading />
+  if (!ready || ready.error) return <>{ready?.error && <FailureFeedback error={ready.error} onRecover={retry} reading />}<ContentManagementPage loading entries={[]} detailId={detailId} onNavigate={onNavigate} onBack={onBack} /></>
   if (ready.value.pending) return <div><FailureFeedback error="Save not confirmed. Check the original content save before making another change." />
     <button data-action-size="form" disabled={checking} onClick={async () => {
       setChecking(true)
@@ -27,6 +28,6 @@ export default function ApiContentWorkspace({ services, generation, detailId, on
       finally { setChecking(false) }
     }} aria-label={checking ? 'Checking Content…' : 'Check Previous Content Save'} className="secondary-button">{checking ? 'Checking' : "Check"}</button>
   </div>
-  return <ContentManagementPage entries={ready.value.entries} detailId={detailId} onNavigate={onNavigate} onBack={onBack} guardUncertain
-    onSave={options => runAction(() => services.contentService.save(options), { message: 'Content saved.' })} />
+  return <>{direct?.error && <FailureFeedback error={direct.error} onRecover={direct.retry} reading />}<ContentManagementPage loading={Boolean(direct?.pending || (direct?.error && !direct.items.length))} readPage={readPage} revision={revision} entries={direct ? direct.items : (ready.value.entries ?? [])} detailId={detailId} onNavigate={onNavigate} onBack={onBack} guardUncertain
+    onSave={options => runAction(() => services.contentService.save(options), { message: 'Content saved.' })} /></>
 }

@@ -1,3 +1,4 @@
+import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import RecordRow from '../../components/RecordRow.jsx'
 import { pastClientPackages, progressForPackage } from '../../app/clientPackages.js'
 import { businessClock } from '../../app/clock.js'
@@ -9,25 +10,25 @@ import PaginationControls from '../../components/PaginationControls.jsx'
 import usePagination from '../../hooks/usePagination.js'
 import StrengthProgress from './StrengthProgress.jsx'
 
-export default function PackageProgress({ client, sessions = [], user, progressData, packageId, onOpenPackage, ...props }) {
+export default function PackageProgress({ loading = false, client, sessions = [], user, progressData, completedByPackage, packageId, onOpenPackage, ...props }) {
   const reportClient = useMemo(() => ({ ...client, strengthProgress: progressData ?? clientProgressExercises(client, sessions) }), [client, sessions, progressData])
   const today = businessClock(new Date(), props.timeZone).date
   const startedAdditional = (client.additionalPackages ?? []).filter(item => item.status !== 'inactive' && item.startDate <= today)
-  const packages = [ ...(client.package.status === 'inactive' ? [] : [client.package]), ...startedAdditional, ...pastClientPackages(client) ]
+  const packages = [ ...(!client.package || client.package.status === 'inactive' ? [] : [client.package]), ...startedAdditional, ...pastClientPackages(client) ]
     .sort((a, b) => b.startDate.localeCompare(a.startDate) || a.id.localeCompare(b.id))
   const pages = usePagination(packages, client.id, `client.${client.id}.progressPackagesPage`)
   const kind = purchased => purchased.status !== 'inactive' &&
-    (purchased.id === client.package.id || startedAdditional.includes(purchased) && purchased.endDate >= today) ? 'Current' : 'Past'
+    (purchased.id === client.package?.id || startedAdditional.includes(purchased) && purchased.endDate >= today) ? 'Current' : 'Past'
   if (packageId) {
     const purchased = packages.find(item => item.id === packageId)
-    if (!purchased) return <Panel><p className="empty">This package is unavailable.</p></Panel>
+    if (!purchased && !loading) return <Panel><p className="empty">This package is unavailable.</p></Panel>
     const scopedClient = { ...reportClient, reportPackageId: packageId, strengthProgress: progressForPackage(reportClient, packageId) }
     return <div className="stack-gap">
       <div className="section-head package-progress-title">
-        <h2>{kind(purchased)} · {purchased.name ?? `${purchased.total} Sessions`}</h2>
-        <p aria-label="Package progress dates"><time dateTime={purchased.startDate}>{formatDate(purchased.startDate)}</time> – <time dateTime={purchased.endDate}>{formatDate(purchased.endDate)}</time>{purchased.status === 'inactive' ? ' · Inactive' : ''}</p>
+        <h2>{purchased ? <>{kind(purchased)} · {purchased.name ?? `${purchased.total} Sessions`}</> : <LoadingIndicator label="Loading package name…" />}</h2>
+        <p aria-label="Package progress dates">{purchased ? <><time dateTime={purchased.startDate}>{formatDate(purchased.startDate)}</time> – <time dateTime={purchased.endDate}>{formatDate(purchased.endDate)}</time>{purchased.status === 'inactive' ? ' · Inactive' : ''}</> : <LoadingIndicator label="Loading package dates…" />}</p>
       </div>
-      <StrengthProgress key={packageId} client={scopedClient} user={user} {...props} />
+      <StrengthProgress loading={loading} key={packageId} client={scopedClient} user={user} {...props} />
     </div>
   }
   return <Panel>
@@ -37,10 +38,11 @@ export default function PackageProgress({ client, sessions = [], user, progressD
       {pages.items.map(purchased => <RecordRow as="article" className="compact-list-row package-progress-grid" key={purchased.id} data-package-id={purchased.id} onOpen={() => onOpenPackage(purchased.id)}>
         <div><strong>{purchased.name ?? `${purchased.total} Sessions`}</strong><span>{kind(purchased)}{purchased.status === 'inactive' ? ' · Inactive' : ''}</span></div>
         <span>{formatDate(purchased.startDate)} – {formatDate(purchased.endDate)}</span>
-        <span>{progressSessionSummary(client, sessions, purchased.id).completed} / {purchased.total}</span>
+        <span>{loading ? <LoadingIndicator label="Loading completed sessions…" /> : `${completedByPackage ? (completedByPackage[purchased.id] ?? 0) : progressSessionSummary(client, sessions, purchased.id).completed} / ${purchased.total}`}</span>
         <button type="button" className="secondary-button small compact-view action-icon" onClick={() => onOpenPackage(purchased.id)} aria-label="View"><span aria-hidden="true">→</span></button>
       </RecordRow>)}
-      {!packages.length && <p className="empty">No packages yet.</p>}
+      {loading && !packages.length && <article className="compact-list-row package-progress-grid">{['Package', 'Dates', 'Completed'].map(label => <span key={label}><LoadingIndicator label={`Loading ${label.toLowerCase()}…`} /></span>)}<button className="secondary-button small compact-view action-icon" disabled aria-label="View">→</button></article>}
+      {!loading && !packages.length && <p className="empty">No packages yet.</p>}
     </div>
     <PaginationControls {...pages} onPage={pages.setPage} />
   </Panel>

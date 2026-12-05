@@ -11,7 +11,7 @@ function worker(base) {
   const handlers = {}
   const cache = { addAll: vi.fn().mockResolvedValue(undefined), match: vi.fn().mockResolvedValue(undefined), put: vi.fn() }
   const caches = { open: vi.fn().mockResolvedValue(cache), keys: vi.fn().mockResolvedValue([]), delete: vi.fn().mockResolvedValue(true) }
-  const self = { location: { origin }, addEventListener: (name, callback) => { handlers[name] = callback }, clients: { claim: vi.fn().mockResolvedValue(undefined) }, skipWaiting: vi.fn() }
+  const self = { location: { origin }, addEventListener: (name, callback) => { handlers[name] = callback }, clients: { claim: vi.fn().mockResolvedValue(undefined), matchAll: vi.fn().mockResolvedValue([]) }, skipWaiting: vi.fn() }
   const fetch = vi.fn().mockResolvedValue(new Response('network response'))
   const source = readFileSync(new URL('../../public/sw.js', import.meta.url), 'utf8')
     .replace("'__BASE_PATH__'", JSON.stringify(base))
@@ -31,7 +31,7 @@ function worker(base) {
     handlers.fetch(event)
     return event
   }
-  return { cache, caches, self, fetch, lifecycle, request }
+  return { cache, caches, self, fetch, lifecycle, request, handlers }
 }
 
 describe.each(['/', '/FitfinityReact/'])('production service-worker boundaries at %s', base => {
@@ -104,5 +104,34 @@ describe.each(['/', '/FitfinityReact/'])('production service-worker boundaries a
     expect((await event.respondWith.mock.calls[0][0]).status).toBe(503)
     expect(w.fetch).toHaveBeenCalledWith(event.request)
     expect(w.cache.put).not.toHaveBeenCalled()
+  })
+})
+
+
+describe('explicit update activation', () => {
+  it('activates only for an explicit request from the sole app window', async () => {
+    const w = worker('/')
+    w.self.clients.matchAll.mockResolvedValue([{ id: 'app', url: `${origin}/` }])
+    let pending
+    w.handlers.message({ data: { type: 'FITFINITY_ACTIVATE_UPDATE' }, source: { id: 'app', postMessage: vi.fn() }, waitUntil: task => { pending = task } })
+    await pending
+    expect(w.self.skipWaiting).toHaveBeenCalledTimes(1)
+  })
+  it('blocks activation over another open window and reports why to the requester', async () => {
+    const w = worker('/')
+    const source = { id: 'app', postMessage: vi.fn() }
+    w.self.clients.matchAll.mockResolvedValue([{ id: 'app', url: `${origin}/` }, { id: 'edit', url: `${origin}/#/clients/c1` }])
+    let pending
+    w.handlers.message({ data: { type: 'FITFINITY_ACTIVATE_UPDATE' }, source, waitUntil: task => { pending = task } })
+    await pending
+    expect(w.self.skipWaiting).not.toHaveBeenCalled()
+    expect(source.postMessage).toHaveBeenCalledWith({ type: 'FITFINITY_UPDATE_BLOCKED' })
+  })
+  it('ignores unrelated or unowned messages', () => {
+    const w = worker('/')
+    w.handlers.message({ data: { type: 'OTHER' }, source: { id: 'app' } })
+    w.handlers.message({ data: { type: 'FITFINITY_ACTIVATE_UPDATE' } })
+    expect(w.self.clients.matchAll).not.toHaveBeenCalled()
+    expect(w.self.skipWaiting).not.toHaveBeenCalled()
   })
 })

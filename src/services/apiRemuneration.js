@@ -11,12 +11,12 @@ const invalid = () => { throw new ApiError('INVALID_REQUEST', 'Choose a trainer 
 const timestamp = value => typeof value === 'string' && Number.isFinite(Date.parse(value))
 const text = value => typeof value === 'string' && Boolean(value.trim())
 const time = value => typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value)
-function period(value) {
+export function payPeriod(value) {
   if (!value || !month(value.key) || ![value.start, value.end, value.payout].every(validSessionDate) || value.start >= value.end || value.end >= value.payout || value.end !== `${value.key}-15` || value.payout !== `${value.key}-16`) fail()
 }
 function record(value, user, current = false) {
   if (!value || !uuid(value.trainerId) || !text(value.trainerName) || !hash(value.revision) || !Array.isArray(value.rows) || value.rows.length > 2000 || ![value.sessions, value.totalSessions, value.minutes, value.amountCents, value.reviewCount].every(integer) || typeof value.closed !== 'boolean' || typeof value.changed !== 'boolean' || !['In progress', 'No sessions', 'Pending review', 'Pending approval', 'Approved'].includes(value.status)) fail()
-  period(value.cycle)
+  payPeriod(value.cycle)
   if (user.role === 'trainer' && value.trainerId !== user.trainerId) fail()
   if (new Set(value.rows.map(row => row.sessionId)).size !== value.rows.length) fail()
   for (const row of value.rows) {
@@ -32,13 +32,14 @@ function record(value, user, current = false) {
 }
 
 /** Verify financial totals and actor scope before rendering; uncertain approval retains its original intent. */
-export function remunerationCommands(http, actionSession) {
+export function remunerationCommands(http, actionSession, reconciled = () => {}) {
   const actor = async generation => {
     const session = await actionSession(generation)
     if (!['owner', 'trainer'].includes(session.user.role)) throw new ApiError('forbidden', 'Remuneration access is restricted.', 403)
     return session
   }
   const approve = reconciledCommand(http, actionSession, {
+    reconciled: (saved, input, generation) => reconciled({ result: saved, input }, generation),
     label: 'Remuneration approval', roles: ['owner'], path: input => `/api/remuneration/${input.cycle}/${input.trainerId}/approval`, receiptPath: '/api/remuneration-approvals',
     bodyFor: input => ({ revision: input.revision }),
     validate(value, input) {
@@ -52,7 +53,7 @@ export function remunerationCommands(http, actionSession) {
       const views = await http.get('/api/remuneration', { expectedGeneration: sessionGeneration })
       if (!Array.isArray(views) || views.length > 2000 || new Set(views.map(view => view.key)).size !== views.length) fail()
       for (const view of views) {
-        period(view.cycle)
+        payPeriod(view.cycle)
         if (view.key !== view.cycle.key || typeof view.isCurrent !== 'boolean' || !Array.isArray(view.trainers) || new Set(view.trainers.map(row => row.trainerId)).size !== view.trainers.length) fail()
         for (const row of view.trainers) { record(row, user); if (row.cycle.key !== view.key) fail() }
       }

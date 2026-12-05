@@ -24,7 +24,7 @@ it('rejects a stale recording review before reserving any upload', async () => {
 it('recovers a lost recording commit without repeating the upload or write', async () => {
   let key, result = null
   const request = input(), checksum = Buffer.from(await fileDigest(request.file), 'hex').toString('base64')
-  const http = { generation: () => 0,
+  const http = { generation: () => 0, reconcileMutation: vi.fn(),
     get: vi.fn(async () => ({ key, state: result ? 'completed' : 'pending', result, uploadUntil: '2026-10-24T10:05:00Z' })),
     post: vi.fn(async (path, _body, options) => {
       key = options.idempotencyKey
@@ -36,7 +36,14 @@ it('recovers a lost recording commit without repeating the upload or write', asy
   const service = sessionMediaCommands(http, actor, fetch)
   await expect(service.save(request, 0)).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
   await expect(service.save({ ...request, file: new File(['different'], 'changed.webm', { type: 'video/webm' }) }, 0)).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
+  expect(http.reconcileMutation).not.toHaveBeenCalled()
+  const originalResult = result
+  result = { ...result, exerciseId: id(99) }
+  await expect(service.recover(target(), 0)).rejects.toMatchObject({ code: 'API_RESPONSE' })
+  expect(http.reconcileMutation).not.toHaveBeenCalled()
+  result = originalResult
   expect(await service.recover(target(), 0)).toEqual(saved())
+  expect(http.reconcileMutation).toHaveBeenCalledExactlyOnceWith('/api/session-media', 0)
   expect(fetch).toHaveBeenCalledTimes(1)
   expect(http.post.mock.calls.filter(([path]) => path.endsWith('/commit'))).toHaveLength(1)
   expect(fetch.mock.calls[0][1]).toMatchObject({ credentials: 'omit', redirect: 'error', cache: 'no-store' })

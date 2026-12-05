@@ -79,7 +79,7 @@ it('binds matching reads to the initiating login and validates complete schedule
   expect(await services.previewClientMatches(query)).toEqual(matches)
   matches[0].schedule = []
   await expect(services.previewClientMatches(draft())).rejects.toMatchObject({ code: 'API_RESPONSE' })
-  expect(fetch.mock.calls.find(([url]) => url.endsWith('/matches'))[1].headers['Idempotency-Key']).toBeTruthy()
+  expect(fetch.mock.calls.find(([url]) => url.endsWith('/matches?include_trainer_names=true'))[1].headers['Idempotency-Key']).toBeTruthy()
 })
 
 it('allows trainer requests through to current server permission checks', async () => {
@@ -90,13 +90,13 @@ it('allows trainer requests through to current server permission checks', async 
   await expect(adapter.invoke(request(draft()))).rejects.toMatchObject({ code: 'forbidden' })
   await expect(adapter.previewClientMatches(draft())).rejects.toMatchObject({ code: 'forbidden' })
   expect(fetch.mock.calls.some(([url]) => url.endsWith('/api/clients'))).toBe(true)
-  expect(fetch.mock.calls.some(([url]) => url.endsWith('/matches'))).toBe(true)
+  expect(fetch.mock.calls.some(([url]) => url.endsWith('/matches?include_trainer_names=true'))).toBe(true)
 })
 
 it('accepts permitted trainer creation and matching without clinical fields', async () => {
   const fetch = vi.fn(async url => jsonResponse(url.endsWith('/me')
     ? { ...sessionInfo(), user: { ...sessionInfo().user, role: 'trainer', trainerId: directoryId(1) } }
-    : url.endsWith('/matches') ? { matches: [] } : created))
+    : url.endsWith('/matches?include_trainer_names=true') ? { matches: [] } : created))
   const adapter = createApiPortalAdapter({ fetchImpl: fetch })
   const value = draft()
   value.people[0].healthNotes = ''
@@ -123,7 +123,7 @@ it('old matching closures stop when preflight discovers a replacement role', asy
   expect(await services.previewClientMatches(draft())).toEqual([])
   replaced = true
   await expect(services.previewClientMatches(draft())).rejects.toMatchObject({ code: 'SESSION_CHANGED' })
-  expect(fetch.mock.calls.filter(([url]) => url.endsWith('/matches'))).toHaveLength(1)
+  expect(fetch.mock.calls.filter(([url]) => url.endsWith('/matches?include_trainer_names=true'))).toHaveLength(1)
 })
 
 it('rejects malformed saved IDs and retains the uncertain operation for reconciliation', async () => {

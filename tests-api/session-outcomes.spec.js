@@ -94,6 +94,8 @@ test('lost committed outcome freezes measured fields and focus refresh recovers 
   await submit(page, panel)
   await expect(panel.getByRole('textbox', { name: 'Trainer comments', exact: true })).toBeDisabled()
   await expect(panel.getByRole('button', { name: 'Cancel', exact: true })).toBeDisabled()
+  // Disabled fields also occur during saving; focus recovery needs the uncertain receipt first.
+  await expect(panel.getByRole('button', { name: 'Check original outcome', exact: true })).toBeEnabled()
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
   await expect(page.getByRole('heading', { name: 'Session outcome', exact: true, level: 2 })).toBeVisible()
   await page.getByRole('button', { name: 'Save original request', exact: true }).click()

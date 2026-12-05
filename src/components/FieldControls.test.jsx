@@ -355,3 +355,41 @@ it('requests device-specific native locks without blocking drafts when unsupport
   expect(screen.queryByRole('dialog')).toBeNull()
   await act(async () => {})
 })
+
+it('keeps paged search controls outside the option list and preserves selection semantics', async () => {
+  function Choices() {
+    const [page, setPage] = useState(1)
+    const [value, setValue] = useState('one')
+    return <SelectField aria-label="Packages" value={value} onChange={event => setValue(event.target.value)} menuControls={<><input aria-label="Search packages" /><button type="button" onClick={() => setPage(2)}>Next choices</button></>}>
+      <option value="one">Selected package</option>
+      {page === 2 && <option value="two">Later page package</option>}
+    </SelectField>
+  }
+  renderFields(<Choices />)
+  const user = userEvent.setup()
+  const select = screen.getByRole('combobox', { name: 'Packages' })
+  await user.click(select)
+  const dialog = screen.getByRole('dialog', { name: 'Packages' })
+  const listbox = within(dialog).getByRole('listbox', { name: 'Packages' })
+  expect(within(listbox).queryByRole('textbox')).toBeNull()
+  await user.click(within(dialog).getByRole('button', { name: 'Next choices' }))
+  await user.click(within(listbox).getByRole('option', { name: 'Later page package' }))
+  expect(select).toHaveValue('two')
+  expect(screen.queryByRole('dialog', { name: 'Packages' })).toBeNull()
+})
+
+
+it('lets keyboard users enter bounded search and return to options without opening a native picker', async () => {
+  renderFields(<SelectField aria-label="Bounded packages" value="one" onChange={() => {}} menuControls={<input aria-label="Search bounded packages" />}><option value="one">One</option></SelectField>)
+  const select = screen.getByRole('combobox', { name: 'Bounded packages' })
+  select.focus()
+  fireEvent.keyDown(select, { key: 'ArrowDown' })
+  fireEvent.keyDown(select, { key: 'Tab' })
+  const search = screen.getByRole('textbox', { name: 'Search bounded packages' })
+  expect(search).toHaveFocus()
+  fireEvent.keyDown(search, { key: 'ArrowDown' })
+  expect(select).toHaveFocus()
+  expect(screen.getByRole('dialog', { name: 'Bounded packages' })).toBeInTheDocument()
+  fireEvent.keyDown(select, { key: 'Escape' })
+  expect(screen.queryByRole('dialog', { name: 'Bounded packages' })).toBeNull()
+})

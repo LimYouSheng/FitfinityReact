@@ -7,6 +7,18 @@ import {
 } from './status.js'
 
 describe('active/inactive foundation', () => {
+  it('uses a transitive dated-before-undated order with stable name and identity ties', () => {
+    const records = [
+      { id: 'c', name: 'Aaron', status: 'active' },
+      { id: 'b', name: 'Zara', status: 'active', startDate: '2026-10-01' },
+      { id: 'a', name: 'Zara', status: 'active', startDate: '2026-12-01' },
+      { id: 'd', name: 'Aaron', status: 'inactive', startDate: '2027-01-01' },
+      { id: 'e', name: 'Aaron', status: 'active' },
+    ]
+    for (const input of [records, [...records].reverse()]) {
+      expect(visibleClientsForUser({ role: 'owner' }, input).map(row => row.id)).toEqual(['a', 'b', 'c', 'e', 'd'])
+    }
+  })
   it('never exposes an inactive trainer to availability selection', () => {
     const trainers = [
       { id: 't1', name: 'Active', status: 'active' },

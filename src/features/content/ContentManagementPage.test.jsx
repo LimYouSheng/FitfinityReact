@@ -63,10 +63,13 @@ it('retires loaded content immediately on a changed login generation', async () 
   const services = { readContent: vi.fn().mockResolvedValueOnce({ entries: [saved], pending: null }).mockReturnValueOnce(new Promise(resolve => { complete = resolve })) }
   const view = generation => wrap(<ApiContentWorkspace services={services} generation={generation} detailId={saved.id} />)
   const { rerender } = render(view(1))
-  await screen.findByLabelText('Content title')
+  await waitFor(() => expect(screen.getByLabelText('Content title')).toHaveValue(saved.title))
   rerender(view(2))
-  expect(screen.queryByLabelText('Content title')).not.toBeInTheDocument()
-  expect(screen.getByRole('status')).toHaveTextContent('Loading content')
+  expect(screen.getByLabelText('Content title')).toHaveValue('')
+  expect(screen.getByLabelText('Content title')).toBeDisabled()
+  expect(screen.queryByDisplayValue(saved.title)).not.toBeInTheDocument()
+  expect(screen.getByText('Loading content title…')).toBeInTheDocument()
+  expect(screen.getByText('Loading content status…')).toBeInTheDocument()
   await act(async () => complete({ entries: [], pending: null }))
   expect(screen.queryByLabelText('Content title')).not.toBeInTheDocument()
 })
@@ -82,4 +85,53 @@ it('replaces the editor with an honest submitted state after approval submission
   fireEvent.click(screen.getByRole('button', { name: 'View Requests' }))
   expect(options.onNavigate).toHaveBeenCalledWith('messages')
   expect(onSave).toHaveBeenCalledTimes(1)
+})
+
+it('keeps the content form geometry while unknown values load without a guessed status', () => {
+  const { container, options } = show({ loading: true, entries: [] })
+  expect(container.querySelector('.content-form')).toBeInTheDocument()
+  expect(container.querySelector('textarea')).toHaveAttribute('rows', '10')
+  expect(container.querySelector('fieldset')).toBeDisabled()
+  expect(screen.getAllByRole('status')).toHaveLength(4)
+  expect(container.querySelectorAll('.resource-loading-bar')).toHaveLength(4)
+  expect(screen.getByRole('button', { name: 'Save Content' })).toBeDisabled()
+  expect(options.onSave).not.toHaveBeenCalled()
+})
+
+it('keeps server body-search matches when paged summaries omit bodies', async () => {
+  const { body: _body, ...summary } = saved
+  const readPage = vi.fn().mockResolvedValue({ items: [summary], currentPage: 1, pageCount: 1, total: 1 })
+  show({ detailId: undefined, entries: [], readPage })
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Search content' }), { target: { value: 'only in body' } })
+  await waitFor(() => expect(readPage).toHaveBeenCalledWith({ page: 1, query: 'only in body', status: '' }))
+  expect(await screen.findByText(saved.title)).toBeInTheDocument()
+})
+
+it('opens a direct content editor without downloading the full collection', async () => {
+  const services = { readContent: vi.fn().mockResolvedValue({ pending: null }) }
+  const readPage = vi.fn().mockResolvedValue({ items: [saved], currentPage: 1, pageCount: 1, total: 1 })
+  render(wrap(<ApiContentWorkspace services={services} readPage={readPage} generation={1} detailId={saved.id} />))
+  await waitFor(() => expect(screen.getByLabelText('Content body')).toHaveValue(saved.body))
+  expect(services.readContent).toHaveBeenCalledWith({ recoveryOnly: true })
+  expect(readPage).toHaveBeenCalledWith({ subject: saved.id })
+})
+
+it('updates a pristine editor to a newer confirmed projection', async () => {
+  const { options, rerender, view } = show()
+  rerender(view({ ...options, entries: [{ ...saved, version: 2, body: 'New confirmed body' }] }))
+  await waitFor(() => expect(screen.getByLabelText('Content body')).toHaveValue('New confirmed body'))
+  expect(screen.getByRole('button', { name: 'Save Content', exact: true })).toBeDisabled()
+})
+
+it('does not restart receipt recovery or lose a draft on an unrelated passive revision', async () => {
+  const services = { readContent: vi.fn().mockResolvedValueOnce({ pending: null }).mockRejectedValue(new Error('Transient offline')) }
+  const readPage = vi.fn().mockResolvedValue({ items: [saved], currentPage: 1, pageCount: 1, total: 1 })
+  const view = revision => wrap(<ApiContentWorkspace services={services} readPage={readPage} generation={1} revision={revision} detailId={saved.id} />)
+  const { rerender } = render(view('one'))
+  await waitFor(() => expect(screen.getByLabelText('Content body')).toHaveValue(saved.body))
+  fireEvent.change(screen.getByLabelText('Content body'), { target: { value: 'Keep this local draft' } })
+  rerender(view('two'))
+  await waitFor(() => expect(readPage).toHaveBeenCalledTimes(2))
+  expect(services.readContent).toHaveBeenCalledTimes(1)
+  expect(screen.getByLabelText('Content body')).toHaveValue('Keep this local draft')
 })

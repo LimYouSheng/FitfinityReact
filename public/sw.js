@@ -8,7 +8,7 @@ self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache =>
     cache.addAll(CORE.map(url => new Request(url, { cache: 'reload' })))
   ))
-  // Updates wait until all existing tabs/windows close; never interrupt an open edit.
+  // Automatic activation waits for windows to close; an explicit update request is handled below.
 })
 
 self.addEventListener('activate', event => {
@@ -38,4 +38,17 @@ self.addEventListener('fetch', event => {
     return cached || fetch(request)
   }))
   // No runtime cache: API responses, credentials and uploaded media never enter this cache.
+})
+
+// Never activate over another window that could contain an unsaved edit or recording.
+self.addEventListener('message', event => {
+  if (event.data?.type !== 'FITFINITY_ACTIVATE_UPDATE' || !event.source?.id) return
+  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(windows => {
+    const scoped = windows.filter(client => new URL(client.url).origin === self.location.origin && new URL(client.url).pathname.startsWith(BASE))
+    if (scoped.length !== 1 || scoped[0].id !== event.source.id) {
+      event.source.postMessage({ type: 'FITFINITY_UPDATE_BLOCKED' })
+      return
+    }
+    return self.skipWaiting()
+  }))
 })

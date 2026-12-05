@@ -141,3 +141,16 @@ it('requires complete onboarding policy and keeps default financial values Owner
   raw.trainerOnboardingPolicy.approvalDefaults.availability = false
   expect(() => directorySnapshot(raw, admin)).toThrow('could not be verified')
 })
+
+it('accepts purchase templates only for the active self Trainer with explicit onboarding authority', () => {
+  const user = { ...staff, role: 'trainer', trainerId: directoryId(1) }
+  const raw = directoryData()
+  expect(() => directorySnapshot(raw, user)).toThrow()
+  raw.trainers[0].can_add_client = true
+  expect(directorySnapshot(raw, user).data.packages).toHaveLength(1)
+  raw.trainers[0].status = 'inactive'
+  expect(() => directorySnapshot(raw, user)).toThrow()
+  raw.trainers[0].status = 'active'
+  raw.trainers[0].id = directoryId(99)
+  expect(() => directorySnapshot(raw, user)).toThrow()
+})

@@ -73,3 +73,42 @@ it('rejects a read from an old rendered login generation', async () => {
   await expect(services.readContent()).rejects.toMatchObject({ code: 'SESSION_CHANGED' })
   expect(fetch).not.toHaveBeenCalled()
 })
+
+it('recovers a saved receipt without fetching the entire content collection', async () => {
+  const fetch = vi.fn(async (url, options) => {
+    if (url.endsWith('/me')) return jsonResponse(sessionInfo())
+    if (options.method === 'POST') throw new Error('offline')
+    if (url.includes('/content-saves/')) return jsonResponse(contentState())
+    throw new Error(`Unexpected full collection read: ${url}`)
+  })
+  const services = createPortalServices(createApiPortalAdapter({ fetchImpl: fetch }))
+  await expect(services.contentService.save({ draft: contentDraft })).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
+  expect((await services.readContent({ recoveryOnly: true })).pending).toBeNull()
+  expect(fetch.mock.calls.filter(([, options]) => options.method === 'POST')).toHaveLength(1)
+  expect(fetch.mock.calls.some(([url, options]) => url.endsWith('/api/content') && options.method !== 'POST')).toBe(false)
+})
+
+it.each([[1, false], [3, false], [1, true], [3, true]])('revalidates cached v%s after a confirmed receipt (explicit retry: %s)', async (cachedVersion, explicit) => {
+  let current = contentState({ version: cachedVersion, body: cachedVersion === 1 ? 'Original' : 'Newer confirmed body' })
+  let directReads = 0
+  const receipt = contentState({ version: 2 })
+  const fetch = vi.fn(async (url, options) => {
+    if (url.endsWith('/me')) return jsonResponse(sessionInfo())
+    if (options.method === 'POST') throw new Error('Response interrupted')
+    if (url.includes('/content-saves/')) return jsonResponse(receipt)
+    if (url.includes('/api/portal/content?')) {
+      directReads++
+      return jsonResponse({ identity: sessionInfo(), subject: current.id, page: 1, pageCount: 1, total: 1, query: '', status: '', items: [current] })
+    }
+    throw new Error(`Unexpected request ${url}`)
+  })
+  const services = createPortalServices(createApiPortalAdapter({ fetchImpl: fetch }))
+  await expect(services.contentService.save({ id: current.id, expectedVersion: 1, draft: contentDraft })).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
+  expect((await services.readContentPage({ subject: current.id })).items[0].version).toBe(cachedVersion)
+  current = cachedVersion === 1 ? receipt : current
+  if (explicit) await services.contentService.save({ id: current.id, expectedVersion: 1, draft: contentDraft })
+  else expect((await services.readContent({ recoveryOnly: true })).pending).toBeNull()
+  expect((await services.readContentPage({ subject: current.id })).items[0].version).toBe(Math.max(2, cachedVersion))
+  expect(directReads).toBe(2)
+  expect(fetch.mock.calls.filter(([, options]) => options.method === 'POST')).toHaveLength(1)
+})

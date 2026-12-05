@@ -36,6 +36,43 @@ def save(api, body=None, key=None):
     )
 
 
+def test_content_pages_omit_bodies_but_search_them_and_open_off_page_records(api, domain_db):
+    with domain_db.transaction() as session:
+        rows = [
+            ContentEntry(
+                key=f"paged/{index}",
+                title=f"Content {index}",
+                body=f"Private complete body {index}",
+                status="ready" if index == 11 else "draft",
+            )
+            for index in range(12)
+        ]
+        session.add_all(rows)
+        session.flush()
+        ids = [row.id for row in rows]
+    first = api.get("/api/portal/content")
+    second = api.get("/api/portal/content", params={"page": 2})
+    assert first.status_code == second.status_code == 200, (first.text, second.text)
+    assert first.json()["total"] == 12
+    assert len(first.json()["items"]) == 10
+    assert len(second.json()["items"]) == 2
+    all_rows = first.json()["items"] + second.json()["items"]
+    assert {row["id"] for row in all_rows} == {str(value) for value in ids}
+    assert all("body" not in row for row in all_rows)
+    subject = second.json()["items"][0]["id"]
+    direct = api.get("/api/portal/content", params={"subject": subject})
+    assert direct.status_code == 200, direct.text
+    assert direct.json()["items"][0]["body"].startswith("Private complete body")
+    filtered = api.get(
+        "/api/portal/content", params={"query": "complete body", "status": "ready"}
+    ).json()
+    assert filtered["total"] == 1
+    assert filtered["items"][0]["id"] == str(ids[11])
+    assert api.get("/api/portal/content", params={"query": "%"}).json()["total"] == 0
+    assert api.get("/api/portal/content", params={"subject": str(uuid4())}).status_code == 404
+    assert api.get("/api/portal/content", headers={"X-CSRF-Token": "f" * 64}).status_code == 403
+
+
 def test_create_edit_archive_and_reopen_preserve_original_receipts(api, domain_db, graph):
     assert api.get("/api/content").json() == []
     key = uuid4()
@@ -122,6 +159,7 @@ def test_trainer_cannot_read_write_or_reconcile(
     assert save(api, key=key).status_code == 200
     trainer_login(api, domain_db, graph, auth_settings, auth_service, fake_cognito)
     assert api.get("/api/content").status_code == 403
+    assert api.get("/api/portal/content").status_code == 403
     assert api.get(f"/api/content-saves/{key}").status_code == 403
     assert save(api).status_code == 403
 
@@ -217,3 +255,68 @@ def test_complete_collection_refuses_capacity_instead_of_truncating(api, monkeyp
     assert save(api, {"draft": {**DRAFT, "key": "second"}}).status_code == 200
     monkeypatch.setattr(content, "bounded", lambda session, query: bounded(session, query, 1))
     assert api.get("/api/content").status_code == 503
+
+
+def test_content_page_keeps_one_snapshot_across_concurrent_membership_change(
+    api, domain_db, database_settings
+):
+    from sqlalchemy import event
+
+    from app.database import Database
+
+    peer = Database(database_settings)
+    created = save(api).json()
+    changed = False
+
+    def after_count(connection, cursor, statement, parameters, context, executemany):
+        nonlocal changed
+        if not changed and "count(" in statement and "content_entries" in statement:
+            changed = True
+            # A second DB connection commits after count and before the page projection.
+            with peer.transaction() as other:
+                row = other.get(ContentEntry, created["id"])
+                row.status = "ready"
+
+    event.listen(domain_db.engine, "after_cursor_execute", after_count)
+    try:
+        response = api.get("/api/portal/content", params={"status": "draft"})
+    finally:
+        event.remove(domain_db.engine, "after_cursor_execute", after_count)
+        peer.close()
+    assert changed
+    assert response.status_code == 200, response.text
+    assert response.json()["total"] == len(response.json()["items"]) == 1
+    assert response.json()["items"][0]["status"] == "draft"
+    assert api.get("/api/portal/content", params={"status": "draft"}).json()["total"] == 0
+
+
+@pytest.mark.parametrize("failures", [1, 2])
+def test_consistent_get_retries_only_one_serialization_conflict(api, domain_db, failures):
+    from psycopg.errors import SerializationFailure
+    from sqlalchemy import event
+    from sqlalchemy.exc import OperationalError
+
+    created = save(api).json()
+    attempts = 0
+
+    def before_count(connection, cursor, statement, parameters, context, executemany):
+        nonlocal attempts
+        if "count(" in statement and "content_entries" in statement:
+            attempts += 1
+            if attempts <= failures:
+                raise OperationalError(
+                    statement, parameters, SerializationFailure("concurrent change")
+                )
+
+    event.listen(domain_db.engine, "before_cursor_execute", before_count)
+    try:
+        response = api.get("/api/portal/content")
+    finally:
+        event.remove(domain_db.engine, "before_cursor_execute", before_count)
+    assert attempts == 2
+    if failures == 1:
+        assert response.status_code == 200, response.text
+        assert response.json()["items"][0]["id"] == created["id"]
+    else:
+        assert response.status_code == 503, response.text
+        assert response.json()["error"]["code"] == "read_busy"

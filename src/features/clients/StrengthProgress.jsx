@@ -1,3 +1,5 @@
+import useReadRetention from '../../hooks/useReadRetention.js'
+import { reportHistoryKey } from '../../services/apiPortalClientReads.js'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import ReportEmailButton from './ReportEmailButton.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
@@ -17,7 +19,7 @@ import useReportSharing from '../../hooks/useReportSharing.js'
 import StrengthProgressChart from './StrengthProgressChart.jsx'
 import { progressNumber, progressSummary, progressChange } from './progressChart.js'
 
-export default function StrengthProgress({ client, user, timeZone, onRecordAction, onLoadHistory, reportsAvailable = true }) {
+export default function StrengthProgress({ loading = false, client, user, timeZone, onRecordAction, onLoadHistory, reportsAvailable = true }) {
   const exercises = client.strengthProgress ?? []
   const exerciseScope = `${client.id}.${client.reportPackageId ?? 'legacy'}`
   const exercisePages = usePagination(exercises, exerciseScope, `client.${exerciseScope}.exercisePage`)
@@ -25,6 +27,7 @@ export default function StrengthProgress({ client, user, timeZone, onRecordActio
 
   const owner = reportsAvailable && managesOperations(user)
   const [historyOpen, setHistoryOpen] = usePageState(`client.${client.id}.reportHistoryOpen`, false)
+  useReadRetention(historyOpen ? [reportHistoryKey({ id: client.id, packageId: client.reportPackageId })] : [])
   // Empty results are loaded too; a different actor or purchase must load its own history.
   const historyScope = `${user.id}.${client.id}.${client.reportPackageId ?? 'legacy'}`
   const [historyResult, setHistoryResult] = useState(null)
@@ -34,7 +37,7 @@ export default function StrengthProgress({ client, user, timeZone, onRecordActio
   const [actionError, setActionError] = useState('')
   const [unsavedAction, setUnsavedAction] = useState(null)
   const reportService = useReportService()
-  const report = usePreparedReport(reportService.progressFile, { client, timeZone }, reportsAvailable && exercises.length > 0)
+  const report = usePreparedReport(reportService.progressFile, { client, timeZone }, !loading && reportsAvailable && exercises.length > 0)
   const sharing = useReportSharing({ kind: 'progress', targetId: client.id, purchaseId: client.reportPackageId, includeSummary: true, videoIds: [] }, { client, timeZone }, reportService.progressFile)
   const file = sharing.file ?? report.file
   const [shareFallback, setShareFallback] = useState(false)
@@ -51,14 +54,6 @@ export default function StrengthProgress({ client, user, timeZone, onRecordActio
     })
     return () => { current = false }
   }, [owner, historyOpen, historyScope, client.reportPackageId, onLoadHistory, historyRevision])
-
-  useEffect(() => {
-    if (!owner || !historyOpen) return
-    const refresh = () => setHistoryRevision(current => current + 1)
-    window.addEventListener('focus', refresh)
-    window.addEventListener('storage', refresh)
-    return () => { window.removeEventListener('focus', refresh); window.removeEventListener('storage', refresh) }
-  }, [owner, historyOpen])
 
   const saveHistory = async action => {
     try {
@@ -123,7 +118,7 @@ export default function StrengthProgress({ client, user, timeZone, onRecordActio
           {historyOpen ? "Hide History" : "Share History"}
         </button>
         {historyOpen && <div id="progress-report-history" className="report-history" aria-label="Export/WhatsApp history">
-          {historyState.loading && !historyState.loaded && <LoadingIndicator label="Loading history…" />}
+          {historyState.loading && !historyState.loaded && <><div className="report-history-head" aria-hidden="true"><span>Action</span><span>Date &amp; time</span><span>Staff</span></div><article className="report-history-row"><strong><LoadingIndicator label="Loading report action…" /></strong><span><LoadingIndicator label="Loading report date and time…" /></span><span><LoadingIndicator label="Loading report staff…" /></span></article></>}
           {historyState.error && <>
             <FailureFeedback error={historyState.error} onRecover={() => setHistoryRevision(value => value + 1)} reading />
           </>}
@@ -136,7 +131,7 @@ export default function StrengthProgress({ client, user, timeZone, onRecordActio
       {report.preparing && <LoadingIndicator label="Preparing PDF…" />}
       {report.error && <FailureFeedback error={report.error} />}
       {shareFallback && file && <div className="report-file-actions"><button data-action-size="report" type="button" className="secondary-button" disabled={busy || Boolean(unsavedAction)} onClick={openReport}>Open PDF</button></div>}
-      {!exercises.length ? <Panel><div className="empty">No completed exercise loads yet.</div></Panel> : <Panel>
+      {!loading && !exercises.length ? <Panel><div className="empty">No completed exercise loads yet.</div></Panel> : <Panel>
         <div className="strength-progress-head">
           <div className="strength-progress-title">
             <h2>Strength Progress</h2>
@@ -175,6 +170,7 @@ export default function StrengthProgress({ client, user, timeZone, onRecordActio
           <div className="strength-progress-columns" aria-hidden="true">
             <span>Exercise</span><span>Latest</span><span>Change</span><span>Completed</span><span />
           </div>
+          {loading && <article className="strength-progress-item"><div className="strength-progress-row">{['Exercise', 'Latest', 'Change', 'Completed'].map(label => <span key={label}><LoadingIndicator label={`Loading ${label.toLowerCase()}…`} /></span>)}<button type="button" className="action-icon secondary-button" disabled aria-label="Expand progress">⌄</button></div></article>}
           {exercisePages.items.map(exercise => <ExerciseProgressRow key={exercise.id} exercise={exercise} expanded={exercise.id === selectedId}
             onToggle={() => setSelectedId(current => current === exercise.id ? '' : exercise.id)} />)}
         </div>

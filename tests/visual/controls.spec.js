@@ -51,7 +51,8 @@ for (const state of ['buttons', 'fields', 'owner-email-view', 'trainer-email-vie
     await expect(page.getByRole('heading', { name: 'Sessions', exact: true })).toBeVisible()
     await expect(page.getByRole('textbox', { name: 'Search sessions' })).toBeVisible()
     await expect(page.getByLabel('Filter sessions by period')).toBeVisible()
-    await expect(page.locator('.resource-loading')).toBeVisible()
+    await expect(page.locator('.resource-loading')).toHaveCount(4)
+    await expect(page.locator('.resource-loading-bar')).toHaveCount(4)
     await expect(page.getByText('No matching sessions.')).toHaveCount(0)
     await expect(page.locator('.loading-indicator')).toHaveCount(0)
   }
@@ -99,6 +100,10 @@ for (const state of ['buttons', 'fields', 'owner-email-view', 'trainer-email-vie
   if (state === 'connection') {
     await page.emulateMedia({ reducedMotion: 'no-preference' })
     const cloud = page.locator('.connection-indicator')
+    const caption = cloud.getByText('Looks like you might be offline...', { exact: true })
+    await expect(caption).toBeVisible()
+    await expect(caption).toHaveCSS('font-size', '12px')
+    expect(await cloud.locator('svg').evaluate(node => getComputedStyle(node).color)).toBe(await caption.evaluate(node => getComputedStyle(node).color))
     const positions = async time => cloud.evaluate((element, at) => {
       for (const animation of element.getAnimations({ subtree: true })) { animation.pause(); animation.currentTime = at }
       return [...element.querySelectorAll('.connection-cloud')].map(path => {
@@ -113,6 +118,17 @@ for (const state of ['buttons', 'fields', 'owner-email-view', 'trainer-email-vie
     await assertLayout(page)
     await expect(page).toHaveScreenshot('cloud-split.png', { animations: 'allow', fullPage: true })
     expect(await positions(2400)).toEqual(joined)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.goto('/tests/visual/controls.fixture.html?state=connection&shell=1')
+    await expect(page.getByText('Looks like you might be offline...', { exact: true })).toBeVisible()
+    await assertLayout(page)
+    const bounds = await page.locator('.topbar').evaluate(header => {
+      const cloud = header.querySelector('.connection-indicator').getBoundingClientRect()
+      const account = header.querySelector('.topbar-user').getBoundingClientRect()
+      return { cloudRight: cloud.right, accountLeft: account.left }
+    })
+    expect(bounds.cloudRight).toBeLessThanOrEqual(bounds.accountLeft)
+    await expect(page).toHaveScreenshot('cloud-header.png', { fullPage: true })
   }
   if (state.endsWith('email-view')) {
     await page.getByRole('button', { name: 'Change Login Email', exact: true }).click()

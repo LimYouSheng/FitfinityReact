@@ -2,7 +2,7 @@ import { ApiError } from './apiClient.js'
 
 
 /** Retain one uncertain command per login; reconcile without automatic resubmission. */
-export function reconciledCommand(http, actionSession, { path, receiptPath, validate, bodyFor = input => input, label, roles = ['owner', 'admin'], keyFor = () => crypto.randomUUID(), complete = () => true, definitiveRejection = error => error.status >= 400 && error.status < 500 }) {
+export function reconciledCommand(http, actionSession, { path, receiptPath, validate, bodyFor = input => input, label, roles = ['owner', 'admin'], keyFor = () => crypto.randomUUID(), complete = () => true, committed = () => {}, reconciled = () => {}, definitiveRejection = error => error.status >= 400 && error.status < 500 }) {
   let pending = null
   const sessionFor = async expectedGeneration => {
     const { user, sessionGeneration } = await actionSession(expectedGeneration)
@@ -10,15 +10,20 @@ export function reconciledCommand(http, actionSession, { path, receiptPath, vali
     if (pending?.generation !== sessionGeneration) pending = null
     return sessionGeneration
   }
-  const accept = (attempt, saved) => {
+  const accept = (attempt, saved, receipt = false) => {
     if (!complete(saved)) throw new ApiError('SAVE_PENDING', `${label} is still being checked. Check the original request again.`)
+    if (!receipt) committed(saved, attempt.body, attempt.generation)
+    else {
+      http.reconcileMutation?.(path(attempt.body), attempt.generation)
+      reconciled(saved, attempt.body, attempt.generation)
+    }
     if (pending === attempt) pending = null
     return saved
   }
   const readReceipt = async (attempt, generation) => {
     try {
-      const value = validate(await http.get(`${receiptPath}/${attempt.key}`, { expectedGeneration: generation }), attempt.body)
-      return complete(value) ? { found: true, result: accept(attempt, value) } : { found: false }
+      const value = validate(await http.get(`${receiptPath}/${attempt.key}`, { expectedGeneration: generation , readPriority: 'recovery' }), attempt.body)
+      return complete(value) ? { found: true, result: accept(attempt, value, true) } : { found: false }
     }
     catch (error) {
       if (['APPROVAL_PENDING', 'approval_closed'].includes(error.code) && pending === attempt) pending = null

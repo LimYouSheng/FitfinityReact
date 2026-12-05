@@ -1,3 +1,5 @@
+import usePackageChoices from './usePackageChoices.js'
+import useReviewLifetime from '../../hooks/useReviewLifetime.js'
 import SavingLabel from '../../components/SavingLabel.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { businessClock } from '../../app/clock.js'
@@ -51,7 +53,7 @@ const emptyDraft = policy => ({
   trainerId: '',
 })
 
-export default function ClientOnboardingForm({ user, packages, policy, today, trainers, sessions = [], clients = [], onCancel, onCreate, onCreated, packageDraft, previewMatches, matchBody, recovery }) {
+export default function ClientOnboardingForm({ loading = false, saveDisabled = false, user, packages: fallbackPackages, policy, today, trainers, sessions = [], clients = [], onCancel, onCreate, onCreated, packageDraft, previewMatches, matchBody, recovery }) {
   const addingPackage = Boolean(packageDraft)
   const trainerCreation = user?.role === 'trainer'
   const steps = addingPackage ? CLIENT_ONBOARDING_STEPS.filter(step => !['general', 'assessments'].includes(step.key)) : CLIENT_ONBOARDING_STEPS.filter(step => !trainerCreation || step.key !== 'assessments')
@@ -61,13 +63,19 @@ export default function ClientOnboardingForm({ user, packages, policy, today, tr
   const { form: creation, update: updateCreation, setter } = useCreationForm(recovery, () => {
     const retainedDurations = new Set(packageDraft?.fixedWeeklySchedule?.map(sessionDurationMinutes))
     const sessionMinutes = retainedDurations.size === 1 ? [...retainedDurations][0] : DEFAULT_SESSION_MINUTES
-    const initialDraft = { ...emptyDraft(policy), sessionMinutes, packageId: packages[0]?.id ?? '', ...packageDraft }
+    const initialDraft = { ...emptyDraft(policy), sessionMinutes, packageId: fallbackPackages[0]?.id ?? '', ...packageDraft }
     return { initialDraft, draft: initialDraft, stepIndex: 0, returningToReview: false, activePerson: 0,
       reviewAssessment: null, selectedDays: [], from: policy.availability.from, to: policy.availability.to,
       errors: {}, saving: false, created: null, submitted: null }
   })
   const { initialDraft, draft, stepIndex, returningToReview, activePerson, reviewAssessment, selectedDays,
     from, to, errors, saving, created, submitted } = creation
+  const choices = usePackageChoices(draft.packageId, fallbackPackages)
+  const packages = choices.items
+  const beginReview = useReviewLifetime(saveDisabled || loading || choices.pending)
+  useEffect(() => {
+    if (!draft.packageId && choices.defaultId) updateCreation(current => ({ draft: { ...current.draft, packageId: choices.defaultId }, initialDraft: { ...current.initialDraft, packageId: choices.defaultId } }))
+  }, [draft.packageId, choices.defaultId, updateCreation])
   const setDraft = setter('draft'), setStepIndex = setter('stepIndex'), setReturningToReview = setter('returningToReview')
   const setActivePerson = setter('activePerson'), setReviewAssessment = setter('reviewAssessment'), setSelectedDays = setter('selectedDays')
   const setFrom = setter('from'), setTo = setter('to'), setErrors = setter('errors')
@@ -81,7 +89,7 @@ export default function ClientOnboardingForm({ user, packages, policy, today, tr
   const currentMinimum = today ? addDays(today, 1) : draft.minimumStartDate || addDays(businessClock(new Date(), policy.timeZone).date, 1)
   const minimumStartDate = draft.minimumStartDate && draft.minimumStartDate > currentMinimum ? draft.minimumStartDate : currentMinimum
   const validateStep = (value, key) => ({ ...clientStepErrors({ ...value, minimumStartDate }, key),
-    ...(key === 'package' && !packages.some(item => item.id === value.packageId) ? { packageId: 'Choose an active PT package.' } : {}) })
+    ...(key === 'package' && !packages.some(item => item.id === value.packageId && item.status === 'active') ? { packageId: 'Choose an active PT package.' } : {}) })
   const step = formSteps[stepIndex]
   const reviewing = step.key === 'review'
   const reviewPerson = reviewAssessment && draft.people[reviewAssessment.personIndex]
@@ -179,6 +187,8 @@ export default function ClientOnboardingForm({ user, packages, policy, today, tr
   }
 
   const handleSubmit = async event => {
+    if (loading || saveDisabled || ((step.key === 'package' || reviewing) && choices.pending)) { event.preventDefault(); return }
+    const isCurrent = beginReview()
     event.preventDefault()
     if (submissionPending.current || saving || created) return
     if (submitted) {
@@ -215,7 +225,7 @@ export default function ClientOnboardingForm({ user, packages, policy, today, tr
     }
     if (step.key === 'general' && draft.people.slice(0, draft.type === 'Couple' ? 2 : 1).some(person => !person.email?.trim())) {
       const accepted = await confirmAction({ title: 'Continue without email?', message: 'Clients without an email will not receive a welcome email or package-credit updates until an email is provided. Past emails will not be sent.', confirmLabel: 'Continue' })
-      if (!accepted) return
+      if (!accepted || !isCurrent()) return
     }
     if (!returningToReview && nextStep && nextStep.key !== 'review') {
       goToStep(stepIndex + 1)
@@ -244,7 +254,7 @@ export default function ClientOnboardingForm({ user, packages, policy, today, tr
         message: `${selectedTrainer.name} will be assigned. ${selectedPack.total} sessions will be created with ${selectedPack.validityDays}-day validity. ${freeGymEligible(draft.sessionsPerWeek, policy.freeGymMinimumFrequency) ? 'Free gym package included.' : ''}`,
         confirmLabel: addingPackage ? 'Add Package' : 'Create Client',
       })
-      if (!confirmed) return
+      if (!confirmed || !isCurrent()) return
       if (!updateCreation({ saving: true, submitted: previewMatches ? structuredClone(completeDraft) : null }, creationVersion)) return
       const result = await onCreate(completeDraft)
       updateCreation({ created: result, submitted: null, saving: false }, creationVersion)
@@ -268,7 +278,7 @@ export default function ClientOnboardingForm({ user, packages, policy, today, tr
     <div className={`client-onboarding${dirty ? ' editing-section' : ''}`}>
       {!addingPackage && <div className="page-head compact-page-head">
         <div><span className="eyebrow">Operations</span><h1>{addingPackage ? 'Add Package' : 'Add Client'}</h1>{stepIndex > 0 && <p className="onboarding-client-name">{draft.people.slice(0, draft.type === 'Couple' ? 2 : 1).map(person => person.name).join(' & ')}</p>}</div>
-        <button data-action-size="creation" type="button" className="onboarding-button" disabled={saving} onClick={onCancel}>Cancel</button>
+        <button data-action-size="creation" type="button" className="onboarding-button" disabled={loading || saveDisabled || saving} onClick={onCancel}>Cancel</button>
       </div>}
       <form autoComplete="off" ref={formRef} noValidate onSubmit={handleSubmit} aria-label={addingPackage ? 'Add package' : 'Client creation'}>
         <Panel>
@@ -276,7 +286,7 @@ export default function ClientOnboardingForm({ user, packages, policy, today, tr
             <h2 ref={stepHeading} tabIndex={-1}>{step.title}</h2>
             <span className="onboarding-step-count" aria-label="Creation progress">Step {stepIndex + 1} of {formSteps.length}</span>
           </div>
-          <fieldset className="onboarding-step-body" disabled={saving || Boolean(submitted)}>
+          <fieldset className="onboarding-step-body" disabled={loading || saveDisabled || saving || Boolean(submitted)}>
             <legend className="visually-hidden">{step.title}</legend>
 
             {step.key === 'general' && (
@@ -287,7 +297,7 @@ export default function ClientOnboardingForm({ user, packages, policy, today, tr
               activePerson={activePerson} setActivePerson={setActivePerson} onChange={people => update({ people: draft.people.map((person, index) => people[index] ?? person) })} />}
 
             {step.key === 'package' && (
-              <ClientPackageFields packages={packages} policy={policy} draft={{ ...draft, minimumStartDate }} errors={errors} onChange={patch => update(patch, Object.hasOwn(patch, 'sessionsPerWeek') || Object.hasOwn(patch, 'genderPreference'))} />
+              <ClientPackageFields loading={loading} packagePending={choices.pending} packages={packages} packageChoices={choices.remote} policy={policy} draft={{ ...draft, minimumStartDate }} errors={errors} onChange={patch => update(patch, Object.hasOwn(patch, 'sessionsPerWeek') || Object.hasOwn(patch, 'genderPreference'))} />
             )}
 
             {step.key === 'availability' && <>
@@ -342,8 +352,8 @@ export default function ClientOnboardingForm({ user, packages, policy, today, tr
           {errors.save && <FailureFeedback error={errors.save} />}
           {Object.keys(errors).some(key => key !== 'save') && <p className="onboarding-error" role="alert">{Object.entries(errors).find(([key]) => key !== 'save')?.[1]}</p>}
           <div className="onboarding-step-actions">
-            {!submitted && !returningToReview && previousStep && <button data-action-size="creation" type="button" className="onboarding-button" disabled={saving} onClick={() => goToStep(stepIndex - 1)} aria-label={`Back to ${previousStep.title}`}>Back</button>}
-            <button data-action-size="creation" type="submit" className="onboarding-button primary" disabled={saving} aria-label={saving ? 'Saving' : submitted ? (addingPackage ? 'Check Package Addition' : 'Check Client Creation') : reviewing ? (addingPackage ? 'Add Package' : 'Create Client') : returningToReview ? 'Return to Review & Confirm' : `Continue to ${nextStep.title}`}>
+            {!submitted && !returningToReview && previousStep && <button data-action-size="creation" type="button" className="onboarding-button" disabled={loading || saveDisabled || saving} onClick={() => goToStep(stepIndex - 1)} aria-label={`Back to ${previousStep.title}`}>Back</button>}
+            <button data-action-size="creation" type="submit" className="onboarding-button primary" disabled={loading || saveDisabled || saving || ((step.key === 'package' || reviewing) && choices.pending)} aria-label={saving ? 'Saving' : submitted ? (addingPackage ? 'Check Package Addition' : 'Check Client Creation') : reviewing ? (addingPackage ? 'Add Package' : 'Create Client') : returningToReview ? 'Return to Review & Confirm' : `Continue to ${nextStep.title}`}>
               {saving ? <SavingLabel /> : submitted ? (addingPackage ? "Check Package" : "Check Client") : reviewing ? (addingPackage ? 'Add Package' : 'Create Client') : returningToReview ? "Review & Confirm" : 'Continue'}
             </button>
           </div>

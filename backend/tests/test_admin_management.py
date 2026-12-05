@@ -4,7 +4,7 @@ from datetime import date
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import event, select
 
 from app.models.admin_management import APPROVAL_AREAS, AdminManagementReceipt
 from app.models.people import StaffUser
@@ -41,6 +41,55 @@ def change(api, identity, body, key=None):
     return api.post(
         f"/api/staff/admins/{identity}", json=body, headers={"Idempotency-Key": str(key or uuid4())}
     )
+
+
+def test_admin_pages_are_bounded_filtered_and_hydrated_without_per_row_queries(api, domain_db):
+    with domain_db.transaction() as session:
+        for index in reversed(range(12)):
+            user = StaffUser(
+                name=f"Roster {index:02}",
+                email=f"roster-{index}@example.test",
+                role="admin",
+                status="inactive" if index == 11 else "active",
+            )
+            session.add(user)
+            session.flush()
+            session.add(
+                AdminProfile(
+                    user_id=user.id,
+                    phone_country_code="+65",
+                    phone_number="81234567",
+                    birthday=date(1990, 1, 1),
+                    gender="Other",
+                )
+            )
+    statements = []
+
+    def capture(_connection, _cursor, statement, _parameters, _context, _many):
+        statements.append(statement)
+
+    event.listen(domain_db.engine, "before_cursor_execute", capture)
+    try:
+        first = api.get("/api/portal/admins", params={"query": "Roster"})
+    finally:
+        event.remove(domain_db.engine, "before_cursor_execute", capture)
+    assert first.status_code == 200, first.text
+    assert first.json()["total"] == 12
+    assert len(first.json()["items"]) == 10
+    assert [row["details"]["name"] for row in first.json()["items"]] == [
+        f"Roster {index:02}" for index in range(10)
+    ]
+    assert sum("admin_profiles" in statement for statement in statements) == 2
+    assert sum("admin_approval_requirements" in statement for statement in statements) == 1
+    second = api.get("/api/portal/admins", params={"query": "Roster", "page": 2}).json()
+    assert [row["details"]["name"] for row in second["items"]] == ["Roster 10", "Roster 11"]
+    filtered = api.get(
+        "/api/portal/admins", params={"query": "Roster", "status": "inactive", "gender": "Other"}
+    ).json()
+    assert filtered["total"] == 1
+    assert filtered["items"][0]["details"]["name"] == "Roster 11"
+    assert api.get("/api/portal/admins", params={"query": "%"}).json()["total"] == 0
+    assert api.get("/api/portal/admins", headers={"X-CSRF-Token": "f" * 64}).status_code == 403
 
 
 def test_admin_details_replay_and_stale_review(api, domain_db, administrator):
@@ -158,6 +207,7 @@ def test_trainer_cannot_read_manage_or_recover_admin_accounts(
 ):
     before = api.get(f"/api/staff/admins/{administrator}").json()
     trainer_login(api, domain_db, graph, auth_settings, auth_service, fake_cognito)
+    assert api.get("/api/portal/admins").status_code == 403
     assert api.get("/api/staff/admins").status_code == 403
     assert api.get(f"/api/staff/admins/{administrator}").status_code == 403
     assert api.get(f"/api/staff/admins/changes/{uuid4()}").status_code == 403
@@ -186,6 +236,7 @@ def test_admin_lifecycle_revokes_old_login_and_requires_new_login_after_reactiva
     owner_cookies, owner_csrf = dict(api.cookies), api.headers["X-CSRF-Token"]
     owner_claims, owner_attributes = dict(fake_cognito.claims), dict(fake_cognito.user_changes)
     login_admin(api, auth_service, auth_settings, fake_cognito, identity)
+    assert api.get("/api/portal/admins").status_code == 403
     admin_cookies, admin_csrf = dict(api.cookies), api.headers["X-CSRF-Token"]
     admin_claims, admin_attributes = dict(fake_cognito.claims), dict(fake_cognito.user_changes)
     assert api.get("/api/staff/admins").status_code == 403

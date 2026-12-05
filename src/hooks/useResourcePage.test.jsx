@@ -1,0 +1,209 @@
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, expect, it, vi } from 'vitest'
+import { PortalData } from './usePortalData.js'
+import useResourcePage from './useResourcePage.js'
+import { createPortalReadState } from '../services/portalReadState.js'
+
+const queryFor = input => ({ page: input.page, query: input.query })
+const keyFor = query => `sessions/${JSON.stringify(query)}`
+function Page({ read, revision = 0, query = '', hold = false }) {
+  const page = useResourcePage({ query }, 'same query', read, revision, queryFor, keyFor, 120000, false, null, 'pagination', hold)
+  return <section><h1>Sessions</h1><span>{page.items.map(item => item.name).join(', ')}</span><button onClick={page.retry}>Retry</button></section>
+}
+
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks() })
+
+it.each(['owner', 'trainer'])('restores stale route values only for a trusted %s scope', async role => {
+  const reads = createPortalReadState(() => 0, { now: () => Date.now() - 120001 })
+  const key = keyFor({ page: 1, query: '' })
+  await reads.read(key, 0, 0, async () => ({ items: [{ id: 'one', name: 'Retained value' }] }))
+  let reject
+  const read = vi.fn(() => new Promise((_resolve, fail) => { reject = fail }))
+  const observeRead = ({ key, onChange }) => {
+    const dispose = reads.subscribe(key, 0, onChange)
+    onChange({ retained: reads.retained(key, 0) })
+    return dispose
+  }
+  render(<PortalData value={{ snapshot: { user: { id: 'actor', role }, sessionGeneration: 0 }, services: { observeRead } }}><Page read={read} /></PortalData>)
+  await act(async () => {})
+  expect(Boolean(screen.queryByText('Retained value'))).toBe(role === 'owner')
+  await act(async () => reject(new Error('Temporary outage')))
+  expect(Boolean(screen.queryByText('Retained value'))).toBe(role === 'owner')
+})
+
+it('cancels a queued search on lock or outage and resumes only after verified readiness', async () => {
+  vi.useFakeTimers()
+  const read = vi.fn().mockResolvedValue({ items: [] })
+  const page = (state, noConnection = false) => <PortalData value={{ snapshot: { dailyMfa: { state } }, noConnection, services: {} }}><Page read={read} query="client" /></PortalData>
+  const view = render(page('ready'))
+  view.rerender(page('locked', true))
+  await act(async () => vi.advanceTimersByTimeAsync(1000))
+  expect(read).not.toHaveBeenCalled()
+  view.rerender(page('ready', true))
+  await act(async () => vi.advanceTimersByTimeAsync(1000))
+  expect(read).not.toHaveBeenCalled()
+  view.rerender(page('ready'))
+  await act(async () => vi.advanceTimersByTimeAsync(250))
+  expect(read).toHaveBeenCalledTimes(1)
+})
+
+it('keeps a hidden queued search unsent and dispatches once on visibility return', async () => {
+  vi.useFakeTimers()
+  let hidden = true
+  vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hidden)
+  const read = vi.fn().mockResolvedValue({ items: [] })
+  render(<Page read={read} query="client" />)
+  await act(async () => vi.advanceTimersByTimeAsync(250))
+  expect(read).not.toHaveBeenCalled()
+  hidden = false
+  await act(async () => document.dispatchEvent(new Event('visibilitychange')))
+  await act(async () => document.dispatchEvent(new Event('visibilitychange')))
+  expect(read).toHaveBeenCalledTimes(1)
+})
+
+it.each(['role', 'sessionGeneration', 'id'])('immediately withholds private rows after %s changes, including a failed replacement', async field => {
+  let reject
+  const read = vi.fn().mockResolvedValueOnce({ items: [{ id: 'private', name: 'Old account data' }] }).mockImplementationOnce(() => new Promise((_resolve, fail) => { reject = fail }))
+  const snapshot = { user: { id: 'same-user', role: 'owner' }, sessionGeneration: 1 }
+  const page = value => <PortalData value={{ snapshot: value, services: {} }}><Page read={read} /></PortalData>
+  const view = render(page(snapshot))
+  await act(async () => {})
+  expect(screen.getByText('Old account data')).toBeVisible()
+  const next = field === 'sessionGeneration' ? { ...snapshot, sessionGeneration: 2 } : { ...snapshot, user: { ...snapshot.user, [field]: field === 'role' ? 'admin' : 'new-user' } }
+  view.rerender(page(next))
+  expect(screen.queryByText('Old account data')).not.toBeInTheDocument()
+  await act(async () => reject(Object.assign(new Error('Offline'), { code: 'NETWORK_ERROR' })))
+  expect(screen.queryByText('Old account data')).not.toBeInTheDocument()
+  expect(read).toHaveBeenCalledTimes(2)
+})
+
+it('withholds old Trainer membership while a new scope check is pending or fails', async () => {
+  let reject
+  const read = vi.fn().mockResolvedValueOnce({ items: [{ id: 'private', name: 'Former assigned client' }] }).mockImplementationOnce(() => new Promise((_resolve, fail) => { reject = fail })).mockResolvedValue({ items: [] })
+  const portal = { snapshot: { user: { role: 'trainer' } }, services: {} }
+  const page = revision => <PortalData value={portal}><Page read={read} revision={revision} /></PortalData>
+  const view = render(page(1))
+  await act(async () => {})
+  expect(screen.getByText('Former assigned client')).toBeVisible()
+  view.rerender(page(1))
+  expect(read).toHaveBeenCalledTimes(1)
+  view.rerender(page(2))
+  expect(screen.queryByText('Former assigned client')).not.toBeInTheDocument()
+  await act(async () => reject(Object.assign(new Error('Offline'), { code: 'NETWORK_ERROR' })))
+  expect(screen.queryByText('Former assigned client')).not.toBeInTheDocument()
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Retry' })))
+  expect(read).toHaveBeenCalledTimes(3)
+  expect(screen.queryByText('Former assigned client')).not.toBeInTheDocument()
+})
+
+it('quietly polls visible ready pages, retains values, and parks after connection failure', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] })
+  let hidden = false, release
+  vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hidden)
+  const first = { items: [{ id: 'one', name: 'Existing booking' }], currentPage: 1, pageCount: 1 }
+  const read = vi.fn().mockResolvedValueOnce(first).mockImplementationOnce(() => new Promise(resolve => { release = resolve })).mockRejectedValueOnce(Object.assign(new Error('Offline'), { code: 'NETWORK_ERROR' })).mockResolvedValue(first)
+  const portal = { snapshot: { dailyMfa: { state: 'ready' } }, noConnection: false, services: {} }
+  const page = value => <PortalData value={value}><Page read={read} /></PortalData>
+  const view = render(page(portal))
+  await act(async () => {})
+  const title = screen.getByRole('heading', { name: 'Sessions' })
+  expect(read).toHaveBeenCalledTimes(1)
+  await act(async () => vi.advanceTimersByTimeAsync(120000))
+  expect(read).toHaveBeenCalledTimes(2)
+  expect(screen.getByText('Existing booking')).toBeVisible()
+  await act(async () => vi.advanceTimersByTimeAsync(240000))
+  expect(read).toHaveBeenCalledTimes(2)
+  await act(async () => release(first))
+  hidden = true
+  await act(async () => vi.advanceTimersByTimeAsync(240000))
+  expect(read).toHaveBeenCalledTimes(2)
+  hidden = false
+  view.rerender(page({ ...portal, snapshot: { dailyMfa: { state: 'locked' } } }))
+  await act(async () => vi.advanceTimersByTimeAsync(240000))
+  expect(read).toHaveBeenCalledTimes(2)
+  view.rerender(page(portal))
+  await act(async () => vi.advanceTimersByTimeAsync(30000))
+  expect(read).toHaveBeenCalledTimes(3)
+  await act(async () => vi.advanceTimersByTimeAsync(600000))
+  expect(read).toHaveBeenCalledTimes(3)
+  expect(screen.getByText('Existing booking')).toBeVisible()
+  expect(screen.getByRole('heading', { name: 'Sessions' })).toBe(title)
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Retry' })))
+  expect(read).toHaveBeenCalledTimes(4)
+})
+
+it('quietly retries a superseded initial miss once without publishing the obsolete row', async () => {
+  vi.useFakeTimers()
+  const { createPortalReadState } = await import('../services/portalReadState.js')
+  let revision = 0, finish
+  const reads = createPortalReadState(() => 1, { revision: () => revision })
+  const fetch = vi.fn().mockImplementationOnce(() => new Promise(resolve => { finish = resolve })).mockResolvedValue({ items: [{ name: 'Current row' }] })
+  const read = query => reads.read(keyFor(query), 1, revision, fetch)
+  render(<Page read={read} />)
+  await act(async () => {})
+  revision++
+  reads.invalidate(1)
+  await act(async () => finish({ items: [{ name: 'Obsolete row' }] }))
+  expect(screen.queryByText('Obsolete row')).not.toBeInTheDocument()
+  await act(async () => vi.advanceTimersByTimeAsync(1))
+  expect(screen.getByText('Current row')).toBeVisible()
+  expect(fetch).toHaveBeenCalledTimes(2)
+})
+
+it('retires displayed data on a definitive scoped denial while transient reads retain it', async () => {
+  const { createPortalReadState } = await import('../services/portalReadState.js')
+  const reads = createPortalReadState(() => 1)
+  let failure
+  const read = query => reads.read(keyFor(query), 1, 0, async () => { if (failure) throw failure; return { items: [{ name: 'Private row' }] } })
+  const view = render(<Page read={read} revision={1} />)
+  await act(async () => {})
+  expect(screen.getByText('Private row')).toBeVisible()
+  failure = Object.assign(new Error('Offline'), { code: 'NETWORK_ERROR' })
+  view.rerender(<Page read={read} revision={2} />)
+  await act(async () => {})
+  expect(screen.getByText('Private row')).toBeVisible()
+  failure = Object.assign(new Error('Access revoked'), { code: 'forbidden', status: 403 })
+  view.rerender(<Page read={read} revision={3} />)
+  await act(async () => {})
+  expect(screen.queryByText('Private row')).not.toBeInTheDocument()
+})
+
+it('defers mutation refresh during a reviewed edit but immediately retires denied sibling projections', async () => {
+  const { createPortalReadState } = await import('../services/portalReadState.js')
+  const reads = createPortalReadState(() => 1)
+  let name = 'Sibling private row'
+  const read = vi.fn(query => reads.read(keyFor(query), 1, 0, async () => ({ items: [{ name }] })))
+  const services = { observeRead: ({ key, onChange }) => reads.subscribe(key, 1, onChange) }
+  const page = hold => <PortalData value={{ services }}><Page read={read} hold={hold} /></PortalData>
+  const view = render(page(true))
+  await act(async () => {})
+  expect(screen.getByText('Sibling private row')).toBeVisible()
+  name = 'Committed row'
+  await act(async () => reads.invalidate(1))
+  expect(read).toHaveBeenCalledTimes(1)
+  expect(screen.getByText('Sibling private row')).toBeVisible()
+  view.rerender(page(false))
+  await act(async () => {})
+  expect(read).toHaveBeenCalledTimes(2)
+  expect(screen.getByText('Committed row')).toBeVisible()
+  view.rerender(page(true))
+  await act(async () => { await reads.read('sessions/another-query', 1, 0, async () => { throw Object.assign(new Error('Denied'), { code: 'forbidden', status: 403 }) }).catch(() => {}) })
+  expect(screen.queryByText('Committed row')).not.toBeInTheDocument()
+})
+
+
+it.each(['owner', 'admin', 'trainer'])('restores a fresh %s page immediately while its shared read resolves', async role => {
+  const reads = createPortalReadState(() => 0)
+  const key = keyFor({ page: 1, query: '' })
+  await reads.read(key, 0, 0, async () => ({ items: [{ id: 'one', name: 'Fresh retained value' }] }))
+  let resolve
+  const read = vi.fn(() => new Promise(done => { resolve = done }))
+  const observeRead = ({ key, onChange }) => {
+    onChange({ retained: reads.retained(key, 0) })
+    return reads.subscribe(key, 0, onChange)
+  }
+  render(<PortalData value={{ snapshot: { user: { id: 'actor', role }, sessionGeneration: 0 }, services: { observeRead } }}><Page read={read} /></PortalData>)
+  expect(screen.getByText('Fresh retained value')).toBeVisible()
+  await act(async () => resolve({ items: [{ id: 'one', name: 'Fresh retained value' }] }))
+  expect(read).toHaveBeenCalledTimes(1)
+})

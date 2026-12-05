@@ -107,6 +107,8 @@ def test_signed_corrections_update_progress_without_rewriting_signature_or_credi
     assert save(api, identity, review(api, identity), [measurement(plan_id)]).status_code == 200
     url = f"/api/clients/{graph['client_id']}/progress"
     assert api.get(url).json()["exercises"] == []
+    assert set(api.get(url).json()) == {"clientId", "exercises"}
+    assert api.get(url + "?include_counts=true").json()["completedByPackage"] == {}
     with domain_db.transaction() as session:
         booking = session.get(TrainingSession, identity)
         acknowledge(
@@ -123,6 +125,9 @@ def test_signed_corrections_update_progress_without_rewriting_signature_or_credi
     progress = api.get(url)
     assert progress.status_code == 200, progress.text
     assert progress.json()["exercises"][0]["points"][0]["load"] == 20
+    assert api.get(url + "?include_counts=true").json()["completedByPackage"] == {
+        str(graph["purchase_id"]): 1
+    }
     changed = save(api, identity, review(api, identity), [measurement(plan_id, 32.5)])
     assert changed.status_code == 200, changed.text
     point = api.get(url).json()["exercises"][0]["points"][0]
@@ -143,6 +148,10 @@ def test_no_show_measurements_are_excluded_from_strength_progress(api, domain_db
         acknowledge(session, identity, booking.version, graph["owner_id"], method="late_no_show")
     assert save(api, identity, review(api, identity), [measurement(plan_id)]).status_code == 200
     assert api.get(f"/api/clients/{graph['client_id']}/progress").json()["exercises"] == []
+    response = api.get(f"/api/clients/{graph['client_id']}/progress?include_counts=true")
+    assert response.status_code == 200, response.text
+    assert response.json()["completedByPackage"] == {str(graph["purchase_id"]): 1}
+    assert response.json()["exercises"] == []
 
 
 def test_stale_and_foreign_measurements_cannot_partially_change_outcome(api, graph):

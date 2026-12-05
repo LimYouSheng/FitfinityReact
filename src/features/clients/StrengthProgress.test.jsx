@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import StrengthProgress from './StrengthProgress.jsx'
 import { PageState } from '../../hooks/usePageState.js'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { progressReportPdf } from './progressReportPdf.jsx'
 
 vi.mock('./progressReportPdf.jsx', () => ({ progressReportPdf: vi.fn() }))
@@ -150,11 +150,12 @@ it('restores a loaded history page and retains its rows during refresh without a
   const entries = Array.from({ length: 12 }, (_, index) => ({ id: String(index), kind: 'pdf_export', at: '2026-09-02T04:00:00Z', by: { name: `Staff ${index}` } }))
   let finish
   const load = vi.fn().mockImplementation(() => new Promise(resolve => { finish = resolve }))
-  function View({ purchase = 'purchase' }) {
+  function View({ purchase = 'purchase', revision = 0 }) {
+    const readHistory = useMemo(() => () => load(revision), [revision])
     const [values, setValues] = useState({ 'client.c1.reportHistoryOpen': true,
       'client.c1.purchase.reportHistoryPage': { resetKey: 'c1.purchase', page: 2 } })
     return <PageState.Provider value={{ values, setValue: (key, value) => setValues(previous => ({ ...previous, [key]: value })) }}>
-      <StrengthProgress client={{ ...client, reportPackageId: purchase }} user={owner} onLoadHistory={load} />
+      <StrengthProgress client={{ ...client, reportPackageId: purchase }} user={owner} onLoadHistory={readHistory} />
     </PageState.Provider>
   }
   const view = render(<View />)
@@ -165,24 +166,26 @@ it('restores a loaded history page and retains its rows during refresh without a
   view.rerender(<View />)
   expect(load).toHaveBeenCalledTimes(1)
   await act(async () => window.dispatchEvent(new Event('focus')))
+  expect(load).toHaveBeenCalledTimes(1)
+  view.rerender(<View revision={1} />)
   await waitFor(() => expect(load).toHaveBeenCalledTimes(2))
   expect(screen.getByText('Staff 10')).toBeVisible()
-  expect(screen.queryByText('Loading history…')).not.toBeInTheDocument()
+  expect(screen.queryByText('Loading report action…')).not.toBeInTheDocument()
   await act(async () => finish(entries))
   expect(screen.getByLabelText('List pages')).toHaveTextContent('Page 2')
   expect(load).toHaveBeenCalledTimes(2)
-  await act(async () => window.dispatchEvent(new Event('focus')))
+  view.rerender(<View revision={2} />)
   await waitFor(() => expect(load).toHaveBeenCalledTimes(3))
   await act(async () => finish([]))
   expect(screen.getByText('No export or WhatsApp history yet.')).toBeVisible()
-  await act(async () => window.dispatchEvent(new Event('focus')))
+  view.rerender(<View revision={3} />)
   await waitFor(() => expect(load).toHaveBeenCalledTimes(4))
-  expect(screen.queryByText('Loading history…')).not.toBeInTheDocument()
+  expect(screen.queryByText('Loading report action…')).not.toBeInTheDocument()
   expect(screen.getByText('No export or WhatsApp history yet.')).toBeVisible()
   await act(async () => finish([]))
   view.rerender(<View purchase="another-purchase" />)
   await waitFor(() => expect(load).toHaveBeenCalledTimes(5))
-  expect(screen.getByText('Loading history…')).toBeInTheDocument()
+  expect(screen.getByText('Loading report action…')).toBeInTheDocument()
   expect(screen.queryByText('No export or WhatsApp history yet.')).not.toBeInTheDocument()
   await act(async () => finish(entries.slice(0, 1)))
   expect(screen.getByText('Staff 0')).toBeVisible()

@@ -1,3 +1,4 @@
+import { CHECK_APP_UPDATE } from '../../components/AppUpdatePrompt.jsx'
 import { managesOperations, staffRoleLabel } from '../../app/permissions.js'
 import { phoneText } from '../../app/contact.js'
 import { formatDate } from '../../utils/date.js'
@@ -36,6 +37,6 @@ export default function StaffAccountPage({ user, profile = false, emailVerificat
     {emailVerification && <StaffEmailVerification {...emailVerification} currentEmail={user.email} />}
     <div className="inline-actions"><button data-action-size="creation" className="secondary-button" onClick={() => onNavigate('clients')}>View Clients</button>
       {managesOperations(user) && <><button data-action-size="creation" className="secondary-button" onClick={() => onNavigate('trainers')}>View Trainers</button><button data-action-size="creation" className="secondary-button" onClick={() => onNavigate('packages')}>View Packages</button></>}
-      <button data-action-size="creation" className="secondary-button" onClick={() => onNavigate('change-password')} aria-label="Change Password">Password</button><button data-action-size="creation" className="danger-button" disabled={busy} onClick={onSignOut}>Sign Out</button></div>
+      <button data-action-size="creation" className="secondary-button" onClick={() => onNavigate('change-password')} aria-label="Change Password">Password</button><button data-action-size="creation" className="secondary-button" onClick={() => window.dispatchEvent(new Event(CHECK_APP_UPDATE))}>Check for updates</button><button data-action-size="creation" className="danger-button" disabled={busy} onClick={onSignOut}>Sign Out</button></div>
   </Panel>
 }

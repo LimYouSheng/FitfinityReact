@@ -11,3 +11,9 @@ export function directoryData() {
 export const emptyDirectory = () => ({ ...directoryData(), clients: [], trainers: [], packages: [] })
 
 export const onboardingPolicy = { defaultCountryCode: '+65', defaultRelationship: 'Spouse', weeklyFrequencies: [1, 2, 3, 4, 5, 6, 7], freeGymMinimumFrequency: 2, availability: { from: '18:00', to: '19:00' } }
+
+
+export function portalContextData(identity, source = emptyDirectory()) {
+  const { clients: _clients, trainers, packages: _packages, viewerId: _viewerId, ...policy } = source
+  return { ...policy, identity, readCaching: true, canAddClient: identity.user.role !== 'trainer' || trainers.some(row => row.id === identity.user.trainerId && row.status === 'active' && row.can_add_client === true), remunerationWorkflows: identity.user.role !== 'admin' }
+}

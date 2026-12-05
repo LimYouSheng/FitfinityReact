@@ -8,7 +8,7 @@ const fail = () => { throw new ApiError('API_RESPONSE', 'The exercise save could
 const base = '/api/exercise-library'
 const normalized = value => String(value ?? '').trim().replace(/\s+/g, ' ')
 
-function libraryExercise(value) {
+export function libraryExercise(value) {
   if (!value || Object.keys(value).length !== 9 || !uuid(value.id) || !Number.isSafeInteger(value.version) || value.version < 1 || typeof value.name !== 'string' || !value.name || typeof value.category !== 'string' || typeof value.description !== 'string' || !['active', 'inactive'].includes(value.status) || !stamp(value.createdAt) || !stamp(value.updatedAt)) fail()
   const media = value.media
   if (media !== null && (!media || Object.keys(media).length !== 4 || !uuid(media.id) || typeof media.name !== 'string' || typeof media.type !== 'string' || !Number.isSafeInteger(media.size) || media.size < 1 || media.size > 50 * 1024 * 1024)) fail()
@@ -24,18 +24,19 @@ export function exerciseLibraryCommands(http, actionSession, fetchImpl = globalT
     if (pending?.generation !== session.sessionGeneration) pending = null
     return session
   }
-  const accept = (attempt, value) => {
+  const accept = (attempt, value, recovered = false) => {
     const saved = libraryExercise(value), body = attempt.body
     if ((body.id && saved.id !== body.id) || saved.version !== (body.expectedVersion ?? 0) + 1 || saved.name !== body.name || saved.category !== body.category || saved.description !== body.description || saved.status !== body.status || (body.removeMedia && saved.media !== null) || (body.upload && (!saved.media || saved.media.name !== body.upload.name || saved.media.type !== body.upload.type || saved.media.size !== body.upload.size))) fail()
+    if (recovered) http.reconcileMutation?.(base, attempt.generation)
     if (pending === attempt) pending = null
     return saved
   }
   const inspect = async attempt => {
     try {
-      const viewed = await http.get(`${base}/save-intents/${attempt.key}`, { expectedGeneration: attempt.generation })
+      const viewed = await http.get(`${base}/save-intents/${attempt.key}`, { expectedGeneration: attempt.generation , readPriority: 'recovery' })
       if (!viewed || Object.keys(viewed).length !== 4 || viewed.key !== attempt.key || !['pending', 'completed', 'expired'].includes(viewed.state) || !stamp(viewed.uploadUntil) || (viewed.state === 'completed') !== (viewed.result !== null)) fail()
       if (viewed.state === 'expired') { if (pending === attempt) pending = null; throw new ApiError('SAVE_EXPIRED', 'The original upload expired. Review a new exercise save.', 409) }
-      return viewed.state === 'completed' ? accept(attempt, viewed.result) : null
+      return viewed.state === 'completed' ? accept(attempt, viewed.result, true) : null
     } catch (error) {
       if (['APPROVAL_PENDING', 'approval_closed'].includes(error.code) && pending === attempt) pending = null
       if (error.code === 'not_found') return null

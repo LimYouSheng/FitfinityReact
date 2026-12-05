@@ -173,8 +173,12 @@ test('personal read/unread and renewal removal persist without changing client c
   await expect(page.getByRole('button', { name: `Open ${title}`, exact: true }).locator('xpath=ancestor::article[contains(concat(" ", normalize-space(@class), " "), " unread ")]')).toBeVisible()
   await page.goto('/#/messages/renewals')
   await expect(page.getByLabel('Message list').getByRole('button', { name: /Delete/ })).toHaveCount(0)
+  const held = await holdReview(page, `/api/portal/inbox?subject=${saved.id}`)
   await page.getByRole('button', { name: `Open ${title}`, exact: true }).click()
   const remove = page.getByRole('button', { name: `Delete ${title} from renewals`, exact: true })
+  await held.ready
+  try { await expect(remove).toBeDisabled() } finally { held.release() }
+  await expect(remove).toBeEnabled()
   await remove.click()
   await page.getByRole('dialog', { name: 'Delete renewal follow-up?', exact: true }).getByRole('button', { name: 'Delete', exact: true }).click()
   await expect(remove).toHaveCount(0)

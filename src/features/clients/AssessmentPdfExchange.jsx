@@ -1,3 +1,5 @@
+import useReadRetention from '../../hooks/useReadRetention.js'
+import { originalPdfHistoryKey } from '../../services/apiPortalClientReads.js'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { useEffect, useRef, useState } from 'react'
 import ConfirmDialog from '../../components/ConfirmDialog.jsx'
@@ -8,6 +10,7 @@ import { formatTimestamp } from '../../utils/date.js'
 
 export default function AssessmentPdfExchange({ person, services, disabled, onSaved, onEditChange, timeZone }) {
   const [state, setState] = useState(null)
+  useReadRetention(state?.mode === 'history' ? [originalPdfHistoryKey({ personId: person.id, offset: state.page.offset })] : [])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const live = useRef(true)

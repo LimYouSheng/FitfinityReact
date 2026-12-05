@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useEditGuard } from '../../components/EditGuardProvider.jsx'
 import FixedWeeklySchedule from './FixedWeeklySchedule.jsx'
 
-export default function ApiFixedWeeklySchedule({ client, workflow, editable, editing, disabled, onEditing }) {
+export default function ApiFixedWeeklySchedule({ client, workflow, editable, editing, disabled, onEditing, loading = false, saveDisabled = false }) {
   const { activeEdit } = useEditGuard()
   const beginReview = useReviewLifetime(disabled || !editable, `${client.id}/${client.status}`)
   const [draft, setDraft] = useState(null)
@@ -17,7 +17,7 @@ export default function ApiFixedWeeklySchedule({ client, workflow, editable, edi
       }).catch(() => {})
     }
   }, [saved, activeEdit, workflow])
-  return <FixedWeeklySchedule slots={client.fixedWeeklySchedule} editable={editable && !saved}
+  return <FixedWeeklySchedule slots={client.fixedWeeklySchedule} editable={editable && !saved} recordLoading={loading} saveDisabled={saveDisabled}
     editing={editing} editDisabled={disabled} uncertain={draft?.uncertain}
     onBeginEdit={async () => {
       const isCurrent = beginReview()

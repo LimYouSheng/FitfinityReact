@@ -1,6 +1,7 @@
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import useClientNotes from './useClientNotes.js'
+import { PortalData } from '../../hooks/usePortalData.js'
 
 afterEach(cleanup)
 
@@ -59,10 +60,24 @@ it('uses the scoped notes reader without reloading the full directory', async ()
   const client = { id: 'one', version: 2, people: [] }
   const service = { getById: vi.fn() }
   const read = vi.fn(async value => ({ ...value, healthNotes: 'Scoped note' }))
-  const { result } = renderHook(() => useClientNotes(client, true, service, 1, read))
+  let changed
+  const dispose = vi.fn()
+  const observeRead = vi.fn(({ onChange }) => { changed = onChange; return dispose })
+  const wrapper = ({ children }) => <PortalData value={{ services: { observeRead } }}>{children}</PortalData>
+  const { result, rerender, unmount } = renderHook(({ editing }) => useClientNotes(client, true, service, 1, read, editing), { wrapper, initialProps: { editing: false } })
   await waitFor(() => expect(result.current.client?.healthNotes).toBe('Scoped note'))
   expect(service.getById).not.toHaveBeenCalled()
   expect(read).toHaveBeenCalledWith(client)
+  act(() => changed({ invalidated: true }))
+  await waitFor(() => expect(read).toHaveBeenCalledTimes(2))
+  rerender({ editing: true })
+  act(() => changed({ invalidated: true }))
+  expect(read).toHaveBeenCalledTimes(2)
+  expect(result.current.client?.healthNotes).toBe('Scoped note')
+  unmount()
+  act(() => changed({ invalidated: true }))
+  expect(dispose).toHaveBeenCalledTimes(1)
+  expect(read).toHaveBeenCalledTimes(2)
 })
 
 it('accepts a refreshed directory version on retry and keeps its editor through equivalent refreshes', async () => {

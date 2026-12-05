@@ -1,3 +1,7 @@
+import { portalResourcePolicy } from '../../services/portalResourcePolicy.js'
+import useResourcePage from '../../hooks/useResourcePage.js'
+import { sessionPageQuery, sessionPageKey } from '../../services/apiPortalSessionPage.js'
+import FailureFeedback from '../../components/FailureFeedback.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import usePendingResource from '../../hooks/usePendingResource.js'
 import RecordRow from '../../components/RecordRow.jsx'
@@ -12,16 +16,21 @@ import { formatDate, weekday } from '../../utils/date.js'
 import usePagination from '../../hooks/usePagination.js'
 import DateFilterField from '../../components/DateFilterField.jsx'
 
-export default function SessionsPage({ user, sessions, clients, trainers, today, onOpen }) {
-  const pending = usePendingResource('calendar')
+export default function SessionsPage({ user, sessions, clients, trainers, today, onOpen, readPage, revision }) {
+  const calendarPending = usePendingResource('calendar')
   const [query, setQuery] = usePageState('SessionsPage.query', '')
   const [period, setPeriod] = usePageState('SessionsPage.period', 'upcoming')
   const [statusFilter, setStatusFilter] = usePageState('SessionsPage.statusFilter', '')
   const [fromDate, setFromDate] = usePageState('SessionsPage.fromDate', '')
   const [toDate, setToDate] = usePageState('SessionsPage.toDate', '')
 
-  const clientName = useCallback(id => clients.find(client => client.id === id)?.name ?? 'Unknown client', [clients])
-  const trainerName = useCallback(id => trainers.find(trainer => trainer.id === id)?.name ?? 'Unknown trainer', [trainers])
+  const resetKey = `${user.id}|${query}|${period}|${statusFilter}|${fromDate}|${toDate}`
+  const remote = useResourcePage({ query, period, status: statusFilter, start: fromDate, end: toDate }, resetKey, readPage, revision, sessionPageQuery, sessionPageKey, portalResourcePolicy.sessions.freshFor)
+  const pending = remote ? remote.pending : calendarPending
+  const pageClients = remote?.sessionClients ?? clients
+  const pageTrainers = remote?.sessionTrainers ?? trainers
+  const clientName = useCallback(id => pageClients.find(client => client.id === id)?.name ?? 'Unknown client', [pageClients])
+  const trainerName = useCallback(id => pageTrainers.find(trainer => trainer.id === id)?.name ?? 'Unknown trainer', [pageTrainers])
 
   const visible = useMemo(() => {
     const search = query.trim().toLowerCase()
@@ -46,7 +55,9 @@ export default function SessionsPage({ user, sessions, clients, trainers, today,
 
   const pagination = usePagination(
     visible,
-    `${user.id}|${query}|${period}|${statusFilter}|${fromDate}|${toDate}`,
+    resetKey,
+    'pagination',
+    remote,
   )
 
   return (
@@ -116,6 +127,7 @@ export default function SessionsPage({ user, sessions, clients, trainers, today,
           />
         </div>
 
+        {remote?.error && <FailureFeedback error={remote.error} onRecover={remote.retry} reading retained={Boolean(remote.items.length)} />}
         <div className="compact-list session-compact-list" aria-label="Session list">
           <div className="compact-list-head session-compact-grid">
             <span>Date & time</span>
@@ -123,7 +135,7 @@ export default function SessionsPage({ user, sessions, clients, trainers, today,
             <span>View</span>
           </div>
 
-          {pending && <LoadingIndicator label="Loading sessions…" />}
+          {pending && !pagination.items.length && <article className="compact-list-row session-compact-grid session-list-row"><div className="session-date-cell"><strong className="compact-primary"><LoadingIndicator label="Loading session date…" /></strong><span className="compact-secondary"><LoadingIndicator label="Loading session time…" /></span></div><div><strong><LoadingIndicator label="Loading session client…" /></strong><span><LoadingIndicator label="Loading session trainer…" /></span></div><button className="secondary-button small compact-view action-icon" disabled aria-label="View session">→</button></article>}
           {pagination.items.map(session => (
               <RecordRow as="article" className={`compact-list-row session-compact-grid session-list-row ${isOpenSession(session) ? 'open-session-row' : ''}`} key={session.id} onOpen={() => onOpen(session.id)}>
                 <div className="session-date-cell">
@@ -133,7 +145,7 @@ export default function SessionsPage({ user, sessions, clients, trainers, today,
 
                 <div className="session-client-cell">
                   <strong className="compact-primary">{clientName(session.clientId)}</strong>
-                  {clients.find(client => client.id === session.clientId)?.status === 'inactive' && <span className="inline-inactive">Client inactive</span>}
+                  {pageClients.find(client => client.id === session.clientId)?.status === 'inactive' && <span className="inline-inactive">Client inactive</span>}
                   <span className="compact-secondary">
                     {managesOperations(user) ? `Trainer: ${trainerName(session.trainerId)} · ` : ''}
                     {sessionSequence(session)} / {session.packageTotal}
@@ -151,7 +163,7 @@ export default function SessionsPage({ user, sessions, clients, trainers, today,
               </RecordRow>
           ))}
 
-          {!pending && !visible.length && <div className="empty">No matching sessions.</div>}
+          {!pending && !pagination.items.length && <div className="empty">No matching sessions.</div>}
         </div>
 
         <PaginationControls {...pagination} onPage={pagination.setPage} />

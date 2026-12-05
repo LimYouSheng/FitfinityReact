@@ -1,5 +1,11 @@
+import { PortalData } from '../../hooks/usePortalData.js'
+import useResourcePage from '../../hooks/useResourcePage.js'
+import { catalogueKey, catalogueQuery } from '../../services/apiPortalCatalogue.js'
+import LoadingIndicator from '../../components/LoadingIndicator.jsx'
+import FailureFeedback from '../../components/FailureFeedback.jsx'
+import PaginationControls from '../../components/PaginationControls.jsx'
 import ControlIcon from '../../components/ControlIcon.jsx'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { CUSTOM_EXERCISE } from '../../app/exerciseLibrary.js'
 import { groupedActiveExercises } from '../../app/exerciseCatalog.js'
 
@@ -7,6 +13,9 @@ export default function ExerciseNamePicker({ catalog = [], index, choice, name, 
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [customMode, setCustomMode] = useState(false)
+  const portal = useContext(PortalData)
+  const readPage = portal?.snapshot?.capabilities?.readCaching && open && !customMode ? portal.services?.readCataloguePage : undefined
+  const remote = useResourcePage({ resource: 'exercises', status: 'active', query }, query, readPage, portal?.snapshot?.serverAt, catalogueQuery, catalogueKey, 0, false, null, `exerciseChoices-${index}`)
   const pickerRef = useRef(null)
   const customInputRef = useRef(null)
 
@@ -24,10 +33,10 @@ export default function ExerciseNamePicker({ catalog = [], index, choice, name, 
 
   const filteredLibrary = useMemo(() => {
     const search = query.trim().toLowerCase()
-    return groupedActiveExercises(catalog)
-      .map(([category, names]) => [category, names.filter(item => item.toLowerCase().includes(search))])
+    return groupedActiveExercises(remote?.items ?? catalog)
+      .map(([category, names]) => [category, remote ? names : names.filter(item => item.toLowerCase().includes(search))])
       .filter(([, names]) => names.length)
-  }, [catalog, query])
+  }, [catalog, query, remote])
 
   const displayName = choice === CUSTOM_EXERCISE
     ? name || 'Select exercise'
@@ -92,6 +101,8 @@ export default function ExerciseNamePicker({ catalog = [], index, choice, name, 
             </div>
           )}
 
+          {remote?.error && <FailureFeedback error={remote.error.message} />}
+          {remote?.pending && <LoadingIndicator label="Loading exercise choices…" />}
           <div className="exercise-picker-results">
             {filteredLibrary.map(([category, names]) => (
               <section className="exercise-picker-group" key={category}>
@@ -103,7 +114,8 @@ export default function ExerciseNamePicker({ catalog = [], index, choice, name, 
                 ))}
               </section>
             ))}
-            {!filteredLibrary.length && <p>No matching exercises.</p>}
+            {!filteredLibrary.length && !remote?.pending && !remote?.error && <p>No matching exercises.</p>}
+            {remote && <PaginationControls {...remote} currentPage={remote.currentPage ?? remote.requestedPage} pageCount={remote.pageCount ?? Math.max(1, remote.requestedPage)} onPage={remote.setPage} />}
           </div>
         </div>
       )}

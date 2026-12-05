@@ -155,7 +155,7 @@ def review(session, principal, identity, *, write=False):
     )
 
 
-def matches(session, principal, identity, body):
+def matches(session, principal, identity, body, *, include_trainer_names=False):
     viewed = review(session, principal, identity)
     if viewed.expected != body.expected:
         raise conflict()
@@ -176,4 +176,5 @@ def matches(session, principal, identity, body):
         client_id=identity,
         retained_trainer=body.trainerId,
         retained_slots=slots,
+        include_trainer_names=include_trainer_names,
     )

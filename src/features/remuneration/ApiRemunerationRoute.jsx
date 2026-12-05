@@ -3,9 +3,73 @@ import { useEffect, useState } from 'react'
 import usePortalData from '../../hooks/usePortalData.js'
 import usePortalActions from '../../hooks/usePortalActions.js'
 import RemunerationPage from './RemunerationPage.jsx'
+import useResourcePage from '../../hooks/useResourcePage.js'
+import { payPageQuery, payPageKey, payDetailQuery, payDetailKey } from '../../services/apiPortalPay.js'
+import { portalResourcePolicy } from '../../services/portalResourcePolicy.js'
+import { businessClock } from '../../app/clock.js'
+
+/** Reuse an already warmed self summary without fetching history or inventing line records. */
+function useWarmedPaySummary(cycleKey) {
+  const { snapshot, services } = usePortalData()
+  const observeRead = services.observeRead
+  const [state, setState] = useState(null)
+  const self = snapshot.user.role === 'trainer' ? snapshot.user.trainerId : null
+  const binding = `${snapshot.user.id}/${snapshot.sessionGeneration}/${self}/${cycleKey}`
+  useEffect(() => {
+    if (!self || !observeRead) return
+    let active = true, unsubscribe
+    Promise.resolve(observeRead({ key: payPageKey({ cycle: cycleKey }), onChange: event => {
+      if (!active) return
+      const retained = event?.retained
+      setState(retained ? { ...retained, binding, serverTime: event.serverTime, receivedAt: Date.now() } : null)
+    } })).then(dispose => { if (active) unsubscribe = dispose; else dispose?.() }, () => { if (active) setState(null) })
+    return () => { active = false; unsubscribe?.() }
+  }, [binding, self, cycleKey, observeRead])
+  const today = Number.isFinite(state?.serverTime) ? businessClock(new Date(state.serverTime + Date.now() - state.receivedAt)).date : null
+  return state?.binding === binding && Date.now() - state.validatedAt < portalResourcePolicy.remuneration.freshFor && state.value.businessDate === today && state.value.cycle?.key === cycleKey && state.value.items.length === 1 && state.value.items[0].trainerId === self ? state.value.totals : null
+}
+
+function CycleOverview({ cycleKey, onNavigate, onOpenSession }) {
+  const { snapshot, services } = usePortalData()
+  const remote = useResourcePage(cycleKey ? { cycle: cycleKey } : { history: true }, cycleKey ?? 'history', services.readPayPage, snapshot.serverAt, payPageQuery, payPageKey)
+  const views = !cycleKey ? remote.items : remote.cycle ? [{ key: remote.cycle.key, cycle: remote.cycle, isCurrent: remote.isCurrent, trainers: remote.items, totals: remote.totals }] : []
+  const retained = Boolean(cycleKey ? remote.cycle : remote.currentPage)
+  const unavailable = remote.error?.resourceDenied || remote.error?.status === 403
+  const loading = remote.pending || Boolean(remote.error && !retained && !unavailable)
+  return <>
+    {remote.error && <FailureFeedback error={remote.error} onRecover={remote.retry} reading retained />}
+    <RemunerationPage user={snapshot.user} views={views} policy={{ ...snapshot.policy, currency: 'SGD', locale: 'en-SG' }} cycleKey={cycleKey} onNavigate={onNavigate} onOpenSession={onOpenSession} loading={loading} remote={remote} />
+  </>
+}
+
+function CachedPayRecord({ cycleKey, trainerId, onNavigate, onOpenSession }) {
+  const { snapshot, services } = usePortalData()
+  const { runAction, reload } = usePortalActions()
+  const selected = snapshot.user.role === 'owner' ? trainerId : snapshot.user.trainerId
+  const remote = useResourcePage({ cycle: cycleKey, trainerId: selected }, `${cycleKey}/${selected}`, services.readPayDetail, snapshot.serverAt, payDetailQuery, payDetailKey)
+  const record = remote.items[0]
+  const denied = remote.error?.resourceDenied || remote.error?.status === 403
+  const warmTotals = useWarmedPaySummary(cycleKey)
+  return <>
+    {remote.error && <FailureFeedback error={remote.error} onRecover={remote.retry} reading retained />}
+    <RemunerationPage user={snapshot.user} policy={{ ...snapshot.policy, currency: 'SGD', locale: 'en-SG' }} views={record ? [{ key: record.cycle.key, cycle: record.cycle, isCurrent: !record.closed, trainers: [record] }] : []} cycleKey={cycleKey} trainerId={trainerId} onNavigate={onNavigate} onOpenSession={onOpenSession} loading={!record && !denied} loadingTotals={denied ? null : warmTotals} apiApprovalRecovery onApprove={async (cycle, trainer, revision) => {
+      try { await runAction(() => services.remunerationService.approve({ cycle, trainerId: trainer, revision }), { message: 'Remuneration approved.' }) }
+      catch (error) { if (error.code === 'state_conflict' && error.status === 409) remote.retry(); throw error }
+      remote.retry()
+      await reload()
+    }} />
+  </>
+}
 
 /** Load financial records only on the pay route; scope and totals come from verified API responses. */
 export default function ApiRemunerationRoute({ cycleKey, trainerId, onNavigate, onOpenSession }) {
+  const { snapshot, services } = usePortalData()
+  if (snapshot.capabilities?.readCaching && services.readPayPage && !trainerId && (!cycleKey || snapshot.user.role === 'owner')) return <CycleOverview cycleKey={cycleKey} onNavigate={onNavigate} onOpenSession={onOpenSession} />
+  if (snapshot.capabilities?.readCaching && services.readPayDetail && cycleKey) return <CachedPayRecord cycleKey={cycleKey} trainerId={trainerId} onNavigate={onNavigate} onOpenSession={onOpenSession} />
+  return <PayRecords cycleKey={cycleKey} trainerId={trainerId} onNavigate={onNavigate} onOpenSession={onOpenSession} />
+}
+
+function PayRecords({ cycleKey, trainerId, onNavigate, onOpenSession }) {
   const { snapshot, services } = usePortalData()
   const { runAction, reload } = usePortalActions()
   const { user, sessionGeneration, serverAt, policy } = snapshot

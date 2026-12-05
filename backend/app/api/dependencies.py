@@ -7,19 +7,39 @@ from fastapi import Request
 from sqlalchemy import select, text
 
 from app.api.admin_supervision import SUPERVISION_LOCK
+from app.api.schemas import SessionInfo
 from app.auth.errors import expired
 from app.auth.routes import _handle
+from app.auth.security import csrf_token
+from app.auth.service import staff_view
 from app.authorization import Principal
 from app.models.authentication import AuthSession
 from app.models.people import StaffIdentity, StaffUser, Trainer
 
 
 @contextmanager
-def authorized_transaction(request: Request, *, exclusive_user=False, advisory_lock=None):
+def authorized_transaction(
+    request: Request,
+    *,
+    exclusive_user=False,
+    advisory_lock=None,
+    include_identity=False,
+    require_binding=False,
+    consistent_read=False,
+):
     auth = request.app.state.auth
-    handle = _handle(request, csrf=request.method == "POST")
+    handle = _handle(
+        request,
+        csrf=require_binding or request.method == "POST" or "x-csrf-token" in request.headers,
+    )
     _, verified = auth.principal(handle)
     with auth.db.transaction() as session:
+        if consistent_read:
+            if request.method != "GET":
+                raise ValueError("Consistent portal snapshots are restricted to GET reads")
+            # Local authority locks need READ WRITE. Scope isolation only to this transaction;
+            # a serialization conflict retries the whole authorized GET, never a command.
+            session.connection(execution_options={"isolation_level": "REPEATABLE READ"})
         # Supervised Admin writes and Owner approval/policy changes share an ordering
         # barrier before actor locks, so deactivation cannot deadlock a decision.
         if request.method == "POST" and (
@@ -56,7 +76,7 @@ def authorized_transaction(request: Request, *, exclusive_user=False, advisory_l
             select(AuthSession).where(AuthSession.id == verified.id).with_for_update(read=True)
         )
         auth._usable(session, account, current)
-        auth.require_daily_mfa(session, current)
+        daily = auth.require_daily_mfa(session, current)
         if (
             not identity
             or identity.status != "active"
@@ -71,4 +91,16 @@ def authorized_transaction(request: Request, *, exclusive_user=False, advisory_l
         principal = Principal(
             UUID(str(user.id)), user.name, user.role, trainer.id if trainer else None
         )
-        yield session, principal
+        if include_identity:
+            info = SessionInfo.model_validate(
+                {
+                    "user": staff_view(user, trainer.id if trainer else None, trainer=trainer),
+                    "csrfToken": csrf_token(handle),
+                    "expiresAt": current.expires_at,
+                    "accessExpiresAt": current.access_expires_at,
+                    **({"dailyMfa": daily} if daily else {}),
+                }
+            )
+            yield session, principal, info
+        else:
+            yield session, principal

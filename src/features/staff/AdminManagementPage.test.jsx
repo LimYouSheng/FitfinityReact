@@ -7,6 +7,17 @@ import { ADMIN_APPROVAL_FIELDS } from '../../app/adminApprovals.js'
 import AdminManagementPage from './AdminManagementPage.jsx'
 
 afterEach(cleanup)
+it('uses bounded Admin pages without first loading the complete directory', async () => {
+  const getAll = vi.fn()
+  const readPage = vi.fn().mockResolvedValue({ items: [{ id: 'one', role: 'admin', status: 'active', details: { name: 'Paged Admin', email: 'paged@example.test', gender: 'Other' } }], currentPage: 1, pageCount: 1, total: 1 })
+  render(<AdminManagementPage services={{ staffService: { getAll } }} readPage={readPage} />)
+  expect(await screen.findByText('Paged Admin')).toBeVisible()
+  expect(getAll).not.toHaveBeenCalled()
+  expect(readPage).toHaveBeenCalledExactlyOnceWith({ page: 1, query: '', status: 'all', gender: '' })
+  fireEvent.change(screen.getByRole('combobox', { name: 'Filter admins by status' }), { target: { value: 'inactive' } })
+  await act(async () => {})
+  expect(readPage).toHaveBeenLastCalledWith({ page: 1, query: '', status: 'inactive', gender: '' })
+})
 it('keeps an uncertain Admin policy save frozen until the original attempt is recovered', async () => {
   const record = { id: 'admin', role: 'admin', version: 1, status: 'active',
     details: { name: 'Test Admin', email: 'admin@example.test', phone_country_code: '+65', phone_number: '91234567', birthday: '1990-01-01', gender: 'Other' },
@@ -15,7 +26,8 @@ it('keeps an uncertain Admin policy save frozen until the original attempt is re
   const changed = { ...record, version: 2, approvalNeeded: { ...record.approvalNeeded, content: false } }
   const update = vi.fn().mockRejectedValueOnce(new Error('Lost response')).mockResolvedValue(changed)
   render(<ActionConfirmationProvider><EditGuardProvider><AdminManagementPage selectedId="admin" today="2026-10-31" services={{ staffService: { getById: async () => record, update } }} /></EditGuardProvider></ActionConfirmationProvider>)
-  fireEvent.click(await screen.findByRole('button', { name: 'Approval Requirements', exact: true }))
+  await screen.findByRole('heading', { name: 'Test Admin', exact: true })
+  fireEvent.click(screen.getByRole('button', { name: 'Approval Requirements', exact: true }))
   expect(screen.queryByText(/Role: Admin\./)).not.toBeInTheDocument()
   expect(screen.getAllByRole('checkbox')).toHaveLength(17)
   expect(within(screen.getByRole('region', { name: 'Sharing', exact: true })).getAllByRole('checkbox')).toHaveLength(2)
@@ -66,7 +78,8 @@ it('keeps list and profile responses bound to the selected route during click-th
   const { rerender } = render(view())
   await screen.findByText('First Admin')
   rerender(view('first'))
-  expect(screen.getByText('Loading Admin details…')).toBeVisible()
+  expect(screen.getByRole('heading', { name: 'General Information' })).toBeVisible()
+  expect(screen.getByRole('heading', { name: 'Loading admin name…' })).toBeVisible()
   await act(async () => finishDetail(record))
   expect(screen.getByRole('heading', { name: 'First Admin' })).toBeVisible()
   expect(screen.getByRole('heading', { name: 'General Information' })).toBeVisible()
@@ -79,7 +92,8 @@ it('filters and paginates Admin records independently and opens the selected res
   const records = Array.from({ length: 12 }, (_, i) => adminRecord(`admin${i}`, `Admin ${String(i).padStart(2, '0')}`, i % 2 ? 'Male' : 'Female', i === 11 ? 'inactive' : 'active'))
   const onNavigate = vi.fn()
   render(<AdminManagementPage services={{ staffService: { getAll: async () => records } }} onNavigate={onNavigate} />)
-  const list = await screen.findByLabelText('Admin list')
+  await screen.findByRole('button', { name: 'View Admin 00' })
+  const list = screen.getByLabelText('Admin list')
   expect(within(list).getAllByRole('button', { name: /^View / })).toHaveLength(10)
   fireEvent.click(screen.getByRole('button', { name: 'Next' }))
   expect(within(list).getAllByRole('button', { name: /^View / })).toHaveLength(2)

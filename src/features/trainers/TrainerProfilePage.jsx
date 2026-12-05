@@ -1,4 +1,6 @@
 import FailureFeedback from '../../components/FailureFeedback.jsx'
+import LoadingIndicator from '../../components/LoadingIndicator.jsx'
+import useReviewLifetime from '../../hooks/useReviewLifetime.js'
 import TrainerReactivationButton from './TrainerReactivationButton.jsx'
 import TrainerAssignedClients from './TrainerAssignedClients.jsx'
 import TrainerDeactivationDialog from './TrainerDeactivationDialog.jsx'
@@ -23,6 +25,8 @@ import { formatDate } from '../../utils/date.js'
 import ApiTrainerDeactivationButton from './ApiTrainerDeactivationButton.jsx'
 
 export default function TrainerProfilePage({
+  loading = false,
+  authorityPending = false,
   policy,
   readOnly = false,
   availabilityReadOnly = readOnly,
@@ -51,6 +55,7 @@ export default function TrainerProfilePage({
   onReactivate,
 }) {
   const confirmAction = useActionConfirmation()
+  const beginReview = useReviewLifetime(loading || authorityPending, `${trainer.id}/${generalReadOnly}/${ratesReadOnly}/${autonomyReadOnly}`)
   const { guardNavigation, setActiveEdit } = useEditGuard()
   const canEditRates = canEditTrainerRates(viewer)
   const isManager = managesOperations(viewer)
@@ -120,7 +125,8 @@ export default function TrainerProfilePage({
     onGeneralSaved?.()
   }, [generalSaved, activeEditor, onGeneralSaved])
   const saveGeneral = async () => {
-    if (generalReadOnly || !isManager || generalBusy) return
+    if (generalReadOnly || !isManager || generalBusy || loading || authorityPending) return
+    const isCurrent = beginReview()
     const errors = trainerStepErrors(generalDraft, 'general', { requireComplete: false })
     if (Object.keys(errors).length) { setGeneralErrors(errors); return }
     const confirmed = await confirmAction({
@@ -128,7 +134,7 @@ export default function TrainerProfilePage({
       message: 'This will update the trainer’s contact, profile and qualification details.',
       confirmLabel: 'Save Changes',
     })
-    if (!confirmed) return
+    if (!confirmed || !isCurrent()) return
     try {
       setGeneralBusy(true)
       await onUpdate({
@@ -152,7 +158,8 @@ export default function TrainerProfilePage({
   }, [generalErrors])
 
   const saveRates = async () => {
-    if (ratesReadOnly || !canEditRates || ratesBusy) return
+    if (ratesReadOnly || !canEditRates || ratesBusy || loading || authorityPending) return
+    const isCurrent = beginReview()
     const errors = trainerStepErrors({ rates: ratesDraft }, 'rates')
     if (Object.keys(errors).length) { setRatesErrors(errors); return }
     setRatesErrors({})
@@ -161,7 +168,7 @@ export default function TrainerProfilePage({
       message: 'This will replace the trainer’s current peak and off-peak session rates.',
       confirmLabel: 'Save Rates',
     })
-    if (!confirmed) return
+    if (!confirmed || !isCurrent()) return
     try {
       setRatesBusy(true)
       await onUpdate({
@@ -184,21 +191,21 @@ export default function TrainerProfilePage({
 
           <div>
             <span className="eyebrow">Trainer</span>
-            <h1>{trainer.name}</h1>
+            <h1>{loading ? <LoadingIndicator label="Loading trainer name…" /> : trainer.name}</h1>
           </div>
         </div>
 
         <div className="profile-card-statuses" aria-label="Trainer status">
-          <StatusBadge className="profile-autonomy-badge" tone={trainer.status === 'inactive' ? 'amber' : supervised ? 'amber' : 'green'}>
-            {trainer.status === 'inactive'
+          <StatusBadge className="profile-autonomy-badge" tone={loading ? 'neutral' : trainer.status === 'inactive' ? 'amber' : supervised ? 'amber' : 'green'}>
+            {loading ? <LoadingIndicator label="Loading approval controls…" /> : trainer.status === 'inactive'
               ? 'Inactive'
               : supervised
                 ? `${supervised} approval controls`
                 : 'Fully autonomous'}
           </StatusBadge>
 
-          <StatusBadge tone={trainer.status === 'inactive' ? 'amber' : 'green'}>
-            {trainer.status === 'inactive' ? 'Inactive' : 'Active'}
+          <StatusBadge tone={loading ? 'neutral' : trainer.status === 'inactive' ? 'amber' : 'green'}>
+            {loading ? <LoadingIndicator label="Loading trainer status…" /> : trainer.status === 'inactive' ? 'Inactive' : 'Active'}
           </StatusBadge>
         </div>
       </div>
@@ -217,15 +224,15 @@ export default function TrainerProfilePage({
         })}
       >
 
-          {deactivationWorkflow && isManager && trainer.status !== 'inactive' && <ApiTrainerDeactivationButton trainer={trainer} workflow={deactivationWorkflow} disabled={Boolean(activeEditor)} onEditing={editing => setActiveEditor(editing ? 'deactivation' : null)} />}
+          {deactivationWorkflow && isManager && trainer.status !== 'inactive' && <ApiTrainerDeactivationButton trainer={trainer} workflow={deactivationWorkflow} disabled={loading || authorityPending || Boolean(activeEditor)} onEditing={editing => setActiveEditor(editing ? 'deactivation' : null)} />}
           {!readOnly && isManager && trainer.status !== 'inactive' && (
-            <button type="button" className="profile-menu-danger" disabled={Boolean(activeEditor)} onClick={() => setDeactivateOpen(true)}>
+            <button type="button" className="profile-menu-danger" disabled={loading || authorityPending || Boolean(activeEditor)} onClick={() => setDeactivateOpen(true)}>
               Deactivate Trainer
             </button>
           )}
 
           {!reactivationReadOnly && isManager && trainer.status === 'inactive' && (
-            <TrainerReactivationButton trainer={trainer} disabled={Boolean(activeEditor)} onReview={onReviewReactivation} onReactivate={onReactivate} />
+            <TrainerReactivationButton trainer={trainer} disabled={loading || authorityPending || Boolean(activeEditor)} onReview={onReviewReactivation} onReactivate={onReactivate} />
           )}
       </ProfileNavigation>
 
@@ -235,19 +242,19 @@ export default function TrainerProfilePage({
             <div className="section-head">
               <div><h2>General Information</h2></div>
               {!generalReadOnly && isManager && (activeEditor !== 'general' ? (
-                <button data-action-size="edit" type="button" className="text-action" disabled={Boolean(activeEditor)} onClick={() => { generalVersion.current = trainer.version; setGeneralErrors({}); setActiveEditor('general') }}>Edit</button>
+                <button data-action-size="edit" type="button" className="text-action" disabled={loading || authorityPending || Boolean(activeEditor)} onClick={() => { generalVersion.current = trainer.version; setGeneralErrors({}); setActiveEditor('general') }}>Edit</button>
               ) : (
                 <div className="exercise-edit-actions">
-                  <button data-action-size="form" type="button" className="secondary-button" disabled={generalBusy} onClick={() => {
+                  <button data-action-size="form" type="button" className="secondary-button" disabled={generalBusy || authorityPending} onClick={() => {
                     setGeneralDraft(trainerProfileDraft(trainer, policy))
                     setActiveEditor(null)
                   }}>Cancel</button>
-                  <button data-action-size="form" type="button" className="primary-button" disabled={generalBusy} onClick={saveGeneral}>Save</button>
+                  <button data-action-size="form" type="button" className="primary-button" disabled={generalBusy || authorityPending} onClick={saveGeneral}>Save</button>
                 </div>
               ))}
             </div>
 
-            {activeEditor === 'general' && <fieldset ref={generalFields} className="onboarding-step-body" disabled={generalBusy}>
+            {activeEditor === 'general' && <fieldset ref={generalFields} className="onboarding-step-body" disabled={generalBusy || authorityPending}>
               <TrainerGeneralFields draft={generalDraft} errors={generalErrors} policy={policy} trainers={trainers} emailReadOnly={readOnly}
                 onChange={patch => { setGeneralDraft(current => ({ ...current, ...patch })); setGeneralErrors({}) }} />
               {generalErrors.save && <FailureFeedback error={generalErrors.save} />}
@@ -259,10 +266,10 @@ export default function TrainerProfilePage({
               ].map(([label, key]) => key === 'email' && emailVerification && isManager
                 ? <section key={key} className="info-row profile-email-row" aria-label="Trainer login email">
                   <span>{label}</span>
-                  <TrainerEmailEditor {...emailVerification} trainer={trainer} editing={activeEditor === 'email'} disabled={Boolean(activeEditor)} onEdit={() => setActiveEditor('email')} onClose={() => setActiveEditor(null)} />
+                  <TrainerEmailEditor {...emailVerification} trainer={trainer} recordLoading={loading} saveDisabled={authorityPending} editing={activeEditor === 'email'} disabled={loading || authorityPending || Boolean(activeEditor)} onEdit={() => setActiveEditor('email')} onClose={() => setActiveEditor(null)} />
                 </section>
                 : <div className="info-row" key={key}><span>{label}</span>
-                <strong>{key === 'birthday' ? formatDate(trainer[key]) : key === 'phone' ? phoneText(phoneDraft(trainer.phone, policy.defaultCountryCode)) : trainer[key]}</strong>
+                <strong>{loading ? <LoadingIndicator label={`Loading ${label.toLowerCase()}…`} /> : key === 'birthday' ? formatDate(trainer[key]) : key === 'phone' ? phoneText(phoneDraft(trainer.phone, policy.defaultCountryCode)) : trainer[key]}</strong>
               </div>)}
             </div>
           </Panel>
@@ -272,13 +279,13 @@ export default function TrainerProfilePage({
               <h2>Training & Rates</h2>
 
               {!ratesReadOnly && canEditRates && (activeEditor !== 'rates' ? (
-                <button data-action-size="edit" type="button" className="text-action" disabled={Boolean(activeEditor)} onClick={() => { rateVersion.current = trainer.version; setRatesErrors({}); setActiveEditor('rates') }}>Edit</button>
+                <button data-action-size="edit" type="button" className="text-action" disabled={loading || authorityPending || Boolean(activeEditor)} onClick={() => { rateVersion.current = trainer.version; setRatesErrors({}); setActiveEditor('rates') }}>Edit</button>
               ) : (
                 <div className="exercise-edit-actions">
                   <button data-action-size="form"
                     type="button"
                     className="secondary-button"
-                    disabled={ratesBusy}
+                    disabled={ratesBusy || authorityPending}
                     onClick={() => {
                       setRatesDraft(trainer.rates)
                       setActiveEditor(null)
@@ -286,7 +293,7 @@ export default function TrainerProfilePage({
                   >
                     Cancel
                   </button>
-                  <button data-action-size="form" type="button" className="primary-button" disabled={ratesBusy} onClick={saveRates}>Save</button>
+                  <button data-action-size="form" type="button" className="primary-button" disabled={ratesBusy || authorityPending} onClick={saveRates}>Save</button>
                 </div>
               ))}
             </div>
@@ -298,7 +305,7 @@ export default function TrainerProfilePage({
                   ? (
                     <input autoComplete="off"
                       aria-label="Peak rate"
-                      disabled={ratesBusy}
+                      disabled={ratesBusy || authorityPending}
                       aria-invalid={Boolean(ratesErrors.peak)}
                       type="number"
                       min="0"
@@ -310,7 +317,7 @@ export default function TrainerProfilePage({
                       }))}
                     />
                   )
-                  : <strong>${trainer.rates.peak} / session</strong>}
+                  : <strong>{loading ? <LoadingIndicator label="Loading peak rate…" /> : <>${trainer.rates.peak} / session</>}</strong>}
               </div>
 
               <div className="info-row">
@@ -319,7 +326,7 @@ export default function TrainerProfilePage({
                   ? (
                     <input autoComplete="off"
                       aria-label="Off-peak rate"
-                      disabled={ratesBusy}
+                      disabled={ratesBusy || authorityPending}
                       aria-invalid={Boolean(ratesErrors.offPeak)}
                       type="number"
                       min="0"
@@ -331,7 +338,7 @@ export default function TrainerProfilePage({
                       }))}
                     />
                   )
-                  : <strong>${trainer.rates.offPeak} / session</strong>}
+                  : <strong>{loading ? <LoadingIndicator label="Loading off-peak rate…" /> : <>${trainer.rates.offPeak} / session</>}</strong>}
               </div>
             </div>
             {activeEditor === 'rates' && Object.values(ratesErrors).map(error => <p role="alert" key={error}>{error}</p>)}
@@ -344,22 +351,23 @@ export default function TrainerProfilePage({
               </div>
 
               {!autonomyReadOnly && isManager && (activeEditor !== 'autonomy' ? (
-                <button data-action-size="edit" type="button" className="text-action" disabled={Boolean(activeEditor)} onClick={() => { reviewedVersion.current = trainer.version; setActiveEditor('autonomy') }}>Edit</button>
+                <button data-action-size="edit" type="button" className="text-action" disabled={loading || authorityPending || Boolean(activeEditor)} onClick={() => { reviewedVersion.current = trainer.version; setActiveEditor('autonomy') }}>Edit</button>
               ) : (
                 <div className="exercise-edit-actions">
-                  <button data-action-size="form" type="button" className="secondary-button" disabled={autonomyBusy} onClick={() => {
+                  <button data-action-size="form" type="button" className="secondary-button" disabled={autonomyBusy || authorityPending} onClick={() => {
                     if (autonomyBusy) return
                     setAutonomyDraft(trainer.approvalNeeded)
                     setActiveEditor(null)
                   }}>Cancel</button>
-                  <button data-action-size="form" type="button" className="primary-button" disabled={autonomyBusy} onClick={async () => {
-                    if (autonomyReadOnly || !isManager || autonomyBusy) return
+                  <button data-action-size="form" type="button" className="primary-button" disabled={autonomyBusy || authorityPending} onClick={async () => {
+                    if (autonomyReadOnly || !isManager || autonomyBusy || loading || authorityPending) return
+                    const isCurrent = beginReview()
                     const confirmed = await confirmAction({
                       title: 'Save autonomy controls?',
                       message: 'This will change which trainer actions require owner approval.',
                       confirmLabel: 'Save Controls',
                     })
-                    if (!confirmed) return
+                    if (!confirmed || !isCurrent()) return
                     try {
                       setAutonomyBusy(true)
                       await onSaveAutonomy(autonomyDraft, reviewedVersion.current)
@@ -376,6 +384,7 @@ export default function TrainerProfilePage({
               {APPROVAL_FIELDS.map(([field, label]) => (
                 <ApprovalSetting
                   key={field}
+                  loading={loading}
                   label={label}
                   checked={(activeEditor === 'autonomy' ? autonomyDraft : trainer.approvalNeeded)[field]}
                   disabled={autonomyReadOnly || !isManager || activeEditor !== 'autonomy' || autonomyBusy || (field === 'addClient' && viewer.role !== 'owner')}
@@ -390,7 +399,7 @@ export default function TrainerProfilePage({
       {tab === 'availability' && (
         <Panel className={activeEditor === 'availability' ? 'editing-section' : ''}>
           {activeEditor === 'availability' ? (
-            <TrainerAvailabilityEditor policy={policy} availability={trainer.availability} approvalNeeded={trainer.approvalNeeded?.availability !== false}
+            <TrainerAvailabilityEditor policy={policy} availability={trainer.availability} approvalNeeded={trainer.approvalNeeded?.availability !== false} saveDisabled={authorityPending}
               onCancel={() => setActiveEditor(null)}
               onSave={async blocks => {
                 await onSaveAvailability(blocks, ...(readOnly ? [availabilityVersion.current] : []))
@@ -400,15 +409,15 @@ export default function TrainerProfilePage({
           ) : <>
             <div className="section-head">
               <h2>Approved Availability</h2>
-              {!availabilityReadOnly && !isManager && viewer.trainerId === trainer.id && trainer.status === 'active' && <button data-action-size={trainer.approvalNeeded?.availability !== false ? 'schedule' : 'edit'} type="button" className="text-action" disabled={Boolean(activeEditor)} onClick={() => { availabilityVersion.current = trainer.version; setActiveEditor('availability') }}>{trainer.approvalNeeded?.availability !== false ? 'Request Change' : 'Edit'}</button>}
+              {!availabilityReadOnly && !isManager && viewer.trainerId === trainer.id && trainer.status === 'active' && <button data-action-size={trainer.approvalNeeded?.availability !== false ? 'schedule' : 'edit'} type="button" className="text-action" disabled={loading || authorityPending || Boolean(activeEditor)} onClick={() => { availabilityVersion.current = trainer.version; setActiveEditor('availability') }}>{trainer.approvalNeeded?.availability !== false ? 'Request Change' : 'Edit'}</button>}
             </div>
-            <TrainerAvailabilityGrid availability={trainer.availability} />
+            <TrainerAvailabilityGrid availability={trainer.availability} loading={loading} />
           </>}
         </Panel>
       )}
 
       {isManager && tab === 'clients' && (
-        <TrainerAssignedClients trainer={trainer} clients={clients} sessions={sessions} onOpenClient={onOpenClient} />
+        <TrainerAssignedClients trainer={trainer} clients={clients} sessions={sessions} onOpenClient={onOpenClient} loading={loading} />
       )}
 
       {tab === 'activity' && (

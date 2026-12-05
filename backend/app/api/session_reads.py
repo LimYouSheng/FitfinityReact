@@ -76,7 +76,7 @@ def purchase_label(purchase, used):
     )
 
 
-def calendar(session, principal):
+def calendar(session, principal, *, start=None, end=None, ids=None):
     # One SQL statement observes session and label identities together. Never fetch
     # profiles or contacts merely because a Trainer covers a session for that client.
     used_count = (
@@ -86,6 +86,7 @@ def calendar(session, principal):
         .correlate(PackagePurchase)
         .scalar_subquery()
     )
+    capacity = len(ids) if ids is not None else MAX_RECORDS if start is not None else MAX_SESSIONS
     result = session.execute(
         select(TrainingSession, Client, Trainer, PackagePurchase, used_count)
         .join(Client, TrainingSession.client_id == Client.id)
@@ -96,11 +97,19 @@ def calendar(session, principal):
                 select(TrainingSession.id).where(session_scope(principal)).correlate(None)
             )
         )
+        .where(
+            True if ids is None else TrainingSession.id.in_(ids),
+            True if start is None else TrainingSession.training_date >= start,
+            True if end is None else TrainingSession.training_date <= end,
+        )
         .order_by(TrainingSession.id)
-        .limit(MAX_SESSIONS + 1)
+        .limit(capacity + 1)
     ).all()
-    if len(result) > MAX_SESSIONS:
+    if len(result) > capacity:
         raise AuthError("calendar_capacity", "The calendar could not be loaded completely.", 503)
+    if ids is not None:
+        positions = {identity: index for index, identity in enumerate(ids)}
+        result.sort(key=lambda value: positions[value[0].id])
     clients, trainers, purchases, used = {}, {}, {}, {}
     for _, client, trainer, purchase, count in result:
         clients[client.id], trainers[trainer.id], purchases[purchase.id] = client, trainer, purchase

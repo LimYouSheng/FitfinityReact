@@ -18,6 +18,7 @@ from app.authorization import conflict, unavailable
 from app.models.api import TrainerDetailReceipt
 from app.models.communications import Message, MessageReceipt
 from app.models.people import StaffUser, Trainer
+from app.trainer_scope import profile_writable
 
 
 class TrainerProfilePatch(Contract):
@@ -105,7 +106,7 @@ def save(session, principal, trainer_id, key, body):
     trainer = session.scalar(select(Trainer).where(Trainer.id == trainer_id).with_for_update())
     if trainer is None:
         raise unavailable()
-    if not principal.manages_operations and trainer.status != "active":
+    if not profile_writable(principal, trainer, name="name" in body.patch.model_fields_set):
         raise conflict()
     previous = receipt(session, principal, key)
     digest = hashlib.sha256(

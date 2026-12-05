@@ -1,0 +1,38 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, expect, it, vi } from 'vitest'
+import SessionsPage from './SessionsPage.jsx'
+import { createApiClient } from '../../services/apiClient.js'
+import { createPortalReadState } from '../../services/portalReadState.js'
+import { portalSessionPage } from '../../services/apiPortalSessionPage.js'
+import { calendarData } from '../../test/sessionReads.js'
+import { directoryId } from '../../test/directory.js'
+import { jsonResponse, sessionInfo, staff } from '../../test/api.js'
+import { businessClock } from '../../app/clock.js'
+
+afterEach(cleanup)
+
+it('reuses exact session pages with their labels and keeps the form scaffold while pending', async () => {
+  const fixture = calendarData()
+  const today = businessClock(new Date()).date
+  const sessions = Array.from({ length: 11 }, (_, index) => ({ ...fixture.sessions[0], id: directoryId(100 + index), sessionNumber: index + 1, date: today }))
+  const fetch = vi.fn(async url => {
+    const query = Object.fromEntries(new URL(url).searchParams)
+    const page = Number(query.page)
+    return jsonResponse({ identity: sessionInfo(), page, pageCount: 2, total: 11, query: query.query, period: query.period, status: query.status, start: null, end: null, businessDate: today, value: { ...fixture, sessions: sessions.slice((page - 1) * 10, page * 10) } })
+  })
+  const http = createApiClient({ baseUrl: 'https://api.example', fetchImpl: fetch })
+  http.acceptSession(sessionInfo())
+  const read = portalSessionPage(http, createPortalReadState(http.generation), () => 0)
+  render(<SessionsPage today={today} user={staff} sessions={[]} clients={[]} trainers={[]} onOpen={vi.fn()} readPage={query => read(query, 0)} />)
+  expect(screen.getByLabelText('Search sessions')).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Next', exact: true })).toBeDisabled()
+  await screen.findByText('Page 1 of 2')
+  expect(screen.getAllByText('API Client')).toHaveLength(10)
+  fireEvent.click(screen.getByRole('button', { name: 'Next', exact: true }))
+  await screen.findByText('Page 2 of 2')
+  expect(screen.getAllByText('API Client')).toHaveLength(1)
+  expect(screen.getByText('Trainer: API Trainer · Session 11 / 12')).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: 'Previous', exact: true }))
+  await screen.findByText('Page 1 of 2')
+  expect(fetch).toHaveBeenCalledTimes(2)
+})

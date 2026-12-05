@@ -4,7 +4,7 @@ import config from '../playwright.visual.config.js'
 import { verifyVisualConfig, verifyVisualReport } from './verify-visual.mjs'
 
 function complete() {
-  return { stats: { expected: 315, unexpected: 0, flaky: 0, skipped: 0 }, errors: [], suites: [{ title: 'visual', specs: Array.from({ length: 315 }, (_, index) => ({ id: String(index), file: 'visual.spec.js', line: index + 1, column: 1, title: 'case ' + index, tests: [{ projectId: ['desktop', 'ipad', 'phone'][Math.floor(index / 105)], status: 'expected', expectedStatus: 'passed', results: [{ status: 'passed', retry: 0, errors: [] }] }] })) }] }
+  return { stats: { expected: 345, unexpected: 0, flaky: 0, skipped: 0 }, errors: [], suites: [{ title: 'visual', specs: Array.from({ length: 345 }, (_, index) => ({ id: String(index), file: 'visual.spec.js', line: index + 1, column: 1, title: 'case ' + index, tests: [{ projectId: ['desktop', 'ipad', 'phone'][Math.floor(index / 115)], status: 'expected', expectedStatus: 'passed', results: [{ status: 'passed', retry: 0, errors: [] }] }] })) }] }
 }
 test('visual receipt requires complete successful execution without skipped, failed or retried comparisons', () => {
   verifyVisualReport(complete(), complete())

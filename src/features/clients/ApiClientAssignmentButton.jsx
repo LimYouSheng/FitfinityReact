@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useEditGuard } from '../../components/EditGuardProvider.jsx'
 import ReassignTrainerDialog from './ReassignTrainerDialog.jsx'
 
-export default function ApiClientAssignmentButton({ client, workflow, timeZone, disabled, onEditing }) {
+export default function ApiClientAssignmentButton({ client, workflow, timeZone, disabled, saveDisabled = false, onEditing }) {
   const { activeEdit } = useEditGuard()
   const [draft, setDraft] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -37,6 +37,7 @@ export default function ApiClientAssignmentButton({ client, workflow, timeZone, 
       finally { locked.current = false; setBusy(false) }
     }}><ControlIcon name="pencil" /></button>
     {draft && <ReassignTrainerDialog client={client} purchaseId={draft.reviewed.purchases[0].id} trainers={[]} sessions={[]} timeZone={timeZone}
+      saveDisabled={saveDisabled}
       reviewed={draft.reviewed} initialTrainerId={draft.trainerId} uncertain={draft.uncertain}
       onSave={async value => {
         try { await workflow.save(value); setSaved(true) }

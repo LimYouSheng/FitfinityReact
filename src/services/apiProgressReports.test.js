@@ -33,3 +33,22 @@ it('history rejects foreign purchases, duplicate records and Trainer access', as
   const trainer = progressReportCommands({ get: vi.fn() }, async () => ({ user: { role: 'trainer' }, sessionGeneration: 0 }))
   await expect(trainer.history({ id: id(1) }, 0)).rejects.toMatchObject({ status: 403 })
 })
+
+
+it('caches repeated report history reads and refreshes after a confirmed report action', async () => {
+  let saved = false
+  const fetch = vi.fn(async (url, options) => {
+    if (url.endsWith('/me')) return jsonResponse(sessionInfo())
+    if (options.method === 'POST') { saved = true; return jsonResponse(result()) }
+    return jsonResponse(saved ? [result()] : [])
+  })
+  const services = createConfiguredPortalServices({ mode: 'api', fetchImpl: fetch }).forSession(0)
+  const query = { id: id(1), packageId: id(2) }
+  expect(await services.clientService.progressReportHistory(query)).toEqual([])
+  const count = fetch.mock.calls.length
+  expect(await services.clientService.progressReportHistory(query)).toEqual([])
+  expect(fetch).toHaveBeenCalledTimes(count)
+  await services.clientService.recordProgressReportAction(input())
+  expect(await services.clientService.progressReportHistory(query)).toEqual([{ ...result(), id: `report-${id(8)}` }])
+  expect(fetch.mock.calls.filter(([url]) => url.includes('/report-history'))).toHaveLength(2)
+})

@@ -1,11 +1,12 @@
 """Personal notice visibility, financial exclusions and versioned read-state recovery."""
 
 from concurrent.futures import ThreadPoolExecutor
-from datetime import time
+from datetime import datetime, time
 from uuid import UUID, uuid4
+from zoneinfo import ZoneInfo
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import event, func, select
 from sqlalchemy.exc import DBAPIError
 
 from app.api import messages
@@ -22,6 +23,7 @@ from app.models.communications import (
     RequestSlot,
 )
 from app.models.people import Trainer
+from app.models.training import TrainingSession
 from app.persistence import add_purchase
 from tests.domain_fixtures import purchase_parts
 from tests.test_admin_api import create_admin, login_admin
@@ -55,6 +57,40 @@ def mark(api, identity, read=True, version=1, key=None, **extra):
         json={"expectedVersion": version, "read": read, **extra},
         headers={"Idempotency-Key": str(key or uuid4())},
     )
+
+
+def test_portal_inbox_pages_filter_receipts_before_limit_and_allow_direct_item(
+    api, domain_db, graph
+):
+    with domain_db.transaction() as session:
+        ids = [notice(session, graph) for _ in range(12)]
+        foreign = notice(session, graph, [graph["user_id"]])
+        created = session.scalar(select(Message.created_at).where(Message.id == ids[0]))
+        day = created.astimezone(ZoneInfo("Asia/Singapore")).date().isoformat()
+    assert mark(api, ids[0]).status_code == 200
+    params = {
+        "category": "updates",
+        "query": "Stored message",
+        "start": day,
+        "end": day,
+    }
+    first = api.get("/api/portal/inbox", params=params)
+    second = api.get("/api/portal/inbox", params={**params, "page": 2})
+    assert first.status_code == second.status_code == 200, (first.text, second.text)
+    assert first.json()["total"] == 12
+    assert first.json()["unread"] == 11
+    assert first.json()["pageCount"] == 2
+    combined = first.json()["items"] + second.json()["items"]
+    assert [row["id"] for row in combined] == [str(value) for value in sorted(ids[1:])] + [
+        str(ids[0])
+    ]
+    assert combined[-1]["read"] is True
+    direct = api.get("/api/portal/inbox", params={"subject": str(ids[0])})
+    assert direct.status_code == 200, direct.text
+    assert direct.json()["items"] == [combined[-1]]
+    assert api.get("/api/portal/inbox", params={"subject": str(foreign)}).status_code == 404
+    assert api.get("/api/portal/inbox", params={"query": "%"}).json()["items"] == []
+    assert api.get("/api/portal/inbox", headers={"X-CSRF-Token": "f" * 64}).status_code == 403
 
 
 def test_read_unread_replay_keeps_original_receipt_without_reapplying(api, domain_db, graph):
@@ -127,6 +163,13 @@ def test_admin_owner_notice_visibility_excludes_financial_content_and_keeps_pers
     assert str(secret) not in [row["id"] for row in rows]
     entry = next(row for row in rows if row["id"] == str(generic))
     assert entry["version"] == 0 and entry["read"] is False
+    page = api.get("/api/portal/inbox").json()
+    assert page["total"] == len(rows)
+    assert page["unread"] == sum(not row["read"] for row in rows)
+    assert str(secret) not in [row["id"] for row in page["items"]]
+    assert api.get("/api/portal/inbox", params={"subject": str(secret)}).status_code == 404
+    assert api.get("/api/portal/inbox", params={"category": "remuneration"}).json()["total"] == 0
+    assert api.get("/api/portal/inbox", params={"subject": str(generic)}).json()["items"] == [entry]
     assert mark(api, generic, version=0).json()["version"] == 1
     assert mark(api, secret).status_code == 404
     with domain_db.transaction() as session:
@@ -364,3 +407,129 @@ def test_complete_collection_and_unknown_targets_fail_closed(api, domain_db, gra
         lambda session, query, maximum=1: bounded(session, query, min(maximum, 1)),
     )
     assert api.get("/api/messages").status_code == 503
+
+
+def test_home_summary_counts_all_scoped_notices_but_projects_only_three_renewals(
+    api, domain_db, graph
+):
+    with domain_db.transaction() as session:
+        for index in range(5):
+            row = Message(
+                kind="renewal",
+                title=f"Renewal {index}",
+                body="Two sessions left",
+                client_id=graph["client_id"],
+                purchase_id=graph["purchase_id"],
+                actor_id=graph["owner_id"],
+                actor_name="Owner",
+            )
+            session.add(row)
+            session.flush()
+            session.add(MessageReceipt(message_id=row.id, user_id=graph["owner_id"]))
+        notice(session, graph, recipients=[graph["user_id"]])
+    full = api.get("/api/messages").json()
+    response = api.get("/api/portal/summary")
+    assert response.status_code == 200, response.text
+    value = response.json()
+    assert value["unread"] == sum(not row["read"] for row in full)
+    assert value["renewalCount"] == 5
+    assert value["renewals"] == [row for row in full if row["kind"] == "renewal"][:3]
+    assert value["identity"]["user"]["id"] == str(graph["owner_id"])
+    with domain_db.transaction() as session:
+        purchase, slots, preferences, bookings = purchase_parts(graph)
+        add_purchase(
+            session,
+            purchase,
+            slots,
+            preferences,
+            bookings,
+            expected_client_version=graph["client_version"],
+        )
+    renewed = api.get("/api/portal/summary").json()
+    assert renewed["renewalCount"] == 0
+    assert renewed["renewals"] == []
+    assert renewed["unread"] >= value["unread"]
+
+
+def test_home_preview_prioritizes_unread_and_bounds_real_database_work(api, domain_db, graph):
+    with domain_db.transaction() as session:
+        for index in range(6):
+            row = Message(
+                kind="renewal",
+                title=f"Renewal {index}",
+                body="Two sessions left",
+                client_id=graph["client_id"],
+                purchase_id=graph["purchase_id"],
+                actor_id=graph["owner_id"],
+                actor_name="Owner",
+            )
+            session.add(row)
+            session.flush()
+            session.add(MessageReceipt(message_id=row.id, user_id=graph["owner_id"]))
+    full = api.get("/api/messages").json()
+    for row in full[:3]:
+        assert mark(api, row["id"]).status_code == 200
+    full = api.get("/api/messages").json()
+    expected = sorted(
+        full,
+        key=lambda row: (
+            row["read"],
+            -datetime.fromisoformat(row["readAt"] or row["createdAt"]).timestamp(),
+            -datetime.fromisoformat(row["createdAt"]).timestamp(),
+            row["id"],
+        ),
+    )[:3]
+    statements = []
+
+    def capture(_connection, _cursor, statement, _parameters, _context, _many):
+        statements.append(statement)
+
+    event.listen(domain_db.engine, "before_cursor_execute", capture)
+    try:
+        response = api.get("/api/portal/summary")
+    finally:
+        event.remove(domain_db.engine, "before_cursor_execute", capture)
+    assert response.status_code == 200, response.text
+    assert response.json()["renewals"] == expected
+    business = [statement for statement in statements if "FROM messages" in statement]
+    assert len(business) == 2
+    print(
+        {
+            "home_summary_business_statements": len(business),
+            "total_statements_including_auth": len(statements),
+            "rows_projected": len(response.json()["renewals"]),
+        }
+    )
+
+
+@pytest.mark.parametrize("open_session", [False, True])
+def test_direct_notice_links_use_current_authority_without_calendar_membership(
+    api, domain_db, graph, auth_settings, auth_service, fake_cognito, open_session
+):
+    with domain_db.transaction() as session:
+        if open_session:
+            booking = session.get(TrainingSession, graph["session_id"])
+            booking.schedule_state = "open"
+            booking.training_date = booking.starts_at = booking.ends_at = booking.session_number = (
+                booking.schedule_slot_id
+            ) = None
+        identity = notice(
+            session, graph, [graph["owner_id"], graph["user_id"]], session_id=graph["session_id"]
+        )
+    owner = api.get("/api/portal/inbox", params={"subject": identity})
+    assert owner.status_code == 200, owner.text
+    if open_session:
+        assert any(
+            "Date/time not set" in link["label"] for link in owner.json()["context"]["links"]
+        )
+    assert any(
+        link["type"] == "session" and link["id"] == str(graph["session_id"])
+        for link in owner.json()["context"]["links"]
+    )
+    trainer_login(api, domain_db, graph, auth_settings, auth_service, fake_cognito)
+    trainer = api.get("/api/portal/inbox", params={"subject": identity})
+    assert trainer.status_code == 200, trainer.text
+    assert any(
+        link["type"] == "session" and link["id"] == str(graph["session_id"])
+        for link in trainer.json()["context"]["links"]
+    )

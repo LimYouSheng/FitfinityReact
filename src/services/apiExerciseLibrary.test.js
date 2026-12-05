@@ -35,7 +35,7 @@ it('keeps the library and inbox together in the authenticated snapshot', async (
 it('recovers a lost commit without sending another file or accepting changed intent', async () => {
   let key, result = null
   const original = input(), hash = await fileDigest(original.mediaFile)
-  const http = { generation: () => 0,
+  const http = { generation: () => 0, reconcileMutation: vi.fn(),
     get: vi.fn(async () => ({ key, state: result ? 'completed' : 'pending', result, uploadUntil: '2026-10-24T10:05:00Z' })),
     post: vi.fn(async (path, _body, options) => {
       key = options.idempotencyKey
@@ -47,7 +47,14 @@ it('recovers a lost commit without sending another file or accepting changed int
   const service = exerciseLibraryCommands(http, actor, fetch)
   await expect(service.save(original, 0)).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
   await expect(service.save({ ...original, draft: { ...original.draft, name: 'Changed' } }, 0)).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
+  expect(http.reconcileMutation).not.toHaveBeenCalled()
+  const originalResult = result
+  result = { ...result, name: 'Wrong receipt' }
+  await expect(service.recover(0)).rejects.toMatchObject({ code: 'API_RESPONSE' })
+  expect(http.reconcileMutation).not.toHaveBeenCalled()
+  result = originalResult
   expect(await service.recover(0)).toEqual(saved())
+  expect(http.reconcileMutation).toHaveBeenCalledExactlyOnceWith('/api/exercise-library', 0)
   expect(fetch).toHaveBeenCalledTimes(1)
   expect(fetch.mock.calls[0][1]).toMatchObject({ credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer' })
   expect(Object.keys(fetch.mock.calls[0][1].headers).sort()).toEqual(['Content-Type', 'If-None-Match', 'x-amz-checksum-sha256'])
