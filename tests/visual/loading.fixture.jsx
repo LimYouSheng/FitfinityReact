@@ -17,7 +17,7 @@ const user = { id: 'owner', role: 'owner', name: 'Review Owner', status: 'active
 const services = { ownerService: { getProfile: hold }, staffService: { getAll: hold, getById: hold } }
 const disconnectedServices = { load: async () => { throw Object.assign(new Error('Network unavailable'), { code: 'NETWORK_ERROR' }) } }
 if (state.startsWith('update')) {
-  const reg = Object.assign(new EventTarget(), { waiting: { postMessage() {} }, update: async () => {} })
+  const reg = Object.assign(new EventTarget(), { active: {}, waiting: { postMessage() {} }, update: async () => {} })
   Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: Object.assign(new EventTarget(), { controller: {}, register: async () => reg }) })
 }
 function Contents() {

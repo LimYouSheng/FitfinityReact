@@ -6,11 +6,12 @@ import { ActionConfirmationProvider } from './ActionConfirmationProvider.jsx'
 import { EditGuardProvider, useEditGuard } from './EditGuardProvider.jsx'
 
 function Editing({ label }) { const { setActiveEdit } = useEditGuard(); useEffect(() => { setActiveEdit(label) }, [label, setActiveEdit]); return null }
-function setup(edit = null) {
+function setup(edit = null, firstInstall = false) {
   vi.stubEnv('PROD', true)
   const waiting = { postMessage: vi.fn() }
-  const registration = Object.assign(new EventTarget(), { waiting, update: vi.fn().mockResolvedValue(undefined) })
-  const workers = Object.assign(new EventTarget(), { controller: {}, register: vi.fn().mockResolvedValue(registration) })
+  const active = firstInstall ? null : {}
+  const registration = Object.assign(new EventTarget(), { active, waiting, update: vi.fn().mockResolvedValue(undefined) })
+  const workers = Object.assign(new EventTarget(), { controller: active, register: vi.fn().mockResolvedValue(registration) })
   vi.stubGlobal('navigator', { serviceWorker: workers })
   const reload = vi.fn()
   render(<ActionConfirmationProvider><EditGuardProvider><Editing label={edit} /><AppUpdatePrompt reload={reload} /></EditGuardProvider></ActionConfirmationProvider>)
@@ -47,7 +48,14 @@ it('does not activate after checking fails', async () => {
 })
 
 it('reloads once only after acceptance, never on unsolicited controller changes', async () => {
-  const { workers, reload } = setup()
+  const { workers, registration, waiting, reload } = setup(null, true)
+  await waitFor(() => expect(registration.update).toHaveBeenCalledOnce())
+  expect(screen.queryByRole('dialog')).toBeNull()
+  registration.active = waiting; workers.controller = waiting
+  await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+  expect(screen.queryByRole('dialog')).toBeNull()
+  registration.waiting = { postMessage: vi.fn() }
+  await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
   await screen.findByRole('dialog', { name: 'Update available' })
   act(() => { workers.dispatchEvent(new Event('controllerchange')) })
   expect(reload).not.toHaveBeenCalled()

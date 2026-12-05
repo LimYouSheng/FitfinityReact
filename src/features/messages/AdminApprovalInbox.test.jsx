@@ -1,6 +1,6 @@
 import { render } from '../../test/renderWithNotifications.jsx'
 import { afterEach, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
 import AdminApprovalInbox from './AdminApprovalInbox.jsx'
 
@@ -35,6 +35,13 @@ it('reviews the exact content and recovers a lost decision response without repe
   await review()
   expect(screen.getByRole('heading', { name: 'Reviewed title' })).toBeInTheDocument()
   expect(screen.getByText('Reviewed body')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Back to Requests' }))
+  let finishRefresh
+  services.readAdminRequests.mockImplementationOnce(() => new Promise(resolve => { finishRefresh = resolve }))
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh Requests' }))
+  await review()
+  await act(async () => finishRefresh({ items: [proposal], pending: null }))
+  expect(screen.getByRole('heading', { name: 'Reviewed title' })).toBeInTheDocument()
   await approve()
   expect(await screen.findByRole('alert')).toHaveTextContent('Lost response')
   expect(screen.getByRole('button', { name: 'Back to Requests' })).toBeDisabled()
@@ -58,7 +65,11 @@ it('offers an Admin only cancellation of their own pending request', async () =>
 })
 
 it('blocks approval when the current screen cannot fully review the requested operation', async () => {
-  show({ readAdminRequests: vi.fn().mockResolvedValue({ items: [{ ...proposal, operation: 'unknown.future' }], pending: null }) })
+  const services = show()
+  await review()
+  services.readAdminRequests.mockResolvedValue({ items: [{ ...proposal, version: 2, operation: 'unknown.future' }], pending: null })
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh Requests' }))
+  await waitFor(() => expect(screen.queryByRole('heading', { name: 'Reviewed title' })).not.toBeInTheDocument())
   await review()
   expect(screen.getByRole('button', { name: 'Approve', exact: true })).toBeDisabled()
   expect(screen.getByRole('button', { name: 'Reject', exact: true })).toBeEnabled()

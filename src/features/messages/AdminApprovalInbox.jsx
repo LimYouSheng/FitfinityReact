@@ -35,7 +35,8 @@ export default function AdminApprovalInbox({ services, user }) {
     load().then(value => {
       if (!current) return
       setItems(value.items); setPageInfo({ ...value, requestedPage: page }); setAttempt(value.pending); setError('')
-      setSelected(value.pending ? value.selected ?? value.items.find(item => item.id === value.pending.id) ?? null : null)
+      setSelected(previous => value.pending ? value.selected ?? value.items.find(item => item.id === value.pending.id) ?? null
+        : previous && value.items.some(item => item.id === previous.id && item.version === previous.version) ? previous : null)
     }).catch(failure => { if (current) setError(failure.message) })
     return () => { current = false }
   }, [revision, page])

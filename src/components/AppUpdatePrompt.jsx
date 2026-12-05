@@ -22,8 +22,9 @@ export default function AppUpdatePrompt({ enabled = import.meta.env.PROD, reload
     let installing
     let watched
     const offer = () => {
-      const waiting = registration.current?.waiting
-      if (waiting && waiting !== dismissed.current) setState('available')
+      const { active, waiting } = registration.current ?? {}
+      // First installation can briefly expose waiting while it becomes active.
+      if (workers.controller && active && waiting && waiting !== active && waiting !== dismissed.current) setState('available')
     }
     const changed = () => {
       if (disposed) return

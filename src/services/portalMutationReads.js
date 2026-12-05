@@ -7,7 +7,8 @@ const scheduling = ['context', 'clients', 'trainers', 'packages', 'sessions', 's
 export function mutationReads(path) {
   const route = path.split('?')[0]
   // These POST endpoints only calculate reviewed previews; commit rechecks them.
-  if (route === '/api/client-onboarding/matches' || /^\/api\/clients\/[^/]+\/(?:renewal-matches|weekly-schedule-review|reactivation-review)$/.test(route)
+  if (route === '/api/client-onboarding/matches' || route === '/api/report-sharing/review' || route === '/api/report-email/review'
+    || /^\/api\/clients\/[^/]+\/(?:renewal-matches|weekly-schedule-review|reactivation-review)$/.test(route)
     || /^\/api\/clients\/[^/]+\/packages\/[^/]+\/reactivation-review$/.test(route)
     || /^\/api\/trainers\/[^/]+\/deactivation-review$/.test(route)
     || /^\/api\/people\/[^/]+\/assessment-pdfs\/review$/.test(route)) return null

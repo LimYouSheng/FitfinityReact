@@ -236,52 +236,50 @@ test('Admin library upload waits for reviewed publication and recovers a lost Ow
 })
 
 
-test('library image and video sinks keep active file contents inert before and after persistence', async ({ page, browser }, info) => {
+for (const [type, extension] of [['image/png', 'png'], ['video/webm', 'webm']]) test(`library ${extension} sink keeps active file contents inert before and after persistence`, async ({ page, browser }, info) => {
   await proveActiveControl(browser)
   await signIn(page, 'owner', account('library'))
-  for (const [type, extension] of [['image/png', 'png'], ['video/webm', 'webm']]) {
-    await page.goto('/#/exercises/new')
-    const name = `${info.project.name} inert ${extension} content`
-    await page.getByLabel('Exercise name', { exact: false }).fill(name)
-    await page.getByLabel('Photo / video', { exact: true }).setInputFiles({ name: `payload.${extension}`, mimeType: type, buffer: Buffer.from(activeMarkup) })
-    const preview = page.locator('.library-media-preview img, .library-media-preview video')
-    if (type.startsWith('video/')) {
-      const unavailable = page.getByText('This browser cannot preview this video format.', { exact: true })
-      await expect(preview.or(unavailable)).toBeVisible()
-      // WebKit honors preload=none. Request metadata explicitly; either a
-      // decode error or unusable metadata must produce the same error UI.
-      await preview.evaluateAll(elements => elements.forEach(video => { video.preload = 'metadata'; video.load() }))
-      await expect(unavailable).toBeVisible()
-    } else {
-      await settleMedia(preview)
-      expect(await preview.evaluate(async element => (await fetch(element.src)).text())).toBe(activeMarkup)
-    }
-    await assertInert(page)
-    const rejection = page.waitForResponse(response => response.url().includes('/api/exercise-library/save-intents/') && response.url().endsWith('/commit'))
-    await confirm(page, 'Create Exercise')
-    expect((await rejection).status()).toBe(422)
-    expect(await (await rejection).json()).toMatchObject({ error: { code: 'MEDIA_INVALID' } })
-    expect((await catalogue(page)).items.some(item => item.name === name)).toBe(false)
-    await page.reload()
-    const bytes = type.startsWith('image/') ? Buffer.concat([png, Buffer.from(activeMarkup)]) : appendWebmVoid(readFileSync('tests/fixtures/silent-one-second.webm'), activeMarkup)
-    await page.getByLabel('Exercise name', { exact: false }).fill(name)
-    await page.getByLabel('Photo / video', { exact: true }).setInputFiles({ name: `embedded.${extension}`, mimeType: type, buffer: bytes })
-    expect(await settleMedia(preview)).toBe(true)
-    await assertInert(page)
-    await confirm(page, 'Create Exercise')
-    await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
-    const saved = (await catalogue(page)).items.find(item => item.name === name)
-    expect(saved.media).toMatchObject({ type, size: bytes.length })
-    const context = await freshContext(browser, page)
-    try {
-      const fresh = await context.newPage()
-      await signIn(fresh, 'owner', account('library'))
-      await fresh.goto(`/#/exercises/${saved.id}`)
-      const stored = fresh.locator('.library-media-preview img, .library-media-preview video')
-      expect(await settleMedia(stored)).toBe(true)
-      await assertInert(fresh)
-      const retained = await stored.evaluate(async element => Array.from(new Uint8Array(await (await fetch(element.src)).arrayBuffer())))
-      expect(Buffer.from(retained)).toEqual(bytes)
-    } finally { await context.close() }
+  await page.goto('/#/exercises/new')
+  const name = `${info.project.name} inert ${extension} content`
+  await page.getByLabel('Exercise name', { exact: false }).fill(name)
+  await page.getByLabel('Photo / video', { exact: true }).setInputFiles({ name: `payload.${extension}`, mimeType: type, buffer: Buffer.from(activeMarkup) })
+  const preview = page.locator('.library-media-preview img, .library-media-preview video')
+  if (type.startsWith('video/')) {
+    const unavailable = page.getByText('This browser cannot preview this video format.', { exact: true })
+    await expect(preview.or(unavailable)).toBeVisible()
+    // WebKit honors preload=none. Request metadata explicitly; either a
+    // decode error or unusable metadata must produce the same error UI.
+    await preview.evaluateAll(elements => elements.forEach(video => { video.preload = 'metadata'; video.load() }))
+    await expect(unavailable).toBeVisible()
+  } else {
+    await settleMedia(preview)
+    expect(await preview.evaluate(async element => (await fetch(element.src)).text())).toBe(activeMarkup)
   }
+  await assertInert(page)
+  const rejection = page.waitForResponse(response => response.url().includes('/api/exercise-library/save-intents/') && response.url().endsWith('/commit'))
+  await confirm(page, 'Create Exercise')
+  expect((await rejection).status()).toBe(422)
+  expect(await (await rejection).json()).toMatchObject({ error: { code: 'MEDIA_INVALID' } })
+  expect((await catalogue(page)).items.some(item => item.name === name)).toBe(false)
+  await page.reload()
+  const bytes = type.startsWith('image/') ? Buffer.concat([png, Buffer.from(activeMarkup)]) : appendWebmVoid(readFileSync('tests/fixtures/silent-one-second.webm'), activeMarkup)
+  await page.getByLabel('Exercise name', { exact: false }).fill(name)
+  await page.getByLabel('Photo / video', { exact: true }).setInputFiles({ name: `embedded.${extension}`, mimeType: type, buffer: bytes })
+  expect(await settleMedia(preview)).toBe(true)
+  await assertInert(page)
+  await confirm(page, 'Create Exercise')
+  await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
+  const saved = (await catalogue(page)).items.find(item => item.name === name)
+  expect(saved.media).toMatchObject({ type, size: bytes.length })
+  const context = await freshContext(browser, page)
+  try {
+    const fresh = await context.newPage()
+    await signIn(fresh, 'owner', account('library'))
+    await fresh.goto(`/#/exercises/${saved.id}`)
+    const stored = fresh.locator('.library-media-preview img, .library-media-preview video')
+    expect(await settleMedia(stored)).toBe(true)
+    await assertInert(fresh)
+    const retained = await stored.evaluate(async element => Array.from(new Uint8Array(await (await fetch(element.src)).arrayBuffer())))
+    expect(Buffer.from(retained)).toEqual(bytes)
+  } finally { await context.close() }
 })

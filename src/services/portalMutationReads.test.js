@@ -23,9 +23,12 @@ it('invalidates approval and inbox projections of content without evicting profi
   for (const key of ['ownProfile', 'ownEmail', 'context', 'view/calendar/week', 'sessions/page=1']) expect(matches(key)).toBe(false)
 })
 
-it('retains conservative invalidation for unreviewed commands', () => {
-  const matches = mutationReads('/api/new-command')
-  for (const key of ['ownProfile', 'context', 'details/clients/x', 'view/calendar/week']) expect(matches(key)).toBe(true)
+it('preserves report previews but retains conservative invalidation for commands', () => {
+  for (const path of ['/api/report-sharing/review', '/api/report-email/review']) expect(mutationReads(path)).toBeNull()
+  for (const path of ['/api/new-command', '/api/report-sharing', '/api/report-email']) {
+    const matches = mutationReads(path)
+    for (const key of ['ownProfile', 'context', 'details/clients/x', 'view/calendar/week']) expect(matches(key)).toBe(true)
+  }
 })
 
 it.each(['/api/client-onboarding/matches?include_trainer_names=true', '/api/clients/a/renewal-matches', '/api/clients/a/weekly-schedule-review', '/api/clients/a/reactivation-review', '/api/clients/a/packages/b/reactivation-review', '/api/trainers/a/deactivation-review', '/api/people/a/assessment-pdfs/review'])('does not treat the read-only preview %s as a mutation', path => {
