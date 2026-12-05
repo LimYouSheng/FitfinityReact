@@ -1,0 +1,58 @@
+import { test, expect } from '@playwright/test'
+import { assertLoadingLayout } from './assert-layout.js'
+
+for (const state of ['client', 'trainer', 'clients', 'trainers', 'session', 'messages', 'schedule', 'renewals', 'packages', 'package-detail', 'package-form', 'progress-packages', 'client-packages', 'strength', 'pay-cycles', 'pay-trainers', 'pay-sessions', 'history', 'approvals']) {
+  test(`loading and loaded parity ${state}`, async ({ page }) => {
+    let pendingFieldSizes
+    for (const phase of ['loading', 'loaded']) {
+      await page.goto(`/tests/visual/loading-parity.fixture.html?state=${state}&phase=${phase}&long`)
+      await expect(page.locator('.content')).toBeVisible()
+      await page.evaluate(() => document.fonts.ready)
+      await assertLoadingLayout(page)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+      if (phase === 'loading') {
+        if (state === 'package-form') {
+          await expect(page.locator('.pending-field .resource-loading-bar')).toHaveCount(5)
+          await expect(page.locator('.select-field-chevron:visible')).toHaveCount(3)
+          pendingFieldSizes = await page.locator('.onboarding-field').evaluateAll(fields => fields.map(field => ({ width: field.getBoundingClientRect().width, height: field.getBoundingClientRect().height })))
+          for (const control of await page.locator('.pending-field :is(input,select)').all()) await expect(control).toBeDisabled()
+        }
+        if (state === 'messages') {
+          const row = page.locator('.message-title-row')
+          await expect(row.locator('.message-title-content .resource-loading-bar')).toHaveCount(1)
+          await expect(row.locator('.message-title-time .resource-loading-bar')).toHaveCount(1)
+          expect(await row.locator('.message-title-button').evaluate(button => getComputedStyle(button).backgroundColor)).toBe('rgba(0, 0, 0, 0)')
+          await expect(row).not.toHaveClass(/unread|read/)
+          if (page.viewportSize().width <= 600) {
+            const title = await row.locator('.message-title-content').boundingBox(), time = await row.locator('.message-title-time').boundingBox(), status = await row.locator('.message-approval-status').boundingBox()
+            expect(time.y).toBeGreaterThanOrEqual(title.y + title.height)
+            expect(status.y).toBeGreaterThanOrEqual(time.y + time.height)
+            expect(Math.abs(status.x + status.width - title.x - title.width)).toBeLessThan(1)
+          }
+        }
+        if (state === 'renewals') await expect(page.locator('.message-title-time')).toHaveCount(0)
+        if (state === 'packages') await expect(page.getByRole('button', { name: 'View package', exact: true })).toBeDisabled()
+        if (state === 'strength') {
+          await expect(page.locator('button.strength-progress-row')).toBeDisabled()
+          await expect(page.locator('.strength-progress-chevron')).toHaveText('›')
+          await expect(page.locator('.strength-progress-row .resource-loading-bar')).toHaveCount(4)
+        }
+        if (state === 'client-packages') {
+          for (const toggle of await page.locator('.package-purchase-toggle').all()) expect(await toggle.evaluate(button => getComputedStyle(button).backgroundColor)).toBe('rgba(0, 0, 0, 0)')
+          for (const label of ['Trainer', 'Validity', 'Frequency', 'Gym Membership', 'Start Date', 'End Date']) await expect(page.getByText(label, { exact: true })).toBeVisible()
+          await expect(page.getByText('No current packages.', { exact: true })).toHaveCount(0)
+        }
+
+        const overflow = await page.locator('.resource-loading').evaluateAll(values => values.filter(value => {
+          const bounds = value.getBoundingClientRect(), parent = value.parentElement.getBoundingClientRect()
+          return bounds.width > 0 && (bounds.left < parent.left - 1 || bounds.right > parent.right + 1)
+        }).map(value => value.textContent))
+        expect(overflow, 'Each shimmer fits inside its own value container').toEqual([])
+      } else {
+        await expect(page.locator('.resource-loading')).toHaveCount(0)
+        if (state === 'package-form') expect(await page.locator('.onboarding-field').evaluateAll(fields => fields.map(field => ({ width: field.getBoundingClientRect().width, height: field.getBoundingClientRect().height })))).toEqual(pendingFieldSizes)
+      }
+      await expect(page).toHaveScreenshot(`${state}-${phase}.png`, { fullPage: true })
+    }
+  })
+}

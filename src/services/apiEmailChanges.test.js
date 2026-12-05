@@ -87,3 +87,36 @@ it('binds a correction to the reviewed request and retains it through lost-respo
   expect(await adapter.invoke(correction)).toEqual(corrected)
   expect(posted).toBe(1)
 })
+
+it.each([null, change])('reuses trainer email status, including an empty result, and retires it after a write (%j)', async initial => {
+  const { emptyDirectory, portalContextData } = await import('../test/directory.js')
+  let current = initial
+  const fetch = vi.fn(async (url, options) => {
+    if (url.endsWith('/auth/policy')) return jsonResponse(authPolicy)
+    if (url.endsWith('/me')) return jsonResponse({ ...sessionInfo(), readCaching: true })
+    if (url.endsWith('/api/portal/context')) return jsonResponse(portalContextData({ ...sessionInfo(), readCaching: true }, emptyDirectory()))
+    if (url.endsWith('/api/portal/summary')) return jsonResponse({ identity: sessionInfo(), unread: 0, renewalCount: 0, approvalCount: 0, renewals: [] })
+    if (url.endsWith('/api/owner-profile')) return jsonResponse({ ...sessionInfo().user, version: 1, phone_country_code: '+65', phone_number: '91234567', birthday: '1990-01-02', gender: 'Other' })
+    if (url.endsWith('/auth/email-change')) return jsonResponse({ change: null })
+    if (url.endsWith(`/api/trainers/${input.id}/email-change`)) {
+      if (options.method === 'POST') { current = { ...change, state: 'requested' }; return jsonResponse(current) }
+      return jsonResponse({ change: current })
+    }
+    throw new Error(`Unexpected request: ${url}`)
+  })
+  const adapter = make(fetch)
+  await adapter.load({ resources: ['directory'] })
+  const read = () => adapter.session({ operation: 'pendingTrainerEmailChange', input: { id: input.id } })
+  const identityReads = () => fetch.mock.calls.filter(([url]) => url.endsWith('/me')).length
+  const verified = identityReads()
+  expect(await read()).toEqual(initial)
+  expect(identityReads()).toBe(verified)
+  const requests = fetch.mock.calls.length
+  expect(await read()).toEqual(initial)
+  expect(fetch).toHaveBeenCalledTimes(requests)
+  await adapter.invoke(update)
+  expect(identityReads()).toBe(verified + 1)
+  expect(await read()).toEqual({ ...change, state: 'requested' })
+  const emailReads = fetch.mock.calls.filter(([url, options]) => url.endsWith(`/api/trainers/${input.id}/email-change`) && options.method === 'GET')
+  expect(emailReads).toHaveLength(2)
+})

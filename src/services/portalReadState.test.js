@@ -216,6 +216,9 @@ it('releases departed views across resource families and admits warming after pr
   reads.retain('detail', ['view/session/one'], 0)
   await reads.read('view/session/one', 0, 0, async () => 'd'.repeat(40))
   await expect(reads.read('clients/page1', 0, 0, async () => 'clients', undefined, { speculative: true })).rejects.toMatchObject({ code: 'READ_DEFERRED' })
+  reads.retain('initial preparation', ['clients/required'], 0)
+  await expect(reads.read('clients/required', 0, 0, async () => 'required', undefined, { speculative: true })).resolves.toBe('required')
+  reads.retain('initial preparation', [], 0)
   reads.retain('home', [], 0)
   expect(reads.value('view/calendar/month', 0)).toBeUndefined()
   expect(reads.value('view/session/one', 0)).toBe('d'.repeat(40))
@@ -281,4 +284,49 @@ it('retires all cached query variants on a current domain forbidden but preserve
   await expect(reads.read('admins/page1', 0, 0, async () => { throw denial })).rejects.toMatchObject({ resourceDenied: true })
   for (const key of ['admins/page1', 'admins/search', 'details/admins/id']) expect(reads.value(key, 0)).toBeUndefined()
   expect(reads.value('content/page1', 0)).toEqual(['private'])
+})
+
+it('retains three pages per client and tab collection instead of three Sessions queries globally', async () => {
+  const reads = createPortalReadState(() => 0)
+  const key = (client, period, page) => `sessions/client=${client}&page=${page}&period=${period}`
+  const put = name => reads.read(name, 0, 0, async () => ({ items: [name] }), undefined, { maxAge: 120000 })
+  for (const client of ['a', 'b']) for (const period of ['history', 'upcoming']) for (const page of [1, 2, 3]) await put(key(client, period, page))
+  expect(Object.keys(reads.states(0))).toHaveLength(12)
+  await put(key('a', 'history', 4))
+  expect(reads.retained(key('a', 'history', 1), 0)).toBeNull()
+  for (const client of ['a', 'b']) for (const period of ['history', 'upcoming']) {
+    if (client === 'a' && period === 'history') continue
+    expect(reads.retained(key(client, period, 1), 0)?.value.items).toEqual([key(client, period, 1)])
+  }
+})
+
+
+it('keeps an ordinary on-demand detail window alongside protected initial views', async () => {
+  let tick = 0
+  const reads = createPortalReadState(() => 0, { now: () => ++tick })
+  const initial = Array.from({ length: 30 }, (_, index) => `details/clients/prepared-${index}`)
+  reads.retain('prepared views', initial, 0)
+  for (const key of initial) await reads.read(key, 0, 0, async () => ({ id: key }))
+  for (let index = 0; index < 24; index++) await reads.read(`details/clients/opened-${index}`, 0, 0, async () => ({ id: index }))
+  expect(reads.retained('details/clients/opened-0', 0)?.value.id).toBe(0)
+  await reads.read('details/clients/opened-24', 0, 0, async () => ({ id: 24 }))
+  expect(initial.every(key => reads.retained(key, 0))).toBe(true)
+  expect(reads.retained('details/clients/opened-0', 0)?.value.id).toBe(0)
+  expect(reads.retained('details/clients/opened-1', 0)).toBeNull()
+  expect(reads.retained('details/clients/opened-24', 0)?.value.id).toBe(24)
+})
+
+
+it('does not reauthorize invalidated display values merely by starting a replacement read', async () => {
+  const reads = createPortalReadState(() => 0)
+  const key = 'details/clients/assigned'
+  await reads.read(key, 0, 0, async () => ({ id: 'former assignment' }))
+  reads.invalidate(0)
+  let finish
+  const replacement = reads.read(key, 0, 0, () => new Promise(resolve => { finish = resolve }))
+  await Promise.resolve()
+  expect(reads.retained(key, 0)).toBeNull()
+  finish({ id: 'current assignment' })
+  await replacement
+  expect(reads.retained(key, 0)?.value.id).toBe('current assignment')
 })

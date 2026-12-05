@@ -583,7 +583,7 @@ it('API renewal keeps the reviewed trainer and exact saved slots while remote ma
   const onSave = vi.fn().mockResolvedValue({ id: client.id }), onClose = vi.fn(), saved = vi.fn()
   render(<RenewPackageDialog client={client} trainers={trainers} sessions={[]} packages={seed.packages} policy={seed.settings} today="2026-09-09"
     onSave={onSave} onClose={onClose} renewalWorkflow={{ review: async () => reviewed, preview, saved }} />, { wrapper: Wrapper })
-  expect(await screen.findByLabelText('Start date')).toHaveValue('16/11/2026')
+  await waitFor(() => expect(screen.getByLabelText('Start date')).toHaveValue('16/11/2026'))
   fireEvent.click(await screen.findByRole('button', { name: 'Continue to Client Availability' }))
   fireEvent.click(await screen.findByRole('button', { name: 'Continue to Trainer Matching' }))
   await waitFor(() => expect(screen.getByLabelText('Matched trainer')).toHaveValue(client.trainerId))
@@ -605,7 +605,8 @@ it('API renewal review failures provide an explicit retry without opening a fabr
     onSave={vi.fn()} onClose={vi.fn()} renewalWorkflow={{ review }} />, { wrapper: Wrapper })
   await screen.findByText('Waiting for content…')
   expect(screen.queryByRole('button', { name: /Retry/ })).not.toBeInTheDocument()
-  expect(screen.queryByLabelText('Start date')).not.toBeInTheDocument()
+  expect(screen.getByLabelText('Start date')).toBeDisabled()
+  expect(screen.getByLabelText('Start date')).toHaveValue('')
   window.dispatchEvent(new CustomEvent('fitfinity:navigation', { detail: { path: location.hash } }))
   await waitFor(() => expect(review).toHaveBeenCalledTimes(2))
 })
@@ -722,4 +723,21 @@ it('keeps the remarks editor and entered draft when pending assessment controls 
   expect(remarks.getByRole('textbox', { name: 'Remarks' })).toHaveValue('Keep this draft while assessments finish')
   expect(remarks.getByRole('button', { name: 'Save', exact: true })).toBeEnabled()
   expect(screen.getByRole('button', { name: 'Share All 11 Forms' })).toBeDisabled()
+})
+
+it('keeps package facts visible while unknown and distinguishes loaded empty packages', () => {
+  const props = { tab: 'package', user: owner, trainers: seed.trainers, clients: seed.clients, sessions: [], packages: seed.packages, policy: seed.settings, today: '2026-09-02', timeZone: 'Asia/Singapore' }
+  const empty = { id: 'cold-client', people: [] }
+  const view = render(<Wrapper><ClientProfileTabs {...props} client={empty} recordLoading /></Wrapper>)
+  for (const label of ['Trainer', 'Validity', 'Frequency', 'Gym Membership', 'Start Date', 'End Date']) expect(screen.getByText(label, { exact: true })).toBeVisible()
+  expect(screen.queryByText('No current packages.')).not.toBeInTheDocument()
+  expect(screen.queryByText('No past packages.')).not.toBeInTheDocument()
+  expect(screen.getByRole('progressbar', { name: 'Sessions completed' })).not.toHaveAttribute('aria-valuenow')
+  expect(view.container.querySelectorAll('.package-facts .resource-loading-bar')).toHaveLength(6)
+  expect(view.container.querySelectorAll('.status-badge.green,.status-badge.blue')).toHaveLength(0)
+  expect(screen.getByRole('button', { name: 'Add Package' })).toBeDisabled()
+  view.rerender(<Wrapper><ClientProfileTabs {...props} client={empty} /></Wrapper>)
+  expect(screen.getByText('No current packages.')).toBeVisible()
+  expect(screen.getByText('No past packages.')).toBeVisible()
+  expect(view.container.querySelector('.resource-loading')).toBeNull()
 })

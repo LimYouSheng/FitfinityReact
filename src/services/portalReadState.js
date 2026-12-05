@@ -1,4 +1,4 @@
-import { portalResourcePolicy, readFamily, readDomain, readSubject, readChildSubject, readMembership, membershipContains, READ_CACHE_BYTES } from './portalResourcePolicy.js'
+import { portalResourcePolicy, readFamily, readCollection, readDomain, readSubject, readChildSubject, readMembership, membershipContains, READ_CACHE_BYTES } from './portalResourcePolicy.js'
 import { ApiError } from './apiClient.js'
 
 /** Private validated representations, scoped to one login; commands live elsewhere. */
@@ -17,13 +17,19 @@ export function createPortalReadState(currentGeneration, { revision: currentRevi
   const prune = (reserve = 0) => {
     const rows = [...entries].sort((a, b) => (a[1].usedAt ?? 0) - (b[1].usedAt ?? 0))
     const counts = new Map()
+    const pinned = (name, entry) => entry.pending || consumers.has(entry) || [...leases.values()].some(keys => keys.has(name))
     let bytes = 0
-    for (const [name, entry] of rows) { const family = readFamily(name); counts.set(family, (counts.get(family) ?? 0) + 1); bytes += entry.bytes ?? 0 }
+    for (const [name, entry] of rows) {
+      const collection = readCollection(name)
+      if (readFamily(name) !== 'details' || !pinned(name, entry)) counts.set(collection, (counts.get(collection) ?? 0) + 1)
+      bytes += entry.bytes ?? 0
+    }
     for (const [name, entry] of rows) {
       const family = readFamily(name)
-      if (entry.pending || consumers.has(entry) || [...leases.values()].some(keys => keys.has(name))) continue
-      if (bytes + reserve <= maxBytes && counts.get(family) <= (portalResourcePolicy[family]?.retained ?? 3)) continue
-      entries.delete(name); counts.set(family, counts.get(family) - 1); bytes -= entry.bytes ?? 0; notify(name)
+      const collection = readCollection(name)
+      if (pinned(name, entry)) continue
+      if (bytes + reserve <= maxBytes && counts.get(collection) <= (portalResourcePolicy[family]?.retained ?? 3)) continue
+      entries.delete(name); counts.set(collection, counts.get(collection) - 1); bytes -= entry.bytes ?? 0; notify(name)
     }
   }
   return {
@@ -40,7 +46,7 @@ export function createPortalReadState(currentGeneration, { revision: currentRevi
     retained(name, expected) {
       scope(expected)
       const entry = entries.get(name)
-      if (!entry?.value || entry.authority !== currentAuthority() || !Number.isFinite(entry.validatedAt)) return null
+      if (entry?.value === undefined || entry.validatedAuthority !== currentAuthority() || !Number.isFinite(entry.validatedAt)) return null
       entry.usedAt = now()
       return { value: entry.value, validatedAt: entry.validatedAt }
     },
@@ -66,7 +72,7 @@ export function createPortalReadState(currentGeneration, { revision: currentRevi
       scope(expected)
       const previous = entries.get(name)?.value
       if (!previous || previous.id !== value.id || previous.version !== previousVersion || value.version !== previousVersion + 1) return false
-      entries.set(name, { value, revision, authority: currentAuthority(), stale: false, validatedAt: now(), usedAt: now(), bytes: JSON.stringify(value).length * 2 })
+      entries.set(name, { value, revision, authority: currentAuthority(), validatedAuthority: currentAuthority(), stale: false, validatedAt: now(), usedAt: now(), bytes: JSON.stringify(value).length * 2 })
       notify(name); prune()
       return true
     },
@@ -107,14 +113,14 @@ export function createPortalReadState(currentGeneration, { revision: currentRevi
         return accepted(previous)
       }
       if (speculative) prune(1)
-      if (speculative && [...entries.values()].reduce((sum, entry) => sum + (entry.bytes ?? 0), 0) >= maxBytes) throw new ApiError('READ_DEFERRED', 'The protected cache working set is full.')
-      const entry = { value: previous?.value, validatedAt: previous?.validatedAt, revision, authority, bytes: previous?.bytes, usedAt: now(), speculative, stale: true, error: previous?.error ?? '', errorCode: previous?.errorCode ?? '' }
+      if (speculative && ![...leases.values()].some(keys => keys.has(name)) && [...entries.values()].reduce((sum, entry) => sum + (entry.bytes ?? 0), 0) >= maxBytes) throw new ApiError('READ_DEFERRED', 'The protected cache working set is full.')
+      const entry = { value: previous?.value, validatedAuthority: previous?.validatedAuthority, validatedAt: previous?.validatedAt, revision, authority, bytes: previous?.bytes, usedAt: now(), speculative, stale: true, error: previous?.error ?? '', errorCode: previous?.errorCode ?? '' }
       consume(entry)
       const current = () => expected === currentGeneration() && entries === owner && entries.get(name) === entry
       const acceptable = () => current() && authority === currentAuthority() && (!currentRevision || revision === currentRevision())
       entry.pending = Promise.resolve().then(() => fetchValue({ speculative: entry.speculative })).then(value => {
         if (expected !== currentGeneration()) throw new ApiError('SESSION_CHANGED', 'Your sign-in changed. Reload before continuing.')
-        if (acceptable()) { entry.value = value; entry.validatedAt = now(); entry.stale = false; entry.error = ''; entry.errorCode = ''; entry.bytes = JSON.stringify(value)?.length * 2 || 0 }
+        if (acceptable()) { entry.value = value; entry.validatedAuthority = authority; entry.validatedAt = now(); entry.stale = false; entry.error = ''; entry.errorCode = ''; entry.bytes = JSON.stringify(value)?.length * 2 || 0 }
       }).catch(error => {
         // The transport retires its generation after accepting a real expiry response.
         if (error.code === 'SESSION_EXPIRED') throw error

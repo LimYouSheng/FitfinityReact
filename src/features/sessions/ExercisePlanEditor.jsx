@@ -234,13 +234,13 @@ export default function ExercisePlanEditor({
             <article className="exercise-display-row" key={item.id}>
               <div className="exercise-display-title">
                 <strong>{loading ? <LoadingIndicator label="Loading exercise name…" /> : item.name}</strong>
-                {mediaEditable || (canViewVideo && item.videoAttached) ? (
+                {loading || mediaEditable || (canViewVideo && item.videoAttached) ? (
                   <button
                     type="button"
                     className={`exercise-display-camera ${item.videoAttached ? 'attached' : ''}`}
-                    aria-label={`${mediaEditable ? 'Manage' : 'View'} video for ${item.name}`}
-                    aria-description={item.videoAttached ? 'Video saved' : 'No saved video'}
-                    disabled={saving}
+                    aria-label={loading ? 'Video status loading' : `${mediaEditable ? 'Manage' : 'View'} video for ${item.name}`}
+                    aria-description={loading ? undefined : item.videoAttached ? 'Video saved' : 'No saved video'}
+                    disabled={loading || saving}
                     onClick={async () => {
                       setSaving(true); setError('')
                       try { const media = onBeginVideo ? await onBeginVideo(item.id) : undefined; setVideoExercise(media === undefined ? item : { ...item, video: media, videoAttached: Boolean(media) }) }

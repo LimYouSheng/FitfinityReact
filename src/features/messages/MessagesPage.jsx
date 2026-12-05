@@ -260,7 +260,7 @@ export function MessageInbox({
           </SelectField>
         </div>}
         {!selected && messageError && <FailureFeedback error={messageError} />}
-        {remote?.error && <FailureFeedback error={remote.error} onRecover={remote.retry} reading retained={Boolean(remote.items.length)} />}
+        {remote?.error && <FailureFeedback error={remote.error} onRecover={remote.retry} reading retained />}
         {!embedded && <div className="message-search-controls" aria-label="Message filters">
           <label>
             <span className="filter-label">Search</span>
@@ -310,10 +310,10 @@ export function MessageInbox({
             <span>Status</span>
           </div>}
 
-          {pending && !visible.length && <article className={`message-title-row message-title-grid ${embedded ? 'message-title-preview' : ''}`}>
+          {pending && !visible.length && <article aria-busy="true" className={`message-title-row message-title-grid ${embedded ? 'message-title-preview' : ''}`}>
             {!embedded && <input type="checkbox" disabled aria-label="Select message" />}
-            <div className="message-title-content"><LoadingIndicator label="Loading message…" /></div>
-            <span className="message-title-time"><LoadingIndicator label="Loading message date and time…" /></span>
+            <div className="message-title-content"><button type="button" className="message-title-button" disabled aria-label="Loading message"><strong><LoadingIndicator label="Loading message…" /></strong></button></div>
+            {!embedded && <span className="message-title-time"><LoadingIndicator label="Loading message date and time…" /></span>}
             {!embedded && <span className="message-approval-status"><StatusBadge><LoadingIndicator label="Loading message status…" /></StatusBadge></span>}
           </article>}
           {(embedded ? visible.slice(0, 3) : pagination.items).map(message => (
@@ -397,7 +397,7 @@ export function MessageInbox({
                   <RequestStatusBadge message={selected} />
                 </div>
 
-                {selectedDetail?.error && <FailureFeedback error={selectedDetail.error} onRecover={direct?.retry} reading retained={Boolean(selectedDetail.value)} />}
+                {selectedDetail?.error && <FailureFeedback error={selectedDetail.error} onRecover={direct?.retry} reading retained />}
                 <p>{selected.loading ? <LoadingIndicator label="Loading message content…" /> : selected.body}</p>
                 {selected.undo && <MessageUndo key={`${user.id}:${selected.undo.id}`} message={selected} timeZone={timeZone} onUndo={onUndo} />}
                 {selected.cancelledAt && selected.cancelledBy && <p>

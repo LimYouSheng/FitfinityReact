@@ -127,7 +127,7 @@ export default function SessionsPage({ user, sessions, clients, trainers, today,
           />
         </div>
 
-        {remote?.error && <FailureFeedback error={remote.error} onRecover={remote.retry} reading retained={Boolean(remote.items.length)} />}
+        {remote?.error && <FailureFeedback error={remote.error} onRecover={remote.retry} reading retained />}
         <div className="compact-list session-compact-list" aria-label="Session list">
           <div className="compact-list-head session-compact-grid">
             <span>Date & time</span>
@@ -135,7 +135,7 @@ export default function SessionsPage({ user, sessions, clients, trainers, today,
             <span>View</span>
           </div>
 
-          {pending && !pagination.items.length && <article className="compact-list-row session-compact-grid session-list-row"><div className="session-date-cell"><strong className="compact-primary"><LoadingIndicator label="Loading session date…" /></strong><span className="compact-secondary"><LoadingIndicator label="Loading session time…" /></span></div><div><strong><LoadingIndicator label="Loading session client…" /></strong><span><LoadingIndicator label="Loading session trainer…" /></span></div><button className="secondary-button small compact-view action-icon" disabled aria-label="View session">→</button></article>}
+          {pending && !pagination.items.length && <article className="compact-list-row session-compact-grid session-list-row"><div className="session-date-cell"><strong className="compact-primary"><LoadingIndicator label="Loading session date…" /></strong><span className="compact-secondary"><LoadingIndicator label="Loading session time…" /></span></div><div className="session-client-cell"><strong className="compact-primary"><LoadingIndicator label="Loading session client…" /></strong><span className="compact-secondary"><LoadingIndicator label="Loading session trainer…" /></span></div><div className="session-action-cell"><button className="secondary-button small compact-view session-view-button action-icon" disabled aria-label="View session"><span aria-hidden="true">→</span></button></div></article>}
           {pagination.items.map(session => (
               <RecordRow as="article" className={`compact-list-row session-compact-grid session-list-row ${isOpenSession(session) ? 'open-session-row' : ''}`} key={session.id} onOpen={() => onOpen(session.id)}>
                 <div className="session-date-cell">

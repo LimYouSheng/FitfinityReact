@@ -36,9 +36,9 @@ function restoreInput(command) {
     ...(command.assessmentId ? { assessmentId: command.assessmentId } : {}), record: { answers } } }
 }
 
-export function assessmentCommands(http, actionSession) {
+export function assessmentCommands(http, actionSession, readSession = actionSession) {
   const authorize = async generation => {
-    const session = await actionSession(generation)
+    const session = await readSession(generation)
     if (!['owner', 'admin'].includes(session.user.role)) throw new ApiError('forbidden', 'Assessment forms are available to the Owner or Admin.', 403)
     return session.sessionGeneration
   }

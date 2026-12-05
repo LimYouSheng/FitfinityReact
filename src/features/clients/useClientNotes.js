@@ -2,6 +2,7 @@ import { useContext, useEffect, useState } from 'react'
 import { PortalData } from '../../hooks/usePortalData.js'
 import useReadRetention from '../../hooks/useReadRetention.js'
 import { clientReadKey } from '../../services/apiPortalClientReads.js'
+import { withClientNotes } from '../../services/apiClientNotes.js'
 
 // Preserve the reviewed profile while editing so background versions cannot erase
 // child drafts. A changed identity, assignment or active status retires it immediately.
@@ -9,7 +10,8 @@ export default function useClientNotes(client, enabled, clientService, generatio
   useReadRetention(enabled ? [clientReadKey('notes', client)] : [])
   const [result, setResult] = useState(null)
   const [retry, setRetry] = useState(0)
-  const observeRead = useContext(PortalData)?.services?.observeRead
+  const services = useContext(PortalData)?.services
+  const observeRead = services?.observeRead
   const readKey = enabled ? clientReadKey('notes', client) : null
   useEffect(() => {
     if (!readKey || !observeRead) return
@@ -36,6 +38,7 @@ export default function useClientNotes(client, enabled, clientService, generatio
     return () => { current = false }
   }, [source, clientId, clientService, enabled, generation, retry, readClientNotes, editing, scope, holding])
   const matched = result?.scope === scope
-  return { client: enabled ? (matched ? result.value : null) : client, error: enabled && matched && result.error,
+  const retained = enabled && !matched ? services?.peekRead?.({ key: readKey }) : null
+  return { client: enabled ? (matched ? result.value : retained ? withClientNotes(client, retained.value) : null) : client, error: enabled && matched && result.error,
     retry: () => setRetry(value => value + 1) }
 }

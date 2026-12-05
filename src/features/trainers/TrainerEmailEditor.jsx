@@ -1,7 +1,8 @@
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import ControlIcon from '../../components/ControlIcon.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
+import { PortalData } from '../../hooks/usePortalData.js'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 import EmailChangeFields from '../../components/EmailChangeFields.jsx'
 import useReviewLifetime from '../../hooks/useReviewLifetime.js'
@@ -9,8 +10,10 @@ import useReviewLifetime from '../../hooks/useReviewLifetime.js'
 export default function TrainerEmailEditor({ trainer, auth, onRequest, canCorrect = false, editing, disabled, onEdit, onClose, recordLoading = false, saveDisabled = false }) {
   const confirm = useActionConfirmation()
   const beginReview = useReviewLifetime(saveDisabled || recordLoading, trainer.id)
-  const [pending, setPending] = useState(null)
-  const [loading, setLoading] = useState(true)
+  const peekRead = useContext(PortalData)?.services?.peekRead
+  const retained = !recordLoading && peekRead?.({ key: `details/trainers/${trainer.id}/email-change` })
+  const [pending, setPending] = useState(() => retained?.value ?? null)
+  const [loading, setLoading] = useState(() => !retained)
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
   const [email, setEmail] = useState('')
@@ -22,14 +25,14 @@ export default function TrainerEmailEditor({ trainer, auth, onRequest, canCorrec
   useEffect(() => {
     if (recordLoading) return
     let current = true
-    setLoading(true)
+    setLoading(!peekRead?.({ key: `details/trainers/${trainer.id}/email-change` }))
     setError('')
     setSubmitted(false)
     auth.pendingTrainerEmailChange({ id: trainer.id }).then(value => { if (current) setPending(value) })
       .catch(reason => { if (current) setError(reason.message) })
       .finally(() => { if (current) setLoading(false) })
     return () => { current = false }
-  }, [auth, trainer.id, attempt, recordLoading])
+  }, [auth, trainer.id, attempt, recordLoading, peekRead])
   const submit = async event => {
     event.preventDefault()
     if (busy || saveDisabled || recordLoading) return
@@ -49,9 +52,8 @@ export default function TrainerEmailEditor({ trainer, auth, onRequest, canCorrec
     finally { setBusy(false) }
   }
   if (recordLoading) return <><strong><LoadingIndicator label="Loading trainer email…" /></strong><button type="button" className="pencil-button profile-email-pencil" disabled aria-label="Change Login Email"><ControlIcon name="pencil" /></button></>
-  if (loading) return <LoadingIndicator label="Checking email verification…" />
+  if (loading || (error && !editing)) return <><strong>{trainer.email}</strong><button type="button" className="pencil-button profile-email-pencil" disabled aria-label="Change Login Email"><ControlIcon name="pencil" /></button>{error && <FailureFeedback error={error} onRecover={() => setAttempt(value => value + 1)} reading retained />}</>
   if (submitted) return <p role="status">Submitted for Owner approval. The current email is still active. Review the request in Messages.</p>
-  if (error && !editing) return <FailureFeedback error={error} onRecover={() => setAttempt(value => value + 1)} reading />
   const activePending = pending && !['completed', 'superseded'].includes(pending.state) && trainer.email !== pending.email
   const verified = pending && (pending.state === 'completed' || trainer.email === pending.email)
   const begin = () => { version.current = trainer.version; correction.current = activePending ? pending.id : null; setEmail(activePending ? pending.email : ''); onEdit() }

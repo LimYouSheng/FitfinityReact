@@ -26,7 +26,7 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
   const [postponement, setPostponement] = useState(null), [postponementNotice, setPostponementNotice] = useState('')
   const [change, setChange] = useState(null), [changeNotice, setChangeNotice] = useState('')
   const finishing = useRef(false)
-  const [state, setState] = useState(null), [attempt, setAttempt] = useState(0)
+  const [storedState, setState] = useState(null), [attempt, setAttempt] = useState(0)
   const [refreshError, setRefreshError] = useState('')
   const editing = useRef(false)
   useEffect(() => { editing.current = Boolean(activeEdit) }, [activeEdit])
@@ -46,6 +46,7 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
   const calendarClient = data.sessionClients?.find(client => client.id === selectedSession.clientId)
   const assignedClient = data.clients.find(client => client.id === selectedSession.clientId)
   const selectionScope = viewScope ? JSON.stringify([id, sessionGeneration, viewScope.authority]) : JSON.stringify([id, sessionGeneration, user.id, user.role, user.trainerId, selectedSession.clientId, selectedSession.trainerId, selectedSession.packageId, selectedSession.scheduleState, ['completed', 'cancelled'].includes(selectedSession.status) ? selectedSession.status : 'editable', assignedClient?.trainerId, assignedClient?.status, calendarClient?.status, calendarClient && packageForRecord(calendarClient, selectedSession)?.status, calendarClient && packageForRecord(calendarClient, selectedSession)?.stage])
+  const state = storedState?.id === id && storedState.generation === sessionGeneration && storedState.selectionScope === selectionScope ? storedState : verifiedDetail ? { id, generation: sessionGeneration, selectionScope, value: verifiedDetail } : null
   useEffect(() => {
     if (!saved || activeEdit || finishing.current || refreshError) return
     finishing.current = true
@@ -250,7 +251,7 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
     onOpenTrainer={fullTrainer ? () => navigate(managesOperations(user) ? `trainers/${trainer.id}` : 'my-profile') : undefined} />
     {state.error && <FailureFeedback error={state.error} onRecover={() => setAttempt(n => n + 1)} reading retained />}
     {saved && !refreshError && <p role="status">Saved. Updating details…</p>}
-    {refreshError && <FailureFeedback error={refreshError} onRecover={() => setRefreshError('')} reading />}
+    {refreshError && <FailureFeedback error={refreshError} onRecover={() => setRefreshError('')} reading retained />}
     {changeNotice && <p role="status">{changeNotice}</p>}
     {postponementNotice && <p role="status">{postponementNotice}</p>}
     {clientError && <FailureFeedback error={clientError} />}

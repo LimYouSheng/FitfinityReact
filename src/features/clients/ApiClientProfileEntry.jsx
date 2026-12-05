@@ -29,6 +29,6 @@ export default function ApiClientProfileEntry({ subject, parts, navigate, openSe
   if (remote.error?.resourceDenied || remote.error?.code === 'forbidden') return <p>This client is unavailable for your account.</p>
   return <PortalData value={context}>
     {remote.error && <FailureFeedback error={remote.error} onRecover={remote.retry} reading retained />}
-    <ClientProfileRoute key={`${subject}/${scope?.authority ?? 'pending'}`} selectedClient={selected ?? empty} loading={!selected} authorityPending={remote.authorityPending} parts={parts} navigate={navigate} openSession={openSession} />
+    <ClientProfileRoute key={`${subject}/${scope?.authority ?? 'pending'}`} selectedClient={selected ?? empty} progressAuthorized={scope ? scope.coachingNotes : true} loading={!selected} authorityPending={remote.authorityPending} parts={parts} navigate={navigate} openSession={openSession} />
   </PortalData>
 }

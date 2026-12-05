@@ -3,6 +3,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import StrengthProgress from './StrengthProgress.jsx'
 import { PageState } from '../../hooks/usePageState.js'
+import { PortalData } from '../../hooks/usePortalData.js'
+import { reportHistoryKey } from '../../services/apiPortalClientReads.js'
 import { useMemo, useState } from 'react'
 import { progressReportPdf } from './progressReportPdf.jsx'
 
@@ -150,15 +152,19 @@ it('restores a loaded history page and retains its rows during refresh without a
   const entries = Array.from({ length: 12 }, (_, index) => ({ id: String(index), kind: 'pdf_export', at: '2026-09-02T04:00:00Z', by: { name: `Staff ${index}` } }))
   let finish
   const load = vi.fn().mockImplementation(() => new Promise(resolve => { finish = resolve }))
+  const cachedKey = reportHistoryKey({ id: client.id, packageId: 'purchase' })
+  const services = { peekRead: vi.fn(({ key }) => key === cachedKey ? { value: entries } : null) }
   function View({ purchase = 'purchase', revision = 0 }) {
     const readHistory = useMemo(() => () => load(revision), [revision])
     const [values, setValues] = useState({ 'client.c1.reportHistoryOpen': true,
       'client.c1.purchase.reportHistoryPage': { resetKey: 'c1.purchase', page: 2 } })
-    return <PageState.Provider value={{ values, setValue: (key, value) => setValues(previous => ({ ...previous, [key]: value })) }}>
+    return <PortalData value={{ services }}><PageState.Provider value={{ values, setValue: (key, value) => setValues(previous => ({ ...previous, [key]: value })) }}>
       <StrengthProgress client={{ ...client, reportPackageId: purchase }} user={owner} onLoadHistory={readHistory} />
-    </PageState.Provider>
+    </PageState.Provider></PortalData>
   }
   const view = render(<View />)
+  expect(screen.getByText('Staff 10')).toBeVisible()
+  expect(screen.queryByText('Loading report action…')).not.toBeInTheDocument()
   await waitFor(() => expect(load).toHaveBeenCalledTimes(1))
   await act(async () => finish(entries))
   expect(screen.getByText('Staff 10')).toBeVisible()
@@ -189,6 +195,10 @@ it('restores a loaded history page and retains its rows during refresh without a
   expect(screen.queryByText('No export or WhatsApp history yet.')).not.toBeInTheDocument()
   await act(async () => finish(entries.slice(0, 1)))
   expect(screen.getByText('Staff 0')).toBeVisible()
+  load.mockRejectedValueOnce(Object.assign(new Error('History access withdrawn'), { status: 403 }))
+  view.rerender(<View purchase="another-purchase" revision={4} />)
+  await waitFor(() => expect(screen.queryByText('Staff 0')).not.toBeInTheDocument())
+  expect(screen.getByText('Loading report action…')).toBeInTheDocument()
 })
 
 it('retries a failed native share separately from its history without sharing or rendering twice', async () => {
@@ -256,7 +266,11 @@ it('retries loading history and shows every entry through pagination', async () 
   const load = vi.fn().mockRejectedValueOnce(new Error('History unavailable')).mockResolvedValue(entries)
   render(<StrengthProgress client={client} user={owner} onLoadHistory={load} />)
   fireEvent.click(screen.getByRole('button', { name: 'View Export/WhatsApp History' }))
-  await screen.findByText('Waiting for content…')
+  await screen.findByText('Loading report action…')
+  await act(async () => {})
+  expect(document.querySelectorAll('.report-history-row')).toHaveLength(1)
+  expect(within(document.querySelector('.report-history-row')).getAllByRole('status')).toHaveLength(3)
+  expect(screen.queryByText('Waiting for content…')).not.toBeInTheDocument()
   expect(load).toHaveBeenCalledTimes(1)
   window.dispatchEvent(new CustomEvent('fitfinity:navigation', { detail: { path: location.hash } }))
   await screen.findByText('Staff 0')

@@ -18,7 +18,8 @@ import { formatDate } from '../../utils/date.js'
 export default function AdminManagementPage({ services, selectedId, readPage, readRevision, today, onNavigate, onBack, onCreate, creating = false }) {
   const [loaded, setLoaded] = useState(null)
   const selection = `${selectedId ?? 'list'}/${creating}`
-  const records = loaded?.selection === selection ? loaded.value : null
+  const retained = selectedId ? services.peekRead?.({ key: `details/admins/${JSON.stringify(selectedId)}` }) : null
+  const records = loaded?.selection === selection ? loaded.value : retained?.value ?? null
   const [error, setError] = useState('')
   const [revision, setRevision] = useState(0)
   const load = useEffectEvent(() => selectedId ? services.staffService.getById({ id: selectedId }) : services.staffService.getAll())
@@ -30,7 +31,7 @@ export default function AdminManagementPage({ services, selectedId, readPage, re
     return () => { current = false }
   }, [selectedId, revision, selection, readPage])
   return <>
-    {error && <FailureFeedback error={error} onRecover={() => setRevision(value => value + 1)} reading />}
+    {error && <FailureFeedback error={error} onRecover={() => setRevision(value => value + 1)} reading retained />}
     {selectedId ? <AdminProfile key={selectedId} loading={!records} record={records ?? { id: selectedId, details: {}, approvalNeeded: {} }} today={today} onBack={onBack}
       onSave={body => services.staffService.update({ id: selectedId, body })} onSaved={value => setLoaded({ selection, value })} />
       : <AdminDirectory loading={!records} records={records ?? []} readPage={readPage} revision={readRevision} onNavigate={onNavigate} onCreate={onCreate} />}

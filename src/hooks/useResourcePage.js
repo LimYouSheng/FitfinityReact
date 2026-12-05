@@ -19,7 +19,9 @@ export default function useResourcePage(filters, resetKey, readPage, revision, q
   const setPage = useCallback(next => setSaved({ resetKey, page: typeof next === 'function' ? next(page) : next }), [page, resetKey, setSaved])
   const key = JSON.stringify(queryFor({ ...filters, page }))
   useReadRetention(readPage ? [keyFor(JSON.parse(key))] : [])
-  const [state, setState] = useState(() => ready && initialValue ? { key, scope, revision, value: initialValue, attemptedAt: Date.now() } : null)
+  const retained = ready && readPage ? portal?.services?.peekRead?.({ key: keyFor(JSON.parse(key)) }) : null
+  const cached = retained ? { key, scope, revision, value: { ...retained.value, validatedAt: retained.validatedAt }, attemptedAt: retained.validatedAt } : null
+  const [state, setState] = useState(() => cached ?? (ready && initialValue ? { key, scope, revision, value: initialValue, attemptedAt: Date.now() } : null))
   const [retry, setRetry] = useState(0)
   const deferredInvalidation = useRef(null)
   useEffect(() => {
@@ -81,7 +83,7 @@ export default function useResourcePage(filters, resetKey, readPage, revision, q
     document.addEventListener('visibilitychange', resumeVisible)
     return () => { current = false; document.removeEventListener('visibilitychange', resumeVisible); if (inFlight.current === owner) inFlight.current = null; if (timer) clearTimeout(timer); clearTimeout(retryTimer) }
   }, [key, scope, readPage, revision, retry, authoritySensitive, ready, knownOffline, retainMounted])
-  const current = state?.key === key && state.scope === scope && (retainMounted || !authoritySensitive || state.revision === revision) ? state : null
+  const current = state?.key === key && state.scope === scope && (retainMounted || !authoritySensitive || state.revision === revision) ? state : cached
   const connected = !portal?.noConnection && current?.error?.code !== 'NETWORK_ERROR'
   useEffect(() => {
     if (!readPage || !liveInterval || !current?.value || !ready || !connected) return
@@ -92,5 +94,5 @@ export default function useResourcePage(filters, resetKey, readPage, revision, q
     return () => clearInterval(timer)
   }, [readPage, liveInterval, current, ready, connected])
   if (!readPage) return null
-  return { ...current?.value, items: current?.value?.items ?? [], pending: !current, authorityPending: Boolean(retainMounted && current?.value && current.revision !== revision), error: current?.error, requestedPage: page, setPage, retry: () => { manualAttempt.current = true; setRetry(value => value + 1) } }
+  return { ...current?.value, items: current?.value?.items ?? [], pending: !current?.value, authorityPending: Boolean(retainMounted && current?.value && current.revision !== revision), error: current?.error, requestedPage: page, setPage, retry: () => { manualAttempt.current = true; setRetry(value => value + 1) } }
 }

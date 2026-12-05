@@ -76,6 +76,8 @@ export default function FixedWeeklySchedule({
     }
   }
 
+  const visibleSlots = recordLoading && draft.length === 0 ? [{ id: 'loading', day: 'Day' }] : draft
+
   return (
     <section className={`panel schedule-panel ${editing ? 'editing-section' : ''}`}>
       <div className="section-head">
@@ -109,12 +111,11 @@ export default function FixedWeeklySchedule({
 
       {error && <FailureFeedback error={error} />}
       <div className="schedule-list">
-        {recordLoading && <div className="schedule-row"><span><LoadingIndicator label="Loading schedule day…" /></span><strong><LoadingIndicator label="Loading schedule times…" /></strong></div>}
-        {draft.map((slot, index) => (
+        {visibleSlots.map((slot, index) => (
           <div className="schedule-row" key={slot.id}>
             <span>{slot.day}</span>
 
-            {editing ? (
+            {recordLoading ? <strong><LoadingIndicator label="Loading schedule times…" /></strong> : editing ? (
               <div className="time-fields">
                 <input autoComplete="off"
                   aria-label={`${slot.day} from`}

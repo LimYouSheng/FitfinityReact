@@ -47,3 +47,18 @@ export async function assertLayout(page) {
     if (widths.length > 1) expect(Math.abs(widths[0] - widths[1]), 'Confirmation actions have equal widths').toBeLessThan(.1)
   }
 }
+
+/** Loading values must stay distinct and never cover another control. */
+export async function assertLoadingLayout(page) {
+  const collisions = await page.locator('.resource-loading-bar:visible').evaluateAll(bars => {
+    const overlap = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > .5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > .5
+    const label = node => node.closest('.resource-loading')?.textContent.trim() || node.getAttribute('aria-label') || node.textContent.trim()
+    const controls = [...document.querySelectorAll('button,input,select,textarea')].filter(node => node.checkVisibility({ visibilityProperty: true, opacityProperty: true }))
+    return bars.flatMap((bar, index) => {
+      const bounds = bar.getBoundingClientRect()
+      const neighbours = [...bars.slice(index + 1), ...controls.filter(control => !control.contains(bar) && !bar.closest('.pending-field')?.contains(control))]
+      return neighbours.filter(node => overlap(bounds, node.getBoundingClientRect())).map(node => [label(bar), label(node)])
+    })
+  })
+  expect(collisions, 'Shimmers must not overlap each other or neighbouring controls').toEqual([])
+}

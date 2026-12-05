@@ -8,7 +8,7 @@ import ApiClientProfileEntry from './ApiClientProfileEntry.jsx'
 import { seed } from '../../data/seed.js'
 
 afterEach(cleanup)
-it('renders actual Client fields and neutral status before the selected direct record arrives', async () => {
+it.each([true, false])('renders actual Client fields before the selected record and respects progress authority %s', async coachingNotes => {
   const client = { ...seed.clients[0], version: 7 }
   let resolve
   const readDirectoryPage = vi.fn(() => new Promise(done => { resolve = done }))
@@ -21,12 +21,16 @@ it('renders actual Client fields and neutral status before the selected direct r
   expect(document.querySelectorAll('.profile-info-grid .resource-loading-bar')).toHaveLength(9)
   expect(document.querySelectorAll('.profile-card-statuses .green,.profile-card-statuses .amber')).toHaveLength(0)
   for (const button of screen.getAllByRole('button', { name: 'Edit', exact: true })) expect(button).toBeDisabled()
-  await act(async () => resolve({ items: [client], scope: { authority: 'a'.repeat(64), personalWrite: true, coachingNotes: false }, directory: { data: { trainers: seed.trainers } } }))
+  await act(async () => resolve({ items: [client], scope: { authority: 'a'.repeat(64), personalWrite: true, coachingNotes }, directory: { data: { trainers: seed.trainers } } }))
   expect(screen.getByRole('heading', { name: client.name })).toBeVisible()
   expect(document.querySelectorAll('.profile-info-grid .info-row')).toHaveLength(9)
   expect(document.querySelectorAll('.profile-info-grid .resource-loading-bar')).toHaveLength(0)
   expect(readDirectoryPage).toHaveBeenCalledExactlyOnceWith({ resource: 'clients', subject: client.id })
   expect(readClientProgress).not.toHaveBeenCalled()
+  if (!coachingNotes) {
+    expect(screen.queryByRole('button', { name: 'Progress', exact: true })).not.toBeInTheDocument()
+    return
+  }
   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Progress', exact: true })))
   expect(readClientProgress).toHaveBeenCalledExactlyOnceWith({ id: client.id, includeCounts: true })
   expect(screen.getByText(`3 / ${client.package.total}`)).toBeVisible()

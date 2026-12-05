@@ -13,7 +13,7 @@ export function adminDetails(value) {
   return value
 }
 
-export function adminManagementCommands(http, actionSession) {
+export function adminManagementCommands(http, actionSession, readSession = actionSession) {
   const update = reconciledCommand(http, actionSession, {
     label: 'Admin account', roles: ['owner'], path: input => `/api/staff/admins/${input.id}`,
     receiptPath: '/api/staff/admins/changes', bodyFor: input => input.body,
@@ -24,7 +24,7 @@ export function adminManagementCommands(http, actionSession) {
     },
   })
   const read = async (id, generation) => {
-    const { user } = await actionSession(generation)
+    const { user } = await readSession(generation)
     if (user.role !== 'owner') throw new ApiError('forbidden', 'Admin management is available to the Owner.', 403)
     const result = await http.get(`/api/staff/admins${id ? `/${id}` : ''}`, { expectedGeneration: generation })
     if (id) {

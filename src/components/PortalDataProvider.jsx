@@ -122,7 +122,7 @@ export function PortalDataProvider({ services = portalServices, children }) {
       try {
         const route = path.replace(/^#?\/?/, '').split('/')[0]
         const resources = passive ? pageResources(path) : [...new Set([...pageResources(path), 'inbox', ...(!['exercises', 'messages', 'account', 'change-password'].includes(route) ? ['directory'] : [])])]
-        const snapshot = await services.load({ owner: readOwner.current, resources, path: path.replace(/^#?\/?/, '') || 'dashboard', calendar, calendarOwner, passive, onSnapshot: accept, fresh: !coalesce })
+        const snapshot = await services.load({ prepareInitial: !route || route === 'dashboard', owner: readOwner.current, resources, path: path.replace(/^#?\/?/, '') || 'dashboard', calendar, calendarOwner, passive, onSnapshot: accept, fresh: !coalesce })
         accept(snapshot)
         return snapshot
       } catch (error) {
@@ -335,7 +335,7 @@ export function PortalDataProvider({ services = portalServices, children }) {
         throw error
       }
     }
-    return Object.fromEntries(Object.entries(scopedServices).filter(([key]) => key !== 'forSession').map(([key, value]) => [key, key === 'reportService' ? value : typeof value === 'function' ? wrap(value, false, null, false, key) : Object.fromEntries(Object.entries(value).map(([method, operation]) => [method, wrap(operation, key === 'auth' && method === 'signOut', key === 'staffService' && method === 'createAdmin' ? 'admin' : key === 'clientService' && method === 'create' ? 'client' : key === 'trainerService' && method === 'create' ? 'trainer' : null, key === 'auth' && ['signIn', 'challenge', 'forgotPassword', 'resetPassword'].includes(method))]))]))
+    return Object.fromEntries(Object.entries(scopedServices).filter(([key]) => key !== 'forSession').map(([key, value]) => [key, ['peekRead', 'peekRecovery'].includes(key) ? (...args) => renderedScope && renderedScope === sessionScope.current ? value(...args) : null : key === 'reportService' ? value : typeof value === 'function' ? wrap(value, false, null, false, key) : Object.fromEntries(Object.entries(value).map(([method, operation]) => [method, wrap(operation, key === 'auth' && method === 'signOut', key === 'staffService' && method === 'createAdmin' ? 'admin' : key === 'clientService' && method === 'create' ? 'client' : key === 'trainerService' && method === 'create' ? 'trainer' : null, key === 'auth' && ['signIn', 'challenge', 'forgotPassword', 'resetPassword'].includes(method))]))]))
   }, [services, renderedScope, renderedGeneration, refresh, invalidateRequests, retireWorkflows, applyAuthenticationFailure])
   // Drafts never leave memory and are inaccessible until this exact login is verified again.
   const draftRecovery = useMemo(() => {

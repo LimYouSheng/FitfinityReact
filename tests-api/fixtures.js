@@ -47,6 +47,9 @@ export async function signIn(page, role = 'owner', email = `${role}@example.test
   const challenge = page.waitForResponse(response => response.url().endsWith('/auth/challenge'))
   await page.getByRole('button', { name: 'Verify', exact: true }).click()
   expect((await challenge).status()).toBe(200)
+  // MFA success starts complete initial preparation; synchronize its visible lifecycle.
+  // The scenario retains Playwright's unchanged overall deadline.
+  await page.locator('.account-loading').waitFor({ state: 'hidden' })
   await expect(page.getByRole('heading', { name: `${role[0].toUpperCase()}${role.slice(1)} Dashboard`, exact: true })).toBeVisible()
 }
 

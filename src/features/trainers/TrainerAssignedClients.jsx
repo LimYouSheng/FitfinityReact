@@ -75,7 +75,7 @@ export default function TrainerAssignedClients({ trainer, clients, sessions, onO
             <button type="button" className="secondary-button small compact-view action-icon" aria-label={`View ${client.name}`} onClick={() => onOpenClient(client.id)}><span aria-hidden="true">→</span></button>
           </RecordRow>
         ))}
-        {loading && !assignedClientPagination.items.length && <div className="compact-list-row client-compact-grid"><strong className="compact-primary"><LoadingIndicator label="Loading assigned client…" /></strong><span className="compact-secondary"><LoadingIndicator label="Loading client package…" /></span><button className="secondary-button small compact-view action-icon" disabled aria-label="View client">→</button></div>}
+        {loading && !assignedClientPagination.items.length && <div className="compact-list-row client-compact-grid"><div className="compact-name-wrap"><strong className="compact-primary"><LoadingIndicator label="Loading assigned client…" /></strong></div><span className="compact-secondary"><LoadingIndicator label="Loading client package…" /></span><button className="secondary-button small compact-view action-icon" disabled aria-label="View client"><span aria-hidden="true">→</span></button></div>}
         {!loading && !remote?.error && !assignedClientPagination.items.length && <div className="empty">No matching assigned clients.</div>}
       </div>
       <PaginationControls {...assignedClientPagination} onPage={assignedClientPagination.setPage} />

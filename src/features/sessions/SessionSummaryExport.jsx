@@ -9,6 +9,10 @@ import usePreparedReport from '../../hooks/usePreparedReport.js'
 import useReportSharing from '../../hooks/useReportSharing.js'
 import { reportShareError } from '../../services/reportService.js'
 
+export function SessionShareButton({ disabled = false, title = 'Export Summary', onClick }) {
+  return <button type="button" className="secondary-button small session-share-summary" aria-label="Export Summary" disabled={disabled} title={title} onClick={onClick}><ControlIcon name="share" /></button>
+}
+
 export default function SessionSummaryExport({ client, session, displayedSummary, recordInactive, activeEditor, requestKind, dateError, checkTrainingDate, saving, setSaving }) {
   const [exportOpen, setExportOpen] = useState(false)
   const [shareError, setShareError] = useState('')
@@ -52,16 +56,11 @@ export default function SessionSummaryExport({ client, session, displayedSummary
 
   return (
     <>
-            <button
-              type="button"
-              className="secondary-button small session-share-summary"
-              aria-label="Export Summary"
+            <SessionShareButton
               disabled={Boolean(recordInactive || activeEditor || requestKind || saving || dateError)}
               title={dateError ?? 'Export Summary'}
               onClick={openExportSummary}
-            >
-              <ControlIcon name="share" />
-            </button>
+            />
           <ConfirmDialog
             open={exportOpen}
             title="Export Summary"

@@ -8,10 +8,10 @@ async function open(page, info, purpose, role = 'owner') {
   const client = directory.clients.find(row => row.name === `${info.project.name} ${purpose}`)
   const sessions = (await read(page, '/api/session-calendar')).sessions.filter(row => row.clientId === client.id).sort((a, b) => a.sessionNumber - b.sessionNumber)
   expect(sessions).toHaveLength(2)
-  const initialRead = page.waitForResponse(response => sessionView(response.url(), sessions[0].id) && response.ok())
   await page.goto(`/#/sessions/${sessions[0].id}`)
   await expect(page.getByRole('heading', { name: 'Session Overview', exact: true })).toBeVisible()
-  await (await initialRead).finished()
+  // A prepared session may render without a GET; wait for its actual identity.
+  await expect(page.locator('.session-overview-panel')).toContainText(client.name)
   return { id: sessions[0].id, client, directory }
 }
 /** Exercise the approved five-minute detail freshness boundary without sleeping. */

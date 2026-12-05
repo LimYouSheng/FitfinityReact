@@ -10,7 +10,7 @@ export const originalPdfHistoryKey = ({ personId, offset = 0 }) => `details/asse
 export const reportHistoryKey = ({ id, packageId }) => `details/clients/${id}/report-history/${packageId ?? 'all'}`
 
 /** Read cache hits do not perform identity IO; original uncertain commands bypass reuse. */
-export function portalClientReads(http, reads, actionSession, revision, assessments, reports, assessmentPdfs) {
+export function portalClientReads(http, reads, readSession, revision, assessments, reports, assessmentPdfs) {
   const read = (key, generation, fetch, force = false) => reads.read(key, generation, revision(), async () => {
     try { return await fetch() }
     catch (error) { if ([403, 404].includes(error.status)) error.resourceDenied = true; throw error }
@@ -24,7 +24,7 @@ export function portalClientReads(http, reads, actionSession, revision, assessme
     async notes(client, generation) {
       validateClient(client)
       const value = await read(clientReadKey('notes', client), generation, async () => {
-        const { sessionGeneration } = await actionSession(generation)
+        const { sessionGeneration } = await readSession(generation)
         const value = await http.get(`/api/clients/${client.id}/notes`, { expectedGeneration: sessionGeneration })
         withClientNotes(client, value)
         return value

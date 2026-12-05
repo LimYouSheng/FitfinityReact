@@ -1,3 +1,4 @@
+import { useLayoutEffect } from 'react'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { PortalData } from './usePortalData.js'
@@ -6,8 +7,9 @@ import { createPortalReadState } from '../services/portalReadState.js'
 
 const queryFor = input => ({ page: input.page, query: input.query })
 const keyFor = query => `sessions/${JSON.stringify(query)}`
-function Page({ read, revision = 0, query = '', hold = false }) {
+function Page({ read, revision = 0, query = '', hold = false, onCommit }) {
   const page = useResourcePage({ query }, 'same query', read, revision, queryFor, keyFor, 120000, false, null, 'pagination', hold)
+  useLayoutEffect(() => { onCommit?.({ pending: page.pending, names: page.items.map(item => item.name) }) })
   return <section><h1>Sessions</h1><span>{page.items.map(item => item.name).join(', ')}</span><button onClick={page.retry}>Retry</button></section>
 }
 
@@ -24,11 +26,14 @@ it.each(['owner', 'trainer'])('restores stale route values only for a trusted %s
     onChange({ retained: reads.retained(key, 0) })
     return dispose
   }
-  render(<PortalData value={{ snapshot: { user: { id: 'actor', role }, sessionGeneration: 0 }, services: { observeRead } }}><Page read={read} /></PortalData>)
+  const commits = []
+  render(<PortalData value={{ snapshot: { user: { id: 'actor', role }, sessionGeneration: 0 }, services: { observeRead } }}><Page read={read} onCommit={value => commits.push(value)} /></PortalData>)
   await act(async () => {})
   expect(Boolean(screen.queryByText('Retained value'))).toBe(role === 'owner')
   await act(async () => reject(new Error('Temporary outage')))
   expect(Boolean(screen.queryByText('Retained value'))).toBe(role === 'owner')
+  expect(commits.at(-1).pending).toBe(role === 'trainer')
+  expect(read).toHaveBeenCalledTimes(1)
 })
 
 it('cancels a queued search on lock or outage and resumes only after verified readiness', async () => {
@@ -206,4 +211,20 @@ it.each(['owner', 'admin', 'trainer'])('restores a fresh %s page immediately whi
   expect(screen.getByText('Fresh retained value')).toBeVisible()
   await act(async () => resolve({ items: [{ id: 'one', name: 'Fresh retained value' }] }))
   expect(read).toHaveBeenCalledTimes(1)
+})
+
+
+it.each(['owner', 'admin', 'trainer'])('renders a prepared %s page on its first commit and every revisit', async role => {
+  const retained = { value: { items: [{ name: 'Prepared booking' }] }, validatedAt: Date.now() }
+  const peekRead = vi.fn(() => retained)
+  const read = vi.fn().mockResolvedValue(retained.value)
+  const commits = []
+  const portal = { snapshot: { user: { id: 'actor', role }, sessionGeneration: 1 }, services: { peekRead } }
+  for (let visit = 0; visit < 2; visit++) {
+    const view = render(<PortalData value={portal}><Page read={read} onCommit={value => commits.push(value)} /></PortalData>)
+    await act(async () => {})
+    view.unmount()
+  }
+  expect(commits.length).toBeGreaterThanOrEqual(2)
+  expect(commits.every(value => !value.pending && value.names.join() === 'Prepared booking')).toBe(true)
 })

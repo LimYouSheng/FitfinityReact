@@ -10,7 +10,8 @@ export default function ApiContentWorkspace({ services, readPage, revision, gene
   const [result, setResult] = useState(null)
   const [attempt, setAttempt] = useState(0)
   const [checking, setChecking] = useState(false)
-  const ready = result?.generation === generation && result.detailId === detailId ? result : null
+  const recovery = readPage ? services.peekRecovery?.({ resource: 'content' }) : null
+  const ready = result?.generation === generation && result.detailId === detailId ? result : recovery ? { generation, detailId, value: recovery } : null
   const direct = useResourcePage({ subject: detailId }, detailId, ready?.value && !ready.value.pending && readPage && detailId && detailId !== 'new' ? readPage : undefined, revision, contentPageQuery, contentPageKey)
   useEffect(() => {
     let current = true
@@ -19,7 +20,7 @@ export default function ApiContentWorkspace({ services, readPage, revision, gene
     return () => { current = false }
   }, [services, readPage, generation, detailId, attempt])
   const retry = () => { setResult(null); setAttempt(value => value + 1) }
-  if (!ready || ready.error) return <>{ready?.error && <FailureFeedback error={ready.error} onRecover={retry} reading />}<ContentManagementPage loading entries={[]} detailId={detailId} onNavigate={onNavigate} onBack={onBack} /></>
+  if (!ready || ready.error) return <>{ready?.error && <FailureFeedback error={ready.error} onRecover={retry} reading retained />}<ContentManagementPage loading entries={[]} detailId={detailId} onNavigate={onNavigate} onBack={onBack} /></>
   if (ready.value.pending) return <div><FailureFeedback error="Save not confirmed. Check the original content save before making another change." />
     <button data-action-size="form" disabled={checking} onClick={async () => {
       setChecking(true)
@@ -28,6 +29,6 @@ export default function ApiContentWorkspace({ services, readPage, revision, gene
       finally { setChecking(false) }
     }} aria-label={checking ? 'Checking Content…' : 'Check Previous Content Save'} className="secondary-button">{checking ? 'Checking' : "Check"}</button>
   </div>
-  return <>{direct?.error && <FailureFeedback error={direct.error} onRecover={direct.retry} reading />}<ContentManagementPage loading={Boolean(direct?.pending || (direct?.error && !direct.items.length))} readPage={readPage} revision={revision} entries={direct ? direct.items : (ready.value.entries ?? [])} detailId={detailId} onNavigate={onNavigate} onBack={onBack} guardUncertain
+  return <>{direct?.error && <FailureFeedback error={direct.error} onRecover={direct.retry} reading retained />}<ContentManagementPage loading={Boolean(direct?.pending || (direct?.error && !direct.items.length))} readPage={readPage} revision={revision} entries={direct ? direct.items : (ready.value.entries ?? [])} detailId={detailId} onNavigate={onNavigate} onBack={onBack} guardUncertain
     onSave={options => runAction(() => services.contentService.save(options), { message: 'Content saved.' })} /></>
 }

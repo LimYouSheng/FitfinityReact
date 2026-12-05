@@ -167,7 +167,7 @@ export default function ClientsPage({ user, clients, trainers, sessions = [], on
             <span>View</span>
           </div>
 
-          {remote?.pending && <div className="compact-list-row client-compact-grid"><strong className="compact-primary"><LoadingIndicator label="Loading client name…" /></strong><span className="compact-secondary"><LoadingIndicator label="Loading trainer name…" /></span><button type="button" disabled className="secondary-button small compact-view action-icon" aria-label="View client">→</button></div>}
+          {remote?.pending && <div className="compact-list-row client-compact-grid"><div className="compact-name-wrap"><strong className="compact-primary"><LoadingIndicator label="Loading client name…" /></strong></div><span className="compact-secondary"><LoadingIndicator label="Loading trainer name…" /></span><button type="button" disabled className="secondary-button small compact-view action-icon" aria-label="View client">→</button></div>}
           {pagination.items.map(client => (
             <RecordRow
               className={`compact-list-row client-compact-grid ${isActive(client) ? '' : 'inactive-row'}`.trim()}

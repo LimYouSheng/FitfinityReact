@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
+import { assertLoadingLayout } from './assert-layout.js'
 
-for (const state of ['session', 'owner', 'health', 'admins', 'admin', 'content', 'update', 'update-edit', 'update-recording', 'offline-entry']) {
+for (const state of ['schedule', 'session', 'owner', 'health', 'admins', 'admin', 'content', 'history', 'upcoming', 'messages', 'update', 'update-edit', 'update-recording', 'offline-entry']) {
   test(`loading structure ${state}`, async ({ page }) => {
     await page.goto(`/tests/visual/loading.fixture.html?state=${state}`)
     await page.evaluate(() => document.fonts.ready)
@@ -17,6 +18,25 @@ for (const state of ['session', 'owner', 'health', 'admins', 'admin', 'content',
       expect(counts.every(count => count === 1)).toBe(true)
       const sizes = await page.locator('.resource-loading-bar').evaluateAll(bars => bars.filter(bar => { const badge = bar.closest('.profile-autonomy-badge'); return !badge || getComputedStyle(badge).display !== 'none' }).map(bar => ({width:bar.getBoundingClientRect().width,height:bar.getBoundingClientRect().height,checkbox:Boolean(bar.closest(".approval-setting"))})))
       expect(sizes.every(size => size.checkbox ? size.width === 18 && size.height === 18 : size.width >= 24 && size.height >= 4)).toBe(true)
+      if (state === 'schedule') {
+        await expect(page.locator('.schedule-row > span')).toHaveText('Day')
+        await expect(page.locator('.schedule-row .resource-loading-bar')).toHaveCount(1)
+        const rightGap = await page.locator('.schedule-row > strong').evaluate(cell => Math.abs(cell.getBoundingClientRect().right - cell.querySelector('.resource-loading').getBoundingClientRect().right))
+        expect(rightGap).toBeLessThan(1)
+      }
+      await assertLoadingLayout(page)
+      if (state === 'admin' && page.viewportSize().width <= 600) {
+        await page.evaluate(() => {
+          const rect = document.querySelector('.resource-loading-bar').getBoundingClientRect()
+          const control = document.createElement('button')
+          control.id = 'overlap-regression-probe'
+          control.textContent = 'Visible overlap probe'
+          Object.assign(control.style, { position: 'fixed', left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px`, minHeight: '0', padding: '0', border: '0' })
+          document.body.append(control)
+        })
+        try { await expect(assertLoadingLayout(page)).rejects.toThrow('Shimmers must not overlap') }
+        finally { await page.locator('#overlap-regression-probe').evaluate(node => node.remove()) }
+      }
       await expect(page.locator('.resource-scaffold')).toHaveCount(0)
       if (state === 'session' || state === 'admin') await expect(page.locator('.status-badge.green,.status-badge.amber,.status-badge.blue,.status-badge.red')).toHaveCount(0)
     }

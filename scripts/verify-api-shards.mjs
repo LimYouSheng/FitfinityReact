@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-export const API_BROWSER_CASES = 423
+export const API_BROWSER_CASES = 441
 export const API_BROWSER_PROJECTS = ['desktop-chromium', 'phone', 'tablet']
 
 const fail = message => { throw new Error(`API browser shards: ${message}`) }

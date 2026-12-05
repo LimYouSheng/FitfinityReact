@@ -41,7 +41,7 @@ export default function PackageProgress({ loading = false, client, sessions = []
         <span>{loading ? <LoadingIndicator label="Loading completed sessions…" /> : `${completedByPackage ? (completedByPackage[purchased.id] ?? 0) : progressSessionSummary(client, sessions, purchased.id).completed} / ${purchased.total}`}</span>
         <button type="button" className="secondary-button small compact-view action-icon" onClick={() => onOpenPackage(purchased.id)} aria-label="View"><span aria-hidden="true">→</span></button>
       </RecordRow>)}
-      {loading && !packages.length && <article className="compact-list-row package-progress-grid">{['Package', 'Dates', 'Completed'].map(label => <span key={label}><LoadingIndicator label={`Loading ${label.toLowerCase()}…`} /></span>)}<button className="secondary-button small compact-view action-icon" disabled aria-label="View">→</button></article>}
+      {loading && !packages.length && <article className="compact-list-row package-progress-grid"><div><strong><LoadingIndicator label="Loading package name…" /></strong><span><LoadingIndicator label="Loading package kind…" /></span></div><span><LoadingIndicator label="Loading package dates…" /></span><span><LoadingIndicator label="Loading completed sessions…" /></span><button className="secondary-button small compact-view action-icon" disabled aria-label="View">→</button></article>}
       {!loading && !packages.length && <p className="empty">No packages yet.</p>}
     </div>
     <PaginationControls {...pages} onPage={pages.setPage} />

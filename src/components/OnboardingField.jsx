@@ -33,7 +33,7 @@ export default function OnboardingField({ loading = false, label, required = fal
   return (
     <div className={classes}>
       <label className="onboarding-label" htmlFor={id}>{caption}</label>
-      {loading ? <div className="pending-field"><LoadingIndicator label={`Loading ${label.toLowerCase()}…`} /></div> : requiredTreatment(cloneElement(children, {
+      {loading ? <div className="pending-field" aria-busy="true"><span className="pending-field-control" aria-hidden="true">{cloneElement(children, { id, disabled: true, value: '', placeholder: '', tabIndex: -1 })}</span><LoadingIndicator label={`Loading ${label.toLowerCase()}…`} /></div> : requiredTreatment(cloneElement(children, {
         id,
         required,
         'aria-required': required || undefined,
