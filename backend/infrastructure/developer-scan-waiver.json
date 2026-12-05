@@ -1,15 +1,15 @@
 {
-  "id": "developer-image-review-2026-12-04-run47346081481",
+  "id": "developer-image-review-2026-12-05-run47487172946",
   "status": "approved",
   "approver": "LimYouSheng",
-  "approval_reference": "User explicitly approved on 4 December 2026 applying the existing 7 December 23:59 Singapore expiry to retained image 6432d6f714efc958b65f28b4c607c64de5090020ccac40f7360ce0fb2a8c22f8 and its six compared findings after deployment run47346081481 was held.",
-  "approved_at": "2026-12-04T13:48:16+00:00",
+  "approval_reference": "User explicitly approved on 5 December 2026 applying the existing 7 December 23:59 Singapore expiry to the newly scanned image bea8582aa25a15a325024707fd8cfa0403aaca01505359e3800a09d6495216b9 and its six compared findings.",
+  "approved_at": "2026-12-05T06:40:45.026491+00:00",
   "expires_at": "2026-12-07T23:59:59+08:00",
   "profile_sha256": "245756c67e91b18701966520374db8884b44a5de5ca7b643780122cea2fc5491",
-  "runtime_sha256": "e22c46ebf9e4a182e2b337dabedc32937890bdb1d630538cd86ecc70ed1e425b",
-  "evidence_run": 47346081481,
-  "evidence_digest": "sha256:6432d6f714efc958b65f28b4c607c64de5090020ccac40f7360ce0fb2a8c22f8",
-  "purpose": "Exact retained image from coordinator run47346081481, attempt1, approved for developer testing only through the unchanged expiry. Six findings (4 HIGH, 2 MEDIUM) are a subset of the prior seven with identical CVE/package/version/severity; CVE-2026-120666 is absent from the new scan, without claiming remediation. Runtime inputs are unchanged. Residual vulnerability risk accepted; no production scope. Fresh complete scan, target, runtime, digest and expiry checks remain mandatory.",
+  "runtime_sha256": "af3cb9357c3564f1e14c5f44045a903c4bb373ccda04ded015aa6a7f2673f9ed",
+  "evidence_run": 47487172946,
+  "evidence_digest": "sha256:bea8582aa25a15a325024707fd8cfa0403aaca01505359e3800a09d6495216b9",
+  "purpose": "Exact retained image from standalone image run47487172946, attempt1, approved for developer testing only through the unchanged expiry. All six findings (4 HIGH, 2 MEDIUM) have identical CVE/package/version/severity to the previous review. Runtime inputs changed with the merged caching/UI release and are bound to this new fingerprint and digest. Residual vulnerability risk accepted; no production scope. Fresh complete scan, target, runtime, digest and expiry checks remain mandatory.",
   "findings": [
     {
       "cve": "CVE-2026-91094",
