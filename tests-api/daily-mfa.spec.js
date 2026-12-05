@@ -1,5 +1,8 @@
 import { createHmac } from 'node:crypto'
-import { test, expect, browserWorkerId } from './fixtures.js'
+import { test, expect, preparedDashboard, browserWorkerId } from './fixtures.js'
+
+// Seed the separate daily-MFA database during worker setup, like the default application.
+test.use({ browserDailyMfa: true })
 
 function codeFor(secret, serverTime) {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
@@ -44,9 +47,9 @@ test('daily enrollment gates real API reads and persists only after a valid auth
     const current = await (await page.request.get('/me')).json()
     await dialog.getByLabel('Authenticator code').fill(codeFor(secret, current.dailyMfa.serverTime))
     await dialog.getByRole('button', { name: 'Verify', exact: true }).click()
-    await expect(page.getByRole('heading', { name: 'Owner Dashboard', exact: true })).toBeVisible()
+    await preparedDashboard(page)
     await page.reload()
-    await expect(page.getByRole('heading', { name: 'Owner Dashboard', exact: true })).toBeVisible()
+    await preparedDashboard(page)
     expect((await page.request.get('/api/directory')).status()).toBe(200)
     const verified = await (await page.request.get('/me')).json()
     expect(verified.dailyMfa.state).toBe('ready')

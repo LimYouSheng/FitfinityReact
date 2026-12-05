@@ -83,14 +83,19 @@ test('an outage draft cannot cross a verified account change', async ({ page, co
 })
 
 test('notes navigation refreshes stale directory authority after another device saves', async ({ page, context }, info) => {
-  const originalProfile = page.waitForResponse(response => {
+  const profiles = new Map()
+  const capture = response => {
     const url = new URL(response.url())
-    return url.pathname === '/api/portal/directory' && url.searchParams.get('resource') === 'clients' && url.searchParams.has('subject') && response.ok()
-  })
+    if (url.pathname === '/api/portal/directory' && url.searchParams.get('resource') === 'clients' && url.searchParams.has('subject') && response.ok()) profiles.set(url.searchParams.get('subject'), response)
+  }
+  page.on('response', capture)
   const { client, panel } = await notesPage(page, info)
   await panel.getByRole('button', { name: 'Cancel', exact: true }).click()
   await page.getByRole('button', { name: 'Home', exact: true }).click()
-  const staleDirectory = await (await originalProfile).json()
+  page.off('response', capture)
+  // Login warms other records too; retain the response for this exact client.
+  expect(profiles.has(client.id)).toBe(true)
+  const staleDirectory = await profiles.get(client.id).json()
   const another = await context.newPage()
   try {
     await another.goto(`/#/clients/${client.id}`)

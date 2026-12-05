@@ -24,8 +24,10 @@ async function openRenewal(page, staffApi, role = 'owner', reviewFailure = false
   await packageTab(page)
   await page.getByRole('button', { name: 'Add Package', exact: true }).click()
   if (reviewFailure) {
-    await expect(page.getByRole('dialog', { name: 'Add Package', exact: true }).getByText('Waiting for content…', { exact: true })).toBeVisible()
-    await expect(page.getByLabel('Start date', { exact: true })).toHaveCount(0)
+    await expect(page.getByLabel('Start date', { exact: true })).toBeDisabled()
+    await expect(page.getByLabel('Start date', { exact: true })).toHaveValue('')
+    await expect(page.getByRole('dialog', { name: 'Add Package', exact: true }).getByText('Waiting for content…', { exact: true })).toHaveCount(0)
+    await expect(page.getByLabel('Start date', { exact: true }).locator('xpath=ancestor::div[contains(@class,"pending-field")]').locator('.resource-loading-bar')).toHaveCount(1)
     await page.evaluate(() => window.dispatchEvent(new CustomEvent('fitfinity:navigation', { detail: { path: location.hash } })))
   }
   const startDate = page.getByLabel('Start date', { exact: true })

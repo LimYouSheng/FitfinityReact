@@ -9,13 +9,14 @@ export function browserWorkerId(info) {
   return String(info.workerIndex * API_BROWSER_PROJECTS.length + project)
 }
 export const test = base.extend({
-  workerApplication: [async ({ playwright }, use, info) => {
+  browserDailyMfa: [false, { scope: 'worker', option: true }],
+  workerApplication: [async ({ playwright, browserDailyMfa }, use, info) => {
     // Real database migration/seeding belongs to worker setup, before scenario timing.
     // Existing workers remain responsive while this isolated application is created.
     const baseURL = info.project.use.baseURL
     if (baseURL !== 'http://127.0.0.1:4180') throw new Error('Only the isolated browser API is allowed')
     const context = await playwright.request.newContext({ baseURL,
-      extraHTTPHeaders: { 'X-Fitfinity-Browser-Worker': browserWorkerId(info) } })
+      extraHTTPHeaders: { 'X-Fitfinity-Browser-Worker': browserWorkerId(info), ...(browserDailyMfa ? { 'X-Fitfinity-Browser-Daily-Mfa': 'true' } : {}) } })
     try {
       const response = await context.get('/auth/policy')
       expect(response.status()).toBe(200)
@@ -34,8 +35,8 @@ export function freshContext(browser, page) {
     extraHTTPHeaders: { 'X-Fitfinity-Browser-Worker': browserWorkerId(test.info()) } })
 }
 
-export async function signIn(page, role = 'owner', email = `${role}@example.test`) {
-  await page.goto('/')
+export async function signIn(page, role = 'owner', email = `${role}@example.test`, destination = '/') {
+  await page.goto(destination)
   await page.getByLabel('Email', { exact: true }).fill(email)
   await page.getByLabel('Password', { exact: true }).fill('browser-test-password-only')
   const login = page.waitForResponse(response => response.url().endsWith('/auth/sign-in'))
@@ -47,10 +48,19 @@ export async function signIn(page, role = 'owner', email = `${role}@example.test
   const challenge = page.waitForResponse(response => response.url().endsWith('/auth/challenge'))
   await page.getByRole('button', { name: 'Verify', exact: true }).click()
   expect((await challenge).status()).toBe(200)
-  // MFA success starts complete initial preparation; synchronize its visible lifecycle.
-  // The scenario retains Playwright's unchanged overall deadline.
-  await page.locator('.account-loading').waitFor({ state: 'hidden' })
-  await expect(page.getByRole('heading', { name: `${role[0].toUpperCase()}${role.slice(1)} Dashboard`, exact: true })).toBeVisible()
+  if (destination === '/') await preparedDashboard(page, role)
+  else {
+    await page.getByRole('button', { name: 'Home', exact: true }).waitFor({ state: 'visible' })
+    await expect(page.locator('.account-loading')).toHaveCount(0)
+  }
+}
+
+/** Initial preparation completes within the scenario's unchanged overall deadline. */
+export async function preparedDashboard(page, role = 'owner') {
+  const heading = page.getByRole('heading', { name: `${role[0].toUpperCase()}${role.slice(1)} Dashboard`, exact: true })
+  await heading.waitFor({ state: 'visible' })
+  await expect(heading).toBeVisible()
+  await expect(page.locator('.account-loading')).toHaveCount(0)
 }
 
 export async function read(page, path) {

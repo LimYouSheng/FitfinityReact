@@ -429,6 +429,7 @@ jobs:
           - 1
           - 2
           - 3
+          - 4
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -452,7 +453,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          npm run test:api-browser -- --shard=${{ matrix.shard }}/3 --reporter=list,json 2>&1 | tee "$RUNNER_TEMP/fitfinity-api-browser.log"
+          npm run test:api-browser -- --shard=${{ matrix.shard }}/4 --reporter=list,json 2>&1 | tee "$RUNNER_TEMP/fitfinity-api-browser.log"
       - name: Retain real API browser evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

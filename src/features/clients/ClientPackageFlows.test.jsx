@@ -603,7 +603,9 @@ it('API renewal review failures provide an explicit retry without opening a fabr
   const review = vi.fn().mockRejectedValue(new Error('Review service unavailable'))
   render(<RenewPackageDialog client={seed.clients[0]} trainers={seed.trainers} sessions={[]} packages={seed.packages} policy={seed.settings} today="2026-09-09"
     onSave={vi.fn()} onClose={vi.fn()} renewalWorkflow={{ review }} />, { wrapper: Wrapper })
-  await screen.findByText('Waiting for content…')
+  await screen.findByText('Loading start date…')
+  await act(async () => {})
+  expect(screen.queryByText('Waiting for content…')).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /Retry/ })).not.toBeInTheDocument()
   expect(screen.getByLabelText('Start date')).toBeDisabled()
   expect(screen.getByLabelText('Start date')).toHaveValue('')

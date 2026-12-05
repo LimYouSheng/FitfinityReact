@@ -479,7 +479,7 @@ These SHA256 values identify the source inputs used above. The dependency guard 
 | [.github/workflows/infrastructure.yml](../.github/workflows/infrastructure.yml) | `dd2e7c7ed6840b7ba4369aa5ca1ddce347a152243a059e3efefc603babeaa644` |
 | [.github/workflows/pages.yml](../.github/workflows/pages.yml) | `e587ecdaad3a5079ab263a7cacadb7e37dc4b5470804a865fd0e126c2c7ddcb8` |
 | [.github/workflows/ui-visual.yml](../.github/workflows/ui-visual.yml) | `b771d2418f8c5b2a0718e8d9fdd00a8d59290ce43b08e2322b17ae12a9ac05d8` |
-| [.github/workflows/verify.yml](../.github/workflows/verify.yml) | `057f017d642c9464665b53cfb9fb0c7126a6030e6c11a043f83f0199c24f1422` |
+| [.github/workflows/verify.yml](../.github/workflows/verify.yml) | `4e565ce5b4f9f56af08861703af3fa7f3a2276b533f4702c2cdce3129ef3e399` |
 
 Browser-source helper fingerprint: `scripts/prepare-browser-apt.py` SHA-256 `baed4e39f99a47bb2d247a2d7f3a855fd3873abeb45d7b86ca9c24551417b76f`. PR117 replaces the unreachable US regional archive with the official main archive; package suites, signing keys, runner label and Playwright version are unchanged.
 
