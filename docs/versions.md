@@ -469,7 +469,7 @@ These SHA256 values identify the source inputs used above. The dependency guard 
 | [.github/workflows/aws-private-runtime.yml](../.github/workflows/aws-private-runtime.yml) | `9e62d05b3a9378301311fd0b7559281bb148209487d53a281e795a9ac1b657ae` |
 | [.github/workflows/aws-release-observe.yml](../.github/workflows/aws-release-observe.yml) | `9ad48f592989a8648dafa73c514055fe1b8a836d5e35b3db70247b70905d3702` |
 | [.github/workflows/aws-release-prepare.yml](../.github/workflows/aws-release-prepare.yml) | `6c5bd3982584f1ba2b7ac8da52e675ce88017a7b8892dd55070a85ee92986dfe` |
-| [.github/workflows/aws-release.yml](../.github/workflows/aws-release.yml) | `93d34a7b558aa0b187108da41fb11d60cf9487f684eee5c20cea8063ef2313c1` |
+| [.github/workflows/aws-release.yml](../.github/workflows/aws-release.yml) | `5dafe6879193fe561480abe8663008073ff02508dcaac2cb07464c0b89084540` |
 | [.github/workflows/aws-rollout.yml](../.github/workflows/aws-rollout.yml) | `a180679d823012377e1dc1053d020018110d736ab80877c4726fa6fc3e5fa6f8` |
 | [.github/workflows/aws-schema-probe.yml](../.github/workflows/aws-schema-probe.yml) | `b11febdb17b6a1f3fe7ce7db3c10ba536841f03f8ac55e1593bf01588bd27bda` |
 | [.github/workflows/aws-schema-upgrade.yml](../.github/workflows/aws-schema-upgrade.yml) | `edec0c593fc9902dc275b8a2ad2b8dda9720ff8a95a56e81490a173794d6703d` |
