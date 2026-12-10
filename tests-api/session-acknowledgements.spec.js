@@ -162,7 +162,7 @@ test('another-tab logout retires the private signature confirmation without comp
     expect(challenge.status()).toBe(200)
     expect((await read(observer, '/me')).user.email).toBe(account('acklogout'))
   }
-  await Promise.all([signIn(page, 'trainer', `${info.project.name}-acklogout@example.test`), authenticateObserver()])
+  await Promise.all([signIn(page, 'trainer', `${info.project.name}-acklogout@example.test`, '/#/sessions'), authenticateObserver()])
   const [directory, calendar] = await Promise.all([
     read(observer, '/api/directory'), read(observer, '/api/session-calendar'),
   ])
@@ -201,7 +201,7 @@ test('another-tab logout retires the private signature confirmation without comp
   const context = await freshContext(browser, page)
   try {
     const next = await context.newPage()
-    await signIn(next, 'trainer', `${info.project.name}-acklogout@example.test`)
+    await signIn(next, 'trainer', `${info.project.name}-acklogout@example.test`, '/#/sessions')
     const [after, foreignAfter] = await Promise.all([
       read(next, `/api/sessions/${session.id}/details`),
       read(observer, `/api/sessions/${foreign.id}/details`),

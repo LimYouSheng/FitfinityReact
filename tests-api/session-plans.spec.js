@@ -74,7 +74,7 @@ test('stale plan UI cannot overwrite a competing Owner save and foreign records 
   const before = await open(page, info, 'planstale')
   await draft(page, 'Trainer draft')
   const owner = await freshContext(browser, page), staff = await owner.newPage()
-  await signIn(staff, 'owner', account('planstale'))
+  await signIn(staff, 'owner', account('planstale'), '/#/sessions')
   const id = before.sessions[0].id, reviewed = await read(staff, `/api/sessions/${id}/plan-review`)
   const items = [{ id: 'draft-owner', name: 'Owner plan', weight: '5 kg', reps: '10', rounds: '2', rest: '30s', customDetails: [] }]
   const saved = await post(staff, `/api/sessions/${id}/plan`, { expected: reviewed.expected, items })
@@ -118,7 +118,7 @@ test('committed lost plan response freezes fields and focus refresh recovers the
   const key = await page.evaluate(() => window.planKey)
   expect((await read(page, `/api/session-plans/${key}`)).sessionId).toBe(before.sessions[0].id)
   const owner = await freshContext(browser, page), staff = await owner.newPage()
-  await signIn(staff, 'owner', account('planloss'))
+  await signIn(staff, 'owner', account('planloss'), '/#/sessions')
   expect((await apiRequest(staff, 'GET', `/api/session-plans/${key}`)).status()).toBe(404)
   expect((await read(staff, `/api/sessions/${before.sessions[0].id}/details`)).exercisePlan).toHaveLength(1)
   await owner.close()

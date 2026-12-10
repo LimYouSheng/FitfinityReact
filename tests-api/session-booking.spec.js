@@ -1,7 +1,7 @@
 import { apiRequest, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
 
 async function open(page, info, purpose, role = 'owner') {
-  await signIn(page, role, account(purpose, role))
+  await signIn(page, role, account(purpose, role), '/#/sessions')
   const directory = await read(page, '/api/directory')
   const client = directory.clients.find(c => c.name === `${info.project.name} ${purpose}`)
   const calendar = await read(page, '/api/session-calendar')
@@ -34,7 +34,7 @@ test('Owner booking UI persists to PostgreSQL through reload and fresh Admin log
   const context = await freshContext(browser, page)
   try {
     const fresh = await context.newPage()
-    await signIn(fresh, 'admin', account('booking', 'admin'))
+    await signIn(fresh, 'admin', account('booking', 'admin'), '/#/sessions')
     await fresh.goto(`/#/sessions/${session.id}`)
     await expect(fresh.locator('.session-overview-panel')).toContainText('14:00–15:00')
     const saved = (await read(fresh, '/api/session-calendar')).sessions.find(s => s.id === session.id)
@@ -56,7 +56,7 @@ test('Admin booking UI rejects stale review and Trainer cannot mutate foreign bo
   const context = await freshContext(browser, page)
   try {
     const trainer = await context.newPage()
-    await signIn(trainer, 'trainer')
+    await signIn(trainer, 'trainer', undefined, '/#/sessions')
     expect((await apiRequest(trainer, 'GET', `/api/sessions/${session.id}/details`)).status()).toBe(404)
     expect((await apiRequest(trainer, 'GET', `/api/sessions/${session.id}/booking-review`)).status()).toBe(403)
     expect((await post(trainer, `/api/sessions/${session.id}/booking`, { expected: review.expected, date: review.session.date, startsAt: '18:00', endsAt: '19:00', trainerId: session.trainerId })).status()).toBe(403)

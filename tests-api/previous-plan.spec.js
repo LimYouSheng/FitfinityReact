@@ -20,7 +20,7 @@ async function previousPlanInHeader(page) {
 }
 
 async function prepare(page, info, purpose) {
-  await signIn(page, 'trainer', `${info.project.name}-${purpose}@example.test`)
+  await signIn(page, 'trainer', `${info.project.name}-${purpose}@example.test`, '/#/sessions')
   const sessions = (await read(page, '/api/session-calendar')).sessions.sort((a, b) => a.sessionNumber - b.sessionNumber)
   expect(sessions).toHaveLength(2)
   const [source, target] = sessions
@@ -45,7 +45,7 @@ test('preview requires confirmation and copied prescriptions persist through a f
   await expect(page.getByLabel('Exercise plan', { exact: true }).getByText('Slow descent', { exact: true })).toBeVisible()
   await previousPlanInHeader(page)
   const context = await freshContext(browser, page), next = await context.newPage()
-  await signIn(next, 'trainer', `${info.project.name}-plancopy@example.test`)
+  await signIn(next, 'trainer', `${info.project.name}-plancopy@example.test`, '/#/sessions')
   const copied = (await read(next, `/api/sessions/${target.id}/details`)).exercisePlan
   expect(copied).toHaveLength(1)
   expect(copied[0]).toMatchObject({ name: 'Reviewed squat', customDetails: [{ id: 'tempo', value: 'Slow descent' }], videoAttached: false })
@@ -57,7 +57,7 @@ test('preview requires confirmation and copied prescriptions persist through a f
 test('a changed source cannot replace the previewed target and foreign plans are denied', async ({ page, browser }, info) => {
   const { source, target, dialog } = await prepare(page, info, 'plancopystale')
   const context = await freshContext(browser, page), staff = await context.newPage()
-  await signIn(staff, 'owner', account('plancopystale'))
+  await signIn(staff, 'owner', account('plancopystale'), '/#/sessions')
   const reviewed = await read(staff, `/api/sessions/${source.id}/plan-review`)
   const changed = await post(staff, `/api/sessions/${source.id}/plan`, { expected: reviewed.expected, items: [{ id: 'draft-changed', name: 'Newer prescription', weight: '', reps: '6', rounds: '2', rest: '30s', customDetails: [] }] })
   expect(changed.ok()).toBe(true)
@@ -97,7 +97,7 @@ test('lost committed copy retains the source intent through focus refresh and pe
   const key = await page.evaluate(() => window.copyKey)
   expect(await read(page, `/api/session-plans/${key}`)).toMatchObject({ sessionId: target.id, copiedFromSessionId: source.id })
   const context = await freshContext(browser, page), staff = await context.newPage()
-  await signIn(staff, 'owner', account('plancopyloss'))
+  await signIn(staff, 'owner', account('plancopyloss'), '/#/sessions')
   expect((await apiRequest(staff, 'GET', `/api/session-plans/${key}`)).status()).toBe(404)
   expect((await read(staff, `/api/sessions/${target.id}/details`)).exercisePlan).toHaveLength(1)
   await context.close()

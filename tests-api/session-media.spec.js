@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto'
 import { apiRequest, fetchRoute, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
 
 async function open(page, info, purpose, role = 'trainer') {
-  await signIn(page, role, role === 'trainer' ? `${info.project.name}-${purpose}@example.test` : account(purpose, role))
+  await signIn(page, role, role === 'trainer' ? `${info.project.name}-${purpose}@example.test` : account(purpose, role), '/#/sessions')
   const directory = await read(page, '/api/directory')
   const client = directory.clients.find(row => row.name === `${info.project.name} ${purpose}`)
   expect(client).toBeDefined()
@@ -49,7 +49,7 @@ test('Trainer recording UI persists real bytes after fresh login and removal rem
   const context = await freshContext(browser, page)
   try {
     const fresh = await context.newPage()
-    await signIn(fresh, 'trainer', `${info.project.name}-videowrite@example.test`)
+    await signIn(fresh, 'trainer', `${info.project.name}-videowrite@example.test`, '/#/sessions')
     await fresh.goto(`/#/sessions/${original.booking.id}`)
     let releasePreview
     const previewGate = new Promise(resolve => { releasePreview = resolve })
@@ -147,7 +147,7 @@ test('stale recording review and foreign Trainer requests leave all records unch
   const context = await freshContext(browser, page)
   try {
     const owner = await context.newPage()
-    await signIn(owner, 'owner', account('videostale'))
+    await signIn(owner, 'owner', account('videostale'), '/#/sessions')
     const review = await read(owner, `/api/sessions/${original.booking.id}/plan-review`)
     const items = review.items.map(({ id, name, reps, rounds, rest, customDetails }) => ({ id, name, weight: '18 kg', reps, rounds, rest, customDetails }))
     expect((await post(owner, `/api/sessions/${original.booking.id}/plan`, { expected: review.expected, items })).status()).toBe(200)
@@ -202,7 +202,7 @@ test('failed conversion retains the 10 MiB camera original byte-for-byte after a
   const context = await freshContext(browser, page)
   try {
     const fresh = await context.newPage()
-    await signIn(fresh, 'trainer', `${info.project.name}-videolarge@example.test`)
+    await signIn(fresh, 'trainer', `${info.project.name}-videolarge@example.test`, '/#/sessions')
     await fresh.goto(`/#/sessions/${original.booking.id}`)
     await fresh.getByRole('button', { name: 'Manage video for Recorded squat', exact: true }).click()
     await expect(fresh.locator('video')).toHaveAttribute('src', /^blob:/)
@@ -270,7 +270,7 @@ test('recording preview and failed preparation retain active bytes without HTML 
   const context = await freshContext(browser, page)
   try {
     const fresh = await context.newPage()
-    await signIn(fresh, 'trainer', `${info.project.name}-videowrite@example.test`)
+    await signIn(fresh, 'trainer', `${info.project.name}-videowrite@example.test`, '/#/sessions')
     await fresh.goto(`/#/sessions/${original.booking.id}`)
     await fresh.getByRole('button', { name: 'Manage video for Recorded squat', exact: true }).click()
     expect(await settleMedia(fresh.locator('video'))).toBe(true)

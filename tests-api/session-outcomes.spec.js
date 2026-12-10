@@ -1,7 +1,7 @@
 import { apiRequest, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
 
 async function open(page, info, purpose, role = 'trainer') {
-  await signIn(page, role, role === 'trainer' ? `${info.project.name}-${purpose}@example.test` : account(purpose, role))
+  await signIn(page, role, role === 'trainer' ? `${info.project.name}-${purpose}@example.test` : account(purpose, role), '/#/sessions')
   const directory = await read(page, '/api/directory')
   const client = directory.clients.find(c => c.name === `${info.project.name} ${purpose}`)
   expect(client).toBeTruthy()
@@ -34,7 +34,7 @@ for (const [purpose, role] of [['outcome', 'trainer'], ['outcomeadmin', 'admin']
     await page.reload()
     await expect(page.getByText('Measured safely and reviewed', { exact: true })).toBeVisible()
     const context = await freshContext(browser, page), next = await context.newPage()
-    await signIn(next, role, role === 'trainer' ? `${info.project.name}-${purpose}@example.test` : account(purpose, role))
+    await signIn(next, role, role === 'trainer' ? `${info.project.name}-${purpose}@example.test` : account(purpose, role), '/#/sessions')
     const after = await read(next, `/api/sessions/${session.id}/details`)
     expect(before.exerciseResults).toHaveLength(role === 'admin' ? 1 : 0)
     expect(after.exerciseResults).toHaveLength(role === 'admin' ? 1 : 0)
@@ -60,7 +60,7 @@ test('stale measured outcome cannot overwrite a competing save and foreign sessi
   const { client, session, panel } = await open(page, info, 'outcomestale')
   await draft(panel)
   const context = await freshContext(browser, page), staff = await context.newPage()
-  await signIn(staff, 'owner', account('outcomestale'))
+  await signIn(staff, 'owner', account('outcomestale'), '/#/sessions')
   const review = await read(staff, `/api/sessions/${session.id}/outcome-review`)
   const response = await post(staff, `/api/sessions/${session.id}/outcome`, { expected: review.expected, trainerComments: 'Owner measured', measurements: [{ id: review.rows[0].id, loadKg: 40, reps: 6, sets: 2 }] })
   expect(response.ok()).toBe(true)
@@ -104,7 +104,7 @@ test('lost committed outcome freezes measured fields and focus refresh recovers 
   const key = await page.evaluate(() => window.outcomeKey)
   expect((await read(page, `/api/session-outcomes/${key}`)).sessionId).toBe(session.id)
   const context = await freshContext(browser, page), staff = await context.newPage()
-  await signIn(staff, 'owner', account('outcomeloss'))
+  await signIn(staff, 'owner', account('outcomeloss'), '/#/sessions')
   expect((await apiRequest(staff, 'GET', `/api/session-outcomes/${key}`)).status()).toBe(404)
   const after = await read(staff, `/api/sessions/${session.id}/details`)
   expect(after.exerciseResults).toEqual(before.exerciseResults)
