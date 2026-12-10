@@ -1,6 +1,6 @@
 import { finishPreparation } from './mediaPreparation.js'
 import { createHmac, randomUUID } from 'node:crypto'
-import { test, expect, signIn, read, post, account, confirm } from './fixtures.js'
+import { apiRequest, test, expect, signIn, read, post, account, confirm } from './fixtures.js'
 
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 const field = (page, name) => page.getByLabel(name, { exact: true })
@@ -11,7 +11,7 @@ async function dispatchMail(page, recipient) {
   for (;;) {
     const body = JSON.stringify({ at: Math.floor(Date.now() / 1000), id: randomUUID() })
     const signature = createHmac('sha256', Buffer.alloc(32, 0x42)).update('fitfinity.email.dispatch.v1\n').update(body).digest('hex')
-    const response = await page.request.post('/internal/email-dispatch', {
+    const response = await apiRequest(page, 'POST', '/internal/email-dispatch', {
       data: body, headers: { 'content-type': 'application/json', 'x-fitfinity-email-signature': signature },
     })
     expect(response.status()).toBe(200)

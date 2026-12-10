@@ -1,4 +1,4 @@
-import { test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
+import { apiRequest, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
 
 async function open(page, info, purpose, role = 'owner') {
   // Install the clock before the cache captures its time source.
@@ -135,8 +135,8 @@ test('assignment change retires a Trainer plan draft while retaining only histor
     await expect(page.getByRole('dialog', { name: 'Save exercise plan?', exact: true })).toHaveCount(0)
     expect(writes).toEqual([])
     await expect(page.getByRole('button', { name: 'Postpone', exact: true })).toBeDisabled()
-    expect((await page.request.get(`/api/sessions/${id}/postponement-review`)).status()).toBe(404)
-    expect((await page.request.get(`/api/sessions/${id}/plan-review`)).status()).toBe(404)
+    expect((await apiRequest(page, 'GET', `/api/sessions/${id}/postponement-review`)).status()).toBe(404)
+    expect((await apiRequest(page, 'GET', `/api/sessions/${id}/plan-review`)).status()).toBe(404)
     expect((await read(owner, `/api/sessions/${id}/details`)).exercisePlan).toEqual([])
   } finally { await context.close() }
 })

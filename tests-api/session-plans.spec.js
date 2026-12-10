@@ -1,7 +1,7 @@
-import { test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
+import { apiRequest, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
 
 async function open(page, info, purpose, role = 'trainer') {
-  await signIn(page, role, role === 'trainer' ? `${info.project.name}-${purpose}@example.test` : account(purpose, role))
+  await signIn(page, role, role === 'trainer' ? `${info.project.name}-${purpose}@example.test` : account(purpose, role), '/#/sessions')
   const directory = await read(page, '/api/directory')
   const client = directory.clients.find(c => c.name === `${info.project.name} ${purpose}`)
   expect(client).toBeTruthy()
@@ -43,7 +43,7 @@ for (const [purpose, role] of [['plan', 'trainer'], ['planadmin', 'admin']]) {
       await expect(page.getByRole('heading', { name: 'General Information', exact: true })).toBeVisible()
       expect(privateReads).toEqual([])
       page.off('request', trackNotes)
-      expect((await page.request.get(`/api/clients/${before.client.id}/notes`)).status()).toBe(404)
+      expect((await apiRequest(page, 'GET', `/api/clients/${before.client.id}/notes`)).status()).toBe(404)
       await page.goto(`/#/sessions/${before.sessions[0].id}`)
     }
     await draft(page)
@@ -53,13 +53,12 @@ for (const [purpose, role] of [['plan', 'trainer'], ['planadmin', 'admin']]) {
     await expect(page.getByLabel('Exercise plan', { exact: true }).getByText('Keep heels down', { exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Manage video for Stored custom squat', exact: true })).toBeEnabled()
     const fresh = await freshContext(browser, page), next = await fresh.newPage()
-    await signIn(next, role, role === 'trainer' ? `${info.project.name}-${purpose}@example.test` : account(purpose, role))
+    await signIn(next, role, role === 'trainer' ? `${info.project.name}-${purpose}@example.test` : account(purpose, role), `/#/sessions/${before.sessions[0].id}`)
     const detail = await read(next, `/api/sessions/${before.sessions[0].id}/details`)
     expect(detail.exercisePlan).toHaveLength(1)
     expect(detail.exercisePlan[0]).toMatchObject({ name: 'Stored custom squat', weight: '16 kg', reps: '8', rounds: '3', rest: '60s', videoAttached: false })
     expect(detail.exercisePlan[0].customDetails.map(d => d.value)).toEqual(['Slow descent', 'Keep heels down'])
     expect(detail.purchase.used).toBe(0)
-    await next.goto(`/#/sessions/${before.sessions[0].id}`)
     await next.getByRole('button', { name: 'Edit exercise plan', exact: true }).click()
     await next.getByLabel('Exercise 1 weight', { exact: true }).fill('20 kg')
     await submit(next)
@@ -75,7 +74,7 @@ test('stale plan UI cannot overwrite a competing Owner save and foreign records 
   const before = await open(page, info, 'planstale')
   await draft(page, 'Trainer draft')
   const owner = await freshContext(browser, page), staff = await owner.newPage()
-  await signIn(staff, 'owner', account('planstale'))
+  await signIn(staff, 'owner', account('planstale'), '/#/sessions')
   const id = before.sessions[0].id, reviewed = await read(staff, `/api/sessions/${id}/plan-review`)
   const items = [{ id: 'draft-owner', name: 'Owner plan', weight: '5 kg', reps: '10', rounds: '2', rest: '30s', customDetails: [] }]
   const saved = await post(staff, `/api/sessions/${id}/plan`, { expected: reviewed.expected, items })
@@ -86,7 +85,7 @@ test('stale plan UI cannot overwrite a competing Owner save and foreign records 
   const all = (await read(staff, '/api/session-calendar')).sessions
   const foreign = all.find(s => s.clientId !== before.client.id)
   expect(foreign).toBeTruthy()
-  expect((await page.request.get(`/api/sessions/${foreign.id}/plan-review`)).status()).toBe(404)
+  expect((await apiRequest(page, 'GET', `/api/sessions/${foreign.id}/plan-review`)).status()).toBe(404)
   expect((await post(page, `/api/sessions/${foreign.id}/plan`, { expected: reviewed.expected, items })).status()).toBe(404)
   await owner.close()
 })
@@ -119,8 +118,8 @@ test('committed lost plan response freezes fields and focus refresh recovers the
   const key = await page.evaluate(() => window.planKey)
   expect((await read(page, `/api/session-plans/${key}`)).sessionId).toBe(before.sessions[0].id)
   const owner = await freshContext(browser, page), staff = await owner.newPage()
-  await signIn(staff, 'owner', account('planloss'))
-  expect((await staff.request.get(`/api/session-plans/${key}`)).status()).toBe(404)
+  await signIn(staff, 'owner', account('planloss'), '/#/sessions')
+  expect((await apiRequest(staff, 'GET', `/api/session-plans/${key}`)).status()).toBe(404)
   expect((await read(staff, `/api/sessions/${before.sessions[0].id}/details`)).exercisePlan).toHaveLength(1)
   await owner.close()
 })

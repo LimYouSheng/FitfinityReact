@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
+import { apiRequest, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
 
 async function open(page, info, purpose, role = 'trainer') {
   await signIn(page, role, role === 'trainer' ? `${info.project.name}-${purpose}@example.test` : account(purpose, role))
@@ -32,7 +32,7 @@ for (const [purpose, role] of [['report', 'trainer'], ['reportadmin', 'admin']])
     await page.reload()
     if (role === 'trainer') {
       await expect(page.getByRole('button', { name: 'View Export/WhatsApp History', exact: true })).toHaveCount(0)
-      expect((await page.request.get(`/api/clients/${client.id}/report-history`)).status()).toBe(403)
+      expect((await apiRequest(page, 'GET', `/api/clients/${client.id}/report-history`)).status()).toBe(403)
     }
     const context = await freshContext(browser, page), staff = await context.newPage()
     await signIn(staff, 'owner', account(purpose))
@@ -63,7 +63,7 @@ test('report actions reject foreign clients, forged actors, mismatched packages 
   expect(await (await post(page, `/api/clients/${client.id}/report-actions`, body, key)).json()).toEqual(await first.json())
   expect((await post(page, `/api/clients/${client.id}/report-actions`, { ...body, kind: 'pdf_export' }, key)).status()).toBe(409)
   expect(await read(staff, `/api/clients/${client.id}/report-history`)).toHaveLength(1)
-  expect((await staff.request.get(`/api/report-actions/${key}`)).status()).toBe(404)
+  expect((await apiRequest(staff, 'GET', `/api/report-actions/${key}`)).status()).toBe(404)
   await context.close()
 })
 

@@ -1,7 +1,7 @@
-import { test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
+import { apiRequest, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
 
 async function open(page, info, purpose, role = 'trainer') {
-  await signIn(page, role, role === 'trainer' ? `${info.project.name}-${purpose}@example.test` : account(purpose, role))
+  await signIn(page, role, role === 'trainer' ? `${info.project.name}-${purpose}@example.test` : account(purpose, role), '/#/sessions')
   const directory = await read(page, '/api/directory')
   const client = directory.clients.find(c => c.name === `${info.project.name} ${purpose}`)
   expect(client).toBeTruthy()
@@ -39,7 +39,7 @@ for (const [purpose, role] of [['summary', 'trainer'], ['summaryadmin', 'admin']
     await page.reload()
     await expect(page.getByText('Client summary reviewed after training.', { exact: true })).toBeVisible()
     const context = await freshContext(browser, page), next = await context.newPage()
-    await signIn(next, role, role === 'trainer' ? `${info.project.name}-${purpose}@example.test` : account(purpose, role))
+    await signIn(next, role, role === 'trainer' ? `${info.project.name}-${purpose}@example.test` : account(purpose, role), '/#/sessions')
     const after = await read(next, `/api/sessions/${session.id}/details`)
     expect(after.clientSummary).toBe('Client summary reviewed after training.')
     unchanged(after, before)
@@ -52,7 +52,7 @@ for (const [purpose, role] of [['summary', 'trainer'], ['summaryadmin', 'admin']
 test('stale summary cannot replace a competing Owner save and foreign sessions stay denied', async ({ page, browser }, info) => {
   const { client, session, panel } = await open(page, info, 'summarystale')
   const context = await freshContext(browser, page), staff = await context.newPage()
-  await signIn(staff, 'owner', account('summarystale'))
+  await signIn(staff, 'owner', account('summarystale'), '/#/sessions')
   const review = await read(staff, `/api/sessions/${session.id}/summary-review`)
   expect((await post(staff, `/api/sessions/${session.id}/summary`, { expected: review.expected, summary: 'Owner reviewed summary' })).ok()).toBe(true)
   await submit(page, panel)
@@ -60,7 +60,7 @@ test('stale summary cannot replace a competing Owner save and foreign sessions s
   expect((await read(staff, `/api/sessions/${session.id}/details`)).clientSummary).toBe('Owner reviewed summary')
   const foreign = (await read(staff, '/api/session-calendar')).sessions.find(s => s.clientId !== client.id)
   expect(foreign).toBeTruthy()
-  expect((await page.request.get(`/api/sessions/${foreign.id}/summary-review`)).status()).toBe(404)
+  expect((await apiRequest(page, 'GET', `/api/sessions/${foreign.id}/summary-review`)).status()).toBe(404)
   expect((await post(page, `/api/sessions/${foreign.id}/summary`, { expected: review.expected, summary: 'Forged' })).status()).toBe(404)
   await context.close()
 })
@@ -96,8 +96,8 @@ test('lost committed summary freezes text and recovers the original private rece
   expect(await page.evaluate(() => window.summaryWrites)).toBe(1)
   expect((await read(page, `/api/session-summaries/${key}`)).summary).toBe('Client summary reviewed after training.')
   const context = await freshContext(browser, page), staff = await context.newPage()
-  await signIn(staff, 'owner', account('summaryloss'))
-  expect((await staff.request.get(`/api/session-summaries/${key}`)).status()).toBe(404)
+  await signIn(staff, 'owner', account('summaryloss'), '/#/sessions')
+  expect((await apiRequest(staff, 'GET', `/api/session-summaries/${key}`)).status()).toBe(404)
   const after = await read(staff, `/api/sessions/${session.id}/details`)
   expect(after.clientSummary).toBe('Client summary reviewed after training.')
   unchanged(after, before)

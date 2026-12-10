@@ -1,4 +1,4 @@
-import { fetchRoute, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
+import { apiRequest, fetchRoute, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
 
 async function openTrainer(page, info, scope, role = 'owner') {
   await signIn(page, role, account(scope, role))
@@ -35,7 +35,7 @@ for (const role of ['owner', 'admin']) test(`${role} corrects reviewed pending e
     const holder = await context.newPage()
     await signIn(holder, 'trainer', trainer.email)
     expect((await post(holder, `/api/trainers/${trainer.id}/email-change`, corrected.body)).status()).toBe(403)
-    expect((await holder.request.get(`/api/trainer-email-requests/${corrected.key}`)).status()).toBe(403)
+    expect((await apiRequest(holder, 'GET', `/api/trainer-email-requests/${corrected.key}`)).status()).toBe(403)
     expect((await post(holder, `/auth/email-change/${original.change.id}/send`, {})).status()).toBe(409)
     await holder.goto('/#/account')
     await expect(holder.getByRole('region', { name: 'Email verification' })).toContainText(replacement)
@@ -66,7 +66,7 @@ test('stale email correction and foreign receipts cannot replace the current req
   try {
     const other = await context.newPage()
     await signIn(other, 'admin', account('emailstale', 'admin'))
-    expect((await other.request.get(`/api/trainer-email-requests/${original.key}`)).status()).toBe(404)
+    expect((await apiRequest(other, 'GET', `/api/trainer-email-requests/${original.key}`)).status()).toBe(404)
     const address = `${info.project.name}-emailstale-winning@example.test`
     const competing = await post(other, `/api/trainers/${trainer.id}/email-change`, { expectedVersion: trainer.version, supersedes: original.change.id, email: address })
     expect(competing.status()).toBe(200)

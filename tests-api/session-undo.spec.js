@@ -1,8 +1,8 @@
 import { finishPreparation } from './mediaPreparation.js'
-import { fetchRoute, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
+import { apiRequest, fetchRoute, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
 
 async function saveSummary(page, info, purpose) {
-  await signIn(page, 'trainer', `${info.project.name}-${purpose}@example.test`)
+  await signIn(page, 'trainer', `${info.project.name}-${purpose}@example.test`, '/#/sessions')
   const directory = await read(page, '/api/directory')
   const client = directory.clients.find(row => row.name === `${info.project.name} ${purpose}`)
   expect(client).toBeTruthy()
@@ -50,7 +50,7 @@ test('Trainer UI Undo persists after fresh login while keeping completion and cr
   const context = await freshContext(browser, page)
   try {
     const fresh = await context.newPage()
-    await signIn(fresh, 'trainer', `${info.project.name}-summaryundo@example.test`)
+    await signIn(fresh, 'trainer', `${info.project.name}-summaryundo@example.test`, '/#/sessions')
     retained(await read(fresh, `/api/sessions/${session.id}/details`), before)
     expect((await read(fresh, '/api/messages')).find(row => row.id === notice.id).undo.status).toBe('undone')
   } finally { await context.close() }
@@ -75,8 +75,8 @@ test('lost committed Undo reconciles the private original receipt without a seco
   const context = await freshContext(browser, page)
   try {
     const owner = await context.newPage()
-    await signIn(owner, 'owner', account('summaryundoloss'))
-    expect((await owner.request.get(`/api/session-undos/${key}`)).status()).toBe(404)
+    await signIn(owner, 'owner', account('summaryundoloss'), '/#/sessions')
+    expect((await apiRequest(owner, 'GET', `/api/session-undos/${key}`)).status()).toBe(404)
   } finally { await context.close() }
 })
 
@@ -86,7 +86,7 @@ test('later writes and foreign changes cannot be overwritten through stale Undo 
   const context = await freshContext(browser, page)
   try {
     const owner = await context.newPage()
-    await signIn(owner, 'owner', account('summaryundostale'))
+    await signIn(owner, 'owner', account('summaryundostale'), '/#/sessions')
     const review = await read(owner, `/api/sessions/${session.id}/summary-review`)
     expect((await post(owner, `/api/sessions/${session.id}/summary`, { expected: review.expected, summary: 'Later Owner correction' })).status()).toBe(200)
     await confirmUndo(page, notice)
@@ -99,14 +99,14 @@ test('later writes and foreign changes cannot be overwritten through stale Undo 
     const foreignReview = await read(owner, `/api/sessions/${foreignSession.id}/summary-review`)
     expect((await post(owner, `/api/sessions/${foreignSession.id}/summary`, { expected: foreignReview.expected, summary: 'Foreign summary retained' })).status()).toBe(200)
     const foreignNotice = (await read(owner, '/api/messages')).find(row => row.clientId === foreign.id && row.undo?.kind === 'session_change')
-    expect((await page.request.get(`/api/session-changes/${foreignNotice.undo.id}/undo-review`)).status()).toBe(404)
+    expect((await apiRequest(page, 'GET', `/api/session-changes/${foreignNotice.undo.id}/undo-review`)).status()).toBe(404)
     expect((await post(page, `/api/session-changes/${foreignNotice.undo.id}/undo`, { expected: viewed.expected })).status()).toBe(404)
     expect((await read(owner, `/api/sessions/${foreignSession.id}/details`)).clientSummary).toBe('Foreign summary retained')
   } finally { await context.close() }
 })
 
 async function openCohort(page, info, purpose, role = 'trainer') {
-  await signIn(page, role, role === 'trainer' ? `${info.project.name}-${purpose}@example.test` : account(purpose))
+  await signIn(page, role, role === 'trainer' ? `${info.project.name}-${purpose}@example.test` : account(purpose), '/#/sessions')
   const client = (await read(page, '/api/directory')).clients.find(row => row.name === `${info.project.name} ${purpose}`)
   const sessions = (await read(page, '/api/session-calendar')).sessions.filter(row => row.clientId === client.id).sort((a, b) => a.sessionNumber - b.sessionNumber)
   expect(sessions).toHaveLength(2)
@@ -223,14 +223,13 @@ test('Admin Undo waits for Owner approval and recovers a lost proposal without r
   const adminContext = await freshContext(browser, page)
   try {
     const owner = await ownerContext.newPage(), admin = await adminContext.newPage()
-    await signIn(owner, 'owner', account(scope))
+    await signIn(owner, 'owner', account(scope), '/#/messages/approvals')
     const actor = (await read(owner, '/api/staff/admins')).find(row => row.details.email === account(scope, 'admin'))
     expect(actor).toBeTruthy()
     expect((await post(owner, `/api/staff/admins/${actor.id}`, {
       expectedVersion: actor.version, operation: 'approvals', approvalNeeded: { ...actor.approvalNeeded, sessionContent: true },
     })).status()).toBe(200)
-    await signIn(admin, 'admin', account(scope, 'admin'))
-    await admin.goto('/#/messages')
+    await signIn(admin, 'admin', account(scope, 'admin'), '/#/messages')
     let writes = 0, key
     const path = '**/api/session-changes/*/undo'
     await admin.route(path, async route => {
@@ -259,6 +258,6 @@ test('Admin Undo waits for Owner approval and recovers a lost proposal without r
     expect((await read(admin, `/api/session-undos/${key}`)).actionId).toBe(notice.undo.id)
     retained(await read(admin, `/api/sessions/${session.id}/details`), before)
     expect((await read(admin, '/api/messages')).find(row => row.id === notice.id).undo.status).toBe('undone')
-    expect((await owner.request.get(`/api/session-undos/${key}`)).status()).toBe(404)
+    expect((await apiRequest(owner, 'GET', `/api/session-undos/${key}`)).status()).toBe(404)
   } finally { await adminContext.close(); await ownerContext.close() }
 })

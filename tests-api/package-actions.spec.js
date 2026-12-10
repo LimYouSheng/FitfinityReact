@@ -1,4 +1,4 @@
-import { fetchRoute, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
+import { apiRequest, fetchRoute, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
 
 async function openPackage(page, info, purpose) {
   await signIn(page, 'owner', account(purpose), '/#/clients')
@@ -85,12 +85,12 @@ test('stale package confirmation cannot delete bookings and Trainer cannot invok
   await expect(page.getByRole('alert')).toBeVisible()
   expect((await read(page, '/api/session-calendar')).sessions.filter(row => row.clientId === client.id)).toHaveLength(2)
   expect((await read(page, '/api/session-calendar')).sessions.filter(row => row.clientId === foreign.id)).toEqual(before)
-  expect((await page.request.get(`/api/clients/${foreign.id}/purchases/${client.purchases[0].id}/action-review?operation=deactivate`)).status()).toBe(404)
+  expect((await apiRequest(page, 'GET', `/api/clients/${foreign.id}/purchases/${client.purchases[0].id}/action-review?operation=deactivate`)).status()).toBe(404)
   const context = await freshContext(browser, page)
   try {
     const trainer = await context.newPage()
     await signIn(trainer, 'trainer', `${info.project.name}-packagestale@example.test`)
-    expect((await trainer.request.get(`${path}/action-review?operation=deactivate`)).status()).toBe(403)
+    expect((await apiRequest(trainer, 'GET', `${path}/action-review?operation=deactivate`)).status()).toBe(403)
     expect((await post(trainer, `${path}/actions`, { operation: 'deactivate', expected: review.expected, deleteUpcomingSessions: true })).status()).toBe(403)
   } finally { await context.close() }
 })

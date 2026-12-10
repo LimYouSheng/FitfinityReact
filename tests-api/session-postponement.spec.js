@@ -1,7 +1,7 @@
 import { test, expect, signIn, read, post, account } from './fixtures.js'
 
 async function open(page, info, purpose, role = 'owner') {
-  await signIn(page, role, role === 'trainer' ? `${info.project.name}-${purpose}@example.test` : account(purpose))
+  await signIn(page, role, role === 'trainer' ? `${info.project.name}-${purpose}@example.test` : account(purpose), '/#/sessions')
   const directory = await read(page, '/api/directory')
   const client = directory.clients.find(c => c.name === `${info.project.name} ${purpose}`)
   const calendar = await read(page, '/api/session-calendar')

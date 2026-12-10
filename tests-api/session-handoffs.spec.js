@@ -1,8 +1,8 @@
 import { readFile } from 'node:fs/promises'
-import { test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
+import { apiRequest, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
 
 async function open(page, info, purpose, role = 'trainer') {
-  await signIn(page, role, role === 'trainer' ? `${info.project.name}-${purpose}@example.test` : account(purpose, role))
+  await signIn(page, role, role === 'trainer' ? `${info.project.name}-${purpose}@example.test` : account(purpose, role), '/#/sessions')
   const client = (await read(page, '/api/directory')).clients.find(c => c.name === `${info.project.name} ${purpose}`)
   expect(client).toBeTruthy()
   const sessions = (await read(page, '/api/session-calendar')).sessions
@@ -43,19 +43,19 @@ for (const [purpose, role] of [['handoff', 'trainer'], ['handoffadmin', 'admin']
   expect(first.status()).toBe(200)
   expect(await (await post(page, `/api/sessions/${session.id}/handoff`, body, key)).json()).toEqual(await first.json())
   const context = await freshContext(browser, page), staff = await context.newPage()
-  await signIn(staff, 'owner', account(purpose))
+  await signIn(staff, 'owner', account(purpose), '/#/sessions')
   const after = await read(staff, `/api/sessions/${session.id}/details`)
   unchanged(after, before)
   expect(after.whatsappOpenCount).toBe(1)
   expect(after.whatsappOpenedAt).toBeTruthy()
-  expect((await staff.request.get(`/api/session-handoffs/${key}`)).status()).toBe(404)
+  expect((await apiRequest(staff, 'GET', `/api/session-handoffs/${key}`)).status()).toBe(404)
   await context.close()
 })
 
 test('handoff rejects foreign, future, stale and forged actions without partial effects', async ({ page, browser }, info) => {
   const { session, before } = await open(page, info, 'handoffforeign')
   const context = await freshContext(browser, page), staff = await context.newPage()
-  await signIn(staff, 'owner', account('handoffforeign'))
+  await signIn(staff, 'owner', account('handoffforeign'), '/#/sessions')
   const all = (await read(staff, '/api/session-calendar')).sessions
   const foreign = all.find(s => s.clientId !== session.clientId)
   expect(foreign).toBeTruthy()
@@ -64,7 +64,7 @@ test('handoff rejects foreign, future, stale and forged actions without partial 
   expect((await post(page, `/api/sessions/${session.id}/handoff`, { expected: review.expected, delivered: true })).status()).toBe(422)
   const futureClient = (await read(staff, '/api/directory')).clients.find(c => c.name === `${info.project.name} handofffuture`)
   const future = all.find(s => s.clientId === futureClient.id)
-  expect((await staff.request.get(`/api/sessions/${future.id}/handoff-review`)).status()).toBe(409)
+  expect((await apiRequest(staff, 'GET', `/api/sessions/${future.id}/handoff-review`)).status()).toBe(409)
   const key = crypto.randomUUID()
   const first = await post(page, `/api/sessions/${session.id}/handoff`, { expected: review.expected }, key)
   expect(first.status()).toBe(200)
@@ -93,7 +93,7 @@ test('lost compatibility response recovers its original receipt without a second
   expect(receipt.whatsappOpenCount).toBe(1)
   await page.reload()
   const context = await freshContext(browser, page), staff = await context.newPage()
-  await signIn(staff, 'owner', account('handoffloss'))
+  await signIn(staff, 'owner', account('handoffloss'), '/#/sessions')
   const after = await read(staff, `/api/sessions/${session.id}/details`)
   unchanged(after, before)
   expect(after.whatsappOpenCount).toBe(1)

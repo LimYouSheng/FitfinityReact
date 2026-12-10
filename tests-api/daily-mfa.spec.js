@@ -1,5 +1,5 @@
 import { createHmac } from 'node:crypto'
-import { test, expect, preparedDashboard, browserWorkerId } from './fixtures.js'
+import { apiRequest, test, expect, preparedDashboard, browserWorkerId } from './fixtures.js'
 
 // Seed the separate daily-MFA database during worker setup, like the default application.
 test.use({ browserDailyMfa: true })
@@ -34,8 +34,8 @@ test('daily enrollment gates real API reads and persists only after a valid auth
     const key = dialog.getByLabel('Authenticator setup key')
     await expect(key).toHaveValue(/^[A-Z2-7]{32}$/)
     const secret = await key.inputValue()
-    expect((await page.request.get('/api/directory')).status()).toBe(423)
-    const me = await (await page.request.get('/me')).json()
+    expect((await apiRequest(page, 'GET', '/api/directory')).status()).toBe(423)
+    const me = await (await apiRequest(page, 'GET', '/me')).json()
     expect(me.dailyMfa.state).toBe('enroll')
     expect(Date.parse(me.expiresAt) - Date.parse(me.dailyMfa.serverTime)).toBeGreaterThan(3649 * 86400000)
     const validWindow = [-30000, 0, 30000].map(offset => codeFor(secret, new Date(Date.parse(me.dailyMfa.serverTime) + offset).toISOString()))
@@ -43,15 +43,15 @@ test('daily enrollment gates real API reads and persists only after a valid auth
     await dialog.getByLabel('Authenticator code').fill(invalid)
     await dialog.getByRole('button', { name: 'Verify', exact: true }).click()
     await expect(page.getByRole('alert')).toContainText('invalid or already used')
-    expect((await page.request.get('/api/directory')).status()).toBe(423)
-    const current = await (await page.request.get('/me')).json()
+    expect((await apiRequest(page, 'GET', '/api/directory')).status()).toBe(423)
+    const current = await (await apiRequest(page, 'GET', '/me')).json()
     await dialog.getByLabel('Authenticator code').fill(codeFor(secret, current.dailyMfa.serverTime))
     await dialog.getByRole('button', { name: 'Verify', exact: true }).click()
     await preparedDashboard(page)
     await page.reload()
     await preparedDashboard(page)
-    expect((await page.request.get('/api/directory')).status()).toBe(200)
-    const verified = await (await page.request.get('/me')).json()
+    expect((await apiRequest(page, 'GET', '/api/directory')).status()).toBe(200)
+    const verified = await (await apiRequest(page, 'GET', '/me')).json()
     expect(verified.dailyMfa.state).toBe('ready')
     expect(Date.parse(verified.dailyMfa.nextCheckAt) - Date.parse(verified.dailyMfa.serverTime)).toBeGreaterThan(23 * 3600000)
     expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))).not.toContain(secret)

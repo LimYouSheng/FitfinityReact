@@ -1,4 +1,4 @@
-import { test, expect, preparedDashboard, signIn, read, account, freshContext, fetchRoute } from './fixtures.js'
+import { apiRequest, test, expect, preparedDashboard, signIn, read, account, freshContext, fetchRoute } from './fixtures.js'
 
 async function password(page, email, value = 'browser-test-password-only') {
   await page.goto('/')
@@ -26,7 +26,7 @@ test('temporary password and MFA enrollment persist a real session; logout preve
   await page.getByLabel('Authenticator code').fill('000000')
   await page.getByRole('button', { name: 'Verify', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('invalid or expired')
-  expect((await page.request.get('/me')).status()).toBe(401)
+  expect((await apiRequest(page, 'GET', '/me')).status()).toBe(401)
   await page.getByLabel('Authenticator code').fill('123456')
   await page.getByRole('button', { name: 'Verify', exact: true }).click()
   await preparedDashboard(page)
@@ -40,7 +40,7 @@ test('temporary password and MFA enrollment persist a real session; logout preve
   await page.goBack()
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible()
-  expect((await page.request.get('/api/directory')).status()).toBe(401)
+  expect((await apiRequest(page, 'GET', '/api/directory')).status()).toBe(401)
   expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))).not.toContain('ABCDEFGHIJKLMNOP234567')
 })
 
@@ -100,10 +100,10 @@ for (const mode of ['change', 'reset']) test(`password ${mode} revokes existing 
       await page.getByRole('button', { name: 'Reset Password', exact: true }).click()
     }
     await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible()
-    expect((await other.request.get('/me')).status()).toBe(401)
-    expect((await other.request.get('/api/directory')).status()).toBe(401)
+    expect((await apiRequest(other, 'GET', '/me')).status()).toBe(401)
+    expect((await apiRequest(other, 'GET', '/api/directory')).status()).toBe(401)
     await password(page, email, nextPassword)
-    expect((await page.request.get('/api/directory')).status()).toBe(401)
+    expect((await apiRequest(page, 'GET', '/api/directory')).status()).toBe(401)
     await mfa(page)
     await page.reload()
     expect((await read(page, '/me')).user.id).toBe(identity)
@@ -142,7 +142,7 @@ test('real directory pagination and Back survive reload but do not cross account
         await expect(code).toBeVisible()
         expect(await original.evaluate(node => node.isConnected)).toBe(true)
         await expect(page.getByLabel('Password', { exact: true })).toHaveCount(0)
-        expect((await page.request.get('/me')).status()).toBe(401)
+        expect((await apiRequest(page, 'GET', '/me')).status()).toBe(401)
         expect(authWrites).toEqual(['/auth/sign-in'])
         await code.fill('123456')
         await page.getByRole('button', { name: 'Verify', exact: true }).click()
@@ -178,5 +178,5 @@ test('real directory pagination and Back survive reload but do not cross account
   await expect(page.getByLabel('Search client', { exact: true })).toHaveValue('')
   await expect(page.getByLabel('Client list', { exact: true }).getByRole('button', { name: /^View / })).toHaveCount(1)
   expect((await read(page, '/api/directory')).clients.map(client => client.name)).toEqual(['Browser Client'])
-  expect((await page.request.get(`/api/clients/${foreign.id}/deactivation`)).status()).toBe(403)
+  expect((await apiRequest(page, 'GET', `/api/clients/${foreign.id}/deactivation`)).status()).toBe(403)
 })

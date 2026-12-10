@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { activeMarkup, assertInert, proveActiveControl, settleMedia, appendWebmVoid } from './mediaSecurity.js'
-import { fetchRoute, test, expect, signIn, read, post, account, freshContext, confirm } from './fixtures.js'
+import { apiRequest, fetchRoute, test, expect, signIn, read, post, account, freshContext, confirm } from './fixtures.js'
 import { createHash } from 'node:crypto'
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGMwaPj/HwAFQgKv8Qz/1QAAAABJRU5ErkJggg==', 'base64')
@@ -78,7 +78,7 @@ for (const role of ['owner', 'admin']) test(`${role} library UI stores real medi
     await expect(fresh.getByText('No attachment', { exact: true })).toBeVisible()
     await fresh.reload()
     await expect(fresh.getByText('No attachment', { exact: true })).toBeVisible()
-    expect((await fresh.request.get(`/api/exercise-library/media/${saved.media.id}`)).status()).toBe(404)
+    expect((await apiRequest(fresh, 'GET', `/api/exercise-library/media/${saved.media.id}`)).status()).toBe(404)
     expect((await catalogue(fresh)).items.find(item => item.id === saved.id)).toMatchObject({ version: 2, media: null })
   } finally { await context.close() }
 })
@@ -101,7 +101,7 @@ test('stale library edits, foreign recovery and Trainer mutations cannot change 
   try {
     const other = await context.newPage()
     await signIn(other, 'owner', account('libraryforeign'))
-    expect((await other.request.get(`/api/exercise-library/save-intents/${key}`)).status()).toBe(404)
+    expect((await apiRequest(other, 'GET', `/api/exercise-library/save-intents/${key}`)).status()).toBe(404)
     expect((await catalogue(other)).items.some(item => item.id === hidden.id)).toBe(true)
   } finally { await context.close() }
   const trainerContext = await freshContext(browser, page)
@@ -112,7 +112,7 @@ test('stale library edits, foreign recovery and Trainer mutations cannot change 
     expect(visible.some(item => item.id === saved.id)).toBe(true)
     expect(visible.some(item => item.id === hidden.id)).toBe(false)
     expect((await post(trainer, '/api/exercise-library/save-intents', body)).status()).toBe(403)
-    expect((await trainer.request.get(`/api/exercise-library/save-intents/${key}`)).status()).toBe(403)
+    expect((await apiRequest(trainer, 'GET', `/api/exercise-library/save-intents/${key}`)).status()).toBe(403)
     const calendar = await read(trainer, '/api/session-calendar')
     const target = calendar.sessions.find(item => item.sessionNumber === 2)
     await trainer.goto(`/#/sessions/${target.id}`)
@@ -225,7 +225,7 @@ test('Admin library upload waits for reviewed publication and recovers a lost Ow
     await page.getByRole('button', { name: 'Check Original Decision', exact: true }).click()
     await expect(page.getByText(`${proposal.actorName} · approved`, { exact: true })).toBeVisible()
     expect(decisions).toBe(1)
-    expect((await page.request.get(`/api/admin-requests/${proposal.id}/attachment`)).status()).toBe(404)
+    expect((await apiRequest(page, 'GET', `/api/admin-requests/${proposal.id}/attachment`)).status()).toBe(404)
     const saved = (await catalogue(staff)).items.filter(item => item.name === name)
     expect(saved).toHaveLength(1)
     expect(saved[0]).toMatchObject({ version: 1, media: { name: 'reference.png', size: png.length } })

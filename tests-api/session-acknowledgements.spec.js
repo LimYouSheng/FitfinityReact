@@ -1,5 +1,5 @@
 import { signatureFixture } from '../src/test/fixtures/signature.js'
-import { test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
+import { apiRequest, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
 
 async function open(page, browser, info, purpose, role = 'trainer') {
   await signIn(page, role, role === 'trainer' ? `${info.project.name}-${purpose}@example.test` : account(purpose, role), '/#/sessions')
@@ -41,7 +41,7 @@ async function switchToTrainer(page, info, purpose) {
   await page.getByRole('button', { name: 'Open profile menu', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Sign Out', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible()
-  await signIn(page, 'trainer', `${info.project.name}-${purpose}@example.test`)
+  await signIn(page, 'trainer', `${info.project.name}-${purpose}@example.test`, '/#/sessions')
 }
 async function saveClientSignature(page) {
   await page.getByRole('dialog').getByRole('button', { name: 'Save Signature', exact: true }).click()
@@ -90,10 +90,10 @@ for (const [purpose, role] of [['ack', 'trainer'], ['ackadmin', 'admin']]) {
 test('stale completion cannot debit twice and foreign records stay denied', async ({ page, browser }, info) => {
   const { client, session } = await open(page, browser, info, 'ackstale')
   const context = await freshContext(browser, page), staff = await context.newPage()
-  await signIn(staff, 'owner', account('ackstale'))
+  await signIn(staff, 'owner', account('ackstale'), `/#/sessions/${session.id}`)
   const viewed = await read(staff, `/api/sessions/${session.id}/acknowledgement-review`)
   const winnerContext = await freshContext(browser, page), winner = await winnerContext.newPage()
-  await signIn(winner, 'trainer', `${info.project.name}-ackstale@example.test`)
+  await signIn(winner, 'trainer', `${info.project.name}-ackstale@example.test`, `/#/sessions/${session.id}`)
   expect((await post(winner, `/api/sessions/${session.id}/acknowledgement`, { expected: viewed.expected, method: 'late_no_show', trainerSignature: signatureFixture })).ok()).toBe(true)
   await winnerContext.close()
   const rejected = page.waitForResponse(response => response.request().method() === 'POST' && response.url().endsWith(`/api/sessions/${session.id}/acknowledgement`))
@@ -104,7 +104,7 @@ test('stale completion cannot debit twice and foreign records stay denied', asyn
   expect((await read(staff, `/api/sessions/${session.id}/details`)).purchase.used).toBe(1)
   const foreign = (await read(staff, '/api/session-calendar')).sessions.find(s => s.clientId !== client.id)
   expect(foreign).toBeTruthy()
-  expect((await page.request.get(`/api/sessions/${foreign.id}/acknowledgement-review`)).status()).toBe(404)
+  expect((await apiRequest(page, 'GET', `/api/sessions/${foreign.id}/acknowledgement-review`)).status()).toBe(404)
   expect((await post(page, `/api/sessions/${foreign.id}/acknowledgement`, { expected: viewed.expected, method: 'late_no_show' })).status()).toBe(404)
   await context.close()
 })
@@ -138,8 +138,8 @@ test('lost committed acknowledgement freezes intent and recovers one private rec
   expect(await page.evaluate(() => window.ackWrites)).toBe(1)
   expect((await read(page, `/api/session-acknowledgements/${key}`)).used).toBe(1)
   const context = await freshContext(browser, page), staff = await context.newPage()
-  await signIn(staff, 'owner', account('ackloss'))
-  expect((await staff.request.get(`/api/session-acknowledgements/${key}`)).status()).toBe(404)
+  await signIn(staff, 'owner', account('ackloss'), '/#/sessions')
+  expect((await apiRequest(staff, 'GET', `/api/session-acknowledgements/${key}`)).status()).toBe(404)
   const after = await read(staff, `/api/sessions/${session.id}/details`)
   expect(after.purchase.used).toBe(1)
   expect(after.acknowledgementHistory).toHaveLength(1)
@@ -153,16 +153,16 @@ test('another-tab logout retires the private signature confirmation without comp
   try {
   // The independent Owner only audits records; it does not need a rendered dashboard.
   const authenticateObserver = async () => {
-    const headers = { Origin: new URL(page.url()).origin, Connection: 'close' }
-    const login = await observer.request.post('/auth/sign-in', {
+    const headers = { Origin: new URL(page.url()).origin }
+    const login = await apiRequest(observer, 'POST', '/auth/sign-in', {
       headers, data: { email: account('acklogout'), password: 'browser-test-password-only' },
     })
     expect(login.status()).toBe(200)
-    const challenge = await observer.request.post('/auth/challenge', { headers, data: { code: '123456' } })
+    const challenge = await apiRequest(observer, 'POST', '/auth/challenge', { headers, data: { code: '123456' } })
     expect(challenge.status()).toBe(200)
     expect((await read(observer, '/me')).user.email).toBe(account('acklogout'))
   }
-  await Promise.all([signIn(page, 'trainer', `${info.project.name}-acklogout@example.test`), authenticateObserver()])
+  await Promise.all([signIn(page, 'trainer', `${info.project.name}-acklogout@example.test`, '/#/sessions'), authenticateObserver()])
   const [directory, calendar] = await Promise.all([
     read(observer, '/api/directory'), read(observer, '/api/session-calendar'),
   ])
@@ -195,13 +195,13 @@ test('another-tab logout retires the private signature confirmation without comp
   await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible()
   await expect(page.getByRole('dialog', { name: 'Complete this session?', exact: true })).toHaveCount(0)
   await expect(page.getByRole('img', { name: 'Review client signature' })).toHaveCount(0)
-  expect((await page.request.get(`/api/sessions/${session.id}/details`)).status()).toBe(401)
+  expect((await apiRequest(page, 'GET', `/api/sessions/${session.id}/details`)).status()).toBe(401)
   expect(writes).toEqual([])
   await otherTab.close()
   const context = await freshContext(browser, page)
   try {
     const next = await context.newPage()
-    await signIn(next, 'trainer', `${info.project.name}-acklogout@example.test`)
+    await signIn(next, 'trainer', `${info.project.name}-acklogout@example.test`, '/#/sessions')
     const [after, foreignAfter] = await Promise.all([
       read(next, `/api/sessions/${session.id}/details`),
       read(observer, `/api/sessions/${foreign.id}/details`),

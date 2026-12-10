@@ -1,4 +1,4 @@
-import { test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
+import { apiRequest, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
 
 /** Create a real supervised proposal; all decisions below are submitted through the UI. */
 async function proposal(page, info, purpose, kind) {
@@ -12,7 +12,7 @@ async function proposal(page, info, purpose, kind) {
   if (kind === 'trainer_availability') {
     response = await post(page, `/api/trainers/${trainer.id}/availability`, { expectedVersion: trainer.version, slots: [{ weekday: 1, startsAt: '09:00', endsAt: '12:00' }] })
   } else if (kind === 'fixed_weekly_schedule') {
-    expect((await page.request.get(`/api/clients/${client.id}/notes`)).status()).toBe(404)
+    expect((await apiRequest(page, 'GET', `/api/clients/${client.id}/notes`)).status()).toBe(404)
     const review = await read(page, `/api/clients/${client.id}/weekly-schedule-review`)
     response = await post(page, `/api/clients/${client.id}/weekly-schedule`, { expected: review.expected, slots: review.slots.map(s => ({ ...s, startsAt: '12:00', endsAt: '13:00' })) })
   } else {
@@ -119,7 +119,7 @@ test('lost committed approval response checks the original decision and never re
   await expect(staffPage.getByText('Request approved.', { exact: true })).toBeVisible()
   expect(await staffPage.evaluate(() => window.decisionWrites)).toBe(1)
   const key = await staffPage.evaluate(() => window.decisionKey)
-  expect((await page.request.get(`/api/request-resolutions/${key}`)).status()).toBe(403)
+  expect((await apiRequest(page, 'GET', `/api/request-resolutions/${key}`)).status()).toBe(403)
   await assertState(staffPage, before.id, 'approved')
   const sessions = (await read(page, '/api/session-calendar')).sessions
   expect(sessions.find(s => s.id === before.sessions[0].id)).toMatchObject({ scheduleState: 'open', date: null, startsAt: null, endsAt: null })
