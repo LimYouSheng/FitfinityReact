@@ -63,9 +63,14 @@ export async function preparedDashboard(page, role = 'owner') {
   await expect(page.locator('.account-loading')).toHaveCount(0)
 }
 
+/** Direct fixture requests share browser cookies but must not retain idle sockets. */
+export function apiRequest(page, method, path, options = {}) {
+  const headers = Object.fromEntries(Object.entries(options.headers ?? {}).filter(([name]) => name.toLowerCase() !== 'connection'))
+  return page.request.fetch(path, { ...options, method, headers: { ...headers, Connection: 'close' } })
+}
+
 export async function read(page, path) {
-  // UI actions can outlive server keep-alive; assertion requests own short connections.
-  const response = await page.request.get(path, { headers: { Connection: 'close' } })
+  const response = await apiRequest(page, 'GET', path)
   expect(response.status()).toBe(200)
   return response.json()
 }
@@ -77,8 +82,7 @@ export async function confirm(page, action) {
 
 export async function post(page, path, data, key = crypto.randomUUID()) {
   const session = await read(page, '/auth/session')
-  return page.request.post(path, { data, headers: {
-    Connection: 'close',
+  return apiRequest(page, 'POST', path, { data, headers: {
     Origin: new URL(page.url()).origin,
     'X-CSRF-Token': session.csrfToken,
     'Idempotency-Key': key,

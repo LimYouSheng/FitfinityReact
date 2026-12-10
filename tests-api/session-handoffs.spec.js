@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
+import { apiRequest, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
 
 async function open(page, info, purpose, role = 'trainer') {
   await signIn(page, role, role === 'trainer' ? `${info.project.name}-${purpose}@example.test` : account(purpose, role))
@@ -48,7 +48,7 @@ for (const [purpose, role] of [['handoff', 'trainer'], ['handoffadmin', 'admin']
   unchanged(after, before)
   expect(after.whatsappOpenCount).toBe(1)
   expect(after.whatsappOpenedAt).toBeTruthy()
-  expect((await staff.request.get(`/api/session-handoffs/${key}`)).status()).toBe(404)
+  expect((await apiRequest(staff, 'GET', `/api/session-handoffs/${key}`)).status()).toBe(404)
   await context.close()
 })
 
@@ -64,7 +64,7 @@ test('handoff rejects foreign, future, stale and forged actions without partial 
   expect((await post(page, `/api/sessions/${session.id}/handoff`, { expected: review.expected, delivered: true })).status()).toBe(422)
   const futureClient = (await read(staff, '/api/directory')).clients.find(c => c.name === `${info.project.name} handofffuture`)
   const future = all.find(s => s.clientId === futureClient.id)
-  expect((await staff.request.get(`/api/sessions/${future.id}/handoff-review`)).status()).toBe(409)
+  expect((await apiRequest(staff, 'GET', `/api/sessions/${future.id}/handoff-review`)).status()).toBe(409)
   const key = crypto.randomUUID()
   const first = await post(page, `/api/sessions/${session.id}/handoff`, { expected: review.expected }, key)
   expect(first.status()).toBe(200)

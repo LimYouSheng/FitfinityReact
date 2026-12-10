@@ -1,4 +1,4 @@
-import { test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
+import { apiRequest, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
 
 async function open(page, info, purpose, role = 'trainer') {
   await signIn(page, role, role === 'trainer' ? `${info.project.name}-${purpose}@example.test` : account(purpose, role))
@@ -69,9 +69,9 @@ test('stale measured outcome cannot overwrite a competing save and foreign sessi
   expect((await read(staff, `/api/sessions/${session.id}/details`)).exerciseResults[0].loadKg).toBe(40)
   const foreign = (await read(staff, '/api/session-calendar')).sessions.find(s => s.clientId !== client.id)
   expect(foreign).toBeTruthy()
-  expect((await page.request.get(`/api/sessions/${foreign.id}/outcome-review`)).status()).toBe(404)
+  expect((await apiRequest(page, 'GET', `/api/sessions/${foreign.id}/outcome-review`)).status()).toBe(404)
   expect((await post(page, `/api/sessions/${foreign.id}/outcome`, { expected: review.expected, trainerComments: 'Forged', measurements: [] })).status()).toBe(404)
-  expect((await page.request.get(`/api/clients/${foreign.clientId}/progress`)).status()).toBe(404)
+  expect((await apiRequest(page, 'GET', `/api/clients/${foreign.clientId}/progress`)).status()).toBe(404)
   await context.close()
 })
 
@@ -105,7 +105,7 @@ test('lost committed outcome freezes measured fields and focus refresh recovers 
   expect((await read(page, `/api/session-outcomes/${key}`)).sessionId).toBe(session.id)
   const context = await freshContext(browser, page), staff = await context.newPage()
   await signIn(staff, 'owner', account('outcomeloss'))
-  expect((await staff.request.get(`/api/session-outcomes/${key}`)).status()).toBe(404)
+  expect((await apiRequest(staff, 'GET', `/api/session-outcomes/${key}`)).status()).toBe(404)
   const after = await read(staff, `/api/sessions/${session.id}/details`)
   expect(after.exerciseResults).toEqual(before.exerciseResults)
   expect(after.purchase.used).toBe(before.purchase.used)

@@ -2,7 +2,7 @@ import { finishPreparation } from './mediaPreparation.js'
 import { activeMarkup, assertInert, proveActiveControl, settleMedia, appendWebmVoid } from './mediaSecurity.js'
 import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
-import { fetchRoute, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
+import { apiRequest, fetchRoute, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
 
 async function open(page, info, purpose, role = 'trainer') {
   await signIn(page, role, role === 'trainer' ? `${info.project.name}-${purpose}@example.test` : account(purpose, role))
@@ -164,7 +164,7 @@ test('stale recording review and foreign Trainer requests leave all records unch
     const item = (await read(owner, `/api/sessions/${booking.id}/details`)).exercisePlan[0]
     const foreignPath = `/api/sessions/${booking.id}/exercises/${item.id}/video`
     const viewed = await read(owner, `${foreignPath}/review`)
-    expect((await page.request.get(foreignPath)).status()).toBe(404)
+    expect((await apiRequest(page, 'GET', foreignPath)).status()).toBe(404)
     expect((await post(page, '/api/session-media/intents', { sessionId: booking.id, exerciseId: item.id, expected: viewed.expected, remove: true, upload: null })).status()).toBe(404)
     expect(await read(owner, `${foreignPath}/review`)).toEqual(viewed)
   } finally { await context.close() }

@@ -1,4 +1,4 @@
-import { test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
+import { apiRequest, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
 
 async function previousPlanInHeader(page) {
   const previous = page.getByRole('button', { name: 'Previous Plan', exact: true })
@@ -67,7 +67,7 @@ test('a changed source cannot replace the previewed target and foreign plans are
   expect((await read(staff, `/api/sessions/${target.id}/details`)).exercisePlan).toEqual([])
   const foreign = (await read(staff, '/api/session-calendar')).sessions.find(s => s.clientId !== target.clientId)
   expect(foreign).toBeTruthy()
-  expect((await page.request.get(`/api/sessions/${foreign.id}/previous-plan`)).status()).toBe(404)
+  expect((await apiRequest(page, 'GET', `/api/sessions/${foreign.id}/previous-plan`)).status()).toBe(404)
   expect((await post(page, `/api/sessions/${foreign.id}/copy-plan`, { expected: reviewed.expected, sourceId: source.id, sourceExpected: reviewed.expected })).status()).toBe(404)
   await context.close()
 })
@@ -98,7 +98,7 @@ test('lost committed copy retains the source intent through focus refresh and pe
   expect(await read(page, `/api/session-plans/${key}`)).toMatchObject({ sessionId: target.id, copiedFromSessionId: source.id })
   const context = await freshContext(browser, page), staff = await context.newPage()
   await signIn(staff, 'owner', account('plancopyloss'))
-  expect((await staff.request.get(`/api/session-plans/${key}`)).status()).toBe(404)
+  expect((await apiRequest(staff, 'GET', `/api/session-plans/${key}`)).status()).toBe(404)
   expect((await read(staff, `/api/sessions/${target.id}/details`)).exercisePlan).toHaveLength(1)
   await context.close()
 })

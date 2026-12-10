@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { test, expect, signIn, read, confirm, post, account, freshContext } from './fixtures.js'
+import { apiRequest, test, expect, signIn, read, confirm, post, account, freshContext } from './fixtures.js'
 
 for (const role of ['owner', 'admin']) test(`${role} package edits persist through a fresh login without changing purchased terms`, async ({ page, browser }) => {
   await signIn(page, role, account('catalogue', role))
@@ -77,7 +77,7 @@ test('Trainer reads persisted assigned sessions but cannot mutate packages or ac
     foreign = all.sessions.find(s => s.clientId === otherClient.id)
     expect(foreign).toBeDefined()
   } finally { await observer.close() }
-  expect((await page.request.get(`/api/sessions/${foreign.id}/details`)).status()).toBe(404)
+  expect((await apiRequest(page, 'GET', `/api/sessions/${foreign.id}/details`)).status()).toBe(404)
   const calendar = await read(page, '/api/session-calendar')
   expect(calendar.sessions.length).toBeGreaterThan(0)
   expect(calendar.sessions.every(s => s.readAccess === 'assigned' && s.trainerId === directory.trainers[0].id)).toBe(true)
@@ -93,7 +93,7 @@ test('Trainer reads persisted assigned sessions but cannot mutate packages or ac
   const denied = await post(page, '/api/packages', { draft: { name: `Denied ${randomUUID()}`, total: 12, status: 'active' } })
   expect(denied.status()).toBe(403)
   const person = directory.clients[0].people[0]
-  const assessment = await page.request.get(`/api/people/${person.id}/assessments`)
+  const assessment = await apiRequest(page, 'GET', `/api/people/${person.id}/assessments`)
   expect(assessment.status()).toBe(403)
   expect((await read(page, '/api/session-calendar')).sessions).toEqual(calendar.sessions)
 })

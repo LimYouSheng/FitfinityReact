@@ -1,4 +1,4 @@
-import { test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
+import { apiRequest, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
 
 async function open(page, info, purpose) {
   await signIn(page, 'trainer', `${info.project.name}-${purpose}@example.test`, '/#/sessions')
@@ -64,7 +64,7 @@ for (const [purpose, kind] of [['changetime', 'time'], ['changetrainer', 'traine
       expect(original.map(s => s.id).sort()).toEqual(before.sessions.map(s => s.id).sort())
       expect(original.find(s => s.id === before.sessions[0].id)).toMatchObject({ trainerId: changed.trainerId, readAccess: 'historical' })
       expect(original.find(s => s.id === before.sessions[1].id).readAccess).toBe('assigned')
-      expect((await page.request.get(`/api/sessions/${before.sessions[0].id}/change-review?kind=trainer`)).status()).toBe(404)
+      expect((await apiRequest(page, 'GET', `/api/sessions/${before.sessions[0].id}/change-review?kind=trainer`)).status()).toBe(404)
       expect((await post(page, `/api/sessions/${before.sessions[0].id}/trainer-change`, { expected: '0'.repeat(64), trainerId: before.sessions[0].trainerId })).status()).toBe(404)
     }
     const owner = await freshContext(browser, page), staff = await owner.newPage()
@@ -72,8 +72,8 @@ for (const [purpose, kind] of [['changetime', 'time'], ['changetrainer', 'traine
     const all = (await read(staff, '/api/session-calendar')).sessions
     const foreign = all.find(s => s.clientId !== before.client.id)
     expect(foreign).toBeTruthy()
-    expect((await fresh.page.request.get(`/api/sessions/${foreign.id}/attribution`)).status()).toBe(404)
-    expect((await fresh.page.request.get(`/api/sessions/${foreign.id}/change-review?kind=${kind}`)).status()).toBe(404)
+    expect((await apiRequest(fresh.page, 'GET', `/api/sessions/${foreign.id}/attribution`)).status()).toBe(404)
+    expect((await apiRequest(fresh.page, 'GET', `/api/sessions/${foreign.id}/change-review?kind=${kind}`)).status()).toBe(404)
     const current = (await read(staff, '/api/directory')).clients.find(c => c.id === before.client.id)
     expect(current.purchases.map(p => [p.id, p.total_sessions, p.used, p.start_date, p.end_date])).toEqual(before.client.purchases.map(p => [p.id, p.total_sessions, p.used, p.start_date, p.end_date]))
     await fresh.context.close(); await owner.close()
@@ -159,6 +159,6 @@ test('lost committed reassignment response keeps original receipt recoverable wi
   expect((await read(page, `/api/session-changes/${key}`)).session.id).toBe(before.sessions[0].id)
   const fresh = await freshTrainer(browser, page, info, 'changeloss', true)
   expect((await read(fresh.page, '/api/session-calendar')).sessions.map(s => s.id)).toEqual([before.sessions[0].id])
-  expect((await fresh.page.request.get(`/api/session-changes/${key}`)).status()).toBe(404)
+  expect((await apiRequest(fresh.page, 'GET', `/api/session-changes/${key}`)).status()).toBe(404)
   await fresh.context.close()
 })

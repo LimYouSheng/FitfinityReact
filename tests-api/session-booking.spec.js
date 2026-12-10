@@ -1,4 +1,4 @@
-import { test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
+import { apiRequest, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
 
 async function open(page, info, purpose, role = 'owner') {
   await signIn(page, role, account(purpose, role))
@@ -57,8 +57,8 @@ test('Admin booking UI rejects stale review and Trainer cannot mutate foreign bo
   try {
     const trainer = await context.newPage()
     await signIn(trainer, 'trainer')
-    expect((await trainer.request.get(`/api/sessions/${session.id}/details`)).status()).toBe(404)
-    expect((await trainer.request.get(`/api/sessions/${session.id}/booking-review`)).status()).toBe(403)
+    expect((await apiRequest(trainer, 'GET', `/api/sessions/${session.id}/details`)).status()).toBe(404)
+    expect((await apiRequest(trainer, 'GET', `/api/sessions/${session.id}/booking-review`)).status()).toBe(403)
     expect((await post(trainer, `/api/sessions/${session.id}/booking`, { expected: review.expected, date: review.session.date, startsAt: '18:00', endsAt: '19:00', trainerId: session.trainerId })).status()).toBe(403)
   } finally { await context.close() }
 })

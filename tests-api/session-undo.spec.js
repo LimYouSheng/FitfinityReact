@@ -1,5 +1,5 @@
 import { finishPreparation } from './mediaPreparation.js'
-import { fetchRoute, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
+import { apiRequest, fetchRoute, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
 
 async function saveSummary(page, info, purpose) {
   await signIn(page, 'trainer', `${info.project.name}-${purpose}@example.test`)
@@ -76,7 +76,7 @@ test('lost committed Undo reconciles the private original receipt without a seco
   try {
     const owner = await context.newPage()
     await signIn(owner, 'owner', account('summaryundoloss'))
-    expect((await owner.request.get(`/api/session-undos/${key}`)).status()).toBe(404)
+    expect((await apiRequest(owner, 'GET', `/api/session-undos/${key}`)).status()).toBe(404)
   } finally { await context.close() }
 })
 
@@ -99,7 +99,7 @@ test('later writes and foreign changes cannot be overwritten through stale Undo 
     const foreignReview = await read(owner, `/api/sessions/${foreignSession.id}/summary-review`)
     expect((await post(owner, `/api/sessions/${foreignSession.id}/summary`, { expected: foreignReview.expected, summary: 'Foreign summary retained' })).status()).toBe(200)
     const foreignNotice = (await read(owner, '/api/messages')).find(row => row.clientId === foreign.id && row.undo?.kind === 'session_change')
-    expect((await page.request.get(`/api/session-changes/${foreignNotice.undo.id}/undo-review`)).status()).toBe(404)
+    expect((await apiRequest(page, 'GET', `/api/session-changes/${foreignNotice.undo.id}/undo-review`)).status()).toBe(404)
     expect((await post(page, `/api/session-changes/${foreignNotice.undo.id}/undo`, { expected: viewed.expected })).status()).toBe(404)
     expect((await read(owner, `/api/sessions/${foreignSession.id}/details`)).clientSummary).toBe('Foreign summary retained')
   } finally { await context.close() }
@@ -259,6 +259,6 @@ test('Admin Undo waits for Owner approval and recovers a lost proposal without r
     expect((await read(admin, `/api/session-undos/${key}`)).actionId).toBe(notice.undo.id)
     retained(await read(admin, `/api/sessions/${session.id}/details`), before)
     expect((await read(admin, '/api/messages')).find(row => row.id === notice.id).undo.status).toBe('undone')
-    expect((await owner.request.get(`/api/session-undos/${key}`)).status()).toBe(404)
+    expect((await apiRequest(owner, 'GET', `/api/session-undos/${key}`)).status()).toBe(404)
   } finally { await adminContext.close(); await ownerContext.close() }
 })

@@ -1,4 +1,4 @@
-import { fetchRoute, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
+import { apiRequest, fetchRoute, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
 
 for (const kind of ['progress', 'session']) test(`${kind} sharing waits for exact Owner approval and lost-response recovery never launches sharing`, async ({ page, browser }, info) => {
   const purpose = `reportshare${kind}`
@@ -51,7 +51,7 @@ for (const kind of ['progress', 'session']) test(`${kind} sharing waits for exac
     const requests = await read(staff, '/api/admin-requests')
     expect(requests).toHaveLength(1)
     expect(requests[0].operation).toBe(`report.${kind}`)
-    expect((await page.request.get(`/api/report-sharing/requests/${requests[0].id}`)).status()).toBe(404)
+    expect((await apiRequest(page, 'GET', `/api/report-sharing/requests/${requests[0].id}`)).status()).toBe(404)
     await page.goto('/#/messages/approvals')
     await page.getByRole('button', { name: 'Refresh Requests', exact: true }).click()
     await page.locator('.info-row').filter({ hasText: `${purpose} admin` }).getByRole('button', { name: 'Review', exact: true }).click()

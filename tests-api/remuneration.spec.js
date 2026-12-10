@@ -1,10 +1,10 @@
-import { test, expect, signIn, read, post, account, freshContext, confirm } from './fixtures.js'
+import { apiRequest, test, expect, signIn, read, post, account, freshContext, confirm } from './fixtures.js'
 
 /** Bounded private reads require the same current-session binding as the application. */
 async function readBound(page, path) {
   const session = await read(page, '/auth/session')
-  const response = await page.request.get(path, { headers: {
-    Connection: 'close', Origin: new URL(page.url()).origin, 'X-CSRF-Token': session.csrfToken,
+  const response = await apiRequest(page, 'GET', path, { headers: {
+    Origin: new URL(page.url()).origin, 'X-CSRF-Token': session.csrfToken,
   } })
   expect(response.status()).toBe(200)
   return response.json()
@@ -55,8 +55,8 @@ test('Owner approval survives fresh Trainer login with original amounts and Admi
   const adminContext = await freshContext(browser, page), admin = await adminContext.newPage()
   await signIn(admin, 'admin', account('pay', 'admin'), '/#/account')
   await expect(admin.getByRole('heading', { name: 'pay admin', exact: true })).toBeVisible()
-  expect((await admin.request.get('/api/remuneration')).status()).toBe(403)
-  expect((await admin.request.get(`/api/remuneration/${cycle}/${trainer.id}`)).status()).toBe(403)
+  expect((await apiRequest(admin, 'GET', '/api/remuneration')).status()).toBe(403)
+  expect((await apiRequest(admin, 'GET', `/api/remuneration/${cycle}/${trainer.id}`)).status()).toBe(403)
   expect((await post(admin, `/api/remuneration/${cycle}/${trainer.id}/approval`, { revision: review.revision })).status()).toBe(403)
   await adminContext.close()
 })
@@ -81,9 +81,9 @@ test('changed rates reject stale UI approval and Trainer cannot read foreign pay
   expect(foreign).toBeTruthy()
   const context = await freshContext(browser, page), staff = await context.newPage()
   await signIn(staff, 'trainer', `${info.project.name}-paystale@example.test`)
-  expect((await staff.request.get(`/api/remuneration/${cycle}/${foreign.trainerId}`)).status()).toBe(404)
+  expect((await apiRequest(staff, 'GET', `/api/remuneration/${cycle}/${foreign.trainerId}`)).status()).toBe(404)
   expect((await post(staff, `/api/remuneration/${cycle}/${trainer.id}/approval`, { revision: review.revision })).status()).toBe(403)
-  expect((await staff.request.get(`/api/remuneration-approvals/${crypto.randomUUID()}`)).status()).toBe(403)
+  expect((await apiRequest(staff, 'GET', `/api/remuneration-approvals/${crypto.randomUUID()}`)).status()).toBe(403)
   await context.close()
 })
 

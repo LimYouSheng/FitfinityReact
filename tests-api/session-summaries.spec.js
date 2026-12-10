@@ -1,4 +1,4 @@
-import { test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
+import { apiRequest, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
 
 async function open(page, info, purpose, role = 'trainer') {
   await signIn(page, role, role === 'trainer' ? `${info.project.name}-${purpose}@example.test` : account(purpose, role))
@@ -60,7 +60,7 @@ test('stale summary cannot replace a competing Owner save and foreign sessions s
   expect((await read(staff, `/api/sessions/${session.id}/details`)).clientSummary).toBe('Owner reviewed summary')
   const foreign = (await read(staff, '/api/session-calendar')).sessions.find(s => s.clientId !== client.id)
   expect(foreign).toBeTruthy()
-  expect((await page.request.get(`/api/sessions/${foreign.id}/summary-review`)).status()).toBe(404)
+  expect((await apiRequest(page, 'GET', `/api/sessions/${foreign.id}/summary-review`)).status()).toBe(404)
   expect((await post(page, `/api/sessions/${foreign.id}/summary`, { expected: review.expected, summary: 'Forged' })).status()).toBe(404)
   await context.close()
 })
@@ -97,7 +97,7 @@ test('lost committed summary freezes text and recovers the original private rece
   expect((await read(page, `/api/session-summaries/${key}`)).summary).toBe('Client summary reviewed after training.')
   const context = await freshContext(browser, page), staff = await context.newPage()
   await signIn(staff, 'owner', account('summaryloss'))
-  expect((await staff.request.get(`/api/session-summaries/${key}`)).status()).toBe(404)
+  expect((await apiRequest(staff, 'GET', `/api/session-summaries/${key}`)).status()).toBe(404)
   const after = await read(staff, `/api/sessions/${session.id}/details`)
   expect(after.clientSummary).toBe('Client summary reviewed after training.')
   unchanged(after, before)

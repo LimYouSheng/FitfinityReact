@@ -2,7 +2,7 @@ import './verify-ci-groups.test.mjs'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { request } from '@playwright/test'
-import { browserWorkerId, fetchRoute } from '../tests-api/fixtures.js'
+import { apiRequest, browserWorkerId, fetchRoute } from '../tests-api/fixtures.js'
 import { spawnSync } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { parse } from 'yaml'
@@ -896,4 +896,39 @@ test('release preparation must exercise the publication image identity guard', (
   const step = setup.preparation.jobs['runtime-build'].steps.find(item => item.run?.includes('image_build_identity.py'))
   step.run = step.run.replace('python3 backend/infrastructure/image_build_identity.py', 'echo omitted-identity-guard')
   assert.throws(() => verifyQualitySetup(setup))
+})
+
+
+test('direct status checks and readbacks close each actual Playwright HTTP connection', async () => {
+  const seen = [], sockets = new Set()
+  const server = createServer((incoming, response) => {
+    sockets.add(incoming.socket)
+    seen.push({ method: incoming.method, connection: incoming.headers.connection, cookie: incoming.headers.cookie, csrf: incoming.headers['x-csrf-token'] })
+    response.statusCode = incoming.url === '/anonymous' ? 401 : 200
+    response.end('{}')
+  })
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  const origin = `http://127.0.0.1:${server.address().port}`
+  const context = await request.newContext({ baseURL: origin, storageState: { cookies: [{ name: 'fixture-session', value: 'synthetic', domain: '127.0.0.1', path: '/', expires: -1, httpOnly: true, secure: false, sameSite: 'Lax' }], origins: [] } })
+  try {
+    const page = { request: context }
+    assert.equal((await apiRequest(page, 'GET', '/anonymous')).status(), 401)
+    assert.equal((await apiRequest(page, 'GET', '/readback')).status(), 200)
+    assert.equal((await apiRequest(page, 'POST', '/write', { headers: { connection: 'keep-alive', 'X-CSRF-Token': 'fixture-csrf' }, data: { reviewed: true } })).status(), 200)
+    assert.deepEqual(seen.map(row => row.connection), ['close', 'close', 'close'])
+    assert.equal(sockets.size, 3, 'Earlier status checks must not leave a socket for later readback')
+    assert.deepEqual(seen.map(row => row.method), ['GET', 'GET', 'POST'])
+    assert.ok(seen.every(row => row.cookie === 'fixture-session=synthetic'))
+    assert.equal(seen[2].csrf, 'fixture-csrf')
+  } finally {
+    await context.dispose()
+    server.closeAllConnections()
+    await new Promise(resolve => server.close(resolve))
+  }
+})
+
+test('API scenarios route direct requests through the shared connection lifecycle', () => {
+  for (const file of fs.readdirSync('tests-api').filter(name => name.endsWith('.spec.js'))) {
+    assert.doesNotMatch(fs.readFileSync(`tests-api/${file}`, 'utf8'), /\.request\.(?:get|post|put|patch|delete|fetch)\(/, file)
+  }
 })
