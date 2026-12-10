@@ -21,7 +21,7 @@ class DeveloperWaiverChecks(unittest.TestCase):
     def setUp(self):
         self.policy = json.loads(scan_waiver.POLICY.read_text())
         self.now = datetime.fromisoformat(self.policy["approved_at"]) + timedelta(seconds=1)
-        self.digest = "sha256:bea8582aa25a15a325024707fd8cfa0403aaca01505359e3800a09d6495216b9"
+        self.digest = "sha256:f1266c2c4920007249ead3ceb5055e566732acb39ebf187a5cf324592e197649"
         self.files = json.loads(
             Path(__file__).with_name("scan-waiver-source-fixture.json").read_text()
         )
@@ -34,7 +34,9 @@ class DeveloperWaiverChecks(unittest.TestCase):
                     {"key": "package_version", "value": row["version"]},
                 ],
             }
-            for row in self.policy["findings"]
+            for row in json.loads(
+                Path(__file__).with_name("scan-waiver-findings-fixture.json").read_text()
+            )
         ]
 
     def page(self):
@@ -59,7 +61,7 @@ class DeveloperWaiverChecks(unittest.TestCase):
             kwargs.get("files", self.files),
         )
 
-    def test_reviewed_six_findings_record_explicit_acceptance(self):
+    def test_reviewed_seven_findings_record_explicit_acceptance(self):
         decision = {}
         counts = scan_policy(
             [self.page()],
@@ -69,10 +71,10 @@ class DeveloperWaiverChecks(unittest.TestCase):
             decision=decision,
             profile=DEVELOPER,
         )
-        self.assertEqual(counts, {"HIGH": 4, "MEDIUM": 2})
+        self.assertEqual(counts, {"HIGH": 5, "MEDIUM": 2})
         self.assertEqual(decision["kind"], "developer_exception")
         self.assertEqual(decision["image_digest"], self.digest)
-        self.assertEqual(decision["expires_at"], "2026-12-07T23:59:59+08:00")
+        self.assertEqual(decision["expires_at"], "2026-12-17T23:59:59+08:00")
         self.assertEqual(
             decision["runtime_sha256"],
             "af3cb9357c3564f1e14c5f44045a903c4bb373ccda04ded015aa6a7f2673f9ed",
@@ -81,7 +83,7 @@ class DeveloperWaiverChecks(unittest.TestCase):
     def test_expiry_and_future_approval_block(self):
         for now in (
             datetime(2026, 11, 24, tzinfo=UTC),
-            datetime(2026, 12, 7, 15, 59, 59, tzinfo=UTC),
+            datetime(2026, 12, 17, 15, 59, 59, tzinfo=UTC),
         ):
             with self.subTest(now=now), self.assertRaisesRegex(RuntimeError, "expired or future"):
                 self.accept(now=now)
