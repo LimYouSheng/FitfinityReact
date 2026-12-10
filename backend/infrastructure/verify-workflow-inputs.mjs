@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import fs from 'node:fs'
+import { execFileSync } from 'node:child_process'
 import { parse } from 'yaml'
 import { missingReviewContract } from './retirement_contract.mjs'
 import { validateInputs } from './workflow_inputs.mjs'
@@ -64,4 +65,28 @@ test('visual renderer is scoped before installation and scope failure cannot hid
   assert.match(screenshots.if, /needs\.scope\.result != 'success'/)
   assert.match(screenshots.if, /needs\.scope\.outputs\.required == 'true'/)
   assert.equal(scope.steps.some(step => step.run?.includes('npm ci')), false)
+})
+
+
+test('release and reuse inventories match every actual verification matrix job', () => {
+  const workflow = parse(fs.readFileSync(new URL('../../.github/workflows/verify.yml', import.meta.url), 'utf8'))
+  const expected = [], application = []
+  for (const [name, job] of Object.entries(workflow.jobs)) {
+    if (name === 'scope') continue
+    const matrix = job.strategy?.matrix
+    let names = [name]
+    if (matrix) {
+      assert.equal(Object.keys(matrix).length, 1, 'Review new matrix dimensions explicitly')
+      const values = Object.values(matrix)[0]
+      assert.ok(Array.isArray(values), 'Review dynamic matrices explicitly')
+      names = values.map(value => `${name} (${value})`)
+    }
+    expected.push(...names.map(value => `verify / ${value}`))
+    if (job.if === "needs.scope.outputs.run_application == 'true'") application.push(...names)
+  }
+  const inventory = JSON.parse(execFileSync('python3', ['-c',
+    'import sys,json; sys.path.insert(0,"backend/infrastructure"); from ci_scope import APP_JOBS; from release_verification import VERIFY_JOBS; print(json.dumps({"application":sorted(APP_JOBS),"verification":sorted(VERIFY_JOBS)}))',
+  ], { encoding: 'utf8' }))
+  assert.deepEqual(inventory.application, application.sort(), 'CI reuse must authenticate every executed application job')
+  assert.deepEqual(inventory.verification, expected.sort(), 'Release acceptance must authenticate the complete workflow')
 })
