@@ -1,21 +1,33 @@
 {
-  "id": "developer-image-review-2026-12-05-run47487172946",
+  "id": "developer-image-review-2026-12-10-run48555856091",
   "status": "approved",
   "approver": "LimYouSheng",
-  "approval_reference": "User explicitly approved on 5 December 2026 applying the existing 7 December 23:59 Singapore expiry to the newly scanned image bea8582aa25a15a325024707fd8cfa0403aaca01505359e3800a09d6495216b9 and its six compared findings.",
-  "approved_at": "2026-12-05T06:40:45.026491+00:00",
-  "expires_at": "2026-12-07T23:59:59+08:00",
+  "approval_reference": "User explicitly approved on 10 December 2026 the developer-only waiver for the retained image from run48555856091 and all seven findings (five HIGH, two MEDIUM), including new Perl CVE-2026-148636, through 17 December 2026 23:59:59 Singapore time.",
+  "approved_at": "2026-12-10T13:35:17.171248+00:00",
+  "expires_at": "2026-12-17T23:59:59+08:00",
   "profile_sha256": "245756c67e91b18701966520374db8884b44a5de5ca7b643780122cea2fc5491",
   "runtime_sha256": "af3cb9357c3564f1e14c5f44045a903c4bb373ccda04ded015aa6a7f2673f9ed",
-  "evidence_run": 47487172946,
-  "evidence_digest": "sha256:bea8582aa25a15a325024707fd8cfa0403aaca01505359e3800a09d6495216b9",
-  "purpose": "Exact retained image from standalone image run47487172946, attempt1, approved for developer testing only through the unchanged expiry. All six findings (4 HIGH, 2 MEDIUM) have identical CVE/package/version/severity to the previous review. Runtime inputs changed with the merged caching/UI release and are bound to this new fingerprint and digest. Residual vulnerability risk accepted; no production scope. Fresh complete scan, target, runtime, digest and expiry checks remain mandatory.",
+  "evidence_run": 48555856091,
+  "evidence_digest": "sha256:f1266c2c4920007249ead3ceb5055e566732acb39ebf187a5cf324592e197649",
+  "purpose": "User-approved temporary developer-only acceptance of seven exact findings (five HIGH, two MEDIUM). No production scope. Preserve exact target, runtime, digest, finding-set and expiry checks.",
   "findings": [
     {
-      "cve": "CVE-2026-91094",
-      "package": "dpkg",
-      "version": "1.22.22",
+      "cve": "CVE-2026-148636",
+      "package": "perl",
+      "version": "5.40.1-6+deb13u1",
+      "severity": "HIGH"
+    },
+    {
+      "cve": "CVE-2026-3184",
+      "package": "util-linux",
+      "version": "2.41.5-0+deb13u1",
       "severity": "MEDIUM"
+    },
+    {
+      "cve": "CVE-2026-76642",
+      "package": "util-linux",
+      "version": "2.41.5-0+deb13u1",
+      "severity": "HIGH"
     },
     {
       "cve": "CVE-2026-78408",
@@ -24,7 +36,7 @@
       "severity": "HIGH"
     },
     {
-      "cve": "CVE-2026-76642",
+      "cve": "CVE-2026-78409",
       "package": "util-linux",
       "version": "2.41.5-0+deb13u1",
       "severity": "HIGH"
@@ -36,16 +48,10 @@
       "severity": "HIGH"
     },
     {
-      "cve": "CVE-2026-3184",
-      "package": "util-linux",
-      "version": "2.41.5-0+deb13u1",
+      "cve": "CVE-2026-91094",
+      "package": "dpkg",
+      "version": "1.22.22",
       "severity": "MEDIUM"
-    },
-    {
-      "cve": "CVE-2026-78409",
-      "package": "util-linux",
-      "version": "2.41.5-0+deb13u1",
-      "severity": "HIGH"
     }
   ]
 }

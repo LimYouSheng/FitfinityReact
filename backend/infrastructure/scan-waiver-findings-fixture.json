@@ -1,0 +1,44 @@
+[
+  {
+    "cve": "CVE-2026-148636",
+    "package": "perl",
+    "version": "5.40.1-6+deb13u1",
+    "severity": "HIGH"
+  },
+  {
+    "cve": "CVE-2026-3184",
+    "package": "util-linux",
+    "version": "2.41.5-0+deb13u1",
+    "severity": "MEDIUM"
+  },
+  {
+    "cve": "CVE-2026-76642",
+    "package": "util-linux",
+    "version": "2.41.5-0+deb13u1",
+    "severity": "HIGH"
+  },
+  {
+    "cve": "CVE-2026-78408",
+    "package": "util-linux",
+    "version": "2.41.5-0+deb13u1",
+    "severity": "HIGH"
+  },
+  {
+    "cve": "CVE-2026-78409",
+    "package": "util-linux",
+    "version": "2.41.5-0+deb13u1",
+    "severity": "HIGH"
+  },
+  {
+    "cve": "CVE-2026-78410",
+    "package": "util-linux",
+    "version": "2.41.5-0+deb13u1",
+    "severity": "HIGH"
+  },
+  {
+    "cve": "CVE-2026-91094",
+    "package": "dpkg",
+    "version": "1.22.22",
+    "severity": "MEDIUM"
+  }
+]
