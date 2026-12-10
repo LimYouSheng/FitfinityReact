@@ -30,6 +30,7 @@ APP_JOBS = {
     "api-browser-shard (1)",
     "api-browser-shard (2)",
     "api-browser-shard (3)",
+    "api-browser-shard (4)",
 }
 
 

@@ -47,6 +47,7 @@ class VerificationTests(unittest.TestCase):
             "api-browser-shard (1)",
             "api-browser-shard (2)",
             "api-browser-shard (3)",
+            "api-browser-shard (4)",
         ]
         self.jobs = {
             "total_count": len(names),
@@ -195,7 +196,7 @@ class VerificationTests(unittest.TestCase):
                 elif defect == "paged":
                     self.jobs["total_count"] += 1
                 elif defect == "extra":
-                    self.jobs["jobs"].append(self.job("verify / api-browser-shard (4)", 123))
+                    self.jobs["jobs"].append(self.job("verify / api-browser-shard (5)", 123))
                     self.jobs["total_count"] += 1
                 else:
                     field, value = {

@@ -1,5 +1,31 @@
 # Fitfinity complete journey
 
+## 10 December 2026 — release inventory repair after merged cache/UI work
+
+PR202 merged as1e8c37f11c43a8a536965e24e30649eddeedae7c after final-head47531991653 passed; fresh-main47535838902, CodeQL47535838688, strict visual47535838637 and preparation47535838705 passed. Coordinator47545960738's top-level success concealed a held eligibility decision: artifact15943423561 says `waiting_for_verification`, `HOLD`, `Unexpected verification job requires gate review`; the deployment job was skipped. Main remained unchanged when checked on10 December. No deployment success is inferred.
+
+The four-shard workflow was introduced in PR202 without updating `ci_scope.APP_JOBS`. Both release verification and baseline reuse therefore rejected its fourth shard. The release test fixture repeated the stale three-shard inventory and treated shard4 as invalid. The repair adds shard4 to the shared inventory, corrects the independent fixture and tests an unknown shard5 as rejection. A new existing-wrapper test expands all actual verify.yml matrix jobs and compares the separate application/release inventories, preventing this drift from passing offline checks again. Before the production change, that parity assertion failed specifically on shard4; the corrected release suite ran15 tests with2 failures/5 errors. An initial unittest discovery command collectedzero due to hyphenated filenames and is not test evidence; the explicit module loader supplied the real pre-fix receipt.
+
+The first standard infrastructure wrapper attempt could not create Buildx state in the read-only home directory. Moving only Buildx state into the workspace exposed the environment's untrusted package-index certificate during the Docker build. No TLS bypass or dependency changes were made. Direct host execution also lacked boto3. With current backend source mounted read-only, the retained test container passed all1,218 offline infrastructure tests. The first non-root bind mount was unreadable; rerunning the isolated offline container as root permitted source reads without altering host permissions. All6 workflow-contract tests,15 focused release/scope tests, lint, Ruff, source health and quality inventories passed. The corrected check_run/check_jobs guards accepted actual main run47535838902 and its21 returned jobs, including shard4, fetched read-only from GitHub. Receipts remain in work/release-shard-guard; CI remains separate. The old image waiver expired7 December Singapore and is unchanged.
+
+### Preserved previous checkpoint (5 December, before final PR202 publication)
+
+## Active campaign — shared read caching with retained UI candidate
+
+### Governing scope and latest checkpoint — 5 December (Singapore)
+
+Checkout `/workspace/FitfinityReact`, branch `fix/cached-profile-and-loading-parity`, main base53cf0aa785fd34ab26a9ed58b6d27ef2b604b59c. Draft PR202 published head2802b74e19cdb429c1753f0d1a199a7641787f22. Run47529038281 passed frontend/backend, API partitions2/3/4 and all other verification jobs except API partition1: one tablet Admin purchase approval scenario exceeded30seconds. CodeQL47529038301, strict visual47529038310 and preparation47529038294 passed. Trace proves approval and reload succeeded; two unrelated Dashboard preparations consumed11.3seconds. A local fixture repair routes all three Admin approval scenarios into their relevant features while retaining assertions/deadlines. All affected local cases have passed; no merge or deployment is claimed.
+
+Implemented candidate: authorized synchronous cache reads; complete ordered first-page preparation before Dashboard; protected initial views and three pages per distinct collection; all details prepared/leased with every fetched session page; retained known/empty views with quiet refresh and permission/generation/write fences. Loading uses actual structure/controls, one record per uncached list and one neutral shimmer per value. Session/MFA lifetimes and AWS resources are unchanged. Opened message confirmations survive off-page movement while direct detail loads, with denied-access/session/Trainer-revision retirement. Earlier local and CI evidence remains in [Journey](journey.md).
+
+Current repair: the three Admin approval fixtures now enter admin directory/content creation/package creation/client directory as appropriate. All policy, proposal, approved-write, reload, existing-purchase and foreign-record checks remain. The first local run passed8/9 including purchase approval on all layouts (tablet18.8seconds). Desktop catalogue exposed a duplicate goto introduced by selecting the form as login destination; the trace shows its leave-edit modal blocking Create Package. Removed obsolete goto from both creation journeys; focused six-case fresh-process verification passed across desktop/phone/tablet. Lint and source/CSS health pass. No application change, timeout increase, forced action, test removal or screenshot baseline change.
+
+Dependabot29 is remediated in published2802b74 with minimatch11.0.10, matching lock/inventory and actual-consumer cache-poisoning checks. The local audit reports zero npm advisories; source merge is still pending. Historical renewal/session-change repairs and full receipts remain in Journey.
+
+Next: finish local verification, publish the consolidated repair to PR202, monitor every exact-head gate and merge only when eligible; then verify fresh main and report deployment readiness separately. Keep updates during ongoing work. No new agents/worktrees, AWS mutations/publication, security-waiver renewal or provider actions are authorized by source acceptance. Physical Samsung/iPad acceptance remains separate.
+
+
+
 ## Offline entry loader — local follow-up, 4 December 2026
 
 Cold app entry with no network now uses the existing ripple mark and “Checking your connection…” caption instead of a resource shimmer. Network loss after the workspace has opened retains the mounted page and values. Known-outage focus/visibility/online events still do not trigger reconnect polling; accepted navigation retains recovery ownership. No authentication, session lifetime, API caching or concurrency behavior was changed.
