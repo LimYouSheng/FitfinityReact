@@ -4,13 +4,18 @@ import { clearReturnDiagnostics, enableReturnDiagnostics, readReturnDiagnostics 
 
 export default function ReturnDiagnostics() {
   const [open, setOpen] = useState(false)
-  const [report, setReport] = useState(null)
+  return <>
+    <button data-action-size="creation" className="secondary-button" onClick={() => setOpen(true)}>App diagnostics</button>
+    {open && <ReturnDiagnosticsDialog onClose={() => setOpen(false)} />}
+  </>
+}
+
+export function ReturnDiagnosticsDialog({ onClose }) {
+  const [report, setReport] = useState(readReturnDiagnostics)
   const [notice, setNotice] = useState('')
   const refresh = () => { setReport(readReturnDiagnostics()); setNotice('') }
   const text = JSON.stringify(report, null, 2)
-  return <>
-    <button data-action-size="creation" className="secondary-button" onClick={() => { refresh(); setOpen(true) }}>App diagnostics</button>
-    <ConfirmDialog open={open} title="App return diagnostics" hideConfirm cancelLabel="Close" onCancel={() => setOpen(false)}>
+  return <ConfirmDialog open title="App return diagnostics" hideConfirm cancelLabel="Close" onCancel={onClose}>
       <p>Records page restarts, tab returns, cache counts and loading times locally for 24 hours. No account details or credentials are recorded or uploaded.</p>
       <p>Start recording, switch to another app and return, then open this panel and copy the report. Different page IDs mean the page restarted.</p>
       <div className="inline-actions">
@@ -22,5 +27,4 @@ export default function ReturnDiagnostics() {
       <p role="status">{notice || (report?.until ? 'Recording enabled.' : 'Recording off.')}</p>
       <textarea aria-label="Diagnostic report" readOnly rows={10} value={text ?? ''} />
     </ConfirmDialog>
-  </>
 }

@@ -1,3 +1,4 @@
+import { ReturnDiagnosticsDialog } from './ReturnDiagnostics.jsx'
 import ConnectionIndicator from './ConnectionIndicator.jsx'
 import ControlIcon from './ControlIcon.jsx'
 import BrandLogo from './BrandLogo.jsx'
@@ -69,6 +70,7 @@ export default function AppShell({
     catch { /* Keep the current view usable when preference storage is unavailable. */ }
   }
   const [profileOpen, setProfileOpen] = useState(false)
+  const [diagnosticsOpen, setDiagnosticsOpen] = useState(false)
   const [expandedGroup, setExpandedGroup] = useState(null)
   const previousLocation = useRef({ userId, routePath })
   const profileRef = useRef(null)
@@ -355,6 +357,11 @@ export default function AppShell({
                     Switch to {theme === 'dark' ? 'Light' : 'Dark'} Mode
                   </button>
 
+                  <button type="button" role="menuitem" onClick={() => {
+                    setProfileOpen(false)
+                    setDiagnosticsOpen(true)
+                  }}>App diagnostics</button>
+
                   <button type="button" className="profile-menu-danger" role="menuitem" onClick={onSignOut}>
                     Sign Out
                   </button>
@@ -376,6 +383,7 @@ export default function AppShell({
         >
           {children}
         </main>
+        {diagnosticsOpen && <ReturnDiagnosticsDialog onClose={() => setDiagnosticsOpen(false)} />}
       </div>
     </div>
   )
