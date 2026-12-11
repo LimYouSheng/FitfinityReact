@@ -7,7 +7,7 @@ import TrainerDeactivationDialog from './TrainerDeactivationDialog.jsx'
 import TrainerAvailabilityGrid from './TrainerAvailabilityGrid.jsx'
 import { managesOperations, canViewTrainerRates, canEditTrainerRates } from '../../app/permissions.js'
 import TrainerGeneralFields from './TrainerGeneralFields.jsx'
-import TrainerEmailEditor from './TrainerEmailEditor.jsx'
+import ProfileEmailEditor from '../account/ProfileEmailEditor.jsx'
 import { trainerProfileDraft, trainerStepErrors } from '../../app/trainerOnboarding.js'
 import { phoneDraft, phoneText } from '../../app/contact.js'
 import usePageState from '../../hooks/usePageState.js'
@@ -263,10 +263,10 @@ export default function TrainerProfilePage({
               {[
                 ['Trainer name', 'name'], ['Mobile Number', 'phone'], ['Email', 'email'], ['Birthday', 'birthday'],
                 ['Gender', 'gender'], ['Trainer type', 'trainerType'], ['Qualifications', 'qualifications'], ['Public profile', 'publicProfile'],
-              ].map(([label, key]) => key === 'email' && emailVerification && isManager
+              ].map(([label, key]) => key === 'email' && emailVerification && (isManager || emailVerification.self)
                 ? <section key={key} className="info-row profile-email-row" aria-label="Trainer login email">
                   <span>{label}</span>
-                  <TrainerEmailEditor {...emailVerification} trainer={trainer} recordLoading={loading} saveDisabled={authorityPending} editing={activeEditor === 'email'} disabled={loading || authorityPending || Boolean(activeEditor)} onEdit={() => setActiveEditor('email')} onClose={() => setActiveEditor(null)} />
+                  <ProfileEmailEditor {...emailVerification} trainer={trainer} recordLoading={loading} saveDisabled={authorityPending} editing={activeEditor === 'email'} disabled={loading || authorityPending || Boolean(activeEditor)} onEdit={() => setActiveEditor('email')} onClose={() => setActiveEditor(null)} />
                 </section>
                 : <div className="info-row" key={key}><span>{label}</span>
                 <strong>{loading ? <LoadingIndicator label={`Loading ${label.toLowerCase()}…`} /> : key === 'birthday' ? formatDate(trainer[key]) : key === 'phone' ? phoneText(phoneDraft(trainer.phone, policy.defaultCountryCode)) : trainer[key]}</strong>

@@ -1,4 +1,4 @@
-"""Manager-requested email changes confirmed using the account holder's own token."""
+"""Reserve reviewed login addresses and confirm them against the correct identity."""
 
 import re
 from datetime import timedelta
@@ -9,6 +9,7 @@ from fastapi import APIRouter, Request
 from pydantic import Field, SecretStr, StrictInt, StrictStr, field_validator
 from sqlalchemy import select, text
 
+from app.api import trainer_email_verification as trainer_codes
 from app.api.admin_supervision import ApprovalPending, supervised, supervised_recovery
 from app.api.dependencies import authorized_transaction
 from app.api.routes import RequestKey
@@ -67,10 +68,14 @@ def result(change, *, signed_out=False):
     responses={202: {"model": ApprovalPending}},
 )
 def request_change(trainer_id: UUID, body: EmailRequest, request: Request, key: RequestKey):
-    """Reserve an address without changing login/recovery or sending mail to another user."""
-    with authorized_transaction(request) as (session, principal):
+    """A new committed reservation sends once. A replay or proposal never sends."""
+    with authorized_transaction(request, exclusive_user=True) as (session, principal):
         bind_request_context(session, request)
-        return reserve(session, principal, trainer_id, key, body)
+        response = reserve(session, principal, trainer_id, key, body)
+        initial = session.info.get("new_trainer_email")
+    if initial and trainer_codes.provider(request):
+        return trainer_codes.send(request, initial, initial=True)
+    return response
 
 
 def bind_request_context(session, request):
@@ -96,14 +101,15 @@ def email_receipt(session, principal, key):
     "trainerDetails", "trainer.email", EmailRequest, receipt=email_receipt, target="trainer_id"
 )
 def reserve(session, principal, trainer_id, key, body):
-    """Reserve the reviewed address; only the account holder can send and verify its code."""
+    """Reserve an address after any required Owner approval."""
     return reserve_account(session, principal, trainer_id, key, body)
 
 
 def reserve_account(session, principal, trainer_id, key, body, *, own_owner=False):
     """Bind the verified identity and reviewed target revision before reserving email."""
     context = session.info["email_change_context"]
-    principal.operations()
+    if own_owner or principal.role != "trainer" or principal.trainer_id != trainer_id:
+        principal.operations()
     if body.supersedes is not None and not context["corrections_enabled"]:
         raise AuthError(
             "EMAIL_CORRECTION_UNAVAILABLE", "Pending email correction is not enabled.", 409
@@ -202,8 +208,11 @@ def reserve_account(session, principal, trainer_id, key, body, *, own_owner=Fals
     )
     session.add(change)
     session.flush()
-    if not own_owner:
+    if own_owner:
+        session.info["new_owner_email"] = change.id
+    else:
         notify_trainer(session, change)
+        session.info["new_trainer_email"] = change.id
     return result(change)
 
 
@@ -213,11 +222,13 @@ def reserve_account(session, principal, trainer_id, key, body, *, own_owner=Fals
     operation_id="requestOwnerEmailChange",
 )
 def request_owner_change(body: EmailRequest, request: Request, key: RequestKey):
-    """Reserve only the signed-in Owner's address; sending remains an explicit step."""
+    """Send only after committing a new reservation for this Owner."""
     with authorized_transaction(request, exclusive_user=True) as (session, principal):
         principal.owner()
         bind_request_context(session, request)
-        return reserve_account(session, principal, None, key, body, own_owner=True)
+        response = reserve_account(session, principal, None, key, body, own_owner=True)
+        initial = session.info.get("new_owner_email")
+    return send_code(initial, request) if initial else response
 
 
 @router.get(
@@ -263,10 +274,11 @@ def request_receipt(key: UUID, request: Request):
 
 @supervised_recovery("trainer.email")
 def reconcile_request(session, principal, key):
-    principal.operations()
+    if principal.role != "trainer":
+        principal.operations()
     session.execute(text("SELECT pg_advisory_xact_lock(714602036)"))
     change = email_receipt(session, principal, key)
-    if change is None:
+    if change is None or (principal.role == "trainer" and change.user_id != principal.user_id):
         raise unavailable()
     return result(change)
 
@@ -380,6 +392,8 @@ def finish(request, auth, record, change_id, address, lease=None):
 )
 def reconcile(change_id: UUID, request: Request):
     """Read back provider verification before reconciling an interrupted address switch."""
+    if trainer_codes.managed(request, change_id):
+        return trainer_codes.verify(request, change_id)
     auth, record, access = credentials(request, change_id)
     with authorized_transaction(request) as (session, principal):
         own_change(session, principal, record.identity_id, change_id)
@@ -392,7 +406,9 @@ def reconcile(change_id: UUID, request: Request):
     operation_id="sendStaffEmailCode",
 )
 def send_code(change_id: UUID, request: Request):
-    """Explicitly send a code using the target's token; uncertain sends are never replayed."""
+    """Explicitly resend without replaying uncertain sends."""
+    if trainer_codes.managed(request, change_id):
+        return trainer_codes.send(request, change_id)
     auth, record, access = credentials(request, change_id)
     reconciled = finish(request, auth, record, change_id, verified_address(auth, record, access))
     if reconciled.state == "completed":
@@ -403,7 +419,11 @@ def send_code(change_id: UUID, request: Request):
         now = auth.clock()
         if change.lease_until and change.lease_until > now:
             raise busy()
-        if change.last_sent_at and change.last_sent_at > now - timedelta(seconds=60):
+        if (
+            (principal.role != "owner" or change.state != "requested")
+            and change.last_sent_at
+            and change.last_sent_at > now - timedelta(seconds=60)
+        ):
             raise AuthError("AUTH_RATE_LIMITED", "Wait before requesting another code.", 429)
         if change.last_sent_at and change.last_sent_at <= now - timedelta(hours=1):
             change.sends = 0
@@ -434,10 +454,12 @@ def send_code(change_id: UUID, request: Request):
     operation_id="verifyStaffEmailChange",
 )
 def verify_code(change_id: UUID, body: EmailCode, request: Request):
-    """Only the account holder can confirm; verified provider readback precedes local commit."""
+    """Require verification and provider readback before local commit."""
     code = body.code.get_secret_value()
     if not re.fullmatch(r"[0-9]{6}", code):
         raise AuthError("INVALID_CODE", "Enter the six-digit verification code.", 422)
+    if trainer_codes.managed(request, change_id):
+        return trainer_codes.verify(request, change_id, code)
     auth, record, access = credentials(request, change_id)
     reconciled = finish(request, auth, record, change_id, verified_address(auth, record, access))
     if reconciled.state == "completed":

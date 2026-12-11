@@ -57,6 +57,7 @@ class EmailInfrastructureTests(unittest.TestCase):
     def test_foreign_identity_wildcards_and_secret_values_are_rejected(self):
         value = binding(fixtures.CLIENT)
         for field, replacement in [
+            ("trainer_verification", "true"),
             ("identity_arn", "*"),
             ("sender", "forged@other.test"),
             ("dispatch_secret", value["dispatch_secret"] + "*"),
@@ -64,6 +65,41 @@ class EmailInfrastructureTests(unittest.TestCase):
         ]:
             with self.subTest(field=field), self.assertRaises(RuntimeError):
                 email_runtime.checked(identities(fixtures.CLIENT), {**value, field: replacement})
+
+    def test_trainer_email_access_is_explicit_pool_scoped_and_reversible(self):
+        original, values = fixtures.fixture(fixtures.CLIENT)
+        mail = binding(fixtures.CLIENT)
+        before = prepare(original, {**values, "email": mail}, profile=fixtures.CLIENT)[
+            "candidate_template"
+        ]
+        after = prepare(
+            before,
+            {**values, "email": {**mail, "trainer_verification": True}},
+            profile=fixtures.CLIENT,
+        )["candidate_template"]
+        grant = {
+            "Effect": "Allow",
+            "Action": ["cognito-idp:AdminGetUser", "cognito-idp:AdminUpdateUserAttributes"],
+            "Resource": f"arn:aws:cognito-idp:eu-west-1:123456789012:userpool/{values['pool']}",
+        }
+        for rendered, active in [(before, False), (after, True)]:
+            resources = rendered["Resources"]
+            for policy in (
+                resources["ApiRole"]["Properties"]["Policies"][0],
+                resources["RuntimeBoundary"]["Properties"],
+            ):
+                self.assertEqual(grant in policy["PolicyDocument"]["Statement"], active)
+            self.assertEqual(
+                email_runtime.TRAINER_FLAG in recovery_state(rendered, fixtures.CLIENT), active
+            )
+        self.assertEqual(
+            restore_state(after, recovery_state(before, fixtures.CLIENT), values, fixtures.CLIENT),
+            before,
+        )
+        self.assertEqual(
+            restore_state(before, recovery_state(after, fixtures.CLIENT), values, fixtures.CLIENT),
+            after,
+        )
 
     def test_email_configuration_survives_feature_release_and_recovers_exact_original(self):
         original, values = fixtures.fixture(fixtures.CLIENT)

@@ -14,6 +14,7 @@ from tests.test_admin_approvals import identities as identities
 from tests.test_admin_domain_approvals import enable
 from tests.test_email_changes import NEW_EMAIL, post, request_email
 from tests.test_email_changes import email_flow as email_flow
+from tests.test_email_changes import managed_mail as managed_mail
 from tests.test_staff_api import api as api
 
 pytestmark = pytest.mark.database
@@ -110,3 +111,23 @@ def test_email_correction_approval_rechecks_current_runtime_cutover(
         original = session.get(StaffEmailChange, UUID(old["id"]))
         assert original.state == "requested" and original.reservation_released_at is None
     assert email_flow["sent"] == email_flow["verified"] == 0
+
+
+def test_approved_admin_can_verify_without_borrowing_trainer_session(
+    api, graph, managed_mail, identities, email_flow
+):
+    use = enable(api, identities, "trainerDetails")
+    key = uuid4()
+    assert request_email(api, graph, key=key).status_code == 202
+    proposal = api.get("/api/admin-requests").json()[0]
+    assert not managed_mail
+    use("owner")
+    decision_key = uuid4()
+    for _ in range(2):
+        assert decision(api, proposal, "approved", decision_key).status_code == 200
+    assert len(managed_mail) == 1
+    use("admin")
+    change = api.get(f"/api/trainer-email-requests/{key}").json()
+    assert change["state"] == "pending"
+    assert post(api, change, "verify", code=managed_mail[0][1]).json()["signedOut"] is False
+    assert email_flow["verified"] == 1

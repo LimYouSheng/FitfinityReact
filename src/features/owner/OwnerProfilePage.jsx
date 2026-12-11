@@ -13,7 +13,7 @@ import { adminErrors, adminPayload } from '../../app/adminOnboarding.js'
 import { formatDate } from '../../utils/date.js'
 import OwnerEmailEditor from './OwnerEmailEditor.jsx'
 
-export default function OwnerProfilePage({ user, services, today, emailAuth, onSaved, cachedProfile, cachedEmailChange }) {
+export default function OwnerProfilePage({ user, services, today, emailAuth, canCorrectEmail, onSaved, cachedProfile, cachedEmailChange }) {
   useReadRetention(['ownProfile', 'ownEmail'])
   const [record, setRecord] = useState(cachedProfile ?? null)
   const [draft, setDraft] = useState(null)
@@ -68,7 +68,7 @@ export default function OwnerProfilePage({ user, services, today, emailAuth, onS
         ].map(([label, value]) => label === 'Email' && emailAuth && record
           ? <section key={label} className="info-row profile-email-row" aria-label="Owner login email">
             <span>{label}</span>
-            <OwnerEmailEditor cachedChange={cachedEmailChange} auth={emailAuth} version={record.version} currentEmail={value} onCompleted={onSaved} />
+            <OwnerEmailEditor canCorrect={canCorrectEmail} cachedChange={cachedEmailChange} auth={emailAuth} version={record.version} currentEmail={value} onCompleted={onSaved} />
           </section>
           : <div className="info-row" key={label}><span>{label}</span><strong>{!record && label !== 'Role' ? <LoadingIndicator label={`Loading ${label.toLowerCase()}…`} /> : value}</strong></div>)}</div>}
     </Panel>

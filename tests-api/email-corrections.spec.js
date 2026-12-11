@@ -13,14 +13,14 @@ async function requestAddress(page, trainer, address, correction = false) {
   await page.getByLabel('New trainer login email', { exact: true }).fill(address)
   const response = page.waitForResponse(item => item.url().endsWith(`/api/trainers/${trainer.id}/email-change`) && item.request().method() === 'POST')
   await page.getByRole('button', { name: 'Request email verification', exact: true }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Request Verification', exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()
   const saved = await response
   expect(saved.status()).toBe(200)
-  await expect(page.getByText(`Awaiting the trainer’s verification of ${address}. The current email is still active.`, { exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Email verification' }).getByText(address, { exact: true })).toBeVisible()
   return { change: await saved.json(), key: saved.request().headers()['idempotency-key'], body: saved.request().postDataJSON() }
 }
 
-for (const role of ['owner', 'admin']) test(`${role} corrects reviewed pending email and only Trainer verification switches login`, async ({ page, browser }, info) => {
+for (const role of ['owner', 'admin']) test(`${role} corrects reviewed pending email and verifies a privately supplied code`, async ({ page, browser }, info) => {
   const scope = role === 'owner' ? 'email' : 'emailadmin'
   const trainer = await openTrainer(page, info, scope, role)
   const first = `${info.project.name}-${scope}-wrong@example.test`, replacement = `${info.project.name}-${scope}-verified@example.test`
@@ -29,28 +29,27 @@ for (const role of ['owner', 'admin']) test(`${role} corrects reviewed pending e
   const corrected = await requestAddress(page, trainer, replacement, true)
   expect(corrected.body.supersedes).toBe(original.change.id)
   expect((await read(page, '/api/directory')).trainers.find(item => item.id === trainer.id).email).toBe(trainer.email)
-  expect((await post(page, `/auth/email-change/${corrected.change.id}/send`, {})).status()).toBe(404)
+  expect((await post(page, `/auth/email-change/${corrected.change.id}/send`, {})).status()).toBe(429)
   const context = await freshContext(browser, page)
   try {
     const holder = await context.newPage()
     await signIn(holder, 'trainer', trainer.email)
-    expect((await post(holder, `/api/trainers/${trainer.id}/email-change`, corrected.body)).status()).toBe(403)
-    expect((await apiRequest(holder, 'GET', `/api/trainer-email-requests/${corrected.key}`)).status()).toBe(403)
+    expect((await post(holder, `/api/trainers/${crypto.randomUUID()}/email-change`, corrected.body)).status()).toBe(403)
+    expect((await apiRequest(holder, 'GET', `/api/trainer-email-requests/${corrected.key}`)).status()).toBe(404)
     expect((await post(holder, `/auth/email-change/${original.change.id}/send`, {})).status()).toBe(409)
     await holder.getByRole('button', { name: 'Messages', exact: true }).click()
-    const open = holder.getByRole('button', { name: 'Open Verify your new email', exact: true })
-    await expect(open).toHaveCount(2)
-    await expect(holder.getByText('Superseded', { exact: true })).toBeVisible()
-    await holder.locator('article').filter({ hasText: 'Superseded' }).getByRole('button', { name: 'Open Verify your new email' }).click()
-    await expect(holder.getByRole('dialog')).toContainText('Superseded')
-    await expect(holder.getByRole('region', { name: 'Email verification' })).toHaveCount(0)
-    await holder.getByRole('dialog').getByRole('button', { name: 'Close message' }).click()
-    await holder.locator('article').filter({ hasText: 'Pending' }).getByRole('button', { name: 'Open Verify your new email' }).click()
-    await expect(holder.getByRole('region', { name: 'Email verification' })).toContainText(replacement)
-    await holder.getByRole('button', { name: 'Send Verification Code', exact: true }).click()
-    await holder.getByLabel('Email verification code', { exact: true }).fill('100001')
-    await holder.getByRole('button', { name: 'Verify New Email', exact: true }).click()
-    await expect(holder.getByRole('button', { name: 'Sign In', exact: true })).toBeVisible()
+    for (const [title, status] of [['Email request replaced', 'Superseded'], ['Email change requested', 'Pending']]) {
+      await holder.getByRole('button', { name: 'Open ' + title, exact: true }).click()
+      const dialog = holder.getByRole('dialog')
+      await expect(dialog).toContainText(status)
+      await expect(dialog.locator('input')).toHaveCount(0)
+      await expect(dialog.getByRole('button', { name: /send|verify|check/i })).toHaveCount(0)
+      await dialog.getByRole('button', { name: 'Close message' }).click()
+    }
+    await page.getByLabel('Email verification code', { exact: true }).fill('100002')
+    await page.getByRole('button', { name: 'Verify Email', exact: true }).click()
+    await expect(page.getByRole('img',{name:'Email verified'})).toBeVisible()
+    expect((await apiRequest(holder,'GET','/api/directory')).status()).toBe(401)
   } finally { await context.close() }
   const fresh = await freshContext(browser, page)
   try {
@@ -59,7 +58,7 @@ for (const role of ['owner', 'admin']) test(`${role} corrects reviewed pending e
     expect((await read(verified, '/auth/email-change')).change).toBeNull()
     await verified.getByRole('button', { name: 'Messages', exact: true }).click()
     const closed = verified.locator('article.read').filter({ hasText: 'Completed' })
-    await closed.getByRole('button', { name: 'Open Verify your new email' }).click()
+    await closed.getByRole('button', { name: 'Open Login email changed' }).click()
     await expect(verified.getByRole('dialog')).toContainText('Completed')
     await expect(verified.getByRole('region', { name: 'Email verification' })).toHaveCount(0)
     const record = (await read(page, '/api/directory')).trainers.find(item => item.id === trainer.id)
@@ -83,12 +82,12 @@ test('stale email correction and foreign receipts cannot replace the current req
     const address = `${info.project.name}-emailstale-winning@example.test`
     const competing = await post(other, `/api/trainers/${trainer.id}/email-change`, { expectedVersion: trainer.version, supersedes: original.change.id, email: address })
     expect(competing.status()).toBe(200)
-    await page.getByRole('dialog').getByRole('button', { name: 'Request Verification', exact: true }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()
     await expect(page.getByRole('alert').first()).toContainText('Review the pending verification')
     expect((await read(page, `/api/trainers/${trainer.id}/email-change`)).change.email).toBe(address)
     await page.getByRole('button', { name: 'Cancel', exact: true }).click()
     await page.reload()
-    await expect(page.getByText(`Awaiting the trainer’s verification of ${address}. The current email is still active.`, { exact: true })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Email verification' }).getByText(address, { exact: true })).toBeVisible()
     expect((await read(page, '/api/directory')).trainers.find(item => item.id === trainer.id).email).toBe(trainer.email)
   } finally { await context.close() }
 })
@@ -109,12 +108,12 @@ test('lost correction response recovers one original request and survives fresh 
   await page.getByRole('button', { name: 'Correct Pending Email', exact: true }).click()
   await page.getByLabel('New trainer login email', { exact: true }).fill(address)
   await page.getByRole('button', { name: 'Request email verification', exact: true }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Request Verification', exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Check Original Request', exact: true })).toBeVisible()
   await expect(page.getByLabel('New trainer login email', { exact: true })).toBeDisabled()
   await page.unroute(path)
   await page.getByRole('button', { name: 'Check Original Request', exact: true }).click()
-  await expect(page.getByText(`Awaiting the trainer’s verification of ${address}. The current email is still active.`, { exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Email verification' }).getByText(address, { exact: true })).toBeVisible()
   expect(writes).toBe(1)
   expect((await read(page, `/api/trainer-email-requests/${key}`)).email).toBe(address)
   const context = await freshContext(browser, page)
@@ -122,12 +121,12 @@ test('lost correction response recovers one original request and survives fresh 
     const fresh = await context.newPage()
     await signIn(fresh, 'owner', account('emailloss'))
     await fresh.goto(`/#/trainers/${trainer.id}`)
-    await expect(fresh.getByText(`Awaiting the trainer’s verification of ${address}. The current email is still active.`, { exact: true })).toBeVisible()
+    await expect(fresh.getByRole('region', { name: 'Email verification' }).getByText(address, { exact: true })).toBeVisible()
     expect((await read(fresh, '/api/directory')).trainers.find(item => item.id === trainer.id).email).toBe(trainer.email)
   } finally { await context.close() }
 })
 
-test('supervised email change recovers lost submission and requires Trainer verification after Owner approval', async ({ page, browser }, info) => {
+test('supervised request recovers before Owner approval, Admin verification and Trainer self-service', async ({ page, browser }, info) => {
   // Retain this complete multi-account journey; CI traces reach final persistence checks at 30s.
   test.setTimeout(60000)
   const scope = 'emailapproval'
@@ -156,11 +155,11 @@ test('supervised email change recovers lost submission and requires Trainer veri
     await manager.getByRole('button', { name: 'Change Login Email', exact: true }).click()
     await manager.getByLabel('New trainer login email', { exact: true }).fill(address)
     await manager.getByRole('button', { name: 'Request email verification', exact: true }).click()
-    await manager.getByRole('dialog').getByRole('button', { name: 'Request Verification', exact: true }).click()
+    await manager.getByRole('dialog').getByRole('button', { name: 'Submit', exact: true }).click()
     await expect(manager.getByRole('button', { name: 'Check Original Request', exact: true })).toBeVisible()
     await manager.unroute(path)
     await manager.getByRole('button', { name: 'Check Original Request', exact: true }).click()
-    await expect(manager.getByRole('status').filter({ hasText: 'Submitted for Owner approval.' })).toBeVisible()
+    await expect(manager.getByRole('status').filter({ hasText: 'Awaiting Owner approval' })).toBeVisible()
     expect(writes).toBe(1)
     expect((await read(manager, `/api/trainers/${trainer.id}/email-change`)).change).toBeNull()
     expect((await read(manager, '/api/directory')).trainers.find(item => item.id === trainer.id).email).toBe(trainer.email)
@@ -176,24 +175,28 @@ test('supervised email change recovers lost submission and requires Trainer veri
     await page.getByRole('dialog', { name: 'Approve?', exact: true }).getByRole('button', { name: 'Approve', exact: true }).click()
     await expect(page.getByText('emailapproval admin · approved', { exact: true })).toBeVisible()
     await manager.reload()
-    await expect(manager.getByText(`Awaiting the trainer’s verification of ${address}. The current email is still active.`, { exact: true })).toBeVisible()
-    expect((await read(manager, `/api/trainer-email-requests/${key}`)).state).toBe('requested')
+    await expect(manager.getByRole('region', { name: 'Email verification' }).getByText(address, { exact: true })).toBeVisible()
+    expect((await read(manager, `/api/trainer-email-requests/${key}`)).state).toBe('pending')
     const saved = (await read(manager, `/api/trainers/${trainer.id}/email-change`)).change
-    expect((await post(manager, `/auth/email-change/${saved.id}/send`, {})).status()).toBe(404)
+    expect((await post(manager, `/auth/email-change/${saved.id}/send`, {})).status()).toBe(429)
+    await manager.getByLabel('Email verification code', { exact: true }).fill('100001')
+    await manager.getByRole('button', { name: 'Verify Email', exact: true }).click()
+    await expect(manager.getByRole('img', {name:'Email verified'})).toBeVisible()
   } finally { await context.close() }
   const holderContext = await freshContext(browser, page)
   try {
     const holder = await holderContext.newPage()
-    await signIn(holder, 'trainer', trainer.email)
-    await holder.getByRole('button', { name: 'Messages', exact: true }).click()
-    await holder.getByRole('button', { name: 'Open Verify your new email', exact: true }).click()
-    await expect(holder.getByRole('region', { name: 'Email verification' })).toContainText(address)
-    await holder.getByRole('button', { name: 'Send Verification Code', exact: true }).click()
-    await holder.getByLabel('Email verification code', { exact: true }).fill('100001')
-    await holder.getByRole('button', { name: 'Verify New Email', exact: true }).click()
-    await expect(holder.getByRole('button', { name: 'Sign In', exact: true })).toBeVisible()
     await signIn(holder, 'trainer', address)
     expect((await read(holder, '/auth/email-change')).change).toBeNull()
     expect((await read(page, '/api/directory')).trainers.find(item => item.id === trainer.id).email).toBe(address)
+    await holder.getByRole('button',{name:'Open profile menu'}).click()
+    await holder.getByRole('menuitem',{name:'My Profile',exact:true}).click()
+    const own = `${info.project.name}-self-updated@example.test`
+    await requestAddress(holder, trainer, own)
+    await holder.getByLabel('Email verification code').fill('100001')
+    await holder.getByRole('button',{name:'Verify Email',exact:true}).click()
+    await expect(holder.getByRole('button',{name:'Sign In',exact:true})).toBeVisible()
+    await signIn(holder,'trainer',own)
+    expect((await read(holder,'/auth/email-change')).change).toBeNull()
   } finally { await holderContext.close() }
 })

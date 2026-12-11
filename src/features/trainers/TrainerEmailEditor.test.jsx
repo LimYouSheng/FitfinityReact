@@ -3,15 +3,15 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { afterEach, expect, it, vi } from 'vitest'
 import { useState } from 'react'
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
-import TrainerEmailEditor from './TrainerEmailEditor.jsx'
+import ProfileEmailEditor from '../account/ProfileEmailEditor.jsx'
 import { PORTAL_FAILURE_REPORTED } from '../../components/NotificationProvider.jsx'
 
 afterEach(cleanup)
 const trainer = { id: 'trainer-id', version: 1, status: 'active', email: 'current@example.test' }
-const pending = { id: 'pending-id', email: 'new@example.test', state: 'requested', signedOut: false }
+const pending = { id: 'pending-id', email: 'new@example.test', state: 'pending', signedOut: false }
 function Wrapper({ trainer: current, auth, request, canCorrect = true }) {
   const [editing, setEditing] = useState(false)
-  return <ActionConfirmationProvider><TrainerEmailEditor canCorrect={canCorrect} trainer={current} auth={auth} onRequest={request} editing={editing} disabled={editing} onEdit={() => setEditing(true)} onClose={() => setEditing(false)} /></ActionConfirmationProvider>
+  return <ActionConfirmationProvider><ProfileEmailEditor canCorrect={canCorrect} trainer={current} auth={auth} onRequest={request} editing={editing} disabled={editing} onEdit={() => setEditing(true)} onClose={() => setEditing(false)} /></ActionConfirmationProvider>
 }
 
 it('captures the reviewed version and shows pending verification without claiming an email switch', async () => {
@@ -32,9 +32,11 @@ it('captures the reviewed version and shows pending verification without claimin
   fireEvent.change(screen.getByLabelText('New trainer login email'), { target: { value: 'new@example.test' } })
   rerender(<Wrapper trainer={{ ...trainer, version: 2 }} auth={auth} request={request} />)
   fireEvent.click(screen.getByRole('button', { name: 'Request email verification' }))
-  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Request Verification' }))
+  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Confirm' }))
   await waitFor(() => expect(request).toHaveBeenCalledWith({ email: 'new@example.test' }, 1))
-  expect(await screen.findByText(/Awaiting the trainer’s verification/)).toHaveTextContent('current email is still active')
+  expect(await screen.findByText(pending.email)).toBeVisible()
+  expect(screen.getByText(trainer.email)).toBeVisible()
+  expect(screen.getByLabelText('Email verification code')).toBeVisible()
   expect(screen.queryByLabelText('New trainer login email')).not.toBeInTheDocument()
 })
 
@@ -42,7 +44,7 @@ it('restores the pending request after reload and does not create another reques
   const auth = { pendingTrainerEmailChange: vi.fn().mockResolvedValue(pending) }
   const request = vi.fn()
   render(<Wrapper trainer={trainer} auth={auth} request={request} />)
-  await screen.findByText(/Awaiting the trainer’s verification/)
+  await screen.findByText(pending.email)
   expect(screen.queryByRole('button', { name: 'Change Login Email' })).not.toBeInTheDocument()
   expect(request).not.toHaveBeenCalled()
 })
@@ -71,16 +73,16 @@ it('corrects only the reviewed pending identity and profile version after confir
   rerender(<Wrapper trainer={{ ...trainer, version: 2 }} auth={auth} request={request} />)
   fireEvent.click(screen.getByRole('button', { name: 'Request email verification' }))
   expect(request).not.toHaveBeenCalled()
-  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Request Verification' }))
+  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Confirm' }))
   await waitFor(() => expect(request).toHaveBeenCalledWith({ email: 'correct@example.test', supersedes: pending.id }, 1))
-  expect(await screen.findByText(/Awaiting the trainer’s verification/)).toHaveTextContent('correct@example.test')
+  expect(await screen.findByText('correct@example.test')).toBeVisible()
 })
 
 it('keeps uncertain provider actions out of the correction editor', async () => {
   const auth = { pendingTrainerEmailChange: vi.fn().mockResolvedValue({ ...pending, state: 'verifying' }) }
   const request = vi.fn()
   render(<Wrapper trainer={trainer} auth={auth} request={request} />)
-  await screen.findByText(/must check the pending verification/)
+  await screen.findByText(/last response was interrupted/)
   expect(screen.queryByRole('button', { name: 'Correct Pending Email' })).not.toBeInTheDocument()
   expect(request).not.toHaveBeenCalled()
 })
@@ -92,12 +94,12 @@ it('freezes an uncertain correction and checks the original request without a se
   fireEvent.click(await screen.findByRole('button', { name: 'Correct Pending Email' }))
   fireEvent.change(screen.getByLabelText('New trainer login email'), { target: { value: 'correct@example.test' } })
   fireEvent.click(screen.getByRole('button', { name: 'Request email verification' }))
-  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Request Verification' }))
+  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Confirm' }))
   await screen.findByRole('button', { name: 'Check Original Request' })
   expect(screen.getByLabelText('New trainer login email')).toBeDisabled()
   expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
   fireEvent.click(screen.getByRole('button', { name: 'Check Original Request' }))
-  await screen.findByText(/Awaiting the trainer’s verification of correct@example.test/)
+  await screen.findByText('correct@example.test')
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(request.mock.calls).toEqual([
     [{ email: 'correct@example.test', supersedes: pending.id }, 1],
@@ -110,7 +112,7 @@ it('does not offer correction before compatible-runtime activation', async () =>
   const auth = { pendingTrainerEmailChange: vi.fn().mockResolvedValue(pending) }
   const request = vi.fn()
   render(<Wrapper trainer={trainer} auth={auth} request={request} canCorrect={false} />)
-  await screen.findByText(/Awaiting the trainer’s verification/)
+  await screen.findByText(pending.email)
   expect(screen.queryByRole('button', { name: 'Correct Pending Email' })).not.toBeInTheDocument()
   expect(request).not.toHaveBeenCalled()
 })
@@ -125,11 +127,11 @@ it.each([false, true])('confirmed approval submission retires the email editor w
   fireEvent.click(screen.getByRole('button', { name: 'Change Login Email' }))
   fireEvent.change(screen.getByLabelText('New trainer login email'), { target: { value: 'reviewed@example.test' } })
   fireEvent.click(screen.getByRole('button', { name: 'Request email verification' }))
-  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Request Verification' }))
+  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Confirm' }))
   if (lost) fireEvent.click(await screen.findByRole('button', { name: 'Check Original Request' }))
-  expect(await screen.findByRole('status')).toHaveTextContent('Submitted for Owner approval. The current email is still active.')
+  expect(await screen.findByRole('status')).toHaveTextContent('Awaiting Owner approval')
   expect(screen.queryByRole('button', { name: 'Request email verification' })).not.toBeInTheDocument()
-  expect(screen.queryByText(/Awaiting the trainer’s verification/)).not.toBeInTheDocument()
+  expect(screen.queryByLabelText('Email verification code')).not.toBeInTheDocument()
   expect(screen.queryByLabelText('New trainer login email')).not.toBeInTheDocument()
   expect(request).toHaveBeenCalledTimes(lost ? 2 : 1)
 })

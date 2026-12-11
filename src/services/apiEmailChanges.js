@@ -9,7 +9,7 @@ function emailChangeState(value) {
 
 export function emailCommands(http, actionSession, readSession = actionSession) {
   const request = reconciledCommand(http, actionSession, {
-    label: 'Trainer email', path: input => `/api/trainers/${input.id}/email-change`, receiptPath: '/api/trainer-email-requests',
+    label: 'Trainer email', roles: ['owner', 'admin', 'trainer'], path: input => `/api/trainers/${input.id}/email-change`, receiptPath: '/api/trainer-email-requests',
     bodyFor: ({ id: _id, ...body }) => body,
     validate(value, input) {
       const state = emailChangeState(value)

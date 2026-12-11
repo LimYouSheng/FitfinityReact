@@ -4,13 +4,15 @@ import re
 
 from operator_checks import require
 
-KEYS = {
+TRAINER_FLAG = "FITFINITY_TRAINER_EMAIL_VERIFICATION_ENABLED"
+BASE_KEYS = {
     "FITFINITY_TRANSACTIONAL_EMAIL_ENABLED",
     "FITFINITY_EMAIL_SENDER",
     "FITFINITY_EMAIL_DISPATCH_SECRET_ARN",
     "FITFINITY_EMAIL_CONFIGURATION_SET",
     "FITFINITY_EMAIL_IDENTITY_ARN",
 }
+KEYS = BASE_KEYS | {TRAINER_FLAG}
 
 
 def checked(target, value):
@@ -19,7 +21,9 @@ def checked(target, value):
         return None
     require(
         isinstance(value, dict)
-        and set(value) == {"sender", "identity_arn", "dispatch_secret", "configuration_set"},
+        and set(value) - {"trainer_verification"}
+        == {"sender", "identity_arn", "dispatch_secret", "configuration_set"}
+        and value.get("trainer_verification", True) is True,
         "Exact email bindings required",
     )
     sender, identity, secret, configuration = (
@@ -57,6 +61,7 @@ def environment(target, value):
     if value is None:
         return {}
     return {
+        **({TRAINER_FLAG: "true"} if value.get("trainer_verification") else {}),
         "FITFINITY_TRANSACTIONAL_EMAIL_ENABLED": "true",
         "FITFINITY_EMAIL_SENDER": value["sender"],
         "FITFINITY_EMAIL_IDENTITY_ARN": value["identity_arn"],
@@ -97,12 +102,15 @@ def from_environment(target, env):
     if not present:
         return None
     require(
-        present == KEYS and env["FITFINITY_TRANSACTIONAL_EMAIL_ENABLED"] == "true",
+        BASE_KEYS <= present
+        and env["FITFINITY_TRANSACTIONAL_EMAIL_ENABLED"] == "true"
+        and env.get(TRAINER_FLAG, "true") == "true",
         "Incomplete or ambiguous original email configuration",
     )
     return checked(
         target,
         {
+            **({"trainer_verification": True} if TRAINER_FLAG in present else {}),
             "sender": env["FITFINITY_EMAIL_SENDER"],
             "identity_arn": env["FITFINITY_EMAIL_IDENTITY_ARN"],
             "dispatch_secret": env["FITFINITY_EMAIL_DISPATCH_SECRET_ARN"],

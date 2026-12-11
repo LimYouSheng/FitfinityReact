@@ -1,0 +1,182 @@
+"""Trainer verification shared by the account holder and authorized staff."""
+
+import hmac
+from contextlib import contextmanager
+from datetime import timedelta
+from uuid import uuid4
+
+from sqlalchemy import select
+
+from app.api.dependencies import authorized_transaction
+from app.auth.errors import AuthError, busy
+from app.authorization import conflict, unavailable
+from app.email_notices import close_notice
+from app.models.email_changes import StaffEmailChange
+from app.models.people import StaffIdentity, StaffUser, Trainer
+
+
+def provider(request):
+    return getattr(request.app.state, "trainer_email", None)
+
+
+def managed(request, change_id):
+    """Owner self-service continues to use that Owner's own Cognito session."""
+    if not provider(request):
+        return False
+    with authorized_transaction(request) as (session, principal):
+        row = session.get(StaffEmailChange, change_id)
+        if not row:
+            raise unavailable()
+        return principal.role != "owner" or principal.user_id != row.user_id
+
+
+@contextmanager
+def locked(request, change_id):
+    """Re-authorize the actor and lock the target before the reservation on every transition."""
+    with authorized_transaction(request, exclusive_user=True) as (session, actor):
+        target = session.scalar(
+            select(StaffEmailChange.user_id).where(StaffEmailChange.id == change_id)
+        )
+        if not target or (not actor.manages_operations and actor.user_id != target):
+            raise unavailable()
+        user = session.get(StaffUser, target, with_for_update=True)
+        trainer = session.scalar(select(Trainer).where(Trainer.user_id == target).with_for_update())
+        row = session.get(StaffEmailChange, change_id, with_for_update=True)
+        if (
+            not user
+            or user.role != "trainer"
+            or user.status != "active"
+            or not trainer
+            or trainer.status != "active"
+            or not row
+            or row.user_id != target
+            or (actor.role == "admin" and actor.user_id != row.actor_id)
+        ):
+            raise unavailable()
+        if row.state == "superseded":
+            raise AuthError(
+                "EMAIL_CHANGE_SUPERSEDED", "This request was replaced. Review the new address.", 409
+            )
+        identity = session.get(StaffIdentity, row.identity_id, with_for_update={"read": True})
+        if (
+            not identity
+            or identity.user_id != target
+            or identity.status != "active"
+            or identity.issuer != request.app.state.auth_settings.cognito_issuer
+            or not identity.provider_username
+            or user.email != trainer.email
+            or (row.state != "completed" and user.email != row.old_email)
+        ):
+            raise conflict()
+        yield session, row, user, trainer, identity, actor.user_id == target
+
+
+def send(request, change_id, *, initial=False):
+    from app.api.email_changes import result
+
+    mail = provider(request)
+    with locked(request, change_id) as (_, row, _, _, _, _):
+        now = request.app.state.auth.clock()
+        if row.state == "completed" or initial and row.state != "requested":
+            return result(row)
+        if row.state in {"sending", "verifying"} or row.lease_id:
+            raise busy()
+        if row.last_sent_at and row.last_sent_at <= now - timedelta(hours=1):
+            row.sends = 0
+        if row.sends >= 6 or (
+            row.last_sent_at
+            and row.state != "requested"
+            and row.last_sent_at > now - timedelta(seconds=60)
+        ):
+            raise AuthError("AUTH_RATE_LIMITED", "Wait before requesting another code.", 429)
+        lease = uuid4()
+        row.state, row.lease_id, row.lease_until = "sending", lease, now + timedelta(seconds=30)
+        row.last_sent_at, row.sends, row.attempts = now, row.sends + 1, 0
+        address, code = row.new_email, mail.code(row)
+    # A new reservation or an explicit resend is the only mail-producing action.
+    try:
+        mail.send(address, code, lease)
+    except AuthError as error:
+        if error.status >= 500:
+            raise
+        with locked(request, change_id) as (_, row, _, _, _, _):
+            if row.lease_id != lease:
+                raise busy() from None
+            row.state, row.lease_id, row.lease_until = "requested", None, None
+            if initial:
+                return result(row)
+        raise
+    with locked(request, change_id) as (_, row, _, _, _, _):
+        if row.lease_id != lease:
+            raise busy()
+        row.state, row.lease_id, row.lease_until = "pending", None, None
+        return result(row)
+
+
+def verify(request, change_id, code=None):
+    """A read-only provider check recovers a lost response without replaying a change."""
+    from app.api.email_changes import result
+
+    auth = request.app.state.auth
+    mail = provider(request)
+    lease = None
+    with locked(request, change_id) as (_, row, _, _, identity, _):
+        now = auth.clock()
+        if row.state == "completed":
+            return result(row)
+        if row.lease_until and row.lease_until > now:
+            raise busy()
+        if code is None and row.state != "verifying":
+            if row.state == "sending":
+                row.state, row.lease_id, row.lease_until = "pending", None, None
+            return result(row)
+        username, subject = identity.provider_username, identity.subject
+        old, new = row.old_email, row.new_email
+        if code is not None:
+            if row.state != "pending" or not row.last_sent_at:
+                raise conflict()
+            if row.last_sent_at + timedelta(minutes=10) <= now:
+                raise AuthError("EMAIL_CODE_EXPIRED", "Code expired. Request a new code.", 422)
+            if row.attempts >= 6:
+                raise AuthError("AUTH_RATE_LIMITED", "Request a new code before trying again.", 429)
+            row.attempts += 1
+            if hmac.compare_digest(mail.code(row), code):
+                lease = uuid4()
+                row.state, row.lease_id, row.lease_until = (
+                    "verifying",
+                    lease,
+                    now + timedelta(seconds=30),
+                )
+        else:
+            lease = row.lease_id
+    # Count rejected guesses in a committed transaction.
+    if code is not None and not lease:
+        raise AuthError("INVALID_CODE", "Incorrect code. Try again.", 400)
+    address = mail.address(username, subject)
+    if code is not None and address == old:
+        mail.update(username, new)
+        address = mail.address(username, subject)
+    if address not in (old, new):
+        raise conflict()
+    with locked(request, change_id) as (session, row, user, trainer, identity, own):
+        if (
+            row.state != "verifying"
+            or row.lease_id != lease
+            or (identity.provider_username, identity.subject) != (username, subject)
+        ):
+            raise busy()
+        if address != new:
+            if code is not None:
+                raise busy()
+            row.state, row.lease_id, row.lease_until = "pending", None, None
+            return result(row)
+        row.lease_id = row.lease_until = None
+        row.state, row.completed_at = "completed", auth.clock()
+        row.reservation_released_at = row.completed_at
+        user.email = trainer.email = new
+        target = user.id
+        session.flush()
+        close_notice(session, row, row.completed_at)
+        response = result(row, signed_out=own)
+    auth.drain_revocations(user_id=target)
+    return response

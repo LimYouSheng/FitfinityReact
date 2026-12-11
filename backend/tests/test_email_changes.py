@@ -247,4 +247,126 @@ def test_request_rechecks_version_role_and_csrf(api, graph, email_flow):
     assert request_email(api, graph).status_code == 403
     api.headers["X-CSRF-Token"] = token
     email_flow["login"]()
-    assert request_email(api, graph).status_code == 403
+    assert request_email(api, {**graph, "trainer_id": uuid4()}).status_code == 403
+
+
+@pytest.fixture
+def managed_mail(api, email_flow, auth_settings, monkeypatch):
+    """Capture only synthetic SES delivery and simulate signed Cognito directory reads."""
+    from app.auth.trainer_email import TrainerEmailProvider
+
+    provider = TrainerEmailProvider(auth_settings, api.app.state.invitations)
+    sent = []
+    monkeypatch.setattr(
+        provider, "send", lambda email, code, attempt: sent.append((email, code, attempt))
+    )
+
+    def directory(operation, Username, **kwargs):
+        assert Username == "email-trainer-name"
+        if operation == "admin_update_user_attributes":
+            attributes = {item["Name"]: item["Value"] for item in kwargs["UserAttributes"]}
+            assert attributes["email_verified"] == "true"
+            email_flow["verified"] += 1
+            email_flow["email"] = attributes["email"]
+            return {}
+        assert operation == "admin_get_user"
+        return {
+            "Username": Username,
+            "Enabled": True,
+            "UserStatus": "CONFIRMED",
+            "UserAttributes": [
+                {"Name": "sub", "Value": "email-trainer"},
+                {"Name": "email", "Value": email_flow["email"]},
+                {"Name": "email_verified", "Value": "true"},
+            ],
+        }
+
+    monkeypatch.setattr(provider.directory, "_call", directory)
+    monkeypatch.setattr(api.app.state, "trainer_email", provider, raising=False)
+    return sent
+
+
+def test_manager_verifies_without_holder_session(api, graph, domain_db, managed_mail, email_flow):
+    key = uuid4()
+    change = request_email(api, graph, key=key).json()
+    assert change["state"] == "pending"
+    assert request_email(api, graph, key=key).json() == change
+    assert len(managed_mail) == 1 and managed_mail[0][0] == NEW_EMAIL
+    code = managed_mail[0][1]
+    wrong = f"{(int(code) + 1) % 1000000:06d}"
+    assert post(api, change, "verify", code=wrong).status_code == 400
+    assert email_flow["verified"] == 0
+    assert post(api, change, "send").status_code == 429
+    done = post(api, change, "verify", code=code)
+    assert done.status_code == 200, done.text
+    assert done.json() == {**change, "state": "completed", "signedOut": False}
+    assert post(api, change, "verify", code=code).json() == done.json()
+    assert email_flow["verified"] == 1
+    assert api.get("/api/directory").status_code == 200
+    with domain_db.transaction() as session:
+        assert session.get(StaffUser, graph["user_id"]).email == NEW_EMAIL
+        assert session.get(Trainer, graph["trainer_id"]).email == NEW_EMAIL
+
+
+def test_rejected_initial_send_has_a_recoverable_receipt(api, graph, managed_mail, monkeypatch):
+    from app.auth.errors import AuthError
+
+    provider = api.app.state.trainer_email
+
+    def reject(*_):
+        raise AuthError("EMAIL_SEND_FAILED", "Rejected.", 422)
+
+    key = uuid4()
+    with monkeypatch.context() as patch:
+        patch.setattr(provider, "send", reject)
+        change = request_email(api, graph, key=key).json()
+        assert change["state"] == "requested"
+    assert request_email(api, graph, key=key).json() == change
+    assert not managed_mail
+    assert post(api, change, "send").json()["state"] == "pending"
+    assert len(managed_mail) == 1
+
+
+def test_managed_expiry_and_attempt_limits(api, graph, managed_mail, domain_db, email_flow):
+    change = request_email(api, graph).json()
+    with domain_db.transaction() as session:
+        row = session.get(StaffEmailChange, UUID(change["id"]))
+        row.last_sent_at -= timedelta(minutes=11)
+    assert post(api, change, "verify", code=managed_mail[0][1]).status_code == 422
+    assert post(api, change, "send").status_code == 200
+    code = managed_mail[1][1]
+    for _ in range(6):
+        wrong = f"{(int(code) + 1) % 1000000:06d}"
+        assert post(api, change, "verify", code=wrong).status_code == 400
+    assert post(api, change, "verify", code=code).status_code == 429
+    assert email_flow["verified"] == 0
+
+
+def test_manager_reconciles_lost_update(
+    api, graph, managed_mail, auth_service, email_flow, monkeypatch
+):
+    change = request_email(api, graph).json()
+    provider = api.app.state.trainer_email
+    update = provider.update
+
+    def lost(*args):
+        update(*args)
+        raise unavailable()
+
+    monkeypatch.setattr(provider, "update", lost)
+    assert post(api, change, "verify", code=managed_mail[0][1]).status_code == 503
+    assert post(api, change, "reconcile").status_code == 409
+    now = auth_service.clock()
+    auth_service.clock = lambda: now + timedelta(seconds=31)
+    assert post(api, change, "reconcile").json()["state"] == "completed"
+    assert email_flow["verified"] == 1
+
+
+def test_trainer_can_only_request_own_address(api, graph, managed_mail, email_flow):
+    email_flow["login"]()
+    assert request_email(api, {**graph, "trainer_id": uuid4()}).status_code == 403
+    key = uuid4()
+    change = request_email(api, graph, key=key).json()
+    assert api.get(f"/api/trainer-email-requests/{key}").json() == change
+    assert post(api, change, "verify", code=managed_mail[0][1]).json()["signedOut"]
+    assert api.get("/auth/email-change").status_code == 401

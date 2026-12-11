@@ -8746,9 +8746,19 @@
             "title": "Trainerdeactivationwrites",
             "type": "boolean"
           },
+          "trainerEmailApproval": {
+            "default": false,
+            "title": "Traineremailapproval",
+            "type": "boolean"
+          },
           "trainerEmailCorrections": {
             "default": false,
             "title": "Traineremailcorrections",
+            "type": "boolean"
+          },
+          "trainerEmailVerification": {
+            "default": false,
+            "title": "Traineremailverification",
             "type": "boolean"
           },
           "trainerEmailWrites": {
@@ -46117,7 +46127,7 @@
     },
     "/api/owner-profile/email-change": {
       "post": {
-        "description": "Reserve only the signed-in Owner's address; sending remains an explicit step.",
+        "description": "Send only after committing a new reservation for this Owner.",
         "operationId": "requestOwnerEmailChange",
         "parameters": [
           {
@@ -99417,7 +99427,7 @@
         ]
       },
       "post": {
-        "description": "Reserve an address without changing login/recovery or sending mail to another user.",
+        "description": "A new committed reservation sends once. A replay or proposal never sends.",
         "operationId": "requestTrainerEmailChange",
         "parameters": [
           {
@@ -105152,7 +105162,7 @@
     },
     "/auth/email-change/{change_id}/send": {
       "post": {
-        "description": "Explicitly send a code using the target's token; uncertain sends are never replayed.",
+        "description": "Explicitly resend without replaying uncertain sends.",
         "operationId": "sendStaffEmailCode",
         "parameters": [
           {
@@ -105619,7 +105629,7 @@
     },
     "/auth/email-change/{change_id}/verify": {
       "post": {
-        "description": "Only the account holder can confirm; verified provider readback precedes local commit.",
+        "description": "Require verification and provider readback before local commit.",
         "operationId": "verifyStaffEmailChange",
         "parameters": [
           {

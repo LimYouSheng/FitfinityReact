@@ -7,7 +7,7 @@ import {ActionConfirmationProvider} from '../../src/components/ActionConfirmatio
 import {EditGuardProvider} from '../../src/components/EditGuardProvider.jsx'
 import ConfirmDialog from '../../src/components/ConfirmDialog.jsx'
 import OwnerEmailEditor from '../../src/features/owner/OwnerEmailEditor.jsx'
-import TrainerEmailEditor from '../../src/features/trainers/TrainerEmailEditor.jsx'
+import ProfileEmailEditor from '../../src/features/account/ProfileEmailEditor.jsx'
 import EmailChangeFields from '../../src/components/EmailChangeFields.jsx'
 import ConnectionIndicator from '../../src/components/ConnectionIndicator.jsx'
 import AppShell from '../../src/components/AppShell.jsx'
@@ -21,24 +21,23 @@ import ReassignTrainerDialog from '../../src/features/clients/ReassignTrainerDia
 const state=new URLSearchParams(location.search).get('state')||'buttons'
 document.documentElement.dataset.theme=new URLSearchParams(location.search).get('theme')||'dark'
 const noop=()=>{}, hold=()=>new Promise(()=>{})
-const auth={pendingEmailChange:async()=>null,pendingTrainerEmailChange:async()=>null,requestOwnerEmailChange:state==='owner-email-busy'?hold:async()=>{throw Object.assign(new Error('Save not done. Try again.'),{status:500})}}
+const requestEmail=async({email})=>({id:'verification',email,state:'pending',signedOut:false})
+const auth={pendingEmailChange:async()=>null,pendingTrainerEmailChange:async()=>null,requestOwnerEmailChange:requestEmail,verifyEmailChange:async()=>({id:'verification',email:'alex.lee@example.test',state:'completed',signedOut:false})}
 function Review(){const{notify}=useNotifications();const[editing,setEditing]=useState(state!=='trainer-email-view');const[offline,setOffline]=useState(true);
 useEffect(()=>{if(state.startsWith('banner-'))notify({tone:state.slice(7),message:state==='banner-error'?'Save not done. Try again.':state==='banner-warning'?'Review the changes before continuing.':state==='banner-info'?'Submitted for Owner approval.':'Changes saved.'})},[notify]);
 const schedule={requestKind:state==='time-change'?'time':'trainer',setRequestKind:noop,timeRequestDraft:{date:'2026-12-08',from:'09:00',to:'10:00'},setTimeRequestDraft:noop,trainerRequestId:'',setTrainerRequestId:noop,clock:{date:'2026-12-02',time:'09:00'},validSchedule:()=>true,submitTimeRequest:noop,submitTrainerRequest:noop}
 if(state==='verification-message'){
   const user={id:'holder',role:'trainer',email:'original@example.test'}
-  const notice={id:'verification',kind:'trainer_email_verification',title:'Verify your new email',body:'A change to your login email was requested.',recipientUserId:user.id,createdAt:'2026-09-02T09:00:00Z',read:false}
-  const change={id:notice.id,email:'trainer+replacement@example.test',state:'requested'}
-  const actions={pendingEmailChange:async()=>change,sendEmailCode:async()=>({...change,state:'pending'})}
-  return <main><MessagesPage user={user} messages={[notice]} timeZone="Asia/Singapore" onMarkRead={noop} emailVerification={{auth:actions,onCompleted:noop}}/></main>
+  const notice={id:'verification',kind:'trainer_email_verification',title:'Email change requested',body:'Your current email stays active until the new address is verified.',recipientUserId:user.id,createdAt:'2026-09-02T09:00:00Z',read:false}
+  return <main><MessagesPage user={user} messages={[notice]} timeZone="Asia/Singapore" onMarkRead={noop}/></main>
 }
 if(state==='connection'&&new URLSearchParams(location.search).has('shell'))return <AppShell user={{id:'owner',role:'owner',name:'Review Owner'}} route="dashboard" messages={[]} noConnection={offline} canGoBack onBack={noop} onRoute={noop}><h1>Connection review</h1><button className="secondary-button" onClick={()=>setOffline(false)}>Restore</button></AppShell>
 return <main style={{maxWidth:960,margin:(state.startsWith('banner-')||state==='write-failure')?'calc(var(--header-height) + var(--notification-height) + 16px) auto 32px':'32px auto',padding:16}}><section className="card"><h2>Component state review</h2><p className="helper">Synthetic review fixture • {state}</p>
 {state.startsWith('banner-')&&<><h3>General Information</h3><p>Existing content stays visible beneath the notification.</p><button className="text-action">Edit</button></>}
 {state.startsWith('buttons')&&<div className="stack-gap">{['primary-button','secondary-button','danger-button','text-action'].map((cl,i)=><div className="inline-actions" key={cl}><button data-action-size={cl === 'text-action' ? 'edit' : 'form'} className={cl}>{['Save','Cancel','Deactivate','Edit'][i]}</button><button data-action-size={cl === 'text-action' ? 'edit' : 'form'} className={cl} disabled>{['Save','Cancel','Deactivate','Edit'][i]}</button><button data-action-size={cl === 'text-action' ? 'edit' : 'form'} className={cl} disabled><SavingLabel /></button></div>)}<div className="inline-actions"><button className="pencil-button" aria-label="Edit value"><ControlIcon name="pencil"/></button><button className="icon-button" aria-label="Close"><ControlIcon name="close"/></button></div></div>}
 {state==='fields'&&<div className="stack-gap"><Field label="Client name" required><input value="" onChange={noop}/></Field><Field label="Email" required error="Enter a valid email address."><input value="invalid" onChange={noop}/></Field><Field label="Read-only email"><input value="review@example.test" readOnly/></Field><Field label="Disabled email"><input value="review@example.test" disabled/></Field><Field label="Notes"><textarea placeholder="Enter notes"/></Field></div>}
-{state.startsWith('owner-email')&&<div className="info-row profile-email-row"><span>EMAIL</span><OwnerEmailEditor auth={auth} currentEmail="owner@example.test" version={1} onCompleted={noop}/></div>}
-{state.startsWith('trainer-email')&&<div className="info-row profile-email-row"><span>EMAIL</span><TrainerEmailEditor trainer={{id:'t-review',email:'trainer@example.test',version:1}} auth={auth} onRequest={hold} editing={editing} onEdit={()=>setEditing(true)} onClose={()=>setEditing(false)}/></div>}
+{state.startsWith('owner-email')&&<div className="info-row profile-email-row"><span>EMAIL</span><OwnerEmailEditor canCorrect auth={auth} currentEmail="owner@example.test" version={1} onCompleted={noop}/></div>}
+{state.startsWith('trainer-email')&&<div className="info-row profile-email-row"><span>EMAIL</span><ProfileEmailEditor trainer={{id:'t-review',email:'trainer@example.test',version:1}} auth={auth} onRequest={requestEmail} canCorrect editing={editing} onEdit={()=>setEditing(true)} onClose={()=>setEditing(false)}/></div>}
 {state==='email-verified'&&<EmailChangeFields currentEmail="old@example.test" email="verified@example.test" label="Verified email" verified/>}
 {state==='connection'&&<><div className="inline-actions"><button className="icon-button" aria-label="Home"><ControlIcon name="home"/></button><ConnectionIndicator offline={offline}/></div><button className="secondary-button" onClick={()=>setOffline(false)} aria-label="Simulate restored connection">Restore</button></>}
 {state==='resource-loading'&&<ResourceReadiness value={{calendar:{ready:false}}}><SessionsPage user={{id:'owner',role:'owner'}} sessions={[]} clients={[]} trainers={[]} today="2026-09-02" onOpen={noop}/></ResourceReadiness>}

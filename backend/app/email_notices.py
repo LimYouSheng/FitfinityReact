@@ -17,8 +17,8 @@ def notify_trainer(session, change):
             actor_id=change.actor_id,
             actor_name=change.actor_name,
             kind=KIND,
-            title="Verify your new email",
-            body="A change to your login email was requested.",
+            title="Email change requested",
+            body="Your current email stays active until the new address is verified.",
         )
     )
     session.flush()

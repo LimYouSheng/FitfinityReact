@@ -134,7 +134,7 @@ def test_competing_corrections_keep_one_current_request(
 
         def before(connection, cursor, statement, parameters, context, many):
             nonlocal seen
-            if not seen and "FROM staff_users" in statement and "FOR SHARE" in statement:
+            if not seen and "FROM staff_users" in statement and "FOR UPDATE" in statement:
                 seen = True
                 pids.append(connection.exec_driver_sql("SELECT pg_backend_pid()").scalar())
                 ready.wait(timeout=5)

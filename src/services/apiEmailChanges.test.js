@@ -119,10 +119,10 @@ it.each([null, change])('reuses trainer email status, including an empty result,
   expect(await read()).toEqual({ ...change, state: 'requested' })
   const emailReads = fetch.mock.calls.filter(([url, options]) => url.endsWith(`/api/trainers/${input.id}/email-change`) && options.method === 'GET')
   expect(emailReads).toHaveLength(2)
-  const status = (messageId) => adapter.session({ operation: 'pendingEmailChange', input: { messageId } })
+  const status = (fresh = false) => adapter.session({ operation: 'pendingEmailChange', input: { fresh } })
   expect(await status()).toBeNull()
   own = change
   expect(await status()).toBeNull()
-  expect(await status(change.id)).toEqual(change)
-  expect(await status(directoryId(91))).toBeNull()
+  expect(await status(true)).toEqual(change)
+  expect(await status()).toEqual(change)
 })

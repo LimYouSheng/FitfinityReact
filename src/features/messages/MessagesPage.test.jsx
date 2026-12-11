@@ -339,7 +339,7 @@ it('stops on a failed bulk write and retains only unfinished selections for retr
 it('delivers a Trainer verification notice on visible refresh and binds the popup to that request', async () => {
   history.replaceState({}, '', '/#/messages')
   const trainer = { id: 'trainer-user', role: 'trainer', email: 'current@example.test' }
-  const notice = { id: 'verification', kind: 'trainer_email_verification', title: 'Verify your new email', recipientUserId: trainer.id, createdAt: message.createdAt, read: false }
+  const notice = { id: 'verification', kind: 'trainer_email_verification', title: 'Email change requested', recipientUserId: trainer.id, createdAt: message.createdAt, read: false }
   let items = []
   const readPage = vi.fn(async () => ({ items, currentPage: 1, pageCount: 1, total: items.length, unread: items.length, validatedAt: Date.now() }))
   const auth = { pendingEmailChange: vi.fn(async () => ({ id: notice.id, email: 'new@example.test', state: 'requested' })), sendEmailCode: vi.fn() }
@@ -359,10 +359,11 @@ it('delivers a Trainer verification notice on visible refresh and binds the popu
     await act(async () => vi.advanceTimersByTimeAsync(30000))
     expect(screen.getByText('1 new')).toBeVisible()
     expect(auth.pendingEmailChange).not.toHaveBeenCalled()
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Open Verify your new email' })))
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Open Email change requested' })))
     expect(onMarkRead).toHaveBeenCalledWith(notice.id, notice)
-    expect(auth.pendingEmailChange).toHaveBeenCalledExactlyOnceWith({ messageId: notice.id })
-    expect(screen.getByRole('region', { name: 'Email verification' })).toHaveTextContent('new@example.test')
+    expect(auth.pendingEmailChange).not.toHaveBeenCalled()
+    expect(screen.queryByRole('region', { name: 'Email verification' })).toBeNull()
+    expect(screen.getByRole('dialog')).toHaveTextContent('Pending')
     expect(auth.sendEmailCode).not.toHaveBeenCalled()
   } finally {
     visibility.mockRestore()

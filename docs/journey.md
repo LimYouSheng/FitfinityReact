@@ -1,6 +1,12 @@
 # Fitfinity complete journey
 
-## 12 December 2026 Singapore — Trainer email verification through Messages
+## 12 December 2026 Singapore — Profile verification replaces the message action
+
+The earlier reservation returned success without sending a code. A second request could then conflict with the existing address. The revised design uses one profile editor for managers and account holders. A new managed reservation or approved proposal triggers delivery to the new inbox once. A previously approved private handoff uses the new-address code only. Each actor stays in their own session. Never share MFA or recovery codes. Messages show status without an address or action.
+
+Tests originally exposed stale holder-only assumptions, a fixed button-width rule, an outdated contract and a regression in the legacy correction cooldown. The corrected local runs passed 1,905 frontend unit cases, 40 focused database cases, 203 typed API operations and 51 infrastructure cases covering email configuration, release features and portable hosting. The backend case inventory grew from 1,590 to 1,596. The browser provider is synthetic. These results do not certify real inbox receipt, Cognito permissions, a physical device or deployment. The role and permissions boundary must both be reviewed for the configured pool before managed delivery is enabled.
+
+## 12 December 2026 Singapore — Superseded proposal for Trainer verification through Messages
 
 The user chose an actionable message instead of the provisional My Profile panel described in the earlier local checkpoint. The [notification audit](code-owners/notifications.md) records existing delivery rules. The previous Trainer inbox lookup returned 404 for a reserved email. The new reservation transaction writes one immutable message and one personal receipt. A single bounded lookup for pages with verification messages derives the latest status. No new schema, service, polling loop or provider permission was introduced.
 

@@ -1,0 +1,93 @@
+import { useContext, useEffect, useRef, useState } from 'react'
+import { PortalData } from '../../hooks/usePortalData.js'
+import useReviewLifetime from '../../hooks/useReviewLifetime.js'
+import BusyLabel from '../../components/BusyLabel.jsx'
+import ConfirmDialog from '../../components/ConfirmDialog.jsx'
+import EmailChangeFields from '../../components/EmailChangeFields.jsx'
+import FailureFeedback from '../../components/FailureFeedback.jsx'
+import LoadingIndicator from '../../components/LoadingIndicator.jsx'
+import StaffEmailVerification, { EmailPencil, VerifiedEmail } from './StaffEmailVerification.jsx'
+
+/** Managers and account holders review the same address pair. The server owns send and approval. */
+export default function ProfileEmailEditor({
+  trainer, auth, onRequest, onCompleted, onEdit, onClose, editing, disabled, recordLoading = false, saveDisabled = false,
+  owner = false, self = false, canCorrect = false, cachedChange, requiresApproval = false, managed = true,
+}) {
+  const beginReview = useReviewLifetime(saveDisabled || recordLoading, trainer.id)
+  const peek = useContext(PortalData)?.services?.peekRead
+  const key = self ? 'ownEmail' : `details/trainers/${trainer.id}/email-change`
+  const cached = !recordLoading && peek?.({ key })
+  const [pending, setPending] = useState(() => cached ? cached.value : cachedChange)
+  const [loading, setLoading] = useState(() => !cached && cachedChange === undefined)
+  const [readError, setReadError] = useState(null)
+  const [revision, setRevision] = useState(0)
+  const [email, setEmail] = useState('')
+  const [error, setError] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [confirming, setConfirming] = useState(false)
+  const [uncertain, setUncertain] = useState(false)
+  const [submitted, setSubmitted] = useState(false)
+  const review = useRef(null)
+  const active = useRef(false)
+  useEffect(() => {
+    if (recordLoading) return
+    if (!revision && cachedChange !== undefined) return
+    let current = true
+    setReadError(null)
+    setLoading(!peek?.({ key }))
+    const read = self ? auth.pendingEmailChange({ fresh: Boolean(revision) }) : auth.pendingTrainerEmailChange({ id: trainer.id, ...(revision ? { fresh: true } : {}) })
+    read.then(value => { if (current) { setPending(value); setSubmitted(false) } })
+      .catch(reason => { if (current) setReadError(reason.message) })
+      .finally(() => { if (current) setLoading(false) })
+    return () => { current = false }
+  }, [auth, trainer.id, revision, recordLoading, peek, key, self, cachedChange])
+  const retry = () => { setPending(null); setRevision(value => value + 1) }
+  const begin = change => {
+    review.current = { version: trainer.version, supersedes: change?.id, isCurrent: beginReview() }
+    setError(null); setEmail(change?.email ?? ''); setUncertain(false); onEdit()
+  }
+  const submit = async () => {
+    if (active.current || !review.current?.isCurrent() || saveDisabled || recordLoading) return
+    active.current = true
+    setBusy(true); setError(null)
+    const { version, supersedes } = review.current
+    const address = email.trim().toLowerCase()
+    try {
+      const value = await onRequest({ email: address, ...(supersedes ? { supersedes } : {}) }, version)
+      if (!review.current.isCurrent()) return
+      setPending(value); setUncertain(false); onClose()
+    } catch (reason) {
+      if (reason.code === 'APPROVAL_PENDING') {
+        setSubmitted(true); setPending({ email: address, state: 'requested' }); setUncertain(false); onClose()
+      } else {
+        setError(reason.message); setUncertain(!reason.status || reason.status >= 500)
+      }
+    } finally { active.current = false; setBusy(false); setConfirming(false) }
+  }
+  const locked = disabled || trainer.status === 'inactive'
+  if (recordLoading || loading || readError) return <>
+    <strong>{recordLoading ? <LoadingIndicator label="Loading email…" /> : trainer.email}</strong><EmailPencil disabled />
+    {readError && <FailureFeedback error={readError} onRecover={retry} reading retained />}
+  </>
+  if (editing) return <>
+    <button data-action-size="form" type="button" className="secondary-button profile-email-action" disabled={busy || uncertain} onClick={onClose}>Cancel</button>
+    <form autoComplete="off" className="email-change-form" onSubmit={event => { event.preventDefault(); if (uncertain) submit(); else setConfirming(true) }}>
+      <div><span>Current email</span><strong>{trainer.email}</strong></div>
+      <div><span>New email</span><EmailChangeFields label={owner ? 'New Owner login email' : 'New trainer login email'} email={email} disabled={busy || uncertain} onChange={event => setEmail(event.target.value)} action={
+        <button className="primary-button email-verify-arrow" aria-label={uncertain ? 'Check Original Request' : 'Request email verification'} disabled={busy || saveDisabled || recordLoading} type="submit">{busy ? <BusyLabel /> : '→'}</button>
+      } /></div>
+      {error && <FailureFeedback error={error} />}
+    </form>
+    <ConfirmDialog open={confirming} title={requiresApproval ? 'Request approval?' : 'Change login email?'} confirmLabel={requiresApproval ? 'Submit' : 'Confirm'} busyLabel={busy ? (requiresApproval ? 'Submitting' : 'Sending') : null} cancelDisabled={busy} confirmDisabled={saveDisabled} onCancel={() => setConfirming(false)} onConfirm={submit}>
+      {!managed ? <p>The Trainer must request and verify the code in My Profile. {requiresApproval && 'Owner approval is required first.'}</p> : <p>{requiresApproval ? 'The Owner must approve this change before a code is sent to ' : 'A verification code will be sent to '}<strong>{email.trim().toLowerCase()}</strong>.</p>}
+      {!requiresApproval && <p>{self ? 'After verification, sign in again with your new email.' : 'The Trainer’s current email stays active until verification.'}</p>}
+    </ConfirmDialog>
+  </>
+  if (pending?.state === 'completed') return <VerifiedEmail email={pending.email} disabled={locked} onEdit={() => begin()} />
+  if (pending && pending.state !== 'superseded' && pending.email !== trainer.email) return <StaffEmailVerification
+    key={pending.id ?? pending.email} auth={auth} disabled={locked} currentEmail={trainer.email} initialChange={pending} managed={managed} holderOnly={!managed && !self} awaitingApproval={submitted}
+    onReplaced={retry} onCorrect={canCorrect ? begin : undefined}
+    onCompleted={async value => { if (value) setPending(value); await onCompleted?.() }}
+  />
+  return <><strong>{trainer.email}</strong><EmailPencil onClick={() => begin()} disabled={locked} /></>
+}

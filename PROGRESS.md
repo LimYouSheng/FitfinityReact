@@ -1,12 +1,10 @@
 # Fitfinity current progress and handover
 
-## Current checkpoint — Trainer verification in Messages and authentication feedback, 12 December 2026 Singapore
+## Current checkpoint — Profile email verification and sign-in feedback, 12 December 2026 Singapore
 
-The user authorized a combined PR, CI monitoring and merge once required checks pass. Branch `fix/local-mfa-banner-email-review` starts from main `883129dc` (PR 210). The last confirmed developer deployment was coordinator 48747482401 on that base. No AWS change is part of this source request.
+PR 211 starts from main `883129dc`. The user approved the revised profile flow, documentation reconciliation, CI monitoring and merge after green checks. [Trainer notices](docs/code-owners/notifications.md) are informational. The [profile flow](docs/business-rules.md#br-006) allows the Owner or requesting Admin to enter the privately supplied new-address code in their own session. Trainers can initiate and verify their own changes. Admin approval settings still apply. Owner self-service continues through Cognito. This replaces the earlier inbox control.
 
-The [notification audit](docs/code-owners/notifications.md) maps inbox writers, privacy, actions and remaining limits. A Trainer address request now creates a private actionable message. A replaced or completed request is historical. The same PR includes daily MFA banner positioning, initial account preparation feedback and shared busy controls. The earlier local My Profile panel was removed following review. Cache preparation and daily session rules remain unchanged.
-
-See [Journey](docs/journey.md) for focused evidence and limitations. Source acceptance requires green checks for the actual PR head. Live Cognito mail delivery and physical device acceptance remain separate. Release readiness must use the changed backend source and current image evidence.
+The [deployment guide](docs/deployment/workflows/index.md#managed-trainer-email-verification) explains the separate opt-in, SES prerequisites, and paired runtime role and boundary changes. Source work does not activate the feature on AWS. See [Journey](docs/journey.md) for local results. Check the current commit’s CI before merging. The [Owner walkthrough](docs/uat/owner.md#owner-and-trainer-walkthrough) tracks the original cross-role journey. Playable video delivery in the client export remains open.
 
 ## Remaining work
 

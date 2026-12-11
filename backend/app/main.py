@@ -43,6 +43,7 @@ from app.auth.jwt import AccessVerifier
 from app.auth.middleware import AuthRequestMiddleware
 from app.auth.routes import router as auth_router
 from app.auth.service import AuthService
+from app.auth.trainer_email import TrainerEmailProvider
 from app.config import Settings, load_settings
 from app.database import Database
 from app.email_dispatch import router as email_dispatch_router
@@ -62,6 +63,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.expected_revisions = expected_revisions()
         if settings.auth_enabled:
             app.state.invitations = CognitoInvitations(settings)
+            if settings.trainer_email_verification_enabled:
+                app.state.trainer_email = TrainerEmailProvider(settings, app.state.invitations)
             provider = Cognito(settings)
             app.state.auth = AuthService(
                 app.state.database, settings, provider, AccessVerifier(settings)
@@ -72,6 +75,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         finally:
             if settings.auth_enabled:
                 app.state.auth.provider.close()
+                if settings.transactional_email_enabled:
+                    app.state.trainer_email.mail.close()
                 app.state.invitations.close()
             app.state.database.close()
             if app.state.media is not None:

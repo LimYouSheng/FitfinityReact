@@ -55,6 +55,28 @@ from tests.test_package_reactivation_review import freeze
 PASSWORD = "browser-test-password-only"
 
 
+class BrowserTrainerEmail:
+    """The browser suite owns a local inbox and directory, with no AWS client."""
+
+    def __init__(self, provider):
+        self.provider = provider
+        self.sent = {}
+
+    def code(self, row):
+        return f"{100000 + row.sends:06d}"
+
+    def send(self, address, code, attempt):
+        self.sent[address] = code
+
+    def address(self, username, subject):
+        assert subject == f"browser-{username}"
+        return self.provider.emails[username]
+
+    def update(self, username, email):
+        assert email in self.sent
+        self.provider.emails[username] = email
+
+
 class BrowserIdentityProvider:
     """Local signed tokens, validated by the production verifier with a test JWKS."""
 
@@ -977,6 +999,7 @@ def browser_app(control, *, daily_mfa=False):
             AccessVerifier(settings, fetch=lambda _: {"keys": [provider.public]}),
         )
         app.state.invitations = BrowserInvitations(provider)
+        app.state.trainer_email = BrowserTrainerEmail(provider)
 
         @asynccontextmanager
         async def lifespan(app):

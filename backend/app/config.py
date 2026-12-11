@@ -33,6 +33,7 @@ class Settings(BaseSettings):
     db_statement_timeout_ms: int = Field(default=5000, ge=100, le=30000)
 
     transactional_email_enabled: bool = False
+    trainer_email_verification_enabled: bool = False
     email_sender: str = ""
     email_configuration_set: str = ""
     email_dispatch_secret_arn: str = Field(default="", repr=False)
@@ -70,6 +71,8 @@ class Settings(BaseSettings):
             raise ValueError("Sessions longer than 24 hours require daily MFA enforcement")
         if not re.fullmatch(r"(?:af|ap|ca|eu|il|me|mx|sa|us)-[a-z]+-[1-9]", self.aws_region):
             raise ValueError("Configure a commercial AWS region")
+        if self.trainer_email_verification_enabled and not self.transactional_email_enabled:
+            raise ValueError("Trainer verification requires transactional email")
         if self.transactional_email_enabled:
             if not re.fullmatch(r"[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+", self.email_sender):
                 raise ValueError("Transactional email requires a verified sender address")

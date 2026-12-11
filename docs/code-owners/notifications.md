@@ -14,7 +14,7 @@ Reviewed 12 December 2026 Singapore against main `883129dc` and the Trainer emai
 | Event | Audience | Action and end state | Source |
 | --- | --- | --- | --- |
 | Admin proposal or decision | Originating Admin and active Owners | Review via Approvals. Approval, rejection or conflict follows the supervised operation. Private payload stays outside notice text. | admin_supervision.py, admin_requests.py |
-| Trainer email request or approved correction | Affected Trainer only | Review the exact address, explicitly send and verify. Completed or superseded notices are history only. | email_changes.py, ../email_notices.py |
+| Trainer email reservation or approved correction | Affected Trainer only | Read the private request, replacement or completion notice. Verification lives on the profile. | email_changes.py, ../email_notices.py |
 | Trainer created | Operations and new Trainer, separate copies | View record. An invitation is separate. | trainer_creation.py |
 | Trainer details or permission edit | Operations and affected Trainer | View the permitted profile. | trainer_details.py, trainer_approvals.py |
 | Trainer rates | Owners and affected Trainer | Review permitted rate details. | trainer_rates.py |
@@ -38,6 +38,6 @@ Reviewed 12 December 2026 Singapore against main `883129dc` and the Trainer emai
 
 ## Gaps and decisions
 
-The previous reservation path lacked a Trainer receipt. The fix uses the server-generated change UUID as the immutable message ID, so retries cannot create duplicate prompts. Opening the notification rechecks the signed-in user's pending address, including when a cached profile status was empty. A mismatched ID cannot show the new address or send from an older message. Existing pending reservations without a receipt are recovered at the next successful Trainer sign-in. The ordinary Owner self-service flow remains in the Owner email editor.
+Each server-generated reservation ID also identifies its private message. A retry cannot duplicate the notice. Missing receipts for older pending requests are restored at successful Trainer sign-in. Reading a notice never retrieves the pending address, sends a code or changes login. Superseded and completed states retire the unread reminder. Owner self-service stays in Owner Profile.
 
 Client notes are audited separately. Owner self-service, authentication and outbound report delivery have their own verification or receipt flows. They do not automatically become shared inbox entries. The asymmetry in client reactivation notices and the absence of a live cross-page badge guarantee are review findings. Only the affected Trainer receives the new message. Device push and background polling remain disabled.

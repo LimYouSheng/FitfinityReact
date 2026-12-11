@@ -303,6 +303,16 @@ def records(session, principal, *, ids=None):
             )
         fields = notice_fields(row, receipts.get(row.id), principal)
         fields["kind"] = projected_kind(row, email_states)
+        if fields["kind"] == "trainer_email_completed":
+            fields.update(
+                title="Login email changed",
+                body="Your new email is now used for sign-in and account recovery.",
+            )
+        elif fields["kind"] == "trainer_email_superseded":
+            fields.update(
+                title="Email request replaced",
+                body="A new request replaced this one. The previous code is no longer valid.",
+            )
         result.append(
             PersonalMessage(
                 **fields,

@@ -618,7 +618,7 @@ body:has(.portal-shell.sidebar-collapsed:not([hidden], [hidden] *)) .notificatio
 [data-action-size="report"]{--action-width:132px}
 [data-action-size="message"]{--action-width:115px}
 [data-action-size="remuneration"]{--action-width:109px}
-[data-action-size="email"]{--action-width:121px}
+[data-action-size="email"]{--action-width:100%}
 [data-action-size="recovery"]{--action-width:116px}
 [data-action-size="pagination"]{--action-width:73px}
 [data-action-size="edit"],[data-action-size="auth"],[data-action-size="confirmation"]{--action-width:auto}
@@ -1690,7 +1690,36 @@ button.onboarding-review-form:focus-visible{outline:2px solid #a4b0ff;outline-of
 .profile-email-row>.profile-email-action{grid-area:1 / 2;justify-self:end}
 .profile-email-row>strong{text-align:left}
 .profile-email-row .inline-actions{flex-wrap:wrap}
-.profile-email-row:has(.email-change-fields){grid-column:1 / -1}
+.profile-email-row:has(.email-change-fields,.profile-verification){grid-column:1 / -1;container-type:inline-size}
+.profile-email-row:has(.email-change-form,.profile-verification)>span:first-child{display:none}
+.profile-email-row:has(.email-change-form)>.profile-email-action{z-index:1}
+.profile-email-row .email-change-form{grid-area:1 / 1 / 2 / -1}
+.profile-email-row .email-change-form,.email-addresses{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:center}
+.email-change-form>div>span,.email-addresses>div>span{display:block;margin-bottom:5px}
+.email-change-form>div>span{line-height:32px}
+.email-change-form>div>strong{display:flex;align-items:center;min-height:44px}
+.email-addresses>div>div,.verified-email{display:flex;align-items:center;gap:8px;min-height:32px}
+.profile-email-row :is(.email-addresses,.email-change-form,.verified-email) strong{text-align:left;min-width:0;line-height:1.42}
+.verified-email .email-verified-mark{position:static;flex:none}
+.profile-email-row .pencil-button:disabled{background:transparent;opacity:.55}
+.email-verification-form,.email-approval{border-top:1px solid var(--line);margin-top:12px;padding-top:14px}
+.email-approval{color:light-dark(#8b5400,#ffcd6d);font-size:var(--size-label)}
+.email-verification-form label{font-size:var(--size-label);line-height:20px}
+.email-verification-form input{display:block;width:100%;height:44px;margin-top:5px;letter-spacing:.14em;text-align:center;font-variant-numeric:tabular-nums}
+.email-verification-form input::placeholder{letter-spacing:0}
+.email-verification-form input[aria-invalid=true]{border-color:#e56877}
+.email-code-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.email-code-actions button{width:100%;min-width:0}
+.email-code-actions button:only-child{grid-column:1/-1}
+.email-verification-form .saving-label{font:inherit;color:inherit;text-transform:none;letter-spacing:normal}
+.email-verification-form .onboarding-field-error,.email-sent{margin-top:6px;font-size:var(--size-compact)}
+.email-sent{color:light-dark(#167d3a,#6fe29b)}
+@container(max-width:540px){
+  .profile-email-row .email-change-form,.email-addresses{grid-template-columns:1fr;gap:10px}
+  .email-change-form>div>strong{min-height:0}
+  .email-change-form>div:nth-child(2)>span{line-height:normal}
+}
+@container(max-width:245px){.email-code-actions{grid-template-columns:1fr}}
 .email-change-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:center;min-width:0}
 .email-change-fields.has-action{grid-template-columns:repeat(2,minmax(0,1fr)) 44px}
 .email-change-fields.single-email{grid-template-columns:minmax(0,1fr)}
@@ -2665,8 +2694,6 @@ fieldset.session-request-fields legend{margin-bottom:8px;font-weight:var(--weigh
   padding-block:16px;
 }
 
-.message-email-verification,.message-email-verification form{display:grid;gap:12px;min-width:0}
-.message-email-verification p{padding-block:0;overflow-wrap:anywhere;white-space:normal}
 
 .message-detail-meta{
   display:flex;

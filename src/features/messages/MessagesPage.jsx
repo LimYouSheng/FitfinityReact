@@ -1,4 +1,3 @@
-import StaffEmailVerification from '../account/StaffEmailVerification.jsx'
 import BusyLabel from '../../components/BusyLabel.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import useResourcePage from '../../hooks/useResourcePage.js'
@@ -73,7 +72,6 @@ export function MessageInbox({
   onUndo,
   onDismissRenewal,
   onOpenRelated,
-  emailVerification,
 }) {
   const legacyPending = usePendingResource('inbox')
   const portal = useContext(PortalData)
@@ -410,9 +408,6 @@ export function MessageInbox({
 
                 {selectedDetail?.error && <FailureFeedback error={selectedDetail.error} onRecover={direct?.retry} reading retained />}
                 <p>{selected.loading ? <LoadingIndicator label="Loading message content…" /> : selected.body}</p>
-                {selected.kind === 'trainer_email_verification' && emailVerification && user.role === 'trainer' && selected.recipientUserId === user.id && (
-                  <StaffEmailVerification key={selected.id} {...emailVerification} currentEmail={user.email} messageId={selected.id} />
-                )}
                 {selected.undo && <MessageUndo key={`${user.id}:${selected.undo.id}`} message={selected} timeZone={timeZone} onUndo={onUndo} />}
                 {selected.cancelledAt && selected.cancelledBy && <p>
                   Cancelled by {selected.cancelledBy.name} · <time dateTime={selected.cancelledAt}>{formatTimestamp(selected.cancelledAt, timeZone)}</time>
