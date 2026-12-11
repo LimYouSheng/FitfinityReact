@@ -54,5 +54,14 @@ for (const state of ['client', 'trainer', 'clients', 'trainers', 'session', 'mes
       }
       await expect(page).toHaveScreenshot(`${state}-${phase}.png`, { fullPage: true })
     }
+    if (state === 'client-packages') {
+      await page.goto('/tests/visual/loading-parity.fixture.html?state=client-packages&phase=loaded&api')
+      const add = page.getByRole('button', { name: 'Add Package', exact: true })
+      const deactivate = page.getByRole('button', { name: 'Deactivate Package', exact: true }).first()
+      const added = await add.boundingBox(), removed = await deactivate.boundingBox()
+      expect(removed.width).toBe(added.width)
+      expect(removed.height).toBe(added.height)
+      expect(await deactivate.evaluate(button => button.scrollWidth <= button.clientWidth)).toBe(true)
+    }
   })
 }

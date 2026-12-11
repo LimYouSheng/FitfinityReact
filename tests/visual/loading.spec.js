@@ -7,7 +7,7 @@ for (const state of ['schedule', 'session', 'owner', 'health', 'admins', 'admin'
     await page.evaluate(() => document.fonts.ready)
     if (state === 'offline-entry') {
       await expect(page.locator('.loading-caption')).toHaveText('Checking your connection…')
-      await expect(page.locator('.loading-indicator svg')).toBeVisible()
+      await expect(page.locator('.loading-mark-layers')).toBeVisible()
       await expect(page.locator('.resource-loading')).toHaveCount(0)
     } else if (state.startsWith('update')) {
       await expect(page.getByRole('dialog')).toBeVisible()
@@ -42,5 +42,16 @@ for (const state of ['schedule', 'session', 'owner', 'health', 'admins', 'admin'
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     await expect(page).toHaveScreenshot(`loading-${state}.png`, { fullPage: true })
+    if (state === 'offline-entry') {
+      await page.emulateMedia({ reducedMotion: 'no-preference' })
+      for (const [stage, time] of [['grey', 0], ['half', 1104], ['colour', 2100]]) {
+        await page.locator('.loading-indicator').evaluate((mark, time) => {
+          for (const animation of mark.getAnimations({ subtree: true })) { animation.pause(); animation.currentTime = time }
+        }, time)
+        const clip = await page.locator('.loading-mark-colour').evaluate(mark => getComputedStyle(mark).clipPath)
+        expect(clip).toBe(stage === 'grey' ? 'inset(0px 100% 0px 0px)' : stage === 'half' ? 'inset(0px 50% 0px 0px)' : 'inset(0px)')
+        await expect(page.locator('.loading-indicator')).toHaveScreenshot(`loading-colour-${stage}.png`, { animations: 'allow' })
+      }
+    }
   })
 }

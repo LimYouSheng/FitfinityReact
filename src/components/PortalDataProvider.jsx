@@ -1,3 +1,4 @@
+import { recordReturnEvent } from '../app/returnDiagnostics.js'
 import { portalResourcePolicy } from '../services/portalResourcePolicy.js'
 import { PORTAL_READ_FAILED } from '../services/portalReadEvents.js'
 import { MOCK_DATABASE_KEY, MOCK_SESSION_KEY } from '../app/demoStorage.js'
@@ -53,6 +54,7 @@ export function PortalDataProvider({ services = portalServices, children }) {
   const invalidateRequests = useCallback(() => { ++generation.current }, [])
   const applyAuthenticationFailure = useCallback((error, scope) => {
     if (!mounted.current || scope !== sessionScope.current || !["MFA_SETUP_REQUIRED", "DAILY_MFA_REQUIRED", "SESSION_CHANGED", "CSRF_REJECTED", "SESSION_EXPIRED", "SESSION_RECHECK"].includes(error.code)) return null
+    recordReturnEvent('authentication-state-rejected')
     invalidateRequests()
     void services.setReadActivity?.({ ready: false })
     verifiedScope.current = null
@@ -73,6 +75,8 @@ export function PortalDataProvider({ services = portalServices, children }) {
     return 'ended'
   }, [invalidateRequests, retireWorkflows, services])
   const refresh = useCallback(function refresh({ path = location.hash, calendar = history.state?.fitfinityPageState?.calendar, calendarOwner = history.state?.fitfinityUserId, waitForBackground = false, coalesce = false, passive = false, recheckBinding = true } = {}) {
+    const startedAt = performance.now()
+    recordReturnEvent(passive ? 'background-read-start' : 'portal-read-start')
     const required = pageResources(path)
     let pageReady, owner
     const ready = new Promise(resolve => { pageReady = value => { if (requiredRead.current === owner) requiredRead.current = null; resolve(value) } })
@@ -147,7 +151,7 @@ export function PortalDataProvider({ services = portalServices, children }) {
         }
         throw error
       }
-    })().finally(() => { if (requiredRead.current === owner) requiredRead.current = null })
+    })().finally(() => { recordReturnEvent('portal-read-settled', performance.now() - startedAt); if (requiredRead.current === owner) requiredRead.current = null })
     // The complete operation retains its error/session handling after the caller can continue.
     return waitForBackground ? operation : Promise.race([ready, operation])
   }, [services, retireAdminCreation, retireClientCreation, retireTrainerCreation, retireWorkflows, applyAuthenticationFailure])

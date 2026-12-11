@@ -1,3 +1,4 @@
+import { recordReturnEvent } from '../app/returnDiagnostics.js'
 import { createSessionPagePreparation } from './portalSessionPagePreparation.js'
 import { prepareInitialDetails } from './portalInitialDetails.js'
 import { portalContext } from './apiPortalContext.js'
@@ -485,7 +486,9 @@ export function createApiPortalAdapter(options = {}) {
         let publishing = true
         try {
           if (!alive()) throw new ApiError('READ_SUPERSEDED', 'The view was closed.')
+          const identityStarted = performance.now()
           verifiedSession = await loadIdentity(!fresh)
+          recordReturnEvent('session-verified', performance.now() - identityStarted)
           const { sessionGeneration, expiresAt, dailyMfa } = verifiedSession
           let user = verifiedSession.user
           verifiedIdentity = { id: user.id, role: user.role, sessionGeneration }
@@ -707,7 +710,12 @@ export function createApiPortalAdapter(options = {}) {
                 globalThis.window?.dispatchEvent(new CustomEvent(PORTAL_READ_FAILED, { detail: { error, scope: portalReadScope(user, sessionGeneration) } }))
               }
             })
-            if (preparing) await guarded(() => preparation)
+            if (preparing) {
+              const preparationStarted = performance.now()
+              recordReturnEvent('preparation-start')
+              await guarded(() => preparation)
+              recordReturnEvent('preparation-ready', performance.now() - preparationStarted)
+            }
             else void background
           }
           if (preparing && preparedGeneration !== sessionGeneration) throw new ApiError('READ_SUPERSEDED', 'Initial views have not finished loading.')

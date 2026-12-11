@@ -475,3 +475,8 @@ This source state does not establish final browser/physical acceptance. Known mu
 ### API browser fixture connection lifecycle
 
 `tests-api/fixtures.js` owns direct assertion transport through `apiRequest`; `read` and `post` retain status, CSRF/origin and idempotency checks above it. `apiRequest` preserves the existing browser request context/cookies and request options, removes case-insensitive Connection overrides, and requests Connection:close. Negative status reads, internal fixture dispatch and login requests use the same owner; intercepted requests continue through `fetchRoute`. `scripts/verify-quality.test.mjs` proves distinct real Playwright HTTP sockets and retained cookie/method/security-header behavior, and rejects direct scenario bypasses. This does not change browser-originated traffic, server keep-alive, application auth or retries. Session-plan fixtures use their feature routes for both initial and fresh login; full Dashboard preparation remains covered by its owning scenarios.
+
+
+### App return diagnostics
+
+`src/app/returnDiagnostics.js` owns opt-in local evidence,100-event/24-hour limits, lifecycle listeners and cache counters. `src/components/ReturnDiagnostics.jsx` owns Account access, start/copy/clear and the report. `main.jsx` installs lifecycle tracking once per document; PortalDataProvider/API adapter/LoadingIndicator record durations and loader events without changing read or authentication behavior. `portalReadState.js` increments diagnostic hit/miss counters only when enabled. Tests: returnDiagnostics.test.js and the existing visual account/offline-entry cases. Actual browser discard is established only from device evidence, not desktop emulation.

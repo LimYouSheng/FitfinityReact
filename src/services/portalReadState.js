@@ -1,3 +1,4 @@
+import { countReturnCache } from '../app/returnDiagnostics.js'
 import { portalResourcePolicy, readFamily, readCollection, readDomain, readSubject, readChildSubject, readMembership, membershipContains, READ_CACHE_BYTES } from './portalResourcePolicy.js'
 import { ApiError } from './apiClient.js'
 
@@ -98,7 +99,7 @@ export function createPortalReadState(currentGeneration, { revision: currentRevi
       const previous = entries.get(name)
       const authority = currentAuthority()
       if (previous) previous.usedAt = now()
-      if (!force && previous?.value !== undefined && !previous.stale && previous.revision === revision && (!currentRevision || revision === currentRevision()) && previous.authority === authority && now() - previous.validatedAt < maxAge) return previous.value
+      if (!force && previous?.value !== undefined && !previous.stale && previous.revision === revision && (!currentRevision || revision === currentRevision()) && previous.authority === authority && now() - previous.validatedAt < maxAge) { countReturnCache(true); return previous.value }
       const owner = entries
       const accepted = entry => {
         scope(expected)
@@ -114,6 +115,7 @@ export function createPortalReadState(currentGeneration, { revision: currentRevi
       }
       if (speculative) prune(1)
       if (speculative && ![...leases.values()].some(keys => keys.has(name)) && [...entries.values()].reduce((sum, entry) => sum + (entry.bytes ?? 0), 0) >= maxBytes) throw new ApiError('READ_DEFERRED', 'The protected cache working set is full.')
+      countReturnCache(false)
       const entry = { value: previous?.value, validatedAuthority: previous?.validatedAuthority, validatedAt: previous?.validatedAt, revision, authority, bytes: previous?.bytes, usedAt: now(), speculative, stale: true, error: previous?.error ?? '', errorCode: previous?.errorCode ?? '' }
       consume(entry)
       const current = () => expected === currentGeneration() && entries === owner && entries.get(name) === entry
