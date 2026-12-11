@@ -17,7 +17,7 @@ for (const state of states) test(`video ${state}`, async ({ page }) => {
   if(state==='cancelled') await page.getByLabel('Record new video for Dumbbell Row',{exact:true}).dispatchEvent('cancel')
   if(['checking','resumable','resuming'].includes(state)) {
    await page.getByRole('button',{name:'Check Original Request',exact:true}).click()
-   await page.getByRole('button',{name:state==='checking'?'Checking…':'Resume Original Upload',exact:true}).waitFor()
+   await page.getByRole('button',{name:state==='checking'?'Checking':'Resume Original Upload',exact:true}).waitFor()
   }
   if(state==='resuming') await page.getByRole('button',{name:'Resume Original Upload',exact:true}).click()
   if(['remove','removing','remove-error'].includes(state)) {

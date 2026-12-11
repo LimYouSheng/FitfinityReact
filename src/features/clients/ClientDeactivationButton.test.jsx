@@ -17,7 +17,7 @@ it('waits for client/purchase review and confirmation and prevents duplicate sub
   expect(onDeactivate).not.toHaveBeenCalled()
   fireEvent.click(within(dialog).getByRole('button', { name: 'Deactivate Client' }))
   await waitFor(() => expect(onDeactivate).toHaveBeenCalledWith(reviewed))
-  fireEvent.click(screen.getByRole('button', { name: 'Checking Client…' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Checking Client' }))
   expect(onReview).toHaveBeenCalledTimes(1)
   expect(onDeactivate).toHaveBeenCalledTimes(1)
   finish()

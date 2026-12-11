@@ -2,7 +2,7 @@ import { useContext, useEffect, useRef, useState } from 'react'
 import { PortalData } from '../../hooks/usePortalData.js'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 import { useNotifications } from '../../components/NotificationProvider.jsx'
-import LoadingIndicator from '../../components/LoadingIndicator.jsx'
+import BusyLabel from '../../components/BusyLabel.jsx'
 
 /** Email only after explicit recipient review; preparing/approving never queues a send. */
 export default function ReportEmailButton({ clientId, purchaseId, disabled }) {
@@ -66,10 +66,9 @@ function ReportEmailAction({ services, clientId, purchaseId, disabled }) {
   }
   const label = 'Email Report'
   return <>
-    {busy && <LoadingIndicator label="Preparing report email…" />}
     <button data-action-size="report" type="button" className="secondary-button strength-progress-share" aria-label={label} title={label} disabled={busy || disabled} onClick={send}>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 5l9 7 9-7" /></svg>
-      <span>{label}</span>
+      {busy ? <BusyLabel>Preparing</BusyLabel> : <><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 5l9 7 9-7" /></svg>
+      <span>{label}</span></>}
     </button>
   </>
 }

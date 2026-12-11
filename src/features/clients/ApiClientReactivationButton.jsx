@@ -1,3 +1,4 @@
+import BusyLabel from '../../components/BusyLabel.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import useReviewLifetime from '../../hooks/useReviewLifetime.js'
 import { useEffect, useRef, useState } from 'react'
@@ -61,8 +62,8 @@ export default function ApiClientReactivationButton({ disabled, saveDisabled = f
   const openCount = review?.rows.filter(r => r.scheduleState === 'open').length ?? 0
   if (saved) return null
   return <>
-    <button type="button" className={packageName === undefined ? 'profile-menu-reactivate' : 'secondary-button'} disabled={disabled || busy} onClick={open}>{busy ? `Checking ${target}…` : uncertain ? 'Check Reactivation' : actionLabel}</button>
-    {review && <ConfirmDialog open title={packageName === undefined ? `Reactivate ${review.name}?` : 'Reactivate Package?'} confirmLabel={busy ? 'Checking…' : uncertain ? 'Check Reactivation' : actionLabel}
+    <button type="button" data-action-size={packageName === undefined ? undefined : 'package'} className={packageName === undefined ? 'profile-menu-reactivate' : 'secondary-button'} disabled={disabled || busy} onClick={open}>{busy ? <BusyLabel>Checking {target}</BusyLabel> : uncertain ? 'Check Reactivation' : actionLabel}</button>
+    {review && <ConfirmDialog open title={packageName === undefined ? `Reactivate ${review.name}?` : 'Reactivate Package?'} busyLabel={busy && 'Checking'} confirmLabel={uncertain ? 'Check Reactivation' : actionLabel}
       confirmDisabled={busy || saveDisabled || (!uncertain && (Boolean(error) || Boolean(review.packageError) || review.rows.some(r => r.error)))} onConfirm={save}
       onCancel={() => { if (!busy) guardNavigation(close) }}>
       <div className="stack-gap">

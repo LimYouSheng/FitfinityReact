@@ -93,7 +93,7 @@ export default function AssessmentPdfExchange({ person, services, disabled, onSa
       {error && <FailureFeedback error={error} />}
     </ConfirmDialog>}
     {state?.mode === 'import' && <ConfirmDialog open title={`Review returned forms for ${person.name}`}
-      confirmLabel={state.uncertain ? 'Check Original Import' : 'Save Drafts and Retain PDFs'}
+      busyLabel={busy && 'Saving'} confirmLabel={state.uncertain ? 'Check Original Import' : 'Save Drafts and Retain PDFs'}
       confirmDisabled={busy || disabled || state.preview?.rows.some(row => row.status === 'blocked')}
       cancelDisabled={busy} onConfirm={save} onCancel={close}>
       <p>Only the answers shown below will change. Blank fields preserve existing answers. Saved answers remain drafts for staff review.</p>

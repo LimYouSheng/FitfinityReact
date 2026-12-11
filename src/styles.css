@@ -474,7 +474,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   top:68px;
   left:0;
   right:0;
-  z-index:1100;
+  z-index:1600;
   display:flex;
   justify-content:center;
   pointer-events:none;
@@ -761,7 +761,7 @@ button.calendar-agenda-date:hover,.calendar-today .calendar-agenda-date{color:li
 .account-loading{min-height:100dvh;display:grid;place-items:center;padding:24px}
 .auth-card{position:relative;padding:32px 32px 16px}
 .auth-card-with-back{padding-bottom:60px}
-.daily-mfa-screen{position:fixed;inset:0;z-index:1500;overflow:auto;background:var(--near)}
+.daily-mfa-screen{position:fixed;inset:0;z-index:1500;max-width:none;margin:0;align-items:center;overflow:auto;background:var(--near)}
 .daily-mfa-card{width:min(100%,440px);--auth-form-gap:20px}
 .daily-mfa-setup{margin-bottom:20px;text-align:center;overflow-wrap:anywhere}
 .daily-mfa-setup label{display:grid;gap:8px;font-size:var(--size-label)}
@@ -2664,6 +2664,9 @@ fieldset.session-request-fields legend{margin-bottom:8px;font-weight:var(--weigh
   line-height:1.7;
   padding-block:16px;
 }
+
+.message-email-verification,.message-email-verification form{display:grid;gap:12px;min-width:0}
+.message-email-verification p{padding-block:0;overflow-wrap:anywhere;white-space:normal}
 
 .message-detail-meta{
   display:flex;

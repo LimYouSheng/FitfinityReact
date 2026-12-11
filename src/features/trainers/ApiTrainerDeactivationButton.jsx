@@ -1,3 +1,4 @@
+import BusyLabel from '../../components/BusyLabel.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import useReviewLifetime from '../../hooks/useReviewLifetime.js'
 import { useEffect, useRef, useState } from 'react'
@@ -30,7 +31,7 @@ export default function ApiTrainerDeactivationButton({ trainer, workflow, disabl
         setDraft(reviewed); onEditing(true)
       } catch (failure) { if (isCurrent()) setError(failure.message) }
       finally { locked.current = false; setBusy(false) }
-    }}>{busy ? 'Checking Trainer…' : 'Deactivate Trainer'}</button>
+    }}>{busy ? <BusyLabel>Checking Trainer</BusyLabel> : 'Deactivate Trainer'}</button>
     {draft && <TrainerDeactivationDialog trainer={trainer} trainers={[]} clients={[]} sessions={[]}
       deactivateOpen reviewed={draft.reviewed} initialReplacements={draft.replacements} uncertain={draft.uncertain}
       onPreview={workflow.preview}

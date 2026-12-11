@@ -1,3 +1,4 @@
+import BusyLabel from '../../components/BusyLabel.jsx'
 import SavingLabel from '../../components/SavingLabel.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import useReviewLifetime from '../../hooks/useReviewLifetime.js'
@@ -84,7 +85,7 @@ export default function FixedWeeklySchedule({
         <h2>Fixed Weekly Schedule</h2>
 
         {editable && (!editing ? (
-          <button data-action-size="edit" type="button" className="text-action" disabled={editDisabled || loading || recordLoading || saveDisabled} onClick={begin}>{loading ? 'Checking…' : 'Edit'}</button>
+          <button data-action-size="edit" type="button" className="text-action" disabled={editDisabled || loading || recordLoading || saveDisabled} onClick={begin}>{loading ? <BusyLabel>Checking</BusyLabel> : 'Edit'}</button>
         ) : (
           <div className="inline-actions">
             <button data-action-size="form"

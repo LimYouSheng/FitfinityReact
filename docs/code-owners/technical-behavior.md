@@ -6,6 +6,8 @@ Source review: accepted main `1ba1573` plus the Admin/Trainer UI candidate (3 No
 
 [Business rules](../business-rules.md) own invariants, [API contracts](../api-contracts.md) own the 55-operation inventory and wire schemas, and the [runbook](../runbook.md) owns operator procedures. Source behavior does not prove deployed AWS configuration. Demo adapters and simulated Cognito remain distinct from real-API PostgreSQL evidence and live acceptance.
 
+MessagesPage exposes StaffEmailVerification in the authenticated Trainer’s private email message. It checks the selected request ID against current account status before exposing any address or action. A corrected, completed or foreign request cannot open its successor. The Owner retains their own email editor. The generic account component provides a compatibility path only for adapters without personal Messages. See the [event and recipient audit](notifications.md). DailyMfaScreen uses the full-viewport lock; shared notification CSS keeps error text and dismissal above that lock.
+
 ## Overview and reading route
 
 ```mermaid
@@ -409,7 +411,7 @@ MessagesPage owns a responsive Message / Date & Time / Status list, with indepen
 
 `directory.snapshot` aggregates credit count and final debit timestamp per purchase in one grouped query; DirectoryPurchase exposes nullable fully_used_at. `apiDirectory` maps it to fullyUsedAt. `clientPackages.isPastPurchase` derives next-Singapore-day display archival; `ClientProfileTabs.PackageTab` partitions cards without duplicate rows and preserves purchase-scoped action workflows. Unknown final-debit times remain visible. `authorized_transaction` no longer runs purchase maintenance and demo `normalizePackageLifecycle` no longer promotes purchases or copies trainer/settings; authorization.coaching_scope and permissions.canEditClientCoachingNotes retain started, unspent purchase authority across expiry. `renewal_policy` and renewals no longer dismiss unused credits by end date.
 
-`daily_mfa`, AuthService and the authoritative transaction dependency own daily authorization; PortalDataProvider owns server-relative browser lock timing, and DailyMfaScreen owns enrollment/copy/unlock/retry presentation. The refreshed server state takes precedence over an old idempotent receipt. Portable hosting accepts explicit paired authentication settings, with daily enforcement mandatory for long lifetimes. Actual provider/runtime activation remains separate.
+`daily_mfa`, AuthService and the authoritative transaction dependency own daily authorization; PortalDataProvider owns server-relative browser lock timing, and DailyMfaScreen owns enrollment/copy/unlock/retry presentation. App passes whether the locked snapshot retains a workspace. The daily code check shows an inline Verifying spinner. After success, a first login without a workspace uses the shared brand loader during preparation. A returning workspace stays mounted behind the lock until authorized. Resume retries account loading without repeating an accepted code. The refreshed server state takes precedence over an old idempotent receipt. Portable hosting accepts explicit paired authentication settings, with daily enforcement mandatory for long lifetimes. Actual provider/runtime activation remains separate.
 
 Explicit package reassignment resolves all retained purchase locations/stages and checks active status plus existing scheduling/authority guards. Legacy `archived` storage does not block reassignment of an active purchase. Renewal dismissal locks/checks the reminder’s purchase assignment; demo session completion routes renewal generation to the debited purchase instead of the legacy profile default.
 
@@ -438,7 +440,7 @@ Strict visual regression is owned by `tests/visual`, `playwright.visual.config.j
 
 The notification region defaults to full viewport width without a portal shell. With the shell it follows the expanded sidebar or shared collapsed-rail width; phone layouts use the viewport. Geometry assertions cover standalone banners and actual sidebar collapse/expansion.
 
-SavingLabel owns the12px decorative rotating circle beside Saving; reduced-motion settings stop rotation. Video uncertainty and failure are reported once through FailureFeedback, including removal failures. Metadata/preparation each keep one status owner. Closed phone navigation is inert until opened; the desktop collapsed rail remains operable. Pagination uses equal73px compact buttons around its page label on phone, iPad and desktop.
+`BusyLabel` renders the shared decorative 12px circle beside an action label or inside a named icon button. Reduced motion stops rotation. `SavingLabel` supplies Saving. `ConfirmDialog` separates the pending label from the idle action and disables confirmation while pending. Video uncertainty and failure are reported once through FailureFeedback, including removal failures. Metadata/preparation each keep one status owner. Closed phone navigation is inert until opened; the desktop collapsed rail remains operable. Pagination uses equal73px compact buttons around its page label on phone, iPad and desktop.
 
 ### Retained image-scan recovery
 

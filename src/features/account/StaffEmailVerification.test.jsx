@@ -17,6 +17,8 @@ it('requires explicit status reconciliation after an uncertain verification', as
   render(<StaffEmailVerification auth={auth} onCompleted={completed} />)
   fireEvent.change(await screen.findByLabelText('Email verification code'), { target: { value: '123456' } })
   fireEvent.click(screen.getByRole('button', { name: 'Verify New Email' }))
+  expect(screen.getByRole('button', { name: 'Verifying' }).querySelector('.saving-spinner')).toBeVisible()
+  expect(document.querySelectorAll('.saving-spinner')).toHaveLength(1)
   await screen.findByText('Connection interrupted')
   expect(screen.getByRole('button', { name: 'Verify New Email' })).toBeDisabled()
   expect(screen.getByRole('button', { name: 'Send New Code' })).toBeDisabled()
@@ -66,4 +68,13 @@ it('retires an old code and reloads a corrected request without repeating provid
   expect(auth.verifyEmailChange).toHaveBeenCalledExactlyOnceWith({ id: pending.id, code: '123456' })
   expect(auth.sendEmailCode).not.toHaveBeenCalled()
   expect(auth.pendingEmailChange).toHaveBeenCalledTimes(2)
+})
+
+it('never shows or sends to a replacement address inside an older verification message', async () => {
+  const auth = { pendingEmailChange: vi.fn().mockResolvedValue(pending), sendEmailCode: vi.fn() }
+  render(<StaffEmailVerification auth={auth} messageId="replaced" onCompleted={vi.fn()} />)
+  await screen.findByText(/no longer active/)
+  expect(screen.queryByText(pending.email)).toBeNull()
+  expect(screen.queryByRole('button', { name: /Send/ })).toBeNull()
+  expect(auth.sendEmailCode).not.toHaveBeenCalled()
 })

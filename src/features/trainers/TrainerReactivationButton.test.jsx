@@ -18,7 +18,7 @@ it('waits for account review and confirmation and prevents duplicate submissions
   expect(onReactivate).not.toHaveBeenCalled()
   fireEvent.click(within(dialog).getByRole('button', { name: 'Reactivate Trainer' }))
   await waitFor(() => expect(onReactivate).toHaveBeenCalledWith(reviewed))
-  fireEvent.click(screen.getByRole('button', { name: 'Checking Trainer…' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Checking Trainer' }))
   expect(onReview).toHaveBeenCalledTimes(1)
   expect(onReactivate).toHaveBeenCalledTimes(1)
   finish()

@@ -1,4 +1,4 @@
-import SavingLabel from './SavingLabel.jsx'
+import BusyLabel from './BusyLabel.jsx'
 import ControlIcon from './ControlIcon.jsx'
 import ModalPortal from './ModalPortal.jsx'
 
@@ -20,6 +20,7 @@ export default function ConfirmDialog({
   title,
   children,
   confirmLabel = 'Confirm',
+  busyLabel,
   cancelLabel = 'Cancel',
   danger = false,
   confirmDisabled = false,
@@ -51,11 +52,11 @@ export default function ConfirmDialog({
                 type={confirmForm ? 'submit' : 'button'}
                 form={confirmForm}
                 className={danger ? 'danger-button' : 'primary-button'}
-                disabled={confirmDisabled}
+                disabled={confirmDisabled || Boolean(busyLabel)}
                 onClick={onConfirm}
-                aria-label={confirmLabel}
+                aria-label={busyLabel || confirmLabel}
               >
-                {confirmLabel === 'Saving' ? <SavingLabel /> : compactLabels[confirmLabel] ?? confirmLabel}
+                {busyLabel ? <BusyLabel>{busyLabel}</BusyLabel> : compactLabels[confirmLabel] ?? confirmLabel}
               </button>
             )}
           </div></div>

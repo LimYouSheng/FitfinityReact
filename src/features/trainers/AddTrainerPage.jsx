@@ -1,3 +1,4 @@
+import BusyLabel from '../../components/BusyLabel.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { canEditTrainerRates } from '../../app/permissions.js'
 import { useEffect, useRef } from 'react'
@@ -196,8 +197,8 @@ export default function AddTrainerPage({ viewer, policy, trainers, onCancel, onC
           {Object.keys(errors).some(key => key !== 'save') && <p className="onboarding-error" role="alert">{Object.entries(errors).find(([key]) => key !== 'save')?.[1]}</p>}
           <div className="onboarding-step-actions">
             {!returningToReview && previous && <button data-action-size="creation" type="button" className="onboarding-button" disabled={saving || Boolean(submitted)} onClick={() => goTo(stepIndex - 1)} aria-label={`Back to ${previous.title}`}>Back</button>}
-            <button data-action-size="creation" type="submit" className="onboarding-button primary" disabled={saving} aria-label={saving ? 'Creating…' : submitted ? 'Check Trainer Creation' : reviewing ? 'Create Trainer' : returningToReview ? 'Return to Review & Confirm' : `Continue to ${next.title}`}>
-              {saving ? 'Creating…' : submitted ? "Check Trainer" : reviewing ? 'Create Trainer' : returningToReview ? "Review & Confirm" : 'Continue'}
+            <button data-action-size="creation" type="submit" className="onboarding-button primary" disabled={saving} aria-label={saving ? 'Creating' : submitted ? 'Check Trainer Creation' : reviewing ? 'Create Trainer' : returningToReview ? 'Return to Review & Confirm' : `Continue to ${next.title}`}>
+              {saving ? <BusyLabel>Creating</BusyLabel> : submitted ? "Check Trainer" : reviewing ? 'Create Trainer' : returningToReview ? "Review & Confirm" : 'Continue'}
             </button>
           </div>
         </Panel>

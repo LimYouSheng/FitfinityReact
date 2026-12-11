@@ -16,6 +16,7 @@ from app.api.schemas import ERROR_RESPONSES, Contract
 from app.auth.errors import AuthError, busy
 from app.auth.routes import _handle
 from app.authorization import conflict, unavailable
+from app.email_notices import close_notice, notify_trainer
 from app.models.email_changes import StaffEmailChange
 from app.models.people import StaffIdentity, StaffUser, Trainer
 
@@ -180,6 +181,8 @@ def reserve_account(session, principal, trainer_id, key, body, *, own_owner=Fals
         if pending.new_email == body.email:
             raise AuthError("EMAIL_UNCHANGED", "Enter a different pending email address.", 422)
         pending.state, pending.superseded_at = "superseded", context["clock"]()
+        if not own_owner:
+            close_notice(session, pending, pending.superseded_at)
         session.flush()
     elif body.supersedes is not None:
         raise conflict()
@@ -199,6 +202,8 @@ def reserve_account(session, principal, trainer_id, key, body, *, own_owner=Fals
     )
     session.add(change)
     session.flush()
+    if not own_owner:
+        notify_trainer(session, change)
     return result(change)
 
 
@@ -356,6 +361,8 @@ def finish(request, auth, record, change_id, address, lease=None):
             change.lease_id = change.lease_until = None
             completed = True
             session.flush()
+            if user.role == "trainer":
+                close_notice(session, change, change.completed_at)
         elif address != change.old_email:
             raise AuthError(
                 "EMAIL_IDENTITY_CONFLICT", "Account email needs review. Contact support.", 409

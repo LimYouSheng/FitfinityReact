@@ -23,7 +23,7 @@ it('requires confirmation and blocks duplicate saves until successful close', as
   const dialog = await screen.findByRole('dialog')
   expect(workflow.save).not.toHaveBeenCalled()
   fireEvent.click(within(dialog).getByRole('button', { name: 'Reactivate Client' }))
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Checking…' }))
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Checking' }))
   expect(workflow.save).toHaveBeenCalledTimes(1)
   finish()
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())

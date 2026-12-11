@@ -1,3 +1,4 @@
+import MessagesPage from '../../src/features/messages/MessagesPage.jsx'
 import SavingLabel from '../../src/components/SavingLabel.jsx'
 import {useEffect,useState} from 'react'
 import {createRoot} from 'react-dom/client'
@@ -24,6 +25,13 @@ const auth={pendingEmailChange:async()=>null,pendingTrainerEmailChange:async()=>
 function Review(){const{notify}=useNotifications();const[editing,setEditing]=useState(state!=='trainer-email-view');const[offline,setOffline]=useState(true);
 useEffect(()=>{if(state.startsWith('banner-'))notify({tone:state.slice(7),message:state==='banner-error'?'Save not done. Try again.':state==='banner-warning'?'Review the changes before continuing.':state==='banner-info'?'Submitted for Owner approval.':'Changes saved.'})},[notify]);
 const schedule={requestKind:state==='time-change'?'time':'trainer',setRequestKind:noop,timeRequestDraft:{date:'2026-12-08',from:'09:00',to:'10:00'},setTimeRequestDraft:noop,trainerRequestId:'',setTrainerRequestId:noop,clock:{date:'2026-12-02',time:'09:00'},validSchedule:()=>true,submitTimeRequest:noop,submitTrainerRequest:noop}
+if(state==='verification-message'){
+  const user={id:'holder',role:'trainer',email:'original@example.test'}
+  const notice={id:'verification',kind:'trainer_email_verification',title:'Verify your new email',body:'A change to your login email was requested.',recipientUserId:user.id,createdAt:'2026-09-02T09:00:00Z',read:false}
+  const change={id:notice.id,email:'trainer+replacement@example.test',state:'requested'}
+  const actions={pendingEmailChange:async()=>change,sendEmailCode:async()=>({...change,state:'pending'})}
+  return <main><MessagesPage user={user} messages={[notice]} timeZone="Asia/Singapore" onMarkRead={noop} emailVerification={{auth:actions,onCompleted:noop}}/></main>
+}
 if(state==='connection'&&new URLSearchParams(location.search).has('shell'))return <AppShell user={{id:'owner',role:'owner',name:'Review Owner'}} route="dashboard" messages={[]} noConnection={offline} canGoBack onBack={noop} onRoute={noop}><h1>Connection review</h1><button className="secondary-button" onClick={()=>setOffline(false)}>Restore</button></AppShell>
 return <main style={{maxWidth:960,margin:(state.startsWith('banner-')||state==='write-failure')?'calc(var(--header-height) + var(--notification-height) + 16px) auto 32px':'32px auto',padding:16}}><section className="card"><h2>Component state review</h2><p className="helper">Synthetic review fixture • {state}</p>
 {state.startsWith('banner-')&&<><h3>General Information</h3><p>Existing content stays visible beneath the notification.</p><button className="text-action">Edit</button></>}
@@ -37,7 +45,7 @@ return <main style={{maxWidth:960,margin:(state.startsWith('banner-')||state==='
 {state==='read-failure'&&<><h3>Package</h3><FailureFeedback reading error={new Error('Connection unavailable')}/></>}
 {state==='write-failure'&&<><h3>General Information</h3><FailureFeedback error={new Error('Save not done. Try again.')}/></>}
 {state==='empty'&&<><h3>Past Packages</h3><p className="empty-state">No past packages.</p></>}
-{state.startsWith('confirm-')&&<ConfirmDialog open title={state==='confirm-danger'?'Deactivate this record?':'Save changes?'} confirmLabel={state==='confirm-busy'?'Saving':'Confirm'} danger={state==='confirm-danger'} confirmDisabled={state==='confirm-busy'} cancelDisabled={state==='confirm-busy'} onCancel={noop}><p>Review these changes before continuing.</p></ConfirmDialog>}
+{state.startsWith('confirm-')&&<ConfirmDialog open title={state==='confirm-danger'?'Deactivate this record?':'Save changes?'} busyLabel={state==='confirm-busy'?'Saving':null} danger={state==='confirm-danger'} confirmDisabled={state==='confirm-busy'} cancelDisabled={state==='confirm-busy'} onCancel={noop}><p>Review these changes before continuing.</p></ConfirmDialog>}
 {['time-change','trainer-change'].includes(state)&&<SessionChangeDialogs schedule={schedule} saving={false} setDetailsError={noop} replacementTrainers={[{id:'t2',name:'Rachel Ong'},{id:'t3',name:'Marcus Tan'}]}/>}
 {state==='reassign-package'&&<ReassignTrainerDialog client={{id:'c1',name:'Amanda Lim',package:{id:'p1',name:'12 sessions'}}} trainers={[]} sessions={[]} onSave={hold} onClose={noop} reviewed={{current:{id:'t1',name:'Marcus Tan'},purchases:[{id:'p1',name:'12 sessions'}],sessions:[],choices:[{id:'t2',name:'Rachel Ong'}],history:[]}}/>}
 </section></main>}

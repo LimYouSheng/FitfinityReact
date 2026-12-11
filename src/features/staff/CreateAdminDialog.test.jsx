@@ -95,7 +95,7 @@ it('creates a valid request ID when HTTP preview has getRandomValues but no rand
   await screen.findByText('This is a demo account. No email was sent.')
   expect(create).toHaveBeenCalledTimes(1)
   expect(create.mock.calls[0][1]).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
-  expect(screen.queryByRole('button', { name: 'Creating…' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Creating' })).not.toBeInTheDocument()
 })
 it('recovers from a local ID-generation failure without sending a request or freezing the form', async () => {
   const browserCrypto = globalThis.crypto

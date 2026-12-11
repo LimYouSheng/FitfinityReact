@@ -1,3 +1,4 @@
+import BusyLabel from '../../components/BusyLabel.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import ControlIcon from '../../components/ControlIcon.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
@@ -37,7 +38,7 @@ export default function TrainerEmailEditor({ trainer, auth, onRequest, canCorrec
     event.preventDefault()
     if (busy || saveDisabled || recordLoading) return
     const isCurrent = beginReview()
-    if (!uncertain && !await confirm({ title: correction.current ? 'Correct the pending email?' : 'Request an email change?', message: 'The trainer must sign in to Your account and request a new code for the reviewed address. The current login and recovery email stays active until verification.', confirmLabel: 'Request Verification' })) return
+    if (!uncertain && !await confirm({ title: correction.current ? 'Correct the pending email?' : 'Request an email change?', message: 'The trainer must open Messages and request a code for the new address. The current login and recovery email stays active until verification.', confirmLabel: 'Request Verification' })) return
     if (!isCurrent()) return
     setBusy(true); setError('')
     try {
@@ -66,13 +67,13 @@ export default function TrainerEmailEditor({ trainer, auth, onRequest, canCorrec
     <p role="status">Awaiting the trainer’s verification of {pending.email}. The current email is still active.</p>
     {canCorrect && ['requested', 'pending'].includes(pending.state)
       ? <button data-action-size="email" type="button" className="text-action" disabled={disabled || trainer.status === 'inactive'} onClick={begin} aria-label="Correct Pending Email">Correct Email</button>
-      : canCorrect && <p className="helper">The trainer must check the pending verification in Your account before this address can be corrected.</p>}
+      : canCorrect && <p className="helper">The trainer must check the pending verification in Messages before this address can be corrected.</p>}
   </div>
   return editing ? <>
     <button data-action-size="form" type="button" className="secondary-button profile-email-action" disabled={busy || uncertain} onClick={onClose}>Cancel</button>
     <form autoComplete="off" onSubmit={submit} className="stack-gap email-change-form">
-    <EmailChangeFields currentEmail={trainer.email} email={email} label="New trainer login email" disabled={busy || uncertain} onChange={event => setEmail(event.target.value)} action={<button className="primary-button email-verify-arrow" aria-label={uncertain ? 'Check Original Request' : 'Request email verification'} title={uncertain ? 'Check Original Request' : 'Request email verification'} disabled={busy || saveDisabled || recordLoading} type="submit">{busy ? '…' : '→'}</button>} />
-    <p className="helper">The trainer confirms the new address from Your account before login or recovery changes.</p>
+    <EmailChangeFields currentEmail={trainer.email} email={email} label="New trainer login email" disabled={busy || uncertain} onChange={event => setEmail(event.target.value)} action={<button className="primary-button email-verify-arrow" aria-label={uncertain ? 'Check Original Request' : 'Request email verification'} title={uncertain ? 'Check Original Request' : 'Request email verification'} disabled={busy || saveDisabled || recordLoading} type="submit">{busy ? <BusyLabel /> : '→'}</button>} />
+    <p className="helper">The trainer confirms the new address in Messages before login or recovery changes.</p>
     {error && <FailureFeedback error={error} />}
 
   </form></> : <><strong>{trainer.email}</strong><button type="button" className="pencil-button profile-email-pencil" disabled={disabled || trainer.status === 'inactive'} onClick={begin} aria-label="Change Login Email"><ControlIcon name="pencil" /></button></>

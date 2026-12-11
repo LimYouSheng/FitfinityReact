@@ -31,7 +31,7 @@ export default function ClientReactivationDialog({ client, clients, trainers, se
     } catch (failure) { setError(failure.message || 'Reactivation failed.') }
     finally { setSaving(false) }
   }
-  return <ConfirmDialog open title={packageId !== undefined ? 'Reactivate Package?' : `Reactivate ${client.name}?`} confirmLabel={saving ? 'Reactivating…' : packageId !== undefined ? 'Reactivate Package' : 'Reactivate Client'}
+  return <ConfirmDialog open title={packageId !== undefined ? 'Reactivate Package?' : `Reactivate ${client.name}?`} busyLabel={saving && 'Reactivating'} confirmLabel={packageId !== undefined ? 'Reactivate Package' : 'Reactivate Client'}
     confirmDisabled={saving || stale || review.conflicts.length > 0 || Boolean(review.packageError)} onConfirm={save}
     onCancel={() => { if (!saving) guardNavigation(onClose) }}>
     <div className="stack-gap">

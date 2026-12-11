@@ -89,7 +89,7 @@ export const PORTAL_CONTRACTS = Object.freeze({
 
 export const AUTH_CONTRACTS = Object.freeze({
   requestOwnerEmailChange: Object.freeze({ fields: Object.freeze({ email: 'string', expectedVersion: 'number', 'supersedes?': 'string' }), result: 'EmailChange', adapter: 'api' }),
-  pendingEmailChange: Object.freeze({ fields: Object.freeze({}), result: 'EmailChange | null', adapter: 'api' }),
+  pendingEmailChange: Object.freeze({ fields: Object.freeze({ 'messageId?': 'string' }), result: 'EmailChange | null', adapter: 'api' }),
   pendingTrainerEmailChange: Object.freeze({ fields: Object.freeze({ id: 'string' }), result: 'EmailChange | null', adapter: 'api' }),
   sendEmailCode: Object.freeze({ fields: Object.freeze({ id: 'string' }), result: 'EmailChange', adapter: 'api' }),
   verifyEmailChange: Object.freeze({ fields: Object.freeze({ id: 'string', code: 'string' }), result: 'EmailChange', adapter: 'api' }),

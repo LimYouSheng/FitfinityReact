@@ -1,3 +1,4 @@
+import BusyLabel from '../../components/BusyLabel.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import useReadRetention from '../../hooks/useReadRetention.js'
 import { clientReadKey } from '../../services/apiPortalClientReads.js'
@@ -44,7 +45,7 @@ export default function ClientAssessmentWorkspace({ client, viewer, services, ge
         try { await runAction(() => services.clientService.saveAssessment(data.pending), { message: 'Assessment save confirmed.' }); retry() }
         catch { /* The action banner preserves the error and the original pending command. */ }
         finally { setChecking(false) }
-      }} aria-label={checking ? 'Checking Assessment…' : 'Check Previous Assessment Save'} className="secondary-button">{checking ? "Checking…" : "Check Save"}</button>
+      }} aria-label={checking ? 'Checking Assessment' : 'Check Previous Assessment Save'} className="secondary-button">{checking ? <BusyLabel>Checking</BusyLabel> : "Check Save"}</button>
     </div>}
     <ClientAssessments people={data.people} activePerson={activePerson} setActivePerson={setActivePerson} readOnly
       disabled={disabled || Boolean(data.pending)} assessor={viewer.name} timeZone={timeZone}

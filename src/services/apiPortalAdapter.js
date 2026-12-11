@@ -254,7 +254,7 @@ export function createApiPortalAdapter(options = {}) {
     packages: { label: 'Package Setup', command: savePackage },
   })
   const ownProfile = generation => { http.promoteRead('/api/owner-profile', generation); return reads.read('ownProfile', generation, 0, async () => ownerProfile.readForSession(await readSession(generation)), undefined, { maxAge: portalResourcePolicy.ownProfile.freshFor }) }
-  const ownEmail = generation => { http.promoteRead('/auth/email-change', generation); return reads.read('ownEmail', generation, 0, async () => emailMethods.pendingEmailForSession(await readSession(generation)), undefined, { maxAge: portalResourcePolicy.ownEmail.freshFor }) }
+  const ownEmail = (generation, fresh = false) => { http.promoteRead('/auth/email-change', generation); return reads.read('ownEmail', generation, 0, async () => emailMethods.pendingEmailForSession(await readSession(generation)), undefined, { maxAge: fresh ? 0 : portalResourcePolicy.ownEmail.freshFor }) }
   const cachingEnabled = expected => expected === http.generation() && (currentIdentity?.sessionGeneration === expected && currentIdentity.readCaching === true || directoryGeneration === expected && cachedDirectory?.readCaching)
   const cachedDetail = (key, expected, fetch) => cachingEnabled(expected) ? reads.read(key, expected, 0, async () => {
     try { return await fetch() }
@@ -264,7 +264,9 @@ export function createApiPortalAdapter(options = {}) {
   const methods = {
     ...emailMethods,
     async pendingEmailChange(input, expected) {
-      return cachingEnabled(expected) ? ownEmail(expected) : emailMethods.pendingEmailChange(input, expected)
+      // A newly delivered message can be newer than a cached empty account status.
+      const change = await (cachingEnabled(expected) ? ownEmail(expected, Boolean(input.messageId)) : emailMethods.pendingEmailChange(input, expected))
+      return input.messageId && change?.id !== input.messageId ? null : change
     },
     async pendingTrainerEmailChange(input, expected) {
       return cachedDetail(`details/trainers/${input.id}/email-change`, expected, () => emailMethods.pendingTrainerEmailChange(input, expected))

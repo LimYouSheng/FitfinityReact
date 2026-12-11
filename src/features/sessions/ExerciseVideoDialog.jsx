@@ -266,7 +266,8 @@ export default function ExerciseVideoDialog({ open, sessionId, timeZone, exercis
       title={exercise.name}
       cancelLabel={candidate || removing || ['metadata', 'compressing'].includes(mode) ? 'Cancel' : 'Close'}
       cancelDisabled={saving}
-      confirmLabel={mode === 'preparation-error' ? 'Prepare Video' : uncertain ? (saving ? 'Checking…' : 'Check Original Request') : removing ? (saving ? 'Removing…' : 'Remove Video') : (saving ? 'Saving' : 'Save Video')}
+      busyLabel={saving ? (uncertain ? 'Checking' : removing ? 'Removing' : 'Saving') : null}
+      confirmLabel={mode === 'preparation-error' ? 'Prepare Video' : uncertain ? 'Check Original Request' : removing ? 'Remove Video' : 'Save Video'}
       confirmDisabled={saving || (!uncertain && !removing && !candidate && mode !== 'preparation-error')}
       hideConfirm={!editable || (!uncertain && !candidate && !removing && mode !== 'preparation-error')}
       danger={removing}

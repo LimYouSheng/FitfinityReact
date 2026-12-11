@@ -64,7 +64,8 @@ export default function SessionSummaryExport({ client, session, displayedSummary
           <ConfirmDialog
             open={exportOpen}
             title="Export Summary"
-            confirmLabel={saving ? 'Sharing…' : sharing.busy ? 'Checking report…' : sharing.pending ? 'Check Approval' : 'Share PDF'}
+            busyLabel={saving ? 'Sharing' : sharing.busy ? 'Checking report' : null}
+            confirmLabel={sharing.pending ? 'Check Approval' : 'Share PDF'}
             confirmDisabled={saving || sharing.busy || Boolean(dateError) || !hasExportSelection || (!file && !report.error)}
             onCancel={() => { if (!saving) setExportOpen(false) }}
             onConfirm={exportSummary}

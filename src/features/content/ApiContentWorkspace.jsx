@@ -1,3 +1,4 @@
+import BusyLabel from '../../components/BusyLabel.jsx'
 import useResourcePage from '../../hooks/useResourcePage.js'
 import { contentPageQuery, contentPageKey } from '../../services/apiPortalContent.js'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
@@ -27,7 +28,7 @@ export default function ApiContentWorkspace({ services, readPage, revision, gene
       try { await runAction(() => services.contentService.save(ready.value.pending), { message: 'Content save confirmed.' }); retry() }
       catch { /* Original intent remains in the adapter; the action banner reports the error. */ }
       finally { setChecking(false) }
-    }} aria-label={checking ? 'Checking Content…' : 'Check Previous Content Save'} className="secondary-button">{checking ? 'Checking' : "Check"}</button>
+    }} aria-label={checking ? 'Checking Content' : 'Check Previous Content Save'} className="secondary-button">{checking ? <BusyLabel>Checking</BusyLabel> : "Check"}</button>
   </div>
   return <>{direct?.error && <FailureFeedback error={direct.error} onRecover={direct.retry} reading retained />}<ContentManagementPage loading={Boolean(direct?.pending || (direct?.error && !direct.items.length))} readPage={readPage} revision={revision} entries={direct ? direct.items : (ready.value.entries ?? [])} detailId={detailId} onNavigate={onNavigate} onBack={onBack} guardUncertain
     onSave={options => runAction(() => services.contentService.save(options), { message: 'Content saved.' })} /></>

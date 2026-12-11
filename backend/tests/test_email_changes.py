@@ -1,13 +1,14 @@
 """Real DB/HTTP email verification with a deterministic provider; never sends real mail."""
 
 from datetime import timedelta
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from sqlalchemy import select
 from sqlalchemy.exc import DBAPIError
 
 from app.auth.errors import AuthError, unavailable
+from app.models.communications import MessageReceipt
 from app.models.email_changes import StaffEmailChange
 from app.models.people import StaffIdentity, StaffUser, Trainer
 from tests.test_staff_api import api as api
@@ -94,12 +95,24 @@ def test_verified_switch_is_atomic_and_revokes_sessions(api, graph, email_flow, 
     assert request_email(api, graph, key=key, email="different@example.test").status_code == 409
     assert request_email(api, graph).status_code == 409
     assert email_flow["sent"] == 0
+    subject = f"/api/portal/inbox?subject={change['id']}"
+    assert api.get(subject).status_code == 404
+    with domain_db.transaction() as session:
+        assert session.scalars(
+            select(MessageReceipt.user_id).where(MessageReceipt.message_id == UUID(change["id"]))
+        ).all() == [graph["user_id"]]
     # A manager cannot send or confirm using their own token for another account.
     assert post(api, change, "send").status_code == 404
     assert post(api, change, "verify", code="123456").status_code == 404
     assert api.get("/auth/email-change").json() == {"change": None}
     email_flow["login"]()
     assert api.get("/auth/email-change").json()["change"] == change
+    notice = api.get(subject)
+    assert notice.status_code == 200, notice.text
+    item = notice.json()["items"][0]
+    assert item["kind"] == "trainer_email_verification" and not item["read"]
+    assert NEW_EMAIL not in notice.text and item["id"] == change["id"]
+    assert email_flow["sent"] == 0
     assert post(api, change, "send").json()["state"] == "pending"
     with domain_db.transaction() as session:
         assert session.get(StaffUser, graph["user_id"]).email == email_flow["old"]
@@ -114,6 +127,8 @@ def test_verified_switch_is_atomic_and_revokes_sessions(api, graph, email_flow, 
         assert session.scalar(select(StaffEmailChange)).completed_at is not None
     email_flow["login"]()
     assert api.get("/me").json()["user"]["email"] == NEW_EMAIL
+    closed = api.get(subject).json()["items"][0]
+    assert closed["kind"] == "trainer_email_completed" and closed["read"]
     assert post(api, change, "reconcile").json()["state"] == "completed"
     assert email_flow["sent"] == email_flow["verified"] == 1
 
@@ -181,8 +196,16 @@ def test_lost_verification_response_reconciles_without_repeating_code(
 def test_lost_send_needs_explicit_action_and_preserves_old_address(
     api, graph, email_flow, auth_service, fake_cognito, monkeypatch, domain_db
 ):
-    change = request_email(api, graph).json()
+    # A request reserved by the outgoing version has no inbox receipt yet.
+    with monkeypatch.context() as prior:
+        prior.setattr("app.api.email_changes.notify_trainer", lambda session, change: None)
+        change = request_email(api, graph).json()
     email_flow["login"]()
+    subject = f"/api/portal/inbox?subject={change['id']}"
+    assert api.get(subject).json()["items"][0]["kind"] == "trainer_email_verification"
+    email_flow["login"]()
+    assert api.get(subject).json()["total"] == 1
+    assert email_flow["sent"] == 0
 
     def lost(access, email):
         email_flow["send"](access, email)

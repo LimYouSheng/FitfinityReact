@@ -1,3 +1,4 @@
+import BusyLabel from '../../components/BusyLabel.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import ControlIcon from '../../components/ControlIcon.jsx'
 import { useEffect, useRef, useState } from 'react'
@@ -51,7 +52,7 @@ export default function OwnerEmailEditor({ auth, version, currentEmail, onComple
         : editing ? <>
           <button data-action-size="form" type="button" className="secondary-button profile-email-action" disabled={busy || Boolean(attempt.current)} onClick={() => { setEmail(''); setError(''); setEditing(false) }}>Cancel</button>
           <form autoComplete="off" onSubmit={submit} className="stack-gap email-change-form">
-          <EmailChangeFields currentEmail={currentEmail} email={email} label="New Owner login email" disabled={busy || Boolean(attempt.current)} onChange={event => setEmail(event.target.value)} action={<button className="primary-button email-verify-arrow" aria-label={attempt.current ? 'Check Original Request' : 'Request email verification'} title={attempt.current ? 'Check Original Request' : 'Request email verification'} disabled={busy} type="submit">{busy ? '…' : '→'}</button>} />
+          <EmailChangeFields currentEmail={currentEmail} email={email} label="New Owner login email" disabled={busy || Boolean(attempt.current)} onChange={event => setEmail(event.target.value)} action={<button className="primary-button email-verify-arrow" aria-label={attempt.current ? 'Check Original Request' : 'Request email verification'} title={attempt.current ? 'Check Original Request' : 'Request email verification'} disabled={busy} type="submit">{busy ? <BusyLabel /> : '→'}</button>} />
           <p className="helper">Request verification, then send a code to the new address. Your existing login stays active until verification succeeds.</p>
 
         </form></> : <button type="button" className="pencil-button profile-email-pencil" onClick={() => { reviewedVersion.current = version; setEditing(true) }} aria-label="Change Login Email"><ControlIcon name="pencil" /></button>}

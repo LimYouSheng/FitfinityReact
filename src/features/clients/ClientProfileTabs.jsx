@@ -118,7 +118,7 @@ function PackageTab({ recordLoading = false, saveDisabled = false, assignmentWor
       {recordLoading && !purchases.length && renderPurchase({ id: 'pending-past' }, true)}
       {!recordLoading && !past.length && <Panel><p className="empty">No past packages.</p></Panel>}
       <PaginationControls {...pagination} onPage={pagination.setPage} />
-      <ConfirmDialog open={Boolean(deletePackage)} title="Delete Upcoming Package Sessions?" confirmLabel={deactivating ? 'Deleting…' : 'Delete Sessions'} danger
+      <ConfirmDialog open={Boolean(deletePackage)} title="Delete Upcoming Package Sessions?" busyLabel={deactivating && 'Deleting'} confirmLabel={'Delete Sessions'} danger
         confirmDisabled={deactivating} onCancel={() => { if (!deactivating) setDeletePackage(null) }} onConfirm={async () => {
           if (deactivating || !deletePackage) return
           setDeactivating(true)
@@ -129,7 +129,7 @@ function PackageTab({ recordLoading = false, saveDisabled = false, assignmentWor
         {deletePackage && <p>Delete {eligibleCount(deletePackage)} unacknowledged upcoming sessions from {deletePackage.name ?? `${deletePackage.total} Sessions`}? Undo is available in Messages for 24 hours.</p>}
         {deactivationError && <FailureFeedback error={deactivationError} />}
       </ConfirmDialog>
-      <ConfirmDialog open={Boolean(deactivateOpen)} title="Deactivate Package?" confirmLabel={deactivating ? 'Deactivating…' : 'Deactivate Package'} danger
+      <ConfirmDialog open={Boolean(deactivateOpen)} title="Deactivate Package?" busyLabel={deactivating && 'Deactivating'} confirmLabel={'Deactivate Package'} danger
         confirmDisabled={deactivating} onCancel={() => { if (!deactivating) setDeactivateOpen(null) }} onConfirm={async () => {
           if (deactivating || !deactivateOpen) return
           setDeactivating(true)

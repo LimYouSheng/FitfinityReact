@@ -5,6 +5,7 @@ from uuid import UUID, uuid4
 import pytest
 from sqlalchemy import func, select
 
+from app.models.communications import Message
 from app.models.email_changes import StaffEmailChange
 from app.models.people import StaffUser, Trainer
 from tests.test_admin_api import invitations as invitations
@@ -23,6 +24,11 @@ def test_email_request_waits_for_review_and_preserves_provider_verification(
     api, graph, domain_db, identities, email_flow, outcome
 ):
     use = enable(api, identities, "trainerDetails")
+    notices = (
+        select(func.count())
+        .select_from(Message)
+        .where(Message.kind == "trainer_email_verification")
+    )
     key = uuid4()
     pending = request_email(api, graph, key=key)
     assert pending.status_code == 202, pending.text
@@ -30,6 +36,7 @@ def test_email_request_waits_for_review_and_preserves_provider_verification(
     assert request_email(api, graph, key=key, email="changed@example.test").status_code == 409
     assert api.get(f"/api/trainer-email-requests/{key}").status_code == 202
     with domain_db.transaction() as session:
+        assert session.scalar(notices) == 0
         assert session.scalar(select(func.count()).select_from(StaffEmailChange)) == 0
         assert session.get(Trainer, graph["trainer_id"]).email == email_flow["old"]
     proposal = api.get("/api/admin-requests").json()[0]
@@ -57,6 +64,7 @@ def test_email_request_waits_for_review_and_preserves_provider_verification(
         assert session.scalar(select(func.count()).select_from(StaffEmailChange)) == int(
             outcome == "approved"
         )
+        assert session.scalar(notices) == int(outcome == "approved")
         assert session.get(StaffUser, graph["user_id"]).email == email_flow["old"]
         assert session.get(Trainer, graph["trainer_id"]).email == email_flow["old"]
     assert email_flow["sent"] == email_flow["verified"] == 0
