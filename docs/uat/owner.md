@@ -355,3 +355,14 @@ Use only pages/actions permitted to this role; record actual device results sepa
 | Open an uncached permitted form while its review is delayed or unavailable | Actual input, dropdown and date-field outlines remain in place, disabled with no fabricated value. One shimmer sits inside each missing value; dropdown arrows remain visible. | | |
 | Reopen a previously fetched permitted history page, including an empty page | Cached rows or the known empty result appear immediately. Ordinary background read failure preserves them; lost access clears protected data. | | |
 | Interrupt a cold list read | One real placeholder row remains with its labels/controls; no additional generic waiting shimmer replaces or precedes it. | | |
+
+
+### Installed-app return diagnostics
+
+Follow [the return diagnostic procedure](../runbook.md#installed-app-return-diagnostics) on the recorded device/browser version. Enable recording, switch away and back, reopen the panel, copy the evidence, then Stop and clear. Record whether the page ID changed and whether Chrome reports discard; do not infer a physical-device fix from this diagnostic alone.
+
+| Check | Result | Notes |
+| --- | --- | --- |
+| Report remains available after return/restart; no private account data in report | | |
+| Stop and clear removes retained evidence | | |
+| Weightlifting mark reveals colour left to right, or stays static with reduced motion | | |

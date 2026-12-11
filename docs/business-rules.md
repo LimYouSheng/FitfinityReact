@@ -1,5 +1,7 @@
 # Fitfinity business rules
 
+Accepted UI follow-up (11 December 2026): Account offers opt-in local app-return diagnostics without changing authentication/cache decisions or uploading evidence. Package Deactivate shares Add New's section sizing. The existing weightlifting ripple begins grey and reveals brand colour left to right as an indeterminate animation; reduced-motion uses a static colour mark.
+
 This document owns current business requirements, design constraints and acceptance rules. Stable **BR-001–BR-064** IDs and anchors are preserved. [API contracts](api-contracts.md) owns the 55-operation inventory and detailed HTTP/schema reference; [Journey](journey.md) preserves the complete dated history. [AGENTS](../AGENTS.md) owns engineering instructions, [ADR](architecture/adr.md) owns stack rationale and [Progress](../PROGRESS.md) owns current status and remaining work. Current rules override superseded historical instructions and counts.
 
 ## Approved owner change set — implementation and deferred scope

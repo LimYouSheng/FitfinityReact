@@ -31,6 +31,28 @@ async function screenshot(page, name, fullPage = true) {
 for (const route of routes) test(`page ${route}`, async ({ page }) => {
   await open(page, route)
   await screenshot(page, route.replaceAll('/', '-'))
+  if (route === 'account') {
+    await page.getByRole('button', { name: 'App diagnostics', exact: true }).click()
+    await expect(page.getByRole('dialog', { name: 'App return diagnostics' })).toBeVisible()
+    await screenshot(page, 'account-diagnostics')
+    await page.getByRole('button', { name: 'Start recording', exact: true }).click()
+    const original = JSON.parse(await page.getByLabel('Diagnostic report').inputValue())
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async text => { window.diagnosticCopy = text } } })
+      window.dispatchEvent(new Event('focus'))
+    })
+    await page.getByRole('button', { name: 'Copy report', exact: true }).click()
+    const copied = await page.evaluate(() => JSON.parse(window.diagnosticCopy))
+    expect(copied.rows.some(row => row.event === 'focus')).toBe(true)
+
+    await page.reload()
+    await page.getByRole('button', { name: 'App diagnostics', exact: true }).click()
+    const restored = JSON.parse(await page.getByLabel('Diagnostic report').inputValue())
+    expect(restored.rows.some(row => row.page === original.rows[0].page)).toBe(true)
+    expect(restored.rows.some(row => row.page !== original.rows[0].page && row.event === 'page-start')).toBe(true)
+    await page.getByRole('button', { name: 'Stop and clear', exact: true }).click()
+    await expect(page.getByLabel('Diagnostic report')).toHaveValue(JSON.stringify({ until: 0, rows: [] }, null, 2))
+  }
 })
 
 for (const [route, tabs] of [['clients/c1', ['Package', 'Session History', 'Upcoming Sessions', 'Progress']], ['trainers/t1', ['Availability', 'Assigned Clients', 'Monthly Activity']]]) {

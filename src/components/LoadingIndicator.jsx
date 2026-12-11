@@ -1,3 +1,6 @@
+import { useEffect } from 'react'
+import { recordReturnEvent } from '../app/returnDiagnostics.js'
+
 /** Resource placeholders stay local; only authentication uses the full brand mark. */
 export default function LoadingIndicator({ label = 'Loading…', variant = 'resource', caption = 'Lifting the weights...' }) {
   if (variant === 'page') return <LoadingMark label={label} caption={caption} />
@@ -8,8 +11,19 @@ export default function LoadingIndicator({ label = 'Loading…', variant = 'reso
 }
 
 function LoadingMark({ label, caption }) {
+  useEffect(() => {
+    recordReturnEvent('brand-loader-mounted')
+    return () => recordReturnEvent('brand-loader-unmounted')
+  }, [])
   return <span className="loading-indicator" role="status">
-    <svg viewBox="0 0 108 80" aria-hidden="true" focusable="false">
+    <span className="loading-mark-layers"><Mark className="loading-mark-grey" /><Mark className="loading-mark-colour" /></span>
+    <span className="loading-caption" aria-hidden="true">{caption}</span>
+    <span className="loading-status-text">{label}</span>
+  </span>
+}
+
+function Mark({ className }) {
+  return <svg className={className} viewBox="0 0 108 80" aria-hidden="true" focusable="false">
       <path className="loading-wave" d="M6 29v28" />
       <path className="loading-wave" d="M21 16v54" />
       <g className="loading-wave loading-person">
@@ -19,7 +33,4 @@ function LoadingMark({ label, caption }) {
       <path className="loading-wave" d="M87 16v54" />
       <path className="loading-wave" d="M102 29v28" />
     </svg>
-    <span className="loading-caption" aria-hidden="true">{caption}</span>
-    <span className="loading-status-text">{label}</span>
-  </span>
 }

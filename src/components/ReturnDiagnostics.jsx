@@ -1,0 +1,26 @@
+import { useState } from 'react'
+import ConfirmDialog from './ConfirmDialog.jsx'
+import { clearReturnDiagnostics, enableReturnDiagnostics, readReturnDiagnostics } from '../app/returnDiagnostics.js'
+
+export default function ReturnDiagnostics() {
+  const [open, setOpen] = useState(false)
+  const [report, setReport] = useState(null)
+  const [notice, setNotice] = useState('')
+  const refresh = () => { setReport(readReturnDiagnostics()); setNotice('') }
+  const text = JSON.stringify(report, null, 2)
+  return <>
+    <button data-action-size="creation" className="secondary-button" onClick={() => { refresh(); setOpen(true) }}>App diagnostics</button>
+    <ConfirmDialog open={open} title="App return diagnostics" hideConfirm cancelLabel="Close" onCancel={() => setOpen(false)}>
+      <p>Records page restarts, tab returns, cache counts and loading times locally for 24 hours. No account details or credentials are recorded or uploaded.</p>
+      <p>Start recording, switch to another app and return, then open this panel and copy the report. Different page IDs mean the page restarted.</p>
+      <div className="inline-actions">
+        <button data-action-size="creation" className="secondary-button" onClick={() => { const saved = enableReturnDiagnostics(); refresh(); if (!saved) setNotice('Browser storage is unavailable. Recording could not start.') }}>Start recording</button>
+        <button data-action-size="creation" className="secondary-button" onClick={refresh}>Refresh report</button>
+        <button data-action-size="creation" className="secondary-button" onClick={async () => { try { const latest = readReturnDiagnostics(); setReport(latest); await navigator.clipboard.writeText(JSON.stringify(latest, null, 2)); setNotice('Report copied.') } catch { setNotice('Copy unavailable. Select and copy the report below.') } }}>Copy report</button>
+        <button data-action-size="creation" className="secondary-button" onClick={() => { clearReturnDiagnostics(); refresh() }}>Stop and clear</button>
+      </div>
+      <p role="status">{notice || (report?.until ? 'Recording enabled.' : 'Recording off.')}</p>
+      <textarea aria-label="Diagnostic report" readOnly rows={10} value={text ?? ''} />
+    </ConfirmDialog>
+  </>
+}
