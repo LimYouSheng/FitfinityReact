@@ -39,6 +39,25 @@ test('client contact UI writes survive reload and cannot overwrite initial asses
 
 test('assessment UI drafts and completion persist as real PostgreSQL revisions', async ({ page }, info) => {
   const client = await clientPage(page, info, 'assessments')
+  // Exercise the configured service wrapper. Direct adapter tests missed a missing forwarding path.
+  const exportResult = page.waitForResponse(response => response.url().endsWith('/assessment-pdfs/export') && response.request().method() === 'POST')
+  await page.getByRole('button', { name: 'Share All 11 Forms', exact: true }).click()
+  const { files } = await (await exportResult).json()
+  expect(files).toHaveLength(11)
+  const original = files.find(file => file.filename === '35_Static_Balance_Assessment_Form.pdf')
+  const modal = page.getByRole('dialog')
+  await expect(modal.getByRole('button', { name: 'Download All as ZIP' })).toBeVisible()
+  const close = () => modal.getByRole('button', { name: 'Close', exact: true }).click()
+  await close()
+  const choice = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Import Forms', exact: true }).click()
+  await (await choice).setFiles({ name: original.filename, mimeType: 'application/pdf', buffer: Buffer.from(original.content, 'base64') })
+  await modal.getByRole('button', { name: 'Save Drafts and Retain PDFs' }).click()
+  await expect(modal).toHaveCount(0)
+  await page.getByRole('button', { name: 'Imported PDF History' }).click()
+  await expect(modal.getByRole('button', { name: original.filename })).toBeVisible()
+  await close()
+  // A blank returned form must not create answers or mark this assessment complete.
   const dialog = page.getByRole('dialog', { name: 'Static Balance', exact: true })
   await page.getByRole('button', { name: 'Static Balance — Not filled', exact: true }).click()
   await dialog.getByRole('button', { name: 'Save Draft', exact: true }).click()

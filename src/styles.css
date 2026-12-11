@@ -606,6 +606,7 @@ body:has(.portal-shell.sidebar-collapsed:not([hidden], [hidden] *)) .notificatio
 }
 .section-head>button,.section-head>.exercise-edit-actions{margin-left:auto}
 .inline-actions{display:flex;flex-wrap:wrap;gap:8px}
+.assessment-pdf-exchange{margin-bottom:12px}
 /* Shared action geometry. Field controls and navigational rows own their separate geometry. */
 [data-action-size="form"]{--action-width:var(--action-form-width)}
 [data-action-size="section"]{--action-width:84px}

@@ -75,7 +75,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         finally:
             if settings.auth_enabled:
                 app.state.auth.provider.close()
-                if settings.transactional_email_enabled:
+                if settings.trainer_email_verification_enabled:
                     app.state.trainer_email.mail.close()
                 app.state.invitations.close()
             app.state.database.close()

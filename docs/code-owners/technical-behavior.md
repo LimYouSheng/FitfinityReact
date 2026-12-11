@@ -8,6 +8,8 @@ Source review: accepted main `1ba1573` plus the Admin/Trainer UI candidate (3 No
 
 [ProfileEmailEditor](../../src/features/account/ProfileEmailEditor.jsx) owns address review, confirmation, approval and uncertain request recovery. [StaffEmailVerification](../../src/features/account/StaffEmailVerification.jsx) owns the code, resend and result check. MessagesPage displays a private informational notice only.
 
+[Portal services](../../src/services/portalService.js) defines the single asynchronous method list for both the configured adapter and session wrappers. [AssessmentPdfExchange](../../src/features/clients/AssessmentPdfExchange.jsx) requires an active client and Owner role. Verify the configured path in [records](../../tests-api/records.spec.js) when changing browser transport.
+
 ## Overview and reading route
 
 ```mermaid
