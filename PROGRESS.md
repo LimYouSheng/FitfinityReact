@@ -1,6 +1,14 @@
 # Fitfinity current progress and handover
 
-## Active campaign — Samsung return diagnostics and compact UI follow-up
+## Current checkpoint — approved retained image waiver, 11 December 2026
+
+PR207 is merged as df4d4df0c4a802f7bb1edba42ad556ebe720622c. Fresh-main application run48695137413 attempt3, CodeQL48695137351, screenshots48695137325 and preparation48695137289 passed. The Samsung diagnostics/UI changes are source-accepted; their developer deployment and physical acceptance remain pending.
+
+Standalone image run48707129297 attempt1 published digest `sha256:3920f580ad7c258e764b9a02fc7a834ced8a0c6f63c1cdf1ce2c520822488294`, then correctly stopped at `Developer waiver image digest differs`. Artifact16484366646 preserves the failed candidate; no application rollout occurred. On11 December the user explicitly approved this exact image and unchanged seven findings (5 HIGH/2 MEDIUM), developer-only, with the existing17 December23:59:59 Singapore expiry. Runtime and target bindings remain unchanged. The policy and independent digest expectation are updated; no guard is relaxed.
+
+Local checks: all1,218 offline infrastructure tests passed, including13 waiver cases; the actual retained scan passes with5 HIGH/2 MEDIUM. Application inputs are unchanged and screenshot rendering is not required. Next: complete exact-head CI, merge when all required gates pass, then coordinate using `image_run=48707129297` without rebuilding. Protected aws-test approval remains a separate GitHub gate. The broader documentation reconciliation is preserved locally and excluded from this PR. See Journey for the approval and validation receipt. Earlier checkpoints below are historical.
+
+## Previous checkpoint — Samsung return diagnostics and compact UI follow-up
 
 ### Latest checkpoint — 11 December 2026
 
