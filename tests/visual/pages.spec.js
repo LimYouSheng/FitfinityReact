@@ -32,7 +32,8 @@ for (const route of routes) test(`page ${route}`, async ({ page }) => {
   await open(page, route)
   await screenshot(page, route.replaceAll('/', '-'))
   if (route === 'account') {
-    await page.getByRole('button', { name: 'App diagnostics', exact: true }).click()
+    await page.getByRole('button', { name: 'Open profile menu' }).click()
+    await page.getByRole('menuitem', { name: 'App diagnostics', exact: true }).click()
     await expect(page.getByRole('dialog', { name: 'App return diagnostics' })).toBeVisible()
     await screenshot(page, 'account-diagnostics')
     await page.getByRole('button', { name: 'Start recording', exact: true }).click()
@@ -46,7 +47,8 @@ for (const route of routes) test(`page ${route}`, async ({ page }) => {
     expect(copied.rows.some(row => row.event === 'focus')).toBe(true)
 
     await page.reload()
-    await page.getByRole('button', { name: 'App diagnostics', exact: true }).click()
+    await page.getByRole('button', { name: 'Open profile menu' }).click()
+    await page.getByRole('menuitem', { name: 'App diagnostics', exact: true }).click()
     const restored = JSON.parse(await page.getByLabel('Diagnostic report').inputValue())
     expect(restored.rows.some(row => row.page === original.rows[0].page)).toBe(true)
     expect(restored.rows.some(row => row.page !== original.rows[0].page && row.event === 'page-start')).toBe(true)

@@ -84,7 +84,8 @@ for (const role of ['owner', 'admin']) test(`${role} library UI stores real medi
 })
 
 test('stale library edits, foreign recovery and Trainer mutations cannot change stored records', async ({ page, browser }, info) => {
-  await signIn(page, 'owner', account('librarystale'))
+  // Library authority journeys do not need the separately tested Dashboard preparation.
+  await signIn(page, 'owner', account('librarystale'), '/#/exercises')
   const saved = await create(page, `${info.project.name} original library`)
   const key = crypto.randomUUID()
   const body = { id: saved.id, expectedVersion: saved.version, name: `${info.project.name} reviewed library`, category: saved.category, description: 'Original reviewed change', status: 'active' }
@@ -100,14 +101,14 @@ test('stale library edits, foreign recovery and Trainer mutations cannot change 
   const context = await freshContext(browser, page)
   try {
     const other = await context.newPage()
-    await signIn(other, 'owner', account('libraryforeign'))
+    await signIn(other, 'owner', account('libraryforeign'), '/#/exercises')
     expect((await apiRequest(other, 'GET', `/api/exercise-library/save-intents/${key}`)).status()).toBe(404)
     expect((await catalogue(other)).items.some(item => item.id === hidden.id)).toBe(true)
   } finally { await context.close() }
   const trainerContext = await freshContext(browser, page)
   try {
     const trainer = await trainerContext.newPage()
-    await signIn(trainer, 'trainer', `${info.project.name}-plan@example.test`)
+    await signIn(trainer, 'trainer', `${info.project.name}-plan@example.test`, '/#/exercises')
     const visible = (await catalogue(trainer)).items
     expect(visible.some(item => item.id === saved.id)).toBe(true)
     expect(visible.some(item => item.id === hidden.id)).toBe(false)
@@ -130,7 +131,7 @@ test('stale library edits, foreign recovery and Trainer mutations cannot change 
 
 for (const interrupted of ['commit', 'upload']) test(`lost library ${interrupted} response recovers the original stored upload without repeating it`, async ({ page, browser }, info) => {
   const email = account(interrupted === 'commit' ? 'libraryloss' : 'libraryuploadloss'), name = `${info.project.name} interrupted library ${interrupted}`
-  await signIn(page, 'owner', email)
+  await signIn(page, 'owner', email, '/#/exercises')
   let commits = 0, uploads = 0, key
   page.on('request', request => {
     if (request.method() === 'PUT') uploads++
@@ -167,7 +168,7 @@ for (const interrupted of ['commit', 'upload']) test(`lost library ${interrupted
   const context = await freshContext(browser, page)
   try {
     const fresh = await context.newPage()
-    await signIn(fresh, 'owner', email)
+    await signIn(fresh, 'owner', email, '/#/exercises')
     await fresh.goto(`/#/exercises/${original.result.id}`)
     await expect(fresh.getByAltText('Exercise reference')).toBeVisible()
     expect(await fresh.getByAltText('Exercise reference').evaluate(image => image.naturalWidth)).toBe(1)
@@ -176,7 +177,7 @@ for (const interrupted of ['commit', 'upload']) test(`lost library ${interrupted
 
 
 test('Admin library upload waits for reviewed publication and recovers a lost Owner decision', async ({ page, browser }, info) => {
-  await signIn(page, 'owner', account('libraryapproval'))
+  await signIn(page, 'owner', account('libraryapproval'), '/#/exercises')
   const admin = (await read(page, '/api/staff/admins')).find(row => row.details.email === account('libraryapproval', 'admin'))
   expect(admin).toBeTruthy()
   const policy = await post(page, `/api/staff/admins/${admin.id}`, {
@@ -187,7 +188,7 @@ test('Admin library upload waits for reviewed publication and recovers a lost Ow
   const context = await freshContext(browser, page)
   try {
     const staff = await context.newPage(), name = `${info.project.name} approved library attachment`
-    await signIn(staff, 'admin', account('libraryapproval', 'admin'))
+    await signIn(staff, 'admin', account('libraryapproval', 'admin'), '/#/exercises')
     await staff.goto('/#/exercises/new')
     await staff.getByLabel('Exercise name', { exact: false }).fill(name)
     await staff.getByLabel('Photo / video', { exact: true }).setInputFiles({ name: 'reference.png', mimeType: 'image/png', buffer: png })
@@ -240,7 +241,7 @@ test('Admin library upload waits for reviewed publication and recovers a lost Ow
 
 for (const [type, extension] of [['image/png', 'png'], ['video/webm', 'webm']]) test(`library ${extension} sink keeps active file contents inert before and after persistence`, async ({ page, browser }, info) => {
   await proveActiveControl(browser)
-  await signIn(page, 'owner', account('library'))
+  await signIn(page, 'owner', account('library'), '/#/exercises')
   await page.goto('/#/exercises/new')
   const name = `${info.project.name} inert ${extension} content`
   await page.getByLabel('Exercise name', { exact: false }).fill(name)
@@ -276,7 +277,7 @@ for (const [type, extension] of [['image/png', 'png'], ['video/webm', 'webm']]) 
   const context = await freshContext(browser, page)
   try {
     const fresh = await context.newPage()
-    await signIn(fresh, 'owner', account('library'))
+    await signIn(fresh, 'owner', account('library'), '/#/exercises')
     await fresh.goto(`/#/exercises/${saved.id}`)
     const stored = fresh.locator('.library-media-preview img, .library-media-preview video')
     expect(await settleMedia(stored)).toBe(true)

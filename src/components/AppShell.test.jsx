@@ -283,3 +283,25 @@ it('keeps independent resource loaders local and drafts interactive while reader
   expect(screen.getByRole('navigation', { name: 'Portal navigation' })).toBeVisible()
   expect(localStorage.getItem('fitfinity.sidebar-collapsed')).toBe('false')
 })
+
+
+it.each(['owner', 'admin', 'trainer'])('opens diagnostics from the avatar without navigating for %s', async role => {
+  const actor = userEvent.setup()
+  const account = { id: `diagnostics-${role}`, name: 'Diagnostics Tester', role }
+  const onRoute = vi.fn()
+  render(shell({ user: account, userId: account.id, onRoute }))
+  await actor.click(screen.getByRole('button', { name: 'Open profile menu' }))
+  await actor.click(screen.getByRole('menuitem', { name: 'App diagnostics' }))
+  expect(screen.queryByRole('menu', { name: 'Profile menu' })).not.toBeInTheDocument()
+  const dialog = screen.getByRole('dialog', { name: 'App return diagnostics' })
+  await actor.click(within(dialog).getByRole('button', { name: 'Start recording' }))
+  expect(within(dialog).getByText('Recording enabled.')).toBeVisible()
+  await actor.click(within(dialog).getByRole('button', { name: 'Close', exact: true }))
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  await actor.click(screen.getByRole('button', { name: 'Open profile menu' }))
+  await actor.click(screen.getByRole('menuitem', { name: 'App diagnostics' }))
+  expect(screen.getByText('Recording enabled.')).toBeVisible()
+  await actor.click(screen.getByRole('button', { name: 'Stop and clear' }))
+  expect(screen.getByText('Recording off.')).toBeVisible()
+  expect(onRoute).not.toHaveBeenCalled()
+})

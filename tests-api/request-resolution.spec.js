@@ -46,7 +46,8 @@ for (const [purpose, kind] of [['resolveavailability', 'trainer_availability'], 
   test(`Owner approves ${kind} in UI and a fresh Trainer login sees only the committed scoped change`, async ({ page, browser }, info) => {
     const before = await proposal(page, info, purpose, kind)
     const owner = await freshContext(browser, page), staffPage = await owner.newPage()
-    await signIn(staffPage, 'owner', account(purpose))
+    // This approval journey exercises Messages; Dashboard warm-up has dedicated coverage.
+    await signIn(staffPage, 'owner', account(purpose), '/#/messages')
     const allBefore = (await read(staffPage, '/api/session-calendar')).sessions
     expect(allBefore.some(s => s.clientId !== before.client.id)).toBe(true)
     await review(staffPage, before.id)
@@ -56,7 +57,8 @@ for (const [purpose, kind] of [['resolveavailability', 'trainer_availability'], 
     const allAfter = (await read(staffPage, '/api/session-calendar')).sessions
     expect(allAfter.filter(s => s.clientId !== before.client.id)).toEqual(allBefore.filter(s => s.clientId !== before.client.id))
     const fresh = await freshContext(browser, page), trainerPage = await fresh.newPage()
-    await signIn(trainerPage, 'trainer', `${info.project.name}-${purpose}@example.test`)
+    await signIn(trainerPage, 'trainer', `${info.project.name}-${purpose}@example.test`, '/#/account')
+    await expect(trainerPage.getByRole('heading', { name: 'Your account', exact: true })).toBeVisible()
     const saved = await read(trainerPage, '/api/directory')
     expect(saved.clients.map(c => c.id)).toEqual([before.client.id])
     if (kind === 'trainer_availability') {
