@@ -4,7 +4,7 @@ Verified same-repository PR builds replace the shared Pages demo before merge; m
 
 > **Guidance only, not a strict requirement.** These workflows are practical examples. [AGENTS](../AGENTS.md) owns engineering rules and action boundaries; this guide does not expand merge, deployment or provider authority.
 
-**Where development left off:** read the [current task, evidence and ordered resume steps](../PROGRESS.md#current-change--approved-ui-implementation-28-november-2026) before starting. Progress is the single current checkpoint; [Journey](journey.md#complete-journey) retains decisions and completed receipts.
+**Where development left off:** read the [current task, evidence and ordered resume steps](../PROGRESS.md) before starting. Progress is the single current checkpoint; [Journey](journey.md#complete-journey) retains decisions and completed receipts.
 
 Commands assume the repository root. GitHub is canonical; a checkout or attached ZIP is a revision snapshot. Establish its branch and revision before combining work.
 
@@ -369,3 +369,8 @@ Reference updates are a review operation, never a CI repair command: capture the
 Loading/loaded visual parity scenarios use the actual page components and shell at each configured viewport. Check shimmer containment and bar/control overlap before comparing separately reviewed references; a successful capture or inventory discovery is not screenshot acceptance.
 
 Session pagination preparation is verified in `portalSessionPagePreparation.test.js` (all records, shared in-flight reads, visibility, eviction, invalidation, partial failures and expiry) and the adapter integration in `portalInitialPreparation.test.js` (page2 details and repeat navigation with no extra HTTP reads). These checks do not replace browser/device acceptance.
+
+
+### Current implementation versus historical receipts
+
+Use [Progress](../PROGRESS.md) for source/PR/deployment state. Journey preserves earlier “local candidate” and deferred-work receipts; they do not override current code. Portal read caching and initial preparation are implemented; further API consolidation and measured AWS performance work remain outstanding. The unit receipt owner currently requires1,901 cases in195 files; strict visuals require414 cases/138 scenarios across three viewports. No test execution or inventory is changed by this documentation reconciliation. Read [Runbook performance diagnosis](runbook.md#performance-diagnosis-before-capacity-changes) before proposing Lambda capacity or another identity cache.

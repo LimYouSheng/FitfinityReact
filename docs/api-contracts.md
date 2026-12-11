@@ -127,7 +127,7 @@ Sessions before their scheduled start, Open/cancelled sessions, a changed review
 
 Onboarding and renewal matching accept an optional `sessionMinutes` (1–1439 whole minutes, default 60). A proposal must fit inside both availability windows on every purchased date. Renewal matching keeps the exact reviewed times when a saved schedule is supplied for that Trainer. The purchase command accepts the reviewed start/end times and rechecks coverage and conflicts during the write.
 
-Current local candidate: **203 method/path operations across 188 paths**, with 298 schema definitions. Schema SHA-256: `eed8467ed919b61c4c19a78809c0692ab003c812a06e953a13b11a6571a40018`. Generated from the reviewed OpenAPI source; CI and deployed acceptance of these additions remain pending. [Route registration](../backend/app/main.py) owns implementation.
+Current source inventory: **203 method/path operations across 188 paths**, with 298 schema definitions. Schema SHA-256: `eed8467ed919b61c4c19a78809c0692ab003c812a06e953a13b11a6571a40018`. Generated from the reviewed OpenAPI source; Source verification passed in main CI48739783932; operation-specific provider/device acceptance remains separate. [Route registration](../backend/app/main.py) owns implementation.
 
 Owner profile GET/POST and actor-private save receipts use `/api/owner-profile`. Contact saves bind `expectedVersion` and `details`; email must match the current account. `/api/owner-profile/email-change` reserves an address for the current Owner, with receipts at `/api/owner-email-requests/{key}`. Shared `/auth/email-change` send/verify/reconcile operations retain the existing Cognito identity, switch locally only after verified provider readback, and revoke sessions on completion. Package draft `validityDays` is an explicit integer1–3650 for the new form; omission retains the legacy-client calculation for compatibility. Existing purchase snapshots remain immutable.
 
@@ -648,7 +648,9 @@ Source-derived schema navigation; required fields alone are not a complete paylo
 
 Change the owning route/schema/domain and browser service together; preserve [business invariants](business-rules.md) and stable operation names. Update the generated OpenAPI snapshot through its existing verification owner, refresh this index and the affected matrix evidence links, and run meaningful backend plus real-API browser coverage. Keep detailed change decisions and failures in [Journey](journey.md); a schema change alone is not source acceptance or deployment.
 
-### Explicit report email (local candidate, BR-065)
+<a id="explicit-report-email-local-candidate-br-065"></a>
+
+### Explicit report email (source implementation, BR-065)
 
 `POST /api/report-email/review` accepts the existing progress ReportSelection and returns a recipient list plus an expected-content digest. It authenticates the current staff actor, scopes the client/purchase and checks required Admin approval without queueing. `POST /api/report-email` adds `expected` and requires Idempotency-Key/CSRF; it rechecks report/recipients, commits frozen individual intents plus a receipt, and returns `{requestId, queued}`. `GET /api/report-email/{key}` reads only the original actor's durable receipt. Duplicate keys with different intent conflict; identical report content for the same actor returns the earlier receipt even with a new key. No endpoint claims provider delivery. Missing configuration, missing recipient, changed report or missing approval returns a safe conflict; foreign records remain unavailable.
 
@@ -657,6 +659,8 @@ The excluded internal `POST /internal/email-dispatch` route requires a dedicated
 ### Separate signatures and fillable PDF exchange
 
 `POST /api/sessions/{session_id}/sign-offs` records immutable client or assigned-Trainer evidence without consuming credit. `signing=true` on acknowledgement review permits signatures for corrected completed sessions; ordinary completion still rejects an already signed completion. The saved content digest and current assignment determine whether signatures satisfy completion. Receipt reads recheck current session scope. A no-show requires Trainer evidence; normal completion requires both signatures and debits once.
+
+**Configured UI integration gap (11 December 2026):** the PDF API/adapter and exchange component exist, but `defaultPortalServices.js` omits PDF forwarding methods. The Owner UI gate hides the controls in the configured application. Endpoint/direct-adapter tests do not establish that this integration is available. The gap remains after PR209; this documentation change does not repair it.
 
 The Owner-only assessment PDF API exports all11 original-layout templates with current answers, readonly autofill and embedded export/person/form/version identities. Review uses POST solely to carry bounded PDF bytes and performs no durable write; it retains session authentication and CSRF but requires no idempotency key. Export and import are durable writes and require keys. Confirmed imports atomically save reviewed drafts and retain original bytes; empty fields preserve existing answers, completed records require explicit reassessment, and stale review hashes are rejected. Filenames and embedded identities must both match. Uploaded PDFs are parsed in a bounded subprocess; active content, flattened forms and foreign field identities are rejected. Original downloads remain Owner-only and audited.
 
