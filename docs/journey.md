@@ -1,5 +1,9 @@
 # Fitfinity complete journey
 
+## 13 December 2026 Singapore — Postponement, time changes and Trainer changes
+
+[Round 8](api-performance.md#round-8-local-results) is complete locally. With five clients on 12-session packages, postponing the first session fell from 176 to 37 SQL executions. Direct time and Trainer changes fell from 65 to 32 and 63 to 31. The supervised paths left bookings untouched until approval.
+
 ## 13 December 2026 Singapore — Trainer deactivation
 
 [Round 7](api-performance.md#round-7-local-results) combined linked replacement checks, versioned writes and Undo reads. Pass two removed repeated conflict scans and grouped notices without sharing recipients. Closing one account and reassigning 12 bookings took 238, 157, 45 and 41 SQL executions on main, round 6 and the two local passes. Moving 60 bookings from five clients still took 41. All nine review comparisons and 135 Undo hashes matched the main implementation. The 51 targeted tests and local contract, code health, inventory and lint checks passed.

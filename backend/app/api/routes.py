@@ -1264,7 +1264,9 @@ def postpone_session(
     session_id: UUID, body: session_postponement.PostponeSession, request: Request, key: RequestKey
 ):
     """Atomically release this booking or persist its supervised proposal."""
-    with authorized_transaction(request, advisory_lock=request_cancellation.DECISION_LOCK) as (
+    with authorized_transaction(
+        request, staff_write=True, advisory_lock=request_cancellation.DECISION_LOCK
+    ) as (
         session,
         principal,
     ):
@@ -1342,7 +1344,9 @@ def request_session_time_change(
     session_id: UUID, body: session_changes.ChangeTime, request: Request, key: RequestKey
 ):
     """Apply autonomous time changes or persist the exact supervised proposal."""
-    with authorized_transaction(request, advisory_lock=request_cancellation.DECISION_LOCK) as (
+    with authorized_transaction(
+        request, staff_write=True, advisory_lock=request_cancellation.DECISION_LOCK
+    ) as (
         session,
         principal,
     ):
@@ -1358,7 +1362,9 @@ def request_session_trainer_change(
     session_id: UUID, body: session_changes.ChangeTrainer, request: Request, key: RequestKey
 ):
     """Retain current assignment until policy permits the reviewed replacement."""
-    with authorized_transaction(request, advisory_lock=request_cancellation.DECISION_LOCK) as (
+    with authorized_transaction(
+        request, staff_write=True, advisory_lock=request_cancellation.DECISION_LOCK
+    ) as (
         session,
         principal,
     ):

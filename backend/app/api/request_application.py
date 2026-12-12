@@ -119,7 +119,7 @@ def apply(session, principal, request, viewed):
         )
         return
     if request.kind == "session_postpone":
-        _, booking, client, purchase, trainer, _ = viewed
+        _, booking, client, purchase, trainer, _, bookings = viewed
         if (
             booking.version != request.expected_version
             or trainer.id != request.trainer_id
@@ -127,7 +127,7 @@ def apply(session, principal, request, viewed):
             != (request.old_date, request.old_start, request.old_end)
         ):
             raise conflict()
-        postponement.apply_postponement(session, principal, booking, client, purchase)
+        postponement.apply_postponement(session, principal, booking, client, purchase, bookings)
         return
     view, booking, client, purchase, bookings, trainers, pending, _ = viewed
     if (

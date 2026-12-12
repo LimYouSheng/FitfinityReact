@@ -480,7 +480,14 @@ def persist(session, principal, operation, key, changes, notices):
         )
 
     if (
-        operation in {"client.assignment", "trainer.deactivate"}
+        operation
+        in {
+            "client.assignment",
+            "trainer.deactivate",
+            "session.postpone",
+            "session.change",
+            "request.resolve",
+        }
         and not clients
         and len(booking_hashes) > 1
     ):

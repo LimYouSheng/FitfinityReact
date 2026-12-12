@@ -7,12 +7,14 @@ from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from pydantic import Field, StrictStr
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select
 
 from app.api.admin_supervision import supervised, supervised_recovery
 from app.api.schemas import Contract
 from app.api.session_booking_review import BookingPosition, inspect, position
-from app.api.session_mutation_journal import journal
+from app.api.session_booking_save import renumber_bookings
+from app.api.session_mutation_journal import journal, remember_locked
+from app.api.transaction_locks import transaction_lock
 from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
 from app.models.api import SessionPostponementReceipt
@@ -24,7 +26,6 @@ from app.models.communications import (
     SessionEvent,
 )
 from app.models.people import StaffUser
-from app.session_numbering import renumber_purchase
 
 
 class PostponementReview(Contract):
@@ -91,7 +92,7 @@ def review_context(session, principal, identity, *, write=False, resolving=None)
         outcome=outcome,
         session=position(booking),
     )
-    return reviewed, booking, client, purchase, trainer, previous
+    return reviewed, booking, client, purchase, trainer, previous, bookings
 
 
 def review(session, principal, identity):
@@ -99,7 +100,7 @@ def review(session, principal, identity):
 
 
 def receipt(session, principal, key):
-    session.execute(text("SELECT pg_advisory_xact_lock(714602053)"))
+    transaction_lock(session, 714602053)
     return session.scalar(
         select(SessionPostponementReceipt).where(
             SessionPostponementReceipt.actor_id == principal.user_id,
@@ -163,7 +164,7 @@ def save(session, principal, identity, key, body):
         if saved.request_sha256 != digest:
             raise AuthError("idempotency_conflict", "Check the original postponement request.", 409)
         return PostponementState.model_validate(saved.result)
-    viewed, booking, client, purchase, trainer, previous = review_context(
+    viewed, booking, client, purchase, trainer, previous, bookings = review_context(
         session, principal, identity, write=True
     )
     if viewed.expected != body.expected:
@@ -196,7 +197,7 @@ def save(session, principal, identity, key, body):
             )
         )
     else:
-        changed = apply_postponement(session, principal, booking, client, purchase)
+        changed = apply_postponement(session, principal, booking, client, purchase, bookings)
     message_id = notify(session, principal, booking, client, trainer, request_id)
     session.flush()
     result = PostponementState(
@@ -224,8 +225,9 @@ def save(session, principal, identity, key, body):
     return result
 
 
-def apply_postponement(session, principal, booking, client, purchase):
+def apply_postponement(session, principal, booking, client, purchase, bookings):
     """Apply an already validated change inside the caller-owned transaction."""
+    remember_locked(session, [booking, client, purchase])
     session.add(
         SessionEvent(
             session_id=booking.id,
@@ -247,5 +249,4 @@ def apply_postponement(session, principal, booking, client, purchase):
     booking.version += 1
     client.version += 1
     purchase.version += 1
-    changed = renumber_purchase(session, purchase.id)
-    return changed
+    return renumber_bookings(session, bookings)

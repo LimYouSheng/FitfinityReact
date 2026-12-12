@@ -24,6 +24,7 @@ from app.models.communications import (
 from app.models.people import StaffUser, Trainer
 from app.models.training import TrainingSession
 from tests import test_client_assignment_review as assignment_fixtures
+from tests.request_budget import request_budget
 from tests.test_client_reactivation_review import snapshot
 from tests.test_open_sessions import make_open
 from tests.test_session_postponement_api import future as future
@@ -84,7 +85,7 @@ def save(api, graph, kind, body, key=None):
 @pytest.mark.parametrize("kind", ["time", "trainer"])
 @pytest.mark.parametrize("supervised", [False, True])
 def test_policy_controls_atomic_change_and_original_private_receipt(
-    trainer_api, domain_db, graph, future, replacement, kind, supervised
+    trainer_api, domain_db, graph, future, replacement, kind, supervised, fake_cognito
 ):
     with domain_db.transaction() as session:
         row = session.get(Trainer, graph["trainer_id"])
@@ -93,11 +94,14 @@ def test_policy_controls_atomic_change_and_original_private_receipt(
         )
     viewed, before, key = review(trainer_api, graph, kind), snapshot(domain_db), uuid4()
     body = body_for(viewed, replacement)
-    result = save(trainer_api, graph, kind, body, key)
+    maximum = (25 if supervised else 32) if kind == "time" else (24 if supervised else 31)
+    with request_budget(domain_db, fake_cognito, reads=1, statements=maximum):
+        result = save(trainer_api, graph, kind, body, key)
     assert result.status_code == 200, result.text
     value = result.json()
     assert value["outcome"] == ("requested" if supervised else "applied")
-    assert save(trainer_api, graph, kind, body, key).json() == value
+    with request_budget(domain_db, fake_cognito, reads=1, statements=5):
+        assert save(trainer_api, graph, kind, body, key).json() == value
     assert trainer_api.get(f"/api/session-changes/{key}").json() == value
     changed = {**body, "expected": "0" * 64}
     assert save(trainer_api, graph, kind, changed, key).status_code == 409

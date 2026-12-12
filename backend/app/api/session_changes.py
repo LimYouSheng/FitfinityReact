@@ -8,13 +8,14 @@ from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from pydantic import Field, StrictStr, model_validator
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select
 
 from app.api import session_booking_review as booking_review
 from app.api import session_booking_save as booking_save
 from app.api.request_cancellation import DECISION_LOCK
 from app.api.schemas import Contract
 from app.api.session_mutation_journal import journal
+from app.api.transaction_locks import transaction_lock
 from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
 from app.models.api import SessionChangeReceipt
@@ -71,8 +72,11 @@ def context(session, principal, identity, kind, *, write=False):
         raise conflict()
     if pending:
         raise AuthError("pending_request", "Resolve the pending session request first.", 409)
-    if kind == "time" and booking.schedule_state == "booked":
-        future_time(session, booking.training_date, booking.starts_at)
+    now = None
+    if kind == "time":
+        now = session.scalar(select(func.clock_timestamp())).astimezone(ZoneInfo("Asia/Singapore"))
+        if booking.schedule_state == "booked":
+            future_time(now, booking.training_date, booking.starts_at)
     outcome = (
         "requested"
         if (trainer.approve_session_time if kind == "time" else trainer.approve_session_trainer)
@@ -82,11 +86,10 @@ def context(session, principal, identity, kind, *, write=False):
     reviewed = SessionChangeReview(
         **{**view.model_dump(), "expected": expected}, kind=kind, outcome=outcome
     )
-    return reviewed, viewed, trainer
+    return reviewed, viewed, trainer, now
 
 
-def future_time(session, day, start):
-    now = session.scalar(select(func.clock_timestamp())).astimezone(ZoneInfo("Asia/Singapore"))
+def future_time(now, day, start):
     if (day, start) <= (now.date(), now.time().replace(tzinfo=None)):
         raise AuthError(
             "past_booking", "Time changes require an upcoming session and future start.", 409
@@ -99,7 +102,7 @@ def review(session, principal, identity, kind):
 
 def receipt(session, principal, key):
     require_trainer(principal)
-    session.execute(text("SELECT pg_advisory_xact_lock(:lock)"), {"lock": DECISION_LOCK})
+    transaction_lock(session, DECISION_LOCK)
     return session.scalar(
         select(SessionChangeReceipt).where(
             SessionChangeReceipt.actor_id == principal.user_id,
@@ -165,7 +168,7 @@ def save(session, principal, identity, key, kind, body):
         if saved.request_sha256 != digest:
             raise AuthError("idempotency_conflict", "Check the original session change.", 409)
         return SessionChangeState.model_validate(saved.result)
-    reviewed, viewed, original = context(session, principal, identity, kind, write=True)
+    reviewed, viewed, original, now = context(session, principal, identity, kind, write=True)
     view, booking, client, purchase, bookings, trainers, pending, previous = viewed
     if reviewed.expected != body.expected:
         raise conflict()
@@ -177,7 +180,7 @@ def save(session, principal, identity, key, kind, body):
     start = time.fromisoformat(body.startsAt) if kind == "time" else booking.starts_at
     end = time.fromisoformat(body.endsAt) if kind == "time" else booking.ends_at
     if kind == "time":
-        future_time(session, day, start)
+        future_time(now, day, start)
     booking_body = None
     changed = True
     if day is not None:
