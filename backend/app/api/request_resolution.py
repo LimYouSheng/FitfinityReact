@@ -14,6 +14,7 @@ from app.api.admin_supervision import supervised, supervised_recovery
 from app.api.request_cancellation import DECISION_LOCK, RequestActor
 from app.api.schemas import Contract
 from app.api.session_mutation_journal import journal
+from app.api.transaction_locks import transaction_lock
 from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
 from app.models.api import RequestResolutionReceipt
@@ -35,7 +36,7 @@ class ResolutionState(Contract):
 
 
 def receipt(session, principal, key):
-    session.execute(text("SELECT pg_advisory_xact_lock(:lock)"), {"lock": DECISION_LOCK})
+    transaction_lock(session, DECISION_LOCK)
     return session.scalar(
         select(RequestResolutionReceipt).where(
             RequestResolutionReceipt.actor_id == principal.user_id,

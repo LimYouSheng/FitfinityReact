@@ -9,9 +9,10 @@ from typing import Literal
 from uuid import UUID
 
 from fastapi.responses import JSONResponse
-from sqlalchemy import select, text
+from sqlalchemy import select
 
 from app.api.schemas import Contract
+from app.api.transaction_locks import transaction_lock
 from app.auth.errors import AuthError
 from app.models.admin_management import AdminApprovalRequirement
 from app.models.admin_requests import AdminOperationRequest
@@ -145,7 +146,7 @@ def supervised(area, operation, schema, *, receipt, target=False):
             for name in targets:
                 payload[name] = str(values[name])
             fingerprint = digest({"operation": operation, **payload})
-            session.execute(text("SELECT pg_advisory_xact_lock(:lock)"), {"lock": SUPERVISION_LOCK})
+            transaction_lock(session, SUPERVISION_LOCK)
             proposal = original_proposal(session, principal, key)
             if proposal:
                 if proposal.request_sha256 != fingerprint:

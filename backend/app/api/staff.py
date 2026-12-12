@@ -11,7 +11,7 @@ from app.api import trainer_creation
 from app.api.admin_supervision import ApprovalPending
 from app.api.routes import RequestKey
 from app.api.schemas import ERROR_RESPONSES
-from app.api.staff_provisioning import check_invitation, locked, provision, staff_transaction
+from app.api.staff_provisioning import provision, reserve_invitation, staff_transaction
 from app.api.staff_schemas import AdminCreated, NewAdmin
 from app.auth.errors import AuthError
 from app.models.admin_management import DEFAULT_APPROVAL_AREAS, AdminApprovalRequirement
@@ -59,9 +59,8 @@ def create_admin(body: NewAdmin, request: Request, key: RequestKey):
             text("SELECT pg_advisory_xact_lock(hashtextextended(:actor, 0))"),
             {"actor": str(principal.user_id)},
         )
-        invitation = locked(session, key, principal.user_id, digest)
+        invitation = reserve_invitation(session, key, principal.user_id, digest, body.email, now)
         if invitation is None:
-            check_invitation(session, principal.user_id, body.email, now)
             user = StaffUser(name=body.name, email=body.email, role="admin")
             session.add(user)
             session.flush()

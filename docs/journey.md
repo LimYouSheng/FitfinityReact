@@ -1,5 +1,11 @@
 # Fitfinity complete journey
 
+## 12 December 2026 Singapore — Local API round 2 second pass
+
+The [three-version comparison](api-performance.md#round-2-second-pass) measured four writes on the three round 2 routes. SQL executions fell from 301 on main to 163 on the first pass and 142 on the second. Replays fell from 129 to 40 and then 35. The session-time change saved 13 more executions by combining Undo reads and reusing locked bookings. An invitation reservation also saves one execution on direct Trainer creation. Authorization still runs again across provider boundaries.
+
+All 319 focused PostgreSQL cases passed. Six tighter SQL checks failed against the previous commit as expected. Local probes confirmed 36 matching Undo digests and HTTP 200 on a time approval with 10,000 additional Trainers. The new transaction and snapshot tests bring the inventory to 1,618. Backend checks, 205 operation contracts, six CI grouping tests, code health and lint passed. No hosted run or deployment was started. The measurements use simulated providers and remain below the 98% SQL reduction target.
+
 ## 12 December 2026 Singapore — Local API round 2
 
 The [second batch](api-performance.md#round-2-local-results) starts from round 1 commit `7356c2f` on a separate local branch, `perf/round-2-approvals`. The Admin decision, request resolution and Admin creation routes now share the ordered staff authority query. Only the ordinary decision path skips the second transaction. Publication and Undo still verify external evidence between transactions.

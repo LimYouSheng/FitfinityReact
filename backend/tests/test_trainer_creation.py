@@ -68,7 +68,7 @@ def test_complete_owner_creation_persists_profile_and_exact_retry_once(
     api, domain_db, graph, invitations, fake_cognito
 ):
     before, key = counts(domain_db), uuid4()
-    with request_budget(domain_db, fake_cognito, reads=4, statements=31):
+    with request_budget(domain_db, fake_cognito, reads=4, statements=30):
         response = create(api, key=key)
     assert invitations.calls == ["config", "ensure", "send"]
     assert response.status_code == 200, response.text

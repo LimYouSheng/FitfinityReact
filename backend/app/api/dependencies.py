@@ -4,11 +4,12 @@ from contextlib import contextmanager
 from uuid import UUID
 
 from fastapi import Request
-from sqlalchemy import select, text
+from sqlalchemy import select
 
 from app.api.admin_supervision import SUPERVISION_LOCK
 from app.api.schemas import SessionInfo
 from app.api.staff_authority import lock_authority
+from app.api.transaction_locks import transaction_lock
 from app.auth.errors import expired
 from app.auth.routes import _handle
 from app.auth.security import csrf_token
@@ -64,11 +65,11 @@ def authorized_transaction(
             )
             == "admin"
         ):
-            session.execute(text("SELECT pg_advisory_xact_lock(:lock)"), {"lock": SUPERVISION_LOCK})
+            transaction_lock(session, SUPERVISION_LOCK)
         # Competing request decisions serialize before actor/Trainer row locks. Taking
         # this later could deadlock cancellation against approval's domain locks.
         if advisory_lock is not None:
-            session.execute(text("SELECT pg_advisory_xact_lock(:lock)"), {"lock": advisory_lock})
+            transaction_lock(session, advisory_lock)
         # Identity/status writers lock their row before invalidating AuthAccount. Match that
         # order, then hold the account barrier through the business commit. No AWS calls here.
         if checked_write:

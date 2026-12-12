@@ -22,7 +22,7 @@ from app.authorization import unavailable
 from app.models.api import SessionBookingReceipt
 from app.models.communications import Message, MessageReceipt, SessionEvent
 from app.models.people import StaffUser
-from app.session_numbering import renumber_purchase
+from app.session_numbering import renumber_locked
 
 
 class BookingSavedVersion(Contract):
@@ -172,7 +172,7 @@ def apply_booking(
     booking.version += 1
     client.version += 1
     purchase.version += 1
-    renumber_purchase(session, purchase.id)
+    renumber_locked(session, bookings)
     trainer = next(t for t in trainers if t.id == body.trainerId)
     message_id = notify(session, principal, booking, client, trainer)
     return message_id

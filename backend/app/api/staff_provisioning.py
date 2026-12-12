@@ -3,7 +3,8 @@
 from datetime import UTC, datetime, timedelta
 from functools import partial
 
-from sqlalchemy import select
+from sqlalchemy import select, true
+from sqlalchemy.orm import aliased
 
 from app.api.dependencies import authorized_transaction
 from app.auth.errors import AuthError
@@ -13,7 +14,7 @@ from app.models.staff import StaffInvitation
 staff_transaction = partial(authorized_transaction, staff_write=True)
 
 
-def check_invitation(session, actor_id, email, now):
+def reserve_invitation(session, key, actor_id, digest, email, now):
     """Check shared staff email uniqueness and hourly limits under the actor lock."""
     # One snapshot under the actor lock. Stop at the tenth invitation.
     recent = (
@@ -25,13 +26,26 @@ def check_invitation(session, actor_id, email, now):
         .offset(9)
         .limit(1)
     )
-    taken, limited = session.execute(
-        select(
+    existing = (
+        select(StaffInvitation)
+        .where(StaffInvitation.request_key == key)
+        .with_for_update()
+        .cte("existing")
+    )
+    limits = select(
+        (
             select(StaffUser.id).where(StaffUser.email == email).exists()
-            | select(Trainer.id).where(Trainer.email == email).exists(),
-            recent.exists(),
-        )
+            | select(Trainer.id).where(Trainer.email == email).exists()
+        ).label("taken"),
+        recent.exists().label("limited"),
+    ).subquery()
+    invitation, taken, limited = session.execute(
+        select(aliased(StaffInvitation, existing), limits.c.taken, limits.c.limited)
+        .select_from(limits)
+        .outerjoin(existing, true())
     ).one()
+    if invitation is not None:
+        return verify_invitation(invitation, actor_id, digest)
     if taken:
         raise AuthError(
             "STAFF_EMAIL_EXISTS",
@@ -46,6 +60,10 @@ def locked(session, key, actor_id, digest):
     invitation = session.scalar(
         select(StaffInvitation).where(StaffInvitation.request_key == key).with_for_update()
     )
+    return verify_invitation(invitation, actor_id, digest)
+
+
+def verify_invitation(invitation, actor_id, digest):
     if invitation and (invitation.actor_id != actor_id or invitation.request_sha256 != digest):
         raise AuthError(
             "idempotency_conflict", "Use the original account details for this request.", 409

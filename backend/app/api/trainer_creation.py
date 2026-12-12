@@ -15,7 +15,7 @@ from app.api.admin_supervision import proposal_outcome, supervised
 from app.api.dependencies import authorized_transaction
 from app.api.schemas import Contract
 from app.api.staff_authority import lock_trainer_pair
-from app.api.staff_provisioning import check_invitation, locked, provision, staff_transaction
+from app.api.staff_provisioning import provision, reserve_invitation, staff_transaction
 from app.api.staff_schemas import NewAdmin
 from app.api.trainer_approvals import FIELDS, ApprovalControls
 from app.api.trainer_availability import AvailabilityWindow, SaveAvailability
@@ -123,9 +123,8 @@ def reserve(session, principal, key, body):
         text("SELECT pg_advisory_xact_lock(hashtextextended(:actor, 0))"),
         {"actor": str(principal.user_id)},
     )
-    invitation = locked(session, key, principal.user_id, digest)
+    invitation = reserve_invitation(session, key, principal.user_id, digest, body.email, now)
     if invitation is None:
-        check_invitation(session, principal.user_id, body.email, now)
         user = StaffUser(name=body.name, email=body.email, role="trainer")
         session.add(user)
         session.flush()

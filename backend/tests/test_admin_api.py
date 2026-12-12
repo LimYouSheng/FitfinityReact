@@ -118,7 +118,7 @@ def test_exact_replay_does_not_duplicate_account_or_send_another_email(
     api, invitations, domain_db, fake_cognito
 ):
     key = uuid4()
-    with request_budget(domain_db, fake_cognito, reads=4, statements=31):
+    with request_budget(domain_db, fake_cognito, reads=4, statements=30):
         first = create_admin(api, key)
     assert first.status_code == 200
     with request_budget(domain_db, fake_cognito, reads=2, statements=11):

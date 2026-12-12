@@ -8,7 +8,7 @@ from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.exc import DBAPIError
 
 from app.api import request_cancellation
@@ -514,9 +514,36 @@ def test_time_approval_locks_only_affected_trainers(
         return apply(session, principal, request, viewed)
 
     monkeypatch.setattr(command.request_application, "apply", check_locks)
-    with request_budget(domain_db, fake_cognito, reads=1, statements=56):
+    with request_budget(domain_db, fake_cognito, reads=1, statements=43):
         response = resolve(api, identity, key=key)
     assert response.status_code == 200, response.text
-    with request_budget(domain_db, fake_cognito, reads=1, statements=6):
+    with request_budget(domain_db, fake_cognito, reads=1, statements=5):
         assert resolve(api, identity, key=key).json() == response.json()
     assert checked == [identity]
+
+
+def test_decision_lock_is_reacquired_after_savepoint_and_transaction_end(
+    domain_db, database_settings
+):
+    from app.api.transaction_locks import transaction_lock
+
+    key = request_cancellation.DECISION_LOCK
+    with closing(Database(database_settings)) as other, domain_db.sessions() as session:
+
+        def available():
+            with other.transaction() as rival:
+                return rival.scalar(text("SELECT pg_try_advisory_xact_lock(:key)"), {"key": key})
+
+        with session.begin():
+            savepoint = session.begin_nested()
+            transaction_lock(session, key)
+            assert not available()
+            savepoint.rollback()
+            assert available()
+            transaction_lock(session, key)
+            assert not available()
+        assert available()
+        with session.begin():
+            transaction_lock(session, key)
+            assert not available()
+        assert available()

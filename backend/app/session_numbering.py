@@ -27,6 +27,13 @@ def renumber_purchase(session, purchase_id):
         .order_by(TrainingSession.id)
         .with_for_update()
     ).all()
+    return renumber_locked(session, records)
+
+
+def renumber_locked(session, records):
+    """Number the complete set already locked by the booking review, in database order."""
+    require_transaction(session)
+    session.flush()
     booked = sorted(
         (row for row in records if row.schedule_state == "booked"),
         key=lambda row: (row.training_date, row.starts_at, str(row.id)),

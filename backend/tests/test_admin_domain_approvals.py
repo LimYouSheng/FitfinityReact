@@ -275,11 +275,11 @@ def test_owner_approval_sends_trainer_invitation_without_admin_second_step(
 
         monkeypatch.setattr(invitations, "send", unknown)
     use("owner")
-    with request_budget(domain_db, fake_cognito, reads=4, statements=53):
+    with request_budget(domain_db, fake_cognito, reads=4, statements=49):
         approved = decision(api, proposal, key=decision_key)
     assert approved.status_code == 200, approved.text
     assert invitations.calls.count("send") == calls.count("send") + 1
-    with request_budget(domain_db, fake_cognito, reads=2, statements=16):
+    with request_budget(domain_db, fake_cognito, reads=2, statements=14):
         assert decision(api, proposal, key=decision_key).status_code == 200
     assert invitations.calls.count("send") == calls.count("send") + 1
     use("admin")

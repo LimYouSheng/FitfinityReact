@@ -103,11 +103,11 @@ def test_submission_never_writes_content_and_owner_approval_applies_once(
         == 1
     )
     decision_key = uuid4()
-    with request_budget(domain_db, fake_cognito, reads=1, statements=23):
+    with request_budget(domain_db, fake_cognito, reads=1, statements=20):
         approved = decision(api, proposal, key=decision_key)
     assert approved.status_code == 200, approved.text
     assert approved.json()["status"] == "approved"
-    with request_budget(domain_db, fake_cognito, reads=1, statements=7):
+    with request_budget(domain_db, fake_cognito, reads=1, statements=5):
         assert decision(api, proposal, key=decision_key).json() == approved.json()
     assert api.get(f"/api/admin-requests/decisions/{decision_key}").json() == approved.json()
     assert decision(api, proposal).status_code == 409

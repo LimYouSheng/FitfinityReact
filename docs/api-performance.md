@@ -123,7 +123,7 @@ Ordinary [Admin decisions](../backend/app/api/admin_requests.py) use one authent
 
 ## Both local batches against main
 
-A separate alternating comparison used `e75a172` and the combined branch with the same PostgreSQL and simulated providers. Two runs per version each included six fresh fixtures per batch. We excluded the first fixture per batch per run and used ten timings per case per version. Each row is a single POST. The two approvals exercise the same Admin decision route with different proposals. The original Trainer approval took 122 statements on main, then 113 after round 1. The earlier tables isolate each round. Times are local medians and include application and database work.
+A separate alternating comparison used `e75a172` and the first combined version `3a062e4` with the same PostgreSQL and simulated providers. Two runs per version each included six fresh fixtures per batch. We excluded the first fixture per batch per run and used ten timings per case per version. Each row is a single POST. The two approvals exercise the same Admin decision route with different proposals. The original Trainer approval took 122 statements on main, then 113 after round 1. The earlier tables isolate each round. Times are local medians and include application and database work.
 
 | Scenario | SQL on main → combined | Reduction | Replay SQL | Median ms on main → combined |
 | --- | ---: | ---: | ---: | ---: |
@@ -134,6 +134,23 @@ A separate alternating comparison used `e75a172` and the combined branch with th
 | Approve Trainer creation | 122 → 53 | 56.6% | 60 → 16 | 82.00 → 49.49 |
 | Approve session-time change | 71 → 56 | 21.1% | 15 → 6 | 76.66 → 68.29 |
 | Create Admin | 65 → 31 | 52.3% | 27 → 11 | 40.95 → 26.25 |
+
+## Round 2 second pass
+
+We retested main (`e75a172`), the first pass (`3a062e4`) and the second pass in that order, then in reverse. Each run used six fresh PostgreSQL fixtures with simulated providers. Excluding the first fixture per run left ten timings per version per scenario. Times are local median milliseconds for a successful POST. Replay uses the same key immediately. The four rows exercise three routes.
+
+| Scenario | SQL main → first → second | Replay SQL main → first → second | Median ms main → first → second | SQL saved vs main | Time saved vs main |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Approve content | 43 → 23 → 20 | 27 → 7 → 5 | 34.06 → 23.50 → 21.60 | 53.5% | 36.6% |
+| Approve Trainer creation | 122 → 53 → 49 | 60 → 16 → 14 | 78.13 → 49.20 → 46.28 | 59.8% | 40.8% |
+| Approve session-time change | 71 → 56 → 43 | 15 → 6 → 5 | 72.28 → 67.12 → 56.14 | 39.4% | 22.3% |
+| Create Admin | 65 → 31 → 30 | 27 → 11 → 11 | 39.34 → 26.85 → 24.95 | 53.8% | 36.6% |
+
+One of each write took 301 → 163 → 142 SQL executions. Replays took 129 → 40 → 35. The shared invitation query also reduced direct Trainer creation from 31 to 30. A separate round 1 count check confirmed 14, 20 and 30 on first execution and 5, 6 and 10 on replay. Across the seven scenarios this gives 475 → 228 → 206 executions and 207 → 61 → 56 on replay. These totals weight the scenarios equally. No single write reached the 98% target. Measure hosted latency separately.
+
+An ordinary decision reads the scoped proposal and the actor's receipt together. [Command locks](../backend/app/api/transaction_locks.py) can be reused only within the exact transaction or savepoint that acquired them. Verification across a provider call still requires a fresh authorization check. Staff reservation checks the locked invitation and quota together, giving a matching retry priority over the hourly limit. Provider call counts and response sizes were unchanged from the first pass.
+
+Booking changes reuse the complete set of locked sessions for numbering. [Undo capture](../backend/app/api/session_mutation_journal.py) combines single-record reads across tables and probes optional child records together. Only query shapes are cached. The prior and current digests matched in 36 comparisons covering empty, populated and replaced plans, recording, outcome and acknowledgement states across session, Client and Trainer scopes, including absent IDs.
 
 ## Optimization rounds
 

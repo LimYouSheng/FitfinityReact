@@ -15,6 +15,7 @@ from app.api.directory import bounded
 from app.api.library_schemas import MediaReadCheck, ReadLease
 from app.api.routes import RequestKey
 from app.api.schemas import ERROR_RESPONSES, Contract
+from app.api.transaction_locks import transaction_lock
 from app.auth.errors import AuthError
 from app.authorization import Principal, conflict, unavailable
 from app.models.admin_requests import AdminOperationDecision, AdminOperationRequest
@@ -70,28 +71,36 @@ def private_query(principal):
     )
 
 
-def decide(session, principal, identity, key, body):
+def locked_decision(session, principal, identity, key):
+    """Read the scoped proposal and actor-private receipt under the supervision barrier."""
+    transaction_lock(session, SUPERVISION_LOCK)
+    row = session.execute(
+        private_query(principal)
+        .add_columns(AdminOperationDecision)
+        .outerjoin(
+            AdminOperationDecision,
+            (AdminOperationDecision.actor_id == principal.user_id)
+            & (AdminOperationDecision.request_key == key),
+        )
+        .where(AdminOperationRequest.id == identity)
+        .with_for_update(of=AdminOperationRequest)
+    ).one_or_none()
+    if row is None:
+        raise unavailable()
+    return row
+
+
+def decide(session, principal, identity, key, body, *, reviewed=None):
     """The domain write, terminal proposal and original decision receipt commit together."""
     principal.operations()
     if body.decision != "cancelled":
         principal.owner()
-    session.execute(text("SELECT pg_advisory_xact_lock(:lock)"), {"lock": SUPERVISION_LOCK})
+    proposal, receipt = reviewed or locked_decision(session, principal, identity, key)
     fingerprint = digest({"id": str(identity), **body.model_dump(mode="json")})
-    receipt = session.scalar(
-        select(AdminOperationDecision).where(
-            AdminOperationDecision.actor_id == principal.user_id,
-            AdminOperationDecision.request_key == key,
-        )
-    )
     if receipt:
         if receipt.request_sha256 != fingerprint:
             raise AuthError("idempotency_conflict", "Check the original approval decision.", 409)
         return AdminRequestView.model_validate(receipt.result)
-    proposal = session.scalar(
-        private_query(principal).where(AdminOperationRequest.id == identity).with_for_update()
-    )
-    if proposal is None:
-        raise unavailable()
     if body.decision == "cancelled" and proposal.actor_id != principal.user_id:
         raise AuthError("forbidden", "Only the requesting Admin can cancel this proposal.", 403)
     if proposal.status != "pending" or proposal.version != body.expectedVersion:
@@ -158,7 +167,7 @@ def recover_decision(key: UUID, request: Request):
 
 
 @contextmanager
-def decision_transaction(request, identity, decision):
+def decision_transaction(request, identity, decision, key):
     """Verify publication/Undo bytes outside locks, then recheck the frozen intent."""
     from app.api import exercise_library as library
     from app.api.library_routes import storage
@@ -167,11 +176,8 @@ def decision_transaction(request, identity, decision):
     with authorized_transaction(request, staff_write=True) as (session, principal):
         if decision != "cancelled":
             principal.owner()
-        proposal = session.scalar(
-            private_query(principal).where(AdminOperationRequest.id == identity)
-        )
-        if proposal is None:
-            raise unavailable()
+        reviewed = locked_decision(session, principal, identity, key)
+        proposal = reviewed[0]
         if proposal.operation == "library.publish":
             lock = library.LIBRARY_LOCK
             if decision == "approved" and proposal.status == "pending":
@@ -206,7 +212,7 @@ def decision_transaction(request, identity, decision):
         else:
             # No external verification. Keep the supervision barrier and use the
             # same locked authority through the decision and its receipt.
-            yield session, principal
+            yield session, principal, reviewed
             return
 
     if evidence is not None:
@@ -219,7 +225,8 @@ def decision_transaction(request, identity, decision):
     ):
         session.info["verified_library_publication"] = evidence
         session.info["verified_undo_originals"] = undo_originals
-        yield session, principal
+        # Discard all preflight rows across the provider boundary.
+        yield session, principal, None
 
 
 def invitation_grant(session, identity):
@@ -247,9 +254,13 @@ def decide_request(identity: UUID, body: AdminDecision, request: Request, key: R
     """Approve or reject as Owner, or cancel as the originating Admin; recheck current state."""
     from app.api.email_changes import bind_request_context
 
-    with decision_transaction(request, identity, body.decision) as (session, principal):
+    with decision_transaction(request, identity, body.decision, key) as (
+        session,
+        principal,
+        reviewed,
+    ):
         bind_request_context(session, request)
-        result = decide(session, principal, identity, key, body)
+        result = decide(session, principal, identity, key, body, reviewed=reviewed)
         initial = session.info.get("new_trainer_email")
         invitation = result.status == "approved" and result.operation == "trainer.create"
         if invitation:

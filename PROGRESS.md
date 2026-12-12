@@ -2,7 +2,9 @@
 
 ## Current checkpoint — Local API rounds 1 and 2, 12 December 2026 Singapore
 
-The [round 1 second pass](docs/api-performance.md#round-1-second-pass) reduced successful Owner email, managed Trainer email and Trainer creation requests from 36, 47 and 91 SQL executions to 14, 20 and 31. Replays require 5, 6 and 10. Local tests cover sign-out during a provider check, competing writes, retries, lost responses, Admin approvals and the invitation limit. Migration `20261212_0060` replaces the invitation index and changes no grants. The [next three operations](docs/api-performance.md#round-2-local-results) are on `perf/round-2-approvals` above `7356c2f`. Ordinary decisions avoid a second authentication transaction. A session-time approval succeeds with 10,000 additional Trainers. Admin invitations share the indexed quota check. Round 2 changes no schema or HTTP contract. Both rounds remain local. Review the measurements and run full publication preflight before pushing. Round 3 covers package actions, Undo and Undo review.
+The [latest local comparison](docs/api-performance.md#round-2-second-pass) covers six routes in seven scenarios on `perf/round-2-approvals`. One execution of each write fell from 475 to 206 SQL executions against main, and same-key retries from 207 to 56. Owner email, managed Trainer email and direct Trainer creation now take 14, 20 and 30. Content approval, Trainer approval, session-time approval and Admin creation take 20, 49, 43 and 30. The largest second-pass gain came from batching Undo reads and reusing locked bookings. Session-time approval still succeeds with 10,000 additional Trainers.
+
+[Round 1](docs/api-performance.md#round-1-second-pass) includes migration `20261212_0060` to replace the invitation index without grant changes. Round 2 changes no schema or HTTP contract. Both rounds remain local. Run full publication preflight before pushing. Round 3 covers package actions, Undo and Undo review.
 
 ### Merged application
 
