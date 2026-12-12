@@ -1388,7 +1388,9 @@ def reconcile_trainer_session_change(request_key: UUID, request: Request):
 @router.get("/sessions/{session_id}/plan-review", response_model=session_plans.PlanReview)
 def review_session_plan(session_id: UUID, request: Request, include_catalogue: bool = False):
     """Review only a currently editable plan; bind scope and stored item versions."""
-    with authorized_transaction(request, advisory_lock=session_plans.PLAN_LOCK) as (
+    with authorized_transaction(
+        request, advisory_lock=session_plans.PLAN_LOCK, staff_read=True
+    ) as (
         session,
         principal,
     ):
@@ -1430,7 +1432,9 @@ def reconcile_session_plan(request_key: UUID, request: Request):
 @router.get("/sessions/{session_id}/previous-plan", response_model=session_plans.PreviousPlan)
 def previous_session_plan(session_id: UUID, request: Request):
     """Preview the latest permitted previous plan without changing either session."""
-    with authorized_transaction(request, advisory_lock=session_plans.PLAN_LOCK) as (
+    with authorized_transaction(
+        request, advisory_lock=session_plans.PLAN_LOCK, staff_read=True
+    ) as (
         session,
         principal,
     ):
@@ -1446,7 +1450,9 @@ def copy_session_plan(
     session_id: UUID, body: session_plans.CopyPlan, request: Request, key: RequestKey
 ):
     """Apply only the confirmed source and target versions; recover by the original key."""
-    with authorized_transaction(request, advisory_lock=session_plans.PLAN_LOCK) as (
+    with authorized_transaction(
+        request, advisory_lock=session_plans.PLAN_LOCK, staff_write=True
+    ) as (
         session,
         principal,
     ):

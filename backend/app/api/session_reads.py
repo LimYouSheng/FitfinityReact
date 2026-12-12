@@ -234,17 +234,7 @@ def project_details(session, principal, records, *, usage=None):
         SessionSignoff,
         select(SessionSignoff).order_by(SessionSignoff.created_at, SessionSignoff.id),
     )
-    videos = {key: set() for key in ids}
-    if active:
-        for key, item in session.execute(
-            select(MediaAsset.session_id, MediaAsset.original_plan_item_id).where(
-                MediaAsset.session_id.in_(ids),
-                MediaAsset.purpose == "session_video",
-                MediaAsset.status == "ready",
-                MediaAsset.expires_at > datetime.now(UTC),
-            )
-        ):
-            videos[key].add(item)
+    videos = attached_videos(session, ids, active)
     counts = (
         usage
         if usage is not None
@@ -323,22 +313,7 @@ def project_detail(
         client=SessionClientLabel.model_validate(client),
         trainer=SessionTrainerLabel.model_validate(trainer),
         purchase=purchase_label(purchase, used),
-        exercisePlan=[
-            SessionPlanRead(
-                id=p.id,
-                version=p.version,
-                name=p.name,
-                weight=p.weight,
-                reps=p.reps,
-                rounds=p.rounds,
-                rest=p.rest,
-                notes=p.notes,
-                customDetails=detail_rows.get(p.id, [])
-                or ([{"id": f"{p.id}/notes", "value": p.notes}] if p.notes else []),
-                videoAttached=p.id in videos,
-            )
-            for p in plan
-        ],
+        exercisePlan=project_plan(plan, detail_rows, videos),
         retiredPlanItemIds=retired_ids,
         exerciseResults=[
             SessionResultRead(
@@ -358,3 +333,37 @@ def project_detail(
         whatsappOpenedAt=booking.whatsapp_opened_at,
         whatsappOpenCount=booking.whatsapp_open_count,
     )
+
+
+def attached_videos(session, ids, active):
+    videos = {key: set() for key in ids}
+    if active:
+        for key, item in session.execute(
+            select(MediaAsset.session_id, MediaAsset.original_plan_item_id).where(
+                MediaAsset.session_id.in_(ids),
+                MediaAsset.purpose == "session_video",
+                MediaAsset.status == "ready",
+                MediaAsset.expires_at > datetime.now(UTC),
+            )
+        ):
+            videos[key].add(item)
+    return videos
+
+
+def project_plan(plan, detail_rows, videos):
+    return [
+        SessionPlanRead(
+            id=p.id,
+            version=p.version,
+            name=p.name,
+            weight=p.weight,
+            reps=p.reps,
+            rounds=p.rounds,
+            rest=p.rest,
+            notes=p.notes,
+            customDetails=detail_rows.get(p.id, [])
+            or ([{"id": f"{p.id}/notes", "value": p.notes}] if p.notes else []),
+            videoAttached=p.id in videos,
+        )
+        for p in plan
+    ]

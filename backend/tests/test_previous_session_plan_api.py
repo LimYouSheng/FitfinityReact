@@ -325,3 +325,35 @@ def test_changed_assignment_denies_new_copy_but_keeps_original_actor_receipt(
     assert api.get(f"/api/sessions/{target}/previous-plan").status_code == 404
     assert confirm(api, target, viewed, key).json() == saved.json()
     assert api.get(f"/api/session-plans/{key}").json() == saved.json()
+
+
+def test_copy_six_exercises_keeps_order_details_and_new_identities(
+    api, graph, domain_db, fake_cognito
+):
+    from tests.request_budget import request_budget
+
+    source, target = graph["session_id"], graph["second_session_id"]
+    names = ["Squat", "Row", "Bridge", "Lunge", "Press", "Deadlift"]
+    items = [item(f"draft-{i}", name) for i, name in enumerate(names)]
+    original = save(api, source, {"expected": review(api, source)["expected"], "items": items})
+    assert original.status_code == 200, original.text
+    with request_budget(domain_db, fake_cognito, reads=1, statements=13):
+        viewed = api.get(f"/api/sessions/{source}/plan-review?include_catalogue=true")
+    assert viewed.status_code == 200
+    assert set(viewed.json()["exerciseChoices"]) == set(names)
+    with request_budget(domain_db, fake_cognito, reads=1, statements=18):
+        prior = preview(api, target)
+    assert prior["source"]["items"] == viewed.json()["items"] == original.json()["items"]
+    key = uuid4()
+    with request_budget(domain_db, fake_cognito, reads=1, statements=55):
+        copied = confirm(api, target, prior, key)
+    assert copied.status_code == 200, copied.text
+    with request_budget(domain_db, fake_cognito, reads=1, statements=5):
+        assert confirm(api, target, prior, key).json() == copied.json()
+    result = copied.json()["items"]
+    assert [row["name"] for row in result] == names
+    for old, new in zip(prior["source"]["items"], result, strict=True):
+        assert old["id"] != new["id"]
+        assert new == {**old, "id": new["id"], "videoAttached": False}
+    assert review(api, target)["items"] == result
+    assert review(api, source)["items"] == original.json()["items"]

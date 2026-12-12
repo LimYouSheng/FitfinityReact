@@ -1,5 +1,9 @@
 # Fitfinity complete journey
 
+## 13 December 2026 Singapore — Plan review, previous plan and confirmed copy
+
+[Round 10](api-performance.md#round-10-local-results) is complete locally. Copying six exercises with two instructions apiece dropped from 138 SQL executions to 55. The two- and ten-exercise copies also used 55, down from 126 and 150 respectively.
+
 ## 13 December 2026 Singapore — Session Undo review, reversal and handoff
 
 [Round 9](api-performance.md#round-9-local-results) is complete locally. Reversing a postponement across 12 positions dropped from 389 to 45 SQL executions. Undoing a single handoff dropped from 105 to 30. Original recording bytes still require independent verification and a fresh authority check.
