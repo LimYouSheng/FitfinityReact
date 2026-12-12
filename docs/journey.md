@@ -1,5 +1,9 @@
 # Fitfinity complete journey
 
+## 13 December 2026 Singapore — Assessment PDF export, review and import
+
+[Round 15](api-performance.md#round-15-local-results) is complete locally. Exporting 11 forms took 12 SQL executions instead of 21. A three-file review took 9 instead of 20 and import took 21 instead of 36. Rendering and isolated PDF parsing still dominate elapsed time.
+
 ## 13 December 2026 Singapore — Recording review, playback and validity checks
 
 [Round 14](api-performance.md#round-14-local-results) is complete locally. Reviewing an attached recording fell from 36 to 13 SQL executions, obtaining a playback URL from 75 to 24 and rechecking it from 37 to 12. Each check verified the asset ID and version on a live exercise. Playback retained both authority checks.

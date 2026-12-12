@@ -21,13 +21,14 @@ The [OpenAPI contract](../backend/contracts/openapi.json) has 205 HTTP operation
 | Local round 12 | 3 | Acknowledgement review, signatures and completion |
 | Local round 13 | 3 | Recording reservation, upload permission and commit |
 | Local round 14 | 3 | Recording review, playback and validity checks |
-| Proposed rewrites | 9 | Rounds 15–17, three operations per round |
+| Local round 15 | 3 | Assessment PDF export, review and import |
+| Proposed rewrites | 6 | Rounds 16–17, three operations per round |
 | Deferred targeted work | 64 | Revisit individual query plans, caller duplication or payload cost after measurements |
 | Keep current implementation | 85 | Reopen on a demonstrated regression, access problem or load threshold |
 | Email cancellation | 1 | New state transition with no prior measurement |
 | Total | 205 | Reconcile against the schema whenever routes change |
 
-The original rewrite shortlist had 54 operations. Three merged in PR 217, 42 are in the 14 local rounds and 9 remain proposed. Of the 204 baseline operations, 149 are deferred or kept as implemented. This is a prioritization decision. Shared code can improve a deferred route without requiring its own rewrite.
+The original rewrite shortlist had 54 operations. Three merged in PR 217, 45 are in the 15 local rounds and 6 remain proposed. Of the 204 baseline operations, 149 are deferred or kept as implemented. This is a prioritization decision. Shared code can improve a deferred route without requiring its own rewrite.
 
 ## Matched workload audit
 
@@ -479,11 +480,28 @@ On a separately completed booking with both signatures, the same clip was viewed
 - Play went from 75 to 52 SQL executions and 50.5 to 35.7 ms.
 - Check went from 37 to 26 SQL executions and 27.4 to 17.4 ms.
 
+## Round 15 local results
+
+An Owner exported 11 templates for a synthetic client. Three came back, one with a balance measurement and two blank. Review had to show the change, import had to keep all three originals, and replay had to return the original receipt. The regression test downloaded each original for exact comparison, replayed the export and checked that a later blank submission produced no extra revision.
+
+SQL executions and local median milliseconds compare main `e75a172`, round 14 `c2e34f1`, pass one and pass two. The test ran in both orders with one warm-up omitted per block. Times include the test client and PostgreSQL. They exclude live AWS latency.
+
+| Operation | SQL executions | Median ms |
+| --- | ---: | ---: |
+| export | 21 → 21 → 12 → 12 | 700.7 → 656.5 → 668.3 → 669.9 |
+| review | 20 → 20 → 11 → 9 | 1139.5 → 1168.4 → 1177.4 → 1245.7 |
+| import | 36 → 36 → 23 → 21 | 1132.1 → 1198.0 → 1117.8 → 1187.4 |
+| importretry | 16 → 16 → 7 → 7 | 17.0 → 15.3 → 12.5 → 15.3 |
+
+Pass one reused transaction authority and the locked person on import. Pass two loaded scoped manifests and their trusted form versions in sets, including on export replay. The parser still runs in isolation for each file. The one-file and eleven-file checks with one and 30 scheduled clients respectively held review at 9 executions and import at 21. Only one form changed in either case. The eleven-file review took 4.48 seconds and import 4.20 seconds in the final single samples. Each export response was about 2.77 MB. Peak parent process memory across the first full test block was about 237 MiB on main and 239 MiB after both passes. This includes the harness and excludes parser subprocesses. Phone memory and live network latency remain unmeasured.
+
+The initial comparison showed slower review and import. A second run with no concurrent checks used main, final, final, main and the same warm-up exclusions. Six measurements per version gave export 651.2 → 653.9 ms, review 1,117.4 → 1,145.8 ms, import 1,101.5 → 1,091.0 ms and import replay 17.4 → 11.8 ms. Review was slower in both samples. There is no demonstrated speedup for the full PDF workflow.
+
 ## Optimization rounds
 
-Continue rounds 15–17 in order, one batch at a time. Record the existing baseline before changing a route. In pass one, remove measured redundant work and prove the intended behavior. In pass two, trace the resulting queries again and test larger datasets, query plans and edge cases. Record the reason when a further change would compromise correctness or add work. Before advancing, compare both passes with the original, check the persisted effects and authorization, verify failure and retry behavior, run the affected regression and contract checks and update this record and the current checkpoint. Preserve the last verified state if a new attempt fails. Keep local work separate from publication and deployment.
+Continue rounds 16–17 in order, one batch at a time. Record the existing baseline before changing a route. In pass one, remove measured redundant work and prove the intended behavior. In pass two, trace the resulting queries again and test larger datasets, query plans and edge cases. Record the reason when a further change would compromise correctness or add work. Before advancing, compare both passes with the original, check the persisted effects and authorization, verify failure and retry behavior, run the affected regression and contract checks and update this record and the current checkpoint. Preserve the last verified state if a new attempt fails. Keep local work separate from publication and deployment.
 
-Rounds 1–14 are local. Rounds 15–17 are proposed. Each row contains exactly three method and path pairs. Shared tests may span adjacent rows.
+Rounds 1–15 are local. Rounds 16–17 are proposed. Each row contains exactly three method and path pairs. Shared tests may span adjacent rows.
 
 | Round | Scope | Operations | Main check |
 | ---: | --- | --- | --- |

@@ -15,6 +15,7 @@ from sqlalchemy import func, select
 from app.assessment_pdf import ASSETS, create_pdf, field_map, read_pdf
 from app.models.assessment_pdf import AssessmentPdfOriginal
 from app.models.assessments import ClientAssessmentRevision
+from tests.request_budget import request_budget
 from tests.test_staff_api import api as api
 from tests.test_staff_api import create, trainer_login
 from tests.test_staff_api import person_id as person_id
@@ -75,35 +76,49 @@ def test_all_original_templates_preserve_pages_autofill_and_field_identity(form)
 
 @pytest.mark.database
 def test_reviewed_import_retains_originals_preserves_blanks_and_replays_once(
-    api, person_id, domain_db
+    api, person_id, domain_db, fake_cognito
 ):
     prefix = f"/api/people/{person_id}/assessment-pdfs"
-    exported = api.post(
-        prefix + "/export",
-        json={"expectedPersonVersion": 1},
-        headers={"Idempotency-Key": str(uuid4())},
-    )
+    export_key = {"Idempotency-Key": str(uuid4())}
+    with request_budget(domain_db, fake_cognito, reads=1, statements=12):
+        exported = api.post(
+            prefix + "/export",
+            json={"expectedPersonVersion": 1},
+            headers=export_key,
+        )
     assert exported.status_code == 200, exported.text
     files = exported.json()["files"]
     assert len(files) == 11
+    with request_budget(domain_db, fake_cognito, reads=1, statements=9):
+        replay = api.post(
+            prefix + "/export", json={"expectedPersonVersion": 1}, headers=export_key
+        ).json()
+    assert replay["exportId"] == exported.json()["exportId"]
+    assert sorted(f["filename"] for f in replay["files"]) == sorted(f["filename"] for f in files)
     file = next(
         file for file in files if file["filename"] == "35_Static_Balance_Assessment_Form.pdf"
     )
-    data = {"files": [filled(file, "balance", {"eyes_open_1": 12})]}
-    preview = api.post(prefix + "/review", json=data)
+    extra = [f for f in files if f != file][:2]
+    data = {"files": [filled(file, "balance", {"eyes_open_1": 12}), *extra]}
+    with request_budget(domain_db, fake_cognito, reads=1, statements=9):
+        preview = api.post(prefix + "/review", json=data)
     assert preview.status_code == 200, preview.text
     assert preview.json()["rows"][0]["changes"] == {"eyes_open_1": 12}
     key = {"Idempotency-Key": str(uuid4())}
     data["expected"] = preview.json()["expected"]
-    saved = api.post(prefix + "/import", json=data, headers=key)
+    with request_budget(domain_db, fake_cognito, reads=1, statements=21):
+        saved = api.post(prefix + "/import", json=data, headers=key)
     assert saved.status_code == 200, saved.text
     assert saved.json()["saved"] == ["balance"]
-    assert api.post(prefix + "/import", json=data, headers=key).json() == saved.json()
+    with request_budget(domain_db, fake_cognito, reads=1, statements=7):
+        assert api.post(prefix + "/import", json=data, headers=key).json() == saved.json()
     assert api.get(f"/api/assessment-pdf-imports/{key['Idempotency-Key']}").json() == saved.json()
     originals = api.get(prefix + "/originals").json()
-    assert len(originals["items"]) == 1
-    retained = api.get(f"/api/assessment-pdf-originals/{originals['items'][0]['id']}")
-    assert retained.json() == data["files"][0]
+    assert len(originals["items"]) == 3
+    by_name = {row["filename"]: row for row in originals["items"]}
+    for file_data in data["files"]:
+        key_id = by_name[file_data["filename"]]["id"]
+        assert api.get(f"/api/assessment-pdf-originals/{key_id}").json() == file_data
     blank = {"files": [file]}
     preview = api.post(prefix + "/review", json=blank)
     assert preview.json()["rows"][0]["status"] == "blank"
@@ -115,7 +130,7 @@ def test_reviewed_import_retains_originals_preserves_blanks_and_replays_once(
         == 200
     )
     with domain_db.transaction() as session:
-        assert session.scalar(select(func.count()).select_from(AssessmentPdfOriginal)) == 2
+        assert session.scalar(select(func.count()).select_from(AssessmentPdfOriginal)) == 4
         revisions = session.scalars(select(ClientAssessmentRevision)).all()
         assert len(revisions) == 1 and revisions[0].answers == {"eyes_open_1": 12}
         assert revisions[0].status == "draft"

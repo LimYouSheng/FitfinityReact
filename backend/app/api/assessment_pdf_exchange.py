@@ -8,7 +8,7 @@ import subprocess
 import sys
 from uuid import UUID, uuid4
 
-from sqlalchemy import select, text
+from sqlalchemy import select, text, tuple_
 
 from app.api import assessments
 from app.api.assessment_pdf_schemas import (
@@ -62,6 +62,13 @@ def current_records(session, person_id):
     return {record.form_id: (record, revision) for record, revision in rows}
 
 
+def form_versions(session, versions):
+    versions = set(versions)
+    table = AssessmentFormVersion
+    rows = session.scalars(select(table).where(tuple_(table.form_id, table.version).in_(versions)))
+    return {(row.form_id, row.version): row for row in rows}
+
+
 def export(session, principal, person_id, key, body):
     principal.owner()
     person = assessments.person_record(session, principal, person_id, write=True)
@@ -78,12 +85,16 @@ def export(session, principal, person_id, key, body):
         ):
             raise conflict()
         record = previous
+        catalogue = form_versions(
+            session, [(key, meta["version"]) for key, meta in record.manifest["forms"].items()]
+        )
     else:
         if person.version != body.expectedPersonVersion:
             raise conflict()
         forms = session.scalars(
             select(AssessmentFormVersion).order_by(AssessmentFormVersion.form_id)
         ).all()
+        catalogue = {(row.form_id, row.version): row for row in forms}
         current = current_records(session, person_id)
         day = session.scalar(text("SELECT (clock_timestamp() AT TIME ZONE 'Asia/Singapore')::date"))
         record = AssessmentPdfExport(
@@ -115,7 +126,7 @@ def export(session, principal, person_id, key, body):
         assessments.audit(session, principal, person_id, "list")
     files = []
     for form_id, snapshot in record.manifest["forms"].items():
-        form = session.get(AssessmentFormVersion, (form_id, snapshot["version"]))
+        form = catalogue[form_id, snapshot["version"]]
         identity = {
             "exportId": str(record.id),
             "personId": str(person_id),
@@ -164,6 +175,10 @@ def parse(content):
 def review(session, principal, person_id, body):
     principal.owner()
     person = assessments.person_record(session, principal, person_id, write=True)
+    return reviewed_files(session, person, person_id, body)
+
+
+def reviewed_files(session, person, person_id, body):
     if not person.birthday:
         raise AuthError(
             "birthday_required", "Add the client's date of birth before importing forms.", 422
@@ -172,11 +187,35 @@ def review(session, principal, person_id, body):
     rows, prepared, seen, fingerprints = [], [], set(), []
     if sum(len(file.content) for file in body.files) > 4 * 1024 * 1024:
         raise invalid()
-    for file in body.files:
-        raw, decoded = parse(file.content)
+    parsed = [(file, *parse(file.content)) for file in body.files]
+    try:
+        ids = {UUID(data["identity"]["exportId"]) for _, _, data in parsed}
+    except (TypeError, KeyError, ValueError, AttributeError):
+        raise invalid() from None
+    exports = {
+        row.id: row
+        for row in session.scalars(
+            select(AssessmentPdfExport).where(
+                AssessmentPdfExport.person_id == person_id, AssessmentPdfExport.id.in_(ids)
+            )
+        )
+    }
+    # Load definitions only for submitted forms. Derive version numbers
+    # from the scoped immutable export, never from untrusted PDF strings.
+    try:
+        versions = set()
+        for _, _, data in parsed:
+            identity = data["identity"]
+            record = exports[UUID(identity["exportId"])]
+            name = identity["formId"]
+            versions.add((name, record.manifest["forms"][name]["version"]))
+    except (TypeError, KeyError, ValueError, AttributeError):
+        raise invalid() from None
+    catalogue = form_versions(session, versions)
+    for file, raw, decoded in parsed:
         try:
             identity, answers = decoded["identity"], decoded["answers"]
-            export_record = session.get(AssessmentPdfExport, UUID(identity["exportId"]))
+            export_record = exports.get(UUID(identity["exportId"]))
             form_id = identity["formId"]
             if (
                 export_record is None
@@ -196,7 +235,7 @@ def review(session, principal, person_id, body):
             ):
                 raise ValueError()
             seen.add(form_id)
-            form = session.get(AssessmentFormVersion, (form_id, exported["version"]))
+            form = catalogue[form_id, exported["version"]]
             for name, value in answers.items():
                 if form.definition["fields"][name]["type"] == "number":
                     answers[name] = float(value)
@@ -242,7 +281,7 @@ def review(session, principal, person_id, body):
 
 def save(session, principal, person_id, key, body):
     principal.owner()
-    assessments.person_record(session, principal, person_id, write=True)
+    person = assessments.person_record(session, principal, person_id, write=True)
     request_digest = digest({"person": str(person_id), "body": body.model_dump(mode="json")})
     previous = session.scalar(
         select(AssessmentPdfImport).where(
@@ -254,7 +293,7 @@ def save(session, principal, person_id, key, body):
         if previous.request_sha256 != request_digest:
             raise conflict()
         return PdfImportResult.model_validate(previous.result)
-    result, prepared = review(session, principal, person_id, body)
+    result, prepared = reviewed_files(session, person, person_id, body)
     if result.expected != body.expected or any(row.status == "blocked" for row in result.rows):
         raise conflict()
     import_id, saved, retained = uuid4(), [], []

@@ -1753,7 +1753,7 @@ def recover_session_handoff(request_key: UUID, request: Request):
 )
 def export_assessment_pdfs(person_id: UUID, body: PdfExportBody, request: Request, key: RequestKey):
     """Owner exports all original-layout forms with autofill and embedded client identity."""
-    with authorized_transaction(request) as (session, principal):
+    with authorized_transaction(request, staff_write=True) as (session, principal):
         return assessment_pdf_exchange.export(session, principal, person_id, key, body)
 
 
@@ -1765,7 +1765,7 @@ def export_assessment_pdfs(person_id: UUID, body: PdfExportBody, request: Reques
 )
 def review_assessment_pdfs(person_id: UUID, body: PdfReviewBody, request: Request):
     """Owner previews mapped answers without modifying assessment records."""
-    with authorized_transaction(request) as (session, principal):
+    with authorized_transaction(request, staff_write=True) as (session, principal):
         return assessment_pdf_exchange.review(session, principal, person_id, body)[0]
 
 
@@ -1777,7 +1777,7 @@ def review_assessment_pdfs(person_id: UUID, body: PdfReviewBody, request: Reques
 )
 def import_assessment_pdfs(person_id: UUID, body: PdfImportBody, request: Request, key: RequestKey):
     """Owner atomically saves reviewed draft answers and retains the original uploaded PDFs."""
-    with authorized_transaction(request) as (session, principal):
+    with authorized_transaction(request, staff_write=True) as (session, principal):
         return assessment_pdf_exchange.save(session, principal, person_id, key, body)
 
 
