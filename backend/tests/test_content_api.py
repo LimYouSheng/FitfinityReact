@@ -53,6 +53,11 @@ def test_content_pages_omit_bodies_but_search_them_and_open_off_page_records(api
     first = api.get("/api/portal/content")
     second = api.get("/api/portal/content", params={"page": 2})
     assert first.status_code == second.status_code == 200, (first.text, second.text)
+    initial = api.get("/api/portal/initial")
+    assert initial.status_code == 200, initial.text
+    details = initial.json()["contentDetails"]
+    assert [item["id"] for item in details] == [item["id"] for item in first.json()["items"]]
+    assert all(item["body"].startswith("Private complete body") for item in details)
     assert first.json()["total"] == 12
     assert len(first.json()["items"]) == 10
     assert len(second.json()["items"]) == 2

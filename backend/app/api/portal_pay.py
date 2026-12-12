@@ -334,12 +334,14 @@ def read_overview(
     with authorized_transaction(
         request, include_identity=True, require_binding=True, consistent_read=True
     ) as (session, principal, identity):
-        pay.allowed(principal)
-        business_date = pay.today(session)
-        return PayOverview(
-            identity=identity,
-            businessDate=business_date,
-            **overview(
-                session, principal, cycle or pay.cycle_for(business_date), page, business_date
-            ),
-        )
+        return scoped_read_overview(session, principal, identity, cycle, page)
+
+
+def scoped_read_overview(session, principal, identity, cycle=None, page=1):
+    pay.allowed(principal)
+    business_date = pay.today(session)
+    return PayOverview(
+        identity=identity,
+        businessDate=business_date,
+        **overview(session, principal, cycle or pay.cycle_for(business_date), page, business_date),
+    )

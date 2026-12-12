@@ -67,12 +67,14 @@ def snapshot(
         client_query = client_query.where(Client.id.in_(client_ids))
     if trainer_ids is not None:
         trainer_query = trainer_query.where(Trainer.id.in_(trainer_ids))
-    clients = bounded(session, client_query.with_for_update(read=True))
-    trainers = bounded(session, trainer_query.with_for_update(read=True))
+    clients = [] if client_ids == [] else bounded(session, client_query.with_for_update(read=True))
+    trainers = (
+        [] if trainer_ids == [] else bounded(session, trainer_query.with_for_update(read=True))
+    )
     client_ids, trainer_ids = [c.id for c in clients], [t.id for t in trainers]
     coaching_ids = (
         set(client_ids)
-        if principal.manages_operations
+        if principal.manages_operations or not client_ids
         else set(
             session.scalars(
                 select(Client.id).where(Client.id.in_(client_ids), coaching_scope(principal))
@@ -80,72 +82,76 @@ def snapshot(
         )
     )
     people = defaultdict(list)
-    for person in bounded(
-        session,
-        select(ClientPerson)
-        .where(ClientPerson.client_id.in_(client_ids))
-        .order_by(ClientPerson.client_id, ClientPerson.position),
-        MAX_RECORDS * 2,
-    ):
-        people[person.client_id].append(fields(person))
-    purchases = bounded(
-        session,
-        select(PackagePurchase)
-        .where(PackagePurchase.client_id.in_(client_ids))
-        .order_by(PackagePurchase.start_date, PackagePurchase.id)
-        .with_for_update(read=True),
-    )
+    purchases = []
+    if client_ids:
+        for person in bounded(
+            session,
+            select(ClientPerson)
+            .where(ClientPerson.client_id.in_(client_ids))
+            .order_by(ClientPerson.client_id, ClientPerson.position),
+            MAX_RECORDS * 2,
+        ):
+            people[person.client_id].append(fields(person))
+        purchases = bounded(
+            session,
+            select(PackagePurchase)
+            .where(PackagePurchase.client_id.in_(client_ids))
+            .order_by(PackagePurchase.start_date, PackagePurchase.id)
+            .with_for_update(read=True),
+        )
     purchase_ids = [p.id for p in purchases]
     slots = defaultdict(list)
-    for slot in bounded(
-        session,
-        select(PurchaseScheduleSlot)
-        .where(PurchaseScheduleSlot.purchase_id.in_(purchase_ids))
-        .order_by(PurchaseScheduleSlot.weekday),
-        MAX_RECORDS * 7,
-    ):
-        slots[slot.purchase_id].append(fields(slot))
-    usage = {
-        identity: (count, latest)
-        for identity, count, latest in session.execute(
-            select(
-                CreditDebit.purchase_id,
-                func.count(CreditDebit.id),
-                func.max(CreditDebit.created_at),
-            )
-            .where(CreditDebit.purchase_id.in_(purchase_ids))
-            .group_by(CreditDebit.purchase_id)
-        ).all()
-    }
-    purchase_trainers = dict(
-        session.execute(
-            select(Trainer.id, Trainer.name).where(
-                Trainer.id.in_([p.trainer_id for p in purchases])
-            )
-        ).all()
-    )
     by_client = defaultdict(list)
-    for purchase in purchases:
-        by_client[purchase.client_id].append(
-            {
-                **fields(purchase),
-                "used": usage.get(purchase.id, (0, None))[0],
-                "fully_used_at": usage.get(purchase.id, (0, None))[1]
-                if usage.get(purchase.id, (0, None))[0] >= purchase.total_sessions
-                else None,
-                "trainer_name": purchase_trainers[purchase.trainer_id],
-                "schedule": slots[purchase.id],
-            }
+    if purchase_ids:
+        for slot in bounded(
+            session,
+            select(PurchaseScheduleSlot)
+            .where(PurchaseScheduleSlot.purchase_id.in_(purchase_ids))
+            .order_by(PurchaseScheduleSlot.weekday),
+            MAX_RECORDS * 7,
+        ):
+            slots[slot.purchase_id].append(fields(slot))
+        usage = {
+            identity: (count, latest)
+            for identity, count, latest in session.execute(
+                select(
+                    CreditDebit.purchase_id,
+                    func.count(CreditDebit.id),
+                    func.max(CreditDebit.created_at),
+                )
+                .where(CreditDebit.purchase_id.in_(purchase_ids))
+                .group_by(CreditDebit.purchase_id)
+            ).all()
+        }
+        purchase_trainers = dict(
+            session.execute(
+                select(Trainer.id, Trainer.name).where(
+                    Trainer.id.in_([p.trainer_id for p in purchases])
+                )
+            ).all()
         )
+        for purchase in purchases:
+            by_client[purchase.client_id].append(
+                {
+                    **fields(purchase),
+                    "used": usage.get(purchase.id, (0, None))[0],
+                    "fully_used_at": usage.get(purchase.id, (0, None))[1]
+                    if usage.get(purchase.id, (0, None))[0] >= purchase.total_sessions
+                    else None,
+                    "trainer_name": purchase_trainers[purchase.trainer_id],
+                    "schedule": slots[purchase.id],
+                }
+            )
     availability = defaultdict(list)
-    for slot in bounded(
-        session,
-        select(TrainerAvailability)
-        .where(TrainerAvailability.trainer_id.in_(trainer_ids))
-        .order_by(TrainerAvailability.weekday, TrainerAvailability.starts_at),
-        MAX_RECORDS * 7,
-    ):
-        availability[slot.trainer_id].append(fields(slot))
+    if trainer_ids:
+        for slot in bounded(
+            session,
+            select(TrainerAvailability)
+            .where(TrainerAvailability.trainer_id.in_(trainer_ids))
+            .order_by(TrainerAvailability.weekday, TrainerAvailability.starts_at),
+            MAX_RECORDS * 7,
+        ):
+            availability[slot.trainer_id].append(fields(slot))
     packages = []
     if include_packages and (
         principal.manages_operations

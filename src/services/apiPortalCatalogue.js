@@ -22,12 +22,16 @@ export function portalCatalogue(http, reads, revision) {
       try { value = await http.get(path, { expectedGeneration, sessionBound: true, readPriority: background ? 'speculative' : 'foreground' }) }
       catch (error) { if (query.subject && [403, 404].includes(error.status)) error.resourceDenied = true; throw error }
       if (http.generation() !== expectedGeneration) throw new ApiError('SESSION_CHANGED', 'Your sign-in changed. Reload before continuing.')
-      const identity = http.acceptSession(value?.identity, { adopt: false })
-      if (identity.dailyMfa && identity.dailyMfa.state !== 'ready') throw new ApiError('DAILY_MFA_REQUIRED', 'Verify your authenticator to continue.', 423)
-      if (Boolean(value.selection) !== Boolean(query.selection) || value.resource !== resource || value.subject !== (query.subject ?? null) || ['query', 'status', 'category'].some(name => value[name] !== (query[name] ?? '')) || !Number.isSafeInteger(value.total) || value.total < 0 || value.pageCount !== Math.max(1, Math.ceil(value.total / LIST_PAGE_SIZE)) || value.page !== Math.min(query.page ?? 1, value.pageCount) || !Array.isArray(value.items) || !Array.isArray(value.categories) || value.categories.some(name => typeof name !== 'string')) fail()
-      const items = value.items.map(resource === 'packages' ? directoryPackage : query.subject ? libraryExercise : exerciseSummary)
-      if (items.length !== Math.min(LIST_PAGE_SIZE, value.total - (value.page - 1) * LIST_PAGE_SIZE) || new Set(items.map(row => row.id)).size !== items.length || (query.subject && (items.length !== 1 || items[0].id !== query.subject))) fail()
-      return { items, categories: value.categories, currentPage: value.page, pageCount: value.pageCount, total: value.total }
+      return normalizeCatalogue(http, value, query, resource)
     }, undefined, { speculative, force, maxAge: resource === 'packages' ? portalResourcePolicy.packages.freshFor : portalResourcePolicy.library.freshFor })
   }
+}
+
+export function normalizeCatalogue(http, value, query, resource) {
+  const identity = http.acceptSession(value?.identity, { adopt: false })
+  if (identity.dailyMfa && identity.dailyMfa.state !== 'ready') throw new ApiError('DAILY_MFA_REQUIRED', 'Verify your authenticator to continue.', 423)
+  if (Boolean(value.selection) !== Boolean(query.selection) || value.resource !== resource || value.subject !== (query.subject ?? null) || ['query', 'status', 'category'].some(name => value[name] !== (query[name] ?? '')) || !Number.isSafeInteger(value.total) || value.total < 0 || value.pageCount !== Math.max(1, Math.ceil(value.total / LIST_PAGE_SIZE)) || value.page !== Math.min(query.page ?? 1, value.pageCount) || !Array.isArray(value.items) || !Array.isArray(value.categories) || value.categories.some(name => typeof name !== 'string')) fail()
+  const items = value.items.map(resource === 'packages' ? directoryPackage : query.subject ? libraryExercise : exerciseSummary)
+  if (items.length !== Math.min(LIST_PAGE_SIZE, value.total - (value.page - 1) * LIST_PAGE_SIZE) || new Set(items.map(row => row.id)).size !== items.length || (query.subject && (items.length !== 1 || items[0].id !== query.subject))) fail()
+  return { items, categories: value.categories, currentPage: value.page, pageCount: value.pageCount, total: value.total }
 }

@@ -2,7 +2,6 @@ import { test, expect, signIn, account } from './fixtures.js'
 
 for (const group of ['own profile', 'Overview', 'Package', 'Progress', 'Session History', 'Upcoming Sessions', 'trainers and sessions']) test(`login prepares ${group} and navigation has no shimmer, repeat reads or document reloads`, async ({ page }, info) => {
   const reads = [], documents = []
-  let warmedContent = false
   const firstPages = {}, responses = [], errors = []
   const completedDetails = new Set()
   const tabSessions = new Set()
@@ -18,17 +17,27 @@ for (const group of ['own profile', 'Overview', 'Package', 'Progress', 'Session 
   })
   page.on('response', response => {
     const url = new URL(response.url())
-    if (url.pathname === '/api/portal/content' && response.ok()) warmedContent = true
-    if (response.ok() && url.pathname === '/api/portal/directory' && !url.searchParams.has('subject') && !url.searchParams.has('trainer')) responses.push(response.json().then(value => { firstPages[value.resource] = value.value[value.resource] }))
-    if (response.ok() && url.pathname === '/api/portal/sessions' && !url.searchParams.has('client')) responses.push(response.json().then(value => { firstPages.sessions = value.value.sessions }))
-    if (response.ok() && url.pathname === '/api/portal/sessions' && url.searchParams.has('client') && url.searchParams.get('period') === ({ 'Session History': 'history', 'Upcoming Sessions': 'upcoming' })[group]) responses.push(response.json().then(value => { for (const session of value.value.sessions) tabSessions.add(session.id) }))
+    if (response.ok() && url.pathname === '/api/portal/initial') responses.push(response.json())
   })
   await signIn(page, 'owner', account('ownerprofile'))
-  await expect.poll(() => warmedContent).toBe(true)
-  await Promise.all(responses)
+  expect(responses).toHaveLength(1)
+  const [prepared] = await Promise.all(responses)
+  expect(prepared.profile.id).toBe(prepared.context.identity.user.id)
+  expect(prepared.email).toHaveProperty('change')
+  expect(prepared.content.items).toBeInstanceOf(Array)
+  expect(prepared.weeks).toHaveLength(4)
+  for (const resource of ['clients', 'trainers', 'sessions']) firstPages[resource] = prepared[resource].value[resource]
+  for (const resource of ['clients', 'trainers']) expect(prepared[resource].prepared.map(row => row.profile.subject)).toEqual(firstPages[resource].map(item => item.id))
+  for (const client of prepared.clients.prepared) {
+    expect(client.sessions.map(page => page.period)).toEqual(['history', 'upcoming'])
+    const period = ({ 'Session History': 'history', 'Upcoming Sessions': 'upcoming' })[group]
+    for (const list of client.sessions) if (period === list.period) for (const session of list.value.sessions) tabSessions.add(session.id)
+  }
+  expect(prepared.sessions.details.map(row => row.subject)).toEqual(firstPages.sessions.map(item => item.id))
+  const initialDetails = new Set(prepared.sessions.details.map(row => row.subject))
+  for (const id of initialDetails) completedDetails.add(id)
   const initial = [...reads]
-  expect(initial.filter(path => path === '/api/owner-profile')).toHaveLength(1)
-  expect(initial.filter(path => path === '/auth/email-change')).toHaveLength(1)
+  expect(initial).toEqual(['/me', '/api/portal/initial'])
   expect(initial).not.toContain('/api/directory')
   expect(initial).not.toContain('/api/exercise-library')
   expect(initial.some(path => path.startsWith('/api/staff/admins/'))).toBe(false)
@@ -81,7 +90,7 @@ for (const group of ['own profile', 'Overview', 'Package', 'Progress', 'Session 
     // Opening a retained session list prepares only its not-yet-prepared children.
     // Every initial display read must still be reused, and each new detail is read once.
     await expect.poll(() => [...tabSessions].every(id => completedDetails.has(id))).toBe(true)
-    const expectedDetails = [...tabSessions].map(id => `/api/portal/view?subject=${encodeURIComponent(id)}&view=session`).filter(path => !initial.includes(path))
+    const expectedDetails = [...tabSessions].filter(id => !initialDetails.has(id)).map(id => `/api/portal/view?subject=${encodeURIComponent(id)}&view=session`).filter(path => !initial.includes(path))
     expect(reads.slice(initial.length).sort()).toEqual(expectedDetails.sort())
     const preparedReads = [...reads]
     for (const client of firstPages.clients) await openClientTab(client)
@@ -104,7 +113,8 @@ for (const group of ['own profile', 'Overview', 'Package', 'Progress', 'Session 
     const records = payload.value.sessions
     expect(records.length).toBeGreaterThan(0)
     expect(records.some(record => !beforePage.has(record.id))).toBe(true)
-    await expect.poll(() => records.every(record => completedDetails.has(record.id))).toBe(true)
+    expect(payload.details.map(row => row.subject)).toEqual(records.map(row => row.id))
+    expect(reads.slice(initial.length)).toEqual([new URL((await secondPage).url()).pathname + new URL((await secondPage).url()).search])
     await settle()
     const preparedReads = [...reads]
     await page.evaluate(() => { window.cacheViewShimmers = [] })

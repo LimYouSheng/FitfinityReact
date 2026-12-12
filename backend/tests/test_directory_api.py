@@ -4,10 +4,12 @@ from datetime import datetime
 from uuid import UUID, uuid4
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import event, func, select
 
+from app.api import portal_initial
 from app.auth.errors import AuthError
 from app.authorization import Principal, session_record
+from app.models.api import AssessmentAccess, ClientNoteAccess
 from app.models.people import Client, ClientPerson, Trainer
 from app.models.training import CreditDebit, PackageTemplateRevision, TrainingSession
 from app.persistence import acknowledge, add_client, add_purchase
@@ -355,6 +357,11 @@ def test_directory_page_and_direct_subject_keep_temporary_cover_private(
     response = api.get("/api/portal/directory", params={"resource": "clients"})
     assert response.status_code == 200, response.text
     assert str(covered_client) not in [row["id"] for row in response.json()["value"]["clients"]]
+    initial = api.get("/api/portal/initial")
+    assert initial.status_code == 200, initial.text
+    assert str(covered_client) not in [
+        row["profile"]["subject"] for row in initial.json()["clients"]["prepared"]
+    ]
     assert (
         api.get(
             "/api/portal/directory", params={"resource": "clients", "subject": str(covered_client)}
@@ -552,3 +559,136 @@ def test_assigned_client_page_includes_session_coverage_without_expanding_traine
         ).status_code
         == 404
     )
+
+
+@pytest.mark.parametrize("role", ["owner", "admin", "trainer"])
+def test_initial_rosters_match_direct_authorized_reads(
+    api, invitations, domain_db, graph, auth_service, auth_settings, fake_cognito, role
+):
+    if role == "admin":
+        identity = create_admin(api).json()["id"]
+        login_admin(api, auth_service, auth_settings, fake_cognito, identity)
+    if role == "trainer":
+        trainer_login(api, domain_db, graph, auth_settings, auth_service, fake_cognito)
+
+    def get(path, **query):
+        response = api.get(path, params=query)
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    def compare_page(page, direct):
+        for row in (page, direct):
+            row["value"].pop("serverAt")
+        assert page == direct
+
+    initial = get("/api/portal/initial")
+    assert len(initial["weeks"]) == 4
+    for week in initial["weeks"]:
+        assert week == get(
+            "/api/portal/view", view="calendar", start=week["start"], end=week["end"]
+        )
+    assert api.get("/api/portal/initial", headers={"X-CSRF-Token": "f" * 64}).status_code == 403
+    assert initial["email"] == get("/auth/email-change")
+    if role == "trainer":
+        assert initial["content"] is None
+        assert initial["contentDetails"] == []
+    assert initial["sessions"] == get("/api/portal/sessions", prepare=True)
+    assert (initial["profile"] is not None) == (role == "owner")
+    assert (initial["admins"] is not None) == (role == "owner")
+    assert (initial["approvals"] is not None) == (role != "trainer")
+    sessions = get("/api/portal/sessions", period="all", prepare=True)
+    assert sessions["details"]
+    assert [item["id"] for item in sessions["value"]["sessions"]] == [
+        detail["subject"] for detail in sessions["details"]
+    ]
+    for detail in sessions["details"]:
+        assert detail == get("/api/portal/view", view="session", subject=detail["subject"])
+    route = "/api/portal/directory"
+    for resource in ("clients", "trainers"):
+        response = get(route, resource=resource, prepare=True)
+        assert response["prepared"]
+        assert [r["profile"]["subject"] for r in initial[resource]["prepared"]] == [
+            r["profile"]["subject"] for r in response["prepared"]
+        ]
+        for record in response["prepared"]:
+            profile = record["profile"]
+            key = profile["subject"]
+            compare_page(profile, get(route, resource=resource, subject=key))
+            if resource == "trainers":
+                if role == "trainer":
+                    assert record["assigned"] is None and record["email"] is None
+                    continue
+                compare_page(
+                    record["assigned"], get(route, resource="clients", trainer=key, assigned=True)
+                )
+                assert record["email"] == get(f"/api/trainers/{key}/email-change")
+            else:
+                if profile["scope"]["coachingNotes"]:
+                    assert record["notes"] == get(f"/api/clients/{key}/notes")
+                    assert record["progress"] == get(
+                        f"/api/clients/{key}/progress", include_counts=True
+                    )
+                else:
+                    assert record["notes"] is None and record["progress"] is None
+                if role != "trainer":
+                    assert record["assessments"] == get(f"/api/clients/{key}/assessment-records")
+                else:
+                    assert record["assessments"] is None
+                for page in record["sessions"]:
+                    assert page == get("/api/portal/sessions", client=key, period=page["period"])
+    assert (
+        api.get(route, params={"resource": "clients", "prepare": True, "page": 2}).status_code
+        == 422
+    )
+
+
+def test_preparing_ten_clients_keeps_the_one_client_statement_budget(api, domain_db, graph):
+    def measure(size):
+        count = 0
+
+        def capture(*_):
+            nonlocal count
+            count += 1
+
+        event.listen(domain_db.engine, "before_cursor_execute", capture)
+        try:
+            response = api.get(
+                "/api/portal/directory", params={"resource": "clients", "prepare": True}
+            )
+        finally:
+            event.remove(domain_db.engine, "before_cursor_execute", capture)
+        assert response.status_code == 200, response.text
+        assert len(response.json()["prepared"]) == size
+        return count
+
+    single = measure(1)
+    with domain_db.transaction() as session:
+        for i in range(9):
+            name = f"Additional client {i}"
+            add_client(
+                session,
+                Client(kind="individual", name=name, trainer_id=graph["trainer_id"]),
+                [person(name)],
+            )
+    assert 0 < measure(10) <= single <= 40
+
+
+def test_oversize_initial_read_rolls_back_access_before_fallback(
+    api, domain_db, graph, monkeypatch
+):
+    def counts():
+        with domain_db.transaction() as session:
+            return tuple(
+                session.scalar(select(func.count()).select_from(model))
+                for model in (AssessmentAccess, ClientNoteAccess)
+            )
+
+    before = counts()
+    monkeypatch.setattr(portal_initial, "MAX_INITIAL_BYTES", 1)
+    oversized = api.get("/api/portal/initial")
+    assert oversized.status_code == 413
+    assert oversized.json()["error"]["code"] == "initial_capacity"
+    assert counts() == before
+    fallback = api.get("/api/portal/directory", params={"resource": "clients", "prepare": True})
+    assert fallback.status_code == 200, fallback.text
+    assert counts() == tuple(count + 1 for count in before)

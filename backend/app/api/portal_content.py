@@ -59,44 +59,55 @@ def read_content(
         principal,
         identity,
     ):
-        principal.operations()
-        statement = select(ContentEntry)
-        if subject:
-            statement = statement.where(ContentEntry.id == subject)
-        if query.strip():
-            statement = statement.where(
-                func.lower(
-                    ContentEntry.title + " " + ContentEntry.key + " " + ContentEntry.body
-                ).contains(query.strip().lower(), autoescape=True)
-            )
-        if status:
-            statement = statement.where(ContentEntry.status == status)
-        total = session.scalar(select(func.count()).select_from(statement.subquery()))
-        if subject and total != 1:
-            raise AuthError("not_found", "This content entry is unavailable.", 404)
-        page_count = max(1, ceil(total / PAGE_SIZE))
-        current_page = min(page, page_count)
-        statement = (
-            statement.order_by(ContentEntry.created_at.desc(), ContentEntry.id)
-            .offset((current_page - 1) * PAGE_SIZE)
-            .limit(PAGE_SIZE)
+        return scoped_read_content(session, principal, identity, page, subject, query, status)
+
+
+def scoped_read_content(
+    session, principal, identity, page=1, subject=None, query="", status="", *, details=None
+):
+    principal.operations()
+    statement = select(ContentEntry)
+    if subject:
+        statement = statement.where(ContentEntry.id == subject)
+    if query.strip():
+        statement = statement.where(
+            func.lower(
+                ContentEntry.title + " " + ContentEntry.key + " " + ContentEntry.body
+            ).contains(query.strip().lower(), autoescape=True)
         )
-        if subject:
-            items = [ContentState.model_validate(row) for row in session.scalars(statement)]
-        else:
-            statement = statement.with_only_columns(
-                *[getattr(ContentEntry, key) for key in ContentSummary.model_fields]
-            )
-            items = [
-                ContentSummary.model_validate(row) for row in session.execute(statement).mappings()
-            ]
-        return ContentPage(
-            identity=identity,
-            subject=subject,
-            page=current_page,
-            pageCount=page_count,
-            total=total,
-            query=query,
-            status=status,
-            items=items,
+    if status:
+        statement = statement.where(ContentEntry.status == status)
+    total = session.scalar(select(func.count()).select_from(statement.subquery()))
+    if subject and total != 1:
+        raise AuthError("not_found", "This content entry is unavailable.", 404)
+    page_count = max(1, ceil(total / PAGE_SIZE))
+    current_page = min(page, page_count)
+    statement = (
+        statement.order_by(ContentEntry.created_at.desc(), ContentEntry.id)
+        .offset((current_page - 1) * PAGE_SIZE)
+        .limit(PAGE_SIZE)
+    )
+    if subject:
+        items = [ContentState.model_validate(row) for row in session.scalars(statement)]
+    elif details is not None:
+        items = []
+        for row in session.scalars(statement):
+            details.append(ContentState.model_validate(row))
+            items.append(ContentSummary.model_validate(row))
+    else:
+        statement = statement.with_only_columns(
+            *[getattr(ContentEntry, key) for key in ContentSummary.model_fields]
         )
+        items = [
+            ContentSummary.model_validate(row) for row in session.execute(statement).mappings()
+        ]
+    return ContentPage(
+        identity=identity,
+        subject=subject,
+        page=current_page,
+        pageCount=page_count,
+        total=total,
+        query=query,
+        status=status,
+        items=items,
+    )

@@ -39,11 +39,18 @@ def read(session, principal, identity, *, include_counts=False):
     client = client_record(session, principal, identity)
     if not can_coach_client(session, principal, client.id):
         raise unavailable()
+    return read_authorized(session, principal, [identity], include_counts=include_counts)[identity]
+
+
+def read_authorized(session, principal, client_ids, *, include_counts):
+    """Only the coaching-authorized IDs from the current transaction may enter here."""
+    if not client_ids:
+        return {}
     rows = session.execute(
         select(ExerciseResult, TrainingSession)
         .join(TrainingSession, ExerciseResult.session_id == TrainingSession.id)
         .where(
-            TrainingSession.client_id == identity,
+            TrainingSession.client_id.in_(client_ids),
             TrainingSession.status == "completed",
             TrainingSession.training_date.is_not(None),
             session_scope(principal),
@@ -54,9 +61,36 @@ def read(session, principal, identity, *, include_counts=False):
             ),
         )
         .order_by(TrainingSession.training_date, TrainingSession.id, ExerciseResult.id)
-        .limit(2001)
+        .limit(2000 * len(client_ids) + 1)
     ).all()
-    if len(rows) > 2000:
+    by_client = {key: [] for key in client_ids}
+    for result, booking in rows:
+        by_client[booking.client_id].append((result, booking))
+    counts = {key: {} for key in client_ids}
+    if include_counts:
+        for key, purchase, count in session.execute(
+            select(
+                TrainingSession.client_id,
+                TrainingSession.purchase_id,
+                func.count(TrainingSession.id),
+            )
+            .where(
+                TrainingSession.client_id.in_(client_ids),
+                TrainingSession.status == "completed",
+                session_scope(principal),
+            )
+            .group_by(TrainingSession.client_id, TrainingSession.purchase_id)
+            .limit(2000 * len(client_ids) + 1)
+        ):
+            counts[key][purchase] = count
+    return {
+        key: project(key, group, counts[key] if include_counts else None)
+        for key, group in by_client.items()
+    }
+
+
+def project(identity, rows, counts):
+    if len(rows) > 2000 or (counts and len(counts) > 2000):
         raise AuthError("progress_capacity", "Client progress could not be loaded completely.", 503)
     groups = {}
     for result, booking in rows:
@@ -73,23 +107,6 @@ def read(session, principal, identity, *, include_counts=False):
                 sets=result.sets,
             )
         )
-    counts = None
-    if include_counts:
-        completed = session.execute(
-            select(TrainingSession.purchase_id, func.count(TrainingSession.id))
-            .where(
-                TrainingSession.client_id == identity,
-                TrainingSession.status == "completed",
-                session_scope(principal),
-            )
-            .group_by(TrainingSession.purchase_id)
-            .limit(2001)
-        ).all()
-        if len(completed) > 2000:
-            raise AuthError(
-                "progress_capacity", "Client progress could not be loaded completely.", 503
-            )
-        counts = dict(completed)
     return ClientProgress(
         clientId=identity, exercises=list(groups.values()), completedByPackage=counts
     )

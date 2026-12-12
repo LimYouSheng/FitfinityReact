@@ -251,13 +251,17 @@ def owner_request_receipt(key: UUID, request: Request):
 def pending(request: Request):
     """Read only this account holder's pending change. General directories omit it."""
     with authorized_transaction(request) as (session, principal):
-        change = session.scalar(
-            select(StaffEmailChange).where(
-                StaffEmailChange.user_id == principal.user_id,
-                StaffEmailChange.state.not_in(["completed", "superseded"]),
-            )
+        return scoped_pending(session, principal)
+
+
+def scoped_pending(session, principal):
+    change = session.scalar(
+        select(StaffEmailChange).where(
+            StaffEmailChange.user_id == principal.user_id,
+            StaffEmailChange.state.not_in(["completed", "superseded"]),
         )
-        return PendingEmail(change=result(change) if change else None)
+    )
+    return PendingEmail(change=result(change) if change else None)
 
 
 @router.get(

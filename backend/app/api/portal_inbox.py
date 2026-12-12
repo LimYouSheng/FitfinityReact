@@ -93,69 +93,81 @@ def read_inbox(
         principal,
         identity,
     ):
-        own_receipt = aliased(MessageReceipt)
-        statement = (
-            select(Message.id)
-            .outerjoin(
-                own_receipt,
-                (own_receipt.message_id == Message.id) & (own_receipt.user_id == principal.user_id),
-            )
-            .where(messages.scope(principal))
+        return scoped_read_inbox(
+            session, principal, identity, page, subject, category, query, start, end
         )
-        unread = session.scalar(
-            select(func.count()).select_from(
-                statement.where(own_receipt.read_at.is_(None)).subquery()
-            )
+
+
+def scoped_read_inbox(
+    session,
+    principal,
+    identity,
+    page=1,
+    subject=None,
+    category="all",
+    query="",
+    start=None,
+    end=None,
+):
+    own_receipt = aliased(MessageReceipt)
+    statement = (
+        select(Message.id)
+        .outerjoin(
+            own_receipt,
+            (own_receipt.message_id == Message.id) & (own_receipt.user_id == principal.user_id),
         )
-        if subject:
-            statement = statement.where(Message.id == subject)
-        if category != "all":
-            statement = statement.where(category_expression() == category)
-            if category == "renewals":
-                statement = statement.where(messages.active_renewal_scope())
-        if query.strip():
-            statement = statement.where(
-                func.lower(Message.title + " " + Message.body).contains(
-                    query.strip().lower(), autoescape=True
-                )
-            )
-        zone = ZoneInfo("Asia/Singapore")
-        if start:
-            statement = statement.where(
-                Message.created_at >= datetime.combine(start, time.min, zone)
-            )
-        if end:
-            statement = statement.where(Message.created_at <= datetime.combine(end, time.max, zone))
-        total = session.scalar(select(func.count()).select_from(statement.subquery()))
-        if subject and total != 1:
-            raise AuthError("not_found", "This message is unavailable for your account.", 404)
-        page_count = max(1, ceil(total / PAGE_SIZE))
-        current_page = min(page, page_count)
-        ids = list(
-            session.scalars(
-                statement.order_by(
-                    own_receipt.read_at.is_not(None),
-                    func.coalesce(own_receipt.read_at, Message.created_at).desc(),
-                    Message.created_at.desc(),
-                    Message.id,
-                )
-                .offset((current_page - 1) * PAGE_SIZE)
-                .limit(PAGE_SIZE)
+        .where(messages.scope(principal))
+    )
+    unread = session.scalar(
+        select(func.count()).select_from(statement.where(own_receipt.read_at.is_(None)).subquery())
+    )
+    if subject:
+        statement = statement.where(Message.id == subject)
+    if category != "all":
+        statement = statement.where(category_expression() == category)
+        if category == "renewals":
+            statement = statement.where(messages.active_renewal_scope())
+    if query.strip():
+        statement = statement.where(
+            func.lower(Message.title + " " + Message.body).contains(
+                query.strip().lower(), autoescape=True
             )
         )
-        items = messages.records(session, principal, ids=ids)
-        return InboxPage(
-            observedAt=session.scalar(select(func.transaction_timestamp())),
-            identity=identity,
-            subject=subject,
-            page=current_page,
-            pageCount=page_count,
-            total=total,
-            unread=unread,
-            category=category,
-            query=query,
-            start=start,
-            end=end,
-            items=items,
-            context=context(session, principal, items[0]) if subject else None,
+    zone = ZoneInfo("Asia/Singapore")
+    if start:
+        statement = statement.where(Message.created_at >= datetime.combine(start, time.min, zone))
+    if end:
+        statement = statement.where(Message.created_at <= datetime.combine(end, time.max, zone))
+    total = session.scalar(select(func.count()).select_from(statement.subquery()))
+    if subject and total != 1:
+        raise AuthError("not_found", "This message is unavailable for your account.", 404)
+    page_count = max(1, ceil(total / PAGE_SIZE))
+    current_page = min(page, page_count)
+    ids = list(
+        session.scalars(
+            statement.order_by(
+                own_receipt.read_at.is_not(None),
+                func.coalesce(own_receipt.read_at, Message.created_at).desc(),
+                Message.created_at.desc(),
+                Message.id,
+            )
+            .offset((current_page - 1) * PAGE_SIZE)
+            .limit(PAGE_SIZE)
         )
+    )
+    items = messages.records(session, principal, ids=ids)
+    return InboxPage(
+        observedAt=session.scalar(select(func.transaction_timestamp())),
+        identity=identity,
+        subject=subject,
+        page=current_page,
+        pageCount=page_count,
+        total=total,
+        unread=unread,
+        category=category,
+        query=query,
+        start=start,
+        end=end,
+        items=items,
+        context=context(session, principal, items[0]) if subject else None,
+    )

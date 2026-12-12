@@ -16,13 +16,17 @@ export function portalContent(http, reads, revision) {
       try { value = await http.get(path, { expectedGeneration, sessionBound: true, readPriority: background ? 'speculative' : 'foreground' }) }
       catch (error) { if (query.subject && [403, 404].includes(error.status)) error.resourceDenied = true; throw error }
       if (http.generation() !== expectedGeneration) throw new ApiError('SESSION_CHANGED', 'Your sign-in changed. Reload before continuing.')
-      const identity = http.acceptSession(value?.identity, { adopt: false })
-      if (identity.dailyMfa && identity.dailyMfa.state !== 'ready') throw new ApiError('DAILY_MFA_REQUIRED', 'Verify your authenticator to continue.', 423)
-      const fail = () => { throw new ApiError('API_RESPONSE', 'The content page could not be verified.') }
-      if (!['owner', 'admin'].includes(identity.user.role) || value.subject !== (query.subject ?? null) || value.query !== (query.query ?? '') || value.status !== (query.status ?? '') || !Number.isSafeInteger(value.total) || value.total < 0 || value.pageCount !== Math.max(1, Math.ceil(value.total / LIST_PAGE_SIZE)) || value.page !== Math.min(query.page ?? 1, value.pageCount) || !Array.isArray(value.items)) fail()
-      const items = value.items.map(query.subject ? contentRecord : contentSummary)
-      if (items.length !== Math.min(LIST_PAGE_SIZE, value.total - (value.page - 1) * LIST_PAGE_SIZE) || new Set(items.map(row => row.id)).size !== items.length || (query.subject && (items.length !== 1 || items[0].id !== query.subject))) fail()
-      return { items, currentPage: value.page, pageCount: value.pageCount, total: value.total }
+      return normalizeContent(http, value, query)
     }, undefined, { speculative, maxAge: portalResourcePolicy.content.freshFor })
   }
+}
+
+export function normalizeContent(http, value, query) {
+  const identity = http.acceptSession(value?.identity, { adopt: false })
+  if (identity.dailyMfa && identity.dailyMfa.state !== 'ready') throw new ApiError('DAILY_MFA_REQUIRED', 'Verify your authenticator to continue.', 423)
+  const fail = () => { throw new ApiError('API_RESPONSE', 'The content page could not be verified.') }
+  if (!['owner', 'admin'].includes(identity.user.role) || value.subject !== (query.subject ?? null) || value.query !== (query.query ?? '') || value.status !== (query.status ?? '') || !Number.isSafeInteger(value.total) || value.total < 0 || value.pageCount !== Math.max(1, Math.ceil(value.total / LIST_PAGE_SIZE)) || value.page !== Math.min(query.page ?? 1, value.pageCount) || !Array.isArray(value.items)) fail()
+  const items = value.items.map(query.subject ? contentRecord : contentSummary)
+  if (items.length !== Math.min(LIST_PAGE_SIZE, value.total - (value.page - 1) * LIST_PAGE_SIZE) || new Set(items.map(row => row.id)).size !== items.length || (query.subject && (items.length !== 1 || items[0].id !== query.subject))) fail()
+  return { items, currentPage: value.page, pageCount: value.pageCount, total: value.total }
 }

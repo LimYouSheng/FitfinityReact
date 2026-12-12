@@ -1,5 +1,32 @@
 # Fitfinity complete journey
 
+## 12 December 2026 Singapore — Local portal performance comparison
+
+[PR 215](https://github.com/LimYouSheng/FitfinityReact/pull/215) merged as `488f52b` on PR 214. AWS deployment is on hold. The performance work is separate on `perf/portal-bulk-reads`.
+
+| Local action | Earlier HTTP | Candidate HTTP | Earlier SQL | Candidate SQL |
+| --- | ---: | ---: | ---: | ---: |
+| Owner Verify to dashboard | 120 | 2 | 2,981 | 108 |
+| Admin Verify to dashboard | 117 | 2 | 2,938 | 119 |
+| Trainer Verify to dashboard | 21 | 2 | 593 | 93 |
+| Owner opens the next ten sessions | 11 | 1 | 391 | 30 |
+| Owner opens those ten prepared details | 0 | 0 | 0 | 0 |
+
+Counts came from the local browser fixture and PostgreSQL cursor instrumentation. The original SQL capture preceded the isolated recording fix. Each login includes the verification POST and excludes password submission and the earlier signed-out identity probe. Cursor counts include access audits and account insert attempts. They do not measure rows examined, committed writes or wire packets.
+
+A separate uninstrumented Chromium run at 390 × 844 compared the merged build with this candidate. Both used fresh contexts, synthetic records, local PostgreSQL and simulated identity. The timer began immediately before the Verify click. A browser frame callback observed the visible dashboard heading with the loader gone and waited two frames. All samples are milliseconds.
+
+| Owner login | Main samples | Local samples | Median change |
+| --- | --- | --- | --- |
+| Local | 2,681 / 2,853 / 3,174 | 769 / 424 / 438 | 2,853 to 438 (84.6% faster) |
+| Extra 150 ms per GET | 10,270 / 10,291 / 10,108 | 976 / 525 / 522 | 10,270 to 525 (94.9% faster) |
+
+The earlier Playwright polling timer reported local medians of 2,850 and 830 ms. It samples less frequently than a browser frame. The 75% goal holds for the frame-based median. The first local trial still exceeded 713 ms. Owner requests fell 98.3% and SQL fell 96.4%, leaving 49 statements above the 59-statement target. Combined response size rose from about 703 to 705 KiB. These measurements do not establish AWS tail latency or physical-device behavior.
+
+A separate scale fixture grew from 10 to 1,000 clients and trainers with two sessions per client. Preparing a ten-record page stayed at 40 client, 34 trainer or 30 session SQL executions. The initial GET grew from 83 to 92 statements and from 192,208 to 811,372 bytes as more sessions fell in the visible period. Trainer filter choices, exact totals and the four-week calendar still scale with matching data. The existing directory filter limit is 2,000 choices. The initial response limit is 4 MiB. Investigate query plans and payload size before changing indexes or AWS concurrency.
+
+The local checks included 1,908 frontend units, 21 [browser cache scenarios](../tests-api/read-cache.spec.js), focused backend tests for all roles, the oversize audit rollback test, SQL budget verification and the generated API contract. The 1,602-case backend inventory was collected and checked separately. The full performance-branch backend and browser suites, deployment and device checks remain outstanding.
+
 ## 12 December 2026 Singapore — Recording replacement during playback
 
 [PR 214](https://github.com/LimYouSheng/FitfinityReact/pull/214) merged at `502f1b3`. A separate review found that the final playback check accepted an earlier download after replacement. In isolated PostgreSQL and private test storage, two distinct recordings with identical bytes and row versions reproduced HTTP 200 for the stale download. The [regression test](../backend/tests/test_session_media_api.py) now requires HTTP 409 for the previous asset and success for a fresh lease. The [browser](../src/services/apiLibraryMedia.js) sends both values in the existing check. Library media and admin attachment leases remain unchanged.
