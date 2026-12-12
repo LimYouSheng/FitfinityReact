@@ -86,6 +86,15 @@ class PlanSaved(Contract):
     savedAt: datetime
 
 
+def has_signed_evidence(session, identity):
+    return session.scalar(
+        select(
+            exists().where(Acknowledgement.session_id == identity)
+            | exists().where(SessionSignoff.session_id == identity)
+        )
+    )
+
+
 def inspect(session, principal, identity, *, write=True, include_items=True):
     """Bind aggregate/item versions; write reviews require current authority and finality checks."""
     booking, client, purchase = session_aggregate(session, principal, identity, write=write)
@@ -116,12 +125,7 @@ def inspect(session, principal, identity, *, write=True, include_items=True):
         else []
     )
     # Signed history still verifies its immutable evidence before projection.
-    if not write and session.scalar(
-        select(
-            exists().where(Acknowledgement.session_id == identity)
-            | exists().where(SessionSignoff.session_id == identity)
-        )
-    ):
+    if not write and has_signed_evidence(session, identity):
         items = session_reads.detail(session, principal, identity).exercisePlan
     elif not include_items:
         # Recording reviews bind the same plan versions but expose only one asset.

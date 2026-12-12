@@ -6,7 +6,7 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import func, select
 
-from app.api import session_plans
+from app.api import session_plans, session_reads
 from app.api.exercise_library import evidence
 from app.api.package_action_review import digest
 from app.api.session_media_schemas import (
@@ -17,12 +17,13 @@ from app.api.session_media_schemas import (
 )
 from app.api.session_mutation_journal import journal, remember_locked
 from app.auth.errors import AuthError
-from app.authorization import conflict, unavailable
+from app.authorization import conflict, session_record, unavailable
 from app.media_storage import ObjectEvidence
 from app.models.communications import Message, MessageReceipt, SessionEvent
 from app.models.media import MediaAsset, MediaDeletion
 from app.models.people import StaffUser, Trainer
 from app.models.session_media import SessionMediaIntent
+from app.models.training import ExercisePlanItem
 
 
 def clock(session):
@@ -35,22 +36,41 @@ def clock(session):
     return instant
 
 
-def project(session, asset):
+def project(asset, attached_at):
     if asset is None:
         return None
-    original = session.scalar(
-        select(SessionMediaIntent).where(
-            SessionMediaIntent.upload_id == asset.id, SessionMediaIntent.state == "completed"
-        )
-    )
     return RecordingMedia(
         id=asset.id,
         name=asset.original_filename,
         type=asset.content_type,
         size=asset.size_bytes,
-        attachedAt=original.completed_at if original else asset.created_at,
+        attachedAt=attached_at or asset.created_at,
         expiresAt=asset.expires_at,
     )
+
+
+def active_asset(session, identity, item_id):
+    # The upload key is unique. Lock only the asset on the preserved side.
+    assets = session.execute(
+        select(MediaAsset, SessionMediaIntent.completed_at)
+        .outerjoin(
+            SessionMediaIntent,
+            (SessionMediaIntent.upload_id == MediaAsset.id)
+            & (SessionMediaIntent.state == "completed"),
+        )
+        .where(
+            MediaAsset.session_id == identity,
+            MediaAsset.original_session_id == identity,
+            MediaAsset.original_plan_item_id == item_id,
+            MediaAsset.purpose == "session_video",
+            MediaAsset.status == "ready",
+        )
+        .order_by(MediaAsset.id)
+        .with_for_update(of=MediaAsset)
+    ).all()
+    if len(assets) > 1:
+        raise conflict()
+    return assets[0] if assets else (None, None)
 
 
 def inspect(session, principal, identity, item_id, *, write=False):
@@ -61,21 +81,7 @@ def inspect(session, principal, identity, item_id, *, write=False):
     item = next((row for row in rows if row.id == item_id and row.retired_at is None), None)
     if item is None:
         raise unavailable()
-    assets = session.scalars(
-        select(MediaAsset)
-        .where(
-            MediaAsset.session_id == identity,
-            MediaAsset.original_session_id == identity,
-            MediaAsset.original_plan_item_id == item_id,
-            MediaAsset.purpose == "session_video",
-            MediaAsset.status == "ready",
-        )
-        .order_by(MediaAsset.id)
-        .with_for_update()
-    ).all()
-    if len(assets) > 1:
-        raise conflict()
-    asset = assets[0] if assets else None
+    asset, attached_at = active_asset(session, identity, item_id)
     live = asset if asset and asset.expires_at > clock(session) else None
     expected = digest(
         {
@@ -92,7 +98,7 @@ def inspect(session, principal, identity, item_id, *, write=False):
             exerciseId=item_id,
             version=booking.version,
             expected=expected,
-            media=project(session, live),
+            media=project(live, attached_at),
         ),
         booking,
         item,
@@ -310,7 +316,23 @@ class ReadableRecording:
 
 
 def readable(session, principal, identity, item_id) -> ReadableRecording | None:
-    _, _, _, asset = inspect(session, principal, identity, item_id)
+    # Playback needs the scoped booking, active item and exact asset. It does
+    # not issue an edit token. Recheck all three at each lease boundary.
+    session_record(session, principal, identity)
+    item = session.scalar(
+        select(ExercisePlanItem.id)
+        .where(
+            ExercisePlanItem.id == item_id,
+            ExercisePlanItem.session_id == identity,
+            ExercisePlanItem.retired_at.is_(None),
+        )
+        .with_for_update()
+    )
+    if item is None:
+        raise unavailable()
+    if session_plans.has_signed_evidence(session, identity):
+        session_reads.detail(session, principal, identity)
+    asset, _ = active_asset(session, identity, item_id)
     if asset is None or asset.expires_at <= clock(session):
         return None
     return ReadableRecording(asset.id, asset.version, asset.expires_at, evidence(asset))

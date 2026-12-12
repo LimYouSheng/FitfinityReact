@@ -20,13 +20,14 @@ The [OpenAPI contract](../backend/contracts/openapi.json) has 205 HTTP operation
 | Local round 11 | 3 | Plan, outcome and summary writes |
 | Local round 12 | 3 | Acknowledgement review, signatures and completion |
 | Local round 13 | 3 | Recording reservation, upload permission and commit |
-| Proposed rewrites | 12 | Rounds 14–17, three operations per round |
+| Local round 14 | 3 | Recording review, playback and validity checks |
+| Proposed rewrites | 9 | Rounds 15–17, three operations per round |
 | Deferred targeted work | 64 | Revisit individual query plans, caller duplication or payload cost after measurements |
 | Keep current implementation | 85 | Reopen on a demonstrated regression, access problem or load threshold |
 | Email cancellation | 1 | New state transition with no prior measurement |
 | Total | 205 | Reconcile against the schema whenever routes change |
 
-The original rewrite shortlist had 54 operations. Three merged in PR 217, 39 are in the 13 local rounds and 12 remain proposed. Of the 204 baseline operations, 149 are deferred or kept as implemented. This is a prioritization decision. Shared code can improve a deferred route without requiring its own rewrite.
+The original rewrite shortlist had 54 operations. Three merged in PR 217, 42 are in the 14 local rounds and 9 remain proposed. Of the 204 baseline operations, 149 are deferred or kept as implemented. This is a prioritization decision. Shared code can improve a deferred route without requiring its own rewrite.
 
 ## Matched workload audit
 
@@ -458,11 +459,31 @@ SQL executions and local median milliseconds compare main `e75a172`, round 12 `a
 
 Pass one reused the plan and asset review inside the second transaction. Pass two avoided the full plan display projection, kept the locked media evidence, reused PostgreSQL transaction time within the same transaction and combined recipient lookup. The media check still binds the item, plan versions, asset, original session and expiry. Original-key replays return the private receipt.
 
+## Round 14 local results
+
+After committing the same 12-second clip, the test compared the recording ID in the review and signed lease, downloaded the exact bytes and rechecked the lease. The data transfer sits between the timed requests. Playback made two simulated provider reads, the other requests one apiece. Six measured samples per version used five additional scheduled clients. One and 30 additional clients were tested separately.
+
+SQL executions and local median milliseconds compare main `e75a172`, round 13 `6571cd3`, pass one and pass two. The test ran in both orders with one warm-up omitted per block. Times include the test client and PostgreSQL. They exclude live AWS latency.
+
+| Operation | SQL executions | Median ms |
+| --- | ---: | ---: |
+| review | 36 → 22 → 14 → 13 | 23.7 → 18.6 → 19.5 → 16.5 |
+| play | 75 → 44 → 28 → 24 | 49.7 → 33.6 → 33.1 → 25.3 |
+| check | 37 → 22 → 14 → 12 | 25.6 → 17.8 → 15.6 → 12.8 |
+
+Pass one reused the locked local authority checks in each transaction. Pass two checked the scoped booking and active item directly for playback, retained signed-history validation and read the original attachment time through the unique upload key. Regression tests also replace an asset with a matching version, remove it, check expiration and deny unauthorized reads. The benchmark measures an unsigned booking. A signed booking still verifies its evidence.
+
+On a separately completed booking with both signatures, the same clip was viewed four times on each version. After one warm-up the three repeats gave the following local medians.
+
+- Review went from 36 to 24 SQL executions and 24.8 to 15.5 ms.
+- Play went from 75 to 52 SQL executions and 50.5 to 35.7 ms.
+- Check went from 37 to 26 SQL executions and 27.4 to 17.4 ms.
+
 ## Optimization rounds
 
-Continue rounds 14–17 in order, one batch at a time. Record the existing baseline before changing a route. In pass one, remove measured redundant work and prove the intended behavior. In pass two, trace the resulting queries again and test larger datasets, query plans and edge cases. Record the reason when a further change would compromise correctness or add work. Before advancing, compare both passes with the original, check the persisted effects and authorization, verify failure and retry behavior, run the affected regression and contract checks and update this record and the current checkpoint. Preserve the last verified state if a new attempt fails. Keep local work separate from publication and deployment.
+Continue rounds 15–17 in order, one batch at a time. Record the existing baseline before changing a route. In pass one, remove measured redundant work and prove the intended behavior. In pass two, trace the resulting queries again and test larger datasets, query plans and edge cases. Record the reason when a further change would compromise correctness or add work. Before advancing, compare both passes with the original, check the persisted effects and authorization, verify failure and retry behavior, run the affected regression and contract checks and update this record and the current checkpoint. Preserve the last verified state if a new attempt fails. Keep local work separate from publication and deployment.
 
-Rounds 1–13 are local. Rounds 14–17 are proposed. Each row contains exactly three method and path pairs. Shared tests may span adjacent rows.
+Rounds 1–14 are local. Rounds 15–17 are proposed. Each row contains exactly three method and path pairs. Shared tests may span adjacent rows.
 
 | Round | Scope | Operations | Main check |
 | ---: | --- | --- | --- |

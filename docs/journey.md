@@ -1,5 +1,9 @@
 # Fitfinity complete journey
 
+## 13 December 2026 Singapore — Recording review, playback and validity checks
+
+[Round 14](api-performance.md#round-14-local-results) is complete locally. Reviewing an attached recording fell from 36 to 13 SQL executions, obtaining a playback URL from 75 to 24 and rechecking it from 37 to 12. Each check verified the asset ID and version on a live exercise. Playback retained both authority checks.
+
 ## 13 December 2026 Singapore — Recording reservation, upload permission and commit
 
 [Round 13](api-performance.md#round-13-local-results) is complete locally. Recording reservation fell from 41 to 16 SQL executions, upload permission from 41 to 15 and commit from 139 to 50. Commit still checks current access on both sides of object verification. Downloaded bytes matched the original clip.

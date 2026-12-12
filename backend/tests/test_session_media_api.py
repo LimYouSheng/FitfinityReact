@@ -157,12 +157,19 @@ def test_real_upload_read_remove_and_private_original_receipt(
     assert datetime.fromisoformat(media["expiresAt"]) - datetime.fromisoformat(
         media["attachedAt"]
     ) == timedelta(days=7)
-    lease = api.get(path(graph, item)).json()
+    with request_budget(domain_db, fake_cognito, reads=1, statements=13):
+        reviewed = api.get(path(graph, item) + "/review")
+    assert reviewed.status_code == 200
+    assert reviewed.json()["media"] == media
+    with request_budget(domain_db, fake_cognito, reads=2, statements=24):
+        lease = api.get(path(graph, item)).json()
+    assert lease["assetId"] == media["id"]
     with httpx2.Client(trust_env=False) as client:
         assert client.get(lease["url"]).content == VIDEO
         assert client.get(lease["url"].split("?", 1)[0]).status_code == 403
     binding = {"assetId": lease["assetId"], "version": lease["version"]}
-    assert api.get(path(graph, item) + "/check", params=binding).status_code == 200
+    with request_budget(domain_db, fake_cognito, reads=1, statements=12):
+        assert api.get(path(graph, item) + "/check", params=binding).status_code == 200
     removed_key, _, response = reserve(api, graph, item, remove=True)
     assert response.status_code == 200, response.text
     removed = commit(api, removed_key)
