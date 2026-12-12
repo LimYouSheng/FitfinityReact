@@ -1,8 +1,14 @@
 # Fitfinity complete journey
 
+## 12 December 2026 Singapore — Retained developer image for PRs 214 and 215
+
+[PR 214](https://github.com/LimYouSheng/FitfinityReact/pull/214) and [PR 215](https://github.com/LimYouSheng/FitfinityReact/pull/215) merged in `502f1b3` and `488f52b`. After the renewal browser test aborted on reload, [fresh main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48938528404) passed all 21 jobs on the same source. The separate draft master walkthrough also passed locally on all three browser profiles.
+
+[Image run 48940119030](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48940119030) published the candidate and stopped when three recording files changed the runtime fingerprint. All 595 backend hashes matched the source. The seven findings matched the previous scan by CVE, package, version and severity. LimYouSheng approved the [new developer binding](deployment/workflows/index.md#temporary-developer-image-exception) with the existing 17 December expiry. Retain artifact 16601814384 for protected rollout. The previous release used image `2d9446dc` from run 48915125871.
+
 ## 12 December 2026 Singapore — Local portal performance comparison
 
-[PR 215](https://github.com/LimYouSheng/FitfinityReact/pull/215) merged as `488f52b` on PR 214. AWS deployment is on hold. The performance work is separate on `perf/portal-bulk-reads`.
+[PR 215](https://github.com/LimYouSheng/FitfinityReact/pull/215) merged as `488f52b` on PR 214. AWS deployment was on hold at that checkpoint. The performance work is separate on `perf/portal-bulk-reads`.
 
 | Local action | Earlier HTTP | Candidate HTTP | Earlier SQL | Candidate SQL |
 | --- | ---: | ---: | ---: | ---: |
