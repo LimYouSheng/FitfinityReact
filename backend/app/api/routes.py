@@ -1560,7 +1560,9 @@ def reconcile_session_summary(request_key: UUID, request: Request):
 def save_session_signoff(
     session_id: UUID, body: session_signoffs.SaveSignoff, request: Request, key: RequestKey
 ):
-    with authorized_transaction(request, advisory_lock=session_acknowledgements.DECISION_LOCK) as (
+    with authorized_transaction(
+        request, staff_write=True, advisory_lock=session_acknowledgements.DECISION_LOCK
+    ) as (
         session,
         principal,
     ):
@@ -1586,7 +1588,9 @@ def reconcile_session_signoff(request_key: UUID, request: Request):
 )
 def review_session_acknowledgement(session_id: UUID, request: Request, signing: bool = False):
     """Review current authority, completion evidence and credit balance."""
-    with authorized_transaction(request, advisory_lock=session_acknowledgements.DECISION_LOCK) as (
+    with authorized_transaction(
+        request, staff_read=True, advisory_lock=session_acknowledgements.DECISION_LOCK
+    ) as (
         session,
         principal,
     ):
@@ -1605,7 +1609,9 @@ def save_session_acknowledgement(
     key: RequestKey,
 ):
     """Atomically persist acknowledgement, completion, credit and original-command receipt."""
-    with authorized_transaction(request, advisory_lock=session_acknowledgements.DECISION_LOCK) as (
+    with authorized_transaction(
+        request, staff_write=True, advisory_lock=session_acknowledgements.DECISION_LOCK
+    ) as (
         session,
         principal,
     ):

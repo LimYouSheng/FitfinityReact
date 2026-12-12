@@ -14,6 +14,7 @@ from app.api.admin_supervision import supervised, supervised_recovery
 from app.api.renewal_policy import usable_purchase
 from app.api.request_cancellation import DECISION_LOCK
 from app.api.schemas import Contract
+from app.api.transaction_locks import transaction_lock
 from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
 from app.email_events import session_completed
@@ -70,54 +71,67 @@ class AcknowledgementSaved(Contract):
 def inspect(session, principal, identity, *, signing=False):
     """Lock current scope and bind completion to the reviewed plan, results and credit balance."""
     outcome, booking, _, results = session_outcomes.inspect(session, principal, identity)
-    now = session.scalar(text("SELECT clock_timestamp() AT TIME ZONE 'Asia/Singapore'"))
-    today = now.date()
-    previous = session.scalar(
-        select(Acknowledgement)
+    previous_row = (
+        select(Acknowledgement.id)
         .where(Acknowledgement.session_id == identity)
         .order_by(Acknowledgement.sequence.desc())
         .limit(1)
+        .scalar_subquery()
     )
+    count = (
+        select(func.count())
+        .select_from(CreditDebit)
+        .where(CreditDebit.purchase_id == booking.purchase_id)
+        .scalar_subquery()
+    )
+    now, previous_id, previous_method, used, total = session.execute(
+        select(
+            text("clock_timestamp() AT TIME ZONE 'Asia/Singapore'"),
+            Acknowledgement.id,
+            Acknowledgement.method,
+            count,
+            PackagePurchase.total_sessions,
+        )
+        .select_from(PackagePurchase)
+        .outerjoin(Acknowledgement, Acknowledgement.id == previous_row.correlate(None))
+        .where(PackagePurchase.id == booking.purchase_id)
+    ).one()
+    today = now.date()
     if (
         booking.schedule_state == "open"
         or booking.starts_at is None
         or (booking.training_date, booking.starts_at) > (today, now.time())
         or booking.status == "cancelled"
-        or (previous and previous.method == "signature" and not signing)
+        or (previous_method == "signature" and not signing)
     ):
         raise conflict()
-    purchase = session.get(PackagePurchase, booking.purchase_id)
-    used = session.scalar(
-        select(func.count()).select_from(CreditDebit).where(CreditDebit.purchase_id == purchase.id)
-    )
-    if not previous and used >= purchase.total_sessions:
+    if previous_id is None and used >= total:
         raise conflict()
     expected = hashlib.sha256(
         json.dumps(
             [
                 outcome.expected,
                 str(today),
-                str(previous.id) if previous else None,
+                str(previous_id) if previous_id else None,
                 used,
             ]
         ).encode()
     ).hexdigest()
+    signatures = session_signoffs.current(session, booking, outcome.expected)
     return (
         AcknowledgementReview(
             sessionId=identity,
             version=booking.version,
             expected=expected,
-            previousMethod=previous.method if previous else None,
+            previousMethod=previous_method,
             used=used,
-            total=purchase.total_sessions,
-            signoffs=[
-                session_signoffs.project(row)
-                for row in session_signoffs.current(session, booking, outcome.expected).values()
-            ],
+            total=total,
+            signoffs=[session_signoffs.project(row) for row in signatures.values()],
         ),
         booking,
         outcome,
         results,
+        signatures,
     )
 
 
@@ -126,7 +140,7 @@ def review(session, principal, identity, *, signing=False):
 
 
 def receipt(session, principal, key):
-    session.execute(text("SELECT pg_advisory_xact_lock(:lock)"), {"lock": DECISION_LOCK})
+    transaction_lock(session, DECISION_LOCK)
     return session.scalar(
         select(SessionAcknowledgementReceipt).where(
             SessionAcknowledgementReceipt.actor_id == principal.user_id,
@@ -210,12 +224,12 @@ def save(session, principal, identity, key, body):
         if found.request_sha256 != digest:
             raise AuthError("idempotency_conflict", "This key belongs to another completion.", 409)
         return AcknowledgementSaved.model_validate(found.result)
-    viewed, booking, outcome, results = inspect(session, principal, identity)
+    inspected = inspect(session, principal, identity)
+    viewed, booking, outcome, results, signatures = inspected
     if viewed.expected != body.expected:
         raise conflict()
     if viewed.previousMethod and body.method != "signature":
         raise conflict()
-    signatures = session_signoffs.current(session, booking, outcome.expected)
     if body.trainerSignature is not None:
         if body.method == "signature" and "client" not in signatures:
             raise AuthError("signatures_required", "Save the client signature first.", 409)
@@ -230,6 +244,7 @@ def save(session, principal, identity, key, body):
                 signerName=principal.name,
                 signature=body.trainerSignature,
             ),
+            inspected=inspected,
         )
         signatures = session_signoffs.current(session, booking, outcome.expected)
     if "trainer" not in signatures or (body.method == "signature" and "client" not in signatures):

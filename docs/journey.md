@@ -1,5 +1,9 @@
 # Fitfinity complete journey
 
+## 13 December 2026 Singapore — Acknowledgement review, signatures and completion
+
+[Round 12](api-performance.md#round-12-local-results) is complete locally. On an assigned Trainer account with six planned exercises, review dropped from 30 to 13 SQL executions, each signature from 37 to 15 and completion from 46 to 26. The signed review, permanent acknowledgement, exactly one debit and repeat receipts were verified separately.
+
 ## 13 December 2026 Singapore — Plan, outcome and summary writes
 
 [Round 11](api-performance.md#round-11-local-results) is complete locally. A six-exercise plan save fell from 100 to 39 SQL executions. Recording six measurements fell from 60 to 32 and correcting them from 66 to 32. The client summary went from 47 to 26. The regression checks all six original values against their permanent revisions.

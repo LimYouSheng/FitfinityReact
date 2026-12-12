@@ -8,6 +8,7 @@ from sqlalchemy import func, select, text
 
 from app.models.session_signoffs import SessionSignoff
 from app.models.training import CreditDebit, TrainingSession
+from tests.request_budget import request_budget
 from tests.test_session_acknowledgements_api import review
 from tests.test_session_acknowledgements_api import save as complete
 from tests.test_session_outcomes_api import STROKES
@@ -136,9 +137,15 @@ def test_content_change_requires_fresh_signatures_without_erasing_originals(
 ):
     identity = graph["session_id"]
     trainer_login(api, domain_db, graph, auth_settings, auth_service, fake_cognito)
-    viewed = review(api, identity)
-    assert sign(api, identity, viewed, "trainer").status_code == 200
-    assert sign(api, identity, viewed, "client").status_code == 200
+    with request_budget(domain_db, fake_cognito, reads=1, statements=13):
+        viewed = review(api, identity)
+    for kind in ("trainer", "client"):
+        key = uuid4()
+        with request_budget(domain_db, fake_cognito, reads=1, statements=15):
+            saved = sign(api, identity, viewed, kind, key)
+        assert saved.status_code == 200
+        with request_budget(domain_db, fake_cognito, reads=1, statements=9):
+            assert sign(api, identity, viewed, kind, key).json() == saved.json()
     outcome = api.get(f"/api/sessions/{identity}/outcome-review").json()
     edited = api.post(
         f"/api/sessions/{identity}/outcome",
@@ -156,12 +163,13 @@ def test_content_change_requires_fresh_signatures_without_erasing_originals(
     # Completion stays permanent while later outcome corrections can be signed afresh.
     for kind in ("trainer", "client"):
         assert sign(api, identity, current, kind).status_code == 200
-    assert (
-        complete(
-            api, identity, current, method="signature", signerName="Client", signature=STROKES
-        ).status_code
-        == 200
-    )
+    key = uuid4()
+    body = dict(method="signature", signerName="Client", signature=STROKES)
+    with request_budget(domain_db, fake_cognito, reads=1, statements=26):
+        saved = complete(api, identity, current, key, **body)
+    assert saved.status_code == 200
+    with request_budget(domain_db, fake_cognito, reads=1, statements=5):
+        assert complete(api, identity, current, key, **body).json() == saved.json()
     outcome = api.get(f"/api/sessions/{identity}/outcome-review").json()
     edited = api.post(
         f"/api/sessions/{identity}/outcome",

@@ -87,11 +87,10 @@ def reconcile(session, principal, key):
     return project(row)
 
 
-def save(session, principal, identity, key, body):
+def save(session, principal, identity, key, body, *, inspected=None):
     """Bind each signature to the reviewed content; reject changed retries and proxy PT signing."""
     from app.api.session_acknowledgements import inspect
 
-    session_record(session, principal, identity)
     digest = hashlib.sha256(
         json.dumps({"session": str(identity), **body.model_dump()}, sort_keys=True).encode()
     ).hexdigest()
@@ -101,10 +100,14 @@ def save(session, principal, identity, key, body):
         )
     )
     if previous:
+        session_record(session, principal, identity)
         if previous.request_sha256 != digest:
             raise AuthError("idempotency_conflict", "Check the original signature.", 409)
         return project(previous)
-    viewed, booking, outcome, _ = inspect(session, principal, identity, signing=True)
+    # Completion already holds this exact review and content lock.
+    viewed, booking, outcome, _, _ = inspected or inspect(
+        session, principal, identity, signing=True
+    )
     if viewed.expected != body.expected:
         raise conflict()
     if body.kind == "trainer" and (
