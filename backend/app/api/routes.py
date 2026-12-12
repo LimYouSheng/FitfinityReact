@@ -873,7 +873,10 @@ def save_trainer_availability(
     trainer_id: UUID, body: trainer_availability.SaveAvailability, request: Request, key: RequestKey
 ):
     """Apply the current Trainer's reviewed availability or retain its supervised proposal."""
-    with authorized_transaction(request, exclusive_user=True) as (session, principal):
+    with authorized_transaction(request, staff_write=True, exclusive_user=True) as (
+        session,
+        principal,
+    ):
         return trainer_availability.save(session, principal, trainer_id, key, body)
 
 
@@ -1128,7 +1131,7 @@ def preview_client_weekly_schedule(
     request: Request,
     key: RequestKey,
 ):
-    with authorized_transaction(request) as (session, principal):
+    with authorized_transaction(request, staff_write=True) as (session, principal):
         return client_weekly_schedule.preview(session, principal, client_id, body)
 
 
@@ -1144,7 +1147,9 @@ def save_client_weekly_schedule(
     request: Request,
     key: RequestKey,
 ):
-    with authorized_transaction(request, advisory_lock=request_cancellation.DECISION_LOCK) as (
+    with authorized_transaction(
+        request, staff_write=True, advisory_lock=request_cancellation.DECISION_LOCK
+    ) as (
         session,
         principal,
     ):

@@ -16,6 +16,7 @@ from app.models.communications import ChangeRequest, RequestEvent, SessionEvent
 from app.models.people import Client, TrainerAvailability
 from app.models.training import AssignmentChange, AssignmentEvent, PackagePurchase, TrainingSession
 from tests.domain_fixtures import future_purchase as future_purchase
+from tests.domain_fixtures import weekly_calendar as weekly_calendar
 from tests.request_budget import request_budget
 from tests.test_client_assignment_review import read
 from tests.test_client_assignment_review import replacement as replacement
@@ -334,3 +335,22 @@ def test_commands_recheck_signout_during_provider_read(
         response = reactivate.preview(api, graph, expected, {})
     assert response.status_code == 401
     assert snapshot(domain_db) == before
+
+
+def test_current_assignment_isolates_other_clients_on_same_calendar(
+    api, domain_db, weekly_calendar, replacement, fake_cognito
+):
+    target = weekly_calendar[0]
+    body = payload(api, target, replacement)
+    with request_budget(domain_db, fake_cognito, reads=1, statements=38):
+        result = save(api, target, body)
+    assert result.status_code == 200, result.text
+    with domain_db.transaction() as session:
+        for client in weekly_calendar:
+            assigned = replacement if client is target else client["trainer_id"]
+            assert session.get(Client, client["client_id"]).trainer_id == assigned
+            assert session.get(PackagePurchase, client["purchase_id"]).trainer_id == assigned
+            rows = session.scalars(
+                select(TrainingSession).where(TrainingSession.client_id == client["client_id"])
+            ).all()
+            assert len(rows) == 12 and all(row.trainer_id == assigned for row in rows)

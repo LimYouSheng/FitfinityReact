@@ -12,15 +12,24 @@ The [OpenAPI contract](../backend/contracts/openapi.json) has 205 HTTP operation
 | Local round 3 | 3 | Package actions, deletion Undo and Undo review |
 | Local round 4 | 3 | Package reactivation, replacement date preview and client reactivation |
 | Local round 5 | 3 | Deactivation, client reactivation preview and permanent Trainer assignment |
-| Proposed rewrites | 36 | Rounds 6–17, three operations per round |
+| Local round 6 | 3 | Weekly schedule edit, preview and Trainer availability |
+| Proposed rewrites | 33 | Rounds 7–17, three operations per round |
 | Deferred targeted work | 64 | Revisit individual query plans, caller duplication or payload cost after measurements |
 | Keep current implementation | 85 | Reopen on a demonstrated regression, access problem or load threshold |
 | Email cancellation | 1 | New state transition with no prior measurement |
 | Total | 205 | Reconcile against the schema whenever routes change |
 
-The original rewrite shortlist had 54 operations. Three merged in PR 217, fifteen are in the five local rounds and 36 remain proposed. Of the 204 baseline operations, 149 are deferred or kept as implemented. This is a prioritization decision. Shared code can improve a deferred route without requiring its own rewrite.
+The original rewrite shortlist had 54 operations. Three merged in PR 217, eighteen are in the six local rounds and 33 remain proposed. Of the 204 baseline operations, 149 are deferred or kept as implemented. This is a prioritization decision. Shared code can improve a deferred route without requiring its own rewrite.
+
+## Matched workload audit
+
+Use [the 12-session comparison](api-performance-audit.md) for local performance expectations. It supersedes the earlier one-off examples. Each result identifies the operation, role, baseline and work performed. Large artificial packages exercise boundary conditions only. Keep their numbers out of speed claims.
+
+For all remaining rounds, start with the visible user operation. Use regular packages with bookings split across clients and Trainers. Increase the number of clients or history entries independently. Match the old and new request, authorization, response, committed effects and retries before interpreting the measurements. Report slowdowns alongside improvements. Retain a maximum input check where it guards a contract. Never use it as the representative workload.
 
 ## Local comparison
+
+These are historical PR 217 measurements. Later local work also affected email verification. See the [matched rerun](api-performance-audit.md) for current results.
 
 Counts are SQLAlchemy cursor executions for successful synthetic requests against PostgreSQL. These are a proxy for database work. They exclude transaction protocol messages, trigger internals, provider calls and network packets. Each standalone email request uses one HTTP POST in every version. The 98% reduction is a target per path. It cannot be inferred from the combined login result.
 
@@ -174,10 +183,8 @@ We ran the three versions in the order shown and then in reverse against isolate
 | ---: | ---: | ---: | ---: | ---: |
 | 2 | 31 → 15 | 35 → 18 | 26 → 9 | 66 → 17 |
 | 12 | 41 → 15 | 45 → 18 | 46 → 9 | 116 → 17 |
-| 100 | 129 → 15 | 133 → 18 | 222 → 9 | 556 → 17 |
-| 365 | 394 → 15 | 398 → 18 | 752 → 9 | 1,881 → 17 |
 
-One run per size per version used the same procedure with a weekly booking for each purchased session. At 365, Undo review and Undo saved 98.8% and 99.1% of cursor executions. Deactivation and deletion saved 96.2% and 95.5%. None reached 98% on the two-booking fixture. A cursor execution can include a batch of parameters. Database triggers, content hashes, writes, payloads and time still scale with the number of bookings. Media, renumbering and pending requests can add work. These are local observations and do not measure AWS round trips.
+The two- and twelve-session examples each use one scheduled booking a week. The earlier maximum-size case is retained in regression coverage only. A cursor execution can include a batch of parameters. Database triggers, content hashes, writes, payloads and time still scale with the number of bookings. Media, renumbering and pending requests can add work.
 
 A separate 150-cycle test deleted and restored the same 12 bookings each time. PostgreSQL EXPLAIN ANALYZE with buffers showed a sequential scan at 12 and 360 archive rows. At 720, 1,200 and 1,800 rows it used a bitmap heap scan backed by an existing index. The archive scan returned 12 rows at every size and used three shared block hits at 1,800. Round 3 adds no index or migration.
 
@@ -207,10 +214,8 @@ The scale test adds a weekly purchase with a retained exercise plan to a client 
 | ---: | ---: | ---: | ---: |
 | 2 | 20 → 9 | 39 → 21 | 117 → 41 |
 | 12 | 20 → 9 | 69 → 21 | 247 → 41 |
-| 100 | 20 → 9 | 333 → 21 | 1,391 → 41 |
-| 365 | 20 → 9 | 1,128 → 21 | 4,836 → 41 |
 
-At 365 sessions, the package write saved 98.1% and the client write saved 99.2% of cursor executions. The preview saved 55%. Single-run times were 262.85 → 77.53 ms, 847.70 → 460.86 ms and 2,621.39 → 305.05 ms respectively for preview, package and client. The 98% goal remains unmet for the small fixture. Counts exclude driver round trips, PostgreSQL triggers and per-row processing. Time and payload size still grow. Hosted latency remains unmeasured.
+These are first-pass results. The two writes cover different sets of purchases. The [matched workload](api-performance-audit.md) uses the same current package for both operations. Calendar reads, processing and payload size can still grow.
 
 A separate client reactivation check held the calendar dates unchanged and varied the number of purchases. Restoring 2, 12 and 50 purchases took 53, 93 and 245 cursor executions on round 3. Round 4 used 35 at every size. Every restored purchase retained a distinct lifecycle event linked to the same client reactivation.
 
@@ -245,7 +250,7 @@ The four requests used 158 → 59 → 51 SQL cursor executions. The three same-k
 
 The three requests used 144 → 69 → 61 SQL cursor executions. The two same-key retries used 30 → 12 → 12. [Calendar checks](../backend/app/api/client_reactivation.py) now read acknowledgements, debits and occupancy together after the locks. [Client restoration](../backend/app/api/client_reactivation_save.py) retains locked originals for Undo and resolves the active Trainer when inserting the receipt.
 
-With a second purchase, the preview, purchase restoration and client restoration held at 8, 18 and 38 for 2, 12, 100 and 365 added bookings. At the largest size the two writes used 98.4% and 99.2% fewer cursor executions than main (1,128 and 4,836). PostgreSQL used both calendar indexes. Restoring 2, 12 and 50 purchases without changing dates took 32 executions at each size, down from 35. No index or schema change was needed.
+With a second purchase, the preview, purchase restoration and client restoration held at 8, 18 and 38 for 2, 12, 100 and 365 added bookings. The largest cases exercise input limits only. PostgreSQL used both calendar indexes. Restoring 2, 12 and 50 purchases without changing dates took 32 executions at each size, down from 35. No index or schema change was needed.
 
 The seven small scenarios together used 302 → 128 → 112 executions. The second pass removed another 12.5% compared with the first passes. No individual small scenario reached 98%. The seven local medians improved by 1.5% to 13.4% over the first passes. The smallest changes may reflect timing noise. Cursor counts exclude work inside database functions and triggers. They do not measure network packets, AWS latency or user-visible load times.
 
@@ -273,24 +278,49 @@ Pass two deduplicated weekly availability requirements, grouped finality and clo
 | --- | ---: |
 | Assign 2 queued bookings | 72 → 57 → 41 → 37 |
 | Assign 12 queued bookings | 172 → 97 → 41 → 37 |
-| Assign 100 queued bookings | 1,052 → 449 → 41 → 37 |
-| Assign 365 queued bookings | 3,702 → 1,509 → 41 → 37 |
 | Deactivate 2 purchases | 51 → 43 → 29 → 26 |
 | Deactivate 12 purchases | 81 → 73 → 29 → 26 |
 | Deactivate 50 purchases | 195 → 187 → 29 → 26 |
 | Preview at all tested sizes | 20 → 18 → 9 → 9 |
 
-One fixture per size reassigned a queued purchase with a retained exercise plan and 2, 12, 100 or 365 bookings. A second set grew the roster to 2, 12 and 50 purchases without changing the number of eligible sessions on the current purchase. The two workloads are independent. Booking history, updates and evidence still grow with the number of sessions. The full Trainer roster remains locked in ID order for the review hash. No schema or index change was introduced.
+One fixture per size reassigned a queued purchase with a retained exercise plan and 2 or 12 bookings in the table. A second set grew the roster to 2, 12 and 50 purchases without changing the number of eligible sessions on the current purchase. The two workloads are independent. Booking history, updates and evidence still grow with the number of sessions. The full Trainer roster remains locked in ID order for the review hash. No schema or index change was introduced.
 
-At 365 bookings, assignment used 99.0% fewer SQL executions than main. One local timing per version measured 2,008 → 1,544 → 637 → 636 ms. Deactivation of 50 purchases measured 134 → 130 → 73 → 65 ms. In the small fixture the second pass reduced queries but assignment and preview medians rose slightly from pass one. These observations do not establish a consistent latency gain from pass two.
+The matched current-purchase reassignment used 183 → 38 SQL executions for 12 sessions. The previous 99% reduction applied to an artificial maximum-sized queued package. It overstated typical savings. In the small fixture the second pass reduced queries but assignment and preview medians rose slightly from pass one.
 
 PostgreSQL EXPLAIN ANALYZE with buffers used the existing Trainer ID index when a candidate had no bookings on the 367-row calendar. It scanned the table when the original Trainer owned the calendar. Comparisons against round 4 matched 12 serialized reviews and 379 individual Undo hashes across 2, 12 and 365 queued bookings.
 
+## Round 6 local results
+
+[Weekly edits](../backend/app/api/client_weekly_schedule.py) and [Trainer availability](../backend/app/api/trainer_availability.py) use the checked staff transaction. The first pass kept authorization and decision locks, read only the current purchase and relevant Trainers, and grouped the database clock and finality checks. It also retained the locked originals and derived the individual Undo fingerprints while reading the client scope.
+
+Pass two shares [conflict detection](../backend/app/api/calendar_conflicts.py) with calendar restoration. Only the original bookings being moved are excluded. Unchanged bookings remain blockers. [Versioned updates](../backend/app/api/locked_updates.py) apply start and end together. [Pending proposal reads](../backend/app/api/pending_slots.py) group old and proposed slots by request ID, preserving separate notices for the Owner and Trainer.
+
+The columns compare main `e75a172`, round 5 `7d8866c`, pass one and pass two. The small fixture has one historical and one future booking. Medians use ten samples per version across forward and reverse runs, excluding each first sample. The last three rows measure counts on a twelve-session package. See the [matched audit](api-performance-audit.md) for the corresponding timings.
+
+| Scenario | SQL executions | Median ms |
+| --- | ---: | ---: |
+| Preview weekly edit | 22 → 22 → 10 → 10 | 19.7 → 18.4 → 18.2 → 23.1 |
+| Save weekly edit | 70 → 50 → 34 → 33 | 67.9 → 55.5 → 46.9 → 54.2 |
+| Replay weekly save | 15 → 15 → 6 → 6 | 13.0 → 11.9 → 8.4 → 9.2 |
+| Propose edit | 46 → 44 → 28 → 25 | 44.9 → 41.5 → 36.9 → 38.7 |
+| Replay proposal | 19 → 19 → 6 → 6 | 14.1 → 12.4 → 8.9 → 10.1 |
+| Repeat proposal | 32 → 32 → 16 → 15 | 24.7 → 22.8 → 15.5 → 17.7 |
+| Propose availability | 30 → 30 → 17 → 15 | 27.2 → 24.9 → 21.6 → 22.9 |
+| Replay availability proposal | 18 → 18 → 5 → 5 | 13.2 → 11.3 → 7.6 → 8.1 |
+| Repeat availability proposal | 23 → 23 → 10 → 9 | 16.4 → 13.4 → 9.8 → 10.1 |
+| Save availability directly | 27 → 27 → 14 → 14 | 19.8 → 16.9 → 14.1 → 15.1 |
+| Replay direct save | 18 → 18 → 5 → 5 | 12.0 → 10.6 → 7.0 → 7.5 |
+| Preview 12 sessions | 22 → 22 → 10 → 10 | single size check |
+| Save 12 sessions | 182 → 100 → 48 → 36 | single size check |
+| Propose edit for 12 sessions | 46 → 44 → 28 → 25 | single size check |
+
+On one upcoming booking the second pass takes longer locally than the first. It removes repeated work on larger calendars. Across 1, 5 and 30 twelve-session clients, the second pass returned 20 total cursor rows for weekly preview and 128 for save in each case. The first pass returned 20, 68 and 368 for preview and 128, 176 and 476 for save. This counts rows reported to the driver, including writes. It does not measure internal PostgreSQL rows visited. No migration or HTTP change was needed.
+
 ## Optimization rounds
 
-Continue rounds 6–17 in order, one batch at a time. Record the existing baseline before changing a route. In pass one, remove measured redundant work and prove the intended behavior. In pass two, trace the resulting queries again and test larger datasets, query plans and edge cases. Record the reason when a further change would compromise correctness or add work. Before advancing, compare both passes with the original, check the persisted effects and authorization, verify failure and retry behavior, run the affected regression and contract checks and update this record and the current checkpoint. Preserve the last verified state if a new attempt fails. Keep local work separate from publication and deployment.
+Continue rounds 7–17 in order, one batch at a time. Record the existing baseline before changing a route. In pass one, remove measured redundant work and prove the intended behavior. In pass two, trace the resulting queries again and test larger datasets, query plans and edge cases. Record the reason when a further change would compromise correctness or add work. Before advancing, compare both passes with the original, check the persisted effects and authorization, verify failure and retry behavior, run the affected regression and contract checks and update this record and the current checkpoint. Preserve the last verified state if a new attempt fails. Keep local work separate from publication and deployment.
 
-Rounds 1–5 are local. Rounds 6–17 are proposed. Each row contains exactly three method and path pairs. Shared tests may span adjacent rows.
+Rounds 1–6 are local. Rounds 7–17 are proposed. Each row contains exactly three method and path pairs. Shared tests may span adjacent rows.
 
 | Round | Scope | Operations | Main check |
 | ---: | --- | --- | --- |

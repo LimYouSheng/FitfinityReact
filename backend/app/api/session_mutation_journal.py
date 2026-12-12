@@ -465,7 +465,7 @@ def persist(session, principal, operation, key, changes, notices):
                     session,
                     client_id=client,
                     booking_hashes=booking_hashes
-                    if operation in {"client.reactivate", "client.assignment"}
+                    if operation in {"client.reactivate", "client.assignment", "client.weekly"}
                     else None,
                 ),
             )

@@ -18,6 +18,8 @@ from app.models.people import Client, Trainer
 from app.models.training import PackagePurchase, PurchaseScheduleSlot, TrainingSession
 from app.persistence import acknowledge, add_client, add_purchase
 from tests.domain_fixtures import person, purchase_parts
+from tests.domain_fixtures import weekly_calendar as weekly_calendar
+from tests.request_budget import request_budget
 from tests.test_admin_api import create_admin, login_admin
 from tests.test_admin_api import invitations as invitations
 from tests.test_client_assignment_review import replacement as replacement
@@ -422,3 +424,111 @@ def test_queued_purchase_schedule_and_bookings_are_unchanged(api, domain_db, gra
         assert session.scalar(
             select(PurchaseScheduleSlot).where(PurchaseScheduleSlot.purchase_id == queued)
         ).starts_at == time(10)
+
+
+def test_weekly_change_on_shared_calendar_checks_conflict_and_restores_exact_times(
+    api, domain_db, fake_cognito, weekly_calendar
+):
+    from tests.test_session_undo_api import latest, undo, undo_review
+
+    target = weekly_calendar[0]
+    body = payload(api, target)
+    path = f"/api/clients/{target['client_id']}/weekly-schedule-review"
+
+    def preview(data):
+        return api.post(path, json=data, headers={"Idempotency-Key": str(uuid4())})
+
+    def calendar():
+        with domain_db.transaction() as session:
+            return session.execute(
+                select(
+                    TrainingSession.id,
+                    TrainingSession.client_id,
+                    TrainingSession.training_date,
+                    TrainingSession.starts_at,
+                    TrainingSession.ends_at,
+                    TrainingSession.trainer_id,
+                ).order_by(TrainingSession.id)
+            ).all()
+
+    original = calendar()
+    conflict_body = dict(body, slots=[dict(body["slots"][0], startsAt="09:30", endsAt="10:30")])
+    assert preview(conflict_body).status_code == 409
+    assert save(api, target, conflict_body).status_code == 409
+    assert calendar() == original
+    with request_budget(domain_db, fake_cognito, reads=1, statements=10):
+        reviewed = preview(body)
+    assert reviewed.json()["updatedSessions"] == 12
+    key = uuid4()
+    with request_budget(domain_db, fake_cognito, reads=1, statements=36):
+        result = save(api, target, body, key)
+    assert result.status_code == 200, result.text
+    assert result.json()["updatedSessions"] == 12
+    with request_budget(domain_db, fake_cognito, reads=1, statements=6):
+        assert save(api, target, body, key).json() == result.json()
+    assert calendar() == [
+        (r.id, r.client_id, r.training_date, time(11), time(12), r.trainer_id)
+        if r.client_id == target["client_id"]
+        else r
+        for r in original
+    ]
+    mutation = latest(domain_db)
+    restored = undo(api, mutation, undo_review(api, mutation))
+    assert restored.status_code == 200, restored.text
+    assert calendar() == original
+
+
+def test_pending_weekly_requests_match_both_sides_without_repeated_reads(
+    api, graph, domain_db, fake_cognito, auth_service, auth_settings, future
+):
+    trainer_login(api, domain_db, graph, auth_settings, auth_service, fake_cognito)
+    data = payload(api, graph)
+    results = []
+    for hour in [11, 12, 13, 14]:
+        data["slots"][0].update(startsAt=f"{hour}:00", endsAt=f"{hour + 1}:00")
+        with request_budget(domain_db, fake_cognito, reads=1, statements=25):
+            result = save(api, graph, data)
+        assert result.status_code == 200, result.text
+        results.append(result.json()["requestId"])
+    assert len(set(results)) == 4
+    data["slots"][0].update(startsAt="12:00", endsAt="13:00")
+    with request_budget(domain_db, fake_cognito, reads=1, statements=15):
+        duplicate = save(api, graph, data)
+    assert duplicate.json()["requestId"] == results[1]
+    assert read(api, graph)["expected"] == data["expected"]
+
+
+@pytest.mark.parametrize("action", ["preview", "save", "availability"])
+def test_scheduling_loses_authority_on_signout_during_provider_check(
+    api, graph, domain_db, fake_cognito, auth_settings, auth_service, monkeypatch, future, action
+):
+    from tests import test_trainer_availability as availability
+
+    if action == "availability":
+        trainer_login(api, domain_db, graph, auth_settings, auth_service, fake_cognito)
+    else:
+        body = payload(api, graph)
+    before = snapshot(domain_db)
+    handle = api.cookies.get(auth_settings.session_cookie)
+    user = fake_cognito.user
+
+    def signout(access):
+        result = user(access)
+        auth_service.sign_out(handle)
+        return result
+
+    monkeypatch.setattr(fake_cognito, "user", signout)
+    if action == "availability":
+        result = availability.save(api, graph)
+    elif action == "preview":
+        result = api.post(
+            f"/api/clients/{graph['client_id']}/weekly-schedule-review",
+            json=body,
+            headers={"Idempotency-Key": str(uuid4())},
+        )
+    else:
+        result = save(api, graph, body)
+    assert result.status_code == 401
+    assert snapshot(domain_db) == before
+    with domain_db.transaction() as session:
+        assert session.scalar(select(func.count()).select_from(ChangeRequest)) == 0

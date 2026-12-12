@@ -8,14 +8,15 @@ from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from pydantic import Field, StrictInt, StrictStr, model_validator
-from sqlalchemy import func, select
+from sqlalchemy import ARRAY, Uuid, any_, bindparam, func, select
+from sqlalchemy.dialects.postgresql import array_agg
 
-from app.api.client_deactivation import target
-from app.api.directory import MAX_RECORDS, bounded
+from app.api.calendar_conflicts import calendar_conflicts
+from app.api.directory import bounded
 from app.api.schemas import Contract
 from app.auth.errors import AuthError
 from app.authorization import client_record, conflict, unavailable
-from app.models.people import Client, Trainer
+from app.models.people import Trainer
 from app.models.training import (
     Acknowledgement,
     CreditDebit,
@@ -23,7 +24,6 @@ from app.models.training import (
     PurchaseScheduleSlot,
     TrainingSession,
 )
-from app.persistence import occupied_booking_clause
 
 CLOCK = r"^(?:[01]\d|2[0-3]):[0-5]\d$"
 
@@ -82,10 +82,13 @@ class ClientWeeklyPreview(Contract):
 
 def inspect(session, principal, identity, *, write=False):
     client = client_record(session, principal, identity, write=write)
-    client, purchases = target(session, client.id, write=write)
     if client.status != "active":
         raise conflict()
-    purchase = next((p for p in purchases if p.stage == "current"), None)
+    purchase = session.scalar(
+        select(PackagePurchase)
+        .where(PackagePurchase.client_id == client.id, PackagePurchase.stage == "current")
+        .with_for_update(read=not write)
+    )
     if purchase is None:
         raise conflict()
     if not principal.manages_operations and purchase.trainer_id != principal.trainer_id:
@@ -109,26 +112,31 @@ def inspect(session, principal, identity, *, write=False):
         .order_by(TrainingSession.id)
         .with_for_update(read=not write),
     )
+    # Serialize conflicts with the assigned trainer and any substitutes in stable order.
+    trainer_ids = {purchase.trainer_id, *(b.trainer_id for b in bookings)}
     trainers = bounded(
-        session, select(Trainer).order_by(Trainer.id).with_for_update(read=not write)
+        session,
+        select(Trainer)
+        .where(Trainer.id.in_(trainer_ids))
+        .order_by(Trainer.id)
+        .with_for_update(read=not write),
     )
     trainer = next(t for t in trainers if t.id == purchase.trainer_id)
     if trainer.status != "active":
         raise conflict()
-    now = (
-        session.scalar(select(func.clock_timestamp()))
-        .astimezone(ZoneInfo("Asia/Singapore"))
-        .replace(tzinfo=None)
-    )
-    ids = {b.id for b in bookings}
-    locked = set(
-        session.scalars(
-            select(Acknowledgement.session_id).where(Acknowledgement.session_id.in_(ids))
+    # Take the clock and finality snapshot only after acquiring the calendar locks.
+    ids = any_(bindparam("bookings", [b.id for b in bookings], type_=ARRAY(Uuid)))
+    clock, signed, debited = session.execute(
+        select(
+            func.clock_timestamp(),
+            *(
+                select(array_agg(model.session_id)).where(model.session_id == ids).scalar_subquery()
+                for model in (Acknowledgement, CreditDebit)
+            ),
         )
-    )
-    locked.update(
-        session.scalars(select(CreditDebit.session_id).where(CreditDebit.session_id.in_(ids)))
-    )
+    ).one()
+    locked = set(signed or ()) | set(debited or ())
+    now = clock.astimezone(ZoneInfo("Asia/Singapore")).replace(tzinfo=None)
     eligible = [
         b
         for b in bookings
@@ -236,29 +244,11 @@ def changes(session, viewed, slots, bookings, now, body):
         if datetime.combine(booking.training_date, start) <= now:
             raise conflict()
         changed.append((booking, start, end))
-    ids = {b.id for b, _, _ in changed}
-    competing = bounded(
-        session,
-        select(TrainingSession)
-        .join(PackagePurchase, TrainingSession.purchase_id == PackagePurchase.id)
-        .join(Client, TrainingSession.client_id == Client.id)
-        .where(
-            occupied_booking_clause(),
-            TrainingSession.id.not_in(ids),
-            TrainingSession.training_date.in_({b.training_date for b, _, _ in changed}),
-        ),
-        MAX_RECORDS * 365,
+    proposed = sorted(
+        (b.training_date, start, end, b.id, b.trainer_id) for b, start, end in changed
     )
-    intervals = [(b, b.starts_at, b.ends_at) for b in competing] + changed
-    if any(
-        b.id != other.id
-        and b.training_date == other.training_date
-        and (b.client_id == other.client_id or b.trainer_id == other.trainer_id)
-        and start < other_end
-        and other_start < end
-        for b, start, end in changed
-        for other, other_start, other_end in intervals
-    ):
+    conflicts, occupied = calendar_conflicts(viewed.id, proposed, moving=True)
+    if conflicts or (occupied is not None and session.scalar(occupied.limit(1)) is not None):
         raise AuthError(
             "SCHEDULE_CONFLICT",
             "The weekly change conflicts with another session. Choose another time.",

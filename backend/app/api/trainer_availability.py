@@ -7,9 +7,11 @@ from typing import Literal
 from uuid import UUID, uuid4
 
 from pydantic import Field, StrictInt, StrictStr, model_validator
-from sqlalchemy import delete, select, text
+from sqlalchemy import delete, select
 
+from app.api.pending_slots import pending_slots
 from app.api.schemas import Contract
+from app.api.transaction_locks import transaction_lock
 from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
 from app.models.api import TrainerAvailabilityReceipt
@@ -67,7 +69,7 @@ def allowed(principal):
 
 def receipt(session, principal, key):
     allowed(principal)
-    session.execute(text("SELECT pg_advisory_xact_lock(714602046)"))
+    transaction_lock(session, 714602046)
     return session.scalar(
         select(TrainerAvailabilityReceipt).where(
             TrainerAvailabilityReceipt.actor_id == principal.user_id,
@@ -142,23 +144,17 @@ def save(session, principal, trainer_id, key, body):
         raise AuthError("AVAILABILITY_UNCHANGED", "Change your availability before saving.", 422)
     request_id = None
     if trainer.approve_availability:
-        pending = session.scalars(
-            select(ChangeRequest).where(
-                ChangeRequest.trainer_id == trainer.id,
-                ChangeRequest.kind == "trainer_availability",
-                ChangeRequest.status == "pending",
-                ChangeRequest.expected_version == trainer.version,
-            )
-        ).all()
-        for prior in pending:
-            slots = session.scalars(
-                select(RequestSlot).where(RequestSlot.request_id == prior.id)
-            ).all()
+        for identity, slots in pending_slots(
+            session,
+            ChangeRequest.trainer_id == trainer.id,
+            ChangeRequest.kind == "trainer_availability",
+            ChangeRequest.expected_version == trainer.version,
+        ):
             if (
                 snapshot([row for row in slots if row.side == "old"]) == before
                 and snapshot([row for row in slots if row.side == "new"]) == after
             ):
-                request_id = prior.id
+                request_id = identity
                 break
         if request_id is None:
             proposal = ChangeRequest(
@@ -219,6 +215,7 @@ def notify(session, principal, trainer, request_id):
         select(StaffUser.id).where(StaffUser.role == "owner", StaffUser.status == "active")
     ).all()
     recipients = [owners, [principal.user_id]] if request_id else [[*owners, principal.user_id]]
+    deliveries = []
     for ids in recipients:
         notice = Message(
             kind="availability_request" if request_id else "availability_update",
@@ -240,7 +237,9 @@ def notify(session, principal, trainer, request_id):
             actor_name=principal.name,
         )
         session.add(notice)
-        session.flush()
+        deliveries.append((notice, ids))
+    session.flush()
+    for notice, ids in deliveries:
         for identity in set(ids):
             session.add(MessageReceipt(message_id=notice.id, user_id=identity))
 

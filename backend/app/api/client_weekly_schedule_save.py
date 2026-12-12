@@ -6,12 +6,15 @@ from datetime import time
 from typing import Literal
 from uuid import UUID
 
-from sqlalchemy import select, text
+from sqlalchemy import Time, select
 
 from app.api.admin_supervision import supervised, supervised_recovery
 from app.api.client_weekly_schedule import SaveClientWeeklySchedule, changes, inspect
+from app.api.locked_updates import apply_columns
+from app.api.pending_slots import pending_slots
 from app.api.schemas import Contract
-from app.api.session_mutation_journal import journal
+from app.api.session_mutation_journal import journal, remember_locked
+from app.api.transaction_locks import transaction_lock
 from app.auth.errors import AuthError
 from app.authorization import unavailable
 from app.models.api import ClientWeeklyScheduleReceipt
@@ -24,6 +27,7 @@ from app.models.communications import (
     SessionEvent,
 )
 from app.models.people import StaffUser
+from app.models.training import TrainingSession
 
 
 class WeeklySavedClient(Contract):
@@ -39,7 +43,7 @@ class ClientWeeklyState(Contract):
 
 
 def receipt(session, principal, key):
-    session.execute(text("SELECT pg_advisory_xact_lock(714602051)"))
+    transaction_lock(session, 714602051)
     return session.scalar(
         select(ClientWeeklyScheduleReceipt).where(
             ClientWeeklyScheduleReceipt.actor_id == principal.user_id,
@@ -79,24 +83,17 @@ def proposal(session, principal, client, purchase, trainer, slots, body):
             for s in body.slots
         ]
     )
-    for pending in session.scalars(
-        select(ChangeRequest)
-        .where(
-            ChangeRequest.kind == "fixed_weekly_schedule",
-            ChangeRequest.status == "pending",
-            ChangeRequest.client_id == client.id,
-            ChangeRequest.purchase_id == purchase.id,
-            ChangeRequest.trainer_id == trainer.id,
-            ChangeRequest.expected_version == purchase.version,
-        )
-        .order_by(ChangeRequest.id)
-        .with_for_update()
+    for identity, prior in pending_slots(
+        session,
+        ChangeRequest.kind == "fixed_weekly_schedule",
+        ChangeRequest.client_id == client.id,
+        ChangeRequest.purchase_id == purchase.id,
+        ChangeRequest.trainer_id == trainer.id,
+        ChangeRequest.expected_version == purchase.version,
+        lock=True,
     ):
-        prior = session.scalars(
-            select(RequestSlot).where(RequestSlot.request_id == pending.id)
-        ).all()
         if slot_values(prior, "old") == before and slot_values(prior, "new") == after:
-            return pending.id
+            return identity
     request = ChangeRequest(
         kind="fixed_weekly_schedule",
         client_id=client.id,
@@ -186,19 +183,16 @@ def save(session, principal, identity, key, body):
 
 
 def notify(session, principal, client, trainer, request_id, count):
-    owners = set(
-        session.scalars(
-            select(StaffUser.id).where(StaffUser.role == "owner", StaffUser.status == "active")
+    users = session.execute(
+        select(StaffUser.id, StaffUser.role).where(
+            StaffUser.status == "active",
+            (StaffUser.role == "owner") | (StaffUser.id == trainer.user_id),
         )
-    )
-    assigned = set(
-        session.scalars(
-            select(StaffUser.id).where(
-                StaffUser.id == trainer.user_id, StaffUser.status == "active"
-            )
-        )
-    )
+    ).all()
+    owners = {uid for uid, role in users if role == "owner"}
+    assigned = {uid for uid, _ in users if uid == trainer.user_id}
     recipients = [owners, assigned] if request_id else [owners | assigned]
+    deliveries = []
     for ids in recipients:
         notice = Message(
             kind="schedule_request" if request_id else "schedule_update",
@@ -213,13 +207,16 @@ def notify(session, principal, client, trainer, request_id, count):
             actor_name=principal.name,
         )
         session.add(notice)
-        session.flush()
+        deliveries.append((notice, ids))
+    session.flush()
+    for notice, ids in deliveries:
         for user_id in ids:
             session.add(MessageReceipt(message_id=notice.id, user_id=user_id))
 
 
 def apply_weekly(session, principal, client, purchase, trainer, slots, planned, body):
     """Apply an already validated change inside the caller-owned transaction."""
+    remember_locked(session, [client, purchase, *slots])
     after = {s.id: s for s in body.slots}
     for slot in slots:
         start, end = (
@@ -245,8 +242,12 @@ def apply_weekly(session, principal, client, purchase, trainer, slots, planned, 
                 actor_name=principal.name,
             )
         )
-        booking.starts_at, booking.ends_at = start, end
-        booking.version += 1
+    apply_columns(
+        session,
+        TrainingSession,
+        {b: (start, end) for b, start, end in planned},
+        [(TrainingSession.starts_at, Time), (TrainingSession.ends_at, Time)],
+    )
     purchase.version += 1
     client.version += 1
     notify(session, principal, client, trainer, None, len(planned))

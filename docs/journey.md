@@ -1,5 +1,11 @@
 # Fitfinity complete journey
 
+## 13 December 2026 Singapore — Workload correction and local API round 6
+
+The Owner challenged the 365-session benchmark. The [matched audit](api-performance-audit.md) now uses 12 weekly sessions per package and separates roster size, maximum-input checks and retries. A multi-Trainer trial exposed a probe that checked the first candidate. The corrected trial selected the intended replacement by ID. Main to local SQL savings on a current package were 79.2% for reassignment and 80.2% for a weekly change. The previous 99% assignment claim described a maximum-sized queued purchase. The fresh browser replay confirmed the earlier login request counts for all three roles and the ten prepared page-two detail opens.
+
+[Round 6](api-performance.md#round-6-local-results) grouped authority, calendar and Undo reads. The next pass checked conflicts by affected time, updated both times together and removed repeated reads of pending slots. Tests exercise overlapping and adjacent bookings, exact calendar restoration, multiple proposals, separate recipients and sign-out during each provider read. The three new scheduling budgets failed against round 5. All 466 targeted tests, 24 comparisons and 39 Undo hashes passed. Local comparisons used synthetic identities and isolated PostgreSQL. No hosted run, publication or deployment was requested.
+
 ## 13 December 2026 Singapore — Local API round 5
 
 [Round 5](api-performance.md#round-5-local-results) started manually from `0af5896` after the scheduled task showed no run. The first pass grouped client deactivation and assignment changes, reused locked authority and collected Undo evidence in sets. The second pass limited replacement checks to available Trainers and overlapping times, removed repeated recipient lookups and narrowed preview reads. The three small commands fell from 139 SQL executions on main to 110 on round 4, 76 on pass one and 69 on pass two.

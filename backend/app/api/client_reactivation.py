@@ -9,28 +9,24 @@ from uuid import UUID
 from pydantic import Field, field_validator
 from sqlalchemy import (
     ARRAY,
-    Date,
-    Time,
     Uuid,
     any_,
     bindparam,
-    column,
-    func,
     literal,
     select,
     union_all,
 )
 from sqlalchemy.orm import load_only
 
+from app.api.calendar_conflicts import calendar_conflicts
 from app.api.client_deactivation import target
 from app.api.client_matching import MatchRequest
 from app.api.directory import bounded
 from app.api.schemas import Contract
 from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
-from app.models.people import Client, LifecycleEvent, Trainer
-from app.models.training import Acknowledgement, CreditDebit, PackagePurchase, TrainingSession
-from app.persistence import occupied_booking_clause
+from app.models.people import LifecycleEvent, Trainer
+from app.models.training import Acknowledgement, CreditDebit, TrainingSession
 
 
 class ReactivationDates(Contract):
@@ -104,56 +100,8 @@ def occupied_slots(client_id, retained, dates):
         for row in retained
         if row.schedule_state == "booked"
     )
-    conflicts = set()
-    if not proposed:
-        return conflicts, None
-    # All proposals belong to the same client. The furthest ending interval
-    # identifies overlap even for nested intervals and equal start times.
-    latest = None
-    for day, start, end, identity, _ in proposed:
-        if latest is not None and day == latest[0] and start < latest[1]:
-            conflicts.update((identity, latest[2]))
-            if end <= latest[1]:
-                continue
-        latest = day, end, identity
-
-    # A retained row is unfinished and either its client or its purchase is
-    # inactive, so it cannot also satisfy occupied_booking_clause(). Check
-    # external occupancy after acquiring Trainer locks, at the proposed times.
-    days, starts, ends, ids, trainers = zip(*proposed, strict=True)
-    slots = (
-        func.unnest(
-            bindparam("days", list(days), type_=ARRAY(Date)),
-            bindparam("starts", list(starts), type_=ARRAY(Time)),
-            bindparam("ends", list(ends), type_=ARRAY(Time)),
-            bindparam("ids", list(ids), type_=ARRAY(Uuid)),
-            bindparam("trainers", list(trainers), type_=ARRAY(Uuid)),
-        )
-        .table_valued(
-            column("day", Date),
-            column("starts", Time),
-            column("ends", Time),
-            column("id", Uuid),
-            column("trainer", Uuid),
-        )
-        .render_derived()
-    )
-    occupied = (
-        select(TrainingSession.id)
-        .join(PackagePurchase, TrainingSession.purchase_id == PackagePurchase.id)
-        .join(Client, TrainingSession.client_id == Client.id)
-        .where(
-            occupied_booking_clause(),
-            TrainingSession.training_date == slots.c.day,
-            TrainingSession.starts_at < slots.c.ends,
-            TrainingSession.ends_at > slots.c.starts,
-        )
-        .correlate(slots)
-    )
-    return conflicts, select(slots.c.id, literal("occupied")).where(
-        occupied.where(TrainingSession.client_id == client_id).exists()
-        | occupied.where(TrainingSession.trainer_id == slots.c.trainer).exists()
-    )
+    # Inactive rows already fall outside occupied_booking_clause.
+    return calendar_conflicts(client_id, proposed, moving=False)
 
 
 def review(session, principal, identity, body=None, *, write=False, package_id=None):
