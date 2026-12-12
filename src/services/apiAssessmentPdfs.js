@@ -23,9 +23,9 @@ const changesValid = row => {
   })
 }
 
-export function assessmentPdfCommands(http, actionSession) {
-  const authorize = async generation => {
-    const current = await actionSession(generation)
+export function assessmentPdfCommands(http, actionSession, readSession) {
+  const authorize = async (generation, session = actionSession) => {
+    const current = await session(generation)
     if (current.user.role !== 'owner') throw new ApiError('forbidden', 'Form file exchange is available to the Owner.', 403)
     return current.sessionGeneration
   }
@@ -62,7 +62,9 @@ export function assessmentPdfCommands(http, actionSession) {
     },
     async export({ personId, version }, generation) {
       if (!assessmentUuid(personId) || !Number.isSafeInteger(version) || version < 1) fail()
-      const current = await authorize(generation)
+      // Reuse the generation-bound identity. The export POST checks live Owner access,
+      // session CSRF, active person and version before recording the manifest.
+      const current = await authorize(generation, readSession)
       const value = await http.post(`/api/people/${personId}/assessment-pdfs/export`, { expectedPersonVersion: version },
         { csrf: true, idempotencyKey: crypto.randomUUID(), expectedGeneration: current })
       if (!value || Object.keys(value).length !== 2 || !assessmentUuid(value.exportId)

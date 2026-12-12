@@ -6,6 +6,7 @@ import { ApiError } from './apiClient.js'
 export function createPortalReadState(currentGeneration, { revision: currentRevision, authority: currentAuthority = () => 0, now = Date.now, maxBytes = READ_CACHE_BYTES } = {}) {
   let generation
   let entries = new Map()
+  let changes = 0
   let listeners = new Map()
   let leases = new Map()
   let consumers = new Map()
@@ -73,14 +74,16 @@ export function createPortalReadState(currentGeneration, { revision: currentRevi
       scope(expected)
       const previous = entries.get(name)?.value
       if (!previous || previous.id !== value.id || previous.version !== previousVersion || value.version !== previousVersion + 1) return false
+      changes++
       entries.set(name, { value, revision, authority: currentAuthority(), validatedAuthority: currentAuthority(), stale: false, validatedAt: now(), usedAt: now(), bytes: JSON.stringify(value).length * 2 })
       notify(name); prune()
       return true
     },
-    remove(name, expected) { scope(expected); entries.delete(name); notify(name) },
+    remove(name, expected) { scope(expected); changes++; entries.delete(name); notify(name) },
     // Replace the entry identity so even a previously dispatched reply loses ownership.
     invalidate(expected, matches = () => true) {
       scope(expected)
+      changes++
       for (const [name, entry] of entries) if (matches(name)) {
         entries.set(name, { value: entry.value, stale: true, validatedAt: entry.validatedAt, bytes: entry.bytes, usedAt: entry.usedAt })
         notify(name, { invalidated: true })
@@ -90,7 +93,7 @@ export function createPortalReadState(currentGeneration, { revision: currentRevi
       scope(expected)
       return Object.fromEntries([...entries].map(([name, entry]) => [name, { ready: entry.value !== undefined, loading: Boolean(entry.pending), stale: Boolean(entry.stale), validatedAt: entry.validatedAt, error: entry.error ?? '', errorCode: entry.errorCode ?? '' }]))
     },
-    async read(name, expected, revision, fetchValue, changed = () => {}, { maxAge = 0, force = false, speculative = false } = {}) {
+    async read(name, expected, revision, fetchValue, changed = () => {}, { maxAge = 0, force = false, speculative = false, bundle = false } = {}) {
       scope(expected)
       const consuming = consumers
       let consumed
@@ -120,9 +123,25 @@ export function createPortalReadState(currentGeneration, { revision: currentRevi
       consume(entry)
       const current = () => expected === currentGeneration() && entries === owner && entries.get(name) === entry
       const acceptable = () => current() && authority === currentAuthority() && (!currentRevision || revision === currentRevision())
-      entry.pending = Promise.resolve().then(() => fetchValue({ speculative: entry.speculative })).then(value => {
+      // A page may carry validated child representations. A superseded page cannot
+      // seed them, and newer independent reads keep ownership of their keys.
+      const before = bundle ? new Map(entries) : null
+      const initialChanges = changes
+      let children
+      const stage = values => { children = values }
+      entry.pending = Promise.resolve().then(() => fetchValue({ speculative: entry.speculative, ...(bundle ? { stage } : {}) })).then(value => {
         if (expected !== currentGeneration()) throw new ApiError('SESSION_CHANGED', 'Your sign-in changed. Reload before continuing.')
-        if (acceptable()) { entry.value = value; entry.validatedAuthority = authority; entry.validatedAt = now(); entry.stale = false; entry.error = ''; entry.errorCode = ''; entry.bytes = JSON.stringify(value)?.length * 2 || 0 }
+        if (!acceptable()) return
+        if (children && changes !== initialChanges) throw new ApiError('READ_SUPERSEDED', 'The data changed while it was loading.')
+        const validatedAt = now()
+        const snapshot = item => ({ value: item, revision, authority, validatedAuthority: authority, validatedAt, usedAt: validatedAt, bytes: JSON.stringify(item)?.length * 2 || 0, stale: false, error: '', errorCode: '' })
+        const updates = []
+        for (const [key, child] of children ?? []) {
+          if (key !== name && before.get(key) === entries.get(key) && !entries.get(key)?.pending) updates.push([key, snapshot(child)])
+        }
+        Object.assign(entry, snapshot(value))
+        for (const [key, next] of updates) entries.set(key, next)
+        for (const [key] of updates) notify(key)
       }).catch(error => {
         // The transport retires its generation after accepting a real expiry response.
         if (error.code === 'SESSION_EXPIRED') throw error
@@ -151,10 +170,12 @@ export function createPortalReadState(currentGeneration, { revision: currentRevi
       await entry.pending
       return accepted(entry)
       } finally {
-        const remaining = (consuming.get(consumed) ?? 1) - 1
-        if (remaining) consuming.set(consumed, remaining)
-        else consuming.delete(consumed)
-        if (consumers === consuming) prune()
+        if (consumed) {
+          const remaining = (consuming.get(consumed) ?? 1) - 1
+          if (remaining) consuming.set(consumed, remaining)
+          else consuming.delete(consumed)
+          if (consumers === consuming) prune()
+        }
       }
     },
   }

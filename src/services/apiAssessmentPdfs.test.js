@@ -57,7 +57,8 @@ it('caches each original-PDF history page and refreshes it after a confirmed imp
   let imported = false
   const fetch = vi.fn(async (raw, options) => {
     const url = new URL(raw)
-    if (url.pathname === '/me') return jsonResponse(sessionInfo())
+    if (url.pathname === '/me') return jsonResponse({ ...sessionInfo(), readCaching: true })
+    if (url.pathname.endsWith('/assessment-pdfs/export')) return jsonResponse({ exportId: directoryId(2), files })
     if (options.method === 'POST') { imported = true; return jsonResponse(saved) }
     const offset = Number(url.searchParams.get('offset'))
     return jsonResponse({ offset, hasMore: false, items: imported ? [{ id: directoryId(50), filename: files[0].filename, createdAt: '2026-12-01T00:00:00Z' }] : [] })
@@ -75,6 +76,12 @@ it('caches each original-PDF history page and refreshes it after a confirmed imp
   expect(first).toBe(same)
   expect(first.items).toEqual([])
   await adapter.readOriginalAssessmentPdfs({ personId, offset: 25 })
+  const cold = fetch.mock.calls.length
+  await adapter.exportAssessmentPdfs({ personId, version: 1 })
+  expect(fetch.mock.calls.slice(cold).map(([url]) => new URL(url).pathname)).toEqual(['/me', `/api/people/${personId}/assessment-pdfs/export`])
+  const before = fetch.mock.calls.length
+  await adapter.exportAssessmentPdfs({ personId, version: 1 })
+  expect(fetch.mock.calls.slice(before).map(([url]) => new URL(url).pathname)).toEqual([`/api/people/${personId}/assessment-pdfs/export`])
   const calls = fetch.mock.calls.length
   await adapter.readOriginalAssessmentPdfs({ personId })
   await adapter.readOriginalAssessmentPdfs({ personId, offset: 25 })

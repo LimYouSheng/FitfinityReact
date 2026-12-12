@@ -1,5 +1,64 @@
 # Fitfinity complete journey
 
+## 12 December 2026 Singapore — Master regression integration
+
+[PR 217](https://github.com/LimYouSheng/FitfinityReact/pull/217) merged as `c0bd95a`. [PR 212](https://github.com/LimYouSheng/FitfinityReact/pull/212) was updated against that tree. The combined local master walkthrough passed all eight ordered checkpoints on desktop Chromium, phone WebKit and tablet WebKit. Full application CI requires this job through the API browser aggregate. Application CI reuse requires a verified full baseline including the master job.
+
+## 12 December 2026 Singapore — Paired deployment and local API review
+
+[PR 216](https://github.com/LimYouSheng/FitfinityReact/pull/216) bound the developer exception. [Release 48942013966](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48942013966) completed with the retained image for PRs 214 and 215. Index, liveness, readiness, resume and cleanup passed. The operator confirmed the verified SES sender, enabled runtime mail and invitations, sandbox access and disabled one-minute worker rule. See [walkthrough preparation](deployment/email.md#developer-walkthrough-mail-preflight). Neither health checks nor enqueue tests establish inbox delivery.
+
+The separate local [performance plan](api-performance.md) reconciles 204 routes against OpenAPI. Of the 54 candidates for rewrites, three are in the current batch alongside the new preparation read. The other 51 have 17 proposed rounds. The wider staff experiment remains isolated on a separate local branch. The focused email transitions reuse verified provider evidence within a phase, commit intent before provider effects and recheck authority afterwards. Matched send, verify and reconciliation cases went from 119, 100 and 99 cursor executions to 18, 19 and 15. These fall short of the 98% target. The Owner login journey reached 59 from 2,981.
+
+The earlier backend run passed 1,609 cases and exposed an obsolete expectation of two Admin queries. The corrected test requires count and rows in the same query. It passed in the 207-case focused PostgreSQL run, which also covered authority, email, approval and failed-response recovery. A wider browser comparison exposed a worker setup timeout and a test account shared by an email-changing scenario and login preparation. The focused candidate gives preparation a separate identity without changing the sign-in assertions. The final focused browser run passed all 42 cases across desktop, phone and tablet. The alternating 32-login comparison showed lower initial GET medians and mixed dashboard paint results. The full final suite and live provider tests remain outstanding.
+
+## 12 December 2026 Singapore — Retained developer image for PRs 214 and 215
+
+[PR 214](https://github.com/LimYouSheng/FitfinityReact/pull/214) and [PR 215](https://github.com/LimYouSheng/FitfinityReact/pull/215) merged in `502f1b3` and `488f52b`. After the renewal browser test aborted on reload, [fresh main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48938528404) passed all 21 jobs on the same source. The separate draft master walkthrough also passed locally on all three browser profiles.
+
+[Image run 48940119030](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48940119030) published the candidate and stopped when three recording files changed the runtime fingerprint. All 595 backend hashes matched the source. The seven findings matched the previous scan by CVE, package, version and severity. LimYouSheng approved the [new developer binding](deployment/workflows/index.md#temporary-developer-image-exception) with the existing 17 December expiry. Retain artifact 16601814384 for protected rollout. The previous release used image `2d9446dc` from run 48915125871.
+
+## 12 December 2026 Singapore — Local portal performance comparison
+
+[PR 215](https://github.com/LimYouSheng/FitfinityReact/pull/215) merged as `488f52b` on PR 214. AWS deployment was on hold at that checkpoint. The performance work is separate on `perf/portal-bulk-reads`.
+
+| Local action | Earlier HTTP | Candidate HTTP | Earlier SQL | Candidate SQL |
+| --- | ---: | ---: | ---: | ---: |
+| Owner Verify to dashboard | 120 | 2 | 2,981 | 108 |
+| Admin Verify to dashboard | 117 | 2 | 2,938 | 119 |
+| Trainer Verify to dashboard | 21 | 2 | 593 | 93 |
+| Owner opens the next ten sessions | 11 | 1 | 391 | 30 |
+| Owner opens those ten prepared details | 0 | 0 | 0 | 0 |
+
+Counts came from the local browser fixture and PostgreSQL cursor instrumentation. The original SQL capture preceded the isolated recording fix. Each login includes the verification POST and excludes password submission and the earlier signed-out identity probe. Cursor counts include access audits and account insert attempts. They do not measure rows examined, committed writes or wire packets.
+
+A separate uninstrumented Chromium run at 390 × 844 compared the merged build with this candidate. Both used fresh contexts, synthetic records, local PostgreSQL and simulated identity. The timer began immediately before the Verify click. A browser frame callback observed the visible dashboard heading with the loader gone and waited two frames. All samples are milliseconds.
+
+| Owner login | Main samples | Local samples | Median change |
+| --- | --- | --- | --- |
+| Local | 2,681 / 2,853 / 3,174 | 769 / 424 / 438 | 2,853 to 438 (84.6% faster) |
+| Extra 150 ms per GET | 10,270 / 10,291 / 10,108 | 976 / 525 / 522 | 10,270 to 525 (94.9% faster) |
+
+The earlier Playwright polling timer reported local medians of 2,850 and 830 ms. It samples less frequently than a browser frame. The 75% goal holds for the frame-based median. The first local trial still exceeded 713 ms. Owner requests fell 98.3% and SQL fell 96.4%, leaving 49 statements above the 59-statement target. Combined response size rose from about 703 to 705 KiB. These measurements do not establish AWS tail latency or physical-device behavior.
+
+A separate scale fixture grew from 10 to 1,000 clients and trainers with two sessions per client. Preparing a ten-record page stayed at 40 client, 34 trainer or 30 session SQL executions. The initial GET grew from 83 to 92 statements and from 192,208 to 811,372 bytes as more sessions fell in the visible period. Trainer filter choices, exact totals and the four-week calendar still scale with matching data. The existing directory filter limit is 2,000 choices. The initial response limit is 4 MiB. Investigate query plans and payload size before changing indexes or AWS concurrency.
+
+The local checks included 1,908 frontend units, 21 [browser cache scenarios](../tests-api/read-cache.spec.js), focused backend tests for all roles, the oversize audit rollback test, SQL budget verification and the generated API contract. The 1,602-case backend inventory was collected and checked separately. The full performance-branch backend and browser suites, deployment and device checks remain outstanding.
+
+## 12 December 2026 Singapore — Recording replacement during playback
+
+[PR 214](https://github.com/LimYouSheng/FitfinityReact/pull/214) merged at `502f1b3`. A separate review found that the final playback check accepted an earlier download after replacement. In isolated PostgreSQL and private test storage, two distinct recordings with identical bytes and row versions reproduced HTTP 200 for the stale download. The [regression test](../backend/tests/test_session_media_api.py) now requires HTTP 409 for the previous asset and success for a fresh lease. The [browser](../src/services/apiLibraryMedia.js) sends both values in the existing check. Library media and admin attachment leases remain unchanged.
+
+## 12 December 2026 Singapore — Developer release and assessment preparation
+
+[PR 213](https://github.com/LimYouSheng/FitfinityReact/pull/213) bound the approved developer exception to [image 48915125871](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48915125871). [Coordination 48916646001](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48916646001) completed on `d8e9491`, including live and ready checks, resume and cleanup. The earlier automatic run was cancelled. Keep the independent Owner and Trainer walkthrough in draft.
+
+An installed phone reported low memory on return from the picker. The previous encoder started all 11 files together. Sequential slices bound individual reads while preserving the server limits and confirmation step. Device termination before the picker returns remains unverified. The Owner approved preparing only the selected person's ZIP when the assessment toolbar is visible. Browser tests caught export invalidating concurrent PDF History reads and a tablet identity request on every toolbar visit. Export creates a manifest and an audit without changing answers. Import still invalidates dependent reads.
+
+Repeated failures from mismatched builds, stale inventories and ambiguous workflow results motivated shorter skill entry points, linked technical references, a browser build receipt and checks for discovery and job drift. The run summary identifies incomplete attempts before a rerun decision.
+
+On PR 214 the focused run missed the package heading during loading and the expanded navigation behind creation dialogs. Hosted screenshots caught 12 cases. Pixel comparisons isolated all differences to the heading or sidebar, including the paired loaded screens. Preflight now applies the hosted screenshot policy to the whole branch before publication.
+
 ## 12 December 2026 Singapore — Stateful Owner and Trainer master regression
 
 [PR 211](https://github.com/LimYouSheng/FitfinityReact/pull/211) merged as `038c2e3` after all 28 checks passed on `aead3f7`. The [first application attempt](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48907878112/attempts/1) hit the job limit on two shards, including three tablet timeouts in the first shard. The [second attempt](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48907878112/attempts/2) repeated those shards and dependent jobs with unchanged limits. The aggregate verified all 441 cases. This confirms the PR results. AWS deployment and actual mailbox delivery require separate evidence.
@@ -9,6 +68,8 @@ Local `npm run test:master` on the same application tree passed desktop Chromium
 The follow-up to PR 211 adds [one continuous walkthrough per device](../tests-api/master.walkthrough.js). The original connected-session test and master share [the session journey](../tests-api/sessionJourney.js). The master adds profile persistence, an Owner-created package, eleven exported health forms, an edited draft with original-file readback, a stale booking check, a second client created by the Trainer, remuneration and a session PDF download. Each run preserves the identities and first purchase through the role change. The [CI contract](development.md) includes independent checkpoint validation and evidence retention. Real email receipt, physical recording and delivery of a playable video are separate acceptance items.
 
 ## 12 December 2026 Singapore — Owner journey, PDF wiring and PR 211 follow-up
+
+[PR 211](https://github.com/LimYouSheng/FitfinityReact/pull/211) merged as `038c2e3` and [main verification](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48912389900) passed on attempt 1. Automatic coordinator 48914426117 was cancelled before any coordinate step to release the developer environment for [image run 48915125871](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48915125871). The retained candidate in artifact 16589403996 matched all 595 source files and the approved developer target. The old exception rejected a changed backend runtime. The operator approved only this new digest, the unchanged five High and two Medium findings and the existing 17 December 2026 expiry. The [image handoff](deployment/workflows/index.md#temporary-developer-image-exception) retains the original evidence and requires fresh verification before rollout.
 
 [Verification of f24a5c4](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48904606546) passed all 414 screenshot cases and all three frontend profiles. The API browser job for shard 2 reached its time limit after five client cache scenarios failed on each device. Opening a client mounted the newly connected assessment PDF controls, which checked the account twice for recovery even without an interrupted import. Recovery now rejects a stale session generation locally, skips empty and in-flight attempts, and uses the existing Owner-authorized receipt path for a pending import. The original no-repeat browser assertions are unchanged. Focused service tests require zero fetches across twenty idle checks and one identity read plus one receipt read on recovery.
 

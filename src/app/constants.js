@@ -1,17 +1,13 @@
 export const OWNER_NAV = [
   { key: 'dashboard', label: 'Dashboard' },
+  { key: 'sessions', label: 'Sessions', group: 'Operations' },
   { key: 'clients', label: 'Clients', group: 'Operations' },
   { key: 'trainers', label: 'Trainers', group: 'Operations' },
-  { key: 'sessions', label: 'Sessions', group: 'Operations' },
-
   { key: 'remuneration', label: 'Remuneration', group: 'Remuneration' },
-
-  { key: 'admins', label: 'Admin', group: 'System' },
-  { key: 'messages', label: 'Messages', group: 'System' },
   { key: 'owner-profile', label: 'Profile', group: 'System' },
-
-  { key: 'packages', label: 'Packages', group: 'System' },
-
+  { key: 'messages', label: 'Messages', group: 'System' },
+  { key: 'admins', label: 'Admin', group: 'System' },
+  { key: 'packages', label: 'Packages', group: 'Management' },
   { key: 'exercises', label: 'Exercise Library', group: 'Management' },
   { key: 'content', label: 'Content Management', group: 'Management' },
 ]
@@ -20,13 +16,11 @@ export const ADMIN_NAV = OWNER_NAV.filter(item => !['remuneration', 'admins'].in
 
 export const TRAINER_NAV = [
   { key: 'dashboard', label: 'Dashboard' },
-  { key: 'clients', label: 'Clients', group: 'Trainer' },
   { key: 'sessions', label: 'Sessions', group: 'Trainer' },
-
+  { key: 'clients', label: 'Clients', group: 'Trainer' },
   { key: 'remuneration', label: 'Remuneration', group: 'Remuneration' },
-
-  { key: 'messages', label: 'Messages', group: 'System' },
   { key: 'my-profile', label: 'Profile', group: 'System' },
+  { key: 'messages', label: 'Messages', group: 'System' },
 ]
 
 export const APPROVAL_FIELDS = [

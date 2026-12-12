@@ -51,10 +51,14 @@ def project(user, profile):
 @router.get("", response_model=ProfileView, operation_id="ownerProfile")
 def read(request: Request):
     with authorized_transaction(request) as (session, principal):
-        principal.owner()
-        return project(
-            session.get(StaffUser, principal.user_id), session.get(OwnerProfile, principal.user_id)
-        )
+        return scoped_read(session, principal)
+
+
+def scoped_read(session, principal):
+    principal.owner()
+    return project(
+        session.get(StaffUser, principal.user_id), session.get(OwnerProfile, principal.user_id)
+    )
 
 
 @router.get("/saves/{key}", response_model=ProfileView, operation_id="ownerProfileReceipt")

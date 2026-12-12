@@ -1,7 +1,8 @@
 """Recording publication rechecks current domain authority after private object verification."""
 
-from datetime import timedelta
-from uuid import uuid4
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from uuid import UUID, uuid4
 
 from sqlalchemy import func, select
 
@@ -17,6 +18,7 @@ from app.api.session_media_schemas import (
 from app.api.session_mutation_journal import journal
 from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
+from app.media_storage import ObjectEvidence
 from app.models.communications import Message, MessageReceipt, SessionEvent
 from app.models.media import MediaAsset, MediaDeletion
 from app.models.people import StaffUser, Trainer
@@ -286,8 +288,16 @@ def commit(session, principal, key, checked):
     return result
 
 
-def readable(session, principal, identity, item_id):
+@dataclass(frozen=True)
+class ReadableRecording:
+    asset_id: UUID
+    version: int
+    deadline: datetime
+    checked: ObjectEvidence
+
+
+def readable(session, principal, identity, item_id) -> ReadableRecording | None:
     _, _, _, asset = inspect(session, principal, identity, item_id)
     if asset is None or asset.expires_at <= clock(session):
         return None
-    return evidence(asset), asset.version, asset.expires_at
+    return ReadableRecording(asset.id, asset.version, asset.expires_at, evidence(asset))

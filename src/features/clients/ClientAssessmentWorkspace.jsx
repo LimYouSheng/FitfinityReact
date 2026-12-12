@@ -34,9 +34,12 @@ export default function ClientAssessmentWorkspace({ client, viewer, services, ge
   const ready = result?.source === source && result.generation === generation ? result : retained ? { source, generation, value: retained.value } : null
   if (!ready || ready.error) return <>{ready?.error && <FailureFeedback error={ready.error} onRecover={retry} reading retained />}<ClientAssessments people={client.people} activePerson={activePerson} setActivePerson={setActivePerson} readOnly loading /></>
   const data = ready.value
+  const person = data.people[activePerson] ?? data.people[0]
+  const revision = Object.values(person.assessments ?? {}).map(record => record.revisionId).sort()
+  const exchangeKey = JSON.stringify([generation, person.id, person.version, data.businessDate, revision, attempt])
   return <>
     {editable && viewer.role === 'owner' && services.exportAssessmentPdfs && <AssessmentPdfExchange
-      key={`${generation}-${data.people[activePerson]?.id}`} person={data.people[activePerson] ?? data.people[0]}
+      key={exchangeKey} person={person}
       services={services} disabled={disabled || Boolean(data.pending)} onSaved={retry} onEditChange={onEditChange} timeZone={timeZone} />}
     {editable && !data.people[activePerson]?.birthday && <p className="onboarding-hint">Add this client’s date of birth in General Information before starting or resuming an assessment.</p>}
     {data.pending && <div><FailureFeedback error="Save not confirmed. Check the original assessment save before making another change." />

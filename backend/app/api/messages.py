@@ -71,10 +71,9 @@ def scope(principal):
     )
 
 
-def active_renewal_scope():
-    """Shared renewal eligibility for bounded Home preview and full inbox filters."""
+def renewed_purchase():
     original = aliased(PackagePurchase)
-    renewed = exists(
+    return exists(
         select(original.id).where(
             original.id == Message.purchase_id,
             exists(
@@ -86,7 +85,11 @@ def active_renewal_scope():
             ),
         )
     )
-    return ~renewed & ~exists().where(RenewalDismissal.message_id == Message.id)
+
+
+def active_renewal_scope():
+    """Shared renewal eligibility for Home, message hydration and category filters."""
+    return ~renewed_purchase() & ~exists().where(RenewalDismissal.message_id == Message.id)
 
 
 def mutation_projections(session, principal, message_ids):
@@ -100,6 +103,8 @@ def mutation_projections(session, principal, message_ids):
         if principal.manages_operations
         or (row.actor_id == principal.user_id and row.actor_role == "trainer")
     }
+    if not mutations:
+        return {}
     undone = dict(
         session.execute(
             select(SessionMutationUndo.mutation_id, SessionMutationUndo.created_at).where(
@@ -187,7 +192,13 @@ def records(session, principal, *, ids=None):
             )
         )
     }
+    return project_inbox(session, principal, messages, receipts)
+
+
+def request_context(session, messages):
     request_ids = [row.request_id for row in messages if row.request_id]
+    if not request_ids:
+        return {}, {}
     slots = defaultdict(list)
     for row in bounded(
         session,
@@ -224,38 +235,56 @@ def records(session, principal, *, ids=None):
         requests[row.id] = MessageRequest(
             **fields, slots=slots[row.id], resolved_by=resolutions.get(row.id)
         )
-    cycles = dict(
-        session.execute(
-            select(RemunerationApproval.id, RemunerationApproval.cycle_key).where(
-                RemunerationApproval.id.in_(
-                    [row.remuneration_id for row in messages if row.remuneration_id]
+    reversals.update(
+        dict(
+            session.execute(
+                select(MutationRequest.entity_id, SessionMutationUndo.created_at)
+                .join(
+                    SessionMutationUndo,
+                    SessionMutationUndo.mutation_id == MutationRequest.mutation_id,
                 )
-            )
-        ).all()
+                .where(MutationRequest.entity_id.in_(request_ids), MutationRequest.side == "after")
+            ).all()
+        )
     )
-    purchases = {
-        row.id: row
-        for row in session.scalars(
-            select(PackagePurchase).where(
-                PackagePurchase.id.in_(
-                    [row.purchase_id for row in messages if row.kind == "renewal"]
+    return requests, reversals
+
+
+def renewal_context(session, messages):
+    ids = [row.id for row in messages if row.kind == "renewal"]
+    if not ids:
+        return {}, {}
+    states, dismissals = {}, {}
+    for key, renewed, dismissal in session.execute(
+        select(Message.id, renewed_purchase(), RenewalDismissal)
+        .outerjoin_from(Message, RenewalDismissal, RenewalDismissal.message_id == Message.id)
+        .where(Message.id.in_(ids))
+    ):
+        states[key] = "renewed" if renewed else "active"
+        if dismissal:
+            dismissals[key] = dismissal_evidence(dismissal)
+    return states, dismissals
+
+
+def project_inbox(session, principal, messages, receipts):
+    """Hydrate only the references on this already recipient-scoped page."""
+    if not messages:
+        return []
+    ids = [row.id for row in messages]
+    requests, reversals = request_context(session, messages)
+    remuneration_ids = [row.remuneration_id for row in messages if row.remuneration_id]
+    cycles = (
+        dict(
+            session.execute(
+                select(RemunerationApproval.id, RemunerationApproval.cycle_key).where(
+                    RemunerationApproval.id.in_(remuneration_ids)
                 )
-            )
+            ).all()
         )
-    }
-    later = bounded(
-        session,
-        select(PackagePurchase).where(
-            PackagePurchase.client_id.in_([row.client_id for row in purchases.values()]),
-            usable_purchase(),
-        ),
+        if remuneration_ids
+        else {}
     )
-    dismissals = {
-        row.message_id: dismissal_evidence(row)
-        for row in session.scalars(
-            select(RenewalDismissal).where(RenewalDismissal.message_id.in_(ids))
-        )
-    }
+    renewals, dismissals = renewal_context(session, messages)
     actions = (
         {
             row.message_id: row
@@ -269,38 +298,21 @@ def records(session, principal, *, ids=None):
         if principal.manages_operations
         else {}
     )
-    undone = set(
-        session.scalars(
-            select(PackageDeletionUndo.action_id).where(
-                PackageDeletionUndo.action_id.in_([row.id for row in actions.values()])
+    undone = (
+        set(
+            session.scalars(
+                select(PackageDeletionUndo.action_id).where(
+                    PackageDeletionUndo.action_id.in_([row.id for row in actions.values()])
+                )
             )
         )
+        if actions
+        else set()
     )
     mutations = mutation_projections(session, principal, ids)
-    reversals.update(
-        dict(
-            session.execute(
-                select(MutationRequest.entity_id, SessionMutationUndo.created_at)
-                .join(
-                    SessionMutationUndo,
-                    SessionMutationUndo.mutation_id == MutationRequest.mutation_id,
-                )
-                .where(MutationRequest.entity_id.in_(request_ids), MutationRequest.side == "after")
-            ).all()
-        )
-    )
     result = []
     email_states = notice_states(session, principal, messages)
     for row in messages:
-        purchase = purchases.get(row.purchase_id)
-        renewal = None
-        if row.kind == "renewal":
-            renewal = (
-                "renewed"
-                if purchase
-                and any(p.client_id == purchase.client_id and p.id != purchase.id for p in later)
-                else "active"
-            )
         fields = notice_fields(row, receipts.get(row.id), principal)
         fields["kind"] = projected_kind(row, email_states)
         if fields["kind"] == "trainer_email_completed":
@@ -333,7 +345,7 @@ def records(session, principal, *, ids=None):
                 remunerationCycle=cycles.get(row.remuneration_id),
                 request=requests.get(row.request_id),
                 reversedAt=reversals.get(row.request_id),
-                renewalStatus="removed" if row.id in dismissals else renewal,
+                renewalStatus="removed" if row.id in dismissals else renewals.get(row.id),
                 renewalDismissal=dismissals.get(row.id),
             )
         )

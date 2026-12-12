@@ -29,6 +29,10 @@ def evidence(asset):
 
 def project(session, exercise):
     media = session.get(MediaAsset, exercise.media_id) if exercise.media_id else None
+    return project_with_media(exercise, media)
+
+
+def project_with_media(exercise, media):
     return LibraryExercise(
         id=exercise.id,
         name=exercise.name,

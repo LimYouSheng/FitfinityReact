@@ -147,19 +147,14 @@ def test_real_upload_read_remove_and_private_original_receipt(api, graph, domain
     with httpx2.Client(trust_env=False) as client:
         assert client.get(lease["url"]).content == VIDEO
         assert client.get(lease["url"].split("?", 1)[0]).status_code == 403
-    assert (
-        api.get(path(graph, item) + "/check", params={"version": lease["version"]}).status_code
-        == 200
-    )
+    binding = {"assetId": lease["assetId"], "version": lease["version"]}
+    assert api.get(path(graph, item) + "/check", params=binding).status_code == 200
     removed_key, _, response = reserve(api, graph, item, remove=True)
     assert response.status_code == 200, response.text
     removed = commit(api, removed_key)
     assert removed.status_code == 200 and removed.json()["media"] is None
     assert api.get(path(graph, item)).json() is None
-    assert (
-        api.get(path(graph, item) + "/check", params={"version": lease["version"]}).status_code
-        == 409
-    )
+    assert api.get(path(graph, item) + "/check", params=binding).status_code == 409
     with domain_db.transaction() as session:
         asset = session.get(MediaAsset, UUID(media["id"]))
         assert asset.session_id is None and store.verified_bytes(evidence(asset)) == VIDEO
@@ -258,9 +253,11 @@ def test_original_expiry_is_immutable_and_read_denies_expired_bytes(
         session.get(MediaAsset, identity).expires_at += timedelta(days=1)
     with domain_db.transaction() as session:
         expiry = session.get(MediaAsset, identity).expires_at
+    lease = api.get(path(graph, item)).json()
     monkeypatch.setattr(session_media, "clock", lambda _session: expiry + timedelta(seconds=1))
     assert api.get(path(graph, item)).json() is None
-    assert api.get(path(graph, item) + "/check", params={"version": 2}).status_code == 409
+    binding = {"assetId": str(identity), "version": lease["version"]}
+    assert api.get(path(graph, item) + "/check", params=binding).status_code == 409
 
 
 def test_abandoned_upload_is_durably_deleted_after_lease_expiry(
@@ -458,3 +455,27 @@ def test_replaced_recording_is_retained_only_until_original_undo_hold(
     assert session_media_cleanup.run_once(domain_db, store, original.bucket) is True
     assert store.head(original) is None
     assert api.get(path(graph, item)).status_code == 200
+
+
+def test_playback_rejects_replacement_with_same_asset_version(api, graph, recording):
+    _, item, _ = recording
+    route = path(graph, item)
+    _, first = publish(api, graph, item)
+    old = api.get(route).json()
+    with httpx2.Client(trust_env=False) as client:
+        assert client.get(old["url"]).content == VIDEO
+
+    # Replace after the original bytes arrive but before the playback check.
+    _, second = publish(api, graph, item)
+    new = api.get(route).json()
+    assert first["media"]["id"] != second["media"]["id"]
+    assert old["version"] == new["version"]
+    stale = {"assetId": first["media"]["id"], "version": old["version"]}
+    assert api.get(route + "/check", params=stale).status_code == 409
+    assert old["assetId"] == first["media"]["id"]
+    assert new["assetId"] == second["media"]["id"]
+    fresh = {"assetId": new["assetId"], "version": new["version"]}
+    assert api.get(route + "/check", params=fresh).json() == {"valid": True}
+    wrong = {**fresh, "version": new["version"] + 1}
+    assert api.get(route + "/check", params=wrong).status_code == 409
+    assert api.get(route + "/check", params={"version": new["version"]}).status_code == 422

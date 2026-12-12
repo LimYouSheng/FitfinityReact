@@ -38,16 +38,34 @@ test('client contact UI writes survive reload and cannot overwrite initial asses
 })
 
 test('assessment UI drafts and completion persist as real PostgreSQL revisions', async ({ page }, info) => {
+  const exportResult = page.waitForResponse(response => response.url().endsWith('/assessment-pdfs/export') && response.request().method() === 'POST')
+  const exports = []
+  page.on('request', request => {
+    if (request.url().endsWith('/assessment-pdfs/export') && request.method() === 'POST') exports.push(request.url())
+  })
   const client = await clientPage(page, info, 'assessments')
   // Exercise the configured service wrapper. Direct adapter tests missed a missing forwarding path.
-  const exportResult = page.waitForResponse(response => response.url().endsWith('/assessment-pdfs/export') && response.request().method() === 'POST')
-  await page.getByRole('button', { name: 'Share All 11 Forms', exact: true }).click()
+  const toolbar = page.getByRole('group', { name: 'Assessment PDFs' })
+  await expect(toolbar.getByRole('button')).toHaveCount(3)
+  const sizes = await toolbar.getByRole('button').evaluateAll(nodes => nodes.map(node => {
+    const { y, width, height } = node.getBoundingClientRect()
+    return [y, width, height]
+  }))
+  expect(sizes).toEqual([132, 32, 32].map(width => [sizes[0][0], width, 32]))
+  await expect(toolbar.getByRole('button', { name: 'Imported PDF History' })).toHaveText('PDF History')
+  await expect(toolbar.locator('button svg')).toHaveCount(2)
+  await toolbar.scrollIntoViewIfNeeded()
   const { files } = await (await exportResult).json()
+  await page.getByRole('button', { name: 'Share All 11 Forms', exact: true }).click()
   expect(files).toHaveLength(11)
   const original = files.find(file => file.filename === '35_Static_Balance_Assessment_Form.pdf')
   const modal = page.getByRole('dialog')
   await expect(modal.getByRole('button', { name: 'Download All as ZIP' })).toBeVisible()
   const close = () => modal.getByRole('button', { name: 'Close', exact: true }).click()
+  await close()
+  await toolbar.getByRole('button', { name: 'Share All 11 Forms' }).click()
+  await expect(modal.getByRole('button', { name: 'Download All as ZIP' })).toBeVisible()
+  expect(exports).toHaveLength(1)
   await close()
   const choice = page.waitForEvent('filechooser')
   await page.getByRole('button', { name: 'Import Forms', exact: true }).click()

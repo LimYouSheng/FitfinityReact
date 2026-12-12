@@ -5,7 +5,7 @@ from datetime import timedelta
 from threading import Event
 
 import pytest
-from sqlalchemy import func, select, text
+from sqlalchemy import event, func, select, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 
 from app.auth.admin import link_identity, maintain
@@ -31,7 +31,18 @@ def test_login_requires_mfa_then_uses_stored_principal(auth_service, fake_cognit
         assert flow.provider_state != b"opaque-provider-session-value"
         assert flow.handle_hash == handle_hash(first.flow_handle)
     fake_cognito.claims.update(role="attacker", user_id="invented-owner")
-    done = auth_service.challenge(first.flow_handle, code="123456")
+    statements = []
+
+    def record_sql(_conn, _cursor, statement, *_):
+        statements.append(statement)
+
+    event.listen(auth_service.db.engine, "before_cursor_execute", record_sql)
+    try:
+        done = auth_service.challenge(first.flow_handle, code="123456")
+    finally:
+        event.remove(auth_service.db.engine, "before_cursor_execute", record_sql)
+    assert 0 < len(statements) <= 10
+    assert not any("INSERT INTO auth_accounts" in sql for sql in statements)
     assert done.body["user"]["id"] == str(graph["owner_id"])
     assert done.body["user"]["role"] == "owner"
     assert not {"AccessToken", "RefreshToken", "IdToken"} & done.body.keys()

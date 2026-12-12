@@ -330,3 +330,47 @@ it('does not reauthorize invalidated display values merely by starting a replace
   await replacement
   expect(reads.retained(key, 0)?.value.id).toBe('current assignment')
 })
+
+it('publishes every prepared child together and keeps newer independent reads', async () => {
+  const reads = createPortalReadState(() => 0)
+  const observed = []
+  reads.subscribe('summary', 0, () => observed.push([reads.value('context', 0), reads.value('inbox', 0)]))
+  await reads.read('context', 0, 0, async ({ stage }) => {
+    stage(new Map([['summary', 1], ['inbox', 'old']]))
+    await reads.read('inbox', 0, 0, async () => 'new')
+    expect(reads.value('summary', 0)).toBeUndefined()
+    return 'ready'
+  }, undefined, { bundle: true })
+  expect(observed).toEqual([['ready', 'new']])
+  expect(reads.value('summary', 0)).toBe(1)
+})
+
+it('discards staged children after a write invalidates even one bundled resource', async () => {
+  const reads = createPortalReadState(() => 0)
+  await reads.read('inbox', 0, 0, async () => 'previous')
+  const pending = reads.read('context', 0, 0, async ({ stage }) => {
+    stage(new Map([['summary', 1], ['inbox', 'late']]))
+    reads.invalidate(0, name => name === 'inbox')
+    return 'late'
+  }, undefined, { bundle: true })
+  await expect(pending).rejects.toMatchObject({ code: 'READ_SUPERSEDED' })
+  expect(reads.value('inbox', 0)).toBe('previous')
+  expect(reads.value('summary', 0)).toBeUndefined()
+  expect(reads.value('context', 0)).toBeUndefined()
+})
+
+it('keeps prepared records private when validation fails or the login changes', async () => {
+  let generation = 0
+  const reads = createPortalReadState(() => generation)
+  const prepare = change => reads.read('context', 0, 0, async ({ stage }) => {
+    stage(new Map([['ownProfile', 'private']]))
+    if (!change) throw new Error('Invalid page')
+    generation++
+    return 'private'
+  }, undefined, { bundle: true })
+  await expect(prepare(false)).rejects.toThrow('Invalid page')
+  expect(reads.value('ownProfile', 0)).toBeUndefined()
+  await expect(prepare(true)).rejects.toMatchObject({ code: 'SESSION_CHANGED' })
+  expect(reads.value('ownProfile', 1)).toBeUndefined()
+  expect(reads.value('context', 1)).toBeUndefined()
+})

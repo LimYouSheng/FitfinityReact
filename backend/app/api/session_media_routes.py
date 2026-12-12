@@ -9,12 +9,13 @@ from fastapi import APIRouter, Request
 from app.api import session_media as recordings
 from app.api.dependencies import authorized_transaction
 from app.api.library_routes import storage
-from app.api.library_schemas import MediaReadCheck, OriginalLibraryAction, ReadLease, UploadLease
+from app.api.library_schemas import MediaReadCheck, OriginalLibraryAction, UploadLease
 from app.api.request_cancellation import DECISION_LOCK
 from app.api.routes import RequestKey
 from app.api.schemas import ERROR_RESPONSES
 from app.api.session_media_schemas import (
     RecordingIntent,
+    RecordingReadLease,
     RecordingReview,
     RecordingSaved,
     SaveRecording,
@@ -76,13 +77,15 @@ def commit(key: UUID, body: OriginalLibraryAction, request: Request, request_key
         return recordings.commit(session, principal, key, checked)
 
 
-@router.get("/api/sessions/{identity}/exercises/{item_id}/video", response_model=ReadLease | None)
+@router.get(
+    "/api/sessions/{identity}/exercises/{item_id}/video", response_model=RecordingReadLease | None
+)
 def read(identity: UUID, item_id: UUID, request: Request):
     with authorized_transaction(request, advisory_lock=DECISION_LOCK) as (session, principal):
         original = recordings.readable(session, principal, identity, item_id)
         if original is None:
             return None
-        checked, version, deadline = original
+        checked, deadline = original.checked, original.deadline
         lifetime = min(60, int((deadline - recordings.clock(session)).total_seconds()))
     if lifetime < 1:
         return None
@@ -94,21 +97,23 @@ def read(identity: UUID, item_id: UUID, request: Request):
     with authorized_transaction(request, advisory_lock=DECISION_LOCK) as (session, principal):
         if recordings.readable(session, principal, identity, item_id) != original:
             raise conflict()
-    return ReadLease(
+    return RecordingReadLease(
+        assetId=original.asset_id,
         url=url,
         sha256=checked.sha256,
         size=checked.size,
         type=checked.content_type,
-        version=version,
+        version=original.version,
     )
 
 
 @router.get(
     "/api/sessions/{identity}/exercises/{item_id}/video/check", response_model=MediaReadCheck
 )
-def recheck(identity: UUID, item_id: UUID, version: int, request: Request):
+def recheck(identity: UUID, item_id: UUID, version: int, assetId: UUID, request: Request):
     with authorized_transaction(request, advisory_lock=DECISION_LOCK) as (session, principal):
         current = recordings.readable(session, principal, identity, item_id)
-        if current is None or current[1] != version:
+        # Row versions can repeat when a replacement creates a new asset.
+        if current is None or current.asset_id != assetId or current.version != version:
             raise conflict()
         return {"valid": True}

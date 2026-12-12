@@ -139,6 +139,7 @@ class MFAPolicy(Contract):
 
 
 class AuthPolicy(Contract):
+    initialRead: bool = True
     password: PasswordPolicy
     mfa: MFAPolicy
     recovery: Literal["verified_email"]

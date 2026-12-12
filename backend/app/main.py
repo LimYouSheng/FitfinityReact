@@ -25,6 +25,7 @@ from app.api.portal_content import router as portal_content_router
 from app.api.portal_context import router as portal_context_router
 from app.api.portal_directory import router as portal_directory_router
 from app.api.portal_inbox import router as portal_inbox_router
+from app.api.portal_initial import router as portal_initial_router
 from app.api.portal_pay import router as portal_pay_router
 from app.api.portal_pay_cycles import router as portal_pay_cycles_router
 from app.api.portal_reads import router as portal_reads_router
@@ -104,6 +105,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.include_router(portal_reads_router)
         app.include_router(portal_directory_router)
         app.include_router(portal_inbox_router)
+        app.include_router(portal_initial_router)
         app.include_router(portal_context_router)
         app.include_router(portal_pay_router)
         app.include_router(portal_pay_cycles_router)

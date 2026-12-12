@@ -6,7 +6,12 @@ from uuid import UUID
 
 from pydantic import Field, StrictBool, StrictInt, StrictStr, model_validator
 
+from app.api.library_schemas import ReadLease
 from app.api.schemas import Contract
+
+
+class RecordingReadLease(ReadLease):
+    assetId: UUID
 
 
 class RecordingUpload(Contract):

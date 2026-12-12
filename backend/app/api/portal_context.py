@@ -42,34 +42,38 @@ def read_context(request: Request):
         principal,
         identity,
     ):
-        trainer = session.get(Trainer, principal.trainer_id) if principal.trainer_id else None
-        can_add = principal.manages_operations or bool(
-            principal.role == "trainer"
-            and trainer
-            and trainer.status == "active"
-            and trainer.can_add_client
-        )
-        now = datetime.now(UTC)
-        approval = (
-            session.get(AdminApprovalRequirement, (principal.user_id, "trainerDetails"))
-            if principal.role == "admin"
-            else None
-        )
-        return PortalContext(
-            trainerEmailApproval=bool(approval and approval.required),
-            trainerEmailVerification=bool(getattr(request.app.state, "trainer_email", None)),
-            identity=identity,
-            canAddClient=can_add,
-            serverAt=now,
-            businessDate=now.astimezone(ZoneInfo("Asia/Singapore")).date(),
-            timeZone="Asia/Singapore",
-            trainerEmailCorrections=request.app.state.auth_settings.staff_email_corrections_enabled,
-            remunerationWorkflows=principal.role in {"owner", "trainer"},
-            currentPayCycle=cycle_for(now.astimezone(ZoneInfo("Asia/Singapore")).date()),
-            packagePolicy=PackagePolicy(),
-            trainerOnboardingPolicy=(
-                OwnerTrainerOnboardingPolicy()
-                if principal.role == "owner"
-                else TrainerOnboardingPolicy()
-            ),
-        )
+        return scoped_read_context(session, principal, identity, request)
+
+
+def scoped_read_context(session, principal, identity, request):
+    trainer = session.get(Trainer, principal.trainer_id) if principal.trainer_id else None
+    can_add = principal.manages_operations or bool(
+        principal.role == "trainer"
+        and trainer
+        and trainer.status == "active"
+        and trainer.can_add_client
+    )
+    now = datetime.now(UTC)
+    approval = (
+        session.get(AdminApprovalRequirement, (principal.user_id, "trainerDetails"))
+        if principal.role == "admin"
+        else None
+    )
+    return PortalContext(
+        trainerEmailApproval=bool(approval and approval.required),
+        trainerEmailVerification=bool(getattr(request.app.state, "trainer_email", None)),
+        identity=identity,
+        canAddClient=can_add,
+        serverAt=now,
+        businessDate=now.astimezone(ZoneInfo("Asia/Singapore")).date(),
+        timeZone="Asia/Singapore",
+        trainerEmailCorrections=request.app.state.auth_settings.staff_email_corrections_enabled,
+        remunerationWorkflows=principal.role in {"owner", "trainer"},
+        currentPayCycle=cycle_for(now.astimezone(ZoneInfo("Asia/Singapore")).date()),
+        packagePolicy=PackagePolicy(),
+        trainerOnboardingPolicy=(
+            OwnerTrainerOnboardingPolicy()
+            if principal.role == "owner"
+            else TrainerOnboardingPolicy()
+        ),
+    )

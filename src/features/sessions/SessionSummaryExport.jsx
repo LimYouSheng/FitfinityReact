@@ -1,6 +1,5 @@
 import FailureFeedback from '../../components/FailureFeedback.jsx'
-import ControlIcon from '../../components/ControlIcon.jsx'
-import LoadingIndicator from '../../components/LoadingIndicator.jsx'
+import PdfAction from '../../components/PdfAction.jsx'
 import { useEffect, useState } from 'react'
 import ConfirmDialog from '../../components/ConfirmDialog.jsx'
 import { exerciseVideoCaption } from './exerciseVideo.js'
@@ -10,7 +9,7 @@ import useReportSharing from '../../hooks/useReportSharing.js'
 import { reportShareError } from '../../services/reportService.js'
 
 export function SessionShareButton({ disabled = false, title = 'Export Summary', onClick }) {
-  return <button type="button" className="secondary-button small session-share-summary" aria-label="Export Summary" disabled={disabled} title={title} onClick={onClick}><ControlIcon name="share" /></button>
+  return <PdfAction label="Export Summary" title={title} disabled={disabled} onClick={onClick} />
 }
 
 export default function SessionSummaryExport({ client, session, displayedSummary, recordInactive, activeEditor, requestKind, dateError, checkTrainingDate, saving, setSaving }) {
@@ -64,7 +63,7 @@ export default function SessionSummaryExport({ client, session, displayedSummary
           <ConfirmDialog
             open={exportOpen}
             title="Export Summary"
-            busyLabel={saving ? 'Sharing' : sharing.busy ? 'Checking report' : null}
+            busyLabel={saving ? 'Sharing' : sharing.busy ? 'Checking report' : report.preparing && !file ? 'Preparing' : null}
             confirmLabel={sharing.pending ? 'Check Approval' : 'Share PDF'}
             confirmDisabled={saving || sharing.busy || Boolean(dateError) || !hasExportSelection || (!file && !report.error)}
             onCancel={() => { if (!saving) setExportOpen(false) }}
@@ -104,7 +103,6 @@ export default function SessionSummaryExport({ client, session, displayedSummary
               </label>
               {includeClientSummary && <div className="client-summary-copy">{displayedSummary}</div>}
             </fieldset>
-            {report.preparing && <LoadingIndicator label="Preparing PDF…" />}
             {report.error && <FailureFeedback error={report.error} />}
             {sharing.message && (sharing.failed ? <FailureFeedback error={sharing.message} /> : <p role="status">{sharing.message}</p>)}
             {shareError && <FailureFeedback error={shareError} />}

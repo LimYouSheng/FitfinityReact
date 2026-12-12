@@ -486,6 +486,7 @@ def seed(db, settings):
             "interrupted",
             "catalogue",
             "ownerprofile",
+            "readcache",
         )
         allowed_users = {"owner", "admin", "trainer"}
         cohort_owners = {}
