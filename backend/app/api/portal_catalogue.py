@@ -1,6 +1,5 @@
 """Bounded catalogue summaries and separately authorized complete selected records."""
 
-from math import ceil
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -11,7 +10,7 @@ from sqlalchemy import func, select
 from app.api.dependencies import authorized_transaction
 from app.api.exercise_library import project, project_with_media
 from app.api.library_schemas import CATEGORIES, LibraryExercise
-from app.api.portal_snapshot import consistent_read
+from app.api.portal_snapshot import consistent_read, page_rows
 from app.api.schemas import ERROR_RESPONSES, Contract, DirectoryPackage, SessionInfo
 from app.auth.errors import AuthError
 from app.models.media import MediaAsset
@@ -138,22 +137,29 @@ def scoped_catalogue(
         statement = statement.where(
             func.lower(searchable).contains(query.strip().lower(), autoescape=True)
         )
-    total = session.scalar(select(func.count()).select_from(statement.subquery()))
+    if not packages and not subject:
+        statement = statement.outerjoin(MediaAsset, MediaAsset.id == Exercise.media_id)
+        if details is not None:
+            statement = statement.add_columns(MediaAsset)
+        else:
+            statement = statement.with_only_columns(
+                Exercise.id,
+                Exercise.name,
+                Exercise.category,
+                Exercise.status,
+                Exercise.version,
+                MediaAsset.content_type.label("mediaType"),
+            )
+    order = model.id if selection else model.id.desc() if packages else Exercise.created_at.desc()
+    rows, total, current_page, page_count = page_rows(
+        session, statement.order_by(order, model.id), page, PAGE_SIZE
+    )
     if subject and total != 1:
         raise AuthError("not_found", "This catalogue entry is unavailable.", 404)
-    page_count = max(1, ceil(total / PAGE_SIZE))
-    current_page = min(page, page_count)
-    statement = (
-        statement.order_by(
-            model.id if selection else model.id.desc() if packages else Exercise.created_at.desc(),
-            model.id,
-        )
-        .offset((current_page - 1) * PAGE_SIZE)
-        .limit(PAGE_SIZE)
-    )
     if packages:
         items = []
-        for template, revision in session.execute(statement):
+        for row in rows:
+            template, revision = row[:2]
             if revision is None:
                 raise AuthError("directory_incomplete", "Package details are unavailable.", 503)
             items.append(
@@ -168,13 +174,11 @@ def scoped_catalogue(
                 )
             )
     elif subject:
-        items = [project(session, row) for row in session.scalars(statement)]
+        items = [project(session, row[0]) for row in rows]
     elif details is not None:
         items = []
-        joined = statement.outerjoin(MediaAsset, MediaAsset.id == Exercise.media_id).add_columns(
-            MediaAsset
-        )
-        for exercise, media in session.execute(joined):
+        for row in rows:
+            exercise, media = row[:2]
             details.append(project_with_media(exercise, media))
             items.append(
                 ExerciseSummary(
@@ -187,19 +191,7 @@ def scoped_catalogue(
                 )
             )
     else:
-        statement = statement.outerjoin(
-            MediaAsset, MediaAsset.id == Exercise.media_id
-        ).with_only_columns(
-            Exercise.id,
-            Exercise.name,
-            Exercise.category,
-            Exercise.status,
-            Exercise.version,
-            MediaAsset.content_type.label("mediaType"),
-        )
-        items = [
-            ExerciseSummary.model_validate(row) for row in session.execute(statement).mappings()
-        ]
+        items = [ExerciseSummary.model_validate(row) for row in rows]
     return CataloguePage(
         identity=identity,
         resource=resource,

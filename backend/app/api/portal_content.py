@@ -1,7 +1,6 @@
 """Content pages omit bodies; authorized direct entry reads return the complete editor record."""
 
 from datetime import datetime
-from math import ceil
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -11,7 +10,7 @@ from sqlalchemy import func, select
 
 from app.api.content import ContentState
 from app.api.dependencies import authorized_transaction
-from app.api.portal_snapshot import consistent_read
+from app.api.portal_snapshot import consistent_read, page_rows
 from app.api.schemas import ERROR_RESPONSES, Contract, SessionInfo
 from app.auth.errors import AuthError
 from app.models.media import ContentEntry
@@ -77,30 +76,26 @@ def scoped_read_content(
         )
     if status:
         statement = statement.where(ContentEntry.status == status)
-    total = session.scalar(select(func.count()).select_from(statement.subquery()))
-    if subject and total != 1:
-        raise AuthError("not_found", "This content entry is unavailable.", 404)
-    page_count = max(1, ceil(total / PAGE_SIZE))
-    current_page = min(page, page_count)
-    statement = (
-        statement.order_by(ContentEntry.created_at.desc(), ContentEntry.id)
-        .offset((current_page - 1) * PAGE_SIZE)
-        .limit(PAGE_SIZE)
-    )
-    if subject:
-        items = [ContentState.model_validate(row) for row in session.scalars(statement)]
-    elif details is not None:
-        items = []
-        for row in session.scalars(statement):
-            details.append(ContentState.model_validate(row))
-            items.append(ContentSummary.model_validate(row))
-    else:
+    full = subject or details is not None
+    if not full:
         statement = statement.with_only_columns(
             *[getattr(ContentEntry, key) for key in ContentSummary.model_fields]
         )
-        items = [
-            ContentSummary.model_validate(row) for row in session.execute(statement).mappings()
-        ]
+    rows, total, current_page, page_count = page_rows(
+        session,
+        statement.order_by(ContentEntry.created_at.desc(), ContentEntry.id),
+        page,
+        PAGE_SIZE,
+    )
+    if subject and total != 1:
+        raise AuthError("not_found", "This content entry is unavailable.", 404)
+    if subject:
+        items = [ContentState.model_validate(row[0]) for row in rows]
+    elif details is not None:
+        details.extend(ContentState.model_validate(row[0]) for row in rows)
+        items = [ContentSummary.model_validate(row[0]) for row in rows]
+    else:
+        items = [ContentSummary.model_validate(row) for row in rows]
     return ContentPage(
         identity=identity,
         subject=subject,

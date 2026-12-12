@@ -1,6 +1,5 @@
 """Bounded directory pages and direct records share the existing authorized projection."""
 
-from math import ceil
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -10,11 +9,18 @@ from sqlalchemy import exists, func, select
 from app.api import directory
 from app.api.dependencies import authorized_transaction
 from app.api.portal_directory_models import DirectoryChoice, subject_revision, subject_scope
-from app.api.portal_roster import DirectoryResponse, prepare_roster
-from app.api.portal_snapshot import consistent_read
+from app.api.portal_roster import (
+    DirectoryResponse,
+    assigned_pages,
+    assignments,
+    prepare_roster,
+    subset,
+)
+from app.api.portal_snapshot import consistent_read, page_rows
 from app.api.renewal_policy import usable_purchase
 from app.api.schemas import ERROR_RESPONSES
 from app.auth.errors import AuthError
+from app.authorization import unavailable
 from app.models.people import Client, ClientPerson, Trainer
 from app.models.training import AssignmentEvent, PackagePurchase, TrainingSession
 
@@ -109,6 +115,121 @@ def scoped_read_page(
     assigned=False,
     frequency=0,
     prepare=False,
+):
+    ids, metadata = select_page(
+        session,
+        principal,
+        resource,
+        page,
+        subject,
+        query,
+        status,
+        kind,
+        gender,
+        trainer,
+        assigned,
+        frequency,
+    )
+    coaching = directory.CoachingRows(set(ids)) if prepare and resource == "clients" else None
+    value = directory.snapshot(
+        session,
+        principal,
+        client_ids=ids if resource == "clients" else [],
+        trainer_ids=ids if resource == "trainers" else None,
+        coaching=coaching,
+        include_packages=False,
+        email_corrections=request.app.state.auth_settings.staff_email_corrections_enabled,
+    )
+    positions = {key: index for index, key in enumerate(ids)}
+    getattr(value, resource).sort(key=lambda record: positions[record.id])
+    scope = subject_scope(session, principal, resource, value) if subject else None
+    fingerprint = subject_revision(resource, subject, value, scope) if subject else None
+    unchanged = bool(subject and revision == fingerprint)
+    return DirectoryResponse(
+        prepared=prepare_roster(session, principal, identity, resource, value, coaching)
+        if prepare
+        else None,
+        identity=identity,
+        **metadata,
+        revision=fingerprint,
+        unchanged=unchanged,
+        scope=scope,
+        value=None if unchanged else value,
+    )
+
+
+def initial_pages(session, principal, identity, request):
+    """Load overlapping directory rows once. Only the selected clients get private tabs."""
+    client_ids, client_meta = select_page(session, principal, "clients")
+    trainer_ids, trainer_meta = select_page(session, principal, "trainers")
+    selection = (
+        assignments(session, principal, trainer_ids)
+        if principal.manages_operations and trainer_ids
+        else None
+    )
+    assigned_ids = selection[0] if selection else set()
+    coaching = directory.CoachingRows(set(client_ids))
+    try:
+        snapshot = directory.snapshot(
+            session,
+            principal,
+            client_ids=sorted(assigned_ids.union(client_ids)),
+            trainer_ids=trainer_ids,
+            coaching=coaching,
+            include_packages=False,
+            email_corrections=request.app.state.auth_settings.staff_email_corrections_enabled,
+        )
+    except AuthError as error:
+        if error.code != "directory_capacity":
+            raise
+        # The union can exceed a per-page limit even when each page fits.
+        # No access audit is written until preparation below.
+        return tuple(
+            scoped_read_page(session, principal, identity, request, key, prepare=True)
+            for key in ("clients", "trainers")
+        )
+    clients = {row.id: row for row in snapshot.clients}
+    trainers = {row.id: row for row in snapshot.trainers}
+    if set(clients) != assigned_ids.union(client_ids) or not set(trainer_ids).issubset(trainers):
+        raise unavailable()
+    client_value = subset(snapshot, [clients[key] for key in client_ids])
+    trainer_value = snapshot.model_copy(
+        update={"clients": [], "trainers": [trainers[key] for key in trainer_ids]}
+    )
+    assigned = assigned_pages(identity, trainer_ids, selection, snapshot) if selection else None
+    return (
+        DirectoryResponse(
+            identity=identity,
+            **client_meta,
+            value=client_value,
+            prepared=prepare_roster(
+                session, principal, identity, "clients", client_value, coaching
+            ),
+        ),
+        DirectoryResponse(
+            identity=identity,
+            **trainer_meta,
+            value=trainer_value,
+            prepared=prepare_roster(
+                session, principal, identity, "trainers", trainer_value, None, assigned
+            ),
+        ),
+    )
+
+
+def select_page(
+    session,
+    principal,
+    resource,
+    page=1,
+    subject=None,
+    query="",
+    status="all",
+    kind="",
+    gender="",
+    trainer=None,
+    assigned=False,
+    frequency=0,
 ):
     if assigned and not principal.manages_operations:
         raise AuthError("forbidden", "Assigned Client lists are available to Owner or Admin.", 403)
@@ -224,11 +345,7 @@ def scoped_read_page(
         statement = statement.where(entity.status == status)
     if subject:
         statement = statement.where(entity.id == subject)
-    total = session.scalar(select(func.count()).select_from(statement.subquery()))
-    if subject and total != 1:
-        raise AuthError("not_found", "This record is unavailable for your account.", 404)
-    page_count = max(1, ceil(total / PAGE_SIZE))
-    current_page = min(page, page_count)
+    count_source = statement.with_only_columns(entity.id)
     ordering = [(entity.status != "active").asc()]
     if resource == "clients" and not subject:
         # For an unrestricted list compute the first purchase once per client.
@@ -261,47 +378,17 @@ def scoped_read_page(
             )
         ordering.append(first_start.desc().nulls_last())
     ordering.extend([func.lower(entity.name), entity.name, entity.id])
-    ids = list(
-        session.scalars(
-            statement.with_only_columns(entity.id)
-            .order_by(*ordering)
-            .offset((current_page - 1) * PAGE_SIZE)
-            .limit(PAGE_SIZE)
-        )
-    )
-    client_ids = ids if resource == "clients" else []
-    trainer_ids = (
-        ids
-        if resource == "trainers"
-        else list(session.scalars(select(Client.trainer_id).where(Client.id.in_(client_ids))))
-    )
-    if resource == "clients":
-        trainer_ids.extend(
-            session.scalars(
-                select(PackagePurchase.trainer_id)
-                .where(PackagePurchase.client_id.in_(client_ids))
-                .distinct()
-            )
-        )
-    value = directory.snapshot(
+    selected, total, current_page, page_count = page_rows(
         session,
-        principal,
-        client_ids=client_ids,
-        trainer_ids=trainer_ids,
-        include_packages=False,
-        email_corrections=request.app.state.auth_settings.staff_email_corrections_enabled,
+        statement.with_only_columns(entity.id).order_by(*ordering),
+        page,
+        PAGE_SIZE,
+        count_source=count_source,
     )
-    # The canonical projection hydrates by ID; retain the selected global page order.
-    positions = {identity: index for index, identity in enumerate(ids)}
-    getattr(value, resource).sort(key=lambda record: positions[record.id])
-    scope = subject_scope(session, principal, resource, value) if subject else None
-    fingerprint = None
-    if subject:
-        fingerprint = subject_revision(resource, subject, value, scope)
-    unchanged = bool(subject and revision == fingerprint)
-    return DirectoryResponse(
-        prepared=prepare_roster(session, principal, identity, resource, value) if prepare else None,
-        identity=identity,
+    if subject and total != 1:
+        raise AuthError("not_found", "This record is unavailable for your account.", 404)
+    ids = [row[0] for row in selected]
+    return ids, dict(
         resource=resource,
         subject=subject,
         page=current_page,
@@ -316,8 +403,4 @@ def scoped_read_page(
         frequency=frequency,
         trainerChoices=trainer_choices,
         typeChoices=type_choices,
-        revision=fingerprint,
-        unchanged=unchanged,
-        scope=scope,
-        value=None if unchanged else value,
     )

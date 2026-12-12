@@ -1,7 +1,6 @@
 """Bounded session pages retain the existing role scope and deterministic UI ordering."""
 
 from datetime import UTC, date, datetime
-from math import ceil
 from typing import Annotated, Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -12,10 +11,10 @@ from sqlalchemy import case, func, select
 
 from app.api.dependencies import authorized_transaction
 from app.api.portal_reads import ViewRead, detail_scope, project_view
-from app.api.portal_snapshot import consistent_read
+from app.api.portal_snapshot import consistent_read, page_rows
 from app.api.schemas import ERROR_RESPONSES, Contract, SessionInfo
 from app.api.session_read_schemas import SessionCalendar
-from app.api.session_reads import calendar, project_details
+from app.api.session_reads import calendar_rows, project_calendar, project_details
 from app.auth.errors import AuthError
 from app.authorization import client_profile_scope, session_scope, unavailable
 from app.models.people import Client, Trainer
@@ -44,7 +43,7 @@ class PreparedSessionPage(SessionPage):
     details: list[ViewRead] | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
-def page_details(session, principal, identity, value):
+def page_details(session, principal, identity, value, joined):
     if not value.sessions:
         return []
 
@@ -71,12 +70,7 @@ def page_details(session, principal, identity, value):
     }
     if set(bookings) != set(ids):
         raise unavailable()
-    trainers = {
-        t.id: t
-        for t in session.scalars(
-            select(Trainer).where(Trainer.id.in_([t.id for t in value.trainers]))
-        )
-    }
+    trainers = {row[2].id: row[2] for row in joined}
     visible = (
         set(clients)
         if principal.manages_operations
@@ -106,7 +100,9 @@ def page_details(session, principal, identity, value):
             detail_scope(session, principal, item, visible_clients=visible),
             item.session.id,
         )
-        for item in project_details(session, principal, records)
+        for item in project_details(
+            session, principal, records, usage={p.id: p.used for p in value.purchases}
+        )
     ]
 
 
@@ -193,19 +189,18 @@ def scoped_read_page(
                 | func.lower(Trainer.name).contains(search, autoescape=True)
             )
         )
-    count = session.scalar(select(func.count()).select_from(statement.subquery()))
-    page_count = max(1, ceil(count / PAGE_SIZE))
-    current_page = min(page, page_count)
     dates = (TrainingSession.training_date, TrainingSession.starts_at)
     ordered = statement.order_by(
         case((opened, 0), else_=1),
         *(column.asc() if period == "upcoming" else column.desc() for column in dates),
         TrainingSession.id,
     )
-    ids = list(session.scalars(ordered.offset((current_page - 1) * PAGE_SIZE).limit(PAGE_SIZE)))
-    value = calendar(session, principal, ids=ids)
+    rows, count, current_page, page_count = page_rows(session, ordered, page, PAGE_SIZE)
+    ids = [r[0] for r in rows]
+    joined = calendar_rows(session, principal, None, None, ids, PAGE_SIZE) if ids else []
+    value = project_calendar(principal, joined)
     return PreparedSessionPage(
-        details=page_details(session, principal, identity, value) if prepare else None,
+        details=page_details(session, principal, identity, value, joined) if prepare else None,
         identity=identity,
         client=client,
         page=current_page,

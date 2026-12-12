@@ -32,7 +32,12 @@ def authorized_transaction(
         request,
         csrf=require_binding or request.method == "POST" or "x-csrf-token" in request.headers,
     )
-    _, verified = auth.principal(handle)
+    # Snapshot reads validate claims against the locked identity below. Commands
+    # still check principal before taking any workflow-specific locks.
+    if consistent_read:
+        verified, claims = auth.verified_credentials(handle)
+    else:
+        _, verified = auth.principal(handle)
     with auth.db.transaction() as session:
         if consistent_read:
             if request.method != "GET":
@@ -76,6 +81,8 @@ def authorized_transaction(
             select(AuthSession).where(AuthSession.id == verified.id).with_for_update(read=True)
         )
         auth._usable(session, account, current)
+        if consistent_read:
+            auth.match_identity(current, identity, claims)
         daily = auth.require_daily_mfa(session, current)
         if (
             not identity

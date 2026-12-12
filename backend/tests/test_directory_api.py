@@ -581,7 +581,22 @@ def test_initial_rosters_match_direct_authorized_reads(
             row["value"].pop("serverAt")
         assert page == direct
 
-    initial = get("/api/portal/initial")
+    statements = []
+
+    def record_sql(_conn, _cursor, sql, *_):
+        statements.append(sql)
+
+    event.listen(domain_db.engine, "before_cursor_execute", record_sql)
+    try:
+        initial = get("/api/portal/initial")
+    finally:
+        event.remove(domain_db.engine, "before_cursor_execute", record_sql)
+    assert 0 < len(statements) <= {"owner": 49, "admin": 50, "trainer": 45}[role]
+    assert not any("INSERT INTO auth_accounts" in sql for sql in statements)
+    assert initial["inbox"]["observedAt"] == initial["summary"]["observedAt"]
+    for key in ("summary", "inbox"):
+        direct = get(f"/api/portal/{key}")
+        assert initial[key] == {**direct, "observedAt": initial[key]["observedAt"]}
     assert len(initial["weeks"]) == 4
     for week in initial["weeks"]:
         assert week == get(
@@ -670,7 +685,7 @@ def test_preparing_ten_clients_keeps_the_one_client_statement_budget(api, domain
                 Client(kind="individual", name=name, trainer_id=graph["trainer_id"]),
                 [person(name)],
             )
-    assert 0 < measure(10) <= single <= 40
+    assert 0 < measure(10) <= single <= 23
 
 
 def test_oversize_initial_read_rolls_back_access_before_fallback(
@@ -692,3 +707,61 @@ def test_oversize_initial_read_rolls_back_access_before_fallback(
     fallback = api.get("/api/portal/directory", params={"resource": "clients", "prepare": True})
     assert fallback.status_code == 200, fallback.text
     assert counts() == tuple(count + 1 for count in before)
+
+
+@pytest.mark.parametrize("claim", ["iss", "sub", "auth_time"])
+def test_initial_read_rejects_provider_identity_mismatch(api, auth_service, monkeypatch, claim):
+    verify = auth_service.verified_credentials
+
+    def mismatch(handle):
+        record, claims = verify(handle)
+        return record, {**claims, claim: 0 if claim == "auth_time" else "other"}
+
+    monkeypatch.setattr(auth_service, "verified_credentials", mismatch)
+    response = api.get("/api/portal/initial")
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "SESSION_EXPIRED"
+
+
+def test_initial_assignment_only_clients_get_no_private_tabs_or_extra_audits(api, domain_db, graph):
+    with domain_db.transaction() as session:
+        source = session.get(Trainer, graph["trainer_id"])
+        other = Trainer(
+            **{
+                c.name: getattr(source, c.name)
+                for c in Trainer.__table__.columns
+                if c.name
+                not in {"id", "user_id", "email", "created_at", "updated_at", "version", "name"}
+            },
+            name="Other Trainer",
+            email="other-trainer@example.test",
+        )
+        session.add(other)
+        session.flush()
+        for i in range(9):
+            name = f"First {i}"
+            add_client(
+                session, Client(kind="individual", name=name, trainer_id=source.id), [person(name)]
+            )
+        extra = add_client(
+            session,
+            Client(kind="individual", name="ZZZ", trainer_id=other.id),
+            [person("Last Person")],
+        )
+        session.flush()
+        extra_id, trainer_id = extra.id, other.id
+    response = api.get("/api/portal/initial")
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert len(payload["clients"]["prepared"]) == 10
+    assert str(extra_id) not in [r["profile"]["subject"] for r in payload["clients"]["prepared"]]
+    assert not payload["trainers"]["value"]["clients"]
+    assigned = next(
+        r["assigned"]
+        for r in payload["trainers"]["prepared"]
+        if r["profile"]["subject"] == str(trainer_id)
+    )
+    assert [row["id"] for row in assigned["value"]["clients"]] == [str(extra_id)]
+    with domain_db.transaction() as session:
+        assert session.scalar(select(func.count()).select_from(ClientNoteAccess)) == 10
+        assert session.scalar(select(func.count()).select_from(AssessmentAccess)) == 10

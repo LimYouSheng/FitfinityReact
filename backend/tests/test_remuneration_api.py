@@ -365,6 +365,8 @@ def test_overview_pages_keep_global_totals_and_relevant_inactive_trainers(api, d
     assert first.status_code == second.status_code == 200
     first, second = first.json(), second.json()
     assert len(first["trainers"]) == 10 and second["pageCount"] == 2
+    clamped = api.get("/api/portal/remuneration", params={"cycle": key, "page": 999})
+    assert clamped.status_code == 200 and clamped.json() == second
     assert (
         first["totals"]
         == second["totals"]

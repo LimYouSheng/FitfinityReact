@@ -12,9 +12,9 @@ from app.api.portal_client_pages import first_pages
 from app.api.portal_directory_models import DirectoryPage, subject_revision, subject_scope
 from app.api.portal_session_page import SessionPage
 from app.api.schemas import ClientAssessmentRecords, Contract
-from app.authorization import coaching_scope, unavailable
+from app.authorization import unavailable
 from app.models.email_changes import StaffEmailChange
-from app.models.people import Client, ClientPerson, Trainer
+from app.models.people import Client, Trainer
 from app.models.training import AssignmentEvent, PackagePurchase, TrainingSession
 
 
@@ -67,26 +67,9 @@ def profile(session, principal, identity, resource, record, value, coaching=None
     )
 
 
-def prepare_clients(session, principal, identity, value):
+def prepare_clients(session, principal, identity, value, coaching):
     ids = [c.id for c in value.clients]
-    # Match both the full-profile and coaching checks. Reuse the directory's locked rows.
-    clients = {
-        c.id: c
-        for c in session.scalars(
-            directory.client_records(principal)
-            .where(Client.id.in_(ids), coaching_scope(principal))
-            .order_by(Client.id)
-            .with_for_update(read=True)
-        )
-    }
-    people = defaultdict(list)
-    for person in session.scalars(
-        select(ClientPerson)
-        .where(ClientPerson.client_id.in_(clients.keys()))
-        .order_by(ClientPerson.client_id, ClientPerson.position)
-        .with_for_update(read=True)
-    ):
-        people[person.client_id].append(person)
+    clients, people = coaching.clients, coaching.people
     latest = {}
     if principal.manages_operations:
         principal.operations()
@@ -119,7 +102,7 @@ def prepare_clients(session, principal, identity, value):
     return records
 
 
-def assigned_pages(session, principal, identity, trainer_ids, email_corrections):
+def assignments(session, principal, trainer_ids):
     principal.operations()
 
     def pairs(trainer, client):
@@ -153,7 +136,6 @@ def assigned_pages(session, principal, identity, trainer_ids, email_corrections)
         select(
             links.c.trainer,
             Client.id,
-            Client.trainer_id,
             func.count().over(partition_by=links.c.trainer).label("total"),
             func.row_number().over(partition_by=links.c.trainer, order_by=order).label("position"),
         )
@@ -162,31 +144,19 @@ def assigned_pages(session, principal, identity, trainer_ids, email_corrections)
     )
     by_trainer = defaultdict(list)
     totals = {}
-    clients, trainers = set(), set()
+    clients = set()
     for row in session.execute(
         select(ranked).where(ranked.c.position <= 10).order_by(ranked.c.position)
     ):
         clients.add(row.id)
-        trainers.add(row.trainer_id)
         by_trainer[row.trainer].append(row.id)
         totals[row.trainer] = row.total
-    if clients:
-        trainers.update(
-            session.scalars(
-                select(PackagePurchase.trainer_id)
-                .where(PackagePurchase.client_id.in_(clients))
-                .distinct()
-            )
-        )
-    snapshot = directory.snapshot(
-        session,
-        principal,
-        client_ids=list(clients),
-        trainer_ids=list(trainers),
-        include_packages=False,
-        email_corrections=email_corrections,
-    )
-    data = {c.id: c for c in snapshot.clients}
+    return clients, by_trainer, totals
+
+
+def assigned_pages(identity, trainer_ids, selection, snapshot):
+    clients, by_trainer, totals = selection
+    data = {c.id: c for c in snapshot.clients if c.id in clients}
     if set(data) != clients:
         raise unavailable()
     return {
@@ -211,16 +181,25 @@ def assigned_pages(session, principal, identity, trainer_ids, email_corrections)
     }
 
 
-def prepare_roster(session, principal, identity, resource, value):
+def prepare_roster(session, principal, identity, resource, value, coaching, assigned=None):
     if not getattr(value, resource):
         return []
     if resource == "clients":
-        return prepare_clients(session, principal, identity, value)
-    email, assigned = {}, {}
+        return prepare_clients(session, principal, identity, value, coaching)
+    email = {}
     if principal.manages_operations:
         principal.operations()
         ids = [t.id for t in value.trainers]
-        assigned = assigned_pages(session, principal, identity, ids, value.trainerEmailCorrections)
+        if assigned is None:
+            selection = assignments(session, principal, ids)
+            snapshot = directory.snapshot(
+                session,
+                principal,
+                client_ids=list(selection[0]),
+                include_packages=False,
+                email_corrections=value.trainerEmailCorrections,
+            )
+            assigned = assigned_pages(identity, ids, selection, snapshot)
         email = {key: PendingEmail(change=None) for key in ids}
         for key, change in session.execute(
             select(Trainer.id, StaffEmailChange)
@@ -232,7 +211,7 @@ def prepare_roster(session, principal, identity, resource, value):
         PreparedRecord(
             profile=profile(session, principal, identity, resource, t, value),
             email=email.get(t.id),
-            assigned=assigned.get(t.id),
+            assigned=assigned[t.id] if assigned is not None else None,
         )
         for t in value.trainers
     ]

@@ -1,6 +1,7 @@
 """Bounded, authorized read projections for the canonical staff directory screens."""
 
 from collections import defaultdict
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
@@ -52,6 +53,15 @@ def trainer_records(principal):
     )
 
 
+@dataclass
+class CoachingRows:
+    """Transaction-local locked records for the prepared page. Never serialize these rows."""
+
+    ids: set
+    clients: dict = field(default_factory=dict)
+    people: dict = field(default_factory=lambda: defaultdict(list))
+
+
 def snapshot(
     session,
     principal,
@@ -60,14 +70,30 @@ def snapshot(
     client_ids=None,
     trainer_ids=None,
     include_packages=True,
+    coaching=None,
 ):
     client_query = client_records(principal).order_by(Client.id)
     trainer_query = trainer_records(principal).order_by(Trainer.id)
     if client_ids is not None:
         client_query = client_query.where(Client.id.in_(client_ids))
-    if trainer_ids is not None:
-        trainer_query = trainer_query.where(Trainer.id.in_(trainer_ids))
     clients = [] if client_ids == [] else bounded(session, client_query.with_for_update(read=True))
+    if client_ids is not None:
+        # Preserve Trainer scope even when a historical purchase names another Trainer.
+        if clients:
+            historical = select(PackagePurchase.trainer_id).where(
+                PackagePurchase.client_id.in_([c.id for c in clients])
+            )
+            trainer_query = trainer_query.where(
+                Trainer.id.in_([c.trainer_id for c in clients] + (trainer_ids or []))
+                | Trainer.id.in_(historical)
+            )
+            trainer_ids = None
+        elif trainer_ids:
+            trainer_query = trainer_query.where(Trainer.id.in_(trainer_ids))
+        else:
+            trainer_ids = []
+    elif trainer_ids is not None:
+        trainer_query = trainer_query.where(Trainer.id.in_(trainer_ids))
     trainers = (
         [] if trainer_ids == [] else bounded(session, trainer_query.with_for_update(read=True))
     )
@@ -81,25 +107,52 @@ def snapshot(
             )
         )
     )
+    if coaching is not None:
+        coaching.clients.update(
+            {c.id: c for c in clients if c.id in coaching_ids and c.id in coaching.ids}
+        )
     people = defaultdict(list)
     purchases = []
     if client_ids:
-        for person in bounded(
-            session,
+        persons = (
             select(ClientPerson)
             .where(ClientPerson.client_id.in_(client_ids))
-            .order_by(ClientPerson.client_id, ClientPerson.position),
-            MAX_RECORDS * 2,
-        ):
+            .order_by(ClientPerson.client_id, ClientPerson.position)
+        )
+        if coaching is not None:
+            persons = persons.with_for_update(read=True)
+        for person in bounded(session, persons, MAX_RECORDS * 2):
             people[person.client_id].append(fields(person))
-        purchases = bounded(
-            session,
-            select(PackagePurchase)
+            if coaching is not None and person.client_id in coaching.clients:
+                coaching.people[person.client_id].append(person)
+        usage = (
+            select(
+                CreditDebit.purchase_id,
+                func.count().label("used"),
+                func.max(CreditDebit.created_at).label("latest"),
+            )
+            .where(
+                CreditDebit.purchase_id.in_(
+                    select(PackagePurchase.id).where(PackagePurchase.client_id.in_(client_ids))
+                )
+            )
+            .group_by(CreditDebit.purchase_id)
+            .subquery()
+        )
+        purchases = session.execute(
+            select(PackagePurchase, Trainer.name, func.coalesce(usage.c.used, 0), usage.c.latest)
+            .join_from(PackagePurchase, Trainer, Trainer.id == PackagePurchase.trainer_id)
+            .outerjoin(usage, usage.c.purchase_id == PackagePurchase.id)
             .where(PackagePurchase.client_id.in_(client_ids))
             .order_by(PackagePurchase.start_date, PackagePurchase.id)
-            .with_for_update(read=True),
-        )
-    purchase_ids = [p.id for p in purchases]
+            .limit(MAX_RECORDS + 1)
+            .with_for_update(read=True, of=PackagePurchase)
+        ).all()
+        if len(purchases) > MAX_RECORDS:
+            raise AuthError(
+                "directory_capacity", "The directory could not be loaded completely.", 503
+            )
+    purchase_ids = [row[0].id for row in purchases]
     slots = defaultdict(list)
     by_client = defaultdict(list)
     if purchase_ids:
@@ -111,34 +164,13 @@ def snapshot(
             MAX_RECORDS * 7,
         ):
             slots[slot.purchase_id].append(fields(slot))
-        usage = {
-            identity: (count, latest)
-            for identity, count, latest in session.execute(
-                select(
-                    CreditDebit.purchase_id,
-                    func.count(CreditDebit.id),
-                    func.max(CreditDebit.created_at),
-                )
-                .where(CreditDebit.purchase_id.in_(purchase_ids))
-                .group_by(CreditDebit.purchase_id)
-            ).all()
-        }
-        purchase_trainers = dict(
-            session.execute(
-                select(Trainer.id, Trainer.name).where(
-                    Trainer.id.in_([p.trainer_id for p in purchases])
-                )
-            ).all()
-        )
-        for purchase in purchases:
+        for purchase, trainer_name, used, latest in purchases:
             by_client[purchase.client_id].append(
                 {
                     **fields(purchase),
-                    "used": usage.get(purchase.id, (0, None))[0],
-                    "fully_used_at": usage.get(purchase.id, (0, None))[1]
-                    if usage.get(purchase.id, (0, None))[0] >= purchase.total_sessions
-                    else None,
-                    "trainer_name": purchase_trainers[purchase.trainer_id],
+                    "used": used,
+                    "fully_used_at": latest if used >= purchase.total_sessions else None,
+                    "trainer_name": trainer_name,
                     "schedule": slots[purchase.id],
                 }
             )

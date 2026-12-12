@@ -71,9 +71,9 @@ def initial(request: Request):
                 )
             )
         sessions = portal_session_page.scoped_read_page(*args, prepare=True)
-        clients = portal_directory.scoped_read_page(*args, request, "clients", prepare=True)
-        trainers = portal_directory.scoped_read_page(*args, request, "trainers", prepare=True)
+        clients, trainers = portal_directory.initial_pages(*args, request)
         exercise_details, content_details = [], []
+        summary = portal_reads.scoped_read_summary(*args)
         result = InitialRead(
             context=context,
             exerciseDetails=exercise_details,
@@ -82,7 +82,7 @@ def initial(request: Request):
             email=email_changes.scoped_pending(session, principal)
             if holder or context.trainerEmailWrites
             else None,
-            summary=portal_reads.scoped_read_summary(*args),
+            summary=summary,
             weeks=weeks,
             sessions=sessions,
             clients=clients,
@@ -99,7 +99,9 @@ def initial(request: Request):
             if context.exerciseLibraryWorkflows
             else None,
             admins=portal_admins.scoped_read_admins(*args) if owner else None,
-            inbox=portal_inbox.scoped_read_inbox(*args) if context.personalMessages else None,
+            inbox=portal_inbox.scoped_read_inbox(*args, summary=summary)
+            if context.personalMessages
+            else None,
             approvals=portal_admins.scoped_read_approvals(*args) if manager else None,
             content=portal_content.scoped_read_content(*args, details=content_details)
             if manager and context.contentWorkflows

@@ -256,8 +256,9 @@ def scoped_read_summary(session, principal, identity):
         if principal.manages_operations
         else literal(0)
     )
-    unread, renewal_count, approval_count = session.execute(
+    observed, unread, renewal_count, approval_count = session.execute(
         select(
+            func.transaction_timestamp(),
             func.count().filter(unread_condition),
             func.count().filter(active),
             func.count(func.distinct(Message.request_id)).filter(pending_request) + admin_count,
@@ -298,7 +299,7 @@ def scoped_read_summary(session, principal, identity):
             )
         )
     return HomeSummary(
-        observedAt=session.scalar(select(func.transaction_timestamp())),
+        observedAt=observed,
         identity=identity,
         unread=unread,
         renewalCount=renewal_count,

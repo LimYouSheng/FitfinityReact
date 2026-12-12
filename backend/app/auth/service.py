@@ -1,6 +1,7 @@
 """Durable authentication orchestration; external calls never hold a DB transaction."""
 
 import json
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
@@ -59,10 +60,29 @@ class AuthService:
         self.clock = clock or (lambda: datetime.now(UTC))
 
     def _account(self, session, user_id):
-        session.execute(insert(AuthAccount).values(user_id=user_id).on_conflict_do_nothing())
-        return session.scalar(
-            select(AuthAccount).where(AuthAccount.user_id == user_id).with_for_update()
-        )
+        lock = select(AuthAccount).where(AuthAccount.user_id == user_id).with_for_update()
+        account = session.scalar(lock)
+        if account is None:
+            session.execute(insert(AuthAccount).values(user_id=user_id).on_conflict_do_nothing())
+            account = session.scalar(lock)
+        return account
+
+    @contextmanager
+    def _locked_handle(self, model, digest):
+        """Lock the account before reading its flow or session. Never recreate lost authority."""
+        user_id = select(model.user_id).where(model.handle_hash == digest).scalar_subquery()
+        with self.db.transaction() as session:
+            account = session.scalar(
+                select(AuthAccount).where(AuthAccount.user_id == user_id).with_for_update()
+            )
+            if account is None:
+                raise expired()
+            if not account.pending_until or account.pending_until > self.clock():
+                yield session, account
+                return
+            # Commit invalidation before rejecting a handle from the abandoned operation.
+            self._invalidate(session, account, finish_pending=True)
+        raise expired()
 
     def _invalidate(self, session, account, finish_pending=False):
         account.epoch += 1
@@ -103,7 +123,9 @@ class AuthService:
     def _usable(self, session, account, record):
         if record is None:
             raise expired()
-        self._active(session, record.user_id)
+        if not account or account.user_id != record.user_id:
+            raise expired()
+        user = self._active(session, record.user_id)
         if account.pending_id:
             raise busy()
         if account.epoch != record.epoch or record.expires_at <= self.clock():
@@ -115,6 +137,7 @@ class AuthService:
             raise expired()
         if isinstance(record, AuthSession) and record.closed_at:
             raise expired()
+        return user
 
     def _start(self, email, kind):
         with self.db.transaction() as session:
@@ -170,13 +193,7 @@ class AuthService:
 
     def _claim_flow(self, handle, kind):
         digest = handle_hash(handle)
-        with self.db.transaction() as session:
-            user_id = session.scalar(select(AuthFlow.user_id).where(AuthFlow.handle_hash == digest))
-            if not user_id:
-                raise expired()
-        self._prepare(user_id)
-        with self.db.transaction() as session:
-            account = self._account(session, user_id)
+        with self._locked_handle(AuthFlow, digest) as (session, account):
             flow = session.scalar(
                 select(AuthFlow).where(AuthFlow.handle_hash == digest).with_for_update()
             )
@@ -211,7 +228,7 @@ class AuthService:
     def _login_identity(self, session, flow, claims):
         account = self._account(session, flow.user_id)
         current = session.scalar(select(AuthFlow).where(AuthFlow.id == flow.id).with_for_update())
-        self._usable(session, account, current)
+        user = self._usable(session, account, current)
         if (
             current.step != "processing"
             or claims["auth_time"] < int(flow.created_at.timestamp()) - 30
@@ -226,7 +243,7 @@ class AuthService:
         )
         if not identity or identity.status != "active" or flow.username != claims["username"]:
             raise AuthError()
-        return account, current, identity
+        return account, current, identity, user
 
     def _credentials(self, access, completed_mfa_flow=None):
         claims = self.verifier.verify(access)
@@ -265,7 +282,7 @@ class AuthService:
             claims = self._credentials(access, completed_mfa_flow=flow)
             handle = new_handle()
             with self.db.transaction() as session:
-                account, current, identity = self._login_identity(session, flow, claims)
+                account, current, identity, user = self._login_identity(session, flow, claims)
                 digest = handle_hash(handle)
                 authenticated = datetime.fromtimestamp(claims["auth_time"], UTC)
                 expires_at = authenticated + timedelta(hours=self.settings.auth_session_hours)
@@ -282,7 +299,6 @@ class AuthService:
                 )
                 session.add(record)
                 current.step, current.provider_state = "ended", None
-                user = self._active(session, flow.user_id)
                 if user["role"] == "trainer":
                     restore_pending_notice(session, identity)
             return AuthResult(
@@ -375,15 +391,7 @@ class AuthService:
 
     def _session(self, handle):
         digest = handle_hash(handle)
-        with self.db.transaction() as session:
-            user_id = session.scalar(
-                select(AuthSession.user_id).where(AuthSession.handle_hash == digest)
-            )
-            if not user_id:
-                raise expired()
-        self._prepare(user_id)
-        with self.db.transaction() as session:
-            account = self._account(session, user_id)
+        with self._locked_handle(AuthSession, digest) as (session, account):
             record = session.scalar(select(AuthSession).where(AuthSession.handle_hash == digest))
             self._usable(session, account, record)
             return record
@@ -412,7 +420,8 @@ class AuthService:
     def principal(self, handle):
         return self._principal(handle, allow_daily_lock=False)
 
-    def _principal(self, handle, *, allow_daily_lock):
+    def verified_credentials(self, handle):
+        """Verify provider access outside the transaction. Callers must validate local authority."""
         record = self._session(handle)
         if record.access_expires_at <= self.clock():
             raise AuthError("TOKEN_EXPIRED", "Refresh your session to continue.")
@@ -427,21 +436,27 @@ class AuthService:
                 self.sign_out(handle)
                 raise expired() from None
             raise
+        return record, claims
+
+    @staticmethod
+    def match_identity(current, identity, claims):
+        if (
+            not identity
+            or identity.status != "active"
+            or identity.user_id != current.user_id
+            or identity.issuer != claims["iss"]
+            or identity.subject != claims["sub"]
+            or int(current.authenticated_at.timestamp()) != claims["auth_time"]
+        ):
+            raise expired()
+
+    def _principal(self, handle, *, allow_daily_lock):
+        record, claims = self.verified_credentials(handle)
         with self.db.transaction() as session:
             account = self._account(session, record.user_id)
             current = session.get(AuthSession, record.id)
-            self._usable(session, account, current)
-            identity = session.get(StaffIdentity, current.identity_id)
-            if (
-                not identity
-                or identity.status != "active"
-                or identity.user_id != current.user_id
-                or identity.issuer != claims["iss"]
-                or identity.subject != claims["sub"]
-                or int(current.authenticated_at.timestamp()) != claims["auth_time"]
-            ):
-                raise expired()
-            user = self._active(session, current.user_id)
+            user = self._usable(session, account, current)
+            self.match_identity(current, session.get(StaffIdentity, current.identity_id), claims)
             if not allow_daily_lock:
                 self.require_daily_mfa(session, current)
         return user, record

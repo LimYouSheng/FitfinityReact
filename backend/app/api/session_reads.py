@@ -158,7 +158,7 @@ def detail(session, principal, identity):
     return project_details(session, principal, [(booking, client, trainer, purchase)])[0]
 
 
-def project_details(session, principal, records):
+def project_details(session, principal, records, *, usage=None):
     """Materialize children by session ID after the caller has locked and scoped the parents."""
     if not records:
         return []
@@ -245,12 +245,16 @@ def project_details(session, principal, records):
             )
         ):
             videos[key].add(item)
-    counts = dict(
-        session.execute(
-            select(CreditDebit.purchase_id, func.count())
-            .where(CreditDebit.purchase_id.in_({row[3].id for row in records}))
-            .group_by(CreditDebit.purchase_id)
-        ).all()
+    counts = (
+        usage
+        if usage is not None
+        else dict(
+            session.execute(
+                select(CreditDebit.purchase_id, func.count())
+                .where(CreditDebit.purchase_id.in_({row[3].id for row in records}))
+                .group_by(CreditDebit.purchase_id)
+            ).all()
+        )
     )
     return [
         project_detail(
