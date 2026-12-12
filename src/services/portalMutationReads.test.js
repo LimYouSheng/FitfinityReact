@@ -24,6 +24,9 @@ it('invalidates approval and inbox projections of content without evicting profi
 })
 
 it('preserves report previews but retains conservative invalidation for commands', () => {
+  expect(mutationReads('/api/people/a/assessment-pdfs/export')).toBeNull()
+  const imported = mutationReads('/api/people/a/assessment-pdfs/import')
+  for (const key of ['details/clients/a', 'details/assessment-pdfs/a/0', 'details/assessments/a']) expect(imported(key)).toBe(true)
   for (const path of ['/api/report-sharing/review', '/api/report-email/review']) expect(mutationReads(path)).toBeNull()
   for (const path of ['/api/new-command', '/api/report-sharing', '/api/report-email']) {
     const matches = mutationReads(path)

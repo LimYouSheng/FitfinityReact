@@ -12,6 +12,8 @@ export function mutationReads(path) {
     || /^\/api\/clients\/[^/]+\/packages\/[^/]+\/reactivation-review$/.test(route)
     || /^\/api\/trainers\/[^/]+\/deactivation-review$/.test(route)
     || /^\/api\/people\/[^/]+\/assessment-pdfs\/review$/.test(route)) return null
+  // Export creates an audit and manifest. Only imports change answers or returned PDF history.
+  if (/^\/api\/people\/[^/]+\/assessment-pdfs\/export$/.test(route)) return null
   let domains
   if (route === '/api/owner-profile') domains = ['ownProfile', 'inbox', 'summary']
   else if (route.startsWith('/auth/email-change/') || route === '/api/owner-profile/email-change') domains = ['ownEmail', 'ownProfile', 'trainers', 'context', ...notices]

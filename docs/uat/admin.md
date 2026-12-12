@@ -20,6 +20,8 @@ Write **Pass / Fail / Blocked / Not tested** in Result. Leave it blank until che
 
 Trainer A requires approval for schedule changes; Trainer B has the permitted approval-free settings; each has a different assigned client. Trainer C is the replacement account. The organiser supplies separate lifecycle/deletion records, older/expired examples and a closed pay cycle. Do not change device time. Assisted interruption checks must be arranged for the developer environment without disrupting other users.
 
+**Navigation check.** Operations lists Sessions, Clients and Trainers. System lists Profile and Messages. Management starts with Packages, followed by Exercise Library and Content Management. Admin management and remuneration remain hidden.
+
 ## Sign-in and account access
 
 | Case | What to do | What should happen | Result | Remarks |

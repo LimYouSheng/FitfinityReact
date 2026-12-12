@@ -1,5 +1,15 @@
 # Fitfinity complete journey
 
+## 12 December 2026 Singapore — Developer release and assessment preparation
+
+[PR 213](https://github.com/LimYouSheng/FitfinityReact/pull/213) bound the approved developer exception to [image 48915125871](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48915125871). [Coordination 48916646001](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48916646001) completed on `d8e9491`, including live and ready checks, resume and cleanup. The earlier automatic run was cancelled. Keep the independent Owner and Trainer walkthrough in draft.
+
+An installed phone reported low memory on return from the picker. The previous encoder started all 11 files together. Sequential slices bound individual reads while preserving the server limits and confirmation step. Device termination before the picker returns remains unverified. The Owner approved preparing only the selected person's ZIP when the assessment toolbar is visible. Browser tests caught export invalidating concurrent PDF History reads and a tablet identity request on every toolbar visit. Export creates a manifest and an audit without changing answers. Import still invalidates dependent reads.
+
+Repeated failures from mismatched builds, stale inventories and ambiguous workflow results motivated shorter skill entry points, linked technical references, a browser build receipt and checks for discovery and job drift. The run summary identifies incomplete attempts before a rerun decision.
+
+On PR 214 the focused run missed the package heading during loading and the expanded navigation behind creation dialogs. Hosted screenshots caught 12 cases. Pixel comparisons isolated all differences to the heading or sidebar, including the paired loaded screens. Preflight now applies the hosted screenshot policy to the whole branch before publication.
+
 ## 12 December 2026 Singapore — Owner journey, PDF wiring and PR 211 follow-up
 
 [PR 211](https://github.com/LimYouSheng/FitfinityReact/pull/211) merged as `038c2e3` and [main verification](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48912389900) passed on attempt 1. Automatic coordinator 48914426117 was cancelled before any coordinate step to release the developer environment for [image run 48915125871](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48915125871). The retained candidate in artifact 16589403996 matched all 595 source files and the approved developer target. The old exception rejected a changed backend runtime. The operator approved only this new digest, the unchanged five High and two Medium findings and the existing 17 December 2026 expiry. The [image handoff](deployment/workflows/index.md#temporary-developer-image-exception) retains the original evidence and requires fresh verification before rollout.

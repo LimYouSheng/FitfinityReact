@@ -24,7 +24,7 @@ Additional owner-reported mobile corrections on30 November2026: right-align the 
 
 Additional accepted UI detail (30 November): use the actual Session Outcome → Client-Facing Summary → Acknowledgement layout. Outcome values align right with labels left. Acknowledgement shows separate client/trainer evidence, Client Signature / Trainer Sign-off controls inside Acknowledgement, with Export Summary and completion retaining their existing workflow; no “Requires…” text beneath Complete Session. Preserve late/no-show exceptions and enforce completion rules server-side. Audit all light-mode button states for readable contrast, including disabled controls; all button labels use regular weight. Fixed-weekly time values align right across phone, iPad and desktop, with day labels left. Postpone below ad-hoc time remains phone-only; other iPad/desktop arrangements stay unchanged. Light-mode buttons use darker fills and visible borders while retaining readable text, distinct disabled states and red destructive actions; dark-mode colours are preserved. Custom dropdowns cover both phone and iPad. Video source-file processing limits are separate from final upload limits; validate duration after native-camera return and do not claim the OS camera was stopped at one minute.
 
-Deployment-workflow repair is also included in the capped PR; its operational requirements are owned by [Deployment](deployment/workflows/index.md#next-release-workflow-repair--approved-not-complete). No new endpoints, schemas, signature guarantees or import acceptance are asserted by this decision record.
+Deployment-workflow repair is also included in the capped PR; its operational requirements are owned by [Deployment](deployment/workflows/index.md#protected-coordination-and-recovery). No new endpoints, schemas, signature guarantees or import acceptance are asserted by this decision record.
 
 ## Current business rules
 
@@ -273,6 +273,8 @@ Implementation and acceptance status belongs to the [operation inventory](api-co
 <a id="br-055"></a>
 
 **BR-055** — Each assessment belongs to one `client_people` person and one occasion, never a couple's shared account. The approved registry has 11 forms and 303 unique paper fields with immutable form/layout/PDF digests and retained render assets. Relational headers and immutable versioned JSONB revisions retain assessor, recording actor, displayed name/DOB and server time. Explicit Save appends a draft; completion appends a completed snapshot; corrections require a reason and retain submitted identity; reasoned void is terminal. Reassessment creates a new occasion. Commit revision and current pointer atomically with optimistic version checks and actor/operation/target/body-scoped retry evidence. Do not autosave a revision per keystroke or import browser records automatically.
+
+The Owner may prepare the selected active person's 11 forms when Health & Assessments is visible and online. Preparation creates an audited export even if no file is downloaded. Sign-in and background client loading never initiate it. Share and download still require an explicit action. Keep a single preparation in view memory, discard it on import selection, person or revision change, session or access change, or leaving the view. Failed preparation requires an explicit retry. Never persist the archive in app storage.
 
 <a id="br-056"></a>
 
