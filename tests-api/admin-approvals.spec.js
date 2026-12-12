@@ -47,7 +47,14 @@ test('Owner policy and approval persist through real API while Admin proposal le
     await page.getByRole('dialog', { name: 'Approve?', exact: true }).getByRole('button', { name: 'Approve', exact: true }).click()
     await expect(page.getByText('adminapproval admin · approved', { exact: true })).toBeVisible()
     await adminPage.goto('/#/messages/approvals')
+    // The inbox above the decisions changes height when the approval notices arrive.
+    // Confirm delivery, then require the refreshed list before opening the reviewed version.
+    await expect(adminPage.getByRole('button', { name: 'Open Admin change approved', exact: true })).toBeVisible()
+    const refreshed = adminPage.waitForResponse(response =>
+      response.url().endsWith('/api/portal/approvals?page=1') && response.request().method() === 'GET')
     await adminPage.getByRole('button', { name: 'Refresh Requests', exact: true }).click()
+    expect((await refreshed).status()).toBe(200)
+    await expect(adminPage.getByText(/^adminapproval admin · .+ · approved$/)).toBeVisible()
     await adminPage.getByRole('button', { name: 'Review', exact: true }).click()
     await expect(adminPage.getByText('adminapproval admin · approved', { exact: true })).toBeVisible()
     const saved = (await read(adminPage, '/api/content')).find(row => row.key === key)
