@@ -9588,6 +9588,46 @@
         "title": "RecordingMedia",
         "type": "object"
       },
+      "RecordingReadLease": {
+        "additionalProperties": false,
+        "properties": {
+          "assetId": {
+            "format": "uuid",
+            "title": "Assetid",
+            "type": "string"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "url",
+          "sha256",
+          "size",
+          "type",
+          "version",
+          "assetId"
+        ],
+        "title": "RecordingReadLease",
+        "type": "object"
+      },
       "RecordingReview": {
         "additionalProperties": false,
         "properties": {
@@ -76078,7 +76118,7 @@
                 "schema": {
                   "anyOf": [
                     {
-                      "$ref": "#/components/schemas/ReadLease"
+                      "$ref": "#/components/schemas/RecordingReadLease"
                     },
                     {
                       "type": "null"
@@ -76551,6 +76591,16 @@
             "schema": {
               "title": "Version",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "assetId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Assetid",
+              "type": "string"
             }
           }
         ],

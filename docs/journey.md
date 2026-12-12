@@ -1,5 +1,9 @@
 # Fitfinity complete journey
 
+## 12 December 2026 Singapore — Recording replacement during playback
+
+[PR 214](https://github.com/LimYouSheng/FitfinityReact/pull/214) merged at `502f1b3`. A separate review found that the final playback check accepted an earlier download after replacement. In isolated PostgreSQL and private test storage, two distinct recordings with identical bytes and row versions reproduced HTTP 200 for the stale download. The [regression test](../backend/tests/test_session_media_api.py) now requires HTTP 409 for the previous asset and success for a fresh lease. The [browser](../src/services/apiLibraryMedia.js) sends both values in the existing check. Library media and admin attachment leases remain unchanged.
+
 ## 12 December 2026 Singapore — Developer release and assessment preparation
 
 [PR 213](https://github.com/LimYouSheng/FitfinityReact/pull/213) bound the approved developer exception to [image 48915125871](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48915125871). [Coordination 48916646001](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48916646001) completed on `d8e9491`, including live and ready checks, resume and cleanup. The earlier automatic run was cancelled. Keep the independent Owner and Trainer walkthrough in draft.

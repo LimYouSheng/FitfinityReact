@@ -116,7 +116,7 @@ export function sessionMediaCommands(http, actionSession, fetchImpl = globalThis
     async load(input, generation) {
       if (!validTarget(input)) throw new ApiError('INVALID_REQUEST', 'Choose a session recording.', 422)
       await current(generation)
-      return getProtectedMedia(http, fetchImpl, path(input), generation, () => assertCurrent(generation), MAX_EXERCISE_VIDEO_BYTES, true)
+      return getProtectedMedia(http, fetchImpl, path(input), generation, () => assertCurrent(generation), { maximum: MAX_EXERCISE_VIDEO_BYTES, recording: true })
     },
   }
   return commands
