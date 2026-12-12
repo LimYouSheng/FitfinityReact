@@ -1,5 +1,11 @@
 # Fitfinity complete journey
 
+## 12 December 2026 Singapore — Combined developer image review
+
+PRs 217, 212 and 218 merged in that order. [Full CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48970502352) passed on `70db2e7` including the stateful walkthrough. [Image run 48972242805](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48972242805) published image `2b6f6513` and stopped because the previous exception covered a different runtime. The retained artifact matched all 601 source hashes. The scan showed the same five High and two Medium findings and zero Critical.
+
+LimYouSheng approved only this developer image and those findings through 17 December 2026 at 23:59:59 Singapore time. The [release instructions](deployment/workflows/index.md#temporary-developer-image-exception) retain the original receipt and require fresh scan review. Publication did not switch the running application.
+
 ## 12 December 2026 Singapore — Local update recovery and email cancellation
 
 A local service-worker activation from Account showed the workspace before the Trainer inbox and first lists were ready. A direct Dashboard reload already waited. Restoring the update now prepares the authorized first views before publishing the workspace. No private responses are stored in the service worker. The email editor hides pending values outside the pencil and can withdraw a request under the same account lock used by verification. The server keeps cancellation evidence and releases the address in the same transaction.
