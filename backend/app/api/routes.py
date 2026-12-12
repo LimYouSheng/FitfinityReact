@@ -1408,7 +1408,9 @@ def save_session_plan(
     session_id: UUID, body: session_plans.SavePlan, request: Request, key: RequestKey
 ):
     """Replace the reviewed plan atomically without deleting result/media identities."""
-    with authorized_transaction(request, advisory_lock=session_plans.PLAN_LOCK) as (
+    with authorized_transaction(
+        request, staff_write=True, advisory_lock=session_plans.PLAN_LOCK
+    ) as (
         session,
         principal,
     ):
@@ -1478,7 +1480,9 @@ def save_session_outcome(
     session_id: UUID, body: session_outcomes.SaveOutcome, request: Request, key: RequestKey
 ):
     """Correct measured outcomes atomically while preserving completion evidence."""
-    with authorized_transaction(request, advisory_lock=session_outcomes.DECISION_LOCK) as (
+    with authorized_transaction(
+        request, staff_write=True, advisory_lock=session_outcomes.DECISION_LOCK
+    ) as (
         session,
         principal,
     ):
@@ -1525,7 +1529,9 @@ def save_session_summary(
     session_id: UUID, body: session_summaries.SaveSummary, request: Request, key: RequestKey
 ):
     """Persist a reviewed summary without recording completion or delivery."""
-    with authorized_transaction(request, advisory_lock=session_summaries.DECISION_LOCK) as (
+    with authorized_transaction(
+        request, staff_write=True, advisory_lock=session_summaries.DECISION_LOCK
+    ) as (
         session,
         principal,
     ):

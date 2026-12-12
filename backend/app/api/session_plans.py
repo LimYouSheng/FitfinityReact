@@ -243,8 +243,11 @@ def apply_plan(
         ExercisePlanItem.notes,
     )
     replacements = {}
+    saved_rows = []
+    saved_details = {}
     for position, item in enumerate(body.items, 1):
         row = active.get(item.id) or created[item.id]
+        saved_rows.append(row)
         # Legacy notes become an editable detail. Advance only changed parents.
         values = (
             position,
@@ -273,6 +276,9 @@ def apply_plan(
                 )
                 session.add(target)
             target.position, target.value = index, detail.value.strip()
+            saved_details.setdefault(row.id, []).append(
+                {"id": target.detail_key, "value": target.value}
+            )
     apply_columns(
         session, ExercisePlanItem, replacements, [(field, field.type) for field in fields]
     )
@@ -295,7 +301,11 @@ def apply_plan(
         sessionId=identity,
         version=booking.version,
         savedAt=now,
-        items=session_reads.detail(session, principal, identity).exercisePlan,
+        items=session_reads.project_plan(
+            saved_rows,
+            saved_details,
+            session_reads.attached_videos(session, [identity], saved_rows)[identity],
+        ),
     )
     if source is not None:
         result = PlanCopied(**result.model_dump(), copiedFromSessionId=source.sessionId)

@@ -8,22 +8,22 @@ from decimal import Decimal
 from uuid import UUID
 
 from pydantic import Field, StrictInt, StrictStr, model_validator
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select
 
 from app.api.admin_supervision import supervised, supervised_recovery
+from app.api.locked_updates import apply_columns
 from app.api.request_cancellation import DECISION_LOCK
 from app.api.schemas import Contract
-from app.api.session_mutation_journal import journal
+from app.api.session_mutation_journal import journal, remember_locked
+from app.api.transaction_locks import transaction_lock
 from app.auth.errors import AuthError
-from app.authorization import conflict, session_record, unavailable
+from app.authorization import conflict, session_aggregate, unavailable
 from app.models.api import SessionOutcomeReceipt
 from app.models.communications import SessionEvent
-from app.models.people import Client
 from app.models.training import (
     ExercisePlanItem,
     ExerciseResult,
     ExerciseResultRevision,
-    PackagePurchase,
 )
 
 
@@ -85,7 +85,9 @@ def duration(booking):
 
 def inspect(session, principal, identity):
     """Allow audited outcome corrections without changing signature, credit or schedule evidence."""
-    booking = session_record(session, principal, identity, write=True, allow_final_notes=True)
+    booking, client, purchase = session_aggregate(
+        session, principal, identity, write=True, allow_final_notes=True
+    )
     plan = list(
         session.scalars(
             select(ExercisePlanItem)
@@ -102,10 +104,6 @@ def inspect(session, principal, identity):
             .with_for_update()
         )
     )
-    client, purchase = (
-        session.get(Client, booking.client_id),
-        session.get(PackagePurchase, booking.purchase_id),
-    )
     digest = hashlib.sha256(
         json.dumps(
             [
@@ -117,38 +115,7 @@ def inspect(session, principal, identity):
             ]
         ).encode()
     ).hexdigest()
-    by_plan = {r.plan_item_id: r for r in results if r.plan_item_id}
-    projected = []
-    for item in sorted((p for p in plan if p.retired_at is None), key=lambda p: p.position):
-        result = by_plan.get(item.id)
-        measured = result is not None and result.retired_at is None
-        projected.append(
-            OutcomeRow(
-                id=item.id,
-                resultId=result.id if result else None,
-                planItemId=item.id,
-                name=result.name if measured else item.name,
-                loadKg=float(result.load_kg) if measured else None,
-                reps=result.reps if measured else None,
-                sets=result.sets if measured else None,
-            )
-        )
-    active_ids = {p.id for p in plan if p.retired_at is None}
-    for result in results:
-        if result.retired_at is None and result.plan_item_id not in active_ids:
-            projected.append(
-                OutcomeRow(
-                    id=result.plan_item_id or result.id,
-                    resultId=result.id,
-                    planItemId=result.plan_item_id,
-                    name=result.name,
-                    loadKg=float(result.load_kg),
-                    reps=result.reps,
-                    sets=result.sets,
-                )
-            )
-    if len(projected) > 2000 or len({r.id for r in projected}) != len(projected):
-        raise AuthError("outcome_capacity", "The outcome could not be loaded completely.", 503)
+    projected = measurement_rows(plan, results)
     drafts = [r.model_copy() for r in projected]
     recorded = (
         bool(results)
@@ -188,12 +155,49 @@ def inspect(session, principal, identity):
     )
 
 
+def measurement_rows(plan, results):
+    """Use the same projection for the locked review and its persisted receipt."""
+    by_plan = {r.plan_item_id: r for r in results if r.plan_item_id}
+    projected = []
+    for item in sorted((p for p in plan if p.retired_at is None), key=lambda p: p.position):
+        result = by_plan.get(item.id)
+        measured = result is not None and result.retired_at is None
+        projected.append(
+            OutcomeRow(
+                id=item.id,
+                resultId=result.id if result else None,
+                planItemId=item.id,
+                name=result.name if measured else item.name,
+                loadKg=float(result.load_kg) if measured else None,
+                reps=result.reps if measured else None,
+                sets=result.sets if measured else None,
+            )
+        )
+    active_ids = {p.id for p in plan if p.retired_at is None}
+    for result in results:
+        if result.retired_at is None and result.plan_item_id not in active_ids:
+            projected.append(
+                OutcomeRow(
+                    id=result.plan_item_id or result.id,
+                    resultId=result.id,
+                    planItemId=result.plan_item_id,
+                    name=result.name,
+                    loadKg=float(result.load_kg),
+                    reps=result.reps,
+                    sets=result.sets,
+                )
+            )
+    if len(projected) > 2000 or len({r.id for r in projected}) != len(projected):
+        raise AuthError("outcome_capacity", "The outcome could not be loaded completely.", 503)
+    return projected
+
+
 def review(session, principal, identity):
     return inspect(session, principal, identity)[0]
 
 
 def receipt(session, principal, key):
-    session.execute(text("SELECT pg_advisory_xact_lock(:lock)"), {"lock": DECISION_LOCK})
+    transaction_lock(session, DECISION_LOCK)
     return session.scalar(
         select(SessionOutcomeReceipt).where(
             SessionOutcomeReceipt.actor_id == principal.user_id,
@@ -247,13 +251,15 @@ def save(session, principal, identity, key, body):
     offered = {r.id: r for r in viewed.rows}
     if any(r.id not in offered for r in body.measurements):
         raise unavailable()
+    remember_locked(session, [booking, *results])
     current = {r.plan_item_id or r.id: r for r in results}
     requested = {r.id: r for r in body.measurements}
     now = session.scalar(select(func.clock_timestamp()))
+    corrections = {}
     for identity_key, row in current.items():
         if row.retired_at is None and identity_key not in requested:
             preserve(session, principal, row)
-            row.retired_at = now
+            corrections[row] = (row.load_kg, row.reps, row.sets, now)
     for value in body.measurements:
         projected = offered[value.id]
         row = current.get(value.id)
@@ -267,6 +273,7 @@ def save(session, principal, identity, key, body):
                 sets=value.sets,
             )
             session.add(row)
+            results.append(row)
         elif (row.load_kg, row.reps, row.sets, row.retired_at) != (
             value.loadKg,
             value.reps,
@@ -274,12 +281,19 @@ def save(session, principal, identity, key, body):
             None,
         ):
             preserve(session, principal, row)
-            row.load_kg, row.reps, row.sets, row.retired_at = (
+            corrections[row] = (
                 value.loadKg,
                 value.reps,
                 value.sets,
                 None,
             )
+    fields = (
+        ExerciseResult.load_kg,
+        ExerciseResult.reps,
+        ExerciseResult.sets,
+        ExerciseResult.retired_at,
+    )
+    apply_columns(session, ExerciseResult, corrections, [(field, field.type) for field in fields])
     booking.trainer_comments = body.trainerComments.strip()
     booking.version += 1
     session.add(
@@ -293,13 +307,12 @@ def save(session, principal, identity, key, body):
         )
     )
     session.flush()
-    saved = review(session, principal, identity)
     result = OutcomeSaved(
         sessionId=identity,
         version=booking.version,
-        durationMinutes=saved.durationMinutes,
-        trainerComments=saved.trainerComments,
-        rows=saved.rows,
+        durationMinutes=duration(booking),
+        trainerComments=booking.trainer_comments,
+        rows=measurement_rows(plan, results),
         savedAt=now,
     )
     session.add(

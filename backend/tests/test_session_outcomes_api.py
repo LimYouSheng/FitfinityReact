@@ -423,3 +423,43 @@ def test_independent_conflicting_outcomes_have_one_winner(api, domain_db, databa
         assert session.scalar(select(func.count()).select_from(SessionOutcomeReceipt)) == 1
         assert session.scalar(select(ExerciseResultRevision)) is None
         assert session.scalar(select(CreditDebit)) is None
+
+
+def test_grouped_outcome_corrections_keep_one_revision_per_result(
+    api, weekly_calendar, domain_db, fake_cognito
+):
+    from tests import test_session_summaries_api as summaries
+    from tests.request_budget import request_budget
+
+    identity = weekly_calendar[0]["session_id"]
+    names = ["Squat", "Row", "Bridge", "Lunge", "Press", "Deadlift"]
+    body = {
+        "expected": plan_review(api, identity)["expected"],
+        "items": [item(f"draft-{i}", name) for i, name in enumerate(names)],
+    }
+    with request_budget(domain_db, fake_cognito, reads=1, statements=39):
+        plan = save_plan(api, identity, body)
+    assert plan.status_code == 200, plan.text
+    ids = [r["id"] for r in plan.json()["items"]]
+    assert plan_review(api, identity)["items"] == plan.json()["items"]
+    for load in (20, 21):
+        viewed, key = review(api, identity), uuid4()
+        measurements = [measurement(i, load) for i in ids]
+        with request_budget(domain_db, fake_cognito, reads=1, statements=32):
+            response = save(api, identity, viewed, measurements, key)
+        assert response.status_code == 200, response.text
+        rows = response.json()["rows"]
+        assert rows == review(api, identity)["rows"]
+        assert [r["name"] for r in rows] == names
+        assert [r["loadKg"] for r in rows] == [load] * 6
+        with request_budget(domain_db, fake_cognito, reads=1, statements=5):
+            assert save(api, identity, viewed, measurements, key).json() == response.json()
+    with domain_db.transaction() as session:
+        revisions = session.scalars(select(ExerciseResultRevision)).all()
+        assert len(revisions) == 6 and all(r.load_kg == 20 for r in revisions)
+        assert {str(r.result_id) for r in revisions} == {r["resultId"] for r in rows}
+    viewed = summaries.review(api, identity)
+    with request_budget(domain_db, fake_cognito, reads=1, statements=26):
+        result = summaries.save(api, identity, viewed)
+    assert result.status_code == 200
+    assert summaries.review(api, identity)["summary"] == result.json()["summary"]

@@ -17,13 +17,14 @@ The [OpenAPI contract](../backend/contracts/openapi.json) has 205 HTTP operation
 | Local round 8 | 3 | Postponement, time changes and Trainer changes |
 | Local round 9 | 3 | Session Undo review, reversal and handoff |
 | Local round 10 | 3 | Plan review, previous plan and confirmed copy |
-| Proposed rewrites | 21 | Rounds 11–17, three operations per round |
+| Local round 11 | 3 | Plan, outcome and summary writes |
+| Proposed rewrites | 18 | Rounds 12–17, three operations per round |
 | Deferred targeted work | 64 | Revisit individual query plans, caller duplication or payload cost after measurements |
 | Keep current implementation | 85 | Reopen on a demonstrated regression, access problem or load threshold |
 | Email cancellation | 1 | New state transition with no prior measurement |
 | Total | 205 | Reconcile against the schema whenever routes change |
 
-The original rewrite shortlist had 54 operations. Three merged in PR 217, 30 are in the 10 local rounds and 21 remain proposed. Of the 204 baseline operations, 149 are deferred or kept as implemented. This is a prioritization decision. Shared code can improve a deferred route without requiring its own rewrite.
+The original rewrite shortlist had 54 operations. Three merged in PR 217, 33 are in the 11 local rounds and 18 remain proposed. Of the 204 baseline operations, 149 are deferred or kept as implemented. This is a prioritization decision. Shared code can improve a deferred route without requiring its own rewrite.
 
 ## Matched workload audit
 
@@ -399,11 +400,32 @@ SQL executions and local median milliseconds compare main `e75a172`, round 9 `be
 
 Pass one reused the target review under its original locks and combined finality checks. Pass two projected the locked rows in display order and grouped parent inserts, prescription updates and detail lookups. Signed history retains full evidence verification. The test compares every exercise, its new owner ID, version, custom details, source plan, saved target and repeated receipt. The later plan-write batch also changes the shared receipt projection.
 
+## Round 11 local results
+
+The Owner replaced one exercise with six on the first booking of a current 12-session package, recorded six loads, corrected each and saved a client-facing summary. Each action ran again with the same key and was read independently. Six measured samples per version used five clients. The one- and 30-client checks used two and ten exercises respectively. Every request had one simulated provider lookup.
+
+SQL executions and local median milliseconds compare main `e75a172`, round 10 `b5e19a4`, pass one and pass two. The test ran in both orders with one warm-up omitted per block. Times include the test client and PostgreSQL. They exclude live AWS latency.
+
+| Operation | SQL executions | Median ms |
+| --- | ---: | ---: |
+| plan | 100 → 60 → 51 → 39 | 96.9 → 93.6 → 87.2 → 64.1 |
+| planretry | 15 → 14 → 5 → 5 | 12.3 → 13.3 → 10.6 → 9.9 |
+| outcome | 60 → 52 → 37 → 32 | 48.4 → 49.6 → 40.7 → 40.1 |
+| outcomeretry | 15 → 15 → 5 → 5 | 12.1 → 14.4 → 10.0 → 9.7 |
+| correct | 66 → 58 → 42 → 32 | 47.5 → 48.5 → 40.4 → 37.5 |
+| correctretry | 15 → 15 → 5 → 5 | 13.2 → 12.2 → 9.8 → 9.4 |
+| summary | 47 → 37 → 26 → 26 | 33.3 → 33.5 → 30.4 → 25.6 |
+| summaryretry | 15 → 15 → 5 → 5 | 11.0 → 11.8 → 8.7 → 8.2 |
+
+Pass one reused locked authorization and aggregate records. Pass two grouped versioned corrections, retained per-result revisions and built the receipts with the same projections as fresh reads. The summary path has no per-exercise writes. Its second pass retained independent immutable history and the retry receipt.
+
+The correction path used 32 executions for two, six and ten exercises, with sums of positive cursor row counts of 48, 92 and 136. These totals include repeated reads and affected rows. They do not count distinct records or network exchanges. The shared plan-save projection also affects confirmed copies. Round 10 reports the results before this later change.
+
 ## Optimization rounds
 
-Continue rounds 11–17 in order, one batch at a time. Record the existing baseline before changing a route. In pass one, remove measured redundant work and prove the intended behavior. In pass two, trace the resulting queries again and test larger datasets, query plans and edge cases. Record the reason when a further change would compromise correctness or add work. Before advancing, compare both passes with the original, check the persisted effects and authorization, verify failure and retry behavior, run the affected regression and contract checks and update this record and the current checkpoint. Preserve the last verified state if a new attempt fails. Keep local work separate from publication and deployment.
+Continue rounds 12–17 in order, one batch at a time. Record the existing baseline before changing a route. In pass one, remove measured redundant work and prove the intended behavior. In pass two, trace the resulting queries again and test larger datasets, query plans and edge cases. Record the reason when a further change would compromise correctness or add work. Before advancing, compare both passes with the original, check the persisted effects and authorization, verify failure and retry behavior, run the affected regression and contract checks and update this record and the current checkpoint. Preserve the last verified state if a new attempt fails. Keep local work separate from publication and deployment.
 
-Rounds 1–10 are local. Rounds 11–17 are proposed. Each row contains exactly three method and path pairs. Shared tests may span adjacent rows.
+Rounds 1–11 are local. Rounds 12–17 are proposed. Each row contains exactly three method and path pairs. Shared tests may span adjacent rows.
 
 | Round | Scope | Operations | Main check |
 | ---: | --- | --- | --- |
