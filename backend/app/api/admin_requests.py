@@ -225,7 +225,7 @@ def decide_request(identity: UUID, body: AdminDecision, request: Request, key: R
         from app.api import trainer_email_verification as trainer_codes
 
         if trainer_codes.provider(request):
-            trainer_codes.send(request, initial, initial=True)
+            trainer_codes.send(request, initial.id, initial=True)
     if result.status == "approved" and result.operation == "trainer.create":
         from app.api.trainer_creation import NewTrainer, complete
 

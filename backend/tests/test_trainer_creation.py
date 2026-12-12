@@ -15,6 +15,7 @@ from app.models.staff import StaffInvitation
 from tests.test_admin_api import create_admin, login_admin
 from tests.test_admin_api import invitations as invitations
 from tests.test_admin_security import BODY as ADMIN_BODY
+from tests.test_email_changes import email_budget
 from tests.test_staff_api import api as api
 from tests.test_staff_api import trainer_login
 
@@ -64,14 +65,17 @@ def counts(db):
 
 
 def test_complete_owner_creation_persists_profile_and_exact_retry_once(
-    api, domain_db, graph, invitations
+    api, domain_db, graph, invitations, fake_cognito
 ):
     before, key = counts(domain_db), uuid4()
-    response = create(api, key=key)
+    with email_budget(domain_db, fake_cognito, reads=4, statements=46):
+        response = create(api, key=key)
+    assert invitations.calls == ["config", "ensure", "send"]
     assert response.status_code == 200, response.text
     result = response.json()
     assert set(result) == {"id", "invitation"} and result["invitation"] == "sent"
-    assert create(api, key=key).json() == result
+    with email_budget(domain_db, fake_cognito, reads=2, statements=17):
+        assert create(api, key=key).json() == result
     calls = list(invitations.calls)
     assert receipt(api, key).json() == result and invitations.calls == calls
     with domain_db.transaction() as session:
@@ -298,3 +302,16 @@ def test_new_identity_logs_in_as_trainer_even_if_provider_claims_owner(
     signed = auth_service.challenge(flow.flow_handle, code="123456")
     assert signed.body["user"]["role"] == "trainer"
     assert signed.body["user"]["trainerId"] == created["id"]
+
+
+def test_hourly_limit_counts_ten_and_keeps_the_tenth_receipt(api, domain_db, graph, invitations):
+    for index in range(10):
+        key = uuid4()
+        body = {**BODY, "email": f"trainer-{index}@example.test"}
+        response = create(api, body, key)
+        assert response.status_code == 200, response.text
+    before = counts(domain_db)
+    assert create(api).status_code == 429
+    assert create(api, body, key).json() == response.json()
+    assert counts(domain_db) == before
+    assert invitations.calls.count("ensure") == invitations.calls.count("send") == 10

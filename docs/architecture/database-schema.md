@@ -1,6 +1,6 @@
 # Database schema
 
-The source map covers **113 application PostgreSQL tables** through the 59 Alembic revisions ending at `20261212_0059` on 12 December 2026 (Singapore). It excludes migration bookkeeping (`alembic_version`), PostgreSQL system tables and test-only fixtures. The original inventory was reviewed against `68b2eb2`.
+The source map covers **113 application PostgreSQL tables** through the 60 Alembic revisions ending at `20261212_0060` on 12 December 2026 (Singapore). It excludes migration bookkeeping (`alembic_version`), PostgreSQL system tables and test-only fixtures. The original inventory was reviewed against `68b2eb2`.
 
 **Deployment distinction:** this is a source-derived schema map verified in disposable local PostgreSQL 17.11. It is not an inspection of deployed RDS or customer records; the deployed migration head remains separately verified during release. Table presence does not certify provider, device or production acceptance.
 
@@ -60,7 +60,7 @@ Clients do not receive staff login accounts. `trainers.user_id` is nullable; a T
 | [`trainer_availability`](../../backend/app/models/people.py) | PK: `id`; UK: `trainer_id, weekday, starts_at, ends_at` | Trainer weekly availability intervals. |
 | [`admin_profiles`](../../backend/app/models/staff.py) | PK: `id`; UK: `user_id` | Admin personal details linked to an Admin-role staff account. |
 | [`admin_approval_requirements`](../../backend/app/models/admin_management.py) | PK: `user_id, area` | Per-Admin, per-area Owner approval selections. |
-| [`staff_invitations`](../../backend/app/models/staff.py) | PK: `id`; UK: `request_key`; `user_id` | Provisioning and invitation delivery evidence, including recovery state. |
+| [`staff_invitations`](../../backend/app/models/staff.py) | PK: `id`; UK: `request_key`; `user_id` | Provisioning and invitation delivery evidence, including recovery state. The hourly limit uses an index on `(actor_id, created_at)`. |
 | [`staff_email_changes`](../../backend/app/models/email_changes.py) | PK: `id`; UK: `actor_id, request_key`; `supersedes_id`; `new_email` (partial; see source); `user_id` (partial; see source) | Verified login-email changes, provider evidence and superseded attempts. |
 
 ## PostgreSQL: Clients and package purchases
@@ -323,3 +323,5 @@ Revision0058 adds auth_daily_factors and nullable daily_mfa_at/daily_mfa_request
 ### Withdrawing a pending email change
 
 [Revision 0059](../../backend/migrations/versions/20261212_0059_email_withdrawal.py) adds the nullable staff reference `cancelled_by` to `staff_email_changes`. A cancellation records the actor, supersedes the request and releases its reservation and earlier corrected addresses in one transaction. The partial index supports retrieving the last cancelled request for send limits. Verified changes remain immutable.
+
+[Revision 0060](../../backend/migrations/versions/20261212_0060_invitation_window.py) replaces the actor-only invitation index with an actor and creation time index. Existing invitations and permissions are unchanged. The downgrade restores the previous index.

@@ -1,5 +1,11 @@
 # Fitfinity complete journey
 
+## 12 December 2026 Singapore — Local API round 1
+
+Starting from `e75a172`, the [three local request measurements](api-performance.md#round-1-local-results) cover two email reservations and Trainer onboarding. The prior implementation failed all three new provider-read limits. All three passed on the candidate, including same-key replay. The test fixtures simulate Cognito and mail. No messages went to real addresses. The independent invitation-window check used historical rows with the query clock advanced by two hours because the database records the actual insertion time.
+
+The new hourly limit test brings the backend inventory to 1,613 cases. Local checks passed 130 focused API cases, 207 authentication, security and fixture cases, 36 schema and upgrade cases, eight downgrade cases and 1,219 offline infrastructure cases. The unchanged OpenAPI contract contains 205 operations. Full publication preflight and hosted checks remain pending. The new index belongs to revision 0060, separate from the previously merged 0059 rollout.
+
 ## 12 December 2026 Singapore — Combined developer image review
 
 PRs 217, 212 and 218 merged in that order. [Full CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48970502352) passed on `70db2e7` including the stateful walkthrough. [Image run 48972242805](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48972242805) published image `2b6f6513` and stopped because the previous exception covered a different runtime. The retained artifact matched all 601 source hashes. The scan showed the same five High and two Medium findings and zero Critical.

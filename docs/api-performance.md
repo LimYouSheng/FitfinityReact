@@ -6,14 +6,15 @@ The [OpenAPI contract](../backend/contracts/openapi.json) has 205 HTTP operation
 
 | Disposition | Count | Next decision |
 | --- | ---: | --- |
-| Active local candidate | 4 | One login preparation read and three email transitions below |
-| Proposed rewrites | 51 | 17 further rounds of three, one PR per round |
+| Merged in PR 217 | 4 | One login preparation read and three email transitions below |
+| Local round 1 | 3 | Owner and Trainer email reservations and Trainer creation |
+| Proposed rewrites | 48 | Rounds 2–17, one PR per round |
 | Deferred targeted work | 64 | Revisit individual query plans, caller duplication or payload cost after measurements |
 | Keep current implementation | 85 | Reopen on a demonstrated regression, access problem or load threshold |
 | Email cancellation | 1 | New state transition with no prior measurement |
 | Total | 205 | Reconcile against the schema whenever routes change |
 
-The original rewrite shortlist had 54 operations. Three are in this candidate. Of the other 200 routes, 149 are deferred. This is a prioritization decision. Shared code can improve a deferred route without requiring its own rewrite.
+The original rewrite shortlist had 54 operations. Three merged in PR 217 and three are in local round 1. Of the 204 baseline operations, 149 are deferred or kept as implemented. This is a prioritization decision. Shared code can improve a deferred route without requiring its own rewrite.
 
 ## Local comparison
 
@@ -69,6 +70,22 @@ Client, Trainer and session pages retained the same statement counts at all four
 3. Batch independent reads per permission scope. Keep locks in domain order, external calls outside transactions and receipts tied to the original actor and key. Never cache a write authorization, duplicate a send, skip a fresh video check or use an earlier session’s data.
 4. Assert count ceilings and unchanged output. Test role isolation, expiry, MFA, sign-out, stale writes, rollback, retries of reads and uncertain command recovery. Check that cache hits display immediately, hidden tabs do not poll, writes update local views and refresh stays quiet. Compare phone, tablet and desktop journeys for changed UI paths.
 5. Publish per-operation results and exceptions before widening scope. Preserve evidence for missed targets. Reconcile this inventory and the handover, then follow [project verification](development.md#verification-commands). Review each PR separately. Deployment and provider acceptance are separate checkpoints.
+
+## Round 1 local results
+
+The three Owner actions below each use one POST. The original tree is `e75a172`. We used isolated PostgreSQL, synthetic accounts and simulated Cognito and mail. Two runs per version in original, candidate, candidate, original order used six fresh fixtures each. The first fixture of each run was excluded from timings. The remaining ten observations per version include the full handler, authorization, writes, provider simulation and response. The first write in each fixture is the Owner email change, so its time includes first-use work. These medians do not estimate deployed latency.
+
+| Operation | SQL before → after | SQL reduction | Provider reads | Median request ms | Response bytes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Owner email reservation and first code | 36 → 21 | 41.7% | 3 → 2 | 146.78 → 134.10 | 112 |
+| Managed Trainer email reservation and first code | 47 → 29 | 38.3% | 3 → 2 | 38.27 → 29.70 | 117 |
+| Trainer creation and invitation | 91 → 46 | 49.5% | 5 → 4 | 65.74 → 42.69 | 65 |
+
+Provider reads count Cognito user checks. Trainer creation also went from two configuration checks to one. Each successful creation still performs one identity setup and one invitation send. Replaying the same key sends nothing. Replays fell from 15 to 8 SQL executions for Owner email, 17 to 10 for Trainer email and 46 to 17 for creation. Read the limits in the [Owner](../backend/tests/test_owner_profile.py), [managed email](../backend/tests/test_email_changes.py) and [Trainer](../backend/tests/test_trainer_creation.py) HTTP tests.
+
+The three POSTs missed the 98% target. The reservation transaction now prepares delivery before commit. External actions run after commit. Each provider transition retains fresh checks of local authority, identity and the operation lease. A pending Admin proposal sends nothing. Separate Owner approval rechecks the original Admin. Never remove those checks to reduce SQL counts.
+
+[Migration 0060](../backend/migrations/versions/20261212_0060_invitation_window.py) replaces the actor-only invitation index with `(actor_id, created_at)`. The hourly check stops at the tenth match. For a single actor with only older invitations, PostgreSQL used a sequential scan at 100 rows and an index-only scan at 1,000 and 10,000 rows. At 10,000, the median time of five warm EXPLAIN ANALYZE executions fell from 1.089 to 0.011 ms and shared buffer hits from 244 to 2. This measures just the limit query. Median single-row insert time across 20 warm samples was 0.091 ms before and 0.080 ms after. The sample cannot establish an insert speedup.
 
 ## Proposed rounds
 

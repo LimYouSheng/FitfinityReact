@@ -312,9 +312,11 @@ def test_manager_verifies_without_holder_session(
     api, graph, domain_db, managed_mail, email_flow, fake_cognito
 ):
     key = uuid4()
-    change = request_email(api, graph, key=key).json()
+    with email_budget(domain_db, fake_cognito, reads=2, statements=29):
+        change = request_email(api, graph, key=key).json()
     assert change["state"] == "pending"
-    assert request_email(api, graph, key=key).json() == change
+    with email_budget(domain_db, fake_cognito, reads=1, statements=10):
+        assert request_email(api, graph, key=key).json() == change
     assert len(managed_mail) == 1 and managed_mail[0][0] == NEW_EMAIL
     code = managed_mail[0][1]
     wrong = f"{(int(code) + 1) % 1000000:06d}"

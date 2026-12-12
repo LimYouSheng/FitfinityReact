@@ -109,11 +109,19 @@ def test_owner_email_requires_code_and_keeps_identity(
         ]
 
     monkeypatch.setattr(fake_cognito, "verify_email_change", verify, raising=False)
-    requested = api.post(
-        "/api/owner-profile/email-change",
-        json={"email": address, "expectedVersion": initial["version"]},
-        headers={"Idempotency-Key": str(uuid4())},
-    )
+    key = uuid4()
+
+    def request_change():
+        return api.post(
+            "/api/owner-profile/email-change",
+            json={"email": address, "expectedVersion": initial["version"]},
+            headers={"Idempotency-Key": str(key)},
+        )
+
+    with email_budget(domain_db, fake_cognito, reads=2, statements=21):
+        requested = request_change()
+    with email_budget(domain_db, fake_cognito, reads=1, statements=8):
+        assert request_change().json() == requested.json()
     assert requested.status_code == 200, requested.text
     change = requested.json()["id"]
     with domain_db.transaction() as session:

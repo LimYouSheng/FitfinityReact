@@ -27,17 +27,19 @@ def authorized_transaction(
     require_binding=False,
     consistent_read=False,
     email_change=False,
+    staff_write=False,
 ):
     auth = request.app.state.auth
     handle = _handle(
         request,
         csrf=require_binding or request.method == "POST" or "x-csrf-token" in request.headers,
     )
-    # Email transitions and snapshots check provider claims against locked local
+    # Staff commands and snapshots check provider claims against locked local
     # authority below. No provider action runs inside the transaction.
-    if email_change:
-        if request.method != "POST" or not exclusive_user:
-            raise ValueError("Email transitions require an exclusive POST")
+    checked_write = email_change or staff_write
+    if checked_write:
+        if request.method != "POST" or (email_change and not exclusive_user):
+            raise ValueError("Invalid staff write transaction")
         verified, claims, address, role = auth.verified_credentials(handle, include_address=True)
     elif consistent_read:
         verified, claims = auth.verified_credentials(handle)
@@ -56,7 +58,7 @@ def authorized_transaction(
             request.url.path.startswith(("/api/admin-requests", "/api/staff/admins"))
             or (
                 role
-                if email_change
+                if checked_write
                 else session.scalar(select(StaffUser.role).where(StaffUser.id == verified.user_id))
             )
             == "admin"
@@ -74,7 +76,7 @@ def authorized_transaction(
             .with_for_update(read=not exclusive_user)
         )
         # The role that determined the Admin barrier must still be current.
-        if email_change and (not user or user.role != role):
+        if checked_write and (not user or user.role != role):
             raise expired()
         trainer = None
         if user and user.role == "trainer":
@@ -92,8 +94,8 @@ def authorized_transaction(
         current = session.scalar(
             select(AuthSession).where(AuthSession.id == verified.id).with_for_update(read=True)
         )
-        auth._usable(session, account, current, trainer=trainer if email_change else None)
-        if consistent_read or email_change:
+        auth._usable(session, account, current, trainer=trainer if checked_write else None)
+        if consistent_read or checked_write:
             auth.match_identity(current, identity, claims)
         daily = auth.require_daily_mfa(session, current)
         if (
