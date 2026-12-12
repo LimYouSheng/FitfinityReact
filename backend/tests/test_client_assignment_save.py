@@ -15,6 +15,8 @@ from app.models.api import ClientAssignmentReceipt
 from app.models.communications import ChangeRequest, RequestEvent, SessionEvent
 from app.models.people import Client, TrainerAvailability
 from app.models.training import AssignmentChange, AssignmentEvent, PackagePurchase, TrainingSession
+from tests.domain_fixtures import future_purchase as future_purchase
+from tests.request_budget import request_budget
 from tests.test_client_assignment_review import read
 from tests.test_client_assignment_review import replacement as replacement
 from tests.test_client_reactivation_review import snapshot
@@ -253,3 +255,82 @@ def test_permanent_assignment_changes_only_the_selected_purchase(
         with domain_db.transaction() as session:
             assert session.get(PackagePurchase, selected_id).trainer_id == graph["trainer_id"]
             assert values(session.get(PackagePurchase, untouched_id)) == untouched_purchase
+
+
+@pytest.mark.parametrize("future_purchase", [2, 12, 365], indirect=True)
+def test_queued_assignment_batches_only_selected_future_sessions(
+    api, domain_db, graph, replacement, future_purchase, fake_cognito
+):
+    from tests.test_session_undo_api import latest, undo, undo_review
+
+    purchase, bookings = future_purchase
+    path = f"/api/clients/{graph['client_id']}/trainer-assignment-review"
+    review = api.get(path, params={"purchaseId": str(purchase)}).json()
+    assert {row["id"] for row in review["sessions"]} == {str(x) for x in bookings}
+    body = dict(expected=review["expected"], trainerId=str(replacement), purchaseId=str(purchase))
+    key = uuid4()
+    with request_budget(domain_db, fake_cognito, reads=1, statements=37):
+        result = save(api, graph, body, key)
+    assert result.status_code == 200, result.text
+    with request_budget(domain_db, fake_cognito, reads=1, statements=6):
+        assert save(api, graph, body, key).json() == result.json()
+
+    def check(trainer):
+        with domain_db.transaction() as session:
+            assert session.get(Client, graph["client_id"]).trainer_id == graph["trainer_id"]
+            assert session.get(PackagePurchase, purchase).trainer_id == trainer
+            rows = session.scalars(select(TrainingSession)).all()
+            assert {row.id for row in rows if row.purchase_id == purchase} == set(bookings)
+            assert all(
+                row.trainer_id == (trainer if row.purchase_id == purchase else graph["trainer_id"])
+                for row in rows
+            )
+
+    check(replacement)
+    if len(bookings) == 12:
+        mutation = latest(domain_db)
+        restored = undo(api, mutation, undo_review(api, mutation))
+        assert restored.status_code == 200, restored.text
+        check(graph["trainer_id"])
+
+
+@pytest.mark.parametrize("operation", ["assignment", "deactivate", "preview"])
+def test_commands_recheck_signout_during_provider_read(
+    api,
+    graph,
+    domain_db,
+    replacement,
+    auth_settings,
+    auth_service,
+    fake_cognito,
+    monkeypatch,
+    operation,
+):
+    from tests import test_client_deactivation_api as deactivate
+    from tests import test_client_reactivation_review as reactivate
+
+    if operation == "assignment":
+        body = payload(api, graph, replacement)
+    elif operation == "deactivate":
+        body = deactivate.command(deactivate.review(api, graph))
+    else:
+        reactivate.deactivate(api, graph)
+        expected = reactivate.read(api, graph)["expected"]
+    before = snapshot(domain_db)
+    handle = api.cookies.get(auth_settings.session_cookie)
+    user = fake_cognito.user
+
+    def signout(access):
+        result = user(access)
+        auth_service.sign_out(handle)
+        return result
+
+    monkeypatch.setattr(fake_cognito, "user", signout)
+    if operation == "assignment":
+        response = save(api, graph, body)
+    elif operation == "deactivate":
+        response = deactivate.save(api, graph, body)
+    else:
+        response = reactivate.preview(api, graph, expected, {})
+    assert response.status_code == 401
+    assert snapshot(domain_db) == before

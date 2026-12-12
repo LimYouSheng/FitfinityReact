@@ -6,22 +6,11 @@ from typing import Literal
 from uuid import UUID
 
 from pydantic import Field, StrictInt
-from sqlalchemy import (
-    ARRAY,
-    Date,
-    Integer,
-    Uuid,
-    bindparam,
-    column,
-    func,
-    insert,
-    literal,
-    select,
-    update,
-)
+from sqlalchemy import Date, Uuid, func, insert, literal, select
 
 from app.api.admin_supervision import supervised, supervised_recovery
 from app.api.client_reactivation import ReactivationDates, prepare
+from app.api.locked_updates import apply_locked
 from app.api.schemas import Contract
 from app.api.session_mutation_journal import journal, remember_locked
 from app.api.transaction_locks import transaction_lock
@@ -151,39 +140,6 @@ def notify(session, principal, client):
     session.execute(
         insert(MessageReceipt.__table__).from_select(["id", "message_id", "user_id"], recipient)
     )
-
-
-def apply_locked(session, model, changes, field, kind, **fixed):
-    """Apply the locked rows with one version predicate per ID and refresh the identity map."""
-    if not changes:
-        return
-    remember_locked(session, changes)
-    if len(changes) == 1:
-        row, value = next(iter(changes.items()))
-        setattr(row, field.key, value)
-        for name, data in fixed.items():
-            setattr(row, name, data)
-        row.version += 1
-        return
-    inputs = (
-        func.unnest(
-            bindparam("row_ids", [row.id for row in changes], type_=ARRAY(Uuid)),
-            bindparam("prior_versions", [row.version for row in changes], type_=ARRAY(Integer)),
-            bindparam("replacements", list(changes.values()), type_=ARRAY(kind)),
-        )
-        .table_valued(column("id", Uuid), column("version", Integer), column("replacement", kind))
-        .render_derived()
-    )
-    command = (
-        update(model)
-        .where(model.id == inputs.c.id, model.version == inputs.c.version)
-        .values({field: inputs.c.replacement, model.version: model.version + 1, **fixed})
-        .returning(model)
-        .execution_options(synchronize_session=False, populate_existing=True)
-    )
-    updated = session.scalars(command).all()
-    if {row.id for row in updated} != {row.id for row in changes}:
-        raise conflict()
 
 
 def apply_dates(session, principal, rows, kind, bookings):

@@ -20,6 +20,7 @@ from sqlalchemy import (
     select,
     union_all,
 )
+from sqlalchemy.orm import load_only
 
 from app.api.client_deactivation import target
 from app.api.client_matching import MatchRequest
@@ -171,10 +172,25 @@ def prepare(session, principal, identity, body, *, write, package_id=None):
             raise unavailable()
         if selected.status != "inactive":
             raise conflict()
+    calendar = select(TrainingSession)
+    if not write:
+        # The preview needs no comments, summaries or sharing history.
+        calendar = calendar.options(
+            load_only(
+                TrainingSession.id,
+                TrainingSession.version,
+                TrainingSession.trainer_id,
+                TrainingSession.purchase_id,
+                TrainingSession.status,
+                TrainingSession.schedule_state,
+                TrainingSession.training_date,
+                TrainingSession.starts_at,
+                TrainingSession.ends_at,
+            )
+        )
     bookings = bounded(
         session,
-        select(TrainingSession)
-        .where(TrainingSession.client_id == identity)
+        calendar.where(TrainingSession.client_id == identity)
         .order_by(TrainingSession.id)
         .with_for_update(read=not write),
     )
@@ -183,6 +199,7 @@ def prepare(session, principal, identity, body, *, write, package_id=None):
         for t in bounded(
             session,
             select(Trainer)
+            .options(load_only(Trainer.id, Trainer.version, Trainer.status, Trainer.name))
             .where(Trainer.id.in_({b.trainer_id for b in bookings}))
             .order_by(Trainer.id)
             .with_for_update(read=not write),

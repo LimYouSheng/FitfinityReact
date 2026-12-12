@@ -758,7 +758,9 @@ def deactivate_client(
     client_id: UUID, body: client_deactivation.DeactivateClient, request: Request, key: RequestKey
 ):
     """Atomically freeze the reviewed active client and purchases without deleting history."""
-    with authorized_transaction(request, advisory_lock=request_cancellation.DECISION_LOCK) as (
+    with authorized_transaction(
+        request, staff_write=True, advisory_lock=request_cancellation.DECISION_LOCK
+    ) as (
         session,
         principal,
     ):
@@ -797,7 +799,7 @@ def preview_client_reactivation_dates(
     client_id: UUID, body: client_reactivation.ReactivationDates, request: Request, key: RequestKey
 ):
     """Check proposed dates against current occupancy without saving changes."""
-    with authorized_transaction(request) as (session, principal):
+    with authorized_transaction(request, staff_write=True) as (session, principal):
         return client_reactivation.review(session, principal, client_id, body)
 
 
@@ -1030,7 +1032,9 @@ def review_client_trainer_assignment(
 def save_client_trainer_assignment(
     client_id: UUID, body: client_assignment_save.SaveAssignment, request: Request, key: RequestKey
 ):
-    with authorized_transaction(request, advisory_lock=request_cancellation.DECISION_LOCK) as (
+    with authorized_transaction(
+        request, staff_write=True, advisory_lock=request_cancellation.DECISION_LOCK
+    ) as (
         session,
         principal,
     ):

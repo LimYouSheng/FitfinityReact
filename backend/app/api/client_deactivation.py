@@ -6,12 +6,14 @@ from typing import Literal
 from uuid import UUID
 
 from pydantic import Field, StrictInt, model_validator
-from sqlalchemy import select, text
+from sqlalchemy import Uuid, select
 
 from app.api.admin_supervision import supervised, supervised_recovery
 from app.api.directory import bounded
+from app.api.locked_updates import apply_locked
 from app.api.schemas import Contract
-from app.api.session_mutation_journal import journal
+from app.api.session_mutation_journal import journal, remember_locked
+from app.api.transaction_locks import transaction_lock
 from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
 from app.models.api import ClientDeactivationReceipt
@@ -94,7 +96,7 @@ def review(session, principal, identity):
 
 
 def receipt(session, principal, key):
-    session.execute(text("SELECT pg_advisory_xact_lock(714602043)"))
+    transaction_lock(session, 714602043)
     return session.scalar(
         select(ClientDeactivationReceipt).where(
             ClientDeactivationReceipt.actor_id == principal.user_id,
@@ -159,6 +161,7 @@ def save(session, principal, identity, key, body):
             for p in purchases
         ],
     }
+    remember_locked(session, [client])
     cause = LifecycleEvent(
         client_id=identity,
         status="inactive",
@@ -170,6 +173,7 @@ def save(session, principal, identity, key, body):
     session.flush()
     client.status, client.lifecycle_event_id = "inactive", cause.id
     client.version += 1
+    effects = {}
     for purchase in purchases:
         if purchase.status == "inactive":
             continue
@@ -182,9 +186,16 @@ def save(session, principal, identity, key, body):
             actor_name=principal.name,
         )
         session.add(effect)
-        session.flush()
-        purchase.status, purchase.lifecycle_event_id = "inactive", effect.id
-        purchase.version += 1
+        effects[purchase] = effect
+    session.flush()
+    apply_locked(
+        session,
+        PackagePurchase,
+        {p: effect.id for p, effect in effects.items()},
+        PackagePurchase.lifecycle_event_id,
+        Uuid(),
+        status="inactive",
+    )
     session.flush()
     result = DeactivationState(id=client.id, version=client.version)
     session.add(
@@ -203,23 +214,23 @@ def save(session, principal, identity, key, body):
 
 
 def notify(session, principal, client):
-    owners = session.scalars(
-        select(StaffUser.id).where(StaffUser.role == "owner", StaffUser.status == "active")
+    trainer = select(Trainer.user_id).where(Trainer.id == client.trainer_id).scalar_subquery()
+    owner = StaffUser.role == "owner"
+    assigned = StaffUser.id == trainer
+    users = session.execute(
+        select(StaffUser.id, owner, assigned).where(StaffUser.status == "active", owner | assigned)
     ).all()
-    trainer_user = session.scalar(select(Trainer.user_id).where(Trainer.id == client.trainer_id))
-    trainer_user = session.scalar(
-        select(StaffUser.id).where(StaffUser.id == trainer_user, StaffUser.status == "active")
-    )
+    deliveries = []
     for body, recipients in [
         (
             f"{client.name} has been deactivated by {principal.name} "
             "and remains available for viewing.",
-            [trainer_user] if trainer_user else [],
+            [uid for uid, _, is_trainer in users if is_trainer],
         ),
         (
             "The client and their packages are inactive. "
             "Retained sessions, credits and history are unchanged.",
-            owners,
+            [uid for uid, is_owner, _ in users if is_owner],
         ),
     ]:
         notice = Message(
@@ -232,6 +243,8 @@ def notify(session, principal, client):
             actor_name=principal.name,
         )
         session.add(notice)
-        session.flush()
+        deliveries.append((notice, recipients))
+    session.flush()
+    for notice, recipients in deliveries:
         for user_id in recipients:
             session.add(MessageReceipt(message_id=notice.id, user_id=user_id))

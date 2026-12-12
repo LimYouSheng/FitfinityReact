@@ -5,13 +5,15 @@ import json
 from uuid import UUID
 
 from pydantic import Field
-from sqlalchemy import or_, select, text
+from sqlalchemy import Uuid, func, insert, literal, or_, select, text
 
 from app.api.admin_supervision import supervised, supervised_recovery
 from app.api.client_assignment import inspect
 from app.api.directory import bounded
+from app.api.locked_updates import apply_locked
 from app.api.schemas import Contract
-from app.api.session_mutation_journal import journal
+from app.api.session_mutation_journal import journal, remember_locked
+from app.api.transaction_locks import transaction_lock
 from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
 from app.models.api import ClientAssignmentReceipt
@@ -23,7 +25,7 @@ from app.models.communications import (
     SessionEvent,
 )
 from app.models.people import StaffUser
-from app.models.training import AssignmentChange, AssignmentEvent
+from app.models.training import AssignmentChange, AssignmentEvent, TrainingSession
 
 
 class SaveAssignment(Contract):
@@ -40,7 +42,7 @@ class AssignmentState(Contract):
 
 
 def receipt(session, principal, key):
-    session.execute(text("SELECT pg_advisory_xact_lock(714602049)"))
+    transaction_lock(session, 714602049)
     return session.scalar(
         select(ClientAssignmentReceipt).where(
             ClientAssignmentReceipt.actor_id == principal.user_id,
@@ -95,6 +97,7 @@ def save(session, principal, identity, key, body):
     )
     session.add(event)
     session.flush()
+    remember_locked(session, [client, *purchases])
     recipients = {old_id, choice.id}
     for purchase in purchases:
         recipients.add(purchase.trainer_id)
@@ -132,12 +135,18 @@ def save(session, principal, identity, key, body):
                 actor_name=principal.name,
             )
         )
-        booking.trainer_id = choice.id
-        booking.version += 1
+
     moves_default = purchases[0].stage == "current"
     if moves_default:
         client.trainer_id = choice.id
     client.version += 1
+    apply_locked(
+        session,
+        TrainingSession,
+        {b: choice.id for b in bookings},
+        TrainingSession.trainer_id,
+        Uuid(),
+    )
     reject_superseded(session, principal, identity, {b.id for b in bookings}, moves_default)
     session.flush()
     result = AssignmentState(
@@ -175,6 +184,8 @@ def reject_superseded(session, principal, identity, booking_ids, moves_default=T
         .order_by(ChangeRequest.id)
         .with_for_update(),
     )
+    if not requests:
+        return
     now = session.scalar(text("SELECT clock_timestamp()"))
     for request in requests:
         request.status = "rejected"
@@ -194,17 +205,6 @@ def reject_superseded(session, principal, identity, booking_ids, moves_default=T
 
 
 def notify(session, principal, client, viewed, choice, trainer_ids, trainers):
-    owner_ids = set(
-        session.scalars(
-            select(StaffUser.id).where(StaffUser.role == "owner", StaffUser.status == "active")
-        )
-    )
-    target_users = {trainers[t].user_id for t in trainer_ids if trainers[t].user_id}
-    trainer_users = set(
-        session.scalars(
-            select(StaffUser.id).where(StaffUser.id.in_(target_users), StaffUser.status == "active")
-        )
-    )
     notice = Message(
         kind="client_assignment",
         title=f"Trainer reassigned: {client.name}",
@@ -217,5 +217,11 @@ def notify(session, principal, client, viewed, choice, trainer_ids, trainers):
     )
     session.add(notice)
     session.flush()
-    for user_id in owner_ids | trainer_users:
-        session.add(MessageReceipt(message_id=notice.id, user_id=user_id))
+    target_users = {trainers[t].user_id for t in trainer_ids if trainers[t].user_id}
+    recipients = select(func.gen_random_uuid(), literal(notice.id), StaffUser.id).where(
+        StaffUser.status == "active",
+        (StaffUser.role == "owner") | StaffUser.id.in_(target_users),
+    )
+    session.execute(
+        insert(MessageReceipt.__table__).from_select(["id", "message_id", "user_id"], recipients)
+    )

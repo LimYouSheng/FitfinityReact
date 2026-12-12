@@ -1,5 +1,11 @@
 # Fitfinity complete journey
 
+## 13 December 2026 Singapore — Local API round 5
+
+[Round 5](api-performance.md#round-5-local-results) started manually from `0af5896` after the scheduled task showed no run. The first pass grouped client deactivation and assignment changes, reused locked authority and collected Undo evidence in sets. The second pass limited replacement checks to available Trainers and overlapping times, removed repeated recipient lookups and narrowed preview reads. The three small commands fell from 139 SQL executions on main to 110 on round 4, 76 on pass one and 69 on pass two.
+
+The 106 client and package cases plus 42 related approval and Undo cases passed locally. Six tightened performance tests failed at their SQL limits on round 4 as expected. All 12 compared review responses and 379 Undo hashes matched. Nine new cases exercise sign-out during each provider check, queued assignments through 365 bookings, successful reversal and client deactivation with up to 50 purchases. Local inventory, lint, formatting, grouping and 205 API contract checks passed. Hosted CI, physical devices and AWS performance were outside this run.
+
 ## 13 December 2026 Singapore — Second pass on API rounds 3 and 4
 
 [Second-pass results](api-performance.md#rounds-3-and-4-second-pass) compare main, `4aab357` and the local changes. For the seven small scenarios SQL cursor executions fell from 302 to 128 to 112. All seven median times decreased in this sample. The largest purchase and client restorations used 18 and 38 executions, including calendar conflict checks using the existing indexes. Large requests still process each row.

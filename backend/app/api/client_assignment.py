@@ -9,7 +9,7 @@ from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from pydantic import Field
-from sqlalchemy import func, select
+from sqlalchemy import ARRAY, Date, Time, Uuid, all_, any_, bindparam, column, func, select
 
 from app.api.client_deactivation import target
 from app.api.directory import MAX_RECORDS, bounded
@@ -102,16 +102,21 @@ def inspect(session, principal, identity, *, write=False, purchase_id=None):
         .order_by(TrainingSession.id)
         .with_for_update(read=not write),
     )
-    ids = {b.id for b in bookings}
-    locked = set(
-        session.scalars(
-            select(Acknowledgement.session_id).where(Acknowledgement.session_id.in_(ids))
+    # The database clock and both kinds of finality must be read after booking locks.
+    ids = any_(bindparam("bookings", [b.id for b in bookings], type_=ARRAY(Uuid)))
+    clock, signed, debited = session.execute(
+        select(
+            func.clock_timestamp(),
+            *(
+                select(func.array_agg(model.session_id))
+                .where(model.session_id == ids)
+                .scalar_subquery()
+                for model in (Acknowledgement, CreditDebit)
+            ),
         )
-    )
-    locked.update(
-        session.scalars(select(CreditDebit.session_id).where(CreditDebit.session_id.in_(ids)))
-    )
-    now = session.scalar(select(func.clock_timestamp())).astimezone(ZoneInfo("Asia/Singapore"))
+    ).one()
+    locked = set(signed or ()) | set(debited or ())
+    now = clock.astimezone(ZoneInfo("Asia/Singapore"))
     eligible = [
         b
         for b in bookings
@@ -142,32 +147,22 @@ def inspect(session, principal, identity, *, write=False, purchase_id=None):
         MAX_RECORDS * 100,
     ):
         hours[slot.trainer_id].append(WeeklySlot(slot.weekday, slot.starts_at, slot.ends_at))
-    competing = bounded(
-        session,
-        select(TrainingSession)
-        .join(PackagePurchase, TrainingSession.purchase_id == PackagePurchase.id)
-        .join(Client, TrainingSession.client_id == Client.id)
-        .where(
-            occupied_booking_clause(),
-            TrainingSession.id.not_in({b.id for b in eligible}),
-            TrainingSession.training_date.in_({b.training_date for b in eligible}),
-        ),
-        MAX_RECORDS * 365,
-    )
+    required = {
+        WeeklySlot(b.training_date.weekday(), b.starts_at, b.ends_at)
+        for b in eligible
+        if b.schedule_state == "booked"
+    }
+    availability = {
+        t.id: availability_error(purchases, slots, required, t, hours[t.id])
+        for t in trainers
+        if t.status == "active" and t.id != selected.trainer_id
+    }
+    candidates = {identity for identity, error in availability.items() if not error}
+    competing = competing_trainers(session, eligible, candidates)
     choices = []
-    for trainer in trainers:
-        if trainer.status != "active" or trainer.id == selected.trainer_id:
-            continue
-        error = availability_error(client, purchases, slots, eligible, trainer, hours[trainer.id])
-        if not error and any(
-            other.trainer_id == trainer.id
-            and b.schedule_state == "booked"
-            and b.training_date == other.training_date
-            and b.starts_at < other.ends_at
-            and other.starts_at < b.ends_at
-            for b in eligible
-            for other in competing
-        ):
+    for trainer_id, error in availability.items():
+        trainer = by_id[trainer_id]
+        if trainer.id in competing:
             error = "The selected trainer has another booking during an eligible session."
         choices.append(
             AssignmentChoice(id=trainer.id, name=trainer.name, version=trainer.version, error=error)
@@ -246,18 +241,49 @@ def inspect(session, principal, identity, *, write=False, purchase_id=None):
     return result, client, purchases, eligible, by_id
 
 
-def availability_error(client, purchases, slots, bookings, trainer, hours):
+def competing_trainers(session, eligible, candidates):
+    """Return only conflicting trainer IDs for the locked replacement calendar."""
+    booked = [b for b in eligible if b.schedule_state == "booked"]
+    if not booked or not candidates:
+        return set()
+    slots = (
+        func.unnest(
+            bindparam("days", [b.training_date for b in booked], type_=ARRAY(Date)),
+            bindparam("starts", [b.starts_at for b in booked], type_=ARRAY(Time)),
+            bindparam("ends", [b.ends_at for b in booked], type_=ARRAY(Time)),
+        )
+        .table_valued(column("day", Date), column("starts", Time), column("ends", Time))
+        .render_derived()
+    )
+    moving = [b.id for b in booked if b.trainer_id in candidates]
+    conflicts = (
+        select(TrainingSession.trainer_id)
+        .join_from(TrainingSession, slots, TrainingSession.training_date == slots.c.day)
+        .join(PackagePurchase, TrainingSession.purchase_id == PackagePurchase.id)
+        .join(Client, TrainingSession.client_id == Client.id)
+        .where(
+            occupied_booking_clause(),
+            TrainingSession.trainer_id.in_(candidates),
+            TrainingSession.starts_at < slots.c.ends,
+            TrainingSession.ends_at > slots.c.starts,
+        )
+        .distinct()
+    )
+    if moving:
+        conflicts = conflicts.where(
+            TrainingSession.id != all_(bindparam("moving", moving, type_=ARRAY(Uuid)))
+        )
+    return set(session.scalars(conflicts))
+
+
+def availability_error(purchases, slots, required, trainer, hours):
     for preference in [p.gender_preference for p in purchases]:
         gender = {"female": "Female", "male": "Male"}.get(preference)
         if gender and trainer.gender != gender:
             return "The selected trainer does not match the saved trainer preference."
     if any(not covered(WeeklySlot(s.weekday, s.starts_at, s.ends_at), hours) for s in slots):
         return "The selected trainer is unavailable for a saved weekly schedule."
-    if any(
-        b.schedule_state == "booked"
-        and not covered(WeeklySlot(b.training_date.weekday(), b.starts_at, b.ends_at), hours)
-        for b in bookings
-    ):
+    if any(not covered(slot, hours) for slot in required):
         return "The selected trainer is unavailable for an eligible session."
     return None
 

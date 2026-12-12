@@ -128,6 +128,15 @@ def scope_digest(session, *, client_id=None, trainer_id=None, session_id=None, b
         if client_id
         else training.TrainingSession.trainer_id == trainer_id
     )
+    if (
+        booking_hashes is not None
+        and client_id is None
+        and trainer_id is None
+        and session_id is None
+    ):
+        # A queued purchase can change trainer without changing the client's default.
+        # Collect only the affected bookings, without creating a broader Undo scope.
+        condition = training.TrainingSession.id.in_(booking_hashes)
     rows = session.scalars(
         select(training.TrainingSession).where(condition).order_by(training.TrainingSession.id)
     ).all()
@@ -146,7 +155,7 @@ def scope_digest(session, *, client_id=None, trainer_id=None, session_id=None, b
     # Ignore retired additions so undoing a later change can restore this dependency state.
     children = []
     ids = [row.id for row in rows]
-    # A client reactivation already reads all its children in canonical order.
+    # A client scope already reads all its children in canonical order.
     # Partition that evidence for the changed bookings without additional queries.
     parts = {key: [] for key in ids if booking_hashes is not None and key in booking_hashes}
     # Probe optional children together. Never load signature bytes. Finality
@@ -455,7 +464,9 @@ def persist(session, principal, operation, key, changes, notices):
                 sha256=scope_digest(
                     session,
                     client_id=client,
-                    booking_hashes=booking_hashes if operation == "client.reactivate" else None,
+                    booking_hashes=booking_hashes
+                    if operation in {"client.reactivate", "client.assignment"}
+                    else None,
                 ),
             )
         )
@@ -468,6 +479,8 @@ def persist(session, principal, operation, key, changes, notices):
             )
         )
 
+    if operation == "client.assignment" and not clients and len(booking_hashes) > 1:
+        scope_digest(session, booking_hashes=booking_hashes)
     for booking_id, fingerprint in booking_hashes.items():
         session.add(
             history.MutationScope(
