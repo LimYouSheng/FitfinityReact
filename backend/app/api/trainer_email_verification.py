@@ -9,11 +9,12 @@ from uuid import uuid4
 from sqlalchemy import select
 
 from app.api.dependencies import authorized_transaction
+from app.api.staff_authority import lock_trainer_pair
 from app.auth.errors import AuthError, busy
 from app.authorization import conflict, unavailable
 from app.email_notices import close_notice
 from app.models.email_changes import StaffEmailChange
-from app.models.people import StaffIdentity, StaffUser, Trainer
+from app.models.people import StaffIdentity
 
 
 def provider(request):
@@ -44,8 +45,7 @@ def locked(request, change_id):
 def lock_target(request, session, actor, change_id, target, *, cancelling=False):
     if not target or (not actor.manages_operations and actor.user_id != target):
         raise unavailable()
-    user = session.get(StaffUser, target, with_for_update=True)
-    trainer = session.scalar(select(Trainer).where(Trainer.user_id == target).with_for_update())
+    user, trainer = lock_trainer_pair(session, target)
     row = session.get(StaffEmailChange, change_id, with_for_update=True)
     if (
         not user

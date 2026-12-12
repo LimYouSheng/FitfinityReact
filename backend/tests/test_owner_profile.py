@@ -118,9 +118,9 @@ def test_owner_email_requires_code_and_keeps_identity(
             headers={"Idempotency-Key": str(key)},
         )
 
-    with email_budget(domain_db, fake_cognito, reads=2, statements=21):
+    with email_budget(domain_db, fake_cognito, reads=2, statements=14):
         requested = request_change()
-    with email_budget(domain_db, fake_cognito, reads=1, statements=8):
+    with email_budget(domain_db, fake_cognito, reads=1, statements=5):
         assert request_change().json() == requested.json()
     assert requested.status_code == 200, requested.text
     change = requested.json()["id"]

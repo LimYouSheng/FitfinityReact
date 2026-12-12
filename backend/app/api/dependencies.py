@@ -8,6 +8,7 @@ from sqlalchemy import select, text
 
 from app.api.admin_supervision import SUPERVISION_LOCK
 from app.api.schemas import SessionInfo
+from app.api.staff_authority import lock_authority
 from app.auth.errors import expired
 from app.auth.routes import _handle
 from app.auth.security import csrf_token
@@ -70,30 +71,32 @@ def authorized_transaction(
             session.execute(text("SELECT pg_advisory_xact_lock(:lock)"), {"lock": advisory_lock})
         # Identity/status writers lock their row before invalidating AuthAccount. Match that
         # order, then hold the account barrier through the business commit. No AWS calls here.
-        user = session.scalar(
-            select(StaffUser)
-            .where(StaffUser.id == verified.user_id)
-            .with_for_update(read=not exclusive_user)
-        )
-        # The role that determined the Admin barrier must still be current.
-        if checked_write and (not user or user.role != role):
-            raise expired()
-        trainer = None
-        if user and user.role == "trainer":
-            trainer = session.scalar(
-                select(Trainer)
-                .where(Trainer.user_id == user.id)
+        if checked_write:
+            user, identity, account, current, trainer = lock_authority(
+                session, verified, role, exclusive_user
+            )
+        else:
+            user = session.scalar(
+                select(StaffUser)
+                .where(StaffUser.id == verified.user_id)
                 .with_for_update(read=not exclusive_user)
             )
-        identity = session.scalar(
-            select(StaffIdentity)
-            .where(StaffIdentity.id == verified.identity_id)
-            .with_for_update(read=True)
-        )
-        account = auth._account(session, verified.user_id)
-        current = session.scalar(
-            select(AuthSession).where(AuthSession.id == verified.id).with_for_update(read=True)
-        )
+            trainer = None
+            if user and user.role == "trainer":
+                trainer = session.scalar(
+                    select(Trainer)
+                    .where(Trainer.user_id == user.id)
+                    .with_for_update(read=not exclusive_user)
+                )
+            identity = session.scalar(
+                select(StaffIdentity)
+                .where(StaffIdentity.id == verified.identity_id)
+                .with_for_update(read=True)
+            )
+            account = auth._account(session, verified.user_id)
+            current = session.scalar(
+                select(AuthSession).where(AuthSession.id == verified.id).with_for_update(read=True)
+            )
         auth._usable(session, account, current, trainer=trainer if checked_write else None)
         if consistent_read or checked_write:
             auth.match_identity(current, identity, claims)

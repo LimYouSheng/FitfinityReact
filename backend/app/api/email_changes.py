@@ -8,13 +8,14 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Request
 from pydantic import Field, SecretStr, StrictInt, StrictStr, field_validator
-from sqlalchemy import select, text
+from sqlalchemy import select, text, true
 
 from app.api import trainer_email_verification as trainer_codes
 from app.api.admin_supervision import ApprovalPending, supervised, supervised_recovery
 from app.api.dependencies import authorized_transaction
 from app.api.routes import RequestKey
 from app.api.schemas import ERROR_RESPONSES, Contract
+from app.api.staff_authority import lock_trainer_pair
 from app.auth.errors import AuthError, busy
 from app.authorization import conflict, unavailable
 from app.email_notices import close_notice, notify_trainer
@@ -129,9 +130,8 @@ def reserve_account(session, principal, trainer_id, key, body, *, own_owner=Fals
         trainer = None
     else:
         target = select(Trainer.user_id).where(Trainer.id == trainer_id).scalar_subquery()
-        user = session.scalar(select(StaffUser).where(StaffUser.id == target).with_for_update())
-        trainer = session.get(Trainer, trainer_id, with_for_update=True)
-        if not trainer or not user or trainer.user_id != user.id or trainer.status != "active":
+        user, trainer = lock_trainer_pair(session, target)
+        if not trainer or trainer.id != trainer_id or trainer.status != "active":
             raise unavailable()
     if not user or user.status != "active":
         raise unavailable()
@@ -150,16 +150,34 @@ def reserve_account(session, principal, trainer_id, key, body, *, own_owner=Fals
         trainer and trainer.email != user.email
     ):
         raise conflict()
-    identity = session.scalar(
-        select(StaffIdentity)
+    # A cancelled request releases the address, not the send budget. Read just
+    # the two counters for the active identity under the existing target lock.
+    cancelled = (
+        select(StaffEmailChange.sends, StaffEmailChange.last_sent_at)
+        .where(
+            StaffEmailChange.user_id == user.id,
+            StaffEmailChange.identity_id == StaffIdentity.id,
+            StaffEmailChange.cancelled_by.is_not(None),
+            StaffEmailChange.last_sent_at > context["clock"]() - timedelta(hours=1),
+        )
+        .order_by(StaffEmailChange.superseded_at.desc(), StaffEmailChange.sends.desc())
+        .limit(1)
+        .lateral()
+    )
+    row = session.execute(
+        select(StaffIdentity, cancelled.c.sends, cancelled.c.last_sent_at)
+        .outerjoin(cancelled, true())
         .where(
             StaffIdentity.user_id == user.id,
             StaffIdentity.issuer == context["issuer"],
             StaffIdentity.status == "active",
         )
-        .with_for_update(read=True)
-    )
-    if not identity or not identity.provider_username:
+        .with_for_update(of=StaffIdentity, read=True)
+    ).one_or_none()
+    if not row:
+        raise conflict()
+    identity, sends, last_sent_at = row
+    if not identity.provider_username:
         raise conflict()
     if body.email == user.email:
         raise AuthError("EMAIL_UNCHANGED", "Enter a different email address.", 422)
@@ -192,24 +210,12 @@ def reserve_account(session, principal, trainer_id, key, body, *, own_owner=Fals
         session.flush()
     elif body.supersedes is not None:
         raise conflict()
-    # Cancelling a request frees the address, never the account's send budget.
-    budget = pending or session.scalar(
-        select(StaffEmailChange)
-        .where(
-            StaffEmailChange.user_id == user.id,
-            StaffEmailChange.identity_id == identity.id,
-            StaffEmailChange.cancelled_by.is_not(None),
-            StaffEmailChange.last_sent_at > context["clock"]() - timedelta(hours=1),
-        )
-        .order_by(StaffEmailChange.superseded_at.desc(), StaffEmailChange.sends.desc())
-        .limit(1)
-    )
     change = StaffEmailChange(
         request_key=key,
         supersedes_id=body.supersedes,
-        sends=budget.sends if budget else 0,
+        sends=pending.sends if pending else (sends or 0),
         attempts=pending.attempts if pending else 0,
-        last_sent_at=budget.last_sent_at if budget else None,
+        last_sent_at=pending.last_sent_at if pending else last_sent_at,
         trainer_version=body.expectedVersion,
         user_id=user.id,
         identity_id=identity.id,

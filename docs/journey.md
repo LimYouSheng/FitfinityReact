@@ -1,5 +1,11 @@
 # Fitfinity complete journey
 
+## 12 December 2026 Singapore — Second local pass and developer rollout
+
+The [second comparison](api-performance.md#round-1-second-pass) reduced SQL executions by another 31–33% across the three staff commands. The first pass exceeded all three tighter SQL limits. Two new tests bring the backend inventory to 1,615. One signs out during provider verification. The other uses two independent one-connection pools to prove PostgreSQL blocks conflicting row locks. Sharing the first pool had measured pool exhaustion instead. After correcting the fixture, all 18 email cases passed on rerun. The other 114 focused cases and 207 authentication, security and fixture cases passed. The six CI group tests, frontend lint and code health checks passed locally. The OpenAPI contract remains at 205 operations. No additional migration was needed for this pass.
+
+[Developer coordination 48978694023](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48978694023) completed all 17 stages on operator `e75a172` with the retained application image from `70db2e7` and migration `20261212_0059`. The index, liveness and readiness checks passed twice. Resume and both worker cleanup checks passed. The deployment excludes the two local API passes.
+
 ## 12 December 2026 Singapore — Local API round 1
 
 Starting from `e75a172`, the [three local request measurements](api-performance.md#round-1-local-results) cover two email reservations and Trainer onboarding. The prior implementation failed all three new provider-read limits. All three passed on the candidate, including same-key replay. The test fixtures simulate Cognito and mail. No messages went to real addresses. The independent invitation-window check used historical rows with the query clock advanced by two hours because the database records the actual insertion time.

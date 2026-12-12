@@ -87,6 +87,20 @@ The three POSTs missed the 98% target. The reservation transaction now prepares 
 
 [Migration 0060](../backend/migrations/versions/20261212_0060_invitation_window.py) replaces the actor-only invitation index with `(actor_id, created_at)`. The hourly check stops at the tenth match. For a single actor with only older invitations, PostgreSQL used a sequential scan at 100 rows and an index-only scan at 1,000 and 10,000 rows. At 10,000, the median time of five warm EXPLAIN ANALYZE executions fell from 1.089 to 0.011 ms and shared buffer hits from 244 to 2. This measures just the limit query. Median single-row insert time across 20 warm samples was 0.091 ms before and 0.080 ms after. The sample cannot establish an insert speedup.
 
+### Round 1 second pass
+
+We repeated the same four-run comparison against first pass `6921fee` with ten measured requests per operation per version. The first-pass medians here are from this second experiment. SQL counts include the provider checks' local database work. The number of HTTP requests, simulated provider calls and response sizes stayed the same across these two versions.
+
+| Operation | Original SQL → pass 1 → pass 2 | Reduction from original | Same-key replay SQL, pass 1 → pass 2 | Median ms, pass 1 → pass 2 |
+| --- | ---: | ---: | ---: | ---: |
+| Owner email | 36 → 21 → 14 | 61.1% | 8 → 5 | 134.23 → 130.32 |
+| Managed Trainer email | 47 → 29 → 20 | 57.4% | 10 → 6 | 29.51 → 28.88 |
+| Trainer creation | 91 → 46 → 31 | 65.9% | 17 → 10 | 43.91 → 40.95 |
+
+[Staff authorization](../backend/app/api/staff_authority.py) locks the actor, linked Trainer when applicable, identity, account and session in order within one PostgreSQL statement. Only the query shape is reused. Each transaction still checks the current actor and role, revocation, expiry, identity and daily MFA. We also combined the linked user and Trainer lookup, included the cancelled request's send counters with the active identity and saved a new invitation with its initial lease. Cancellation still releases the address and preserves the hourly send limit.
+
+For the Trainer authorization statement, we added 100, 1,000 and 10,000 synthetic users with linked Trainers, identities, accounts and sessions, updated table statistics and ran PostgreSQL EXPLAIN ANALYZE with buffers. At 100 PostgreSQL chose sequential scans. At both larger sizes all five tables used index scans, each returning one row in one loop, with 20 shared buffer hits in total. At 10,000 the median of five warm executions was 0.085 ms, excluding planning. This measures one lookup on a local database. The full requests still fall short of the 98% target. Measure live provider and network costs separately before changing the transaction boundaries.
+
 ## Proposed rounds
 
 Round numbers are planning identifiers. Each row contains exactly three method and path pairs. Shared tests may span adjacent rows.

@@ -1,6 +1,6 @@
 """Real DB/HTTP email verification with a deterministic provider; never sends real mail."""
 
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from datetime import timedelta
 from uuid import UUID, uuid4
 
@@ -8,7 +8,10 @@ import pytest
 from sqlalchemy import event, select
 from sqlalchemy.exc import DBAPIError
 
+from app.api.staff_authority import lock_authority
 from app.auth.errors import AuthError, unavailable
+from app.database import Database
+from app.models.authentication import AuthAccount, AuthSession
 from app.models.communications import MessageReceipt
 from app.models.email_changes import StaffEmailChange
 from app.models.people import StaffIdentity, StaffUser, Trainer
@@ -312,10 +315,10 @@ def test_manager_verifies_without_holder_session(
     api, graph, domain_db, managed_mail, email_flow, fake_cognito
 ):
     key = uuid4()
-    with email_budget(domain_db, fake_cognito, reads=2, statements=29):
+    with email_budget(domain_db, fake_cognito, reads=2, statements=20):
         change = request_email(api, graph, key=key).json()
     assert change["state"] == "pending"
-    with email_budget(domain_db, fake_cognito, reads=1, statements=10):
+    with email_budget(domain_db, fake_cognito, reads=1, statements=6):
         assert request_email(api, graph, key=key).json() == change
     assert len(managed_mail) == 1 and managed_mail[0][0] == NEW_EMAIL
     code = managed_mail[0][1]
@@ -446,3 +449,25 @@ def test_cancel_cannot_race_provider_verification(api, graph, managed_mail, monk
     assert post(api, row, "verify", code=managed_mail[0][1]).status_code == 200
     assert attempts == [409]
     assert post(api, row, "cancel").status_code == 409
+
+
+def test_trainer_authority_holds_all_five_locks_until_commit(
+    email_flow, domain_db, auth_service, database_settings
+):
+    signed = email_flow["login"]()
+    verified, role = auth_service._email_session(signed.session_handle)
+    assert role == "trainer"
+    # A competing process has its own one-connection pool.
+    with closing(Database(database_settings)) as other, domain_db.transaction() as session:
+        lock_authority(session, verified, role, exclusive=True)
+        for model, key, shared in (
+            (StaffUser, StaffUser.id == verified.user_id, False),
+            (Trainer, Trainer.user_id == verified.user_id, False),
+            (StaffIdentity, StaffIdentity.id == verified.identity_id, True),
+            (AuthAccount, AuthAccount.user_id == verified.user_id, False),
+            (AuthSession, AuthSession.id == verified.id, True),
+        ):
+            query = select(model).where(key).with_for_update(read=not shared, nowait=True)
+            with pytest.raises(DBAPIError) as blocked, other.transaction() as rival:
+                rival.execute(query).one()
+            assert blocked.value.orig.sqlstate == "55P03"

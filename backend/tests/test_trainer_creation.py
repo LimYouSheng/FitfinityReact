@@ -68,13 +68,13 @@ def test_complete_owner_creation_persists_profile_and_exact_retry_once(
     api, domain_db, graph, invitations, fake_cognito
 ):
     before, key = counts(domain_db), uuid4()
-    with email_budget(domain_db, fake_cognito, reads=4, statements=46):
+    with email_budget(domain_db, fake_cognito, reads=4, statements=31):
         response = create(api, key=key)
     assert invitations.calls == ["config", "ensure", "send"]
     assert response.status_code == 200, response.text
     result = response.json()
     assert set(result) == {"id", "invitation"} and result["invitation"] == "sent"
-    with email_budget(domain_db, fake_cognito, reads=2, statements=17):
+    with email_budget(domain_db, fake_cognito, reads=2, statements=10):
         assert create(api, key=key).json() == result
     calls = list(invitations.calls)
     assert receipt(api, key).json() == result and invitations.calls == calls
@@ -315,3 +315,21 @@ def test_hourly_limit_counts_ten_and_keeps_the_tenth_receipt(api, domain_db, gra
     assert create(api, body, key).json() == response.json()
     assert counts(domain_db) == before
     assert invitations.calls.count("ensure") == invitations.calls.count("send") == 10
+
+
+def test_sign_out_during_provider_check_blocks_creation(
+    api, domain_db, graph, invitations, fake_cognito, auth_service, auth_settings, monkeypatch
+):
+    before = counts(domain_db)
+    handle = api.cookies.get(auth_settings.session_cookie)
+    user = fake_cognito.user
+
+    def sign_out_after_read(access):
+        remote = user(access)
+        auth_service.sign_out(handle)
+        return remote
+
+    monkeypatch.setattr(fake_cognito, "user", sign_out_after_read)
+    assert create(api).status_code == 401
+    assert counts(domain_db) == before
+    assert invitations.calls == []

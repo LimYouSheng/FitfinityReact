@@ -14,6 +14,7 @@ from sqlalchemy import select, text
 from app.api.admin_supervision import proposal_outcome, supervised
 from app.api.dependencies import authorized_transaction
 from app.api.schemas import Contract
+from app.api.staff_authority import lock_trainer_pair
 from app.api.staff_provisioning import locked, provision
 from app.api.staff_schemas import NewAdmin
 from app.api.trainer_approvals import FIELDS, ApprovalControls
@@ -66,12 +67,7 @@ def allowed(principal, body=None):
 
 
 def active_target(session, invitation):
-    user = session.scalar(
-        select(StaffUser).where(StaffUser.id == invitation.user_id).with_for_update(read=True)
-    )
-    trainer = session.scalar(
-        select(Trainer).where(Trainer.user_id == invitation.user_id).with_for_update(read=True)
-    )
+    user, trainer = lock_trainer_pair(session, invitation.user_id, read=True)
     if (
         user is None
         or user.role != "trainer"
@@ -192,11 +188,12 @@ def reserve(session, principal, key, body):
             actor_name=principal.name,
             status="pending",
         )
-        session.add(invitation)
         notify(session, principal, trainer)
+        # Flush the new invitation with its lease at commit. An approved proposal
+        # reserves without a lease until the deciding Owner starts delivery.
+        session.add(invitation)
     else:
         user = active_target(session, invitation)
-    session.flush()
     return user, invitation
 
 
