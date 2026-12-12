@@ -30,6 +30,18 @@ it('checks an uncertain import receipt without posting the originals twice', asy
   await expect(adapter.importAssessmentPdfs({ ...input, expected: 'b'.repeat(64) })).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
   expect(await adapter.importAssessmentPdfs(input)).toEqual(saved)
   expect(fetch.mock.calls.filter(([, options]) => options.method === 'POST')).toHaveLength(1)
+
+  fetch.mockClear()
+  await expect(adapter.importAssessmentPdfs(input)).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
+  const before = fetch.mock.calls.length
+  await expect(adapter.recoverAssessmentPdfImport(null, { expectedGeneration: 1 })).rejects.toMatchObject({ code: 'SESSION_CHANGED' })
+  expect(fetch).toHaveBeenCalledTimes(before)
+  await expect(adapter.recoverAssessmentPdfImport()).resolves.toEqual({ recovered: { input, result: saved }, pending: null })
+  const recovery = fetch.mock.calls.slice(before).map(([url]) => new URL(url).pathname)
+  expect(recovery).toEqual(['/me', expect.stringMatching(/^\/api\/assessment-pdf-imports\//)])
+  await expect(adapter.recoverAssessmentPdfImport()).resolves.toEqual({ recovered: null, pending: null })
+  expect(fetch).toHaveBeenCalledTimes(before + 2)
+  expect(fetch.mock.calls.filter(([, options]) => options.method === 'POST')).toHaveLength(1)
 })
 
 it.each(['trainer', 'admin'])('refuses clinical PDF exchange for %s before any domain request', async role => {
@@ -55,6 +67,10 @@ it('caches each original-PDF history page and refreshes it after a confirmed imp
     'recoverAssessmentPdfImport', 'readOriginalAssessmentPdfs', 'readOriginalAssessmentPdf']) {
     expect(adapter[method], method).toBeTypeOf('function')
   }
+  for (let visit = 0; visit < 20; visit++) {
+    await expect(adapter.recoverAssessmentPdfImport()).resolves.toEqual({ recovered: null, pending: null })
+  }
+  expect(fetch).not.toHaveBeenCalled()
   const [first, same] = await Promise.all([adapter.readOriginalAssessmentPdfs({ personId }), adapter.readOriginalAssessmentPdfs({ personId })])
   expect(first).toBe(same)
   expect(first.items).toEqual([])

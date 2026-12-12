@@ -420,7 +420,10 @@ export function createApiPortalAdapter(options = {}) {
     async exportAssessmentPdfs(input, { expectedGeneration = http.generation() } = {}) { return assessmentPdfs.export(input, expectedGeneration) },
     async reviewAssessmentPdfs(input, { expectedGeneration = http.generation() } = {}) { return assessmentPdfs.review(input, expectedGeneration) },
     async importAssessmentPdfs(input, { expectedGeneration = http.generation() } = {}) { return assessmentPdfs.import(input, expectedGeneration) },
-    async recoverAssessmentPdfImport(_input, { expectedGeneration = http.generation() } = {}) { return assessmentPdfs.recover(expectedGeneration) },
+    async recoverAssessmentPdfImport(_input, { expectedGeneration = http.generation() } = {}) {
+      assertSession(expectedGeneration)
+      return assessmentPdfs.recover(expectedGeneration)
+    },
     async readClientAssessments(client, { expectedGeneration = http.generation() } = {}) {
       return clientReads.assessments(client, expectedGeneration)
     },
