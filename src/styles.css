@@ -1688,7 +1688,7 @@ button.onboarding-review-form:focus-visible{outline:2px solid #a4b0ff;outline-of
 .profile-email-row>.profile-email-pencil{grid-area:2 / 2;justify-self:start}
 .profile-email-row:has(>.profile-email-pencil){grid-template-columns:minmax(0,max-content) 32px}
 .profile-email-row:has(>.profile-email-pencil)>strong,.profile-email-row:has(>.profile-email-pencil)>.email-change-fields{grid-area:2 / 1}
-.profile-email-row>.profile-email-action{grid-area:1 / 2;justify-self:end}
+.profile-email-row>.profile-email-action{grid-area:1 / 2;justify-self:end;align-self:start}
 .profile-email-row>strong{text-align:left}
 .profile-email-row .inline-actions{flex-wrap:wrap}
 .profile-email-row:has(.email-change-fields,.profile-verification){grid-column:1 / -1;container-type:inline-size}
@@ -1697,7 +1697,7 @@ button.onboarding-review-form:focus-visible{outline:2px solid #a4b0ff;outline-of
 .profile-email-row .email-change-form{grid-area:1 / 1 / 2 / -1}
 .profile-email-row .email-change-form,.email-addresses{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:center}
 .email-change-form>div>span,.email-addresses>div>span{display:block;margin-bottom:5px}
-.email-change-form>div>span{line-height:32px}
+.email-change-form>div>span{line-height:32px;margin-bottom:8px}
 .email-change-form>div>strong{display:flex;align-items:center;min-height:44px}
 .email-addresses>div>div,.verified-email{display:flex;align-items:center;gap:8px;min-height:32px}
 .profile-email-row :is(.email-addresses,.email-change-form,.verified-email) strong{text-align:left;min-width:0;line-height:1.42}
@@ -1724,6 +1724,7 @@ button.onboarding-review-form:focus-visible{outline:2px solid #a4b0ff;outline-of
 .email-change-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:center;min-width:0}
 .email-change-fields.has-action{grid-template-columns:repeat(2,minmax(0,1fr)) 44px}
 .email-change-fields.single-email{grid-template-columns:minmax(0,1fr)}
+.email-change-fields.single-email.has-action{grid-template-columns:minmax(0,1fr) 44px}
 .email-change-input{position:relative}
 .email-change-input:has(.email-verified-mark)>input{padding-right:40px}
 .email-verify-arrow{width:44px;height:44px;min-height:44px;padding:0;display:grid;place-items:center;font-size:var(--size-section)}

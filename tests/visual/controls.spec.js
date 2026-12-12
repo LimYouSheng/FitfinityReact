@@ -178,7 +178,20 @@ for (const state of ['buttons', 'fields', 'owner-email-view', 'trainer-email-vie
   if (state.endsWith('email-view')) {
     await page.getByRole('button', { name: 'Change Login Email', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Request email verification', exact: true })).toBeVisible()
-    await page.getByPlaceholder('Enter new email address').fill('alex.lee@example.test')
+    const field = page.getByPlaceholder('Enter new email address')
+    await field.fill('alex.lee@example.test')
+    const [fieldBox, arrow, cancel] = await Promise.all([
+      field.boundingBox(),
+      page.getByRole('button', { name: 'Request email verification' }).boundingBox(),
+      page.getByRole('button', { name: 'Cancel', exact: true }).boundingBox(),
+    ])
+    expect(arrow.height).toBe(44)
+    expect(arrow.width).toBe(44)
+    expect(arrow.y).toBe(fieldBox.y)
+    expect(arrow.height).toBe(fieldBox.height)
+    expect(fieldBox.x + fieldBox.width).toBeLessThan(arrow.x)
+    expect(cancel.y + cancel.height).toBeLessThan(arrow.y)
+    expect(cancel.x + cancel.width).toBe(arrow.x + arrow.width)
     await assertLayout(page)
     await expect(page).toHaveScreenshot('control-' + state + '-editing.png', { fullPage: true })
     await page.getByRole('button', { name: 'Request email verification' }).click()
