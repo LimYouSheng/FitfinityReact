@@ -1,0 +1,163 @@
+# API performance plan
+
+## Scope and baseline
+
+The [OpenAPI contract](../backend/contracts/openapi.json) has 204 HTTP operations at this checkpoint. The original 55 business operations are a different inventory. The audit covered 203 routes in five groups of 41, 41, 40, 40 and 41. Login preparation added one route. One user action may exercise several routes.
+
+| Disposition | Count | Next decision |
+| --- | ---: | --- |
+| Active local candidate | 4 | One login preparation read and three email transitions below |
+| Proposed rewrites | 51 | 17 further rounds of three, one PR per round |
+| Deferred targeted work | 64 | Revisit individual query plans, caller duplication or payload cost after measurements |
+| Keep current implementation | 85 | Reopen on a demonstrated regression, access problem or load threshold |
+| Total | 204 | Reconcile against the schema whenever routes change |
+
+The original rewrite shortlist had 54 operations. Three are in this candidate. Of the other 200 routes, 149 are deferred. This is a prioritization decision. Shared code can improve a deferred route without requiring its own rewrite.
+
+## Local comparison
+
+Counts are SQLAlchemy cursor executions for successful synthetic requests against PostgreSQL. These are a proxy for database work. They exclude transaction protocol messages, trigger internals, provider calls and network packets. Each standalone email request uses one HTTP POST in every version. The 98% reduction is a target per path. It cannot be inferred from the combined login result.
+
+| Scenario | Original SQL | First pass SQL | Second pass SQL | Focused SQL | Reduction from original |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Owner Verify through initial preparation | 2,981 | 108 | 59 | 59 | 98.0% |
+| Admin Verify through initial preparation | 2,938 | 119 | 58 | 58 | 98.0% |
+| Trainer Verify through initial preparation | 593 | 93 | 54 | 54 | 90.9% |
+| Trainer sends a code | 119 | 119 | 80 | 18 | 84.9% |
+| Owner verifies the new address | 100 | 100 | 66 | 19 | 81.0% |
+| Trainer reconciles after lost verification response | 99 | 99 | 68 | 15 | 84.8% |
+
+Login counts cover the challenge POST and the subsequent reads. Owner HTTP calls fell from 120 to 2, Admin from 117 to 2 and Trainer from 21 to 2. The Owner total is 10 statements for challenge plus 49 for `GET /api/portal/initial`. Session page two went from 11 HTTP calls and 391 statements to one call and 16 statements. The ten already prepared detail opens incurred zero calls. Login figures are from the second pass, whose portal implementation is retained in the focused candidate. Password entry and the signed-out check are outside this window. See the [original experiment](journey.md#12-december-2026-singapore--local-portal-performance-comparison).
+
+The other three operations are `POST /auth/email-change/{change_id}/send`, `/verify` and `/reconcile`. Reproduce the send and recovery cases with `test_lost_verification_response_reconciles_without_repeating_code` and Owner verification with `test_owner_email_requires_code_and_keeps_identity`. Count only the indicated successful POST. Manager confirmation is a separate case, measured at 29 statements. The synthetic provider does not establish live delivery or AWS latency.
+
+At 98% the three email budgets would be 2, 2 and 1 statements. The current design checks a live session, commits an intent before a provider write, rechecks authority after it and retains durable recovery evidence. Reconciliation can also switch an address, close a notice and revoke sessions. Keep those boundaries. No new index or AWS resource is required for this change. Session handle, Trainer user, account, identity and change ID have indexed lookups. Check the revocation backlog separately as account session history grows.
+
+The matched successful requests took 79.21 → 53.14 ms for send, 68.71 → 17.19 ms for verify, and 71.00 → 26.13 ms for recovery. Each is a single local observation under differing machine load. These values are neither production latency estimates nor stable median improvements.
+
+### Dashboard timing
+
+The original 390 × 844 Chromium measurement used three Owner sessions per cell. Verify to dashboard took 2,853 ms before the first pass, 438 ms after it and 435 ms after the second pass. With 150 ms added to each GET the medians were 10,270, 525 and 609 ms. The first pass removed most of the delay by grouping requests. The response still carries roughly 705 KiB of data across the two calls.
+
+A separate alternating comparison used the same browser bundle, local PostgreSQL and simulated identity with first-pass and focused backends. Each condition had eight pairs with fresh browser contexts and databases, for 32 successful logins. Every login made exactly two successful requests after password entry. Paint measures from the Verify click through two animation frames after the visible dashboard appeared. Request time ends before the simulated delivery delay. Times are medians in milliseconds.
+
+| Delay per GET | First pass initial GET | Focused initial GET | First pass paint | Focused paint |
+| --- | ---: | ---: | ---: | ---: |
+| None | 284 | 254.5 | 442 | 460.5 |
+| 150 ms | 277.5 | 256.5 | 586.5 | 548 |
+
+The initial GET improved in both conditions. The local paint median increased by 18.5 ms and the delayed median fell by 38.5 ms. The samples include outliers up to 1,523 ms. The evidence supports fewer queries and a large improvement over the original app. It does not establish a consistent paint improvement over the first pass or a production percentile.
+
+### Scale check
+
+The PostgreSQL fixture grew from 1 to 1,000 Trainers and clients, with two sessions per purchase. The table shows the 1,000-record case. Times are medians of three warm requests after one warm-up. The fixture uses a simulated identity provider.
+
+| Read | First pass SQL | Second pass SQL | First pass ms | Second pass ms |
+| --- | ---: | ---: | ---: | ---: |
+| Client page | 40 | 22 | 102.83 | 82.48 |
+| Trainer page | 34 | 19 | 37.15 | 27.93 |
+| Session page | 30 | 16 | 31.07 | 17.48 |
+| Initial GET | 92 | 49 | 290.57 | 207.99 |
+
+Client, Trainer and session pages retained the same statement counts at all four sizes. Initial GET used 41 statements at 10 records and 49 at 1,000. Its response grew from 192,208 to 811,376 bytes. The Trainer choices, calendar window and exact totals still need work as matching data grows. The 2,000-choice and 4 MiB response limits remain. Test beyond the boundary and confirm safe fallback before assuming larger sites are covered.
+
+## How to run each round
+
+1. Freeze the route list and baseline SHA. Run the same dataset, actor, status, page and provider fixture before and after. Separate successful, rejected, concurrent and lost-response paths. Capture HTTP calls, SQL executions, rows, provider calls, bytes and end-to-end time separately. Use alternating runs and report sample sizes. Separate warm requests from cold starts.
+2. Trace repeated reads and row-by-row loops. Inspect representative PostgreSQL plans with buffers on isolated synthetic data at growing cardinalities. Check key selectivity, rows visited, sorts and deep pages. A lower statement count alone cannot prove scaling. Add an index only with plan evidence and a reviewed migration. Measure write cost.
+3. Batch independent reads per permission scope. Keep locks in domain order, external calls outside transactions and receipts tied to the original actor and key. Never cache a write authorization, duplicate a send, skip a fresh video check or use an earlier session’s data.
+4. Assert count ceilings and unchanged output. Test role isolation, expiry, MFA, sign-out, stale writes, rollback, retries of reads and uncertain command recovery. Check that cache hits display immediately, hidden tabs do not poll, writes update local views and refresh stays quiet. Compare phone, tablet and desktop journeys for changed UI paths.
+5. Publish per-operation results and exceptions before widening scope. Preserve evidence for missed targets. Reconcile this inventory and the handover, then follow [project verification](development.md#verification-commands). Review each PR separately. Deployment and provider acceptance are separate checkpoints.
+
+## Proposed rounds
+
+Round numbers are planning identifiers. Each row contains exactly three method and path pairs. Shared tests may span adjacent rows.
+
+| Round | Scope | Operations | Main check |
+| ---: | --- | --- | --- |
+| 1 | Owner and Trainer email reservations, Trainer invitation | `POST /api/owner-profile/email-change` · `POST /api/trainers/{trainer_id}/email-change` · `POST /api/staff/trainers` | Reuse validated actor and recipient lookups. Preserve address uniqueness, approval and single invitation delivery. |
+| 2 | Admin decisions, request resolution and provisioning | `POST /api/admin-requests/{identity}/decision` · `POST /api/requests/{request_id}/resolve` · `POST /api/staff/admins` | Load the reviewed request and role evidence once. Race cancellation and approval, check recipient scope and idempotency. |
+| 3 | Package actions and undo | `POST /api/clients/{client_id}/purchases/{purchase_id}/actions` · `POST /api/package-actions/{identity}/undo` · `GET /api/package-actions/{identity}/undo-review` | Fetch current purchase and latest reversible event by key. Verify credit history, expiry and stale undo rejection. |
+| 4 | Purchase and client reactivation | `POST /api/clients/{client_id}/packages/{purchase_id}/reactivation` · `POST /api/clients/{client_id}/packages/{purchase_id}/reactivation-review` · `POST /api/clients/{client_id}/reactivation` | Batch eligible retained bookings and conflicts. Restore only records that belong to the selected lifecycle event. |
+| 5 | Client deactivation, reactivation preview and assignment | `POST /api/clients/{client_id}/deactivation` · `POST /api/clients/{client_id}/reactivation-review` · `POST /api/clients/{client_id}/trainer-assignment` | Group purchase and trainer reads. Preserve historical attribution and compare preview with committed scope. |
+| 6 | Weekly schedule, preview and Trainer availability | `POST /api/clients/{client_id}/weekly-schedule` · `POST /api/clients/{client_id}/weekly-schedule-review` · `POST /api/trainers/{trainer_id}/availability` | Use bounded time windows and indexed Trainer/date lookups. Recheck overlap and supervision on save. |
+| 7 | Trainer deactivation | `POST /api/trainers/{trainer_id}/deactivation` · `GET /api/trainers/{trainer_id}/deactivation-review` · `POST /api/trainers/{trainer_id}/deactivation-review` | Read remaining sessions and alternatives in sets. Test conflicting replacements and atomic account revocation. |
+| 8 | Session postponement, time and Trainer changes | `POST /api/sessions/{session_id}/postponement` · `POST /api/sessions/{session_id}/time-change` · `POST /api/sessions/{session_id}/trainer-change` | Share conflict reads and indexed attribution. Keep approval and direct execution equivalent. |
+| 9 | Session undo, review and handoff | `POST /api/session-changes/{identity}/undo` · `GET /api/session-changes/{identity}/undo-review` · `POST /api/sessions/{session_id}/handoff` | Select the latest event and current custody by ID. Keep freshness, undo dependencies and access checks. |
+| 10 | Plan copy, review and previous plan | `POST /api/sessions/{session_id}/copy-plan` · `GET /api/sessions/{session_id}/plan-review` · `GET /api/sessions/{session_id}/previous-plan` | Load eligible prior session and all rows in bounded queries. Prevent cross-client or stale copies. |
+| 11 | Plan, outcome and summary writes | `POST /api/sessions/{session_id}/plan` · `POST /api/sessions/{session_id}/outcome` · `POST /api/sessions/{session_id}/summary` | Reuse versioned session context and batch child rows. Preserve measurements, private fields and transaction rollback. |
+| 12 | Acknowledgement, review and signatures | `POST /api/sessions/{session_id}/acknowledgement` · `GET /api/sessions/{session_id}/acknowledgement-review` · `POST /api/sessions/{session_id}/sign-offs` | Join reviewed evidence once. Race double completion and verify one debit, notice and pay event. |
+| 13 | Video reserve, upload and commit | `POST /api/session-media/intents` · `POST /api/session-media/intents/{key}/upload` · `POST /api/session-media/intents/{key}/commit` | Separate DB counts from object-store calls. Keep single-use ownership, byte bounds and uncertain commit recovery. |
+| 14 | Video playback, recheck and review | `GET /api/sessions/{identity}/exercises/{item_id}/video` · `GET /api/sessions/{identity}/exercises/{item_id}/video/check` · `GET /api/sessions/{identity}/exercises/{item_id}/video/review` | Use active asset keys. Recheck after download and test replacement, deactivation and stale receipts. |
+| 15 | Assessment PDF export, import and review | `POST /api/people/{person_id}/assessment-pdfs/export` · `POST /api/people/{person_id}/assessment-pdfs/import` · `POST /api/people/{person_id}/assessment-pdfs/review` | Batch version reads. Keep per-person scope, immutable input, audit and safe cancellation. Measure memory separately. |
+| 16 | Exercise publication and report share authorization | `POST /api/exercise-library/save-intents` · `POST /api/exercise-library/save-intents/{key}/commit` · `POST /api/report-sharing` | Consolidate permission reads per action. Keep media intents, recipient isolation and audit boundaries independent. |
+| 17 | Report email, email review and share review | `POST /api/report-email` · `POST /api/report-email/review` · `POST /api/report-sharing/review` | Read scoped report rows once per review. Verify private-field exclusion and no duplicate mail on lost responses. |
+
+## Deferred targeted work (64)
+
+These routes remain in regression coverage. The audit group identifies the source review, independent of the proposed PR rounds.
+
+| Audit group | Operations |
+| ---: | --- |
+| 1 | `GET /auth/email-change` · `GET /api/portal/approvals` · `GET /api/portal/admins` |
+| 1 | `POST /auth/sign-in` · `GET /api/admin-requests` · `GET /api/admin-requests/{identity}/attachment` |
+| 1 | `POST /api/owner-profile` · `POST /api/requests/{request_id}/cancel` |
+| 2 | `GET /api/portal/directory` · `GET /api/portal/summary` · `POST /api/client-onboarding/matches` |
+| 2 | `POST /api/clients` · `POST /api/clients/{client_id}/packages` · `GET /api/clients/{client_id}/packages/{purchase_id}/reactivation-review` |
+| 2 | `POST /api/clients/{client_id}/personal-details` · `GET /api/clients/{client_id}/purchases/{purchase_id}/action-review` · `GET /api/clients/{client_id}/reactivation-review` |
+| 2 | `POST /api/clients/{client_id}/renewal-matches` · `GET /api/clients/{client_id}/renewal-review` · `GET /api/clients/{client_id}/trainer-assignment-review` |
+| 2 | `GET /api/clients/{client_id}/weekly-schedule-review` · `GET /api/package-actions/{key}` · `POST /api/packages` |
+| 2 | `GET /api/renewal-dismissal-saves/{request_key}` · `GET /api/directory` |
+| 3 | `GET /api/portal/sessions` · `GET /api/portal/view` · `GET /api/session-calendar` |
+| 3 | `GET /api/sessions/{session_id}/attribution` · `POST /api/sessions/{session_id}/booking` · `GET /api/sessions/{session_id}/booking-review` |
+| 3 | `GET /api/sessions/{session_id}/change-review` · `GET /api/sessions/{session_id}/client` · `GET /api/sessions/{session_id}/details` |
+| 3 | `GET /api/sessions/{session_id}/handoff-review` · `GET /api/sessions/{session_id}/outcome-review` · `GET /api/sessions/{session_id}/postponement-review` |
+| 3 | `GET /api/sessions/{session_id}/summary-review` |
+| 4 | `GET /api/trainers/{trainer_id}/email-change` · `GET /api/portal/inbox` · `GET /api/portal/remuneration-cycles` |
+| 4 | `GET /api/content` · `POST /api/content` · `GET /api/messages` |
+| 4 | `POST /api/messages/{message_id}/dismiss-renewal` · `POST /api/messages/{message_id}/read-state` · `GET /api/exercise-library` |
+| 4 | `GET /api/remuneration` · `GET /api/remuneration/{cycle_key}/{trainer_id}` · `POST /api/remuneration/{cycle_key}/{trainer_id}/approval` |
+| 4 | `POST /api/trainers/{trainer_id}/approvals` · `POST /api/trainers/{trainer_id}/personal-details` · `POST /api/trainers/{trainer_id}/rates` |
+| 4 | `POST /api/trainers/{trainer_id}/reactivation` |
+| 5 | `POST /api/clients/{client_id}/notes` · `GET /api/exercise-library/media/{identity}` · `GET /api/assessment-pdf-originals/{identity}` |
+| 5 | `GET /api/assessment-saves/{request_key}` · `GET /api/assessments/{assessment_id}` · `POST /api/assessments/{assessment_id}/revisions` |
+| 5 | `POST /api/people/{person_id}/assessments` · `POST /api/clients/{client_id}/report-actions` · `GET /api/report-sharing/requests/{identity}` |
+| 5 | `GET /api/report-sharing/{key}` |
+
+## Keep current implementation (85)
+
+These routes remain in regression coverage. The audit group identifies the source review, independent of the proposed PR rounds.
+
+| Audit group | Operations |
+| ---: | --- |
+| 1 | `POST /auth/challenge` · `GET /me` · `GET /api/portal/context` |
+| 1 | `GET /api/owner-profile` · `POST /auth/change-password` · `POST /auth/daily-mfa/confirm` |
+| 1 | `POST /auth/daily-mfa/enroll` · `POST /auth/daily-mfa/verify` · `POST /auth/forgot-password` |
+| 1 | `GET /auth/policy` · `POST /auth/refresh` · `POST /auth/reset-password` |
+| 1 | `GET /auth/session` · `POST /auth/sign-out` · `GET /api/owner-email-requests/{key}` |
+| 1 | `GET /api/request-cancellations/{request_key}` · `GET /api/request-resolutions/{request_key}` · `GET /api/admin-requests/decisions/{key}` |
+| 1 | `GET /api/admin-requests/{identity}/attachment/check` · `GET /api/owner-profile/saves/{key}` · `GET /api/staff/admins` |
+| 1 | `GET /api/staff/admins/changes/{key}` · `GET /api/staff/admins/{identity}` · `POST /api/staff/admins/{identity}` |
+| 1 | `GET /api/staff/trainer-creations/{request_key}` |
+| 2 | `GET /api/client-creations/{request_key}` · `GET /api/client-deactivations/{request_key}` · `GET /api/client-detail-saves/{request_key}` |
+| 2 | `GET /api/client-reactivations/{request_key}` · `GET /api/client-renewals/{request_key}` · `GET /api/client-trainer-assignments/{request_key}` |
+| 2 | `GET /api/client-weekly-schedules/{request_key}` · `GET /api/clients` · `GET /api/clients/{client_id}` |
+| 2 | `GET /api/clients/{client_id}/deactivation` · `GET /api/package-reactivations/{request_key}` · `GET /api/package-undos/{key}` |
+| 2 | `GET /api/packages/saves/{request_key}` |
+| 3 | `GET /api/session-acknowledgements/{request_key}` · `GET /api/session-booking-saves/{request_key}` · `GET /api/session-changes/{request_key}` |
+| 3 | `GET /api/session-handoffs/{request_key}` · `GET /api/session-outcomes/{request_key}` · `GET /api/session-plans/{request_key}` |
+| 3 | `GET /api/session-postponements/{request_key}` · `GET /api/session-sign-offs/{request_key}` · `GET /api/session-summaries/{request_key}` |
+| 3 | `GET /api/session-undos/{key}` · `GET /api/sessions` · `GET /api/sessions/{session_id}` |
+| 4 | `GET /api/portal/remuneration` · `GET /api/portal/catalogue/{resource}` · `GET /api/portal/content` |
+| 4 | `GET /health/live` · `GET /health/ready` · `GET /api/clock` |
+| 4 | `GET /api/content-saves/{request_key}` · `GET /api/message-read-saves/{request_key}` · `GET /api/remuneration-approvals/{request_key}` |
+| 4 | `GET /api/trainer-approval-saves/{request_key}` · `GET /api/trainer-availability-saves/{request_key}` · `GET /api/trainer-deactivations/{request_key}` |
+| 4 | `GET /api/trainer-detail-saves/{request_key}` · `GET /api/trainer-email-requests/{key}` · `GET /api/trainer-rate-saves/{request_key}` |
+| 4 | `GET /api/trainer-reactivations/{request_key}` · `GET /api/trainers` · `GET /api/trainers/{trainer_id}` |
+| 4 | `GET /api/trainers/{trainer_id}/reactivation` |
+| 5 | `GET /api/clients/{client_id}/notes` · `GET /api/clients/{client_id}/assessment-records` · `GET /api/clients/{client_id}/progress` |
+| 5 | `GET /api/client-note-saves/{request_key}` · `GET /api/exercise-library/media/{identity}/check` · `GET /api/exercise-library/save-intents/{key}` |
+| 5 | `POST /api/exercise-library/save-intents/{key}/upload` · `GET /api/session-media/intents/{key}` · `GET /api/assessment-forms` |
+| 5 | `GET /api/assessment-pdf-imports/{key}` · `GET /api/assessments/{assessment_id}/revisions` · `GET /api/people/{person_id}/assessment-pdfs/originals` |
+| 5 | `GET /api/people/{person_id}/assessments` · `GET /api/clients/{client_id}/report-history` · `GET /api/report-actions/{request_key}` |
+| 5 | `GET /api/report-email/{key}` |

@@ -19,7 +19,7 @@ for (const group of ['own profile', 'Overview', 'Package', 'Progress', 'Session 
     const url = new URL(response.url())
     if (response.ok() && url.pathname === '/api/portal/initial') responses.push(response.json())
   })
-  await signIn(page, 'owner', account('ownerprofile'))
+  await signIn(page, 'owner', account('readcache'))
   expect(responses).toHaveLength(1)
   const [prepared] = await Promise.all(responses)
   expect(prepared.profile.id).toBe(prepared.context.identity.user.id)

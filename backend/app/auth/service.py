@@ -107,25 +107,25 @@ class AuthService:
             if account.pending_until and account.pending_until <= self.clock():
                 self._invalidate(session, account, finish_pending=True)
 
-    def _active(self, session, user_id):
+    def _active(self, session, user_id, *, trainer=None):
         user = session.get(StaffUser, user_id)
         if not user or user.status != "active" or user.role not in {"owner", "admin", "trainer"}:
             raise expired()
         trainer_id = None
-        trainer = None
         if user.role == "trainer":
-            trainer = session.scalar(select(Trainer).where(Trainer.user_id == user.id))
-            if not trainer or trainer.status != "active":
+            if trainer is None:
+                trainer = session.scalar(select(Trainer).where(Trainer.user_id == user.id))
+            if not trainer or trainer.user_id != user.id or trainer.status != "active":
                 raise expired()
             trainer_id = str(trainer.id)
         return staff_view(user, trainer_id, trainer=trainer)
 
-    def _usable(self, session, account, record):
+    def _usable(self, session, account, record, *, trainer=None):
         if record is None:
             raise expired()
         if not account or account.user_id != record.user_id:
             raise expired()
-        user = self._active(session, record.user_id)
+        user = self._active(session, record.user_id, trainer=trainer)
         if account.pending_id:
             raise busy()
         if account.epoch != record.epoch or record.expires_at <= self.clock():
@@ -245,7 +245,7 @@ class AuthService:
             raise AuthError()
         return account, current, identity, user
 
-    def _credentials(self, access, completed_mfa_flow=None):
+    def _credentials(self, access, completed_mfa_flow=None, *, include_address=False):
         claims = self.verifier.verify(access)
         remote = self.provider.user(
             access
@@ -266,7 +266,9 @@ class AuthService:
             with self.db.transaction() as session:
                 self._login_identity(session, completed_mfa_flow, claims)
             self.provider.enable_totp(access)
-            return self._credentials(access)
+            return self._credentials(access, include_address=include_address)
+        if include_address:
+            return claims, attributes.get("email", "").strip().lower()
         return claims
 
     def _advance(self, flow, reply, mfa_complete=False):
@@ -396,6 +398,22 @@ class AuthService:
             self._usable(session, account, record)
             return record
 
+    def _email_session(self, handle):
+        """Load the actor in one indexed lookup after the account barrier."""
+        digest = handle_hash(handle)
+        with self._locked_handle(AuthSession, digest) as (session, account):
+            row = session.execute(
+                select(AuthSession, StaffUser, Trainer)
+                .join(StaffUser, StaffUser.id == AuthSession.user_id)
+                .outerjoin(Trainer, Trainer.user_id == StaffUser.id)
+                .where(AuthSession.handle_hash == digest)
+            ).one_or_none()
+            if row is None:
+                raise expired()
+            record, actor, trainer = row
+            self._usable(session, account, record, trainer=trainer)
+            return record, actor.role
+
     def daily_mfa_state(self, session, record):
         if not self.settings.daily_mfa_enabled:
             return None
@@ -420,14 +438,18 @@ class AuthService:
     def principal(self, handle):
         return self._principal(handle, allow_daily_lock=False)
 
-    def verified_credentials(self, handle):
+    def verified_credentials(self, handle, *, include_address=False):
         """Verify provider access outside the transaction. Callers must validate local authority."""
-        record = self._session(handle)
+        if include_address:
+            record, role = self._email_session(handle)
+        else:
+            record = self._session(handle)
         if record.access_expires_at <= self.clock():
             raise AuthError("TOKEN_EXPIRED", "Refresh your session to continue.")
         try:
             claims = self._credentials(
-                self.vault.open(record.access_cipher, f"{record.handle_hash}:access")
+                self.vault.open(record.access_cipher, f"{record.handle_hash}:access"),
+                include_address=include_address,
             )
         except AuthError as error:
             if error.code == "TOKEN_EXPIRED":
@@ -436,6 +458,9 @@ class AuthService:
                 self.sign_out(handle)
                 raise expired() from None
             raise
+        if include_address:
+            claims, address = claims
+            return record, claims, address, role
         return record, claims
 
     @staticmethod

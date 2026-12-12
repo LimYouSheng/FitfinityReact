@@ -26,15 +26,20 @@ def authorized_transaction(
     include_identity=False,
     require_binding=False,
     consistent_read=False,
+    email_change=False,
 ):
     auth = request.app.state.auth
     handle = _handle(
         request,
         csrf=require_binding or request.method == "POST" or "x-csrf-token" in request.headers,
     )
-    # Snapshot reads validate claims against the locked identity below. Commands
-    # still check principal before taking any workflow-specific locks.
-    if consistent_read:
+    # Email transitions and snapshots check provider claims against locked local
+    # authority below. No provider action runs inside the transaction.
+    if email_change:
+        if request.method != "POST" or not exclusive_user:
+            raise ValueError("Email transitions require an exclusive POST")
+        verified, claims, address, role = auth.verified_credentials(handle, include_address=True)
+    elif consistent_read:
         verified, claims = auth.verified_credentials(handle)
     else:
         _, verified = auth.principal(handle)
@@ -49,7 +54,11 @@ def authorized_transaction(
         # barrier before actor locks, so deactivation cannot deadlock a decision.
         if request.method == "POST" and (
             request.url.path.startswith(("/api/admin-requests", "/api/staff/admins"))
-            or session.scalar(select(StaffUser.role).where(StaffUser.id == verified.user_id))
+            or (
+                role
+                if email_change
+                else session.scalar(select(StaffUser.role).where(StaffUser.id == verified.user_id))
+            )
             == "admin"
         ):
             session.execute(text("SELECT pg_advisory_xact_lock(:lock)"), {"lock": SUPERVISION_LOCK})
@@ -64,6 +73,9 @@ def authorized_transaction(
             .where(StaffUser.id == verified.user_id)
             .with_for_update(read=not exclusive_user)
         )
+        # The role that determined the Admin barrier must still be current.
+        if email_change and (not user or user.role != role):
+            raise expired()
         trainer = None
         if user and user.role == "trainer":
             trainer = session.scalar(
@@ -80,8 +92,8 @@ def authorized_transaction(
         current = session.scalar(
             select(AuthSession).where(AuthSession.id == verified.id).with_for_update(read=True)
         )
-        auth._usable(session, account, current)
-        if consistent_read:
+        auth._usable(session, account, current, trainer=trainer if email_change else None)
+        if consistent_read or email_change:
             auth.match_identity(current, identity, claims)
         daily = auth.require_daily_mfa(session, current)
         if (
@@ -98,7 +110,9 @@ def authorized_transaction(
         principal = Principal(
             UUID(str(user.id)), user.name, user.role, trainer.id if trainer else None
         )
-        if include_identity:
+        if email_change:
+            yield session, principal, verified, address
+        elif include_identity:
             info = SessionInfo.model_validate(
                 {
                     "user": staff_view(user, trainer.id if trainer else None, trainer=trainer),

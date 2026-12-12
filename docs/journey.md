@@ -1,5 +1,13 @@
 # Fitfinity complete journey
 
+## 12 December 2026 Singapore — Paired deployment and local API review
+
+[PR 216](https://github.com/LimYouSheng/FitfinityReact/pull/216) bound the developer exception. [Release 48942013966](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48942013966) completed with the retained image for PRs 214 and 215. Index, liveness, readiness, resume and cleanup passed. The operator confirmed the verified SES sender, enabled runtime mail and invitations, sandbox access and disabled one-minute worker rule. See [walkthrough preparation](deployment/email.md#developer-walkthrough-mail-preflight). Neither health checks nor enqueue tests establish inbox delivery.
+
+The separate local [performance plan](api-performance.md) reconciles 204 routes against OpenAPI. Of the 54 candidates for rewrites, three are in the current batch alongside the new preparation read. The other 51 have 17 proposed rounds. The wider staff experiment remains isolated on a separate local branch. The focused email transitions reuse verified provider evidence within a phase, commit intent before provider effects and recheck authority afterwards. Matched send, verify and reconciliation cases went from 119, 100 and 99 cursor executions to 18, 19 and 15. These fall short of the 98% target. The Owner login journey reached 59 from 2,981.
+
+The earlier backend run passed 1,609 cases and exposed an obsolete expectation of two Admin queries. The corrected test requires count and rows in the same query. It passed in the 207-case focused PostgreSQL run, which also covered authority, email, approval and failed-response recovery. A wider browser comparison exposed a worker setup timeout and a test account shared by an email-changing scenario and login preparation. The focused candidate gives preparation a separate identity without changing the sign-in assertions. The final focused browser run passed all 42 cases across desktop, phone and tablet. The alternating 32-login comparison showed lower initial GET medians and mixed dashboard paint results. The full final suite and live provider tests remain outstanding.
+
 ## 12 December 2026 Singapore — Retained developer image for PRs 214 and 215
 
 [PR 214](https://github.com/LimYouSheng/FitfinityReact/pull/214) and [PR 215](https://github.com/LimYouSheng/FitfinityReact/pull/215) merged in `502f1b3` and `488f52b`. After the renewal browser test aborted on reload, [fresh main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48938528404) passed all 21 jobs on the same source. The separate draft master walkthrough also passed locally on all three browser profiles.

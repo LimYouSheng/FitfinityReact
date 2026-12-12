@@ -6,6 +6,8 @@ This document owns the **named domain operation inventory (the original55-operat
 
 The frontend [portal contract](../src/services/portalContracts.js) defines named operations; [OpenAPI JSON](../backend/contracts/openapi.json) records HTTP methods, paths, operation IDs, request/response fields, constraints and security. Supporting reads, reviews, receipts, authentication and media transport mean the HTTP route count is larger than55; do not invent additional named operations from those routes.
 
+See the [API performance plan](api-performance.md) for the 204 HTTP operations, active comparisons and proposed optimization rounds.
+
 ## Domain operation inventory
 
 **Original milestone:55/55 accepted in merged source—54 server-connected operations and one local predicate.** Merged PR116 adds three separately source-accepted Admin-management operations, making58 named operations in current source; their final-head and fresh-main receipts are retained in [Journey](journey.md#1-november-2026--pr116-accepted-fresh-main-passed-and-documentation-reconciled). PR80 completed full permitted Undo after all required final-head gates passed. Each row below retains its real API evidence owners; full dated implementation, failure, repair and merge receipts remain in [Journey](journey.md). This is source integration, not deployment or production/provider/device acceptance. [Progress](../PROGRESS.md) owns remaining milestone work.
