@@ -225,6 +225,15 @@ def session_write_state(record, client, purchase, *, allow_final_notes=False):
 def session_record(
     session: Session, principal: Principal, identity: UUID, *, write=False, allow_final_notes=False
 ):
+    return session_aggregate(
+        session, principal, identity, write=write, allow_final_notes=allow_final_notes
+    )[0]
+
+
+def session_aggregate(
+    session: Session, principal: Principal, identity: UUID, *, write=False, allow_final_notes=False
+):
+    """Retain the client and purchase already locked for the session access check."""
     found = session.get(TrainingSession, identity)
     if found is None:
         raise unavailable()
@@ -255,7 +264,7 @@ def session_record(
             raise unavailable()
         if not session_write_state(record, client, purchase, allow_final_notes=allow_final_notes):
             raise conflict()
-    return record
+    return record, client, purchase
 
 
 def client_write(session: Session, principal: Principal, identity: UUID, *, coaching=False):

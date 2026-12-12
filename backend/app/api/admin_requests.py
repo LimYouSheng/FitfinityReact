@@ -157,13 +157,14 @@ def recover_decision(key: UUID, request: Request):
         return AdminRequestView.model_validate(receipt.result)
 
 
-def decision_evidence(request, identity, decision):
+@contextmanager
+def decision_transaction(request, identity, decision):
     """Verify publication/Undo bytes outside locks, then recheck the frozen intent."""
     from app.api import exercise_library as library
     from app.api.library_routes import storage
 
     evidence, lock, undo_originals = None, None, []
-    with authorized_transaction(request) as (session, principal):
+    with authorized_transaction(request, staff_write=True) as (session, principal):
         if decision != "cancelled":
             principal.owner()
         proposal = session.scalar(
@@ -202,11 +203,43 @@ def decision_evidence(request, identity, decision):
                 else:
                     undo_originals = inspect(session, original_actor, target_id)[3]
 
+        else:
+            # No external verification. Keep the supervision barrier and use the
+            # same locked authority through the decision and its receipt.
+            yield session, principal
+            return
+
     if evidence is not None:
         storage(request).verified_bytes(evidence)
     for original in undo_originals:
         storage(request).verified_bytes(original)
-    return evidence, lock, undo_originals
+    with authorized_transaction(request, staff_write=True, advisory_lock=lock) as (
+        session,
+        principal,
+    ):
+        session.info["verified_library_publication"] = evidence
+        session.info["verified_undo_originals"] = undo_originals
+        yield session, principal
+
+
+def invitation_grant(session, identity):
+    """Bind a frozen Trainer creation to its still-active originating Admin."""
+    row = session.execute(
+        select(AdminOperationRequest.request_key, StaffUser)
+        .join(StaffUser, StaffUser.id == AdminOperationRequest.actor_id)
+        .where(
+            AdminOperationRequest.id == identity,
+            AdminOperationRequest.status == "approved",
+            AdminOperationRequest.operation == "trainer.create",
+            StaffUser.role == "admin",
+            StaffUser.status == "active",
+        )
+        .with_for_update(read=True)
+    ).one_or_none()
+    if row is None:
+        raise conflict()
+    key, actor = row
+    return key, Principal(actor.id, actor.name, actor.role, None)
 
 
 @router.post("/{identity}/decision", response_model=AdminRequestView)
@@ -214,51 +247,31 @@ def decide_request(identity: UUID, body: AdminDecision, request: Request, key: R
     """Approve or reject as Owner, or cancel as the originating Admin; recheck current state."""
     from app.api.email_changes import bind_request_context
 
-    evidence, lock, undo_originals = decision_evidence(request, identity, body.decision)
-    with authorized_transaction(request, advisory_lock=lock) as (session, principal):
+    with decision_transaction(request, identity, body.decision) as (session, principal):
         bind_request_context(session, request)
-        session.info["verified_library_publication"] = evidence
-        session.info["verified_undo_originals"] = undo_originals
         result = decide(session, principal, identity, key, body)
         initial = session.info.get("new_trainer_email")
+        invitation = result.status == "approved" and result.operation == "trainer.create"
+        if invitation:
+            # The original grant is also checked on receipt replay, before provider setup.
+            original_key, _ = invitation_grant(session, identity)
     if initial and result.status == "approved" and result.operation == "trainer.email":
         from app.api import trainer_email_verification as trainer_codes
 
         if trainer_codes.provider(request):
             trainer_codes.send(request, initial.id, initial=True)
-    if result.status == "approved" and result.operation == "trainer.create":
+    if invitation:
         from app.api.trainer_creation import NewTrainer, complete
 
         @contextmanager
         def approved_actor(current_request):
-            # Authenticate the deciding Owner on every provider transition, then recheck
-            # the frozen grant and originating Admin. This is never a client principal override.
-            with authorized_transaction(current_request) as (session, owner):
+            # Recheck the deciding Owner and granting Admin after each external call.
+            with authorized_transaction(current_request, staff_write=True) as (session, owner):
                 owner.owner()
-                proposal = session.scalar(
-                    select(AdminOperationRequest)
-                    .where(AdminOperationRequest.id == identity)
-                    .with_for_update(read=True)
-                )
-                actor = session.scalar(
-                    select(StaffUser)
-                    .where(StaffUser.id == proposal.actor_id)
-                    .with_for_update(read=True)
-                )
-                if (
-                    proposal.status != "approved"
-                    or proposal.operation != "trainer.create"
-                    or actor is None
-                    or actor.role != "admin"
-                    or actor.status != "active"
-                ):
-                    raise conflict()
-                yield session, Principal(actor.id, actor.name, actor.role, None)
+                _, actor = invitation_grant(session, identity)
+                yield session, actor
 
-        with approved_actor(request) as (session, actor):
-            proposal = session.get(AdminOperationRequest, identity)
-            original_key = proposal.request_key
-            original_body = NewTrainer.model_validate(proposal.body["body"])
+        original_body = NewTrainer.model_validate(result.body["body"])
         complete(request, original_key, original_body, transaction=approved_actor)
     return result
 

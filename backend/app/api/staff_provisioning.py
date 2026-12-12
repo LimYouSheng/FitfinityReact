@@ -1,13 +1,45 @@
 """Shared durable staff provisioning; provider calls never hold database transactions."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from functools import partial
 
 from sqlalchemy import select
 
 from app.api.dependencies import authorized_transaction
 from app.auth.errors import AuthError
-from app.models.people import StaffIdentity
+from app.models.people import StaffIdentity, StaffUser, Trainer
 from app.models.staff import StaffInvitation
+
+staff_transaction = partial(authorized_transaction, staff_write=True)
+
+
+def check_invitation(session, actor_id, email, now):
+    """Check shared staff email uniqueness and hourly limits under the actor lock."""
+    # One snapshot under the actor lock. Stop at the tenth invitation.
+    recent = (
+        select(StaffInvitation.id)
+        .where(
+            StaffInvitation.actor_id == actor_id,
+            StaffInvitation.created_at > now - timedelta(hours=1),
+        )
+        .offset(9)
+        .limit(1)
+    )
+    taken, limited = session.execute(
+        select(
+            select(StaffUser.id).where(StaffUser.email == email).exists()
+            | select(Trainer.id).where(Trainer.email == email).exists(),
+            recent.exists(),
+        )
+    ).one()
+    if taken:
+        raise AuthError(
+            "STAFF_EMAIL_EXISTS",
+            "This email already belongs to a staff account or trainer.",
+            409,
+        )
+    if limited:
+        raise AuthError("INVITATION_LIMIT", "Too many new accounts. Try again later.", 429)
 
 
 def locked(session, key, actor_id, digest):
@@ -40,7 +72,7 @@ def provision(
     authorize,
     active_target,
     project,
-    transaction=authorized_transaction,
+    transaction=staff_transaction,
 ):
     provider = request.app.state.invitations
     try:

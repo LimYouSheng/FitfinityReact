@@ -12,10 +12,10 @@ from app.api import trainer_creation
 from app.models.communications import Message
 from app.models.people import StaffIdentity, StaffUser, Trainer, TrainerAvailability
 from app.models.staff import StaffInvitation
+from tests.request_budget import request_budget
 from tests.test_admin_api import create_admin, login_admin
 from tests.test_admin_api import invitations as invitations
 from tests.test_admin_security import BODY as ADMIN_BODY
-from tests.test_email_changes import email_budget
 from tests.test_staff_api import api as api
 from tests.test_staff_api import trainer_login
 
@@ -68,13 +68,13 @@ def test_complete_owner_creation_persists_profile_and_exact_retry_once(
     api, domain_db, graph, invitations, fake_cognito
 ):
     before, key = counts(domain_db), uuid4()
-    with email_budget(domain_db, fake_cognito, reads=4, statements=31):
+    with request_budget(domain_db, fake_cognito, reads=4, statements=31):
         response = create(api, key=key)
     assert invitations.calls == ["config", "ensure", "send"]
     assert response.status_code == 200, response.text
     result = response.json()
     assert set(result) == {"id", "invitation"} and result["invitation"] == "sent"
-    with email_budget(domain_db, fake_cognito, reads=2, statements=10):
+    with request_budget(domain_db, fake_cognito, reads=2, statements=10):
         assert create(api, key=key).json() == result
     calls = list(invitations.calls)
     assert receipt(api, key).json() == result and invitations.calls == calls
@@ -312,6 +312,7 @@ def test_hourly_limit_counts_ten_and_keeps_the_tenth_receipt(api, domain_db, gra
         assert response.status_code == 200, response.text
     before = counts(domain_db)
     assert create(api).status_code == 429
+    assert create_admin(api).status_code == 429
     assert create(api, body, key).json() == response.json()
     assert counts(domain_db) == before
     assert invitations.calls.count("ensure") == invitations.calls.count("send") == 10

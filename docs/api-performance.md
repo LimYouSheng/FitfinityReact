@@ -8,13 +8,14 @@ The [OpenAPI contract](../backend/contracts/openapi.json) has 205 HTTP operation
 | --- | ---: | --- |
 | Merged in PR 217 | 4 | One login preparation read and three email transitions below |
 | Local round 1 | 3 | Owner and Trainer email reservations and Trainer creation |
-| Proposed rewrites | 48 | Rounds 2–17, one PR per round |
+| Local round 2 | 3 | Admin decisions, staff request resolution and Admin creation |
+| Proposed rewrites | 45 | Rounds 3–17, three operations per round |
 | Deferred targeted work | 64 | Revisit individual query plans, caller duplication or payload cost after measurements |
 | Keep current implementation | 85 | Reopen on a demonstrated regression, access problem or load threshold |
 | Email cancellation | 1 | New state transition with no prior measurement |
 | Total | 205 | Reconcile against the schema whenever routes change |
 
-The original rewrite shortlist had 54 operations. Three merged in PR 217 and three are in local round 1. Of the 204 baseline operations, 149 are deferred or kept as implemented. This is a prioritization decision. Shared code can improve a deferred route without requiring its own rewrite.
+The original rewrite shortlist had 54 operations. Three merged in PR 217, six are in the two local rounds and 45 remain proposed. Of the 204 baseline operations, 149 are deferred or kept as implemented. This is a prioritization decision. Shared code can improve a deferred route without requiring its own rewrite.
 
 ## Local comparison
 
@@ -101,9 +102,42 @@ We repeated the same four-run comparison against first pass `6921fee` with ten m
 
 For the Trainer authorization statement, we added 100, 1,000 and 10,000 synthetic users with linked Trainers, identities, accounts and sessions, updated table statistics and ran PostgreSQL EXPLAIN ANALYZE with buffers. At 100 PostgreSQL chose sequential scans. At both larger sizes all five tables used index scans, each returning one row in one loop, with 20 shared buffer hits in total. At 10,000 the median of five warm executions was 0.085 ms, excluding planning. This measures one lookup on a local database. The full requests still fall short of the 98% target. Measure live provider and network costs separately before changing the transaction boundaries.
 
-## Proposed rounds
+## Round 2 local results
 
-Round numbers are planning identifiers. Each row contains exactly three method and path pairs. Shared tests may span adjacent rows.
+We measured three POST routes on top of `7356c2f`. The Admin decision route has two samples because approving a Trainer invitation also provisions an identity. Each request and each same-key retry used one HTTP call. The baseline and candidate ran in that order and then in reverse order against isolated PostgreSQL databases with synthetic data and simulated providers. Each run had six fresh fixtures. Excluding the first fixture per run left ten measured responses per operation per version.
+
+| Scenario | SQL before → after | Reduction | Retry SQL | Cognito reads | Median ms | Response bytes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Owner approves content | 43 → 23 | 46.5% | 27 → 7 | 2 → 1 | 34.59 → 24.41 | 448 |
+| Owner approves Trainer creation | 113 → 53 | 53.1% | 58 → 16 | 6 → 4 | 81.22 → 49.98 | 843 |
+| Owner approves a time change | 71 → 56 | 21.1% | 15 → 6 | 1 → 1 | 83.13 → 68.22 | 187 |
+| Owner creates an Admin | 65 → 31 | 52.3% | 27 → 11 | 4 → 4 | 37.30 → 25.58 | 125 |
+
+The [SQL and provider limits](../backend/tests/request_budget.py) wrap the existing HTTP tests for [content approval](../backend/tests/test_admin_approvals.py), [Trainer approval](../backend/tests/test_admin_domain_approvals.py), [time changes](../backend/tests/test_request_resolution.py) and [Admin creation](../backend/tests/test_admin_api.py). To compare timings, prepare the Owner and Admin identities once per fresh fixture, then run content approval, new Admin creation, time approval and Trainer approval in that order. Repeat each POST with the original key immediately. Exclude setup, proposal submission and subsequent GETs. Time the entire TestClient POST and count the database engine's cursor executions on that request only.
+
+Ordinary [Admin decisions](../backend/app/api/admin_requests.py) use one authenticated transaction. Publication and Undo still verify external bytes outside the transaction and recheck the actor before commit. Invitations validate the originating Admin and approved proposal at each provider boundary. [Provisioning](../backend/app/api/staff_provisioning.py) checks address conflicts and the shared hourly quota in one indexed query. Approval and creation each kept one identity setup and one invitation send. Same-key retries sent nothing.
+
+[Session request approval](../backend/app/api/request_application.py) locks the original Trainer and any proposed replacement, in ID order. Interactive booking reviews still load the full selection. At 100, 1,000 and 10,000 additional Trainers the previous lookup returned 101, 1,001 and 2,001 records, hitting the 2,000-record directory limit in the last case. A time change at that size returned HTTP 503 on `7356c2f` and HTTP 200 on the candidate. The targeted lookup returned one row in all fixtures and used an index for both larger fixtures. At 10,000 the query's median execution time across five warm PostgreSQL EXPLAIN ANALYZE runs fell from 1.138 to 0.020 ms and shared hits from 4,003 to 4. This is one query within the request. No new index or migration was needed in round 2.
+
+[Undo history](../backend/app/api/session_mutation_journal.py) reads child fields with their IDs and skips empty dependent lookups. The original and current digest calculations matched in session, client and Trainer scopes for an empty plan, a plan with detail and a replacement plan. Session-time approval retains domain effects, version checks, notice recipients, the decision receipt and typed compensation records. None of the full write paths reached the 98% SQL reduction target. Measure AWS network and provider latency separately.
+
+## Both local batches against main
+
+A separate alternating comparison used `e75a172` and the combined branch with the same PostgreSQL and simulated providers. Two runs per version each included six fresh fixtures per batch. We excluded the first fixture per batch per run and used ten timings per case per version. Each row is a single POST. The two approvals exercise the same Admin decision route with different proposals. The original Trainer approval took 122 statements on main, then 113 after round 1. The earlier tables isolate each round. Times are local medians and include application and database work.
+
+| Scenario | SQL on main → combined | Reduction | Replay SQL | Median ms on main → combined |
+| --- | ---: | ---: | ---: | ---: |
+| Owner email | 36 → 14 | 61.1% | 15 → 5 | 137.96 → 132.76 |
+| Managed Trainer email | 47 → 20 | 57.4% | 17 → 6 | 35.99 → 29.25 |
+| Direct Trainer creation | 91 → 31 | 65.9% | 46 → 10 | 61.05 → 41.41 |
+| Approve content | 43 → 23 | 46.5% | 27 → 7 | 34.96 → 23.20 |
+| Approve Trainer creation | 122 → 53 | 56.6% | 60 → 16 | 82.00 → 49.49 |
+| Approve session-time change | 71 → 56 | 21.1% | 15 → 6 | 76.66 → 68.29 |
+| Create Admin | 65 → 31 | 52.3% | 27 → 11 | 40.95 → 26.25 |
+
+## Optimization rounds
+
+Rounds 1 and 2 are local. Rounds 3–17 are proposed. Each row contains exactly three method and path pairs. Shared tests may span adjacent rows.
 
 | Round | Scope | Operations | Main check |
 | ---: | --- | --- | --- |

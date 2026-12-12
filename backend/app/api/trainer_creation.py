@@ -15,7 +15,7 @@ from app.api.admin_supervision import proposal_outcome, supervised
 from app.api.dependencies import authorized_transaction
 from app.api.schemas import Contract
 from app.api.staff_authority import lock_trainer_pair
-from app.api.staff_provisioning import locked, provision
+from app.api.staff_provisioning import check_invitation, locked, provision, staff_transaction
 from app.api.staff_schemas import NewAdmin
 from app.api.trainer_approvals import FIELDS, ApprovalControls
 from app.api.trainer_availability import AvailabilityWindow, SaveAvailability
@@ -125,31 +125,7 @@ def reserve(session, principal, key, body):
     )
     invitation = locked(session, key, principal.user_id, digest)
     if invitation is None:
-        # One snapshot under the actor lock. Stop at the tenth invitation.
-        recent = (
-            select(StaffInvitation.id)
-            .where(
-                StaffInvitation.actor_id == principal.user_id,
-                StaffInvitation.created_at > now - timedelta(hours=1),
-            )
-            .offset(9)
-            .limit(1)
-        )
-        taken, limited = session.execute(
-            select(
-                select(StaffUser.id).where(StaffUser.email == body.email).exists()
-                | select(Trainer.id).where(Trainer.email == body.email).exists(),
-                recent.exists(),
-            )
-        ).one()
-        if taken:
-            raise AuthError(
-                "STAFF_EMAIL_EXISTS",
-                "This email already belongs to a staff account or trainer.",
-                409,
-            )
-        if limited:
-            raise AuthError("INVITATION_LIMIT", "Too many new accounts. Try again later.", 429)
+        check_invitation(session, principal.user_id, body.email, now)
         user = StaffUser(name=body.name, email=body.email, role="trainer")
         session.add(user)
         session.flush()
@@ -195,9 +171,6 @@ def reserve(session, principal, key, body):
     else:
         user = active_target(session, invitation)
     return user, invitation
-
-
-staff_transaction = partial(authorized_transaction, staff_write=True)
 
 
 def require_invitations(request):

@@ -14,6 +14,7 @@ from app.models.people import StaffIdentity, StaffUser, Trainer
 from app.models.staff import AdminProfile, StaffInvitation
 from app.models.training import TrainingSession
 from app.persistence import acknowledge
+from tests.request_budget import request_budget
 from tests.test_admin_security import BODY
 from tests.test_staff_api import api as api
 from tests.test_staff_api import body as assessment_body
@@ -113,11 +114,15 @@ def test_owner_creates_contact_identity_and_receipt_before_requesting_email(
     assert response.headers["cache-control"] == "no-store"
 
 
-def test_exact_replay_does_not_duplicate_account_or_send_another_email(api, invitations, domain_db):
+def test_exact_replay_does_not_duplicate_account_or_send_another_email(
+    api, invitations, domain_db, fake_cognito
+):
     key = uuid4()
-    first = create_admin(api, key)
+    with request_budget(domain_db, fake_cognito, reads=4, statements=31):
+        first = create_admin(api, key)
     assert first.status_code == 200
-    assert create_admin(api, key).json() == first.json()
+    with request_budget(domain_db, fake_cognito, reads=2, statements=11):
+        assert create_admin(api, key).json() == first.json()
     assert invitations.calls.count("send") == 1
     assert create_admin(api, key, {"name": "Changed"}).status_code == 409
     assert create_admin(api).status_code == 409

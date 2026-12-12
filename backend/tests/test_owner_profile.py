@@ -8,7 +8,7 @@ from sqlalchemy import select
 
 from app.models.owner_profile import OwnerProfileReceipt
 from app.models.people import StaffIdentity, StaffUser
-from tests.test_email_changes import email_budget
+from tests.request_budget import request_budget
 from tests.test_staff_api import api as api
 from tests.test_staff_api import trainer_login
 
@@ -118,9 +118,9 @@ def test_owner_email_requires_code_and_keeps_identity(
             headers={"Idempotency-Key": str(key)},
         )
 
-    with email_budget(domain_db, fake_cognito, reads=2, statements=14):
+    with request_budget(domain_db, fake_cognito, reads=2, statements=14):
         requested = request_change()
-    with email_budget(domain_db, fake_cognito, reads=1, statements=5):
+    with request_budget(domain_db, fake_cognito, reads=1, statements=5):
         assert request_change().json() == requested.json()
     assert requested.status_code == 200, requested.text
     change = requested.json()["id"]
@@ -134,7 +134,7 @@ def test_owner_email_requires_code_and_keeps_identity(
     )
     with domain_db.transaction() as session:
         assert session.get(StaffUser, graph["owner_id"]).email == initial["email"]
-    with email_budget(domain_db, fake_cognito, reads=2, statements=21):
+    with request_budget(domain_db, fake_cognito, reads=2, statements=21):
         response = api.post(f"/auth/email-change/{change}/verify", json={"code": "123456"})
     assert response.status_code == 200, response.text
     assert response.json()["signedOut"]

@@ -1278,7 +1278,9 @@ def resolve_staff_request(
     request_id: UUID, body: request_resolution.ResolveRequest, request: Request, key: RequestKey
 ):
     """Apply or reject an operations-reviewed proposal atomically."""
-    with authorized_transaction(request, advisory_lock=request_cancellation.DECISION_LOCK) as (
+    with authorized_transaction(
+        request, staff_write=True, advisory_lock=request_cancellation.DECISION_LOCK
+    ) as (
         session,
         principal,
     ):

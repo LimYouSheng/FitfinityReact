@@ -1,5 +1,13 @@
 # Fitfinity complete journey
 
+## 12 December 2026 Singapore — Local API round 2
+
+The [second batch](api-performance.md#round-2-local-results) starts from round 1 commit `7356c2f` on a separate local branch, `perf/round-2-approvals`. The Admin decision, request resolution and Admin creation routes now share the ordered staff authority query. Only the ordinary decision path skips the second transaction. Publication and Undo still verify external evidence between transactions.
+
+A time change previously loaded all Trainers, blocked an unrelated Trainer write and returned the directory capacity error when the roster exceeded 2,000. With 10,000 additional synthetic Trainers the old request returned 503 and the candidate returned 200. A two-connection test verifies the affected Trainer remains locked while the other Trainer stays writable. The old implementation failed all five targeted regression cases, including both delivery outcomes for an approved Trainer invitation. A separate check compared old and new Undo hashes before and after plan changes.
+
+Local verification passed 160 staff, email, approval and security cases and 124 booking, request and Undo cases. The six CI group tests, code health, frontend lint, backend formatting, lint, inventory verification and all 205 operation contracts passed. The new lock test brings the backend inventory to 1,616. No additional migration, AWS resource or UI change is part of this round. The two local rounds still require publication preflight and hosted CI.
+
 ## 12 December 2026 Singapore — Second local pass and developer rollout
 
 The [second comparison](api-performance.md#round-1-second-pass) reduced SQL executions by another 31–33% across the three staff commands. The first pass exceeded all three tighter SQL limits. Two new tests bring the backend inventory to 1,615. One signs out during provider verification. The other uses two independent one-connection pools to prove PostgreSQL blocks conflicting row locks. Sharing the first pool had measured pool exhaustion instead. After correcting the fixture, all 18 email cases passed on rerun. The other 114 focused cases and 207 authentication, security and fixture cases passed. The six CI group tests, frontend lint and code health checks passed locally. The OpenAPI contract remains at 205 operations. No additional migration was needed for this pass.

@@ -104,31 +104,31 @@ def scope_digest(session, *, client_id=None, trainer_id=None, session_id=None):
     # Ignore retired additions so undoing a later change can restore this dependency state.
     children = []
     ids = [row.id for row in rows]
-    plans = session.scalars(
-        select(training.ExercisePlanItem)
-        .where(
-            training.ExercisePlanItem.session_id.in_(ids),
-            training.ExercisePlanItem.retired_at.is_(None),
-        )
-        .order_by(training.ExercisePlanItem.id)
-    ).all()
-    for model, condition in (
-        (training.ExercisePlanItem, training.ExercisePlanItem.id.in_([r.id for r in plans])),
-        (
-            training.ExercisePlanDetail,
-            training.ExercisePlanDetail.plan_item_id.in_([r.id for r in plans]),
-        ),
-        (
-            training.ExerciseResult,
-            training.ExerciseResult.session_id.in_(ids)
-            & training.ExerciseResult.retired_at.is_(None),
-        ),
-        (media.MediaAsset, media.MediaAsset.session_id.in_(ids)),
+    # Keep the original table / UUID ordering of the digest. Fetch typed fields
+    # with each ID instead of making a second trip to re-read those same rows.
+    plan_ids = []
+    for model in (
+        training.ExercisePlanItem,
+        training.ExercisePlanDetail,
+        training.ExerciseResult,
+        media.MediaAsset,
     ):
-        child_ids = list(session.scalars(select(model.id).where(condition).order_by(model.id)))
-        persisted = values(session, model, child_ids)
-        for identity in child_ids:
-            children.append([model.__tablename__, identity, semantic(persisted[identity])])
+        if model is training.ExercisePlanDetail:
+            if not plan_ids:
+                continue
+            condition = model.plan_item_id.in_(plan_ids)
+        else:
+            condition = model.session_id.in_(ids)
+            if model in (training.ExercisePlanItem, training.ExerciseResult):
+                condition &= model.retired_at.is_(None)
+        fields = [getattr(model, name) for name in FIELDS[model]]
+        for row in session.execute(
+            select(model.id, *fields).where(condition).order_by(model.id)
+        ).mappings():
+            if model is training.ExercisePlanItem:
+                plan_ids.append(row["id"])
+            data = {name: row[name] for name in FIELDS[model]}
+            children.append([model.__tablename__, row["id"], semantic(data)])
     for model in (training.Acknowledgement, training.CreditDebit):
         children.append(
             [
@@ -303,18 +303,21 @@ def persist(session, principal, operation, key, changes, notices):
         and before["retired_at"] is None
         and after["retired_at"] is not None
     }
-    captured_media = {entity_id for model, entity_id, _, _ in changes if model is media.MediaAsset}
-    for asset in session.scalars(
-        select(media.MediaAsset).where(
-            media.MediaAsset.original_plan_item_id.in_(retired),
-            media.MediaAsset.session_id.is_not(None),
-            media.MediaAsset.status == "ready",
-            media.MediaAsset.expires_at > now,
-        )
-    ):
-        if asset.id not in captured_media:
-            data = {name: getattr(asset, name) for name in FIELDS[media.MediaAsset]}
-            changes.append((media.MediaAsset, asset.id, data, data))
+    if retired:
+        captured_media = {
+            entity_id for model, entity_id, _, _ in changes if model is media.MediaAsset
+        }
+        for asset in session.scalars(
+            select(media.MediaAsset).where(
+                media.MediaAsset.original_plan_item_id.in_(retired),
+                media.MediaAsset.session_id.is_not(None),
+                media.MediaAsset.status == "ready",
+                media.MediaAsset.expires_at > now,
+            )
+        ):
+            if asset.id not in captured_media:
+                data = {name: getattr(asset, name) for name in FIELDS[media.MediaAsset]}
+                changes.append((media.MediaAsset, asset.id, data, data))
     clients, trainers = set(), set()
     for model, entity_id, before, after in changes:
         for side, data in (("before", before), ("after", after)):

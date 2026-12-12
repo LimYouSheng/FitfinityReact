@@ -56,21 +56,17 @@ def reconcile(session, principal, key):
 
 def notify(session, principal, request):
     """Deliver one durable decision notice to active affected staff, with private read states."""
-    trainer = session.get(Trainer, request.trainer_id)
-    replacement = (
-        session.get(Trainer, request.replacement_trainer_id)
-        if request.replacement_trainer_id
-        else None
-    )
-    affected_users = {principal.user_id, trainer.user_id}
-    if replacement is not None and request.status == "approved":
-        affected_users.add(replacement.user_id)
-    affected_users.discard(None)
+    trainer_ids = [request.trainer_id]
+    if request.status == "approved" and request.replacement_trainer_id:
+        trainer_ids.append(request.replacement_trainer_id)
+    affected_users = select(Trainer.user_id).where(Trainer.id.in_(trainer_ids))
     recipients = set(
         session.scalars(
             select(StaffUser.id).where(
                 StaffUser.status == "active",
-                (StaffUser.role == "owner") | StaffUser.id.in_(affected_users),
+                (StaffUser.role == "owner")
+                | (StaffUser.id == principal.user_id)
+                | StaffUser.id.in_(affected_users),
             )
         )
     )

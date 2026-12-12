@@ -33,7 +33,13 @@ def context(session, principal, request):
         return postponement.review_context(
             session, principal, request.session_id, write=True, resolving=request.id
         )
-    return booking_review.inspect(session, principal, request.session_id, write=True)
+    # Only these Trainers can participate in a frozen session proposal.
+    targets = {request.trainer_id}
+    if request.replacement_trainer_id:
+        targets.add(request.replacement_trainer_id)
+    return booking_review.inspect(
+        session, principal, request.session_id, write=True, trainer_ids=targets
+    )
 
 
 def windows(rows, side):
