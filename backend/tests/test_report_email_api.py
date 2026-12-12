@@ -9,6 +9,7 @@ from app.models.email_delivery import EmailDelivery, EmailReportReceipt
 from app.models.people import ClientPerson
 from app.models.training import TrainingSession
 from app.persistence import acknowledge
+from tests.request_budget import request_budget
 from tests.test_admin_api import invitations as invitations
 from tests.test_admin_approvals import identities as identities
 from tests.test_session_outcomes_api import STROKES, measurement, setup_plan
@@ -62,8 +63,16 @@ def reviewed(api, selection):
 
 
 def test_review_does_not_queue_and_explicit_send_recovers_without_duplicate(
-    api, domain_db, email_selection
+    api, domain_db, email_selection, fake_cognito
 ):
+    route = "/api/report-sharing"
+    report = post(api, route + "/review", email_selection).json()
+    share = dict(email_selection, expected=report["expected"], at="2026-12-12T12:00:00+00:00")
+    with request_budget(domain_db, fake_cognito, reads=1, statements=7):
+        authorized = post(api, route, share)
+    assert authorized.status_code == 200, authorized.text
+    assert authorized.json()["expected"] == report["expected"]
+    assert authorized.json()["inputs"]["client"] == report["inputs"]["client"]
     body = reviewed(api, email_selection)
     with domain_db.transaction() as session:
         assert session.scalar(select(EmailDelivery)) is None

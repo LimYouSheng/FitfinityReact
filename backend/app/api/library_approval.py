@@ -1,11 +1,11 @@
 """Approve publication of a frozen library save; upload and verification stay separate."""
 
-from sqlalchemy import select, text
+from sqlalchemy import select
 
 from app.api import exercise_library as library
 from app.api.admin_supervision import proposal_outcome, supervised
 from app.api.library_schemas import OriginalLibraryAction
-from app.authorization import conflict
+from app.api.transaction_locks import transaction_lock
 from app.models.admin_requests import AdminOperationRequest
 from app.models.media import LibrarySaveIntent, MediaAsset
 
@@ -23,13 +23,10 @@ def receipt(session, principal, key):
 @supervised("exerciseLibrary", "library.publish", OriginalLibraryAction, receipt=receipt)
 def publish(session, principal, key, body):
     """Publish only the originally verified bytes after current catalogue checks."""
-    session.execute(text("SELECT pg_advisory_xact_lock(:lock)"), {"lock": library.LIBRARY_LOCK})
-    original, expected = library.preparation(session, principal, key)
-    if original.state == "completed":
-        return original.result
-    if expected != session.info.get("verified_library_publication"):
-        raise conflict()
-    return library.commit(session, principal, key, expected)
+    transaction_lock(session, library.LIBRARY_LOCK)
+    # Commit locks the intent, target and pending asset, and compares fresh
+    # evidence to the bytes verified outside this transaction.
+    return library.commit(session, principal, key, session.info.get("verified_library_publication"))
 
 
 def recovery(session, principal, key):

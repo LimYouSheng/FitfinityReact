@@ -22,13 +22,14 @@ The [OpenAPI contract](../backend/contracts/openapi.json) has 205 HTTP operation
 | Local round 13 | 3 | Recording reservation, upload permission and commit |
 | Local round 14 | 3 | Recording review, playback and validity checks |
 | Local round 15 | 3 | Assessment PDF export, review and import |
-| Proposed rewrites | 6 | Rounds 16–17, three operations per round |
+| Local round 16 | 3 | Exercise publication and report sharing |
+| Proposed rewrites | 3 | Round 17, three operations per round |
 | Deferred targeted work | 64 | Revisit individual query plans, caller duplication or payload cost after measurements |
 | Keep current implementation | 85 | Reopen on a demonstrated regression, access problem or load threshold |
 | Email cancellation | 1 | New state transition with no prior measurement |
 | Total | 205 | Reconcile against the schema whenever routes change |
 
-The original rewrite shortlist had 54 operations. Three merged in PR 217, 45 are in the 15 local rounds and 6 remain proposed. Of the 204 baseline operations, 149 are deferred or kept as implemented. This is a prioritization decision. Shared code can improve a deferred route without requiring its own rewrite.
+The original rewrite shortlist had 54 operations. Three merged in PR 217, 48 are in the 16 local rounds and 3 remain proposed. Of the 204 baseline operations, 149 are deferred or kept as implemented. This is a prioritization decision. Shared code can improve a deferred route without requiring its own rewrite.
 
 ## Matched workload audit
 
@@ -497,11 +498,34 @@ Pass one reused transaction authority and the locked person on import. Pass two 
 
 The initial comparison showed slower review and import. A second run with no concurrent checks used main, final, final, main and the same warm-up exclusions. Six measurements per version gave export 651.2 → 653.9 ms, review 1,117.4 → 1,145.8 ms, import 1,101.5 → 1,091.0 ms and import replay 17.4 → 11.8 ms. Review was slower in both samples. There is no demonstrated speedup for the full PDF workflow.
 
+## Round 16 local results
+
+An Owner added an exercise to a catalogue with 30 synthetic entries. The report used one of five scheduled clients and four signed workouts with six movements per workout. The test checked every name, weight, set and repetition count in progress, the session ID and summary, the absence of a private comment, and same-key retries. No file transfer or email delivery occurred. Each test application made an untimed catalogue read first. Earlier observations where the reservation absorbed the first request to the test app are excluded.
+
+SQL executions and local median milliseconds compare main `e75a172`, round 15 `889e6f3`, pass one and pass two. The test ran in both orders with one warm-up omitted per block. Times include the test client and PostgreSQL. They exclude live AWS latency.
+
+| Operation | SQL executions | Median ms |
+| --- | ---: | ---: |
+| reserve | 18 → 18 → 9 → 9 | 18.9 → 17.7 → 18.7 → 19.1 |
+| reserveretry | 14 → 14 → 5 → 5 | 13.2 → 11.8 → 8.5 → 8.5 |
+| commit | 39 → 39 → 17 → 14 | 30.9 → 29.0 → 19.4 → 15.7 |
+| commitretry | 14 → 14 → 5 → 5 | 13.2 → 12.3 → 10.0 → 7.8 |
+| progress | 17 → 17 → 8 → 7 | 15.9 → 14.8 → 11.1 → 9.6 |
+| progressretry | 17 → 17 → 8 → 7 | 15.3 → 14.8 → 11.0 → 10.0 |
+| session | 26 → 26 → 17 → 17 | 20.5 → 20.0 → 16.1 → 15.4 |
+| sessionretry | 26 → 26 → 17 → 17 | 18.6 → 19.0 → 15.4 → 15.1 |
+
+Pass one reused locked authority checks. A publication with no object to verify now uses one transaction and one simulated provider read. Uploads still verify bytes outside the transaction and reauthorize before publication. Pass two reused the transaction lock, left the final intent, target and asset checks to the locked commit, read only exercise IDs and names during duplicate checks and reused the scoped client for progress with a separate coaching permission check. The duplicate check still scans bounded names to preserve whitespace and case handling. Session and progress reports use the same authorization endpoint. Additional runs used 6 and 180 catalogue entries with one and 30 scheduled clients, respectively, and one and six signed workouts.
+
+An intermediate pass still read the intent and target three times. Removing the duplicate preparation step brought publication from 16 to 14 executions. Main and final were measured again in both orders after this change. For comparison, the earlier matched samples put reservation at 17.6 → 18.2 ms, publication at 26.3 → 19.8 ms, progress authorization at 13.2 → 10.5 ms and session authorization at 17.1 → 16.9 ms. Small timing differences across these runs should be treated as noise.
+
+Publication used 14 executions at both ends of the scale check. Cursor row counts grew from 17 to 191 as the catalogue grew from 6 to 180 entries. Constant query count does not imply constant work. The existing unique index trims and lowercases names, while duplicate detection also collapses internal whitespace.
+
 ## Optimization rounds
 
-Continue rounds 16–17 in order, one batch at a time. Record the existing baseline before changing a route. In pass one, remove measured redundant work and prove the intended behavior. In pass two, trace the resulting queries again and test larger datasets, query plans and edge cases. Record the reason when a further change would compromise correctness or add work. Before advancing, compare both passes with the original, check the persisted effects and authorization, verify failure and retry behavior, run the affected regression and contract checks and update this record and the current checkpoint. Preserve the last verified state if a new attempt fails. Keep local work separate from publication and deployment.
+Continue round 17 in order, one batch at a time. Record the existing baseline before changing a route. In pass one, remove measured redundant work and prove the intended behavior. In pass two, trace the resulting queries again and test larger datasets, query plans and edge cases. Record the reason when a further change would compromise correctness or add work. Before advancing, compare both passes with the original, check the persisted effects and authorization, verify failure and retry behavior, run the affected regression and contract checks and update this record and the current checkpoint. Preserve the last verified state if a new attempt fails. Keep local work separate from publication and deployment.
 
-Rounds 1–15 are local. Rounds 16–17 are proposed. Each row contains exactly three method and path pairs. Shared tests may span adjacent rows.
+Rounds 1–16 are local. Round 17 is proposed. Each row contains exactly three method and path pairs. Shared tests may span adjacent rows.
 
 | Round | Scope | Operations | Main check |
 | ---: | --- | --- | --- |

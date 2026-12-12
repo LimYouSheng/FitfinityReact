@@ -45,7 +45,10 @@ def catalogue(request: Request):
 def reserve(body: SaveLibrary, request: Request, key: RequestKey):
     if body.upload:
         storage(request)
-    with authorized_transaction(request, advisory_lock=library.LIBRARY_LOCK) as (session, actor):
+    with authorized_transaction(request, staff_write=True, advisory_lock=library.LIBRARY_LOCK) as (
+        session,
+        actor,
+    ):
         return library.reserve(
             session, actor, key, body, request.app.state.auth_settings.media_bucket
         )
@@ -84,13 +87,21 @@ def upload(key: UUID, body: OriginalLibraryAction, request: Request, request_key
 def commit(key: UUID, body: OriginalLibraryAction, request: Request, request_key: RequestKey):
     if request_key != key:
         raise conflict()
-    with authorized_transaction(request, advisory_lock=library.LIBRARY_LOCK) as (session, actor):
+    with authorized_transaction(request, staff_write=True, advisory_lock=library.LIBRARY_LOCK) as (
+        session,
+        actor,
+    ):
         original, evidence = library.preparation(session, actor, key)
         if original.state == "completed":
             return original.result
-    if evidence:
-        storage(request).verified_bytes(evidence)
-    with authorized_transaction(request, advisory_lock=library.LIBRARY_LOCK) as (session, actor):
+        if evidence is None:
+            session.info["verified_library_publication"] = None
+            return library_approval.publish(session, actor, key, body)
+    storage(request).verified_bytes(evidence)
+    with authorized_transaction(request, staff_write=True, advisory_lock=library.LIBRARY_LOCK) as (
+        session,
+        actor,
+    ):
         session.info["verified_library_publication"] = evidence
         return library_approval.publish(session, actor, key, body)
 

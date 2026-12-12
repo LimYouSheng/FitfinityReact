@@ -1,6 +1,8 @@
 # Fitfinity current progress and handover
 
-## Current checkpoint — Local API rounds 1–15, 13 December 2026 Singapore
+## Current checkpoint — Local API rounds 1–16, 13 December 2026 Singapore
+
+[Round 16](docs/api-performance.md#round-16-local-results) on `perf/round-16-publication-sharing` builds on `889e6f3`. Reserving a library exercise fell from 18 to 9 SQL executions and publishing it without an image from 39 to 14. Progress report authorization fell from 17 to 7 and session report authorization from 26 to 17.
 
 [Round 15](docs/api-performance.md#round-15-local-results) on `perf/round-15-assessment-pdf` builds on `c2e34f1`. Exporting 11 forms took 12 SQL executions instead of 21. A three-file review took 9 instead of 20 and import took 21 instead of 36. Rendering and isolated PDF parsing still dominate elapsed time.
 
@@ -28,7 +30,7 @@
 
 The [round 2 comparison](docs/api-performance.md#round-2-second-pass) covers six routes in seven scenarios on `perf/round-2-approvals`. One execution of each write fell from 475 to 206 SQL executions against main, and same-key retries from 207 to 56. Owner email, managed Trainer email and direct Trainer creation now take 14, 20 and 30. Content approval, Trainer approval, session-time approval and Admin creation take 20, 49, 43 and 30. The largest second-pass gain came from batching Undo reads and reusing locked bookings. Session-time approval still succeeds with 10,000 additional Trainers.
 
-[Round 1](docs/api-performance.md#round-1-second-pass) includes migration `20261212_0060` to replace the invitation index without grant changes. Rounds 2–15 change no schema or HTTP contract. All 15 rounds remain local. Run full publication preflight before pushing.
+[Round 1](docs/api-performance.md#round-1-second-pass) includes migration `20261212_0060` to replace the invitation index without grant changes. Rounds 2–16 change no schema or HTTP contract. All 16 rounds remain local. Run full publication preflight before pushing.
 
 ### Merged application
 
@@ -42,7 +44,7 @@ The [retained developer image](https://github.com/LimYouSheng/FitfinityReact/act
 
 [Main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48938528404) passed all 21 jobs. The user approved the exact developer waiver for retained image `8bdbc46c` after the scan hold. [PR 216](https://github.com/LimYouSheng/FitfinityReact/pull/216) merged the waiver. [Release 48942013966](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48942013966) installed the paired application and passed index, liveness, readiness, resume and cleanup checks. The operator subsequently confirmed [the SES sandbox and disabled dispatcher](docs/deployment/email.md#developer-walkthrough-mail-preflight). Complete the [Owner walkthrough](docs/uat/owner.md#owner-and-trainer-walkthrough), including installed Samsung file-picker return, iPad sharing and [managed Trainer mail](docs/deployment/workflows/index.md#managed-trainer-email-verification). Browser simulation alone cannot establish device memory behaviour or delivery.
 
-The [API performance plan](docs/api-performance.md) tracks four merged operations, 45 local changes, 6 proposed rewrites and 149 deferred or retained routes. [PR 217](https://github.com/LimYouSheng/FitfinityReact/pull/217) merged as `c0bd95a` and includes email send, verify and reconcile. It uses a [combined portal read](docs/api-contracts.md#http-endpoint-index) after a fresh challenge or an authenticated update reload. It preserves the prior login and daily verification requirements. The [browser regression](tests-api/read-cache.spec.js) checks initial preparation, opening records and page-two navigation. Validate large rosters, activity-heavy accounts and actual AWS latency before extrapolating local results.
+The [API performance plan](docs/api-performance.md) tracks four merged operations, 48 local changes, 3 proposed rewrites and 149 deferred or retained routes. [PR 217](https://github.com/LimYouSheng/FitfinityReact/pull/217) merged as `c0bd95a` and includes email send, verify and reconcile. It uses a [combined portal read](docs/api-contracts.md#http-endpoint-index) after a fresh challenge or an authenticated update reload. It preserves the prior login and daily verification requirements. The [browser regression](tests-api/read-cache.spec.js) checks initial preparation, opening records and page-two navigation. Validate large rosters, activity-heavy accounts and actual AWS latency before extrapolating local results.
 
 The [master regression](docs/development.md) follows one Owner and invited Trainer through a shared set of records per device. It runs separately from the existing API shards. Real inbox delivery and camera acceptance still need the target environment.
 

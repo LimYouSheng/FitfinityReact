@@ -88,7 +88,7 @@ def review(session, principal, body):
         if purchase is None or purchase.client_id != client.id:
             raise unavailable()
         exercises = []
-        for group in session_progress.read(session, principal, client.id).exercises:
+        for group in session_progress.for_client(session, principal, client).exercises:
             points = [
                 point.model_dump(mode="json")
                 for point in group.points
@@ -198,7 +198,7 @@ def review_report(body: ReportSelection, request: Request, key: RequestKey):
 @router.post("", response_model=ReportReview, responses={202: {"model": ApprovalPending}})
 def authorize_share(body: ShareReport, request: Request, key: RequestKey):
     """Authorization prepares content only; device sharing needs a subsequent explicit click."""
-    with authorized_transaction(request) as (session, principal):
+    with authorized_transaction(request, staff_write=True) as (session, principal):
         return (progress if body.kind == "progress" else session_pdf)(session, principal, key, body)
 
 

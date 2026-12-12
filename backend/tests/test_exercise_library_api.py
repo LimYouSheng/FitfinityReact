@@ -14,6 +14,7 @@ from app.authorization import Principal
 from app.models.communications import Message
 from app.models.media import LibrarySaveIntent, MediaAsset, MediaDeletion
 from app.models.training import Exercise
+from tests.request_budget import request_budget
 from tests.test_media_storage import PNG
 from tests.test_staff_api import api as api
 
@@ -103,15 +104,18 @@ def media_input():
     )
 
 
-def test_new_save_is_invisible_until_commit_and_recovers_original(api, domain_db):
+def test_new_save_is_invisible_until_commit_and_recovers_original(api, domain_db, fake_cognito):
     before = api.get("/api/exercise-library").json()["items"]
-    key, response = reserve(api)
+    with request_budget(domain_db, fake_cognito, reads=1, statements=9):
+        key, response = reserve(api)
     assert response.status_code == 200, response.text
     assert response.json()["state"] == "pending"
     assert api.get("/api/exercise-library").json()["items"] == before
-    result = commit(api, key)
+    with request_budget(domain_db, fake_cognito, reads=1, statements=14):
+        result = commit(api, key)
     assert result.status_code == 200, result.text
-    assert commit(api, key).json() == result.json()
+    with request_budget(domain_db, fake_cognito, reads=1, statements=5):
+        assert commit(api, key).json() == result.json()
     assert api.get(f"/api/exercise-library/save-intents/{key}").json()["result"] == result.json()
     assert result.json() in api.get("/api/exercise-library").json()["items"]
     assert reserve(api, key=key, name="Different movement")[1].status_code == 409

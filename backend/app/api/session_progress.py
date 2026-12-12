@@ -37,6 +37,12 @@ class ClientProgress(Contract):
 def read(session, principal, identity, *, include_counts=False):
     """Full-profile authority is required; temporary cover never expands client-history access."""
     client = client_record(session, principal, identity)
+    return for_client(session, principal, client, include_counts=include_counts)
+
+
+def for_client(session, principal, client, *, include_counts=False):
+    """The caller already locked the client in scope. Cover rights alone cannot read progress."""
+    identity = client.id
     if not can_coach_client(session, principal, client.id):
         raise unavailable()
     return read_authorized(session, principal, [identity], include_counts=include_counts)[identity]

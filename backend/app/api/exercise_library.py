@@ -6,6 +6,7 @@ from datetime import timedelta
 from uuid import uuid4
 
 from sqlalchemy import func, select
+from sqlalchemy.orm import load_only
 
 from app.api.directory import bounded
 from app.api.library_schemas import Catalogue, LibraryExercise, LibraryIntentView, LibraryMedia
@@ -94,7 +95,7 @@ def target(session, identity, expected):
 def unique_name(session, identity, name):
     # Collapse whitespace just as the approved UI does, including older stored names.
     normalized = " ".join(name.split()).lower()
-    for row in bounded(session, select(Exercise)):
+    for row in bounded(session, select(Exercise).options(load_only(Exercise.id, Exercise.name))):
         if row.id != identity and " ".join(row.name.split()).lower() == normalized:
             raise AuthError("exercise_name_conflict", "This exercise name is already in use.", 409)
 
