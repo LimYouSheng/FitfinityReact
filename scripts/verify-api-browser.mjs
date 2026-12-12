@@ -34,7 +34,14 @@ try {
         process.env.FITFINITY_BROWSER_RUNNER_IMAGE, 'npx', ...args])
     } else run('npx', args)
   }
-  const args = ['playwright', 'test', '--config=playwright.api.config.js', '--reporter=list', ...requested]
+  const master = requested[0] === '--master'
+  if (master) {
+    if (requested.length !== 1 || process.env.FITFINITY_BROWSER_RUNNER_IMAGE) throw new Error('Master requires all three local browser projects')
+    env.FITFINITY_MASTER_CONTAINER = execFileSync('docker', [...compose, 'ps', '-q', 'browser-api'], { cwd: root, encoding: 'utf8' }).trim()
+  }
+  const args = master
+    ? ['playwright', 'test', '--config=playwright.master.config.js', '--reporter=list,json']
+    : ['playwright', 'test', '--config=playwright.api.config.js', '--reporter=list', ...requested]
   if (!shard) runBrowser(args)
   else {
     // Split each device, rather than assigning a whole slow WebKit profile to one job.

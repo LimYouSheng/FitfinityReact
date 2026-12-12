@@ -450,7 +450,7 @@ These SHA256 values identify the source inputs used above. The dependency guard 
 
 | Input | SHA256 |
 | --- | --- |
-| [package.json](../package.json) | `a16dc3161ef41e62425d3b11ffe4521563b03c190be62cca6f55fa0735219301` |
+| [package.json](../package.json) | `f0535986c4215af0b71b85054162d14d4716986ab4a4bab543f5712aa18a2ae5` |
 | [package-lock.json](../package-lock.json) | `6002b13f224de7598ee66f2ec75fc4538ce7146a4fbd6da72de70feb6e53c21f` |
 | [.nvmrc](../.nvmrc) | `68ca3fba3b7e864770cb61aeb306d4bd4354b68ab4dd38450860c5d823e42a53` |
 | [.github/dependabot.yml](../.github/dependabot.yml) | `9d19275b4b5adc5b7c27af967b5c90299d983cd82799a04a638f1bf0e4024377` |
@@ -479,7 +479,7 @@ These SHA256 values identify the source inputs used above. The dependency guard 
 | [.github/workflows/infrastructure.yml](../.github/workflows/infrastructure.yml) | `dd2e7c7ed6840b7ba4369aa5ca1ddce347a152243a059e3efefc603babeaa644` |
 | [.github/workflows/pages.yml](../.github/workflows/pages.yml) | `e587ecdaad3a5079ab263a7cacadb7e37dc4b5470804a865fd0e126c2c7ddcb8` |
 | [.github/workflows/ui-visual.yml](../.github/workflows/ui-visual.yml) | `b771d2418f8c5b2a0718e8d9fdd00a8d59290ce43b08e2322b17ae12a9ac05d8` |
-| [.github/workflows/verify.yml](../.github/workflows/verify.yml) | `4e565ce5b4f9f56af08861703af3fa7f3a2276b533f4702c2cdce3129ef3e399` |
+| [.github/workflows/verify.yml](../.github/workflows/verify.yml) | `4dce0a1b27e60e8ea1c0ea557cdaee7f1fe4c8731a4262a93ffdfa9349ee4cea` |
 
 Browser-source helper fingerprint: `scripts/prepare-browser-apt.py` SHA-256 `baed4e39f99a47bb2d247a2d7f3a855fd3873abeb45d7b86ca9c24551417b76f`. PR117 replaces the unreachable US regional archive with the official main archive; package suites, signing keys, runner label and Playwright version are unchanged.
 

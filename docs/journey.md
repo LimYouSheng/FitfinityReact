@@ -1,5 +1,9 @@
 # Fitfinity complete journey
 
+## 12 December 2026 Singapore — Stateful Owner and Trainer master regression
+
+The follow-up to PR 211 adds [one continuous walkthrough per device](../tests-api/master.walkthrough.js). The original connected-session test and master share [the session journey](../tests-api/sessionJourney.js). The master adds profile persistence, an Owner-created package, eleven exported health forms, an edited draft with original-file readback, a stale booking check, a second client created by the Trainer, remuneration and a session PDF download. Each run preserves the identities and first purchase through the role change. The [CI contract](development.md) includes independent checkpoint validation and evidence retention. Real email receipt, physical recording and delivery of a playable video are separate acceptance items.
+
 ## 12 December 2026 Singapore — Owner journey, PDF wiring and PR 211 follow-up
 
 [Verification of f24a5c4](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48904606546) passed all 414 screenshot cases and all three frontend profiles. The API browser job for shard 2 reached its time limit after five client cache scenarios failed on each device. Opening a client mounted the newly connected assessment PDF controls, which checked the account twice for recovery even without an interrupted import. Recovery now rejects a stale session generation locally, skips empty and in-flight attempts, and uses the existing Owner-authorized receipt path for a pending import. The original no-repeat browser assertions are unchanged. Focused service tests require zero fetches across twenty idle checks and one identity read plus one receipt read on recovery.

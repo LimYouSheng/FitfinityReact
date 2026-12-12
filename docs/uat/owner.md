@@ -22,6 +22,8 @@ Trainer A requires approval for schedule changes; Trainer B has the permitted ap
 
 ## Owner and Trainer walkthrough
 
+Run [the stateful regression](../development.md) with `npm run test:master` before device acceptance. It checks a new Trainer invitation through the synthetic provider and signs in with that exact address. Verify real inbox receipt separately in LIVE-02. Changing a Trainer’s address uses a separate verification code. The automated session export checks a PDF download with the video option selected. Playable video delivery remains open.
+
 Use the same designated Trainer, client, purchase and session throughout. Record the package balance and session ID before signing. Keep codes, signatures, health data and private media out of shared evidence.
 
 | Step | Action | Check |

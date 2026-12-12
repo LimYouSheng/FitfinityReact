@@ -419,6 +419,41 @@ jobs:
       - infrastructure
       - backend-group
     if: always()
+  master-regression:
+    needs: scope
+    if: needs.scope.outputs.run_application == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      CI: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Use Ubuntu archive for browser system packages
+        run: sudo python3 scripts/prepare-browser-apt.py /etc/apt/sources.list.d/ubuntu.sources
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Stateful Owner and Trainer regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm run test:master 2>&1 | tee "$RUNNER_TEMP/master.log"
+      - name: Retain walkthrough evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: fitfinity-master-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/master.log
+            test-results-api/master-evidence/
+            test-results-api/master/
+          retention-days: 14
+          if-no-files-found: error
   api-browser-shard:
     needs: scope
     if: needs.scope.outputs.run_application == 'true'
@@ -478,7 +513,7 @@ jobs:
           path: test-results-api/
           if-no-files-found: warn
   api-browser:
-    needs: [scope, api-browser-shard]
+    needs: [scope, api-browser-shard, master-regression]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -503,10 +538,12 @@ jobs:
       - if: needs.scope.outputs.run_application == 'true'
         name: Verify every discovered case passed exactly once
         env:
+          MASTER_RESULT: ${{ needs.master-regression.result }}
           API_BROWSER_SHARD_RESULT: ${{ needs.api-browser-shard.result }}
         shell: bash
         run: |
           set -euo pipefail
+          test "$MASTER_RESULT" = success
           npx playwright test --config=playwright.api.config.js --list --reporter=json > "$RUNNER_TEMP/api-browser-inventory.json"
           node scripts/verify-api-shards.mjs "$RUNNER_TEMP/api-browser-inventory.json" "$RUNNER_TEMP"/api-browser-shards/*/api-browser-results.json
       - name: Verify application CI reuse

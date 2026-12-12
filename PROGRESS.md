@@ -6,6 +6,8 @@ PR 211 starts from main `883129dc`. The user approved the revised profile flow, 
 
 The [deployment guide](docs/deployment/workflows/index.md#managed-trainer-email-verification) explains the separate opt-in, SES prerequisites, and paired runtime role and boundary changes. Source work does not activate the feature on AWS. See [Journey](docs/journey.md) for local results. Check the current commit’s CI before merging. The [Owner walkthrough](docs/uat/owner.md#owner-and-trainer-walkthrough) tracks the original cross-role journey. The configured service wrapper now forwards the six Owner health PDF operations. The synthetic walkthrough verifies the import and retention of an edited form alongside a completed session and its remuneration row. Playable video delivery in the client export remains open.
 
+The [master regression](docs/development.md) follows one Owner and invited Trainer through a shared set of records per device. It runs separately from the existing API shards. Real inbox delivery and camera acceptance still need the target environment.
+
 ## Remaining work
 
 ### Deferred: app-wide click safety and idempotency audit

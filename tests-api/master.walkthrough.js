@@ -1,0 +1,125 @@
+import { execFileSync } from 'node:child_process'
+import { readFile } from 'node:fs/promises'
+import { test, expect, account, confirm, signIn, read, post } from './fixtures.js'
+import { onboardClient, runSessionJourney } from './sessionJourney.js'
+
+const button = (page, name) => page.getByRole('button', { name, exact: true })
+const field = (page, name) => page.getByLabel(name, { exact: true })
+
+async function ownerProfile(page) {
+  await signIn(page, 'owner', account('journey'))
+  const before = await read(page, '/api/owner-profile')
+  await button(page, 'Open profile menu').click()
+  await page.getByRole('menuitem', { name: 'My Profile', exact: true }).click()
+  await button(page, 'Edit').click()
+  await expect(field(page, 'Owner email')).toBeDisabled()
+  await field(page, 'Owner name').fill('Journey Owner')
+  await field(page, 'Owner phone number').fill('91234567')
+  await field(page, 'Owner birthday').fill('1990-01-02')
+  await field(page, 'Owner gender').selectOption('Other')
+  await button(page, 'Save').click()
+  await button(page.getByRole('dialog'), 'Save Changes').click()
+  await expect(page.getByRole('heading', { name: 'Journey Owner' })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Journey Owner' })).toBeVisible()
+  expect((await read(page, '/api/owner-profile')).email).toBe(before.email)
+}
+
+async function createPackage(page, token) {
+  const name = 'Plan ' + token
+  await page.goto('/#/packages/new')
+  await field(page, 'Package name').fill(name)
+  await field(page, 'Package session count').fill('2')
+  await field(page, 'Package validity in days').fill('47')
+  await confirm(page, 'Create Package')
+  await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
+  const pack = (await read(page, '/api/directory')).packages.find(p => p.name === name)
+  expect(pack).toMatchObject({ total_sessions: 2, validity_days: 47, status: 'active' })
+  return pack
+}
+
+async function forms(page, client) {
+  const container = process.env.FITFINITY_MASTER_CONTAINER
+  if (!/^[a-f0-9]{64}$/.test(container)) throw new Error('Expected the isolated Compose test container')
+  await button(page, 'Share All 11 Forms').click()
+  const download = page.waitForEvent('download')
+  await button(page, 'Download All as ZIP').click()
+  const input = await readFile(await (await download).path())
+  const buffer = execFileSync('docker', ['exec', '-i', container, 'python', '-m', 'scripts.master-form'], { input })
+  await button(page.getByRole('dialog'), 'Close').click()
+  const choice = page.waitForEvent('filechooser')
+  await button(page, 'Import Forms').click()
+  const name = '35_Static_Balance_Assessment_Form.pdf'
+  await (await choice).setFiles({ name, mimeType: 'application/pdf', buffer })
+  await expect(page.getByRole('dialog').getByText('12', { exact: true })).toBeVisible()
+  await button(page, 'Save Drafts and Retain PDFs').click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.reload()
+  await button(page, 'Static Balance — Draft').click()
+  await button(page, 'Resume Draft').click()
+  await expect(field(page, 'Eyes open — trial 1 (seconds)')).toHaveValue('12')
+  const originals = await read(page, '/api/people/' + client.people[0].id + '/assessment-pdfs/originals')
+  expect(originals.items).toHaveLength(1)
+  const retained = await read(page, '/api/assessment-pdf-originals/' + originals.items[0].id)
+  expect(retained).toEqual({ filename: name, content: buffer.toString('base64') })
+  await page.reload()
+}
+
+async function checkBooking(page, { bookings, booking, start, trainerId, review, sessionPath, change }) {
+  const next = new Date(start + 'T00:00:00Z')
+  next.setUTCDate(next.getUTCDate() + 7)
+  expect(bookings.map(b => b.date).sort()).toEqual([start, next.toISOString().slice(0, 10)])
+  for (const item of bookings) expect(item).toMatchObject({ trainerId, startsAt: '18:00', endsAt: '19:00' })
+  // A stale submission from the original review must not overwrite the rescheduled booking.
+  const stale = await post(page, sessionPath + '/booking', { expected: review.expected, ...change, startsAt: '01:00', endsAt: '02:00' })
+  expect(stale.status()).toBe(409)
+  expect((await read(page, sessionPath + '/details')).session).toMatchObject({ id: booking.id, ...change })
+}
+
+async function secondClient(page, { client, token, trainerId, template, start, weekday }) {
+  await page.goto('/#/clients')
+  await expect(button(page, 'Add Client')).toBeVisible()
+  const second = await onboardClient(page, 'Second ' + token, 'other-' + token + '@example.test', trainerId, template.id, start, weekday, true)
+  expect(second.id).not.toBe(client.id)
+  const { sessions } = await read(page, '/api/session-calendar')
+  const created = sessions.filter(row => row.clientId === second.id)
+  expect(created).toHaveLength(2)
+  for (const row of created) expect(row).toMatchObject({ trainerId, startsAt: '19:00', endsAt: '20:00' })
+}
+
+async function payment(page, { booking, trainerId, client }) {
+  const cycles = await read(page, '/api/remuneration')
+  const records = cycles.flatMap(cycle => cycle.trainers).filter(record => record.trainerId === trainerId && record.rows.some(row => row.sessionId === booking.id))
+  expect(records).toHaveLength(1)
+  expect(records[0].sessions).toBe(1)
+  const items = records[0].rows.filter(row => row.sessionId === booking.id)
+  expect(items).toHaveLength(1)
+  expect(items[0]).toMatchObject({ status: 'completed', billable: true, clientId: client.id })
+  expect(records[0].amountCents).toBe(items[0].amountCents)
+}
+
+async function exportSession(page, { exercise }) {
+  await button(page, 'Export Summary').click()
+  await expect(field(page, 'Include video for ' + exercise)).toBeChecked()
+  const download = page.waitForEvent('download')
+  await button(page, 'Download PDF').click()
+  const bytes = await readFile(await (await download).path())
+  expect(bytes.subarray(0, 5).toString()).toBe('%PDF-')
+  expect(bytes.subarray(-16).toString()).toContain('%%EOF')
+  // This is a caption PDF. A saved, playable internal clip does not prove client delivery.
+}
+
+const step = (title, action) => (...args) => test.step(title, () => action(...args))
+
+test('Owner and Trainer complete one stateful client journey', async ({ page, browserName }, info) => {
+  await test.step('Owner edits profile and reloads', () => ownerProfile(page))
+  const result = await test.step('Invite, purchase, switch roles, plan, record, sign twice and complete', () =>
+    runSessionJourney(page, browserName, info, {
+      createPackage: step('Create a new package', createPackage),
+      forms: step('Export eleven forms and import an edited draft', forms),
+      checkBooking: step('Check both dates and reject a stale booking', checkBooking),
+      secondClient: step('Trainer creates a separate client without overlapping slots', secondClient),
+    }))
+  await test.step('Count the exact session once in remuneration', () => payment(page, result))
+  await test.step('Download session PDF with selected video caption', () => exportSession(page, result))
+})

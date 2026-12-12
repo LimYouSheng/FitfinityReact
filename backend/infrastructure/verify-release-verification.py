@@ -48,6 +48,7 @@ class VerificationTests(unittest.TestCase):
             "api-browser-shard (2)",
             "api-browser-shard (3)",
             "api-browser-shard (4)",
+            "master-regression",
         ]
         self.jobs = {
             "total_count": len(names),

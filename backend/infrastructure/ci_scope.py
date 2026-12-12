@@ -31,6 +31,7 @@ APP_JOBS = {
     "api-browser-shard (2)",
     "api-browser-shard (3)",
     "api-browser-shard (4)",
+    "master-regression",
 }
 
 
@@ -137,6 +138,7 @@ def aggregate(needs):
                     "browser-profile",
                     "backend-group",
                     "api-browser-shard",
+                    "master-regression",
                 }
                 else "success"
             )

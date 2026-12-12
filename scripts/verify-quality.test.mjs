@@ -9,6 +9,7 @@ import { parse } from 'yaml'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { verifyMaster, checkpoints } from './verify-master.mjs'
 import { API_BROWSER_CASES, API_BROWSER_PROJECTS, API_BROWSER_SHARDS, mergeApiProjectReports, cases as discoveredCases, verifyApiShards } from './verify-api-shards.mjs'
 import { BROWSER_CASES, verifyTestResults } from './verify-test-results.mjs'
 import { test } from 'node:test'
@@ -167,6 +168,10 @@ const mutations = [
   ['lost audit evidence', setup => { setup.verify.jobs.quality.steps.find(step => step.uses?.startsWith('actions/upload-artifact@')).if = 'success()' }],
   ['grouped sensitive tooling', setup => { delete setup.dependabot.updates[0].groups['npm-minor-patch']['exclude-patterns'] }],
   ['grouped major security upgrade', setup => { setup.dependabot.updates[0].groups['npm-security']['update-types'].push('major') }],
+  ['missing master', setup => { delete setup.verify.jobs['master-regression'] }],
+  ['detached master', setup => { setup.verify.jobs['api-browser'].needs = ['scope', 'api-browser-shard'] }],
+  ['forged master result', setup => { setup.verify.jobs['api-browser'].steps.find(step => step.env?.MASTER_RESULT).env.MASTER_RESULT = 'success' }],
+  ['optional master', setup => { setup.verify.jobs['master-regression'].steps.find(step => step.run?.includes('npm run test:master'))['continue-on-error'] = true }],
   ['missing shard', setup => { delete setup.verify.jobs['api-browser-shard'] }],
   ['partial shard matrix', setup => { setup.verify.jobs['api-browser-shard'].strategy.matrix.shard = [1] }],
   ['optional aggregate', setup => { setup.verify.jobs['api-browser'].if = 'success()' }],
@@ -479,6 +484,32 @@ function shardFixture(count = 441) {
   const report = (items, current) => ({ errors: [], config: { shard: current ? { current, total: API_BROWSER_SHARDS.length } : null, workers: 2, projects: [{ retries: 0, repeatEach: 1 }] }, suites: [{ title: 'workflow.spec.js', specs: items }], stats: { expected: items.length, unexpected: 0, flaky: 0, skipped: 0, duration: 1 } })
   return { inventory: report(specs), reports: API_BROWSER_SHARDS.map((current, index) => report(structuredClone(specs.slice(Math.floor(index * count / API_BROWSER_SHARDS.length), Math.floor(current * count / API_BROWSER_SHARDS.length))), current)) }
 }
+
+test('master requires the exact stateful walkthrough once on every device', () => {
+  const { inventory } = shardFixture(3)
+  inventory.config.workers = 1
+  for (const spec of inventory.suites[0].specs) {
+    spec.tests[0].results[0].steps = checkpoints.map(title => ({ title }))
+    spec.file = 'master.walkthrough.js'
+    spec.title = 'Owner and Trainer complete one stateful client journey'
+  }
+  assert.equal(verifyMaster(inventory), 3)
+  for (const corrupt of [
+    rows => rows.pop(),
+    rows => { rows[0].title = 'other' },
+    rows => { rows[0].tests[0].results[0].steps.pop() },
+    rows => { rows[0].tests[0].results[0].steps.reverse() },
+    rows => { rows[0].tests[0].results[0].steps[2].error = { message: 'failed' } },
+    rows => { rows[0].tests[0].projectId = 'phone' },
+    rows => { rows[0].tests[0].results[0].retry = 1 },
+    rows => { rows[0].tests[0].results[0].status = 'skipped' },
+    rows => { rows[0].tests[0].results = [] },
+  ]) {
+    const changed = structuredClone(inventory)
+    corrupt(changed.suites[0].specs)
+    assert.throws(() => verifyMaster(changed))
+  }
+})
 
 function deviceReports(report) {
   return API_BROWSER_PROJECTS.map(project => {
@@ -929,7 +960,7 @@ test('direct status checks and readbacks close each actual Playwright HTTP conne
 })
 
 test('API scenarios route direct requests through the shared connection lifecycle', () => {
-  for (const file of fs.readdirSync('tests-api').filter(name => name.endsWith('.spec.js'))) {
+  for (const file of fs.readdirSync('tests-api').filter(name => name.endsWith('.js') && name !== 'fixtures.js')) {
     assert.doesNotMatch(fs.readFileSync(`tests-api/${file}`, 'utf8'), /\.request\.(?:get|post|put|patch|delete|fetch)\(/, file)
   }
 })
