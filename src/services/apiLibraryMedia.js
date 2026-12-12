@@ -23,10 +23,15 @@ export async function putLibraryMedia(fetchImpl, lease, file, expectedHash, asse
 }
 
 /** Bound streaming reads, verify exact bytes, then recheck current server scope before playback. */
-export async function getProtectedMedia(http, fetchImpl, path, generation, assertCurrent, maximum = 50 * 1024 * 1024, allowMissing = false) {
+export async function getProtectedMedia(http, fetchImpl, path, generation, assertCurrent, { maximum = 50 * 1024 * 1024, recording = false } = {}) {
   const lease = await http.get(path, { expectedGeneration: generation })
-  if (lease === null && allowMissing) return null
-  if (!lease || Object.keys(lease).length !== 5 || !Number.isSafeInteger(lease.size) || lease.size < 1 || lease.size > maximum || !/^[0-9a-f]{64}$/.test(lease.sha256) || !Number.isSafeInteger(lease.version) || lease.version < 1) fail()
+  if (lease === null && recording) return null
+  if (!lease || Object.keys(lease).length !== (recording ? 6 : 5) || !Number.isSafeInteger(lease.size) || lease.size < 1 || lease.size > maximum || !/^[0-9a-f]{64}$/.test(lease.sha256) || !Number.isSafeInteger(lease.version) || lease.version < 1) fail()
+  const binding = new URLSearchParams({ version: String(lease.version) })
+  if (recording) {
+    if (typeof lease.assetId !== 'string' || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(lease.assetId)) fail()
+    binding.set('assetId', lease.assetId)
+  }
   assertCurrent()
   const response = await fetchImpl(signedUrl(lease.url), { credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer', cache: 'no-store' })
   assertCurrent()
@@ -46,7 +51,8 @@ export async function getProtectedMedia(http, fetchImpl, path, generation, asser
   finally { reader.releaseLock() }
   const blob = new Blob(chunks, { type: lease.type })
   if (size !== lease.size || await fileDigest(blob) !== lease.sha256) fail()
-  const checked = await http.get(`${path}/check?version=${lease.version}`, { expectedGeneration: generation })
+  assertCurrent()
+  const checked = await http.get(`${path}/check?${binding}`, { expectedGeneration: generation })
   assertCurrent()
   if (checked?.valid !== true || Object.keys(checked).length !== 1) fail()
   return blob

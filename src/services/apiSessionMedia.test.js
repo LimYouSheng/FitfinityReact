@@ -74,15 +74,33 @@ it('allows an absent session recording without weakening library response valida
   expect(fetch).not.toHaveBeenCalled()
 })
 
-it('denies playback when the server revokes scope after the verified bytes arrive', async () => {
+it('requires the leased recording ID and version before playback and rejects lost scope or replacement', async () => {
   const file = input().file
-  const http = { generation: () => 0, get: vi.fn(async path => {
-    if (path.includes('/check?')) throw new ApiError('not_found', 'Unavailable', 404)
-    return { url: signed, sha256: await fileDigest(file), size: file.size, type: file.type, version: 2 }
-  }) }
+  const lease = { url: signed, sha256: await fileDigest(file), size: file.size, type: file.type, version: 2 }
+  const route = `/api/sessions/${id(1)}/exercises/${id(2)}/video`
+  const http = { generation: () => 0, get: vi.fn(async () => lease) }
   const fetch = vi.fn(async () => new Response('recording', { headers: { 'Content-Type': file.type, 'Content-Length': String(file.size) } }))
-  await expect(sessionMediaCommands(http, actor, fetch).load(target(), 0)).rejects.toMatchObject({ status: 404 })
-  expect(http.get).toHaveBeenCalledTimes(2)
+  const load = () => sessionMediaCommands(http, actor, fetch).load(target(), 0)
+  await expect(load()).rejects.toMatchObject({ code: 'MEDIA_RESPONSE' })
+  lease.assetId = 'untrusted&version=3'
+  await expect(load()).rejects.toMatchObject({ code: 'MEDIA_RESPONSE' })
+  expect(fetch).not.toHaveBeenCalled()
+
+  lease.assetId = id(3)
+  for (const status of [404, 409, 200]) {
+    http.get.mockClear().mockResolvedValueOnce(lease)
+    if (status === 200) {
+      http.get.mockResolvedValueOnce({ valid: true })
+      expect(await (await load()).text()).toBe('recording')
+    } else {
+      http.get.mockRejectedValueOnce(new ApiError(status === 404 ? 'not_found' : 'conflict', 'Unavailable', status))
+      await expect(load()).rejects.toMatchObject({ status })
+    }
+    expect(http.get.mock.calls).toEqual([
+      [route, { expectedGeneration: 0 }],
+      [`${route}/check?version=2&assetId=${id(3)}`, { expectedGeneration: 0 }],
+    ])
+  }
 })
 
 it('normalizes MediaRecorder codec parameters while signing and retaining the exact bytes', async () => {
