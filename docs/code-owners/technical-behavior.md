@@ -205,6 +205,8 @@ Evidence: [remuneration.spec.js](../../tests-api/remuneration.spec.js), [request
 
 ## 8. Assessments, reports and private media
 
+[ClientAssessmentWorkspace](../../src/features/clients/ClientAssessmentWorkspace.jsx) scopes the Owner's [PDF controls](../../src/features/clients/AssessmentPdfExchange.jsx) to the person, version, business date, assessment revisions and session. [ZIP preparation](../../src/features/clients/useAssessmentArchive.js) starts after the visible toolbar settles for half a second. A tap starts immediately or joins the same preparation. The [PDF adapter](../../src/services/apiAssessmentPdfs.js) uses a fresh scoped identity when available and the server verifies live Owner authority on the export POST. [Cache invalidation](../../src/services/portalMutationReads.js) distinguishes export manifests from imports that change records. [File handling](../../src/utils/formPdfFiles.js) reads returned PDFs sequentially in 48 KiB slices. [PDF controls](../../src/components/PdfAction.jsx) share the inline busy indicator with session exports.
+
 Rules: BR-004, BR-027–029, BR-046–050, BR-055–057 in [Business rules](../business-rules.md).
 
 ```mermaid

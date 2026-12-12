@@ -142,6 +142,24 @@ for (const state of ['buttons', 'fields', 'owner-email-view', 'trainer-email-vie
     await expect(page).toHaveScreenshot('buttons-pressed.png', { fullPage: true })
     await page.mouse.up()
   }
+  if (state === 'buttons') {
+    const toolbar = page.getByRole('group', { name: 'Assessment PDFs' })
+    const buttons = toolbar.getByRole('button')
+    const geometry = () => buttons.evaluateAll(nodes => nodes.map(node => {
+      const { x, y, width, height } = node.getBoundingClientRect()
+      return [x, y, width, height]
+    }))
+    const before = await geometry()
+    expect(before).toHaveLength(3)
+    expect(before.map(([, y, width, height]) => [y, width, height])).toEqual(
+      [132, 32, 32].map(width => [before[0][1], width, 32]))
+    const exporting = toolbar.getByRole('button', { name: 'Share All 11 Forms' })
+    await exporting.click()
+    await expect(exporting.locator('.saving-spinner')).toBeVisible()
+    await expect(toolbar.locator('.saving-spinner')).toHaveCount(1)
+    expect(await geometry()).toEqual(before)
+    await expect(page).toHaveScreenshot('control-assessment-exporting.png', { fullPage: true })
+  }
   if (state === 'connection') {
     await page.emulateMedia({ reducedMotion: 'no-preference' })
     const cloud = page.locator('.connection-indicator')

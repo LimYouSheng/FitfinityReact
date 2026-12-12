@@ -7,6 +7,10 @@ export const BROWSER_CASES = 1167
 
 const fail = message => { throw new Error(message) }
 
+export function verifyUnitTotals(files, tests) {
+  if (files !== 195 || tests !== 1905) fail('Unit totals must be exactly 1905 passed / 1905 in 195 passed / 195 files.')
+}
+
 export function verifyTestResults(kind, logPath) {
   if (!['unit', 'browser', 'api-browser'].includes(kind)) fail('Expected unit, browser or api-browser result kind.')
   const text = readFileSync(logPath, 'utf8').replace(/\u001b\[[0-?]*[ -/]*[@-~]/g, '')
@@ -14,7 +18,8 @@ export function verifyTestResults(kind, logPath) {
   if (kind === 'unit') {
     const files = [...text.matchAll(/Test Files\s+(\d+) passed\s*\((\d+)\)/g)].at(-1)
     const tests = [...text.matchAll(/\bTests\s+(\d+) passed\s*\((\d+)\)/g)].at(-1)
-    if (!files || !tests || files[1] !== '195' || files[2] !== '195' || tests[1] !== '1905' || tests[2] !== '1905') fail('Unit totals must be exactly 1905 passed / 1905 in 195 passed / 195 files.')
+    verifyUnitTotals(Number(files?.[1]), Number(tests?.[1]))
+    verifyUnitTotals(Number(files[2]), Number(tests[2]))
   } else {
     const expected = kind === 'api-browser' ? String(API_BROWSER_CASES) : String(BROWSER_CASES)
     const passed = [...text.matchAll(/(?:^|\n)\s*(\d+) passed(?:\s|$)/g)].at(-1)

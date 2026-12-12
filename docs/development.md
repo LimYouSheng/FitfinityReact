@@ -248,6 +248,16 @@ Use Node24.15.0 or newer within major24, Python3.12, Git and Docker Compose. `.n
 
 `npm run dev` starts Vite; `npm run build` creates `dist/`; `npm run preview` serves it locally. `npm run build:pages-test` creates the `/FitfinityReact/` demo export. Local ports are not public preview URLs.
 
+## Engineering preflight
+
+Run `node scripts/preflight.mjs` from the repository root with project dependencies installed and Python 3 available. It compares the actual workflow job matrix with the release verifier, checks dependencies, lint, code health and quality guards, and checks Vitest discovery against the result verifier. Run the affected suites separately. Discovery alone says nothing about whether the tests pass.
+
+For a clean, reviewed task branch, use `node scripts/preflight.mjs && git push --set-upstream origin HEAD` to stop publication on any failed check. This leaves existing Git hooks intact. Review the branch name and complete diff first. Keep unrelated work separate and never push directly to main.
+
+`npm run test:api-browser` builds and verifies the portal automatically. For direct wrapper runs, use `npm run build:api-test` after input changes. The ignored receipt in `work/api-build-receipt.json` binds source and output bytes. A missing or stale receipt stops the browser wrapper before Docker starts.
+
+Run `node scripts/run-report.mjs RUN_ID` with GitHub CLI read access to inspect the latest attempt. The report checks job ownership and completeness for up to 100 jobs and flags failed or unfinished steps. For AWS it distinguishes eligibility and a completed coordinator. Compare logs, source, image, health and final receipts before deciding on recovery. The command makes no changes.
+
 ## Verification commands
 
 | Command | Scope |

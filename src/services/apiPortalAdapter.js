@@ -235,7 +235,7 @@ export function createApiPortalAdapter(options = {}) {
   const adminRequests = adminRequestCommands(http, actionSession, options.fetchImpl)
   const savePackage = packageCommands(http, actionSession)
   const clientAssessments = assessmentCommands(http, actionSession, readSession)
-  const assessmentPdfs = assessmentPdfCommands(http, actionSession)
+  const assessmentPdfs = assessmentPdfCommands(http, actionSession, readSession)
   const clientReads = portalClientReads(http, reads, readSession, () => 0, clientAssessments, progressReports, assessmentPdfs)
   const clientCreation = clientCreationCommands(http, actionSession)
   const clientAssignment = clientAssignmentCommands(http, actionSession)

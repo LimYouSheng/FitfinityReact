@@ -51,7 +51,7 @@ describe('value-only loading structure', () => {
     expect(container.querySelectorAll('.session-overview-grid > .session-overview-item')).toHaveLength(4)
     for (const label of ['Weight', 'Reps', 'Rounds', 'Rest']) expect(screen.getByText(label, { exact: true })).toBeVisible()
     expect(screen.getByRole('button', { name: 'Postpone' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Export Summary' })).toHaveClass('session-share-summary')
+    expect(screen.getByRole('button', { name: 'Export Summary' })).toHaveClass('pdf-action')
     expect(screen.getByRole('button', { name: 'Client Sign' })).toBeDisabled()
     expect(container.querySelectorAll('.status-badge.green,.status-badge.amber,.status-badge.blue,.status-badge.red')).toHaveLength(0)
     expect(container.querySelector('.resource-scaffold')).toBeNull()

@@ -1,10 +1,12 @@
 # Fitfinity current progress and handover
 
-## Current checkpoint — Profile email verification and sign-in feedback, 12 December 2026 Singapore
+## Current checkpoint — Assessment PDFs and engineering checks, 12 December 2026 Singapore
 
-PR 211 starts from main `883129dc`. The user approved the revised profile flow, documentation reconciliation, CI monitoring and merge after green checks. [Trainer notices](docs/code-owners/notifications.md) are informational. The [profile flow](docs/business-rules.md#br-006) allows the Owner or requesting Admin to enter the privately supplied new-address code in their own session. Trainers can initiate and verify their own changes. Admin approval settings still apply. Owner self-service continues through Cognito. This replaces the earlier inbox control.
+[Developer release 48916646001](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48916646001) completed on `d8e9491` after PR 213. The [developer image exception](docs/deployment/workflows/index.md#temporary-developer-image-exception) expires on 17 December 2026 at 23:59:59 Singapore time. [PR 212](https://github.com/LimYouSheng/FitfinityReact/pull/212) remains an independent draft for the stateful walkthrough.
 
-The [deployment guide](docs/deployment/workflows/index.md#managed-trainer-email-verification) explains the separate opt-in, SES prerequisites, and paired runtime role and boundary changes. Source work does not activate the feature on AWS. See [Journey](docs/journey.md) for local results. Check the current commit’s CI before merging. The [Owner walkthrough](docs/uat/owner.md#owner-and-trainer-walkthrough) tracks the original cross-role journey. The configured service wrapper now forwards the six Owner health PDF operations. The synthetic walkthrough verifies the import and retention of an edited form alongside a completed session and its remuneration row. Playable video delivery in the client export remains open.
+The current candidate reorders role menus, aligns PDF controls and inline spinners, prepares the selected Owner archive on demand or after the toolbar settles, and reduces simultaneous import reads. Preparation itself is audited. It also shortens engineering entry points and adds [preflight and run inspection](docs/development.md#engineering-preflight). The [technical guide](docs/code-owners/technical-behavior.md#8-assessments-reports-and-private-media) identifies the implementation.
+
+Verify the candidate and fresh main separately before considering another release. Recheck image compatibility and any required approval on that source. Complete the [Owner walkthrough](docs/uat/owner.md#owner-and-trainer-walkthrough), including installed Samsung file-picker return, iPad sharing and [managed Trainer mail](docs/deployment/workflows/index.md#managed-trainer-email-verification). Browser simulation alone cannot establish device memory behaviour or delivery.
 
 ## Remaining work
 

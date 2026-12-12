@@ -40,6 +40,8 @@ it('starts collapsed and opens only one section by keyboard without exposing hid
   operations.focus()
   await user.keyboard('{Enter}')
   expect(operations).toHaveAttribute('aria-expanded', 'true')
+  const items = toggle => within(document.getElementById(toggle.getAttribute('aria-controls'))).getAllByRole('button').map(button => button.getAttribute('aria-label'))
+  expect(items(operations)).toEqual(['Sessions', 'Clients', 'Trainers'])
   await user.keyboard('{Enter}')
   expect(operations).toHaveAttribute('aria-expanded', 'false')
   expect(document.getElementById(operations.getAttribute('aria-controls'))).not.toBeVisible()
@@ -48,6 +50,7 @@ it('starts collapsed and opens only one section by keyboard without exposing hid
   expect(screen.getByRole('button', { name: 'Remuneration section' })).toHaveFocus()
   system.focus(); await user.keyboard(' ')
   expect(system).toHaveAttribute('aria-expanded', 'true')
+  expect(items(system)).toEqual(['Profile', 'Messages', 'Admin'])
   await user.keyboard(' ')
   expect(system).toHaveAttribute('aria-expanded', 'false')
   operations.focus(); await user.keyboard(' ')
@@ -108,6 +111,18 @@ it('reveals the destination section and resets collapse state for another accoun
   expect(screen.getByRole('button', { name: 'System section' })).toHaveAttribute('aria-expanded', 'false')
   expect(screen.getByRole('button', { name: 'Trainer section' })).toHaveAttribute('aria-expanded', 'false')
   expect(screen.queryByRole('button', { name: 'Management section' })).not.toBeInTheDocument()
+  const ordered = async name => {
+    const toggle = screen.getByRole('button', { name: name + ' section' })
+    await user.click(toggle)
+    return within(document.getElementById(toggle.getAttribute('aria-controls'))).getAllByRole('button').map(button => button.getAttribute('aria-label'))
+  }
+  expect(await ordered('Trainer')).toEqual(['Sessions', 'Clients'])
+  expect(await ordered('System')).toEqual(['Profile', 'Messages'])
+  const admin = { ...trainer, id: 'test-admin', role: 'admin' }
+  rerender(shell({ user: admin, userId: admin.id }))
+  expect(await ordered('System')).toEqual(['Profile', 'Messages'])
+  expect(await ordered('Management')).toEqual(['Packages', 'Exercise Library', 'Content Management'])
+  expect(screen.queryByRole('button', { name: 'Remuneration section' })).not.toBeInTheDocument()
 })
 
 it('keeps section choices collapsed or expanded consistently across drawer and fixed layouts', async () => {

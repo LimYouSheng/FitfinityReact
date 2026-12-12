@@ -1,3 +1,4 @@
+import AssessmentPdfExchange from '../../src/features/clients/AssessmentPdfExchange.jsx'
 import MessagesPage from '../../src/features/messages/MessagesPage.jsx'
 import SavingLabel from '../../src/components/SavingLabel.jsx'
 import {useEffect,useState} from 'react'
@@ -18,6 +19,10 @@ import Field from '../../src/components/OnboardingField.jsx'
 import ControlIcon from '../../src/components/ControlIcon.jsx'
 import SessionChangeDialogs from '../../src/features/sessions/SessionChangeDialogs.jsx'
 import ReassignTrainerDialog from '../../src/features/clients/ReassignTrainerDialog.jsx'
+const pdfServices = {
+  recoverAssessmentPdfImport: async () => ({ pending: null }),
+  exportAssessmentPdfs: () => new Promise(() => {}),
+}
 const state=new URLSearchParams(location.search).get('state')||'buttons'
 document.documentElement.dataset.theme=new URLSearchParams(location.search).get('theme')||'dark'
 const noop=()=>{}, hold=()=>new Promise(()=>{})
@@ -35,6 +40,7 @@ if(state==='connection'&&new URLSearchParams(location.search).has('shell'))retur
 return <main style={{maxWidth:960,margin:(state.startsWith('banner-')||state==='write-failure')?'calc(var(--header-height) + var(--notification-height) + 16px) auto 32px':'32px auto',padding:16}}><section className="card"><h2>Component state review</h2><p className="helper">Synthetic review fixture • {state}</p>
 {state.startsWith('banner-')&&<><h3>General Information</h3><p>Existing content stays visible beneath the notification.</p><button className="text-action">Edit</button></>}
 {state.startsWith('buttons')&&<div className="stack-gap">{['primary-button','secondary-button','danger-button','text-action'].map((cl,i)=><div className="inline-actions" key={cl}><button data-action-size={cl === 'text-action' ? 'edit' : 'form'} className={cl}>{['Save','Cancel','Deactivate','Edit'][i]}</button><button data-action-size={cl === 'text-action' ? 'edit' : 'form'} className={cl} disabled>{['Save','Cancel','Deactivate','Edit'][i]}</button><button data-action-size={cl === 'text-action' ? 'edit' : 'form'} className={cl} disabled><SavingLabel /></button></div>)}<div className="inline-actions"><button className="pencil-button" aria-label="Edit value"><ControlIcon name="pencil"/></button><button className="icon-button" aria-label="Close"><ControlIcon name="close"/></button></div></div>}
+{state==='buttons'&&<AssessmentPdfExchange person={{ id:'synthetic', name:'Synthetic Client', version:1 }} services={pdfServices} onEditChange={noop} />}
 {state==='fields'&&<div className="stack-gap"><Field label="Client name" required><input value="" onChange={noop}/></Field><Field label="Email" required error="Enter a valid email address."><input value="invalid" onChange={noop}/></Field><Field label="Read-only email"><input value="review@example.test" readOnly/></Field><Field label="Disabled email"><input value="review@example.test" disabled/></Field><Field label="Notes"><textarea placeholder="Enter notes"/></Field></div>}
 {state.startsWith('owner-email')&&<div className="info-row profile-email-row"><span>EMAIL</span><OwnerEmailEditor canCorrect auth={auth} currentEmail="owner@example.test" version={1} onCompleted={noop}/></div>}
 {state.startsWith('trainer-email')&&<div className="info-row profile-email-row"><span>EMAIL</span><ProfileEmailEditor trainer={{id:'t-review',email:'trainer@example.test',version:1}} auth={auth} onRequest={requestEmail} canCorrect editing={editing} onEdit={()=>setEditing(true)} onClose={()=>setEditing(false)}/></div>}

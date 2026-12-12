@@ -607,6 +607,8 @@ body:has(.portal-shell.sidebar-collapsed:not([hidden], [hidden] *)) .notificatio
 .section-head>button,.section-head>.exercise-edit-actions{margin-left:auto}
 .inline-actions{display:flex;flex-wrap:wrap;gap:8px}
 .assessment-pdf-exchange{margin-bottom:12px}
+.assessment-pdf-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px}
+.assessment-pdf-actions .pdf-history{display:inline-flex;align-items:center;justify-content:center;gap:6px}
 /* Shared action geometry. Field controls and navigational rows own their separate geometry. */
 [data-action-size="form"]{--action-width:var(--action-form-width)}
 [data-action-size="section"]{--action-width:84px}
@@ -1273,7 +1275,7 @@ button.calendar-agenda-date:hover,.calendar-today .calendar-agenda-date{color:li
 }
 .session-acknowledge-button{background:linear-gradient(135deg,#3444bd,#5868ec)}
 .session-share-postpone{display:flex;align-items:center;gap:6px}
-.session-share-summary{display:inline-grid;place-items:center;width:var(--action-height);min-width:var(--action-height);height:var(--action-height);min-height:var(--action-height);padding:0}
+.pdf-action{display:inline-grid;place-items:center;width:var(--action-height);min-width:var(--action-height);height:var(--action-height);min-height:var(--action-height);padding:0}
 .session-action-button:hover:not(:disabled){filter:brightness(1.1)}
 
 .export-summary-section{min-width:0;margin:0;padding:0;border:0}

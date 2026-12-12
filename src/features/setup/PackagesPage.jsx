@@ -67,7 +67,7 @@ export default function PackagesPage({ readOnly = false, packages, policy, readP
 
   if (approvalSubmitted) return <Panel><p role="status">Submitted for Owner approval. No changes have been applied.</p><button data-action-size="creation" type="button" className="text-action" onClick={() => onNavigate('messages')}>View Requests</button><button data-action-size="creation" type="button" className="text-action" onClick={onBack}>Back to Packages</button></Panel>
   return <div className="package-setup">
-    <div className={selectedId ? 'page-head' : 'page-head directory-page-head'}><div><span className="eyebrow">System</span><h1>{selectedId === 'new' ? 'New Package' : current?.name ?? 'Packages'}</h1></div>
+    <div className={selectedId ? 'page-head' : 'page-head directory-page-head'}><div><span className="eyebrow">Management</span><h1>{selectedId === 'new' ? 'New Package' : current?.name ?? 'Packages'}</h1></div>
       {!readOnly && !selectedId && <button data-action-size="creation" className="onboarding-button primary" onClick={() => onNavigate('packages/new')}>Add Package</button>}
     </div>
     {remote?.error && <FailureFeedback error={remote.error} onRecover={remote.retry} reading retained />}

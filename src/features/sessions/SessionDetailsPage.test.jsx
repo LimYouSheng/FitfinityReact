@@ -15,7 +15,7 @@ beforeEach(() => {
   vi.spyOn(browserReportService, 'sessionFile').mockResolvedValue(new File(['%PDF-1.4'], 'amanda-session-4-summary.pdf', { type: 'application/pdf' }))
 })
 async function shareButton() {
-  const button = screen.getByRole('button', { name: 'Share PDF', exact: true })
+  const button = await screen.findByRole('button', { name: 'Share PDF', exact: true })
   await waitFor(() => expect(button).toBeEnabled())
   return button
 }
@@ -301,6 +301,10 @@ describe('session detail confirmations', () => {
     fireEvent.click(share)
     const dialog = screen.getByRole('dialog', { name: 'Export Summary' })
     expect(dialog).toBeVisible()
+    const preparing = within(dialog).getByRole('button', { name: 'Preparing' })
+    expect(preparing).toBeDisabled()
+    expect(preparing.querySelector('.saving-spinner')).toBeInTheDocument()
+    expect(within(dialog).queryByText('Preparing PDF…')).toBeNull()
     expect(await screen.findByRole('checkbox', { name: 'Include video for Romanian Deadlift' })).toBeChecked()
     expect(screen.getByRole('checkbox', { name: 'Include Client-Facing Summary' })).toBeChecked()
     expect(dialog).toHaveTextContent('Romanian Deadlift — 40 kg · 8 reps · 2 rounds · 1 minute rest interval')

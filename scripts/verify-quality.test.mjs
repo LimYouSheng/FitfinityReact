@@ -1,3 +1,4 @@
+import { prepareApiFixture } from './preflight.test.mjs'
 import './verify-ci-groups.test.mjs'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
@@ -507,7 +508,10 @@ if (project === 'phone' && process.env.SHARD_OUTCOME === 'failed') {
 fs.writeFileSync(process.env.PLAYWRIGHT_JSON_OUTPUT_FILE, JSON.stringify(report));
 if (project === 'phone' && process.env.SHARD_OUTCOME === 'failed') process.exit(1);
 `, { mode: 0o755 })
-    const run = spawnSync(process.execPath, ['scripts/verify-api-browser.mjs', '--shard=1/4', '--reporter=list,json'], {
+    const portal = path.join(folder, 'portal')
+    fs.mkdirSync(portal)
+    prepareApiFixture(portal)
+    const run = spawnSync(process.execPath, [path.join(portal, 'scripts/verify-api-browser.mjs'), '--shard=1/4', '--reporter=list,json'], {
       encoding: 'utf8', env: { ...process.env, PATH: `${folder}${path.delimiter}${process.env.PATH}`, FITFINITY_BROWSER_RUNNER_IMAGE: '',
         FITFINITY_BROWSER_BACKEND_IMAGE: 'synthetic-test-only', SHARD_CALLS: calls, SHARD_FIXTURES: fixtures, SHARD_OUTCOME: outcome, PLAYWRIGHT_JSON_OUTPUT_FILE: output },
     })

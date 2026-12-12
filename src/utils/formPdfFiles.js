@@ -1,6 +1,16 @@
 /** Keep original ASCII filenames inside a store-only ZIP; no third-party document parsing. */
 export function formFiles(encoded) {
-  return encoded.map(file => new File([Uint8Array.from(atob(file.content), char => char.charCodeAt(0))], file.filename, { type: 'application/pdf' }))
+  return encoded.map(file => {
+    const bytes = Uint8Array.fromBase64 ? Uint8Array.fromBase64(file.content) : decodeBase64(file.content)
+    return new File([bytes], file.filename, { type: 'application/pdf' })
+  })
+}
+
+function decodeBase64(content) {
+  const text = atob(content)
+  const bytes = new Uint8Array(text.length)
+  for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i)
+  return bytes
 }
 
 export async function formArchive(files) {
@@ -25,7 +35,7 @@ export async function formArchive(files) {
     view.setUint32(22, data.length, true)
     view.setUint16(26, name.length, true)
     header.set(name, 30)
-    local.push(header, data)
+    local.push(header, file)
     const entry = new Uint8Array(46 + name.length)
     const index = new DataView(entry.buffer)
     index.setUint32(0, 0x02014b50, true)
@@ -51,13 +61,30 @@ export async function formArchive(files) {
   return new File([...local, ...central, end], 'OneFitfinity-health-forms.zip', { type: 'application/zip' })
 }
 
+// Multiple of three keeps Base64 padding confined to the final slice of each file.
+const sliceSize = 48 * 1024
+
+function base64(bytes) {
+  if (bytes.toBase64) return bytes.toBase64()
+  let text = ''
+  for (let offset = 0; offset < bytes.length; offset += 8192) text += String.fromCharCode(...bytes.subarray(offset, offset + 8192))
+  return btoa(text)
+}
+
 export async function encodeFormFiles(files) {
   if (!files.length || files.length > 11 || files.some(file => file.size > 2 * 1024 * 1024 || !file.size)) throw new Error('Choose up to 11 PDF forms, no larger than 2 MB each.')
-  if (files.reduce((total, file) => total + file.size, 0) > 3 * 1024 * 1024) throw new Error('Choose fewer files at a time; this selection is too large.')
-  return Promise.all(files.map(async file => {
-    const bytes = new Uint8Array(await file.arrayBuffer())
-    let text = ''
-    for (let offset = 0; offset < bytes.length; offset += 8192) text += String.fromCharCode(...bytes.subarray(offset, offset + 8192))
-    return { filename: file.name, content: btoa(text) }
-  }))
+  // The API limits the combined encoded length, including padding for each PDF.
+  if (files.reduce((total, file) => total + 4 * Math.ceil(file.size / 3), 0) > 4 * 1024 * 1024) throw new Error('Choose fewer files at a time. This selection is too large.')
+  const encoded = []
+  for (const file of files) {
+    const chunks = []
+    for (let start = 0; start < file.size; start += sliceSize) {
+      const end = Math.min(file.size, start + sliceSize)
+      const buffer = await file.slice(start, end).arrayBuffer()
+      if (buffer.byteLength !== end - start) throw new Error('Could not read a complete PDF. Select the file again.')
+      chunks.push(base64(new Uint8Array(buffer)))
+    }
+    encoded.push({ filename: file.name, content: chunks.join('') })
+  }
+  return encoded
 }

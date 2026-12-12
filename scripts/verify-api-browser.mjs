@@ -1,3 +1,4 @@
+import { checkApiBuild } from './api-build-receipt.mjs'
 import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { resolve } from 'node:path'
@@ -6,6 +7,7 @@ import { API_BROWSER_PROJECTS, API_BROWSER_SHARDS, mergeApiProjectReports } from
 
 // Every invocation owns its Compose project and ephemeral DB. Never use a deployment URL.
 const root = resolve(import.meta.dirname, '..')
+checkApiBuild(root)
 const project = `fitfinity-browser-${randomUUID().slice(0, 8)}`
 const compose = ['compose', '-p', project, '-f', 'backend/compose.yaml', '-f', 'backend/compose.browser.yaml', '--profile', 'test', '--profile', 'browser']
 const env = { ...process.env, FITFINITY_BROWSER_UID: String(process.getuid()), FITFINITY_BROWSER_GID: String(process.getgid()) }
