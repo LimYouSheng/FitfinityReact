@@ -41,7 +41,7 @@ def locked(request, change_id):
         yield lock_target(request, session, actor, change_id, target_id(session, change_id))
 
 
-def lock_target(request, session, actor, change_id, target):
+def lock_target(request, session, actor, change_id, target, *, cancelling=False):
     if not target or (not actor.manages_operations and actor.user_id != target):
         raise unavailable()
     user = session.get(StaffUser, target, with_for_update=True)
@@ -58,7 +58,7 @@ def lock_target(request, session, actor, change_id, target):
         or (actor.role == "admin" and actor.user_id != row.actor_id)
     ):
         raise unavailable()
-    if row.state == "superseded":
+    if row.state == "superseded" and not (cancelling and row.cancelled_by == actor.user_id):
         raise AuthError(
             "EMAIL_CHANGE_SUPERSEDED", "This request was replaced. Review the new address.", 409
         )

@@ -8,6 +8,15 @@ async function openTrainer(page, info, scope, role = 'owner') {
   return trainer
 }
 
+async function resumeEmail(page) {
+  const row = page.getByRole('region', { name: 'Trainer login email' })
+  const pencil = row.getByRole('button', { name: 'Change Login Email' })
+  await expect(pencil).toBeEnabled()
+  await expect(row.getByRole('button')).toHaveCount(1)
+  await expect(row.locator('input,.profile-verification,.email-verified-mark')).toHaveCount(0)
+  await pencil.click()
+}
+
 async function requestAddress(page, trainer, address, correction = false) {
   await page.getByRole('button', { name: correction ? 'Correct Pending Email' : 'Change Login Email', exact: true }).click()
   await page.getByLabel('New trainer login email', { exact: true }).fill(address)
@@ -26,6 +35,7 @@ for (const role of ['owner', 'admin']) test(`${role} corrects reviewed pending e
   const first = `${info.project.name}-${scope}-wrong@example.test`, replacement = `${info.project.name}-${scope}-verified@example.test`
   const original = await requestAddress(page, trainer, first)
   await page.reload()
+  await resumeEmail(page)
   const corrected = await requestAddress(page, trainer, replacement, true)
   expect(corrected.body.supersedes).toBe(original.change.id)
   expect((await read(page, '/api/directory')).trainers.find(item => item.id === trainer.id).email).toBe(trainer.email)
@@ -48,7 +58,8 @@ for (const role of ['owner', 'admin']) test(`${role} corrects reviewed pending e
     }
     await page.getByLabel('Email verification code', { exact: true }).fill('100002')
     await page.getByRole('button', { name: 'Verify Email', exact: true }).click()
-    await expect(page.getByRole('img',{name:'Email verified'})).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Change Login Email' })).toBeEnabled()
+    await expect(page.getByRole('region', { name: 'Trainer login email' })).toContainText(replacement)
     expect((await apiRequest(holder,'GET','/api/directory')).status()).toBe(401)
   } finally { await context.close() }
   const fresh = await freshContext(browser, page)
@@ -87,6 +98,7 @@ test('stale email correction and foreign receipts cannot replace the current req
     expect((await read(page, `/api/trainers/${trainer.id}/email-change`)).change.email).toBe(address)
     await page.getByRole('button', { name: 'Cancel', exact: true }).click()
     await page.reload()
+    await resumeEmail(page)
     await expect(page.getByRole('region', { name: 'Email verification' }).getByText(address, { exact: true })).toBeVisible()
     expect((await read(page, '/api/directory')).trainers.find(item => item.id === trainer.id).email).toBe(trainer.email)
   } finally { await context.close() }
@@ -121,8 +133,16 @@ test('lost correction response recovers one original request and survives fresh 
     const fresh = await context.newPage()
     await signIn(fresh, 'owner', account('emailloss'))
     await fresh.goto(`/#/trainers/${trainer.id}`)
+    await resumeEmail(fresh)
     await expect(fresh.getByRole('region', { name: 'Email verification' }).getByText(address, { exact: true })).toBeVisible()
+    const panel = fresh.getByRole('region', { name: 'Trainer login email' })
+    await panel.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await expect(panel.getByRole('button', { name: 'Change Login Email' })).toBeEnabled()
+    await expect(panel).not.toContainText(address)
+    expect((await read(fresh, `/api/trainers/${trainer.id}/email-change`)).change).toBeNull()
     expect((await read(fresh, '/api/directory')).trainers.find(item => item.id === trainer.id).email).toBe(trainer.email)
+    await resumeEmail(fresh)
+    await expect(panel.getByLabel('New trainer login email')).toHaveValue('')
   } finally { await context.close() }
 })
 
@@ -175,13 +195,15 @@ test('supervised request recovers before Owner approval, Admin verification and 
     await page.getByRole('dialog', { name: 'Approve?', exact: true }).getByRole('button', { name: 'Approve', exact: true }).click()
     await expect(page.getByText('emailapproval admin · approved', { exact: true })).toBeVisible()
     await manager.reload()
+    await resumeEmail(manager)
     await expect(manager.getByRole('region', { name: 'Email verification' }).getByText(address, { exact: true })).toBeVisible()
     expect((await read(manager, `/api/trainer-email-requests/${key}`)).state).toBe('pending')
     const saved = (await read(manager, `/api/trainers/${trainer.id}/email-change`)).change
     expect((await post(manager, `/auth/email-change/${saved.id}/send`, {})).status()).toBe(429)
     await manager.getByLabel('Email verification code', { exact: true }).fill('100001')
     await manager.getByRole('button', { name: 'Verify Email', exact: true }).click()
-    await expect(manager.getByRole('img', {name:'Email verified'})).toBeVisible()
+    await expect(manager.getByRole('button', { name: 'Change Login Email' })).toBeEnabled()
+    await expect(manager.getByRole('region', { name: 'Trainer login email' })).toContainText(address)
   } finally { await context.close() }
   const holderContext = await freshContext(browser, page)
   try {

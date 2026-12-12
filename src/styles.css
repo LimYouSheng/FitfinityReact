@@ -1701,9 +1701,9 @@ button.onboarding-review-form:focus-visible{outline:2px solid #a4b0ff;outline-of
 .email-change-form>div>span,.email-addresses>div>span{display:block;margin-bottom:5px}
 .email-change-form>div>span{line-height:32px;margin-bottom:8px}
 .email-change-form>div>strong{display:flex;align-items:center;min-height:44px}
-.email-addresses>div>div,.verified-email{display:flex;align-items:center;gap:8px;min-height:32px}
-.profile-email-row :is(.email-addresses,.email-change-form,.verified-email) strong{text-align:left;min-width:0;line-height:1.42}
-.verified-email .email-verified-mark{position:static;flex:none}
+.profile-verification>.profile-email-action{display:flex;margin:0 0 8px auto}
+.email-addresses>div>div{display:flex;align-items:center;gap:8px;min-height:32px}
+.profile-email-row :is(.email-addresses,.email-change-form) strong{text-align:left;min-width:0;line-height:1.42}
 .profile-email-row .pencil-button:disabled{background:transparent;opacity:.55}
 .email-verification-form,.email-approval{border-top:1px solid var(--line);margin-top:12px;padding-top:14px}
 .email-approval{color:light-dark(#8b5400,#ffcd6d);font-size:var(--size-label)}

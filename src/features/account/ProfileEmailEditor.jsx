@@ -6,7 +6,7 @@ import ConfirmDialog from '../../components/ConfirmDialog.jsx'
 import EmailChangeFields from '../../components/EmailChangeFields.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
-import StaffEmailVerification, { EmailPencil, VerifiedEmail } from './StaffEmailVerification.jsx'
+import StaffEmailVerification, { EmailPencil } from './StaffEmailVerification.jsx'
 
 /** Managers and account holders review the same address pair. The server owns send and approval. */
 export default function ProfileEmailEditor({
@@ -26,6 +26,7 @@ export default function ProfileEmailEditor({
   const [busy, setBusy] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [uncertain, setUncertain] = useState(false)
+  const [correcting, setCorrecting] = useState(false)
   const [submitted, setSubmitted] = useState(false)
   const review = useRef(null)
   const active = useRef(false)
@@ -43,6 +44,7 @@ export default function ProfileEmailEditor({
   }, [auth, trainer.id, revision, recordLoading, peek, key, self, cachedChange])
   const retry = () => { setPending(null); setRevision(value => value + 1) }
   const begin = change => {
+    setCorrecting(Boolean(change))
     review.current = { version: trainer.version, supersedes: change?.id, isCurrent: beginReview() }
     setError(null); setEmail(change?.email ?? ''); setUncertain(false); onEdit()
   }
@@ -55,22 +57,49 @@ export default function ProfileEmailEditor({
     try {
       const value = await onRequest({ email: address, ...(supersedes ? { supersedes } : {}) }, version)
       if (!review.current.isCurrent()) return
-      setPending(value); setUncertain(false); onClose()
+      setPending(value); setUncertain(false); setCorrecting(false); setSubmitted(false)
     } catch (reason) {
       if (reason.code === 'APPROVAL_PENDING') {
-        setSubmitted(true); setPending({ email: address, state: 'requested' }); setUncertain(false); onClose()
+        setSubmitted(true); setPending({ email: address, state: 'requested' }); setUncertain(false); setCorrecting(false)
       } else {
         setError(reason.message); setUncertain(!reason.status || reason.status >= 500)
       }
     } finally { active.current = false; setBusy(false); setConfirming(false) }
   }
-  const locked = disabled || trainer.status === 'inactive'
+  const currentEmail = pending?.state === 'completed' ? pending.email : trainer.email
+  const waiting = pending && !['completed', 'superseded'].includes(pending.state) && pending.email !== currentEmail
+  const close = () => { setCorrecting(false); setError(null); onClose() }
+  const cancel = async () => {
+    if (!waiting || !pending.id) { close(); return }
+    if (active.current || saveDisabled || recordLoading) return
+    active.current = true
+    setBusy(true); setError(null)
+    try {
+      await auth.cancelEmailChange({ id: pending.id })
+      setPending(null); setSubmitted(false); close()
+    } catch (reason) {
+      if (reason.code === 'EMAIL_CHANGE_SUPERSEDED') { close(); retry() }
+      else setError(reason.message)
+    } finally { active.current = false; setBusy(false) }
+  }
+  if (!editing) return <>
+    <strong>{recordLoading ? <LoadingIndicator label="Loading email…" /> : currentEmail}</strong>
+    <EmailPencil disabled={disabled || loading || recordLoading || trainer.status === 'inactive'} onClick={() => begin()} />
+  </>
+  const cancelButton = <button data-action-size="form" type="button" className="secondary-button profile-email-action" disabled={busy || uncertain || (waiting && saveDisabled)} onClick={cancel}>{busy && !confirming && !uncertain ? <BusyLabel>Cancelling</BusyLabel> : 'Cancel'}</button>
   if (recordLoading || loading || readError) return <>
-    <strong>{recordLoading ? <LoadingIndicator label="Loading email…" /> : trainer.email}</strong><EmailPencil disabled />
+    <strong>{currentEmail}</strong><button type="button" className="secondary-button" onClick={close}>Close</button>
     {readError && <FailureFeedback error={readError} onRecover={retry} reading retained />}
   </>
-  if (editing) return <>
-    <button data-action-size="form" type="button" className="secondary-button profile-email-action" disabled={busy || uncertain} onClick={onClose}>Cancel</button>
+  if (waiting && !correcting) return <>
+    <StaffEmailVerification key={pending.id ?? pending.email} auth={auth} disabled={saveDisabled || busy} currentEmail={currentEmail} initialChange={pending} managed={managed} holderOnly={!managed && !self} awaitingApproval={submitted}
+      onReplaced={() => { close(); retry() }} onCorrect={canCorrect ? begin : undefined} onCancel={cancel} cancelling={busy}
+      onCompleted={async value => { if (value) setPending(value); close(); await onCompleted?.() }}
+    />
+    {error && <FailureFeedback error={error} />}
+  </>
+  return <>
+    {cancelButton}
     <form autoComplete="off" className="email-change-form" onSubmit={event => { event.preventDefault(); if (uncertain) submit(); else setConfirming(true) }}>
       <div><span>Current email</span><strong>{trainer.email}</strong></div>
       <div><span>New email</span><EmailChangeFields label={owner ? 'New Owner login email' : 'New trainer login email'} email={email} disabled={busy || uncertain} onChange={event => setEmail(event.target.value)} action={
@@ -83,11 +112,4 @@ export default function ProfileEmailEditor({
       {!requiresApproval && <p>{self ? 'After verification, sign in again with your new email.' : 'The Trainer’s current email stays active until verification.'}</p>}
     </ConfirmDialog>
   </>
-  if (pending?.state === 'completed') return <VerifiedEmail email={pending.email} disabled={locked} onEdit={() => begin()} />
-  if (pending && pending.state !== 'superseded' && pending.email !== trainer.email) return <StaffEmailVerification
-    key={pending.id ?? pending.email} auth={auth} disabled={locked} currentEmail={trainer.email} initialChange={pending} managed={managed} holderOnly={!managed && !self} awaitingApproval={submitted}
-    onReplaced={retry} onCorrect={canCorrect ? begin : undefined}
-    onCompleted={async value => { if (value) setPending(value); await onCompleted?.() }}
-  />
-  return <><strong>{trainer.email}</strong><EmailPencil onClick={() => begin()} disabled={locked} /></>
 }

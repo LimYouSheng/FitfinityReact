@@ -1,5 +1,9 @@
 # Fitfinity complete journey
 
+## 12 December 2026 Singapore — Local update recovery and email cancellation
+
+A local service-worker activation from Account showed the workspace before the Trainer inbox and first lists were ready. A direct Dashboard reload already waited. Restoring the update now prepares the authorized first views before publishing the workspace. No private responses are stored in the service worker. The email editor hides pending values outside the pencil and can withdraw a request under the same account lock used by verification. The server keeps cancellation evidence and releases the address in the same transaction.
+
 ## 12 December 2026 Singapore — Master regression integration
 
 [PR 217](https://github.com/LimYouSheng/FitfinityReact/pull/217) merged as `c0bd95a`. [PR 212](https://github.com/LimYouSheng/FitfinityReact/pull/212) was updated against that tree. The combined local master walkthrough passed all eight ordered checkpoints on desktop Chromium, phone WebKit and tablet WebKit. Full application CI requires this job through the API browser aggregate. Application CI reuse requires a verified full baseline including the master job.
