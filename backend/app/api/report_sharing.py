@@ -191,7 +191,7 @@ def session_pdf(session, principal, key, body):
 
 @router.post("/review", response_model=ReportReview)
 def review_report(body: ReportSelection, request: Request, key: RequestKey):
-    with authorized_transaction(request) as (session, principal):
+    with authorized_transaction(request, staff_write=True) as (session, principal):
         return review(session, principal, body)
 
 

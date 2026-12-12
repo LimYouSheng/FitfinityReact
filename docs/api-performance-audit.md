@@ -1,12 +1,14 @@
-# API performance audit through round 6
+# API performance audit through round 17
 
-## What changed for a normal package
+The 17 local rounds cover 51 selected API operations. The two tables contain 68 local scenarios across those operations, including different roles and repeat visits. All 68 used fewer SQL executions, with reductions from 34.6% to 88.4%. Local median request times were lower in 64 scenarios. A small difference between two medians can be noise. The count excludes PR 217, the browser flow and separate scale and retry checks. No production latency or cost estimate follows from these measurements.
 
-The working example is 12 weekly sessions in 90 days, matching the [session export example](../src/features/sessions/sessionExport.test.js). This is a synthetic example, not a production usage survey. Five clients have separate 12-session packages with the same Trainer at different hours on the same weekday. One operation edits one client's package. The fixture also keeps the original two-session client. Changes to other clients would be a failure.
+## What changed for a 12-session package
+
+The working example is 12 weekly sessions in 90 days, matching the [session export example](../src/features/sessions/sessionExport.test.js). The data is synthetic. The actual distribution of package sizes in production is unknown. Five clients have separate 12-session packages with the same Trainer at different hours on the same weekday. One operation edits one client's package. The fixture also keeps the original two-session client. Changes to other clients would be a failure.
 
 For that current package, reassignment went from **183 to 38 SQL executions** and **131.2 to 73.0 ms** locally. The earlier 99% figure came from a maximum-size queued package. The comparable current-purchase result is 79.2% fewer executions and 44.4% lower median request time. No standalone operation below reached the 98% SQL goal.
 
-The [performance plan](api-performance.md) retains the history of both passes. Use this audit for the comparison with the original code. The workload, timing procedure and exclusions below apply to the table. A reduction of 98% on a login sequence does not imply that each API became 98% faster.
+The [performance plan](api-performance.md) retains the history of both passes. Use this audit for the comparison with the original code. The initial table covers the merged changes and rounds 1–6. The [follow-up](#matched-follow-up) covers rounds 7–17. A reduction of 98% on a login sequence does not imply that each API became 98% faster.
 
 ## Browser check
 
@@ -85,6 +87,79 @@ The 30-client workload uses six Trainers and 360 scheduled bookings plus the two
 
 The original 365-session package remains a boundary test only. Keep large calendars distributed across clients when measuring normal requests. Use separate measurements for completed history, media, multi-user contention, network latency, provider delays and Lambda startup before making production predictions.
 
-## Local verification
+## Verification through round 6
 
 All 466 targeted PostgreSQL regression cases passed, along with the contract for 205 operations, test inventory, code health and lint. A separate comparison at 1, 5 and 30 scheduled clients compared main and local review JSON on the same rows. Weekly and assignment reviews before the change, after the time edit and after reassignment matched, as did the time preview and client restoration review. All 24 comparisons and the 39 weekly Undo hashes matched. These checks cover the listed cases. They do not establish equivalence for every input or replace hosted CI.
+
+## Matched follow-up
+
+These are per-round measurements against the same main baseline, `e75a172`. The last column reflects time saved based on rounded medians. A negative number is slower. [Pass-by-pass results](api-performance.md#round-7-local-results) include intermediate versions, retries, separate workload sizes and provider boundaries. Do not sum the times. The requests serve different workflows, and later shared changes can affect earlier rows.
+
+| Round | Action | SQL | SQL saved | Median ms | Time saved |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 7 | First deactivation review | 24 → 13 | 45.8% | 400.9 → 358.3 | 10.6% |
+| 7 | Repeat deactivation review | 24 → 13 | 45.8% | 18.0 → 14.8 | 17.8% |
+| 7 | Review replacements | 25 → 13 | 48.0% | 20.1 → 14.0 | 30.3% |
+| 7 | Deactivate Trainer and move 12 bookings | 238 → 41 | 82.8% | 172.7 → 79.2 | 54.1% |
+| 8 | Postpone booking | 176 → 37 | 79.0% | 126.6 → 67.6 | 46.6% |
+| 8 | Change time | 65 → 32 | 50.8% | 53.8 → 36.4 | 32.3% |
+| 8 | Change Trainer | 63 → 31 | 50.8% | 42.0 → 30.5 | 27.4% |
+| 8 | Request postponement | 44 → 26 | 40.9% | 36.0 → 26.7 | 25.8% |
+| 8 | Request time change | 45 → 25 | 44.4% | 35.7 → 27.2 | 23.8% |
+| 8 | Request Trainer change | 43 → 24 | 44.2% | 33.9 → 26.9 | 20.6% |
+| 9 | Review 12-session Undo, first visit | 137 → 26 | 81.0% | 297.9 → 255.8 | 14.1% |
+| 9 | Undo postponement | 389 → 45 | 88.4% | 219.8 → 59.3 | 73.0% |
+| 9 | Record legacy opening | 45 → 24 | 46.7% | 33.1 → 26.5 | 19.9% |
+| 9 | Review single Undo | 41 → 17 | 58.5% | 27.7 → 15.4 | 44.4% |
+| 9 | Reverse one opening | 105 → 30 | 71.4% | 63.8 → 30.4 | 52.4% |
+| 10 | Review exercise plan | 36 → 13 | 63.9% | 31.8 → 17.0 | 46.5% |
+| 10 | Find previous plan | 52 → 18 | 65.4% | 37.3 → 20.6 | 44.8% |
+| 10 | Copy six exercises | 138 → 55 | 60.1% | 94.6 → 52.7 | 44.3% |
+| 11 | Replace plan | 100 → 39 | 61.0% | 96.9 → 64.1 | 33.8% |
+| 11 | Save six outcomes | 60 → 32 | 46.7% | 48.4 → 40.1 | 17.1% |
+| 11 | Correct six outcomes | 66 → 32 | 51.5% | 47.5 → 37.5 | 21.1% |
+| 11 | Save client summary | 47 → 26 | 44.7% | 33.3 → 25.6 | 23.1% |
+| 12 | Review before signing | 30 → 13 | 56.7% | 21.4 → 14.3 | 33.2% |
+| 12 | Save client signature | 37 → 15 | 59.5% | 29.8 → 17.3 | 41.9% |
+| 12 | Save Trainer signature | 37 → 15 | 59.5% | 26.4 → 15.3 | 42.0% |
+| 12 | Review both signatures | 30 → 13 | 56.7% | 20.5 → 13.0 | 36.6% |
+| 12 | Complete session | 46 → 26 | 43.5% | 39.9 → 29.1 | 27.1% |
+| 13 | Reserve recording | 41 → 16 | 61.0% | 36.5 → 30.1 | 17.5% |
+| 13 | Issue upload permission | 41 → 15 | 63.4% | 34.6 → 16.1 | 53.5% |
+| 13 | Commit verified recording | 139 → 50 | 64.0% | 131.3 → 74.9 | 43.0% |
+| 14 | Review recording | 36 → 13 | 63.9% | 23.7 → 16.5 | 30.4% |
+| 14 | Issue playback URL | 75 → 24 | 68.0% | 49.7 → 25.3 | 49.1% |
+| 14 | Check playback version | 37 → 12 | 67.6% | 25.6 → 12.8 | 50.0% |
+| 15 | Export 11 health forms | 21 → 12 | 42.9% | 700.7 → 669.9 | 4.4% |
+| 15 | Review three PDFs | 20 → 9 | 55.0% | 1139.5 → 1245.7 | -9.3% |
+| 15 | Import three PDFs | 36 → 21 | 41.7% | 1132.1 → 1187.4 | -4.9% |
+| 16 | Reserve exercise | 18 → 9 | 50.0% | 18.9 → 19.1 | -1.1% |
+| 16 | Publish exercise | 39 → 14 | 64.1% | 30.9 → 15.7 | 49.2% |
+| 16 | Authorize progress report | 17 → 7 | 58.8% | 15.9 → 9.6 | 39.6% |
+| 16 | Authorize session report | 26 → 17 | 34.6% | 20.5 → 15.4 | 24.9% |
+| 17 | Review progress report | 17 → 7 | 58.8% | 17.9 → 16.6 | 7.3% |
+| 17 | Review progress email | 18 → 8 | 55.6% | 16.4 → 11.1 | 32.3% |
+| 17 | Queue progress email | 23 → 12 | 47.8% | 19.5 → 15.3 | 21.5% |
+| 17 | Review session report | 26 → 17 | 34.6% | 25.0 → 22.4 | 10.4% |
+
+
+## How to read the completed audit
+
+The initial comparison and the follow-up use the same main revision. Later batches were measured on top of earlier changes. These numbers describe the version checked for each round. The combined branch has separate regression checks. A booking with video, a signed booking and an unsigned one can follow different paths. For example, the [signed playback check](api-performance.md#round-14-local-results) used 52 executions after optimization, compared with 24 for an unsigned booking.
+
+Four scenarios had slower medians in the comparison tables.
+
+| Scenario | What the follow-up showed |
+| --- | --- |
+| Weekly edit preview | The original increase was 0.4 ms. A longer warm comparison at five clients went from 16.58 to 13.28 ms. |
+| Three-file PDF review | The isolated repeat also ran slower, from 1,117.4 to 1,145.8 ms. File parsing still dominates. |
+| Three-file PDF import | The isolated repeat went from 1,101.5 to 1,091.0 ms. The two comparisons differ in direction. |
+| Library reservation | The increase was 0.2 ms. Repeated samples also showed little change. Publishing the reserved item is a separate action. |
+
+For Trainer deactivation and 12-session Undo review, the first visits include startup work. Repeat review took 18.0 → 14.8 ms and 69.1 → 25.2 ms, respectively. For library and report checks, a catalogue request preceded the timed calls on all versions.
+
+SQL count alone cannot show whether a query visits more rows as data grows. The library still checks normalized names across the bounded catalogue. Report history grows with the selected client's recorded results. Media transfer, PDF processing and external providers have separate costs. No live emails were sent.
+
+## Combined local verification
+
+After round 17, all 80 cases, including parameterized variants, from the 62 added or changed test functions passed together on the combined branch. The final report and approval group also passed all 43 cases. These runs overlap. The only warning came from the Starlette test client using a deprecated AnyIO alias. Contract validation covered 205 operations. The 51 local method and path pairs were all distinct and present in that contract. Test inventory, code health, lint and backend checks passed. These are targeted local results. Hosted CI, live providers and deployment remain unverified for this branch.

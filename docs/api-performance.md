@@ -23,19 +23,19 @@ The [OpenAPI contract](../backend/contracts/openapi.json) has 205 HTTP operation
 | Local round 14 | 3 | Recording review, playback and validity checks |
 | Local round 15 | 3 | Assessment PDF export, review and import |
 | Local round 16 | 3 | Exercise publication and report sharing |
-| Proposed rewrites | 3 | Round 17, three operations per round |
+| Local round 17 | 3 | Report review and email queueing |
 | Deferred targeted work | 64 | Revisit individual query plans, caller duplication or payload cost after measurements |
 | Keep current implementation | 85 | Reopen on a demonstrated regression, access problem or load threshold |
 | Email cancellation | 1 | New state transition with no prior measurement |
 | Total | 205 | Reconcile against the schema whenever routes change |
 
-The original rewrite shortlist had 54 operations. Three merged in PR 217, 48 are in the 16 local rounds and 3 remain proposed. Of the 204 baseline operations, 149 are deferred or kept as implemented. This is a prioritization decision. Shared code can improve a deferred route without requiring its own rewrite.
+The original rewrite shortlist had 54 operations. Three merged in PR 217. All 51 remaining operations have two local passes across 17 rounds. Of the 204 baseline operations, 149 are deferred or kept as implemented. This is a prioritization decision. Shared code can improve a deferred route without requiring its own rewrite.
 
 ## Matched workload audit
 
 Use [the 12-session comparison](api-performance-audit.md) for local performance expectations. It supersedes the earlier one-off examples. Each result identifies the operation, role, baseline and work performed. Large artificial packages exercise boundary conditions only. Keep their numbers out of speed claims.
 
-For all remaining rounds, start with the visible user operation. Use regular packages with bookings split across clients and Trainers. Increase the number of clients or history entries independently. Match the old and new request, authorization, response, committed effects and retries before interpreting the measurements. Report slowdowns alongside improvements. Retain a maximum input check where it guards a contract. Never use it as the representative workload.
+For future work, start with the visible user operation. Use regular packages with bookings split across clients and Trainers. Increase the number of clients or history entries independently. Match the old and new request, authorization, response, committed effects and retries before interpreting the measurements. Report slowdowns alongside improvements. Retain a maximum input check where it guards a contract. Never use it as the representative workload.
 
 ## Local comparison
 
@@ -521,11 +521,29 @@ An intermediate pass still read the intent and target three times. Removing the 
 
 Publication used 14 executions at both ends of the scale check. Cursor row counts grew from 17 to 191 as the catalogue grew from 6 to 180 entries. Constant query count does not imply constant work. The existing unique index trims and lowercases names, while duplicate detection also collapses internal whitespace.
 
+## Round 17 local results
+
+An Owner reviewed four signed workouts from a 12-session package, previewed email for one synthetic recipient, queued the progress report, retried the request and reviewed one session. The benchmark checked the six movements and all points, excluded the private Trainer comment and verified one pending delivery with zero attempts. The session review used the same route as progress. The existing email endpoint rejected a session report with HTTP 404. Device sharing and live SES delivery were outside this test.
+
+SQL executions and local median milliseconds compare main `e75a172`, round 16 `ffec85d`, pass one and pass two. The test ran in both orders with one warm-up omitted per block. Times include the test client and PostgreSQL. They exclude live AWS latency.
+
+| Operation | SQL executions | Median ms |
+| --- | ---: | ---: |
+| progress-review | 17 → 16 → 7 → 7 | 17.9 → 19.5 → 18.7 → 16.6 |
+| progress-email-review | 18 → 17 → 8 → 8 | 16.4 → 16.0 → 12.2 → 11.1 |
+| progress-queue | 23 → 22 → 13 → 12 | 19.5 → 21.5 → 17.0 → 15.3 |
+| progress-queueretry | 14 → 14 → 5 → 5 | 10.3 → 13.6 → 9.0 → 6.9 |
+| session-review | 26 → 26 → 17 → 17 | 25.0 → 29.6 → 24.6 → 22.4 |
+
+Pass one reused the locked staff authority check. Pass two searched the actor's receipts by key or fingerprint in one statement and gave the exact key precedence. A changed recipient must be reviewed again. Reusing the first key for the second recipient or the second key for the first must return HTTP 409 even when both contents have a receipt. Tests also cover stale review, disabled mail, foreign actors, Owner approval for Admins and transaction rollback. One and 30 scheduled clients had one and six signed workouts on the selected package for the scale checks. One simulated provider read was required per measured request.
+
+A separate PostgreSQL plan check copied the receipt table shape and indexes into a temporary table with ten actors. A key match and a content match belonged to different rows for the same actor. At 100 receipts PostgreSQL used a sequential scan. At 10,000 receipts it combined both unique indexes with a bitmap OR and read the two matches. The exact key won at both sizes. This check isolates the lookup and does not represent ten thousand live deliveries.
+
 ## Optimization rounds
 
-Continue round 17 in order, one batch at a time. Record the existing baseline before changing a route. In pass one, remove measured redundant work and prove the intended behavior. In pass two, trace the resulting queries again and test larger datasets, query plans and edge cases. Record the reason when a further change would compromise correctness or add work. Before advancing, compare both passes with the original, check the persisted effects and authorization, verify failure and retry behavior, run the affected regression and contract checks and update this record and the current checkpoint. Preserve the last verified state if a new attempt fails. Keep local work separate from publication and deployment.
+For any later batch, record the existing baseline before changing a route. In pass one, remove measured redundant work and prove the intended behavior. In pass two, trace the resulting queries again and test larger datasets, query plans and edge cases. Record the reason when a further change would compromise correctness or add work. Before advancing, compare both passes with the original, check the persisted effects and authorization, verify failure and retry behavior, run the affected regression and contract checks and update this record and the current checkpoint. Preserve the last verified state if a new attempt fails. Keep local work separate from publication and deployment.
 
-Rounds 1–16 are local. Round 17 is proposed. Each row contains exactly three method and path pairs. Shared tests may span adjacent rows.
+Rounds 1–17 are local. Each row contains exactly three method and path pairs. Shared tests may span adjacent rows.
 
 | Round | Scope | Operations | Main check |
 | ---: | --- | --- | --- |
@@ -549,7 +567,7 @@ Rounds 1–16 are local. Round 17 is proposed. Each row contains exactly three m
 
 ## Deferred targeted work (64)
 
-These routes remain in regression coverage. The audit group identifies the source review, independent of the proposed PR rounds.
+These routes remain in regression coverage. The audit group identifies the source review, independent of the local rounds.
 
 | Audit group | Operations |
 | ---: | --- |
@@ -580,7 +598,7 @@ These routes remain in regression coverage. The audit group identifies the sourc
 
 ## Keep current implementation (85)
 
-These routes remain in regression coverage. The audit group identifies the source review, independent of the proposed PR rounds.
+These routes remain in regression coverage. The audit group identifies the source review, independent of the local rounds.
 
 | Audit group | Operations |
 | ---: | --- |

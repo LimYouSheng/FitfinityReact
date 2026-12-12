@@ -66,22 +66,26 @@ def test_review_does_not_queue_and_explicit_send_recovers_without_duplicate(
     api, domain_db, email_selection, fake_cognito
 ):
     route = "/api/report-sharing"
-    report = post(api, route + "/review", email_selection).json()
+    with request_budget(domain_db, fake_cognito, reads=1, statements=7):
+        report = post(api, route + "/review", email_selection).json()
     share = dict(email_selection, expected=report["expected"], at="2026-12-12T12:00:00+00:00")
     with request_budget(domain_db, fake_cognito, reads=1, statements=7):
         authorized = post(api, route, share)
     assert authorized.status_code == 200, authorized.text
     assert authorized.json()["expected"] == report["expected"]
     assert authorized.json()["inputs"]["client"] == report["inputs"]["client"]
-    body = reviewed(api, email_selection)
+    with request_budget(domain_db, fake_cognito, reads=1, statements=8):
+        body = reviewed(api, email_selection)
     with domain_db.transaction() as session:
         assert session.scalar(select(EmailDelivery)) is None
     key = uuid4()
-    result = post(api, "/api/report-email", body, key)
+    with request_budget(domain_db, fake_cognito, reads=1, statements=12):
+        result = post(api, "/api/report-email", body, key)
     assert result.status_code == 200, result.text
     assert result.json() == {"requestId": str(key), "queued": 1}
     assert api.get(f"/api/report-email/{key}").json() == result.json()
-    assert post(api, "/api/report-email", body, key).json() == result.json()
+    with request_budget(domain_db, fake_cognito, reads=1, statements=5):
+        assert post(api, "/api/report-email", body, key).json() == result.json()
     assert post(api, "/api/report-email", body).json() == result.json()
     assert post(api, "/api/report-email", {**body, "expected": "0" * 64}, key).status_code == 409
     with domain_db.transaction() as session:
@@ -91,6 +95,25 @@ def test_review_does_not_queue_and_explicit_send_recovers_without_duplicate(
         assert rows[0].state == "pending" and rows[0].attempts == 0
         assert "20" in rows[0].body
         assert len(list(session.scalars(select(EmailReportReceipt)))) == 1
+
+    # A reused key takes precedence over the matching content of a different receipt.
+    with domain_db.transaction() as session:
+        person = session.scalar(
+            select(ClientPerson).where(ClientPerson.client_id == email_selection["targetId"])
+        )
+        person.email = "other@example.test"
+    changed = reviewed(api, email_selection)
+    second_key = uuid4()
+    second = post(api, "/api/report-email", changed, second_key)
+    assert second.json() == {"requestId": str(second_key), "queued": 1}
+    assert post(api, "/api/report-email", changed, key).status_code == 409
+    assert post(api, "/api/report-email", body, second_key).status_code == 409
+    assert post(api, "/api/report-email", changed).json() == second.json()
+    with domain_db.transaction() as session:
+        assert sorted(session.scalars(select(EmailDelivery.recipient))) == [
+            "other@example.test",
+            "synthetic-client@example.test",
+        ]
 
 
 def test_changed_recipient_rejects_stale_send_without_queue(api, domain_db, email_selection):
