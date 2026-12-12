@@ -1,5 +1,11 @@
 # Fitfinity complete journey
 
+## 12 December 2026 Singapore — Retained developer image for PRs 214 and 215
+
+[PR 214](https://github.com/LimYouSheng/FitfinityReact/pull/214) and [PR 215](https://github.com/LimYouSheng/FitfinityReact/pull/215) merged in `502f1b3` and `488f52b`. After the renewal browser test aborted on reload, [fresh main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48938528404) passed all 21 jobs on the same source. The separate draft master walkthrough also passed locally on all three browser profiles.
+
+[Image run 48940119030](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48940119030) published the candidate and stopped when three recording files changed the runtime fingerprint. All 595 backend hashes matched the source. The seven findings matched the previous scan by CVE, package, version and severity. LimYouSheng approved the [new developer binding](deployment/workflows/index.md#temporary-developer-image-exception) with the existing 17 December expiry. Retain artifact 16601814384 for protected rollout. The previous release used image `2d9446dc` from run 48915125871.
+
 ## 12 December 2026 Singapore — Recording replacement during playback
 
 [PR 214](https://github.com/LimYouSheng/FitfinityReact/pull/214) merged at `502f1b3`. A separate review found that the final playback check accepted an earlier download after replacement. In isolated PostgreSQL and private test storage, two distinct recordings with identical bytes and row versions reproduced HTTP 200 for the stale download. The [regression test](../backend/tests/test_session_media_api.py) now requires HTTP 409 for the previous asset and success for a fresh lease. The [browser](../src/services/apiLibraryMedia.js) sends both values in the existing check. Library media and admin attachment leases remain unchanged.
