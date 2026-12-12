@@ -1,8 +1,10 @@
 # Fitfinity current progress and handover
 
-## Current checkpoint — Local API rounds 1–6, 13 December 2026 Singapore
+## Current checkpoint — Local API rounds 1–7, 13 December 2026 Singapore
 
-[Round 6](docs/api-performance.md#round-6-local-results) on `perf/round-6-weekly` builds on `7d8866c`. Both scheduling passes and the [matched recheck of the earlier batches](docs/api-performance-audit.md) are local. Use a 12-session, 90-day package for this comparison. The 365-session case is a boundary check. With five scheduled clients, editing one current package took 182 → 36 SQL executions and 133.2 → 71.5 ms. Reassigning it took 183 → 38 and 131.2 → 73.0 ms. Eighteen routes are optimized locally and 33 proposed rewrites remain.
+[Round 7](docs/api-performance.md#round-7-local-results) on `perf/round-7-trainer-deactivation` builds on `ce9a3bf`. Closing a Trainer account and reassigning 12 sessions to a linked replacement used 238 → 41 SQL executions and 172.7 → 79.2 ms locally. Both passes include recipient notices, termination outbox and Undo evidence. Twenty-one local operations are complete and 30 remain.
+
+[Round 6](docs/api-performance.md#round-6-local-results) on `perf/round-6-weekly` builds on `7d8866c`. Both scheduling passes and the [matched recheck of the earlier batches](docs/api-performance-audit.md) are local. Use a 12-session, 90-day package for this comparison. The 365-session case is a boundary check. With five scheduled clients, editing one current package took 182 → 36 SQL executions and 133.2 → 71.5 ms. Reassigning it took 183 → 38 and 131.2 → 73.0 ms.
 
 [Round 5](docs/api-performance.md#round-5-local-results) on `perf/round-5-client-lifecycle` builds on `0af5896`. Both passes are complete locally. Assignment, deactivation and reactivation preview fell from 139 executions on main to 110 after round 4, then 76 and 69 across the two passes.
 
@@ -10,7 +12,7 @@
 
 The [round 2 comparison](docs/api-performance.md#round-2-second-pass) covers six routes in seven scenarios on `perf/round-2-approvals`. One execution of each write fell from 475 to 206 SQL executions against main, and same-key retries from 207 to 56. Owner email, managed Trainer email and direct Trainer creation now take 14, 20 and 30. Content approval, Trainer approval, session-time approval and Admin creation take 20, 49, 43 and 30. The largest second-pass gain came from batching Undo reads and reusing locked bookings. Session-time approval still succeeds with 10,000 additional Trainers.
 
-[Round 1](docs/api-performance.md#round-1-second-pass) includes migration `20261212_0060` to replace the invitation index without grant changes. Rounds 2–6 change no schema or HTTP contract. All six rounds remain local. Run full publication preflight before pushing. Round 7 covers Trainer deactivation review, replacement preview and save. Include a linked replacement account so notices are exercised.
+[Round 1](docs/api-performance.md#round-1-second-pass) includes migration `20261212_0060` to replace the invitation index without grant changes. Rounds 2–7 change no schema or HTTP contract. All seven rounds remain local. Run full publication preflight before pushing. Round 8 covers postponement and Trainer time and reassignment commands. Include both supervised and direct outcomes.
 
 ### Merged application
 
@@ -24,7 +26,7 @@ The [retained developer image](https://github.com/LimYouSheng/FitfinityReact/act
 
 [Main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48938528404) passed all 21 jobs. The user approved the exact developer waiver for retained image `8bdbc46c` after the scan hold. [PR 216](https://github.com/LimYouSheng/FitfinityReact/pull/216) merged the waiver. [Release 48942013966](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48942013966) installed the paired application and passed index, liveness, readiness, resume and cleanup checks. The operator subsequently confirmed [the SES sandbox and disabled dispatcher](docs/deployment/email.md#developer-walkthrough-mail-preflight). Complete the [Owner walkthrough](docs/uat/owner.md#owner-and-trainer-walkthrough), including installed Samsung file-picker return, iPad sharing and [managed Trainer mail](docs/deployment/workflows/index.md#managed-trainer-email-verification). Browser simulation alone cannot establish device memory behaviour or delivery.
 
-The [API performance plan](docs/api-performance.md) tracks four merged operations, eighteen local changes, 33 proposed rewrites and 149 deferred or retained routes. [PR 217](https://github.com/LimYouSheng/FitfinityReact/pull/217) merged as `c0bd95a` and includes email send, verify and reconcile. It uses a [combined portal read](docs/api-contracts.md#http-endpoint-index) after a fresh challenge or an authenticated update reload. It preserves the prior login and daily verification requirements. The [browser regression](tests-api/read-cache.spec.js) checks initial preparation, opening records and page-two navigation. Validate large rosters, activity-heavy accounts and actual AWS latency before extrapolating local results.
+The [API performance plan](docs/api-performance.md) tracks four merged operations, twenty-one local changes, 30 proposed rewrites and 149 deferred or retained routes. [PR 217](https://github.com/LimYouSheng/FitfinityReact/pull/217) merged as `c0bd95a` and includes email send, verify and reconcile. It uses a [combined portal read](docs/api-contracts.md#http-endpoint-index) after a fresh challenge or an authenticated update reload. It preserves the prior login and daily verification requirements. The [browser regression](tests-api/read-cache.spec.js) checks initial preparation, opening records and page-two navigation. Validate large rosters, activity-heavy accounts and actual AWS latency before extrapolating local results.
 
 The [master regression](docs/development.md) follows one Owner and invited Trainer through a shared set of records per device. It runs separately from the existing API shards. Real inbox delivery and camera acceptance still need the target environment.
 

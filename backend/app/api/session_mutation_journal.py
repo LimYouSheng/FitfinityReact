@@ -479,7 +479,11 @@ def persist(session, principal, operation, key, changes, notices):
             )
         )
 
-    if operation == "client.assignment" and not clients and len(booking_hashes) > 1:
+    if (
+        operation in {"client.assignment", "trainer.deactivate"}
+        and not clients
+        and len(booking_hashes) > 1
+    ):
         scope_digest(session, booking_hashes=booking_hashes)
     for booking_id, fingerprint in booking_hashes.items():
         session.add(

@@ -1,5 +1,9 @@
 # Fitfinity complete journey
 
+## 13 December 2026 Singapore — Trainer deactivation
+
+[Round 7](api-performance.md#round-7-local-results) combined linked replacement checks, versioned writes and Undo reads. Pass two removed repeated conflict scans and grouped notices without sharing recipients. Closing one account and reassigning 12 bookings took 238, 157, 45 and 41 SQL executions on main, round 6 and the two local passes. Moving 60 bookings from five clients still took 41. All nine review comparisons and 135 Undo hashes matched the main implementation. The 51 targeted tests and local contract, code health, inventory and lint checks passed.
+
 ## 13 December 2026 Singapore — Workload correction and local API round 6
 
 The Owner challenged the 365-session benchmark. The [matched audit](api-performance-audit.md) now uses 12 weekly sessions per package and separates roster size, maximum-input checks and retries. A multi-Trainer trial exposed a probe that checked the first candidate. The corrected trial selected the intended replacement by ID. Main to local SQL savings on a current package were 79.2% for reassignment and 80.2% for a weekly change. The previous 99% assignment claim described a maximum-sized queued purchase. The fresh browser replay confirmed the earlier login request counts for all three roles and the ten prepared page-two detail opens.

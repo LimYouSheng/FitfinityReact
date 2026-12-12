@@ -14,10 +14,12 @@ from app.auth.errors import AuthError
 from app.authorization import Principal
 from app.models.api import TrainerDeactivationReceipt
 from app.models.authentication import AuthSession
-from app.models.communications import Message, SessionEvent
+from app.models.communications import Message, MessageReceipt, SessionEvent
 from app.models.email_delivery import EmailDelivery
 from app.models.people import Client, StaffIdentity, StaffUser, Trainer
 from app.models.training import PackagePurchase, TrainingSession
+from tests.domain_fixtures import weekly_calendar as weekly_calendar
+from tests.request_budget import request_budget
 from tests.test_admin_api import create_admin, login_admin
 from tests.test_admin_api import invitations as invitations
 from tests.test_client_assignment_review import replacement as replacement
@@ -307,3 +309,95 @@ def test_admin_deactivates_unlinked_trainer_with_empty_batch(
     with domain_db.transaction() as session:
         assert session.get(Trainer, replacement).status == "inactive"
         assert str(session.scalar(select(TrainerDeactivationReceipt)).actor_id) == admin_id
+
+
+def test_linked_replacements_receive_only_their_own_bookings_and_undo_restores_all(
+    api, graph, domain_db, weekly_calendar, fake_cognito
+):
+    from app.persistence import acknowledge
+    from tests.test_session_undo_api import latest, undo, undo_review
+
+    domain_db.sessions.configure(info={"transactional_email_enabled": True})
+    replacements = {}
+    with domain_db.transaction() as session:
+        for name in ("first", "second"):
+            user = StaffUser(name=name, email=f"{name}@example.test", role="trainer")
+            session.add(user)
+            session.flush()
+            trainer = Trainer(
+                user_id=user.id,
+                name=name,
+                email=user.email,
+                gender="Female",
+                phone_country_code="+65",
+                phone_number="91234567",
+                trainer_type="Coach",
+                peak_rate_cents=9000,
+                off_peak_rate_cents=6500,
+            )
+            session.add(trainer)
+            session.flush()
+            replacements[trainer.id] = user.id
+        for identity in (graph["session_id"], graph["second_session_id"]):
+            acknowledge(
+                session,
+                identity,
+                actor_id=graph["user_id"],
+                expected_version=1,
+                method="late_no_show",
+            )
+
+    with request_budget(domain_db, fake_cognito, reads=1, statements=13):
+        viewed = read(api, graph)
+    rows = viewed["sessions"]
+    assert len(rows) == 60
+    assert {r["clientId"] for r in rows} == {str(c["client_id"]) for c in weekly_calendar}
+    targets = list(replacements)
+    assignment = {row["id"]: targets[i % 2] for i, row in enumerate(rows)}
+    body = {
+        "expected": viewed["expected"],
+        "replacements": {sid: str(tid) for sid, tid in assignment.items()},
+    }
+    key = uuid4()
+    with request_budget(domain_db, fake_cognito, reads=1, statements=13):
+        preview = api.post(
+            f"/api/trainers/{graph['trainer_id']}/deactivation-review",
+            json=body,
+            headers={"Idempotency-Key": str(uuid4())},
+        )
+    assert preview.status_code == 200, preview.text
+    assert preview.json() == viewed
+    with request_budget(domain_db, fake_cognito, reads=1, statements=41):
+        result = save(api, graph, body, key)
+    assert result.status_code == 200, result.text
+    with request_budget(domain_db, fake_cognito, reads=1, statements=6):
+        assert save(api, graph, body, key).json() == result.json()
+    with domain_db.transaction() as session:
+        assert session.get(StaffUser, graph["user_id"]).status == "inactive"
+        notices = session.execute(
+            select(Message.session_id, Message.trainer_id, MessageReceipt.user_id)
+            .join(MessageReceipt, Message.id == MessageReceipt.message_id)
+            .where(Message.kind == "assignment")
+        ).all()
+        assert len(notices) == 60
+        assert {(str(sid), tid, uid) for sid, tid, uid in notices} == {
+            (sid, tid, replacements[tid]) for sid, tid in assignment.items()
+        }
+        assert (
+            session.scalar(
+                select(func.count())
+                .select_from(EmailDelivery)
+                .where(EmailDelivery.kind == "trainer_termination")
+            )
+            == 1
+        )
+        for booking in session.scalars(select(TrainingSession)):
+            assert booking.trainer_id == assignment.get(str(booking.id), graph["trainer_id"])
+    mutation = latest(domain_db)
+    restored = undo(api, mutation, undo_review(api, mutation))
+    assert restored.status_code == 200, restored.text
+    with domain_db.transaction() as session:
+        assert session.get(StaffUser, graph["user_id"]).status == "active"
+        assert all(
+            b.trainer_id == graph["trainer_id"] for b in session.scalars(select(TrainingSession))
+        )

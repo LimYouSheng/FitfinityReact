@@ -13,13 +13,14 @@ The [OpenAPI contract](../backend/contracts/openapi.json) has 205 HTTP operation
 | Local round 4 | 3 | Package reactivation, replacement date preview and client reactivation |
 | Local round 5 | 3 | Deactivation, client reactivation preview and permanent Trainer assignment |
 | Local round 6 | 3 | Weekly schedule edit, preview and Trainer availability |
-| Proposed rewrites | 33 | Rounds 7–17, three operations per round |
+| Local round 7 | 3 | Trainer deactivation review, preview and save |
+| Proposed rewrites | 30 | Rounds 8–17, three operations per round |
 | Deferred targeted work | 64 | Revisit individual query plans, caller duplication or payload cost after measurements |
 | Keep current implementation | 85 | Reopen on a demonstrated regression, access problem or load threshold |
 | Email cancellation | 1 | New state transition with no prior measurement |
 | Total | 205 | Reconcile against the schema whenever routes change |
 
-The original rewrite shortlist had 54 operations. Three merged in PR 217, eighteen are in the six local rounds and 33 remain proposed. Of the 204 baseline operations, 149 are deferred or kept as implemented. This is a prioritization decision. Shared code can improve a deferred route without requiring its own rewrite.
+The original rewrite shortlist had 54 operations. Three merged in PR 217, twenty-one are in the seven local rounds and 30 remain proposed. Of the 204 baseline operations, 149 are deferred or kept as implemented. This is a prioritization decision. Shared code can improve a deferred route without requiring its own rewrite.
 
 ## Matched workload audit
 
@@ -316,11 +317,31 @@ The columns compare main `e75a172`, round 5 `7d8866c`, pass one and pass two. Th
 
 On one upcoming booking the second pass takes longer locally than the first. It removes repeated work on larger calendars. Across 1, 5 and 30 twelve-session clients, the second pass returned 20 total cursor rows for weekly preview and 128 for save in each case. The first pass returned 20, 68 and 368 for preview and 128, 176 and 476 for save. This counts rows reported to the driver, including writes. It does not measure internal PostgreSQL rows visited. No migration or HTTP change was needed.
 
+## Round 7 local results
+
+Each trial closed one Trainer account with two completed sessions and 12 future bookings on another current purchase. The replacement had an active linked account. Enqueuing the termination email and the 12 separate assignment notices were included. The [command](../backend/app/api/trainer_deactivation_save.py) retained the permanent client and package assignments, an event per booking, one receipt, independent Undo scopes and atomic revocation.
+
+The columns compare main `e75a172`, round 6 `ce9a3bf`, pass one and pass two. Six measured fixtures per version ran in forward then reverse order, dropping one warm-up per block. Each fixture created a new test application. A second GET in the reverse block isolated repeat review timing (three samples). The first request includes local test application initialization. No row estimates AWS startup. All calls made one simulated provider user read.
+
+| Operation | SQL executions | Median ms |
+| --- | ---: | ---: |
+| First review | 24 → 24 → 14 → 13 | 400.9 → 407.5 → 415.5 → 358.3 |
+| Repeat review | 24 → 24 → 14 → 13 | 18.0 → 21.0 → 16.1 → 14.8 |
+| Preview | 25 → 25 → 14 → 13 | 20.1 → 20.0 → 15.3 → 14.0 |
+| Save | 238 → 157 → 45 → 41 | 172.7 → 145.2 → 84.2 → 79.2 |
+| Retry | 15 → 15 → 6 → 6 | 12.7 → 13.5 → 9.2 → 11.1 |
+
+Pass one combined authorization, membership reads, updates, receipts and Undo evidence. Pass two grouped notice recipients and [indexed the overlapping intervals in memory](../backend/app/api/trainer_deactivation.py) once per review. The post-lock membership check and finality reads share one snapshot. The save used 82.8% fewer executions and took 54.1% less median time than main. The second pass was slower than the first for retries.
+
+At five clients with 12 bookings each the save used 962 → 597 → 45 → 41 executions. Growing the calendar to 30 scheduled clients while still moving 60 bookings left those counts unchanged. PostgreSQL chose a sequential scan on the dense calendar, reading 302 nonmoving rows and filtering 60 in one loop. The query plan took under 1 ms locally. Trainer choices, matching conflicts and notices still increase processing and response size. The review retains the complete Trainer list for its version evidence. No schema change was made.
+
+All nine compared reviews and previews with partial and complete selections matched main. All 135 Undo hashes matched. The [linked replacement test](../backend/tests/test_trainer_deactivation.py) splits 60 bookings across two recipients, checks exact routing and replays the save before undoing it.
+
 ## Optimization rounds
 
-Continue rounds 7–17 in order, one batch at a time. Record the existing baseline before changing a route. In pass one, remove measured redundant work and prove the intended behavior. In pass two, trace the resulting queries again and test larger datasets, query plans and edge cases. Record the reason when a further change would compromise correctness or add work. Before advancing, compare both passes with the original, check the persisted effects and authorization, verify failure and retry behavior, run the affected regression and contract checks and update this record and the current checkpoint. Preserve the last verified state if a new attempt fails. Keep local work separate from publication and deployment.
+Continue rounds 8–17 in order, one batch at a time. Record the existing baseline before changing a route. In pass one, remove measured redundant work and prove the intended behavior. In pass two, trace the resulting queries again and test larger datasets, query plans and edge cases. Record the reason when a further change would compromise correctness or add work. Before advancing, compare both passes with the original, check the persisted effects and authorization, verify failure and retry behavior, run the affected regression and contract checks and update this record and the current checkpoint. Preserve the last verified state if a new attempt fails. Keep local work separate from publication and deployment.
 
-Rounds 1–6 are local. Rounds 7–17 are proposed. Each row contains exactly three method and path pairs. Shared tests may span adjacent rows.
+Rounds 1–7 are local. Rounds 8–17 are proposed. Each row contains exactly three method and path pairs. Shared tests may span adjacent rows.
 
 | Round | Scope | Operations | Main check |
 | ---: | --- | --- | --- |

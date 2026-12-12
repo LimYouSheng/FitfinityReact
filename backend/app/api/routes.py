@@ -1061,7 +1061,7 @@ def reconcile_client_trainer_assignment(request_key: UUID, request: Request):
     operation_id="reviewTrainerDeactivation",
 )
 def review_trainer_deactivation(trainer_id: UUID, request: Request):
-    with authorized_transaction(request) as (session, principal):
+    with authorized_transaction(request, staff_read=True) as (session, principal):
         return trainer_deactivation.review(session, principal, trainer_id)
 
 
@@ -1076,7 +1076,7 @@ def preview_trainer_deactivation(
     request: Request,
     key: RequestKey,
 ):
-    with authorized_transaction(request) as (session, principal):
+    with authorized_transaction(request, staff_write=True) as (session, principal):
         return trainer_deactivation.preview(session, principal, trainer_id, body)
 
 
@@ -1092,7 +1092,9 @@ def save_trainer_deactivation(
     request: Request,
     key: RequestKey,
 ):
-    with authorized_transaction(request, advisory_lock=request_cancellation.DECISION_LOCK) as (
+    with authorized_transaction(
+        request, staff_write=True, advisory_lock=request_cancellation.DECISION_LOCK
+    ) as (
         session,
         principal,
     ):
