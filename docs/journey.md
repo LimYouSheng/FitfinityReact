@@ -2,6 +2,10 @@
 
 ## 12 December 2026 Singapore — Stateful Owner and Trainer master regression
 
+[PR 211](https://github.com/LimYouSheng/FitfinityReact/pull/211) merged as `038c2e3` after all 28 checks passed on `aead3f7`. The [first application attempt](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48907878112/attempts/1) hit the job limit on two shards, including three tablet timeouts in the first shard. The [second attempt](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48907878112/attempts/2) repeated those shards and dependent jobs with unchanged limits. The aggregate verified all 441 cases. This confirms the PR results. AWS deployment and actual mailbox delivery require separate evidence.
+
+Local `npm run test:master` on the same application tree passed desktop Chromium, phone WebKit and tablet WebKit. All eight checkpoints per profile passed. The original connected-session cases also passed across the three profiles. The job guards passed 222 quality checks and 1,219 offline infrastructure tests.
+
 The follow-up to PR 211 adds [one continuous walkthrough per device](../tests-api/master.walkthrough.js). The original connected-session test and master share [the session journey](../tests-api/sessionJourney.js). The master adds profile persistence, an Owner-created package, eleven exported health forms, an edited draft with original-file readback, a stale booking check, a second client created by the Trainer, remuneration and a session PDF download. Each run preserves the identities and first purchase through the role change. The [CI contract](development.md) includes independent checkpoint validation and evidence retention. Real email receipt, physical recording and delivery of a playable video are separate acceptance items.
 
 ## 12 December 2026 Singapore — Owner journey, PDF wiring and PR 211 follow-up
