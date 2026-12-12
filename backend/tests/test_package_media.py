@@ -66,7 +66,7 @@ def test_undo_checks_real_bytes_and_retains_original_expiry(
     with request_budget(domain_db, fake_cognito, reads=1, statements=10):
         viewed = api.get(path + "/undo-review")
     assert viewed.status_code == 200, viewed.text
-    with request_budget(domain_db, fake_cognito, reads=2, statements=31):
+    with request_budget(domain_db, fake_cognito, reads=2, statements=29):
         saved = api.post(
             path + "/undo",
             json={"expected": viewed.json()["expected"]},

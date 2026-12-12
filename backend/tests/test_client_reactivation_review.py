@@ -240,7 +240,7 @@ def test_nested_and_touching_proposals_mark_only_the_overlaps(domain_db, graph):
     from datetime import time
     from types import SimpleNamespace
 
-    from app.api.client_reactivation import conflicting_ids
+    from app.api.client_reactivation import calendar_evidence
 
     rows = [
         SimpleNamespace(
@@ -254,6 +254,8 @@ def test_nested_and_touching_proposals_mark_only_the_overlaps(domain_db, graph):
         for start, end in [(9, 15), (10, 11), (11, 12), (15, 16), (16, 18)]
     ]
     with domain_db.transaction() as session:
-        assert conflicting_ids(session, graph["client_id"], rows[::-1], {}) == {
-            row.id for row in rows[:3]
-        }
+        conflicts, signed, debited = calendar_evidence(
+            session, graph["client_id"], [row.id for row in rows], rows[::-1], {}
+        )
+        assert not signed and not debited
+        assert conflicts == {row.id for row in rows[:3]}

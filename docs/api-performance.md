@@ -217,7 +217,41 @@ A separate client reactivation check held the calendar dates unchanged and varie
 
 [Client restoration](../backend/app/api/client_reactivation_save.py) applies reviewed changes by locked ID and version, with separate lifecycle evidence per restored purchase. [Single-purchase restoration](../backend/app/api/package_reactivation_save.py) retains all other purchase states. The [Undo journal](../backend/app/api/session_mutation_journal.py) partitions the client's ordered evidence to retain a separate digest for each changed booking. Local comparisons matched 52 serialized reviews and 15 digests against the previous implementation. [Regression checks](../backend/tests/test_client_reactivation_save.py) cover SQL limits, retry receipts, successful reversal of two future calendars and rejection when bookings have already started.
 
+## Rounds 3 and 4 second pass
+
+We repeated the two-booking scenarios in both directions against main (`e75a172`), the combined first passes (`4aab357`) and the second pass. Each version used two runs of six fresh fixtures with the first fixture of each run excluded. The table shows ten measured requests per operation per version on local PostgreSQL 17 with simulated Cognito. Each row still represents one HTTP request. Response sizes matched and provider reads stayed the same between passes.
+
+### Package actions
+
+| Operation | SQL main → first → second | Saved vs main | Median ms main → first → second |
+| --- | ---: | ---: | ---: |
+| Deactivate | 31 → 15 → 13 | 58.1% | 31.64 → 27.49 → 25.68 |
+| Delete upcoming sessions | 35 → 18 → 16 | 54.3% | 36.98 → 29.56 → 29.11 |
+| Review Undo | 26 → 9 → 8 | 69.2% | 21.80 → 15.84 → 13.72 |
+| Undo | 66 → 17 → 14 | 78.8% | 49.31 → 25.84 → 23.88 |
+
+The four requests used 158 → 59 → 51 SQL cursor executions. The three same-key retries used 45 → 15 → 15. The second pass held at 13, 16, 8 and 14 executions from 2 through 365 future bookings without media or pending requests. With one recording, review held at 10 and Undo fell from 31 to 29. Both authorization checks still run around video verification.
+
+[Package notices](../backend/app/api/package_notice.py) insert the message and create one unread receipt for each authorized recipient in the same statement. [Deletion](../backend/app/api/package_action_save.py) sends one set of ID and version pairs to PostgreSQL. The previous driver batch counted as a single cursor execution even when it sent a separate delete for every booking. A missing version match aborts the transaction. [Undo](../backend/app/api/package_action_undo.py) skips the asset lookup only when the archives contain no media links.
+
+### Reactivation
+
+| Operation | SQL main → first → second | Saved vs main | Median ms main → first → second |
+| --- | ---: | ---: | ---: |
+| Package date preview | 20 → 9 → 8 | 60.0% | 16.48 → 16.39 → 14.95 |
+| Restore purchase | 39 → 21 → 18 | 53.8% | 38.26 → 29.64 → 27.61 |
+| Restore client | 85 → 39 → 35 | 58.8% | 60.37 → 44.51 → 40.66 |
+
+The three requests used 144 → 69 → 61 SQL cursor executions. The two same-key retries used 30 → 12 → 12. [Calendar checks](../backend/app/api/client_reactivation.py) now read acknowledgements, debits and occupancy together after the locks. [Client restoration](../backend/app/api/client_reactivation_save.py) retains locked originals for Undo and resolves the active Trainer when inserting the receipt.
+
+With a second purchase, the preview, purchase restoration and client restoration held at 8, 18 and 38 for 2, 12, 100 and 365 added bookings. At the largest size the two writes used 98.4% and 99.2% fewer cursor executions than main (1,128 and 4,836). PostgreSQL used both calendar indexes. Restoring 2, 12 and 50 purchases without changing dates took 32 executions at each size, down from 35. No index or schema change was needed.
+
+The seven small scenarios together used 302 → 128 → 112 executions. The second pass removed another 12.5% compared with the first passes. No individual small scenario reached 98%. The seven local medians improved by 1.5% to 13.4% over the first passes. The smallest changes may reflect timing noise. Cursor counts exclude work inside database functions and triggers. They do not measure network packets, AWS latency or user-visible load times.
+
 ## Optimization rounds
+
+Continue rounds 5–17 in order, one batch at a time. Record the existing baseline before changing a route. In pass one, remove measured redundant work and prove the intended behavior. In pass two, trace the resulting queries again and test larger datasets, query plans and edge cases. Record the reason when a further change would compromise correctness or add work. Before advancing, compare both passes with the original, check the persisted effects and authorization, verify failure and retry behavior, run the affected regression and contract checks and update this record and the current checkpoint. Preserve the last verified state if a new attempt fails. Keep local work separate from publication and deployment.
+
 
 Rounds 1–4 are local. Rounds 5–17 are proposed. Each row contains exactly three method and path pairs. Shared tests may span adjacent rows.
 

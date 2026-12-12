@@ -3,17 +3,18 @@
 from datetime import timedelta
 from uuid import uuid4
 
-from sqlalchemy import select
+from sqlalchemy import ARRAY, Integer, Uuid, bindparam, column, delete, func, select
 
 from app.api import package_action_review as reviews
 from app.api.admin_supervision import supervised, supervised_recovery
 from app.api.package_action_schemas import PackageActionState, SavePackageAction
+from app.api.package_notice import package_notice
 from app.api.request_cancellation import DECISION_LOCK
 from app.api.request_resolution import notify_all
 from app.api.transaction_locks import transaction_lock
 from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
-from app.models.communications import Message, MessageReceipt, RequestEvent, SessionEvent
+from app.models.communications import RequestEvent, SessionEvent
 from app.models.media import MediaAsset, MediaDeletion
 from app.models.package_actions import (
     PackageActionReceipt,
@@ -22,6 +23,7 @@ from app.models.package_actions import (
     SessionArchive,
 )
 from app.models.people import LifecycleEvent, StaffUser, Trainer
+from app.models.training import TrainingSession
 from app.session_numbering import renumber_locked
 
 ARCHIVED_FIELDS = (
@@ -66,18 +68,14 @@ def notify(session, principal, client, purchase, rows, operation, count, undo_un
     """Only active recipients receive the durable internal notice; no provider delivery."""
     trainers = {client.trainer_id, purchase.trainer_id, *(row.trainer_id for row in rows)}
     users = select(Trainer.user_id).where(Trainer.id.in_(trainers))
-    recipients = set(
-        session.scalars(
-            select(StaffUser.id).where(
-                StaffUser.status == "active",
-                (StaffUser.role == "owner")
-                | (StaffUser.id == principal.user_id)
-                | StaffUser.id.in_(users),
-            )
-        )
+    recipients = select(StaffUser.id).where(
+        StaffUser.status == "active",
+        (StaffUser.role == "owner") | (StaffUser.id == principal.user_id) | StaffUser.id.in_(users),
     )
     title = "Package deactivated" if operation == "deactivate" else "Package sessions deleted"
-    notice = Message(
+    return package_notice(
+        session,
+        recipients,
         kind="package_updated",
         title=f"{title}: {client.name}",
         body=f"{purchase.name}: {count} upcoming sessions deleted. "
@@ -89,11 +87,6 @@ def notify(session, principal, client, purchase, rows, operation, count, undo_un
         actor_id=principal.user_id,
         actor_name=principal.name,
     )
-    session.add(notice)
-    session.flush()
-    for identity in recipients:
-        session.add(MessageReceipt(message_id=notice.id, user_id=identity))
-    return notice.id
 
 
 def reject_requests(session, principal, requests, removed, now, action_id):
@@ -136,6 +129,27 @@ def locked_deletions(session, media_ids):
         .with_for_update()
     )
     return {row.media_id: row for row in work}
+
+
+def delete_archived(session, rows):
+    """Delete only the exact locked versions. Any missing row rolls back the entire action."""
+    expected = {row.id: row.version for row in rows}
+    locked = (
+        func.unnest(
+            bindparam("ids", list(expected), type_=ARRAY(Uuid)),
+            bindparam("versions", list(expected.values()), type_=ARRAY(Integer)),
+        )
+        .table_valued(column("id", Uuid), column("version", Integer))
+        .render_derived()
+    )
+    command = (
+        delete(TrainingSession)
+        .where(TrainingSession.id == locked.c.id, TrainingSession.version == locked.c.version)
+        .returning(TrainingSession.id)
+        .execution_options(synchronize_session="fetch")
+    )
+    if set(session.scalars(command)) != expected.keys():
+        raise conflict()
 
 
 def detach_media(session, archives, now, undo_until):
@@ -288,9 +302,7 @@ def save(session, principal, client_id, purchase_id, key, body):
             )
         )
     session.flush()
-    for row in rows:
-        session.delete(row)
-    session.flush()
     if rows:
+        delete_archived(session, rows)
         renumber_locked(session, [row for row in bookings if row.id not in archives])
     return result

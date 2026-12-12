@@ -13,7 +13,7 @@ from app.api.client_reactivation import ReactivationDates
 from app.auth.errors import AuthError
 from app.authorization import Principal
 from app.models.api import ClientReactivationReceipt
-from app.models.communications import SessionEvent
+from app.models.communications import Message, MessageReceipt, SessionEvent
 from app.models.people import Client, LifecycleEvent
 from app.models.training import PackagePurchase, TrainingSession
 from app.persistence import acknowledge, add_client, add_purchase, used_credits
@@ -72,6 +72,12 @@ def test_restore_is_atomic_idempotent_and_retains_completed_credits_and_terms(
             if key_name not in {"status", "version", "lifecycle_event_id", "updated_at"}:
                 assert getattr(purchase, key_name) == value
         assert session.scalar(select(func.count()).select_from(ClientReactivationReceipt)) == 1
+        recipients = session.scalars(
+            select(MessageReceipt.user_id)
+            .join(Message, Message.id == MessageReceipt.message_id)
+            .where(Message.kind == "client_status", Message.title == f"{client.name} reactivated")
+        ).all()
+        assert recipients == [graph["user_id"]]
     # Replay is original evidence even after a later deactivation.
     deactivate(api, graph)
     assert save(api, graph, payload, key).json() == result.json()
@@ -297,13 +303,13 @@ def test_reactivation_keeps_date_batches_bounded_and_reversible(
     viewed = package_read(api, graph, purchase)
     dates = moved_dates(viewed)
     expected = viewed["expected"]
-    with request_budget(domain_db, fake_cognito, reads=1, statements=9):
+    with request_budget(domain_db, fake_cognito, reads=1, statements=8):
         check = preview(api, graph, expected, dates, purchase)
     assert check.status_code == 200, check.text
     assert {row["id"]: row["date"] for row in check.json()["rows"]} == dates
     key = uuid4()
     payload = {"expected": expected, "dates": dates}
-    with request_budget(domain_db, fake_cognito, reads=1, statements=21):
+    with request_budget(domain_db, fake_cognito, reads=1, statements=18):
         saved = package_save(api, graph, payload, key, purchase)
     assert saved.status_code == 200, saved.text
     with request_budget(domain_db, fake_cognito, reads=1, statements=6):
@@ -316,7 +322,7 @@ def test_reactivation_keeps_date_batches_bounded_and_reversible(
     assert dates.items() <= original.items()
     payload = {"expected": viewed["expected"], "dates": moved_dates(viewed)}
     key = uuid4()
-    with request_budget(domain_db, fake_cognito, reads=1, statements=41):
+    with request_budget(domain_db, fake_cognito, reads=1, statements=38):
         result = save(api, graph, payload, key)
     assert result.status_code == 200, result.text
     with request_budget(domain_db, fake_cognito, reads=1, statements=6):

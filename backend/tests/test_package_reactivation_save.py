@@ -13,7 +13,7 @@ from app.api.client_reactivation import ReactivationDates
 from app.auth.errors import AuthError
 from app.authorization import Principal
 from app.models.api import PackageReactivationReceipt
-from app.models.communications import Message, SessionEvent
+from app.models.communications import Message, MessageReceipt, SessionEvent
 from app.models.people import Client, LifecycleEvent
 from app.models.training import PackagePurchase, TrainingSession
 from app.persistence import acknowledge, used_credits
@@ -77,6 +77,10 @@ def test_restore_preserves_terms_completed_credit_and_other_purchase(api, domain
                 assert getattr(client, name) == value
         assert session.scalar(select(func.count()).select_from(PackageReactivationReceipt)) == 1
         assert session.scalar(select(func.count()).select_from(Message)) == 1
+        assert set(session.scalars(select(MessageReceipt.user_id))) == {
+            graph["owner_id"],
+            graph["user_id"],
+        }
         freeze(session, graph, purchase)
     assert save(api, graph, body, key).json() == response.json()
     with domain_db.transaction() as session:

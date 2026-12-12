@@ -7,7 +7,19 @@ from typing import Literal
 from uuid import UUID
 
 from pydantic import Field, field_validator
-from sqlalchemy import ARRAY, Date, Time, Uuid, bindparam, column, func, literal, select, union_all
+from sqlalchemy import (
+    ARRAY,
+    Date,
+    Time,
+    Uuid,
+    any_,
+    bindparam,
+    column,
+    func,
+    literal,
+    select,
+    union_all,
+)
 
 from app.api.client_deactivation import target
 from app.api.client_matching import MatchRequest
@@ -63,18 +75,39 @@ class PackageReactivationReview(ClientReactivationReview):
     packageId: UUID
 
 
-def conflicting_ids(session, client_id, retained, dates):
-    """Check proposed intervals against one another and the occupied calendar."""
+def calendar_evidence(session, client_id, bookings, retained, dates):
+    """Read finality for the full review and occupancy for proposed slots after all locks."""
+    if not bookings:
+        return set(), set(), set()
+    acknowledged, debited = set(), set()
+    ids = any_(bindparam("review_ids", list(bookings), type_=ARRAY(Uuid)))
+    checks = [
+        select(Acknowledgement.session_id, literal("signed")).where(
+            Acknowledgement.session_id == ids
+        ),
+        select(CreditDebit.session_id, literal("debited")).where(CreditDebit.session_id == ids),
+    ]
+    conflicts, occupied = occupied_slots(client_id, retained, dates)
+    if occupied is not None:
+        checks.append(occupied)
+    groups = {"signed": acknowledged, "debited": debited, "occupied": conflicts}
+    for booking_id, kind in session.execute(union_all(*checks)):
+        groups[kind].add(booking_id)
+    return conflicts, acknowledged, debited
+
+
+def occupied_slots(client_id, retained, dates):
+    """Mark internal overlaps and return a query for external conflicts."""
     proposed = sorted(
         (dates.get(row.id, row.training_date), row.starts_at, row.ends_at, row.id, row.trainer_id)
         for row in retained
         if row.schedule_state == "booked"
     )
+    conflicts = set()
     if not proposed:
-        return set()
+        return conflicts, None
     # All proposals belong to the same client. The furthest ending interval
     # identifies overlap even for nested intervals and equal start times.
-    conflicts = set()
     latest = None
     for day, start, end, identity, _ in proposed:
         if latest is not None and day == latest[0] and start < latest[1]:
@@ -116,15 +149,10 @@ def conflicting_ids(session, client_id, retained, dates):
         )
         .correlate(slots)
     )
-    conflicts.update(
-        session.scalars(
-            select(slots.c.id).where(
-                occupied.where(TrainingSession.client_id == client_id).exists()
-                | occupied.where(TrainingSession.trainer_id == slots.c.trainer).exists()
-            )
-        )
+    return conflicts, select(slots.c.id, literal("occupied")).where(
+        occupied.where(TrainingSession.client_id == client_id).exists()
+        | occupied.where(TrainingSession.trainer_id == slots.c.trainer).exists()
     )
-    return conflicts
 
 
 def review(session, principal, identity, body=None, *, write=False, package_id=None):
@@ -179,16 +207,15 @@ def prepare(session, principal, identity, body, *, write, package_id=None):
         restoring = [p for p in inactive if p.lifecycle_event_id in causal]
     active_ids = {p.id for p in purchases if p.status == "active"} | {p.id for p in restoring}
     by_id = {b.id: b for b in bookings}
-    acknowledged, debited = set(), set()
-    if bookings:
-        finality = union_all(
-            select(Acknowledgement.session_id, literal(True)).where(
-                Acknowledgement.session_id.in_(by_id)
-            ),
-            select(CreditDebit.session_id, literal(False)).where(CreditDebit.session_id.in_(by_id)),
-        )
-        for booking_id, signed in session.execute(finality):
-            (acknowledged if signed else debited).add(booking_id)
+    dates = body.dates if body else {}
+    retained = [
+        b
+        for b in bookings
+        if b.purchase_id in active_ids
+        and (package_id is None or b.purchase_id == package_id)
+        and b.status in {"scheduled", "planned"}
+    ]
+    conflicts, acknowledged, debited = calendar_evidence(session, identity, by_id, retained, dates)
     evidence = {
         "client": [str(client.id), client.version, str(client.trainer_id), client.status],
         "purchases": [
@@ -225,18 +252,9 @@ def prepare(session, principal, identity, body, *, write, package_id=None):
     expected = hashlib.sha256(json.dumps(evidence, sort_keys=True).encode()).hexdigest()
     if body is not None and body.expected != expected:
         raise conflict()
-    dates = body.dates if body else {}
-    retained = [
-        b
-        for b in bookings
-        if b.purchase_id in active_ids
-        and (package_id is None or b.purchase_id == package_id)
-        and b.status in {"scheduled", "planned"}
-    ]
     if set(dates) - {b.id for b in retained}:
         raise AuthError("invalid_request", "Review only retained unfinished sessions.", 422)
     package_error = None  # Independent purchases may have overlapping validity.
-    conflicts = conflicting_ids(session, identity, retained, dates)
     rows = []
     for booking in retained:
         day = (

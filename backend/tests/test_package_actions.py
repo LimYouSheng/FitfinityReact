@@ -8,6 +8,7 @@ from sqlalchemy import event, select
 from sqlalchemy.exc import DBAPIError
 
 from app.auth.errors import AuthError
+from app.models.communications import Message, MessageReceipt
 from app.models.package_actions import PackageActionReceipt, SessionArchive
 from app.models.session_attribution import SessionTrainerAttribution
 from app.models.training import (
@@ -108,20 +109,50 @@ def test_interrupted_delete_rolls_back_lifecycle_archives_and_notice(api, domain
     identity, bookings = future
     viewed = review(api, graph, identity)
 
-    def fail(mapper, connection, row):
-        raise AuthError("invalid_request", "Synthetic interrupted deletion", 422)
+    def fail(_conn, _cursor, sql, _args, _context, many):
+        if sql.startswith("DELETE FROM training_sessions"):
+            assert not many
+            raise AuthError("invalid_request", "Synthetic interrupted deletion", 422)
 
-    event.listen(TrainingSession, "before_delete", fail)
+    event.listen(domain_db.engine, "after_cursor_execute", fail)
     try:
         response = save(api, graph, viewed, delete=True)
         assert response.status_code == 422, response.text
     finally:
-        event.remove(TrainingSession, "before_delete", fail)
+        event.remove(domain_db.engine, "after_cursor_execute", fail)
     with domain_db.transaction() as session:
         assert session.get(PackagePurchase, identity).status == "active"
         assert all(session.get(TrainingSession, x) is not None for x in bookings)
         assert session.scalars(select(SessionArchive)).all() == []
         assert session.scalars(select(PackageActionReceipt)).all() == []
+        assert session.scalars(select(Message)).all() == []
+        assert session.scalars(select(MessageReceipt)).all() == []
+
+
+def test_partial_version_match_rolls_back_the_whole_delete(
+    api, graph, domain_db, future, monkeypatch
+):
+    from types import SimpleNamespace
+
+    from app.api import package_action_save
+
+    identity, bookings = future
+    viewed = review(api, graph, identity)
+    delete = package_action_save.delete_archived
+
+    def stale(session, rows):
+        first, *others = rows
+        assert others
+        delete(session, [SimpleNamespace(id=first.id, version=first.version + 1), *others])
+
+    monkeypatch.setattr(package_action_save, "delete_archived", stale)
+    assert save(api, graph, viewed, delete=True).status_code == 409
+    with domain_db.transaction() as session:
+        assert session.get(PackagePurchase, identity).status == "active"
+        assert all(session.get(TrainingSession, x) is not None for x in bookings)
+        assert session.scalars(select(SessionArchive)).all() == []
+        assert session.scalars(select(PackageActionReceipt)).all() == []
+        assert session.scalars(select(Message)).all() == []
 
 
 def test_trainer_cannot_review_save_or_read_owner_receipt(
@@ -161,18 +192,34 @@ def test_undo_restores_same_ids_increasing_versions_and_retained_plan(
     api, domain_db, graph, future, fake_cognito
 ):
     identity, bookings = future
+
+    def booking_state(session):
+        # Compare with the original database rows, independently of the archive field list.
+        columns = [
+            col
+            for col in TrainingSession.__table__.columns
+            if col.name not in {"version", "updated_at"}
+        ]
+        return session.execute(
+            select(*columns)
+            .where(TrainingSession.purchase_id == identity)
+            .order_by(TrainingSession.id)
+        ).all()
+
+    with domain_db.transaction() as session:
+        original = booking_state(session)
     view = review(api, graph, identity)
-    with request_budget(domain_db, fake_cognito, reads=1, statements=15):
+    with request_budget(domain_db, fake_cognito, reads=1, statements=13):
         assert save(api, graph, view).status_code == 200
     view = review(api, graph, identity, "delete_sessions")
     deletion_key = uuid4()
-    with request_budget(domain_db, fake_cognito, reads=1, statements=18):
+    with request_budget(domain_db, fake_cognito, reads=1, statements=16):
         deleted = save(api, graph, view, key=deletion_key).json()
     assert set(deleted["deletedSessionIds"]) == {str(x) for x in bookings}
     with request_budget(domain_db, fake_cognito, reads=1, statements=5):
         assert save(api, graph, view, key=deletion_key).json() == deleted
     path = f"/api/package-actions/{deleted['id']}"
-    with request_budget(domain_db, fake_cognito, reads=1, statements=9):
+    with request_budget(domain_db, fake_cognito, reads=1, statements=8):
         viewed = api.get(path + "/undo-review")
     assert viewed.status_code == 200, viewed.text
     key = uuid4()
@@ -184,7 +231,7 @@ def test_undo_restores_same_ids_increasing_versions_and_retained_plan(
             headers={"Idempotency-Key": str(key)},
         )
 
-    with request_budget(domain_db, fake_cognito, reads=1, statements=17):
+    with request_budget(domain_db, fake_cognito, reads=1, statements=14):
         response = restore()
     assert response.status_code == 200, response.text
     with request_budget(domain_db, fake_cognito, reads=1, statements=5):
@@ -200,6 +247,16 @@ def test_undo_restores_same_ids_increasing_versions_and_retained_plan(
     assert api.get(path + "/undo-review").status_code == 409
     with domain_db.transaction() as session:
         assert session.get(PackagePurchase, identity).status == "inactive"
+        assert booking_state(session) == original
+        notices = session.scalars(select(Message.id).where(Message.kind == "package_updated")).all()
+        assert len(notices) == 3
+        for notice in notices:
+            receipts = session.scalars(
+                select(MessageReceipt).where(MessageReceipt.message_id == notice)
+            ).all()
+            assert len(receipts) == 2
+            assert {r.user_id for r in receipts} == {graph["owner_id"], graph["user_id"]}
+            assert all(r.version == 1 and r.read_at is None for r in receipts)
         restored_rows = session.execute(
             select(TrainingSession, SessionArchive, SessionTrainerAttribution)
             .join(SessionArchive, SessionArchive.session_id == TrainingSession.id)
@@ -424,7 +481,6 @@ def test_credited_booking_survives_package_action(api, domain_db, graph):
 def test_batched_rejections_keep_trainer_receipts_private(
     api, domain_db, graph, future, replacement
 ):
-    from app.models.communications import Message, MessageReceipt
     from app.models.people import Trainer
     from tests.test_message_api import seed_request
 

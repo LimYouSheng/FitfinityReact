@@ -2,9 +2,7 @@
 
 ## Current checkpoint — Local API rounds 1–4, 13 December 2026 Singapore
 
-[Round 4](docs/api-performance.md#round-4-local-results) on `perf/round-4-reactivation` builds on `583f625`. Package date preview, package reactivation and client reactivation took 9, 21 and 39 SQL executions on the two-booking fixture, down from 20, 39 and 85 on main. In the larger two-purchase test, the client write held at 41 executions through 367 moved bookings. Twelve routes are optimized locally and 39 proposed rewrites remain.
-
-[Round 3](docs/api-performance.md#round-3-local-results) on `perf/round-3-package-actions` builds on `5bef970`. For the two-booking package, deactivation, deletion, Undo review and Undo fell from 158 to 59 SQL cursor executions in total. The same four operations took 15, 18, 9 and 17 at each tested size through 365 bookings without video or pending requests. Media verification still requires fresh authority and a second review.
+[Second passes for rounds 3 and 4](docs/api-performance.md#rounds-3-and-4-second-pass) on `perf/round-4-reactivation` build on `4aab357`. The seven two-booking scenarios used 302 SQL cursor executions on main, 128 on the first passes and 112 now. The package operations held at 13, 16, 8 and 14 through 365 bookings. Reactivation preview and purchase save held at 8 and 18. Client restoration took 35 with one purchase and 38 with two through 367 bookings. Twelve routes are optimized locally and 39 proposed rewrites remain.
 
 The [round 2 comparison](docs/api-performance.md#round-2-second-pass) covers six routes in seven scenarios on `perf/round-2-approvals`. One execution of each write fell from 475 to 206 SQL executions against main, and same-key retries from 207 to 56. Owner email, managed Trainer email and direct Trainer creation now take 14, 20 and 30. Content approval, Trainer approval, session-time approval and Admin creation take 20, 49, 43 and 30. The largest second-pass gain came from batching Undo reads and reusing locked bookings. Session-time approval still succeeds with 10,000 additional Trainers.
 

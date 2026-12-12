@@ -6,16 +6,17 @@ from types import SimpleNamespace
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import func, insert, select
+from sqlalchemy import func, insert, literal, select
 
 from app.api import package_action_review as reviews
 from app.api.exercise_library import evidence
 from app.api.package_action_save import ARCHIVED_FIELDS, locked_deletions
 from app.api.package_action_schemas import PackageUndoReview, PackageUndoState
+from app.api.package_notice import package_notice
 from app.api.session_booking_review import position
 from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
-from app.models.communications import ChangeRequest, Message, MessageReceipt, SessionEvent
+from app.models.communications import ChangeRequest, MessageReceipt, SessionEvent
 from app.models.media import MediaAsset
 from app.models.package_actions import (
     PackageActionReceipt,
@@ -78,9 +79,17 @@ def inspect(session, principal, identity):
         )
         .exists()
     )
+    linked_media = (
+        select(PackageArchivedMedia.archive_id)
+        .where(PackageArchivedMedia.archive_id == SessionArchive.id)
+        .exists()
+    )
     rows = session.execute(
         select(
-            SessionArchive, TrainingSession.id, func.ff_session_contents(SessionArchive.session_id)
+            SessionArchive,
+            TrainingSession.id,
+            func.ff_session_contents(SessionArchive.session_id),
+            linked_media,
         )
         .outerjoin(TrainingSession, TrainingSession.id == SessionArchive.session_id)
         .where(SessionArchive.action_id == identity, ~undone, ~changed, ~pending)
@@ -90,7 +99,7 @@ def inspect(session, principal, identity):
     if not rows or len(live) + len(rows) > purchase.total_sessions:
         raise conflict()
     archives = []
-    for row, existing, contents in rows:
+    for row, existing, contents, _ in rows:
         if (
             existing is not None
             or contents != row.contents_sha256
@@ -103,14 +112,18 @@ def inspect(session, principal, identity):
         archives.append(row)
     # Each immutable link references a required asset. Lock in ID order before
     # reading cleanup work, which can change independently of the purchase.
-    assets = session.execute(
-        select(MediaAsset, PackageArchivedMedia.original_version)
-        .join(PackageArchivedMedia, PackageArchivedMedia.media_id == MediaAsset.id)
-        .join(SessionArchive, SessionArchive.id == PackageArchivedMedia.archive_id)
-        .where(SessionArchive.action_id == identity)
-        .order_by(MediaAsset.id)
-        .with_for_update(of=MediaAsset)
-    ).all()
+    assets = (
+        session.execute(
+            select(MediaAsset, PackageArchivedMedia.original_version)
+            .join(PackageArchivedMedia, PackageArchivedMedia.media_id == MediaAsset.id)
+            .join(SessionArchive, SessionArchive.id == PackageArchivedMedia.archive_id)
+            .where(SessionArchive.action_id == identity)
+            .order_by(MediaAsset.id)
+            .with_for_update(of=MediaAsset)
+        ).all()
+        if any(linked for _, _, _, linked in rows)
+        else []
+    )
     media = []
     for row, original in assets:
         if (
@@ -193,7 +206,14 @@ def commit(session, principal, identity, key, body, checked, *, inspected=None):
     if view.expected != body.expected or [evidence(row) for row in media] != checked:
         raise conflict()
     now = reviews.clock()
-    notice = Message(
+    recipients = (
+        select(MessageReceipt.user_id)
+        .where(MessageReceipt.message_id == action.message_id)
+        .union(select(literal(principal.user_id)))
+    )
+    notice_id = package_notice(
+        session,
+        recipients,
         kind="package_updated",
         title="Package session deletion undone",
         body="Upcoming sessions restored. Package remains inactive.",
@@ -202,15 +222,6 @@ def commit(session, principal, identity, key, body, checked, *, inspected=None):
         actor_id=principal.user_id,
         actor_name=principal.name,
     )
-    session.add(notice)
-    session.flush()
-    recipients = set(
-        session.scalars(
-            select(MessageReceipt.user_id).where(MessageReceipt.message_id == action.message_id)
-        )
-    ) | {principal.user_id}
-    for user in recipients:
-        session.add(MessageReceipt(message_id=notice.id, user_id=user))
     result = PackageUndoState(id=uuid4(), undoneAt=now)
     session.add(
         PackageDeletionUndo(
@@ -218,7 +229,7 @@ def commit(session, principal, identity, key, body, checked, *, inspected=None):
             action_id=identity,
             request_key=key,
             request_sha256=digest,
-            message_id=notice.id,
+            message_id=notice_id,
             result=result.model_dump(mode="json"),
             actor_id=principal.user_id,
             actor_name=principal.name,

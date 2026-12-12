@@ -11,12 +11,12 @@ from sqlalchemy import select
 from app.api.admin_supervision import supervised, supervised_recovery
 from app.api.client_reactivation import ReactivationDates, prepare
 from app.api.client_reactivation_save import apply_dates
+from app.api.package_notice import package_notice
 from app.api.schemas import Contract
 from app.api.transaction_locks import transaction_lock
 from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
 from app.models.api import PackageReactivationReceipt
-from app.models.communications import Message, MessageReceipt
 from app.models.people import LifecycleEvent, StaffUser, Trainer
 
 
@@ -107,13 +107,13 @@ def notify(session, principal, client, purchase):
     trainer_user = (
         select(Trainer.user_id).where(Trainer.id == purchase.trainer_id).scalar_subquery()
     )
-    recipients = session.scalars(
-        select(StaffUser.id).where(
-            ((StaffUser.role == "owner") & (StaffUser.status == "active"))
-            | (StaffUser.id == trainer_user)
-        )
-    ).all()
-    notice = Message(
+    recipients = select(StaffUser.id).where(
+        ((StaffUser.role == "owner") & (StaffUser.status == "active"))
+        | (StaffUser.id == trainer_user)
+    )
+    package_notice(
+        session,
+        recipients,
         kind="saved_edit",
         title=f"Package reactivated: {client.name}",
         body=f"{purchase.name} · {principal.name} · Used credits and expiry date retained. "
@@ -123,7 +123,3 @@ def notify(session, principal, client, purchase):
         actor_id=principal.user_id,
         actor_name=principal.name,
     )
-    session.add(notice)
-    session.flush()
-    for user_id in recipients:
-        session.add(MessageReceipt(message_id=notice.id, user_id=user_id))

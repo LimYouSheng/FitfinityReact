@@ -172,7 +172,7 @@ Purchase["Client purchase and package lifecycle"]
   Apply --> Evidence["models/package_actions.py<br/>Retained deletion and action evidence"]
 ```
 
-Source owners: [definitions](../../backend/app/api/packages.py), [purchase create](../../backend/app/api/purchase_creation.py), [renewal save](../../backend/app/api/client_renewal_save.py), [package routes](../../backend/app/api/package_action_routes.py), [package review](../../backend/app/api/package_action_review.py), [package save](../../backend/app/api/package_action_save.py), [reactivation](../../backend/app/api/package_reactivation_save.py), [package Undo](../../backend/app/api/package_action_undo.py).
+Source owners: [definitions](../../backend/app/api/packages.py), [purchase create](../../backend/app/api/purchase_creation.py), [renewal save](../../backend/app/api/client_renewal_save.py), [package routes](../../backend/app/api/package_action_routes.py), [package review](../../backend/app/api/package_action_review.py), [package save](../../backend/app/api/package_action_save.py), [package notices](../../backend/app/api/package_notice.py), [reactivation](../../backend/app/api/package_reactivation_save.py), [package Undo](../../backend/app/api/package_action_undo.py).
 
 ## 6. Session workflows
 

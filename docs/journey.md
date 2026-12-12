@@ -1,5 +1,11 @@
 # Fitfinity complete journey
 
+## 13 December 2026 Singapore — Second pass on API rounds 3 and 4
+
+[Second-pass results](api-performance.md#rounds-3-and-4-second-pass) compare main, `4aab357` and the local changes. For the seven small scenarios SQL cursor executions fell from 302 to 128 to 112. All seven median times decreased in this sample. The largest purchase and client restorations used 18 and 38 executions, including calendar conflict checks using the existing indexes. Large requests still process each row.
+
+Four two-purchase tests exceeded the new 38-execution ceiling before the active Trainer lookup moved into the receipt insert. The ceiling stayed at 38. All 127 distinct focused regression cases passed across the corrected runs, including a partial version mismatch, an interruption after deletion and comparison of all restored booking columns except version and modification time against the original rows. The tests require the restored version to advance by one. Eight tightened performance cases failed on the first-pass code at their SQL limits. Compatibility checks matched the earlier package reviews, 52 reactivation reviews and 15 Undo digests. Local lint, format, inventory, grouping and 205 contract checks passed. Hosted CI and AWS timing remain unverified.
+
 ## 13 December 2026 Singapore — Local API round 4
 
 [Round 4](api-performance.md#round-4-local-results) builds on `583f625` on `perf/round-4-reactivation`. Package date preview, purchase restoration and client restoration together took 69 SQL cursor executions for two bookings, down from 123 on round 3 and 144 on main. Preview latency was essentially unchanged from round 3. With 365 bookings in the purchase and 367 across the client, the two writes fell from 1,128 and 4,836 on main to 21 and 41. PostgreSQL used both existing calendar indexes at that size. The larger requests still cost time to process.

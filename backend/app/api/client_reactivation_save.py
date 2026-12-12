@@ -6,7 +6,19 @@ from typing import Literal
 from uuid import UUID
 
 from pydantic import Field, StrictInt
-from sqlalchemy import ARRAY, Date, Integer, Uuid, bindparam, column, func, select, update
+from sqlalchemy import (
+    ARRAY,
+    Date,
+    Integer,
+    Uuid,
+    bindparam,
+    column,
+    func,
+    insert,
+    literal,
+    select,
+    update,
+)
 
 from app.api.admin_supervision import supervised, supervised_recovery
 from app.api.client_reactivation import ReactivationDates, prepare
@@ -65,6 +77,7 @@ def save(session, principal, identity, key, body):
     viewed, client, restoring, bookings = prepare(session, principal, identity, body, write=True)
     if viewed.packageError or any(row.error for row in viewed.rows):
         raise conflict()
+    remember_locked(session, [client])
     cause = LifecycleEvent(
         client_id=identity,
         status="active",
@@ -117,11 +130,6 @@ def save(session, principal, identity, key, body):
 
 
 def notify(session, principal, client):
-    user_id = session.scalar(
-        select(StaffUser.id)
-        .join(Trainer, Trainer.user_id == StaffUser.id)
-        .where(Trainer.id == client.trainer_id, StaffUser.status == "active")
-    )
     notice = Message(
         kind="client_status",
         title=f"{client.name} reactivated",
@@ -133,14 +141,23 @@ def notify(session, principal, client):
     )
     session.add(notice)
     session.flush()
-    if user_id:
-        session.add(MessageReceipt(message_id=notice.id, user_id=user_id))
+    # Keep the ORM notice visible to the Undo journal. Resolve its single
+    # active Trainer recipient in the INSERT instead of a separate lookup.
+    recipient = (
+        select(func.gen_random_uuid(), literal(notice.id), StaffUser.id)
+        .join_from(StaffUser, Trainer, Trainer.user_id == StaffUser.id)
+        .where(Trainer.id == client.trainer_id, StaffUser.status == "active")
+    )
+    session.execute(
+        insert(MessageReceipt.__table__).from_select(["id", "message_id", "user_id"], recipient)
+    )
 
 
 def apply_locked(session, model, changes, field, kind, **fixed):
     """Apply the locked rows with one version predicate per ID and refresh the identity map."""
     if not changes:
         return
+    remember_locked(session, changes)
     if len(changes) == 1:
         row, value = next(iter(changes.items()))
         setattr(row, field.key, value)
@@ -148,7 +165,6 @@ def apply_locked(session, model, changes, field, kind, **fixed):
             setattr(row, name, data)
         row.version += 1
         return
-    remember_locked(session, changes)
     inputs = (
         func.unnest(
             bindparam("row_ids", [row.id for row in changes], type_=ARRAY(Uuid)),
