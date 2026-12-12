@@ -11,6 +11,7 @@ from app.api import session_handoffs
 from app.models.api import SessionHandoffReceipt
 from app.models.communications import Message, MessageReceipt, SessionEvent
 from app.models.training import Acknowledgement, CreditDebit, TrainingSession
+from tests.request_budget import request_budget
 from tests.test_staff_api import api as api
 
 pytestmark = pytest.mark.database
@@ -31,14 +32,16 @@ def mark(api, identity, viewed, key=None, **patch):
 
 
 def test_opening_replay_and_repeat_have_truthful_counts_without_completion_or_credit(
-    api, domain_db, graph
+    api, domain_db, graph, fake_cognito
 ):
     identity, key = graph["session_id"], uuid4()
     viewed = review(api, identity)
-    saved = mark(api, identity, viewed, key)
+    with request_budget(domain_db, fake_cognito, reads=1, statements=24):
+        saved = mark(api, identity, viewed, key)
     assert saved.status_code == 200, saved.text
     assert saved.json()["whatsappOpenCount"] == 1
-    assert mark(api, identity, viewed, key).json() == saved.json()
+    with request_budget(domain_db, fake_cognito, reads=1, statements=5):
+        assert mark(api, identity, viewed, key).json() == saved.json()
     assert api.get(f"/api/session-handoffs/{key}").json() == saved.json()
     assert mark(api, identity, viewed).status_code == 409
     assert mark(api, identity, viewed, key, expected="0" * 64).status_code == 409

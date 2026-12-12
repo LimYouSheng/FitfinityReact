@@ -304,6 +304,25 @@ def test_postponing_first_of_twelve_reorders_only_that_purchase_and_undo_restore
             )
     assert positions() == expected
     mutation = latest(domain_db)
-    restored = undo(api, mutation, undo_review(api, mutation))
+    with request_budget(domain_db, fake_cognito, reads=1, statements=26):
+        review_for_undo = undo_review(api, mutation)
+    assert review_for_undo["count"] == 12
+    undo_key = uuid4()
+    with request_budget(domain_db, fake_cognito, reads=1, statements=45):
+        restored = undo(api, mutation, review_for_undo, undo_key)
     assert restored.status_code == 200, restored.text
+    with request_budget(domain_db, fake_cognito, reads=1, statements=6):
+        assert undo(api, mutation, review_for_undo, undo_key).json() == restored.json()
     assert positions() == before
+    with domain_db.transaction() as session:
+        from app.models.communications import SessionEvent
+
+        rows = session.execute(
+            select(TrainingSession, SessionEvent.session_version)
+            .join(SessionEvent, SessionEvent.session_id == TrainingSession.id)
+            .where(SessionEvent.kind == "session_undo")
+        ).all()
+        assert len(rows) == 12
+        for booking, event_version in rows:
+            assert booking.purchase_id == target["purchase_id"]
+            assert booking.version == event_version + int(booking.session_number != 1)

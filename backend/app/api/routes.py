@@ -1708,7 +1708,9 @@ def mark_session_handoff(
     session_id: UUID, body: session_handoffs.MarkHandoff, request: Request, key: RequestKey
 ):
     """Record an opening exactly once per intent, without claiming delivery or changing credits."""
-    with authorized_transaction(request, advisory_lock=session_handoffs.DECISION_LOCK) as (
+    with authorized_transaction(
+        request, advisory_lock=session_handoffs.DECISION_LOCK, staff_write=True
+    ) as (
         session,
         principal,
     ):

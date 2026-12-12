@@ -13,11 +13,9 @@ from app.api.request_cancellation import DECISION_LOCK
 from app.api.schemas import Contract
 from app.api.session_mutation_journal import journal
 from app.auth.errors import AuthError
-from app.authorization import conflict, session_record, unavailable
+from app.authorization import conflict, session_aggregate, unavailable
 from app.models.api import SessionSummaryReceipt
 from app.models.communications import SessionEvent
-from app.models.people import Client
-from app.models.training import PackagePurchase
 
 
 class SaveSummary(Contract):
@@ -48,9 +46,9 @@ class SummarySaved(Contract):
 
 def inspect(session, principal, identity):
     """Bind text to current session, assignment and purchase lifecycle versions."""
-    booking = session_record(session, principal, identity, write=True, allow_final_notes=True)
-    client = session.get(Client, booking.client_id)
-    purchase = session.get(PackagePurchase, booking.purchase_id)
+    booking, client, purchase = session_aggregate(
+        session, principal, identity, write=True, allow_final_notes=True
+    )
     expected = hashlib.sha256(
         json.dumps(
             [

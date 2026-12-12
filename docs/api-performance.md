@@ -15,13 +15,14 @@ The [OpenAPI contract](../backend/contracts/openapi.json) has 205 HTTP operation
 | Local round 6 | 3 | Weekly schedule edit, preview and Trainer availability |
 | Local round 7 | 3 | Trainer deactivation review, preview and save |
 | Local round 8 | 3 | Postponement, time changes and Trainer changes |
-| Proposed rewrites | 27 | Rounds 9–17, three operations per round |
+| Local round 9 | 3 | Session Undo review, reversal and handoff |
+| Proposed rewrites | 24 | Rounds 10–17, three operations per round |
 | Deferred targeted work | 64 | Revisit individual query plans, caller duplication or payload cost after measurements |
 | Keep current implementation | 85 | Reopen on a demonstrated regression, access problem or load threshold |
 | Email cancellation | 1 | New state transition with no prior measurement |
 | Total | 205 | Reconcile against the schema whenever routes change |
 
-The original rewrite shortlist had 54 operations. Three merged in PR 217, 24 are in the 8 local rounds and 27 remain proposed. Of the 204 baseline operations, 149 are deferred or kept as implemented. This is a prioritization decision. Shared code can improve a deferred route without requiring its own rewrite.
+The original rewrite shortlist had 54 operations. Three merged in PR 217, 27 are in the 9 local rounds and 24 remain proposed. Of the 204 baseline operations, 149 are deferred or kept as implemented. This is a prioritization decision. Shared code can improve a deferred route without requiring its own rewrite.
 
 ## Matched workload audit
 
@@ -361,11 +362,32 @@ SQL executions and local median milliseconds compare main `e75a172`, round 7 `66
 
 Pass one reused the authorized lock, the complete purchase roster and the ordered Undo evidence. Pass two computed both schedule checks against the same clock and applied versioned position changes together. At 1, 5 and 30 clients on 12-session packages, SQL counts stayed fixed. The regression postpones session one, verifies the 11 new positions and untouched neighboring purchases, then undoes the change and checks every original position.
 
+## Round 9 local results
+
+The Owner postponed the first booking on a 12-session package, reviewed and undid it, then recorded and reversed a legacy WhatsApp opening on a separate eligible booking. The test checked the original order, opening count and same-key receipts. Six measured samples per version used five clients with 12 bookings each. Separate runs at one and 30 such clients exercised the identical actions.
+
+SQL executions and local median milliseconds compare main `e75a172`, round 8 `ac09291`, pass one and pass two. The test ran in both orders with one warm-up omitted per block. Times include the test client and PostgreSQL. They exclude live AWS latency.
+
+| Operation | SQL executions | Median ms |
+| --- | ---: | ---: |
+| review | 137 → 66 → 36 → 26 | 297.9 → 267.0 → 253.9 → 255.8 |
+| undo | 389 → 247 → 135 → 45 | 219.8 → 168.8 → 109.7 → 59.3 |
+| undoretry | 15 → 15 → 6 → 6 | 13.5 → 12.4 → 9.9 → 8.5 |
+| handoff | 45 → 37 → 27 → 24 | 33.1 → 30.1 → 29.6 → 26.5 |
+| handoffretry | 15 → 15 → 5 → 5 | 13.1 → 13.0 → 8.5 → 8.3 |
+| single-review | 41 → 35 → 27 → 17 | 27.7 → 22.5 → 22.2 → 15.4 |
+| single-undo | 105 → 93 → 45 → 30 | 63.8 → 59.0 → 33.9 → 30.4 |
+| single-undoretry | 15 → 15 → 6 → 6 | 12.2 → 11.1 → 9.0 → 8.4 |
+
+Pass one grouped booking fingerprints and reused a locked review for commands without external storage reads. That reduced provider reads on those reversals from two to one. Admin supervision still uses its own approval path. Pass two selected the relevant immutable snapshot tables, locked live values in lifecycle order, grouped version changes and checked overlapping bookings together. Restoring the chronology preserves both the correction event version and the subsequent position version. Handoff records an opening only and makes no delivery claim.
+
+The first 12-booking review includes the first request to this router in a new test application. Seven additional reviews of the same mutation returned identical data within each version. Their medians were 69.1 ms on main and 25.2 ms after pass two. This difference between first and repeat visits is a local test effect.
+
 ## Optimization rounds
 
-Continue rounds 9–17 in order, one batch at a time. Record the existing baseline before changing a route. In pass one, remove measured redundant work and prove the intended behavior. In pass two, trace the resulting queries again and test larger datasets, query plans and edge cases. Record the reason when a further change would compromise correctness or add work. Before advancing, compare both passes with the original, check the persisted effects and authorization, verify failure and retry behavior, run the affected regression and contract checks and update this record and the current checkpoint. Preserve the last verified state if a new attempt fails. Keep local work separate from publication and deployment.
+Continue rounds 10–17 in order, one batch at a time. Record the existing baseline before changing a route. In pass one, remove measured redundant work and prove the intended behavior. In pass two, trace the resulting queries again and test larger datasets, query plans and edge cases. Record the reason when a further change would compromise correctness or add work. Before advancing, compare both passes with the original, check the persisted effects and authorization, verify failure and retry behavior, run the affected regression and contract checks and update this record and the current checkpoint. Preserve the last verified state if a new attempt fails. Keep local work separate from publication and deployment.
 
-Rounds 1–8 are local. Rounds 9–17 are proposed. Each row contains exactly three method and path pairs. Shared tests may span adjacent rows.
+Rounds 1–9 are local. Rounds 10–17 are proposed. Each row contains exactly three method and path pairs. Shared tests may span adjacent rows.
 
 | Round | Scope | Operations | Main check |
 | ---: | --- | --- | --- |

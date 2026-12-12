@@ -3,16 +3,18 @@
 from uuid import uuid4
 
 from sqlalchemy import func, insert, select
+from sqlalchemy.orm import aliased
 
 from app.api import session_media, session_outcomes, session_undo_review
+from app.api.locked_updates import apply_columns
 from app.api.package_action_review import digest
+from app.api.session_booking_save import renumber_bookings
 from app.api.session_mutation_journal import FIELDS
 from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
 from app.models import communications, media, people, training
 from app.models.session_mutations import MutationScope, SessionMutationUndo
 from app.persistence import occupied_booking_clause
-from app.session_numbering import renumber_purchase
 
 
 def original(session, principal, key):
@@ -141,46 +143,59 @@ def restore_fields(session, model, entity_id, before, after, *, principal, now):
 
 def validate_occupancy(session, ids):
     """Check restored occupancy against active calendars and retained completed bookings."""
-    for row in session.scalars(
-        select(training.TrainingSession).where(training.TrainingSession.id.in_(ids))
-    ):
-        client, purchase = (
-            session.get(people.Client, row.client_id),
-            session.get(training.PackagePurchase, row.purchase_id),
+    if not ids:
+        return
+    booking = training.TrainingSession
+    target = aliased(booking)
+    active = (
+        select(
+            target.id,
+            target.status,
+            target.schedule_state,
+            target.trainer_id,
+            target.client_id,
+            target.training_date,
+            target.starts_at,
+            target.ends_at,
+            people.Trainer.status.label("trainer_status"),
         )
-        if row.status == "cancelled":
-            continue
-        if row.status != "completed" and (client.status != "active" or purchase.status != "active"):
-            continue
-        if (
-            row.status != "completed"
-            and session.get(people.Trainer, row.trainer_id).status != "active"
-        ):
-            raise conflict()
-        if row.schedule_state != "booked" or row.status == "cancelled":
-            continue
-        occupied = session.scalar(
-            select(training.TrainingSession.id)
-            .join(
-                training.PackagePurchase,
-                training.TrainingSession.purchase_id == training.PackagePurchase.id,
-            )
-            .join(people.Client, training.TrainingSession.client_id == people.Client.id)
-            .where(
-                occupied_booking_clause(),
-                training.TrainingSession.id != row.id,
-                training.TrainingSession.training_date == row.training_date,
-                training.TrainingSession.starts_at < row.ends_at,
-                training.TrainingSession.ends_at > row.starts_at,
-                (training.TrainingSession.trainer_id == row.trainer_id)
-                | (training.TrainingSession.client_id == row.client_id),
-            )
-            .limit(1)
+        .join(people.Client, people.Client.id == target.client_id)
+        .join(training.PackagePurchase, training.PackagePurchase.id == target.purchase_id)
+        .join(people.Trainer, people.Trainer.id == target.trainer_id)
+        .where(
+            target.id.in_(ids),
+            target.status != "cancelled",
+            (target.status == "completed")
+            | ((people.Client.status == "active") & (training.PackagePurchase.status == "active")),
         )
-        if occupied:
-            raise AuthError(
-                "booking_conflict", "The restored time conflicts with another booking.", 409
-            )
+        .cte()
+    )
+    rows = active.c
+    inactive = select(rows.id).where(rows.status != "completed", rows.trainer_status != "active")
+    overlaps = (
+        select(booking.id)
+        .join(
+            active,
+            (booking.training_date == rows.training_date)
+            & (booking.starts_at < rows.ends_at)
+            & (booking.ends_at > rows.starts_at),
+        )
+        .join(training.PackagePurchase, booking.purchase_id == training.PackagePurchase.id)
+        .join(people.Client, booking.client_id == people.Client.id)
+        .where(
+            occupied_booking_clause(),
+            rows.schedule_state == "booked",
+            booking.id != rows.id,
+            (booking.trainer_id == rows.trainer_id) | (booking.client_id == rows.client_id),
+        )
+    )
+    invalid, occupied = session.execute(select(inactive.exists(), overlaps.exists())).one()
+    if invalid:
+        raise conflict()
+    if occupied:
+        raise AuthError(
+            "booking_conflict", "The restored time conflicts with another booking.", 409
+        )
 
 
 def append_assignment_history(session, principal, changes):
@@ -218,15 +233,17 @@ def append_assignment_history(session, principal, changes):
             )
 
 
-def commit(session, principal, identity, key, body, checked):
+def commit(session, principal, identity, key, body, checked, *, inspected=None):
     """Recheck after external IO and atomically compensate with one private receipt."""
     fingerprint = digest({"id": identity, **body.model_dump()})
-    saved = original(session, principal, key)
+    saved = None if inspected is not None else original(session, principal, key)
     if saved:
         if saved.request_sha256 != fingerprint:
             raise conflict()
         return saved.result
-    viewed, mutation, changes, originals = session_undo_review.inspect(session, principal, identity)
+    viewed, mutation, changes, originals = inspected or session_undo_review.inspect(
+        session, principal, identity
+    )
     if viewed["expected"] != body.expected or originals != checked:
         raise conflict()
     now = session.scalar(select(func.clock_timestamp()))
@@ -270,34 +287,68 @@ def commit(session, principal, identity, key, body, checked):
             else 1
         ),
     )
-    bookings, purchases = set(), set()
+    booking = training.TrainingSession
+    bookings = {row[1] for row in ordered if row[0] is booking}
+    records = (
+        {row.id: row for row in session.scalars(select(booking).where(booking.id.in_(bookings)))}
+        if bookings
+        else {}
+    )
+    # A position-only change still needs a monotonic version and an event
+    # before chronological renumbering advances its position version.
+    positions = {}
     for model, entity_id, before, after, _ in ordered:
-        restore_fields(session, model, entity_id, before, after, principal=principal, now=now)
-        if model is training.TrainingSession:
-            bookings.add(entity_id)
-            purchases.add((before or after)["purchase_id"])
+        if model is booking and all(
+            before[name] == after[name]
+            for name in FIELDS[model]
+            if name not in {"version", "session_number"}
+        ):
+            positions[records[entity_id]] = ()
+        else:
+            restore_fields(session, model, entity_id, before, after, principal=principal, now=now)
+    apply_columns(session, booking, positions, [])
+    for model, entity_id, before, after, _ in ordered:
+        if model is booking:
             session.add(
                 communications.SessionEvent(
                     session_id=entity_id,
-                    session_version=session.get(training.TrainingSession, entity_id).version,
+                    session_version=records[entity_id].version,
                     kind="session_undo",
-                    old_trainer_id=after["trainer_id"] if after else None,
-                    new_trainer_id=before["trainer_id"] if before else None,
+                    old_trainer_id=after["trainer_id"],
+                    new_trainer_id=before["trainer_id"],
                     note=f"Compensation for {mutation.operation}; original evidence retained.",
                     actor_id=principal.user_id,
                     actor_name=principal.name,
                 )
             )
     session.flush()
-    for purchase in purchases:
-        renumber_purchase(session, purchase)
+    purchases = {row.purchase_id for row in records.values()}
+    if purchases:
+        purchase = training.PackagePurchase
+        session.execute(
+            select(purchase.id)
+            .where(purchase.id.in_(purchases))
+            .order_by(purchase.id)
+            .with_for_update()
+        ).all()
+        roster = {key: [] for key in purchases}
+        for row in session.scalars(
+            select(booking)
+            .where(booking.purchase_id.in_(purchases))
+            .order_by(booking.id)
+            .with_for_update()
+        ):
+            roster[row.purchase_id].append(row)
+        for group in roster.values():
+            renumber_bookings(session, group)
     for scope in session.scalars(
         select(MutationScope).where(MutationScope.mutation_id == identity)
     ):
+        if scope.session_id:
+            bookings.add(scope.session_id)
+            continue
         condition = (
-            training.TrainingSession.id == scope.session_id
-            if scope.session_id
-            else training.TrainingSession.client_id == scope.client_id
+            training.TrainingSession.client_id == scope.client_id
             if scope.client_id
             else training.TrainingSession.trainer_id == scope.trainer_id
         )

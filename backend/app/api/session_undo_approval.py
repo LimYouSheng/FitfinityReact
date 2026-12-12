@@ -63,16 +63,18 @@ def command_for(area):
 COMMANDS = {area: command_for(area) for area in sorted(set(AREAS.values()))}
 
 
-def commit(session, principal, identity, key, body, checked):
+def commit(session, principal, identity, key, body, checked, *, inspected=None):
     """Replay the original receipt or supervise this exact compensating intent."""
-    if session_undo_save.original(session, principal, key):
+    if inspected is None and session_undo_save.original(session, principal, key):
         return session_undo_save.commit(session, principal, identity, key, body, checked)
     mutation = session.get(SessionMutation, identity)
     if mutation is None:
         raise unavailable()
     area = AREAS.get(mutation.operation)
     if principal.role != "admin" or mutation.operation in EXEMPT:
-        return session_undo_save.commit(session, principal, identity, key, body, checked)
+        return session_undo_save.commit(
+            session, principal, identity, key, body, checked, inspected=inspected
+        )
     if area is None:
         raise conflict()
     session.info["verified_undo_originals"] = checked
