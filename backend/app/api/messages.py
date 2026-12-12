@@ -320,6 +320,11 @@ def project_inbox(session, principal, messages, receipts):
                 title="Login email changed",
                 body="Your new email is now used for sign-in and account recovery.",
             )
+        elif fields["kind"] == "trainer_email_cancelled":
+            fields.update(
+                title="Email change cancelled",
+                body="This request was cancelled. Its code can no longer be used.",
+            )
         elif fields["kind"] == "trainer_email_superseded":
             fields.update(
                 title="Email request replaced",

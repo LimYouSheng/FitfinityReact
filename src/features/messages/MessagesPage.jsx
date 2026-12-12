@@ -40,7 +40,7 @@ export default function MessagesPage({ category, onCategoryChange, sharedUnread 
   const unread = sharedUnread ? props.unreadCount : (pageCount?.readPage === readPage && pageCount?.revision === revision ? pageCount?.count : undefined) ?? props.unreadCount ?? props.messages.filter(message => messageVisibleTo(props.user, message) && !message.read).length
   return <>
     <div className="page-head">
-      <div><span className="eyebrow">Updates</span><div className="heading-with-status"><h1>Messages</h1>{pending || (sharedUnread && unread === undefined) ? <LoadingIndicator label="Loading unread count…" /> : <StatusBadge tone="blue">{unread} new</StatusBadge>}</div></div>
+      <div><span className="eyebrow">Updates</span><div className="heading-with-status"><h1>Messages</h1>{(sharedUnread ? unread === undefined : pending) ? <LoadingIndicator label="Loading unread count…" /> : <StatusBadge tone="blue">{unread} new</StatusBadge>}</div></div>
     </div>
     <MessageInbox {...props} onUnreadCount={onUnreadCount} category={category ?? localCategory} onCategoryChange={onCategoryChange ?? setLocalCategory} />
     {(category ?? localCategory) === 'approvals' && props.adminApprovalServices && managesOperations(props.user) && <AdminApprovalInbox services={props.adminApprovalServices} user={props.user} />}

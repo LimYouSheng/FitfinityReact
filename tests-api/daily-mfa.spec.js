@@ -45,18 +45,23 @@ test('daily enrollment gates real API reads and persists only after a valid auth
     await expect(page.getByRole('alert')).toContainText('invalid or already used')
     expect((await apiRequest(page, 'GET', '/api/directory')).status()).toBe(423)
     const current = await (await apiRequest(page, 'GET', '/me')).json()
-    // Hold a late first-page read so the assertion cannot pass on the earlier Cognito loader.
+    // The verified workspace includes the inbox. Hold the post-MFA bundle, not the
+    // earlier challenge, to prove the dashboard waits for its prepared data.
     let release
     const held = new Promise(resolve => { release = resolve })
-    await page.route('**/api/portal/inbox?*', async route => { await held; await route.continue() }, { times: 1 })
-    const inbox = page.waitForRequest('**/api/portal/inbox?*')
+    await page.route('**/api/portal/initial', async route => { await held; await route.continue() }, { times: 1 })
+    const preparation = page.waitForRequest('**/api/portal/initial')
+    const prepared = page.waitForResponse('**/api/portal/initial')
     try {
       await dialog.getByLabel('Authenticator code').fill(codeFor(secret, current.dailyMfa.serverTime))
       await dialog.getByRole('button', { name: 'Verify', exact: true }).click()
-      await inbox
+      await preparation
       await expect(dialog.getByText('Lifting the weights...', { exact: true })).toBeVisible()
       await expect(page.getByRole('heading', { name: /Dashboard/ })).toHaveCount(0)
     } finally { release() }
+    const response = await prepared
+    expect(response.status()).toBe(200)
+    expect((await response.json()).inbox.items).toBeInstanceOf(Array)
     await preparedDashboard(page)
     await page.reload()
     await preparedDashboard(page)

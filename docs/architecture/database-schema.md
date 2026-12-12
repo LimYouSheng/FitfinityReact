@@ -1,6 +1,6 @@
 # Database schema
 
-Source map extended **1 December 2026 (Singapore)** for local daily-MFA storage, following trainer permission, session signatures and assessment PDF exchange; the original inventory was reviewed against `68b2eb2`. **113 application PostgreSQL tables** result from the 58 Alembic revisions through local `20261201_0058`. Migration bookkeeping (`alembic_version`), PostgreSQL system tables and test-only fixtures are excluded.
+The source map covers **113 application PostgreSQL tables** through the 59 Alembic revisions ending at `20261212_0059` on 12 December 2026 (Singapore). It excludes migration bookkeeping (`alembic_version`), PostgreSQL system tables and test-only fixtures. The original inventory was reviewed against `68b2eb2`.
 
 **Deployment distinction:** this is a source-derived schema map verified in disposable local PostgreSQL 17.11. It is not an inspection of deployed RDS or customer records; the deployed migration head remains separately verified during release. Table presence does not certify provider, device or production acceptance.
 
@@ -319,3 +319,7 @@ Revision 0057 adds `assessment_pdf_exports` and `assessment_pdf_imports` (PK id,
 ## Daily MFA storage — local preparation
 
 Revision0058 adds auth_daily_factors and nullable daily_mfa_at/daily_mfa_request_id on auth_sessions without extending any existing expiry. Active credentials require an encrypted secret, credential ID and consumed step; pending enrollment is an all-or-none tuple tied to a session. Existing operator maintenance clears expired pending secrets/references before deleting old closed sessions, in separate transactions to preserve lock order. Runtime grants allow SELECT/INSERT/UPDATE, with no DELETE grant on factors. Populated downgrade refuses to discard factor or session MFA state. Source mapping is verified in isolated PostgreSQL; no AWS migration has run.
+
+### Withdrawing a pending email change
+
+[Revision 0059](../../backend/migrations/versions/20261212_0059_email_withdrawal.py) adds the nullable staff reference `cancelled_by` to `staff_email_changes`. A cancellation records the actor, supersedes the request and releases its reservation and earlier corrected addresses in one transaction. The partial index supports retrieving the last cancelled request for send limits. Verified changes remain immutable.

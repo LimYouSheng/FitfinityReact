@@ -3,7 +3,12 @@ import ConfirmDialog from './ConfirmDialog.jsx'
 import { useEditGuard } from './EditGuardProvider.jsx'
 
 export const CHECK_APP_UPDATE = 'fitfinity:check-app-update'
-const reloadApp = () => window.location.reload()
+const reloadApp = () => {
+  // Older WebKit may not expose navigation timing for a home-screen reload.
+  try { history.replaceState({ ...history.state, fitfinityUpdate: true }, '', location.href) }
+  catch { /* Navigation timing also identifies reloads if history is unavailable. */ }
+  window.location.reload()
+}
 
 /** Activation is explicit; controller changes from other windows never reload this one. */
 export default function AppUpdatePrompt({ enabled = import.meta.env.PROD, reload = reloadApp }) {

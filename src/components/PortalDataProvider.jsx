@@ -126,7 +126,10 @@ export function PortalDataProvider({ services = portalServices, children }) {
       try {
         const route = path.replace(/^#?\/?/, '').split('/')[0]
         const resources = passive ? pageResources(path) : [...new Set([...pageResources(path), 'inbox', ...(!['exercises', 'messages', 'account', 'change-password'].includes(route) ? ['directory'] : [])])]
-        const snapshot = await services.load({ prepareInitial: !route || route === 'dashboard', owner: readOwner.current, resources, path: path.replace(/^#?\/?/, '') || 'dashboard', calendar, calendarOwner, passive, onSnapshot: accept, fresh: !coalesce })
+        // Activation reloads the current URL with an empty in-memory cache. The
+        // saved route may then return to Dashboard after the PWA lifetime check.
+        const restoring = !sessionScope.current && !passive && (history.state?.fitfinityUpdate === true || performance.getEntriesByType?.('navigation')?.[0]?.type === 'reload')
+        const snapshot = await services.load({ prepareInitial: restoring || !route || route === 'dashboard', owner: readOwner.current, resources, path: path.replace(/^#?\/?/, '') || 'dashboard', calendar, calendarOwner, passive, onSnapshot: accept, fresh: !coalesce })
         accept(snapshot)
         return snapshot
       } catch (error) {

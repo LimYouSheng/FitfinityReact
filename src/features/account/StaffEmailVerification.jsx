@@ -6,21 +6,15 @@ export function EmailPencil({ onClick, disabled, correction = false }) {
   return <button type="button" className="pencil-button profile-email-pencil" disabled={disabled} onClick={onClick} aria-label={correction ? 'Correct Pending Email' : 'Change Login Email'}><ControlIcon name="pencil" /></button>
 }
 
-export function VerifiedEmail({ email, onEdit, disabled }) {
-  return <div className="verified-email"><strong>{email}</strong>
-    <svg className="email-verified-mark" role="img" aria-label="Email verified" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><path d="m7 12 3 3 7-7" /></svg>
-    <EmailPencil onClick={onEdit} disabled={disabled} />
-  </div>
-}
-
 /** A mounted form belongs to exactly one reservation. A lost response must never replay a write. */
-export default function StaffEmailVerification({ auth, currentEmail, initialChange, onCompleted, onCorrect, onReplaced, disabled, managed = true, holderOnly = false, awaitingApproval = false }) {
+export default function StaffEmailVerification({ auth, currentEmail, initialChange, onCompleted, onCorrect, onReplaced, onCancel, cancelling, disabled, managed = true, holderOnly = false, awaitingApproval = false }) {
   const [change, setChange] = useState(initialChange)
   const [code, setCode] = useState('')
   const [error, setError] = useState(null)
   const [sent, setSent] = useState(false)
   const [active, setActive] = useState(null)
-  const [uncertain, setUncertain] = useState(['sending', 'verifying'].includes(change.state))
+  const [interrupted, setInterrupted] = useState(change.state)
+  const uncertain = ['sending', 'verifying'].includes(interrupted)
   const running = useRef(false)
   const busy = Boolean(active || disabled)
   const act = async operation => {
@@ -29,7 +23,7 @@ export default function StaffEmailVerification({ auth, currentEmail, initialChan
     setActive(operation); setError(null); setSent(false)
     try {
       const value = await auth[operation]({ id: change.id, ...(operation === 'verifyEmailChange' ? { code } : {}) })
-      setChange(value); setUncertain(false); setCode('')
+      setChange(value); setInterrupted(value.state); setCode('')
       if (value.state === 'completed') await onCompleted(value)
       else if (value.state === 'superseded') onReplaced()
       else if (operation === 'sendEmailCode') setSent(true)
@@ -39,7 +33,7 @@ export default function StaffEmailVerification({ auth, currentEmail, initialChan
       } else if (['SESSION_CHANGED', 'SESSION_EXPIRED'].includes(reason.code)) await onCompleted()
       else {
         setError(reason)
-        if (!reason.status || reason.status >= 500 || reason.code === 'AUTH_BUSY') setUncertain(true)
+        if (!reason.status || reason.status >= 500 || reason.code === 'AUTH_BUSY') setInterrupted(operation === 'sendEmailCode' ? 'sending' : 'verifying')
       }
     } finally { running.current = false; setActive(null) }
   }
@@ -47,6 +41,9 @@ export default function StaffEmailVerification({ auth, currentEmail, initialChan
   const invalid = error?.code === 'INVALID_CODE'
   const entry = !awaitingApproval && !uncertain && change.state !== 'requested'
   return <section className="profile-verification" aria-label="Email verification">
+    {onCancel && <button type="button" className="secondary-button profile-email-action" data-action-size="form" disabled={busy || interrupted === 'verifying'} onClick={onCancel}>
+      {cancelling ? <BusyLabel>Cancelling</BusyLabel> : awaitingApproval ? 'Close' : 'Cancel'}
+    </button>}
     <div className="email-addresses">
       <div><span>Current email</span><div><strong>{currentEmail}</strong></div></div>
       <div><span>New email</span><div><strong>{change.email}</strong>

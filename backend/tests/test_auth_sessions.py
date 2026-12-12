@@ -609,7 +609,7 @@ def test_saved_auth_state_blocks_downgrade(auth_service, login, migrate):
         migrate("downgrade", "20260915_0002")
     assert count(auth_service, AuthSession) == 1
     with auth_service.db.transaction() as session:
-        assert session.scalar(text("SELECT version_num FROM alembic_version")) == "20261201_0058"
+        assert session.scalar(text("SELECT version_num FROM alembic_version")) == "20261212_0059"
 
 
 def test_session_identity_foreign_key_rejects_cross_account_link(auth_service, login, graph):
@@ -909,7 +909,7 @@ def test_daily_populated_migration_cannot_drop_pending_enrollment(auth_service, 
     assert service.begin(handle) == enrollment
     with auth_service.db.transaction() as session:
         assert session.scalar(select(func.count()).select_from(AuthDailyFactor)) == 1
-        assert session.scalar(text("SELECT version_num FROM alembic_version")) == "20261201_0058"
+        assert session.scalar(text("SELECT version_num FROM alembic_version")) == "20261212_0059"
 
 
 def test_daily_factor_rejects_missing_replay_counter(auth_service, graph):

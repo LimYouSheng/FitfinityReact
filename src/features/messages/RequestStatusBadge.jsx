@@ -10,7 +10,7 @@ const STATES = {
   reversed: { label: 'Undone', tone: 'neutral' },
 }
 
-const EMAIL_STATES = { trainer_email_verification: 'pending', trainer_email_completed: 'completed', trainer_email_superseded: 'superseded' }
+const EMAIL_STATES = { trainer_email_verification: 'pending', trainer_email_completed: 'completed', trainer_email_cancelled: 'cancelled', trainer_email_superseded: 'superseded' }
 
 export default function RequestStatusBadge({ message }) {
   const isRequest = message.request || message.requestId || message.kind?.endsWith('_request') || message.kind === 'request_decision' || message.kind === 'remuneration_approval'

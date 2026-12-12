@@ -41,7 +41,7 @@ export function emailCommands(http, actionSession, readSession = actionSession) 
       csrf: true, expectedGeneration: sessionGeneration,
       accept(value) {
         const state = emailChangeState(value)
-        if (state.id !== id) throw new ApiError('API_RESPONSE', 'The email verification request changed.')
+        if (state.id !== id || (action === 'cancel' && state.state !== 'superseded')) throw new ApiError('API_RESPONSE', 'The email verification request changed.')
         if (state.signedOut) http.clear()
         return state
       },
@@ -61,6 +61,7 @@ export function emailCommands(http, actionSession, readSession = actionSession) 
     pendingTrainerEmailChange: async (input, generation) => pendingForSession(input, await readSession(generation), true),
     sendEmailCode: (input, generation) => act('send', input, generation),
     verifyEmailChange: (input, generation) => act('verify', input, generation),
+    cancelEmailChange: (input, generation) => act('cancel', input, generation),
     reconcileEmailChange: (input, generation) => act('reconcile', input, generation),
   }
 }

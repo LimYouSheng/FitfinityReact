@@ -2,7 +2,7 @@
 
 ## Scope and baseline
 
-The [OpenAPI contract](../backend/contracts/openapi.json) has 204 HTTP operations at this checkpoint. The original 55 business operations are a different inventory. The audit covered 203 routes in five groups of 41, 41, 40, 40 and 41. Login preparation added one route. One user action may exercise several routes.
+The [OpenAPI contract](../backend/contracts/openapi.json) has 205 HTTP operations. The performance baseline covers 204. The additional operation withdraws an email change and has no earlier performance baseline. The original 55 business operations are a different inventory. The audit covered 203 routes in five groups of 41, 41, 40, 40 and 41. Login preparation added one route. One user action may exercise several routes.
 
 | Disposition | Count | Next decision |
 | --- | ---: | --- |
@@ -10,7 +10,8 @@ The [OpenAPI contract](../backend/contracts/openapi.json) has 204 HTTP operation
 | Proposed rewrites | 51 | 17 further rounds of three, one PR per round |
 | Deferred targeted work | 64 | Revisit individual query plans, caller duplication or payload cost after measurements |
 | Keep current implementation | 85 | Reopen on a demonstrated regression, access problem or load threshold |
-| Total | 204 | Reconcile against the schema whenever routes change |
+| Email cancellation | 1 | New state transition with no prior measurement |
+| Total | 205 | Reconcile against the schema whenever routes change |
 
 The original rewrite shortlist had 54 operations. Three are in this candidate. Of the other 200 routes, 149 are deferred. This is a prioritization decision. Shared code can improve a deferred route without requiring its own rewrite.
 

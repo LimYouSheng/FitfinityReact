@@ -395,3 +395,52 @@ def test_trainer_can_only_request_own_address(api, graph, managed_mail, email_fl
     assert api.get(f"/api/trainer-email-requests/{key}").json() == change
     assert post(api, change, "verify", code=managed_mail[0][1]).json()["signedOut"]
     assert api.get("/auth/email-change").status_code == 401
+
+
+def test_cancel_releases_chain_without_resetting_budget(
+    api, graph, domain_db, managed_mail, email_flow, auth_settings
+):
+    auth_settings.staff_email_corrections_enabled = True
+    first = request_email(api, graph).json()
+    second = api.post(
+        f"/api/trainers/{graph['trainer_id']}/email-change",
+        json={"email": "corrected@example.test", "supersedes": first["id"], "expectedVersion": 1},
+        headers={"Idempotency-Key": str(uuid4())},
+    ).json()
+    code = managed_mail[-1][1]
+    cancelled = post(api, second, "cancel")
+    assert cancelled.status_code == 200, cancelled.text
+    assert cancelled.json() == {**second, "state": "superseded"}
+    with domain_db.transaction() as session:
+        for change in (first, second):
+            row = session.get(StaffEmailChange, UUID(change["id"]))
+            assert row.reservation_released_at and bool(row.cancelled_by) == (change == second)
+    assert post(api, second, "verify", code=code).status_code == 409
+    assert post(api, first, "cancel").status_code == 409
+    fresh = request_email(api, graph).json()
+    assert fresh["id"] != first["id"]
+    assert post(api, second, "cancel").json() == cancelled.json()
+    assert api.get(f"/api/trainers/{graph['trainer_id']}/email-change").json()["change"] == fresh
+    with domain_db.transaction() as session:
+        assert session.get(StaffEmailChange, UUID(fresh["id"])).sends == 3
+    assert email_flow["verified"] == 0
+    email_flow["login"]()
+    assert post(api, fresh, "cancel").status_code == 200
+    assert api.get("/auth/email-change").json() == {"change": None}
+    assert api.get("/me").json()["user"]["email"] == email_flow["old"]
+
+
+def test_cancel_cannot_race_provider_verification(api, graph, managed_mail, monkeypatch):
+    row = request_email(api, graph).json()
+    provider = api.app.state.trainer_email
+    update = provider.update
+    attempts = []
+
+    def updating(*args):
+        attempts.append(post(api, row, "cancel").status_code)
+        return update(*args)
+
+    monkeypatch.setattr(provider, "update", updating)
+    assert post(api, row, "verify", code=managed_mail[0][1]).status_code == 200
+    assert attempts == [409]
+    assert post(api, row, "cancel").status_code == 409

@@ -137,3 +137,55 @@ for (const group of ['own profile', 'Overview', 'Package', 'Progress', 'Session 
     await info.attach('next-page-preparation-and-revisits', { body: JSON.stringify({ records: records.map(record => record.id), preparedReads, afterRevisits: reads }, null, 2), contentType: 'application/json' })
   }
 })
+
+test('Trainer update reload prepares the first views before returning from Account to Dashboard', async ({ page }) => {
+  await signIn(page, 'trainer')
+  await page.goto('/#/account')
+  await expect(page.getByRole('button', { name: 'Check for updates' })).toBeVisible()
+  const reads = []
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname
+    if (path.startsWith('/api/') || ['/me', '/auth/email-change'].includes(path)) reads.push(path)
+  })
+  // Old clients reload the Account URL without adding any new history flag.
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'standalone', { value: true, configurable: true })
+    sessionStorage.setItem('fitfinity.pwa-hidden-at', String(Date.now() - 31 * 60000))
+  })
+  const initial = page.waitForResponse(response => new URL(response.url()).pathname === '/api/portal/initial')
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Trainer Dashboard', exact: true })).toBeVisible()
+  expect(reads).toEqual(['/me', '/api/portal/initial'])
+  const prepared = await (await initial).json()
+  expect(prepared.context.identity.user.role).toBe('trainer')
+  expect(prepared.weeks).toHaveLength(4)
+  expect(prepared.inbox.items).toBeInstanceOf(Array)
+  expect(prepared.clients.prepared.length).toBeGreaterThan(0)
+  expect(prepared.sessions.details.length).toBeGreaterThan(0)
+  await page.evaluate(() => {
+    window.updateShimmers = []
+    new MutationObserver(() => {
+      if (document.querySelector('.resource-loading-bar,.account-loading')) window.updateShimmers.push([location.hash, document.querySelector('h1,h2')?.innerText, document.querySelector('.loading-status-text')?.textContent])
+    }).observe(document.body, { subtree: true, childList: true })
+  })
+  const client = prepared.clients.value.clients[0]
+  for (let visit = 0; visit < 2; visit++) {
+    for (const [path, title] of [
+      ['messages', 'Messages'], ['clients', 'Clients'], ['clients/' + client.id, client.name],
+      ['sessions', 'Sessions'], ['sessions/' + prepared.sessions.details[0].subject, 'Session Overview'],
+      ['my-profile', prepared.context.identity.user.name],
+    ]) {
+      await page.goto('/#/' + path)
+      await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible()
+    }
+  }
+  expect(await page.evaluate(() => window.updateShimmers)).toEqual([])
+  expect(reads).toEqual(['/me', '/api/portal/initial'])
+  // Only the current month is in scope for login preparation.
+  const history = page.waitForResponse(response => new URL(response.url()).pathname === '/api/portal/remuneration-cycles')
+  await page.goto('/#/remuneration')
+  await expect(page.getByRole('button', { name: 'View pay cycle ' + prepared.pay.cycle.key })).toBeVisible()
+  expect((await history).ok()).toBe(true)
+  expect(await page.evaluate(() => window.updateShimmers)).toEqual([])
+  expect(reads.slice(2)).toEqual(['/api/portal/remuneration-cycles'])
+})

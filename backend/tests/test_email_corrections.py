@@ -351,7 +351,11 @@ def test_migration_preserves_prior_completed_evidence_and_outgoing_code_completi
                 {"id": ids[0]},
             ).one()
             assert preserved == prior
-            completed = session.get(StaffEmailChange, ids[0])
+            completed = session.execute(
+                select(
+                    StaffEmailChange.completed_at, StaffEmailChange.reservation_released_at
+                ).where(StaffEmailChange.id == ids[0])
+            ).one()
             assert completed.reservation_released_at == completed.completed_at
             # Simulate the outgoing application, which knows no reservation-release column.
             session.execute(
@@ -362,7 +366,11 @@ def test_migration_preserves_prior_completed_evidence_and_outgoing_code_completi
                 {"id": ids[1]},
             )
         with domain_db.transaction() as session:
-            completed = session.get(StaffEmailChange, ids[1])
+            completed = session.execute(
+                select(
+                    StaffEmailChange.completed_at, StaffEmailChange.reservation_released_at
+                ).where(StaffEmailChange.id == ids[1])
+            ).one()
             assert completed.reservation_released_at == completed.completed_at
         with pytest.raises(DBAPIError, match="Email correction downgrade refused"):
             migrate("downgrade", "20261024_0041")

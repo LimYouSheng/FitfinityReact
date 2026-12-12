@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 export const API_BROWSER_SHARDS = [1, 2, 3, 4]
-export const API_BROWSER_CASES = 441
+export const API_BROWSER_CASES = 444
 export const API_BROWSER_PROJECTS = ['desktop-chromium', 'phone', 'tablet']
 
 const fail = message => { throw new Error(`API browser shards: ${message}`) }

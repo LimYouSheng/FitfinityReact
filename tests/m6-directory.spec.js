@@ -209,7 +209,10 @@ test('API trainer email stays pending until account-holder verification and reco
   expect(staffApi.state.directory.trainers[0].email).toBe('trainer@fixture.test')
   expect(staffApi.state.mutations.filter(m => m.path === `/api/trainers/${directoryId(1)}/email-change`)).toHaveLength(1)
   await page.reload()
-  await expect(page.getByText('The Trainer must verify this address in My Profile.')).toBeVisible()
+  await expect(emailAction).toBeEnabled()
+  await expect(emailRow).toContainText('trainer@fixture.test')
+  await expect(emailRow).not.toContainText('new@fixture.test')
+  await expect(page.getByRole('region', { name: 'Email verification' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Home', exact: true }).click()
   await page.getByRole('button', { name: 'Sign Out', exact: true }).click()
   staffApi.state.user = { id: directoryId(80), name: 'API Trainer', role: 'trainer', trainerId: directoryId(1), email: 'trainer@fixture.test' }
@@ -224,6 +227,9 @@ test('API trainer email stays pending until account-holder verification and reco
     await page.getByRole('menuitem', { name: 'My Profile', exact: true }).click()
   }
   await profile()
+  await expect(emailAction).toBeEnabled()
+  await expect(page.getByRole('region', { name: 'Email verification' })).toHaveCount(0)
+  await emailAction.click()
   await expect(page.getByRole('region', { name: 'Email verification' })).toContainText('new@fixture.test')
   await page.getByRole('button', { name: 'Send Code', exact: true }).click()
   await page.getByLabel('Email verification code', { exact: true }).fill('123456')

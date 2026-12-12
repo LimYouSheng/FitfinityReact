@@ -499,9 +499,18 @@ export function createApiPortalAdapter(options = {}) {
           if (!alive()) throw new ApiError('READ_SUPERSEDED', 'The view was closed.')
           const identityStarted = performance.now()
           const initialKeys = []
-          if (prepareInitial && !passive && authPolicy.initialRead === true && initialGeneration === load.generation) {
+          // A restored document has a cookie but no verified principal or CSRF
+          // binding. Establish both before requesting the same bundle as login.
+          const initialCandidate = prepareInitial && !passive && authPolicy.initialRead === true && preparedGeneration !== load.generation
+          if (initialCandidate && initialGeneration !== load.generation) {
+            verifiedSession = await loadIdentity(!fresh)
+          }
+          const restored = verifiedSession?.readCaching === true && (!verifiedSession.dailyMfa || verifiedSession.dailyMfa.state === 'ready')
+          if (initialCandidate && (initialGeneration === load.generation || restored)) {
             initialGeneration = undefined
-            const generation = load.generation
+            const generation = verifiedSession?.sessionGeneration ?? load.generation
+            if (!alive() || loading !== load) throw new ApiError('READ_SUPERSEDED', 'The view was closed.')
+            recordReturnEvent(restored ? 'preparation-restore' : 'preparation-login')
             let initial
             try {
               await reads.read('context', generation, 0, async ({ stage }) => {
@@ -517,6 +526,7 @@ export function createApiPortalAdapter(options = {}) {
             } catch (error) {
               reads.retain(preparedViews, [], generation)
               if (!['initial_capacity', 'DAILY_MFA_REQUIRED', 'MFA_SETUP_REQUIRED'].includes(error.code)) throw error
+              if (error.code !== 'initial_capacity') verifiedSession = await loadIdentity(false)
             }
           }
           verifiedSession ??= await loadIdentity(!fresh)

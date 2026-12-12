@@ -24,7 +24,7 @@ from schema_upgrade_plan import prepare as prepare_upgrade
 
 BACKEND = Path(__file__).resolve().parents[1]
 START = "20260924_0006"
-HEAD = "20261201_0058"
+HEAD = "20261212_0059"
 
 
 def stamped(seconds):
@@ -671,9 +671,7 @@ class LifecycleTests(unittest.TestCase):
         grants_file = "backend/app/runtime-grants.json"
         path = rollback.root / grants_file
         previous_grants = json.loads(path.read_text())
-        previous_grants["schema_revision"] = "20261130_0057"
-        for table in ("auth_daily_factors",):
-            del previous_grants["tables"][table]
+        previous_grants["schema_revision"] = "20261201_0058"
         path.write_text(json.dumps(previous_grants))
         rollback.image["source_files"][grants_file] = file_hash(path)
         with self.assertRaisesRegex(RuntimeError, "Fresh target schema observation required"):

@@ -38,6 +38,17 @@ class StaffEmailChange(ActorEvidence, Record, Base):
         choices("state", "requested", "sending", "pending", "verifying", "completed", "superseded"),
         UniqueConstraint("supersedes_id"),
         CheckConstraint(
+            "cancelled_by IS NULL OR (state = 'superseded' "
+            "AND reservation_released_at IS NOT NULL)",
+            name="cancelled_terminal",
+        ),
+        Index(
+            "ix_staff_email_changes_cancelled_user",
+            "user_id",
+            text("superseded_at DESC"),
+            postgresql_where=text("cancelled_by IS NOT NULL"),
+        ),
+        CheckConstraint(
             "(state = 'superseded') = (superseded_at IS NOT NULL)", name="supersession_pair"
         ),
         CheckConstraint(
@@ -73,3 +84,4 @@ class StaffEmailChange(ActorEvidence, Record, Base):
     supersedes_id: Mapped[UUID | None] = mapped_column(ForeignKey("staff_email_changes.id"))
     superseded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     reservation_released_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cancelled_by: Mapped[UUID | None] = mapped_column(ForeignKey("staff_users.id"))

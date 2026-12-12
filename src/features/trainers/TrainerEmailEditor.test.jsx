@@ -14,6 +14,14 @@ function Wrapper({ trainer: current, auth, request, canCorrect = true }) {
   return <ActionConfirmationProvider><ProfileEmailEditor canCorrect={canCorrect} trainer={current} auth={auth} onRequest={request} editing={editing} disabled={editing} onEdit={() => setEditing(true)} onClose={() => setEditing(false)} /></ActionConfirmationProvider>
 }
 
+async function openEmail() {
+  const pencil = screen.getByRole('button', { name: 'Change Login Email' })
+  await waitFor(() => expect(pencil).toBeEnabled())
+  expect(screen.queryByLabelText('Email verification code')).toBeNull()
+  expect(screen.queryByText(pending.email)).toBeNull()
+  fireEvent.click(pencil)
+}
+
 it('captures the reviewed version and shows pending verification without claiming an email switch', async () => {
   let resolveStatus
   const auth = { pendingTrainerEmailChange: vi.fn(() => new Promise(resolve => { resolveStatus = resolve })) }
@@ -40,25 +48,32 @@ it('captures the reviewed version and shows pending verification without claimin
   expect(screen.queryByLabelText('New trainer login email')).not.toBeInTheDocument()
 })
 
-it('restores the pending request after reload and does not create another request', async () => {
-  const auth = { pendingTrainerEmailChange: vi.fn().mockResolvedValue(pending) }
+it('hides the pending request until pencil, then cancels the exact address and returns to the current email', async () => {
+  const auth = { cancelEmailChange: vi.fn().mockResolvedValue({ ...pending, state: 'superseded' }), pendingTrainerEmailChange: vi.fn().mockResolvedValue(pending) }
   const request = vi.fn()
   render(<Wrapper trainer={trainer} auth={auth} request={request} />)
+  await openEmail()
   await screen.findByText(pending.email)
   expect(screen.queryByRole('button', { name: 'Change Login Email' })).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  await screen.findByRole('button', { name: 'Change Login Email' })
+  expect(auth.cancelEmailChange).toHaveBeenCalledExactlyOnceWith({ id: pending.id })
+  expect(screen.queryByText(pending.email)).toBeNull()
+  expect(screen.getByText(trainer.email)).toBeVisible()
   expect(request).not.toHaveBeenCalled()
 })
 
-it('retains the known email and disabled pencil when verification status cannot be read', async () => {
+it('keeps status errors and their retry inside the pencil editor', async () => {
   const auth = { pendingTrainerEmailChange: vi.fn().mockRejectedValue(new Error('Status unavailable')) }
   const request = vi.fn()
   const failure = vi.fn()
   window.addEventListener(PORTAL_FAILURE_REPORTED, failure, { once: true })
   render(<Wrapper trainer={trainer} auth={auth} request={request} />)
+  await openEmail()
   await waitFor(() => expect(failure).toHaveBeenCalled())
   expect(failure.mock.calls[0][0].detail.message).toBe('Status unavailable')
   expect(screen.getByText(trainer.email)).toBeVisible()
-  expect(screen.getByRole('button', { name: 'Change Login Email' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Close' })).toBeEnabled()
   expect(screen.queryByText('Waiting for content…')).not.toBeInTheDocument()
   expect(request).not.toHaveBeenCalled()
 })
@@ -68,6 +83,7 @@ it('corrects only the reviewed pending identity and profile version after confir
   const auth = { pendingTrainerEmailChange: vi.fn().mockResolvedValue(pending) }
   const request = vi.fn().mockResolvedValue({ ...pending, id: 'corrected-id', email: 'correct@example.test' })
   const { rerender } = render(<Wrapper trainer={trainer} auth={auth} request={request} />)
+  await openEmail()
   fireEvent.click(await screen.findByRole('button', { name: 'Correct Pending Email' }))
   fireEvent.change(screen.getByLabelText('New trainer login email'), { target: { value: 'correct@example.test' } })
   rerender(<Wrapper trainer={{ ...trainer, version: 2 }} auth={auth} request={request} />)
@@ -82,6 +98,7 @@ it('keeps uncertain provider actions out of the correction editor', async () => 
   const auth = { pendingTrainerEmailChange: vi.fn().mockResolvedValue({ ...pending, state: 'verifying' }) }
   const request = vi.fn()
   render(<Wrapper trainer={trainer} auth={auth} request={request} />)
+  await openEmail()
   await screen.findByText(/last response was interrupted/)
   expect(screen.queryByRole('button', { name: 'Correct Pending Email' })).not.toBeInTheDocument()
   expect(request).not.toHaveBeenCalled()
@@ -91,6 +108,7 @@ it('freezes an uncertain correction and checks the original request without a se
   const auth = { pendingTrainerEmailChange: vi.fn().mockResolvedValue(pending) }
   const request = vi.fn().mockRejectedValueOnce(new Error('Lost response')).mockResolvedValueOnce({ ...pending, id: 'corrected-id', email: 'correct@example.test' })
   render(<Wrapper trainer={trainer} auth={auth} request={request} />)
+  await openEmail()
   fireEvent.click(await screen.findByRole('button', { name: 'Correct Pending Email' }))
   fireEvent.change(screen.getByLabelText('New trainer login email'), { target: { value: 'correct@example.test' } })
   fireEvent.click(screen.getByRole('button', { name: 'Request email verification' }))
@@ -112,6 +130,7 @@ it('does not offer correction before compatible-runtime activation', async () =>
   const auth = { pendingTrainerEmailChange: vi.fn().mockResolvedValue(pending) }
   const request = vi.fn()
   render(<Wrapper trainer={trainer} auth={auth} request={request} canCorrect={false} />)
+  await openEmail()
   await screen.findByText(pending.email)
   expect(screen.queryByRole('button', { name: 'Correct Pending Email' })).not.toBeInTheDocument()
   expect(request).not.toHaveBeenCalled()

@@ -316,7 +316,7 @@ test('complete unit and browser receipts pass exact inventory validation', () =>
   receipt('unit', 'Test Files 166 passed (166)\nTests 1619 passed (1619)', false)
   receipt('browser', '1167 passed (1m)', true)
   receipt('browser', '1164 passed (1m)', false)
-  receipt('api-browser', '441 passed (1m)', true)
+  receipt('api-browser', '444 passed (1m)', true)
 })
 test('unit receipt rejects old totals, missing files, truncation and skipped tests', () => {
   for (const text of [
@@ -339,7 +339,7 @@ test('unit receipt rejects old totals, missing files, truncation and skipped tes
     'Test Files 167 passed (167)\nTests 1623 passed (1623)', 'Test Files 159 passed (159)\nTests 1543 passed (1543)', 'Test Files 155 passed (155)\nTests 1519 passed (1519)', 'Test Files 155 passed (155)\nTests 1518 passed (1518)', 'Test Files 155 passed (155)\nTests 1517 passed (1517)', 'Test Files 155 passed (155)\nTests 1515 passed (1515)', 'Test Files 155 passed (155)\nTests 1513 passed (1513)', 'Test Files 155 passed (155)\nTests 1511 passed (1511)', 'Test Files 155 passed (155)\nTests 1504 passed (1504)', 'Test Files 155 passed (155)\nTests 1503 passed (1503)', 'Test Files 155 passed (155)\nTests 1504 passed (1504)\n1 skipped', 'Test Files 154 passed (154)\nTests 1499 passed (1499)', 'Test Files 155 passed (155)\nTests 1503 passed (1503)\n1 skipped', 'Test Files 153 passed (153)\nTests 1495 passed (1495)', 'Test Files 154 passed (154)\nTests 1499 passed (1499)\n1 skipped', 'Test Files 153 passed (153)\nTests 1494 passed (1494)', 'Test Files 153 passed (153)\nTests 1492 passed (1492)', 'Test Files 153 passed (153)\nTests 1490 passed (1490)', 'Test Files 153 passed (153)\nTests 1488 passed (1488)', 'Test Files 153 passed (153)\nTests 1486 passed (1486)', 'Test Files 151 passed (151)\nTests 1478 passed (1478)', 'Test Files 151 passed (151)\nTests 1476 passed (1476)', 'Test Files 150 passed (150)\nTests 1472 passed (1472)', 'Test Files 149 passed (149)\nTests 1436 passed (1436)', 'Test Files 149 passed (149)\nTests 1423 passed (1423)', 'Test Files 146 passed (146)\nTests 1392 passed (1392)', 'Test Files 145 passed (145)\nTests 1387 passed (1387)', 'Test Files 141 passed (141)\nTests 1247 passed (1247)', 'Test Files 86 passed (86)\nTests 940 passed (940)', 'Test Files 86 passed (86)\nTests 913 passed (913)', 'Test Files 86 passed (86)\nTests 899 passed (899)', 'Test Files 86 passed (86)\nTests 895 passed (895)', 'Test Files 86 passed (86)\nTests 887 passed (872)', 'Test Files 86 passed (86)\nTests 855 passed (855)', 'Test Files 84 passed (84)\nTests 781 passed (781)', 'Test Files 86 passed (86)\nTests 854 passed (854)', 'Test Files 86 passed (86)\nTests 780 passed (780)', 'Test Files 86 passed (86)\nTests 769 passed (769)', 'Test Files 86 passed (86)\nTests 767 passed (767)', 'Test Files 86 passed (86)\nTests 758 passed (758)', 'Test Files 86 passed (86)\nTests 750 passed (750)', 'Test Files 86 passed (86)\nTests 734 passed (734)', 'Test Files 86 passed (86)\nTests 717 passed (717)', 'Test Files 86 passed (86)\nTests 691 passed (691)', 'Test Files 80 passed (80)\nTests 595 passed (595)', 'Test Files 80 passed (80)\nTests 948 passed (948)', 'Tests 948 passed (948)', 'Test Files 153 passed (153)\nTests 1495 passed (1495)\n1 skipped']) receipt('unit', text, false)
 })
 test('browser receipt rejects partial totals, retries, skipped tests and errors', () => {
-  for (const text of ['423 passed', '420 passed', '408 passed', '411 passed', '414 passed', '417 passed', '441 passed\n1 skipped', '441 passed\n(retry #1)', '441 passed\nError: incomplete', '396 passed', '393 passed', '402 passed\n1 skipped', '402 passed\n(retry #1)', '402 passed\nError: incomplete', '387 passed', '384 passed', '381 passed', '378 passed', '12 passed', '62 passed', '282 passed', '294 passed', '300 passed', '303 passed', '351 passed', '366 passed', '369 passed', '372 passed', '375 passed', '387 passed\n1 skipped', '387 passed\n(retry #1)', '387 passed\nError: incomplete']) receipt('api-browser', text, false)
+  for (const text of ['441 passed', '423 passed', '420 passed', '408 passed', '411 passed', '414 passed', '417 passed', '444 passed\n1 skipped', '444 passed\n(retry #1)', '444 passed\nError: incomplete', '396 passed', '393 passed', '402 passed\n1 skipped', '402 passed\n(retry #1)', '402 passed\nError: incomplete', '387 passed', '384 passed', '381 passed', '378 passed', '12 passed', '62 passed', '282 passed', '294 passed', '300 passed', '303 passed', '351 passed', '366 passed', '369 passed', '372 passed', '375 passed', '387 passed\n1 skipped', '387 passed\n(retry #1)', '387 passed\nError: incomplete']) receipt('api-browser', text, false)
   for (const text of ['1155 passed', '1152 passed', '1153 passed', '849 passed', '837 passed', '819 passed', '810 passed', '804 passed', '792 passed', '791 passed', '765 passed', '791 passed', '723 passed', '717 passed', '714 passed', '711 passed', '708 passed', '696 passed', '707 passed', '1167 passed\n(retry #1)', '1167 passed\n1 skipped', '1167 passed\nError: incomplete']) receipt('browser', text, false)
 })
 
@@ -480,7 +480,7 @@ for (const [config, expected] of [['playwright.config.js', BROWSER_CASES], ['pla
   }
 })
 
-function shardFixture(count = 441) {
+function shardFixture(count = 444) {
   const specs = Array.from({ length: count }, (_, index) => ({ id: `case-${index}`, file: 'workflow.spec.js', line: index + 1, column: 1, title: `Case ${index}`, tests: [{ projectId: ['desktop-chromium', 'phone', 'tablet'][index % 3], expectedStatus: 'passed', status: 'expected', results: [{ status: 'passed', retry: 0, errors: [] }] }] }))
   const report = (items, current) => ({ errors: [], config: { shard: current ? { current, total: API_BROWSER_SHARDS.length } : null, workers: 2, projects: [{ retries: 0, repeatEach: 1 }] }, suites: [{ title: 'workflow.spec.js', specs: items }], stats: { expected: items.length, unexpected: 0, flaky: 0, skipped: 0, duration: 1 } })
   return { inventory: report(specs), reports: API_BROWSER_SHARDS.map((current, index) => report(structuredClone(specs.slice(Math.floor(index * count / API_BROWSER_SHARDS.length), Math.floor(current * count / API_BROWSER_SHARDS.length))), current)) }
@@ -556,7 +556,7 @@ if (project === 'phone' && process.env.SHARD_OUTCOME === 'failed') process.exit(
     if (outcome === 'missing') assert.equal(fs.existsSync(output), false)
     else {
       const combined = JSON.parse(fs.readFileSync(output, 'utf8'))
-      assert.equal(discoveredCases(combined).size, 110)
+      assert.equal(discoveredCases(combined).size, 111)
       assert.equal(combined.stats.unexpected, outcome === 'failed' ? 1 : 0)
     }
   } finally { fs.rmSync(folder, { recursive: true, force: true }) }
@@ -589,11 +589,11 @@ for (const [name, mutate] of [
 
 test('complete complementary shard identities pass regardless of report order', () => {
   const { inventory, reports } = shardFixture()
-  assert.equal(verifyApiShards(inventory, reports.reverse(), 'success'), 441)
+  assert.equal(verifyApiShards(inventory, reports.reverse(), 'success'), 444)
 })
 test('matching discovery and shard receipts for the old API inventory fail', () => {
   const { inventory, reports } = shardFixture(408)
-  assert.throws(() => verifyApiShards(inventory, reports, 'success'), /full inventory must contain exactly 441 cases/)
+  assert.throws(() => verifyApiShards(inventory, reports, 'success'), /full inventory must contain exactly 444 cases/)
 })
 for (const [name, mutate] of [
   ['missing shard', data => data.reports.pop()],

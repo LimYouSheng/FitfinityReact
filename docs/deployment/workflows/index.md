@@ -780,6 +780,8 @@ For a separately built image held at scan acceptance: review the actual digest/f
 
 ## Managed Trainer email verification
 
+For withdrawal support, verify [migration 0059](../../../backend/migrations/versions/20261212_0059_email_withdrawal.py) and the matching runtime grants before activating the API and UI together. Test with a synthetic account. Cancel a pending request, reopen the profile, and confirm the original login still works and the old code cannot complete the change. Reconcile an interrupted verification before attempting cancellation.
+
 To enable profile verification by managers, include `"trainer_verification": true` inside the reviewed `email` object alongside the sender, SES identity, dispatch secret reference and configuration set. Omitting the member from an explicit email object selects holder-only Cognito verification. Omitting the entire email override preserves installed bindings during feature preparation. Existing SES configuration alone grants no new directory write.
 
 Review the generated API role and its permissions boundary together. The only additional statement permits `cognito-idp:AdminGetUser` and `cognito-idp:AdminUpdateUserAttributes` on the bound staff pool. Cognito scopes that grant to the pool. The API must check the actor, target, verified old address, immutable subject and code, and limit the write to email and its verified flag. Update an externally owned boundary through its reviewed owner first and bind the installed template digest. Keep the invitation policy unchanged. The activation sets `FITFINITY_TRAINER_EMAIL_VERIFICATION_ENABLED=true`. No new worker, queue or migration is required.

@@ -229,7 +229,9 @@ for (const state of ['buttons', 'fields', 'owner-email-view', 'trainer-email-vie
     await expect(page).toHaveScreenshot(state === 'trainer-email-view' ? 'verification-code.png' : 'owner-verification-code.png')
     if (state === 'trainer-email-view') {
       await page.getByRole('button', { name: 'Verify Email' }).click()
-      await expect(page.getByRole('img', { name: 'Email verified' })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Change Login Email' })).toBeVisible()
+      await expect(page.getByText('alex.lee@example.test', { exact: true })).toBeVisible()
+      await expect(page.getByRole('img', { name: 'Email verified' })).toHaveCount(0)
       await expect(page).toHaveScreenshot('trainer-email-complete.png')
       await page.goto('/tests/visual/controls.fixture.html?state=verification-message')
       await page.getByRole('button', { name: 'Open Email change requested' }).click()

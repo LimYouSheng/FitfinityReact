@@ -1,6 +1,6 @@
 """Bind a private immutable message to each Trainer email reservation."""
 
-from sqlalchemy import exists, select
+from sqlalchemy import case, exists, select
 
 from app.models.communications import Message, MessageReceipt
 from app.models.email_changes import StaffEmailChange
@@ -63,9 +63,13 @@ def notice_states(session, principal, rows):
         return {}
     return dict(
         session.execute(
-            select(StaffEmailChange.id, StaffEmailChange.state).where(
-                StaffEmailChange.id.in_(ids), StaffEmailChange.user_id == principal.user_id
-            )
+            select(
+                StaffEmailChange.id,
+                case(
+                    (StaffEmailChange.cancelled_by.is_not(None), "cancelled"),
+                    else_=StaffEmailChange.state,
+                ),
+            ).where(StaffEmailChange.id.in_(ids), StaffEmailChange.user_id == principal.user_id)
         ).all()
     )
 
@@ -75,6 +79,8 @@ def projected_kind(row, states):
     if row.kind != KIND:
         return row.kind
     state = states.get(row.id)
+    if state == "cancelled":
+        return "trainer_email_cancelled"
     if not state or state in CLOSED:
         return "trainer_email_completed" if state == "completed" else "trainer_email_superseded"
     return KIND

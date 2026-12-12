@@ -31,7 +31,15 @@ function useWarmedPaySummary(cycleKey) {
 
 function CycleOverview({ cycleKey, onNavigate, onOpenSession }) {
   const { snapshot, services } = usePortalData()
-  const remote = useResourcePage(cycleKey ? { cycle: cycleKey } : { history: true }, cycleKey ?? 'history', services.readPayPage, snapshot.serverAt, payPageQuery, payPageKey)
+  const page = useResourcePage(cycleKey ? { cycle: cycleKey } : { history: true }, cycleKey ?? 'history', services.readPayPage, snapshot.serverAt, payPageQuery, payPageKey)
+  // The current month is prepared. The user's historical months are still read on demand.
+  const month = snapshot.currentPayCycle
+  const prepared = !cycleKey && month && page.pending && !page.error && page.requestedPage === 1
+    ? services.peekRead?.({ key: payPageKey({ cycle: month }) }) : null
+  const summary = prepared?.value
+  const remote = summary?.isCurrent && summary.cycle.key === month && summary.businessDate === snapshot.businessDate
+    && Date.now() - prepared.validatedAt < portalResourcePolicy.remuneration.freshFor
+    ? { ...page, pending: false, items: [{ key: month, cycle: summary.cycle, totals: summary.totals, isCurrent: true }] } : page
   const views = !cycleKey ? remote.items : remote.cycle ? [{ key: remote.cycle.key, cycle: remote.cycle, isCurrent: remote.isCurrent, trainers: remote.items, totals: remote.totals }] : []
   const retained = Boolean(cycleKey ? remote.cycle : remote.currentPage)
   const unavailable = remote.error?.resourceDenied || remote.error?.status === 403

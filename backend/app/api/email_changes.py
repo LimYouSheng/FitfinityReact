@@ -192,12 +192,24 @@ def reserve_account(session, principal, trainer_id, key, body, *, own_owner=Fals
         session.flush()
     elif body.supersedes is not None:
         raise conflict()
+    # Cancelling a request frees the address, never the account's send budget.
+    budget = pending or session.scalar(
+        select(StaffEmailChange)
+        .where(
+            StaffEmailChange.user_id == user.id,
+            StaffEmailChange.identity_id == identity.id,
+            StaffEmailChange.cancelled_by.is_not(None),
+            StaffEmailChange.last_sent_at > context["clock"]() - timedelta(hours=1),
+        )
+        .order_by(StaffEmailChange.superseded_at.desc(), StaffEmailChange.sends.desc())
+        .limit(1)
+    )
     change = StaffEmailChange(
         request_key=key,
         supersedes_id=body.supersedes,
-        sends=pending.sends if pending else 0,
+        sends=budget.sends if budget else 0,
         attempts=pending.attempts if pending else 0,
-        last_sent_at=pending.last_sent_at if pending else None,
+        last_sent_at=budget.last_sent_at if budget else None,
         trainer_version=body.expectedVersion,
         user_id=user.id,
         identity_id=identity.id,
@@ -308,7 +320,7 @@ def trainer_pending(trainer_id: UUID, request: Request):
         return PendingEmail(change=result(change) if change else None)
 
 
-def own_change(session, principal, identity_id, change_id):
+def own_change(session, principal, identity_id, change_id, *, cancelling=False):
     change = session.scalar(
         select(StaffEmailChange)
         .where(StaffEmailChange.id == change_id, StaffEmailChange.user_id == principal.user_id)
@@ -316,7 +328,9 @@ def own_change(session, principal, identity_id, change_id):
     )
     if not change:
         raise unavailable()
-    if change.state == "superseded":
+    if change.state == "superseded" and not (
+        cancelling and change.cancelled_by == principal.user_id
+    ):
         raise AuthError(
             "EMAIL_CHANGE_SUPERSEDED",
             "This request was corrected. Reload the current verification.",
@@ -359,6 +373,9 @@ def reconcile_locked(session, principal, change, address, auth, lease=None):
         raise AuthError(
             "EMAIL_IDENTITY_CONFLICT", "Account email needs review. Contact support.", 409
         )
+    elif lease is None and change.state == "verifying":
+        # An expired operation has now been checked against the provider.
+        change.state, change.lease_id, change.lease_until = "pending", None, None
     return result(change, signed_out=completed)
 
 
@@ -499,3 +516,39 @@ def verify_code(change_id: UUID, body: EmailCode, request: Request):
     if not re.fullmatch(r"[0-9]{6}", code):
         raise AuthError("INVALID_CODE", "Enter the six-digit verification code.", 422)
     return transition(request, change_id, "verify", code)
+
+
+@router.post(
+    "/auth/email-change/{change_id}/cancel",
+    response_model=EmailState,
+    operation_id="cancelStaffEmailChange",
+)
+def cancel_change(change_id: UUID, request: Request):
+    """Withdraw this exact request and release its addresses without changing the login."""
+    with authorized_transaction(request, exclusive_user=True, email_change=True) as (
+        session,
+        actor,
+        record,
+        address,
+    ):
+        target = trainer_codes.target_id(session, change_id)
+        if target == actor.user_id:
+            row = own_change(session, actor, record.identity_id, change_id, cancelling=True)
+            if address != row.old_email:
+                raise conflict()
+        else:
+            _, row, *_ = trainer_codes.lock_target(
+                request, session, actor, change_id, target, cancelling=True
+            )
+        if row.cancelled_by == actor.user_id:
+            return result(row)
+        if row.state == "verifying":
+            raise busy()
+        if row.state not in {"requested", "pending", "sending"}:
+            raise conflict()
+        row.state, row.cancelled_by = "superseded", actor.user_id
+        row.lease_id = row.lease_until = None
+        row.superseded_at = row.reservation_released_at = request.app.state.auth.clock()
+        session.flush()
+        close_notice(session, row, row.superseded_at)
+        return result(row)
