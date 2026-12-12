@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { test } from 'node:test'
 import { apiInputs, checkApiBuild, recordApiBuild } from './api-build-receipt.mjs'
-import { checkCurrentJobs, checkReleaseJobs, checkUnitInventory } from './preflight.mjs'
+import { checkCurrentJobs, checkReleaseJobs, checkUnitInventory, visualRequired } from './preflight.mjs'
 import { summarizeRun } from './run-report.mjs'
 
 // Run the actual wrapper in isolation so quality CI never needs a prebuilt portal.
@@ -74,4 +74,13 @@ test('green eligibility alone, missing cleanup or foreign jobs never establish a
   assert.equal(report().release.completed, false)
   job.run_attempt = 1
   assert.throws(report, /mismatched/)
+})
+
+test('preflight covers shared menus, indirect screens and baselines while preserving infrastructure skips', () => {
+  const infra = ['backend/infrastructure/release_completion.py', 'docs/journey.md']
+  assert.equal(visualRequired(infra), false)
+  for (const path of ['src/app/constants.js', 'src/features/setup/PackagesPage.jsx',
+    'tests/visual/snapshots/ipad/content-create.png', 'backend/infrastructure/visual_scope.py', 'unknown']) {
+    assert.equal(visualRequired([...infra, path]), true)
+  }
 })

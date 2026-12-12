@@ -21,6 +21,6 @@ Reproduce the old failure or use a narrow isolated mutation. Require failure at 
 
 Check discovery, fixture identities, counts, shard membership, generated inventories, release verifiers and adverse fixtures together. Use the [guard checklist](reference.md#required-dependent-guard-review). Confirm the browser bundle matches current inputs. Rebuild when stale.
 
-Run the smallest meaningful checks, then applicable complete gates. Use [CI diagnosis](../fitfinity-ci-diagnosis/SKILL.md) for failures. Never count discovery as execution. Read terminal summaries before reporting a pass.
+Run focused checks, then [preflight](../../../docs/development.md#engineering-preflight) on the whole branch. Review loading and loaded screens and open dialogs for shared UI changes. Run all applicable gates. Use [CI diagnosis](../fitfinity-ci-diagnosis/SKILL.md) for failures. Never count discovery as execution. Read terminal summaries before reporting a pass.
 
 In the PR give the changed behaviour, test paths, pre-fix evidence, final SHA, commands, environment, counts, skips, failures and remaining limitations. Separate simulator, isolated API, macOS WebKit, installed device and live provider results.

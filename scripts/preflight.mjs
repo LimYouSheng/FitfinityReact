@@ -35,6 +35,32 @@ export function checkUnitInventory(rows) {
   verifyUnitTotals(new Set(rows.map(row => row.file)).size, rows.length)
 }
 
+// Use the same policy as hosted CI. Include the whole branch and any local changes.
+export function visualRequired(paths) {
+  const policy = [
+    'import sys, json',
+    "sys.path.insert(0, 'backend/infrastructure')",
+    'from visual_scope import needs_screenshots',
+    'print(json.dumps(needs_screenshots(json.load(sys.stdin))))',
+  ].join('\n')
+  return JSON.parse(execFileSync('python3', ['-c', policy], { encoding: 'utf8', input: JSON.stringify(paths) }))
+}
+
+function visualGate() {
+  const git = (...args) => execFileSync('git', args, { encoding: 'utf8' })
+  let required = true
+  try {
+    const base = git('merge-base', 'origin/main', 'HEAD').trim()
+    const tracked = git('diff', '--name-only', '--no-renames', '-z', base, '--')
+    const untracked = git('ls-files', '--others', '--exclude-standard', '-z')
+    required = visualRequired((tracked + untracked).split('\0').filter(Boolean))
+  } catch {
+    console.warn('Uncertain change scope. Checking all screenshots.')
+  }
+  if (required) execFileSync(process.execPath, ['scripts/verify-visual.mjs'], { stdio: 'inherit' })
+  else console.log('Screenshot rendering skipped by the hosted control-plane policy.')
+}
+
 function preflight() {
   const folder = mkdtempSync(join(tmpdir(), 'fitfinity-preflight-'))
   const failures = []
@@ -45,6 +71,7 @@ function preflight() {
   }
   try {
     check('release job names', checkCurrentJobs)
+    check('strict screenshots', visualGate)
     for (const gate of ['dependencies', 'lint', 'health', 'quality-checker']) {
       check(gate, () => execFileSync('npm', ['run', 'verify:' + gate], { stdio: 'inherit' }))
     }

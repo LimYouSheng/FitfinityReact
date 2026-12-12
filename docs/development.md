@@ -250,7 +250,9 @@ Use Node24.15.0 or newer within major24, Python3.12, Git and Docker Compose. `.n
 
 ## Engineering preflight
 
-Run `node scripts/preflight.mjs` from the repository root with project dependencies installed and Python 3 available. It compares the actual workflow job matrix with the release verifier, checks dependencies, lint, code health and quality guards, and checks Vitest discovery against the result verifier. Run the affected suites separately. Discovery alone says nothing about whether the tests pass.
+Run `node scripts/preflight.mjs` from the repository root with project dependencies installed and Python 3 available. Refresh `origin/main` first. Preflight checks the full branch diff and uncommitted files against the hosted screenshot policy. UI changes and uncertain scope run all 414 strict cases. Eligible infrastructure-only changes skip rendering. A focused screenshot pass is insufficient for publication, since menus and headings also appear in loading states and behind dialogs.
+
+Preflight compares the actual workflow job matrix with the release verifier, checks dependencies, lint, code health and quality guards, and checks Vitest discovery against the result verifier. Run the affected suites separately. Discovery alone says nothing about whether the tests pass.
 
 For a clean, reviewed task branch, use `node scripts/preflight.mjs && git push --set-upstream origin HEAD` to stop publication on any failed check. This leaves existing Git hooks intact. Review the branch name and complete diff first. Keep unrelated work separate and never push directly to main.
 
