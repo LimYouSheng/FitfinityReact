@@ -1,8 +1,8 @@
 # Fitfinity current progress and handover
 
-## Current checkpoint — Developer rollout complete, local API performance work, 12 December 2026 Singapore
+## Current checkpoint — Stateful regression on the merged API changes, 12 December 2026 Singapore
 
-[Developer release 48916646001](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48916646001) completed on `d8e9491` after PR 213. The [developer image exception](docs/deployment/workflows/index.md#temporary-developer-image-exception) expires on 17 December 2026 at 23:59:59 Singapore time. [PR 212](https://github.com/LimYouSheng/FitfinityReact/pull/212) remains an independent draft for the stateful walkthrough.
+[Developer release 48916646001](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48916646001) completed on `d8e9491` after PR 213. The [developer image exception](docs/deployment/workflows/index.md#temporary-developer-image-exception) expires on 17 December 2026 at 23:59:59 Singapore time. [PR 212](https://github.com/LimYouSheng/FitfinityReact/pull/212) adds the stateful walkthrough in this branch.
 
 [PR 214](https://github.com/LimYouSheng/FitfinityReact/pull/214) merged as `502f1b3`. It reorders role menus, aligns PDF controls and inline spinners, prepares the selected Owner archive on demand or after the toolbar settles, and reduces simultaneous import reads. Preparation itself is audited. It also shortens engineering entry points and adds [preflight and run inspection](docs/development.md#engineering-preflight). The [technical guide](docs/code-owners/technical-behavior.md#8-assessments-reports-and-private-media) identifies the implementation.
 
@@ -10,7 +10,9 @@
 
 [Main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48938528404) passed all 21 jobs. The user approved the exact developer waiver for retained image `8bdbc46c` after the scan hold. [PR 216](https://github.com/LimYouSheng/FitfinityReact/pull/216) merged the waiver. [Release 48942013966](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48942013966) installed the paired application and passed index, liveness, readiness, resume and cleanup checks. The operator subsequently confirmed [the SES sandbox and disabled dispatcher](docs/deployment/email.md#developer-walkthrough-mail-preflight). Complete the [Owner walkthrough](docs/uat/owner.md#owner-and-trainer-walkthrough), including installed Samsung file-picker return, iPad sharing and [managed Trainer mail](docs/deployment/workflows/index.md#managed-trainer-email-verification). Browser simulation alone cannot establish device memory behaviour or delivery.
 
-The [API performance plan](docs/api-performance.md) tracks four active operations, 51 proposed rewrites and 149 deferred routes. The local branch includes email send, verify and reconcile. It uses a [combined portal read](docs/api-contracts.md#http-endpoint-index) after a fresh challenge. It preserves the prior login and daily verification requirements. The [browser regression](tests-api/read-cache.spec.js) checks initial preparation, opening records and page-two navigation. Validate large rosters, activity-heavy accounts and actual AWS latency before extrapolating local results.
+The [API performance plan](docs/api-performance.md) tracks four active operations, 51 proposed rewrites and 149 deferred routes. [PR 217](https://github.com/LimYouSheng/FitfinityReact/pull/217) merged as `c0bd95a` and includes email send, verify and reconcile. It uses a [combined portal read](docs/api-contracts.md#http-endpoint-index) after a fresh challenge. It preserves the prior login and daily verification requirements. The [browser regression](tests-api/read-cache.spec.js) checks initial preparation, opening records and page-two navigation. Validate large rosters, activity-heavy accounts and actual AWS latency before extrapolating local results.
+
+The [master regression](docs/development.md) follows one Owner and invited Trainer through a shared set of records per device. It runs separately from the existing API shards. Real inbox delivery and camera acceptance still need the target environment.
 
 ## Remaining work
 

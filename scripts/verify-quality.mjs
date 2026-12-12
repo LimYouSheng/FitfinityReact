@@ -172,12 +172,23 @@ export function verifyQualitySetup({ dependabot, pages, verify, infrastructure, 
   if (!Object.hasOwn(verify.on ?? {}, 'workflow_call') || !equal(verify.permissions, { contents: 'read', actions: 'read' })) fail('shared verification must be callable with read-only repository access')
   for (const [name, job] of Object.entries(verify.jobs ?? {})) {
     if (Object.values(job.env ?? {}).some(value => /\$\{\{[^}]*\brunner\./.test(String(value)))) fail('runner context is only available after job scheduling; use step env')
-    if ((job.if != null && !(['api-browser', 'frontend', 'backend'].includes(name) && job.if === 'always()') && !(['unit', 'browser-build', 'browser-profile', 'backend-group', 'api-browser-shard'].includes(name) && job.if === "needs.scope.outputs.run_application == 'true'")) || job['continue-on-error'] || job.environment || job.secrets || Object.entries(job.permissions ?? {}).some(([key, value]) => key !== 'contents' || value !== 'read')) fail('verification jobs must be unconditional without deployment credentials')
+    if ((job.if != null && !(['api-browser', 'frontend', 'backend'].includes(name) && job.if === 'always()') && !(['unit', 'browser-build', 'browser-profile', 'backend-group', 'api-browser-shard', 'master-regression'].includes(name) && job.if === "needs.scope.outputs.run_application == 'true'")) || job['continue-on-error'] || job.environment || job.secrets || Object.entries(job.permissions ?? {}).some(([key, value]) => key !== 'contents' || value !== 'read')) fail('verification jobs must be unconditional without deployment credentials')
     if ((job.steps ?? []).some(step => /configure-aws-credentials|deploy-pages/.test(step.uses ?? ''))) fail('deployment action in verification')
   }
   const shard = verify.jobs?.['api-browser-shard'], aggregate = verify.jobs?.['api-browser']
   if (!equal(shard?.strategy, { 'fail-fast': false, matrix: { shard: [1, 2, 3, 4] } }) || shard['runs-on'] !== 'ubuntu-24.04' || shard['timeout-minutes'] !== 20) fail('all isolated shards must retain the reviewed runner and budget')
-  if (!equal(aggregate?.needs, ['scope', 'api-browser-shard']) || aggregate.if !== 'always()') fail('aggregate must run after all shards, including failures')
+  if (!equal(aggregate?.needs, ['scope', 'api-browser-shard', 'master-regression']) || aggregate.if !== 'always()') fail('aggregate must run after all shards, including failures')
+  const master = verify.jobs?.['master-regression']
+  if (!master || master['runs-on'] !== 'ubuntu-24.04' || master['timeout-minutes'] !== 20 ||
+    master.strategy || master.name || packageJson.scripts?.['test:master'] !== 'npm run build:api-test && node scripts/verify-master.mjs') fail('stateful master runner or command differs')
+  requireGate(master, 'sudo python3 scripts/prepare-browser-apt.py /etc/apt/sources.list.d/ubuntu.sources')
+  requireGate(master, 'npx playwright install --with-deps chromium webkit')
+  requireGate(master, 'npm run test:master')
+  const evidence = master.steps.find(step => step.uses?.startsWith('actions/upload-artifact@'))
+  if (evidence?.if !== 'always()' || evidence.with?.['if-no-files-found'] !== 'error' ||
+    !evidence.with?.path?.includes('test-results-api/master-evidence/')) fail('master evidence must be retained')
+  requireGate(aggregate, 'test "$MASTER_RESULT" = success', "needs.scope.outputs.run_application == 'true'")
+  if (aggregate.steps.find(step => step.run?.includes('test "$MASTER_RESULT"')).env?.MASTER_RESULT !== '${{ needs.master-regression.result }}') fail('master result must come from its job')
   requireGate(shard, 'sudo python3 scripts/prepare-browser-apt.py /etc/apt/sources.list.d/ubuntu.sources')
   requireGate(shard, 'npx playwright install --with-deps chromium webkit')
   requireGate(shard, 'npm run test:api-browser -- --shard=${{ matrix.shard }}/4 --reporter=list,json')
@@ -192,8 +203,8 @@ export function verifyQualitySetup({ dependabot, pages, verify, infrastructure, 
     requireGate(job, `node scripts/verify-ci-groups.mjs ${name}`, "needs.scope.outputs.run_application == 'true'")
     if (job.steps.find(step => step.run?.includes('verify-ci-groups')).env?.CI_NEEDS !== '${{ toJSON(needs) }}') fail('aggregate needs must be authentic')
   }
-  for (const name of ['quality', 'unit', 'browser-build', 'backend-checks', 'infrastructure', 'backend-group', 'api-browser-shard']) {
-    if (!jobs[name] || (['unit', 'browser-build', 'backend-group', 'api-browser-shard'].includes(name) ? jobs[name].needs !== 'scope' : jobs[name].needs != null)) fail('only scoped application jobs may wait for scope')
+  for (const name of ['quality', 'unit', 'browser-build', 'backend-checks', 'infrastructure', 'backend-group', 'api-browser-shard', 'master-regression']) {
+    if (!jobs[name] || (['unit', 'browser-build', 'backend-group', 'api-browser-shard', 'master-regression'].includes(name) ? jobs[name].needs !== 'scope' : jobs[name].needs != null)) fail('only scoped application jobs may wait for scope')
   }
   if (browser?.['runs-on'] !== 'macos-15' || !equal(browser.needs, ['scope', 'browser-build']) || !equal(browser.strategy, { 'fail-fast': false, matrix: { profile: ['desktop-chromium', 'phone', 'tablet'] } })) fail('complete macOS browser profile matrix required')
   if (!equal(jobs['backend-group'].strategy, { 'fail-fast': false, matrix: { group: ['identity-clients', 'scheduling-packages', 'records-platform'] } })) fail('complete backend domain partition required')
@@ -235,7 +246,7 @@ export function verifyQualitySetup({ dependabot, pages, verify, infrastructure, 
   if (scope.steps.find(step => step.uses?.startsWith('actions/checkout@'))?.with?.['fetch-depth'] !== 0) fail('scope requires complete ancestry')
   const selector = scope.steps.find(step => step.id === 'scope')
   if (selector?.env?.GH_TOKEN !== '${{ github.token }}' || scope.outputs?.run_application !== '${{ steps.scope.outputs.run_application }}' || scope.outputs?.baseline_run !== '${{ steps.scope.outputs.baseline_run }}') fail('authenticated scope outputs required')
-  for (const name of ['unit', 'browser-build', 'browser-profile', 'backend-group', 'api-browser-shard']) {
+  for (const name of ['unit', 'browser-build', 'browser-profile', 'backend-group', 'api-browser-shard', 'master-regression']) {
     if (jobs[name].if !== "needs.scope.outputs.run_application == 'true'") fail('application jobs require the exact scope condition')
   }
   for (const name of ['frontend', 'backend', 'api-browser']) {

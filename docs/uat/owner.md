@@ -24,6 +24,8 @@ Trainer A requires approval for schedule changes; Trainer B has the permitted ap
 
 ## Owner and Trainer walkthrough
 
+Run [the stateful regression](../development.md) with `npm run test:master` before device acceptance. It checks a new Trainer invitation through the synthetic provider and signs in with that exact address. Verify real inbox receipt separately in LIVE-02. Changing a Trainer’s address uses a separate verification code. The automated session export checks a PDF download with the video option selected. Playable video delivery remains open.
+
 Start a fresh pass with a unique test Trainer address and new synthetic client. Check [mail readiness](../deployment/email.md#developer-walkthrough-mail-preflight) before generating notices. No reset is required. Deactivation retains historical records and the login address. If retiring a Trainer, review every affected booking and assign an available replacement before confirming. Delete Upcoming Sessions applies only to eligible unacknowledged bookings. It cannot erase completed evidence.
 
 The new package must begin after today in Singapore. Signing requires the scheduled start time to have arrived. Use a separate existing eligible test session for a same-day check and record it separately from the continuous walkthrough.

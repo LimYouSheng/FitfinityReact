@@ -1,5 +1,9 @@
 # Fitfinity complete journey
 
+## 12 December 2026 Singapore — Master regression integration
+
+[PR 217](https://github.com/LimYouSheng/FitfinityReact/pull/217) merged as `c0bd95a`. [PR 212](https://github.com/LimYouSheng/FitfinityReact/pull/212) was updated against that tree. The combined local master walkthrough passed all eight ordered checkpoints on desktop Chromium, phone WebKit and tablet WebKit. Full application CI requires this job through the API browser aggregate. Application CI reuse requires a verified full baseline including the master job.
+
 ## 12 December 2026 Singapore — Paired deployment and local API review
 
 [PR 216](https://github.com/LimYouSheng/FitfinityReact/pull/216) bound the developer exception. [Release 48942013966](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48942013966) completed with the retained image for PRs 214 and 215. Index, liveness, readiness, resume and cleanup passed. The operator confirmed the verified SES sender, enabled runtime mail and invitations, sandbox access and disabled one-minute worker rule. See [walkthrough preparation](deployment/email.md#developer-walkthrough-mail-preflight). Neither health checks nor enqueue tests establish inbox delivery.
@@ -54,6 +58,14 @@ An installed phone reported low memory on return from the picker. The previous e
 Repeated failures from mismatched builds, stale inventories and ambiguous workflow results motivated shorter skill entry points, linked technical references, a browser build receipt and checks for discovery and job drift. The run summary identifies incomplete attempts before a rerun decision.
 
 On PR 214 the focused run missed the package heading during loading and the expanded navigation behind creation dialogs. Hosted screenshots caught 12 cases. Pixel comparisons isolated all differences to the heading or sidebar, including the paired loaded screens. Preflight now applies the hosted screenshot policy to the whole branch before publication.
+
+## 12 December 2026 Singapore — Stateful Owner and Trainer master regression
+
+[PR 211](https://github.com/LimYouSheng/FitfinityReact/pull/211) merged as `038c2e3` after all 28 checks passed on `aead3f7`. The [first application attempt](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48907878112/attempts/1) hit the job limit on two shards, including three tablet timeouts in the first shard. The [second attempt](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48907878112/attempts/2) repeated those shards and dependent jobs with unchanged limits. The aggregate verified all 441 cases. This confirms the PR results. AWS deployment and actual mailbox delivery require separate evidence.
+
+Local `npm run test:master` on the same application tree passed desktop Chromium, phone WebKit and tablet WebKit. All eight checkpoints per profile passed. The original connected-session cases also passed across the three profiles. The job guards passed 222 quality checks and 1,219 offline infrastructure tests.
+
+The follow-up to PR 211 adds [one continuous walkthrough per device](../tests-api/master.walkthrough.js). The original connected-session test and master share [the session journey](../tests-api/sessionJourney.js). The master adds profile persistence, an Owner-created package, eleven exported health forms, an edited draft with original-file readback, a stale booking check, a second client created by the Trainer, remuneration and a session PDF download. Each run preserves the identities and first purchase through the role change. The [CI contract](development.md) includes independent checkpoint validation and evidence retention. Real email receipt, physical recording and delivery of a playable video are separate acceptance items.
 
 ## 12 December 2026 Singapore — Owner journey, PDF wiring and PR 211 follow-up
 
