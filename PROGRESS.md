@@ -1,14 +1,14 @@
 # Fitfinity current progress and handover
 
-## Current checkpoint — Recording playback after replacement, 12 December 2026 Singapore
+## Current checkpoint — Developer rollout of PRs 214 and 215, 12 December 2026 Singapore
 
 [Developer release 48916646001](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48916646001) completed on `d8e9491` after PR 213. The [developer image exception](docs/deployment/workflows/index.md#temporary-developer-image-exception) expires on 17 December 2026 at 23:59:59 Singapore time. [PR 212](https://github.com/LimYouSheng/FitfinityReact/pull/212) remains an independent draft for the stateful walkthrough.
 
 [PR 214](https://github.com/LimYouSheng/FitfinityReact/pull/214) merged as `502f1b3`. It reorders role menus, aligns PDF controls and inline spinners, prepares the selected Owner archive on demand or after the toolbar settles, and reduces simultaneous import reads. Preparation itself is audited. It also shortens engineering entry points and adds [preflight and run inspection](docs/development.md#engineering-preflight). The [technical guide](docs/code-owners/technical-behavior.md#8-assessments-reports-and-private-media) identifies the implementation.
 
-The recording playback change binds the post-download check to the active asset UUID and version. Publish the API and client together. Older bundles must update to play recordings.
+[PR 215](https://github.com/LimYouSheng/FitfinityReact/pull/215) merged as `488f52b`. The recording playback change binds the post-download check to the active asset UUID and version. Publish the API and client together. Older bundles must update to play recordings.
 
-Verify the paired build and its checks before considering another release. Recheck image compatibility and any required approval on that source. Complete the [Owner walkthrough](docs/uat/owner.md#owner-and-trainer-walkthrough), including installed Samsung file-picker return, iPad sharing and [managed Trainer mail](docs/deployment/workflows/index.md#managed-trainer-email-verification). Browser simulation alone cannot establish device memory behaviour or delivery.
+[Main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48938528404) passed all 21 jobs. The user approved the exact developer waiver for retained image `8bdbc46c` after the scan hold. After policy merge and main verification, run [Coordinate Release](docs/deployment/workflows/index.md#temporary-developer-image-exception) with `image_run=48940119030` and confirm health and cleanup. Complete the [Owner walkthrough](docs/uat/owner.md#owner-and-trainer-walkthrough), including installed Samsung file-picker return, iPad sharing and [managed Trainer mail](docs/deployment/workflows/index.md#managed-trainer-email-verification). Browser simulation alone cannot establish device memory behaviour or delivery.
 
 ## Remaining work
 
