@@ -16,6 +16,7 @@ from app.auth.errors import AuthError
 from app.models.media import MediaAsset
 from app.models.session_media import SessionMediaIntent
 from app.models.training import ExercisePlanItem, TrainingSession
+from tests.request_budget import request_budget
 from tests.test_staff_api import api as api
 
 pytestmark = pytest.mark.database
@@ -41,8 +42,9 @@ def path(graph, item):
     return f"/api/sessions/{graph['session_id']}/exercises/{item}/video"
 
 
-def reserve(api, graph, item, *, remove=False, key=None, **patch):
-    viewed = api.get(path(graph, item) + "/review")
+def reserve(api, graph, item, *, remove=False, key=None, viewed=None, **patch):
+    if viewed is None:
+        viewed = api.get(path(graph, item) + "/review")
     assert viewed.status_code == 200, viewed.text
     body = {
         "sessionId": str(graph["session_id"]),
@@ -134,10 +136,22 @@ def test_failed_conversion_original_at_ten_mib_is_preserved_but_larger_is_reject
         assert session.get(ExercisePlanItem, foreign).name == "Other session"
 
 
-def test_real_upload_read_remove_and_private_original_receipt(api, graph, domain_db, recording):
+def test_real_upload_read_remove_and_private_original_receipt(
+    api, graph, domain_db, recording, fake_cognito
+):
     store, item, foreign = recording
-    key, result = publish(api, graph, item)
-    assert commit(api, key).json() == result
+    viewed = api.get(path(graph, item) + "/review")
+    with request_budget(domain_db, fake_cognito, reads=1, statements=16):
+        key, _, reserved = reserve(api, graph, item, viewed=viewed)
+    assert reserved.status_code == 200
+    with request_budget(domain_db, fake_cognito, reads=1, statements=15):
+        upload(api, key)
+    with request_budget(domain_db, fake_cognito, reads=2, statements=50):
+        response = commit(api, key)
+    assert response.status_code == 200, response.text
+    result = response.json()
+    with request_budget(domain_db, fake_cognito, reads=1, statements=5):
+        assert commit(api, key).json() == result
     assert api.get(f"/api/session-media/intents/{key}").json()["result"] == result
     media = result["media"]
     assert datetime.fromisoformat(media["expiresAt"]) - datetime.fromisoformat(

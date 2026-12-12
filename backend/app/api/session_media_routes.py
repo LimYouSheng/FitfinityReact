@@ -37,7 +37,10 @@ def review(identity: UUID, item_id: UUID, request: Request):
 def reserve(body: SaveRecording, request: Request, key: RequestKey):
     if body.upload:
         storage(request)
-    with authorized_transaction(request, advisory_lock=DECISION_LOCK) as (session, principal):
+    with authorized_transaction(request, staff_write=True, advisory_lock=DECISION_LOCK) as (
+        session,
+        principal,
+    ):
         return recordings.reserve(
             session, principal, key, body, request.app.state.auth_settings.media_bucket
         )
@@ -54,7 +57,10 @@ def upload(key: UUID, body: OriginalLibraryAction, request: Request, request_key
     if key != request_key:
         raise conflict()
     store = storage(request)
-    with authorized_transaction(request, advisory_lock=DECISION_LOCK) as (session, principal):
+    with authorized_transaction(request, staff_write=True, advisory_lock=DECISION_LOCK) as (
+        session,
+        principal,
+    ):
         original, checked = recordings.preparation(session, principal, key)
         lifetime = int((original.upload_until - recordings.clock(session)).total_seconds())
         if original.state != "pending" or checked is None or lifetime < 1:
@@ -67,13 +73,19 @@ def upload(key: UUID, body: OriginalLibraryAction, request: Request, request_key
 def commit(key: UUID, body: OriginalLibraryAction, request: Request, request_key: RequestKey):
     if key != request_key:
         raise conflict()
-    with authorized_transaction(request, advisory_lock=DECISION_LOCK) as (session, principal):
+    with authorized_transaction(request, staff_write=True, advisory_lock=DECISION_LOCK) as (
+        session,
+        principal,
+    ):
         original, checked = recordings.preparation(session, principal, key)
         if original.state == "completed":
             return original.result
     if checked:
         storage(request).verified_bytes(checked)
-    with authorized_transaction(request, advisory_lock=DECISION_LOCK) as (session, principal):
+    with authorized_transaction(request, staff_write=True, advisory_lock=DECISION_LOCK) as (
+        session,
+        principal,
+    ):
         return recordings.commit(session, principal, key, checked)
 
 

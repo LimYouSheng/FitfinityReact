@@ -15,7 +15,7 @@ from app.api.session_media_schemas import (
     RecordingReview,
     RecordingSaved,
 )
-from app.api.session_mutation_journal import journal
+from app.api.session_mutation_journal import journal, remember_locked
 from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
 from app.media_storage import ObjectEvidence
@@ -26,7 +26,13 @@ from app.models.session_media import SessionMediaIntent
 
 
 def clock(session):
-    return session.scalar(select(func.now()))
+    # PostgreSQL now() is constant within a transaction. Never carry its
+    # value across a commit or the storage verification boundary.
+    prior, instant = session.info.get("recording_clock", (None, None))
+    if prior is None or prior is not session.get_transaction():
+        instant = session.scalar(select(func.now()))
+        session.info["recording_clock"] = session.get_transaction(), instant
+    return instant
 
 
 def project(session, asset):
@@ -49,7 +55,9 @@ def project(session, asset):
 
 def inspect(session, principal, identity, item_id, *, write=False):
     """Current scope, active plan ownership and media expiry are part of every review."""
-    plan, booking, rows, _ = session_plans.inspect(session, principal, identity, write=write)
+    plan, booking, rows, _ = session_plans.inspect(
+        session, principal, identity, write=write, include_items=False
+    )
     item = next((row for row in rows if row.id == item_id and row.retired_at is None), None)
     if item is None:
         raise unavailable()
@@ -181,18 +189,23 @@ def reserve(session, principal, key, body, bucket):
 
 
 def preparation(session, principal, key):
+    row, checked, _, _ = prepared_context(session, principal, key)
+    return row, checked
+
+
+def prepared_context(session, principal, key):
     row = original(session, principal, key)
     if row.state == "completed":
-        return row, None
+        return row, None, None, None
     if row.state != "pending" or row.upload_until <= clock(session):
         raise AuthError("SAVE_EXPIRED", "The original recording save expired.", 409)
-    reviewed, _, _, _ = inspect(session, principal, row.session_id, row.plan_item_id, write=True)
-    if reviewed.expected != row.expected_sha256:
+    context = inspect(session, principal, row.session_id, row.plan_item_id, write=True)
+    if context[0].expected != row.expected_sha256:
         raise conflict()
-    asset = session.get(MediaAsset, row.upload_id) if row.upload_id else None
+    asset = session.get(MediaAsset, row.upload_id, with_for_update=True) if row.upload_id else None
     if asset and (asset.status != "pending" or asset.session_id != row.session_id):
         raise conflict()
-    return row, evidence(asset) if asset else None
+    return row, evidence(asset) if asset else None, context, asset
 
 
 def retire(session, asset, now, reason):
@@ -216,20 +229,18 @@ def retire(session, asset, now, reason):
 @journal("session.recording")
 def commit(session, principal, key, checked):
     """Publish verified bytes and one receipt atomically, after the second authority check."""
-    row, current = preparation(session, principal, key)
+    row, current, context, asset = prepared_context(session, principal, key)
     if row.state == "completed":
         return RecordingSaved.model_validate(row.result)
     if current != checked:
         raise conflict()
-    reviewed, booking, item, previous = inspect(
-        session, principal, row.session_id, row.plan_item_id, write=True
-    )
+    reviewed, booking, item, previous = context
     if (previous.id if previous else None) != row.previous_media_id:
         raise conflict()
     now = clock(session)
+    remember_locked(session, [booking, item] + [a for a in (previous, asset) if a is not None])
     if previous:
         retire(session, previous, now, "removed" if row.remove_media else "replaced")
-    asset = session.get(MediaAsset, row.upload_id) if row.upload_id else None
     if asset:
         asset.status, asset.expires_at = "ready", now + timedelta(days=7)
     booking.version += 1
@@ -259,11 +270,13 @@ def commit(session, principal, key, checked):
     )
     session.add(notice)
     session.flush()
-    trainer_user = session.scalar(select(Trainer.user_id).where(Trainer.id == booking.trainer_id))
+    trainer_user = select(Trainer.user_id).where(Trainer.id == booking.trainer_id).scalar_subquery()
     recipients = session.scalars(
         select(StaffUser.id).where(
             StaffUser.status == "active",
-            (StaffUser.role == "owner") | StaffUser.id.in_([principal.user_id, trainer_user]),
+            (StaffUser.role == "owner")
+            | (StaffUser.id == principal.user_id)
+            | (StaffUser.id == trainer_user),
         )
     ).all()
     for identity in set(recipients):

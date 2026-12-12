@@ -86,7 +86,7 @@ class PlanSaved(Contract):
     savedAt: datetime
 
 
-def inspect(session, principal, identity, *, write=True):
+def inspect(session, principal, identity, *, write=True, include_items=True):
     """Bind aggregate/item versions; write reviews require current authority and finality checks."""
     booking, client, purchase = session_aggregate(session, principal, identity, write=write)
     if write and session.scalar(
@@ -123,6 +123,9 @@ def inspect(session, principal, identity, *, write=True):
         )
     ):
         items = session_reads.detail(session, principal, identity).exercisePlan
+    elif not include_items:
+        # Recording reviews bind the same plan versions but expose only one asset.
+        items = []
     else:
         by_item = {}
         for detail in sorted(details, key=lambda d: (d.position, d.id)):
