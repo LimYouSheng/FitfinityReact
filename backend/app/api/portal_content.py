@@ -1,7 +1,6 @@
 """Content pages omit bodies; authorized direct entry reads return the complete editor record."""
 
 from datetime import datetime
-from math import ceil
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -11,7 +10,7 @@ from sqlalchemy import func, select
 
 from app.api.content import ContentState
 from app.api.dependencies import authorized_transaction
-from app.api.portal_snapshot import consistent_read
+from app.api.portal_snapshot import consistent_read, page_rows
 from app.api.schemas import ERROR_RESPONSES, Contract, SessionInfo
 from app.auth.errors import AuthError
 from app.models.media import ContentEntry
@@ -59,44 +58,51 @@ def read_content(
         principal,
         identity,
     ):
-        principal.operations()
-        statement = select(ContentEntry)
-        if subject:
-            statement = statement.where(ContentEntry.id == subject)
-        if query.strip():
-            statement = statement.where(
-                func.lower(
-                    ContentEntry.title + " " + ContentEntry.key + " " + ContentEntry.body
-                ).contains(query.strip().lower(), autoescape=True)
-            )
-        if status:
-            statement = statement.where(ContentEntry.status == status)
-        total = session.scalar(select(func.count()).select_from(statement.subquery()))
-        if subject and total != 1:
-            raise AuthError("not_found", "This content entry is unavailable.", 404)
-        page_count = max(1, ceil(total / PAGE_SIZE))
-        current_page = min(page, page_count)
-        statement = (
-            statement.order_by(ContentEntry.created_at.desc(), ContentEntry.id)
-            .offset((current_page - 1) * PAGE_SIZE)
-            .limit(PAGE_SIZE)
+        return scoped_read_content(session, principal, identity, page, subject, query, status)
+
+
+def scoped_read_content(
+    session, principal, identity, page=1, subject=None, query="", status="", *, details=None
+):
+    principal.operations()
+    statement = select(ContentEntry)
+    if subject:
+        statement = statement.where(ContentEntry.id == subject)
+    if query.strip():
+        statement = statement.where(
+            func.lower(
+                ContentEntry.title + " " + ContentEntry.key + " " + ContentEntry.body
+            ).contains(query.strip().lower(), autoescape=True)
         )
-        if subject:
-            items = [ContentState.model_validate(row) for row in session.scalars(statement)]
-        else:
-            statement = statement.with_only_columns(
-                *[getattr(ContentEntry, key) for key in ContentSummary.model_fields]
-            )
-            items = [
-                ContentSummary.model_validate(row) for row in session.execute(statement).mappings()
-            ]
-        return ContentPage(
-            identity=identity,
-            subject=subject,
-            page=current_page,
-            pageCount=page_count,
-            total=total,
-            query=query,
-            status=status,
-            items=items,
+    if status:
+        statement = statement.where(ContentEntry.status == status)
+    full = subject or details is not None
+    if not full:
+        statement = statement.with_only_columns(
+            *[getattr(ContentEntry, key) for key in ContentSummary.model_fields]
         )
+    rows, total, current_page, page_count = page_rows(
+        session,
+        statement.order_by(ContentEntry.created_at.desc(), ContentEntry.id),
+        page,
+        PAGE_SIZE,
+    )
+    if subject and total != 1:
+        raise AuthError("not_found", "This content entry is unavailable.", 404)
+    if subject:
+        items = [ContentState.model_validate(row[0]) for row in rows]
+    elif details is not None:
+        details.extend(ContentState.model_validate(row[0]) for row in rows)
+        items = [ContentSummary.model_validate(row[0]) for row in rows]
+    else:
+        items = [ContentSummary.model_validate(row) for row in rows]
+    return ContentPage(
+        identity=identity,
+        subject=subject,
+        page=current_page,
+        pageCount=page_count,
+        total=total,
+        query=query,
+        status=status,
+        items=items,
+    )

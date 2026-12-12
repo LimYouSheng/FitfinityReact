@@ -1,6 +1,6 @@
 # Fitfinity current progress and handover
 
-## Current checkpoint — Developer rollout of PRs 214 and 215, 12 December 2026 Singapore
+## Current checkpoint — Developer rollout complete, local API performance work, 12 December 2026 Singapore
 
 [Developer release 48916646001](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48916646001) completed on `d8e9491` after PR 213. The [developer image exception](docs/deployment/workflows/index.md#temporary-developer-image-exception) expires on 17 December 2026 at 23:59:59 Singapore time. [PR 212](https://github.com/LimYouSheng/FitfinityReact/pull/212) remains an independent draft for the stateful walkthrough.
 
@@ -8,7 +8,9 @@
 
 [PR 215](https://github.com/LimYouSheng/FitfinityReact/pull/215) merged as `488f52b`. The recording playback change binds the post-download check to the active asset UUID and version. Publish the API and client together. Older bundles must update to play recordings.
 
-[Main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48938528404) passed all 21 jobs. The user approved the exact developer waiver for retained image `8bdbc46c` after the scan hold. After policy merge and main verification, run [Coordinate Release](docs/deployment/workflows/index.md#temporary-developer-image-exception) with `image_run=48940119030` and confirm health and cleanup. Complete the [Owner walkthrough](docs/uat/owner.md#owner-and-trainer-walkthrough), including installed Samsung file-picker return, iPad sharing and [managed Trainer mail](docs/deployment/workflows/index.md#managed-trainer-email-verification). Browser simulation alone cannot establish device memory behaviour or delivery.
+[Main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48938528404) passed all 21 jobs. The user approved the exact developer waiver for retained image `8bdbc46c` after the scan hold. [PR 216](https://github.com/LimYouSheng/FitfinityReact/pull/216) merged the waiver. [Release 48942013966](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48942013966) installed the paired application and passed index, liveness, readiness, resume and cleanup checks. The operator subsequently confirmed [the SES sandbox and disabled dispatcher](docs/deployment/email.md#developer-walkthrough-mail-preflight). Complete the [Owner walkthrough](docs/uat/owner.md#owner-and-trainer-walkthrough), including installed Samsung file-picker return, iPad sharing and [managed Trainer mail](docs/deployment/workflows/index.md#managed-trainer-email-verification). Browser simulation alone cannot establish device memory behaviour or delivery.
+
+The [API performance plan](docs/api-performance.md) tracks four active operations, 51 proposed rewrites and 149 deferred routes. The local branch includes email send, verify and reconcile. It uses a [combined portal read](docs/api-contracts.md#http-endpoint-index) after a fresh challenge. It preserves the prior login and daily verification requirements. The [browser regression](tests-api/read-cache.spec.js) checks initial preparation, opening records and page-two navigation. Validate large rosters, activity-heavy accounts and actual AWS latency before extrapolating local results.
 
 ## Remaining work
 

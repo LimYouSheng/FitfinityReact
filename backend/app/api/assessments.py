@@ -252,25 +252,43 @@ def current_records(session, principal, client_id):
         .order_by(ClientPerson.position)
         .with_for_update(read=True)
     ).all()
+    latest = latest_revisions(session, [person.id for person in people])
+    day = session.scalar(text("SELECT (clock_timestamp() AT TIME ZONE 'Asia/Singapore')::date"))
+    return project_records(session, principal, client, people, latest, day)
+
+
+def latest_revisions(session, person_ids):
+    # A correction to an older occasion must never displace the newest occasion.
+    records = {key: [] for key in person_ids}
+    if not records:
+        return records
+    person = ClientAssessment.client_person_id
+    for person_id, revision in session.execute(
+        select(person, ClientAssessmentRevision)
+        .join_from(
+            ClientAssessment,
+            ClientAssessmentRevision,
+            (ClientAssessment.id == ClientAssessmentRevision.assessment_id)
+            & (ClientAssessment.version == ClientAssessmentRevision.revision),
+        )
+        .where(person.in_(person_ids))
+        .distinct(person, ClientAssessment.form_id)
+        .order_by(
+            person,
+            ClientAssessment.form_id,
+            ClientAssessment.created_at.desc(),
+            ClientAssessment.id.desc(),
+        )
+    ):
+        records[person_id].append(revision)
+    return records
+
+
+def project_records(session, principal, client, people, latest, day):
+    principal.operations()
     result = []
     for person in people:
-        # One current revision per form's newest occasion. Later corrections to an older
-        # occasion cannot replace the newest occasion in the profile overview.
-        records = session.scalars(
-            select(ClientAssessmentRevision)
-            .join(
-                ClientAssessment,
-                (ClientAssessment.id == ClientAssessmentRevision.assessment_id)
-                & (ClientAssessment.version == ClientAssessmentRevision.revision),
-            )
-            .where(ClientAssessment.client_person_id == person.id)
-            .distinct(ClientAssessment.form_id)
-            .order_by(
-                ClientAssessment.form_id,
-                ClientAssessment.created_at.desc(),
-                ClientAssessment.id.desc(),
-            )
-        ).all()
+        records = latest[person.id]
         audit(session, principal, person.id, "list")
         result.append(
             PersonAssessmentRecords(
@@ -279,7 +297,6 @@ def current_records(session, principal, client_id):
                 records=[AssessmentRevision.model_validate(record) for record in records],
             )
         )
-    day = session.scalar(text("SELECT (clock_timestamp() AT TIME ZONE 'Asia/Singapore')::date"))
     return ClientAssessmentRecords(
         id=client.id, version=client.version, businessDate=day, people=result
     )

@@ -1,7 +1,6 @@
 """Owner-only bounded Admin pages hydrate profile and approval policy in sets."""
 
 from collections import defaultdict
-from math import ceil
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -13,7 +12,7 @@ from app.api.admin_management import AdminDetails, project
 from app.api.admin_requests import AdminRequestView, private_query
 from app.api.admin_requests import project as project_request
 from app.api.dependencies import authorized_transaction
-from app.api.portal_snapshot import consistent_read
+from app.api.portal_snapshot import consistent_read, page_rows
 from app.api.schemas import ERROR_RESPONSES, Contract, SessionInfo
 from app.auth.errors import AuthError
 from app.authorization import unavailable
@@ -53,54 +52,54 @@ def read_admins(
         principal,
         identity,
     ):
-        principal.owner()
-        statement = (
-            select(StaffUser, AdminProfile)
-            .outerjoin(AdminProfile, AdminProfile.user_id == StaffUser.id)
-            .where(StaffUser.role == "admin")
-        )
-        if query.strip():
-            statement = statement.where(
-                func.lower(StaffUser.name + " " + StaffUser.email).contains(
-                    query.strip().lower(), autoescape=True
-                )
+        return scoped_read_admins(session, principal, identity, page, query, status, gender)
+
+
+def scoped_read_admins(session, principal, identity, page=1, query="", status="all", gender=""):
+    principal.owner()
+    statement = (
+        select(StaffUser, AdminProfile)
+        .outerjoin(AdminProfile, AdminProfile.user_id == StaffUser.id)
+        .where(StaffUser.role == "admin")
+    )
+    if query.strip():
+        statement = statement.where(
+            func.lower(StaffUser.name + " " + StaffUser.email).contains(
+                query.strip().lower(), autoescape=True
             )
-        if status != "all":
-            statement = statement.where(StaffUser.status == status)
-        if gender:
-            statement = statement.where(AdminProfile.gender == gender)
-        total = session.scalar(select(func.count()).select_from(statement.subquery()))
-        page_count = max(1, ceil(total / PAGE_SIZE))
-        current_page = min(page, page_count)
-        rows = session.execute(
-            statement.order_by(StaffUser.name, StaffUser.id)
-            .offset((current_page - 1) * PAGE_SIZE)
-            .limit(PAGE_SIZE)
-        ).all()
-        if any(profile is None for _, profile in rows):
-            raise unavailable()
-        requirements = defaultdict(dict)
-        for user_id, area, required in session.execute(
-            select(
-                AdminApprovalRequirement.user_id,
-                AdminApprovalRequirement.area,
-                AdminApprovalRequirement.required,
-            ).where(AdminApprovalRequirement.user_id.in_([user.id for user, _ in rows]))
-        ):
-            requirements[user_id][area] = required
-        return AdminPage(
-            identity=identity,
-            page=current_page,
-            pageCount=page_count,
-            total=total,
-            query=query,
-            status=status,
-            gender=gender,
-            items=[
-                project(session, user, profile, requirements=requirements[user.id])
-                for user, profile in rows
-            ],
         )
+    if status != "all":
+        statement = statement.where(StaffUser.status == status)
+    if gender:
+        statement = statement.where(AdminProfile.gender == gender)
+    selected, total, current_page, page_count = page_rows(
+        session, statement.order_by(StaffUser.name, StaffUser.id), page, PAGE_SIZE
+    )
+    rows = [record[:2] for record in selected]
+    if any(profile is None for _, profile in rows):
+        raise unavailable()
+    requirements = defaultdict(dict)
+    for user_id, area, required in session.execute(
+        select(
+            AdminApprovalRequirement.user_id,
+            AdminApprovalRequirement.area,
+            AdminApprovalRequirement.required,
+        ).where(AdminApprovalRequirement.user_id.in_([user.id for user, _ in rows]))
+    ):
+        requirements[user_id][area] = required
+    return AdminPage(
+        identity=identity,
+        page=current_page,
+        pageCount=page_count,
+        total=total,
+        query=query,
+        status=status,
+        gender=gender,
+        items=[
+            project(session, user, profile, requirements=requirements[user.id])
+            for user, profile in rows
+        ],
+    )
 
 
 class ApprovalPage(Contract):
@@ -123,24 +122,26 @@ def read_approvals(
     with authorized_transaction(
         request, include_identity=True, require_binding=True, consistent_read=True
     ) as (session, principal, identity):
-        statement = private_query(principal)
-        if subject is not None:
-            statement = statement.where(AdminOperationRequest.id == subject)
-        total = session.scalar(select(func.count()).select_from(statement.subquery()))
-        if subject is not None and not total:
-            raise AuthError("not_found", "This approval request is unavailable.", 404)
-        page_count = max(1, ceil(total / PAGE_SIZE))
-        current_page = min(page, page_count)
-        rows = session.scalars(
-            statement.order_by(AdminOperationRequest.created_at.desc(), AdminOperationRequest.id)
-            .offset((current_page - 1) * PAGE_SIZE)
-            .limit(PAGE_SIZE)
-        ).all()
-        return ApprovalPage(
-            identity=identity,
-            page=current_page,
-            pageCount=page_count,
-            total=total,
-            subject=subject,
-            items=[project_request(row) for row in rows],
-        )
+        return scoped_read_approvals(session, principal, identity, page, subject)
+
+
+def scoped_read_approvals(session, principal, identity, page=1, subject=None):
+    statement = private_query(principal)
+    if subject is not None:
+        statement = statement.where(AdminOperationRequest.id == subject)
+    rows, total, current_page, page_count = page_rows(
+        session,
+        statement.order_by(AdminOperationRequest.created_at.desc(), AdminOperationRequest.id),
+        page,
+        PAGE_SIZE,
+    )
+    if subject is not None and not total:
+        raise AuthError("not_found", "This approval request is unavailable.", 404)
+    return ApprovalPage(
+        identity=identity,
+        page=current_page,
+        pageCount=page_count,
+        total=total,
+        subject=subject,
+        items=[project_request(row[0]) for row in rows],
+    )

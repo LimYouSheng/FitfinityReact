@@ -153,6 +153,31 @@ aws sesv2 create-email-identity --region ap-southeast-1 \
 
 Use that create command only for a missing address identity, then follow the verification link in its inbox and repeat the address readback. An existing pending identity should be handled through SES verification controls rather than deleting/recreating it. Do not post verification links or credentials in chat. The remaining role, secret and disabled-scheduler changes must be prepared against their actual stack owners using the configuration order above; these sender commands are not a deployment installer.
 
+## Developer walkthrough mail preflight
+
+The operator readback on 12 December 2026 in Singapore showed SES sending enabled, sandbox access, a verified sender, 200 messages per 24 hours, one per second and zero sent in the preceding 24 hours. The dispatcher's target alias reported transactional mail and staff invitations enabled. The one-minute EventBridge rule was **disabled**. The SES send count does not reveal the backlog. Recheck current settings before acting.
+
+1. Create the Trainer with a new address you control. Cognito invites the Trainer separately. Reusing a deactivated address can collide with its existing identity. Never delete the Cognito user to clear an application record.
+2. In SES in Singapore, open **Verified identities**. Verify each exact test client address, including any plus tag, or use a verified domain you control. In the sandbox, receiving at the same mailbox does not automatically verify a different alias. For testing with unverified recipients, request production access in the SES account dashboard and wait for approval.
+3. For a single-recipient test, check the queue from an authorized private database connection in a read-only transaction. Normal CloudShell does not provide a database session. Use a bound test address and keep recipient details and bodies private. In psql, set the variable with `\prompt 'Exact approved test address: ' test_recipient`. Review every pending row, including delayed retries. Do not enable the rule if there is any unapproved recipient, stale content, unexpected backlog or unresolved send. Do not delete, requeue or replay old rows.
+
+```sql
+BEGIN READ ONLY;
+SELECT kind, state, count(*) AS messages,
+       count(*) FILTER (WHERE recipient <> :'test_recipient') AS other_recipients,
+       min(created_at) AS oldest, max(created_at) AS newest
+FROM email_deliveries
+WHERE state IN ('pending', 'sending', 'unknown')
+GROUP BY kind, state
+ORDER BY state, kind;
+COMMIT;
+```
+
+4. For a controlled test with the rule still off, use only an authorized synthetic event for a verified test address. Confirm there is exactly one intended pending message, no other work and no concurrent writers. Follow [dispatcher verification](#verify-the-developer-dispatcher), invoke the verified worker once with client retries disabled and check its delivery record and the inbox. Investigate any refusal or uncertain result before proceeding. A worker invocation can send an email.
+5. For automatic delivery, confirm that the entire pending backlog is intended for dispatch. When approved, open **EventBridge → Rules** in Singapore and enable the exact rule identified by the `Schedule` resource of `fitfinity-test-email-dispatch`. Check its sole target is the installed worker. Read the rule back and confirm `ENABLED`. It processes at most one eligible message per minute across the application. Disable the same rule to stop future ticks. An invocation in flight can still finish. The installation template defaults to disabled, so recheck after worker changes.
+
+No separate email is expected for a package template or the first signature. Client creation with a first purchase queues a single welcome per supplied email. A later purchase queues its own package notice. Confirming **Complete Session** queues the balance update. If mail is enabled while the schedule is paused, events still accumulate. Never create duplicate bookings or complete a session again to test delivery.
+
 ## Verify the developer dispatcher
 
 On 29 November 2026 the operator verified installation of the corrected `fitfinity-test-email-dispatch` worker. The receipt records `schedule=DISABLED`, `email_invoked=false` and `application_deployment_changed=false`. The application alias was serving version 9. The operator subsequently invoked the corrected worker once. It completed, and the intended recipient reported no inbox delivery. At 07:48:21 UTC the queue showed welcome delivery `6b53b8cc-341a-4d39-a3bc-df3e5d184fc9` failed on attempt 1 with `ses_rejected`, no provider ID and no active lease. There were no pending deliveries. Both test addresses were verified, the sandbox account was enabled and the version 9 role simulation allowed sending from the configured identity. The deployed adapter discarded the original SES rejection code. A separate single-send test using the same API role returned HTTP 403 `AccessDeniedException` for `ses:SendEmail` on the recipient identity `arn:aws:ses:ap-southeast-1:418638389566:identity/ask@app404.ai`. The temporary helper was removed. The source policy correction grants that action on this account and region’s `identity/*`, with the exact `ses:FromAddress` condition retained in both the role and its boundary. [Diagnostic and installation history](../journey.md#29-november-2026--developer-email-dispatcher-correction)

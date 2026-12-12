@@ -2,6 +2,7 @@
 
 import re
 from datetime import timedelta
+from functools import partial
 from typing import Literal
 from uuid import UUID, uuid4
 
@@ -15,7 +16,6 @@ from app.api.dependencies import authorized_transaction
 from app.api.routes import RequestKey
 from app.api.schemas import ERROR_RESPONSES, Contract
 from app.auth.errors import AuthError, busy
-from app.auth.routes import _handle
 from app.authorization import conflict, unavailable
 from app.email_notices import close_notice, notify_trainer
 from app.models.email_changes import StaffEmailChange
@@ -251,13 +251,17 @@ def owner_request_receipt(key: UUID, request: Request):
 def pending(request: Request):
     """Read only this account holder's pending change. General directories omit it."""
     with authorized_transaction(request) as (session, principal):
-        change = session.scalar(
-            select(StaffEmailChange).where(
-                StaffEmailChange.user_id == principal.user_id,
-                StaffEmailChange.state.not_in(["completed", "superseded"]),
-            )
+        return scoped_pending(session, principal)
+
+
+def scoped_pending(session, principal):
+    change = session.scalar(
+        select(StaffEmailChange).where(
+            StaffEmailChange.user_id == principal.user_id,
+            StaffEmailChange.state.not_in(["completed", "superseded"]),
         )
-        return PendingEmail(change=result(change) if change else None)
+    )
+    return PendingEmail(change=result(change) if change else None)
 
 
 @router.get(
@@ -323,102 +327,50 @@ def own_change(session, principal, identity_id, change_id):
     return change
 
 
-def credentials(request, change_id):
-    auth = request.app.state.auth
-    _, record = auth.principal(_handle(request, csrf=True))
-    with authorized_transaction(request) as (session, principal):
-        own_change(session, principal, record.identity_id, change_id)
-    access = auth.vault.open(record.access_cipher, f"{record.handle_hash}:access")
-    return auth, record, access
-
-
-def verified_address(auth, record, access):
-    claims = auth.verifier.verify(access)
-    remote = auth.provider.user(access)
-    values = {item["Name"]: item["Value"] for item in remote.get("UserAttributes", [])}
-    if (
-        values.get("sub") != claims["sub"]
-        or remote.get("Username") != claims["username"]
-        or values.get("email_verified") != "true"
-        or "SOFTWARE_TOKEN_MFA" not in (remote.get("UserMFASettingList") or [])
-    ):
-        raise AuthError()
-    return values.get("email", "").strip().lower()
-
-
-def finish(request, auth, record, change_id, address, lease=None):
+def reconcile_locked(session, principal, change, address, auth, lease=None):
+    """Use the address from this transition's verified GetUser response only."""
     completed = False
-    with authorized_transaction(request, exclusive_user=True) as (session, principal):
-        change = own_change(session, principal, record.identity_id, change_id)
-        if change.state == "completed":
-            return result(change)
-        if lease is not None and change.lease_id != lease:
-            raise busy()
-        if lease is None and change.lease_until and change.lease_until > auth.clock():
-            raise busy()
-        user = session.get(StaffUser, principal.user_id)
-        trainer = session.scalar(select(Trainer).where(Trainer.user_id == user.id))
-        if user.email != change.old_email or (
-            user.role != "owner" and (not trainer or trainer.email != change.old_email)
-        ):
-            raise conflict()
-        if address == change.new_email and change.state in {"sending", "pending", "verifying"}:
-            # Existing staff-email trigger revokes every session atomically with the
-            # local address switch. Completed evidence survives a lost HTTP response.
-            user.email = address
-            if trainer is not None:
-                trainer.email = address
-            change.state, change.completed_at = "completed", auth.clock()
-            change.reservation_released_at = change.completed_at
-            change.lease_id = change.lease_until = None
-            completed = True
-            session.flush()
-            if user.role == "trainer":
-                close_notice(session, change, change.completed_at)
-        elif address != change.old_email:
-            raise AuthError(
-                "EMAIL_IDENTITY_CONFLICT", "Account email needs review. Contact support.", 409
-            )
-        response = result(change, signed_out=completed)
-    if completed:
-        auth.drain_revocations(user_id=record.user_id)
-    return response
+    if change.state == "completed":
+        return result(change)
+    if lease is not None and change.lease_id != lease:
+        raise busy()
+    if lease is None and change.lease_until and change.lease_until > auth.clock():
+        raise busy()
+    user = session.get(StaffUser, principal.user_id)
+    trainer = session.get(Trainer, principal.trainer_id) if principal.trainer_id else None
+    if user.email != change.old_email or (
+        user.role != "owner" and (not trainer or trainer.email != change.old_email)
+    ):
+        raise conflict()
+    if address == change.new_email and change.state in {"sending", "pending", "verifying"}:
+        # Existing staff-email trigger revokes every session atomically with the
+        # local address switch. Completed evidence survives a lost HTTP response.
+        user.email = address
+        if trainer is not None:
+            trainer.email = address
+        change.state, change.completed_at = "completed", auth.clock()
+        change.reservation_released_at = change.completed_at
+        change.lease_id = change.lease_until = None
+        completed = True
+        session.flush()
+        if user.role == "trainer":
+            close_notice(session, change, change.completed_at)
+    elif address != change.old_email:
+        raise AuthError(
+            "EMAIL_IDENTITY_CONFLICT", "Account email needs review. Contact support.", 409
+        )
+    return result(change, signed_out=completed)
 
 
-@router.post(
-    "/auth/email-change/{change_id}/reconcile",
-    response_model=EmailState,
-    operation_id="reconcileStaffEmailChange",
-)
-def reconcile(change_id: UUID, request: Request):
-    """Read back provider verification before reconciling an interrupted address switch."""
-    if trainer_codes.managed(request, change_id):
-        return trainer_codes.verify(request, change_id)
-    auth, record, access = credentials(request, change_id)
-    with authorized_transaction(request) as (session, principal):
-        own_change(session, principal, record.identity_id, change_id)
-    return finish(request, auth, record, change_id, verified_address(auth, record, access))
-
-
-@router.post(
-    "/auth/email-change/{change_id}/send",
-    response_model=EmailState,
-    operation_id="sendStaffEmailCode",
-)
-def send_code(change_id: UUID, request: Request):
-    """Explicitly resend without replaying uncertain sends."""
-    if trainer_codes.managed(request, change_id):
-        return trainer_codes.send(request, change_id)
-    auth, record, access = credentials(request, change_id)
-    reconciled = finish(request, auth, record, change_id, verified_address(auth, record, access))
-    if reconciled.state == "completed":
-        return reconciled
+def prepare_personal(request, session, principal, record, address, change_id, action, code):
+    auth = request.app.state.auth
+    change = own_change(session, principal, record.identity_id, change_id)
+    response = reconcile_locked(session, principal, change, address, auth)
+    if response.state == "completed" or action == "reconcile":
+        return response
+    now = auth.clock()
     lease = uuid4()
-    with authorized_transaction(request, exclusive_user=True) as (session, principal):
-        change = own_change(session, principal, record.identity_id, change_id)
-        now = auth.clock()
-        if change.lease_until and change.lease_until > now:
-            raise busy()
+    if action == "send":
         if (
             (principal.role != "owner" or change.state != "requested")
             and change.last_sent_at
@@ -436,16 +388,104 @@ def send_code(change_id: UUID, request: Request):
         )
         change.sends += 1
         change.last_sent_at = now
-        email = change.new_email
-    # Persist intent before the only mail-producing call; a timeout leaves 'sending'.
-    auth.provider.request_email_change(access, email)
-    with authorized_transaction(request, exclusive_user=True) as (session, principal):
+    else:
+        if change.state == "requested" or not change.sends:
+            raise conflict()
+        if change.attempts >= 6:
+            raise AuthError("AUTH_RATE_LIMITED", "Request a new code before trying again.", 429)
+        change.state, change.lease_id = "verifying", lease
+        change.lease_until = now + timedelta(seconds=30)
+        change.attempts += 1
+    return partial(submit_personal, request, record, change_id, lease, change.new_email, code)
+
+
+def submit_personal(request, record, change_id, lease, email, code):
+    # The lease and attempt counter are committed before any irreversible operation.
+    auth = request.app.state.auth
+    access = auth.vault.open(record.access_cipher, f"{record.handle_hash}:access")
+    if code is None:
+        auth.provider.request_email_change(access, email)
+    else:
+        try:
+            auth.provider.verify_email_change(access, code)
+        except AuthError as error:
+            if error.status in {400, 422, 429}:
+                with authorized_transaction(request, exclusive_user=True, email_change=True) as (
+                    session,
+                    principal,
+                    _,
+                    _,
+                ):
+                    change = own_change(session, principal, record.identity_id, change_id)
+                    if change.lease_id == lease:
+                        change.state = "pending"
+                        change.lease_id = change.lease_until = None
+            raise
+    with authorized_transaction(request, exclusive_user=True, email_change=True) as (
+        session,
+        principal,
+        _,
+        address,
+    ):
         change = own_change(session, principal, record.identity_id, change_id)
+        if code is not None:
+            return reconcile_locked(session, principal, change, address, auth, lease)
         if change.lease_id != lease:
             raise busy()
         change.state, change.attempts = "pending", 0
         change.lease_id = change.lease_until = None
         return result(change)
+
+
+def transition(request, change_id, action, code=None):
+    """Authorize and reserve together. Only run the prepared operation after commit."""
+    with authorized_transaction(request, exclusive_user=True, email_change=True) as (
+        session,
+        actor,
+        record,
+        address,
+    ):
+        target = (
+            trainer_codes.target_id(session, change_id) if trainer_codes.provider(request) else None
+        )
+        managed = target is not None and (actor.role != "owner" or actor.user_id != target)
+        if managed:
+            _, row, _, _, identity, _ = trainer_codes.lock_target(
+                request, session, actor, change_id, target
+            )
+            pending = (
+                trainer_codes.prepare_send(request, row)
+                if action == "send"
+                else trainer_codes.prepare_verify(request, row, identity, code)
+            )
+        else:
+            pending = prepare_personal(
+                request, session, actor, record, address, change_id, action, code
+            )
+    response = pending() if callable(pending) else pending
+    if not managed and response.signedOut:
+        request.app.state.auth.drain_revocations(user_id=record.user_id)
+    return response
+
+
+@router.post(
+    "/auth/email-change/{change_id}/reconcile",
+    response_model=EmailState,
+    operation_id="reconcileStaffEmailChange",
+)
+def reconcile(change_id: UUID, request: Request):
+    """Read back provider verification before reconciling an interrupted address switch."""
+    return transition(request, change_id, "reconcile")
+
+
+@router.post(
+    "/auth/email-change/{change_id}/send",
+    response_model=EmailState,
+    operation_id="sendStaffEmailCode",
+)
+def send_code(change_id: UUID, request: Request):
+    """Explicitly resend without replaying uncertain sends."""
+    return transition(request, change_id, "send")
 
 
 @router.post(
@@ -458,34 +498,4 @@ def verify_code(change_id: UUID, body: EmailCode, request: Request):
     code = body.code.get_secret_value()
     if not re.fullmatch(r"[0-9]{6}", code):
         raise AuthError("INVALID_CODE", "Enter the six-digit verification code.", 422)
-    if trainer_codes.managed(request, change_id):
-        return trainer_codes.verify(request, change_id, code)
-    auth, record, access = credentials(request, change_id)
-    reconciled = finish(request, auth, record, change_id, verified_address(auth, record, access))
-    if reconciled.state == "completed":
-        return reconciled
-    lease = uuid4()
-    with authorized_transaction(request, exclusive_user=True) as (session, principal):
-        change = own_change(session, principal, record.identity_id, change_id)
-        if change.state == "requested" or not change.sends:
-            raise conflict()
-        if change.lease_until and change.lease_until > auth.clock():
-            raise busy()
-        if change.attempts >= 6:
-            raise AuthError("AUTH_RATE_LIMITED", "Request a new code before trying again.", 429)
-        change.state, change.lease_id = "verifying", lease
-        change.lease_until = auth.clock() + timedelta(seconds=30)
-        change.attempts += 1
-    try:
-        auth.provider.verify_email_change(access, code)
-    except AuthError as error:
-        if error.status in {400, 422, 429}:
-            with authorized_transaction(request, exclusive_user=True) as (session, principal):
-                change = own_change(session, principal, record.identity_id, change_id)
-                if change.lease_id == lease:
-                    change.state = "pending"
-                    change.lease_id = change.lease_until = None
-        raise
-    return finish(
-        request, auth, record, change_id, verified_address(auth, record, access), lease=lease
-    )
+    return transition(request, change_id, "verify", code)

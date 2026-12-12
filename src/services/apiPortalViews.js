@@ -22,21 +22,25 @@ export function portalViews(http, reads, revision) {
         if (http.generation() === expectedGeneration && ([404].includes(error.status) || (error.status === 403 && error.code !== 'CSRF_REJECTED'))) { error.resourceDenied = true }
         throw error
       }
-      if (!value || value.view !== query.view || value.subject !== (query.subject ?? null) || value.start !== (query.start ?? null) || value.end !== (query.end ?? null) || !hash(value.revision) || typeof value.unchanged !== 'boolean') fail()
-      if (http.generation() !== expectedGeneration) throw new ApiError('SESSION_CHANGED', 'Your sign-in changed. Reload before continuing.')
-      const identity = http.acceptSession(value.identity, { adopt: false })
-      if (identity.sessionGeneration !== expectedGeneration) throw new ApiError('SESSION_CHANGED', 'Your sign-in changed. Reload before continuing.')
-      if (identity.dailyMfa && identity.dailyMfa.state !== 'ready') throw new ApiError('DAILY_MFA_REQUIRED', 'Verify your authenticator to continue.', 423)
-      const scope = value.scope
-      if (query.view === 'session' && (!scope || !hash(scope.authority) || ['clientProfile', 'trainerProfile', 'limitedClient', 'outcomeCorrection'].some(name => typeof scope[name] !== 'boolean'))) fail()
-      if (query.view === 'calendar' && scope !== null) fail()
-      if (value.unchanged) {
-        if (!previous || previous.revision !== value.revision || value.value !== null || JSON.stringify(previous.scope) !== JSON.stringify(scope)) fail()
-        return { ...previous, identity }
-      }
-      if (query.view === 'calendar' && (!Array.isArray(value.value?.sessions) || value.value.sessions.length > 2000 || value.value.sessions.some(row => row.scheduleState !== 'booked' || typeof row.date !== 'string' || row.date < query.start || row.date > query.end))) fail()
-      const data = query.view === 'calendar' ? sessionCalendar(value.value, identity.user) : sessionDetail(value.value, query.subject, identity.user)
-      return { revision: value.revision, identity, scope, data }
+      return normalizePortalView(http, value, query, expectedGeneration, previous)
     }, undefined, { speculative, force, maxAge: portalResourcePolicy[readFamily(key)].freshFor })
   }
+}
+
+export function normalizePortalView(http, value, query, expectedGeneration, previous) {
+  if (!value || value.view !== query.view || value.subject !== (query.subject ?? null) || value.start !== (query.start ?? null) || value.end !== (query.end ?? null) || !hash(value.revision) || typeof value.unchanged !== 'boolean') fail()
+  if (http.generation() !== expectedGeneration) throw new ApiError('SESSION_CHANGED', 'Your sign-in changed. Reload before continuing.')
+  const identity = http.acceptSession(value.identity, { adopt: false })
+  if (identity.sessionGeneration !== expectedGeneration) throw new ApiError('SESSION_CHANGED', 'Your sign-in changed. Reload before continuing.')
+  if (identity.dailyMfa && identity.dailyMfa.state !== 'ready') throw new ApiError('DAILY_MFA_REQUIRED', 'Verify your authenticator to continue.', 423)
+  const scope = value.scope
+  if (query.view === 'session' && (!scope || !hash(scope.authority) || ['clientProfile', 'trainerProfile', 'limitedClient', 'outcomeCorrection'].some(name => typeof scope[name] !== 'boolean'))) fail()
+  if (query.view === 'calendar' && scope !== null) fail()
+  if (value.unchanged) {
+    if (!previous || previous.revision !== value.revision || value.value !== null || JSON.stringify(previous.scope) !== JSON.stringify(scope)) fail()
+    return { ...previous, identity }
+  }
+  if (query.view === 'calendar' && (!Array.isArray(value.value?.sessions) || value.value.sessions.length > 2000 || value.value.sessions.some(row => row.scheduleState !== 'booked' || typeof row.date !== 'string' || row.date < query.start || row.date > query.end))) fail()
+  const data = query.view === 'calendar' ? sessionCalendar(value.value, identity.user) : sessionDetail(value.value, query.subject, identity.user)
+  return { revision: value.revision, identity, scope, data }
 }

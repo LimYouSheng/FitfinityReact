@@ -3,6 +3,10 @@ import { personalMessage } from './apiMessages.js'
 
 export async function portalSummary(http, session) {
   const value = await http.get('/api/portal/summary', { expectedGeneration: session.sessionGeneration, sessionBound: true })
+  return normalizeSummary(http, value)
+}
+
+export function normalizeSummary(http, value) {
   const identity = http.acceptSession(value?.identity, { adopt: false })
   if (identity.dailyMfa && identity.dailyMfa.state !== 'ready') throw new ApiError('DAILY_MFA_REQUIRED', 'Verify your authenticator to continue.', 423)
   if (!['unread', 'renewalCount', 'approvalCount'].every(key => Number.isSafeInteger(value[key]) && value[key] >= 0) || !Array.isArray(value.renewals) || value.renewals.length > 3 || value.renewals.length > value.renewalCount) throw new ApiError('API_RESPONSE', 'The Home summary could not be verified.')

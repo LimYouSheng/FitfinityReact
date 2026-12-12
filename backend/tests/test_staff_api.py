@@ -370,26 +370,33 @@ def test_trainers_are_scoped_and_sensitive_forms_are_denied(
 
 
 @pytest.mark.parametrize("change", ["role", "staff_inactive", "identity_inactive", "logout"])
+@pytest.mark.parametrize("portal_read", [False, True])
 def test_authority_is_rechecked_after_provider_verification_before_domain_use(
-    api, domain_db, graph, person_id, auth_service, change, monkeypatch
+    api, domain_db, graph, person_id, auth_service, change, monkeypatch, portal_read
 ):
-    original = auth_service.principal
+    method = "verified_credentials" if portal_read else "principal"
+    original = getattr(auth_service, method)
+    observed = []
 
     def race(handle):
         result = original(handle)
+        verified = result[0] if portal_read else result[1]
+        observed.append(verified.id)
         with domain_db.transaction() as session:
             if change == "role":
                 session.get(StaffUser, graph["owner_id"]).role = "trainer"
             elif change == "staff_inactive":
                 session.get(StaffUser, graph["owner_id"]).status = "inactive"
             elif change == "identity_inactive":
-                session.get(StaffIdentity, result[1].identity_id).status = "inactive"
+                session.get(StaffIdentity, verified.identity_id).status = "inactive"
         if change == "logout":
             auth_service.sign_out(handle)
         return result
 
-    monkeypatch.setattr(auth_service, "principal", race)
-    assert create(api, person_id).status_code == 401
+    monkeypatch.setattr(auth_service, method, race)
+    response = api.get("/api/portal/initial") if portal_read else create(api, person_id)
+    assert len(observed) == 1
+    assert response.status_code == 401
     with domain_db.transaction() as session:
         assert session.scalar(select(func.count()).select_from(ClientAssessment)) == 0
 

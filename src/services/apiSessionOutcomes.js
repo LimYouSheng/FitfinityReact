@@ -63,6 +63,10 @@ export async function readClientProgress(http, actionSession, { id, includeCount
   let value
   try { value = await http.get(`/api/clients/${id}/progress${includeCounts ? '?include_counts=true' : ''}`, { expectedGeneration: sessionGeneration, sessionBound: true }) }
   catch (error) { if ([403, 404].includes(error.status)) error.resourceDenied = true; throw error }
+  return normalizeClientProgress(value, id, includeCounts)
+}
+
+export function normalizeClientProgress(value, id, includeCounts) {
   if (!keys(value, ['clientId', 'exercises', ...(includeCounts ? ['completedByPackage'] : [])]) || value.clientId !== id || !rows(value.exercises)) fail()
   if (includeCounts && (!value.completedByPackage || Array.isArray(value.completedByPackage) || typeof value.completedByPackage !== 'object' || Object.keys(value.completedByPackage).length > 2000 || Object.entries(value.completedByPackage).some(([key, count]) => !uuid(key) || !integer(count, 1, Number.MAX_SAFE_INTEGER)))) fail()
   const seen = new Set()

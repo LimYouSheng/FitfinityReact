@@ -1,7 +1,6 @@
 """Bounded session pages retain the existing role scope and deterministic UI ordering."""
 
 from datetime import UTC, date, datetime
-from math import ceil
 from typing import Annotated, Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -11,14 +10,15 @@ from pydantic import Field
 from sqlalchemy import case, func, select
 
 from app.api.dependencies import authorized_transaction
-from app.api.portal_snapshot import consistent_read
+from app.api.portal_reads import ViewRead, detail_scope, project_view
+from app.api.portal_snapshot import consistent_read, page_rows
 from app.api.schemas import ERROR_RESPONSES, Contract, SessionInfo
 from app.api.session_read_schemas import SessionCalendar
-from app.api.session_reads import calendar
+from app.api.session_reads import calendar_rows, project_calendar, project_details
 from app.auth.errors import AuthError
 from app.authorization import client_profile_scope, session_scope, unavailable
 from app.models.people import Client, Trainer
-from app.models.training import TrainingSession
+from app.models.training import PackagePurchase, TrainingSession
 
 router = APIRouter(prefix="/api/portal", tags=["Portal reads"], responses=ERROR_RESPONSES)
 PAGE_SIZE = 10
@@ -39,7 +39,80 @@ class SessionPage(Contract):
     value: SessionCalendar
 
 
-@router.get("/sessions", response_model=SessionPage, operation_id="readPortalSessionPage")
+class PreparedSessionPage(SessionPage):
+    details: list[ViewRead] | None = Field(default=None, exclude_if=lambda v: v is None)
+
+
+def page_details(session, principal, identity, value, joined):
+    if not value.sessions:
+        return []
+
+    def locked(model, ids):
+        return {
+            item.id: item
+            for item in session.scalars(
+                select(model).where(model.id.in_(ids)).order_by(model.id).with_for_update(read=True)
+            )
+        }
+
+    # Same client -> purchase -> session hierarchy as session_record.
+    clients = locked(Client, [c.id for c in value.clients])
+    purchases = locked(PackagePurchase, [p.id for p in value.purchases])
+    ids = [row.id for row in value.sessions]
+    bookings = {
+        b.id: b
+        for b in session.scalars(
+            select(TrainingSession)
+            .where(TrainingSession.id.in_(ids), session_scope(principal))
+            .order_by(TrainingSession.id)
+            .with_for_update(read=True)
+        )
+    }
+    if set(bookings) != set(ids):
+        raise unavailable()
+    trainers = {row[2].id: row[2] for row in joined}
+    visible = (
+        set(clients)
+        if principal.manages_operations
+        else set(
+            session.scalars(
+                select(Client.id).where(
+                    Client.id.in_(clients.keys()), client_profile_scope(principal)
+                )
+            )
+        )
+    )
+    records = [
+        (
+            bookings[row.id],
+            clients[row.clientId],
+            trainers[row.trainerId],
+            purchases[row.purchaseId],
+        )
+        for row in value.sessions
+    ]
+    return [
+        project_view(
+            principal,
+            identity,
+            "session",
+            item,
+            detail_scope(session, principal, item, visible_clients=visible),
+            item.session.id,
+        )
+        for item in project_details(
+            session, principal, records, usage={p.id: p.used for p in value.purchases}
+        )
+    ]
+
+
+def historical_session(today):
+    return (TrainingSession.schedule_state != "open") & (
+        (TrainingSession.status == "completed") | (TrainingSession.training_date < today)
+    )
+
+
+@router.get("/sessions", response_model=PreparedSessionPage, operation_id="readPortalSessionPage")
 @consistent_read
 def read_page(
     request: Request,
@@ -50,6 +123,7 @@ def read_page(
     start: date | None = None,
     end: date | None = None,
     client: UUID | None = None,
+    prepare: bool = False,
 ):
     if start and end and start > end:
         raise AuthError("INVALID_REQUEST", "Choose an ordered date range.", 422)
@@ -60,66 +134,83 @@ def read_page(
         principal,
         identity,
     ):
-        today = datetime.now(UTC).astimezone(ZoneInfo("Asia/Singapore")).date()
-        opened = TrainingSession.schedule_state == "open"
-        historical = (~opened) & (
-            (TrainingSession.status == "completed") | (TrainingSession.training_date < today)
+        return scoped_read_page(
+            session, principal, identity, page, query, period, status, start, end, client, prepare
         )
-        statement = select(TrainingSession.id).where(session_scope(principal))
-        if client is not None:
-            if (
-                session.scalar(
-                    select(Client.id).where(Client.id == client, client_profile_scope(principal))
-                )
-                is None
-            ):
-                raise unavailable()
-            statement = statement.where(TrainingSession.client_id == client)
-            if principal.role == "trainer":
-                statement = statement.where(TrainingSession.trainer_id == principal.trainer_id)
-        if period == "history":
-            statement = statement.where(historical)
-        elif period == "upcoming":
-            statement = statement.where(~historical)
-        if status:
-            statement = statement.where(
-                TrainingSession.status == ("scheduled" if status == "not_planned" else status)
+
+
+def scoped_read_page(
+    session,
+    principal,
+    identity,
+    page=1,
+    query="",
+    period="upcoming",
+    status="",
+    start=None,
+    end=None,
+    client=None,
+    prepare=False,
+):
+    today = datetime.now(UTC).astimezone(ZoneInfo("Asia/Singapore")).date()
+    opened = TrainingSession.schedule_state == "open"
+    historical = historical_session(today)
+    statement = select(TrainingSession.id).where(session_scope(principal))
+    if client is not None:
+        if (
+            session.scalar(
+                select(Client.id).where(Client.id == client, client_profile_scope(principal))
             )
-        if start:
-            statement = statement.where(opened | (TrainingSession.training_date >= start))
-        if end:
-            statement = statement.where(opened | (TrainingSession.training_date <= end))
-        if query.strip():
-            search = query.strip().lower()
-            statement = (
-                statement.join(Client, Client.id == TrainingSession.client_id)
-                .join(Trainer, Trainer.id == TrainingSession.trainer_id)
-                .where(
-                    func.lower(Client.name).contains(search, autoescape=True)
-                    | func.lower(Trainer.name).contains(search, autoescape=True)
-                )
+            is None
+        ):
+            raise unavailable()
+        statement = statement.where(TrainingSession.client_id == client)
+        if principal.role == "trainer":
+            statement = statement.where(TrainingSession.trainer_id == principal.trainer_id)
+    if period == "history":
+        statement = statement.where(historical)
+    elif period == "upcoming":
+        statement = statement.where(~historical)
+    if status:
+        statement = statement.where(
+            TrainingSession.status == ("scheduled" if status == "not_planned" else status)
+        )
+    if start:
+        statement = statement.where(opened | (TrainingSession.training_date >= start))
+    if end:
+        statement = statement.where(opened | (TrainingSession.training_date <= end))
+    if query.strip():
+        search = query.strip().lower()
+        statement = (
+            statement.join(Client, Client.id == TrainingSession.client_id)
+            .join(Trainer, Trainer.id == TrainingSession.trainer_id)
+            .where(
+                func.lower(Client.name).contains(search, autoescape=True)
+                | func.lower(Trainer.name).contains(search, autoescape=True)
             )
-        count = session.scalar(select(func.count()).select_from(statement.subquery()))
-        page_count = max(1, ceil(count / PAGE_SIZE))
-        current_page = min(page, page_count)
-        dates = (TrainingSession.training_date, TrainingSession.starts_at)
-        ordered = statement.order_by(
-            case((opened, 0), else_=1),
-            *(column.asc() if period == "upcoming" else column.desc() for column in dates),
-            TrainingSession.id,
         )
-        ids = list(session.scalars(ordered.offset((current_page - 1) * PAGE_SIZE).limit(PAGE_SIZE)))
-        return SessionPage(
-            identity=identity,
-            client=client,
-            page=current_page,
-            pageCount=page_count,
-            total=count,
-            query=query,
-            period=period,
-            status=status,
-            start=start,
-            end=end,
-            businessDate=today,
-            value=calendar(session, principal, ids=ids),
-        )
+    dates = (TrainingSession.training_date, TrainingSession.starts_at)
+    ordered = statement.order_by(
+        case((opened, 0), else_=1),
+        *(column.asc() if period == "upcoming" else column.desc() for column in dates),
+        TrainingSession.id,
+    )
+    rows, count, current_page, page_count = page_rows(session, ordered, page, PAGE_SIZE)
+    ids = [r[0] for r in rows]
+    joined = calendar_rows(session, principal, None, None, ids, PAGE_SIZE) if ids else []
+    value = project_calendar(principal, joined)
+    return PreparedSessionPage(
+        details=page_details(session, principal, identity, value, joined) if prepare else None,
+        identity=identity,
+        client=client,
+        page=current_page,
+        pageCount=page_count,
+        total=count,
+        query=query,
+        period=period,
+        status=status,
+        start=start,
+        end=end,
+        businessDate=today,
+        value=value,
+    )

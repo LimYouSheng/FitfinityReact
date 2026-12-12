@@ -79,6 +79,10 @@ def view(session, principal, client_id):
         .order_by(ClientPerson.position)
         .with_for_update(read=True)
     ).all()
+    return project_notes(session, principal, client, people)
+
+
+def project_notes(session, principal, client, people):
     notes = client.health_notes
     if notes is None:
         notes = "\n".join(

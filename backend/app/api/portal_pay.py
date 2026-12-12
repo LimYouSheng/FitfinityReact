@@ -7,7 +7,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query, Request
 from pydantic import Field
-from sqlalchemy import Integer, case, cast, extract, func, or_, select
+from sqlalchemy import Integer, case, cast, extract, func, or_, select, true
 from sqlalchemy.orm import load_only
 
 from app.api import remuneration as pay
@@ -219,39 +219,54 @@ def overview(session, principal, key, page, business_date):
             | (func.coalesce(current.c.total, 0) > 0)
             | (func.coalesce(lines.c.total, 0) > 0)
         )
-        .subquery()
+        .cte("pay_rows")
     )
-    aggregate = session.execute(
+    # The totals and bounded page share one materialized set of scoped pay rows.
+    totals = (
         select(
             func.count().label("row_count"),
-            func.coalesce(func.sum(base.c.sessions), 0).label("sessions"),
-            func.coalesce(func.sum(base.c.minutes), 0).label("minutes"),
-            func.coalesce(func.sum(base.c.amount), 0).label("amount"),
-            func.coalesce(func.max(base.c.reviews), 0).label("reviews"),
+            func.coalesce(func.sum(base.c.sessions), 0).label("overall_sessions"),
+            func.coalesce(func.sum(base.c.minutes), 0).label("overall_minutes"),
+            func.coalesce(func.sum(base.c.amount), 0).label("overall_amount"),
+            func.coalesce(func.max(base.c.reviews), 0).label("overall_reviews"),
             func.coalesce(func.max(base.c.current_total), 0).label("max_current"),
             func.coalesce(func.max(base.c.current_amount), 0).label("max_current_amount"),
             func.coalesce(func.max(base.c.line_total), 0).label("max_lines"),
-        ).select_from(base)
-    ).one()
+        )
+        .select_from(base)
+        .cte("pay_totals")
+    )
+    last_offset = ((totals.c.row_count - 1) // PAGE_SIZE) * PAGE_SIZE
+    offset = select(
+        func.greatest(0, func.least((page - 1) * PAGE_SIZE, last_offset))
+    ).scalar_subquery()
+    selected = (
+        select(base)
+        .order_by(base.c.ordering_name, base.c.id)
+        .offset(offset)
+        .limit(PAGE_SIZE)
+        .subquery()
+    )
+    result = (
+        session.execute(
+            select(totals, selected)
+            .select_from(totals.outerjoin(selected, true()))
+            .order_by(selected.c.ordering_name, selected.c.id)
+        )
+        .mappings()
+        .all()
+    )
+    aggregate = result[0]
     if (
         aggregate.max_current > 2000
         or aggregate.max_lines > 2000
-        or aggregate.amount > MAX_SAFE
+        or aggregate.overall_amount > MAX_SAFE
         or aggregate.max_current_amount > MAX_SAFE
     ):
         raise AuthError("pay_capacity", "Remuneration could not be loaded completely.", 503)
     page_count = max(1, ceil(aggregate.row_count / PAGE_SIZE))
     page = min(page, page_count)
-    rows = (
-        session.execute(
-            select(base)
-            .order_by(base.c.ordering_name, base.c.id)
-            .offset((page - 1) * PAGE_SIZE)
-            .limit(PAGE_SIZE)
-        )
-        .mappings()
-        .all()
-    )
+    rows = [row for row in result if row["id"] is not None]
     approved_ids = [row["id"] for row in rows if row["approval"]]
     current_sources, frozen_sources = defaultdict(dict), defaultdict(dict)
     if approved_ids:
@@ -314,10 +329,10 @@ def overview(session, principal, key, page, business_date):
         cycle=period,
         isCurrent=key == pay.cycle_for(business_date),
         totals=PayTotals(
-            sessions=aggregate.sessions,
-            minutes=aggregate.minutes,
-            amountCents=aggregate.amount,
-            anyReview=aggregate.reviews > 0,
+            sessions=aggregate.overall_sessions,
+            minutes=aggregate.overall_minutes,
+            amountCents=aggregate.overall_amount,
+            anyReview=aggregate.overall_reviews > 0,
         ),
         totalTrainers=aggregate.row_count,
         page=page,
@@ -334,12 +349,14 @@ def read_overview(
     with authorized_transaction(
         request, include_identity=True, require_binding=True, consistent_read=True
     ) as (session, principal, identity):
-        pay.allowed(principal)
-        business_date = pay.today(session)
-        return PayOverview(
-            identity=identity,
-            businessDate=business_date,
-            **overview(
-                session, principal, cycle or pay.cycle_for(business_date), page, business_date
-            ),
-        )
+        return scoped_read_overview(session, principal, identity, cycle, page)
+
+
+def scoped_read_overview(session, principal, identity, cycle=None, page=1):
+    pay.allowed(principal)
+    business_date = pay.today(session)
+    return PayOverview(
+        identity=identity,
+        businessDate=business_date,
+        **overview(session, principal, cycle or pay.cycle_for(business_date), page, business_date),
+    )

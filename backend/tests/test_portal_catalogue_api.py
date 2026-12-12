@@ -26,6 +26,11 @@ def test_exercise_pages_search_full_description_without_returning_it(api, domain
         )
     first = api.get("/api/portal/catalogue/exercises").json()
     second = api.get("/api/portal/catalogue/exercises", params={"page": 2}).json()
+    initial = api.get("/api/portal/initial")
+    assert initial.status_code == 200, initial.text
+    details = initial.json()["exerciseDetails"]
+    assert [item["id"] for item in details] == [item["id"] for item in first["items"]]
+    assert all(item["description"].startswith("Body detail") for item in details)
     assert first["total"] == 12
     assert len(first["items"]) == 10 and len(second["items"]) == 2
     assert all("description" not in row and "media" not in row for row in first["items"])
@@ -96,3 +101,7 @@ def test_trainer_cannot_read_inactive_exercise_or_ungranted_package_options(
         api.get("/api/portal/catalogue/exercises", params={"subject": identity}).status_code == 404
     )
     assert api.get("/api/portal/catalogue/packages").status_code == 403
+    initial = api.get("/api/portal/initial")
+    assert initial.status_code == 200, initial.text
+    assert initial.json()["exerciseDetails"] == []
+    assert initial.json()["packages"] is None

@@ -41,13 +41,17 @@ class ViewScope(Contract):
     authority: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 
 
-def detail_scope(session, principal, value):
+def detail_scope(session, principal, value, *, visible_clients=None):
     """Describe current view grants separately from editable value revisions."""
     client = session.get(Client, value.client.id)
     operational = principal.manages_operations
-    full_client = bool(
-        session.scalar(
-            select(Client.id).where(Client.id == client.id, client_profile_scope(principal))
+    full_client = (
+        client.id in visible_clients
+        if visible_clients is not None
+        else bool(
+            session.scalar(
+                select(Client.id).where(Client.id == client.id, client_profile_scope(principal))
+            )
         )
     )
     terminal = value.session.status in {"completed", "cancelled"}
@@ -170,32 +174,38 @@ def read_view(
             else session_reads.detail(session, principal, subject)
         )
         scope = detail_scope(session, principal, value) if view == "session" else None
-        canonical = json.dumps(
-            {
-                "viewer": str(principal.user_id),
-                "role": principal.role,
-                "view": view,
-                "subject": str(subject),
-                "start": str(start),
-                "end": str(end),
-                "value": value.model_dump(mode="json"),
-                "scope": scope.model_dump() if scope else None,
-            },
-            sort_keys=True,
-            separators=(",", ":"),
-        )
-        current_revision = hashlib.sha256(canonical.encode()).hexdigest()
-        return ViewRead(
-            identity=identity,
-            view=view,
-            subject=subject,
-            start=start,
-            end=end,
-            revision=current_revision,
-            unchanged=revision == current_revision,
-            scope=scope,
-            value=None if revision == current_revision else value,
-        )
+        return project_view(principal, identity, view, value, scope, subject, start, end, revision)
+
+
+def project_view(
+    principal, identity, view, value, scope, subject, start=None, end=None, revision=None
+):
+    canonical = json.dumps(
+        {
+            "viewer": str(principal.user_id),
+            "role": principal.role,
+            "view": view,
+            "subject": str(subject),
+            "start": str(start),
+            "end": str(end),
+            "value": value.model_dump(mode="json"),
+            "scope": scope.model_dump() if scope else None,
+        },
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    current_revision = hashlib.sha256(canonical.encode()).hexdigest()
+    return ViewRead(
+        identity=identity,
+        view=view,
+        subject=subject,
+        start=start,
+        end=end,
+        revision=current_revision,
+        unchanged=revision == current_revision,
+        scope=scope,
+        value=None if revision == current_revision else value,
+    )
 
 
 class HomeSummary(Contract):
@@ -218,76 +228,81 @@ def read_summary(request: Request):
         principal,
         identity,
     ):
-        active = (Message.kind == "renewal") & messages.active_renewal_scope()
-        visible = messages.scope(principal)
+        return scoped_read_summary(session, principal, identity)
 
-        unread_condition = ~exists().where(
-            MessageReceipt.message_id == Message.id,
-            MessageReceipt.user_id == principal.user_id,
-            MessageReceipt.read_at.is_not(None),
+
+def scoped_read_summary(session, principal, identity):
+    active = (Message.kind == "renewal") & messages.active_renewal_scope()
+    visible = messages.scope(principal)
+
+    unread_condition = ~exists().where(
+        MessageReceipt.message_id == Message.id,
+        MessageReceipt.user_id == principal.user_id,
+        MessageReceipt.read_at.is_not(None),
+    )
+    pending_request = exists().where(
+        ChangeRequest.id == Message.request_id, ChangeRequest.status == "pending"
+    )
+    # Visible outstanding proposals: an Admin sees their own supervised queue;
+    # this count does not imply permission to approve every visible item.
+    admin_count = (
+        select(func.count())
+        .select_from(
+            admin_request_query(principal)
+            .where(AdminOperationRequest.status == "pending")
+            .subquery()
         )
-        pending_request = exists().where(
-            ChangeRequest.id == Message.request_id, ChangeRequest.status == "pending"
+        .scalar_subquery()
+        if principal.manages_operations
+        else literal(0)
+    )
+    observed, unread, renewal_count, approval_count = session.execute(
+        select(
+            func.transaction_timestamp(),
+            func.count().filter(unread_condition),
+            func.count().filter(active),
+            func.count(func.distinct(Message.request_id)).filter(pending_request) + admin_count,
         )
-        # Visible outstanding proposals: an Admin sees their own supervised queue;
-        # this count does not imply permission to approve every visible item.
-        admin_count = (
-            select(func.count())
-            .select_from(
-                admin_request_query(principal)
-                .where(AdminOperationRequest.status == "pending")
-                .subquery()
-            )
-            .scalar_subquery()
-            if principal.manages_operations
-            else literal(0)
+        .select_from(Message)
+        .where(visible)
+    ).one()
+    preview_receipt = aliased(MessageReceipt)
+    rows = session.execute(
+        select(Message, preview_receipt)
+        .outerjoin(
+            preview_receipt,
+            (preview_receipt.message_id == Message.id)
+            & (preview_receipt.user_id == principal.user_id),
         )
-        unread, renewal_count, approval_count = session.execute(
-            select(
-                func.count().filter(unread_condition),
-                func.count().filter(active),
-                func.count(func.distinct(Message.request_id)).filter(pending_request) + admin_count,
-            )
-            .select_from(Message)
-            .where(visible)
-        ).one()
-        preview_receipt = aliased(MessageReceipt)
-        rows = session.execute(
-            select(Message, preview_receipt)
-            .outerjoin(
-                preview_receipt,
-                (preview_receipt.message_id == Message.id)
-                & (preview_receipt.user_id == principal.user_id),
-            )
-            .where(visible, active)
-            .order_by(
-                preview_receipt.read_at.is_not(None),
-                func.coalesce(preview_receipt.read_at, Message.created_at).desc(),
-                Message.created_at.desc(),
-                Message.id,
-            )
-            .limit(3)
-        ).all()
-        renewals = []
-        for row, receipt in rows:
-            if row.request_id is not None or row.remuneration_id is not None:
-                raise AuthError(
-                    "message_incomplete", "The renewal preview could not be loaded completely.", 503
-                )
-            renewals.append(
-                PersonalMessage(
-                    **messages.notice_fields(row, receipt, principal),
-                    remunerationCycle=None,
-                    request=None,
-                    renewalStatus="active",
-                    renewalDismissal=None,
-                )
-            )
-        return HomeSummary(
-            observedAt=session.scalar(select(func.transaction_timestamp())),
-            identity=identity,
-            unread=unread,
-            renewalCount=renewal_count,
-            approvalCount=approval_count,
-            renewals=renewals,
+        .where(visible, active)
+        .order_by(
+            preview_receipt.read_at.is_not(None),
+            func.coalesce(preview_receipt.read_at, Message.created_at).desc(),
+            Message.created_at.desc(),
+            Message.id,
         )
+        .limit(3)
+    ).all()
+    renewals = []
+    for row, receipt in rows:
+        if row.request_id is not None or row.remuneration_id is not None:
+            raise AuthError(
+                "message_incomplete", "The renewal preview could not be loaded completely.", 503
+            )
+        renewals.append(
+            PersonalMessage(
+                **messages.notice_fields(row, receipt, principal),
+                remunerationCycle=None,
+                request=None,
+                renewalStatus="active",
+                renewalDismissal=None,
+            )
+        )
+    return HomeSummary(
+        observedAt=observed,
+        identity=identity,
+        unread=unread,
+        renewalCount=renewal_count,
+        approvalCount=approval_count,
+        renewals=renewals,
+    )

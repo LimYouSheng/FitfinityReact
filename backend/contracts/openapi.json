@@ -1181,6 +1181,11 @@
       "AuthPolicy": {
         "additionalProperties": false,
         "properties": {
+          "initialRead": {
+            "default": true,
+            "title": "Initialread",
+            "type": "boolean"
+          },
           "mfa": {
             "$ref": "#/components/schemas/MFAPolicy"
           },
@@ -3653,6 +3658,180 @@
         "title": "DirectoryPurchase",
         "type": "object"
       },
+      "DirectoryResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "assigned": {
+            "default": false,
+            "title": "Assigned",
+            "type": "boolean"
+          },
+          "frequency": {
+            "default": 0,
+            "enum": [
+              0,
+              1,
+              2
+            ],
+            "title": "Frequency",
+            "type": "integer"
+          },
+          "gender": {
+            "title": "Gender",
+            "type": "string"
+          },
+          "identity": {
+            "$ref": "#/components/schemas/SessionInfo"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "page": {
+            "minimum": 1.0,
+            "title": "Page",
+            "type": "integer"
+          },
+          "pageCount": {
+            "minimum": 1.0,
+            "title": "Pagecount",
+            "type": "integer"
+          },
+          "prepared": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PreparedRecord"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prepared"
+          },
+          "query": {
+            "title": "Query",
+            "type": "string"
+          },
+          "resource": {
+            "enum": [
+              "clients",
+              "trainers"
+            ],
+            "title": "Resource",
+            "type": "string"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DirectoryScope"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "enum": [
+              "all",
+              "active",
+              "inactive"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          },
+          "total": {
+            "minimum": 0.0,
+            "title": "Total",
+            "type": "integer"
+          },
+          "trainer": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trainer"
+          },
+          "trainerChoices": {
+            "items": {
+              "$ref": "#/components/schemas/DirectoryChoice"
+            },
+            "title": "Trainerchoices",
+            "type": "array"
+          },
+          "typeChoices": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Typechoices",
+            "type": "array"
+          },
+          "unchanged": {
+            "default": false,
+            "title": "Unchanged",
+            "type": "boolean"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DirectorySnapshot"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "identity",
+          "resource",
+          "subject",
+          "page",
+          "pageCount",
+          "total",
+          "query",
+          "status",
+          "kind",
+          "gender",
+          "trainer",
+          "trainerChoices",
+          "typeChoices",
+          "value"
+        ],
+        "title": "DirectoryResponse",
+        "type": "object"
+      },
       "DirectoryScope": {
         "additionalProperties": false,
         "properties": {
@@ -4899,6 +5078,158 @@
           "answers"
         ],
         "title": "InitialAssessment",
+        "type": "object"
+      },
+      "InitialRead": {
+        "additionalProperties": false,
+        "properties": {
+          "admins": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdminPage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "approvals": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApprovalPage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "clients": {
+            "$ref": "#/components/schemas/DirectoryResponse"
+          },
+          "content": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContentPage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "contentDetails": {
+            "items": {
+              "$ref": "#/components/schemas/ContentState"
+            },
+            "title": "Contentdetails",
+            "type": "array"
+          },
+          "context": {
+            "$ref": "#/components/schemas/PortalContext"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PendingEmail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "exerciseDetails": {
+            "items": {
+              "$ref": "#/components/schemas/LibraryExercise"
+            },
+            "title": "Exercisedetails",
+            "type": "array"
+          },
+          "exercises": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CataloguePage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "inbox": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InboxPage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "packages": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CataloguePage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pay": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PayOverview"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "profile": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProfileView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sessions": {
+            "$ref": "#/components/schemas/PreparedSessionPage"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/HomeSummary"
+          },
+          "trainers": {
+            "$ref": "#/components/schemas/DirectoryResponse"
+          },
+          "weeks": {
+            "items": {
+              "$ref": "#/components/schemas/ViewRead"
+            },
+            "title": "Weeks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "context",
+          "profile",
+          "email",
+          "summary",
+          "weeks",
+          "sessions",
+          "clients",
+          "trainers",
+          "pay",
+          "packages",
+          "exercises",
+          "exerciseDetails",
+          "contentDetails",
+          "admins",
+          "inbox",
+          "approvals",
+          "content"
+        ],
+        "title": "InitialRead",
         "type": "object"
       },
       "Input": {
@@ -8949,6 +9280,202 @@
           "to"
         ],
         "title": "Preference",
+        "type": "object"
+      },
+      "PreparedRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "assessments": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClientAssessmentRecords"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "assigned": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DirectoryPage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "email": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PendingEmail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NoteView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "profile": {
+            "$ref": "#/components/schemas/DirectoryPage"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClientProgress"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sessions": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SessionPage"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sessions"
+          }
+        },
+        "required": [
+          "profile"
+        ],
+        "title": "PreparedRecord",
+        "type": "object"
+      },
+      "PreparedSessionPage": {
+        "additionalProperties": false,
+        "properties": {
+          "businessDate": {
+            "format": "date",
+            "title": "Businessdate",
+            "type": "string"
+          },
+          "client": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ViewRead"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          },
+          "identity": {
+            "$ref": "#/components/schemas/SessionInfo"
+          },
+          "page": {
+            "minimum": 1.0,
+            "title": "Page",
+            "type": "integer"
+          },
+          "pageCount": {
+            "minimum": 1.0,
+            "title": "Pagecount",
+            "type": "integer"
+          },
+          "period": {
+            "enum": [
+              "upcoming",
+              "history",
+              "all"
+            ],
+            "title": "Period",
+            "type": "string"
+          },
+          "query": {
+            "title": "Query",
+            "type": "string"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          },
+          "status": {
+            "enum": [
+              "",
+              "not_planned",
+              "planned",
+              "completed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "total": {
+            "minimum": 0.0,
+            "title": "Total",
+            "type": "integer"
+          },
+          "value": {
+            "$ref": "#/components/schemas/SessionCalendar"
+          }
+        },
+        "required": [
+          "identity",
+          "page",
+          "pageCount",
+          "total",
+          "query",
+          "period",
+          "status",
+          "start",
+          "end",
+          "businessDate",
+          "value"
+        ],
+        "title": "PreparedSessionPage",
         "type": "object"
       },
       "PreviousPlan": {
@@ -56038,6 +56565,16 @@
               "title": "Frequency",
               "type": "integer"
             }
+          },
+          {
+            "in": "query",
+            "name": "prepare",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Prepare",
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -56045,7 +56582,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DirectoryPage"
+                  "$ref": "#/components/schemas/DirectoryResponse"
                 }
               }
             },
@@ -57016,6 +57553,451 @@
           }
         ],
         "summary": "Read Inbox",
+        "tags": [
+          "Portal reads"
+        ]
+      }
+    },
+    "/api/portal/initial": {
+      "get": {
+        "description": "Initial",
+        "operationId": "readPortalInitial",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InitialRead"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store",
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Server-generated support ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "request_rejected",
+                    "message": "Request rejected.",
+                    "requestId": "example-support-id"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Ambiguous or invalid request",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store",
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Server-generated support ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "request_rejected",
+                    "message": "Request rejected.",
+                    "requestId": "example-support-id"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Session or access credentials expired",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store",
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Server-generated support ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "request_rejected",
+                    "message": "Request rejected.",
+                    "requestId": "example-support-id"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Operation, origin or CSRF denied",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store",
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Server-generated support ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "request_rejected",
+                    "message": "Request rejected.",
+                    "requestId": "example-support-id"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Resource unavailable for this account",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store",
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Server-generated support ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "request_rejected",
+                    "message": "Request rejected.",
+                    "requestId": "example-support-id"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Method unavailable",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store",
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Server-generated support ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "request_rejected",
+                    "message": "Request rejected.",
+                    "requestId": "example-support-id"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "State, version or idempotency conflict; review before retrying",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store",
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Server-generated support ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "request_rejected",
+                    "message": "Request rejected.",
+                    "requestId": "example-support-id"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request exceeds the body limit",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store",
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Server-generated support ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "request_rejected",
+                    "message": "Request rejected.",
+                    "requestId": "example-support-id"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "JSON is required",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store",
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Server-generated support ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "validation_error",
+                    "message": "Request rejected.",
+                    "requestId": "example-support-id"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Invalid input; answer and credential values are never echoed",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store",
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Server-generated support ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "request_rejected",
+                    "message": "Request rejected.",
+                    "requestId": "example-support-id"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Daily authenticator setup or verification required",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store",
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Server-generated support ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "request_rejected",
+                    "message": "Request rejected.",
+                    "requestId": "example-support-id"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Rate limit reached",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store",
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Server-generated support ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "request_rejected",
+                    "message": "Request rejected.",
+                    "requestId": "example-support-id"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request failed safely",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store",
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Server-generated support ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "request_rejected",
+                    "message": "Request rejected.",
+                    "requestId": "example-support-id"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Dependency unavailable",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store",
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Server-generated support ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCSRF": [],
+            "StaffSession": []
+          }
+        ],
+        "summary": "Initial",
         "tags": [
           "Portal reads"
         ]
@@ -58064,6 +59046,16 @@
               ],
               "title": "Client"
             }
+          },
+          {
+            "in": "query",
+            "name": "prepare",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Prepare",
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -58071,7 +59063,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SessionPage"
+                  "$ref": "#/components/schemas/PreparedSessionPage"
                 }
               }
             },

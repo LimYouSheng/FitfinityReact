@@ -1,10 +1,11 @@
 """Real DB/HTTP email verification with a deterministic provider; never sends real mail."""
 
+from contextlib import contextmanager
 from datetime import timedelta
 from uuid import UUID, uuid4
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import event, select
 from sqlalchemy.exc import DBAPIError
 
 from app.auth.errors import AuthError, unavailable
@@ -84,6 +85,25 @@ def request_email(api, graph, *, email=NEW_EMAIL, key=None, version=1):
 
 def post(api, change, action, **body):
     return api.post(f"/auth/email-change/{change['id']}/{action}", json=body)
+
+
+@contextmanager
+def email_budget(db, provider, *, reads, statements):
+    """Include auth, lease writes, notice closure and revocation in the request budget."""
+    before = provider.calls.count("user")
+    count = 0
+
+    def capture(*_args):
+        nonlocal count
+        count += 1
+
+    event.listen(db.engine, "before_cursor_execute", capture)
+    try:
+        yield
+    finally:
+        event.remove(db.engine, "before_cursor_execute", capture)
+    assert provider.calls.count("user") - before == reads
+    assert 0 < count <= statements
 
 
 def test_verified_switch_is_atomic_and_revokes_sessions(api, graph, email_flow, domain_db):
@@ -174,7 +194,8 @@ def test_lost_verification_response_reconciles_without_repeating_code(
 ):
     change = request_email(api, graph).json()
     email_flow["login"]()
-    assert post(api, change, "send").status_code == 200
+    with email_budget(domain_db, fake_cognito, reads=2, statements=21):
+        assert post(api, change, "send").status_code == 200
 
     def lost(access, code):
         email_flow["verify"](access, code)
@@ -185,7 +206,8 @@ def test_lost_verification_response_reconciles_without_repeating_code(
     assert post(api, change, "reconcile").status_code == 409
     now = auth_service.clock()
     auth_service.clock = lambda: now + timedelta(seconds=31)
-    completed = post(api, change, "reconcile")
+    with email_budget(domain_db, fake_cognito, reads=1, statements=18):
+        completed = post(api, change, "reconcile")
     assert completed.status_code == 200, completed.text
     assert completed.json()["state"] == "completed"
     assert email_flow["verified"] == 1
@@ -286,7 +308,9 @@ def managed_mail(api, email_flow, auth_settings, monkeypatch):
     return sent
 
 
-def test_manager_verifies_without_holder_session(api, graph, domain_db, managed_mail, email_flow):
+def test_manager_verifies_without_holder_session(
+    api, graph, domain_db, managed_mail, email_flow, fake_cognito
+):
     key = uuid4()
     change = request_email(api, graph, key=key).json()
     assert change["state"] == "pending"
@@ -297,7 +321,8 @@ def test_manager_verifies_without_holder_session(api, graph, domain_db, managed_
     assert post(api, change, "verify", code=wrong).status_code == 400
     assert email_flow["verified"] == 0
     assert post(api, change, "send").status_code == 429
-    done = post(api, change, "verify", code=code)
+    with email_budget(domain_db, fake_cognito, reads=2, statements=32):
+        done = post(api, change, "verify", code=code)
     assert done.status_code == 200, done.text
     assert done.json() == {**change, "state": "completed", "signedOut": False}
     assert post(api, change, "verify", code=code).json() == done.json()

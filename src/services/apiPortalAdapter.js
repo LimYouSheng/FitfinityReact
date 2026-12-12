@@ -1,5 +1,7 @@
+import { initialRead } from './portalInitialRead.js'
 import { recordReturnEvent } from '../app/returnDiagnostics.js'
 import { createSessionPagePreparation } from './portalSessionPagePreparation.js'
+import { preparedRoster } from './portalPreparedRoster.js'
 import { prepareInitialDetails } from './portalInitialDetails.js'
 import { portalContext } from './apiPortalContext.js'
 import { portalApprovals, approvalKey } from './apiPortalApprovals.js'
@@ -126,6 +128,7 @@ export function createApiPortalAdapter(options = {}) {
   let identityValidatedAt = 0
   let identityAuthority = -1
   let warming
+  let initialGeneration
   let preparedGeneration
   const preparedViews = {}
   const activeReadOwners = new Set()
@@ -274,7 +277,12 @@ export function createApiPortalAdapter(options = {}) {
       return validateChallenge(await http.post('/auth/sign-in', { email: identifier.trim(), password }))
     },
     async challenge(answer) {
-      return http.post('/auth/challenge', answer, { accept: result => result.user ? http.remember(result) : validateChallenge(result) })
+      return http.post('/auth/challenge', answer, { accept: result => {
+        if (!result.user) return validateChallenge(result)
+        const signedIn = http.remember(result)
+        initialGeneration = http.generation()
+        return signedIn
+      } })
     },
     async forgotPassword({ identifier }) {
       http.clear()
@@ -367,7 +375,7 @@ export function createApiPortalAdapter(options = {}) {
       return { ...value, validatedAt: reads.states(expectedGeneration)[inboxPageKey(query)]?.validatedAt }
     },
     async readSessionPage(query, { expectedGeneration = http.generation() } = {}) {
-      const value = await readSessionPage(query, expectedGeneration)
+      const value = await readSessionPage(query, expectedGeneration, { prepare: cachingEnabled(expectedGeneration) })
       if (cachingEnabled(expectedGeneration)) sessionPagePreparation.prepare(sessionPageKey(query), value, expectedGeneration)
       return { ...value, validatedAt: reads.states(expectedGeneration)[sessionPageKey(query)]?.validatedAt }
     },
@@ -490,7 +498,28 @@ export function createApiPortalAdapter(options = {}) {
         try {
           if (!alive()) throw new ApiError('READ_SUPERSEDED', 'The view was closed.')
           const identityStarted = performance.now()
-          verifiedSession = await loadIdentity(!fresh)
+          const initialKeys = []
+          if (prepareInitial && !passive && authPolicy.initialRead === true && initialGeneration === load.generation) {
+            initialGeneration = undefined
+            const generation = load.generation
+            let initial
+            try {
+              await reads.read('context', generation, 0, async ({ stage }) => {
+                const value = await http.get('/api/portal/initial', { expectedGeneration: generation, sessionBound: true })
+                if (!alive() || loading !== load || load.revision !== writeRevision || load.authority !== authorityRevision) throw new ApiError('READ_SUPERSEDED', 'The view changed while loading.')
+                initial = initialRead(http, value, generation, clientAssessments)
+                initialKeys.push(...initial.entries.keys())
+                reads.retain(preparedViews, ['context', ...initialKeys], generation)
+                stage(initial.entries)
+                return initial.context
+              }, undefined, { force: true, bundle: true })
+              if (initial) verifiedSession = rememberReadIdentity(initial.identity, true)
+            } catch (error) {
+              reads.retain(preparedViews, [], generation)
+              if (!['initial_capacity', 'DAILY_MFA_REQUIRED', 'MFA_SETUP_REQUIRED'].includes(error.code)) throw error
+            }
+          }
+          verifiedSession ??= await loadIdentity(!fresh)
           recordReturnEvent('session-verified', performance.now() - identityStarted)
           const { sessionGeneration, expiresAt, dailyMfa } = verifiedSession
           let user = verifiedSession.user
@@ -500,7 +529,7 @@ export function createApiPortalAdapter(options = {}) {
             return { ...snapshot, user, sessionGeneration, sessionExpiresAt: expiresAt, dailyMfa }
           }
           const preparing = prepareInitial && verifiedSession.readCaching === true && preparedGeneration !== sessionGeneration
-          const preparedKeys = new Set(preparing ? ['context', 'summary', 'ownProfile', 'ownEmail', ...(user.role === 'trainer' && user.trainerId ? [directoryPageKey({ resource: 'trainers', subject: user.trainerId })] : [])] : [])
+          const preparedKeys = new Set(preparing ? [...initialKeys, 'context', 'summary', 'ownProfile', 'ownEmail', ...(user.role === 'trainer' && user.trainerId ? [directoryPageKey({ resource: 'trainers', subject: user.trainerId })] : [])] : [])
           if (preparing) {
             reads.retain(preparedViews, [...preparedKeys], sessionGeneration)
             readActivity = { ...readActivity, ready: true, connected: true }
@@ -564,7 +593,7 @@ export function createApiPortalAdapter(options = {}) {
               const context = portalContext(value, identity.user)
               rememberReadIdentity(identity, true)
               return context
-            }, undefined, { maxAge: sameBusinessDay ? portalResourcePolicy.context.freshFor : 0 }))
+            }, undefined, { maxAge: initialKeys.length || sameBusinessDay ? portalResourcePolicy.context.freshFor : 0 }))
             : directoryGeneration === sessionGeneration && sameBusinessDay && cachedDirectory && !resources.includes('directory')
               ? cachedDirectory
               : await guarded(() => reads.read('directory', sessionGeneration, 0, async () => directorySnapshot(await http.get('/api/directory', { expectedGeneration: sessionGeneration }), user)))
@@ -642,15 +671,24 @@ export function createApiPortalAdapter(options = {}) {
           if (alive() && path && directory.readCaching && (preparing || (readActivity.visible && readActivity.connected && readActivity.ready)) && (preparing || !warming || warming.generation !== sessionGeneration || warming.key !== warmKey || warming.authority !== authorityRevision || (warming.retryAt && Date.now() >= warming.retryAt))) {
             const warm = { generation: sessionGeneration, key: warmKey, authority: authorityRevision, owner, requests: preparedKeys }
             warming = warm
+            const retainChildren = children => {
+              if (!alive() || warming !== warm || authorityRevision !== warm.authority || dataRevision !== writeRevision) throw new ApiError('READ_SUPERSEDED', 'The data changed while it was loading.')
+              for (const key of children.keys()) warm.requests.add(key)
+              reads.retain(preparedViews, [...warm.requests], sessionGeneration)
+              return children
+            }
+            const onPrepared = preparing ? (records, page, resource) =>
+              retainChildren(preparedRoster(http, resource, records, page, user, clientAssessments, sessionGeneration)) : undefined
             const warmRead = async (key, read) => {
               await scheduler.run(() => {
                 assertSession(sessionGeneration)
                 if (!alive() || warming !== warm || authorityRevision !== warm.authority) throw new ApiError('READ_SUPERSEDED', 'The view was closed.')
               }, { speculative: true })
-              warm.requests.add(key)
-              if (preparing) reads.retain(preparedViews, [...warm.requests], sessionGeneration)
-              try { return await read() }
-              catch (error) {
+              if (!warm.requests.has(key)) {
+                warm.requests.add(key)
+                if (preparing) reads.retain(preparedViews, [...warm.requests], sessionGeneration)
+              }
+              try { return await read() } catch (error) {
                 if (preparing) warmFailed(error)
                 if (preparing || ['NETWORK_ERROR', 'MFA_SETUP_REQUIRED', 'DAILY_MFA_REQUIRED', 'SESSION_EXPIRED', 'SESSION_RECHECK', 'SESSION_CHANGED', 'CSRF_REJECTED', 'READ_DEFERRED', 'READ_SUPERSEDED'].includes(error.code)) throw error
                 // A failed resource does not suppress independent later groups.
@@ -667,9 +705,9 @@ export function createApiPortalAdapter(options = {}) {
               }
               // Pages are independent bounded representations, warmed in usage order.
               const pages = [
-                { kind: 'sessions', key: sessionPageKey({}), read: () => readSessionPage({}, sessionGeneration, { speculative: true }) },
-                { kind: 'clients', key: directoryPageKey({ resource: 'clients' }), read: () => readDirectory({ resource: 'clients' }, sessionGeneration, { speculative: true }) },
-                { kind: 'trainers', key: directoryPageKey({ resource: 'trainers' }), read: () => readDirectory({ resource: 'trainers' }, sessionGeneration, { speculative: true }) },
+                { kind: 'sessions', key: sessionPageKey({}), read: () => readSessionPage({}, sessionGeneration, { speculative: true, prepare: preparing, retainChildren }) },
+                { kind: 'clients', key: directoryPageKey({ resource: 'clients' }), read: () => readDirectory({ resource: 'clients' }, sessionGeneration, { speculative: true, onPrepared }) },
+                { kind: 'trainers', key: directoryPageKey({ resource: 'trainers' }), read: () => readDirectory({ resource: 'trainers' }, sessionGeneration, { speculative: true, onPrepared }) },
                 ...(['owner', 'trainer'].includes(user.role) && directory.currentPayCycle ? [{ key: payPageKey({ cycle: directory.currentPayCycle }), read: () => readPay({ cycle: directory.currentPayCycle }, sessionGeneration, { speculative: true }) }] : []),
                 ...((directory.canAddClient ?? canAddClient(user, directory.data.trainers)) ? [{ kind: 'packages', key: catalogueKey({ resource: 'packages' }), read: () => readCatalogue({ resource: 'packages' }, sessionGeneration, { speculative: true }) }] : []),
                 ...(directory.exerciseLibraryWorkflows ? [{ kind: 'exercises', key: catalogueKey({ resource: 'exercises', status: 'active' }), read: () => readCatalogue({ resource: 'exercises', status: 'active' }, sessionGeneration, { speculative: true }) }] : []),

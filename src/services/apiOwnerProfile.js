@@ -32,3 +32,5 @@ export function ownerProfileCommands(http, actionSession, committed) {
     save,
   }
 }
+
+export { profile as normalizeOwnerProfile }

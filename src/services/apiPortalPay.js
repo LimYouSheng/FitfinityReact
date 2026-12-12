@@ -42,38 +42,42 @@ export function portalPay(http, reads, revision, serverDate = () => null) {
       try { value = await http.get(path, { expectedGeneration, sessionBound: true, readPriority: background ? 'speculative' : 'foreground' }) }
       catch (error) { if (query.cycle && error.status === 404) error.resourceDenied = true; throw error }
       if (http.generation() !== expectedGeneration) throw new ApiError('SESSION_CHANGED', 'Your sign-in changed. Reload before continuing.')
-      const identity = http.acceptSession(value?.identity, { adopt: false })
-      if (identity.dailyMfa && identity.dailyMfa.state !== 'ready') throw new ApiError('DAILY_MFA_REQUIRED', 'Verify your authenticator to continue.', 423)
-      const fail = () => { throw new ApiError('API_RESPONSE', 'The remuneration overview could not be verified.') }
-      if (!validSessionDate(value.businessDate)) fail()
-      const currentCycle = cycleForDate(value.businessDate, { cycleEndDay: 15 })
-      if (!['owner', 'trainer'].includes(identity.user.role)) fail()
-      if (query.history) {
-        if (!integer(value.total) || value.pageCount !== Math.max(1, Math.ceil(value.total / LIST_PAGE_SIZE)) || value.page !== Math.min(query.page, value.pageCount) || !Array.isArray(value.items) || value.items.length !== Math.min(LIST_PAGE_SIZE, value.total - (value.page - 1) * LIST_PAGE_SIZE)) fail()
-        const keys = value.items.map(row => row.key)
-        if (new Set(keys).size !== keys.length || keys.some((key, index) => index > 0 && key >= keys[index - 1])) fail()
-        if (value.page === 1 && keys[0] !== currentCycle) fail()
-        for (const row of value.items) {
-          payPeriod(row.cycle)
-          if (row.key !== row.cycle.key || row.key > currentCycle || row.isCurrent !== (row.key === currentCycle) || !row.totals || ![row.totals.sessions, row.totals.minutes, row.totals.amountCents].every(integer) || typeof row.totals.anyReview !== 'boolean') fail()
-        }
-        return { items: value.items, total: value.total, currentPage: value.page, pageCount: value.pageCount, businessDate: value.businessDate }
-      }
-      payPeriod(value.cycle)
-      if (!['owner', 'trainer'].includes(identity.user.role) || (query.cycle && value.cycle.key !== query.cycle) || typeof value.isCurrent !== 'boolean' || !integer(value.totalTrainers) || value.pageCount !== Math.max(1, Math.ceil(value.totalTrainers / LIST_PAGE_SIZE)) || value.page !== Math.min(query.page, value.pageCount) || !Array.isArray(value.trainers)) fail()
-      if (identity.user.role === 'trainer' && value.totalTrainers > 1) fail()
-      if (!value.totals || ![value.totals.sessions, value.totals.minutes, value.totals.amountCents].every(integer) || typeof value.totals.anyReview !== 'boolean') fail()
-      if (value.trainers.length !== Math.min(LIST_PAGE_SIZE, value.totalTrainers - (value.page - 1) * LIST_PAGE_SIZE) || new Set(value.trainers.map(row => row.trainerId)).size !== value.trainers.length) fail()
-      for (const row of value.trainers) {
-        if (!uuid(row.trainerId) || typeof row.trainerName !== 'string' || !row.trainerName.trim() || ![row.sessions, row.totalSessions, row.minutes, row.amountCents, row.reviewCount].every(integer) || row.sessions > row.totalSessions || row.reviewCount > row.totalSessions || !statuses.includes(row.status) || typeof row.changed !== 'boolean' || (row.changed && row.status !== 'Approved') || (identity.user.role === 'trainer' && row.trainerId !== identity.user.trainerId)) fail()
-      }
-      for (const field of ['sessions', 'minutes', 'amountCents']) {
-        const local = value.trainers.reduce((sum, row) => sum + row[field], 0)
-        if (local > value.totals[field] || (value.pageCount === 1 && local !== value.totals[field])) fail()
-      }
-      const reviewed = value.trainers.some(row => row.reviewCount > 0)
-      if ((reviewed && !value.totals.anyReview) || (value.pageCount === 1 && reviewed !== value.totals.anyReview)) fail()
-      return { ...value, identity: undefined, items: value.trainers, currentPage: value.page }
+      return normalizePay(http, value, query)
     }, undefined, { speculative, force: dayChanged, maxAge: portalResourcePolicy.remuneration.freshFor })
   }
+}
+
+export function normalizePay(http, value, query) {
+  const identity = http.acceptSession(value?.identity, { adopt: false })
+  if (identity.dailyMfa && identity.dailyMfa.state !== 'ready') throw new ApiError('DAILY_MFA_REQUIRED', 'Verify your authenticator to continue.', 423)
+  const fail = () => { throw new ApiError('API_RESPONSE', 'The remuneration overview could not be verified.') }
+  if (!validSessionDate(value.businessDate)) fail()
+  const currentCycle = cycleForDate(value.businessDate, { cycleEndDay: 15 })
+  if (!['owner', 'trainer'].includes(identity.user.role)) fail()
+  if (query.history) {
+    if (!integer(value.total) || value.pageCount !== Math.max(1, Math.ceil(value.total / LIST_PAGE_SIZE)) || value.page !== Math.min(query.page, value.pageCount) || !Array.isArray(value.items) || value.items.length !== Math.min(LIST_PAGE_SIZE, value.total - (value.page - 1) * LIST_PAGE_SIZE)) fail()
+    const keys = value.items.map(row => row.key)
+    if (new Set(keys).size !== keys.length || keys.some((key, index) => index > 0 && key >= keys[index - 1])) fail()
+    if (value.page === 1 && keys[0] !== currentCycle) fail()
+    for (const row of value.items) {
+      payPeriod(row.cycle)
+      if (row.key !== row.cycle.key || row.key > currentCycle || row.isCurrent !== (row.key === currentCycle) || !row.totals || ![row.totals.sessions, row.totals.minutes, row.totals.amountCents].every(integer) || typeof row.totals.anyReview !== 'boolean') fail()
+    }
+    return { items: value.items, total: value.total, currentPage: value.page, pageCount: value.pageCount, businessDate: value.businessDate }
+  }
+  payPeriod(value.cycle)
+  if (!['owner', 'trainer'].includes(identity.user.role) || (query.cycle && value.cycle.key !== query.cycle) || typeof value.isCurrent !== 'boolean' || !integer(value.totalTrainers) || value.pageCount !== Math.max(1, Math.ceil(value.totalTrainers / LIST_PAGE_SIZE)) || value.page !== Math.min(query.page, value.pageCount) || !Array.isArray(value.trainers)) fail()
+  if (identity.user.role === 'trainer' && value.totalTrainers > 1) fail()
+  if (!value.totals || ![value.totals.sessions, value.totals.minutes, value.totals.amountCents].every(integer) || typeof value.totals.anyReview !== 'boolean') fail()
+  if (value.trainers.length !== Math.min(LIST_PAGE_SIZE, value.totalTrainers - (value.page - 1) * LIST_PAGE_SIZE) || new Set(value.trainers.map(row => row.trainerId)).size !== value.trainers.length) fail()
+  for (const row of value.trainers) {
+    if (!uuid(row.trainerId) || typeof row.trainerName !== 'string' || !row.trainerName.trim() || ![row.sessions, row.totalSessions, row.minutes, row.amountCents, row.reviewCount].every(integer) || row.sessions > row.totalSessions || row.reviewCount > row.totalSessions || !statuses.includes(row.status) || typeof row.changed !== 'boolean' || (row.changed && row.status !== 'Approved') || (identity.user.role === 'trainer' && row.trainerId !== identity.user.trainerId)) fail()
+  }
+  for (const field of ['sessions', 'minutes', 'amountCents']) {
+    const local = value.trainers.reduce((sum, row) => sum + row[field], 0)
+    if (local > value.totals[field] || (value.pageCount === 1 && local !== value.totals[field])) fail()
+  }
+  const reviewed = value.trainers.some(row => row.reviewCount > 0)
+  if ((reviewed && !value.totals.anyReview) || (value.pageCount === 1 && reviewed !== value.totals.anyReview)) fail()
+  return { ...value, identity: undefined, items: value.trainers, currentPage: value.page }
 }
