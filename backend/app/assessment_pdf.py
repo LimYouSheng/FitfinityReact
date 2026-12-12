@@ -50,6 +50,19 @@ def field_map(form_id):
     return fields
 
 
+def appearance(writer, width, height, data):
+    stream = DecodedStreamObject()
+    stream.set_data(data)
+    stream.update(
+        {
+            NameObject("/Type"): NameObject("/XObject"),
+            NameObject("/Subtype"): NameObject("/Form"),
+            NameObject("/BBox"): ArrayObject([FloatObject(v) for v in (0, 0, width, height)]),
+        }
+    )
+    return writer._add_object(stream)
+
+
 def checkbox_appearance(writer, width, height):
     states = DictionaryObject()
     for state, data in (
@@ -61,16 +74,7 @@ def checkbox_appearance(writer, width, height):
             ).encode(),
         ),
     ):
-        stream = DecodedStreamObject()
-        stream.set_data(data)
-        stream.update(
-            {
-                NameObject("/Type"): NameObject("/XObject"),
-                NameObject("/Subtype"): NameObject("/Form"),
-                NameObject("/BBox"): ArrayObject([FloatObject(v) for v in (0, 0, width, height)]),
-            }
-        )
-        states[NameObject(state)] = writer._add_object(stream)
+        states[NameObject(state)] = appearance(writer, width, height, data)
     return DictionaryObject({NameObject("/N"): states})
 
 
@@ -79,7 +83,8 @@ def create_pdf(form, identity, headers, answers):
     source = (ASSETS / form.source_filename).read_bytes()
     if hashlib.sha256(source).hexdigest() != form.source_sha256:
         raise ValueError("Assessment template fingerprint differs")
-    writer = PdfWriter(clone_from=io.BytesIO(source))
+    with PdfReader(io.BytesIO(source)) as reader:
+        writer = PdfWriter(clone_from=reader)
     fields = ArrayObject()
     font = DictionaryObject(
         {
@@ -101,13 +106,13 @@ def create_pdf(form, identity, headers, answers):
                     }
                 ),
                 NameObject("/DA"): TextStringObject("/Helv 8 Tf 0 g"),
-                NameObject("/NeedAppearances"): BooleanObject(True),
+                NameObject("/NeedAppearances"): BooleanObject(False),
             }
         )
     )
-    values = {}
     for page_index, layout in enumerate(placements(form.form_id)):
         page = writer.pages[page_index]
+        values = {}
         for index, item in enumerate(layout["fields"]):
             name = f"ff_{page_index}_{index}"
             x, y, width, height = item["rect"]
@@ -144,9 +149,18 @@ def create_pdf(form, identity, headers, answers):
             if check:
                 annotation[NameObject("/AP")] = checkbox_appearance(writer, width, height)
                 annotation[NameObject("/AS")] = NameObject(value)
+            elif not value:
+                annotation[NameObject("/AP")] = DictionaryObject(
+                    {NameObject("/N"): appearance(writer, width, height, b"")}
+                )
+            else:
+                values[name] = value
             added = writer.add_annotation(page, annotation)
             fields.append(added.indirect_reference)
-            values[name] = value
+        # Checkboxes and empty fields already have appearances. Generate text
+        # only for populated widgets on this page, keeping them editable.
+        if values:
+            writer.update_page_form_field_values(page, values, auto_regenerate=False)
     fields.append(
         writer._add_object(
             DictionaryObject(
@@ -159,7 +173,6 @@ def create_pdf(form, identity, headers, answers):
             )
         )
     )
-    writer.update_page_form_field_values(None, values, auto_regenerate=False)
     result = io.BytesIO()
     writer.write(result)
     return result.getvalue()

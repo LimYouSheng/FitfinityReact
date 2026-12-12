@@ -1,5 +1,9 @@
 # Fitfinity complete journey
 
+## 13 December 2026 Singapore — Follow-up on the API audit
+
+The [matched follow-up](api-performance-audit.md#follow-up-on-the-four-slower-measurements) records results for the four slower scenarios. Three-file PDF review took 430.7 ms and import took 480.1 ms locally. Library reservation at 2,000 entries fell from 26.24 to 11.35 ms. Weekly preview changed by less than one millisecond. The new regression cases cover eleven fully filled PDFs and the catalogue capacity boundary. Revision 0061 adds one partial index without changing table grants. The work remains local.
+
 ## 13 December 2026 Singapore — Report review and email queueing
 
 [Round 17](api-performance.md#round-17-local-results) is complete locally. Progress review fell from 17 to 7 SQL executions, email preview from 18 to 8 and queueing from 23 to 12. The same request replayed in 5 executions instead of 14. The 17 local rounds cover all 51 selected operations. Hosted CI and deployment remain separate.

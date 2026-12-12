@@ -105,21 +105,41 @@ def inspect(session, principal, identity, *, write=False):
     )
     if not slots:
         raise conflict()
+    # Preview needs neither session notes nor mutable ORM objects. Keep the
+    # same ordered locks, version evidence and full rows for the save path.
+    booking_query = select(TrainingSession)
+    if not write:
+        booking_query = select(
+            TrainingSession.id,
+            TrainingSession.trainer_id,
+            TrainingSession.version,
+            TrainingSession.training_date,
+            TrainingSession.starts_at,
+            TrainingSession.ends_at,
+            TrainingSession.schedule_slot_id,
+            TrainingSession.status,
+            TrainingSession.schedule_state,
+        )
     bookings = bounded(
         session,
-        select(TrainingSession)
-        .where(TrainingSession.purchase_id == purchase.id)
+        booking_query.where(TrainingSession.purchase_id == purchase.id)
         .order_by(TrainingSession.id)
         .with_for_update(read=not write),
+        scalars=write,
     )
     # Serialize conflicts with the assigned trainer and any substitutes in stable order.
     trainer_ids = {purchase.trainer_id, *(b.trainer_id for b in bookings)}
+    trainer_query = (
+        select(Trainer)
+        if write
+        else select(Trainer.id, Trainer.version, Trainer.status, Trainer.approve_weekly_schedule)
+    )
     trainers = bounded(
         session,
-        select(Trainer)
-        .where(Trainer.id.in_(trainer_ids))
+        trainer_query.where(Trainer.id.in_(trainer_ids))
         .order_by(Trainer.id)
         .with_for_update(read=not write),
+        scalars=write,
     )
     trainer = next(t for t in trainers if t.id == purchase.trainer_id)
     if trainer.status != "active":

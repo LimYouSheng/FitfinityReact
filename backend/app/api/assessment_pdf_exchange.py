@@ -150,24 +150,27 @@ def export(session, principal, person_id, key, body):
     return PdfExportResult(exportId=record.id, files=files)
 
 
-def parse(content):
+def parse_files(files):
     try:
-        raw = base64.b64decode(content, validate=True)
-        if not 1 <= len(raw) <= MAX_PDF_BYTES:
+        originals = [base64.b64decode(file.content, validate=True) for file in files]
+        if any(not 1 <= len(raw) <= MAX_PDF_BYTES for raw in originals):
             raise ValueError()
         environment = {
             key: os.environ[key] for key in ("PYTHONHOME", "LD_LIBRARY_PATH") if key in os.environ
         }
         result = subprocess.run(
             [sys.executable, "-m", "app.assessment_pdf_worker"],
-            input=raw,
+            input=b"".join(len(raw).to_bytes(4, "big") + raw for raw in originals),
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
             timeout=5,
             check=True,
             env=environment,
         )
-        return raw, json.loads(result.stdout)
+        decoded = json.loads(result.stdout)
+        if not isinstance(decoded, list) or len(decoded) != len(files):
+            raise ValueError()
+        return list(zip(files, originals, decoded, strict=True))
     except (ValueError, OSError, subprocess.SubprocessError):
         raise invalid() from None
 
@@ -187,7 +190,7 @@ def reviewed_files(session, person, person_id, body):
     rows, prepared, seen, fingerprints = [], [], set(), []
     if sum(len(file.content) for file in body.files) > 4 * 1024 * 1024:
         raise invalid()
-    parsed = [(file, *parse(file.content)) for file in body.files]
+    parsed = parse_files(body.files)
     try:
         ids = {UUID(data["identity"]["exportId"]) for _, _, data in parsed}
     except (TypeError, KeyError, ValueError, AttributeError):

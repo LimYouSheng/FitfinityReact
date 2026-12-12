@@ -31,10 +31,15 @@ from app.models.training import (
 MAX_RECORDS = 2000
 
 
-def bounded(session, statement, maximum=MAX_RECORDS):
-    rows = session.scalars(statement.limit(maximum + 1)).all()
-    if len(rows) > maximum:
+def check_capacity(overflow):
+    if overflow:
         raise AuthError("directory_capacity", "The directory could not be loaded completely.", 503)
+
+
+def bounded(session, statement, maximum=MAX_RECORDS, *, scalars=True):
+    fetch = session.scalars if scalars else session.execute
+    rows = fetch(statement.limit(maximum + 1)).all()
+    check_capacity(len(rows) > maximum)
     return rows
 
 

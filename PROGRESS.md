@@ -2,6 +2,8 @@
 
 ## Current checkpoint — Local API rounds 1–17, 13 December 2026 Singapore
 
+The [local follow-up](docs/api-performance-audit.md#follow-up-on-the-four-slower-measurements) on `perf/audit-followup` builds on `97f364a`. It batches isolated PDF parsing by submission, limits text appearance generation to populated fields on each page, projects weekly review data and indexes exercise names needing special comparison. [Migration 0061](backend/migrations/versions/20261213_0061_exercise_names.py) is required for the new index. The 17-round figures below describe their original checkpoints. Hosted CI, provider timing, physical devices and deployment remain unverified for this branch.
+
 [Round 17](docs/api-performance.md#round-17-local-results) on `perf/round-17-report-email` builds on `ffec85d`. Progress review fell from 17 to 7 SQL executions, email preview from 18 to 8 and queueing from 23 to 12. The same request replayed in 5 executions instead of 14. The 17 local rounds cover all 51 selected operations. The [matched audit](docs/api-performance-audit.md) records 68 scenarios, including four slower medians. The 365-session fixture is for boundary testing only. Hosted CI and deployment remain separate.
 
 [Round 16](docs/api-performance.md#round-16-local-results) on `perf/round-16-publication-sharing` builds on `889e6f3`. Reserving a library exercise fell from 18 to 9 SQL executions and publishing it without an image from 39 to 14. Progress report authorization fell from 17 to 7 and session report authorization from 26 to 17.

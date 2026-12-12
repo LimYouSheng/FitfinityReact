@@ -53,7 +53,7 @@ def test_pending_upload_intent_survives_refused_downgrade_and_command_rewrite(
     with pytest.raises(DBAPIError, match="downgrade refused"):
         migrate("downgrade", "20261024_0040")
     with domain_db.transaction() as session:
-        assert session.scalar(text("SELECT version_num FROM alembic_version")) == "20261212_0060"
+        assert session.scalar(text("SELECT version_num FROM alembic_version")) == "20261213_0061"
         row = session.scalar(select(LibrarySaveIntent).where(LibrarySaveIntent.request_key == key))
         assert row.name == "New movement" and row.state == "pending"
 
@@ -106,7 +106,7 @@ def media_input():
 
 def test_new_save_is_invisible_until_commit_and_recovers_original(api, domain_db, fake_cognito):
     before = api.get("/api/exercise-library").json()["items"]
-    with request_budget(domain_db, fake_cognito, reads=1, statements=9):
+    with request_budget(domain_db, fake_cognito, reads=1, statements=8):
         key, response = reserve(api)
     assert response.status_code == 200, response.text
     assert response.json()["state"] == "pending"
@@ -131,12 +131,58 @@ def test_new_save_is_invisible_until_commit_and_recovers_original(api, domain_db
         )
 
 
-def test_duplicate_names_and_stale_commit_do_not_publish(api):
+def test_reservation_at_capacity_checks_names_without_loading_catalogue(
+    api, domain_db, fake_cognito
+):
+    from sqlalchemy import event
+
+    from app.api.directory import MAX_RECORDS
+
+    with domain_db.transaction() as session:
+        session.add_all(Exercise(name=f"Movement {i}", category="Core") for i in range(MAX_RECORDS))
+    loaded = []
+
+    def track(row, context):
+        loaded.append(row.id)
+
+    event.listen(Exercise, "load", track)
+    try:
+        with request_budget(domain_db, fake_cognito, reads=1, statements=8):
+            key, reserved = reserve(api)
+        assert reserved.status_code == 200
+        assert reserve(api, name=f" Movement   {MAX_RECORDS - 1} ")[1].status_code == 409
+        assert not loaded
+    finally:
+        event.remove(Exercise, "load", track)
+    with domain_db.transaction() as session:
+        session.add(Exercise(name="One more", category="Core"))
+    assert reserve(api)[1].status_code == 503
+    assert commit(api, key).status_code == 503
+    assert reserve(api, key=key)[1].json() == reserved.json()
+
+
+def test_duplicate_names_and_stale_commit_do_not_publish(api, domain_db):
+    # Existing names can predate the UI normalization rules. They must
+    # conflict on create and edit, including after a pending reservation.
+    with domain_db.transaction() as session:
+        session.add_all(
+            Exercise(name=name, category="Core")
+            for name in ["Élévation", "Push  Up", "Box\tStep", "Leg\u00a0Press", "Kick"]
+        )
+    for name in ["ÉLÉVATION", "Push Up", "Box Step", "Leg Press", "Kick"]:
+        assert reserve(api, name=name)[1].status_code == 409
+    pending, response = reserve(api, name="New step")
+    assert response.status_code == 200
+    with domain_db.transaction() as session:
+        session.add(Exercise(name="new   STEP", category="Core"))
+    assert commit(api, pending).status_code == 409
     key, response = reserve(api)
     assert response.status_code == 200
     saved = commit(api, key).json()
     assert reserve(api, name=" NEW   Movement ")[1].status_code == 409
     changes = dict(id=saved["id"], expectedVersion=saved["version"], name="Updated movement")
+    assert reserve(api, **{**changes, "name": "Push Up"})[1].status_code == 409
+    assert reserve(api, **{**changes, "name": " NEW   MOVEMENT "})[1].status_code == 200
     first, response = reserve(api, **changes)
     assert response.status_code == 200
     second, response = reserve(api, **{**changes, "name": "Stale movement"})

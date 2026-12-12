@@ -2,6 +2,38 @@
 
 The 17 local rounds cover 51 selected API operations. The two tables contain 68 local scenarios across those operations, including different roles and repeat visits. All 68 used fewer SQL executions, with reductions from 34.6% to 88.4%. Local median request times were lower in 64 scenarios. A small difference between two medians can be noise. The count excludes PR 217, the browser flow and separate scale and retry checks. No production latency or cost estimate follows from these measurements.
 
+## Follow-up on the four slower measurements
+
+The comparison below starts at the combined local branch `97f364a`. The original 17-round measurements remain below for historical comparison. The follow-up used the same synthetic inputs on both revisions in baseline, candidate, candidate, baseline order. The values are local HTTP request medians against isolated PostgreSQL with simulated authentication. They exclude provider and network delays.
+
+| Action | Sample size per version | Before (ms) | After (ms) |
+| --- | ---: | ---: | ---: |
+| Export eleven forms before a three-file review | 6 | 668.7 | 629.7 |
+| Review one PDF | 6 | 394.4 | 410.1 |
+| Import one PDF | 6 | 390.9 | 414.2 |
+| Export, review and import one returned form | 6 | 1,466.5 | 1,445.6 |
+| Review three PDFs | 6 | 1,193.2 | 430.7 |
+| Import three PDFs | 6 | 1,153.8 | 480.1 |
+| Replay three-file import | 6 | 14.1 | 14.5 |
+| Export, review and import three returned forms | 6 | 3,047.2 | 1,546.3 |
+| Reserve exercise, 30 entries | 24 | 10.09 | 8.83 |
+| Reserve exercise, 180 entries | 24 | 13.82 | 11.27 |
+| Reserve exercise, 2,000 entries | 24 | 26.24 | 11.35 |
+| Weekly preview, five scheduled clients | 40 | 12.59 | 11.86 |
+| Weekly preview, 30 scheduled clients | 40 | 14.24 | 13.74 |
+
+**Forms.** Every export prepared eleven templates. The client returned one changed balance form alone or with two blank forms. Each block discarded one warm-up for each workload. The combined rows use the median sum per fixture, excluding edits, retries and untimed checks. An additional eleven-file check with one change took 4.27 → 0.69 seconds to review and 4.18 → 0.69 seconds to import. This is one observation per side. A separate worker check filled every mapped answer in all eleven templates and compared identities, bytes and values. Three direct parser calls took 0.62–0.75 seconds each. These exclude HTTP and database work.
+
+The final one-file sequence was effectively flat. Its review and import medians were slightly higher, offset by faster export. An intermediate export change left single-file import slower at 391.8 → 678.3 ms. A profile showed 279–313 ms spent in garbage collection during import in the same process as the test client. The final version closes each template reader immediately after cloning its pages. Repeat profiling showed no such major collection during the measured imports. This timing is specific to the local process and fixture.
+
+Each review and each confirmed import now uses one fresh [worker](../backend/app/assessment_pdf_worker.py) for the submission. The 256 MiB address-space, three CPU seconds and five wall seconds now apply to the whole batch. Unusually complex submissions may hit the limits sooner. Every document retains its own size and content validation. Failed batches produce no partial result. Confirmed imports reparse the submitted bytes before checking the review hash. No worker or clinical data is shared between requests. Export generates text appearances per page, uses explicit blank appearances and preserves checkbox states. Device memory and live Lambda timing remain unmeasured.
+
+**Library.** Each block reserved twelve unique names after one untimed reservation. Every tenth stored name contained an accent. Reservation used eight executions instead of nine. In the 2,000-entry check, PostgreSQL combined the existing trimmed-name index with [the new partial index](../backend/migrations/versions/20261213_0061_exercise_names.py). The latter yielded 200 candidates. The API still applies Python whitespace and lowercase rules to those candidates. The capacity check still scans up to 2,001 rows on the server. A catalogue dominated by exceptional names may see less benefit. The command retains the original actor lock and rechecks names at publication.
+
+**Weekly schedule.** The same 12-session change was previewed twenty times per block after an untimed preview. Each response had to match the first and include all twelve changes. Read-only review and preview now project the booking and Trainer columns they use. Save still reads full locked rows. Preview uses ten SQL executions. The smaller changes in weekly timing are within normal local variation. At 30 clients the 90th percentile was 16.57 → 16.63 ms.
+
+**Verification.** The 95 combined regression cases passed, as did the affected domain checks and the 62 schema and migration cases. The offline infrastructure suite passed all 1,219 cases. These runs overlap and have different scopes. Contract and inventory checks cover 205 API operations and 1,654 backend test cases. The full backend inventory was not executed. After the last template reader change all 19 PDF cases passed again. A separate compatibility test submitted eleven files generated by the previous exporter, imported one changed measurement, retried the same request and matched all eleven original downloads byte for byte.
+
 ## What changed for a 12-session package
 
 The working example is 12 weekly sessions in 90 days, matching the [session export example](../src/features/sessions/sessionExport.test.js). The data is synthetic. The actual distribution of package sizes in production is unknown. Five clients have separate 12-session packages with the same Trainer at different hours on the same weekday. One operation edits one client's package. The fixture also keeps the original two-session client. Changes to other clients would be a failure.

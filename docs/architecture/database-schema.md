@@ -1,6 +1,6 @@
 # Database schema
 
-The source map covers **113 application PostgreSQL tables** through the 60 Alembic revisions ending at `20261212_0060` on 12 December 2026 (Singapore). It excludes migration bookkeeping (`alembic_version`), PostgreSQL system tables and test-only fixtures. The original inventory was reviewed against `68b2eb2`.
+The source map covers **113 application PostgreSQL tables** through the 61 Alembic revisions ending at `20261213_0061` on 13 December 2026 (Singapore). It excludes migration bookkeeping (`alembic_version`), PostgreSQL system tables and test-only fixtures. The original inventory was reviewed against `68b2eb2`.
 
 **Deployment distinction:** this is a source-derived schema map verified in disposable local PostgreSQL 17.11. It is not an inspection of deployed RDS or customer records; the deployed migration head remains separately verified during release. Table presence does not certify provider, device or production acceptance.
 
@@ -325,3 +325,7 @@ Revision0058 adds auth_daily_factors and nullable daily_mfa_at/daily_mfa_request
 [Revision 0059](../../backend/migrations/versions/20261212_0059_email_withdrawal.py) adds the nullable staff reference `cancelled_by` to `staff_email_changes`. A cancellation records the actor, supersedes the request and releases its reservation and earlier corrected addresses in one transaction. The partial index supports retrieving the last cancelled request for send limits. Verified changes remain immutable.
 
 [Revision 0060](../../backend/migrations/versions/20261212_0060_invitation_window.py) replaces the actor-only invitation index with an actor and creation time index. Existing invitations and permissions are unchanged. The downgrade restores the previous index.
+
+### Exercise name lookup
+
+[Revision 0061](../../backend/migrations/versions/20261213_0061_exercise_names.py) adds a non-unique partial index on exercise IDs for names with repeated spaces or characters outside printable ASCII. The existing unique index on the trimmed lowercase name remains in force. The application checks candidate names using the same Python normalization on reservation and publication. No existing name, table grant or HTTP contract changes. Downgrade drops only the new index.

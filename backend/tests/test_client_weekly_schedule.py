@@ -432,7 +432,8 @@ def test_weekly_change_on_shared_calendar_checks_conflict_and_restores_exact_tim
     from tests.test_session_undo_api import latest, undo, undo_review
 
     target = weekly_calendar[0]
-    body = payload(api, target)
+    with request_budget(domain_db, fake_cognito, reads=1, statements=9):
+        body = payload(api, target)
     path = f"/api/clients/{target['client_id']}/weekly-schedule-review"
 
     def preview(data):

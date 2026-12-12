@@ -3,8 +3,10 @@
 import base64
 import io
 import json
+import subprocess
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 from uuid import uuid4
 
 import pytest
@@ -12,6 +14,8 @@ from pypdf import PdfReader, PdfWriter
 from pypdf.generic import DictionaryObject, NameObject, TextStringObject
 from sqlalchemy import func, select
 
+from app.api.assessment_pdf_exchange import parse_files
+from app.api.assessment_pdf_schemas import PdfFile
 from app.assessment_pdf import ASSETS, create_pdf, field_map, read_pdf
 from app.models.assessment_pdf import AssessmentPdfOriginal
 from app.models.assessments import ClientAssessmentRevision
@@ -42,6 +46,44 @@ def filled(file, form_id, answers):
     return {**file, "content": base64.b64encode(stream.getvalue()).decode()}
 
 
+def sample_answers(form):
+    definitions = form["definition"]["fields"]
+    return {
+        key: field["options"][0]
+        if "options" in field
+        else field["min"]
+        if field["type"] == "number"
+        else "Test answer"
+        for key, field in definitions.items()
+    }
+
+
+def test_one_bounded_worker_preserves_all_eleven_filled_forms():
+    export_id, person_id = str(uuid4()), str(uuid4())
+    files, expected = [], []
+    for form in FORMS:
+        identity = dict(
+            exportId=export_id,
+            personId=person_id,
+            formId=form["form_id"],
+            formVersion=1,
+            sourceSha256=form["source_sha256"],
+        )
+        answers = sample_answers(form)
+        raw = create_pdf(SimpleNamespace(**form), identity, {"$name": "Client"}, answers)
+        file = PdfFile(filename=form["source_filename"], content=base64.b64encode(raw).decode())
+        files.append(file)
+        expected.append(
+            (file, raw, {"identity": identity, "answers": {k: str(v) for k, v in answers.items()}})
+        )
+    assert len(files) == 11
+    assert sum(len(f.content) for f in files) <= 4 * 1024 * 1024
+    with patch("app.api.assessment_pdf_exchange.subprocess.run", wraps=subprocess.run) as worker:
+        assert parse_files(files) == expected
+        worker.assert_called_once()
+        assert worker.call_args.kwargs["timeout"] == 5
+
+
 @pytest.mark.parametrize("form", FORMS, ids=lambda form: form["form_id"])
 def test_all_original_templates_preserve_pages_autofill_and_field_identity(form):
     identity = {
@@ -59,15 +101,19 @@ def test_all_original_templates_preserve_pages_autofill_and_field_identity(form)
         assert actual.get_contents().get_data() == expected.get_contents().get_data()
     assert any(field.get("/V") == "Synthetic Client" for field in reader.get_fields().values())
     assert read_pdf(raw) == {"identity": identity, "answers": {}}
-    definitions = form["definition"]["fields"]
-    answers = {
-        key: field["options"][0]
-        if "options" in field
-        else field["min"]
-        if field["type"] == "number"
-        else "Test answer"
-        for key, field in definitions.items()
-    }
+    answers = sample_answers(form)
+    populated = create_pdf(SimpleNamespace(**form), identity, {"$name": "Client"}, answers)
+    for page in PdfReader(io.BytesIO(populated)).pages:
+        for ref in page.get("/Annots", []):
+            widget = ref.get_object()
+            if widget.get("/Subtype") != "/Widget":
+                continue
+            normal = widget["/AP"]["/N"]
+            if widget["/FT"] == "/Btn":
+                assert widget["/AS"] == widget["/V"] and widget["/V"] in normal
+            elif widget.get("/V"):
+                assert normal.get_data()
+    assert read_pdf(populated)["answers"] == {k: str(v) for k, v in answers.items()}
     file = filled({"content": base64.b64encode(raw).decode()}, form["form_id"], answers)
     assert read_pdf(base64.b64decode(file["content"]))["answers"] == {
         key: str(value) for key, value in answers.items()
@@ -167,6 +213,19 @@ def test_import_rejects_wrong_names_duplicates_flattened_stale_and_completed_cha
         ).status_code
         == 422
     )
+    corrupt = {**file, "content": base64.b64encode(b"%PDF-corrupt").decode()}
+    extra = [f for f in exported["files"] if f != file]
+    mixed = {"files": [changed, corrupt, extra[0]]}
+    assert api.post(prefix + "/review", json=mixed).status_code == 422
+    assert (
+        api.post(
+            prefix + "/import",
+            json={**mixed, "expected": preview["expected"]},
+            headers={"Idempotency-Key": str(uuid4())},
+        ).status_code
+        == 422
+    )
+    assert api.get(prefix + "/originals").json()["items"] == []
     assert create(api, person_id).status_code == 200
     result = api.post(
         prefix + "/import",

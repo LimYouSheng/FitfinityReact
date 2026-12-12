@@ -5,10 +5,9 @@ import json
 from datetime import timedelta
 from uuid import uuid4
 
-from sqlalchemy import func, select
-from sqlalchemy.orm import load_only
+from sqlalchemy import func, or_, select
 
-from app.api.directory import bounded
+from app.api.directory import MAX_RECORDS, bounded, check_capacity
 from app.api.library_schemas import Catalogue, LibraryExercise, LibraryIntentView, LibraryMedia
 from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
@@ -16,7 +15,7 @@ from app.media_storage import ObjectEvidence
 from app.models.communications import Message, MessageReceipt
 from app.models.media import LibrarySaveIntent, MediaAsset, MediaDeletion
 from app.models.people import StaffUser
-from app.models.training import Exercise
+from app.models.training import EXERCISE_NAME_EXCEPTION, Exercise
 
 # Serialize catalogue name/intent decisions before actor locks; no object IO under this lock.
 LIBRARY_LOCK = 4670024101
@@ -93,11 +92,28 @@ def target(session, identity, expected):
 
 
 def unique_name(session, identity, name):
-    # Collapse whitespace just as the approved UI does, including older stored names.
+    """Keep the full-directory guard while transferring only possible matches."""
     normalized = " ".join(name.split()).lower()
-    for row in bounded(session, select(Exercise).options(load_only(Exercise.id, Exercise.name))):
-        if row.id != identity and " ".join(row.name.split()).lower() == normalized:
-            raise AuthError("exercise_name_conflict", "This exercise name is already in use.", 409)
+    candidates = (
+        select(Exercise.name)
+        .where(
+            Exercise.id != identity,
+            or_(
+                func.lower(func.btrim(Exercise.name)) == func.lower(normalized),
+                EXERCISE_NAME_EXCEPTION,
+            ),
+        )
+        .limit(MAX_RECORDS)
+        .subquery()
+    )
+    overflow = select(1).select_from(Exercise).offset(MAX_RECORDS).exists()
+    full, names, now = session.execute(
+        select(overflow, func.array_agg(candidates.c.name), func.clock_timestamp())
+    ).one()
+    check_capacity(full)
+    if any(" ".join(other.split()).lower() == normalized for other in names or ()):
+        raise AuthError("exercise_name_conflict", "This exercise name is already in use.", 409)
+    return now
 
 
 def reserve(session, principal, key, body, bucket):
@@ -120,8 +136,7 @@ def reserve(session, principal, key, body, bucket):
         return view(found)
     identity = body.id or uuid4()
     target(session, identity, body.expectedVersion)
-    unique_name(session, identity, body.name)
-    now = session.scalar(select(func.clock_timestamp()))
+    now = unique_name(session, identity, body.name)
     upload_id = None
     if body.upload:
         if not bucket:

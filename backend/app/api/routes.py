@@ -1118,7 +1118,7 @@ def reconcile_trainer_deactivation(request_key: UUID, request: Request):
     operation_id="reviewClientWeeklySchedule",
 )
 def review_client_weekly_schedule(client_id: UUID, request: Request):
-    with authorized_transaction(request) as (session, principal):
+    with authorized_transaction(request, staff_read=True) as (session, principal):
         return client_weekly_schedule.review(session, principal, client_id)
 
 

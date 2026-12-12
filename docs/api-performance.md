@@ -33,6 +33,8 @@ The original rewrite shortlist had 54 operations. Three merged in PR 217. All 51
 
 ## Matched workload audit
 
+The [follow-up measurements](api-performance-audit.md#follow-up-on-the-four-slower-measurements) compare the combined round 17 branch with the next local revision. They supersede the earlier observations for PDF processing, exercise reservation and weekly preview. The original tables preserve what was measured in each round.
+
 Use [the 12-session comparison](api-performance-audit.md) for local performance expectations. It supersedes the earlier one-off examples. Each result identifies the operation, role, baseline and work performed. Large artificial packages exercise boundary conditions only. Keep their numbers out of speed claims.
 
 For future work, start with the visible user operation. Use regular packages with bookings split across clients and Trainers. Increase the number of clients or history entries independently. Match the old and new request, authorization, response, committed effects and retries before interpreting the measurements. Report slowdowns alongside improvements. Retain a maximum input check where it guards a contract. Never use it as the representative workload.
