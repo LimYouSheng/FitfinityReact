@@ -11,6 +11,7 @@ from app import session_media_cleanup
 from app.api.exercise_library import evidence
 from app.models.media import MediaAsset, MediaDeletion
 from app.models.training import ExercisePlanItem, TrainingSession
+from tests.request_budget import request_budget
 from tests.test_package_actions import future as future
 from tests.test_package_actions import review, save
 from tests.test_staff_api import api as api
@@ -55,18 +56,22 @@ def recording(api, domain_db, graph, future, media_store, request):
     return store, item, media_id, expiry, deleted.json()
 
 
-def test_undo_checks_real_bytes_and_retains_original_expiry(api, domain_db, recording):
+def test_undo_checks_real_bytes_and_retains_original_expiry(
+    api, domain_db, recording, fake_cognito
+):
     store, item, media_id, expiry, deleted = recording
     assert session_media_cleanup.run_once(domain_db, store, item.bucket) is False
     assert store.verified_bytes(item) == VIDEO
     path = f"/api/package-actions/{deleted['id']}"
-    viewed = api.get(path + "/undo-review")
+    with request_budget(domain_db, fake_cognito, reads=1, statements=10):
+        viewed = api.get(path + "/undo-review")
     assert viewed.status_code == 200, viewed.text
-    saved = api.post(
-        path + "/undo",
-        json={"expected": viewed.json()["expected"]},
-        headers={"Idempotency-Key": str(uuid4())},
-    )
+    with request_budget(domain_db, fake_cognito, reads=2, statements=31):
+        saved = api.post(
+            path + "/undo",
+            json={"expected": viewed.json()["expected"]},
+            headers={"Idempotency-Key": str(uuid4())},
+        )
     assert saved.status_code == 200, saved.text
     with domain_db.transaction() as session:
         asset = session.get(MediaAsset, media_id)
@@ -142,3 +147,28 @@ def test_original_media_expiry_blocks_undo_before_its_24_hour_deadline(
     assert session_media_cleanup.run_once(domain_db, store, item.bucket) is True
     assert store.head(item) is None
     assert api.get(f"/api/package-actions/{deleted['id']}/undo-review").status_code == 409
+
+
+def test_sign_out_during_video_check_prevents_restore(
+    api, domain_db, recording, auth_service, auth_settings, monkeypatch
+):
+    store, _, media_id, _, deleted = recording
+    path = f"/api/package-actions/{deleted['id']}"
+    expected = api.get(path + "/undo-review").json()["expected"]
+    verify = store.verified_bytes
+    handle = api.cookies.get(auth_settings.session_cookie)
+
+    def sign_out(original):
+        data = verify(original)
+        auth_service.sign_out(handle)
+        return data
+
+    monkeypatch.setattr(store, "verified_bytes", sign_out)
+    response = api.post(
+        path + "/undo", json={"expected": expected}, headers={"Idempotency-Key": str(uuid4())}
+    )
+    assert response.status_code == 401, response.text
+    with domain_db.transaction() as session:
+        assert session.get(MediaAsset, media_id).session_id is None
+        for identity in deleted["deletedSessionIds"]:
+            assert session.get(TrainingSession, UUID(identity)) is None

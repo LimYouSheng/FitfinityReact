@@ -9,13 +9,14 @@ The [OpenAPI contract](../backend/contracts/openapi.json) has 205 HTTP operation
 | Merged in PR 217 | 4 | One login preparation read and three email transitions below |
 | Local round 1 | 3 | Owner and Trainer email reservations and Trainer creation |
 | Local round 2 | 3 | Admin decisions, staff request resolution and Admin creation |
-| Proposed rewrites | 45 | Rounds 3–17, three operations per round |
+| Local round 3 | 3 | Package actions, deletion Undo and Undo review |
+| Proposed rewrites | 42 | Rounds 4–17, three operations per round |
 | Deferred targeted work | 64 | Revisit individual query plans, caller duplication or payload cost after measurements |
 | Keep current implementation | 85 | Reopen on a demonstrated regression, access problem or load threshold |
 | Email cancellation | 1 | New state transition with no prior measurement |
 | Total | 205 | Reconcile against the schema whenever routes change |
 
-The original rewrite shortlist had 54 operations. Three merged in PR 217, six are in the two local rounds and 45 remain proposed. Of the 204 baseline operations, 149 are deferred or kept as implemented. This is a prioritization decision. Shared code can improve a deferred route without requiring its own rewrite.
+The original rewrite shortlist had 54 operations. Three merged in PR 217, nine are in the three local rounds and 42 remain proposed. Of the 204 baseline operations, 149 are deferred or kept as implemented. This is a prioritization decision. Shared code can improve a deferred route without requiring its own rewrite.
 
 ## Local comparison
 
@@ -152,9 +153,39 @@ An ordinary decision reads the scoped proposal and the actor's receipt together.
 
 Booking changes reuse the complete set of locked sessions for numbering. [Undo capture](../backend/app/api/session_mutation_journal.py) combines single-record reads across tables and probes optional child records together. Only query shapes are cached. The prior and current digests matched in 36 comparisons covering empty, populated and replaced plans, recording, outcome and acknowledgement states across session, Client and Trainer scopes, including absent IDs.
 
+## Round 3 local results
+
+[Package actions](../backend/app/api/package_action_routes.py) cover three endpoints. We exercised the action POST twice, once to deactivate without deleting bookings and once to delete upcoming sessions on the inactive purchase. Each row measures one HTTP request. The two action previews and the final stale review are outside the table. Main (`e75a172`) and the round 2 branch (`5bef970`) used identical SQL counts here.
+
+| Two future bookings, no video | SQL before → after | SQL saved | Median ms main → round 2 → round 3 | Same-key retry SQL | Response bytes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Deactivate | 31 → 15 | 51.6% | 30.44 → 30.63 → 27.99 | 15 → 5 | 278 |
+| Delete upcoming sessions | 35 → 18 | 48.6% | 35.11 → 38.15 → 30.51 | 15 → 5 | 380 |
+| Review Undo | 26 → 9 | 65.4% | 23.31 → 22.50 → 15.16 | GET | 843 |
+| Undo | 66 → 17 | 74.2% | 48.36 → 48.98 → 25.06 | 15 → 5 | 104 |
+
+We ran the three versions in the order shown and then in reverse against isolated PostgreSQL 17 with synthetic data and simulated Cognito. Each run used six fresh purchases, each with one retained exercise plan. We excluded the first fixture in each run, leaving ten timings per version per scenario. The three POSTs each replayed immediately with the same key. The four requests together took 158 → 59 cursor executions, a 62.7% reduction. The three retries took 45 → 15. Response sizes stayed the same. Without media, Undo now uses one provider read instead of two. With one video, the separate local storage check measured 27 → 10 executions for review and 71 → 31 for Undo, retaining both provider checks.
+
+### Package size and history
+
+| Future bookings | Deactivate SQL | Delete SQL | Review Undo SQL | Undo SQL |
+| ---: | ---: | ---: | ---: | ---: |
+| 2 | 31 → 15 | 35 → 18 | 26 → 9 | 66 → 17 |
+| 12 | 41 → 15 | 45 → 18 | 46 → 9 | 116 → 17 |
+| 100 | 129 → 15 | 133 → 18 | 222 → 9 | 556 → 17 |
+| 365 | 394 → 15 | 398 → 18 | 752 → 9 | 1,881 → 17 |
+
+One run per size per version used the same procedure with a weekly booking for each purchased session. At 365, Undo review and Undo saved 98.8% and 99.1% of cursor executions. Deactivation and deletion saved 96.2% and 95.5%. None reached 98% on the two-booking fixture. A cursor execution can include a batch of parameters. Database triggers, content hashes, writes, payloads and time still scale with the number of bookings. Media, renumbering and pending requests can add work. These are local observations and do not measure AWS round trips.
+
+A separate 150-cycle test deleted and restored the same 12 bookings each time. PostgreSQL EXPLAIN ANALYZE with buffers showed a sequential scan at 12 and 360 archive rows. At 720, 1,200 and 1,800 rows it used a bitmap heap scan backed by an existing index. The archive scan returned 12 rows at every size and used three shared block hits at 1,800. Round 3 adds no index or migration.
+
+[Review](../backend/app/api/package_action_review.py) locks the client before the purchase, then locks the bookings before reading protected IDs and content hashes together. [Deletion](../backend/app/api/package_action_save.py) retains the booked records needed for numbering and batches archive links, cleanup lookups and separately addressed request notices. [Undo](../backend/app/api/package_action_undo.py) checks archive hashes and schedule conflicts together. It restores the exact original IDs with increasing versions. When video bytes require verification, the database transaction closes before storage access and a fresh authorization and review follow it.
+
+[Package tests](../backend/tests/test_package_actions.py) enforce the SQL ceilings at 2, 12 and 365 bookings. They cover credit preservation, stale review, rollback, expiry, recipient isolation, duplicate commands and original attribution. [Media tests](../backend/tests/test_package_media.py) check the one-video budgets, missing bytes, expiry and sign-out during verification. Five direct comparisons with the prior code matched for deactivation, deletion, credited sessions and Undo with and without a recording.
+
 ## Optimization rounds
 
-Rounds 1 and 2 are local. Rounds 3–17 are proposed. Each row contains exactly three method and path pairs. Shared tests may span adjacent rows.
+Rounds 1–3 are local. Rounds 4–17 are proposed. Each row contains exactly three method and path pairs. Shared tests may span adjacent rows.
 
 | Round | Scope | Operations | Main check |
 | ---: | --- | --- | --- |

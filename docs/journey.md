@@ -1,5 +1,13 @@
 # Fitfinity complete journey
 
+## 12 December 2026 Singapore — Local API round 3
+
+[Round 3](api-performance.md#round-3-local-results) starts from `5bef970` on `perf/round-3-package-actions`. Deactivation, deletion, Undo review and Undo now take 15, 18, 9 and 17 SQL cursor executions on a package with two future bookings, down from 31, 35, 26 and 66. The same ceilings held at 12, 100 and 365 bookings without video or pending requests. A separate 150-cycle check showed indexed archive access as history grew. With video, Undo went from 71 to 31 and kept authorization on both sides of the storage check.
+
+The initial ORM bulk insert reset booking versions. PostgreSQL rejected it. The corrected insert supplies each archived version plus one and returns the restored records for numbering. Five comparisons with the earlier version matched, including credited bookings and retained media. The four new SQL budgets failed on the prior implementation and passed locally.
+
+The 81 package, approval and numbering cases and 285 request, security, Admin and authentication cases passed. Additional focused reruns checked the final media budgets, Trainer denials and conflicting retries. All 205 HTTP contracts, the 1,624-case inventory, six CI grouping tests, code health, formatting and lint passed. Round 3 adds no migration. No hosted CI or deployment ran. The next proposed round covers package and client reactivation.
+
 ## 12 December 2026 Singapore — Local API round 2 second pass
 
 The [three-version comparison](api-performance.md#round-2-second-pass) measured four writes on the three round 2 routes. SQL executions fell from 301 on main to 163 on the first pass and 142 on the second. Replays fell from 129 to 40 and then 35. The session-time change saved 13 more executions by combining Undo reads and reusing locked bookings. An invitation reservation also saves one execution on direct Trainer creation. Authorization still runs again across provider boundaries.

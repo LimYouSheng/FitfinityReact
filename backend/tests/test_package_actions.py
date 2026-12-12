@@ -1,5 +1,6 @@
 """Package commands preserve history and unrelated purchases in isolated PostgreSQL."""
 
+from datetime import timedelta
 from uuid import uuid4
 
 import pytest
@@ -9,9 +10,17 @@ from sqlalchemy.exc import DBAPIError
 from app.auth.errors import AuthError
 from app.models.package_actions import PackageActionReceipt, SessionArchive
 from app.models.session_attribution import SessionTrainerAttribution
-from app.models.training import ExercisePlanItem, PackagePurchase, TrainingSession
+from app.models.training import (
+    ExercisePlanItem,
+    PackagePurchase,
+    PackageTemplate,
+    PackageTemplateRevision,
+    TrainingSession,
+)
 from app.persistence import add_purchase
 from tests.domain_fixtures import purchase_parts
+from tests.request_budget import request_budget
+from tests.test_request_resolution import replacement as replacement
 from tests.test_staff_api import api as api
 from tests.test_staff_api import trainer_login
 
@@ -19,9 +28,44 @@ pytestmark = pytest.mark.database
 
 
 @pytest.fixture
-def future(domain_db, graph):
+def future(domain_db, graph, request):
     with domain_db.transaction() as session:
         purchase, slots, preferences, bookings = purchase_parts(graph)
+        count = getattr(request, "param", 2)
+        if count > 2:
+            template = PackageTemplate()
+            session.add(template)
+            session.flush()
+            days = max(90, count * 7)
+            purchase.template_id = template.id
+            purchase.total_sessions = count
+            purchase.name = "Weekly sessions"
+            purchase.validity_days = days
+            purchase.end_date = purchase.start_date + timedelta(days=days - 1)
+            session.add(
+                PackageTemplateRevision(
+                    template_id=template.id,
+                    revision=1,
+                    name=purchase.name,
+                    total_sessions=count,
+                    validity_days=days,
+                    actor_id=graph["owner_id"],
+                    actor_name="Owner Original",
+                )
+            )
+            session.flush()
+            for index in range(2, count):
+                bookings.append(
+                    TrainingSession(
+                        client_id=purchase.client_id,
+                        trainer_id=purchase.trainer_id,
+                        session_number=index + 1,
+                        schedule_slot_id=slots[0].id,
+                        training_date=purchase.start_date + timedelta(weeks=index),
+                        starts_at=slots[0].starts_at,
+                        ends_at=slots[0].ends_at,
+                    )
+                )
         add_purchase(
             session,
             purchase,
@@ -140,11 +184,21 @@ def test_trainer_cannot_review_save_or_read_owner_receipt(
     viewed = review(api, graph, identity)
     key = uuid4()
     assert save(api, graph, viewed, key=key).status_code == 200
+    deletion = save(api, graph, review(api, graph, identity, "delete_sessions")).json()
+    action = f"/api/package-actions/{deletion['id']}"
+    expected = api.get(action + "/undo-review").json()["expected"]
     trainer_login(api, domain_db, graph, auth_settings, auth_service, fake_cognito)
     path = f"/api/clients/{graph['client_id']}/purchases/{identity}/action-review"
     assert api.get(path, params={"operation": "deactivate"}).status_code == 403
     assert save(api, graph, viewed).status_code == 403
     assert api.get(f"/api/package-actions/{key}").status_code == 403
+    assert api.get(action + "/undo-review").status_code == 403
+    forbidden = api.post(
+        action + "/undo",
+        json={"expected": expected},
+        headers={"Idempotency-Key": str(uuid4())},
+    )
+    assert forbidden.status_code == 403
 
 
 def test_archived_history_cannot_be_deleted_without_command(api, domain_db, graph, future):
@@ -155,42 +209,64 @@ def test_archived_history_cannot_be_deleted_without_command(api, domain_db, grap
         assert session.get(TrainingSession, bookings[0]) is not None
 
 
+@pytest.mark.parametrize("future", [2, 12, 365], indirect=True)
 def test_undo_restores_same_ids_increasing_versions_and_retained_plan(
-    api, domain_db, graph, future
+    api, domain_db, graph, future, fake_cognito
 ):
     identity, bookings = future
-    assert save(api, graph, review(api, graph, identity)).status_code == 200
-    deleted = save(api, graph, review(api, graph, identity, "delete_sessions")).json()
+    view = review(api, graph, identity)
+    with request_budget(domain_db, fake_cognito, reads=1, statements=15):
+        assert save(api, graph, view).status_code == 200
+    view = review(api, graph, identity, "delete_sessions")
+    deletion_key = uuid4()
+    with request_budget(domain_db, fake_cognito, reads=1, statements=18):
+        deleted = save(api, graph, view, key=deletion_key).json()
+    assert set(deleted["deletedSessionIds"]) == {str(x) for x in bookings}
+    with request_budget(domain_db, fake_cognito, reads=1, statements=5):
+        assert save(api, graph, view, key=deletion_key).json() == deleted
     path = f"/api/package-actions/{deleted['id']}"
-    viewed = api.get(path + "/undo-review")
+    with request_budget(domain_db, fake_cognito, reads=1, statements=9):
+        viewed = api.get(path + "/undo-review")
     assert viewed.status_code == 200, viewed.text
     key = uuid4()
-    response = api.post(
-        path + "/undo",
-        json={"expected": viewed.json()["expected"]},
-        headers={"Idempotency-Key": str(key)},
-    )
-    assert response.status_code == 200, response.text
-    assert (
-        api.post(
+
+    def restore():
+        return api.post(
             path + "/undo",
             json={"expected": viewed.json()["expected"]},
             headers={"Idempotency-Key": str(key)},
-        ).json()
-        == response.json()
+        )
+
+    with request_budget(domain_db, fake_cognito, reads=1, statements=17):
+        response = restore()
+    assert response.status_code == 200, response.text
+    with request_budget(domain_db, fake_cognito, reads=1, statements=5):
+        assert restore().json() == response.json()
+    changed = api.post(
+        path + "/undo",
+        json={"expected": "0" * 64},
+        headers={"Idempotency-Key": str(key)},
     )
+    assert changed.status_code == 409
+    assert changed.json()["error"]["code"] == "idempotency_conflict"
     assert api.get(f"/api/package-undos/{key}").json() == response.json()
     assert api.get(path + "/undo-review").status_code == 409
     with domain_db.transaction() as session:
         assert session.get(PackagePurchase, identity).status == "inactive"
-        for booking in bookings:
-            restored = session.get(TrainingSession, booking)
-            archive = session.scalar(
-                select(SessionArchive).where(SessionArchive.session_id == booking)
+        restored_rows = session.execute(
+            select(TrainingSession, SessionArchive, SessionTrainerAttribution)
+            .join(SessionArchive, SessionArchive.session_id == TrainingSession.id)
+            .join(
+                SessionTrainerAttribution,
+                SessionTrainerAttribution.session_id == TrainingSession.id,
             )
-            assert restored.version > archive.original_version
+            .where(TrainingSession.purchase_id == identity)
+        ).all()
+        assert {row.id for row, _, _ in restored_rows} == set(bookings)
+        for restored, archive, attribution in restored_rows:
+            assert restored.version == archive.original_version + 1
+            assert restored.session_number == archive.session_number
             assert restored.created_at == archive.original_created_at
-            attribution = session.get(SessionTrainerAttribution, booking)
             assert attribution.original_trainer_id == graph["trainer_id"]
             assert attribution.original_state == "captured"
         assert (
@@ -352,3 +428,93 @@ def test_deletion_rejects_pending_request_and_undo_projects_retained_reversal(
             )
             == 2
         )
+
+
+def test_undo_rechecks_fixed_schedule_after_review(api, domain_db, graph, future):
+    from tests.test_message_api import seed_request
+
+    identity, bookings = future
+    assert save(api, graph, review(api, graph, identity)).status_code == 200
+    deleted = save(api, graph, review(api, graph, identity, "delete_sessions")).json()
+    path = f"/api/package-actions/{deleted['id']}"
+    expected = api.get(path + "/undo-review").json()["expected"]
+    with domain_db.transaction() as session:
+        seed_request(session, graph, "fixed_weekly_schedule")
+    assert api.get(path + "/undo-review").status_code == 409
+    assert (
+        api.post(
+            path + "/undo", json={"expected": expected}, headers={"Idempotency-Key": str(uuid4())}
+        ).status_code
+        == 409
+    )
+    with domain_db.transaction() as session:
+        assert all(session.get(TrainingSession, booking) is None for booking in bookings)
+
+
+def test_credited_booking_survives_package_action(api, domain_db, graph):
+    from app.models.training import CreditDebit
+    from app.persistence import acknowledge
+
+    identity = graph["session_id"]
+    with domain_db.transaction() as session:
+        acknowledge(
+            session,
+            identity,
+            session.get(TrainingSession, identity).version,
+            graph["owner_id"],
+            method="late_no_show",
+        )
+        session.flush()
+        debit = session.scalar(select(CreditDebit.id).where(CreditDebit.session_id == identity))
+    view = review(api, graph, graph["purchase_id"])
+    result = save(api, graph, view, delete=True)
+    assert result.status_code == 200, result.text
+    assert str(identity) not in result.json()["deletedSessionIds"]
+    with domain_db.transaction() as session:
+        assert session.get(TrainingSession, identity).status == "completed"
+        assert session.get(CreditDebit, debit).session_id == identity
+
+
+def test_batched_rejections_keep_trainer_receipts_private(
+    api, domain_db, graph, future, replacement
+):
+    from app.models.communications import Message, MessageReceipt
+    from app.models.people import Trainer
+    from tests.test_message_api import seed_request
+
+    identity, bookings = future
+    expected = {}
+    with domain_db.transaction() as session:
+        other = session.get(Trainer, replacement).user_id
+        for booking, trainer, user in zip(
+            bookings, [graph["trainer_id"], replacement], [graph["user_id"], other], strict=True
+        ):
+            row = session.get(TrainingSession, booking)
+            if row.trainer_id != trainer:
+                row.trainer_id = trainer
+                row.version += 1
+                session.flush()
+            proposal, _ = seed_request(
+                session,
+                {
+                    **graph,
+                    "purchase_id": identity,
+                    "session_id": booking,
+                    "start_date": row.training_date,
+                    "trainer_id": trainer,
+                    "user_id": user,
+                },
+                "session_postpone",
+            )
+            expected[proposal] = {graph["owner_id"], user}
+    response = save(api, graph, review(api, graph, identity), delete=True)
+    assert response.status_code == 200, response.text
+    with domain_db.transaction() as session:
+        actual = {}
+        for proposal, user in session.execute(
+            select(Message.request_id, MessageReceipt.user_id)
+            .join(MessageReceipt, MessageReceipt.message_id == Message.id)
+            .where(Message.kind == "request_decision")
+        ):
+            actual.setdefault(proposal, set()).add(user)
+        assert actual == expected

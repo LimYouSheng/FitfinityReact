@@ -30,6 +30,7 @@ def authorized_transaction(
     consistent_read=False,
     email_change=False,
     staff_write=False,
+    staff_read=False,
 ):
     auth = request.app.state.auth
     handle = _handle(
@@ -39,8 +40,12 @@ def authorized_transaction(
     # Staff commands and snapshots check provider claims against locked local
     # authority below. No provider action runs inside the transaction.
     checked_write = email_change or staff_write
-    if checked_write:
-        if request.method != "POST" or (email_change and not exclusive_user):
+    check_authority = checked_write or staff_read
+    if check_authority:
+        if staff_read:
+            if request.method != "GET" or checked_write or exclusive_user:
+                raise ValueError("Invalid staff read transaction")
+        elif request.method != "POST" or (email_change and not exclusive_user):
             raise ValueError("Invalid staff write transaction")
         verified, claims, address, role = auth.verified_credentials(handle, include_address=True)
     elif consistent_read:
@@ -72,7 +77,7 @@ def authorized_transaction(
             transaction_lock(session, advisory_lock)
         # Identity/status writers lock their row before invalidating AuthAccount. Match that
         # order, then hold the account barrier through the business commit. No AWS calls here.
-        if checked_write:
+        if check_authority:
             user, identity, account, current, trainer = lock_authority(
                 session, verified, role, exclusive_user
             )
@@ -98,8 +103,8 @@ def authorized_transaction(
             current = session.scalar(
                 select(AuthSession).where(AuthSession.id == verified.id).with_for_update(read=True)
             )
-        auth._usable(session, account, current, trainer=trainer if checked_write else None)
-        if consistent_read or checked_write:
+        auth._usable(session, account, current, trainer=trainer if check_authority else None)
+        if consistent_read or check_authority:
             auth.match_identity(current, identity, claims)
         daily = auth.require_daily_mfa(session, current)
         if (

@@ -204,7 +204,7 @@ def decision_transaction(request, identity, decision, key):
 
                     undo_originals = [
                         library.evidence(row)
-                        for row in inspect_package(session, original_actor, target_id)[4]
+                        for row in inspect_package(session, original_actor, target_id).media
                     ]
                 else:
                     undo_originals = inspect(session, original_actor, target_id)[3]
