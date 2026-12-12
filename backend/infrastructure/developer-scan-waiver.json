@@ -1,14 +1,14 @@
 {
-  "id": "developer-image-review-2026-12-11-run48743404198",
+  "id": "developer-image-review-2026-12-12-run48915125871",
   "status": "approved",
   "approver": "LimYouSheng",
-  "approval_reference": "User explicitly approved on 11 December 2026 the developer-only waiver for retained image run48743404198 and the same seven exact findings (five HIGH, two MEDIUM), keeping expiry 17 December 2026 23:59:59 Singapore. User subsequently authorized publishing reconciled documentation together. No production scope.",
-  "approved_at": "2026-12-11T08:32:36.472140+00:00",
+  "approval_reference": "LimYouSheng explicitly approved the developer-only exception on 12 December 2026 for retained image run 48915125871 and these seven findings (five HIGH, two MEDIUM), with the existing expiry of 17 December 2026 at 23:59:59 Singapore time.",
+  "approved_at": "2026-12-12T01:54:52.893473+00:00",
   "expires_at": "2026-12-17T23:59:59+08:00",
   "profile_sha256": "245756c67e91b18701966520374db8884b44a5de5ca7b643780122cea2fc5491",
-  "runtime_sha256": "af3cb9357c3564f1e14c5f44045a903c4bb373ccda04ded015aa6a7f2673f9ed",
-  "evidence_run": 48743404198,
-  "evidence_digest": "sha256:5ba5da0c0143e46469e5b4c750d6f01e1cc482447dd8182ccfabd7fe89670b91",
+  "runtime_sha256": "365c9b6e0755b51ae217203400a5de5e9c0467707832308da019765d747987a7",
+  "evidence_run": 48915125871,
+  "evidence_digest": "sha256:2d9446dc6735cca7dd90a4845c94834135610afdf32c493abf747e4e2387dc68",
   "purpose": "User-approved temporary developer-only acceptance of seven exact findings (five HIGH, two MEDIUM). No production scope. Preserve exact target, runtime, digest, finding-set and expiry checks.",
   "findings": [
     {

@@ -58,6 +58,8 @@ Remaining: verify alert27 identity/closure and repository settings when access p
 
 ### Developer AWS UAT preparation
 
+PR 211 merged in `038c2e3` and [main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48912389900) passed. The [retained image](docs/deployment/workflows/index.md#temporary-developer-image-exception) needs a separate protected rollout after acceptance of its exact developer exception. The image build did not deploy the application or enable managed Trainer verification.
+
 Use the blank [Owner](docs/uat/owner.md), [Admin](docs/uat/admin.md) and [Trainer](docs/uat/trainer.md) worksheets with designated developer-AWS identities and actual device/revision evidence. Arrange assisted fault/recovery cases before execution. No worksheet is a completed live test.
 
 ### M6 exit evidence — source accepted, external acceptance open
