@@ -1,3 +1,4 @@
+import BusyLabel from '../../components/BusyLabel.jsx'
 import useReviewLifetime from '../../hooks/useReviewLifetime.js'
 import { useRef, useState } from 'react'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
@@ -35,5 +36,5 @@ export default function TrainerReactivationButton({ trainer, disabled, onReview,
       working.current = false
       setBusy(false)
     }
-  }}>{busy ? 'Checking Trainer…' : uncertain ? 'Check Reactivation' : 'Reactivate Trainer'}</button>
+  }}>{busy ? <BusyLabel>Checking Trainer</BusyLabel> : uncertain ? 'Check Reactivation' : 'Reactivate Trainer'}</button>
 }

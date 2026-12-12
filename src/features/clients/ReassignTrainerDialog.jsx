@@ -40,7 +40,7 @@ export default function ReassignTrainerDialog({ client, purchaseId = client.pack
     } catch (failure) { setError(failure.message || 'Trainer reassignment failed.') }
     finally { setSaving(false) }
   }
-  return <ConfirmDialog open title="Permanently Reassign Trainer" confirmLabel={saving ? 'Reassigning…' : uncertain ? 'Check Reassignment' : 'Review Reassignment'}
+  return <ConfirmDialog open title="Permanently Reassign Trainer" busyLabel={saving && 'Reassigning'} confirmLabel={uncertain ? 'Check Reassignment' : 'Review Reassignment'}
     confirmDisabled={saving || saveDisabled || !selected || Boolean(selected.availabilityError)} onConfirm={save} onCancel={() => { if (!saving) guardNavigation(onClose) }}>
     <div className="stack-gap">
       <p>Package: <strong>{reviewed?.purchases[0]?.name ?? [client.package, ...(client.additionalPackages ?? [])].find(item => item?.id === purchaseId)?.name ?? purchaseId}</strong></p>

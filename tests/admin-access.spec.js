@@ -142,7 +142,7 @@ demoTest('HTTP-preview capabilities allow Admin creation without randomUUID or a
   await details(page)
   await page.getByRole('dialog', { name: 'Create Admin', exact: true }).getByRole('button', { name: 'Create Admin', exact: true }).click()
   await expect(page.getByText('This is a demo account. No email was sent.')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Creating…', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Creating', exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: 'Done', exact: true }).click()
   await page.reload()
   await waitForPortal(page)

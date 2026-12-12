@@ -116,6 +116,14 @@ def runtime_access(target, values):
         "ec2:UnassignPrivateIpAddresses",
     ]
     statements = email_runtime.access(target, values.get("email"))
+    if (values.get("email") or {}).get("trainer_verification"):
+        statements.append(
+            {
+                "Effect": "Allow",
+                "Action": ["cognito-idp:AdminGetUser", "cognito-idp:AdminUpdateUserAttributes"],
+                "Resource": f"arn:aws:cognito-idp:{region}:{account}:userpool/{values['pool']}",
+            }
+        )
     enabled = features(values)
     if enabled["invitations"]:
         statements.append(

@@ -1,3 +1,4 @@
+import BusyLabel from '../../components/BusyLabel.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { readPendingMfa, rememberPendingMfa } from '../../app/pendingMfa.js'
 import BrandLogo from '../../components/BrandLogo.jsx'
@@ -99,7 +100,7 @@ export default function SignInPage({ accounts = [], demoPassword, policy, authNo
         {(stage === 'reset' || (stage === 'challenge' && !needsNewPassword)) && <label>{stage === 'reset' ? 'Recovery code' : 'Authentication code'}<input autoComplete="off" aria-label={stage === 'reset' ? 'Recovery code' : 'Authenticator code'} placeholder={stage === 'reset' ? 'Recovery code from email' : '6-digit code from authenticator app'} inputMode="numeric" required pattern={stage === 'reset' ? undefined : '[0-9]{6}'} maxLength={stage === 'reset' ? 64 : 6} value={code} onChange={event => setCode(event.target.value)} /></label>}
       </fieldset>
       {error && <FailureFeedback error={error} />}
-      <button data-action-size="auth" type="submit" className="primary-button auth-submit" disabled={busy}>{busy ? 'Please wait…' : button}</button>
+      <button data-action-size="auth" type="submit" className="primary-button auth-submit" disabled={busy}>{busy ? <BusyLabel>Please wait</BusyLabel> : button}</button>
       {real && stage === 'password' && <button data-action-size="auth" type="button" className="text-action auth-forgot" disabled={busy} onClick={() => { reset(); setStage('forgot') }}>Forgot password?</button>}
     </form>
   </Panel></main>

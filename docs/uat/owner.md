@@ -20,6 +20,21 @@ Write **Pass / Fail / Blocked / Not tested** in Result. Leave it blank until che
 
 Trainer A requires approval for schedule changes; Trainer B has the permitted approval-free settings; each has a different assigned client. Trainer C is the replacement account. The organiser supplies separate lifecycle/deletion records, older/expired examples and a closed pay cycle. Do not change device time. Assisted interruption checks must be arranged for the developer environment without disrupting other users.
 
+## Owner and Trainer walkthrough
+
+Use the same designated Trainer, client, purchase and session throughout. Record the package balance and session ID before signing. Keep codes, signatures, health data and private media out of shared evidence.
+
+| Step | Action | Check |
+| --- | --- | --- |
+| 1 | Open My Profile, edit a contact field and save. Reopen after sign-in. | Contact change persisted. Login and role stay the same. Test a new login address only with a designated account. |
+| 2 | Add a Trainer with availability and a rate. Enable Allow Add Client as Owner. Complete the invitation and MFA on the Trainer account. | Confirm the correct Trainer and verify the new account can sign in. |
+| 3 | Create a package template, then add an individual client with a date of birth. Review the start date, weekday, session length, Trainer and end date before purchase. | Match all generated dates, counts, ownership and times against Calendar and the client’s upcoming sessions. No duplicate purchase. |
+| 4 | Open the active client’s Health & Assessments as Owner. Select Share All 11 Forms. Download the archive or share the PDFs. Fill a field digitally, preserve names and use Import Forms on the individual PDFs. Review, confirm, reopen the draft and check Import History. | Eleven fillable PDFs. Correct person, field and original retained. Blank fields preserve prior answers. A file for a different person or a flattened scan must fail safely. |
+| 5 | As the invited Trainer, create a second client. Return to the first client’s eligible session. Plan an exercise, record a short clip and wait for autosave. Reopen the session and play the clip. | The session still belongs to the first client. Check picture and requested audio after a fresh login. |
+| 6 | Enter outcome and summary. Have the client sign, then Trainer Sign and Complete Session. Reopen the session. | Both signatures persist. Status is completed and the purchase consumes exactly one credit. |
+| 7 | Open Remuneration for that Trainer and pay cycle. Compare against the pre-session count and amount. | The session is counted once at the applicable rate. Completing a session does not approve payroll. |
+| 8 | Share the session PDF with the designated test recipient. Inspect the received file. | The selected summary and video captions appear. Playable video delivery remains a gap. Do not count a caption, private link or in-app playback as delivery. |
+
 ## Sign-in and account access
 
 | Case | What to do | What should happen | Result | Remarks |
@@ -30,8 +45,8 @@ Trainer A requires approval for schedule changes; Trainer B has the permitted ap
 | UAT-004 | Change your password: try the wrong current password, mismatched confirmation, then correct details. Sign in again. | Only the valid change succeeds. Your new password works at the next sign-in. | | |
 | UAT-005 | Use Forgot Password for your designated developer account. Read the actual email in your test inbox. Try an invalid/expired code, then the valid code and a new password. | Only valid recovery changes the password. Recovering a password does not remove the authenticator requirement. | | |
 | UAT-006 | Open Create Admin and cancel. Repeat using a designated test inbox, save once, then open the actual invitation and complete sign-in. Ask Admin/Trainer to check that they cannot create Admins. | Cancel creates nothing. One Admin account and intended invitation are created. Recipient can complete real sign-in. Other roles cannot create Admins. | | |
-| UAT-007 | Request a new login email for the test Trainer. Ask the Trainer to check the old address, then verify the new address themselves. Use the actual verification email in the Trainer’s designated inbox. | Old address remains in use until verification finishes. New address then works; earlier sign-ins end. A manager cannot verify for the Trainer. | | |
-| UAT-008 | Review and replace a pending Trainer email request. Ask the Trainer to try the older request/code. Ask the organiser to prepare an unresolved send/verification. Use only the prepared test inboxes; do not repeatedly send codes to force a fault. | Old requests cannot complete. Unresolved work blocks replacement. Changing the requested address does not itself send email or bypass resend limits. | | |
+| UAT-007 | Open the test Trainer profile. Confirm a new email, wait for any required Owner approval, then enter the email-change code privately supplied by the Trainer. Keep the Trainer signed out. | One code goes to the new inbox after any required approval. Old login remains until verified. The manager stays signed in and the Trainer signs in with the new address. Never request an authenticator or password-reset code. | | |
+| UAT-008 | Correct a pending address using a second designated inbox. Check old and new notices as Trainer. Have the organiser simulate a lost response. | Old codes fail. One new delivery follows the approved correction within send limits. Notices contain no controls. Unresolved work blocks replacement and a result check sends nothing. | | |
 | UAT-009 | Open Owner Profile, then a test Trainer profile. Check which fields can be edited. | Owner contact details use the shared Edit/Save/Cancel form and persist after reload. Login email stays read-only in that form; its separate verification flow keeps the existing identity and old email until a valid code is confirmed. Permitted Trainer details preserve identity and old signatures. | | |
 
 ## Clients, Trainers and package setup

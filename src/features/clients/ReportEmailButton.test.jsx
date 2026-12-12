@@ -8,7 +8,6 @@ import ReportEmailButton from './ReportEmailButton.jsx'
 const { confirm, notify } = vi.hoisted(() => ({ confirm: vi.fn(), notify: vi.fn() }))
 vi.mock('../../components/ActionConfirmationProvider.jsx', () => ({ useActionConfirmation: () => confirm }))
 vi.mock('../../components/NotificationProvider.jsx', async original => ({ ...await original(), useNotifications: () => ({ notify, dismissOwned: () => {} }) }))
-vi.mock('../../components/LoadingIndicator.jsx', () => ({ default: () => <div role="status">Lifting the weights...</div> }))
 afterEach(() => { cleanup(); vi.resetAllMocks() })
 function setup() {
   const services = {
@@ -23,6 +22,7 @@ it('requires recipient confirmation and reports queuing rather than delivery', a
   const services = setup()
   confirm.mockResolvedValue(true)
   fireEvent.click(screen.getByRole('button', { name: 'Email Report' }))
+  expect(screen.getByRole('button', { name: 'Email Report' }).querySelector('.saving-spinner')).toBeVisible()
   await waitFor(() => expect(services.sendReportEmail).toHaveBeenCalledTimes(1))
   expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining('client@example.test') }))
   expect(services.sendReportEmail).toHaveBeenCalledWith(expect.objectContaining({ targetId: 'client', purchaseId: 'purchase', expected: 'a'.repeat(64) }))

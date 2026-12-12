@@ -30,7 +30,10 @@ export default function TrainerProfileRoute({ trainer, ownerMode, navigate, open
       generalReadOnly={apiMode && !snapshot.capabilities?.trainerPersonalWrites}
       onGeneralSaved={reload}
       ratesReadOnly={apiMode && !snapshot.capabilities?.trainerRateWrites}
-      emailVerification={snapshot.capabilities?.trainerEmailWrites && ['owner', 'admin'].includes(user.role) ? { auth: services.auth, canCorrect: snapshot.capabilities?.trainerEmailCorrections === true, onRequest: (patch, expectedVersion) => trainerService.update({ id: trainer.id, patch, expectedVersion }) } : undefined}
+      emailVerification={snapshot.capabilities?.trainerEmailWrites && (user.role === 'trainer' ? user.trainerId === trainer.id : ['owner', 'admin'].includes(user.role)) ? {
+        auth: services.auth, self: user.role === 'trainer', onCompleted: reload,
+        requiresApproval: snapshot.capabilities.trainerEmailApproval, managed: snapshot.capabilities.trainerEmailVerification === true,
+        cachedChange: user.role === 'trainer' ? snapshot.accountReads?.emailChange : undefined, canCorrect: snapshot.capabilities?.trainerEmailCorrections === true, onRequest: (patch, expectedVersion) => trainerService.update({ id: trainer.id, patch, expectedVersion }) } : undefined}
       onRatesSaved={reload}
       autonomyReadOnly={apiMode && !snapshot.capabilities?.trainerApprovalWrites}
       onAutonomySaved={reload}

@@ -45,8 +45,18 @@ test('daily enrollment gates real API reads and persists only after a valid auth
     await expect(page.getByRole('alert')).toContainText('invalid or already used')
     expect((await apiRequest(page, 'GET', '/api/directory')).status()).toBe(423)
     const current = await (await apiRequest(page, 'GET', '/me')).json()
-    await dialog.getByLabel('Authenticator code').fill(codeFor(secret, current.dailyMfa.serverTime))
-    await dialog.getByRole('button', { name: 'Verify', exact: true }).click()
+    // Hold a late first-page read so the assertion cannot pass on the earlier Cognito loader.
+    let release
+    const held = new Promise(resolve => { release = resolve })
+    await page.route('**/api/portal/inbox?*', async route => { await held; await route.continue() }, { times: 1 })
+    const inbox = page.waitForRequest('**/api/portal/inbox?*')
+    try {
+      await dialog.getByLabel('Authenticator code').fill(codeFor(secret, current.dailyMfa.serverTime))
+      await dialog.getByRole('button', { name: 'Verify', exact: true }).click()
+      await inbox
+      await expect(dialog.getByText('Lifting the weights...', { exact: true })).toBeVisible()
+      await expect(page.getByRole('heading', { name: /Dashboard/ })).toHaveCount(0)
+    } finally { release() }
     await preparedDashboard(page)
     await page.reload()
     await preparedDashboard(page)

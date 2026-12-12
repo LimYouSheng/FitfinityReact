@@ -10,7 +10,7 @@ export default function SessionChangeDialogs({ schedule, saving, detailsError, s
   return (
     <>
           <ConfirmDialog open={requestKind === 'postpone'} title="Postpone this session?"
-            confirmLabel={saving ? 'Saving' : 'Confirm Postponement'} confirmDisabled={saving || !schedule.postponement}
+            busyLabel={saving && 'Saving'} confirmLabel="Confirm Postponement" confirmDisabled={saving || !schedule.postponement}
             onCancel={() => { if (!saving) { setRequestKind(null); setDetailsError('') } }} onConfirm={schedule.submitPostponement}>
             <p>When applied, this session becomes open with date/time not set. Its old booking is released. Other bookings, package credits and validity stay unchanged. Dated sessions are renumbered chronologically.</p>
             {schedule.postponement?.outcome === 'requested' && <p>Owner approval is required. The current booking stays unchanged until approved.</p>}
@@ -22,7 +22,7 @@ export default function SessionChangeDialogs({ schedule, saving, detailsError, s
           <ConfirmDialog
             open={requestKind === 'time'}
             title="Request Time Change"
-            confirmLabel={saving ? 'Submitting…' : schedule.requestUncertain ? 'Check original change' : 'Review Request'}
+            busyLabel={saving && 'Submitting'} confirmLabel={schedule.requestUncertain ? 'Check original change' : 'Review Request'}
             confirmDisabled={saving || (!schedule.requestUncertain && (!validSchedule(timeRequestDraft) || Boolean(timeRequestError)))}
             onCancel={() => {
               if (!saving) { setRequestKind(null); setDetailsError('') }
@@ -41,7 +41,7 @@ export default function SessionChangeDialogs({ schedule, saving, detailsError, s
           <ConfirmDialog
             open={requestKind === 'trainer'}
             title="Request Trainer Change"
-            confirmLabel={saving ? 'Submitting…' : schedule.requestUncertain ? 'Check original change' : 'Review Request'}
+            busyLabel={saving && 'Submitting'} confirmLabel={schedule.requestUncertain ? 'Check original change' : 'Review Request'}
             confirmDisabled={saving || (!schedule.requestUncertain && !trainerRequestId)}
             onCancel={() => {
               if (!saving) { setRequestKind(null); setDetailsError('') }

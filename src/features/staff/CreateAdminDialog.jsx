@@ -55,7 +55,7 @@ export default function CreateAdminDialog({ today, realAuthentication, creation,
   }
   const close = () => { if (!creation.getSnapshot().saving) onClose() }
   return <ConfirmDialog open title="Create Admin" className="create-admin-dialog" confirmForm={formId}
-    confirmLabel={saving ? 'Creating…' : submitted ? 'Check Account Setup' : realAuthentication ? 'Create Admin & Send Invitation' : 'Create Admin'}
+    busyLabel={saving && 'Creating'} confirmLabel={submitted ? 'Check Account Setup' : realAuthentication ? 'Create Admin & Send Invitation' : 'Create Admin'}
     confirmDisabled={saving} hideConfirm={Boolean(created)} cancelLabel={created ? 'Done' : 'Cancel'} onCancel={close}
     onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); close() } }}>
     {created ? <div className="stack-gap" role="status">

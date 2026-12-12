@@ -18,10 +18,13 @@ export async function assertLayout(page) {
   expect(overflow, 'Button text must fit horizontally and vertically before capture').toEqual([])
   const wrongHeight = await page.locator('[data-action-size]:visible').evaluateAll(nodes => nodes.filter(node => Math.abs(node.getBoundingClientRect().height - 32) > .1).map(node => ({ label: node.textContent, height: node.getBoundingClientRect().height })))
   expect(wrongHeight, 'Every ordinary action uses the approved 32px height').toEqual([])
-  const expectedWidths = { form: 80, section: 84, creation: 127, package: 152, schedule: 121, plan: 103, video: 116, assessment: 140, report: 132, message: 115, remuneration: 109, email: 121, recovery: 116, pagination: 73 }
+  const expectedWidths = { form: 80, section: 84, creation: 127, package: 152, schedule: 121, plan: 103, video: 116, assessment: 140, report: 132, message: 115, remuneration: 109, recovery: 116, pagination: 73 }
   const wrongWidths = await page.locator('[data-action-size]:visible').evaluateAll((nodes, widths) => nodes.flatMap(node => {
     if (node.matches('.action-icon,.compact-view') || node.closest('.exercise-video-choices')) return []
-    const expected = widths[node.dataset.actionSize]
+    const group = node.parentElement
+    const expected = node.dataset.actionSize === 'email'
+      ? (group.childElementCount === 1 || group.clientWidth <= 245 ? group.clientWidth : (group.clientWidth - 8) / 2)
+      : widths[node.dataset.actionSize]
     return expected && Math.abs(node.getBoundingClientRect().width - expected) > .1 ? [{ label: node.textContent, expected, actual: node.getBoundingClientRect().width }] : []
   }), expectedWidths)
   expect(wrongWidths, 'Semantic action groups retain their approved width').toEqual([])

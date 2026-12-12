@@ -295,7 +295,7 @@ it('keeps an in-flight Admin request busy across an outage and accepts its later
   fireEvent.click(screen.getByRole('button', { name: 'Create Admin & Send Invitation' }))
   await waitFor(() => expect(state.posts).toHaveLength(1))
   await outage(state); await recover(state)
-  expect(screen.getByRole('button', { name: 'Creating…' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Creating' })).toBeDisabled()
   fireEvent.submit(screen.getByLabelText('Staff name').closest('form'))
   await act(async () => { finish(createdAdminResponse()) })
   await screen.findByText(/has been created as an Admin/)

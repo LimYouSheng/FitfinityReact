@@ -6,9 +6,8 @@ import { formatDate } from '../../utils/date.js'
 import Panel from '../../components/Panel.jsx'
 import ProfileAvatar from '../../components/ProfileAvatar.jsx'
 import StatusBadge from '../../components/StatusBadge.jsx'
-import StaffEmailVerification from './StaffEmailVerification.jsx'
 
-export default function StaffAccountPage({ user, profile = false, emailVerification, onNavigate, onSignOut, busy }) {
+export default function StaffAccountPage({ user, profile = false, onNavigate, onSignOut, busy }) {
   if (profile && user.role === 'admin') return <>
     <div className="page-head profile-identity-card">
       <div className="profile-identity-main">
@@ -35,7 +34,6 @@ export default function StaffAccountPage({ user, profile = false, emailVerificat
   return <Panel className="account-editor-panel">
     <span className="eyebrow">Staff portal</span><h1>Your account</h1>
     <dl className="account-details"><div><dt>Name</dt><dd>{user.name}</dd></div><div><dt>Email</dt><dd>{user.email}</dd></div><div><dt>Role</dt><dd>{staffRoleLabel(user)}</dd></div></dl>
-    {emailVerification && <StaffEmailVerification {...emailVerification} currentEmail={user.email} />}
     <div className="inline-actions"><button data-action-size="creation" className="secondary-button" onClick={() => onNavigate('clients')}>View Clients</button>
       {managesOperations(user) && <><button data-action-size="creation" className="secondary-button" onClick={() => onNavigate('trainers')}>View Trainers</button><button data-action-size="creation" className="secondary-button" onClick={() => onNavigate('packages')}>View Packages</button></>}
       <button data-action-size="creation" className="secondary-button" onClick={() => onNavigate('change-password')} aria-label="Change Password">Password</button><button data-action-size="creation" className="secondary-button" onClick={() => window.dispatchEvent(new Event(CHECK_APP_UPDATE))}>Check for updates</button><button data-action-size="creation" className="danger-button" disabled={busy} onClick={onSignOut}>Sign Out</button><ReturnDiagnostics /></div>

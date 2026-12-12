@@ -11,6 +11,7 @@ from sqlalchemy.dialects.postgresql import insert
 from app.auth.errors import AuthError, busy, expired
 from app.auth.security import TokenVault, csrf_token, handle_hash, new_handle, validate_password
 from app.authorization import Principal
+from app.email_notices import restore_pending_notice
 from app.models.authentication import AuthAccount, AuthDailyFactor, AuthFlow, AuthSession
 from app.models.people import StaffIdentity, StaffUser, Trainer
 from app.trainer_scope import trainer_scope
@@ -282,6 +283,8 @@ class AuthService:
                 session.add(record)
                 current.step, current.provider_state = "ended", None
                 user = self._active(session, flow.user_id)
+                if user["role"] == "trainer":
+                    restore_pending_notice(session, identity)
             return AuthResult(
                 {
                     "user": user,

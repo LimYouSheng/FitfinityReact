@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import { ASSESSMENT_FORMS } from '../app/assessmentForms.js'
+import { createConfiguredPortalServices } from './defaultPortalServices.js'
 import { createApiPortalAdapter } from './apiPortalAdapter.js'
 import { jsonResponse, sessionInfo } from '../test/api.js'
 import { directoryId } from '../test/directory.js'
@@ -29,6 +30,18 @@ it('checks an uncertain import receipt without posting the originals twice', asy
   await expect(adapter.importAssessmentPdfs({ ...input, expected: 'b'.repeat(64) })).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
   expect(await adapter.importAssessmentPdfs(input)).toEqual(saved)
   expect(fetch.mock.calls.filter(([, options]) => options.method === 'POST')).toHaveLength(1)
+
+  fetch.mockClear()
+  await expect(adapter.importAssessmentPdfs(input)).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
+  const before = fetch.mock.calls.length
+  await expect(adapter.recoverAssessmentPdfImport(null, { expectedGeneration: 1 })).rejects.toMatchObject({ code: 'SESSION_CHANGED' })
+  expect(fetch).toHaveBeenCalledTimes(before)
+  await expect(adapter.recoverAssessmentPdfImport()).resolves.toEqual({ recovered: { input, result: saved }, pending: null })
+  const recovery = fetch.mock.calls.slice(before).map(([url]) => new URL(url).pathname)
+  expect(recovery).toEqual(['/me', expect.stringMatching(/^\/api\/assessment-pdf-imports\//)])
+  await expect(adapter.recoverAssessmentPdfImport()).resolves.toEqual({ recovered: null, pending: null })
+  expect(fetch).toHaveBeenCalledTimes(before + 2)
+  expect(fetch.mock.calls.filter(([, options]) => options.method === 'POST')).toHaveLength(1)
 })
 
 it.each(['trainer', 'admin'])('refuses clinical PDF exchange for %s before any domain request', async role => {
@@ -49,7 +62,15 @@ it('caches each original-PDF history page and refreshes it after a confirmed imp
     const offset = Number(url.searchParams.get('offset'))
     return jsonResponse({ offset, hasMore: false, items: imported ? [{ id: directoryId(50), filename: files[0].filename, createdAt: '2026-12-01T00:00:00Z' }] : [] })
   })
-  const adapter = createApiPortalAdapter({ fetchImpl: fetch })
+  const adapter = createConfiguredPortalServices({ mode: 'api', fetchImpl: fetch }).forSession(0)
+  for (const method of ['exportAssessmentPdfs', 'reviewAssessmentPdfs', 'importAssessmentPdfs',
+    'recoverAssessmentPdfImport', 'readOriginalAssessmentPdfs', 'readOriginalAssessmentPdf']) {
+    expect(adapter[method], method).toBeTypeOf('function')
+  }
+  for (let visit = 0; visit < 20; visit++) {
+    await expect(adapter.recoverAssessmentPdfImport()).resolves.toEqual({ recovered: null, pending: null })
+  }
+  expect(fetch).not.toHaveBeenCalled()
   const [first, same] = await Promise.all([adapter.readOriginalAssessmentPdfs({ personId }), adapter.readOriginalAssessmentPdfs({ personId })])
   expect(first).toBe(same)
   expect(first.items).toEqual([])

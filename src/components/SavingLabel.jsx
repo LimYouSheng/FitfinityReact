@@ -1,4 +1,5 @@
-/** One visual saving state; the decorative spinner does not alter the action name. */
+import BusyLabel from './BusyLabel.jsx'
+
 export default function SavingLabel() {
-  return <span className="saving-label">Saving<span className="saving-spinner" aria-hidden="true" /></span>
+  return <BusyLabel>Saving</BusyLabel>
 }

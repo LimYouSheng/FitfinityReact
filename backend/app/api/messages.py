@@ -20,6 +20,7 @@ from app.api.message_schemas import (
 from app.api.renewal_policy import usable_purchase
 from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
+from app.email_notices import notice_states, projected_kind
 from app.models.api import MessageReadReceipt, RenewalDismissal
 from app.models.communications import (
     ChangeRequest,
@@ -289,6 +290,7 @@ def records(session, principal, *, ids=None):
         )
     )
     result = []
+    email_states = notice_states(session, principal, messages)
     for row in messages:
         purchase = purchases.get(row.purchase_id)
         renewal = None
@@ -299,9 +301,21 @@ def records(session, principal, *, ids=None):
                 and any(p.client_id == purchase.client_id and p.id != purchase.id for p in later)
                 else "active"
             )
+        fields = notice_fields(row, receipts.get(row.id), principal)
+        fields["kind"] = projected_kind(row, email_states)
+        if fields["kind"] == "trainer_email_completed":
+            fields.update(
+                title="Login email changed",
+                body="Your new email is now used for sign-in and account recovery.",
+            )
+        elif fields["kind"] == "trainer_email_superseded":
+            fields.update(
+                title="Email request replaced",
+                body="A new request replaced this one. The previous code is no longer valid.",
+            )
         result.append(
             PersonalMessage(
-                **notice_fields(row, receipts.get(row.id), principal),
+                **fields,
                 undo=(
                     {
                         "id": actions[row.id].id,

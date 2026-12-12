@@ -1,15 +1,16 @@
 import { test, expect, signIn, read, account, freshContext } from './fixtures.js'
 
-test('Owner contact edits persist across a fresh login without changing login identity', async ({ page, browser }) => {
+test('Owner contact edits preserve login and only verified email changes switch the existing identity', async ({ page, browser }) => {
   await signIn(page, 'owner', account('ownerprofile'))
   const before = await read(page, '/api/owner-profile')
-  await page.goto('/#/owner-profile')
+  await page.getByRole('button', { name: 'Open profile menu' }).click()
+  await page.getByRole('menuitem', { name: 'My Profile', exact: true }).click()
   const email = page.getByRole('region', { name: 'Owner login email' })
   await email.getByRole('button', { name: 'Change Login Email' }).click()
   await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeDisabled()
   await email.getByLabel('New Owner login email').fill('candidate@example.test')
   await email.getByRole('button', { name: 'Request email verification' }).click()
-  await page.getByRole('dialog', { name: 'Change your login email?' }).getByRole('button', { name: 'Cancel' }).click()
+  await page.getByRole('dialog', { name: 'Change login email?' }).getByRole('button', { name: 'Cancel' }).click()
   await email.getByRole('button', { name: 'Cancel' }).click()
   await expect(email.getByText(before.email, { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
@@ -31,5 +32,23 @@ test('Owner contact edits persist across a fresh login without changing login id
     await fresh.goto('/#/owner-profile')
     await expect(fresh.getByRole('heading', { name: 'Updated Owner Contact', exact: true })).toBeVisible()
     expect(await read(fresh, '/api/owner-profile')).toEqual(saved)
+    const emailPanel = fresh.getByRole('region', { name: 'Owner login email' })
+    await emailPanel.getByRole('button', { name: 'Change Login Email' }).click()
+    await emailPanel.getByLabel('New Owner login email').fill('verified-owner@example.test')
+    await emailPanel.getByRole('button', { name: 'Request email verification' }).click()
+    await fresh.getByRole('dialog', { name: 'Change login email?' }).getByRole('button', { name: 'Confirm', exact: true }).click()
+    expect((await read(fresh, '/api/owner-profile')).email).toBe(before.email)
+    await expect(emailPanel.getByRole('button', { name: 'Resend Code' })).toBeVisible()
+    await expect(emailPanel.getByRole('button', { name: 'Check Status' })).toHaveCount(0)
+    await emailPanel.getByLabel('Email verification code').fill('999999')
+    await emailPanel.getByRole('button', { name: 'Verify Email', exact: true }).click()
+    await expect(fresh.getByRole('alert')).toBeVisible()
+    expect((await read(fresh, '/api/owner-profile')).email).toBe(before.email)
+    await emailPanel.getByLabel('Email verification code').fill('100001')
+    await emailPanel.getByRole('button', { name: 'Verify Email', exact: true }).click()
+    await expect(fresh.getByRole('button', { name: 'Sign In', exact: true })).toBeVisible()
+    await signIn(fresh, 'owner', 'verified-owner@example.test', '/#/owner-profile')
+    expect(await read(fresh, '/api/owner-profile')).toMatchObject({ id: before.id, email: 'verified-owner@example.test', name: saved.name })
+
   } finally { await context.close() }
 })

@@ -18,6 +18,7 @@ from app.api.schemas import (
     SessionInfo,
     TrainerOnboardingPolicy,
 )
+from app.models.admin_management import AdminApprovalRequirement
 from app.models.people import Trainer
 
 router = APIRouter(prefix="/api/portal", tags=["Portal reads"], responses=ERROR_RESPONSES)
@@ -27,6 +28,8 @@ class PortalContext(PortalCapabilities, ServerClock):
     schemaVersion: Literal[1] = 1
     identity: SessionInfo
     canAddClient: bool
+    trainerEmailApproval: bool = False
+    trainerEmailVerification: bool = False
 
 
 @router.get("/context", response_model=PortalContext, operation_id="readPortalContext")
@@ -47,7 +50,14 @@ def read_context(request: Request):
             and trainer.can_add_client
         )
         now = datetime.now(UTC)
+        approval = (
+            session.get(AdminApprovalRequirement, (principal.user_id, "trainerDetails"))
+            if principal.role == "admin"
+            else None
+        )
         return PortalContext(
+            trainerEmailApproval=bool(approval and approval.required),
+            trainerEmailVerification=bool(getattr(request.app.state, "trainer_email", None)),
             identity=identity,
             canAddClient=can_add,
             serverAt=now,

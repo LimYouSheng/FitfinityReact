@@ -76,7 +76,7 @@ function PortalRoot() {
       <div hidden={Boolean(locked)} inert={Boolean(locked)}>
         {snapshot?.data && <PortalWorkspace key={`${workspaceUserId}/${snapshot.user?.role}/${snapshot.sessionGeneration}/${viewRevision}`} userId={workspaceUserId} onViewExpired={expireView} />}
       </div>
-      {locked && <DailyMfaScreen key={`${workspaceUserId}/${snapshot.sessionGeneration}`} state={snapshot.dailyMfa.state} services={services} onUnlocked={() => refresh({ waitForBackground: true })} />}
+      {locked && <DailyMfaScreen key={`${workspaceUserId}/${snapshot.sessionGeneration}`} state={snapshot.dailyMfa.state} hasWorkspace={Boolean(snapshot.data)} services={services} onUnlocked={() => refresh({ waitForBackground: true })} />}
     </>
   }
   if (!snapshot) return <PortalUnavailable />
@@ -449,13 +449,13 @@ function StaffPortal({ navigation }) {
   } else if (route === 'change-password') {
     page = <ChangePasswordPage key={`${user.id}/${snapshot.sessionGeneration ?? 'demo'}`} policy={policy.password} onBack={() => goBack('dashboard')} onSave={async draft => { await runAction(() => services.auth.changePassword(draft), { message: 'Password changed.' }) }} />
   } else if (route === 'owner-profile' && user.role === 'owner') {
-    page = <OwnerProfilePage key={`${user.id}/${snapshot.sessionGeneration ?? 'demo'}`} user={user} cachedProfile={snapshot.accountReads?.profile} cachedEmailChange={snapshot.accountReads?.emailChange} services={services} today={today} emailAuth={apiMode && snapshot.capabilities?.trainerEmailWrites ? services.auth : undefined} onSaved={reload} />
+    page = <OwnerProfilePage key={`${user.id}/${snapshot.sessionGeneration ?? 'demo'}`} user={user} cachedProfile={snapshot.accountReads?.profile} cachedEmailChange={snapshot.accountReads?.emailChange} services={services} today={today} emailAuth={apiMode && snapshot.capabilities?.trainerEmailWrites ? services.auth : undefined} canCorrectEmail={snapshot.capabilities?.trainerEmailCorrections} onSaved={reload} />
   } else if (route === 'owner-profile') {
     page = <UnavailablePage message="This profile is available to the owner." />
   } else if (route === 'content' && managesOperations(user)) {
     page = apiMode ? <ApiContentWorkspace key={`${user.id}/${snapshot.sessionGeneration}`} services={services} readPage={snapshot.capabilities?.readCaching ? services.readContentPage : undefined} revision={snapshot.serverAt} generation={snapshot.sessionGeneration} detailId={detailId} onNavigate={navigate} onBack={() => goBack('content')} /> : <ContentManagementPage entries={db.contentEntries} detailId={detailId} onNavigate={navigate} onBack={() => goBack('content')} onSave={async options => { const result = await runAction(() => services.contentService.save(options), { message: 'Content saved.' }); await reload(); return result }} />
   } else if (route === 'account' || (apiMode && !snapshot.capabilities?.sessionReads && route === 'dashboard')) {
-    page = <StaffAccountPage key={`${user.id}/${snapshot.sessionGeneration ?? 'demo'}`} user={user} profile={route === 'account'} emailVerification={snapshot.capabilities?.trainerEmailWrites && user.role === 'trainer' ? { auth: services.auth, initialChange: snapshot.accountReads?.emailChange, onCompleted: reload } : undefined} onNavigate={navigate} onSignOut={signOut} busy={accountBusy} />
+    page = <StaffAccountPage key={`${user.id}/${snapshot.sessionGeneration ?? 'demo'}`} user={user} profile={route === 'account'} onNavigate={navigate} onSignOut={signOut} busy={accountBusy} />
   } else if (route === 'dashboard') {
     page = <DashboardPage
       renewals={<MessageInbox {...messageInboxProps} readPage={snapshot.capabilities?.readCaching ? services.readInboxPage : undefined} revision={snapshot.serverAt} {...(snapshot.homeSummary ? { messages: snapshot.homeSummary.renewals, totalCount: snapshot.homeSummary.renewalCount } : {})} embedded category="renewals" onViewAll={() => navigate('messages/renewals')} />}

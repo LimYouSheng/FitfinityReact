@@ -22,6 +22,7 @@ function show(route = 'dashboard', data = directoryData(), authentication = {}) 
     if (path === '/auth/policy') return jsonResponse(authPolicy)
     if (path === '/auth/refresh') { state.accessExpired = false; return jsonResponse({ refreshed: true }) }
     if (path === '/me' && state.accessExpired) return failure('TOKEN_EXPIRED')
+    if (path === '/me' && state.afterUnlock && state.dailyMfa?.state === 'ready') await state.afterUnlock
     if (path === `/api/clients/${directoryId(7)}/progress` && state.data.sessionOutcomeWrites) return jsonResponse({ clientId: directoryId(7), exercises: [] })
     if (path.endsWith('/notes') && state.notesRead) return state.notesRead
     if (path === '/api/exercise-library' && state.libraryRead) return state.libraryRead
@@ -83,8 +84,15 @@ it('locks the mounted page on daily MFA and resumes the same search without repl
   expect(search.closest('[inert]')).not.toBeNull()
   expect(search).toHaveValue('Amanda')
   expect(state.fetch.mock.calls.slice(before).filter(([url]) => url.includes('/api/'))).toHaveLength(0)
+  let resume
+  state.afterUnlock = new Promise(resolve => { resume = resolve })
   fireEvent.change(within(lock).getByLabelText('Authenticator code'), { target: { value: '123456' } })
   fireEvent.click(within(lock).getByRole('button', { name: 'Verify' }))
+  await waitFor(() => expect(within(lock).queryByLabelText('Authenticator code')).toBeNull())
+  expect(lock).toBeVisible()
+  expect(within(lock).getByRole('button', { name: 'Verifying' })).toBeDisabled()
+  expect(screen.queryByText('Lifting the weights...')).toBeNull()
+  await act(async () => resume())
   await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Unlock your account' })).not.toBeInTheDocument())
   expect(screen.getByRole('textbox', { name: /search client/i })).toBe(search)
   expect(search).toHaveValue('Amanda')

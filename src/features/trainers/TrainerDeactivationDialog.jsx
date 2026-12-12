@@ -30,7 +30,7 @@ export default function TrainerDeactivationDialog({ trainer, trainers, clients, 
     <ConfirmDialog
       open={deactivateOpen}
       title={`Deactivate ${trainer.name}?`}
-      confirmLabel={busy ? 'Checking…' : uncertain ? 'Check Deactivation' : 'Deactivate Trainer'}
+      busyLabel={busy && 'Checking'} confirmLabel={uncertain ? 'Check Deactivation' : 'Deactivate Trainer'}
       danger
       confirmDisabled={!allAssigned || busy || Boolean(error && !uncertain)}
       onCancel={() => {

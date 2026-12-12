@@ -33,7 +33,7 @@ export default function PreviousPlanDialog({ available, onPreview, onCopy, onBeg
     {!preview && error && <FailureFeedback error={error} />}
     <ConfirmDialog open={Boolean(preview)} title="Previous exercise plan" onCancel={close} onConfirm={copy}
       cancelDisabled={busy || preview?.uncertain} hideConfirm={!preview?.source} confirmDisabled={busy || preview?.rejected}
-      confirmLabel={busy ? 'Checking…' : preview?.uncertain ? 'Check original copy' : 'Replace Plan'}>
+      busyLabel={busy && 'Checking'} confirmLabel={preview?.uncertain ? 'Check original copy' : 'Replace Plan'}>
       {preview?.source ? <>
         {preview.source.date && <p>From {preview.source.date}</p>}
         <p>Confirm to replace this session’s exercise plan. Videos remain with their original session.</p>

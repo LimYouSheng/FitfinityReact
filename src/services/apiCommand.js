@@ -64,6 +64,7 @@ export function reconciledCommand(http, actionSession, { path, receiptPath, vali
     return receipt.found ? { input: structuredClone(attempt.body), result: receipt.result } : null
   }
   // Background snapshots must not replace the active editor with recovery UI.
-  command.pendingInput = generation => pending?.generation === generation && !pending.inFlight ? structuredClone(pending.body) : null
+  command.hasPending = generation => pending !== null && pending.generation === generation && !pending.inFlight
+  command.pendingInput = generation => command.hasPending(generation) ? structuredClone(pending.body) : null
   return command
 }

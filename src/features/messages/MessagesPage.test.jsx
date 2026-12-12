@@ -70,7 +70,7 @@ it('marks the selected message unread once and closes the popup after persistenc
   const back = vi.spyOn(history, 'back').mockImplementation(() => {})
   render(<MessagesPage user={{id:'owner',role:'owner'}} messages={[{...message,read:true}]} onMarkUnread={markUnread} />)
   fireEvent.click(screen.getByRole('button', {name:'Mark as Unread',exact:true}))
-  fireEvent.click(screen.getByRole('button', {name:'Marking…',exact:true}))
+  fireEvent.click(screen.getByRole('button', {name:'Marking',exact:true}))
   expect(markUnread).toHaveBeenCalledExactlyOnceWith(message.id)
   expect(screen.getByRole('dialog')).toBeVisible()
   await act(async () => finish())
@@ -334,4 +334,40 @@ it('stops on a failed bulk write and retains only unfinished selections for retr
   expect(markRead).toHaveBeenCalledTimes(2)
   expect(screen.getAllByRole('checkbox').filter(input => input.checked)).toHaveLength(2)
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+})
+
+it('delivers a Trainer verification notice on visible refresh and binds the popup to that request', async () => {
+  history.replaceState({}, '', '/#/messages')
+  const trainer = { id: 'trainer-user', role: 'trainer', email: 'current@example.test' }
+  const notice = { id: 'verification', kind: 'trainer_email_verification', title: 'Email change requested', recipientUserId: trainer.id, createdAt: message.createdAt, read: false }
+  let items = []
+  const readPage = vi.fn(async () => ({ items, currentPage: 1, pageCount: 1, total: items.length, unread: items.length, validatedAt: Date.now() }))
+  const auth = { pendingEmailChange: vi.fn(async () => ({ id: notice.id, email: 'new@example.test', state: 'requested' })), sendEmailCode: vi.fn() }
+  const onMarkRead = vi.fn().mockResolvedValue(undefined)
+  let hidden = false
+  const visibility = vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hidden)
+  vi.useFakeTimers()
+  try {
+    render(<MessagesPage messages={[]} user={trainer} readPage={readPage} onMarkRead={onMarkRead} emailVerification={{ auth }} />)
+    await act(async () => {})
+    expect(readPage).toHaveBeenCalledTimes(1)
+    hidden = true
+    items = [notice]
+    await act(async () => vi.advanceTimersByTimeAsync(150000))
+    expect(readPage).toHaveBeenCalledTimes(1)
+    hidden = false
+    await act(async () => vi.advanceTimersByTimeAsync(30000))
+    expect(screen.getByText('1 new')).toBeVisible()
+    expect(auth.pendingEmailChange).not.toHaveBeenCalled()
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Open Email change requested' })))
+    expect(onMarkRead).toHaveBeenCalledWith(notice.id, notice)
+    expect(auth.pendingEmailChange).not.toHaveBeenCalled()
+    expect(screen.queryByRole('region', { name: 'Email verification' })).toBeNull()
+    expect(screen.getByRole('dialog')).toHaveTextContent('Pending')
+    expect(auth.sendEmailCode).not.toHaveBeenCalled()
+  } finally {
+    visibility.mockRestore()
+    vi.useRealTimers()
+    history.replaceState({}, '', '/')
+  }
 })

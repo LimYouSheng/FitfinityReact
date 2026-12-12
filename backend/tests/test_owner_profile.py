@@ -83,15 +83,6 @@ def test_owner_email_requires_code_and_keeps_identity(
             select(StaffIdentity).where(StaffIdentity.user_id == graph["owner_id"])
         )
         original_identity = (identity.id, identity.subject, identity.provider_username)
-    requested = api.post(
-        "/api/owner-profile/email-change",
-        json={"email": address, "expectedVersion": initial["version"]},
-        headers={"Idempotency-Key": str(uuid4())},
-    )
-    assert requested.status_code == 200, requested.text
-    change = requested.json()["id"]
-    with domain_db.transaction() as session:
-        assert session.get(StaffUser, graph["owner_id"]).email == initial["email"]
     fake_cognito.user_changes["UserAttributes"] = [
         {"Name": "sub", "Value": original_identity[1]},
         {"Name": "email_verified", "Value": "true"},
@@ -117,7 +108,17 @@ def test_owner_email_requires_code_and_keeps_identity(
         ]
 
     monkeypatch.setattr(fake_cognito, "verify_email_change", verify, raising=False)
-    assert api.post(f"/auth/email-change/{change}/send", json={}).status_code == 200
+    requested = api.post(
+        "/api/owner-profile/email-change",
+        json={"email": address, "expectedVersion": initial["version"]},
+        headers={"Idempotency-Key": str(uuid4())},
+    )
+    assert requested.status_code == 200, requested.text
+    change = requested.json()["id"]
+    with domain_db.transaction() as session:
+        assert session.get(StaffUser, graph["owner_id"]).email == initial["email"]
+    assert requested.json()["state"] == "pending"
+    assert api.post(f"/auth/email-change/{change}/send", json={}).status_code == 429
     assert sent == [address]
     assert (
         api.post(f"/auth/email-change/{change}/verify", json={"code": "000000"}).status_code == 400

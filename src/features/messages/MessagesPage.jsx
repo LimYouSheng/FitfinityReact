@@ -1,3 +1,4 @@
+import BusyLabel from '../../components/BusyLabel.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import useResourcePage from '../../hooks/useResourcePage.js'
 import { inboxQuery, inboxPageKey } from '../../services/apiPortalInbox.js'
@@ -447,7 +448,7 @@ export function MessageInbox({
                   {removeAction(selected)}
                   {selected.renewalStatus && selected.renewalStatus !== 'active' && <StatusBadge className="renewal-closed-status">{selected.renewalStatus === 'renewed' ? 'Renewed' : 'Removed from renewals'}</StatusBadge>}
                   <button data-action-size="message" type="button" className="secondary-button" disabled={unreadBusy || selected.loading || selected.unavailable} onClick={markSelectedUnread}>
-                    {unreadBusy ? 'Marking…' : 'Mark as Unread'}
+                    {unreadBusy ? <BusyLabel>Marking</BusyLabel> : 'Mark as Unread'}
                   </button>
                 </div>
               </div>

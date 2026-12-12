@@ -86,9 +86,11 @@ export function assessmentPdfCommands(http, actionSession) {
       return save(input, generation)
     },
     async recover(generation) {
-      const current = await authorize(generation)
-      const recovered = await save.reconcile(current)
-      return { recovered, pending: save.pendingInput(current) }
+      // Client tabs mount this control on every visit. Only an interrupted import
+      // needs a receipt check. Reconcile authorizes the Owner before reading it.
+      if (!save.hasPending(generation)) return { recovered: null, pending: null }
+      const recovered = await save.reconcile(generation)
+      return { recovered, pending: save.pendingInput(generation) }
     },
   }
 }

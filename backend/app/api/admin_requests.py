@@ -220,6 +220,12 @@ def decide_request(identity: UUID, body: AdminDecision, request: Request, key: R
         session.info["verified_library_publication"] = evidence
         session.info["verified_undo_originals"] = undo_originals
         result = decide(session, principal, identity, key, body)
+        initial = session.info.get("new_trainer_email")
+    if initial and result.status == "approved" and result.operation == "trainer.email":
+        from app.api import trainer_email_verification as trainer_codes
+
+        if trainer_codes.provider(request):
+            trainer_codes.send(request, initial, initial=True)
     if result.status == "approved" and result.operation == "trainer.create":
         from app.api.trainer_creation import NewTrainer, complete
 

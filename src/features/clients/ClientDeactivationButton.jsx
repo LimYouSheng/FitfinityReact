@@ -1,3 +1,4 @@
+import BusyLabel from '../../components/BusyLabel.jsx'
 import useReviewLifetime from '../../hooks/useReviewLifetime.js'
 import { useRef, useState } from 'react'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
@@ -25,5 +26,5 @@ export default function ClientDeactivationButton({ disabled, onReview, onDeactiv
       setSaved(true); setUncertain(false)
     } catch (error) { setUncertain(submitted && !(error.status >= 400 && error.status < 500)) }
     finally { locked.current = false; setBusy(false) }
-  }}>{busy ? 'Checking Client…' : uncertain ? 'Check Deactivation' : 'Deactivate Client'}</button>
+  }}>{busy ? <BusyLabel>Checking Client</BusyLabel> : uncertain ? 'Check Deactivation' : 'Deactivate Client'}</button>
 }

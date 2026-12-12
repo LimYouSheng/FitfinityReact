@@ -1,29 +1,10 @@
 # Fitfinity current progress and handover
 
-## Current checkpoint — reconciled docs and retained-image waiver, 11 December 2026
+## Current checkpoint — Profile email verification and sign-in feedback, 12 December 2026 Singapore
 
-User authorized publishing the previously local documentation reconciliation together with the exact-image developer waiver. Branch docs/reconcile-waiver-48743404198 starts from merged main1cf04aee3c1a08a5660c17a30123f0408bb5d959 (PR209). Scope: reconcile current source/delivery claims, preserve historical checkpoints, and accept the retained seven-finding image through the unchanged 17 December23:59:59 Singapore expiry. No runtime, API, cache, capacity or workflow behavior change; no new image build.
+PR 211 starts from main `883129dc`. The user approved the revised profile flow, documentation reconciliation, CI monitoring and merge after green checks. [Trainer notices](docs/code-owners/notifications.md) are informational. The [profile flow](docs/business-rules.md#br-006) allows the Owner or requesting Admin to enter the privately supplied new-address code in their own session. Trainers can initiate and verify their own changes. Admin approval settings still apply. Owner self-service continues through Cognito. This replaces the earlier inbox control.
 
-| Area | Current evidence and boundary |
-| --- | --- |
-| Diagnostics entry | PR209 merged as1cf04aee; shared avatar menu exposes App diagnostics for Owner/Admin/Trainer. Main CI48739783932, screenshots48739783992, CodeQL48739784014 and preparation48739784024 passed. Not yet deployed to AWS. |
-| Last confirmed AWS deployment | Coordinator48709864005 succeeded on9a1727a using the retained PR207 image. PR207 diagnostics existed but normal profile navigation hid the generic-account shortcut; PR209 repairs access, not Samsung restart behavior. |
-| Retained new image | Run48743404198 attempt1 published sha256:5ba5da0c0143e46469e5b4c750d6f01e1cc482447dd8182ccfabd7fe89670b91; scan COMPLETE, five HIGH/two MEDIUM, same exact package/version/finding set and runtime fingerprint as the prior waiver. Gate stopped only at digest mismatch. Artifact16500755995 retained unchanged. User approved this exact developer-only exception; no expiry extension. |
-| Read cache | Implemented, memory-only, included in successful release48560526397. Prepared/retained records can render synchronously; document recreation loses this working set. Physical Samsung return cause remains unverified. |
-| API performance | Synthetic preparation measurements181→131 GETs and approximately5.1→3.4seconds are not AWS measurements. Further API/SQL optimization remains outstanding. |
-| Capacity | Foundation defaults512MiB/reserved concurrency2; historical resumption receipts report10 and resumption restores observed capacity. No fresh live capacity/latency measurement or capacity change in this PR. |
-| Health PDF exchange | Backend, adapter and component exist; configured defaultPortalServices lacks PDF forwarding and hides Owner controls. Wiring and configured-service acceptance remain outstanding. |
-
-Local verification:1,218/1,218 offline infrastructure tests passed in the existing isolated container; workflow-input tests, semantic lint and code/CSS health passed. Host infrastructure execution initially stopped on missing boto3, retained as setup evidence. Actual retained scan evidence passes the updated waiver; all16 changed files are control-plane/documentation inputs eligible for application CI reuse. Documentation validation found zero new broken links, preserved archived checkpoint text, and parsed40 Mermaid blocks including Journey; no diagram content changed. The first diagram pass hit Node’s output-buffer limit on the large Journey file; increasing only the scratch reader buffer completed validation. Current-head CI/merge remain pending.
-
-### Immediate next work
-
-1. Validate documentation links/history, exact waiver evidence and negative guards; prove unchanged application fingerprint and CI reuse eligibility. Push this combined PR; required current-head infrastructure/quality/backend checks/CodeQL still apply. No test inventory or acceptance threshold changes.
-2. After merge and successful main checks, use Coordinate Release with image_run48743404198. Coordinator48742321746 was cancelled before any coordinate steps ran to free the release slot. Do not rebuild the retained image; live scan/profile/source/expiry checks and protected deployment approval still apply.
-3. After deployment, use avatar → App diagnostics to record Samsung return behavior. A new document ID proves document recreation, not its OS/browser cause. Preserve login/daily-MFA and quiet-refresh rules.
-4. Future separate slices: health-PDF service wiring, measured API/SQL optimization, and any restart-cache design after device/privacy review. No new AWS cache resource or provisioned concurrency is introduced.
-
-PR209 CI failures and repairs remain in Journey. Final head0685bb1 passed all required checks; API shard2 initially completed all123 cases but hit its20-minute job limit before publishing the receipt. Targeted rerun and aggregate passed; no timeout/retry/assertion changes. This does not establish a permanent fix for CI timing margin.
+The [deployment guide](docs/deployment/workflows/index.md#managed-trainer-email-verification) explains the separate opt-in, SES prerequisites, and paired runtime role and boundary changes. Source work does not activate the feature on AWS. See [Journey](docs/journey.md) for local results. Check the current commit’s CI before merging. The [Owner walkthrough](docs/uat/owner.md#owner-and-trainer-walkthrough) tracks the original cross-role journey. The configured service wrapper now forwards the six Owner health PDF operations. The synthetic walkthrough verifies the import and retention of an edited form alongside a completed session and its remuneration row. Playable video delivery in the client export remains open.
 
 ## Remaining work
 

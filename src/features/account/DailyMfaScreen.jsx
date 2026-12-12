@@ -1,13 +1,16 @@
+import BusyLabel from '../../components/BusyLabel.jsx'
+import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { useEffect, useRef, useState } from 'react'
 import BrandLogo from '../../components/BrandLogo.jsx'
 import ModalPortal from '../../components/ModalPortal.jsx'
 import Panel from '../../components/Panel.jsx'
 
-export default function DailyMfaScreen({ state, services, onUnlocked }) {
+export default function DailyMfaScreen({ state, services, onUnlocked, hasWorkspace = false }) {
   const [setup, setSetup] = useState(null)
   const [code, setCode] = useState('')
-  const [busy, setBusy] = useState(false)
+  const [operation, setOperation] = useState(null)
+  const busy = operation !== null
   const [error, setError] = useState('')
   const [errorCode, setErrorCode] = useState('')
   const [copied, setCopied] = useState(false)
@@ -23,12 +26,12 @@ export default function DailyMfaScreen({ state, services, onUnlocked }) {
   useEffect(() => {
     if (state !== 'enroll') return
     let current = true
-    setBusy(true); setError(''); setErrorCode(''); setSetup(null)
+    setOperation('Preparing'); setError(''); setErrorCode(''); setSetup(null)
     begin().then(value => {
       if (!/^[A-Z2-7]{32}$/.test(value.secretCode) || !Number.isFinite(Date.parse(value.expiresAt))) throw new Error('Unable to verify authenticator setup.')
       if (current) setSetup(value)
     }).catch(failure => { if (current) { setError(failure.message); setErrorCode(failure.code) } })
-      .finally(() => { if (current) setBusy(false) })
+      .finally(() => { if (current) setOperation(null) })
     return () => { current = false }
   }, [begin, state, revision])
   useEffect(() => {
@@ -48,7 +51,7 @@ export default function DailyMfaScreen({ state, services, onUnlocked }) {
   const submit = async event => {
     event.preventDefault()
     if (pending.current || busy) return
-    pending.current = true; setBusy(true); setError(''); setErrorCode('')
+    pending.current = true; setOperation('Verifying'); setError(''); setErrorCode('')
     try {
       if (!confirmed) {
         request.current ??= { code, requestId: crypto.randomUUID() }
@@ -71,27 +74,29 @@ export default function DailyMfaScreen({ state, services, onUnlocked }) {
         if (!ambiguous) request.current = null
         setError(failure.message || 'Unable to verify the code.'); setErrorCode(failure.code)
       }
-    } finally { pending.current = false; if (active.current) setBusy(false) }
+    } finally { pending.current = false; if (active.current) setOperation(null) }
   }
   const signOut = async () => {
     if (pending.current) return
-    pending.current = true; setBusy(true); setError('')
+    pending.current = true; setOperation('Signing out'); setError('')
     try { await services.auth.signOut() }
-    catch (failure) { if (active.current) { setError(failure.message); setBusy(false) } }
+    catch (failure) { if (active.current) { setError(failure.message); setOperation(null) } }
     finally { pending.current = false }
   }
   return <ModalPortal blocking><main className="daily-mfa-screen account-entry" role="dialog" aria-modal="true" aria-label={state === 'enroll' ? 'Set up daily authenticator' : 'Unlock your account'}>
-    <Panel className="auth-card daily-mfa-card">
+    {confirmed && operation === 'Verifying' && !hasWorkspace
+      ? <LoadingIndicator variant="page" label="Preparing your account…" />
+      : <Panel className="auth-card daily-mfa-card">
       <BrandLogo className="auth-logo" />
       {state === 'enroll' && setup && <div className="daily-mfa-setup"><label>Setup key<input ref={keyField} aria-label="Authenticator setup key" readOnly value={setup.secretCode} onClick={() => void copy()} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); void copy() } }} /></label><span role="status">{copied ? 'Copied ✓' : ''}</span></div>}
       <form autoComplete="off" className="account-form" onSubmit={submit}>
         {!confirmed && <label>Authenticator code<input autoComplete="off" data-modal-initial-focus inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required placeholder="6-digit code" value={code} disabled={busy || uncertain || state === 'enroll' && !setup} onChange={event => setCode(event.target.value)} /></label>}
         {error && <FailureFeedback error={error} />}
         {state === 'enroll' && !confirmed && (!setup || errorCode === 'MFA_SETUP_EXPIRED') && errorCode !== 'FRESH_MFA_REQUIRED'
-          ? <button data-action-size="auth" type="button" className="primary-button" disabled={busy} onClick={() => { request.current = null; setCode(''); setUncertain(false); setRevision(value => value + 1) }}>{busy ? 'Preparing…' : 'Set Up Authenticator'}</button>
-          : errorCode !== 'FRESH_MFA_REQUIRED' && <button data-action-size="auth" className="primary-button" disabled={busy} type="submit">{busy ? 'Verifying…' : confirmed ? 'Resume' : uncertain ? 'Check Attempt' : 'Verify'}</button>}
-        <button data-action-size="auth" className="secondary-button" type="button" disabled={busy} onClick={() => void signOut()}>{errorCode === 'FRESH_MFA_REQUIRED' ? 'Sign in again' : 'Sign out'}</button>
+          ? <button data-action-size="auth" type="button" className="primary-button" disabled={busy} onClick={() => { request.current = null; setCode(''); setUncertain(false); setRevision(value => value + 1) }}>{operation === 'Preparing' ? <BusyLabel>Preparing</BusyLabel> : 'Set Up Authenticator'}</button>
+          : errorCode !== 'FRESH_MFA_REQUIRED' && <button data-action-size="auth" className="primary-button" disabled={busy} type="submit">{operation === 'Verifying' ? <BusyLabel>Verifying</BusyLabel> : confirmed ? 'Resume' : uncertain ? 'Check Attempt' : 'Verify'}</button>}
+        <button data-action-size="auth" className="secondary-button" type="button" disabled={busy} onClick={() => void signOut()}>{operation === 'Signing out' ? <BusyLabel>Signing out</BusyLabel> : errorCode === 'FRESH_MFA_REQUIRED' ? 'Sign in again' : 'Sign out'}</button>
       </form>
-    </Panel>
+    </Panel>}
   </main></ModalPortal>
 }

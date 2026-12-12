@@ -1,4 +1,4 @@
-import { createPortalServices } from './portalService.js'
+import { createPortalServices, portalMethods } from './portalService.js'
 import { createApiPortalAdapter } from './apiPortalAdapter.js'
 
 export function createConfiguredPortalServices({ mode = 'demo', baseUrl = '', ...options } = {}) {
@@ -11,7 +11,7 @@ export function createConfiguredPortalServices({ mode = 'demo', baseUrl = '', ..
     }
     return adapter
   }
-  const forwarding = Object.fromEntries(['load', 'session', 'invoke', 'reset', ...(mode === 'api' ? ['retainReads', 'observeRead', 'readInboxPage', 'readAdminPage', 'readContentPage', 'readCataloguePage', 'readPayPage', 'readPayDetail', 'readSessionPage', 'readDirectoryPage', 'readPortalView', 'setReadActivity', 'beginDailyMfa', 'confirmDailyMfa', 'verifyDailyMfa', 'endLocalSession', 'reviewSessionMedia', 'reconcileSessionMedia', 'resumeSessionMedia', 'reviewSessionAcknowledgement', 'reviewSessionSummary', 'reviewSessionOutcome', 'readClientProgress', 'readClientNotes', 'recoverProfileSaves', 'resumeProfileSave', 'reviewSessionPlan', 'reviewSessionChange', 'reviewSessionBooking', 'readSessionClient', 'readSessionDetails', 'reviewClientWeeklySchedule', 'previewClientWeeklySchedule', 'reviewTrainerDeactivation', 'previewTrainerDeactivation', 'previewClientAssignment', 'reviewPackageAction', 'reconcilePackageAction', 'previewPackageReactivation', 'previewPackageReactivationDates', 'reviewClientRenewal', 'previewClientRenewalMatches', 'previewClientReactivation', 'previewClientReactivationDates', 'previewClientDeactivation', 'previewClientMatches', 'previewTrainerReactivation', 'readClientAssessments', 'readAssessmentHistory', 'readContent', 'prepareReportSharing', 'retryReportSharing', 'reviewReportEmail', 'sendReportEmail', 'recoverReportEmail', 'retryReportEmail', 'readAdminRequests', 'readAdminAttachment', 'decideAdminRequest', 'recoverAdminDecision'] : [])].map(method => [method, async (...args) => (await resolve())[method](...args)]))
+  const forwarding = Object.fromEntries(['load', 'session', 'invoke', 'reset', ...(mode === 'api' ? portalMethods : [])].map(method => [method, async (...args) => (await resolve())[method](...args)]))
   if (mode === 'api') for (const method of ['peekRead', 'peekRecovery']) forwarding[method] = (...args) => adapter?.[method](...args) ?? null
   return createPortalServices(forwarding)
 }

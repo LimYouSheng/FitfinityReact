@@ -24,14 +24,14 @@ Trainer A requires approval for schedule changes; Trainer B has the permitted ap
 
 | Case | What to do | What should happen | Result | Remarks |
 | --- | --- | --- | --- | --- |
-| UAT-001 | Sign in. Refresh the page. Sign out, then press Back. | You see only your permitted information. Private pages do not return after sign-out. | | |
+| UAT-001 | Sign in and verify the daily authenticator. Open a page, switch apps and return. Refresh the page. Sign out, then press Back. | Verify shows Verifying with a small circle and no dots. After successful verification, “Lifting the weights...” appears during first dashboard preparation. Returning to a mounted page does not replay it. Only permitted information appears. Private pages do not return after sign-out. | | |
 | UAT-002 | Try a wrong password, wrong code and expired code. Then sign in correctly. | Clear errors appear. Correct details let you sign in; another person’s information never appears. | | |
 | UAT-003 | Use your designated developer AWS account. Complete password and authenticator setup using your authenticator app. Try fewer than 15 characters, a space, then a valid 15–128-character password. | Invalid passwords are rejected. A valid password works. Authenticator setup cannot be skipped. | | |
 | UAT-004 | Change your password: try the wrong current password, mismatched confirmation, then correct details. Sign in again. | Only the valid change succeeds. Your new password works at the next sign-in. | | |
 | UAT-005 | Use Forgot Password for your designated developer account. Read the actual email in your test inbox. Try an invalid/expired code, then the valid code and a new password. | Only valid recovery changes the password. Recovering a password does not remove the authenticator requirement. | | |
 | UAT-006 | Look for Create Admin and try the supplied test link. | The action is unavailable or denied. No Admin account is created. | | |
-| UAT-007 | Ask a manager to request a new login email for your test account. Try the old address before verification, then send/verify the new code yourself. Use the actual verification email in the Trainer’s designated inbox. | Old address remains in use until verification finishes. New address then works; earlier sign-ins end. A manager cannot verify for the Trainer. | | |
-| UAT-008 | Ask a manager to replace your pending email request. Try the old request/code, then the current request. Ask the organiser to prepare an unresolved verification. Use only the prepared test inboxes; do not repeatedly send codes to force a fault. | Old requests cannot complete. Unresolved work blocks replacement. Changing the requested address does not itself send email or bypass resend limits. | | |
+| UAT-007 | Open My Profile and use the email pencil. Confirm a designated new inbox and enter the code there. Also inspect the private notice. | Old login stays active until verification. The notice has no address, code or actions. After completion sign in with the new address and existing authenticator. | | |
+| UAT-008 | Correct a pending address using a second designated inbox. Check old and new notices as Trainer. Have the organiser simulate a lost response. | Old codes fail. One new delivery follows the approved correction within send limits. Notices contain no controls. Unresolved work blocks replacement and a result check sends nothing. | | |
 | UAT-009 | Open your profile. Edit permitted personal fields; try changing your name and rates. | Permitted personal changes save. Protected name and rates cannot be changed through your self-profile. | | |
 
 ## Clients, Trainers and package setup
@@ -43,7 +43,7 @@ Trainer A requires approval for schedule changes; Trainer B has the permitted ap
 | UAT-016 | View your own rates. Try changing them and try another Trainer’s financial information. | You can view permitted own rates but cannot change them or read another Trainer’s private financial information. | | |
 | UAT-017 | Edit your availability. Try overlapping/invalid times, then valid times. Try changing another Trainer’s availability. | Valid changes to your own availability save. Invalid times and changes to another Trainer are rejected. | | |
 | UAT-018 | Ask a manager to change whether your schedule changes need approval. Make a schedule change, then try changing the approval setting yourself. | The saved setting controls approval. You cannot grant yourself permission to bypass it. | | |
-| UAT-T01 | Try Add Client, Add Trainer, package setup, permanent client reassignment and client/Trainer/package deactivation through supplied developer-site links. | Manager-only actions are unavailable or denied; no account, package or assignment changes. | | |
+| UAT-T01 | With Allow Add Client off, try Add Client. Have the Owner enable it and start a fresh Trainer session. Create a second test client. Try adding a Trainer, changing package setup, permanent reassignment and deactivation. | Add Client requires the active Trainer’s explicit grant. Other manager-only operations remain denied. Confirm that the second client is assigned to this Trainer and that the first client is unchanged. | | |
 
 ## Health notes and assessments
 

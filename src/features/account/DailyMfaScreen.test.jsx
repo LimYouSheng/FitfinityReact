@@ -1,5 +1,5 @@
 import { render } from '../../test/renderWithNotifications.jsx'
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import DailyMfaScreen from './DailyMfaScreen.jsx'
 
@@ -16,6 +16,25 @@ const submit = () => {
   fireEvent.change(screen.getByLabelText('Authenticator code'), { target: { value: '123456' } })
   fireEvent.click(screen.getByRole('button', { name: 'Verify', exact: true }))
 }
+
+it.each(['locked', 'enroll'])('shows the verification spinner then the brand loader until first preparation settles (%s)', async state => {
+  let verify, finish
+  const wait = () => new Promise(resolve => { verify = resolve })
+  const { onUnlocked } = setup(state, { confirmDailyMfa: wait, verifyDailyMfa: wait })
+  onUnlocked.mockImplementation(() => new Promise(resolve => { finish = resolve }))
+  if (state === 'enroll') await screen.findByLabelText('Authenticator setup key')
+  submit()
+  const button = screen.getByRole('button', { name: 'Verifying', exact: true })
+  expect(button).toBeDisabled()
+  expect(button.querySelector('.saving-spinner')).toBeVisible()
+  expect(onUnlocked).not.toHaveBeenCalled()
+  await act(async () => verify(verified))
+  expect(screen.getByText('Lifting the weights...')).toBeVisible()
+  expect(screen.queryByLabelText('Authenticator code')).toBeNull()
+  expect(screen.queryByLabelText('Authenticator setup key')).toBeNull()
+  await act(async () => finish({ dailyMfa: { state: 'ready' } }))
+  expect(screen.queryByText('Lifting the weights...')).toBeNull()
+})
 
 it('unlocks with one request and no password or business-write replay', async () => {
   const { services, onUnlocked } = setup()

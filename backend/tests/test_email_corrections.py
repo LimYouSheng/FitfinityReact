@@ -72,6 +72,12 @@ def test_correction_preserves_login_and_old_reservation_until_verified(
         )
     email_flow["login"]()
     assert api.get("/auth/email-change").json()["change"]["id"] == current["id"]
+    inbox = api.get("/api/portal/inbox?category=people").json()
+    notices = [item for item in inbox["items"] if item["kind"].startswith("trainer_email_")]
+    assert [(item["id"], item["kind"], item["read"]) for item in notices] == [
+        (current["id"], "trainer_email_verification", False),
+        (original["id"], "trainer_email_superseded", True),
+    ]
     for action in ["send", "reconcile"]:
         assert post(api, original, action).status_code == 409
     assert post(api, original, "verify", code="123456").status_code == 409
@@ -128,7 +134,7 @@ def test_competing_corrections_keep_one_current_request(
 
         def before(connection, cursor, statement, parameters, context, many):
             nonlocal seen
-            if not seen and "FROM staff_users" in statement and "FOR SHARE" in statement:
+            if not seen and "FROM staff_users" in statement and "FOR UPDATE" in statement:
                 seen = True
                 pids.append(connection.exec_driver_sql("SELECT pg_backend_pid()").scalar())
                 ready.wait(timeout=5)

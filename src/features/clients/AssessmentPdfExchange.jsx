@@ -9,6 +9,7 @@ import { encodeFormFiles, formArchive, formFiles } from '../../utils/formPdfFile
 import { formatTimestamp } from '../../utils/date.js'
 
 export default function AssessmentPdfExchange({ person, services, disabled, onSaved, onEditChange, timeZone }) {
+  const input = useRef(null)
   const [state, setState] = useState(null)
   useReadRetention(state?.mode === 'history' ? [originalPdfHistoryKey({ personId: person.id, offset: state.page.offset })] : [])
   const [busy, setBusy] = useState(false)
@@ -62,10 +63,9 @@ export default function AssessmentPdfExchange({ person, services, disabled, onSa
     <div className="inline-actions">
       <button data-action-size="assessment" type="button" className="secondary-button" disabled={disabled || busy || Boolean(state)} onClick={prepare}>Share All 11 Forms</button>
       <button data-action-size="assessment" type="button" className="secondary-button" disabled={disabled || busy || Boolean(state)} onClick={() => history(0)} aria-label="Imported PDF History">Import History</button>
-      <label data-action-size="assessment" className="secondary-button">Import Forms
-        <input autoComplete="off" type="file" multiple accept="application/pdf,.pdf" aria-label="Import returned assessment PDFs" disabled={disabled || busy || Boolean(state)}
-          onChange={event => { const files = Array.from(event.target.files ?? []); event.target.value = ''; if (files.length) void review(files) }} />
-      </label>
+      <button data-action-size="assessment" type="button" className="secondary-button" disabled={disabled || busy || Boolean(state)} onClick={() => input.current?.click()}>Import Forms</button>
+      <input ref={input} hidden autoComplete="off" type="file" multiple accept="application/pdf,.pdf" aria-label="Import returned assessment PDFs" disabled={disabled || busy || Boolean(state)}
+        onChange={event => { const files = Array.from(event.target.files ?? []); event.target.value = ''; if (files.length) void review(files) }} />
     </div>
     {busy && <p role="status">Preparing forms…</p>}
     {error && !state && <FailureFeedback error={error} />}
@@ -93,7 +93,7 @@ export default function AssessmentPdfExchange({ person, services, disabled, onSa
       {error && <FailureFeedback error={error} />}
     </ConfirmDialog>}
     {state?.mode === 'import' && <ConfirmDialog open title={`Review returned forms for ${person.name}`}
-      confirmLabel={state.uncertain ? 'Check Original Import' : 'Save Drafts and Retain PDFs'}
+      busyLabel={busy && 'Saving'} confirmLabel={state.uncertain ? 'Check Original Import' : 'Save Drafts and Retain PDFs'}
       confirmDisabled={busy || disabled || state.preview?.rows.some(row => row.status === 'blocked')}
       cancelDisabled={busy} onConfirm={save} onCancel={close}>
       <p>Only the answers shown below will change. Blank fields preserve existing answers. Saved answers remain drafts for staff review.</p>
