@@ -811,7 +811,9 @@ def reactivate_client(
     client_id: UUID, body: client_reactivation.ReactivationDates, request: Request, key: RequestKey
 ):
     """Restore the reviewed client, causal purchases and conflict-free retained calendar."""
-    with authorized_transaction(request, advisory_lock=request_cancellation.DECISION_LOCK) as (
+    with authorized_transaction(
+        request, staff_write=True, advisory_lock=request_cancellation.DECISION_LOCK
+    ) as (
         session,
         principal,
     ):
@@ -966,7 +968,7 @@ def preview_package_reactivation_dates(
     key: RequestKey,
 ):
     """Check selected-purchase replacement dates against the complete occupied calendar."""
-    with authorized_transaction(request) as (session, principal):
+    with authorized_transaction(request, staff_write=True) as (session, principal):
         return client_reactivation.review(
             session, principal, client_id, body, package_id=purchase_id
         )
@@ -986,7 +988,9 @@ def reactivate_package(
     key: RequestKey,
 ):
     """Restore only the reviewed purchase and its conflict-free retained calendar."""
-    with authorized_transaction(request, advisory_lock=request_cancellation.DECISION_LOCK) as (
+    with authorized_transaction(
+        request, staff_write=True, advisory_lock=request_cancellation.DECISION_LOCK
+    ) as (
         session,
         principal,
     ):

@@ -154,3 +154,25 @@ def test_batched_snapshots_keep_persisted_types_missing_rows_and_multiple_bookin
             if first.id in ids:
                 assert actual[TrainingSession][first.id]["version"] == original
         first.version = original
+
+
+def test_client_digest_partitions_plans_and_finality_by_booking(api, domain_db, graph):
+    from app.api.session_mutation_journal import scope_digest
+    from app.persistence import acknowledge
+    from tests.test_session_undo_api import plan_save
+
+    first, second = graph["session_id"], graph["second_session_id"]
+    plan_save(api, first, "Initial", [dict(id="tempo", value="slow")])
+    with domain_db.transaction() as session:
+        acknowledge(
+            session,
+            first,
+            session.get(TrainingSession, first).version,
+            graph["owner_id"],
+            method="late_no_show",
+        )
+        session.flush()
+        parts = {first: None, second: None}
+        client = scope_digest(session, client_id=graph["client_id"], booking_hashes=parts)
+        assert client == scope_digest(session, client_id=graph["client_id"])
+        assert parts == {key: scope_digest(session, session_id=key) for key in parts}

@@ -6,18 +6,18 @@ from typing import Literal
 from uuid import UUID
 
 from pydantic import Field, StrictInt
-from sqlalchemy import select, text
+from sqlalchemy import select
 
 from app.api.admin_supervision import supervised, supervised_recovery
-from app.api.client_reactivation import ReactivationDates, review
+from app.api.client_reactivation import ReactivationDates, prepare
 from app.api.client_reactivation_save import apply_dates
 from app.api.schemas import Contract
+from app.api.transaction_locks import transaction_lock
 from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
 from app.models.api import PackageReactivationReceipt
 from app.models.communications import Message, MessageReceipt
-from app.models.people import Client, LifecycleEvent, StaffUser, Trainer
-from app.models.training import PackagePurchase
+from app.models.people import LifecycleEvent, StaffUser, Trainer
 
 
 class PackageReactivationState(Contract):
@@ -28,7 +28,7 @@ class PackageReactivationState(Contract):
 
 
 def receipt(session, principal, key):
-    session.execute(text("SELECT pg_advisory_xact_lock(714602048)"))
+    transaction_lock(session, 714602048)
     return session.scalar(
         select(PackageReactivationReceipt).where(
             PackageReactivationReceipt.actor_id == principal.user_id,
@@ -66,11 +66,12 @@ def save(session, principal, identity, purchase_id, key, body):
         if saved.request_sha256 != digest:
             raise AuthError("idempotency_conflict", "Review this request before retrying.", 409)
         return PackageReactivationState.model_validate(saved.result)
-    viewed = review(session, principal, identity, body, write=True, package_id=purchase_id)
+    viewed, client, restoring, bookings = prepare(
+        session, principal, identity, body, write=True, package_id=purchase_id
+    )
     if viewed.packageError or any(row.error for row in viewed.rows):
         raise conflict()
-    client = session.get(Client, identity)
-    purchase = session.get(PackagePurchase, purchase_id)
+    (purchase,) = restoring
     effect = LifecycleEvent(
         purchase_id=purchase_id,
         status="active",
@@ -83,7 +84,7 @@ def save(session, principal, identity, purchase_id, key, body):
     purchase.status, purchase.lifecycle_event_id = "active", effect.id
     purchase.version += 1
     client.version += 1
-    apply_dates(session, principal, viewed.rows, "package_reactivation_date")
+    apply_dates(session, principal, viewed.rows, "package_reactivation_date", bookings)
     session.flush()
     result = PackageReactivationState(id=identity, version=client.version, packageId=purchase_id)
     session.add(
@@ -103,9 +104,14 @@ def save(session, principal, identity, purchase_id, key, body):
 
 
 def notify(session, principal, client, purchase):
-    trainer = session.get(Trainer, purchase.trainer_id)
-    owners = session.scalars(
-        select(StaffUser.id).where(StaffUser.role == "owner", StaffUser.status == "active")
+    trainer_user = (
+        select(Trainer.user_id).where(Trainer.id == purchase.trainer_id).scalar_subquery()
+    )
+    recipients = session.scalars(
+        select(StaffUser.id).where(
+            ((StaffUser.role == "owner") & (StaffUser.status == "active"))
+            | (StaffUser.id == trainer_user)
+        )
     ).all()
     notice = Message(
         kind="saved_edit",
@@ -119,5 +125,5 @@ def notify(session, principal, client, purchase):
     )
     session.add(notice)
     session.flush()
-    for user_id in set(owners + ([trainer.user_id] if trainer.user_id else [])):
+    for user_id in recipients:
         session.add(MessageReceipt(message_id=notice.id, user_id=user_id))

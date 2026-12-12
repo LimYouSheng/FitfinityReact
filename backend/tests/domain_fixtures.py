@@ -9,6 +9,7 @@ from sqlalchemy import text
 from app.database import Database
 from app.models.people import Client, ClientPerson, StaffUser, Trainer
 from app.models.training import (
+    ExercisePlanItem,
     PackagePurchase,
     PackageTemplate,
     PackageTemplateRevision,
@@ -151,3 +152,54 @@ def graph(domain_db, request):
             client_version=client.version,
         )
         return values
+
+
+@pytest.fixture
+def future_purchase(domain_db, graph, request):
+    with domain_db.transaction() as session:
+        purchase, slots, preferences, bookings = purchase_parts(graph)
+        count = getattr(request, "param", 2)
+        if count > 2:
+            template = PackageTemplate()
+            session.add(template)
+            session.flush()
+            days = max(90, count * 7)
+            purchase.template_id = template.id
+            purchase.total_sessions = count
+            purchase.name = "Weekly sessions"
+            purchase.validity_days = days
+            purchase.end_date = purchase.start_date + timedelta(days=days - 1)
+            session.add(
+                PackageTemplateRevision(
+                    template_id=template.id,
+                    revision=1,
+                    name=purchase.name,
+                    total_sessions=count,
+                    validity_days=days,
+                    actor_id=graph["owner_id"],
+                    actor_name="Owner Original",
+                )
+            )
+            session.flush()
+            for index in range(2, count):
+                bookings.append(
+                    TrainingSession(
+                        client_id=purchase.client_id,
+                        trainer_id=purchase.trainer_id,
+                        session_number=index + 1,
+                        schedule_slot_id=slots[0].id,
+                        training_date=purchase.start_date + timedelta(weeks=index),
+                        starts_at=slots[0].starts_at,
+                        ends_at=slots[0].ends_at,
+                    )
+                )
+        add_purchase(
+            session,
+            purchase,
+            slots,
+            preferences,
+            bookings,
+            expected_client_version=graph["client_version"],
+        )
+        session.add(ExercisePlanItem(session_id=bookings[0].id, position=1, name="Retain squat"))
+        return purchase.id, [row.id for row in bookings]

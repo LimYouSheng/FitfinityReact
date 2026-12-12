@@ -1,5 +1,13 @@
 # Fitfinity complete journey
 
+## 13 December 2026 Singapore — Local API round 4
+
+[Round 4](api-performance.md#round-4-local-results) builds on `583f625` on `perf/round-4-reactivation`. Package date preview, purchase restoration and client restoration together took 69 SQL cursor executions for two bookings, down from 123 on round 3 and 144 on main. Preview latency was essentially unchanged from round 3. With 365 bookings in the purchase and 367 across the client, the two writes fell from 1,128 and 4,836 on main to 21 and 41. PostgreSQL used both existing calendar indexes at that size. The larger requests still cost time to process.
+
+Moving the shared future-purchase fixture into the domain helpers resolved a circular test import. The first reversal fixture also contained two past bookings, so Undo correctly rejected the request with `undo_started`. Separate tests now cover that rejection and successful reversal of 14 future bookings across two purchases.
+
+Across the local runs, 204 distinct regression cases passed after the fixture correction. Compatibility checks matched 52 serialized reviews and 15 Undo digests. Four new SQL budgets failed against round 3 and passed here. Contract checks, test inventory, CI grouping, lint and formatting passed locally. Hosted CI and AWS timing remain unverified.
+
 ## 12 December 2026 Singapore — Local API round 3
 
 [Round 3](api-performance.md#round-3-local-results) starts from `5bef970` on `perf/round-3-package-actions`. Deactivation, deletion, Undo review and Undo now take 15, 18, 9 and 17 SQL cursor executions on a package with two future bookings, down from 31, 35, 26 and 66. The same ceilings held at 12, 100 and 365 bookings without video or pending requests. A separate 150-cycle check showed indexed archive access as history grew. With video, Undo went from 71 to 31 and kept authorization on both sides of the storage check.

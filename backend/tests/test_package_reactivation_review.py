@@ -208,3 +208,19 @@ def test_admin_can_review_but_preview_requires_csrf(
     assert preview(api, graph, result["expected"]).status_code == 200
     api.headers.pop("X-CSRF-Token")
     assert preview(api, graph, result["expected"]).status_code == 403
+
+
+def test_signout_during_preview_disallows_retained_calendar(
+    api, graph, frozen, auth_settings, auth_service, fake_cognito, monkeypatch
+):
+    expected = read(api, graph)["expected"]
+    handle = api.cookies.get(auth_settings.session_cookie)
+    user = fake_cognito.user
+
+    def signout(access):
+        result = user(access)
+        auth_service.sign_out(handle)
+        return result
+
+    monkeypatch.setattr(fake_cognito, "user", signout)
+    assert preview(api, graph, expected).status_code == 401

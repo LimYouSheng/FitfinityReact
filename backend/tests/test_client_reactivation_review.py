@@ -234,3 +234,26 @@ def test_touching_intervals_are_free_but_inactive_completed_booking_still_occupi
     errors = {r["id"]: r["error"] for r in result["rows"]}
     assert bool(errors[str(graph["session_id"])]) is completed
     assert errors[str(graph["second_session_id"])] is None
+
+
+def test_nested_and_touching_proposals_mark_only_the_overlaps(domain_db, graph):
+    from datetime import time
+    from types import SimpleNamespace
+
+    from app.api.client_reactivation import conflicting_ids
+
+    rows = [
+        SimpleNamespace(
+            id=uuid4(),
+            trainer_id=graph["trainer_id"],
+            training_date=graph["end_date"] + timedelta(days=50),
+            starts_at=time(start),
+            ends_at=time(end),
+            schedule_state="booked",
+        )
+        for start, end in [(9, 15), (10, 11), (11, 12), (15, 16), (16, 18)]
+    ]
+    with domain_db.transaction() as session:
+        assert conflicting_ids(session, graph["client_id"], rows[::-1], {}) == {
+            row.id for row in rows[:3]
+        }

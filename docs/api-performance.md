@@ -10,13 +10,14 @@ The [OpenAPI contract](../backend/contracts/openapi.json) has 205 HTTP operation
 | Local round 1 | 3 | Owner and Trainer email reservations and Trainer creation |
 | Local round 2 | 3 | Admin decisions, staff request resolution and Admin creation |
 | Local round 3 | 3 | Package actions, deletion Undo and Undo review |
-| Proposed rewrites | 42 | Rounds 4–17, three operations per round |
+| Local round 4 | 3 | Package reactivation, replacement date preview and client reactivation |
+| Proposed rewrites | 39 | Rounds 5–17, three operations per round |
 | Deferred targeted work | 64 | Revisit individual query plans, caller duplication or payload cost after measurements |
 | Keep current implementation | 85 | Reopen on a demonstrated regression, access problem or load threshold |
 | Email cancellation | 1 | New state transition with no prior measurement |
 | Total | 205 | Reconcile against the schema whenever routes change |
 
-The original rewrite shortlist had 54 operations. Three merged in PR 217, nine are in the three local rounds and 42 remain proposed. Of the 204 baseline operations, 149 are deferred or kept as implemented. This is a prioritization decision. Shared code can improve a deferred route without requiring its own rewrite.
+The original rewrite shortlist had 54 operations. Three merged in PR 217, twelve are in the four local rounds and 39 remain proposed. Of the 204 baseline operations, 149 are deferred or kept as implemented. This is a prioritization decision. Shared code can improve a deferred route without requiring its own rewrite.
 
 ## Local comparison
 
@@ -183,9 +184,42 @@ A separate 150-cycle test deleted and restored the same 12 bookings each time. P
 
 [Package tests](../backend/tests/test_package_actions.py) enforce the SQL ceilings at 2, 12 and 365 bookings. They cover credit preservation, stale review, rollback, expiry, recipient isolation, duplicate commands and original attribution. [Media tests](../backend/tests/test_package_media.py) check the one-video budgets, missing bytes, expiry and sign-out during verification. Five direct comparisons with the prior code matched for deactivation, deletion, credited sessions and Undo with and without a recording.
 
+## Round 4 local results
+
+The [three POSTs](../backend/app/api/routes.py) preview replacement dates for one purchase, restore that purchase, and restore a client. Each measured request used an Owner, a single purchase with two retained bookings, and a one-day shift for each booking. We first deactivated the purchase, read the review, previewed and saved the new dates, then deactivated the client, read the client review and saved a second one-day shift. Each write replayed immediately with the same key. Setup, deactivation and initial GETs are outside the table.
+
+| Operation | SQL main → round 3 → round 4 | SQL saved vs main | Median ms main → round 3 → round 4 | Response bytes |
+| --- | ---: | ---: | ---: | ---: |
+| Package date preview | 20 → 20 → 9 | 55.0% | 17.83 → 16.36 → 16.64 | 942 |
+| Restore purchase | 39 → 39 → 21 | 46.2% | 42.30 → 37.87 → 30.41 | 126 |
+| Restore client | 85 → 64 → 39 | 54.1% | 63.79 → 58.15 → 44.49 | 75 |
+| Replay purchase | 15 → 15 → 6 | 60.0% | 11.38 → 11.73 → 8.10 | 126 |
+| Replay client | 15 → 15 → 6 | 60.0% | 12.53 → 12.30 → 8.16 | 75 |
+
+Main (`e75a172`), round 3 (`583f625`) and round 4 ran in that order and then in reverse with six fresh fixtures per run. We excluded each run's first fixture, leaving ten local timings per operation per version on PostgreSQL 17 with simulated Cognito. Response sizes matched. Each request made one provider read throughout. The three initial requests took 144 → 123 → 69 SQL cursor executions. The preview's 0.28 ms increase over round 3 is small and this sample does not establish a speedup over that version.
+
+### Reactivation scale and correctness
+
+The scale test adds a weekly purchase with a retained exercise plan to a client who already has two bookings. Package preview and save move all bookings in the new purchase. Client restoration moves both purchases, including the two existing bookings. Each cell shows main → round 4 cursor executions.
+
+| New purchase size | Package preview | Restore purchase | Restore client |
+| ---: | ---: | ---: | ---: |
+| 2 | 20 → 9 | 39 → 21 | 117 → 41 |
+| 12 | 20 → 9 | 69 → 21 | 247 → 41 |
+| 100 | 20 → 9 | 333 → 21 | 1,391 → 41 |
+| 365 | 20 → 9 | 1,128 → 21 | 4,836 → 41 |
+
+At 365 sessions, the package write saved 98.1% and the client write saved 99.2% of cursor executions. The preview saved 55%. Single-run times were 262.85 → 77.53 ms, 847.70 → 460.86 ms and 2,621.39 → 305.05 ms respectively for preview, package and client. The 98% goal remains unmet for the small fixture. Counts exclude driver round trips, PostgreSQL triggers and per-row processing. Time and payload size still grow. Hosted latency remains unmeasured.
+
+A separate client reactivation check held the calendar dates unchanged and varied the number of purchases. Restoring 2, 12 and 50 purchases took 53, 93 and 245 cursor executions on round 3. Round 4 used 35 at every size. Every restored purchase retained a distinct lifecycle event linked to the same client reactivation.
+
+[Calendar review](../backend/app/api/client_reactivation.py) sorts proposed intervals for the same client and checks other occupancy by date, time, client and Trainer after locking. PostgreSQL EXPLAIN ANALYZE with buffers used sequential scans for the 14-booking fixture and both existing calendar indexes (`ix_session_client_calendar`, `ix_session_trainer_calendar`) for the 367-booking fixture. No new index or migration was needed.
+
+[Client restoration](../backend/app/api/client_reactivation_save.py) applies reviewed changes by locked ID and version, with separate lifecycle evidence per restored purchase. [Single-purchase restoration](../backend/app/api/package_reactivation_save.py) retains all other purchase states. The [Undo journal](../backend/app/api/session_mutation_journal.py) partitions the client's ordered evidence to retain a separate digest for each changed booking. Local comparisons matched 52 serialized reviews and 15 digests against the previous implementation. [Regression checks](../backend/tests/test_client_reactivation_save.py) cover SQL limits, retry receipts, successful reversal of two future calendars and rejection when bookings have already started.
+
 ## Optimization rounds
 
-Rounds 1–3 are local. Rounds 4–17 are proposed. Each row contains exactly three method and path pairs. Shared tests may span adjacent rows.
+Rounds 1–4 are local. Rounds 5–17 are proposed. Each row contains exactly three method and path pairs. Shared tests may span adjacent rows.
 
 | Round | Scope | Operations | Main check |
 | ---: | --- | --- | --- |
