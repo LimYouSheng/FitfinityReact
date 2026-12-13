@@ -1,10 +1,10 @@
 # Fitfinity current progress and handover
 
-## Local work after PR 223, 13 December 2026 Singapore
+## Return checks after PR 224, 13 December 2026 Singapore
 
-[PR 223](https://github.com/LimYouSheng/FitfinityReact/pull/223) merged at `b01517a2`. The [developer recovery](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49076627528) resumed and cleaned up the retained release. The earlier recovery instructions are historical.
+[PR 224](https://github.com/LimYouSheng/FitfinityReact/pull/224) merged at `6492bd3f` after all PR checks passed. [Main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49122130621) caught a timing conflict between the Owner return test and automatic ZIP preparation. The coordinator skipped deployment. The previous developer release remains the one recovered after [PR 223](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49076627528).
 
-The local `fix/save-dialog-feedback` branch covers session editing, confirmation feedback, the exercise picker, permissions, request cards, daily unlock and installed app restoration. See the [journey](docs/journey.md) for the reproduced cache miss and the limits of the device evidence. The current local inventory is 1,930 unit tests, 1,658 backend tests, 1,179 simulator cases, 489 API browser cases, 414 visual cases and three master walkthroughs. Hosted CI, publication and physical device checks for these changes remain separate.
+The [return test](tests-api/return-check.spec.js) now controls time during brief visits. The [assessment test](tests-api/records.spec.js) covers sustained visibility and reuse of the prepared ZIP. The [journey](docs/journey.md) records the reproduction and physical device limitations. Application code and test counts are unchanged by this correction. Require passing PR and fresh main checks before proceeding with release. Confirm the installed app on the affected device after deployment.
 
 ## Exercise planning and portal updates on top of PR 220
 

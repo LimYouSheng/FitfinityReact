@@ -1,8 +1,14 @@
 # Fitfinity complete journey
 
+## 13 December 2026 Singapore — Return test and assessment ZIP timing
+
+[Main run 49122130621, shard 3](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49122130621/job/151105806540) passed the tablet Owner's no-shimmer check after restoring Messages. The request assertion also saw the audited assessment export while visiting Client Details. The aggregate rejected the failed case and the [release coordinator](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49123951333) skipped rollout.
+
+A local WebKit probe with the Owner toolbar visible saw just the initial portal request at 499 ms. At 500 ms the export returned HTTP 200 and reproduced the same assertion failure. Both rapid navigation tests now advance the browser clock through four animation frames per view. They still count every observed API request and check for visible placeholders. The sustained [assessment workflow](../tests-api/records.spec.js) verifies that the Owner can reuse one export. No change to the app's preparation delay, cache or release gates was needed.
+
 ## 13 December 2026 Singapore — Installed app return and edit feedback
 
-[PR 223](https://github.com/LimYouSheng/FitfinityReact/pull/223) covered the retained coordinator digest. [Developer recovery](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49076627528) reached resume and cleanup. The changes below are local to `fix/save-dialog-feedback`.
+[PR 223](https://github.com/LimYouSheng/FitfinityReact/pull/223) covered the retained coordinator digest. [Developer recovery](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49076627528) reached resume and cleanup. [PR 224](https://github.com/LimYouSheng/FitfinityReact/pull/224) merged the following changes at `6492bd3f`.
 
 A newly created installed app document at the saved Sessions route had no prepared views. Its navigation type could be `navigate`, which bypassed the reload check. The [return regression](../tests-api/return-check.spec.js) distinguishes that case from a live document coming back into view. On a simulated short return, one identity check ran. After six minutes and ten seconds the visible app refreshed quietly. The tests watch for visible placeholders across the prepared views for both Owner and Trainer. A recreated installed document now requests the initial snapshot before opening its saved route. A normal browser link can still prioritize its target. No session duration or MFA setting changed. Confirm the actual lifecycle on the affected device with opt-in return diagnostics.
 
