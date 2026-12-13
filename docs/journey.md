@@ -1,5 +1,9 @@
 # Fitfinity complete journey
 
+## 13 December 2026 Singapore — Recover the coordinator image
+
+[PR 222](https://github.com/LimYouSheng/FitfinityReact/pull/222) merged at `a91e9706`. [Main verification](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49073279085) passed. The [automatic coordinator](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49073496589) received environment approval and built `ded72ccb` instead of importing the standalone image covered by PR 222. The digest check stopped deployment before observation. Artifact `16658944052` authenticated all 611 backend file hashes. Runtime inputs, CVEs, severity and package versions matched. The user approved the replacement developer waiver with unchanged expiry and recovery of that coordinator using the retained build. The previous standalone image is outside this approval.
+
 ## 13 December 2026 Singapore — Developer waiver for the combined image
 
 [Main verification](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49067860366) passed on `b6d3e479`. The two automatic coordinator requests ended before either rollout started. [Standalone image run 49069694752](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49069694752) published digest `1a7edfcc` and retained artifact `16657499587` after the previous waiver rejected the changed runtime. The seven CVEs, package versions and severities matched the prior review. The user approved the same developer-only scope and expiry for this digest on 13 December. The exception leaves five High and two Medium findings open. No Critical finding is permitted. A separate rollout approval is still required.
