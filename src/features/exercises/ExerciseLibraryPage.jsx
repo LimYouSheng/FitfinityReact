@@ -66,15 +66,18 @@ function ExerciseDetail({ exercise, exercises, categories, creating, cataloguePe
     pending.current = true; setBusy(true); setError('')
     try {
       const action = statusOnly ? nextDraft.status === 'active' ? 'Reactivate Exercise' : 'Deactivate Exercise' : creating ? 'Create Exercise' : 'Save Exercise'
-      if (!uncertain && !await confirm({ title: `${action}?`, confirmLabel: action, danger: statusOnly && nextDraft.status === 'inactive',
-        message: `${nextDraft.name.trim()} · ${nextDraft.category}. ${statusOnly && nextDraft.status === 'inactive' ? 'This removes the exercise from new session selections. Saved plans keep their existing details.' : 'Save this library entry and create a related Message.'}` })) return
-      const options = uncertain ? original.current : { id: exercise?.id, expectedVersion: (statusOnly ? exercise : reviewed.current)?.version, draft: nextDraft,
-        mediaFile: statusOnly ? null : file, removeMedia: statusOnly ? false : removeMedia }
-      original.current = options
-      const saved = await onSave(options)
-      setUncertain(false)
-      setEditing(false); setFile(null); setMediaError(''); setRemoveMedia(false); setActiveEdit(null)
-      if (creating) setCreated(saved)
+      const commit = async () => {
+        const options = uncertain ? original.current : { id: exercise?.id, expectedVersion: (statusOnly ? exercise : reviewed.current)?.version, draft: nextDraft,
+          mediaFile: statusOnly ? null : file, removeMedia: statusOnly ? false : removeMedia }
+        original.current = options
+        const saved = await onSave(options)
+        setUncertain(false)
+        setEditing(false); setFile(null); setMediaError(''); setRemoveMedia(false); setActiveEdit(null)
+        if (creating) setCreated(saved)
+      }
+      if (uncertain) await commit()
+      else await confirm({ title: `${action}?`, confirmLabel: action, danger: statusOnly && nextDraft.status === 'inactive',
+        message: `${nextDraft.name.trim()} · ${nextDraft.category}. ${statusOnly && nextDraft.status === 'inactive' ? 'This removes the exercise from new session selections. Saved plans keep their existing details.' : 'Save this library entry and create a related Message.'}` }, commit)
     } catch (failure) {
       if (failure.code === 'APPROVAL_PENDING') {
         setApprovalSubmitted(true); setEditing(false); setUncertain(false); setFile(null); setActiveEdit(null)

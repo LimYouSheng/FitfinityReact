@@ -57,19 +57,22 @@ export default function FixedWeeklySchedule({
     setSaving(true)
     try {
       const message = !uncertain && onReviewSave ? await onReviewSave(draft) : null
-      const confirmed = uncertain || await confirmAction({
+      const commit = async () => {
+        if (!isCurrent()) return
+        const result = await onSave(draft)
+
+        if (result?.outcome === 'requested') {
+          setDraft(cloneSlots(slots))
+        }
+
+        onEndEdit()
+      }
+      if (uncertain) await commit()
+      else await confirmAction({
         title: 'Save fixed weekly schedule?',
         message: message ?? 'This will update the weekly times and all upcoming sessions, or send the change for owner approval when required.',
         confirmLabel: 'Save Schedule',
-      })
-      if (!confirmed || !isCurrent()) return
-      const result = await onSave(draft)
-
-      if (result?.outcome === 'requested') {
-        setDraft(cloneSlots(slots))
-      }
-
-      onEndEdit()
+      }, commit)
     } catch (failure) {
       setError(failure.message)
     } finally {

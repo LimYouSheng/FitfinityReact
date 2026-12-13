@@ -3,6 +3,25 @@ const key = 'fitfinity.return-diagnostics'
 const lifetime = 24 * 60 * 60 * 1000
 const page = globalThis.crypto?.randomUUID?.() ?? String(Date.now())
 let recording = false
+let shimmerObserver
+
+// Record the appearance of a visible placeholder once per group. Never store
+// the label, route, data or DOM. Leave no observer running outside opt-in.
+function observeShimmers() {
+  if (!recording || shimmerObserver || !document.body) return
+  let showing = false
+  shimmerObserver = new MutationObserver(() => {
+    if (!recording) return
+    const visible = !document.hidden && [...document.querySelectorAll('.resource-loading-bar')].some(node => node.getClientRects().length)
+    if (visible && !showing) recordReturnEvent('shimmer-visible')
+    showing = visible
+  })
+  shimmerObserver.observe(document.body, { childList: true, subtree: true })
+}
+function stopObserving() {
+  shimmerObserver?.disconnect()
+  shimmerObserver = undefined
+}
 let counters = { hit: 0, miss: 0 }
 function read() {
   try {
@@ -19,7 +38,7 @@ export function readReturnDiagnostics() { return read() }
 export function recordReturnEvent(event, duration) {
   if (!recording) return
   const value = read()
-  if (!value.until) return
+  if (!value.until) { recording = false; stopObserving(); return }
   const row = { at: new Date().toISOString(), page, event, ...counters }
   if (Number.isFinite(duration)) row.durationMs = Math.round(duration)
   value.rows.push(row)
@@ -36,16 +55,19 @@ function boot(event = 'page-start') {
 export function enableReturnDiagnostics() {
   if (!save({ until: Date.now() + lifetime, rows: [] })) return false
   recording = true
+  observeShimmers()
   counters = { hit: 0, miss: 0 }
   boot('recording-start')
   return true
 }
 export function clearReturnDiagnostics() {
   recording = false
+  stopObserving()
   try { localStorage.removeItem(key) } catch { /* Storage may be disabled. */ }
 }
 export function startReturnDiagnostics() {
   recording = Boolean(read().until)
+  observeShimmers()
   boot()
   const visibility = () => recordReturnEvent(document.hidden ? 'hidden' : 'visible')
   const hide = event => recordReturnEvent(event.persisted ? 'pagehide:cached' : 'pagehide')
@@ -56,6 +78,7 @@ export function startReturnDiagnostics() {
   window.addEventListener('pageshow', show)
   window.addEventListener('focus', focus)
   return () => {
+    stopObserving()
     document.removeEventListener('visibilitychange', visibility)
     window.removeEventListener('pagehide', hide)
     window.removeEventListener('pageshow', show)

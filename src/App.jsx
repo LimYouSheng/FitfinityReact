@@ -77,7 +77,7 @@ function PortalRoot() {
       <div hidden={Boolean(locked)} inert={Boolean(locked)}>
         {snapshot?.data && <PortalWorkspace key={`${workspaceUserId}/${snapshot.user?.role}/${snapshot.sessionGeneration}/${viewRevision}`} userId={workspaceUserId} onViewExpired={expireView} />}
       </div>
-      {locked && <DailyMfaScreen key={`${workspaceUserId}/${snapshot.sessionGeneration}`} state={snapshot.dailyMfa.state} hasWorkspace={Boolean(snapshot.data)} services={services} onUnlocked={() => refresh({ waitForBackground: true })} />}
+      {locked && <DailyMfaScreen key={`${workspaceUserId}/${snapshot.sessionGeneration}`} name={snapshot.user?.name} state={snapshot.dailyMfa.state} hasWorkspace={Boolean(snapshot.data)} services={services} onUnlocked={() => refresh({ waitForBackground: true })} />}
     </>
   }
   if (!snapshot) return <PortalUnavailable />

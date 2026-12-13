@@ -16,7 +16,7 @@ for (const role of ['owner', 'admin']) test(`${role} Trainer creation persists p
   await page.getByRole('button', { name: 'Continue to Trainer Availability', exact: true }).click()
   await page.getByRole('button', { name: 'Monday', exact: true }).click()
   await page.getByRole('button', { name: 'Add Time', exact: true }).click()
-  await page.getByRole('button', { name: 'Continue to Owner Approval Needed', exact: true }).click()
+  await page.getByRole('button', { name: 'Continue to Permissions', exact: true }).click()
   await page.getByRole('button', { name: 'Continue to Review & Confirm', exact: true }).click()
   await page.getByRole('button', { name: 'Create Trainer', exact: true }).click()
   const response = page.waitForResponse(r => r.url().endsWith('/api/staff/trainers') && r.request().method() === 'POST')

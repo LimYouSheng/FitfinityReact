@@ -42,16 +42,19 @@ export default function OwnerProfilePage({ user, services, today, emailAuth, can
     setErrors(invalid)
     if (Object.keys(invalid).length) return
     const input = attempt ?? { id: user.id, expectedVersion: draft.version, details: adminPayload(draft) }
-    if (!attempt && !await confirm({ title: 'Save Owner details?', message: 'Update your contact profile. Login email is changed separately through verification.', confirmLabel: 'Save Changes' })) return
-    setBusy(true); setError(''); setAttempt(input)
-    try {
-      const result = await services.ownerService.saveProfile(input)
-      setRecord(result); setAttempt(null); setDraft(null)
-      try { await onSaved() } catch { setError('Saved. Refresh to update the account heading.') }
-    } catch (reason) {
-      setError(reason.message)
-      if (reason.status >= 400 && reason.status < 500) setAttempt(null)
-    } finally { setBusy(false) }
+    const commit = async () => {
+      setBusy(true); setError(''); setAttempt(input)
+      try {
+        const result = await services.ownerService.saveProfile(input)
+        setRecord(result); setAttempt(null); setDraft(null)
+        try { await onSaved() } catch { setError('Saved. Refresh to update the account heading.') }
+      } catch (reason) {
+        setError(reason.message)
+        if (reason.status >= 400 && reason.status < 500) setAttempt(null)
+      } finally { setBusy(false) }
+    }
+    if (attempt) await commit()
+    else await confirm({ title: 'Save Owner details?', message: 'Update your contact profile. Login email is changed separately through verification.', confirmLabel: 'Save Changes' }, commit)
   }
   return <>
     <div className="page-head profile-identity-card">

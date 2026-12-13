@@ -149,6 +149,8 @@ it('retains a client swipe across a service refresh and restores the filtered cl
 it('guards an unsaved content swipe, retains the draft on Cancel and leaves exactly one entry on confirmation', async () => {
   await show('content')
   click('Add Content')
+  await route('content/new')
+  await waitFor(() => expect(screen.getByLabelText('Content title')).toBeEnabled())
   fireEvent.change(screen.getByLabelText('Content title'), { target: { value: 'Retain draft' } })
   swipe()
   await screen.findByRole('dialog', { name: 'Leave this edit?' })

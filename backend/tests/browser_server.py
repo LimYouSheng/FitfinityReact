@@ -487,6 +487,7 @@ def seed(db, settings):
             "catalogue",
             "ownerprofile",
             "readcache",
+            "returncheck",
         )
         allowed_users = {"owner", "admin", "trainer"}
         cohort_owners = {}
@@ -629,6 +630,7 @@ def seed(db, settings):
                 "assignmentcover",
                 "staffcover",
                 "onboardingcover",
+                "returncheck",
                 "availability",
             ):
                 label = f"{project} {purpose}"
@@ -659,6 +661,7 @@ def seed(db, settings):
                     )
                 ) or purpose in {
                     "availability",
+                    "returncheck",
                     "packagestale",
                     "postponeauto",
                     "postponesupervised",

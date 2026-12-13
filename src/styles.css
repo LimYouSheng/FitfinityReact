@@ -763,6 +763,7 @@ button.calendar-agenda-date:hover,.calendar-today .calendar-agenda-date{color:li
 .auth-card{position:relative;padding:32px 32px 16px}
 .auth-card-with-back{padding-bottom:60px}
 .daily-mfa-screen{position:fixed;inset:0;z-index:1500;max-width:none;margin:0;align-items:center;overflow:auto;background:var(--near)}
+.daily-mfa-card .welcome-back{margin:0;text-align:center;overflow-wrap:anywhere;font-size:var(--size-subheading)}
 .daily-mfa-card{width:min(100%,440px);--auth-form-gap:20px}
 .daily-mfa-setup{margin-bottom:20px;text-align:center;overflow-wrap:anywhere}
 .daily-mfa-setup label{display:grid;gap:8px;font-size:var(--size-label)}
@@ -909,7 +910,7 @@ button.calendar-agenda-date:hover,.calendar-today .calendar-agenda-date{color:li
   min-width:0;
   min-height:86px;
   display:grid;
-  align-content:center;
+  align-content:start;
   gap:10px;
   padding:12px;
   background:light-dark(#ffffff,#10131c);
@@ -924,16 +925,23 @@ button.calendar-agenda-date:hover,.calendar-today .calendar-agenda-date{color:li
 .session-overview-value>.select-field{min-width:0;flex:1 1 auto}
 .session-overview-value .secondary-button{flex:0 0 auto}
 
-.session-schedule-fields,
-.session-request-fields{
+.session-overview-item:has(.session-schedule-fields){container-type:inline-size}
+.session-schedule-fields{
   display:grid;
-  grid-template-columns:1.2fr repeat(2,minmax(76px,.8fr));
+  grid-template-columns:minmax(0,1fr);
   gap:7px;
 }
 
-.session-schedule-fields label,
-.session-request-fields label,
-.session-request-trainer{
+@container (min-width:270px){
+  .session-schedule-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .session-schedule-fields label:first-child{grid-column:1 / -1}
+}
+@container (min-width:430px){
+  .session-schedule-fields{grid-template-columns:1.2fr repeat(2,minmax(130px,1fr))}
+  .session-schedule-fields label:first-child{grid-column:auto}
+}
+
+.session-schedule-fields label{
   display:grid;
   gap:5px;
   min-width:0;
@@ -942,7 +950,6 @@ button.calendar-agenda-date:hover,.calendar-today .calendar-agenda-date{color:li
   font-weight:var(--weight-bold);
 }
 
-.session-request-trainer .select-field{width:100%}
 
 .exercise-plan-empty{
   width:100%;
@@ -1153,7 +1160,7 @@ button.calendar-agenda-date:hover,.calendar-today .calendar-agenda-date{color:li
 .exercise-picker-custom{background:light-dark(#e9eafb,#20285f);color:light-dark(#101e8e,#dce0ff);font-weight:var(--weight-regular)}
 .exercise-picker-custom:hover,
 .exercise-picker-group button:hover{background:light-dark(#f0f3f8,#252a35)}
-.exercise-picker-custom-entry{display:grid;gap:7px;margin:7px 0;padding:8px;border:1px solid light-dark(#bac3d1,#353c49);border-radius:6px;background:light-dark(#ffffff,#0c0f15)}
+.exercise-picker-custom-entry{display:grid;gap:7px;margin-top:12px}
 .exercise-picker-results{display:grid;gap:6px;margin-top:7px}
 .exercise-picker-results>p{margin:10px;color:light-dark(#202838,#929aa9);font-size:var(--size-caption)}
 .exercise-picker-group{display:grid;gap:1px}
@@ -2424,8 +2431,6 @@ body:has(.notification-region) .modal-backdrop{--modal-notice-offset:calc(var(--
 }
 .message-undo-action button{height:var(--action-height);min-height:var(--action-height)}
 .message-undo-action p{flex-basis:100%;margin:0}
-fieldset.session-request-fields{min-width:0;margin:12px 0 0;padding:0;border:0}
-fieldset.session-request-fields legend{margin-bottom:8px;font-weight:var(--weight-semibold)}
 .postponement-preview{width:100%;border-collapse:collapse;font-size:var(--size-label)}
 .postponement-preview th,.postponement-preview td{padding:8px 4px;text-align:left}
 
@@ -2538,7 +2543,6 @@ fieldset.session-request-fields legend{margin-bottom:8px;font-weight:var(--weigh
 .message-popup-buttons{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;flex:0 1 auto;min-width:0;max-width:100%;margin-left:auto}
 .message-popup-actions button{height:var(--action-height);min-height:var(--action-height);min-width:0;width:var(--action-width,var(--action-form-width));margin:0;white-space:nowrap}
 .message-popup-buttons button{flex:none}
-.message-popup-actions .message-related{margin-right:auto;text-align:left;border:0;padding:0;flex:0 0 auto;width:100%;min-width:0}
 .message-popup-actions p{flex-basis:100%;margin:0;color:light-dark(#8e1024,#ff9aaa)}
 
 /* Exercise Library: owner catalog and reference attachments. */
@@ -2700,25 +2704,18 @@ fieldset.session-request-fields legend{margin-bottom:8px;font-weight:var(--weigh
   font-size:var(--size-caption);
 }
 
-.message-related{
-  display:grid;
-  gap:7px;
-  padding:11px;
-  border:1px solid light-dark(#bac3d1,#303642);
-  border-radius:7px;
-  background:light-dark(#ffffff,#0d1016);
-}
-.message-related>span{
-  color:light-dark(#202838,#8f98a8);
-  font-size:var(--size-caption);
-  font-weight:var(--weight-bold);
-  letter-spacing:.45px;
-  text-transform:uppercase;
-}
-.message-related>div{display:flex;flex-wrap:wrap;gap:8px}
-.message-related-item{width:115px;display:grid;grid-template-rows:1fr auto;gap:6px;min-width:0}
-.message-related-item>span{font-size:var(--size-label);overflow-wrap:anywhere}
-
+.message-related{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:8px}
+.message-related-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-content:center;text-align:left;padding:10px 14px;border:1px solid light-dark(#bac3d1,#343d4e);border-radius:10px;background:light-dark(#f7f9fc,#161a22);color:inherit;cursor:pointer;min-width:0}
+.message-related-item:hover,.message-related-item:focus-visible{border-color:light-dark(#394bbb,#9baaff)}
+.message-related-item>span{color:light-dark(#505d72,#adb6c8);font-size:var(--size-caption)}
+.message-related-item>strong{grid-column:1;overflow-wrap:anywhere;font-size:var(--size-text);font-weight:var(--weight-semibold)}
+.message-related-item>.control-icon{grid-column:2;grid-row:1/3;align-self:center}
+.message-detail-body{align-content:start;grid-template-columns:minmax(0,1fr)}
+.message-detail-meta .request-status{margin-left:auto}
+.session-comparison .request-comparison{gap:8px}
+.session-comparison .request-comparison section{padding:12px 14px}
+.session-comparison .request-comparison h4{margin-bottom:4px}
+.session-comparison .request-comparison dt{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 
 /* Responsive */
 @media(max-width:1100px){
@@ -2910,8 +2907,6 @@ fieldset.session-request-fields legend{margin-bottom:8px;font-weight:var(--weigh
     width:100%;
   }
   .session-overview-item{min-height:44px;padding:9px}
-  .session-schedule-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .session-schedule-fields label:first-child{grid-column:1 / -1}
   .exercise-display-row dl{grid-template-columns:repeat(2,minmax(0,1fr))}
   .exercise-field-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .exercise-edit-actions>button{flex:0 0 auto}

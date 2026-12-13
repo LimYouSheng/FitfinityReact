@@ -28,9 +28,10 @@ export default function ChangePasswordPage({ policy, onSave, onBack }) {
     if (draft.newPassword === draft.currentPassword) { notify({ tone: 'error', message: 'Choose a different new password.' }); return }
     pending.current = true; setBusy(true); setError('')
     try {
-      if (!await confirm({ title: 'Change password?', message: policy.spacesAllowed === false ? 'The new password takes effect immediately and signs out all sessions.' : 'The new password takes effect immediately.', confirmLabel: 'Change Password' })) return
-      await onSave(draft)
-      setDraft({ currentPassword: '', newPassword: '', confirmation: '' }); setActiveEdit(null)
+      await confirm({ title: 'Change password?', message: policy.spacesAllowed === false ? 'The new password takes effect immediately and signs out all sessions.' : 'The new password takes effect immediately.', confirmLabel: 'Change Password' }, async () => {
+        await onSave(draft)
+        setDraft({ currentPassword: '', newPassword: '', confirmation: '' }); setActiveEdit(null)
+      })
     } catch (failure) { setError(failure.message || 'Unable to change the password. Try again.') }
     finally { pending.current = false; setBusy(false) }
   }

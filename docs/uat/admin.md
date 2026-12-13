@@ -298,7 +298,7 @@ Compact-action acceptance (4 December, unexecuted worksheet): on phone and iPad,
 | Check | Expected result | Result | Remarks |
 | --- | --- | --- | --- |
 | Open an authorized profile, session and each available tab on a slow connection | The actual headings, labels, grids and controls remain visible. Each unavailable value has one correctly positioned shimmer; unknown status has no semantic colour. Loaded values remain visible during background refresh. | | |
-| Open the avatar menu and choose Check for updates | Checking shows an inline spinner. A download shows file progress in the connection slot, then Reload. The screen stays usable. | | |
+| Check the avatar menu, then return to the app when an update is available and the hourly check is due | The menu has no update command. A download shows file progress in the connection slot, then Reload. The screen stays usable. | | |
 | Tap Reload during an edit or recording, then try with a second app window open | Work remains intact. Finish or cancel the task and close the other window before reloading. Reload once and verify session recovery and prepared views. | | |
 | Return to the app, then start it with a completed update | Returning preserves the screen. A fresh single-window start can activate a waiting update before preparation. Verify MFA if due and open Clients and Messages without first-view shimmers. | | |
 | Open exercise video on phone and iPad, including errors | Record and Attach each fill half the row at the agreed action height; both remain reachable without divider clipping. | | |

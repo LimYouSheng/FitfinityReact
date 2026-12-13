@@ -53,13 +53,16 @@ export default function AdminApprovalInbox({ services, user }) {
     if (busy || !selected) return
     const input = attempt ?? { id: selected.id, expectedVersion: selected.version, decision }
     const label = { approved: 'Approve', rejected: 'Reject', cancelled: 'Cancel Request' }[input.decision]
-    if (!attempt && !await confirm({ title: `${label}?`, message: input.decision === 'approved' ? 'Apply the exact reviewed change if the record and permissions are still current.' : 'The proposed change will not be applied.', confirmLabel: label })) return
-    setBusy(true); setError(''); setAttempt(input)
-    try { accept(await services.decideAdminRequest(input)) }
-    catch (failure) {
-      setError(failure.message)
-      if (failure.status >= 400 && failure.status < 500) setAttempt(null)
-    } finally { setBusy(false) }
+    const commit = async () => {
+      setBusy(true); setError(''); setAttempt(input)
+      try { accept(await services.decideAdminRequest(input)) }
+      catch (failure) {
+        setError(failure.message)
+        if (failure.status >= 400 && failure.status < 500) setAttempt(null)
+      } finally { setBusy(false) }
+    }
+    if (attempt) await commit()
+    else await confirm({ busyLabel: 'Saving', title: `${label}?`, message: input.decision === 'approved' ? 'Apply the exact reviewed change if the record and permissions are still current.' : 'The proposed change will not be applied.', confirmLabel: label }, commit)
   }
   const check = async () => {
     if (busy) return

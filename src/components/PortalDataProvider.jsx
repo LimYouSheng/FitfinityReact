@@ -129,9 +129,11 @@ export function PortalDataProvider({ services = portalServices, children }) {
       try {
         const route = path.replace(/^#?\/?/, '').split('/')[0]
         const resources = passive ? pageResources(path) : [...new Set([...pageResources(path), 'inbox', ...(!['exercises', 'messages', 'account', 'change-password'].includes(route) ? ['directory'] : [])])]
-        // Activation reloads the current URL with an empty in-memory cache. The
-        // saved route may then return to Dashboard after the PWA lifetime check.
-        restorePending.current ??= history.state?.fitfinityUpdate === true || performance.getEntriesByType?.('navigation')?.[0]?.type === 'reload'
+        // WebKit can recreate a suspended installed app as a new navigation at
+        // its last route. The new document has no in-memory prepared views.
+        restorePending.current ??= history.state?.fitfinityUpdate === true ||
+          navigator.standalone === true || window.matchMedia?.('(display-mode: standalone)').matches === true ||
+          ['reload', 'back_forward'].includes(performance.getEntriesByType?.('navigation')?.[0]?.type)
         const restoring = !passive && restorePending.current
         const snapshot = await services.load({ prepareInitial: restoring || !route || route === 'dashboard', owner: readOwner.current, resources, path: path.replace(/^#?\/?/, '') || 'dashboard', calendar, calendarOwner, passive, onSnapshot: accept, fresh: !coalesce })
         accept(snapshot)

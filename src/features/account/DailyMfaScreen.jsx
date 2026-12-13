@@ -6,7 +6,7 @@ import BrandLogo from '../../components/BrandLogo.jsx'
 import ModalPortal from '../../components/ModalPortal.jsx'
 import Panel from '../../components/Panel.jsx'
 
-export default function DailyMfaScreen({ state, services, onUnlocked, hasWorkspace = false }) {
+export default function DailyMfaScreen({ state, name, services, onUnlocked, hasWorkspace = false }) {
   const [setup, setSetup] = useState(null)
   const [code, setCode] = useState('')
   const [operation, setOperation] = useState(null)
@@ -88,6 +88,7 @@ export default function DailyMfaScreen({ state, services, onUnlocked, hasWorkspa
       ? <LoadingIndicator variant="page" label="Preparing your account…" />
       : <Panel className="auth-card daily-mfa-card">
       <BrandLogo className="auth-logo" />
+      {state === 'locked' && name && <h2 className="welcome-back">Welcome Back, {name}</h2>}
       {state === 'enroll' && setup && <div className="daily-mfa-setup"><label>Setup key<input ref={keyField} aria-label="Authenticator setup key" readOnly value={setup.secretCode} onClick={() => void copy()} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); void copy() } }} /></label><span role="status">{copied ? 'Copied ✓' : ''}</span></div>}
       <form autoComplete="off" className="account-form" onSubmit={submit}>
         {!confirmed && <label>Authenticator code<input autoComplete="off" data-modal-initial-focus inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required placeholder="6-digit code" value={code} disabled={busy || uncertain || state === 'enroll' && !setup} onChange={event => setCode(event.target.value)} /></label>}

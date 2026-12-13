@@ -5,8 +5,9 @@ import { PortalData } from '../../hooks/usePortalData.js'
 import { ApiError } from '../../services/apiClient.js'
 import ReportEmailButton from './ReportEmailButton.jsx'
 
-const { confirm, notify } = vi.hoisted(() => ({ confirm: vi.fn(), notify: vi.fn() }))
-vi.mock('../../components/ActionConfirmationProvider.jsx', () => ({ useActionConfirmation: () => confirm }))
+import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
+
+const notify = vi.hoisted(() => vi.fn())
 vi.mock('../../components/NotificationProvider.jsx', async original => ({ ...await original(), useNotifications: () => ({ notify, dismissOwned: () => {} }) }))
 afterEach(() => { cleanup(); vi.resetAllMocks() })
 function setup() {
@@ -15,25 +16,32 @@ function setup() {
     reviewReportEmail: vi.fn().mockResolvedValue({ expected: 'a'.repeat(64), recipients: [{ name: 'Client', email: 'client@example.test' }] }),
     sendReportEmail: vi.fn().mockResolvedValue({ queued: 1 }), recoverReportEmail: vi.fn(), retryReportEmail: vi.fn(),
   }
-  render(<PortalData.Provider value={{ services }}><ReportEmailButton clientId="client" purchaseId="purchase" /></PortalData.Provider>)
+  render(<PortalData.Provider value={{ services }}><ActionConfirmationProvider><ReportEmailButton clientId="client" purchaseId="purchase" /></ActionConfirmationProvider></PortalData.Provider>)
   return services
 }
 it('requires recipient confirmation and reports queuing rather than delivery', async () => {
   const services = setup()
-  confirm.mockResolvedValue(true)
+  const sent = Promise.withResolvers()
+  services.sendReportEmail.mockReturnValueOnce(sent.promise)
   fireEvent.click(screen.getByRole('button', { name: 'Email Report' }))
   expect(screen.getByRole('button', { name: 'Email Report' }).querySelector('.saving-spinner')).toBeVisible()
+  const dialog = await screen.findByRole('dialog', { name: 'Email progress report?' })
+  expect(dialog).toHaveTextContent('client@example.test')
+  expect(services.sendReportEmail).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Send Email' }))
   await waitFor(() => expect(services.sendReportEmail).toHaveBeenCalledTimes(1))
-  expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining('client@example.test') }))
+  expect(screen.getByRole('button', { name: 'Sending' }).querySelector('.saving-spinner')).toBeVisible()
+  expect(notify).not.toHaveBeenCalled()
+  sent.resolve({ queued: 1 })
+  await waitFor(() => expect(dialog).not.toBeInTheDocument())
   expect(services.sendReportEmail).toHaveBeenCalledWith(expect.objectContaining({ targetId: 'client', purchaseId: 'purchase', expected: 'a'.repeat(64) }))
   expect(notify).toHaveBeenCalledWith({ message: 'Progress report email queued. Delivery is not yet confirmed.' })
   expect(screen.queryByRole('status')).not.toBeInTheDocument()
 })
 it('cancelling recipient confirmation sends nothing', async () => {
   const services = setup()
-  confirm.mockResolvedValue(false)
   fireEvent.click(screen.getByRole('button', { name: 'Email Report' }))
-  await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1))
+  fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }))
   await waitFor(() => expect(screen.getByRole('button', { name: 'Email Report' })).toBeEnabled())
   expect(services.sendReportEmail).not.toHaveBeenCalled()
   expect(notify).not.toHaveBeenCalled()

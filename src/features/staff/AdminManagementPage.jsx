@@ -71,16 +71,19 @@ function AdminProfile({ loading = false, record, today, onSave, onSaved }) {
       ...(operation === 'details' ? { details: adminPayload(draft) } : {}),
       ...(operation === 'approvals' ? { approvalNeeded: requirements } : {}),
     }
-    if (!attempt && !await confirm({ title: operation === 'deactivate' ? `Deactivate ${record.details.name}?` : operation === 'reactivate' ? `Reactivate ${record.details.name}?` : 'Save changes?',
-      message: operation === 'deactivate' ? 'Existing sign-ins will end. The account and history will be retained.' : operation === 'reactivate' ? 'This Admin must sign in afresh. Existing approval requirements are retained.' : 'Save the reviewed Admin information?', confirmLabel: operation === 'deactivate' ? 'Deactivate Admin' : operation === 'reactivate' ? 'Reactivate Admin' : 'Confirm', danger: operation === 'deactivate' })) return
-    setBusy(true); setErrors({}); setAttempt(body)
-    try {
-      const saved = await onSave(body)
-      onSaved(saved); setAttempt(null); setEditor(null)
-    } catch (failure) {
-      setErrors({ save: failure.message })
-      if (failure.status >= 400 && failure.status < 500) setAttempt(null)
-    } finally { setBusy(false) }
+    const commit = async () => {
+      setBusy(true); setErrors({}); setAttempt(body)
+      try {
+        const saved = await onSave(body)
+        onSaved(saved); setAttempt(null); setEditor(null)
+      } catch (failure) {
+        setErrors({ save: failure.message })
+        if (failure.status >= 400 && failure.status < 500) setAttempt(null)
+      } finally { setBusy(false) }
+    }
+    if (attempt) await commit()
+    else await confirm({ title: operation === 'deactivate' ? `Deactivate ${record.details.name}?` : operation === 'reactivate' ? `Reactivate ${record.details.name}?` : 'Save changes?',
+      message: operation === 'deactivate' ? 'Existing sign-ins will end. The account and history will be retained.' : operation === 'reactivate' ? 'This Admin must sign in afresh. Existing approval requirements are retained.' : 'Save the reviewed Admin information?', confirmLabel: operation === 'deactivate' ? 'Deactivate Admin' : operation === 'reactivate' ? 'Reactivate Admin' : 'Confirm', danger: operation === 'deactivate' }, commit)
   }
   const supervised = Object.values(record.approvalNeeded).filter(Boolean).length
   const heading = (label, kind) => <div className="section-head"><h2>{label}</h2><div className="exercise-edit-actions">

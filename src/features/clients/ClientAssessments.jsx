@@ -1,3 +1,4 @@
+import BusyLabel from '../../components/BusyLabel.jsx'
 import LoadingIndicator from "../../components/LoadingIndicator.jsx"
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { useCallback, useRef, useState } from 'react'
@@ -45,7 +46,8 @@ export function AssessmentDialog({ definition, person, record, onSave, onSaveDra
   const [initial] = useState(() => record ?? { date: businessClock(new Date(), timeZone).date, assessor: assessor ?? '', answers: {} })
   const [draft, setDraft] = useState(initial)
   const [errors, setErrors] = useState({})
-  const [saving, setSaving] = useState(false)
+  const [savingAction, setSavingAction] = useState(null)
+  const saving = savingAction !== null
   const [uncertain, setUncertain] = useState(false)
   const submitted = useRef(null)
   const pendingSave = useRef(false)
@@ -77,16 +79,16 @@ export function AssessmentDialog({ definition, person, record, onSave, onSaveDra
     }
     const failed = error => {
       pendingSave.current = false
-      setSaving(false)
+      setSavingAction(null)
       if (guardUncertain) setUncertain(!(error.status >= 400 && error.status < 500) && !['SESSION_CHANGED', 'SESSION_EXPIRED', 'forbidden'].includes(error.code))
       setErrors({ save: error.message || 'The form could not be saved. Your answers are still here.' })
     }
     try {
       pendingSave.current = true
-      if (!uncertain) submitted.current = { handler: completed ? onSave : onSaveDraft, record: saveAssessment(definition.id, draft, new Date().toISOString(), { completed }) }
+      if (!uncertain) submitted.current = { completed, handler: completed ? onSave : onSaveDraft, record: saveAssessment(definition.id, draft, new Date().toISOString(), { completed }) }
       const result = submitted.current.handler(submitted.current.record)
       if (result?.then) {
-        setSaving(true)
+        setSavingAction(submitted.current.completed ? 'complete' : 'draft')
         void result.then(onClose).catch(failed)
       } else onClose()
     } catch (error) { failed(error) }
@@ -95,7 +97,7 @@ export function AssessmentDialog({ definition, person, record, onSave, onSaveDra
     setDraft(current => ({ ...current, answers: { ...current.answers, [id]: value } }))
     setErrors(current => Object.keys(current).length ? {} : current)
   }, [])
-  return <ConfirmDialog open title={definition.title} className="assessment-dialog" busyLabel={saving && 'Saving'} confirmLabel={uncertain ? 'Check Assessment Save' : saveLabel} confirmDisabled={saving || saveDisabled}
+  return <ConfirmDialog open title={definition.title} className="assessment-dialog" cancelDisabled={saving} busyLabel={savingAction === 'complete' && 'Saving'} confirmLabel={uncertain ? 'Check Assessment Save' : saveLabel} confirmDisabled={saving || saveDisabled}
     cancelLabel={readOnly ? 'Close' : 'Cancel'} hideConfirm={readOnly} onConfirm={() => save()} onCancel={close}
     onKeyDown={event => { if (event.key === 'Escape' && !event.defaultPrevented) { event.preventDefault(); event.stopPropagation(); void close() } }}>
     <div ref={body} className="assessment-form">
@@ -108,7 +110,7 @@ export function AssessmentDialog({ definition, person, record, onSave, onSaveDra
       {errors.save && <FailureFeedback error={errors.save} />}
       {Object.keys(errors).some(key => key !== 'save') && <p className="onboarding-error" role="alert" tabIndex={-1}>{Object.entries(errors).find(([key]) => key !== 'save')?.[1]}</p>}
       {actions}
-      {!readOnly && onSaveDraft && <button data-action-size="assessment" type="button" className="secondary-button" disabled={saving || uncertain || saveDisabled} onClick={() => save(false)}>Save Draft</button>}
+      {!readOnly && onSaveDraft && <button data-action-size="assessment" type="button" className="secondary-button" disabled={saving || uncertain || saveDisabled} onClick={() => save(false)}>{savingAction === 'draft' ? <BusyLabel>Saving</BusyLabel> : 'Save Draft'}</button>}
       <div className="assessment-metadata" role="group" aria-label="Form details">
         <p className="assessment-answer"><strong>Name</strong><span>{person.name}</span></p>
         <p className="assessment-answer"><strong>Date of birth</strong><span>{person.birthday ? formatDate(person.birthday) : 'Not recorded'}</span></p>

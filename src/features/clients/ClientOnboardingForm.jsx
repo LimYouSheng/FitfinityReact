@@ -249,15 +249,16 @@ export default function ClientOnboardingForm({ loading = false, saveDisabled = f
     const creationVersion = recovery?.version()
     try {
       const displayName = (draft.type === 'Couple' ? draft.people : draft.people.slice(0, 1)).map(person => person.name.trim()).join(' & ')
-      const confirmed = await confirmAction({
+      await confirmAction({ busyLabel: addingPackage ? 'Adding' : 'Creating',
         title: addingPackage ? `Add package for ${packageDraft.clientName}?` : `Create ${displayName}?`,
         message: `${selectedTrainer.name} will be assigned. ${selectedPack.total} sessions will be created with ${selectedPack.validityDays}-day validity. ${freeGymEligible(draft.sessionsPerWeek, policy.freeGymMinimumFrequency) ? 'Free gym package included.' : ''}`,
         confirmLabel: addingPackage ? 'Add Package' : 'Create Client',
+      }, async () => {
+        if (!isCurrent()) return
+        if (!updateCreation({ saving: true, submitted: previewMatches ? structuredClone(completeDraft) : null }, creationVersion)) return
+        const result = await onCreate(completeDraft)
+        updateCreation({ created: result, submitted: null, saving: false }, creationVersion)
       })
-      if (!confirmed || !isCurrent()) return
-      if (!updateCreation({ saving: true, submitted: previewMatches ? structuredClone(completeDraft) : null }, creationVersion)) return
-      const result = await onCreate(completeDraft)
-      updateCreation({ created: result, submitted: null, saving: false }, creationVersion)
     } catch (error) {
       updateCreation({ saving: false, errors: { save: error instanceof Error ? error.message : 'Client creation failed. Please try again.' }, ...((error.status >= 400 && error.status < 500) ? { submitted: null } : {}) }, creationVersion)
     } finally {

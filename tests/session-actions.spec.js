@@ -375,14 +375,13 @@ for (const actor of ['u-owner', 'u-marcus']) for (const entry of ['upcoming', 'a
   await activate(rows.first().getByRole('button', { name: /View/ }), isMobile)
   await expect(page).toHaveURL(/sessions\/undo-s1$/)
   await activate(page.locator('.session-overview-panel').getByRole('button', { name: 'Edit', exact: true }), isMobile)
-  if (actor !== 'u-owner') await activate(page.getByRole('button', { name: 'Change Date & Time', exact: true }), isMobile)
   const owner = actor === 'u-owner'
   const dateLabel = owner ? 'Session date' : 'Requested session date'
   await activate(page.getByLabel(dateLabel, { exact: true }), isMobile)
   await activate(page.getByRole('dialog', { name: `${dateLabel} calendar`, exact: true }).getByRole('button', { name: '13/10/2026', exact: true }), isMobile)
   await page.getByLabel(owner ? 'Session start time' : 'Requested start time', { exact: true }).fill('13:00')
   await page.getByLabel(owner ? 'Session end time' : 'Requested end time', { exact: true }).fill('14:00')
-  await activate(page.getByRole('button', { name: owner ? 'Save' : 'Review Request', exact: true }), isMobile)
+  await activate(page.getByRole('button', { name: 'Save', exact: true }), isMobile)
   await activate(page.getByRole('dialog', { name: owner ? 'Save session details?' : 'Submit time-change request?', exact: true }).getByRole('button', { name: owner ? 'Save Changes' : 'Submit Request', exact: true }), isMobile)
   await expect.poll(async () => (await read(page)).sessions[0].scheduleState).toBe('scheduled')
   const after = await read(page)

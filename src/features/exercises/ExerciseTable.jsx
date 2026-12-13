@@ -25,15 +25,17 @@ export default function ExerciseTable({ items, pending, status, onNavigate, onCh
     const current = begin()
     locked.current = true
     try {
-      if (!await confirm({
+      await confirm({ busyLabel: deactivate ? 'Deactivating' : 'Reactivating',
         title: `${action} ${selected.length} exercise${selected.length === 1 ? '' : 's'}?`,
         danger: deactivate, confirmLabel: action,
         message: deactivate ? 'These exercises will be hidden from new plans. Existing plans will stay unchanged.' : 'These exercises will be available for new plans.',
         detail: <ul className="exercise-selection-list">{selected.map(row => <li key={row.id}>{row.name}</li>)}</ul>,
-      }) || !current()) return
-      setBusy(true)
-      await onChangeStatus(selected, current)
-      setSelection([])
+      }, async () => {
+        if (!current()) return
+        setBusy(true)
+        await onChangeStatus(selected, current)
+        setSelection([])
+      })
     } finally {
       locked.current = false
       setBusy(false)

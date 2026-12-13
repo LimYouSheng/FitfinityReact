@@ -13,21 +13,22 @@ async function open(page, info, purpose) {
   return { client, sessions }
 }
 async function edit(page, kind, replacement) {
-  const title = kind === 'time' ? 'Request Time Change' : 'Request Trainer Change'
-  await page.locator('.session-overview-panel').getByRole('button', { name: 'Edit', exact: true }).click()
-  await page.getByRole('button', { name: kind === 'time' ? 'Change Date & Time' : 'Change Trainer', exact: true }).click()
-  const dialog = page.getByRole('dialog', { name: title, exact: true })
+  const panel = page.locator('.session-overview-panel')
+  await panel.getByRole('button', { name: 'Edit', exact: true }).click()
+  await expect(panel.getByLabel('Requested replacement trainer')).toBeVisible()
+  await expect(panel.getByRole('button', { name: /Change Date & Time|Change Trainer/ })).toHaveCount(0)
   if (kind === 'time') {
-    await dialog.getByLabel('Requested start time').fill('12:00')
-    await dialog.getByLabel('Requested end time').fill('13:00')
+    await panel.getByLabel('Requested start time').fill('12:00')
+    await panel.getByLabel('Requested end time').fill('13:00')
   } else {
-    await dialog.getByLabel('Requested replacement trainer').click()
+    await panel.getByLabel('Requested replacement trainer').click()
     await page.getByRole('listbox', { name: 'Requested replacement trainer', exact: true }).getByRole('option', { name: replacement, exact: true }).click()
   }
-  return dialog
+  await expect(panel.getByLabel(kind === 'time' ? 'Requested replacement trainer' : 'Requested session date')).toBeDisabled()
+  return panel
 }
-async function submit(page, dialog, kind) {
-  await dialog.getByRole('button', { name: 'Review Request', exact: true }).click()
+async function submit(page, panel, kind) {
+  await panel.getByRole('button', { name: 'Save', exact: true }).click()
   await page.getByRole('dialog', { name: kind === 'time' ? 'Submit time-change request?' : 'Submit trainer-change request?', exact: true }).getByRole('button', { name: 'Submit Request', exact: true }).click()
 }
 async function freshTrainer(browser, page, info, purpose, replacement = false) {
@@ -94,6 +95,14 @@ for (const [purpose, kind] of [['changetimesupervised', 'time'], ['changetrainer
     const allBefore = (await read(staff, '/api/session-calendar')).sessions
     await staff.getByRole('banner').getByRole('button', { name: 'Messages', exact: true }).click()
     await staff.getByRole('button', { name: `Open ${notice.title}`, exact: true }).click()
+    const cards = staff.getByRole('navigation', { name: 'Related records' })
+    await expect(cards.getByRole('button', { name: /^Client ·/ })).toHaveCount(1)
+    await expect(cards.getByRole('button', { name: /^Trainer ·/ })).toHaveCount(kind === 'time' ? 1 : 2)
+    await expect(cards.getByRole('button', { name: 'Open', exact: true })).toHaveCount(0)
+    if (kind === 'trainer') {
+      await expect(staff.getByLabel('Requested', { exact: true })).toContainText(`${info.project.name} ${purpose} Replacement`)
+      await expect(staff.getByText('Session no longer available')).toHaveCount(0)
+    }
     await staff.getByRole('button', { name: 'Approve Request', exact: true }).click()
     await staff.getByRole('dialog', { name: 'Approve request?', exact: true }).getByRole('button', { name: 'Approve Request', exact: true }).click()
     await expect(staff.getByText('Request approved.', { exact: true })).toBeVisible()
@@ -146,9 +155,9 @@ test('lost committed reassignment response keeps original receipt recoverable wi
   })
   const before = await open(page, info, 'changeloss')
   await submit(page, await edit(page, 'trainer', `${info.project.name} changeloss Replacement`), 'trainer')
-  const dialog = page.getByRole('dialog', { name: 'Request Trainer Change', exact: true })
+  const panel = page.locator('.session-overview-panel')
   await expect(page.getByRole('alert')).toBeVisible()
-  await expect(dialog.getByLabel('Requested replacement trainer')).toBeDisabled()
+  await expect(panel.getByLabel('Requested replacement trainer')).toBeDisabled()
   // A normal focus refresh can observe the new assignment before the lost response is reconciled.
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
   await expect(page.getByRole('heading', { name: 'Session change', exact: true })).toBeVisible()

@@ -140,7 +140,6 @@ test('plan UI Undo retires the saved plan and restores the empty plan after relo
   await page.getByRole('combobox', { name: 'Exercise 1 name', exact: true }).click()
   await page.getByRole('button', { name: 'Custom Exercise', exact: true }).click()
   await page.getByLabel('Exercise 1 custom name', { exact: true }).fill('Undo custom squat')
-  await page.getByRole('button', { name: 'Use Custom Exercise', exact: true }).click()
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await page.getByRole('dialog', { name: 'Save exercise plan?', exact: true }).getByRole('button', { name: 'Save Plan', exact: true }).click()
   await expect(page.getByText('Exercise plan saved.', { exact: true })).toBeVisible()

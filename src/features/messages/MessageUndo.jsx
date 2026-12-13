@@ -36,12 +36,13 @@ export default function MessageUndo({ message, timeZone, onUndo, statusOnly = fa
         if (mounted.current) setDone(true)
         return
       }
-      const accepted = await confirm({ title: 'Undo session change?', confirmLabel: 'Undo Change',
-        message: `Undo “${message.title}”${undo.count > 1 ? ` for all ${undo.count} affected sessions` : ''}? The original history will remain.${undo.notice ? ` ${undo.notice}` : ''}` })
-      if (!accepted || !mounted.current) return
-      if (Date.now() >= expiresAt) { setNow(Date.now()); throw new Error('Undo expired. The 24-hour window has ended.') }
-      await onUndo(message.id)
-      if (mounted.current) setDone(true)
+      await confirm({ busyLabel: 'Undoing', title: 'Undo session change?', confirmLabel: 'Undo Change',
+        message: `Undo “${message.title}”${undo.count > 1 ? ` for all ${undo.count} affected sessions` : ''}? The original history will remain.${undo.notice ? ` ${undo.notice}` : ''}` }, async () => {
+        if (!mounted.current) return
+        if (Date.now() >= expiresAt) { setNow(Date.now()); throw new Error('Undo expired. The 24-hour window has ended.') }
+        await onUndo(message.id)
+        if (mounted.current) setDone(true)
+      })
     } catch (failure) {
       if (mounted.current) {
         if (failure.code === 'APPROVAL_PENDING') setSubmitted(true)

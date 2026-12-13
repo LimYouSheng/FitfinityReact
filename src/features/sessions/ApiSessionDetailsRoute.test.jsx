@@ -89,28 +89,34 @@ it.each(['time', 'trainer'])('keeps the reviewed %s intent frozen after an uncer
   const value = sessionDetail(sessionDetailData(), directoryId(30), staff)
   value.session = { ...value.session, date: '2026-10-20', status: 'scheduled' }
   const replacement = { id: directoryId(99), name: 'Replacement', version: 1 }
-  const reviewed = { trainers: [replacement] }
+  const reviewed = { kind, trainers: [replacement] }
   const save = vi.fn().mockRejectedValueOnce(new Error('Lost committed response')).mockResolvedValue({ outcome: 'applied' })
-  const services = { readSessionDetails: vi.fn().mockResolvedValue(value), reviewSessionChange: vi.fn().mockResolvedValue({ reviewed, draft: kind === 'time' ? { date: value.session.date, from: '12:00', to: '13:00' } : { replacementTrainerId: replacement.id }, uncertain: false }),
+  const services = { readSessionDetails: vi.fn().mockResolvedValue(value), reviewSessionChange: vi.fn(async input => ({ reviewed: { ...reviewed, kind: input.kind }, uncertain: false })),
     sessionService: { requestTimeChange: save, requestTrainerChange: save } }
   show(services, { user: { ...staff, role: 'trainer', trainerId: value.session.trainerId }, capabilities: { sessionChangeWrites: true } })
   await screen.findByText('Session Overview')
   fireEvent.click(within(document.querySelector('.session-overview-panel')).getByRole('button', { name: 'Edit', exact: true }))
-  fireEvent.click(await screen.findByRole('button', { name: kind === 'time' ? 'Change Date & Time' : 'Change Trainer', exact: true }))
-  let dialog = await screen.findByRole('dialog', { name: kind === 'time' ? 'Request Time Change' : 'Request Trainer Change', exact: true })
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Review Request', exact: true }))
+  const panel = within(document.querySelector('.session-overview-panel'))
+  await panel.findByLabelText('Requested replacement trainer')
+  if (kind === 'time') {
+    fireEvent.change(panel.getByLabelText('Requested start time'), { target: { value: '12:00' } })
+    fireEvent.change(panel.getByLabelText('Requested end time'), { target: { value: '13:00' } })
+  } else {
+    fireEvent.change(panel.getByLabelText('Requested replacement trainer'), { target: { value: replacement.id } })
+  }
+  fireEvent.click(panel.getByRole('button', { name: 'Save' }))
   const confirmation = await screen.findByRole('dialog', { name: kind === 'time' ? 'Submit time-change request?' : 'Submit trainer-change request?', exact: true })
   fireEvent.click(within(confirmation).getByRole('button', { name: 'Submit Request', exact: true }))
-  dialog = await screen.findByRole('dialog', { name: kind === 'time' ? 'Request Time Change' : 'Request Trainer Change', exact: true })
   expect(await screen.findByRole('alert')).toHaveTextContent('Lost committed response')
-  expect(within(dialog).getByLabelText(kind === 'time' ? 'Requested start time' : 'Requested replacement trainer')).toBeDisabled()
+  expect(panel.getByLabelText(kind === 'time' ? 'Requested start time' : 'Requested replacement trainer')).toBeDisabled()
   // Receipt recovery must remain possible even after the originally reviewed start passes.
   vi.setSystemTime(new Date('2026-10-21T06:00:00Z'))
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Check original change', exact: true }))
+  fireEvent.click(panel.getByRole('button', { name: 'Check original change', exact: true }))
   await screen.findByText('Session change saved.')
   expect(save).toHaveBeenCalledTimes(2)
   expect(save.mock.calls[0]).toEqual(save.mock.calls[1])
-  expect(services.reviewSessionChange).toHaveBeenCalledTimes(1)
+  expect(save.mock.calls[0][0].reviewed.kind).toBe(kind)
+  expect(services.reviewSessionChange).toHaveBeenCalledTimes(kind === 'time' ? 1 : 2)
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(screen.getByRole('button', { name: 'Export Summary', exact: true })).toBeDisabled()
 })
@@ -538,4 +544,45 @@ it('updates the parent conditional detail after a signature save without a stale
   await waitFor(() => expect(services.readPortalView).toHaveBeenCalledTimes(3))
   expect(screen.getByText('Updated after signature')).toBeVisible()
   expect(services.readSessionDetails).not.toHaveBeenCalled()
+})
+
+it.each(['loaded', 'failed'])('holds Save Plan through the write and detail refresh (%s)', async outcome => {
+  const value = sessionDetail(sessionDetailData(), directoryId(30), staff)
+  const write = Promise.withResolvers()
+  const read = Promise.withResolvers()
+  const saveExercisePlan = vi.fn(() => write.promise)
+  const services = {
+    readSessionDetails: vi.fn().mockResolvedValueOnce(value).mockReturnValue(read.promise),
+    reviewSessionPlan: vi.fn().mockResolvedValue({ reviewed: {}, draft: value.session.exercisePlan }),
+    sessionService: { saveExercisePlan },
+  }
+  show(services, { capabilities: { sessionPlanWrites: true } })
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit exercise plan' }))
+  fireEvent.change(await screen.findByLabelText('Exercise 1 weight'), { target: { value: '20 kg' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Save exercise plan?' })
+  const save = within(dialog).getByRole('button', { name: 'Save Plan' })
+  fireEvent.click(save)
+  await waitFor(() => expect(saveExercisePlan).toHaveBeenCalledTimes(1))
+  expect(dialog).toBeInTheDocument()
+  expect(save).toHaveAccessibleName('Saving')
+  expect(save.querySelector('.saving-spinner')).toBeVisible()
+  for (const button of within(dialog).getAllByRole('button')) expect(button).toBeDisabled()
+  fireEvent.click(save)
+  fireEvent.mouseDown(dialog.parentElement)
+  await act(async () => write.resolve({}))
+  await waitFor(() => expect(services.readSessionDetails).toHaveBeenCalledTimes(2))
+  expect(save.querySelector('.saving-spinner')).toBeVisible()
+  if (outcome === 'loaded') {
+    const updated = structuredClone(value)
+    updated.session.exercisePlan[0].weight = '20 kg'
+    await act(async () => read.resolve(updated))
+    expect(await screen.findByText('20 kg')).toBeVisible()
+  } else {
+    await act(async () => read.reject(new Error('Offline')))
+    expect(await screen.findByText(/Saved. The latest details could not be loaded/)).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Edit exercise plan' })).toBeNull()
+  }
+  expect(dialog).not.toBeInTheDocument()
+  expect(saveExercisePlan).toHaveBeenCalledTimes(1)
 })

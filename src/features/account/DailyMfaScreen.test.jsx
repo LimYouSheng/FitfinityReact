@@ -9,9 +9,16 @@ const verified = { verifiedAt: '2026-12-01T12:00:00Z' }
 const setup = (state = 'locked', patch = {}) => {
   const services = { beginDailyMfa: vi.fn().mockResolvedValue(enrollment), confirmDailyMfa: vi.fn().mockResolvedValue(verified), verifyDailyMfa: vi.fn().mockResolvedValue(verified), auth: { signOut: vi.fn().mockResolvedValue({ signedOut: true }) }, ...patch }
   const onUnlocked = vi.fn().mockResolvedValue(undefined)
-  render(<DailyMfaScreen state={state} services={services} onUnlocked={onUnlocked} />)
+  render(<DailyMfaScreen name="Taylor" state={state} services={services} onUnlocked={onUnlocked} />)
   return { services, onUnlocked }
 }
+it('identifies the returning account between the logo and code, with sign out available', () => {
+  setup()
+  const welcome = screen.getByRole('heading', { name: 'Welcome Back, Taylor' })
+  expect(welcome.previousElementSibling).toHaveClass('auth-logo')
+  expect(screen.getByRole('button', { name: 'Sign out' })).toBeEnabled()
+})
+
 const submit = () => {
   fireEvent.change(screen.getByLabelText('Authenticator code'), { target: { value: '123456' } })
   fireEvent.click(screen.getByRole('button', { name: 'Verify', exact: true }))

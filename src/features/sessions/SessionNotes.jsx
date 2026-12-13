@@ -25,23 +25,24 @@ export default function SessionNotes({ loading = false, session, outcome, displa
     finally { setSaving(false) }
   }
   const saveOutcome = async () => {
-    const confirmed = outcomeUncertain || await confirmAction({
+    const commit = async () => {
+      setSaving(true)
+      try {
+        await onSaveOutcome(outcomeDraft)
+        setDetailsError('')
+        setActiveEditor(null)
+      } catch (failure) {
+        setDetailsError(failure.message || 'Could not complete this action. Try again.')
+      } finally {
+        setSaving(false)
+      }
+    }
+    if (outcomeUncertain) await commit()
+    else await confirmAction({
       title: 'Save session outcome?',
       message: 'This will save trainer comments and keep recorded exercise results unchanged. Duration follows the session booking.',
       confirmLabel: 'Save Outcome',
-    })
-    if (!confirmed) return
-
-    setSaving(true)
-    try {
-      await onSaveOutcome(outcomeDraft)
-      setDetailsError('')
-      setActiveEditor(null)
-    } catch (failure) {
-      setDetailsError(failure.message || 'Could not complete this action. Try again.')
-    } finally {
-      setSaving(false)
-    }
+    }, commit)
   }
 
   const beginSummary = async () => {
@@ -56,23 +57,24 @@ export default function SessionNotes({ loading = false, session, outcome, displa
     finally { setSaving(false) }
   }
   const saveSummary = async () => {
-    const confirmed = summaryUncertain || await confirmAction({
+    const commit = async () => {
+      setSaving(true)
+      try {
+        await onSaveClientSummary(summaryDraft)
+        setDetailsError('')
+        setActiveEditor(null)
+      } catch (failure) {
+        setDetailsError(failure.message || 'Could not complete this action. Try again.')
+      } finally {
+        setSaving(false)
+      }
+    }
+    if (summaryUncertain) await commit()
+    else await confirmAction({
       title: 'Save client-facing summary?',
       message: 'This will replace the summary prepared for sharing with the client.',
       confirmLabel: 'Save Summary',
-    })
-    if (!confirmed) return
-
-    setSaving(true)
-    try {
-      await onSaveClientSummary(summaryDraft)
-      setDetailsError('')
-      setActiveEditor(null)
-    } catch (failure) {
-      setDetailsError(failure.message || 'Could not complete this action. Try again.')
-    } finally {
-      setSaving(false)
-    }
+    }, commit)
   }
 
 

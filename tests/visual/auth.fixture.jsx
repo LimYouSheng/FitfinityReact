@@ -14,4 +14,4 @@ const verifyCode=async({code})=>{
   throw Object.assign(new Error('The authenticator code is invalid or already used.'),{status:400})}
 const services={verifyDailyMfa:verifyCode,confirmDailyMfa:verifyCode,beginDailyMfa:async()=>({secretCode:'A'.repeat(32),expiresAt:expiry}),auth:{signOut:async()=>{}}}
 const signIn=<SignInPage onSignIn={async()=>challenge} onChallenge={async()=>({})} onForgotPassword={async()=>({})} onResetPassword={async()=>({})}/>
-createRoot(document.getElementById('root')).render(<NotificationProvider>{mode==='enroll'||mode==='unlock'?<DailyMfaScreen state={mode==='enroll'?'enroll':'locked'} services={services} onUnlocked={()=>new Promise(()=>{})}/>:mode==='offline'?<main className="account-entry"><ConnectionIndicator offline/></main>:signIn}</NotificationProvider>)
+createRoot(document.getElementById('root')).render(<NotificationProvider>{mode==='enroll'||mode==='unlock'?<DailyMfaScreen name="Alex Lee" state={mode==='enroll'?'enroll':'locked'} services={services} onUnlocked={()=>new Promise(()=>{})}/>:mode==='offline'?<main className="account-entry"><ConnectionIndicator offline/></main>:signIn}</NotificationProvider>)

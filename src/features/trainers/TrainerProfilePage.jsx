@@ -14,8 +14,7 @@ import { phoneDraft, phoneText } from '../../app/contact.js'
 import usePageState from '../../hooks/usePageState.js'
 import TrainerAvailabilityEditor from './TrainerAvailabilityEditor.jsx'
 import { useEffect, useRef, useState } from 'react'
-import { APPROVAL_FIELDS } from '../../app/constants.js'
-import ApprovalSetting from '../../components/ApprovalSetting.jsx'
+import TrainerPermissions from './TrainerPermissions.jsx'
 import Panel from '../../components/Panel.jsx'
 import StatusBadge from '../../components/StatusBadge.jsx'
 import ProfileAvatar from '../../components/ProfileAvatar.jsx'
@@ -119,7 +118,7 @@ export default function TrainerProfilePage({
     onAvailabilitySaved?.()
   }, [availabilitySaved, activeEditor, onAvailabilitySaved])
 
-  const supervised = Object.values(trainer.approvalNeeded).filter(Boolean).length
+  const supervised = Object.entries(trainer.approvalNeeded).filter(([field, required]) => field !== 'addClient' && required).length
   useEffect(() => {
     if (!generalSaved || activeEditor) return
     setGeneralSaved(false)
@@ -130,28 +129,29 @@ export default function TrainerProfilePage({
     const isCurrent = beginReview()
     const errors = trainerStepErrors(generalDraft, 'general', { requireComplete: false })
     if (Object.keys(errors).length) { setGeneralErrors(errors); return }
-    const confirmed = await confirmAction({
+    await confirmAction({
       title: 'Save trainer information?',
       message: 'This will update the trainer’s contact, profile and qualification details.',
       confirmLabel: 'Save Changes',
+    }, async () => {
+      if (!isCurrent()) return
+      try {
+        setGeneralBusy(true)
+        await onUpdate({
+          name: generalDraft.name,
+          phone: readOnly ? generalDraft.phone : phoneText(generalDraft.phone),
+          ...(!readOnly ? { email: generalDraft.email } : {}),
+          birthday: generalDraft.birthday,
+          gender: generalDraft.gender,
+          trainerType: generalDraft.trainerType,
+          qualifications: generalDraft.qualifications,
+          publicProfile: generalDraft.publicProfile,
+        }, ...(readOnly ? [generalVersion.current] : []))
+        setActiveEditor(null)
+        setGeneralSaved(true)
+      } catch (error) { setGeneralErrors({ save: error.message || 'Trainer information could not be saved.' }) }
+      finally { setGeneralBusy(false) }
     })
-    if (!confirmed || !isCurrent()) return
-    try {
-      setGeneralBusy(true)
-      await onUpdate({
-        name: generalDraft.name,
-        phone: readOnly ? generalDraft.phone : phoneText(generalDraft.phone),
-        ...(!readOnly ? { email: generalDraft.email } : {}),
-        birthday: generalDraft.birthday,
-        gender: generalDraft.gender,
-        trainerType: generalDraft.trainerType,
-        qualifications: generalDraft.qualifications,
-        publicProfile: generalDraft.publicProfile,
-      }, ...(readOnly ? [generalVersion.current] : []))
-      setActiveEditor(null)
-      setGeneralSaved(true)
-    } catch (error) { setGeneralErrors({ save: error.message || 'Trainer information could not be saved.' }) }
-    finally { setGeneralBusy(false) }
   }
 
   useEffect(() => {
@@ -164,24 +164,25 @@ export default function TrainerProfilePage({
     const errors = trainerStepErrors({ rates: ratesDraft }, 'rates')
     if (Object.keys(errors).length) { setRatesErrors(errors); return }
     setRatesErrors({})
-    const confirmed = await confirmAction({
+    await confirmAction({
       title: 'Save trainer rates?',
       message: 'This will replace the trainer’s current peak and off-peak session rates.',
       confirmLabel: 'Save Rates',
+    }, async () => {
+      if (!isCurrent()) return
+      try {
+        setRatesBusy(true)
+        await onUpdate({
+          rates: {
+            peak: Number(ratesDraft.peak),
+            offPeak: Number(ratesDraft.offPeak),
+          },
+        }, rateVersion.current)
+        setActiveEditor(null)
+        setRatesSaved(true)
+      } catch { /* The action banner reports failure; keep the draft open. */ }
+      finally { setRatesBusy(false) }
     })
-    if (!confirmed || !isCurrent()) return
-    try {
-      setRatesBusy(true)
-      await onUpdate({
-        rates: {
-          peak: Number(ratesDraft.peak),
-          offPeak: Number(ratesDraft.offPeak),
-        },
-      }, rateVersion.current)
-      setActiveEditor(null)
-      setRatesSaved(true)
-    } catch { /* The action banner reports failure; keep the draft open. */ }
-    finally { setRatesBusy(false) }
   }
 
   return (
@@ -346,7 +347,7 @@ export default function TrainerProfilePage({
           <Panel className={activeEditor === 'autonomy' ? 'editing-section' : ''}>
             <div className="section-head">
               <div>
-                <h2>Owner Approval Needed</h2>
+                <h2>Permissions</h2>
               </div>
 
               {!autonomyReadOnly && isManager && (activeEditor !== 'autonomy' ? (
@@ -361,36 +362,29 @@ export default function TrainerProfilePage({
                   <button data-action-size="form" type="button" className="primary-button" disabled={autonomyBusy || authorityPending} onClick={async () => {
                     if (autonomyReadOnly || !isManager || autonomyBusy || loading || authorityPending) return
                     const isCurrent = beginReview()
-                    const confirmed = await confirmAction({
-                      title: 'Save autonomy controls?',
-                      message: 'This will change which trainer actions require owner approval.',
+                    await confirmAction({
+                      title: 'Save permissions?',
+                      message: 'These settings apply to this trainer.',
                       confirmLabel: 'Save Controls',
+                    }, async () => {
+                      if (!isCurrent()) return
+                      try {
+                        setAutonomyBusy(true)
+                        await onSaveAutonomy(autonomyDraft, reviewedVersion.current)
+                        setActiveEditor(null)
+                        setAutonomySaved(true)
+                      } catch { /* The action banner reports failure; keep the draft open. */ }
+                      finally { setAutonomyBusy(false) }
                     })
-                    if (!confirmed || !isCurrent()) return
-                    try {
-                      setAutonomyBusy(true)
-                      await onSaveAutonomy(autonomyDraft, reviewedVersion.current)
-                      setActiveEditor(null)
-                      setAutonomySaved(true)
-                    } catch { /* The action banner reports failure; keep the draft open. */ }
-                    finally { setAutonomyBusy(false) }
                   }}>Save</button>
                 </div>
               ))}
             </div>
 
-            <div className="approval-grid">
-              {APPROVAL_FIELDS.map(([field, label]) => (
-                <ApprovalSetting
-                  key={field}
-                  loading={loading}
-                  label={label}
-                  checked={(activeEditor === 'autonomy' ? autonomyDraft : trainer.approvalNeeded)[field]}
-                  disabled={autonomyReadOnly || !isManager || activeEditor !== 'autonomy' || autonomyBusy || (field === 'addClient' && viewer.role !== 'owner')}
-                  onChange={checked => setAutonomyDraft(current => ({ ...current, [field]: checked }))}
-                />
-              ))}
-            </div>
+            <TrainerPermissions owner={viewer.role === 'owner'} loading={loading}
+              value={activeEditor === 'autonomy' ? autonomyDraft : trainer.approvalNeeded}
+              disabled={autonomyReadOnly || !isManager || activeEditor !== 'autonomy' || autonomyBusy}
+              onChange={(field, checked) => setAutonomyDraft(current => ({ ...current, [field]: checked }))} />
           </Panel>
         </div>
       )}

@@ -120,13 +120,9 @@ export default function SessionDetailsPage({
         ? 'Session outcome'
         : activeEditor === 'summary'
           ? 'Client-facing summary'
-          : requestKind === 'time'
-            ? 'Time-change request'
-            : requestKind === 'trainer'
-              ? 'Trainer-change request'
-              : requestKind === 'postpone' ? 'Postpone session' : acknowledgementMethod
-                ? 'Session acknowledgement'
-                : null
+          : requestKind === 'postpone' ? 'Postpone session' : acknowledgementMethod
+            ? 'Session acknowledgement'
+            : null
 
   useLayoutEffect(() => {
     setActiveEdit(editLabel)
@@ -151,7 +147,6 @@ export default function SessionDetailsPage({
   const signed = session.acknowledgement?.method === 'signature'
   const canSign = (!readOnly || acknowledgementEditable) && !recordInactive && (isOwner || assignedTrainer) && session.status !== 'cancelled'
   const acknowledgementHistory = session.acknowledgementHistory?.length ? session.acknowledgementHistory : session.acknowledgement ? [session.acknowledgement] : []
-  const replacementTrainers = trainers.filter(item => item.status !== 'inactive' && item.id !== session.trainerId)
   const dateError = sessionActionError(session, today)
   const [, updateClock] = useState(0)
   const signingError = sessionSigningError(session, businessClock(new Date(), policy?.timeZone))
@@ -206,6 +201,19 @@ export default function SessionDetailsPage({
       return
     }
     if (!acknowledgementUncertain) setAcknowledgementMethod(null)
+    const commit = async () => {
+      setSaving(true)
+      try {
+        await onAcknowledge({ method, signerName: clientSignature?.signerName, note, signature: clientSignature?.signature, trainerSignature: signature, ...(acknowledgementReversalId ? { reversalId: acknowledgementReversalId } : {}) })
+        setAcknowledgementMethod(null)
+        setNote('')
+      } catch (failure) {
+        setAcknowledgementMethod(method)
+        setDetailsError(failure.message || 'Could not complete this action. Try again.')
+      } finally {
+        setSaving(false)
+      }
+    }
     const confirmed = acknowledgementUncertain || await confirmAction({
       title: 'Complete this session?',
       message: method === 'late_no_show'
@@ -215,23 +223,9 @@ export default function SessionDetailsPage({
           : 'This permanently saves your trainer signature, completes the session and debits one package credit. It cannot be undone.',
       confirmLabel: 'Complete Session',
       detail: method === 'signature' ? <SignaturePreview strokes={clientSignature?.signature ?? []} label="Review client signature" /> : null,
-    })
-    if (!confirmed) {
-      setAcknowledgementMethod(method)
-      return
-    }
-
-    setSaving(true)
-    try {
-      await onAcknowledge({ method, signerName: clientSignature?.signerName, note, signature: clientSignature?.signature, trainerSignature: signature, ...(acknowledgementReversalId ? { reversalId: acknowledgementReversalId } : {}) })
-      setAcknowledgementMethod(null)
-      setNote('')
-    } catch (failure) {
-      setAcknowledgementMethod(method)
-      setDetailsError(failure.message || 'Could not complete this action. Try again.')
-    } finally {
-      setSaving(false)
-    }
+    }, commit)
+    if (acknowledgementUncertain) await commit()
+    else if (!confirmed) setAcknowledgementMethod(method)
   }
 
   const pendingChanges = pendingSessionChanges(messages, session.id)
@@ -370,7 +364,7 @@ export default function SessionDetailsPage({
       </ConfirmDialog>
 
       <SessionChangeDialogs schedule={schedule} saving={saving} detailsError={detailsError}
-        setDetailsError={setDetailsError} replacementTrainers={replacementTrainers} />
+        setDetailsError={setDetailsError} />
     </>
   )
 }

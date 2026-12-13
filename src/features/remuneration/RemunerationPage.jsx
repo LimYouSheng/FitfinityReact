@@ -57,16 +57,18 @@ function TrainerBreakdown({ record, owner, hidden, money, onApprove, onOpenSessi
     operationPending.current = true
     setBusy(true); setError('')
     try {
-      const accepted = uncertain || await confirm({
+      const commit = async () => {
+        const intent = uncertain ?? { cycle: record.cycle.key, trainerId: record.trainerId, revision: record.revision }
+        await onApprove(intent.cycle, intent.trainerId, intent.revision)
+        setApprovalConfirmed(intent.revision)
+        setUncertain(null)
+      }
+      if (uncertain) await commit()
+      else await confirm({ busyLabel: 'Approving',
         title: 'Approve trainer remuneration?',
         message: `Approve ${record.sessions} completed sessions for ${record.trainerName}, totalling ${money(record.amountCents)}. This stores the calculated breakdown and notifies the trainer.`,
         confirmLabel: 'Approve Remuneration',
-      })
-      if (!accepted) return
-      const intent = uncertain ?? { cycle: record.cycle.key, trainerId: record.trainerId, revision: record.revision }
-      await onApprove(intent.cycle, intent.trainerId, intent.revision)
-      setApprovalConfirmed(intent.revision)
-      setUncertain(null)
+      }, commit)
     } catch (failure) {
       if (failure.code === 'state_conflict' && failure.status === 409) setConflictedRevision(record.revision)
       setError(failure.message || 'Could not approve. Try again.')

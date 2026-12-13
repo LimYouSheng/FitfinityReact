@@ -1,12 +1,14 @@
 # Fitfinity current progress and handover
 
-## Developer release candidate, 13 December 2026 Singapore
+## Local work after PR 223, 13 December 2026 Singapore
 
-[PR 221](https://github.com/LimYouSheng/FitfinityReact/pull/221) merged on top of PR 220 at `b6d3e479`. [Main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49067860366) passed all 22 jobs. [PR 222](https://github.com/LimYouSheng/FitfinityReact/pull/222) covered the standalone build. [Coordinator 49073496589](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49073496589) built a different image on `a91e9706` and stopped at the digest check. The user approved the [replacement developer waiver and recovery](docs/deployment/workflows/index.md#temporary-developer-image-exception) for `ded72ccb` through 17 December 2026 at 23:59:59 Singapore time. Retain artifact `16658944052` and use `recovery_run=49073496589`. The last verified developer deployment remains at migration 0059.
+[PR 223](https://github.com/LimYouSheng/FitfinityReact/pull/223) merged at `b01517a2`. The [developer recovery](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49076627528) resumed and cleaned up the retained release. The earlier recovery instructions are historical.
+
+The local `fix/save-dialog-feedback` branch covers session editing, confirmation feedback, the exercise picker, permissions, request cards, daily unlock and installed app restoration. See the [journey](docs/journey.md) for the reproduced cache miss and the limits of the device evidence. The current local inventory is 1,930 unit tests, 1,658 backend tests, 1,179 simulator cases, 489 API browser cases, 414 visual cases and three master walkthroughs. Hosted CI, publication and physical device checks for these changes remain separate.
 
 ## Exercise planning and portal updates on top of PR 220
 
-The client package bin aligns with Trainer and the plus opens Add Package. Admin uses the Trainer menu pattern. Exercise names share the final line with status. Page selection uses existing versioned saves and stops on uncertainty. The [owner checks](docs/uat/owner.md#reports-exercise-library-and-recordings) cover cancellation, reactivation and retained details. This follow-up builds on [PR 220](https://github.com/LimYouSheng/FitfinityReact/pull/220), merged at `7c597db` after all PR checks passed. The combined inventory requires 1,658 backend cases, 1,179 simulator cases, and 447 real API browser cases.
+The client package bin aligns with Trainer and the plus opens Add Package. Admin uses the Trainer menu pattern. Exercise names share the final line with status. Page selection uses existing versioned saves and stops on uncertainty. The [owner checks](docs/uat/owner.md#reports-exercise-library-and-recordings) cover cancellation, reactivation and retained details. This follow-up builds on [PR 220](https://github.com/LimYouSheng/FitfinityReact/pull/220), merged at `7c597db` after all PR checks passed. PR 221 required 1,658 backend cases, 1,179 simulator cases and 447 real API browser cases.
 
 [PR 221](https://github.com/LimYouSheng/FitfinityReact/pull/221) also keeps Check Undo available when a refresh reports a committed change after its response was lost. It reads only the original receipt. The exercise selection test follows the menu into the editing panel and verifies the selected row and menu closure.
 

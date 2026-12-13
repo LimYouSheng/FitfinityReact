@@ -334,16 +334,18 @@ it('M4 assembled app retries loads and uses an injected account for saves, refre
   expect(screen.queryByRole('button', { name: 'Reset Demo Data' })).not.toBeInTheDocument()
 
   change('Content title', 'External studio'); change('Content key', 'external/studio'); change('Content body', 'Saved through the injected service.')
-  const confirmSave = () => {
+  const confirmSave = async () => {
+    // The failure banner can render before the pending dialog releases the form.
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save Content', exact: true })).toBeEnabled())
     click('Save Content')
     fireEvent.click(within(screen.getByRole('dialog', { name: 'Save content?' })).getByRole('button', { name: 'Save Content' }))
   }
-  confirmSave()
+  await confirmSave()
   await waitFor(() => expect(screen.getAllByRole('alert').some(item => item.textContent.includes('Save unavailable'))).toBe(true))
   expect(screen.getByLabelText('Content title')).toHaveValue('External studio')
   expect(data.contentEntries).toEqual([])
   const loadsBeforeSave = services.load.mock.calls.length
-  confirmSave()
+  await confirmSave()
   await waitFor(() => expect(window.location.hash).toBe('#/content/external-content'))
   await waitFor(() => expect(screen.getByLabelText('Content title')).toHaveValue('External studio'))
   expect(services.contentService.save).toHaveBeenCalledTimes(2)

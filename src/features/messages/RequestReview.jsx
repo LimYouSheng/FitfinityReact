@@ -13,12 +13,15 @@ export default function RequestReview({ message, trainers, sessions, onResolve, 
   const locked = useRef(false)
   const attempt = useRef(null)
   const request = message.request
-  const name = id => trainers.find(trainer => trainer.id === id)?.name ?? id
+  const name = id => message.relatedLinks?.find(link => link.type === 'trainer' && link.id === id)?.label.replace(/^Trainer · /, '') ??
+    trainers.find(trainer => trainer.id === id)?.name ?? 'Trainer unavailable'
   const stamp = value => value?.scheduleState === 'open' ? 'Open session · Date/time not set' : value ? `${weekday(value.date)}, ${formatDate(value.date)} · ${value.from}–${value.to}` : 'Session no longer available'
   const isAvailability = request.type === 'trainer_availability'
   const isWeekly = request.type === 'fixed_weekly_schedule'
   const isPostponement = request.type === 'session_postpone'
   const session = sessions.find(item => item.id === request.sessionId)
+  const comparesTime = request.type === 'session_time'
+  const comparesTrainer = request.type === 'session_trainer'
   const decide = async decision => {
     if (locked.current || (uncertain && uncertain !== decision)) return
     locked.current = true
@@ -27,9 +30,7 @@ export default function RequestReview({ message, trainers, sessions, onResolve, 
     try {
       const approved = decision === 'approved'
       const cancelled = decision === 'cancelled'
-      if ((uncertain === decision) || await confirm({ title: cancelled ? 'Cancel this request?' : approved ? 'Approve request?' : 'Reject request?',
-        confirmLabel: cancelled ? 'Cancel Request' : approved ? 'Approve Request' : 'Reject Request',
-        message: cancelled ? 'Cancel this pending request and notify the owner? Other requests are unchanged.' : approved ? 'Apply the reviewed change and notify the affected trainer(s)?' : 'Reject the proposed change and notify the requesting trainer?' })) {
+      const commit = async () => {
         if (cancelled) { await onCancel(message.requestId ?? message.id); setUncertain(null); if (message.requestVersion) setSettled(true) }
         else {
           if (message.requestVersion) {
@@ -40,6 +41,10 @@ export default function RequestReview({ message, trainers, sessions, onResolve, 
           if (message.requestVersion) setSettled(true)
         }
       }
+      if (uncertain === decision) await commit()
+      else await confirm({ title: cancelled ? 'Cancel this request?' : approved ? 'Approve request?' : 'Reject request?',
+        confirmLabel: cancelled ? 'Cancel Request' : approved ? 'Approve Request' : 'Reject Request',
+        message: cancelled ? 'The owner will be notified.' : approved ? 'The change will apply and trainers will be notified.' : 'The requesting trainer will be notified.' }, commit)
     } catch (failure) {
       const rejected = failure.status >= 400 && failure.status < 500
       if (rejected) attempt.current = null
@@ -50,13 +55,13 @@ export default function RequestReview({ message, trainers, sessions, onResolve, 
   }
   const labels = ['Current at request', 'Requested']
   return (
-    <section className="request-review" aria-label="Requested change">
-      <h3>{isAvailability ? 'Availability change' : isWeekly ? 'Fixed weekly schedule change' : 'Requested session change'}</h3>
-      {!isAvailability && !isWeekly && <p className="request-session-context">{stamp(request.previous ?? session)}</p>}
+    <section className={`request-review${comparesTime || comparesTrainer ? ' session-comparison' : ''}`} aria-label="Requested change">
+      {(isAvailability || isWeekly) && <h3>{isAvailability ? 'Availability change' : 'Fixed weekly schedule change'}</h3>}
+      {comparesTrainer && (request.previous || session) && <p className="request-session-context">{stamp(request.previous ?? session)}</p>}
       <div className="request-comparison">
         {labels.map((label, index) => (
           <section key={label} className={index ? 'request-proposed' : 'request-original'} aria-label={label}>
-            <h4>{label}</h4>
+            <h4>{index ? 'Requested' : 'Current'}</h4>
             <dl>
               {isAvailability ? DAYS.map(day => (
                 <div key={day}>

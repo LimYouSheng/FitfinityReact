@@ -19,11 +19,15 @@ export default function ClientDeactivationButton({ disabled, onReview, onDeactiv
     try {
       const { reviewed, uncertain: pending } = await onReview()
       if (!isCurrent()) return
-      if (!pending && !await confirm({ title: `Deactivate ${reviewed.name}?`, danger: true, confirmLabel: 'Deactivate Client',
-        message: `The client will become inactive and remain visible to the assigned trainer. ${reviewed.purchases.filter(p => p.status === 'active').length} active purchased packages will be deactivated. Retained sessions and credits stay unchanged.` })) return
-      submitted = true
-      await onDeactivate(reviewed)
-      setSaved(true); setUncertain(false)
+      const commit = async () => {
+        if (!isCurrent()) return
+        submitted = true
+        await onDeactivate(reviewed)
+        setSaved(true); setUncertain(false)
+      }
+      if (pending) await commit()
+      else await confirm({ busyLabel: 'Deactivating', title: `Deactivate ${reviewed.name}?`, danger: true, confirmLabel: 'Deactivate Client',
+        message: `The client will become inactive and remain visible to the assigned trainer. ${reviewed.purchases.filter(p => p.status === 'active').length} active purchased packages will be deactivated. Retained sessions and credits stay unchanged.` }, commit)
     } catch (error) { setUncertain(submitted && !(error.status >= 400 && error.status < 500)) }
     finally { locked.current = false; setBusy(false) }
   }} />

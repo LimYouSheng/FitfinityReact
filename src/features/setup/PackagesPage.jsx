@@ -52,13 +52,13 @@ export default function PackagesPage({ readOnly = false, packages, policy, readP
     setBusy(true)
     try {
       const action = current && status !== current.status ? (status === 'active' ? 'Reactivate Package' : 'Deactivate Package') : current ? 'Save Package' : 'Create Package'
-      const accepted = await confirm({ title: `${action}?`,
+      await confirm({ title: `${action}?`,
         message: `${values.name.trim()} · ${values.total} sessions · ${values.validityDays} days. Existing client packages keep their purchased terms.`,
-        confirmLabel: action })
-      if (!accepted) return
-      const result = await onSave({ id: current?.id, expectedVersion, draft: { ...values, total: Number(values.total), validityDays: Number(values.validityDays), status } })
-      setEditing(false)
-      setSaved(result)
+        confirmLabel: action }, async () => {
+        const result = await onSave({ id: current?.id, expectedVersion, draft: { ...values, total: Number(values.total), validityDays: Number(values.validityDays), status } })
+        setEditing(false)
+        setSaved(result)
+      })
     } catch (error) {
       if (error.code === 'APPROVAL_PENDING') { setEditing(false); setApprovalSubmitted(true) }
       else setErrors({ form: error.message })

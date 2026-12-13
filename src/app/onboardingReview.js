@@ -79,7 +79,7 @@ export function trainerReviewSections(draft, { includeRates = true } = {}) {
       row('Peak session rate', money(draft.rates.peak)), row('Off-peak session rate', money(draft.rates.offPeak)),
     ])] }] : []),
     { key: 'availability', title: 'Trainer Availability', groups: [group(blockRows(draft.availabilityBlocks))] },
-    { key: 'autonomy', title: 'Owner Approval Needed', groups: [group(APPROVAL_FIELDS.map(([field, label]) =>
+    { key: 'autonomy', title: 'Permissions', groups: [group(APPROVAL_FIELDS.map(([field, label]) =>
       row(label, field === 'addClient' ? (draft.approvalNeeded[field] ? 'Allowed' : 'Not allowed') : draft.approvalNeeded[field] === true ? 'Owner approval needed'
         : draft.approvalNeeded[field] === false ? 'Direct action allowed' : 'Not selected')))] },
   ]

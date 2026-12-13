@@ -65,7 +65,7 @@ describe('trainer onboarding', () => {
     expect(nextTrainerId([{ id: 't2' }, { id: 't10' }], [{ id: 'u-t11' }])).toBe('t12')
   })
   it('revalidates every named step before creating any record', () => {
-    expect(TRAINER_ONBOARDING_STEPS.map(item => item.title)).toEqual(['General Information', 'Training & Rates', 'Trainer Availability', 'Owner Approval Needed'])
+    expect(TRAINER_ONBOARDING_STEPS.map(item => item.title)).toEqual(['General Information', 'Training & Rates', 'Trainer Availability', 'Permissions'])
     expect(validateTrainerDraft(validDraft())).toEqual([])
     expect(validateTrainerDraft({ ...validDraft(), email: '', availabilityBlocks: [] })).toEqual(['Email is required.', 'Add at least one availability block.'])
   })

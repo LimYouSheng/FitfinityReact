@@ -1,3 +1,5 @@
+import { useContext, useState } from 'react'
+import { ConfirmationRefreshing } from '../hooks/useDialogReturn.js'
 import BusyLabel from './BusyLabel.jsx'
 import ControlIcon from './ControlIcon.jsx'
 import ModalPortal from './ModalPortal.jsx'
@@ -15,7 +17,18 @@ const compactLabels = {
   'Check Account Setup': 'Check Setup',
 }
 
-export default function ConfirmDialog({
+export default function ConfirmDialog(props) {
+  const refreshing = useContext(ConfirmationRefreshing)
+  const [pending, setPending] = useState(null)
+  // Release the editor so that its read can start, but retain the exact preview
+  // while that read is outstanding. Never resurrect an idle or cancelled dialog.
+  if (props.open && props.busyLabel && !pending) setPending(props)
+  if (pending && (props.open ? !props.busyLabel : !refreshing)) setPending(null)
+  if (!props.open && refreshing && pending) return <DialogContents {...pending} cancelDisabled />
+  return <DialogContents {...props} />
+}
+
+function DialogContents({
   open,
   title,
   children,
@@ -35,18 +48,18 @@ export default function ConfirmDialog({
   if (!open) return null
 
   return (
-    <ModalPortal>
+    <ModalPortal committing={Boolean(busyLabel)}>
       <div className="modal-backdrop" role="presentation" onMouseDown={event => {
-        if (!cancelDisabled && event.target === event.currentTarget) onCancel?.()
+        if (!cancelDisabled && !busyLabel && event.target === event.currentTarget) onCancel?.()
       }}>
         <section className={`modal-card${className ? ` ${className}` : ''}`} role="dialog" aria-modal="true" aria-label={title} onKeyDown={onKeyDown}>
           <div className="modal-head">
             <h2>{title}</h2>
-            <button type="button" className="icon-button" aria-label="Close dialog" disabled={cancelDisabled} onClick={onCancel}><ControlIcon name="close" /></button>
+            <button type="button" className="icon-button" aria-label="Close dialog" disabled={cancelDisabled || Boolean(busyLabel)} onClick={onCancel}><ControlIcon name="close" /></button>
           </div>
           <div className="modal-body">{children}</div>
           <div className="modal-actions"><div className="modal-action-group">
-            <button data-action-size="confirmation" type="button" className="secondary-button" disabled={cancelDisabled} onClick={onCancel}>{cancelLabel}</button>
+            <button data-action-size="confirmation" type="button" className="secondary-button" disabled={cancelDisabled || Boolean(busyLabel)} onClick={onCancel}>{cancelLabel}</button>
             {!hideConfirm && (
               <button data-action-size="confirmation"
                 type={confirmForm ? 'submit' : 'button'}

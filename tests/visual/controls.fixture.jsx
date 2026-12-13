@@ -17,7 +17,7 @@ import SessionsPage from '../../src/features/sessions/SessionsPage.jsx'
 import FailureFeedback from '../../src/components/FailureFeedback.jsx'
 import Field from '../../src/components/OnboardingField.jsx'
 import ControlIcon from '../../src/components/ControlIcon.jsx'
-import SessionChangeDialogs from '../../src/features/sessions/SessionChangeDialogs.jsx'
+import SessionOverview from '../../src/features/sessions/SessionOverview.jsx'
 import ReassignTrainerDialog from '../../src/features/clients/ReassignTrainerDialog.jsx'
 const pdfServices = {
   recoverAssessmentPdfImport: async () => ({ pending: null }),
@@ -30,7 +30,9 @@ const requestEmail=async({email})=>({id:'verification',email,state:'pending',sig
 const auth={pendingEmailChange:async()=>null,pendingTrainerEmailChange:async()=>null,requestOwnerEmailChange:requestEmail,verifyEmailChange:async()=>({id:'verification',email:'alex.lee@example.test',state:'completed',signedOut:false})}
 function Review(){const{notify}=useNotifications();const[editing,setEditing]=useState(state!=='trainer-email-view');const[offline,setOffline]=useState(true);
 useEffect(()=>{if(state.startsWith('banner-'))notify({tone:state.slice(7),message:state==='banner-error'?'Save not done. Try again.':state==='banner-warning'?'Review the changes before continuing.':state==='banner-info'?'Submitted for Owner approval.':'Changes saved.'})},[notify]);
-const schedule={requestKind:state==='time-change'?'time':'trainer',setRequestKind:noop,timeRequestDraft:{date:'2026-12-08',from:'09:00',to:'10:00'},setTimeRequestDraft:noop,trainerRequestId:'',setTrainerRequestId:noop,clock:{date:'2026-12-02',time:'09:00'},validSchedule:()=>true,submitTimeRequest:noop,submitTrainerRequest:noop}
+const booking={id:'s1', trainerId:'t1', date:'2026-12-08',from:'09:00',to:'10:00',sessionNumber:1,status:'planned'}
+const [detailsDraft, setDetailsDraft]=useState(booking)
+const schedule={detailsDraft,setDetailsDraft,clock:{date:'2026-12-02',time:'09:00'},timeChanged:detailsDraft.from!==booking.from,trainerChanged:detailsDraft.trainerId!==booking.trainerId,requestValid:detailsDraft.from!==booking.from||detailsDraft.trainerId!==booking.trainerId}
 if(state==='verification-message'){
   const user={id:'holder',role:'trainer',email:'original@example.test'}
   const notice={id:'verification',kind:'trainer_email_verification',title:'Email change requested',body:'Your current email stays active until the new address is verified.',recipientUserId:user.id,createdAt:'2026-09-02T09:00:00Z',read:false}
@@ -51,7 +53,11 @@ return <main style={{maxWidth:960,margin:(state.startsWith('banner-')||state==='
 {state==='write-failure'&&<><h3>General Information</h3><FailureFeedback error={new Error('Save not done. Try again.')}/></>}
 {state==='empty'&&<><h3>Past Packages</h3><p className="empty-state">No past packages.</p></>}
 {state.startsWith('confirm-')&&<ConfirmDialog open title={state==='confirm-danger'?'Deactivate this record?':'Save changes?'} busyLabel={state==='confirm-busy'?'Saving':null} danger={state==='confirm-danger'} confirmDisabled={state==='confirm-busy'} cancelDisabled={state==='confirm-busy'} onCancel={noop}><p>Review these changes before continuing.</p></ConfirmDialog>}
-{['time-change','trainer-change'].includes(state)&&<SessionChangeDialogs schedule={schedule} saving={false} setDetailsError={noop} replacementTrainers={[{id:'t2',name:'Rachel Ong'},{id:'t3',name:'Marcus Tan'}]}/>}
+{['time-change','trainer-change'].includes(state)&&<SessionOverview session={booking} schedule={schedule} activeEditor="details"
+  setActiveEditor={noop} setDetailsError={noop} isOwner={false} sessionEditable status={{tone:'neutral',label:'Planned'}}
+  client={{name:'Amanda Lim'}} pendingChanges={[]} trainer={{id:'t1',name:'Marcus Tan'}}
+  purchased={{name:'Training',total:12,startDate:'2026-12-01',endDate:'2027-02-28'}}
+  trainers={[{id:'t1',name:'Marcus Tan'},{id:'t2',name:'Rachel Ong'}]} />}
 {state==='reassign-package'&&<ReassignTrainerDialog client={{id:'c1',name:'Amanda Lim',package:{id:'p1',name:'12 sessions'}}} trainers={[]} sessions={[]} onSave={hold} onClose={noop} reviewed={{current:{id:'t1',name:'Marcus Tan'},purchases:[{id:'p1',name:'12 sessions'}],sessions:[],choices:[{id:'t2',name:'Rachel Ong'}],history:[]}}/>}
 </section></main>}
 createRoot(document.getElementById('root')).render(<NotificationProvider><ActionConfirmationProvider><EditGuardProvider><Review/></EditGuardProvider></ActionConfirmationProvider></NotificationProvider>)
