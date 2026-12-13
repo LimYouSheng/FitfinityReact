@@ -286,3 +286,29 @@ for (const [type, extension] of [['image/png', 'png'], ['video/webm', 'webm']]) 
     expect(Buffer.from(retained)).toEqual(bytes)
   } finally { await context.close() }
 })
+
+test('Owner changes a selected page of exercise statuses and retains descriptions through reload', async ({ page }, info) => {
+  await signIn(page, 'owner', account('libraryforeign'), '/#/exercises')
+  const prefix = `${info.project.name} selected pair`
+  const names = [`${prefix} A`, `${prefix} B`]
+  for (const name of names) {
+    const key = crypto.randomUUID()
+    const input = { name, category: 'Full Body', description: `Keep ${name}`, status: 'active' }
+    expect((await post(page, '/api/exercise-library/save-intents', input, key)).status()).toBe(200)
+    expect((await post(page, `/api/exercise-library/save-intents/${key}/commit`, {}, key)).status()).toBe(200)
+  }
+  await page.getByRole('searchbox', { name: 'Search exercises' }).fill(prefix)
+  await expect(page.locator('.library-row')).toHaveCount(2)
+  await page.getByRole('checkbox', { name: 'Select all active exercises on this page' }).check()
+  await page.getByRole('button', { name: 'Deactivate selected exercises' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Deactivate 2 exercises?' })
+  for (const name of names) await expect(dialog.getByText(name, { exact: true })).toBeVisible()
+  await dialog.getByRole('button', { name: 'Deactivate', exact: true }).click()
+  await expect(page.locator('.library-row')).toHaveCount(0)
+  await page.reload()
+  await page.getByLabel('Exercise status').selectOption('inactive')
+  await page.getByRole('searchbox', { name: 'Search exercises' }).fill(prefix)
+  await expect(page.locator('.library-row')).toHaveCount(2)
+  const retained = (await catalogue(page)).items
+  for (const name of names) expect(retained.find(item => item.name === name)).toMatchObject({ description: `Keep ${name}`, version: 2, status: 'inactive' })
+})

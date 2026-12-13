@@ -1,6 +1,7 @@
 import BusyLabel from '../../components/BusyLabel.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
+import { PortalData } from '../../hooks/usePortalData.js'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 import { formatTimestamp } from '../../utils/date.js'
 
@@ -21,13 +22,20 @@ export default function MessageUndo({ message, timeZone, onUndo, statusOnly = fa
     window.addEventListener('focus', update)
     return () => { mounted.current = false; clearTimeout(timer); window.removeEventListener('focus', update) }
   }, [expiresAt])
+  const portal = useContext(PortalData)
+  const check = !statusOnly && !done && !submitted && portal?.services?.peekRecovery?.({ resource: 'messageUndo' })?.pendingId === message.id
   const undone = done || undo.status === 'undone'
   const expired = undo.status === 'expired' || !Number.isFinite(expiresAt) || now >= expiresAt
   const perform = async event => {
     event.stopPropagation()
-    if (locked.current || undone || expired || submitted) return
+    if (locked.current || submitted || (!check && (undone || expired))) return
     locked.current = true; setBusy(true); setError('')
     try {
+      if (check) {
+        await onUndo(message.id, true)
+        if (mounted.current) setDone(true)
+        return
+      }
       const accepted = await confirm({ title: 'Undo session change?', confirmLabel: 'Undo Change',
         message: `Undo “${message.title}”${undo.count > 1 ? ` for all ${undo.count} affected sessions` : ''}? The original history will remain.${undo.notice ? ` ${undo.notice}` : ''}` })
       if (!accepted || !mounted.current) return
@@ -44,7 +52,8 @@ export default function MessageUndo({ message, timeZone, onUndo, statusOnly = fa
   }
   if (statusOnly) return undone ? <span role="status" className="status-badge neutral">Undone</span> : expired ? <span role="status" className="status-badge neutral">Undo expired</span> : null
   return <div className="message-undo-action">
-    {undone ? <strong role="status">Undone</strong> : submitted ? <span role="status">Undo submitted for Owner approval. The original change remains.</span> : expired ? <span>Undo expired</span> : <>
+    {check ? <button data-action-size="message" type="button" className="primary-button small" disabled={busy || !onUndo} onClick={perform}>{busy ? <BusyLabel>Checking</BusyLabel> : 'Check Undo'}</button>
+      : undone ? <strong role="status">Undone</strong> : submitted ? <span role="status">Undo submitted for Owner approval. The original change remains.</span> : expired ? <span>Undo expired</span> : <>
       <span>Until {formatTimestamp(undo.expiresAt, timeZone)}</span>
       <button data-action-size="message" type="button" className="primary-button small" aria-label={`Undo ${message.title}`} disabled={busy || undo.status === 'blocked' || !onUndo} onClick={perform}>{busy ? <BusyLabel>Please wait</BusyLabel> : 'Undo'}</button>
       {undo.reason && <span>{undo.reason}</span>}

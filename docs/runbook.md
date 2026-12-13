@@ -173,12 +173,13 @@ Record/attach a short synthetic clip. Successful preparation saves automatically
 Failed metadata/preparation retains the original File while the dialog stays open. A fitting unprocessed original requires explicit Save Video consent: captions and the requested audio transformation have not been applied, and no later conversion occurs. Failed or uncertain saves retain their original recovery rules; do not create a second upload to resolve a lost receipt. Closing the dialog releases unsaved bytes. Recording trace/export UI has been retired; no trace download is required.
 
 
-### Installed app update prompt
+### Installed app updates
 
-Use **Your account → Check for updates** to ask for a new app release. A prepared update offers **Update now** and **Later**. Save or cancel an active edit or recording first. If another Fitfinity window is open, save its work and close it before checking again. Explicit acceptance activates the waiting service worker and reloads the accepting window once; returning to the foreground only checks for a release and never automatically reloads. A failed check leaves the current version available. No reinstall, app-data clearing, API caching, credential changes or business-write replay is part of this flow. Physical iPad/Samsung acceptance remains separate from local browser evidence.
+Open the avatar menu and choose **Check for updates** for a manual check. During a download the header shows **Updating** and progress based on the number of app files saved. **Reload** appears in the same spot when the complete version is ready. The offline and connection-restored indicators take priority. You can continue working. Save or cancel changes, finish recording and close other Fitfinity windows before tapping **Reload**.
 
-The prompt becomes available once this release has loaded. A window still running the older prompt-free bundle cannot display new UI retroactively; save its work, close all Fitfinity windows and reopen once to let the normal waiting-worker activation complete. Subsequent releases use the explicit prompt above.
+At startup a single connected window can apply an already prepared version automatically. The weightlifting loader stays up during activation. After the reload, the app restores the session, asks for MFA if due and prepares authorized views. A new download runs in the background. Returning to an open app never automatically reloads it. A failed check leaves the current version usable. Retry from the avatar menu. Avoid clearing app data or reinstalling.
 
+A window still running an older release keeps its existing update interface until it has loaded this version. Save any changes and close all app windows before reopening if necessary. Physical iPad and Samsung acceptance remains separate from local browser evidence.
 
 ## Installed-app return diagnostics
 

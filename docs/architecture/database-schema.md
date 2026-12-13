@@ -1,6 +1,6 @@
 # Database schema
 
-The source map covers **113 application PostgreSQL tables** through the 61 Alembic revisions ending at `20261213_0061` on 13 December 2026 (Singapore). It excludes migration bookkeeping (`alembic_version`), PostgreSQL system tables and test-only fixtures. The original inventory was reviewed against `68b2eb2`.
+The source map covers **113 application PostgreSQL tables** through the 62 Alembic revisions ending at `20261213_0062` on 13 December 2026 (Singapore). It excludes migration bookkeeping (`alembic_version`), PostgreSQL system tables and test-only fixtures. The original inventory was reviewed against `68b2eb2`.
 
 **Deployment distinction:** this is a source-derived schema map verified in disposable local PostgreSQL 17.11. It is not an inspection of deployed RDS or customer records; the deployed migration head remains separately verified during release. Table presence does not certify provider, device or production acceptance.
 
@@ -329,3 +329,7 @@ Revision0058 adds auth_daily_factors and nullable daily_mfa_at/daily_mfa_request
 ### Exercise name lookup
 
 [Revision 0061](../../backend/migrations/versions/20261213_0061_exercise_names.py) adds a non-unique partial index on exercise IDs for names with repeated spaces or characters outside printable ASCII. The existing unique index on the trimmed lowercase name remains in force. The application checks candidate names using the same Python normalization on reservation and publication. No existing name, table grant or HTTP contract changes. Downgrade drops only the new index.
+
+### Initial exercise library
+
+[Revision 0062](../../backend/migrations/versions/20261213_0062_starter_exercises.py) installs 49 active exercises in six categories only when the entire table is empty. A share row exclusive lock serializes the check and insert with writers during the upgrade. Ordinary reads remain possible. Any row, even inactive, preserves the existing catalogue as is. Each exercise receives a new UUID. No attachment, user message, fake Owner action or new table is created. Downgrading to 0061 retains the records and their versions. As with other populated databases the base downgrade refuses to discard domain data.

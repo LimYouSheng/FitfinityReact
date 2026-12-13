@@ -3,12 +3,39 @@ const CACHE_PREFIX = `fitfinity-react-shell-${encodeURIComponent(BASE)}-`
 const CACHE = `${CACHE_PREFIX}__BUILD_REVISION__`
 const CORE = /* __PRECACHE__ */ []
 
+function inScope(client) {
+  const url = new URL(client.url)
+  return url.origin === self.location.origin && url.pathname.startsWith(BASE)
+}
+
+async function installShell() {
+  const requests = CORE.map(url => new Request(url, { cache: 'reload' }))
+  // Keep initial installation atomic. Only a separate new release can report
+  // progress. Never delete an existing cache on a failed install.
+  if (!self.registration?.active || await caches.has(CACHE)) {
+    return (await caches.open(CACHE)).addAll(requests)
+  }
+  const cache = await caches.open(CACHE)
+  const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    .then(clients => clients.filter(inScope), () => [])
+  let completed = 0
+  const results = await Promise.allSettled(requests.map(async request => {
+    await cache.add(request)
+    completed++
+    for (const client of windows) {
+      try { client.postMessage({ type: 'FITFINITY_UPDATE_PROGRESS', completed, total: requests.length }) }
+      catch { /* Closing a tab must not fail installation. */ }
+    }
+  }))
+  const failure = results.find(result => result.status === 'rejected')
+  if (failure) {
+    await caches.delete(CACHE)
+    throw failure.reason
+  }
+}
+
 self.addEventListener('install', event => {
-  // Bypass the HTTP cache so a new revision cannot precache an older index/manifest.
-  event.waitUntil(caches.open(CACHE).then(cache =>
-    cache.addAll(CORE.map(url => new Request(url, { cache: 'reload' })))
-  ))
-  // Automatic activation waits for windows to close; an explicit update request is handled below.
+  event.waitUntil(installShell())
 })
 
 self.addEventListener('activate', event => {
@@ -42,13 +69,16 @@ self.addEventListener('fetch', event => {
 
 // Never activate over another window that could contain an unsaved edit or recording.
 self.addEventListener('message', event => {
-  if (event.data?.type !== 'FITFINITY_ACTIVATE_UPDATE' || !event.source?.id) return
+  const probe = event.data?.type === 'FITFINITY_UPDATE_PROBE'
+  if ((!probe && event.data?.type !== 'FITFINITY_ACTIVATE_UPDATE') || !event.source?.id) return
   event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(windows => {
-    const scoped = windows.filter(client => new URL(client.url).origin === self.location.origin && new URL(client.url).pathname.startsWith(BASE))
+    const scoped = windows.filter(inScope)
     if (scoped.length !== 1 || scoped[0].id !== event.source.id) {
       event.source.postMessage({ type: 'FITFINITY_UPDATE_BLOCKED' })
       return
     }
+    // Recheck on the activation request in case another tab opened after the probe.
+    if (probe) return event.source.postMessage({ type: 'FITFINITY_UPDATE_READY' })
     return self.skipWaiting()
   }))
 })

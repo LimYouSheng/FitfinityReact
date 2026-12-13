@@ -1,4 +1,4 @@
-import BusyLabel from '../../components/BusyLabel.jsx'
+import { DeactivateMenuItem } from '../../components/LifecycleAction.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import useReviewLifetime from '../../hooks/useReviewLifetime.js'
 import { useEffect, useRef, useState } from 'react'
@@ -21,7 +21,7 @@ export default function ApiTrainerDeactivationButton({ trainer, workflow, disabl
   }, [saved, activeEdit, workflow])
   if (saved) return null
   return <>
-    <button type="button" className="profile-menu-danger" disabled={disabled || busy} onClick={async () => {
+    <DeactivateMenuItem label={'Deactivate Trainer'} busy={busy} checking="Checking Trainer" disabled={disabled} onClick={async () => {
       if (locked.current) return
       const isCurrent = beginReview()
       locked.current = true; setBusy(true); setError('')
@@ -31,7 +31,7 @@ export default function ApiTrainerDeactivationButton({ trainer, workflow, disabl
         setDraft(reviewed); onEditing(true)
       } catch (failure) { if (isCurrent()) setError(failure.message) }
       finally { locked.current = false; setBusy(false) }
-    }}>{busy ? <BusyLabel>Checking Trainer</BusyLabel> : 'Deactivate Trainer'}</button>
+    }} />
     {draft && <TrainerDeactivationDialog trainer={trainer} trainers={[]} clients={[]} sessions={[]}
       deactivateOpen reviewed={draft.reviewed} initialReplacements={draft.replacements} uncertain={draft.uncertain}
       onPreview={workflow.preview}

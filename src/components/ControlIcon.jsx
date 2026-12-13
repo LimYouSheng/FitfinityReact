@@ -1,4 +1,7 @@
-const paths = { pencil: 'm16 3 5 5L8 21H3v-5L16 3Zm-2 2 5 5', import: 'M12 3v12m-4-4 4 4 4-4M7 10H4v11h16V10h-3', share: 'M12 15V3m-4 4 4-4 4 4M7 10H4v11h16V10h-3', close: 'M6 6l12 12M18 6 6 18', back: 'm15 6-6 6 6 6', next: 'm9 6 6 6-6 6', chevron: 'm6 9 6 6 6-6' }
+const paths = {
+  plus: 'M5 12h14M12 5v14',
+  bin: 'M3 6h18M9 6V3h6v3M5.5 6l1.1 14a1.2 1.2 0 0 0 1.2 1h8.4a1.2 1.2 0 0 0 1.2-1l1.1-14M10 10v7m4-7v7',
+  refresh: 'M20.5 10a8.5 8.5 0 1 0-.8 6M20.5 4.5V10h-5.6', download: 'M12 4v12m-5-5 5 5M5 20h14', pencil: 'm16 3 5 5L8 21H3v-5L16 3Zm-2 2 5 5', import: 'M12 3v12m-4-4 4 4 4-4M7 10H4v11h16V10h-3', share: 'M12 15V3m-4 4 4-4 4 4M7 10H4v11h16V10h-3', close: 'M6 6l12 12M18 6 6 18', back: 'm15 6-6 6 6 6', next: 'm9 6 6 6-6 6', chevron: 'm6 9 6 6 6-6' }
 
 export default function ControlIcon({ name, className = '' }) {
   return <svg className={`control-icon ${className}`} viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={paths[name]} /></svg>

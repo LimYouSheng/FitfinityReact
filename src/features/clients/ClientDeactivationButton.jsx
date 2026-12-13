@@ -1,4 +1,4 @@
-import BusyLabel from '../../components/BusyLabel.jsx'
+import { DeactivateMenuItem } from '../../components/LifecycleAction.jsx'
 import useReviewLifetime from '../../hooks/useReviewLifetime.js'
 import { useRef, useState } from 'react'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
@@ -11,7 +11,7 @@ export default function ClientDeactivationButton({ disabled, onReview, onDeactiv
   const [saved, setSaved] = useState(false)
   const beginReview = useReviewLifetime(disabled)
   if (saved) return null
-  return <button type="button" className="profile-menu-danger" disabled={disabled || busy} onClick={async () => {
+  return <DeactivateMenuItem label={uncertain ? 'Check Deactivation' : 'Deactivate Client'} busy={busy} checking="Checking Client" disabled={disabled} onClick={async () => {
     if (locked.current) return
     locked.current = true; setBusy(true)
     const isCurrent = beginReview()
@@ -26,5 +26,5 @@ export default function ClientDeactivationButton({ disabled, onReview, onDeactiv
       setSaved(true); setUncertain(false)
     } catch (error) { setUncertain(submitted && !(error.status >= 400 && error.status < 500)) }
     finally { locked.current = false; setBusy(false) }
-  }}>{busy ? <BusyLabel>Checking Client</BusyLabel> : uncertain ? 'Check Deactivation' : 'Deactivate Client'}</button>
+  }} />
 }

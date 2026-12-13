@@ -1,5 +1,5 @@
 import ReturnDiagnostics from '../../components/ReturnDiagnostics.jsx'
-import { CHECK_APP_UPDATE } from '../../components/AppUpdatePrompt.jsx'
+import { CHECK_APP_UPDATE } from '../../app/appUpdates.js'
 import { managesOperations, staffRoleLabel } from '../../app/permissions.js'
 import { phoneText } from '../../app/contact.js'
 import { formatDate } from '../../utils/date.js'

@@ -1,3 +1,4 @@
+import { changeExerciseSelection } from './exerciseSelection.js'
 import { render } from '../../test/renderWithNotifications.jsx'
 import { mockPolicy } from '../../data/mockPolicy.js'
 import { useState } from 'react'
@@ -132,5 +133,41 @@ describe('exercise library form and summary', () => {
     mount({ detailId: 'new', user: { id: 'u-trainer', name: 'Trainer', role: 'trainer' } })
     expect(screen.getByText('Exercise library management is available to the owner.')).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Create Exercise', exact: true })).not.toBeInTheDocument()
+  })
+})
+
+describe('page exercise changes', () => {
+  const summaries = ['One', 'Two', 'Three'].map((name, index) => ({
+    name, id: String(index), version: 2, status: 'active', category: 'Full Body', mediaType: 'image/png',
+  }))
+  const read = async ({ subject }) => ({ items: [{ ...summaries[Number(subject)], description: 'Retain ' + subject }] })
+
+  it('preserves descriptions and attachments and respects per-record approvals', async () => {
+    const save = vi.fn().mockResolvedValueOnce({}).mockRejectedValueOnce(Object.assign(new Error('Review'), { code: 'APPROVAL_PENDING' })).mockResolvedValueOnce({})
+    const result = await changeExerciseSelection(summaries, read, save, () => true)
+    expect(result).toEqual({ saved: 2, submitted: 1 })
+    expect(save.mock.calls.map(([input]) => input)).toEqual(summaries.map(({ id, name, category }) => ({
+      id, expectedVersion: 2, mediaFile: null, removeMedia: false, draft: { name, category, description: 'Retain ' + id, status: 'inactive' },
+    })))
+  })
+
+  it('rejects a stale last row before writing any earlier row', async () => {
+    const save = vi.fn()
+    const stale = [...summaries.slice(0, 2), { ...summaries[2], version: 1 }]
+    await expect(changeExerciseSelection(stale, read, save, () => true)).rejects.toThrow('selection changed')
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  it('stops after an uncertain save and reports completed changes without replaying it', async () => {
+    const save = vi.fn().mockResolvedValueOnce({}).mockRejectedValueOnce(new Error('Lost response'))
+    await expect(changeExerciseSelection(summaries, read, save, () => true)).rejects.toThrow('1 saved, 0 submitted for approval. Stopped at Two. Lost response')
+    expect(save).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not continue a previous session after a sign-out', async () => {
+    let current = true
+    const save = vi.fn(async () => { current = false })
+    await changeExerciseSelection(summaries, read, save, () => current)
+    expect(save).toHaveBeenCalledOnce()
   })
 })

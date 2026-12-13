@@ -1,3 +1,6 @@
+let pendingPosts = 0
+export const hasPendingPost = () => pendingPosts > 0
+
 // Cookie credentials and CSRF stay in memory. A failed mutation is never replayed.
 export class ApiError extends Error {
   constructor(code, message, status = 0, requestId = '') {
@@ -67,6 +70,7 @@ export function createApiClient({ baseUrl = '', origin, fetchImpl = globalThis.f
     const at = generation
     const authorityAtDispatch = authorityEpoch
     let response, result
+    if (method === 'POST') pendingPosts++
     try {
       response = await fetchImpl(`${base}${path}`, {
         method, headers, credentials: 'include', cache: 'no-store', redirect: 'error', referrerPolicy: 'no-referrer', signal,
@@ -79,7 +83,7 @@ export function createApiClient({ baseUrl = '', origin, fetchImpl = globalThis.f
       if (error instanceof ApiError) throw error
       if (error.name === 'AbortError') throw error
       throw Object.assign(new ApiError('NETWORK_ERROR', method === 'POST' ? 'The response was interrupted. Check the current state before trying again.' : 'Unable to reach the staff service. Check your connection and retry.'), { requestMethod: method })
-    }
+    } finally { if (method === 'POST') pendingPosts-- }
     assertGeneration(at)
     if (method === 'GET' && authorityAtDispatch !== authorityEpoch) throw new ApiError('READ_SUPERSEDED', 'Authentication was verified again while this read was running.')
     if (response.status === 202 && result?.approvalPending === true) {

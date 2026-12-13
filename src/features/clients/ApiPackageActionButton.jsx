@@ -1,3 +1,4 @@
+import LifecycleAction from '../../components/LifecycleAction.jsx'
 import BusyLabel from '../../components/BusyLabel.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import useReviewLifetime from '../../hooks/useReviewLifetime.js'
@@ -44,7 +45,9 @@ export default function ApiPackageActionButton({ workflow, operation, disabled, 
     } finally { locked.current = false; setBusy(false) }
   }
   return <>
-    <button data-action-size={operation === 'deactivate' ? 'section' : 'package'} type="button" className="danger-button" aria-label={label} disabled={disabled || busy} onClick={open}>{busy && !draft ? <BusyLabel /> : operation === 'deactivate' ? 'Deactivate' : 'Delete Sessions'}</button>
+    {operation === 'deactivate'
+      ? <LifecycleAction label={label} disabled={disabled || busy} busy={busy && !draft} onClick={open} />
+      : <button data-action-size="package" type="button" className="danger-button" aria-label={label} disabled={disabled || busy} onClick={open}>{busy && !draft ? <BusyLabel /> : 'Delete Sessions'}</button>}
     {!draft && error && <FailureFeedback error={error} />}
     {draft && <ConfirmDialog open title={`${label}?`} danger busyLabel={busy && 'Checking'} confirmLabel={draft.uncertain ? 'Check Original Request' : operation === 'deactivate' ? 'Deactivate Package' : 'Delete Sessions'} confirmDisabled={busy || saveDisabled} onConfirm={save} onCancel={() => { if (!busy) guardNavigation(close) }}>
       <p>{draft.reviewed.name}: {draft.reviewed.eligible.length} eligible upcoming sessions.</p>

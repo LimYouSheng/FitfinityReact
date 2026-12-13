@@ -46,13 +46,13 @@ test('assessment UI drafts and completion persist as real PostgreSQL revisions',
   const client = await clientPage(page, info, 'assessments')
   // Exercise the configured service wrapper. Direct adapter tests missed a missing forwarding path.
   const toolbar = page.getByRole('group', { name: 'Assessment PDFs' })
-  await expect(toolbar.getByRole('button')).toHaveCount(3)
+  await expect(toolbar.getByRole('button')).toHaveCount(2)
   const sizes = await toolbar.getByRole('button').evaluateAll(nodes => nodes.map(node => {
     const { y, width, height } = node.getBoundingClientRect()
     return [y, width, height]
   }))
-  expect(sizes).toEqual([132, 32, 32].map(width => [sizes[0][0], width, 32]))
-  await expect(toolbar.getByRole('button', { name: 'Imported PDF History' })).toHaveText('PDF History')
+  expect(sizes).toEqual([32, 32].map(width => [sizes[0][0], width, 32]))
+  await expect(toolbar.getByRole('button', { name: 'Imported PDF History' })).toHaveCount(0)
   await expect(toolbar.locator('button svg')).toHaveCount(2)
   await toolbar.scrollIntoViewIfNeeded()
   const { files } = await (await exportResult).json()
@@ -72,9 +72,14 @@ test('assessment UI drafts and completion persist as real PostgreSQL revisions',
   await (await choice).setFiles({ name: original.filename, mimeType: 'application/pdf', buffer: Buffer.from(original.content, 'base64') })
   await modal.getByRole('button', { name: 'Save Drafts and Retain PDFs' }).click()
   await expect(modal).toHaveCount(0)
-  await page.getByRole('button', { name: 'Imported PDF History' }).click()
-  await expect(modal.getByRole('button', { name: original.filename })).toBeVisible()
-  await close()
+  // Retention remains required even though the history control has been removed.
+  await expect(toolbar.getByRole('button')).toHaveCount(2)
+  const retained = await read(page, `/api/people/${client.people[0].id}/assessment-pdfs/originals?offset=0`)
+  const saved = retained.items.find(row => row.filename === original.filename)
+  expect(saved).toBeDefined()
+  const stored = await read(page, `/api/assessment-pdf-originals/${saved.id}`)
+  expect(stored.filename).toBe(original.filename)
+  expect(stored.content === original.content).toBe(true)
   // A blank returned form must not create answers or mark this assessment complete.
   const dialog = page.getByRole('dialog', { name: 'Static Balance', exact: true })
   await page.getByRole('button', { name: 'Static Balance — Not filled', exact: true }).click()
@@ -222,6 +227,10 @@ test('personal read/unread and renewal removal persist without changing client c
   await remove.click()
   await page.getByRole('dialog', { name: 'Delete renewal follow-up?', exact: true }).getByRole('button', { name: 'Delete', exact: true }).click()
   await expect(remove).toHaveCount(0)
+  // The modal unmounts before history.back() finishes. A simultaneous reload
+  // can be cancelled by the pending same-document navigation.
+  await expect.poll(() => page.evaluate(() => history.state?.fitfinityOverlay)).not.toBe('message')
+  await expect(page).toHaveURL(/#\/messages\/renewals$/)
   await page.reload()
   saved = (await read(page, '/api/messages')).find(row => row.title === title)
   expect(saved).toMatchObject({ read: true, renewalStatus: 'removed' })

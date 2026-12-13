@@ -1,3 +1,4 @@
+import { DeactivateMenuItem } from '../../components/LifecycleAction.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import useReviewLifetime from '../../hooks/useReviewLifetime.js'
@@ -226,9 +227,7 @@ export default function TrainerProfilePage({
 
           {deactivationWorkflow && isManager && trainer.status !== 'inactive' && <ApiTrainerDeactivationButton trainer={trainer} workflow={deactivationWorkflow} disabled={loading || authorityPending || Boolean(activeEditor)} onEditing={editing => setActiveEditor(editing ? 'deactivation' : null)} />}
           {!readOnly && isManager && trainer.status !== 'inactive' && (
-            <button type="button" className="profile-menu-danger" disabled={loading || authorityPending || Boolean(activeEditor)} onClick={() => setDeactivateOpen(true)}>
-              Deactivate Trainer
-            </button>
+            <DeactivateMenuItem label="Deactivate Trainer" disabled={loading || authorityPending || Boolean(activeEditor)} onClick={() => setDeactivateOpen(true)} />
           )}
 
           {!reactivationReadOnly && isManager && trainer.status === 'inactive' && (

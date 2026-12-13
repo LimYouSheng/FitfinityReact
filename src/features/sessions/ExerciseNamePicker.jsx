@@ -4,8 +4,9 @@ import { catalogueKey, catalogueQuery } from '../../services/apiPortalCatalogue.
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import PaginationControls from '../../components/PaginationControls.jsx'
+import FieldPopover from '../../components/FieldPopover.jsx'
 import ControlIcon from '../../components/ControlIcon.jsx'
-import { useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { CUSTOM_EXERCISE } from '../../app/exerciseLibrary.js'
 import { groupedActiveExercises } from '../../app/exerciseCatalog.js'
 
@@ -15,17 +16,10 @@ export default function ExerciseNamePicker({ catalog = [], index, choice, name, 
   const [customMode, setCustomMode] = useState(false)
   const portal = useContext(PortalData)
   const readPage = portal?.snapshot?.capabilities?.readCaching && open && !customMode ? portal.services?.readCataloguePage : undefined
-  const remote = useResourcePage({ resource: 'exercises', status: 'active', query }, query, readPage, portal?.snapshot?.serverAt, catalogueQuery, catalogueKey, 0, false, null, `exerciseChoices-${index}`)
+  const readChoices = useCallback(input => readPage({ ...input, forPlan: true }), [readPage])
+  const remote = useResourcePage({ resource: 'exercises', status: 'active', query }, query, readPage && readChoices, portal?.snapshot?.serverAt, catalogueQuery, catalogueKey, 0, false, null, `exerciseChoices-${index}`)
   const pickerRef = useRef(null)
   const customInputRef = useRef(null)
-
-  useEffect(() => {
-    const closeOutside = event => {
-      if (pickerRef.current && !pickerRef.current.contains(event.target)) setOpen(false)
-    }
-    document.addEventListener('pointerdown', closeOutside, true)
-    return () => document.removeEventListener('pointerdown', closeOutside, true)
-  }, [])
 
   useEffect(() => {
     if (open && customMode) customInputRef.current?.focus()
@@ -50,11 +44,12 @@ export default function ExerciseNamePicker({ catalog = [], index, choice, name, 
   }
 
   return (
-    <div className="exercise-name-picker" ref={pickerRef}>
+    <div className="exercise-name-picker">
       <span className="exercise-picker-label">Exercise name</span>
       <button
         type="button"
         className={`exercise-picker-trigger ${pending ? 'pending-empty' : ''}`}
+        ref={pickerRef}
         role="combobox"
         aria-label={`Exercise ${index} name`}
         aria-expanded={open}
@@ -65,7 +60,7 @@ export default function ExerciseNamePicker({ catalog = [], index, choice, name, 
       </button>
 
       {open && (
-        <div className="exercise-picker-menu" aria-label={`Exercise ${index} choices`}>
+        <FieldPopover anchorRef={pickerRef} onClose={() => setOpen(false)} className="exercise-picker-menu" aria-label={`Exercise ${index} choices`}>
           <input autoComplete="off"
             type="search"
             aria-label={`Search exercise ${index}`}
@@ -102,7 +97,7 @@ export default function ExerciseNamePicker({ catalog = [], index, choice, name, 
           )}
 
           {remote?.error && <FailureFeedback error={remote.error.message} />}
-          {remote?.pending && <LoadingIndicator label="Loading exercise choices…" />}
+          {remote?.pending && !remote.error && <LoadingIndicator label="Loading exercise choices…" />}
           <div className="exercise-picker-results">
             {filteredLibrary.map(([category, names]) => (
               <section className="exercise-picker-group" key={category}>
@@ -114,10 +109,12 @@ export default function ExerciseNamePicker({ catalog = [], index, choice, name, 
                 ))}
               </section>
             ))}
-            {!filteredLibrary.length && !remote?.pending && !remote?.error && <p>No matching exercises.</p>}
+            {!customMode && !filteredLibrary.length && !remote?.pending && !remote?.error && (
+              <p>{query.trim() ? 'No matching exercises.' : 'No active exercises in the library.'}</p>
+            )}
             {remote && <PaginationControls {...remote} currentPage={remote.currentPage ?? remote.requestedPage} pageCount={remote.pageCount ?? Math.max(1, remote.requestedPage)} onPage={remote.setPage} />}
           </div>
-        </div>
+        </FieldPopover>
       )}
     </div>
   )

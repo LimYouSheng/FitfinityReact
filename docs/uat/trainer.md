@@ -279,8 +279,9 @@ Compact-action acceptance (4 December, unexecuted worksheet): on phone and iPad,
 | Check | Expected result | Result | Remarks |
 | --- | --- | --- | --- |
 | Open an authorized profile, session and each available tab on a slow connection | The actual headings, labels, grids and controls remain visible. Each unavailable value has one correctly positioned shimmer; unknown status has no semantic colour. Loaded values remain visible during background refresh. | | |
-| Open Account and choose Check for updates on the installed app | A newer prepared version offers Update now / Later; Later retains the current app. Explicit Update now reloads once. Returning from another app never triggers an automatic update reload. | | |
-| Check for updates while editing or recording, and with a second Fitfinity window open | Unsaved work stays open; save/cancel before activation. Another app window blocks activation with guidance. | | |
+| Open the avatar menu and choose Check for updates | Checking shows an inline spinner. A download shows file progress in the connection slot, then Reload. The screen stays usable. | | |
+| Tap Reload during an edit or recording, then try with a second app window open | Work remains intact. Finish or cancel the task and close the other window before reloading. Reload once and verify session recovery and prepared views. | | |
+| Return to the app, then start it with a completed update | Returning preserves the screen. A fresh single-window start can activate a waiting update before preparation. Verify MFA if due and open Clients and Messages without first-view shimmers. | | |
 | Open exercise video on phone and iPad, including errors | Record and Attach each fill half the row at the agreed action height; both remain reachable without divider clipping. | | |
 | Open Messages on phone | Timestamp and SGT stay together on the next line; status sits bottom right. | | |
 

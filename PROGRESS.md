@@ -1,10 +1,20 @@
 # Fitfinity current progress and handover
 
-## Current checkpoint — Local API rounds 1–17, 13 December 2026 Singapore
+## Exercise planning and portal updates on top of PR 220
 
-The [PDF export correction](docs/api-performance-audit.md#pdf-export-connection-lifetime) on the performance branch releases the database connection before rendering. An interrupted response can reuse the original authorized snapshot and export ID. All 32 earlier API failures and the 12 affected simulator cases passed on [focused recheck](docs/api-performance-audit.md#local-browser-recheck). Full CI for the revised branch is still outstanding.
+The client package bin aligns with Trainer and the plus opens Add Package. Admin uses the Trainer menu pattern. Exercise names share the final line with status. Page selection uses existing versioned saves and stops on uncertainty. The [owner checks](docs/uat/owner.md#reports-exercise-library-and-recordings) cover cancellation, reactivation and retained details. This follow-up builds on [PR 220](https://github.com/LimYouSheng/FitfinityReact/pull/220), merged at `7c597db` after all PR checks passed. The combined inventory requires 1,658 backend cases, 1,179 simulator cases, and 447 real API browser cases.
 
-The [local follow-up](docs/api-performance-audit.md#follow-up-on-the-four-slower-measurements) on `perf/audit-followup` builds on `97f364a`. It batches isolated PDF parsing by submission, limits text appearance generation to populated fields on each page, projects weekly review data and indexes exercise names needing special comparison. [Migration 0061](backend/migrations/versions/20261213_0061_exercise_names.py) is required for the new index. The 17-round figures below describe their original checkpoints. Hosted CI, provider timing, physical devices and deployment remain unverified for this branch.
+[PR 221](https://github.com/LimYouSheng/FitfinityReact/pull/221) also keeps Check Undo available when a refresh reports a committed change after its response was lost. It reads only the original receipt. The exercise selection test follows the menu into the editing panel and verifies the selected row and menu closure.
+
+## API rounds 1–17, merged in PR 220 on 13 December 2026 Singapore
+
+[Migration 0062](backend/migrations/versions/20261213_0062_starter_exercises.py) installs 49 starter exercises once on an empty database. The Owner manages them from then on. The picker checks an empty cached library on first use and the master walkthrough checks both the migrated entries and the unfiltered Trainer choices. Bulk selection is implemented locally and applies to the current page. No AWS data was changed.
+
+[Header progress and Reload](docs/runbook.md#installed-app-updates) replace the update dialog. A prepared replacement can activate at startup before the portal prepares private data. A return to an open window keeps work on screen. The [role worksheets](docs/uat/owner.md) describe device checks. The combined master walkthrough passed locally on all three profiles. Physical device testing still requires deployment.
+
+The [PDF export correction](docs/api-performance-audit.md#pdf-export-connection-lifetime) in PR 220 releases the database connection before rendering. An interrupted response can reuse the original authorized snapshot and export ID. All 32 earlier API failures and the 12 affected simulator cases passed on [focused recheck](docs/api-performance-audit.md#local-browser-recheck). The [hosted PR run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49060528713) passed all 22 jobs.
+
+The [local follow-up](docs/api-performance-audit.md#follow-up-on-the-four-slower-measurements) on `perf/audit-followup` builds on `97f364a`. It batches isolated PDF parsing by submission, limits text appearance generation to populated fields on each page, projects weekly review data and indexes exercise names needing special comparison. [Migration 0061](backend/migrations/versions/20261213_0061_exercise_names.py) is required for the new index. The 17-round figures below describe their original checkpoints. Provider timing, physical devices and deployment remain unverified.
 
 [Round 17](docs/api-performance.md#round-17-local-results) on `perf/round-17-report-email` builds on `ffec85d`. Progress review fell from 17 to 7 SQL executions, email preview from 18 to 8 and queueing from 23 to 12. The same request replayed in 5 executions instead of 14. The 17 local rounds cover all 51 selected operations. The [matched audit](docs/api-performance-audit.md) records 68 scenarios, including four slower medians. The 365-session fixture is for boundary testing only. Hosted CI and deployment remain separate.
 
@@ -52,7 +62,7 @@ The [retained developer image](https://github.com/LimYouSheng/FitfinityReact/act
 
 The [API performance plan](docs/api-performance.md) tracks four merged operations, 51 local changes, no pending rewrites in the original shortlist and 149 deferred or retained routes. [PR 217](https://github.com/LimYouSheng/FitfinityReact/pull/217) merged as `c0bd95a` and includes email send, verify and reconcile. It uses a [combined portal read](docs/api-contracts.md#http-endpoint-index) after a fresh challenge or an authenticated update reload. It preserves the prior login and daily verification requirements. The [browser regression](tests-api/read-cache.spec.js) checks initial preparation, opening records and page-two navigation. Validate large rosters, activity-heavy accounts and actual AWS latency before extrapolating local results.
 
-The [master regression](docs/development.md) follows one Owner and invited Trainer through a shared set of records per device. It runs separately from the existing API shards. Real inbox delivery and camera acceptance still need the target environment.
+The [master regression](docs/development.md) checks the blank exercise picker against a separate active library read before searching and saving. It follows one Owner and invited Trainer through a shared set of records per device. It runs separately from the existing API shards. Real inbox delivery and camera acceptance still need the target environment.
 
 ## Remaining work
 

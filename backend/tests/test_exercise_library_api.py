@@ -53,7 +53,7 @@ def test_pending_upload_intent_survives_refused_downgrade_and_command_rewrite(
     with pytest.raises(DBAPIError, match="downgrade refused"):
         migrate("downgrade", "20261024_0040")
     with domain_db.transaction() as session:
-        assert session.scalar(text("SELECT version_num FROM alembic_version")) == "20261213_0061"
+        assert session.scalar(text("SELECT version_num FROM alembic_version")) == "20261213_0062"
         row = session.scalar(select(LibrarySaveIntent).where(LibrarySaveIntent.request_key == key))
         assert row.name == "New movement" and row.state == "pending"
 
@@ -139,7 +139,11 @@ def test_reservation_at_capacity_checks_names_without_loading_catalogue(
     from app.api.directory import MAX_RECORDS
 
     with domain_db.transaction() as session:
-        session.add_all(Exercise(name=f"Movement {i}", category="Core") for i in range(MAX_RECORDS))
+        existing = session.scalar(select(func.count()).select_from(Exercise))
+        assert existing == 49
+        session.add_all(
+            Exercise(name=f"Movement {i}", category="Core") for i in range(existing, MAX_RECORDS)
+        )
     loaded = []
 
     def track(row, context):

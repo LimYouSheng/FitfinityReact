@@ -30,3 +30,20 @@ it.each([{ total: 2 }, { resource: 'packages' }, { items: [{ ...exercise, descri
   const { read } = setup(page('exercises', patch))
   return expect(read({ resource: 'exercises' }, 0)).rejects.toMatchObject({ code: 'API_RESPONSE' })
 })
+
+it.each([true, false])('confirms a previously empty library once when planning, published=%s', async published => {
+  const query = { resource: 'exercises', status: 'active' }
+  const empty = page('exercises', { status: 'active', items: [], total: 0 })
+  const { read, fetch } = setup(empty)
+  expect((await read(query, 0, { speculative: true })).total).toBe(0)
+  const current = published ? page('exercises', { status: 'active' }) : empty
+  fetch.mockResolvedValueOnce(jsonResponse(current))
+  const open = () => read({ ...query, forPlan: true }, 0)
+  const [first, concurrent] = await Promise.all([open(), open()])
+  expect(first.items).toEqual(current.items)
+  expect(concurrent).toEqual(first)
+  expect(await open()).toEqual(first)
+  expect(fetch).toHaveBeenCalledTimes(2)
+  expect(fetch.mock.calls[1][0]).toBe(fetch.mock.calls[0][0])
+  expect(fetch.mock.calls[1][0]).not.toContain('forPlan')
+})
