@@ -7,17 +7,26 @@ from typing import Literal
 from uuid import UUID
 
 from pydantic import Field, field_validator
-from sqlalchemy import or_, select
+from sqlalchemy import (
+    ARRAY,
+    Uuid,
+    any_,
+    bindparam,
+    literal,
+    select,
+    union_all,
+)
+from sqlalchemy.orm import load_only
 
+from app.api.calendar_conflicts import calendar_conflicts
 from app.api.client_deactivation import target
 from app.api.client_matching import MatchRequest
 from app.api.directory import bounded
 from app.api.schemas import Contract
 from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
-from app.models.people import Client, LifecycleEvent, Trainer
-from app.models.training import Acknowledgement, CreditDebit, PackagePurchase, TrainingSession
-from app.persistence import occupied_booking_clause
+from app.models.people import LifecycleEvent, Trainer
+from app.models.training import Acknowledgement, CreditDebit, TrainingSession
 
 
 class ReactivationDates(Contract):
@@ -63,7 +72,44 @@ class PackageReactivationReview(ClientReactivationReview):
     packageId: UUID
 
 
+def calendar_evidence(session, client_id, bookings, retained, dates):
+    """Read finality for the full review and occupancy for proposed slots after all locks."""
+    if not bookings:
+        return set(), set(), set()
+    acknowledged, debited = set(), set()
+    ids = any_(bindparam("review_ids", list(bookings), type_=ARRAY(Uuid)))
+    checks = [
+        select(Acknowledgement.session_id, literal("signed")).where(
+            Acknowledgement.session_id == ids
+        ),
+        select(CreditDebit.session_id, literal("debited")).where(CreditDebit.session_id == ids),
+    ]
+    conflicts, occupied = occupied_slots(client_id, retained, dates)
+    if occupied is not None:
+        checks.append(occupied)
+    groups = {"signed": acknowledged, "debited": debited, "occupied": conflicts}
+    for booking_id, kind in session.execute(union_all(*checks)):
+        groups[kind].add(booking_id)
+    return conflicts, acknowledged, debited
+
+
+def occupied_slots(client_id, retained, dates):
+    """Mark internal overlaps and return a query for external conflicts."""
+    proposed = sorted(
+        (dates.get(row.id, row.training_date), row.starts_at, row.ends_at, row.id, row.trainer_id)
+        for row in retained
+        if row.schedule_state == "booked"
+    )
+    # Inactive rows already fall outside occupied_booking_clause.
+    return calendar_conflicts(client_id, proposed, moving=False)
+
+
 def review(session, principal, identity, body=None, *, write=False, package_id=None):
+    return prepare(session, principal, identity, body, write=write, package_id=package_id)[0]
+
+
+def prepare(session, principal, identity, body, *, write, package_id=None):
+    """Return the same locked objects to the writer for the lifetime of this transaction."""
     principal.operations()
     client, purchases = target(session, identity, write=write)
     if client.status != ("active" if package_id is not None else "inactive"):
@@ -74,10 +120,25 @@ def review(session, principal, identity, body=None, *, write=False, package_id=N
             raise unavailable()
         if selected.status != "inactive":
             raise conflict()
+    calendar = select(TrainingSession)
+    if not write:
+        # The preview needs no comments, summaries or sharing history.
+        calendar = calendar.options(
+            load_only(
+                TrainingSession.id,
+                TrainingSession.version,
+                TrainingSession.trainer_id,
+                TrainingSession.purchase_id,
+                TrainingSession.status,
+                TrainingSession.schedule_state,
+                TrainingSession.training_date,
+                TrainingSession.starts_at,
+                TrainingSession.ends_at,
+            )
+        )
     bookings = bounded(
         session,
-        select(TrainingSession)
-        .where(TrainingSession.client_id == identity)
+        calendar.where(TrainingSession.client_id == identity)
         .order_by(TrainingSession.id)
         .with_for_update(read=not write),
     )
@@ -86,39 +147,40 @@ def review(session, principal, identity, body=None, *, write=False, package_id=N
         for t in bounded(
             session,
             select(Trainer)
+            .options(load_only(Trainer.id, Trainer.version, Trainer.status, Trainer.name))
             .where(Trainer.id.in_({b.trainer_id for b in bookings}))
             .order_by(Trainer.id)
             .with_for_update(read=not write),
         )
     }
-    events = {
-        e.id: e
-        for e in bounded(
-            session,
-            select(LifecycleEvent).where(
-                LifecycleEvent.id.in_({p.lifecycle_event_id for p in purchases})
-            ),
-        )
-    }
-    restoring = [
-        p
-        for p in purchases
-        if p.status == "inactive"
-        and (event := events.get(p.lifecycle_event_id))
-        and event.reason == "client"
-    ]
     if package_id is not None:
         restoring = [selected]
-    active_ids = {p.id for p in purchases if p.status == "active"} | {p.id for p in restoring}
-    ids = {b.id for b in bookings}
-    acknowledged = set(
-        session.scalars(
-            select(Acknowledgement.session_id).where(Acknowledgement.session_id.in_(ids))
+    else:
+        inactive = [p for p in purchases if p.status == "inactive" and p.lifecycle_event_id]
+        causal = (
+            set(
+                session.scalars(
+                    select(LifecycleEvent.id).where(
+                        LifecycleEvent.id.in_([p.lifecycle_event_id for p in inactive]),
+                        LifecycleEvent.reason == "client",
+                    )
+                )
+            )
+            if inactive
+            else set()
         )
-    )
-    debited = set(
-        session.scalars(select(CreditDebit.session_id).where(CreditDebit.session_id.in_(ids)))
-    )
+        restoring = [p for p in inactive if p.lifecycle_event_id in causal]
+    active_ids = {p.id for p in purchases if p.status == "active"} | {p.id for p in restoring}
+    by_id = {b.id: b for b in bookings}
+    dates = body.dates if body else {}
+    retained = [
+        b
+        for b in bookings
+        if b.purchase_id in active_ids
+        and (package_id is None or b.purchase_id == package_id)
+        and b.status in {"scheduled", "planned"}
+    ]
+    conflicts, acknowledged, debited = calendar_evidence(session, identity, by_id, retained, dates)
     evidence = {
         "client": [str(client.id), client.version, str(client.trainer_id), client.status],
         "purchases": [
@@ -155,30 +217,9 @@ def review(session, principal, identity, body=None, *, write=False, package_id=N
     expected = hashlib.sha256(json.dumps(evidence, sort_keys=True).encode()).hexdigest()
     if body is not None and body.expected != expected:
         raise conflict()
-    dates = body.dates if body else {}
-    retained = [
-        b
-        for b in bookings
-        if b.purchase_id in active_ids
-        and (package_id is None or b.purchase_id == package_id)
-        and b.status in {"scheduled", "planned"}
-    ]
     if set(dates) - {b.id for b in retained}:
         raise AuthError("invalid_request", "Review only retained unfinished sessions.", 422)
     package_error = None  # Independent purchases may have overlapping validity.
-    competing = bounded(
-        session,
-        select(TrainingSession)
-        .join(PackagePurchase, TrainingSession.purchase_id == PackagePurchase.id)
-        .join(Client, TrainingSession.client_id == Client.id)
-        .where(
-            occupied_booking_clause(),
-            TrainingSession.training_date.in_({dates.get(b.id, b.training_date) for b in retained}),
-            or_(TrainingSession.trainer_id.in_(trainers), TrainingSession.client_id == identity),
-            TrainingSession.id.not_in({b.id for b in retained}),
-        )
-        .order_by(TrainingSession.id),
-    )
     rows = []
     for booking in retained:
         day = (
@@ -195,15 +236,7 @@ def review(session, principal, identity, body=None, *, write=False, package_id=N
             error = "Reactivate the assigned trainer before restoring this session."
         elif locked and day != booking.training_date:
             error = "Acknowledged sessions cannot be rescheduled."
-        elif booking.schedule_state == "booked" and any(
-            other.schedule_state == "booked"
-            and other.id != booking.id
-            and (other.trainer_id == booking.trainer_id or other.client_id == identity)
-            and dates.get(other.id, other.training_date) == day
-            and other.starts_at < booking.ends_at
-            and booking.starts_at < other.ends_at
-            for other in [*retained, *competing]
-        ):
+        elif booking.id in conflicts:
             error = "Conflicts with another booking for this trainer or client. Choose a free date."
         rows.append(
             RetainedSession(
@@ -222,7 +255,7 @@ def review(session, principal, identity, body=None, *, write=False, package_id=N
             )
         )
     response = PackageReactivationReview if package_id is not None else ClientReactivationReview
-    return response(
+    view = response(
         id=client.id,
         version=client.version,
         name=client.name,
@@ -232,3 +265,4 @@ def review(session, principal, identity, body=None, *, write=False, package_id=N
         packageError=package_error,
         **({"packageId": package_id} if package_id is not None else {}),
     )
+    return view, client, restoring, by_id

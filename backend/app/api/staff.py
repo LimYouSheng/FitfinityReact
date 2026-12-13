@@ -5,18 +5,17 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Request
-from sqlalchemy import func, select, text
+from sqlalchemy import text
 
 from app.api import trainer_creation
 from app.api.admin_supervision import ApprovalPending
-from app.api.dependencies import authorized_transaction
 from app.api.routes import RequestKey
 from app.api.schemas import ERROR_RESPONSES
-from app.api.staff_provisioning import locked, provision
+from app.api.staff_provisioning import provision, reserve_invitation, staff_transaction
 from app.api.staff_schemas import AdminCreated, NewAdmin
 from app.auth.errors import AuthError
 from app.models.admin_management import DEFAULT_APPROVAL_AREAS, AdminApprovalRequirement
-from app.models.people import StaffUser, Trainer
+from app.models.people import StaffUser
 from app.models.staff import AdminProfile, StaffInvitation
 
 router = APIRouter(prefix="/api/staff", tags=["staff access"], responses=ERROR_RESPONSES)
@@ -29,7 +28,7 @@ def result(user, invitation):
 
 
 def active_admin(session, invitation):
-    user = session.get(StaffUser, invitation.user_id)
+    user = session.get(StaffUser, invitation.user_id, with_for_update={"read": True})
     if user is None or user.role != "admin" or user.status != "active":
         raise AuthError("STAFF_INACTIVE", "This account is unavailable for invitation.", 409)
     return user
@@ -42,7 +41,7 @@ def create_admin(body: NewAdmin, request: Request, key: RequestKey):
     Unknown email delivery is never resent automatically. No role selection, pay fields,
     provider identifiers or temporary password can be supplied or returned by this endpoint.
     """
-    with authorized_transaction(request) as (session, principal):
+    with staff_transaction(request) as (session, principal):
         principal.owner()
         if not request.app.state.auth_settings.staff_invitations_enabled:
             raise AuthError(
@@ -52,7 +51,7 @@ def create_admin(body: NewAdmin, request: Request, key: RequestKey):
     provider.check_configuration()
     digest = hashlib.sha256(body.model_dump_json().encode()).hexdigest()
     now, lease = datetime.now(UTC), uuid4()
-    with authorized_transaction(request) as (session, principal):
+    with staff_transaction(request) as (session, principal):
         principal.owner()
         # Serialize account allocation/retries for this Owner; duplicate emails also have a
         # unique database constraint. Lock scope ends before any provider request begins.
@@ -60,26 +59,8 @@ def create_admin(body: NewAdmin, request: Request, key: RequestKey):
             text("SELECT pg_advisory_xact_lock(hashtextextended(:actor, 0))"),
             {"actor": str(principal.user_id)},
         )
-        invitation = locked(session, key, principal.user_id, digest)
+        invitation = reserve_invitation(session, key, principal.user_id, digest, body.email, now)
         if invitation is None:
-            if session.scalar(
-                select(StaffUser.id).where(StaffUser.email == body.email)
-            ) or session.scalar(select(Trainer.id).where(Trainer.email == body.email)):
-                raise AuthError(
-                    "STAFF_EMAIL_EXISTS",
-                    "This email already belongs to a staff account or trainer.",
-                    409,
-                )
-            recent = session.scalar(
-                select(func.count())
-                .select_from(StaffInvitation)
-                .where(
-                    StaffInvitation.actor_id == principal.user_id,
-                    StaffInvitation.created_at > now - timedelta(hours=1),
-                )
-            )
-            if recent >= 10:
-                raise AuthError("INVITATION_LIMIT", "Too many new accounts. Try again later.", 429)
             user = StaffUser(name=body.name, email=body.email, role="admin")
             session.add(user)
             session.flush()

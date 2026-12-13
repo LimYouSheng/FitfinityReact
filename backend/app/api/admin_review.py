@@ -42,7 +42,7 @@ def review_snapshot(session, principal, operation, values):
     if operation == "undo.clientPackages":
         from app.api.package_action_undo import inspect
 
-        view = inspect(session, principal, values["identity"])[0]
+        view = inspect(session, principal, values["identity"]).view
         return {
             "subject": "Restore deleted package sessions",
             "proposed": view.model_dump(mode="json"),

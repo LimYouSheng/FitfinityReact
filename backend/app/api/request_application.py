@@ -33,7 +33,13 @@ def context(session, principal, request):
         return postponement.review_context(
             session, principal, request.session_id, write=True, resolving=request.id
         )
-    return booking_review.inspect(session, principal, request.session_id, write=True)
+    # Only these Trainers can participate in a frozen session proposal.
+    targets = {request.trainer_id}
+    if request.replacement_trainer_id:
+        targets.add(request.replacement_trainer_id)
+    return booking_review.inspect(
+        session, principal, request.session_id, write=True, trainer_ids=targets
+    )
 
 
 def windows(rows, side):
@@ -113,7 +119,7 @@ def apply(session, principal, request, viewed):
         )
         return
     if request.kind == "session_postpone":
-        _, booking, client, purchase, trainer, _ = viewed
+        _, booking, client, purchase, trainer, _, bookings = viewed
         if (
             booking.version != request.expected_version
             or trainer.id != request.trainer_id
@@ -121,7 +127,7 @@ def apply(session, principal, request, viewed):
             != (request.old_date, request.old_start, request.old_end)
         ):
             raise conflict()
-        postponement.apply_postponement(session, principal, booking, client, purchase)
+        postponement.apply_postponement(session, principal, booking, client, purchase, bookings)
         return
     view, booking, client, purchase, bookings, trainers, pending, _ = viewed
     if (

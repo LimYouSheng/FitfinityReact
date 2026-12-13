@@ -1,14 +1,12 @@
 """Compensating writes follow the same Admin approval area as the original change."""
 
 from pydantic import Field, StrictStr
-from sqlalchemy import select
 
 from app.api import package_action_undo, session_undo_review, session_undo_save
 from app.api.admin_supervision import supervised, supervised_recovery
 from app.api.package_action_schemas import UndoPackageDeletion
 from app.api.schemas import Contract
 from app.authorization import conflict, unavailable
-from app.models.package_actions import PackageDeletionUndo
 from app.models.session_mutations import SessionMutation
 
 AREAS = {
@@ -65,16 +63,18 @@ def command_for(area):
 COMMANDS = {area: command_for(area) for area in sorted(set(AREAS.values()))}
 
 
-def commit(session, principal, identity, key, body, checked):
+def commit(session, principal, identity, key, body, checked, *, inspected=None):
     """Replay the original receipt or supervise this exact compensating intent."""
-    if session_undo_save.original(session, principal, key):
+    if inspected is None and session_undo_save.original(session, principal, key):
         return session_undo_save.commit(session, principal, identity, key, body, checked)
     mutation = session.get(SessionMutation, identity)
     if mutation is None:
         raise unavailable()
     area = AREAS.get(mutation.operation)
     if principal.role != "admin" or mutation.operation in EXEMPT:
-        return session_undo_save.commit(session, principal, identity, key, body, checked)
+        return session_undo_save.commit(
+            session, principal, identity, key, body, checked, inspected=inspected
+        )
     if area is None:
         raise conflict()
     session.info["verified_undo_originals"] = checked
@@ -99,26 +99,23 @@ def snapshot(session, principal, identity):
     }
 
 
-def package_receipt(session, principal, key):
-    return session.scalar(
-        select(PackageDeletionUndo).where(
-            PackageDeletionUndo.actor_id == principal.user_id,
-            PackageDeletionUndo.request_key == key,
-        )
-    )
-
-
 @supervised(
     "clientPackages",
     "undo.clientPackages",
     UndoPackageDeletion,
-    receipt=package_receipt,
+    receipt=package_action_undo.receipt,
     target=True,
 )
-def restore_package(session, principal, identity, key, body):
+def restore_package(session, principal, identity, key, body, *, inspected=None):
     """Restore reviewed deleted sessions without reactivating their purchase."""
     return package_action_undo.commit(
-        session, principal, identity, key, body, session.info.get("verified_undo_originals", [])
+        session,
+        principal,
+        identity,
+        key,
+        body,
+        session.info.get("verified_undo_originals", []),
+        inspected=inspected,
     )
 
 

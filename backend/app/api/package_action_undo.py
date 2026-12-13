@@ -1,21 +1,23 @@
 """Restore only an unchanged, unexpired deletion; preserve increasing booking versions."""
 
+from dataclasses import dataclass
 from datetime import datetime
 from types import SimpleNamespace
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import insert, select
+from sqlalchemy import func, insert, literal, select
 
 from app.api import package_action_review as reviews
 from app.api.exercise_library import evidence
-from app.api.package_action_save import ARCHIVED_FIELDS
+from app.api.package_action_save import ARCHIVED_FIELDS, locked_deletions
 from app.api.package_action_schemas import PackageUndoReview, PackageUndoState
+from app.api.package_notice import package_notice
 from app.api.session_booking_review import position
 from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
-from app.models.communications import ChangeRequest, Message, MessageReceipt, SessionEvent
-from app.models.media import MediaAsset, MediaDeletion
+from app.models.communications import ChangeRequest, MessageReceipt, SessionEvent
+from app.models.media import MediaAsset
 from app.models.package_actions import (
     PackageActionReceipt,
     PackageActionRequest,
@@ -23,8 +25,19 @@ from app.models.package_actions import (
     PackageDeletionUndo,
     SessionArchive,
 )
-from app.models.training import TrainingSession
-from app.session_numbering import renumber_purchase
+from app.models.training import PackagePurchase, TrainingSession
+from app.session_numbering import renumber_locked
+
+
+@dataclass(frozen=True)
+class Inspection:
+    view: PackageUndoReview
+    action: PackageActionReceipt
+    purchase: PackagePurchase
+    archives: list[SessionArchive]
+    media: list[MediaAsset]
+    jobs: dict
+    live: list[TrainingSession]
 
 
 def inspect(session, principal, identity):
@@ -40,72 +53,90 @@ def inspect(session, principal, identity):
         or purchase.status != "inactive"
         or purchase.version != action.result["purchaseVersion"]
         or client.version != action.client_version
-        or session.scalar(
-            select(PackageDeletionUndo.id).where(PackageDeletionUndo.action_id == identity)
-        )
     ):
         raise conflict()
-    archives = session.scalars(
-        select(SessionArchive)
-        .where(SessionArchive.action_id == identity)
-        .order_by(SessionArchive.session_id)
-    ).all()
-    local = now.astimezone(ZoneInfo("Asia/Singapore")).replace(tzinfo=None)
-    if not archives or len(live) + len(archives) > purchase.total_sessions:
-        raise conflict()
-    for row in archives:
-        if (
-            session.get(TrainingSession, row.session_id) is not None
-            or reviews.contents(session, row.session_id) != row.contents_sha256
-            or (
-                row.schedule_state == "booked"
-                and datetime.combine(row.training_date, row.starts_at) <= local
-            )
-        ):
-            raise conflict()
-    links = session.scalars(
-        select(PackageArchivedMedia).where(
-            PackageArchivedMedia.archive_id.in_([row.id for row in archives])
+    # Read after the aggregate locks. All three action-level guards are
+    # uncorrelated EXISTS probes, independent of the number of bookings.
+    undone = (
+        select(PackageDeletionUndo.id).where(PackageDeletionUndo.action_id == identity).exists()
+    )
+    changed = (
+        select(PackageActionRequest.id)
+        .join(ChangeRequest, PackageActionRequest.request_id == ChangeRequest.id)
+        .where(
+            PackageActionRequest.action_id == identity,
+            (ChangeRequest.status != "rejected")
+            | (ChangeRequest.version != PackageActionRequest.resolved_version),
         )
-    ).all()
-    originals = {row.media_id: row.original_version for row in links}
-    media = session.scalars(
-        select(MediaAsset)
-        .where(MediaAsset.id.in_(originals))
-        .order_by(MediaAsset.id)
-        .with_for_update()
-    ).all()
-    if len(media) != len(originals) or any(
-        row.status != "ready"
-        or row.session_id is not None
-        or row.expires_at <= now
-        or row.version != originals[row.id] + 1
-        for row in media
-    ):
-        raise conflict()
-    requests = session.execute(
-        select(ChangeRequest, PackageActionRequest.resolved_version)
-        .join(PackageActionRequest, PackageActionRequest.request_id == ChangeRequest.id)
-        .where(PackageActionRequest.action_id == identity)
-    ).all()
-    if any(row.status != "rejected" or row.version != version for row, version in requests):
-        raise conflict()
-    if session.scalar(
+        .exists()
+    )
+    pending = (
         select(ChangeRequest.id)
         .where(
             ChangeRequest.client_id == client.id,
             ChangeRequest.kind == "fixed_weekly_schedule",
             ChangeRequest.status == "pending",
         )
-        .limit(1)
-    ):
-        raise conflict()
-    for asset in media:
-        work = session.scalar(
-            select(MediaDeletion).where(MediaDeletion.media_id == asset.id).with_for_update()
+        .exists()
+    )
+    linked_media = (
+        select(PackageArchivedMedia.archive_id)
+        .where(PackageArchivedMedia.archive_id == SessionArchive.id)
+        .exists()
+    )
+    rows = session.execute(
+        select(
+            SessionArchive,
+            TrainingSession.id,
+            func.ff_session_contents(SessionArchive.session_id),
+            linked_media,
         )
-        if work and (work.status != "pending" or work.lease_until is not None):
+        .outerjoin(TrainingSession, TrainingSession.id == SessionArchive.session_id)
+        .where(SessionArchive.action_id == identity, ~undone, ~changed, ~pending)
+        .order_by(SessionArchive.session_id)
+    ).all()
+    local = now.astimezone(ZoneInfo("Asia/Singapore")).replace(tzinfo=None)
+    if not rows or len(live) + len(rows) > purchase.total_sessions:
+        raise conflict()
+    archives = []
+    for row, existing, contents, _ in rows:
+        if (
+            existing is not None
+            or contents != row.contents_sha256
+            or (
+                row.schedule_state == "booked"
+                and datetime.combine(row.training_date, row.starts_at) <= local
+            )
+        ):
             raise conflict()
+        archives.append(row)
+    # Each immutable link references a required asset. Lock in ID order before
+    # reading cleanup work, which can change independently of the purchase.
+    assets = (
+        session.execute(
+            select(MediaAsset, PackageArchivedMedia.original_version)
+            .join(PackageArchivedMedia, PackageArchivedMedia.media_id == MediaAsset.id)
+            .join(SessionArchive, SessionArchive.id == PackageArchivedMedia.archive_id)
+            .where(SessionArchive.action_id == identity)
+            .order_by(MediaAsset.id)
+            .with_for_update(of=MediaAsset)
+        ).all()
+        if any(linked for _, _, _, linked in rows)
+        else []
+    )
+    media = []
+    for row, original in assets:
+        if (
+            row.status != "ready"
+            or row.session_id is not None
+            or row.expires_at <= now
+            or row.version != original + 1
+        ):
+            raise conflict()
+        media.append(row)
+    jobs = locked_deletions(session, [asset.id for asset in media])
+    if any(work.status != "pending" or work.lease_until is not None for work in jobs.values()):
+        raise conflict()
     expected = reviews.digest(
         {
             "action": identity,
@@ -135,41 +166,54 @@ def inspect(session, principal, identity):
         expiresAt=action.undo_expires_at,
         sessions=positions,
     )
-    return view, action, purchase, archives, media
+    return Inspection(view, action, purchase, archives, media, jobs, live)
 
 
-def reconcile(session, principal, key):
-    principal.operations()
-    saved = session.scalar(
+def receipt(session, principal, key):
+    return session.scalar(
         select(PackageDeletionUndo).where(
             PackageDeletionUndo.actor_id == principal.user_id,
             PackageDeletionUndo.request_key == key,
         )
     )
+
+
+def reconcile(session, principal, key):
+    principal.operations()
+    saved = receipt(session, principal, key)
     if saved is None:
         raise unavailable()
     return PackageUndoState.model_validate(saved.result)
 
 
-def commit(session, principal, identity, key, body, checked):
-    """Append compensation evidence and restore exact originals in one database transaction."""
+def replay(saved, identity, body):
+    if saved.request_sha256 != reviews.digest({"id": identity, **body.model_dump()}):
+        raise AuthError("idempotency_conflict", "Review the original Undo.", 409)
+    return PackageUndoState.model_validate(saved.result)
+
+
+def commit(session, principal, identity, key, body, checked, *, inspected=None):
+    """Reuse the route's locked review only when no external check intervened."""
     principal.operations()
+    if inspected is None:
+        saved = receipt(session, principal, key)
+        if saved:
+            return replay(saved, identity, body)
+        inspected = inspect(session, principal, identity)
+    view, action, purchase = inspected.view, inspected.action, inspected.purchase
+    media, archives = inspected.media, inspected.archives
     digest = reviews.digest({"id": identity, **body.model_dump()})
-    saved = session.scalar(
-        select(PackageDeletionUndo).where(
-            PackageDeletionUndo.actor_id == principal.user_id,
-            PackageDeletionUndo.request_key == key,
-        )
-    )
-    if saved:
-        if saved.request_sha256 != digest:
-            raise AuthError("idempotency_conflict", "Review the original Undo.", 409)
-        return PackageUndoState.model_validate(saved.result)
-    view, action, purchase, archives, media = inspect(session, principal, identity)
     if view.expected != body.expected or [evidence(row) for row in media] != checked:
         raise conflict()
     now = reviews.clock()
-    notice = Message(
+    recipients = (
+        select(MessageReceipt.user_id)
+        .where(MessageReceipt.message_id == action.message_id)
+        .union(select(literal(principal.user_id)))
+    )
+    notice_id = package_notice(
+        session,
+        recipients,
         kind="package_updated",
         title="Package session deletion undone",
         body="Upcoming sessions restored. Package remains inactive.",
@@ -178,15 +222,6 @@ def commit(session, principal, identity, key, body, checked):
         actor_id=principal.user_id,
         actor_name=principal.name,
     )
-    session.add(notice)
-    session.flush()
-    recipients = set(
-        session.scalars(
-            select(MessageReceipt.user_id).where(MessageReceipt.message_id == action.message_id)
-        )
-    ) | {principal.user_id}
-    for user in recipients:
-        session.add(MessageReceipt(message_id=notice.id, user_id=user))
     result = PackageUndoState(id=uuid4(), undoneAt=now)
     session.add(
         PackageDeletionUndo(
@@ -194,22 +229,28 @@ def commit(session, principal, identity, key, body, checked):
             action_id=identity,
             request_key=key,
             request_sha256=digest,
-            message_id=notice.id,
+            message_id=notice_id,
             result=result.model_dump(mode="json"),
             actor_id=principal.user_id,
             actor_name=principal.name,
         )
     )
     session.flush()
-    for archive in archives:
-        session.execute(
-            insert(TrainingSession.__table__).values(
-                id=archive.session_id,
-                version=archive.original_version + 1,
-                created_at=archive.original_created_at,
-                **{field: getattr(archive, field) for field in ARCHIVED_FIELDS},
-            )
+    originals = [
+        dict(
+            id=archive.session_id,
+            version=archive.original_version + 1,
+            created_at=archive.original_created_at,
+            **{field: getattr(archive, field) for field in ARCHIVED_FIELDS},
         )
+        for archive in archives
+    ]
+    # Use Core for the INSERT. ORM bulk creation initializes version to 1,
+    # but the archive guard requires exactly the prior version plus one.
+    table = TrainingSession.__table__
+    restore = insert(table).returning(*table.c)
+    restored = session.scalars(select(TrainingSession).from_statement(restore), originals).all()
+    for archive in archives:
         session.add(
             SessionEvent(
                 session_id=archive.session_id,
@@ -223,11 +264,11 @@ def commit(session, principal, identity, key, body, checked):
     for asset in media:
         asset.session_id = asset.original_session_id
         asset.version += 1
-        work = session.scalar(select(MediaDeletion).where(MediaDeletion.media_id == asset.id))
+        work = inspected.jobs.get(asset.id)
         if work:
             work.next_attempt_at = asset.expires_at
             work.version += 1
     purchase.version += 1
     session.flush()
-    renumber_purchase(session, purchase.id)
+    renumber_locked(session, [*inspected.live, *restored])
     return result

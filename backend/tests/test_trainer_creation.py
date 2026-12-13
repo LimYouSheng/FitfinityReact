@@ -12,6 +12,7 @@ from app.api import trainer_creation
 from app.models.communications import Message
 from app.models.people import StaffIdentity, StaffUser, Trainer, TrainerAvailability
 from app.models.staff import StaffInvitation
+from tests.request_budget import request_budget
 from tests.test_admin_api import create_admin, login_admin
 from tests.test_admin_api import invitations as invitations
 from tests.test_admin_security import BODY as ADMIN_BODY
@@ -64,14 +65,17 @@ def counts(db):
 
 
 def test_complete_owner_creation_persists_profile_and_exact_retry_once(
-    api, domain_db, graph, invitations
+    api, domain_db, graph, invitations, fake_cognito
 ):
     before, key = counts(domain_db), uuid4()
-    response = create(api, key=key)
+    with request_budget(domain_db, fake_cognito, reads=4, statements=30):
+        response = create(api, key=key)
+    assert invitations.calls == ["config", "ensure", "send"]
     assert response.status_code == 200, response.text
     result = response.json()
     assert set(result) == {"id", "invitation"} and result["invitation"] == "sent"
-    assert create(api, key=key).json() == result
+    with request_budget(domain_db, fake_cognito, reads=2, statements=10):
+        assert create(api, key=key).json() == result
     calls = list(invitations.calls)
     assert receipt(api, key).json() == result and invitations.calls == calls
     with domain_db.transaction() as session:
@@ -298,3 +302,35 @@ def test_new_identity_logs_in_as_trainer_even_if_provider_claims_owner(
     signed = auth_service.challenge(flow.flow_handle, code="123456")
     assert signed.body["user"]["role"] == "trainer"
     assert signed.body["user"]["trainerId"] == created["id"]
+
+
+def test_hourly_limit_counts_ten_and_keeps_the_tenth_receipt(api, domain_db, graph, invitations):
+    for index in range(10):
+        key = uuid4()
+        body = {**BODY, "email": f"trainer-{index}@example.test"}
+        response = create(api, body, key)
+        assert response.status_code == 200, response.text
+    before = counts(domain_db)
+    assert create(api).status_code == 429
+    assert create_admin(api).status_code == 429
+    assert create(api, body, key).json() == response.json()
+    assert counts(domain_db) == before
+    assert invitations.calls.count("ensure") == invitations.calls.count("send") == 10
+
+
+def test_sign_out_during_provider_check_blocks_creation(
+    api, domain_db, graph, invitations, fake_cognito, auth_service, auth_settings, monkeypatch
+):
+    before = counts(domain_db)
+    handle = api.cookies.get(auth_settings.session_cookie)
+    user = fake_cognito.user
+
+    def sign_out_after_read(access):
+        remote = user(access)
+        auth_service.sign_out(handle)
+        return remote
+
+    monkeypatch.setattr(fake_cognito, "user", sign_out_after_read)
+    assert create(api).status_code == 401
+    assert counts(domain_db) == before
+    assert invitations.calls == []

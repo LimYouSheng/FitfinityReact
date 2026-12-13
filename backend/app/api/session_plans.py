@@ -7,26 +7,28 @@ from typing import Literal
 from uuid import UUID
 
 from pydantic import Field, StrictStr, model_validator
-from sqlalchemy import exists, func, select, text
+from sqlalchemy import exists, func, select
 
 from app.api import session_reads
 from app.api.admin_supervision import supervised, supervised_recovery
+from app.api.directory import MAX_RECORDS, bounded
+from app.api.locked_updates import apply_columns
 from app.api.request_cancellation import DECISION_LOCK as PLAN_LOCK
 from app.api.schemas import Contract
-from app.api.session_mutation_journal import journal
+from app.api.session_mutation_journal import journal, remember_locked
 from app.api.session_read_schemas import SessionPlanRead
+from app.api.transaction_locks import transaction_lock
 from app.auth.errors import AuthError
-from app.authorization import conflict, session_record, session_scope, unavailable
+from app.authorization import conflict, session_aggregate, session_scope, unavailable
 from app.models.api import SessionPlanReceipt
 from app.models.communications import SessionEvent
-from app.models.people import Client
+from app.models.session_signoffs import SessionSignoff
 from app.models.training import (
     Acknowledgement,
     CreditDebit,
     Exercise,
     ExercisePlanDetail,
     ExercisePlanItem,
-    PackagePurchase,
     TrainingSession,
 )
 
@@ -84,31 +86,61 @@ class PlanSaved(Contract):
     savedAt: datetime
 
 
-def inspect(session, principal, identity, *, write=True):
+def has_signed_evidence(session, identity):
+    return session.scalar(
+        select(
+            exists().where(Acknowledgement.session_id == identity)
+            | exists().where(SessionSignoff.session_id == identity)
+        )
+    )
+
+
+def inspect(session, principal, identity, *, write=True, include_items=True):
     """Bind aggregate/item versions; write reviews require current authority and finality checks."""
-    booking = session_record(session, principal, identity, write=write)
-    for model in (Acknowledgement, CreditDebit) if write else ():
-        if session.scalar(select(model.id).where(model.session_id == identity).limit(1)):
-            raise AuthError("plan_final", "Acknowledged session plans cannot change.", 409)
-    rows = list(
-        session.scalars(
-            select(ExercisePlanItem)
-            .where(ExercisePlanItem.session_id == identity, ExercisePlanItem.retired_at.is_(None))
-            .order_by(ExercisePlanItem.id)
-            .with_for_update()
+    booking, client, purchase = session_aggregate(session, principal, identity, write=write)
+    if write and session.scalar(
+        select(
+            exists().where(Acknowledgement.session_id == identity)
+            | exists().where(CreditDebit.session_id == identity)
         )
+    ):
+        raise AuthError("plan_final", "Acknowledged session plans cannot change.", 409)
+    rows = bounded(
+        session,
+        select(ExercisePlanItem)
+        .where(ExercisePlanItem.session_id == identity, ExercisePlanItem.retired_at.is_(None))
+        .order_by(ExercisePlanItem.id)
+        .with_for_update(),
     )
-    details = list(
-        session.scalars(
+    details = (
+        bounded(
+            session,
             select(ExercisePlanDetail)
-            .join(ExercisePlanItem, ExercisePlanDetail.plan_item_id == ExercisePlanItem.id)
-            .where(ExercisePlanItem.session_id == identity, ExercisePlanItem.retired_at.is_(None))
+            .where(ExercisePlanDetail.plan_item_id.in_([row.id for row in rows]))
             .order_by(ExercisePlanDetail.id)
+            .with_for_update(),
+            MAX_RECORDS * 100,
         )
+        if rows
+        else []
     )
-    view = session_reads.detail(session, principal, identity)
-    client = session.get(Client, booking.client_id)
-    purchase = session.get(PackagePurchase, booking.purchase_id)
+    # Signed history still verifies its immutable evidence before projection.
+    if not write and has_signed_evidence(session, identity):
+        items = session_reads.detail(session, principal, identity).exercisePlan
+    elif not include_items:
+        # Recording reviews bind the same plan versions but expose only one asset.
+        items = []
+    else:
+        by_item = {}
+        for detail in sorted(details, key=lambda d: (d.position, d.id)):
+            by_item.setdefault(detail.plan_item_id, []).append(
+                {"id": detail.detail_key, "value": detail.value}
+            )
+        items = session_reads.project_plan(
+            sorted(rows, key=lambda row: (row.position, row.id)),
+            by_item,
+            session_reads.attached_videos(session, [identity], rows)[identity],
+        )
     evidence = [
         [str(booking.id), booking.version, str(booking.trainer_id)],
         [str(client.id), client.version],
@@ -118,9 +150,7 @@ def inspect(session, principal, identity, *, write=True):
     ]
     expected = hashlib.sha256(json.dumps(evidence).encode()).hexdigest()
     return (
-        PlanReview(
-            sessionId=identity, version=booking.version, expected=expected, items=view.exercisePlan
-        ),
+        PlanReview(sessionId=identity, version=booking.version, expected=expected, items=items),
         booking,
         rows,
         details,
@@ -145,7 +175,7 @@ def review(session, principal, identity, *, include_catalogue=False):
 
 
 def receipt(session, principal, key):
-    session.execute(text("SELECT pg_advisory_xact_lock(:lock)"), {"lock": PLAN_LOCK})
+    transaction_lock(session, PLAN_LOCK)
     return session.scalar(
         select(SessionPlanReceipt).where(
             SessionPlanReceipt.actor_id == principal.user_id, SessionPlanReceipt.request_key == key
@@ -192,23 +222,52 @@ def apply_plan(
         if item.id not in active and not item.id.startswith("draft-"):
             raise unavailable()
     now = session.scalar(select(func.clock_timestamp()))
+    remember_locked(session, [booking, *rows, *details])
     retained = {p.id for p in body.items}
     for row in active.values():
         if str(row.id) not in retained:
             row.retired_at, row.position = now, None
+    # Flush new parents together before detail foreign keys, retaining the
+    # original version transition when training fields are populated.
+    created = {
+        item.id: ExercisePlanItem(session_id=identity, position=pos, name=item.name.strip())
+        for pos, item in enumerate(body.items, 1)
+        if item.id not in active
+    }
+    if created:
+        session.add_all(created.values())
+        session.flush()
+    by_item = {}
+    for detail in details:
+        by_item.setdefault(detail.plan_item_id, {})[detail.detail_key] = detail
+    fields = (
+        ExercisePlanItem.position,
+        ExercisePlanItem.name,
+        ExercisePlanItem.weight,
+        ExercisePlanItem.reps,
+        ExercisePlanItem.rounds,
+        ExercisePlanItem.rest,
+        ExercisePlanItem.notes,
+    )
+    replacements = {}
+    saved_rows = []
+    saved_details = {}
     for position, item in enumerate(body.items, 1):
-        row = active.get(item.id)
-        if row is None:
-            row = ExercisePlanItem(session_id=identity, position=position, name=item.name.strip())
-            session.add(row)
-            session.flush()
-        row.position = position
-        for field in ("name", "weight", "reps", "rounds", "rest"):
-            setattr(row, field, getattr(item, field).strip())
-        # Legacy notes are projected as an editable detail until the first reviewed save;
-        # the prior notes remain in the immutable receipt, including deliberate removal.
-        row.notes = ""
-        current = {d.detail_key: d for d in details if d.plan_item_id == row.id}
+        row = active.get(item.id) or created[item.id]
+        saved_rows.append(row)
+        # Legacy notes become an editable detail. Advance only changed parents.
+        values = (
+            position,
+            item.name.strip(),
+            item.weight.strip(),
+            item.reps.strip(),
+            item.rounds.strip(),
+            item.rest.strip(),
+            "",
+        )
+        if values != tuple(getattr(row, f.key) for f in fields):
+            replacements[row] = values
+        current = by_item.get(row.id, {})
         wanted = {d.id for d in item.customDetails}
         for detail in current.values():
             if detail.detail_key not in wanted:
@@ -224,6 +283,12 @@ def apply_plan(
                 )
                 session.add(target)
             target.position, target.value = index, detail.value.strip()
+            saved_details.setdefault(row.id, []).append(
+                {"id": target.detail_key, "value": target.value}
+            )
+    apply_columns(
+        session, ExercisePlanItem, replacements, [(field, field.type) for field in fields]
+    )
     if source is not None:
         booking.copied_from_session_id = source.sessionId
     booking.status = "planned"
@@ -243,7 +308,11 @@ def apply_plan(
         sessionId=identity,
         version=booking.version,
         savedAt=now,
-        items=session_reads.detail(session, principal, identity).exercisePlan,
+        items=session_reads.project_plan(
+            saved_rows,
+            saved_details,
+            session_reads.attached_videos(session, [identity], saved_rows)[identity],
+        ),
     )
     if source is not None:
         result = PlanCopied(**result.model_dump(), copiedFromSessionId=source.sessionId)
@@ -295,7 +364,12 @@ def decode_saved(result):
 
 def previous(session, principal, identity, *, write=False):
     """Select only readable nonempty plans on earlier days; same-day sessions never qualify."""
-    target, booking, _, _ = inspect(session, principal, identity, write=write)
+    return previous_context(session, principal, identity, write=write)[0]
+
+
+def previous_context(session, principal, identity, *, write):
+    context = inspect(session, principal, identity, write=write)
+    target, booking, _, _ = context
     if not principal.manages_operations and booking.trainer_id != principal.trainer_id:
         raise unavailable()
     source = None
@@ -325,7 +399,7 @@ def previous(session, principal, identity, *, write=False):
         projected = PreviousSource(
             **viewed.model_dump(), date=source.training_date, startsAt=source.starts_at
         )
-    return PreviousPlan(target=target, source=projected)
+    return PreviousPlan(target=target, source=projected), context
 
 
 @supervised("sessionContent", "session.copy_plan", CopyPlan, receipt=receipt, target="identity")
@@ -342,7 +416,7 @@ def copy_previous(session, principal, identity, key, body):
         if saved.request_sha256 != digest:
             raise AuthError("idempotency_conflict", "This key belongs to another plan.", 409)
         return PlanCopied.model_validate(saved.result)
-    preview = previous(session, principal, identity, write=True)
+    preview, context = previous_context(session, principal, identity, write=True)
     source = preview.source
     if (
         preview.target.expected != body.expected
@@ -351,7 +425,7 @@ def copy_previous(session, principal, identity, key, body):
         or source.expected != body.sourceExpected
     ):
         raise conflict()
-    viewed, booking, rows, details = inspect(session, principal, identity)
+    viewed, booking, rows, details = context
     # New target identities intentionally exclude source media ownership and results.
     items = [
         PlanItem(

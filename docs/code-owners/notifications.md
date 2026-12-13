@@ -24,8 +24,8 @@ Reviewed 12 December 2026 Singapore against main `883129dc` and the Trainer emai
 | Client contact or personal detail edit | Operations and assigned Trainer | View permitted profile fields. | client_details.py |
 | Client deactivated | Operations and assigned active Trainer | Separate retention and assignment notices. | client_deactivation.py |
 | Client reactivated | Assigned active Trainer | Review restored client. No separate Owner copy at this writer. | client_reactivation_save.py |
-| Purchase renewal or reactivation | Operations and purchase Trainer | Review purchase and eligibility. | client_renewal_save.py, package_reactivation_save.py |
-| Package deactivation or upcoming session deletion | Operations and affected staff | Eligible deletion has a bounded Undo. Closed actions remain historical. | package_action_save.py, package_action_undo.py |
+| Purchase renewal or reactivation | Operations and purchase Trainer | Review purchase and eligibility. | client_renewal_save.py, package_reactivation_save.py, package_notice.py |
+| Package deactivation or upcoming session deletion | Operations and affected staff | Eligible deletion has a bounded Undo. Closed actions remain historical. | package_action_save.py, package_action_undo.py, package_notice.py |
 | Low remaining credit | Operations and relevant Trainer | View renewals, dismiss when permitted, or renew. Reminder history remains. | session_acknowledgements.py, client_creation.py, renewal_dismissal.py |
 | Weekly schedule | Operations and assigned Trainer | Review a proposal or see the committed change. | client_weekly_schedule_save.py |
 | Booking, change or postponement | Operations and affected staff | View session, review or cancel a pending request, or use eligible Undo. | session_booking_save.py, session_changes.py, session_postponement.py |

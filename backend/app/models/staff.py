@@ -3,7 +3,15 @@
 from datetime import date, datetime
 from uuid import UUID
 
-from sqlalchemy import CheckConstraint, Date, DateTime, ForeignKey, ForeignKeyConstraint, String
+from sqlalchemy import (
+    CheckConstraint,
+    Date,
+    DateTime,
+    ForeignKey,
+    ForeignKeyConstraint,
+    Index,
+    String,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -28,11 +36,14 @@ class AdminProfile(Versioned, Base):
 class StaffInvitation(ActorEvidence, Record, Base):
     __tablename__ = "staff_invitations"
     __table_args__ = (
+        Index("ix_staff_invitations_actor_created", "actor_id", "created_at"),
         choices("status", "pending", "sending", "sent", "unknown"),
         CheckConstraint("request_sha256 ~ '^[0-9a-f]{64}$'", name="request_digest"),
         CheckConstraint("(lease_id IS NULL) = (lease_until IS NULL)", name="lease_pair"),
     )
     user_id: Mapped[UUID] = mapped_column(ForeignKey("staff_users.id"), unique=True)
+    # The composite index also covers actor-only lookups.
+    actor_id: Mapped[UUID] = mapped_column(ForeignKey("staff_users.id"))
     request_key: Mapped[UUID] = mapped_column(unique=True)
     request_sha256: Mapped[str] = mapped_column(String(64))
     status: Mapped[str] = mapped_column(String(16), server_default="pending")

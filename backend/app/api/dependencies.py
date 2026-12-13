@@ -4,10 +4,12 @@ from contextlib import contextmanager
 from uuid import UUID
 
 from fastapi import Request
-from sqlalchemy import select, text
+from sqlalchemy import select
 
 from app.api.admin_supervision import SUPERVISION_LOCK
 from app.api.schemas import SessionInfo
+from app.api.staff_authority import lock_authority
+from app.api.transaction_locks import transaction_lock
 from app.auth.errors import expired
 from app.auth.routes import _handle
 from app.auth.security import csrf_token
@@ -27,17 +29,24 @@ def authorized_transaction(
     require_binding=False,
     consistent_read=False,
     email_change=False,
+    staff_write=False,
+    staff_read=False,
 ):
     auth = request.app.state.auth
     handle = _handle(
         request,
         csrf=require_binding or request.method == "POST" or "x-csrf-token" in request.headers,
     )
-    # Email transitions and snapshots check provider claims against locked local
+    # Staff commands and snapshots check provider claims against locked local
     # authority below. No provider action runs inside the transaction.
-    if email_change:
-        if request.method != "POST" or not exclusive_user:
-            raise ValueError("Email transitions require an exclusive POST")
+    checked_write = email_change or staff_write
+    check_authority = checked_write or staff_read
+    if check_authority:
+        if staff_read:
+            if request.method != "GET" or checked_write or exclusive_user:
+                raise ValueError("Invalid staff read transaction")
+        elif request.method != "POST" or (email_change and not exclusive_user):
+            raise ValueError("Invalid staff write transaction")
         verified, claims, address, role = auth.verified_credentials(handle, include_address=True)
     elif consistent_read:
         verified, claims = auth.verified_credentials(handle)
@@ -56,44 +65,46 @@ def authorized_transaction(
             request.url.path.startswith(("/api/admin-requests", "/api/staff/admins"))
             or (
                 role
-                if email_change
+                if checked_write
                 else session.scalar(select(StaffUser.role).where(StaffUser.id == verified.user_id))
             )
             == "admin"
         ):
-            session.execute(text("SELECT pg_advisory_xact_lock(:lock)"), {"lock": SUPERVISION_LOCK})
+            transaction_lock(session, SUPERVISION_LOCK)
         # Competing request decisions serialize before actor/Trainer row locks. Taking
         # this later could deadlock cancellation against approval's domain locks.
         if advisory_lock is not None:
-            session.execute(text("SELECT pg_advisory_xact_lock(:lock)"), {"lock": advisory_lock})
+            transaction_lock(session, advisory_lock)
         # Identity/status writers lock their row before invalidating AuthAccount. Match that
         # order, then hold the account barrier through the business commit. No AWS calls here.
-        user = session.scalar(
-            select(StaffUser)
-            .where(StaffUser.id == verified.user_id)
-            .with_for_update(read=not exclusive_user)
-        )
-        # The role that determined the Admin barrier must still be current.
-        if email_change and (not user or user.role != role):
-            raise expired()
-        trainer = None
-        if user and user.role == "trainer":
-            trainer = session.scalar(
-                select(Trainer)
-                .where(Trainer.user_id == user.id)
+        if check_authority:
+            user, identity, account, current, trainer = lock_authority(
+                session, verified, role, exclusive_user
+            )
+        else:
+            user = session.scalar(
+                select(StaffUser)
+                .where(StaffUser.id == verified.user_id)
                 .with_for_update(read=not exclusive_user)
             )
-        identity = session.scalar(
-            select(StaffIdentity)
-            .where(StaffIdentity.id == verified.identity_id)
-            .with_for_update(read=True)
-        )
-        account = auth._account(session, verified.user_id)
-        current = session.scalar(
-            select(AuthSession).where(AuthSession.id == verified.id).with_for_update(read=True)
-        )
-        auth._usable(session, account, current, trainer=trainer if email_change else None)
-        if consistent_read or email_change:
+            trainer = None
+            if user and user.role == "trainer":
+                trainer = session.scalar(
+                    select(Trainer)
+                    .where(Trainer.user_id == user.id)
+                    .with_for_update(read=not exclusive_user)
+                )
+            identity = session.scalar(
+                select(StaffIdentity)
+                .where(StaffIdentity.id == verified.identity_id)
+                .with_for_update(read=True)
+            )
+            account = auth._account(session, verified.user_id)
+            current = session.scalar(
+                select(AuthSession).where(AuthSession.id == verified.id).with_for_update(read=True)
+            )
+        auth._usable(session, account, current, trainer=trainer if check_authority else None)
+        if consistent_read or check_authority:
             auth.match_identity(current, identity, claims)
         daily = auth.require_daily_mfa(session, current)
         if (

@@ -8,13 +8,14 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Request
 from pydantic import Field, SecretStr, StrictInt, StrictStr, field_validator
-from sqlalchemy import select, text
+from sqlalchemy import select, text, true
 
 from app.api import trainer_email_verification as trainer_codes
 from app.api.admin_supervision import ApprovalPending, supervised, supervised_recovery
 from app.api.dependencies import authorized_transaction
 from app.api.routes import RequestKey
 from app.api.schemas import ERROR_RESPONSES, Contract
+from app.api.staff_authority import lock_trainer_pair
 from app.auth.errors import AuthError, busy
 from app.authorization import conflict, unavailable
 from app.email_notices import close_notice, notify_trainer
@@ -69,13 +70,21 @@ def result(change, *, signed_out=False):
 )
 def request_change(trainer_id: UUID, body: EmailRequest, request: Request, key: RequestKey):
     """A new committed reservation sends once. A replay or proposal never sends."""
-    with authorized_transaction(request, exclusive_user=True) as (session, principal):
+    with authorized_transaction(request, exclusive_user=True, staff_write=True) as (
+        session,
+        principal,
+    ):
         bind_request_context(session, request)
         response = reserve(session, principal, trainer_id, key, body)
         initial = session.info.get("new_trainer_email")
-    if initial and trainer_codes.provider(request):
-        return trainer_codes.send(request, initial, initial=True)
-    return response
+        if not initial or not trainer_codes.provider(request):
+            return response
+        # Keep a rate-limited reservation recoverable even when it cannot send.
+        if initial.sends >= 6:
+            action = partial(trainer_codes.send, request, initial.id, initial=True)
+        else:
+            action = trainer_codes.prepare_send(request, initial, initial=True)
+    return action() if callable(action) else action
 
 
 def bind_request_context(session, request):
@@ -116,29 +125,18 @@ def reserve_account(session, principal, trainer_id, key, body, *, own_owner=Fals
         )
     if own_owner:
         principal.owner()
-    target_id = (
-        principal.user_id
-        if own_owner
-        else session.scalar(select(Trainer.user_id).where(Trainer.id == trainer_id))
-    )
-    user = session.scalar(select(StaffUser).where(StaffUser.id == target_id).with_for_update())
-    trainer = (
-        None
-        if own_owner
-        else session.scalar(select(Trainer).where(Trainer.id == trainer_id).with_for_update())
-    )
-    if (
-        not user
-        or user.status != "active"
-        or (not own_owner and (not trainer or trainer.status != "active"))
-    ):
+        # The caller already holds the exclusive actor lock.
+        user = session.get(StaffUser, principal.user_id)
+        trainer = None
+    else:
+        target = select(Trainer.user_id).where(Trainer.id == trainer_id).scalar_subquery()
+        user, trainer = lock_trainer_pair(session, target)
+        if not trainer or trainer.id != trainer_id or trainer.status != "active":
+            raise unavailable()
+    if not user or user.status != "active":
         raise unavailable()
     session.execute(text("SELECT pg_advisory_xact_lock(714602036)"))
-    prior = session.scalar(
-        select(StaffEmailChange).where(
-            StaffEmailChange.actor_id == principal.user_id, StaffEmailChange.request_key == key
-        )
-    )
+    prior = email_receipt(session, principal, key)
     if prior:
         if (prior.user_id, prior.new_email, prior.trainer_version, prior.supersedes_id) != (
             user.id,
@@ -152,14 +150,34 @@ def reserve_account(session, principal, trainer_id, key, body, *, own_owner=Fals
         trainer and trainer.email != user.email
     ):
         raise conflict()
-    identity = session.scalar(
-        select(StaffIdentity).where(
+    # A cancelled request releases the address, not the send budget. Read just
+    # the two counters for the active identity under the existing target lock.
+    cancelled = (
+        select(StaffEmailChange.sends, StaffEmailChange.last_sent_at)
+        .where(
+            StaffEmailChange.user_id == user.id,
+            StaffEmailChange.identity_id == StaffIdentity.id,
+            StaffEmailChange.cancelled_by.is_not(None),
+            StaffEmailChange.last_sent_at > context["clock"]() - timedelta(hours=1),
+        )
+        .order_by(StaffEmailChange.superseded_at.desc(), StaffEmailChange.sends.desc())
+        .limit(1)
+        .lateral()
+    )
+    row = session.execute(
+        select(StaffIdentity, cancelled.c.sends, cancelled.c.last_sent_at)
+        .outerjoin(cancelled, true())
+        .where(
             StaffIdentity.user_id == user.id,
             StaffIdentity.issuer == context["issuer"],
             StaffIdentity.status == "active",
         )
-    )
-    if not identity or not identity.provider_username:
+        .with_for_update(of=StaffIdentity, read=True)
+    ).one_or_none()
+    if not row:
+        raise conflict()
+    identity, sends, last_sent_at = row
+    if not identity.provider_username:
         raise conflict()
     if body.email == user.email:
         raise AuthError("EMAIL_UNCHANGED", "Enter a different email address.", 422)
@@ -192,24 +210,12 @@ def reserve_account(session, principal, trainer_id, key, body, *, own_owner=Fals
         session.flush()
     elif body.supersedes is not None:
         raise conflict()
-    # Cancelling a request frees the address, never the account's send budget.
-    budget = pending or session.scalar(
-        select(StaffEmailChange)
-        .where(
-            StaffEmailChange.user_id == user.id,
-            StaffEmailChange.identity_id == identity.id,
-            StaffEmailChange.cancelled_by.is_not(None),
-            StaffEmailChange.last_sent_at > context["clock"]() - timedelta(hours=1),
-        )
-        .order_by(StaffEmailChange.superseded_at.desc(), StaffEmailChange.sends.desc())
-        .limit(1)
-    )
     change = StaffEmailChange(
         request_key=key,
         supersedes_id=body.supersedes,
-        sends=budget.sends if budget else 0,
+        sends=pending.sends if pending else (sends or 0),
         attempts=pending.attempts if pending else 0,
-        last_sent_at=budget.last_sent_at if budget else None,
+        last_sent_at=pending.last_sent_at if pending else last_sent_at,
         trainer_version=body.expectedVersion,
         user_id=user.id,
         identity_id=identity.id,
@@ -221,10 +227,10 @@ def reserve_account(session, principal, trainer_id, key, body, *, own_owner=Fals
     session.add(change)
     session.flush()
     if own_owner:
-        session.info["new_owner_email"] = change.id
+        session.info["new_owner_email"] = change
     else:
         notify_trainer(session, change)
-        session.info["new_trainer_email"] = change.id
+        session.info["new_trainer_email"] = change
     return result(change)
 
 
@@ -235,12 +241,29 @@ def reserve_account(session, principal, trainer_id, key, body, *, own_owner=Fals
 )
 def request_owner_change(body: EmailRequest, request: Request, key: RequestKey):
     """Send only after committing a new reservation for this Owner."""
-    with authorized_transaction(request, exclusive_user=True) as (session, principal):
-        principal.owner()
+    with authorized_transaction(request, exclusive_user=True, email_change=True) as (
+        session,
+        principal,
+        record,
+        address,
+    ):
         bind_request_context(session, request)
         response = reserve_account(session, principal, None, key, body, own_owner=True)
         initial = session.info.get("new_owner_email")
-    return send_code(initial, request) if initial else response
+        if not initial:
+            return response
+        # Persist the request before handling exceptional identity or budget states.
+        if (
+            initial.sends >= 6
+            or address != initial.old_email
+            or record.identity_id != initial.identity_id
+        ):
+            action = partial(send_code, initial.id, request)
+        else:
+            action = prepare_personal(
+                request, session, principal, record, address, initial, "send", None
+            )
+    return action() if callable(action) else action
 
 
 @router.get(
@@ -379,9 +402,9 @@ def reconcile_locked(session, principal, change, address, auth, lease=None):
     return result(change, signed_out=completed)
 
 
-def prepare_personal(request, session, principal, record, address, change_id, action, code):
+def prepare_personal(request, session, principal, record, address, change, action, code):
+    """Use this transaction's newly reserved or locked personal change."""
     auth = request.app.state.auth
-    change = own_change(session, principal, record.identity_id, change_id)
     response = reconcile_locked(session, principal, change, address, auth)
     if response.state == "completed" or action == "reconcile":
         return response
@@ -413,7 +436,7 @@ def prepare_personal(request, session, principal, record, address, change_id, ac
         change.state, change.lease_id = "verifying", lease
         change.lease_until = now + timedelta(seconds=30)
         change.attempts += 1
-    return partial(submit_personal, request, record, change_id, lease, change.new_email, code)
+    return partial(submit_personal, request, record, change.id, lease, change.new_email, code)
 
 
 def submit_personal(request, record, change_id, lease, email, code):
@@ -476,8 +499,9 @@ def transition(request, change_id, action, code=None):
                 else trainer_codes.prepare_verify(request, row, identity, code)
             )
         else:
+            change = own_change(session, actor, record.identity_id, change_id)
             pending = prepare_personal(
-                request, session, actor, record, address, change_id, action, code
+                request, session, actor, record, address, change, action, code
             )
     response = pending() if callable(pending) else pending
     if not managed and response.signedOut:

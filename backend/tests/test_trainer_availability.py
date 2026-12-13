@@ -15,6 +15,7 @@ from app.models.api import TrainerAvailabilityReceipt
 from app.models.communications import ChangeRequest, Message, MessageReceipt, RequestEvent
 from app.models.people import StaffUser, Trainer, TrainerAvailability
 from app.models.training import TrainingSession
+from tests.request_budget import request_budget
 from tests.test_staff_api import api as api
 from tests.test_staff_api import trainer_login
 
@@ -239,3 +240,29 @@ def test_inactive_trainer_cannot_save_with_an_old_session(trainer_api, domain_db
     with domain_db.transaction() as session:
         session.get(StaffUser, graph["user_id"]).status = "inactive"
     assert save(trainer_api, graph).status_code == 401
+
+
+def test_pending_availability_matches_the_right_windows_with_one_read(
+    trainer_api, domain_db, graph, fake_cognito
+):
+    proposals = []
+    for day in range(1, 5):
+        slots = [dict(slot, weekday=day) for slot in SLOTS]
+        with request_budget(domain_db, fake_cognito, reads=1, statements=15):
+            result = save(trainer_api, graph, slots=slots)
+        assert result.status_code == 200, result.text
+        proposals.append(result.json()["requestId"])
+    assert len(set(proposals)) == 4
+    with request_budget(domain_db, fake_cognito, reads=1, statements=9):
+        duplicate = save(trainer_api, graph, slots=list(reversed(SLOTS)))
+    assert duplicate.json()["requestId"] == proposals[0]
+    with domain_db.transaction() as session:
+        assert windows(session, graph) == [{"weekday": 0, "startsAt": "10:00", "endsAt": "11:00"}]
+        assert session.scalar(select(func.count()).select_from(Message)) == 8
+        assert session.scalar(select(func.count()).select_from(MessageReceipt)) == 8
+    version = direct(domain_db, graph)
+    with request_budget(domain_db, fake_cognito, reads=1, statements=14):
+        applied = save(trainer_api, graph, version=version)
+    assert applied.json()["outcome"] == "applied"
+    with domain_db.transaction() as session:
+        assert windows(session, graph) == SLOTS

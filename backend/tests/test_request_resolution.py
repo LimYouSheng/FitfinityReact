@@ -1,19 +1,21 @@
 """Verify atomic request decisions through real HTTP and PostgreSQL."""
 
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from datetime import time
 from threading import Barrier
 from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.exc import DBAPIError
 
 from app.api import request_cancellation
 from app.api import request_resolution as command
 from app.auth.errors import AuthError
 from app.authorization import Principal
+from app.database import Database
 from app.models.api import RequestResolutionReceipt
 from app.models.communications import (
     ChangeRequest,
@@ -24,6 +26,7 @@ from app.models.communications import (
 )
 from app.models.people import StaffUser, Trainer, TrainerAvailability
 from app.models.training import PackagePurchase, PurchaseScheduleSlot, TrainingSession
+from tests.request_budget import request_budget
 from tests.test_admin_api import create_admin, login_admin
 from tests.test_admin_api import invitations as invitations
 from tests.test_open_sessions import make_open
@@ -491,3 +494,56 @@ def test_http_owner_approval_and_trainer_cancellation_have_one_committed_winner(
             )
     finally:
         trainer_api.close()
+
+
+def test_time_approval_locks_only_affected_trainers(
+    api, domain_db, graph, future, replacement, database_settings, fake_cognito, monkeypatch
+):
+    identity, key = seed(domain_db, graph, "session_time"), uuid4()
+    apply = command.request_application.apply
+    checked = []
+
+    def check_locks(session, principal, request, viewed):
+        with closing(Database(database_settings)) as other:
+            with other.transaction() as rival:
+                assert rival.get(Trainer, replacement, with_for_update={"nowait": True})
+            with pytest.raises(DBAPIError) as error, other.transaction() as rival:
+                rival.get(Trainer, graph["trainer_id"], with_for_update={"nowait": True})
+            assert error.value.orig.sqlstate == "55P03"
+        checked.append(request.id)
+        return apply(session, principal, request, viewed)
+
+    monkeypatch.setattr(command.request_application, "apply", check_locks)
+    with request_budget(domain_db, fake_cognito, reads=1, statements=43):
+        response = resolve(api, identity, key=key)
+    assert response.status_code == 200, response.text
+    with request_budget(domain_db, fake_cognito, reads=1, statements=5):
+        assert resolve(api, identity, key=key).json() == response.json()
+    assert checked == [identity]
+
+
+def test_decision_lock_is_reacquired_after_savepoint_and_transaction_end(
+    domain_db, database_settings
+):
+    from app.api.transaction_locks import transaction_lock
+
+    key = request_cancellation.DECISION_LOCK
+    with closing(Database(database_settings)) as other, domain_db.sessions() as session:
+
+        def available():
+            with other.transaction() as rival:
+                return rival.scalar(text("SELECT pg_try_advisory_xact_lock(:key)"), {"key": key})
+
+        with session.begin():
+            savepoint = session.begin_nested()
+            transaction_lock(session, key)
+            assert not available()
+            savepoint.rollback()
+            assert available()
+            transaction_lock(session, key)
+            assert not available()
+        assert available()
+        with session.begin():
+            transaction_lock(session, key)
+            assert not available()
+        assert available()

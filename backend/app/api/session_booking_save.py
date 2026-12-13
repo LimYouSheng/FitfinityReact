@@ -5,9 +5,10 @@ import json
 from datetime import date, time
 from uuid import UUID
 
-from sqlalchemy import select, text
+from sqlalchemy import Integer, select, text
 
 from app.api.admin_supervision import supervised, supervised_recovery
+from app.api.locked_updates import apply_locked
 from app.api.schemas import Contract
 from app.api.session_booking_review import (
     BookingPosition,
@@ -16,13 +17,14 @@ from app.api.session_booking_review import (
     position,
     validate_change,
 )
-from app.api.session_mutation_journal import journal
+from app.api.session_mutation_journal import journal, remember_locked
 from app.auth.errors import AuthError
 from app.authorization import unavailable
 from app.models.api import SessionBookingReceipt
 from app.models.communications import Message, MessageReceipt, SessionEvent
 from app.models.people import StaffUser
-from app.session_numbering import renumber_purchase
+from app.models.training import TrainingSession
+from app.session_numbering import position_changes
 
 
 class BookingSavedVersion(Contract):
@@ -137,10 +139,20 @@ def save(session, principal, identity, key, body):
     return result
 
 
+def renumber_bookings(session, bookings):
+    """Persist the reviewed date before applying versioned position changes."""
+    session.flush()
+    changes = position_changes(bookings)
+    apply_locked(session, TrainingSession, changes, TrainingSession.session_number, Integer)
+    session.flush()
+    return [booking.id for booking in changes]
+
+
 def apply_booking(
     session, principal, booking, client, purchase, bookings, trainers, body, *, request_id=None
 ):
     """Apply an already validated change inside the caller-owned transaction."""
+    remember_locked(session, [booking, client, purchase])
     session.add(
         SessionEvent(
             session_id=booking.id,
@@ -172,7 +184,7 @@ def apply_booking(
     booking.version += 1
     client.version += 1
     purchase.version += 1
-    renumber_purchase(session, purchase.id)
+    renumber_bookings(session, bookings)
     trainer = next(t for t in trainers if t.id == body.trainerId)
     message_id = notify(session, principal, booking, client, trainer)
     return message_id
@@ -182,6 +194,7 @@ def apply_open_reassignment(
     session, principal, booking, client, purchase, trainer_id, *, request_id=None
 ):
     """Retain undated identity and credit history when changing an Open session Trainer."""
+    remember_locked(session, [booking, client, purchase])
     session.add(
         SessionEvent(
             session_id=booking.id,

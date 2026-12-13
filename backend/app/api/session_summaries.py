@@ -6,18 +6,17 @@ from datetime import datetime
 from uuid import UUID
 
 from pydantic import Field, StrictStr, field_validator
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select
 
 from app.api.admin_supervision import supervised, supervised_recovery
 from app.api.request_cancellation import DECISION_LOCK
 from app.api.schemas import Contract
-from app.api.session_mutation_journal import journal
+from app.api.session_mutation_journal import journal, remember_locked
+from app.api.transaction_locks import transaction_lock
 from app.auth.errors import AuthError
-from app.authorization import conflict, session_record, unavailable
+from app.authorization import conflict, session_aggregate, unavailable
 from app.models.api import SessionSummaryReceipt
 from app.models.communications import SessionEvent
-from app.models.people import Client
-from app.models.training import PackagePurchase
 
 
 class SaveSummary(Contract):
@@ -48,9 +47,9 @@ class SummarySaved(Contract):
 
 def inspect(session, principal, identity):
     """Bind text to current session, assignment and purchase lifecycle versions."""
-    booking = session_record(session, principal, identity, write=True, allow_final_notes=True)
-    client = session.get(Client, booking.client_id)
-    purchase = session.get(PackagePurchase, booking.purchase_id)
+    booking, client, purchase = session_aggregate(
+        session, principal, identity, write=True, allow_final_notes=True
+    )
     expected = hashlib.sha256(
         json.dumps(
             [
@@ -77,7 +76,7 @@ def review(session, principal, identity):
 
 
 def receipt(session, principal, key):
-    session.execute(text("SELECT pg_advisory_xact_lock(:lock)"), {"lock": DECISION_LOCK})
+    transaction_lock(session, DECISION_LOCK)
     return session.scalar(
         select(SessionSummaryReceipt).where(
             SessionSummaryReceipt.actor_id == principal.user_id,
@@ -112,6 +111,7 @@ def save(session, principal, identity, key, body):
     if body.expected != viewed.expected:
         raise conflict()
     now = session.scalar(select(func.clock_timestamp()))
+    remember_locked(session, [booking])
     booking.client_summary = body.summary
     booking.version += 1
     session.add(

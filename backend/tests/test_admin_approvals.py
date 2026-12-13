@@ -8,6 +8,7 @@ from sqlalchemy import func, select
 from app.models.admin_requests import AdminOperationDecision, AdminOperationRequest
 from app.models.api import ContentSaveReceipt
 from app.models.media import ContentEntry
+from tests.request_budget import request_budget
 from tests.test_admin_api import create_admin, login_admin
 from tests.test_admin_api import invitations as invitations
 from tests.test_content_api import DRAFT, save
@@ -65,7 +66,7 @@ def decision(api, proposal, action="approved", key=None):
 
 
 def test_submission_never_writes_content_and_owner_approval_applies_once(
-    api, domain_db, identities
+    api, domain_db, identities, fake_cognito
 ):
     admin_id, use = identities
     key = uuid4()
@@ -102,10 +103,12 @@ def test_submission_never_writes_content_and_owner_approval_applies_once(
         == 1
     )
     decision_key = uuid4()
-    approved = decision(api, proposal, key=decision_key)
+    with request_budget(domain_db, fake_cognito, reads=1, statements=20):
+        approved = decision(api, proposal, key=decision_key)
     assert approved.status_code == 200, approved.text
     assert approved.json()["status"] == "approved"
-    assert decision(api, proposal, key=decision_key).json() == approved.json()
+    with request_budget(domain_db, fake_cognito, reads=1, statements=5):
+        assert decision(api, proposal, key=decision_key).json() == approved.json()
     assert api.get(f"/api/admin-requests/decisions/{decision_key}").json() == approved.json()
     assert decision(api, proposal).status_code == 409
     use("admin")

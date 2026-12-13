@@ -1,5 +1,7 @@
 """Undo restores current projections while preserving original immutable evidence."""
 
+from uuid import uuid4
+
 import pytest
 from sqlalchemy import func, select
 
@@ -121,3 +123,56 @@ def test_later_plan_must_be_reversed_before_earlier_summary_can_be_undone(api, g
     with domain_db.transaction() as session:
         assert session.get(TrainingSession, identity).client_summary == ""
         assert session.scalar(select(func.count()).select_from(ExercisePlanItem)) == 1
+
+
+def test_batched_snapshots_keep_persisted_types_missing_rows_and_multiple_bookings(
+    domain_db, graph
+):
+    from app.api.session_mutation_journal import snapshots, values
+    from app.models.people import Client
+    from app.models.training import PackagePurchase
+
+    with domain_db.transaction() as session:
+        first = session.get(TrainingSession, graph["session_id"])
+        original = first.version
+        first.version += 1
+        groups = {
+            TrainingSession: [first.id],
+            Client: [graph["client_id"]],
+            PackagePurchase: [graph["purchase_id"]],
+            ChangeRequest: [uuid4()],
+        }
+        for ids in (
+            [first.id],
+            [graph["second_session_id"]],
+            [first.id, graph["second_session_id"]],
+        ):
+            groups[TrainingSession] = ids
+            actual = snapshots(session, groups)
+            assert actual == {model: values(session, model, keys) for model, keys in groups.items()}
+            assert actual[ChangeRequest] == {}
+            if first.id in ids:
+                assert actual[TrainingSession][first.id]["version"] == original
+        first.version = original
+
+
+def test_client_digest_partitions_plans_and_finality_by_booking(api, domain_db, graph):
+    from app.api.session_mutation_journal import scope_digest
+    from app.persistence import acknowledge
+    from tests.test_session_undo_api import plan_save
+
+    first, second = graph["session_id"], graph["second_session_id"]
+    plan_save(api, first, "Initial", [dict(id="tempo", value="slow")])
+    with domain_db.transaction() as session:
+        acknowledge(
+            session,
+            first,
+            session.get(TrainingSession, first).version,
+            graph["owner_id"],
+            method="late_no_show",
+        )
+        session.flush()
+        parts = {first: None, second: None}
+        client = scope_digest(session, client_id=graph["client_id"], booking_hashes=parts)
+        assert client == scope_digest(session, client_id=graph["client_id"])
+        assert parts == {key: scope_digest(session, session_id=key) for key in parts}

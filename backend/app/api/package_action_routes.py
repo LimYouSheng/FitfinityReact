@@ -3,7 +3,6 @@
 from uuid import UUID
 
 from fastapi import APIRouter, Request
-from sqlalchemy import select
 
 from app.api import (
     package_action_review,
@@ -27,7 +26,6 @@ from app.api.package_action_schemas import (
 from app.api.request_cancellation import DECISION_LOCK
 from app.api.routes import RequestKey
 from app.api.schemas import ERROR_RESPONSES
-from app.models.package_actions import PackageDeletionUndo
 
 router = APIRouter(tags=["package session lifecycle"], responses=ERROR_RESPONSES)
 
@@ -53,7 +51,10 @@ def review(client_id: UUID, purchase_id: UUID, operation: Operation, request: Re
 def save(
     client_id: UUID, purchase_id: UUID, body: SavePackageAction, request: Request, key: RequestKey
 ):
-    with authorized_transaction(request, advisory_lock=DECISION_LOCK) as (session, principal):
+    with authorized_transaction(request, advisory_lock=DECISION_LOCK, staff_write=True) as (
+        session,
+        principal,
+    ):
         return package_action_save.save(session, principal, client_id, purchase_id, key, body)
 
 
@@ -70,8 +71,11 @@ def reconcile(key: UUID, request: Request):
 
 @router.get("/api/package-actions/{identity}/undo-review", response_model=PackageUndoReview)
 def undo_review(identity: UUID, request: Request):
-    with authorized_transaction(request, advisory_lock=DECISION_LOCK) as (session, principal):
-        return package_action_undo.inspect(session, principal, identity)[0]
+    with authorized_transaction(request, advisory_lock=DECISION_LOCK, staff_read=True) as (
+        session,
+        principal,
+    ):
+        return package_action_undo.inspect(session, principal, identity).view
 
 
 @router.post(
@@ -80,21 +84,26 @@ def undo_review(identity: UUID, request: Request):
     responses={202: {"model": ApprovalPending}},
 )
 def undo(identity: UUID, body: UndoPackageDeletion, request: Request, key: RequestKey):
-    with authorized_transaction(request, advisory_lock=DECISION_LOCK) as (session, principal):
+    with authorized_transaction(request, advisory_lock=DECISION_LOCK, staff_write=True) as (
+        session,
+        principal,
+    ):
         principal.operations()
-        saved = session.scalar(
-            select(PackageDeletionUndo.id).where(
-                PackageDeletionUndo.actor_id == principal.user_id,
-                PackageDeletionUndo.request_key == key,
-            )
-        )
+        saved = package_action_undo.receipt(session, principal, key)
         if saved:
-            return package_action_undo.commit(session, principal, identity, key, body, [])
+            return package_action_undo.replay(saved, identity, body)
         inspected = package_action_undo.inspect(session, principal, identity)
-        checked = [evidence(row) for row in inspected[4]]
+        if not inspected.media:
+            return session_undo_approval.restore_package(
+                session, principal, identity, key, body, inspected=inspected
+            )
+        checked = [evidence(row) for row in inspected.media]
     for original in checked:
         storage(request).verified_bytes(original)
-    with authorized_transaction(request, advisory_lock=DECISION_LOCK) as (session, principal):
+    with authorized_transaction(request, advisory_lock=DECISION_LOCK, staff_write=True) as (
+        session,
+        principal,
+    ):
         session.info["verified_undo_originals"] = checked
         return session_undo_approval.restore_package(session, principal, identity, key, body)
 

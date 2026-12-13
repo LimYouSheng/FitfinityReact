@@ -1,5 +1,117 @@
 # Fitfinity complete journey
 
+## 13 December 2026 Singapore — Assessment export under load
+
+The [performance follow-up](api-performance-audit.md#pdf-export-connection-lifetime) separates PDF rendering from the database transaction. An interrupted render retains one authorized manifest for replay. The 34 focused backend checks and the complete Owner and Trainer walkthrough passed locally on all three browser profiles. The [original browser results and isolated recheck](api-performance-audit.md#local-browser-recheck) are recorded separately.
+
+## 13 December 2026 Singapore — Follow-up on the API audit
+
+The [matched follow-up](api-performance-audit.md#follow-up-on-the-four-slower-measurements) records results for the four slower scenarios. Three-file PDF review took 430.7 ms and import took 480.1 ms locally. Library reservation at 2,000 entries fell from 26.24 to 11.35 ms. Weekly preview changed by less than one millisecond. The new regression cases cover eleven fully filled PDFs and the catalogue capacity boundary. Revision 0061 adds one partial index without changing table grants. The work remains local.
+
+## 13 December 2026 Singapore — Report review and email queueing
+
+[Round 17](api-performance.md#round-17-local-results) is complete locally. Progress review fell from 17 to 7 SQL executions, email preview from 18 to 8 and queueing from 23 to 12. The same request replayed in 5 executions instead of 14. The 17 local rounds cover all 51 selected operations. Hosted CI and deployment remain separate.
+
+## 13 December 2026 Singapore — Exercise publication and report sharing
+
+[Round 16](api-performance.md#round-16-local-results) is complete locally. Reserving a library exercise fell from 18 to 9 SQL executions and publishing it without an image from 39 to 14. Progress report authorization fell from 17 to 7 and session report authorization from 26 to 17.
+
+## 13 December 2026 Singapore — Assessment PDF export, review and import
+
+[Round 15](api-performance.md#round-15-local-results) is complete locally. Exporting 11 forms took 12 SQL executions instead of 21. A three-file review took 9 instead of 20 and import took 21 instead of 36. Rendering and isolated PDF parsing still dominate elapsed time.
+
+## 13 December 2026 Singapore — Recording review, playback and validity checks
+
+[Round 14](api-performance.md#round-14-local-results) is complete locally. Reviewing an attached recording fell from 36 to 13 SQL executions, obtaining a playback URL from 75 to 24 and rechecking it from 37 to 12. Each check verified the asset ID and version on a live exercise. Playback retained both authority checks.
+
+## 13 December 2026 Singapore — Recording reservation, upload permission and commit
+
+[Round 13](api-performance.md#round-13-local-results) is complete locally. Recording reservation fell from 41 to 16 SQL executions, upload permission from 41 to 15 and commit from 139 to 50. Commit still checks current access on both sides of object verification. Downloaded bytes matched the original clip.
+
+## 13 December 2026 Singapore — Acknowledgement review, signatures and completion
+
+[Round 12](api-performance.md#round-12-local-results) is complete locally. On an assigned Trainer account with six planned exercises, review dropped from 30 to 13 SQL executions, each signature from 37 to 15 and completion from 46 to 26. The signed review, permanent acknowledgement, exactly one debit and repeat receipts were verified separately.
+
+## 13 December 2026 Singapore — Plan, outcome and summary writes
+
+[Round 11](api-performance.md#round-11-local-results) is complete locally. A six-exercise plan save fell from 100 to 39 SQL executions. Recording six measurements fell from 60 to 32 and correcting them from 66 to 32. The client summary went from 47 to 26. The regression checks all six original values against their permanent revisions.
+
+## 13 December 2026 Singapore — Plan review, previous plan and confirmed copy
+
+[Round 10](api-performance.md#round-10-local-results) is complete locally. Copying six exercises with two instructions apiece dropped from 138 SQL executions to 55. The two- and ten-exercise copies also used 55, down from 126 and 150 respectively.
+
+## 13 December 2026 Singapore — Session Undo review, reversal and handoff
+
+[Round 9](api-performance.md#round-9-local-results) is complete locally. Reversing a postponement across 12 positions dropped from 389 to 45 SQL executions. Undoing a single handoff dropped from 105 to 30. Original recording bytes still require independent verification and a fresh authority check.
+
+## 13 December 2026 Singapore — Postponement, time changes and Trainer changes
+
+[Round 8](api-performance.md#round-8-local-results) is complete locally. With five clients on 12-session packages, postponing the first session fell from 176 to 37 SQL executions. Direct time and Trainer changes fell from 65 to 32 and 63 to 31. The supervised paths left bookings untouched until approval.
+
+## 13 December 2026 Singapore — Trainer deactivation
+
+[Round 7](api-performance.md#round-7-local-results) combined linked replacement checks, versioned writes and Undo reads. Pass two removed repeated conflict scans and grouped notices without sharing recipients. Closing one account and reassigning 12 bookings took 238, 157, 45 and 41 SQL executions on main, round 6 and the two local passes. Moving 60 bookings from five clients still took 41. All nine review comparisons and 135 Undo hashes matched the main implementation. The 51 targeted tests and local contract, code health, inventory and lint checks passed.
+
+## 13 December 2026 Singapore — Workload correction and local API round 6
+
+The Owner challenged the 365-session benchmark. The [matched audit](api-performance-audit.md) now uses 12 weekly sessions per package and separates roster size, maximum-input checks and retries. A multi-Trainer trial exposed a probe that checked the first candidate. The corrected trial selected the intended replacement by ID. Main to local SQL savings on a current package were 79.2% for reassignment and 80.2% for a weekly change. The previous 99% assignment claim described a maximum-sized queued purchase. The fresh browser replay confirmed the earlier login request counts for all three roles and the ten prepared page-two detail opens.
+
+[Round 6](api-performance.md#round-6-local-results) grouped authority, calendar and Undo reads. The next pass checked conflicts by affected time, updated both times together and removed repeated reads of pending slots. Tests exercise overlapping and adjacent bookings, exact calendar restoration, multiple proposals, separate recipients and sign-out during each provider read. The three new scheduling budgets failed against round 5. All 466 targeted tests, 24 comparisons and 39 Undo hashes passed. Local comparisons used synthetic identities and isolated PostgreSQL. No hosted run, publication or deployment was requested.
+
+## 13 December 2026 Singapore — Local API round 5
+
+[Round 5](api-performance.md#round-5-local-results) started manually from `0af5896` after the scheduled task showed no run. The first pass grouped client deactivation and assignment changes, reused locked authority and collected Undo evidence in sets. The second pass limited replacement checks to available Trainers and overlapping times, removed repeated recipient lookups and narrowed preview reads. The three small commands fell from 139 SQL executions on main to 110 on round 4, 76 on pass one and 69 on pass two.
+
+The 106 client and package cases plus 42 related approval and Undo cases passed locally. Six tightened performance tests failed at their SQL limits on round 4 as expected. All 12 compared review responses and 379 Undo hashes matched. Nine new cases exercise sign-out during each provider check, queued assignments through 365 bookings, successful reversal and client deactivation with up to 50 purchases. Local inventory, lint, formatting, grouping and 205 API contract checks passed. Hosted CI, physical devices and AWS performance were outside this run.
+
+## 13 December 2026 Singapore — Second pass on API rounds 3 and 4
+
+[Second-pass results](api-performance.md#rounds-3-and-4-second-pass) compare main, `4aab357` and the local changes. For the seven small scenarios SQL cursor executions fell from 302 to 128 to 112. All seven median times decreased in this sample. The largest purchase and client restorations used 18 and 38 executions, including calendar conflict checks using the existing indexes. Large requests still process each row.
+
+Four two-purchase tests exceeded the new 38-execution ceiling before the active Trainer lookup moved into the receipt insert. The ceiling stayed at 38. All 127 distinct focused regression cases passed across the corrected runs, including a partial version mismatch, an interruption after deletion and comparison of all restored booking columns except version and modification time against the original rows. The tests require the restored version to advance by one. Eight tightened performance cases failed on the first-pass code at their SQL limits. Compatibility checks matched the earlier package reviews, 52 reactivation reviews and 15 Undo digests. Local lint, format, inventory, grouping and 205 contract checks passed. Hosted CI and AWS timing remain unverified.
+
+## 13 December 2026 Singapore — Local API round 4
+
+[Round 4](api-performance.md#round-4-local-results) builds on `583f625` on `perf/round-4-reactivation`. Package date preview, purchase restoration and client restoration together took 69 SQL cursor executions for two bookings, down from 123 on round 3 and 144 on main. Preview latency was essentially unchanged from round 3. With 365 bookings in the purchase and 367 across the client, the two writes fell from 1,128 and 4,836 on main to 21 and 41. PostgreSQL used both existing calendar indexes at that size. The larger requests still cost time to process.
+
+Moving the shared future-purchase fixture into the domain helpers resolved a circular test import. The first reversal fixture also contained two past bookings, so Undo correctly rejected the request with `undo_started`. Separate tests now cover that rejection and successful reversal of 14 future bookings across two purchases.
+
+Across the local runs, 204 distinct regression cases passed after the fixture correction. Compatibility checks matched 52 serialized reviews and 15 Undo digests. Four new SQL budgets failed against round 3 and passed here. Contract checks, test inventory, CI grouping, lint and formatting passed locally. Hosted CI and AWS timing remain unverified.
+
+## 12 December 2026 Singapore — Local API round 3
+
+[Round 3](api-performance.md#round-3-local-results) starts from `5bef970` on `perf/round-3-package-actions`. Deactivation, deletion, Undo review and Undo now take 15, 18, 9 and 17 SQL cursor executions on a package with two future bookings, down from 31, 35, 26 and 66. The same ceilings held at 12, 100 and 365 bookings without video or pending requests. A separate 150-cycle check showed indexed archive access as history grew. With video, Undo went from 71 to 31 and kept authorization on both sides of the storage check.
+
+The initial ORM bulk insert reset booking versions. PostgreSQL rejected it. The corrected insert supplies each archived version plus one and returns the restored records for numbering. Five comparisons with the earlier version matched, including credited bookings and retained media. The four new SQL budgets failed on the prior implementation and passed locally.
+
+The 81 package, approval and numbering cases and 285 request, security, Admin and authentication cases passed. Additional focused reruns checked the final media budgets, Trainer denials and conflicting retries. All 205 HTTP contracts, the 1,624-case inventory, six CI grouping tests, code health, formatting and lint passed. Round 3 adds no migration. No hosted CI or deployment ran. The next proposed round covers package and client reactivation.
+
+## 12 December 2026 Singapore — Local API round 2 second pass
+
+The [three-version comparison](api-performance.md#round-2-second-pass) measured four writes on the three round 2 routes. SQL executions fell from 301 on main to 163 on the first pass and 142 on the second. Replays fell from 129 to 40 and then 35. The session-time change saved 13 more executions by combining Undo reads and reusing locked bookings. An invitation reservation also saves one execution on direct Trainer creation. Authorization still runs again across provider boundaries.
+
+All 319 focused PostgreSQL cases passed. Six tighter SQL checks failed against the previous commit as expected. Local probes confirmed 36 matching Undo digests and HTTP 200 on a time approval with 10,000 additional Trainers. The new transaction and snapshot tests bring the inventory to 1,618. Backend checks, 205 operation contracts, six CI grouping tests, code health and lint passed. No hosted run or deployment was started. The measurements use simulated providers and remain below the 98% SQL reduction target.
+
+## 12 December 2026 Singapore — Local API round 2
+
+The [second batch](api-performance.md#round-2-local-results) starts from round 1 commit `7356c2f` on a separate local branch, `perf/round-2-approvals`. The Admin decision, request resolution and Admin creation routes now share the ordered staff authority query. Only the ordinary decision path skips the second transaction. Publication and Undo still verify external evidence between transactions.
+
+A time change previously loaded all Trainers, blocked an unrelated Trainer write and returned the directory capacity error when the roster exceeded 2,000. With 10,000 additional synthetic Trainers the old request returned 503 and the candidate returned 200. A two-connection test verifies the affected Trainer remains locked while the other Trainer stays writable. The old implementation failed all five targeted regression cases, including both delivery outcomes for an approved Trainer invitation. A separate check compared old and new Undo hashes before and after plan changes.
+
+Local verification passed 160 staff, email, approval and security cases and 124 booking, request and Undo cases. The six CI group tests, code health, frontend lint, backend formatting, lint, inventory verification and all 205 operation contracts passed. The new lock test brings the backend inventory to 1,616. No additional migration, AWS resource or UI change is part of this round. The two local rounds still require publication preflight and hosted CI.
+
+## 12 December 2026 Singapore — Second local pass and developer rollout
+
+The [second comparison](api-performance.md#round-1-second-pass) reduced SQL executions by another 31–33% across the three staff commands. The first pass exceeded all three tighter SQL limits. Two new tests bring the backend inventory to 1,615. One signs out during provider verification. The other uses two independent one-connection pools to prove PostgreSQL blocks conflicting row locks. Sharing the first pool had measured pool exhaustion instead. After correcting the fixture, all 18 email cases passed on rerun. The other 114 focused cases and 207 authentication, security and fixture cases passed. The six CI group tests, frontend lint and code health checks passed locally. The OpenAPI contract remains at 205 operations. No additional migration was needed for this pass.
+
+[Developer coordination 48978694023](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48978694023) completed all 17 stages on operator `e75a172` with the retained application image from `70db2e7` and migration `20261212_0059`. The index, liveness and readiness checks passed twice. Resume and both worker cleanup checks passed. The deployment excludes the two local API passes.
+
+## 12 December 2026 Singapore — Local API round 1
+
+Starting from `e75a172`, the [three local request measurements](api-performance.md#round-1-local-results) cover two email reservations and Trainer onboarding. The prior implementation failed all three new provider-read limits. All three passed on the candidate, including same-key replay. The test fixtures simulate Cognito and mail. No messages went to real addresses. The independent invitation-window check used historical rows with the query clock advanced by two hours because the database records the actual insertion time.
+
+The new hourly limit test brings the backend inventory to 1,613 cases. Local checks passed 130 focused API cases, 207 authentication, security and fixture cases, 36 schema and upgrade cases, eight downgrade cases and 1,219 offline infrastructure cases. The unchanged OpenAPI contract contains 205 operations. Full publication preflight and hosted checks remain pending. The new index belongs to revision 0060, separate from the previously merged 0059 rollout.
+
 ## 12 December 2026 Singapore — Combined developer image review
 
 PRs 217, 212 and 218 merged in that order. [Full CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48970502352) passed on `70db2e7` including the stateful walkthrough. [Image run 48972242805](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48972242805) published image `2b6f6513` and stopped because the previous exception covered a different runtime. The retained artifact matched all 601 source hashes. The scan showed the same five High and two Medium findings and zero Critical.

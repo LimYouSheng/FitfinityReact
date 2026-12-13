@@ -35,7 +35,10 @@ class UndoSaved(Contract):
 
 @router.get("/api/session-changes/{identity}/undo-review", response_model=UndoReview)
 def review(identity: UUID, request: Request):
-    with authorized_transaction(request, advisory_lock=DECISION_LOCK) as (session, principal):
+    with authorized_transaction(request, advisory_lock=DECISION_LOCK, staff_read=True) as (
+        session,
+        principal,
+    ):
         return session_undo_review.inspect(session, principal, identity)[0]
 
 
@@ -45,13 +48,25 @@ def review(identity: UUID, request: Request):
     responses={202: {"model": ApprovalPending}},
 )
 def undo(identity: UUID, body: UndoChange, request: Request, key: RequestKey):
-    with authorized_transaction(request, advisory_lock=DECISION_LOCK) as (session, principal):
+    with authorized_transaction(request, advisory_lock=DECISION_LOCK, staff_write=True) as (
+        session,
+        principal,
+    ):
         if session_undo_save.original(session, principal, key):
             return session_undo_save.commit(session, principal, identity, key, body, [])
-        checked = session_undo_review.inspect(session, principal, identity)[3]
+        inspected = session_undo_review.inspect(session, principal, identity)
+        checked = inspected[3]
+        # Keep the original locks unless object storage must verify original bytes.
+        if not checked:
+            return session_undo_approval.commit(
+                session, principal, identity, key, body, checked, inspected=inspected
+            )
     for item in checked:
         storage(request).verified_bytes(item)
-    with authorized_transaction(request, advisory_lock=DECISION_LOCK) as (session, principal):
+    with authorized_transaction(request, advisory_lock=DECISION_LOCK, staff_write=True) as (
+        session,
+        principal,
+    ):
         return session_undo_approval.commit(session, principal, identity, key, body, checked)
 
 

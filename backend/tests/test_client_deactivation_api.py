@@ -17,6 +17,7 @@ from app.models.people import Client, ClientPerson, LifecycleEvent
 from app.models.training import PackagePurchase, TrainingSession
 from app.persistence import acknowledge, add_purchase, used_credits
 from tests.domain_fixtures import purchase_parts
+from tests.request_budget import request_budget
 from tests.test_admin_api import create_admin, login_admin
 from tests.test_admin_api import invitations as invitations
 from tests.test_staff_api import api as api
@@ -282,3 +283,41 @@ def test_strict_commands_reject_spoofed_or_duplicate_review(api, graph, change):
 def test_missing_client_and_unknown_receipt_are_unavailable(api):
     assert api.get(f"/api/clients/{uuid4()}/deactivation").status_code == 404
     assert api.get(f"/api/client-deactivations/{uuid4()}").status_code == 404
+
+
+@pytest.mark.parametrize("count", [2, 12, 50])
+def test_deactivation_and_preview_retain_every_purchase_and_cause(
+    api, graph, domain_db, fake_cognito, count
+):
+    from datetime import timedelta
+
+    from tests import test_client_reactivation_review as reactivate
+
+    with domain_db.transaction() as session:
+        client = session.get(Client, graph["client_id"])
+        for index in range(1, count):
+            parts = purchase_parts(graph, graph["end_date"] + timedelta(days=index * 20))
+            add_purchase(session, *parts, expected_client_version=client.version)
+    body, key = command(review(api, graph)), uuid4()
+    with request_budget(domain_db, fake_cognito, reads=1, statements=26):
+        result = save(api, graph, body, key)
+    assert result.status_code == 200, result.text
+    with request_budget(domain_db, fake_cognito, reads=1, statements=6):
+        assert save(api, graph, body, key).json() == result.json()
+    with domain_db.transaction() as session:
+        cause = session.get(Client, graph["client_id"]).lifecycle_event_id
+        rows = session.execute(
+            select(PackagePurchase.status, LifecycleEvent.id, LifecycleEvent.cause_id)
+            .join(LifecycleEvent, PackagePurchase.lifecycle_event_id == LifecycleEvent.id)
+            .where(PackagePurchase.client_id == graph["client_id"])
+        ).all()
+        assert len({event for _, event, _ in rows}) == count
+        assert all(status == "inactive" and parent == cause for status, _, parent in rows)
+    before = reactivate.snapshot(domain_db)
+    viewed = reactivate.read(api, graph)
+    with request_budget(domain_db, fake_cognito, reads=1, statements=9):
+        preview = reactivate.preview(api, graph, viewed["expected"], {})
+    assert preview.status_code == 200
+    assert preview.json() == viewed
+    assert len(viewed["purchaseIds"]) == count
+    assert reactivate.snapshot(domain_db) == before

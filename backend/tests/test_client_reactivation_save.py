@@ -1,7 +1,7 @@
 """Transactional reactivation retains credits/history and rechecks all competing bookings."""
 
 from concurrent.futures import ThreadPoolExecutor
-from datetime import timedelta
+from datetime import date, timedelta
 from uuid import uuid4
 
 import pytest
@@ -13,11 +13,12 @@ from app.api.client_reactivation import ReactivationDates
 from app.auth.errors import AuthError
 from app.authorization import Principal
 from app.models.api import ClientReactivationReceipt
-from app.models.communications import SessionEvent
+from app.models.communications import Message, MessageReceipt, SessionEvent
 from app.models.people import Client, LifecycleEvent
 from app.models.training import PackagePurchase, TrainingSession
 from app.persistence import acknowledge, add_client, add_purchase, used_credits
 from tests.domain_fixtures import person, purchase_parts
+from tests.request_budget import request_budget
 from tests.test_admin_api import create_admin, login_admin
 from tests.test_admin_api import invitations as invitations
 from tests.test_client_deactivation_api import row_values
@@ -71,6 +72,12 @@ def test_restore_is_atomic_idempotent_and_retains_completed_credits_and_terms(
             if key_name not in {"status", "version", "lifecycle_event_id", "updated_at"}:
                 assert getattr(purchase, key_name) == value
         assert session.scalar(select(func.count()).select_from(ClientReactivationReceipt)) == 1
+        recipients = session.scalars(
+            select(MessageReceipt.user_id)
+            .join(Message, Message.id == MessageReceipt.message_id)
+            .where(Message.kind == "client_status", Message.title == f"{client.name} reactivated")
+        ).all()
+        assert recipients == [graph["user_id"]]
     # Replay is original evidence even after a later deactivation.
     deactivate(api, graph)
     assert save(api, graph, payload, key).json() == result.json()
@@ -269,3 +276,77 @@ def test_unresolved_calendar_errors_reject_without_lifecycle_effects(
     before = snapshot(domain_db)
     assert save(api, graph, body(api, graph, dates)).status_code == 409
     assert snapshot(domain_db) == before
+
+
+def moved_dates(view):
+    return {
+        row["id"]: str(date.fromisoformat(row["date"]) + timedelta(days=1)) for row in view["rows"]
+    }
+
+
+@pytest.mark.parametrize(
+    ("future_purchase", "graph", "already_started"),
+    [(2, "future", False), (12, "future", False), (12, "past", True), (365, "future", False)],
+    indirect=["future_purchase", "graph"],
+)
+def test_reactivation_keeps_date_batches_bounded_and_reversible(
+    api, domain_db, graph, future_purchase, fake_cognito, already_started
+):
+    from tests.test_package_reactivation_review import freeze, preview
+    from tests.test_package_reactivation_review import read as package_read
+    from tests.test_package_reactivation_save import save as package_save
+    from tests.test_session_undo_api import latest, undo, undo_review
+
+    purchase, bookings = future_purchase
+    with domain_db.transaction() as session:
+        freeze(session, graph, session.get(PackagePurchase, purchase))
+    viewed = package_read(api, graph, purchase)
+    dates = moved_dates(viewed)
+    expected = viewed["expected"]
+    with request_budget(domain_db, fake_cognito, reads=1, statements=8):
+        check = preview(api, graph, expected, dates, purchase)
+    assert check.status_code == 200, check.text
+    assert {row["id"]: row["date"] for row in check.json()["rows"]} == dates
+    key = uuid4()
+    payload = {"expected": expected, "dates": dates}
+    with request_budget(domain_db, fake_cognito, reads=1, statements=18):
+        saved = package_save(api, graph, payload, key, purchase)
+    assert saved.status_code == 200, saved.text
+    with request_budget(domain_db, fake_cognito, reads=1, statements=6):
+        assert package_save(api, graph, payload, key, purchase).json() == saved.json()
+
+    deactivate(api, graph)
+    viewed = read(api, graph)
+    assert len(viewed["rows"]) == len(bookings) + 2
+    original = {row["id"]: row["date"] for row in viewed["rows"]}
+    assert dates.items() <= original.items()
+    payload = {"expected": viewed["expected"], "dates": moved_dates(viewed)}
+    key = uuid4()
+    with request_budget(domain_db, fake_cognito, reads=1, statements=38):
+        result = save(api, graph, payload, key)
+    assert result.status_code == 200, result.text
+    with request_budget(domain_db, fake_cognito, reads=1, statements=6):
+        assert save(api, graph, payload, key).json() == result.json()
+
+    def calendar():
+        with domain_db.transaction() as session:
+            return {
+                str(row.id): str(row.training_date)
+                for row in session.scalars(
+                    select(TrainingSession).where(TrainingSession.client_id == graph["client_id"])
+                )
+            }
+
+    assert calendar() == payload["dates"]
+    if len(bookings) == 12:
+        mutation = latest(domain_db)
+        if already_started:
+            blocked = api.get(f"/api/session-changes/{mutation}/undo-review")
+            assert blocked.status_code == 409
+            assert blocked.json()["error"]["code"] == "undo_started"
+            assert calendar() == payload["dates"]
+            return
+        restored = undo(api, mutation, undo_review(api, mutation))
+        assert restored.status_code == 200, restored.text
+        assert calendar() == original
+        assert set(read(api, graph)["purchaseIds"]) == {str(purchase), str(graph["purchase_id"])}

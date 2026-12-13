@@ -1,11 +1,12 @@
 """Capture typed compensation evidence inside an explicitly selected domain transaction."""
 
 from datetime import timedelta
-from functools import wraps
+from functools import lru_cache, wraps
 from inspect import signature
 from uuid import uuid4
 
-from sqlalchemy import event, func, select
+from sqlalchemy import ARRAY, Uuid, any_, bindparam, event, func, literal, select
+from sqlalchemy.dialects.postgresql import array
 
 from app.api.package_action_review import digest
 from app.models import communications, media, people, training
@@ -73,11 +74,52 @@ def values(session, model, ids):
     return {row["id"]: {name: row[name] for name in FIELDS[model]} for row in rows}
 
 
+@lru_cache(maxsize=32)
+def snapshot_query(models):
+    """Reuse only the SQL shape. Each invocation binds its own primary keys."""
+    # Each join by primary key adds at most one row. The seed preserves the
+    # other snapshots even when a row was deleted by the current flush.
+    seed = select(literal(1).label("seed")).subquery()
+    query = select(seed)
+    for model in models:
+        table = model.__table__
+        query = query.outerjoin_from(
+            seed, table, table.c.id == bindparam(model.__tablename__)
+        ).add_columns(table.c.id, *(table.c[name] for name in FIELDS[model]))
+    return query
+
+
+def snapshots(session, groups):
+    """Batch point reads without joining collections or coercing typed history to JSON."""
+    result = {}
+    singles = {}
+    for model in SOURCES:
+        ids = groups.get(model, ())
+        if len(ids) == 1:
+            singles[model] = ids[0]
+        elif ids:
+            result[model] = values(session, model, ids)
+    if len(singles) <= 1:
+        for model, identity in singles.items():
+            result[model] = values(session, model, [identity])
+        return result
+
+    query = snapshot_query(tuple(singles))
+    keys = {model.__tablename__: identity for model, identity in singles.items()}
+    snapshot = session.connection().execute(query, keys).mappings().one()
+    for model, identity in singles.items():
+        columns = model.__table__.c
+        result[model] = {}
+        if snapshot[columns.id] is not None:
+            result[model][identity] = {name: snapshot[columns[name]] for name in FIELDS[model]}
+    return result
+
+
 def semantic(row):
     return None if row is None else {key: value for key, value in row.items() if key != "version"}
 
 
-def scope_digest(session, *, client_id=None, trainer_id=None, session_id=None):
+def scope_digest(session, *, client_id=None, trainer_id=None, session_id=None, booking_hashes=None):
     """Bind lifecycle dependents by business state, allowing monotonic compensated versions."""
     condition = (
         training.TrainingSession.id == session_id
@@ -86,6 +128,15 @@ def scope_digest(session, *, client_id=None, trainer_id=None, session_id=None):
         if client_id
         else training.TrainingSession.trainer_id == trainer_id
     )
+    if (
+        booking_hashes is not None
+        and client_id is None
+        and trainer_id is None
+        and session_id is None
+    ):
+        # A queued purchase can change trainer without changing the client's default.
+        # Collect only the affected bookings, without creating a broader Undo scope.
+        condition = training.TrainingSession.id.in_(booking_hashes)
     rows = session.scalars(
         select(training.TrainingSession).where(condition).order_by(training.TrainingSession.id)
     ).all()
@@ -104,42 +155,88 @@ def scope_digest(session, *, client_id=None, trainer_id=None, session_id=None):
     # Ignore retired additions so undoing a later change can restore this dependency state.
     children = []
     ids = [row.id for row in rows]
-    plans = session.scalars(
-        select(training.ExercisePlanItem)
-        .where(
-            training.ExercisePlanItem.session_id.in_(ids),
-            training.ExercisePlanItem.retired_at.is_(None),
-        )
-        .order_by(training.ExercisePlanItem.id)
-    ).all()
-    for model, condition in (
-        (training.ExercisePlanItem, training.ExercisePlanItem.id.in_([r.id for r in plans])),
-        (
-            training.ExercisePlanDetail,
-            training.ExercisePlanDetail.plan_item_id.in_([r.id for r in plans]),
-        ),
-        (
-            training.ExerciseResult,
-            training.ExerciseResult.session_id.in_(ids)
-            & training.ExerciseResult.retired_at.is_(None),
-        ),
-        (media.MediaAsset, media.MediaAsset.session_id.in_(ids)),
-    ):
-        child_ids = list(session.scalars(select(model.id).where(condition).order_by(model.id)))
-        persisted = values(session, model, child_ids)
-        for identity in child_ids:
-            children.append([model.__tablename__, identity, semantic(persisted[identity])])
-    for model in (training.Acknowledgement, training.CreditDebit):
-        children.append(
-            [
-                model.__tablename__,
-                list(
-                    session.scalars(
-                        select(model.id).where(model.session_id.in_(ids)).order_by(model.id)
+    # A client scope already reads all its children in canonical order.
+    # Partition that evidence for the changed bookings without additional queries.
+    parts = {key: [] for key in ids if booking_hashes is not None and key in booking_hashes}
+    # Probe optional children together. Never load signature bytes. Finality
+    # evidence is ordered by UUID exactly as in previously saved scopes.
+    optional = (training.ExercisePlanItem, training.ExerciseResult, media.MediaAsset)
+    finality = (training.Acknowledgement, training.CreditDebit)
+    # Bind the roster once, even when validating a large client or Trainer scope.
+    scope_ids = any_(bindparam("scope_ids", ids, type_=ARRAY(Uuid())))
+    predicates = {}
+    for model in optional:
+        condition = model.session_id == scope_ids
+        if model is not media.MediaAsset:
+            condition &= model.retired_at.is_(None)
+        predicates[model] = condition
+    summary = session.execute(
+        select(
+            *(select(model.id).where(predicates[model]).exists() for model in optional),
+            *(
+                select(
+                    func.array_agg(
+                        array([model.id, model.session_id]), type_=ARRAY(Uuid, dimensions=2)
                     )
-                ),
-            ]
+                    if parts
+                    else func.array_agg(model.id)
+                )
+                .where(model.session_id == scope_ids)
+                .scalar_subquery()
+                for model in finality
+            ),
         )
+    ).one()
+    present = dict(zip(optional, summary[: len(optional)], strict=True))
+    plan_sessions = {}
+    for model in (
+        training.ExercisePlanItem,
+        training.ExercisePlanDetail,
+        training.ExerciseResult,
+        media.MediaAsset,
+    ):
+        if model is training.ExercisePlanDetail:
+            if not plan_sessions:
+                continue
+            condition = model.plan_item_id.in_(plan_sessions)
+        elif present[model]:
+            condition = predicates[model]
+        else:
+            continue
+        fields = [getattr(model, name) for name in FIELDS[model]]
+        for row in session.execute(
+            select(model.id, *fields).where(condition).order_by(model.id)
+        ).mappings():
+            if model is training.ExercisePlanItem:
+                plan_sessions[row["id"]] = row["session_id"]
+            data = {name: row[name] for name in FIELDS[model]}
+            item = [model.__tablename__, row["id"], semantic(data)]
+            children.append(item)
+            if parts:
+                parent = (
+                    plan_sessions[row["plan_item_id"]]
+                    if model is training.ExercisePlanDetail
+                    else row["session_id"]
+                )
+                if parent in parts:
+                    parts[parent].append(item)
+    for model, identities in zip(finality, summary[len(optional) :], strict=True):
+        if parts:
+            grouped = {key: [] for key in parts}
+            for child, parent in identities or []:
+                if parent in grouped:
+                    grouped[parent].append(child)
+            for key, group in grouped.items():
+                parts[key].append([model.__tablename__, sorted(group)])
+            identities = [child for child, _ in identities or []]
+        children.append([model.__tablename__, sorted(identities or [])])
+    if parts:
+        for booking in bookings:
+            key = booking[0]
+            if key in parts:
+                booking_hashes[key] = digest(
+                    {"sessions": [booking], "purchases": [], "children": parts[key]}
+                )
     purchases = []
     if client_id:
         for row in session.scalars(
@@ -160,6 +257,16 @@ def scope_digest(session, *, client_id=None, trainer_id=None, session_id=None):
     return digest({"sessions": bookings, "purchases": purchases, "children": children})
 
 
+def remember_locked(session, rows):
+    """Retain the original locked state for bulk updates that bypass before_flush."""
+    capture = session.info.get("session_mutation_capture")
+    if capture is None:
+        return
+    for row in rows:
+        if row not in capture.before:
+            capture.before[row] = {key: getattr(row, key) for key in FIELDS[type(row)]}
+
+
 class Capture:
     """A listener belongs to one Session and is always removed before compensation storage."""
 
@@ -173,18 +280,28 @@ class Capture:
         for row in set(session.new) | set(session.dirty) | set(session.deleted):
             if type(row) in SOURCES and row not in self.before:
                 grouped.setdefault(type(row), []).append(row)
+        persisted = snapshots(
+            session,
+            {
+                model: [row.id for row in rows if row not in session.new]
+                for model, rows in grouped.items()
+            },
+        )
         for model, rows in grouped.items():
-            persisted = values(session, model, [row.id for row in rows if row not in session.new])
             for row in rows:
-                self.before[row] = persisted.get(row.id)
+                self.before[row] = persisted.get(model, {}).get(row.id)
 
     def changes(self, session):
         result = []
+        groups = {}
+        for row in self.before:
+            groups.setdefault(type(row), []).append(row)
+        after = snapshots(
+            session, {model: [row.id for row in rows] for model, rows in groups.items()}
+        )
         for model in SOURCES:
-            rows = [row for row in self.before if type(row) is model]
-            after = values(session, model, [row.id for row in rows])
-            for row in rows:
-                old, current = self.before[row], after.get(row.id)
+            for row in groups.get(model, ()):
+                old, current = self.before[row], after[model].get(row.id)
                 if old != current:
                     result.append((model, row.id, old, current))
         return result
@@ -238,20 +355,22 @@ def journal(operation):
 
 def persist(session, principal, operation, key, changes, notices):
     """Store typed originals and one discoverable notice in the same business transaction."""
-    identity, now = uuid4(), session.scalar(select(func.clock_timestamp()))
+    identity = uuid4()
     bookings = [
         after or before for model, _, before, after in changes if model is training.TrainingSession
     ]
     first = bookings[0] if bookings else None
     from app.api.messages import scope
 
-    notice = session.scalar(
-        select(communications.Message)
+    visible = (
+        select(communications.Message.id)
         .where(communications.Message.id.in_([row.id for row in notices]), scope(principal))
         .order_by(communications.Message.id)
         .limit(1)
+        .scalar_subquery()
     )
-    if notice is None:
+    now, notice_id = session.execute(select(func.clock_timestamp(), visible)).one()
+    if notice_id is None:
         notice = communications.Message(
             kind="session_update",
             title=LABELS[operation],
@@ -266,6 +385,7 @@ def persist(session, principal, operation, key, changes, notices):
         )
         session.add(notice)
         session.flush()
+        notice_id = notice.id
         trainer_ids = {row["trainer_id"] for row in bookings}
         trainer_users = select(people.Trainer.user_id).where(people.Trainer.id.in_(trainer_ids))
         recipients = set(
@@ -289,7 +409,7 @@ def persist(session, principal, operation, key, changes, notices):
             trainer_id=principal.trainer_id,
             actor_id=principal.user_id,
             actor_name=principal.name,
-            message_id=notice.id,
+            message_id=notice_id,
             expires_at=now + timedelta(hours=24),
         )
     )
@@ -303,18 +423,21 @@ def persist(session, principal, operation, key, changes, notices):
         and before["retired_at"] is None
         and after["retired_at"] is not None
     }
-    captured_media = {entity_id for model, entity_id, _, _ in changes if model is media.MediaAsset}
-    for asset in session.scalars(
-        select(media.MediaAsset).where(
-            media.MediaAsset.original_plan_item_id.in_(retired),
-            media.MediaAsset.session_id.is_not(None),
-            media.MediaAsset.status == "ready",
-            media.MediaAsset.expires_at > now,
-        )
-    ):
-        if asset.id not in captured_media:
-            data = {name: getattr(asset, name) for name in FIELDS[media.MediaAsset]}
-            changes.append((media.MediaAsset, asset.id, data, data))
+    if retired:
+        captured_media = {
+            entity_id for model, entity_id, _, _ in changes if model is media.MediaAsset
+        }
+        for asset in session.scalars(
+            select(media.MediaAsset).where(
+                media.MediaAsset.original_plan_item_id.in_(retired),
+                media.MediaAsset.session_id.is_not(None),
+                media.MediaAsset.status == "ready",
+                media.MediaAsset.expires_at > now,
+            )
+        ):
+            if asset.id not in captured_media:
+                data = {name: getattr(asset, name) for name in FIELDS[media.MediaAsset]}
+                changes.append((media.MediaAsset, asset.id, data, data))
     clients, trainers = set(), set()
     for model, entity_id, before, after in changes:
         for side, data in (("before", before), ("after", after)):
@@ -330,12 +453,21 @@ def persist(session, principal, operation, key, changes, notices):
             )
         if model is people.Trainer and semantic(before) != semantic(after):
             trainers.add(entity_id)
+    booking_hashes = {
+        entity_id: None for model, entity_id, _, _ in changes if model is training.TrainingSession
+    }
     for client in clients:
         session.add(
             history.MutationScope(
                 mutation_id=identity,
                 client_id=client,
-                sha256=scope_digest(session, client_id=client),
+                sha256=scope_digest(
+                    session,
+                    client_id=client,
+                    booking_hashes=booking_hashes
+                    if operation in {"client.reactivate", "client.assignment", "client.weekly"}
+                    else None,
+                ),
             )
         )
     for trainer in trainers:
@@ -347,13 +479,24 @@ def persist(session, principal, operation, key, changes, notices):
             )
         )
 
-    for booking_id in {
-        entity_id for model, entity_id, _, _ in changes if model is training.TrainingSession
-    }:
+    if (
+        operation
+        in {
+            "client.assignment",
+            "trainer.deactivate",
+            "session.postpone",
+            "session.change",
+            "request.resolve",
+        }
+        and not clients
+        and len(booking_hashes) > 1
+    ):
+        scope_digest(session, booking_hashes=booking_hashes)
+    for booking_id, fingerprint in booking_hashes.items():
         session.add(
             history.MutationScope(
                 mutation_id=identity,
                 session_id=booking_id,
-                sha256=scope_digest(session, session_id=booking_id),
+                sha256=fingerprint or scope_digest(session, session_id=booking_id),
             )
         )

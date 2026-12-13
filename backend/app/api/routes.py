@@ -758,7 +758,9 @@ def deactivate_client(
     client_id: UUID, body: client_deactivation.DeactivateClient, request: Request, key: RequestKey
 ):
     """Atomically freeze the reviewed active client and purchases without deleting history."""
-    with authorized_transaction(request, advisory_lock=request_cancellation.DECISION_LOCK) as (
+    with authorized_transaction(
+        request, staff_write=True, advisory_lock=request_cancellation.DECISION_LOCK
+    ) as (
         session,
         principal,
     ):
@@ -797,7 +799,7 @@ def preview_client_reactivation_dates(
     client_id: UUID, body: client_reactivation.ReactivationDates, request: Request, key: RequestKey
 ):
     """Check proposed dates against current occupancy without saving changes."""
-    with authorized_transaction(request) as (session, principal):
+    with authorized_transaction(request, staff_write=True) as (session, principal):
         return client_reactivation.review(session, principal, client_id, body)
 
 
@@ -811,7 +813,9 @@ def reactivate_client(
     client_id: UUID, body: client_reactivation.ReactivationDates, request: Request, key: RequestKey
 ):
     """Restore the reviewed client, causal purchases and conflict-free retained calendar."""
-    with authorized_transaction(request, advisory_lock=request_cancellation.DECISION_LOCK) as (
+    with authorized_transaction(
+        request, staff_write=True, advisory_lock=request_cancellation.DECISION_LOCK
+    ) as (
         session,
         principal,
     ):
@@ -869,7 +873,10 @@ def save_trainer_availability(
     trainer_id: UUID, body: trainer_availability.SaveAvailability, request: Request, key: RequestKey
 ):
     """Apply the current Trainer's reviewed availability or retain its supervised proposal."""
-    with authorized_transaction(request, exclusive_user=True) as (session, principal):
+    with authorized_transaction(request, staff_write=True, exclusive_user=True) as (
+        session,
+        principal,
+    ):
         return trainer_availability.save(session, principal, trainer_id, key, body)
 
 
@@ -966,7 +973,7 @@ def preview_package_reactivation_dates(
     key: RequestKey,
 ):
     """Check selected-purchase replacement dates against the complete occupied calendar."""
-    with authorized_transaction(request) as (session, principal):
+    with authorized_transaction(request, staff_write=True) as (session, principal):
         return client_reactivation.review(
             session, principal, client_id, body, package_id=purchase_id
         )
@@ -986,7 +993,9 @@ def reactivate_package(
     key: RequestKey,
 ):
     """Restore only the reviewed purchase and its conflict-free retained calendar."""
-    with authorized_transaction(request, advisory_lock=request_cancellation.DECISION_LOCK) as (
+    with authorized_transaction(
+        request, staff_write=True, advisory_lock=request_cancellation.DECISION_LOCK
+    ) as (
         session,
         principal,
     ):
@@ -1026,7 +1035,9 @@ def review_client_trainer_assignment(
 def save_client_trainer_assignment(
     client_id: UUID, body: client_assignment_save.SaveAssignment, request: Request, key: RequestKey
 ):
-    with authorized_transaction(request, advisory_lock=request_cancellation.DECISION_LOCK) as (
+    with authorized_transaction(
+        request, staff_write=True, advisory_lock=request_cancellation.DECISION_LOCK
+    ) as (
         session,
         principal,
     ):
@@ -1050,7 +1061,7 @@ def reconcile_client_trainer_assignment(request_key: UUID, request: Request):
     operation_id="reviewTrainerDeactivation",
 )
 def review_trainer_deactivation(trainer_id: UUID, request: Request):
-    with authorized_transaction(request) as (session, principal):
+    with authorized_transaction(request, staff_read=True) as (session, principal):
         return trainer_deactivation.review(session, principal, trainer_id)
 
 
@@ -1065,7 +1076,7 @@ def preview_trainer_deactivation(
     request: Request,
     key: RequestKey,
 ):
-    with authorized_transaction(request) as (session, principal):
+    with authorized_transaction(request, staff_write=True) as (session, principal):
         return trainer_deactivation.preview(session, principal, trainer_id, body)
 
 
@@ -1081,7 +1092,9 @@ def save_trainer_deactivation(
     request: Request,
     key: RequestKey,
 ):
-    with authorized_transaction(request, advisory_lock=request_cancellation.DECISION_LOCK) as (
+    with authorized_transaction(
+        request, staff_write=True, advisory_lock=request_cancellation.DECISION_LOCK
+    ) as (
         session,
         principal,
     ):
@@ -1105,7 +1118,7 @@ def reconcile_trainer_deactivation(request_key: UUID, request: Request):
     operation_id="reviewClientWeeklySchedule",
 )
 def review_client_weekly_schedule(client_id: UUID, request: Request):
-    with authorized_transaction(request) as (session, principal):
+    with authorized_transaction(request, staff_read=True) as (session, principal):
         return client_weekly_schedule.review(session, principal, client_id)
 
 
@@ -1120,7 +1133,7 @@ def preview_client_weekly_schedule(
     request: Request,
     key: RequestKey,
 ):
-    with authorized_transaction(request) as (session, principal):
+    with authorized_transaction(request, staff_write=True) as (session, principal):
         return client_weekly_schedule.preview(session, principal, client_id, body)
 
 
@@ -1136,7 +1149,9 @@ def save_client_weekly_schedule(
     request: Request,
     key: RequestKey,
 ):
-    with authorized_transaction(request, advisory_lock=request_cancellation.DECISION_LOCK) as (
+    with authorized_transaction(
+        request, staff_write=True, advisory_lock=request_cancellation.DECISION_LOCK
+    ) as (
         session,
         principal,
     ):
@@ -1249,7 +1264,9 @@ def postpone_session(
     session_id: UUID, body: session_postponement.PostponeSession, request: Request, key: RequestKey
 ):
     """Atomically release this booking or persist its supervised proposal."""
-    with authorized_transaction(request, advisory_lock=request_cancellation.DECISION_LOCK) as (
+    with authorized_transaction(
+        request, staff_write=True, advisory_lock=request_cancellation.DECISION_LOCK
+    ) as (
         session,
         principal,
     ):
@@ -1278,7 +1295,9 @@ def resolve_staff_request(
     request_id: UUID, body: request_resolution.ResolveRequest, request: Request, key: RequestKey
 ):
     """Apply or reject an operations-reviewed proposal atomically."""
-    with authorized_transaction(request, advisory_lock=request_cancellation.DECISION_LOCK) as (
+    with authorized_transaction(
+        request, staff_write=True, advisory_lock=request_cancellation.DECISION_LOCK
+    ) as (
         session,
         principal,
     ):
@@ -1325,7 +1344,9 @@ def request_session_time_change(
     session_id: UUID, body: session_changes.ChangeTime, request: Request, key: RequestKey
 ):
     """Apply autonomous time changes or persist the exact supervised proposal."""
-    with authorized_transaction(request, advisory_lock=request_cancellation.DECISION_LOCK) as (
+    with authorized_transaction(
+        request, staff_write=True, advisory_lock=request_cancellation.DECISION_LOCK
+    ) as (
         session,
         principal,
     ):
@@ -1341,7 +1362,9 @@ def request_session_trainer_change(
     session_id: UUID, body: session_changes.ChangeTrainer, request: Request, key: RequestKey
 ):
     """Retain current assignment until policy permits the reviewed replacement."""
-    with authorized_transaction(request, advisory_lock=request_cancellation.DECISION_LOCK) as (
+    with authorized_transaction(
+        request, staff_write=True, advisory_lock=request_cancellation.DECISION_LOCK
+    ) as (
         session,
         principal,
     ):
@@ -1365,7 +1388,9 @@ def reconcile_trainer_session_change(request_key: UUID, request: Request):
 @router.get("/sessions/{session_id}/plan-review", response_model=session_plans.PlanReview)
 def review_session_plan(session_id: UUID, request: Request, include_catalogue: bool = False):
     """Review only a currently editable plan; bind scope and stored item versions."""
-    with authorized_transaction(request, advisory_lock=session_plans.PLAN_LOCK) as (
+    with authorized_transaction(
+        request, advisory_lock=session_plans.PLAN_LOCK, staff_read=True
+    ) as (
         session,
         principal,
     ):
@@ -1383,7 +1408,9 @@ def save_session_plan(
     session_id: UUID, body: session_plans.SavePlan, request: Request, key: RequestKey
 ):
     """Replace the reviewed plan atomically without deleting result/media identities."""
-    with authorized_transaction(request, advisory_lock=session_plans.PLAN_LOCK) as (
+    with authorized_transaction(
+        request, staff_write=True, advisory_lock=session_plans.PLAN_LOCK
+    ) as (
         session,
         principal,
     ):
@@ -1407,7 +1434,9 @@ def reconcile_session_plan(request_key: UUID, request: Request):
 @router.get("/sessions/{session_id}/previous-plan", response_model=session_plans.PreviousPlan)
 def previous_session_plan(session_id: UUID, request: Request):
     """Preview the latest permitted previous plan without changing either session."""
-    with authorized_transaction(request, advisory_lock=session_plans.PLAN_LOCK) as (
+    with authorized_transaction(
+        request, advisory_lock=session_plans.PLAN_LOCK, staff_read=True
+    ) as (
         session,
         principal,
     ):
@@ -1423,7 +1452,9 @@ def copy_session_plan(
     session_id: UUID, body: session_plans.CopyPlan, request: Request, key: RequestKey
 ):
     """Apply only the confirmed source and target versions; recover by the original key."""
-    with authorized_transaction(request, advisory_lock=session_plans.PLAN_LOCK) as (
+    with authorized_transaction(
+        request, advisory_lock=session_plans.PLAN_LOCK, staff_write=True
+    ) as (
         session,
         principal,
     ):
@@ -1449,7 +1480,9 @@ def save_session_outcome(
     session_id: UUID, body: session_outcomes.SaveOutcome, request: Request, key: RequestKey
 ):
     """Correct measured outcomes atomically while preserving completion evidence."""
-    with authorized_transaction(request, advisory_lock=session_outcomes.DECISION_LOCK) as (
+    with authorized_transaction(
+        request, staff_write=True, advisory_lock=session_outcomes.DECISION_LOCK
+    ) as (
         session,
         principal,
     ):
@@ -1496,7 +1529,9 @@ def save_session_summary(
     session_id: UUID, body: session_summaries.SaveSummary, request: Request, key: RequestKey
 ):
     """Persist a reviewed summary without recording completion or delivery."""
-    with authorized_transaction(request, advisory_lock=session_summaries.DECISION_LOCK) as (
+    with authorized_transaction(
+        request, staff_write=True, advisory_lock=session_summaries.DECISION_LOCK
+    ) as (
         session,
         principal,
     ):
@@ -1525,7 +1560,9 @@ def reconcile_session_summary(request_key: UUID, request: Request):
 def save_session_signoff(
     session_id: UUID, body: session_signoffs.SaveSignoff, request: Request, key: RequestKey
 ):
-    with authorized_transaction(request, advisory_lock=session_acknowledgements.DECISION_LOCK) as (
+    with authorized_transaction(
+        request, staff_write=True, advisory_lock=session_acknowledgements.DECISION_LOCK
+    ) as (
         session,
         principal,
     ):
@@ -1551,7 +1588,9 @@ def reconcile_session_signoff(request_key: UUID, request: Request):
 )
 def review_session_acknowledgement(session_id: UUID, request: Request, signing: bool = False):
     """Review current authority, completion evidence and credit balance."""
-    with authorized_transaction(request, advisory_lock=session_acknowledgements.DECISION_LOCK) as (
+    with authorized_transaction(
+        request, staff_read=True, advisory_lock=session_acknowledgements.DECISION_LOCK
+    ) as (
         session,
         principal,
     ):
@@ -1570,7 +1609,9 @@ def save_session_acknowledgement(
     key: RequestKey,
 ):
     """Atomically persist acknowledgement, completion, credit and original-command receipt."""
-    with authorized_transaction(request, advisory_lock=session_acknowledgements.DECISION_LOCK) as (
+    with authorized_transaction(
+        request, staff_write=True, advisory_lock=session_acknowledgements.DECISION_LOCK
+    ) as (
         session,
         principal,
     ):
@@ -1685,7 +1726,9 @@ def mark_session_handoff(
     session_id: UUID, body: session_handoffs.MarkHandoff, request: Request, key: RequestKey
 ):
     """Record an opening exactly once per intent, without claiming delivery or changing credits."""
-    with authorized_transaction(request, advisory_lock=session_handoffs.DECISION_LOCK) as (
+    with authorized_transaction(
+        request, advisory_lock=session_handoffs.DECISION_LOCK, staff_write=True
+    ) as (
         session,
         principal,
     ):
@@ -1710,8 +1753,9 @@ def recover_session_handoff(request_key: UUID, request: Request):
 )
 def export_assessment_pdfs(person_id: UUID, body: PdfExportBody, request: Request, key: RequestKey):
     """Owner exports all original-layout forms with autofill and embedded client identity."""
-    with authorized_transaction(request) as (session, principal):
-        return assessment_pdf_exchange.export(session, principal, person_id, key, body)
+    with authorized_transaction(request, staff_write=True) as (session, principal):
+        prepared = assessment_pdf_exchange.prepare_export(session, principal, person_id, key, body)
+    return assessment_pdf_exchange.render_export(prepared)
 
 
 @router.post(
@@ -1722,7 +1766,7 @@ def export_assessment_pdfs(person_id: UUID, body: PdfExportBody, request: Reques
 )
 def review_assessment_pdfs(person_id: UUID, body: PdfReviewBody, request: Request):
     """Owner previews mapped answers without modifying assessment records."""
-    with authorized_transaction(request) as (session, principal):
+    with authorized_transaction(request, staff_write=True) as (session, principal):
         return assessment_pdf_exchange.review(session, principal, person_id, body)[0]
 
 
@@ -1734,7 +1778,7 @@ def review_assessment_pdfs(person_id: UUID, body: PdfReviewBody, request: Reques
 )
 def import_assessment_pdfs(person_id: UUID, body: PdfImportBody, request: Request, key: RequestKey):
     """Owner atomically saves reviewed draft answers and retains the original uploaded PDFs."""
-    with authorized_transaction(request) as (session, principal):
+    with authorized_transaction(request, staff_write=True) as (session, principal):
         return assessment_pdf_exchange.save(session, principal, person_id, key, body)
 
 

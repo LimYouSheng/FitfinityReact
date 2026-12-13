@@ -10,8 +10,9 @@ from sqlalchemy import func, select, text
 
 from app.api.request_cancellation import DECISION_LOCK
 from app.api.schemas import Contract
-from app.api.session_mutation_journal import journal
+from app.api.session_mutation_journal import journal, remember_locked
 from app.api.session_summaries import inspect as summary_scope
+from app.api.transaction_locks import transaction_lock
 from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
 from app.models.api import SessionHandoffReceipt
@@ -59,7 +60,7 @@ def review(session, principal, identity):
 
 
 def receipt(session, principal, key):
-    session.execute(text("SELECT pg_advisory_xact_lock(:lock)"), {"lock": DECISION_LOCK})
+    transaction_lock(session, DECISION_LOCK)
     return session.scalar(
         select(SessionHandoffReceipt).where(
             SessionHandoffReceipt.actor_id == principal.user_id,
@@ -93,6 +94,7 @@ def save(session, principal, identity, key, body):
     viewed, booking = inspect(session, principal, identity)
     if body.expected != viewed.expected:
         raise conflict()
+    remember_locked(session, [booking])
     booking.whatsapp_opened_at = session.scalar(select(func.clock_timestamp()))
     booking.whatsapp_open_count += 1
     booking.version += 1

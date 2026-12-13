@@ -412,11 +412,13 @@ def image_fixture(source, pinned_contract):
     ):
         contract["tables"][table] = ["SELECT", "INSERT"]
     contract["revisions"].append("20261201_0058")
-    contract["revisions"].append("20261212_0059")
+    contract["revisions"].extend(["20261212_0059", "20261212_0060", "20261213_0061"])
     contract["tables"]["auth_daily_factors"] = ["SELECT", "INSERT", "UPDATE"]
     for relative in (
         "migrations/versions/20261201_0058_daily_mfa.py",
         "migrations/versions/20261212_0059_email_withdrawal.py",
+        "migrations/versions/20261212_0060_invitation_window.py",
+        "migrations/versions/20261213_0061_exercise_names.py",
         "app/auth/daily_mfa.py",
         "app/auth/daily_totp.py",
         "app/models/authentication.py",

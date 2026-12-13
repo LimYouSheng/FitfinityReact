@@ -2,18 +2,20 @@
 
 import hashlib
 from datetime import UTC, datetime, time, timedelta
+from functools import partial
 from typing import Literal
 from uuid import UUID, uuid4
 
 from fastapi import Request
 from fastapi.responses import JSONResponse
 from pydantic import Field, StrictStr, field_validator, model_validator
-from sqlalchemy import func, select, text
+from sqlalchemy import select, text
 
 from app.api.admin_supervision import proposal_outcome, supervised
 from app.api.dependencies import authorized_transaction
 from app.api.schemas import Contract
-from app.api.staff_provisioning import locked, provision
+from app.api.staff_authority import lock_trainer_pair
+from app.api.staff_provisioning import provision, reserve_invitation, staff_transaction
 from app.api.staff_schemas import NewAdmin
 from app.api.trainer_approvals import FIELDS, ApprovalControls
 from app.api.trainer_availability import AvailabilityWindow, SaveAvailability
@@ -65,12 +67,7 @@ def allowed(principal, body=None):
 
 
 def active_target(session, invitation):
-    user = session.scalar(
-        select(StaffUser).where(StaffUser.id == invitation.user_id).with_for_update(read=True)
-    )
-    trainer = session.scalar(
-        select(Trainer).where(Trainer.user_id == invitation.user_id).with_for_update(read=True)
-    )
+    user, trainer = lock_trainer_pair(session, invitation.user_id, read=True)
     if (
         user is None
         or user.role != "trainer"
@@ -126,26 +123,8 @@ def reserve(session, principal, key, body):
         text("SELECT pg_advisory_xact_lock(hashtextextended(:actor, 0))"),
         {"actor": str(principal.user_id)},
     )
-    invitation = locked(session, key, principal.user_id, digest)
+    invitation = reserve_invitation(session, key, principal.user_id, digest, body.email, now)
     if invitation is None:
-        if session.scalar(
-            select(StaffUser.id).where(StaffUser.email == body.email)
-        ) or session.scalar(select(Trainer.id).where(Trainer.email == body.email)):
-            raise AuthError(
-                "STAFF_EMAIL_EXISTS",
-                "This email already belongs to a staff account or trainer.",
-                409,
-            )
-        recent = session.scalar(
-            select(func.count())
-            .select_from(StaffInvitation)
-            .where(
-                StaffInvitation.actor_id == principal.user_id,
-                StaffInvitation.created_at > now - timedelta(hours=1),
-            )
-        )
-        if recent >= 10:
-            raise AuthError("INVITATION_LIMIT", "Too many new accounts. Try again later.", 429)
         user = StaffUser(name=body.name, email=body.email, role="trainer")
         session.add(user)
         session.flush()
@@ -184,64 +163,77 @@ def reserve(session, principal, key, body):
             actor_name=principal.name,
             status="pending",
         )
-        session.add(invitation)
         notify(session, principal, trainer)
+        # Flush the new invitation with its lease at commit. An approved proposal
+        # reserves without a lease until the deciding Owner starts delivery.
+        session.add(invitation)
     else:
         user = active_target(session, invitation)
-    session.flush()
-    return result(session, user, invitation)
+    return user, invitation
 
 
-def create(body: NewTrainer, request: Request, key: UUID):
-    with authorized_transaction(request) as (session, principal):
-        allowed(principal, body)
-        if not request.app.state.auth_settings.staff_invitations_enabled:
-            raise AuthError(
-                "INVITATIONS_UNAVAILABLE", "Staff invitations are not ready. Contact support.", 503
-            )
-    request.app.state.invitations.check_configuration()
-    with authorized_transaction(request) as (session, principal):
-        reserved = reserve(session, principal, key, body)
-    if isinstance(reserved, JSONResponse):
-        return reserved
-    return complete(request, key, body)
-
-
-def complete(request, key, body, *, transaction=authorized_transaction):
-    """Resume a reserved invitation without replaying an uncertain email send."""
+def require_invitations(request):
     if not request.app.state.auth_settings.staff_invitations_enabled:
         raise AuthError(
             "INVITATIONS_UNAVAILABLE", "Staff invitations are not ready. Contact support.", 503
         )
+
+
+def create(body: NewTrainer, request: Request, key: UUID):
+    with staff_transaction(request) as (_, principal):
+        allowed(principal, body)
+        require_invitations(request)
     request.app.state.invitations.check_configuration()
-    now, lease = datetime.now(UTC), uuid4()
+    with staff_transaction(request) as (session, principal):
+        require_invitations(request)
+        reserved = reserve(session, principal, key, body)
+        if isinstance(reserved, JSONResponse):
+            return reserved
+        user, invitation = reserved
+        action = prepare_invitation(request, session, body, user, invitation, staff_transaction)
+    return action() if callable(action) else action
+
+
+def complete(request, key, body, *, transaction):
+    """An Owner decision starts a separate request and must validate configuration again."""
+    require_invitations(request)
+    request.app.state.invitations.check_configuration()
     with transaction(request) as (session, principal):
         allowed(principal)
-        invitation = invitation_receipt(session, principal, key)
+        invitation = session.scalar(
+            select(StaffInvitation)
+            .where(
+                StaffInvitation.request_key == key, StaffInvitation.actor_id == principal.user_id
+            )
+            .with_for_update()
+        )
         if invitation is None:
             raise unavailable()
-        digest = invitation.request_sha256
-        invitation = locked(session, key, principal.user_id, digest)
         user = active_target(session, invitation)
-        if invitation.status == "sending" and invitation.lease_until <= now:
-            invitation.status = "unknown"
-            invitation.lease_id = invitation.lease_until = None
-        if invitation.status in {"sent", "unknown", "sending"}:
-            return result(session, user, invitation)
-        if invitation.lease_until and invitation.lease_until > now:
-            raise AuthError(
-                "INVITATION_BUSY", "Account setup is in progress. Try again shortly.", 409
-            )
-        invitation.lease_id, invitation.lease_until = lease, now + timedelta(seconds=60)
-        if user.email != body.email:
-            raise AuthError(
-                "STAFF_IDENTITY_CONFLICT", "The reviewed invitation address changed.", 409
-            )
-        user_id, name, email = user.id, body.name, body.email
-    return provision(
+        action = prepare_invitation(request, session, body, user, invitation, transaction)
+    return action() if callable(action) else action
+
+
+def prepare_invitation(request, session, body, user, invitation, transaction):
+    """Claim the locked reservation now. Run external setup only after a successful commit."""
+    now, lease = datetime.now(UTC), uuid4()
+    key = invitation.request_key
+    if invitation.status == "sending" and invitation.lease_until <= now:
+        invitation.status = "unknown"
+        invitation.lease_id = invitation.lease_until = None
+    if invitation.status in {"sent", "unknown", "sending"}:
+        return result(session, user, invitation)
+    if invitation.lease_until and invitation.lease_until > now:
+        raise AuthError("INVITATION_BUSY", "Account setup is in progress. Try again shortly.", 409)
+    invitation.lease_id, invitation.lease_until = lease, now + timedelta(seconds=60)
+    if user.email != body.email:
+        raise AuthError("STAFF_IDENTITY_CONFLICT", "The reviewed invitation address changed.", 409)
+    user_id, name, email = user.id, body.name, body.email
+    return partial(
+        provision,
         request,
         key,
-        digest,
+        invitation.request_sha256,
         lease,
         user_id,
         name,
@@ -257,6 +249,7 @@ def notify(session, principal, trainer):
     owners = session.scalars(
         select(StaffUser.id).where(StaffUser.role == "owner", StaffUser.status == "active")
     ).all()
+    deliveries = []
     for title, body, recipients in [
         (
             f"New trainer created: {trainer.name}",
@@ -279,6 +272,10 @@ def notify(session, principal, trainer):
             actor_name=principal.name,
         )
         session.add(notice)
-        session.flush()
-        for user_id in recipients:
-            session.add(MessageReceipt(message_id=notice.id, user_id=user_id))
+        deliveries.append((notice, recipients))
+    session.flush()
+    session.add_all(
+        MessageReceipt(message_id=notice.id, user_id=user_id)
+        for notice, recipients in deliveries
+        for user_id in recipients
+    )

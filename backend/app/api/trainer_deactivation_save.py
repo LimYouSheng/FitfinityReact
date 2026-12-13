@@ -5,18 +5,21 @@ import json
 from typing import Literal
 from uuid import UUID
 
-from sqlalchemy import select, text
+from sqlalchemy import Uuid, select
 
 from app.api.admin_supervision import supervised, supervised_recovery
+from app.api.locked_updates import apply_locked
 from app.api.schemas import Contract
-from app.api.session_mutation_journal import journal
+from app.api.session_mutation_journal import journal, remember_locked
 from app.api.trainer_deactivation import TrainerDeactivationSelection, inspect
+from app.api.transaction_locks import transaction_lock
 from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
 from app.email_delivery import enqueue
 from app.models.api import TrainerDeactivationReceipt
 from app.models.communications import Message, MessageReceipt, SessionEvent
 from app.models.people import LifecycleEvent, StaffUser
+from app.models.training import TrainingSession
 
 
 class TrainerDeactivationState(Contract):
@@ -26,7 +29,7 @@ class TrainerDeactivationState(Contract):
 
 
 def receipt(session, principal, key):
-    session.execute(text("SELECT pg_advisory_xact_lock(714602050)"))
+    transaction_lock(session, 714602050)
     return session.scalar(
         select(TrainerDeactivationReceipt).where(
             TrainerDeactivationReceipt.actor_id == principal.user_id,
@@ -71,6 +74,17 @@ def save(session, principal, identity, key, body):
         selected = next((t for t in row.choices if t.id == body.replacements[row.id]), None)
         if selected is None or selected.error:
             raise conflict()
+    assigned = {trainers[tid].user_id for tid in body.replacements.values()}
+    recipients = session.execute(
+        select(StaffUser.id, StaffUser.role).where(
+            StaffUser.status == "active",
+            (StaffUser.role == "owner") | StaffUser.id.in_(assigned),
+        )
+    ).all()
+    owners = {uid for uid, role in recipients if role == "owner"}
+    active = {uid for uid, _ in recipients if uid in assigned}
+    reviewed = {row.id: row for row in viewed.sessions}
+    messages = []
     for booking in bookings:
         replacement_id = body.replacements[booking.id]
         session.add(
@@ -85,31 +99,34 @@ def save(session, principal, identity, key, body):
                 actor_name=principal.name,
             )
         )
-        booking.trainer_id = replacement_id
-        booking.version += 1
         replacement_user = trainers[replacement_id].user_id
-        if replacement_user and session.scalar(
-            select(StaffUser.id).where(
-                StaffUser.id == replacement_user, StaffUser.status == "active"
-            )
-        ):
-            row = next(r for r in viewed.sessions if r.id == booking.id)
+        if replacement_user in active:
+            row = reviewed[booking.id]
             when = (
                 "Open session"
                 if row.scheduleState == "open"
                 else (f"{row.date} · {row.startsAt}–{row.endsAt}")
             )
-            notify(
-                session,
-                principal,
-                {replacement_user},
-                kind="assignment",
-                title="Session reassigned to you",
-                body=f"{row.clientName} · {when}",
-                trainer_id=replacement_id,
-                client_id=booking.client_id,
-                session_id=booking.id,
+            messages.append(
+                notice_for(
+                    principal,
+                    {replacement_user},
+                    kind="assignment",
+                    title="Session reassigned to you",
+                    body=f"{row.clientName} · {when}",
+                    trainer_id=replacement_id,
+                    client_id=booking.client_id,
+                    session_id=booking.id,
+                )
             )
+    apply_locked(
+        session,
+        TrainingSession,
+        {booking: body.replacements[booking.id] for booking in bookings},
+        TrainingSession.trainer_id,
+        Uuid(),
+    )
+    remember_locked(session, [trainer, user] if user else [trainer])
     trainer.status, trainer.version = "inactive", trainer.version + 1
     if user:
         user.status, user.version = "inactive", user.version + 1
@@ -145,26 +162,28 @@ def save(session, principal, identity, key, body):
             actor_name=principal.name,
         )
     )
-    owners = set(
-        session.scalars(
-            select(StaffUser.id).where(StaffUser.role == "owner", StaffUser.status == "active")
+    messages.append(
+        notice_for(
+            principal,
+            owners,
+            kind="trainer_status",
+            title=f"{trainer.name} deactivated",
+            body=f"{len(bookings)} remaining sessions reassigned before account deactivation.",
+            trainer_id=trainer.id,
         )
     )
-    notify(
-        session,
-        principal,
-        owners,
-        kind="trainer_status",
-        title=f"{trainer.name} deactivated",
-        body=f"{len(bookings)} remaining sessions reassigned before account deactivation.",
-        trainer_id=trainer.id,
-    )
+    notify(session, messages)
     return result
 
 
-def notify(session, principal, recipients, **values):
-    notice = Message(**values, actor_id=principal.user_id, actor_name=principal.name)
-    session.add(notice)
+def notify(session, messages):
+    session.add_all(notice for notice, _ in messages)
     session.flush()
-    for recipient in recipients:
-        session.add(MessageReceipt(message_id=notice.id, user_id=recipient))
+    for notice, recipients in messages:
+        for recipient in recipients:
+            session.add(MessageReceipt(message_id=notice.id, user_id=recipient))
+
+
+def notice_for(principal, recipients, **values):
+    notice = Message(**values, actor_id=principal.user_id, actor_name=principal.name)
+    return notice, recipients

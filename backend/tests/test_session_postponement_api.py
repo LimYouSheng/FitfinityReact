@@ -15,6 +15,8 @@ from app.models.people import Client, Trainer
 from app.models.training import CreditDebit, PackagePurchase, TrainingSession
 from app.persistence import add_purchase
 from tests.domain_fixtures import purchase_parts
+from tests.domain_fixtures import weekly_calendar as weekly_calendar
+from tests.request_budget import request_budget
 from tests.test_admin_api import create_admin, login_admin
 from tests.test_admin_api import invitations as invitations
 from tests.test_client_assignment_review import replacement as replacement
@@ -90,7 +92,8 @@ def test_assigned_trainer_uses_current_approval_policy(
         session.get(Trainer, graph["trainer_id"]).approve_session_time = supervised
     trainer_login(api, domain_db, graph, auth_settings, auth_service, fake_cognito)
     viewed, before = review(api, graph), snapshot(domain_db)
-    response = save(api, graph, viewed)
+    with request_budget(domain_db, fake_cognito, reads=1, statements=26 if supervised else 37):
+        response = save(api, graph, viewed)
     assert response.status_code == 200, response.text
     assert response.json()["outcome"] == ("requested" if supervised else "applied")
     if supervised:
@@ -266,3 +269,60 @@ def test_supervised_notice_failure_rolls_back_proposal(
     with domain_db.transaction() as session:
         assert session.scalar(select(ChangeRequest)) is None
         assert session.scalar(select(SessionPostponementReceipt)) is None
+
+
+def test_postponing_first_of_twelve_reorders_only_that_purchase_and_undo_restores_positions(
+    api, weekly_calendar, domain_db, fake_cognito
+):
+    from tests.test_session_undo_api import latest, undo, undo_review
+
+    target = weekly_calendar[0]
+
+    def positions():
+        with domain_db.transaction() as session:
+            return {
+                row.id: (row.purchase_id, row.session_number, row.training_date, row.schedule_state)
+                for row in session.scalars(select(TrainingSession))
+            }
+
+    before = positions()
+    viewed = review(api, target)
+    key = uuid4()
+    with request_budget(domain_db, fake_cognito, reads=1, statements=37):
+        result = save(api, target, viewed, key)
+    assert result.status_code == 200, result.text
+    assert result.json()["changedPositions"] == 11
+    with request_budget(domain_db, fake_cognito, reads=1, statements=6):
+        assert save(api, target, viewed, key).json() == result.json()
+    expected = before.copy()
+    for identity, (purchase, number, day, state) in before.items():
+        if purchase == target["purchase_id"]:
+            expected[identity] = (
+                (purchase, None, None, "open")
+                if number == 1
+                else (purchase, number - 1, day, state)
+            )
+    assert positions() == expected
+    mutation = latest(domain_db)
+    with request_budget(domain_db, fake_cognito, reads=1, statements=26):
+        review_for_undo = undo_review(api, mutation)
+    assert review_for_undo["count"] == 12
+    undo_key = uuid4()
+    with request_budget(domain_db, fake_cognito, reads=1, statements=45):
+        restored = undo(api, mutation, review_for_undo, undo_key)
+    assert restored.status_code == 200, restored.text
+    with request_budget(domain_db, fake_cognito, reads=1, statements=6):
+        assert undo(api, mutation, review_for_undo, undo_key).json() == restored.json()
+    assert positions() == before
+    with domain_db.transaction() as session:
+        from app.models.communications import SessionEvent
+
+        rows = session.execute(
+            select(TrainingSession, SessionEvent.session_version)
+            .join(SessionEvent, SessionEvent.session_id == TrainingSession.id)
+            .where(SessionEvent.kind == "session_undo")
+        ).all()
+        assert len(rows) == 12
+        for booking, event_version in rows:
+            assert booking.purchase_id == target["purchase_id"]
+            assert booking.version == event_version + int(booking.session_number != 1)

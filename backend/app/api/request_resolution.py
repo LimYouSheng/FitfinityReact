@@ -14,6 +14,7 @@ from app.api.admin_supervision import supervised, supervised_recovery
 from app.api.request_cancellation import DECISION_LOCK, RequestActor
 from app.api.schemas import Contract
 from app.api.session_mutation_journal import journal
+from app.api.transaction_locks import transaction_lock
 from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
 from app.models.api import RequestResolutionReceipt
@@ -35,7 +36,7 @@ class ResolutionState(Contract):
 
 
 def receipt(session, principal, key):
-    session.execute(text("SELECT pg_advisory_xact_lock(:lock)"), {"lock": DECISION_LOCK})
+    transaction_lock(session, DECISION_LOCK)
     return session.scalar(
         select(RequestResolutionReceipt).where(
             RequestResolutionReceipt.actor_id == principal.user_id,
@@ -56,40 +57,58 @@ def reconcile(session, principal, key):
 
 def notify(session, principal, request):
     """Deliver one durable decision notice to active affected staff, with private read states."""
-    trainer = session.get(Trainer, request.trainer_id)
-    replacement = (
-        session.get(Trainer, request.replacement_trainer_id)
-        if request.replacement_trainer_id
-        else None
+    notify_all(session, principal, [request])
+
+
+def notify_all(session, principal, requests):
+    """Batch delivery, retaining each decision's own Trainer audience."""
+    if not requests:
+        return
+    trainers = {row.trainer_id for row in requests}
+    trainers.update(
+        row.replacement_trainer_id
+        for row in requests
+        if row.status == "approved" and row.replacement_trainer_id
     )
-    affected_users = {principal.user_id, trainer.user_id}
-    if replacement is not None and request.status == "approved":
-        affected_users.add(replacement.user_id)
-    affected_users.discard(None)
-    recipients = set(
-        session.scalars(
-            select(StaffUser.id).where(
-                StaffUser.status == "active",
-                (StaffUser.role == "owner") | StaffUser.id.in_(affected_users),
-            )
+    common, affected = set(), {}
+    for user, role, trainer in session.execute(
+        select(StaffUser.id, StaffUser.role, Trainer.id)
+        .outerjoin(Trainer, (Trainer.user_id == StaffUser.id) & Trainer.id.in_(trainers))
+        .where(
+            StaffUser.status == "active",
+            (StaffUser.role == "owner")
+            | (StaffUser.id == principal.user_id)
+            | Trainer.id.is_not(None),
         )
-    )
-    message = Message(
-        kind="request_decision",
-        title=f"Request {request.status}",
-        body=request.resolution_note,
-        request_id=request.id,
-        client_id=request.client_id,
-        purchase_id=request.purchase_id,
-        session_id=request.session_id,
-        trainer_id=request.trainer_id,
-        actor_id=principal.user_id,
-        actor_name=principal.name,
-    )
-    session.add(message)
+    ):
+        if role == "owner" or user == principal.user_id:
+            common.add(user)
+        if trainer is not None:
+            affected[trainer] = user
+    notices = []
+    for request in requests:
+        recipients = common | {affected.get(request.trainer_id)}
+        if request.status == "approved":
+            recipients.add(affected.get(request.replacement_trainer_id))
+        recipients.discard(None)
+        message = Message(
+            kind="request_decision",
+            title=f"Request {request.status}",
+            body=request.resolution_note,
+            request_id=request.id,
+            client_id=request.client_id,
+            purchase_id=request.purchase_id,
+            session_id=request.session_id,
+            trainer_id=request.trainer_id,
+            actor_id=principal.user_id,
+            actor_name=principal.name,
+        )
+        session.add(message)
+        notices.append((message, recipients))
     session.flush()
-    for identity in recipients:
-        session.add(MessageReceipt(message_id=message.id, user_id=identity))
+    for message, recipients in notices:
+        for identity in recipients:
+            session.add(MessageReceipt(message_id=message.id, user_id=identity))
 
 
 @supervised(

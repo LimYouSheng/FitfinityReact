@@ -5,7 +5,8 @@ import json
 from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select, text
+from sqlalchemy import func, select
+from sqlalchemy.orm import aliased
 
 from app.api.directory import bounded
 from app.api.package_action_schemas import PackageActionReview
@@ -26,20 +27,21 @@ def clock():
     return datetime.now(UTC)
 
 
-def contents(session, identity):
-    return session.scalar(text("SELECT ff_session_contents(:id)"), {"id": identity})
-
-
 def target(session, client_id, purchase_id):
     """Lock client, purchase and bookings in the shared domain order."""
-    client = session.scalar(select(Client).where(Client.id == client_id).with_for_update())
-    purchase = session.scalar(
-        select(PackagePurchase)
-        .where(PackagePurchase.id == purchase_id, PackagePurchase.client_id == client_id)
-        .with_for_update()
-    )
-    if client is None or purchase is None:
+    # Lock the client before the matching purchase. Read bookings in a fresh
+    # statement after both locks so a concurrent writer's new rows are visible.
+    owner = select(Client).where(Client.id == client_id).with_for_update().cte("locked_client")
+    pair = session.execute(
+        select(aliased(Client, owner), PackagePurchase)
+        .select_from(PackagePurchase)
+        .join(owner, PackagePurchase.client_id == owner.c.id)
+        .where(PackagePurchase.id == purchase_id)
+        .with_for_update(of=PackagePurchase)
+    ).one_or_none()
+    if pair is None:
         raise unavailable()
+    client, purchase = pair
     rows = bounded(
         session,
         select(TrainingSession)
@@ -53,17 +55,33 @@ def target(session, client_id, purchase_id):
 def review(session, principal, client_id, purchase_id, operation):
     """Eligibility is recomputed at save; a booking starting during review changes the hash."""
     principal.operations()
-    client, purchase, rows = target(session, client_id, purchase_id)
+    return review_locked(session, *target(session, client_id, purchase_id), operation)
+
+
+def review_locked(session, client, purchase, rows, operation):
+    """Read protected IDs and the database's canonical content hashes after locking."""
     if operation == "deactivate" and client.status != "active":
         raise conflict()
     if operation == "delete_sessions" and purchase.status != "inactive":
         raise conflict()
     ids = [row.id for row in rows]
-    protected = set(
-        session.scalars(
-            select(Acknowledgement.session_id).where(Acknowledgement.session_id.in_(ids))
-        )
-    ) | set(session.scalars(select(CreditDebit.session_id).where(CreditDebit.session_id.in_(ids))))
+    contents = {}
+    protected = set()
+    if ids:
+        evidence = select(
+            TrainingSession.id,
+            func.ff_session_contents(TrainingSession.id),
+            select(Acknowledgement.session_id)
+            .where(Acknowledgement.session_id == TrainingSession.id)
+            .exists()
+            | select(CreditDebit.session_id)
+            .where(CreditDebit.session_id == TrainingSession.id)
+            .exists(),
+        ).where(TrainingSession.purchase_id == purchase.id)
+        for identity, fingerprint, final in session.execute(evidence):
+            contents[identity] = fingerprint
+            if final:
+                protected.add(identity)
     now = clock().astimezone(ZoneInfo("Asia/Singapore")).replace(tzinfo=None)
     eligible = [
         row
@@ -92,7 +110,7 @@ def review(session, principal, client_id, purchase_id, operation):
                 purchase.lifecycle_event_id,
             ],
             "sessions": [
-                [position(row).model_dump(mode="json"), row.status, contents(session, row.id)]
+                [position(row).model_dump(mode="json"), row.status, contents[row.id]]
                 for row in rows
             ],
             "protected": sorted(str(identity) for identity in protected),

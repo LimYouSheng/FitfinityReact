@@ -193,6 +193,11 @@ class TrainingSession(Versioned, Base):
     whatsapp_open_count: Mapped[int] = mapped_column(Integer, server_default=text("0"))
 
 
+# Ordinary names use uq_exercise_name. Legacy whitespace and Unicode casing
+# need the exact Python comparison used by the library command.
+EXERCISE_NAME_EXCEPTION = text("""name COLLATE "C" ~ '[^ -~]|  '""")
+
+
 class Exercise(Versioned, Base):
     __tablename__ = "exercises"
     __table_args__ = (
@@ -201,6 +206,7 @@ class Exercise(Versioned, Base):
             "length(btrim(name)) > 0 AND length(btrim(category)) > 0", name="details_required"
         ),
         Index("uq_exercise_name", text("lower(btrim(name))"), unique=True),
+        Index("ix_exercise_name_exception", "id", postgresql_where=EXERCISE_NAME_EXCEPTION),
     )
     name: Mapped[str] = mapped_column(String(200))
     category: Mapped[str] = mapped_column(String(120), index=True)

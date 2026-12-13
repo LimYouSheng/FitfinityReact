@@ -13,7 +13,7 @@ from sqlalchemy import func, select
 from app.api.directory import bounded
 from app.api.schemas import Contract
 from app.auth.errors import AuthError
-from app.authorization import conflict, session_record, unavailable
+from app.authorization import conflict, session_aggregate, unavailable
 from app.models.communications import ChangeRequest
 from app.models.people import Client, Trainer
 from app.models.training import Acknowledgement, CreditDebit, PackagePurchase, TrainingSession
@@ -81,28 +81,30 @@ def position(row):
     )
 
 
-def inspect(session, principal, identity, *, write=False, allow_assigned=False):
+def inspect(session, principal, identity, *, write=False, allow_assigned=False, trainer_ids=None):
     """Lock the aggregate in lifecycle order; review exposes no clinical or pay data."""
     if not allow_assigned:
         principal.operations()
-    booking = session_record(session, principal, identity, write=write)
+    booking, client, purchase = session_aggregate(session, principal, identity, write=write)
     if (
         allow_assigned
         and not principal.manages_operations
         and booking.trainer_id != principal.trainer_id
     ):
         raise unavailable()
-    client = session.get(Client, booking.client_id)
-    purchase = session.get(PackagePurchase, booking.purchase_id)
     if (
         client.status != "active"
         or purchase.status != "active"
         or booking.status in {"completed", "cancelled"}
     ):
         raise conflict()
-    for model in (Acknowledgement, CreditDebit):
-        if session.scalar(select(model.id).where(model.session_id == identity).limit(1)):
-            raise AuthError("booking_final", "Acknowledged or debited bookings cannot change.", 409)
+    if session.scalar(
+        select(
+            select(Acknowledgement.id).where(Acknowledgement.session_id == identity).exists()
+            | select(CreditDebit.id).where(CreditDebit.session_id == identity).exists()
+        )
+    ):
+        raise AuthError("booking_final", "Acknowledged or debited bookings cannot change.", 409)
     bookings = bounded(
         session,
         select(TrainingSession)
@@ -111,9 +113,10 @@ def inspect(session, principal, identity, *, write=False, allow_assigned=False):
         .with_for_update(read=not write),
         365,
     )
-    trainers = bounded(
-        session, select(Trainer).order_by(Trainer.id).with_for_update(read=not write)
-    )
+    trainer_query = select(Trainer).order_by(Trainer.id).with_for_update(read=not write)
+    if trainer_ids is not None:
+        trainer_query = trainer_query.where(Trainer.id.in_(trainer_ids))
+    trainers = bounded(session, trainer_query)
     pending = bounded(
         session,
         select(ChangeRequest)

@@ -119,7 +119,7 @@ def saved(session, principal, key):
 @router.post("/review", response_model=EmailReview)
 def review_email(body: ReportSelection, request: Request, key: RequestKey):
     enabled(request)
-    with authorized_transaction(request) as (session, principal):
+    with authorized_transaction(request, staff_write=True) as (session, principal):
         viewed, people, expected = inspect(session, principal, body)
         approved(session, principal, body, viewed)
         return EmailReview(
@@ -130,25 +130,27 @@ def review_email(body: ReportSelection, request: Request, key: RequestKey):
 @router.post("", response_model=EmailQueued)
 def queue_email(body: EmailReport, request: Request, key: RequestKey):
     enabled(request)
-    with authorized_transaction(request) as (session, principal):
+    with authorized_transaction(request, staff_write=True) as (session, principal):
         fingerprint = digest(body.model_dump(mode="json"))
         session.execute(
             text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
             {"key": f"email:{principal.user_id}:{fingerprint}"},
         )
-        prior = saved(session, principal, key)
+        # A changed retry must fail even if another key already sent this content.
+        exact = EmailReportReceipt.request_key == key
+        prior = session.scalar(
+            select(EmailReportReceipt)
+            .where(
+                EmailReportReceipt.actor_id == principal.user_id,
+                exact | (EmailReportReceipt.request_sha256 == fingerprint),
+            )
+            .order_by(exact.desc())
+            .limit(1)
+        )
         if prior:
             if prior.request_sha256 != fingerprint:
                 raise AuthError("idempotency_conflict", "Check the original email request.", 409)
             return EmailQueued.model_validate(prior.result)
-        previous_content = session.scalar(
-            select(EmailReportReceipt).where(
-                EmailReportReceipt.actor_id == principal.user_id,
-                EmailReportReceipt.request_sha256 == fingerprint,
-            )
-        )
-        if previous_content:
-            return EmailQueued.model_validate(previous_content.result)
         viewed, people, expected = inspect(session, principal, body)
         approved(session, principal, body, viewed)
         if expected != body.expected:

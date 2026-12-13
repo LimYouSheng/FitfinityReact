@@ -27,15 +27,27 @@ def renumber_purchase(session, purchase_id):
         .order_by(TrainingSession.id)
         .with_for_update()
     ).all()
+    return renumber_locked(session, records)
+
+
+def renumber_locked(session, records):
+    """Number the complete set already locked by the booking review, in database order."""
+    require_transaction(session)
+    session.flush()
+    changes = position_changes(records)
+    for row, number in changes.items():
+        row.session_number = number
+        row.version += 1
+    session.flush()
+    return [row.id for row in changes]
+
+
+def position_changes(records):
+    """Keep identical chronological ordering for single and grouped writes."""
     booked = sorted(
         (row for row in records if row.schedule_state == "booked"),
         key=lambda row: (row.training_date, row.starts_at, str(row.id)),
     )
-    changed = []
-    for number, row in enumerate(booked, start=1):
-        if row.session_number != number:
-            row.session_number = number
-            row.version += 1
-            changed.append(row.id)
-    session.flush()
-    return changed
+    return {
+        row: number for number, row in enumerate(booked, start=1) if row.session_number != number
+    }

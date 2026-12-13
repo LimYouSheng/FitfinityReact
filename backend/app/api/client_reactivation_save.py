@@ -6,17 +6,19 @@ from typing import Literal
 from uuid import UUID
 
 from pydantic import Field, StrictInt
-from sqlalchemy import select, text
+from sqlalchemy import Date, Uuid, func, insert, literal, select
 
 from app.api.admin_supervision import supervised, supervised_recovery
-from app.api.client_reactivation import ReactivationDates, review
+from app.api.client_reactivation import ReactivationDates, prepare
+from app.api.locked_updates import apply_locked
 from app.api.schemas import Contract
-from app.api.session_mutation_journal import journal
+from app.api.session_mutation_journal import journal, remember_locked
+from app.api.transaction_locks import transaction_lock
 from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
 from app.models.api import ClientReactivationReceipt
 from app.models.communications import Message, MessageReceipt, SessionEvent
-from app.models.people import Client, LifecycleEvent, StaffUser, Trainer
+from app.models.people import LifecycleEvent, StaffUser, Trainer
 from app.models.training import PackagePurchase, TrainingSession
 
 
@@ -27,7 +29,7 @@ class ClientReactivationState(Contract):
 
 
 def receipt(session, principal, key):
-    session.execute(text("SELECT pg_advisory_xact_lock(714602044)"))
+    transaction_lock(session, 714602044)
     return session.scalar(
         select(ClientReactivationReceipt).where(
             ClientReactivationReceipt.actor_id == principal.user_id,
@@ -61,10 +63,10 @@ def save(session, principal, identity, key, body):
         return ClientReactivationState.model_validate(saved.result)
     # Lock order matches purchase creation: client, retained aggregate, sorted trainers.
     # Competing creators wait on the trainer barrier, then recheck committed occupancy.
-    viewed = review(session, principal, identity, body, write=True)
+    viewed, client, restoring, bookings = prepare(session, principal, identity, body, write=True)
     if viewed.packageError or any(row.error for row in viewed.rows):
         raise conflict()
-    client = session.get(Client, identity)
+    remember_locked(session, [client])
     cause = LifecycleEvent(
         client_id=identity,
         status="active",
@@ -76,10 +78,10 @@ def save(session, principal, identity, key, body):
     session.flush()
     client.status, client.lifecycle_event_id = "active", cause.id
     client.version += 1
-    for purchase_id in viewed.purchaseIds:
-        purchase = session.get(PackagePurchase, purchase_id)
+    effects = {}
+    for purchase in restoring:
         effect = LifecycleEvent(
-            purchase_id=purchase_id,
+            purchase_id=purchase.id,
             status="active",
             reason="client_reactivated",
             cause_id=cause.id,
@@ -87,10 +89,18 @@ def save(session, principal, identity, key, body):
             actor_name=principal.name,
         )
         session.add(effect)
-        session.flush()
-        purchase.status, purchase.lifecycle_event_id = "active", effect.id
-        purchase.version += 1
-    apply_dates(session, principal, viewed.rows, "client_reactivation_date")
+        effects[purchase] = effect
+    session.flush()
+    if effects:
+        apply_locked(
+            session,
+            PackagePurchase,
+            {row: event.id for row, event in effects.items()},
+            PackagePurchase.lifecycle_event_id,
+            Uuid(),
+            status="active",
+        )
+    apply_dates(session, principal, viewed.rows, "client_reactivation_date", bookings)
     session.flush()
     result = ClientReactivationState(id=client.id, version=client.version)
     session.add(
@@ -109,10 +119,6 @@ def save(session, principal, identity, key, body):
 
 
 def notify(session, principal, client):
-    trainer_user = session.scalar(select(Trainer.user_id).where(Trainer.id == client.trainer_id))
-    user_id = session.scalar(
-        select(StaffUser.id).where(StaffUser.id == trainer_user, StaffUser.status == "active")
-    )
     notice = Message(
         kind="client_status",
         title=f"{client.name} reactivated",
@@ -124,16 +130,25 @@ def notify(session, principal, client):
     )
     session.add(notice)
     session.flush()
-    if user_id:
-        session.add(MessageReceipt(message_id=notice.id, user_id=user_id))
+    # Keep the ORM notice visible to the Undo journal. Resolve its single
+    # active Trainer recipient in the INSERT instead of a separate lookup.
+    recipient = (
+        select(func.gen_random_uuid(), literal(notice.id), StaffUser.id)
+        .join_from(StaffUser, Trainer, Trainer.user_id == StaffUser.id)
+        .where(Trainer.id == client.trainer_id, StaffUser.status == "active")
+    )
+    session.execute(
+        insert(MessageReceipt.__table__).from_select(["id", "message_id", "user_id"], recipient)
+    )
 
 
-def apply_dates(session, principal, rows, kind):
+def apply_dates(session, principal, rows, kind, bookings):
     """Apply only reviewed date changes, preserving all other booking terms."""
+    changes = {}
     for row in rows:
         if row.date == row.originalDate:
             continue
-        booking = session.get(TrainingSession, row.id)
+        booking = bookings[row.id]
         session.add(
             SessionEvent(
                 session_id=booking.id,
@@ -145,5 +160,5 @@ def apply_dates(session, principal, rows, kind):
                 actor_name=principal.name,
             )
         )
-        booking.training_date = row.date
-        booking.version += 1
+        changes[booking] = row.date
+    apply_locked(session, TrainingSession, changes, TrainingSession.training_date, Date())

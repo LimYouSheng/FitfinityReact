@@ -155,7 +155,7 @@ People["People and package feature ownership"]
 
 Source owners: [client profile](../../src/features/clients/ClientProfilePage.jsx), [onboarding](../../src/features/clients/ClientOnboardingForm.jsx), [client reassignment](../../src/features/clients/ApiClientAssignmentButton.jsx), [Trainer profile](../../src/features/trainers/TrainerProfilePage.jsx), [availability editor](../../src/features/trainers/TrainerAvailabilityEditor.jsx), [Trainer deactivation](../../src/features/trainers/TrainerDeactivationDialog.jsx), [package definitions](../../src/features/setup/PackagesPage.jsx).
 
-Source owners: [client create](../../backend/app/api/client_creation.py), [client edit](../../backend/app/api/client_details.py), [assignment review](../../backend/app/api/client_assignment.py), [assignment save](../../backend/app/api/client_assignment_save.py), [Trainer creation](../../backend/app/api/trainer_creation.py), [Trainer availability](../../backend/app/api/trainer_availability.py), [Trainer deactivation review](../../backend/app/api/trainer_deactivation.py), [Trainer deactivation save](../../backend/app/api/trainer_deactivation_save.py), [Trainer reactivation](../../backend/app/api/trainer_reactivation.py).
+Source owners: [client create](../../backend/app/api/client_creation.py), [client edit](../../backend/app/api/client_details.py), [assignment review](../../backend/app/api/client_assignment.py), [assignment save](../../backend/app/api/client_assignment_save.py), [locked updates](../../backend/app/api/locked_updates.py), [Trainer creation](../../backend/app/api/trainer_creation.py), [Trainer availability](../../backend/app/api/trainer_availability.py), [Trainer deactivation review](../../backend/app/api/trainer_deactivation.py), [Trainer deactivation save](../../backend/app/api/trainer_deactivation_save.py), [Trainer reactivation](../../backend/app/api/trainer_reactivation.py).
 
 ### 5.1 Purchase and package lifecycle expansion
 
@@ -172,7 +172,7 @@ Purchase["Client purchase and package lifecycle"]
   Apply --> Evidence["models/package_actions.py<br/>Retained deletion and action evidence"]
 ```
 
-Source owners: [definitions](../../backend/app/api/packages.py), [purchase create](../../backend/app/api/purchase_creation.py), [renewal save](../../backend/app/api/client_renewal_save.py), [package routes](../../backend/app/api/package_action_routes.py), [package review](../../backend/app/api/package_action_review.py), [package save](../../backend/app/api/package_action_save.py), [reactivation](../../backend/app/api/package_reactivation_save.py), [package Undo](../../backend/app/api/package_action_undo.py).
+Source owners: [definitions](../../backend/app/api/packages.py), [purchase create](../../backend/app/api/purchase_creation.py), [renewal save](../../backend/app/api/client_renewal_save.py), [package routes](../../backend/app/api/package_action_routes.py), [package review](../../backend/app/api/package_action_review.py), [package save](../../backend/app/api/package_action_save.py), [package notices](../../backend/app/api/package_notice.py), [reactivation](../../backend/app/api/package_reactivation_save.py), [package Undo](../../backend/app/api/package_action_undo.py).
 
 ## 6. Session workflows
 
@@ -207,6 +207,8 @@ Schedule["Server schedule ownership under backend/app"]
 ```
 
 Source owners: [booking review](../../backend/app/api/session_booking_review.py), [booking save](../../backend/app/api/session_booking_save.py), [change requests](../../backend/app/api/session_changes.py), [postponement](../../backend/app/api/session_postponement.py), [weekly review](../../backend/app/api/client_weekly_schedule.py), [weekly save](../../backend/app/api/client_weekly_schedule_save.py), [numbering](../../backend/app/session_numbering.py), [purchase schedule](../../backend/app/purchase_schedule.py).
+
+[Calendar conflicts](../../backend/app/api/calendar_conflicts.py) checks the ordered proposed times for one client and probes client and Trainer calendars. Restoration excludes inactive rows by occupancy rules. A weekly edit explicitly excludes the original times of moving bookings. [Versioned updates](../../backend/app/api/locked_updates.py) keep the locked originals for Undo and guard both times with one version check. [Pending schedule rows](../../backend/app/api/pending_slots.py) group slots by proposal for weekly edits and Trainer availability.
 
 Weekly review/preview/save use `client_weekly_schedule.inspect` to bind authority and approval controls to the current purchase’s Trainer, not the legacy client Trainer or private coaching-note eligibility. Future purchases can be scheduled; another purchase or historical assignment does not authorize editing this schedule. The same inspection runs under write locks before saving; frozen request approval rechecks purchase and Trainer identity.
 

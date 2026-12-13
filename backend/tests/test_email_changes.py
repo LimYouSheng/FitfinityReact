@@ -1,17 +1,21 @@
 """Real DB/HTTP email verification with a deterministic provider; never sends real mail."""
 
-from contextlib import contextmanager
+from contextlib import closing
 from datetime import timedelta
 from uuid import UUID, uuid4
 
 import pytest
-from sqlalchemy import event, select
+from sqlalchemy import select
 from sqlalchemy.exc import DBAPIError
 
+from app.api.staff_authority import lock_authority
 from app.auth.errors import AuthError, unavailable
+from app.database import Database
+from app.models.authentication import AuthAccount, AuthSession
 from app.models.communications import MessageReceipt
 from app.models.email_changes import StaffEmailChange
 from app.models.people import StaffIdentity, StaffUser, Trainer
+from tests.request_budget import request_budget
 from tests.test_staff_api import api as api
 
 pytestmark = pytest.mark.database
@@ -85,25 +89,6 @@ def request_email(api, graph, *, email=NEW_EMAIL, key=None, version=1):
 
 def post(api, change, action, **body):
     return api.post(f"/auth/email-change/{change['id']}/{action}", json=body)
-
-
-@contextmanager
-def email_budget(db, provider, *, reads, statements):
-    """Include auth, lease writes, notice closure and revocation in the request budget."""
-    before = provider.calls.count("user")
-    count = 0
-
-    def capture(*_args):
-        nonlocal count
-        count += 1
-
-    event.listen(db.engine, "before_cursor_execute", capture)
-    try:
-        yield
-    finally:
-        event.remove(db.engine, "before_cursor_execute", capture)
-    assert provider.calls.count("user") - before == reads
-    assert 0 < count <= statements
 
 
 def test_verified_switch_is_atomic_and_revokes_sessions(api, graph, email_flow, domain_db):
@@ -194,7 +179,7 @@ def test_lost_verification_response_reconciles_without_repeating_code(
 ):
     change = request_email(api, graph).json()
     email_flow["login"]()
-    with email_budget(domain_db, fake_cognito, reads=2, statements=21):
+    with request_budget(domain_db, fake_cognito, reads=2, statements=21):
         assert post(api, change, "send").status_code == 200
 
     def lost(access, code):
@@ -206,7 +191,7 @@ def test_lost_verification_response_reconciles_without_repeating_code(
     assert post(api, change, "reconcile").status_code == 409
     now = auth_service.clock()
     auth_service.clock = lambda: now + timedelta(seconds=31)
-    with email_budget(domain_db, fake_cognito, reads=1, statements=18):
+    with request_budget(domain_db, fake_cognito, reads=1, statements=18):
         completed = post(api, change, "reconcile")
     assert completed.status_code == 200, completed.text
     assert completed.json()["state"] == "completed"
@@ -312,16 +297,18 @@ def test_manager_verifies_without_holder_session(
     api, graph, domain_db, managed_mail, email_flow, fake_cognito
 ):
     key = uuid4()
-    change = request_email(api, graph, key=key).json()
+    with request_budget(domain_db, fake_cognito, reads=2, statements=20):
+        change = request_email(api, graph, key=key).json()
     assert change["state"] == "pending"
-    assert request_email(api, graph, key=key).json() == change
+    with request_budget(domain_db, fake_cognito, reads=1, statements=6):
+        assert request_email(api, graph, key=key).json() == change
     assert len(managed_mail) == 1 and managed_mail[0][0] == NEW_EMAIL
     code = managed_mail[0][1]
     wrong = f"{(int(code) + 1) % 1000000:06d}"
     assert post(api, change, "verify", code=wrong).status_code == 400
     assert email_flow["verified"] == 0
     assert post(api, change, "send").status_code == 429
-    with email_budget(domain_db, fake_cognito, reads=2, statements=32):
+    with request_budget(domain_db, fake_cognito, reads=2, statements=32):
         done = post(api, change, "verify", code=code)
     assert done.status_code == 200, done.text
     assert done.json() == {**change, "state": "completed", "signedOut": False}
@@ -444,3 +431,25 @@ def test_cancel_cannot_race_provider_verification(api, graph, managed_mail, monk
     assert post(api, row, "verify", code=managed_mail[0][1]).status_code == 200
     assert attempts == [409]
     assert post(api, row, "cancel").status_code == 409
+
+
+def test_trainer_authority_holds_all_five_locks_until_commit(
+    email_flow, domain_db, auth_service, database_settings
+):
+    signed = email_flow["login"]()
+    verified, role = auth_service._email_session(signed.session_handle)
+    assert role == "trainer"
+    # A competing process has its own one-connection pool.
+    with closing(Database(database_settings)) as other, domain_db.transaction() as session:
+        lock_authority(session, verified, role, exclusive=True)
+        for model, key, shared in (
+            (StaffUser, StaffUser.id == verified.user_id, False),
+            (Trainer, Trainer.user_id == verified.user_id, False),
+            (StaffIdentity, StaffIdentity.id == verified.identity_id, True),
+            (AuthAccount, AuthAccount.user_id == verified.user_id, False),
+            (AuthSession, AuthSession.id == verified.id, True),
+        ):
+            query = select(model).where(key).with_for_update(read=not shared, nowait=True)
+            with pytest.raises(DBAPIError) as blocked, other.transaction() as rival:
+                rival.execute(query).one()
+            assert blocked.value.orig.sqlstate == "55P03"

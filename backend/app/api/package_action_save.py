@@ -3,16 +3,18 @@
 from datetime import timedelta
 from uuid import uuid4
 
-from sqlalchemy import select, text
+from sqlalchemy import ARRAY, Integer, Uuid, bindparam, column, delete, func, select
 
 from app.api import package_action_review as reviews
 from app.api.admin_supervision import supervised, supervised_recovery
 from app.api.package_action_schemas import PackageActionState, SavePackageAction
+from app.api.package_notice import package_notice
 from app.api.request_cancellation import DECISION_LOCK
-from app.api.request_resolution import notify as notify_decision
+from app.api.request_resolution import notify_all
+from app.api.transaction_locks import transaction_lock
 from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
-from app.models.communications import Message, MessageReceipt, RequestEvent, SessionEvent
+from app.models.communications import RequestEvent, SessionEvent
 from app.models.media import MediaAsset, MediaDeletion
 from app.models.package_actions import (
     PackageActionReceipt,
@@ -21,7 +23,8 @@ from app.models.package_actions import (
     SessionArchive,
 )
 from app.models.people import LifecycleEvent, StaffUser, Trainer
-from app.session_numbering import renumber_purchase
+from app.models.training import TrainingSession
+from app.session_numbering import renumber_locked
 
 ARCHIVED_FIELDS = (
     "client_id",
@@ -43,7 +46,7 @@ ARCHIVED_FIELDS = (
 
 
 def receipt(session, principal, key):
-    session.execute(text("SELECT pg_advisory_xact_lock(:lock)"), {"lock": DECISION_LOCK})
+    transaction_lock(session, DECISION_LOCK)
     return session.scalar(
         select(PackageActionReceipt).where(
             PackageActionReceipt.actor_id == principal.user_id,
@@ -64,18 +67,15 @@ def reconcile(session, principal, key):
 def notify(session, principal, client, purchase, rows, operation, count, undo_until):
     """Only active recipients receive the durable internal notice; no provider delivery."""
     trainers = {client.trainer_id, purchase.trainer_id, *(row.trainer_id for row in rows)}
-    users = set(session.scalars(select(Trainer.user_id).where(Trainer.id.in_(trainers))))
-    users.add(principal.user_id)
-    users.discard(None)
-    recipients = set(
-        session.scalars(
-            select(StaffUser.id).where(
-                StaffUser.status == "active", (StaffUser.role == "owner") | StaffUser.id.in_(users)
-            )
-        )
+    users = select(Trainer.user_id).where(Trainer.id.in_(trainers))
+    recipients = select(StaffUser.id).where(
+        StaffUser.status == "active",
+        (StaffUser.role == "owner") | (StaffUser.id == principal.user_id) | StaffUser.id.in_(users),
     )
     title = "Package deactivated" if operation == "deactivate" else "Package sessions deleted"
-    notice = Message(
+    return package_notice(
+        session,
+        recipients,
         kind="package_updated",
         title=f"{title}: {client.name}",
         body=f"{purchase.name}: {count} upcoming sessions deleted. "
@@ -87,17 +87,11 @@ def notify(session, principal, client, purchase, rows, operation, count, undo_un
         actor_id=principal.user_id,
         actor_name=principal.name,
     )
-    session.add(notice)
-    session.flush()
-    for identity in recipients:
-        session.add(MessageReceipt(message_id=notice.id, user_id=identity))
-    return notice.id
 
 
 def reject_requests(session, principal, requests, removed, now, action_id):
-    for request in requests:
-        if request.session_id not in removed:
-            continue
+    rejected = [row for row in requests if row.session_id in removed]
+    for request in rejected:
         request.status, request.resolved_by, request.resolved_at = (
             "rejected",
             principal.user_id,
@@ -115,8 +109,8 @@ def reject_requests(session, principal, requests, removed, now, action_id):
                 actor_name=principal.name,
             )
         )
-        notify_decision(session, principal, request)
-        session.flush()
+    notify_all(session, principal, rejected)
+    for request in rejected:
         session.add(
             PackageActionRequest(
                 action_id=action_id, request_id=request.id, resolved_version=request.version
@@ -125,28 +119,61 @@ def reject_requests(session, principal, requests, removed, now, action_id):
     session.flush()
 
 
-def detach_media(session, identities, now, undo_until, action_id):
-    """Retain original ownership/expiry; delay physical cleanup through a permitted Undo window."""
+def locked_deletions(session, media_ids):
+    if not media_ids:
+        return {}
+    work = session.scalars(
+        select(MediaDeletion)
+        .where(MediaDeletion.media_id.in_(media_ids))
+        .order_by(MediaDeletion.media_id)
+        .with_for_update()
+    )
+    return {row.media_id: row for row in work}
+
+
+def delete_archived(session, rows):
+    """Delete only the exact locked versions. Any missing row rolls back the entire action."""
+    expected = {row.id: row.version for row in rows}
+    locked = (
+        func.unnest(
+            bindparam("ids", list(expected), type_=ARRAY(Uuid)),
+            bindparam("versions", list(expected.values()), type_=ARRAY(Integer)),
+        )
+        .table_valued(column("id", Uuid), column("version", Integer))
+        .render_derived()
+    )
+    command = (
+        delete(TrainingSession)
+        .where(TrainingSession.id == locked.c.id, TrainingSession.version == locked.c.version)
+        .returning(TrainingSession.id)
+        .execution_options(synchronize_session="fetch")
+    )
+    if set(session.scalars(command)) != expected.keys():
+        raise conflict()
+
+
+def detach_media(session, archives, now, undo_until):
+    """Capture all original links before detaching any asset or moving its deadline."""
+    if not archives:
+        return
     assets = session.scalars(
         select(MediaAsset)
-        .where(MediaAsset.session_id.in_(identities))
+        .where(MediaAsset.session_id.in_(archives))
         .order_by(MediaAsset.id)
         .with_for_update()
     ).all()
     for asset in assets:
         if asset.status == "ready":
-            archive = session.scalar(
-                select(SessionArchive).where(
-                    SessionArchive.action_id == action_id,
-                    SessionArchive.session_id == asset.session_id,
-                )
-            )
             session.add(
                 PackageArchivedMedia(
-                    archive_id=archive.id, media_id=asset.id, original_version=asset.version
+                    archive_id=archives[asset.session_id].id,
+                    media_id=asset.id,
+                    original_version=asset.version,
                 )
             )
-            session.flush()
+    session.flush()
+    jobs = locked_deletions(session, [asset.id for asset in assets if asset.status != "deleted"])
+    for asset in assets:
         asset.session_id = None
         if asset.status == "deleted":
             asset.version += 1
@@ -154,9 +181,7 @@ def detach_media(session, identities, now, undo_until, action_id):
         if not undo_until:
             asset.status = "delete_pending"
         asset.version += 1
-        work = session.scalar(
-            select(MediaDeletion).where(MediaDeletion.media_id == asset.id).with_for_update()
-        )
+        work = jobs.get(asset.id)
         due = min(undo_until, asset.expires_at) if undo_until else now
         if work is None:
             session.add(
@@ -188,8 +213,9 @@ def save(session, principal, client_id, purchase_id, key, body):
                 "idempotency_conflict", "Review the original package action before retrying.", 409
             )
         return PackageActionState.model_validate(saved.result)
-    view, client, purchase, eligible, requests = reviews.review(
-        session, principal, client_id, purchase_id, body.operation
+    client, purchase, bookings = reviews.target(session, client_id, purchase_id)
+    view, _, _, eligible, requests = reviews.review_locked(
+        session, client, purchase, bookings, body.operation
     )
     if view.expected != body.expected:
         raise conflict()
@@ -249,20 +275,21 @@ def save(session, principal, client_id, purchase_id, key, body):
     )
     session.add(action)
     session.flush()
-    for row in rows:
-        session.add(
-            SessionArchive(
-                action_id=action.id,
-                session_id=row.id,
-                original_version=row.version,
-                original_created_at=row.created_at,
-                original_updated_at=row.updated_at,
-                **{field: getattr(row, field) for field in ARCHIVED_FIELDS},
-            )
+    archives = {
+        row.id: SessionArchive(
+            action_id=action.id,
+            session_id=row.id,
+            original_version=row.version,
+            original_created_at=row.created_at,
+            original_updated_at=row.updated_at,
+            **{field: getattr(row, field) for field in ARCHIVED_FIELDS},
         )
+        for row in rows
+    }
+    session.add_all(archives.values())
     session.flush()
-    reject_requests(session, principal, requests, {row.id for row in rows}, now, action.id)
-    detach_media(session, [row.id for row in rows], now, until, action.id)
+    reject_requests(session, principal, requests, archives, now, action.id)
+    detach_media(session, archives, now, until)
     for row in rows:
         session.add(
             SessionEvent(
@@ -275,9 +302,7 @@ def save(session, principal, client_id, purchase_id, key, body):
             )
         )
     session.flush()
-    for row in rows:
-        session.delete(row)
-    session.flush()
     if rows:
-        renumber_purchase(session, purchase.id)
+        delete_archived(session, rows)
+        renumber_locked(session, [row for row in bookings if row.id not in archives])
     return result

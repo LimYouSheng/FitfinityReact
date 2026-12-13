@@ -4,6 +4,7 @@ from uuid import uuid4
 
 import pytest
 
+from tests.request_budget import request_budget
 from tests.test_admin_api import invitations as invitations
 from tests.test_admin_approvals import decision
 from tests.test_admin_approvals import identities as identities
@@ -252,7 +253,7 @@ def test_approved_domain_change_persists_once_with_original_actor_receipt(
 
 @pytest.mark.parametrize("uncertain", [False, True])
 def test_owner_approval_sends_trainer_invitation_without_admin_second_step(
-    api, graph, identities, invitations, uncertain, monkeypatch
+    api, graph, identities, invitations, uncertain, monkeypatch, domain_db, fake_cognito
 ):
     from tests.test_trainer_creation import BODY, create, receipt
 
@@ -274,10 +275,12 @@ def test_owner_approval_sends_trainer_invitation_without_admin_second_step(
 
         monkeypatch.setattr(invitations, "send", unknown)
     use("owner")
-    approved = decision(api, proposal, key=decision_key)
+    with request_budget(domain_db, fake_cognito, reads=4, statements=49):
+        approved = decision(api, proposal, key=decision_key)
     assert approved.status_code == 200, approved.text
     assert invitations.calls.count("send") == calls.count("send") + 1
-    assert decision(api, proposal, key=decision_key).status_code == 200
+    with request_budget(domain_db, fake_cognito, reads=2, statements=14):
+        assert decision(api, proposal, key=decision_key).status_code == 200
     assert invitations.calls.count("send") == calls.count("send") + 1
     use("admin")
     saved = receipt(api, key)
@@ -307,9 +310,13 @@ def test_deactivated_requesting_admin_blocks_invitation_after_provider_setup(
 
     invitations.hook = deactivate
     use("owner")
-    result = decision(api, proposal)
+    decision_key = uuid4()
+    result = decision(api, proposal, key=decision_key)
     assert result.status_code == 409, result.text
     assert invitations.calls.count("send") == sends
+    calls = list(invitations.calls)
+    assert decision(api, proposal, key=decision_key).status_code == 409
+    assert invitations.calls == calls
     current = api.get("/api/admin-requests").json()[0]
     assert current["status"] == "approved"
 

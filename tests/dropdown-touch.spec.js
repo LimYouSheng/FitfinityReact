@@ -262,22 +262,34 @@ test('dropdown touch: profile action menu and responsive profile navigation', as
       const toggle = navigation.locator('summary')
       if (await toggle.isVisible() && await navigation.getAttribute('open') === null) await activate(toggle, hasTouch)
       await activate(navigation.getByRole('button', { name: tab, exact: true }), hasTouch)
-      const headings = page.locator('main h2')
-      expect(await headings.count(), `${route}: ${tab} has a section heading`).toBeGreaterThan(0)
-      for (const heading of await headings.all()) await expect(heading).toHaveCSS('font-size', '20px')
-      for (const action of await page.locator('.panel :is(.text-action,.primary-button,.secondary-button,.danger-button,.onboarding-button):visible').all()) {
-        await expect(action).toHaveCSS('font-size', '13px')
-        await expect(action).toHaveCSS('font-weight', '400')
-        await expect(action).toHaveCSS('border-radius', '6px')
-        expect((await action.boundingBox()).height).toBe(32)
-        const icon = await action.evaluate(element => element.classList.contains('action-icon') || element.classList.contains('compact-view'))
-        if (icon) expect((await action.boundingBox()).width).toBe(32)
-        else expect((await action.boundingBox()).width).toBeGreaterThan(30)
-      }
-      for (const empty of await page.locator('.panel .empty').all()) {
-        await expect(empty).toHaveCSS('font-size', '16px')
-        await expect(empty).toHaveCSS('font-weight', '400')
-      }
+      await expect(navigation.locator('button[aria-current="true"]')).toHaveText(tab)
+      // Sample all geometry together. A WebKit round trip per CSS property can
+      // exhaust the test deadline before the last profile tabs are reached.
+      const elements = page.locator('main h2, .panel .empty, .panel :is(.text-action,.primary-button,.secondary-button,.danger-button,.onboarding-button):visible')
+      await expect.poll(() => elements.evaluateAll(nodes => {
+        const errors = []
+        if (!nodes.some(node => node.matches('main h2'))) errors.push('Missing section heading')
+        for (const node of nodes) {
+          const style = getComputedStyle(node)
+          const check = (key, actual, expected) => {
+            if (actual !== expected) errors.push([node.outerHTML.slice(0, 100), key, actual, expected])
+          }
+          if (node.matches('main h2')) check('font-size', style.fontSize, '20px')
+          if (node.matches('.panel .empty')) {
+            check('font-size', style.fontSize, '16px')
+            check('font-weight', style.fontWeight, '400')
+          }
+          if (!node.matches('.text-action,.primary-button,.secondary-button,.danger-button,.onboarding-button')) continue
+          check('font-size', style.fontSize, '13px')
+          check('font-weight', style.fontWeight, '400')
+          check('border-radius', style.borderRadius, '6px')
+          const { width, height } = node.getBoundingClientRect()
+          check('height', height, 32)
+          if (node.matches('.action-icon,.compact-view')) check('width', width, 32)
+          else if (width <= 30) errors.push([node.textContent, 'width', width, 'above 30'])
+        }
+        return errors
+      }), { message: route + ' / ' + tab }).toEqual([])
     }
   }
   const trigger = page.getByRole('button', { name: 'Open profile menu', exact: true })

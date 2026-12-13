@@ -9,7 +9,7 @@ from app.api import messages
 from app.api.exercise_library import evidence
 from app.api.package_action_review import digest
 from app.api.remuneration import cycle_for
-from app.api.session_mutation_journal import FIELDS, SOURCES, scope_digest, semantic, values
+from app.api.session_mutation_journal import FIELDS, SOURCES, scope_digest, semantic
 from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
 from app.models import communications, media, people, training
@@ -25,7 +25,17 @@ def pairs(session, identity):
     """Lock affected records in lifecycle order before reading persisted comparison values."""
     result = []
     priority = {people.Client: 0, training.PackagePurchase: 1, training.TrainingSession: 2}
-    for model in sorted(SOURCES, key=lambda item: priority.get(item, 3)):
+    # Snapshot sets are immutable. Probe all primary-key prefixes together.
+    present = session.execute(
+        select(
+            *(
+                select(table.mutation_id).where(table.mutation_id == identity).exists()
+                for table in SOURCES.values()
+            )
+        )
+    ).one()
+    affected = [model for model, found in zip(SOURCES, present, strict=True) if found]
+    for model in sorted(affected, key=lambda item: priority.get(item, 3)):
         snapshot = SOURCES[model]
         records = session.scalars(select(snapshot).where(snapshot.mutation_id == identity)).all()
         grouped = {}
@@ -35,10 +45,13 @@ def pairs(session, identity):
             }
         if not grouped:
             continue
-        session.execute(
-            select(model.id).where(model.id.in_(grouped)).order_by(model.id).with_for_update()
-        ).all()
-        current = values(session, model, grouped)
+        locked = session.execute(
+            select(model.id, *(getattr(model, field) for field in FIELDS[model]))
+            .where(model.id.in_(grouped))
+            .order_by(model.id)
+            .with_for_update()
+        ).mappings()
+        current = {row["id"]: {key: row[key] for key in FIELDS[model]} for row in locked}
         for entity_id, sides in grouped.items():
             result.append(
                 (model, entity_id, sides.get("before"), sides.get("after"), current.get(entity_id))
@@ -83,7 +96,14 @@ def inspect(session, principal, identity):
     scopes = session.scalars(
         select(MutationScope).where(MutationScope.mutation_id == identity)
     ).all()
+    hashes = {scope.session_id: None for scope in scopes if scope.session_id}
+    if len(hashes) > 1:
+        scope_digest(session, booking_hashes=hashes)
     for scope in scopes:
+        if scope.session_id and len(hashes) > 1:
+            if hashes[scope.session_id] != scope.sha256:
+                raise conflict()
+            continue
         if (
             scope_digest(
                 session,
@@ -115,6 +135,28 @@ def inspect(session, principal, identity):
     ):
         raise conflict()
     local = now.astimezone(ZoneInfo("Asia/Singapore")).replace(tzinfo=None)
+    clients = (
+        dict(
+            session.execute(
+                select(people.Client.id, people.Client.status).where(
+                    people.Client.id.in_(client_ids)
+                )
+            ).all()
+        )
+        if bookings
+        else {}
+    )
+    purchases = (
+        dict(
+            session.execute(
+                select(training.PackagePurchase.id, training.PackagePurchase.status).where(
+                    training.PackagePurchase.id.in_({row[4]["purchase_id"] for row in bookings})
+                )
+            ).all()
+        )
+        if bookings
+        else {}
+    )
     for _, _, before, after, current in bookings:
         if before is None or after is None:
             raise conflict()  # Package creation/deletion retains its separate lifecycle owner.
@@ -129,12 +171,13 @@ def inspect(session, principal, identity):
             and current["trainer_id"] != principal.trainer_id
         ):
             raise unavailable()
-        client = session.get(people.Client, current["client_id"])
-        purchase = session.get(training.PackagePurchase, current["purchase_id"])
         lifecycle = (
             mutation.operation.startswith("client.") or mutation.operation == "trainer.deactivate"
         )
-        if not lifecycle and (client.status != "active" or purchase.status != "active"):
+        if not lifecycle and (
+            clients[current["client_id"]] != "active"
+            or purchases[current["purchase_id"]] != "active"
+        ):
             raise conflict()
         pay_fields = {"training_date", "starts_at", "ends_at", "trainer_id", "status"}
         if any(before[name] != after[name] for name in pay_fields):
