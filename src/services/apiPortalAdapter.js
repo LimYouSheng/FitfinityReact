@@ -84,7 +84,7 @@ export function createApiPortalAdapter(options = {}) {
       return scheduler.run(({ speculative }) => {
         if (speculative && (!readActivity.visible || !readActivity.connected || !readActivity.ready || globalThis.document?.hidden || globalThis.navigator?.onLine === false)) throw new ApiError('READ_DEFERRED', 'Background loading is paused.')
         return transport.get(path, options)
-      }, { speculative: options.readPriority === 'speculative', key: `${options.expectedGeneration}/${path}` })
+      }, { speculative: options.readPriority === 'speculative', inbox: path.startsWith('/api/portal/inbox?'), key: `${options.expectedGeneration}/${path}` })
     },
     reconcileMutation(path, expected) {
       if (expected !== transport.generation() || !cachingEnabled(expected)) return

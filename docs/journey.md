@@ -1,5 +1,11 @@
 # Fitfinity complete journey
 
+## 13 December 2026 Singapore — Exercise detail waiting behind inbox reads
+
+[PR 225](https://github.com/LimYouSheng/FitfinityReact/pull/225) passed all PR checks. The [return shard](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49128129761/job/151124783082) passed all 120 cases on main. A separate [desktop exercise case](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49128129761/job/151124783091) failed after Create Exercise. Trace artifact `16681794291` showed successful intent, upload and commit requests, then a saved notification alongside a loading detail. The test deliberately held inbox responses. A search and two default inbox requests occupied all three slots. Catalogue reads resumed only after the test released the inbox.
+
+The adapter marks inbox requests for the read scheduler. At most two inbox reads can run at once under the existing three-read limit. Queued inbox work resumes as capacity returns. A new adapter regression reproduced all three slots being taken before the change. It now requires exercise results before inbox release and completion of every queued search afterwards. The existing real media workflow still checks the saved detail before releasing the inbox and verifies persistence after a fresh login.
+
 ## 13 December 2026 Singapore — Return test and assessment ZIP timing
 
 [Main run 49122130621, shard 3](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49122130621/job/151105806540) passed the tablet Owner's no-shimmer check after restoring Messages. The request assertion also saw the audited assessment export while visiting Client Details. The aggregate rejected the failed case and the [release coordinator](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49123951333) skipped rollout.
