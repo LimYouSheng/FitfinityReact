@@ -4,7 +4,9 @@
 
 The client package bin aligns with Trainer and the plus opens Add Package. Admin uses the Trainer menu pattern. Exercise names share the final line with status. Page selection uses existing versioned saves and stops on uncertainty. The [owner checks](docs/uat/owner.md#reports-exercise-library-and-recordings) cover cancellation, reactivation and retained details. This follow-up builds on [PR 220](https://github.com/LimYouSheng/FitfinityReact/pull/220), merged at `7c597db` after all PR checks passed. The combined inventory requires 1,658 backend cases, 1,179 simulator cases, and 447 real API browser cases.
 
-## Current checkpoint — Local API rounds 1–17, 13 December 2026 Singapore
+[PR 221](https://github.com/LimYouSheng/FitfinityReact/pull/221) also keeps Check Undo available when a refresh reports a committed change after its response was lost. It reads only the original receipt. The exercise selection test follows the menu into the editing panel and verifies the selected row and menu closure.
+
+## API rounds 1–17, merged in PR 220 on 13 December 2026 Singapore
 
 [Migration 0062](backend/migrations/versions/20261213_0062_starter_exercises.py) installs 49 starter exercises once on an empty database. The Owner manages them from then on. The picker checks an empty cached library on first use and the master walkthrough checks both the migrated entries and the unfiltered Trainer choices. Bulk selection is implemented locally and applies to the current page. No AWS data was changed.
 

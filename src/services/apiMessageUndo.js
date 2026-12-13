@@ -24,7 +24,7 @@ export function messageUndoCommands(http, actionSession) {
       },
     }),
   }]))
-  return async (input, generation) => {
+  const undo = async (input, generation) => {
     if (busy) throw new ApiError('SAVE_PENDING', 'The original Undo is still running.')
     busy = true
     try {
@@ -38,6 +38,7 @@ export function messageUndoCommands(http, actionSession) {
         if (!recovered) throw new ApiError('SAVE_UNCERTAIN', 'The original Undo is not confirmed yet. Check again.')
         return recovered.result
       }
+      if (input.receiptOnly) throw new ApiError('SAVE_UNCERTAIN', 'The original Undo is no longer available to check.')
       const messages = await http.get('/api/messages', { expectedGeneration: generation })
       if (!Array.isArray(messages)) failure()
       const message = messages.find(row => row.id === input.id)
@@ -49,4 +50,7 @@ export function messageUndoCommands(http, actionSession) {
       return await command.save({ id: input.id, actionId: review.id, expected: review.expected }, generation)
     } finally { busy = false }
   }
+  // Only the original message may offer recovery, even after an inbox refresh.
+  undo.pendingId = generation => Object.values(commands).map(({ save }) => save.pendingInput(generation)?.id).find(Boolean)
+  return undo
 }

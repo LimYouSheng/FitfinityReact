@@ -35,6 +35,13 @@ async function confirmUndo(page, notice) {
   await page.getByRole('dialog', { name: 'Undo session change?', exact: true }).getByRole('button', { name: 'Undo Change', exact: true }).click()
 }
 
+async function checkUndoReceipt(page, notice, key) {
+  const detail = page.getByRole('dialog', { name: notice.title, exact: true })
+  const receipt = page.waitForRequest(request => request.method() === 'GET' && request.url().endsWith(`/api/session-undos/${key}`))
+  await detail.getByRole('button', { name: 'Check Undo', exact: true }).click()
+  await receipt
+}
+
 function retained(after, before) {
   expect(after.clientSummary).toBe(before.clientSummary)
   for (const key of ['acknowledgementHistory', 'purchase', 'exerciseResults', 'trainerComments', 'whatsappOpenedAt', 'whatsappOpenCount']) expect(after[key]).toEqual(before[key])
@@ -67,7 +74,11 @@ test('lost committed Undo reconciles the private original receipt without a seco
   })
   await confirmUndo(page, notice)
   await expect(page.getByRole('alert')).toBeVisible()
-  await confirmUndo(page, notice)
+  const detail = page.getByRole('dialog', { name: notice.title, exact: true })
+  await expect(detail.getByRole('button', { name: 'Check Undo' })).toBeEnabled()
+  await detail.getByRole('button', { name: 'Close message' }).click()
+  await noticeCard(page, notice).getByRole('button', { name: `Open ${notice.title}`, exact: true }).click()
+  await checkUndoReceipt(page, notice, key)
   await expect(noticeCard(page, notice).getByText('Undone', { exact: true })).toBeVisible()
   expect(writes).toBe(1)
   retained(await read(page, `/api/sessions/${session.id}/details`), before)
@@ -240,8 +251,8 @@ test('Admin Undo waits for Owner approval and recovers a lost proposal without r
     })
     await confirmUndo(admin, notice)
     await expect(admin.getByRole('alert')).toBeVisible()
+    await checkUndoReceipt(admin, notice, key)
     await admin.unroute(path)
-    await confirmUndo(admin, notice)
     await expect(admin.getByRole('dialog', { name: notice.title, exact: true }).getByRole('status')).toHaveText('Undo submitted for Owner approval. The original change remains.')
     expect(writes).toBe(1)
     expect((await read(admin, `/api/sessions/${session.id}/details`)).clientSummary).toBe('Summary to reverse after review.')

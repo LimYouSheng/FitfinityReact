@@ -1,5 +1,9 @@
 # Fitfinity complete journey
 
+## 13 December 2026 Singapore — Exercise picker and interrupted Undo
+
+The first [PR 221 run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49063014970) exposed an obsolete row-scoped exercise selector across all three browser profiles and an interrupted Undo on tablet. The menu is anchored to its field in the editing panel. The selection checks passed locally on all three profiles. With the server response deliberately interrupted after a committed inbox refresh, the old dialog hid recovery. The original login can now check the receipt even after reopening the message. Both Trainer and Admin recovery checks passed locally on tablet with one write each.
+
 ## 13 December 2026 Singapore — Exercise planning with the performance changes
 
 [PR 220](https://github.com/LimYouSheng/FitfinityReact/pull/220) merged as `7c597db` with the same tree as `f4b0fb1`. The integration with `97c20df` passed the three stateful master journeys. On an empty synthetic database the upgrade installed all 49 exercises. The Trainer opened the picker with no search text, saw the first ten active choices, found Smith back squat through search and saved a plan. The same journeys exported all eleven health forms and imported an edited draft. The desktop library suite passed nine cases and 37 focused backend cases passed. Hosted acceptance and a physical device test remain separate.

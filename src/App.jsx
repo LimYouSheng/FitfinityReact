@@ -259,8 +259,8 @@ function StaffPortal({ navigation }) {
       await runAction(() => messageService.markRead({ id, ...(apiMode ? { expectedVersion: (reviewed ?? messageById(id))?.version } : {}) }), null)
       await reload()
     },
-    onUndo: async id => {
-      const result = await runAction(() => messageService.undo({ id }), { message: 'Session change undone.' })
+    onUndo: async (id, receiptOnly = false) => {
+      const result = await runAction(() => messageService.undo(receiptOnly ? { id, receiptOnly } : { id }), { message: 'Session change undone.' })
       await reload()
       return result
     },

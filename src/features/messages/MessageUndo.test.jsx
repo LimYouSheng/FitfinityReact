@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, screen } from '@testing-library/react'
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
 import MessageUndo from './MessageUndo.jsx'
+import { PortalData } from '../../hooks/usePortalData.js'
 
 const base = Date.parse('2026-10-03T01:00:00Z')
 const message = { id: 'message', title: 'Sessions postponed', undo: { id: 'operation', status: 'available', expiresAt: '2026-10-04T01:00:00Z', count: 3 } }
@@ -59,6 +60,20 @@ it('preserves retry feedback after failure without claiming the change was undon
   expect(screen.getByRole('alert')).toHaveTextContent('New booking conflicts')
   expect(screen.getByRole('button', { name: 'Undo Sessions postponed' })).toBeEnabled()
   expect(screen.queryByText('Undone')).not.toBeInTheDocument()
+})
+it('keeps a private receipt check after the refreshed inbox reports Undone', async () => {
+  const onUndo = vi.fn().mockResolvedValue({ status: 'undone' })
+  const refreshed = { ...message, undo: { ...message.undo, status: 'undone' } }
+  const panel = pendingId => <PortalData.Provider value={{ services: { peekRecovery: ({ resource }) => resource === 'messageUndo' && { pendingId } } }}>
+    <ActionConfirmationProvider><MessageUndo message={refreshed} onUndo={onUndo} /></ActionConfirmationProvider>
+  </PortalData.Provider>
+  const view = render(panel('another-message'))
+  expect(screen.getByRole('status')).toHaveTextContent('Undone')
+  expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  view.rerender(panel(message.id))
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Check Undo' })))
+  expect(onUndo).toHaveBeenCalledExactlyOnceWith(message.id, true)
+  expect(screen.getByRole('status')).toHaveTextContent('Undone')
 })
 it('does not submit a confirmation after its owning Message unmounts', async () => {
   function Host({ visible, onUndo }) { return <ActionConfirmationProvider>{visible && <MessageUndo message={message} onUndo={onUndo} />}</ActionConfirmationProvider> }
