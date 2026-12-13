@@ -17,7 +17,7 @@ from sqlalchemy import func, select
 from app.api.assessment_pdf_exchange import parse_files
 from app.api.assessment_pdf_schemas import PdfFile
 from app.assessment_pdf import ASSETS, create_pdf, field_map, read_pdf
-from app.models.assessment_pdf import AssessmentPdfOriginal
+from app.models.assessment_pdf import AssessmentPdfExport, AssessmentPdfOriginal
 from app.models.assessments import ClientAssessmentRevision
 from tests.request_budget import request_budget
 from tests.test_staff_api import api as api
@@ -118,6 +118,47 @@ def test_all_original_templates_preserve_pages_autofill_and_field_identity(form)
     assert read_pdf(base64.b64decode(file["content"]))["answers"] == {
         key: str(value) for key, value in answers.items()
     }
+
+
+@pytest.mark.database
+def test_export_releases_connection_before_render_and_reuses_receipt_after_failure(
+    api, person_id, domain_db
+):
+    key = uuid4()
+    rendered_ids = []
+    checked_out = []
+
+    def interrupted(_form, identity, _headers, _answers):
+        checked_out.append(domain_db.engine.pool.checkedout())
+        rendered_ids.append(identity["exportId"])
+        raise OSError("Interrupted rendering")
+
+    def export():
+        return api.post(
+            f"/api/people/{person_id}/assessment-pdfs/export",
+            json={"expectedPersonVersion": 1},
+            headers={"Idempotency-Key": str(key)},
+        )
+
+    with patch("app.api.assessment_pdf_exchange.create_pdf", side_effect=interrupted):
+        assert export().status_code == 500
+    assert checked_out == [0]
+    with domain_db.transaction() as session:
+        receipt = session.scalars(
+            select(AssessmentPdfExport).where(AssessmentPdfExport.request_key == key)
+        ).one()
+        assert rendered_ids == [str(receipt.id)]
+
+    def render(*args):
+        checked_out.append(domain_db.engine.pool.checkedout())
+        return create_pdf(*args)
+
+    with patch("app.api.assessment_pdf_exchange.create_pdf", side_effect=render):
+        result = export()
+        assert result.status_code == 200
+        assert result.json()["exportId"] == str(receipt.id)
+        assert len(result.json()["files"]) == 11
+    assert checked_out == [0] * 12
 
 
 @pytest.mark.database

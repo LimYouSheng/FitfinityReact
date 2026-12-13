@@ -1,5 +1,9 @@
 # Fitfinity complete journey
 
+## 13 December 2026 Singapore — Assessment export under load
+
+The [performance follow-up](api-performance-audit.md#pdf-export-connection-lifetime) separates PDF rendering from the database transaction. An interrupted render retains one authorized manifest for replay. The 34 focused backend checks and the complete Owner and Trainer walkthrough passed locally on all three browser profiles. The [original browser results and isolated recheck](api-performance-audit.md#local-browser-recheck) are recorded separately.
+
 ## 13 December 2026 Singapore — Follow-up on the API audit
 
 The [matched follow-up](api-performance-audit.md#follow-up-on-the-four-slower-measurements) records results for the four slower scenarios. Three-file PDF review took 430.7 ms and import took 480.1 ms locally. Library reservation at 2,000 entries fell from 26.24 to 11.35 ms. Weekly preview changed by less than one millisecond. The new regression cases cover eleven fully filled PDFs and the catalogue capacity boundary. Revision 0061 adds one partial index without changing table grants. The work remains local.

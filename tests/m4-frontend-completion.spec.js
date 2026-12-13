@@ -215,7 +215,7 @@ test.describe('M4 signed-out account flows',()=>{
   })
 })
 
-test('M4 Oracle calendars show owner counts, every trainer weekly row and grouped complete day popups', async ({ page, isMobile }) => {
+async function openBusyCalendar(page, isMobile) {
   if (isMobile) await mockPhysicalOrientation(page)
   await page.clock.setFixedTime(new Date('2026-09-02T15:59:00Z'))
   const data = withBusyCalendar(seed)
@@ -227,8 +227,21 @@ test('M4 Oracle calendars show owner counts, every trainer weekly row and groupe
   }, { key: database, data })
   await page.goto('/#/dashboard')
   await expect(page.getByRole('heading', { name: 'Calendar', exact: true })).toBeVisible()
-  for (const [identity, total] of [['u-owner', 14], ['u-marcus', 8]]) {
+  return statusLabels
+}
+
+// Keep each role's midnight, weekly, monthly, popup and Back checks together.
+// Switch from the populated owner calendar so a stale count or row leak fails.
+for (const [identity, total] of [['u-owner', 14], ['u-marcus', 8]]) {
+  test(`M4 Oracle calendars keep all weekly and monthly rows and grouped day popups for ${identity}`, async ({ page, isMobile }) => {
+    const statusLabels = await openBusyCalendar(page, isMobile)
     if (identity === 'u-marcus') {
+      await page.getByRole('button', { name: 'Monthly', exact: true }).click()
+      const day = page.getByRole('button', { name: 'Show sessions for 2026-09-02', exact: true })
+      await expect(day.locator('strong')).toHaveText('14')
+      await day.click()
+      await expect(page.getByRole('dialog', { name: 'Calendar sessions' }).locator('.calendar-event')).toHaveCount(14)
+      await page.getByRole('button', { name: 'Close calendar sessions' }).click()
       await page.clock.setFixedTime(new Date('2026-09-02T15:59:00Z'))
       await page.reload()
       await selectDemoIdentity(page, identity)
@@ -425,7 +438,11 @@ test('M4 Oracle calendars show owner counts, every trainer weekly row and groupe
       await page.getByRole('button', { name: 'Close calendar sessions' }).click()
       await expect(dialog).toHaveCount(0)
     }
-  }
+    if (identity === 'u-marcus') await restoreTrainerMonth(page)
+  })
+}
+
+async function restoreTrainerMonth(page) {
   await page.getByRole('button', { name: 'Show sessions for 2026-09-02', exact: true }).click()
   await page.getByRole('dialog', { name: 'Calendar sessions' }).locator('.calendar-event').last().click()
   await expect(page).toHaveURL(/#\/sessions\/busy-7$/)
@@ -433,6 +450,19 @@ test('M4 Oracle calendars show owner counts, every trainer weekly row and groupe
   await page.goBack()
   await expect(page.getByRole('button', { name: 'Monthly', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await expectCalendarDates(page, Array.from({ length: 30 }, (_, index) => `2026-09-${String(index + 1).padStart(2, '0')}`))
+}
+
+// Keep the full owner-to-trainer journey above. Independently exercise the
+// responsive matrix from the same restored trainer month, including Back.
+test('M4 restored trainer calendar keeps all weekly and monthly rows across viewport changes', async ({ page, isMobile }) => {
+  const statusLabels = await openBusyCalendar(page, isMobile)
+  await selectDemoIdentity(page, 'u-marcus')
+  await page.getByRole('button', { name: 'Next calendar period' }).click()
+  await page.getByRole('button', { name: 'Previous calendar period' }).click()
+  await page.clock.setFixedTime(new Date('2026-09-02T16:01:00Z'))
+  await page.reload()
+  await page.getByRole('button', { name: 'Monthly', exact: true }).click()
+  await restoreTrainerMonth(page)
   const original = page.viewportSize()
   for (const width of [320, 900, original.width]) {
     await page.setViewportSize({ ...original, width })

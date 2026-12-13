@@ -6,6 +6,7 @@ import json
 import os
 import subprocess
 import sys
+from dataclasses import dataclass
 from uuid import UUID, uuid4
 
 from sqlalchemy import select, text, tuple_
@@ -69,7 +70,16 @@ def form_versions(session, versions):
     return {(row.form_id, row.version): row for row in rows}
 
 
-def export(session, principal, person_id, key, body):
+@dataclass(frozen=True)
+class PreparedExport:
+    export_id: UUID
+    person_id: UUID
+    manifest: dict
+    forms: dict[str, AssessmentFormVersion]
+
+
+def prepare_export(session, principal, person_id, key, body):
+    """Commit the authorized snapshot and its audit together, including on first use."""
     principal.owner()
     person = assessments.person_record(session, principal, person_id, write=True)
     previous = session.scalar(
@@ -124,12 +134,22 @@ def export(session, principal, person_id, key, body):
         session.add(record)
         session.flush()
         assessments.audit(session, principal, person_id, "list")
+    # Resolve every required immutable version before committing the receipt.
+    selected = {
+        form_id: catalogue[form_id, snapshot["version"]]
+        for form_id, snapshot in record.manifest["forms"].items()
+    }
+    return PreparedExport(record.id, person_id, record.manifest, selected)
+
+
+def render_export(prepared: PreparedExport):
+    """Build files from the snapshot without holding a DB connection or authority locks."""
     files = []
-    for form_id, snapshot in record.manifest["forms"].items():
-        form = catalogue[form_id, snapshot["version"]]
+    for form_id, snapshot in prepared.manifest["forms"].items():
+        form = prepared.forms[form_id]
         identity = {
-            "exportId": str(record.id),
-            "personId": str(person_id),
+            "exportId": str(prepared.export_id),
+            "personId": str(prepared.person_id),
             "formId": form_id,
             "formVersion": form.version,
             "sourceSha256": snapshot["source"],
@@ -141,13 +161,13 @@ def export(session, principal, person_id, key, body):
                     create_pdf(
                         form,
                         identity,
-                        record.manifest["headers"],
+                        prepared.manifest["headers"],
                         snapshot["answers"],
                     )
                 ).decode(),
             }
         )
-    return PdfExportResult(exportId=record.id, files=files)
+    return PdfExportResult(exportId=prepared.export_id, files=files)
 
 
 def parse_files(files):

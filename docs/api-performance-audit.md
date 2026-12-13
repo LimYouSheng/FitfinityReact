@@ -2,6 +2,20 @@
 
 The 17 local rounds cover 51 selected API operations. The two tables contain 68 local scenarios across those operations, including different roles and repeat visits. All 68 used fewer SQL executions, with reductions from 34.6% to 88.4%. Local median request times were lower in 64 scenarios. A small difference between two medians can be noise. The count excludes PR 217, the browser flow and separate scale and retry checks. No production latency or cost estimate follows from these measurements.
 
+## PDF export connection lifetime
+
+Two local tablet traces at `66d7143` recorded HTTP 503 on assessment export after 5.6 and 7.6 seconds. Rendering all eleven files held the only pooled connection and kept an authorized transaction idle. PostgreSQL closes idle transactions after five seconds. A trace duration alone cannot identify the database error for an individual request.
+
+The Owner check, person version guard, form lookup, answer snapshot and audit remain in one transaction. Rendering begins after commit. If rendering fails, submitting the same key for the same person and version repeats authorization and renders the stored snapshot. The audit records preparation. It makes no claim about download or delivery.
+
+The [PostgreSQL regression](../backend/tests/test_assessment_pdf_exchange.py) observed one checked-out connection during rendering before the fix, then zero at interruption and throughout all eleven files on replay. The 12-statement first export and 9-statement replay ceilings still apply. The timings below predate this change.
+
+## Local browser recheck
+
+At `66d7143`, 412 of 444 real API cases passed on the first run. All 32 remaining case identities passed in a separate one-worker run with the export correction. This isolated run preserved the original deadlines and used separate temporary storage for traces after a disk-full error. It cannot identify the cause of every earlier timeout or certify parallel execution.
+
+The simulator passed 1,165 of 1,167 cases on the original run. Profile layout assertions now read geometry together. Calendar coverage keeps each role’s journey together, checks the Owner-to-Trainer transition and separately restores the Trainer calendar across viewport changes. All 12 focused cases passed across desktop, phone and tablet. The revised inventories require 1,173 simulator cases and 1,655 backend tests.
+
 ## Follow-up on the four slower measurements
 
 The comparison below starts at the combined local branch `97f364a`. The original 17-round measurements remain below for historical comparison. The follow-up used the same synthetic inputs on both revisions in baseline, candidate, candidate, baseline order. The values are local HTTP request medians against isolated PostgreSQL with simulated authentication. They exclude provider and network delays.

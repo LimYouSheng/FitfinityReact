@@ -1754,7 +1754,8 @@ def recover_session_handoff(request_key: UUID, request: Request):
 def export_assessment_pdfs(person_id: UUID, body: PdfExportBody, request: Request, key: RequestKey):
     """Owner exports all original-layout forms with autofill and embedded client identity."""
     with authorized_transaction(request, staff_write=True) as (session, principal):
-        return assessment_pdf_exchange.export(session, principal, person_id, key, body)
+        prepared = assessment_pdf_exchange.prepare_export(session, principal, person_id, key, body)
+    return assessment_pdf_exchange.render_export(prepared)
 
 
 @router.post(
