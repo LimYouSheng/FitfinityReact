@@ -20,15 +20,19 @@ export default function TrainerReactivationButton({ trainer, disabled, onReview,
     try {
       const review = onReview ? await onReview() : null
       if (!isCurrent()) return
-      if (!review?.uncertain && !await confirmAction({
+      const commit = async () => {
+        if (!isCurrent()) return
+        submitted = true
+        await onReactivate(review?.reviewed)
+        setUncertain(false)
+        setSaved(true)
+      }
+      if (review?.uncertain) await commit()
+      else await confirmAction({ busyLabel: 'Reactivating',
         title: `Reactivate ${trainer.name}?`,
         message: `The trainer will return to active trainer lists and can be assigned to sessions again.${onReview ? ' A fresh sign-in is required; separately disabled sign-in identities remain disabled.' : ''}`,
         confirmLabel: 'Reactivate Trainer',
-      })) return
-      submitted = true
-      await onReactivate(review?.reviewed)
-      setUncertain(false)
-      setSaved(true)
+      }, commit)
     } catch (error) {
       // The route reports the failure. Unknown outcomes retain the original review in the adapter.
       setUncertain(submitted && !(error.status >= 400 && error.status < 500))

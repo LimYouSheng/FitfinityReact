@@ -51,10 +51,13 @@ function ContentEditor({ loading = false, entry: loadedEntry, onSave, onNavigate
     if (Object.keys(validation).length) return
     pending.current = true; setBusy(true)
     try {
-      if (!uncertain && !await confirm({ title: 'Save content?', message: `${draft.title.trim()} · ${statuses[draft.status]}`, confirmLabel: 'Save Content' })) return
-      const options = uncertain ?? { id: entry?.id, expectedVersion: entry?.version, draft: structuredClone(draft) }
-      const result = await onSave(options)
-      setSaved(result); setActiveEdit(null)
+      const commit = async () => {
+        const options = uncertain ?? { id: entry?.id, expectedVersion: entry?.version, draft: structuredClone(draft) }
+        const result = await onSave(options)
+        setSaved(result); setActiveEdit(null)
+      }
+      if (uncertain) await commit()
+      else await confirm({ title: 'Save content?', message: `${draft.title.trim()} · ${statuses[draft.status]}`, confirmLabel: 'Save Content' }, commit)
     } catch (failure) {
       if (failure.code === 'APPROVAL_PENDING') {
         setApprovalSubmitted(true); setUncertain(null); setActiveEdit(null)

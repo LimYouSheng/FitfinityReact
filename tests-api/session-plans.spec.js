@@ -19,7 +19,6 @@ async function draft(page, name = 'Stored custom squat') {
   await page.getByRole('combobox', { name: 'Exercise 1 name', exact: true }).click()
   await page.getByRole('button', { name: 'Custom Exercise', exact: true }).click()
   await page.getByLabel('Exercise 1 custom name', { exact: true }).fill(name)
-  await page.getByRole('button', { name: 'Use Custom Exercise', exact: true }).click()
   for (const [field, value] of [['weight', '16 kg'], ['reps', '8'], ['rounds', '3'], ['rest', '60s']]) await page.getByLabel(`Exercise 1 ${field}`, { exact: true }).fill(value)
   for (const [index, text] of ['Slow descent', 'Keep heels down'].entries()) {
     await page.getByRole('button', { name: 'Add details for exercise 1', exact: true }).click()

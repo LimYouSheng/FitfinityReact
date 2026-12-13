@@ -246,7 +246,16 @@ for (const mountBase of ['/', '/FitfinityReact/']) {
       if (browserName === 'chromium') await context.setOffline(false)
       expect(await networkUnavailable(page, release)).toBe(false)
       await page.getByRole('button', { name: 'Open profile menu' }).click()
-      await page.getByRole('menuitem', { name: 'Check for updates' }).click()
+      await expect(page.getByRole('menuitem', { name: 'App diagnostics' })).toBeVisible()
+      await expect(page.getByRole('menuitem', { name: 'Check for updates' })).toHaveCount(0)
+      await page.getByRole('button', { name: 'Open profile menu' }).click()
+      // A visible app checks again after the one-hour interval.
+      await page.evaluate(() => {
+        const now = performance.now() + 3600001
+        Object.defineProperty(performance, 'now', { configurable: true, value: () => now })
+        try { document.dispatchEvent(new Event('visibilitychange')) }
+        finally { delete performance.now }
+      })
       await expect.poll(() => page.evaluate(async () => Boolean((await navigator.serviceWorker.getRegistration()).waiting))).toBe(true)
       expect(await cacheKeys(page, release.nextCache)).toContain(`${release.base}icons/icon-192.png`)
       let reloads = 0

@@ -55,23 +55,24 @@ export default function ClientGeneralInformation({ client, trainer, trainers = [
       setActivePerson(Number(Object.keys(errors)[0].split('.')[1]) || 0)
       return
     }
-    const confirmed = await confirmAction({
+    await confirmAction({
       title: 'Save client information?',
       message: 'This will update the client’s contact and personal information.',
       confirmLabel: 'Save Changes',
+    }, async () => {
+      if (!isCurrent()) return
+      try {
+        setBusy(true)
+        await onUpdate({
+          people: draft.people,
+          remarks: draft.remarks,
+          genderPreference: draft.genderPreference,
+        }, reviewed.current)
+        setActiveEditor(null)
+        setSaved(true)
+      } catch (error) { setGeneralErrors({ save: error.message || 'Client information could not be saved.' }) }
+      finally { setBusy(false) }
     })
-    if (!confirmed || !isCurrent()) return
-    try {
-      setBusy(true)
-      await onUpdate({
-        people: draft.people,
-        remarks: draft.remarks,
-        genderPreference: draft.genderPreference,
-      }, reviewed.current)
-      setActiveEditor(null)
-      setSaved(true)
-    } catch (error) { setGeneralErrors({ save: error.message || 'Client information could not be saved.' }) }
-    finally { setBusy(false) }
   }
 
   useEffect(() => {

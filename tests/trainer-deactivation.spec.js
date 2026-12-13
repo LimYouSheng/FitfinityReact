@@ -83,6 +83,9 @@ test('trainer reassignment dropdown waits for release and permits scrolling from
   await expect(page.getByRole('listbox')).toHaveCount(0)
   await expect(select).toHaveValue('')
   await select.scrollIntoViewIfNeeded()
+  // Native touch scrolling can still be coasting after pointercancel. Wait for
+  // a stable, unobstructed target before deriving the physical mouse position.
+  await select.click({ trial: true })
   const box = await select.boundingBox()
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
   await page.mouse.down()

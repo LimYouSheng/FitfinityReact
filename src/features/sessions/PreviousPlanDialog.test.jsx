@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { ConfirmationRefreshing } from '../../hooks/useDialogReturn.js'
 import { render } from '../../test/renderWithNotifications.jsx'
 import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
@@ -11,13 +13,32 @@ function show(onCopy = vi.fn().mockResolvedValue({}), value = { source }) {
   return { onCopy, onEnd, onBegin }
 }
 it('previews ordered prescriptions without writing until explicit replacement confirmation', async () => {
-  const { onCopy, onEnd } = show()
+  const onCopy = vi.fn(), onEnd = vi.fn()
+  let finish
+  function CopyAndRefresh({ refreshed }) {
+    const [refreshing, setRefreshing] = useState(false)
+    return <ConfirmationRefreshing value={refreshing && !refreshed}>
+      <PreviousPlanDialog available onPreview={async () => ({ source })} onCopy={async value => {
+        onCopy(value)
+        await new Promise(resolve => { finish = resolve })
+        setRefreshing(true)
+      }} onBegin={() => {}} onEnd={onEnd} />
+    </ConfirmationRefreshing>
+  }
+  const view = render(<CopyAndRefresh />)
   fireEvent.click(screen.getByRole('button', { name: 'Previous Plan' }))
   expect(await screen.findByText('Slow descent')).toBeVisible()
   expect(screen.getByText(/Videos remain with their original session/)).toBeVisible()
   expect(onCopy).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: 'Replace Plan' }))
+  expect(screen.getByRole('button', { name: 'Saving' })).toBeDisabled()
+  finish()
   await waitFor(() => expect(onEnd).toHaveBeenCalledTimes(1))
+  expect(screen.getByText('Slow descent')).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Saving' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+  view.rerender(<CopyAndRefresh refreshed />)
+  expect(screen.queryByRole('dialog')).toBeNull()
   expect(onCopy).toHaveBeenCalledWith({ source })
 })
 it('no-source preview offers no replacement action', async () => {

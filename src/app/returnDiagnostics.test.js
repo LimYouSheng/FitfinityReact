@@ -2,13 +2,25 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import { clearReturnDiagnostics, enableReturnDiagnostics, readReturnDiagnostics, recordReturnEvent, startReturnDiagnostics } from './returnDiagnostics.js'
 
 beforeEach(() => { localStorage.clear(); clearReturnDiagnostics(); vi.useRealTimers() })
-it('records nothing until enabled and removes evidence when stopped', () => {
+it('records nothing until enabled and removes evidence when stopped', async () => {
   const stop = startReturnDiagnostics()
   window.dispatchEvent(new Event('focus'))
   expect(localStorage.length).toBe(0)
   expect(enableReturnDiagnostics()).toBe(true)
   window.dispatchEvent(new Event('focus'))
   expect(readReturnDiagnostics().rows.at(-1).event).toBe('focus')
+  const bar = document.createElement('span')
+  bar.className = 'resource-loading-bar'
+  bar.textContent = 'private value'
+  bar.getClientRects = () => [{ width: 50 }]
+  document.body.append(bar)
+  await Promise.resolve()
+  expect(readReturnDiagnostics().rows.at(-1).event).toBe('shimmer-visible')
+  bar.append('hidden text')
+  await Promise.resolve()
+  expect(readReturnDiagnostics().rows.filter(row => row.event === 'shimmer-visible')).toHaveLength(1)
+  expect(JSON.stringify(readReturnDiagnostics())).not.toContain('private value')
+  bar.remove()
   clearReturnDiagnostics()
   window.dispatchEvent(new Event('focus'))
   expect(localStorage.length).toBe(0)

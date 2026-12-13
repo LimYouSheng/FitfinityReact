@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import usePortalData from '../../hooks/usePortalData.js'
 import SessionDetailsPage from './SessionDetailsPage.jsx'
 import { useEditGuard } from '../../components/EditGuardProvider.jsx'
+import { ConfirmationRefreshing } from '../../hooks/useDialogReturn.js'
 import ConfirmDialog from '../../components/ConfirmDialog.jsx'
 import { managesOperations } from '../../app/permissions.js'
 import { packageForRecord } from '../../app/clientPackages.js'
@@ -213,8 +214,8 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
     setChange(viewed)
     return viewed
   }
-  const requestChange = async (kind, patch) => {
-    const input = { sessionId: id, reviewed: change.reviewed, ...(kind === 'time' ? { patch } : { replacementTrainerId: patch }) }
+  const requestChange = async (kind, patch, reviewed) => {
+    const input = { sessionId: id, reviewed, ...(kind === 'time' ? { patch } : { replacementTrainerId: patch }) }
     const result = await services.sessionService[kind === 'time' ? 'requestTimeChange' : 'requestTrainerChange'](input)
     const message = result.outcome === 'requested' ? 'Change requested. The booking stays unchanged until approved.' : 'Session change saved.'
     if (onChangeSaved) onChangeSaved(message)
@@ -244,13 +245,15 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
     if (result) setSaved('portal')
     return result
   }
-  return <><SessionDetailsPage onInlineEditorClosed={inlineEditorClosed} key={recordScope(state.value)} videoWorkflows={Boolean(snapshot.capabilities?.sessionMediaWorkflows && !saved)} videoUncertain={Boolean(video?.uncertain)} onBeginVideo={beginVideo} onLoadVideo={exerciseId => services.sessionService.loadVideo({ sessionId: id, exerciseId })} onSaveVideo={saveVideo} onRemoveVideo={removeVideo} onRecoverVideo={exerciseId => recoverVideo(exerciseId)} onResumeVideo={exerciseId => recoverVideo(exerciseId, true)} summaryExportEnabled={Boolean(snapshot.capabilities?.sessionSummaryWrites && canCorrectOutcome && (managesOperations(user) || session.trainerId === user.trainerId) && !saved)} acknowledgementEditable={Boolean(snapshot.capabilities?.sessionAcknowledgementWrites && canCorrectOutcome && !saved)} acknowledgementUncertain={Boolean(acknowledgement?.uncertain)} onBeginAcknowledgement={beginAcknowledgement} onAcknowledge={saveAcknowledgement} onSaveSignoff={saveSignoff} summaryEditable={Boolean(snapshot.capabilities?.sessionSummaryWrites && canCorrectOutcome && !saved)} summaryUncertain={Boolean(summary?.uncertain)} onBeginSummary={beginSummary} onSaveClientSummary={saveSummary} outcomeEditable={Boolean(snapshot.capabilities?.sessionOutcomeWrites && canCorrectOutcome && !saved)} outcomeUncertain={Boolean(outcome?.uncertain)} onBeginOutcome={beginOutcome} onSaveOutcome={saveOutcome} onPreviewPreviousPlan={previewPreviousPlan} onCopyPreviousPlan={copyPreviousPlan} readOnly planEditable={Boolean(snapshot.capabilities?.sessionPlanWrites && !saved)} planUncertain={Boolean(plan?.uncertain)} onBeginPlan={beginPlan} onSavePlan={savePlan} requestEditable={Boolean(snapshot.capabilities?.sessionChangeWrites && !saved)} onBeginRequest={beginRequest} onRequestTimeChange={patch => requestChange('time', patch)} onRequestTrainerChange={id => requestChange('trainer', id)} postponementEditable={Boolean(snapshot.capabilities?.sessionPostponementWrites && !saved)} onPreviewPostponement={previewPostponement} onPostpone={postpone} bookingEditable={Boolean(snapshot.capabilities?.sessionBookingWrites && !saved)} bookingUncertain={Boolean(booking?.uncertain)} onBeginDetails={beginDetails} onSaveDetails={saveDetails} today={today} policy={policy} user={user} session={session} client={client} trainer={trainer}
+  return <ConfirmationRefreshing value={Boolean(saved && !refreshError)}>
+    <SessionDetailsPage onInlineEditorClosed={inlineEditorClosed} key={recordScope(state.value)} videoWorkflows={Boolean(snapshot.capabilities?.sessionMediaWorkflows && !saved)} videoUncertain={Boolean(video?.uncertain)} onBeginVideo={beginVideo} onLoadVideo={exerciseId => services.sessionService.loadVideo({ sessionId: id, exerciseId })} onSaveVideo={saveVideo} onRemoveVideo={removeVideo} onRecoverVideo={exerciseId => recoverVideo(exerciseId)} onResumeVideo={exerciseId => recoverVideo(exerciseId, true)} summaryExportEnabled={Boolean(snapshot.capabilities?.sessionSummaryWrites && canCorrectOutcome && (managesOperations(user) || session.trainerId === user.trainerId) && !saved)} acknowledgementEditable={Boolean(snapshot.capabilities?.sessionAcknowledgementWrites && canCorrectOutcome && !saved)} acknowledgementUncertain={Boolean(acknowledgement?.uncertain)} onBeginAcknowledgement={beginAcknowledgement} onAcknowledge={saveAcknowledgement} onSaveSignoff={saveSignoff} summaryEditable={Boolean(snapshot.capabilities?.sessionSummaryWrites && canCorrectOutcome && !saved)} summaryUncertain={Boolean(summary?.uncertain)} onBeginSummary={beginSummary} onSaveClientSummary={saveSummary} outcomeEditable={Boolean(snapshot.capabilities?.sessionOutcomeWrites && canCorrectOutcome && !saved)} outcomeUncertain={Boolean(outcome?.uncertain)} onBeginOutcome={beginOutcome} onSaveOutcome={saveOutcome} onPreviewPreviousPlan={previewPreviousPlan} onCopyPreviousPlan={copyPreviousPlan} readOnly planEditable={Boolean(snapshot.capabilities?.sessionPlanWrites && !saved)} planUncertain={Boolean(plan?.uncertain)} onBeginPlan={beginPlan} onSavePlan={savePlan} requestEditable={Boolean(snapshot.capabilities?.sessionChangeWrites && !saved)} onBeginRequest={beginRequest} onRequestTimeChange={(patch, reviewed) => requestChange('time', patch, reviewed)} onRequestTrainerChange={(id, reviewed) => requestChange('trainer', id, reviewed)} postponementEditable={Boolean(snapshot.capabilities?.sessionPostponementWrites && !saved)} onPreviewPostponement={previewPostponement} onPostpone={postpone} bookingEditable={Boolean(snapshot.capabilities?.sessionBookingWrites && !saved)} bookingUncertain={Boolean(booking?.uncertain)} onBeginDetails={beginDetails} onSaveDetails={saveDetails} today={today} policy={policy} user={user} session={session} client={client} trainer={trainer}
     exerciseCatalog={data.exerciseLibrary}
     trainers={change?.reviewed.trainers ?? booking?.reviewed.trainers ?? data.sessionTrainers ?? data.trainers} messages={data.messages ?? []}
     onOpenClient={fullClient ? () => openClient(client.id) : canLimited && !clientBusy ? openLimited : undefined}
     onOpenTrainer={fullTrainer ? () => navigate(managesOperations(user) ? `trainers/${trainer.id}` : 'my-profile') : undefined} />
     {state.error && <FailureFeedback error={state.error} onRecover={() => setAttempt(n => n + 1)} reading retained />}
     {saved && !refreshError && <p role="status">Saved. Updating details…</p>}
+    {refreshError && <p role="alert">{refreshError}</p>}
     {refreshError && <FailureFeedback error={refreshError} onRecover={() => setRefreshError('')} reading retained />}
     {changeNotice && <p role="status">{changeNotice}</p>}
     {postponementNotice && <p role="status">{postponementNotice}</p>}
@@ -258,5 +261,5 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
     <ConfirmDialog open={Boolean(canLimited && limited)} title="Session Client" hideConfirm cancelLabel="Close" onCancel={() => setLimited(null)}>
       {limited && <><p>{limited.name}</p><ul>{limited.person_names.map((name, index) => <li key={index}>{name}</li>)}</ul></>}
     </ConfirmDialog>
-  </>
+  </ConfirmationRefreshing>
 }

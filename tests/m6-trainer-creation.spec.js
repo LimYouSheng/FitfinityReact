@@ -31,7 +31,7 @@ async function review(page, role = 'owner') {
   await page.getByRole('button', { name: 'Continue to Trainer Availability', exact: true }).click()
   await page.getByRole('button', { name: 'Monday', exact: true }).click()
   await page.getByRole('button', { name: 'Add Time', exact: true }).click()
-  await page.getByRole('button', { name: 'Continue to Owner Approval Needed', exact: true }).click()
+  await page.getByRole('button', { name: 'Continue to Permissions', exact: true }).click()
   await page.getByRole('button', { name: 'Continue to Review & Confirm', exact: true }).click()
   if (role === 'admin') await expect(page.getByText(/S\$|Training & Rates/)).toHaveCount(0)
   await page.getByRole('button', { name: 'Create Trainer', exact: true }).click()

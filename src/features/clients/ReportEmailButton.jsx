@@ -36,15 +36,17 @@ function ReportEmailAction({ services, clientId, purchaseId, disabled }) {
         const reviewed = await services.reviewReportEmail(selection)
         if (!current()) return
         setBusy(false)
-        const accepted = await confirm({ title: 'Email progress report?', confirmLabel: 'Send Email',
-          message: `Send a plain-text progress report to ${reviewed.recipients.map(p => `${p.name} (${p.email})`).join(', ')}? No private trainer comments or video files are included.` })
+        const accepted = await confirm({ busyLabel: 'Sending', title: 'Email progress report?', confirmLabel: 'Send Email',
+          message: `Send a plain-text progress report to ${reviewed.recipients.map(p => `${p.name} (${p.email})`).join(', ')}? No private trainer comments or video files are included.` }, async () => {
+          if (!current()) return
+          setBusy(true)
+          try { await services.sendReportEmail({ ...selection, expected: reviewed.expected }) }
+          catch (error) {
+            if (current() && !(error.status >= 400 && error.status < 500)) setUncertain(true)
+            throw error
+          }
+        })
         if (!accepted || !current()) return
-        setBusy(true)
-        try { await services.sendReportEmail({ ...selection, expected: reviewed.expected }) }
-        catch (error) {
-          if (current() && !(error.status >= 400 && error.status < 500)) setUncertain(true)
-          throw error
-        }
       }
       if (current()) {
         setUncertain(false); setRetry(false)

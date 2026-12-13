@@ -78,7 +78,7 @@ describe('onboarding review', () => {
     expect(rows(sections[1])).toEqual({ 'Peak session rate': 'S$85.50 / session', 'Off-peak session rate': 'S$0.00 / session' })
     expect(rows(sections[3])['Session time changes']).toBe('Direct action allowed')
     expect(rows(sections[3])['Availability changes']).toBe('Owner approval needed')
-    expect(rows(sections[3])['Allow Add Client']).toBe('Not allowed')
+    expect(rows(sections[3])['Add Client']).toBe('Not allowed')
     expect(Object.keys(rows(sections[3]))).toHaveLength(5)
   })
   it('returns the specific earliest incomplete section after a quick edit without mutating the draft', () => {

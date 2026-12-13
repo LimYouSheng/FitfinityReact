@@ -1,6 +1,17 @@
 import { expect } from '@playwright/test'
 
+async function assertSessionHeadings(page) {
+  for (const grid of await page.locator('.session-overview-grid:visible').all()) {
+    const tops = await grid.locator('.session-fact-label').evaluateAll(labels =>
+      labels.map(label => label.getBoundingClientRect().top))
+    expect(tops).toHaveLength(4)
+    expect(tops[0], 'Client and Trainer headings').toBe(tops[1])
+    expect(tops[2], 'Date & time and Package details headings').toBe(tops[3])
+  }
+}
+
 export async function assertLayout(page) {
+  await assertSessionHeadings(page)
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
   const overflow = await page.locator('button:visible').evaluateAll(buttons => buttons.flatMap(button => {
     const bounds = button.getBoundingClientRect()
@@ -53,6 +64,7 @@ export async function assertLayout(page) {
 
 /** Loading values must stay distinct and never cover another control. */
 export async function assertLoadingLayout(page) {
+  await assertSessionHeadings(page)
   const collisions = await page.locator('.resource-loading-bar:visible').evaluateAll(bars => {
     const overlap = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > .5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > .5
     const label = node => node.closest('.resource-loading')?.textContent.trim() || node.getAttribute('aria-label') || node.textContent.trim()

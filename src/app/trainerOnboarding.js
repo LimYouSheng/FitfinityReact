@@ -6,7 +6,7 @@ export const TRAINER_ONBOARDING_STEPS = [
   { key: 'general', title: 'General Information' },
   { key: 'rates', title: 'Training & Rates' },
   { key: 'availability', title: 'Trainer Availability' },
-  { key: 'autonomy', title: 'Owner Approval Needed' },
+  { key: 'autonomy', title: 'Permissions' },
 ]
 
 export function createTrainerDraft(policy, { includeRates = true } = {}) {

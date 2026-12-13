@@ -112,9 +112,9 @@ export default function ExercisePlanEditor({
     setError('')
   }
 
-  const chooseExercise = (id, choice) => {
+  const chooseExercise = (id, choice, customName) => {
     setDraft(current => current.map(item => item.id === id
-      ? { ...item, exerciseChoice: choice, name: choice === CUSTOM_EXERCISE ? '' : choice }
+      ? { ...item, exerciseChoice: choice, name: choice === CUSTOM_EXERCISE ? customName : choice }
       : item))
     if (choice !== CUSTOM_EXERCISE && pendingId === id) setPendingId(null)
     setError('')
@@ -167,13 +167,15 @@ export default function ExercisePlanEditor({
       return
     }
 
-    const confirmed = uncertain || await confirmAction({
+    if (uncertain) return saveDraft()
+    await confirmAction({
       title: 'Save exercise plan?',
       message: `This will save ${draft.length} exercise${draft.length === 1 ? '' : 's'} and replace the current plan for this session.${mediaEditable ? ' Videos can be filmed after the plan is saved.' : ''}`,
       confirmLabel: 'Save Plan',
-    })
-    if (!confirmed) return
+    }, saveDraft)
+  }
 
+  const saveDraft = async () => {
     setSaving(true)
     setError('')
     try {
@@ -191,7 +193,7 @@ export default function ExercisePlanEditor({
     <>
       <button data-action-size="plan" type="button" className="secondary-button" aria-label="Add Exercise" disabled={saving || uncertain || hasBlankName} onClick={addExercise}>+ Exercise</button>
       <button data-action-size="form" type="button" className="secondary-button" disabled={saving || uncertain} onClick={cancelEditing}>Cancel</button>
-      <button data-action-size="form" type="button" className="primary-button" disabled={saving || !draft.length || hasBlankName} onClick={save} aria-label={saving ? 'Saving' : uncertain ? 'Check original save' : 'Save'}>{saving ? <SavingLabel /> : uncertain ? "Check" : 'Save'}</button>
+      <button data-action-size="form" type="button" className="primary-button" disabled={saving || !draft.length || hasBlankName} onClick={save} aria-label={saving && uncertain ? 'Saving' : uncertain ? 'Check original save' : 'Save'}>{saving && uncertain ? <SavingLabel /> : uncertain ? "Check" : 'Save'}</button>
     </>
   ) : canEdit && items.length ? (
     <button data-action-size="edit"
@@ -292,7 +294,7 @@ export default function ExercisePlanEditor({
                     choice={item.exerciseChoice}
                     name={item.name}
                     pending={!item.name.trim()}
-                    onChoose={choice => chooseExercise(item.id, choice)}
+                    onChoose={(choice, customName) => chooseExercise(item.id, choice, customName)}
                     onCustomName={value => update(item.id, 'name', value)}
                   />
 

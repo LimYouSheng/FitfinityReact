@@ -26,11 +26,11 @@ export default function TrainerAvailabilityEditor({ policy, availability, approv
     try {
       if (days.length) throw new Error('Add the selected days with Add Time, or deselect them before saving.')
       validateAvailability(blocks)
-      if (await confirm({ title: approvalNeeded ? 'Request availability change?' : 'Save availability?',
+      await confirm({ busyLabel: approvalNeeded ? 'Sending' : 'Saving', title: approvalNeeded ? 'Request availability change?' : 'Save availability?',
         message: `${blocks.length ? 'Save these availability blocks?' : 'Set every day to unavailable?'} Existing booked sessions keep their dates and times.`,
-        confirmLabel: approvalNeeded ? 'Send Request' : 'Save Availability' })) {
+        confirmLabel: approvalNeeded ? 'Send Request' : 'Save Availability' }, async () => {
         if (isCurrent()) await onSave(blocks)
-      }
+      })
     } catch (failure) { setError(failure.message) }
     finally { locked.current = false; setBusy(false) }
   }

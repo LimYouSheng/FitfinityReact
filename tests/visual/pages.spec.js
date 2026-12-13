@@ -34,6 +34,26 @@ async function screenshot(page, name, fullPage = true) {
 for (const route of routes) test(`page ${route}`, async ({ page }) => {
   await open(page, route)
   await screenshot(page, route.replaceAll('/', '-'))
+  if (route === 'messages') {
+    await page.evaluate(() => {
+      const key = 'fitfinity-m2-demo-db-v4'
+      const data = JSON.parse(localStorage.getItem(key))
+      const session = data.sessions.find(item => item.id === 's1')
+      data.messages.push({
+        id: 'time-review', recipientRole: 'owner', title: 'Session time change', body: 'The booking stays unchanged until approval.',
+        createdAt: new Date().toISOString(), read: false, status: 'pending', sessionId: session.id, clientId: session.clientId,
+        request: { type: 'session_time', sessionId: session.id, trainerId: session.trainerId,
+          previous: { date: session.date, from: session.from, to: session.to }, next: { date: session.date, from: '19:00', to: '20:00' } },
+      })
+      localStorage.setItem(key, JSON.stringify(data))
+      window.dispatchEvent(new StorageEvent('storage', { key }))
+    })
+    await page.getByRole('button', { name: 'Open Session time change', exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: 'Session time change' })
+    await expect(dialog.getByRole('navigation', { name: 'Related records' }).getByRole('button')).toHaveCount(3)
+    await expect(dialog.getByRole('button', { name: 'Open', exact: true })).toHaveCount(0)
+    await expect(dialog).toHaveScreenshot('message-time-change.png')
+  }
   if (route === 'exercises') {
     await page.getByRole('checkbox', { name: 'Select Dumbbell renegade row', exact: true }).check()
     await page.getByRole('checkbox', { name: 'Select Cable wood chop', exact: true }).check()
@@ -141,10 +161,15 @@ for (const [name, route, button] of [
     if (await toggle.isVisible()) await toggle.click()
   }
   await page.getByRole('button', { name: button, exact: true }).first().click()
+  if (name === 'account-menu') {
+    await expect(page.getByRole('menuitem', { name: 'Check for updates' })).toHaveCount(0)
+    await expect(page.getByRole('menuitem', { name: 'App diagnostics' })).toBeVisible()
+  }
   if (name === 'session-postpone') await expect(page.getByRole('dialog', { name: 'Postpone this session?' })).toBeVisible()
   if (name === 'session-edit') await expect(page.getByLabel('Session date', { exact: true })).toBeVisible()
   if (name === 'session-plan') await expect(page.getByRole('button', { name: 'Add Exercise', exact: true })).toBeVisible()
   await screenshot(page, name)
+  if (name === 'session-plan') await checkPlanSave(page)
 })
 
 test('session detail and signing controls', async ({ page }) => {
@@ -177,3 +202,38 @@ for (let index = 0; index < 11; index += 1) test(`health form ${index + 1}`, asy
     await expect(page).toHaveScreenshot(`health-${index + 1}-segment-${part + 1}.png`)
   }
 })
+
+async function checkPlanSave(page) {
+  const panel = page.locator('.exercise-plan-panel')
+  await panel.getByLabel('Exercise 1 weight', { exact: true }).fill('21 kg')
+  await page.evaluate(async () => {
+    const { sessionService } = await import('/src/services/sessionService.js')
+    const save = sessionService.saveExercisePlan.bind(sessionService)
+    const gate = Promise.withResolvers()
+    window.releasePlan = gate.resolve
+    sessionService.saveExercisePlan = async (...args) => {
+      await gate.promise
+      return save(...args)
+    }
+  })
+  await panel.getByRole('button', { name: 'Save', exact: true }).click()
+  const popup = page.getByRole('dialog', { name: 'Save exercise plan?' })
+  await popup.getByRole('button', { name: 'Save Plan' }).click()
+  const saving = popup.getByRole('button', { name: 'Saving' })
+  await expect(saving).toBeDisabled()
+  await expect(saving.locator('.saving-spinner')).toBeVisible()
+  await expect(popup.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+  await expect(popup.getByRole('button', { name: 'Close dialog' })).toBeDisabled()
+  await expect(popup).toHaveScreenshot('exercise-plan-saving.png')
+  await page.evaluate(() => window.releasePlan())
+  await expect(popup).toHaveCount(0)
+  await expect(page).toHaveURL(/#\/sessions\/s1$/)
+  await expect(panel.getByRole('button', { name: 'Edit exercise plan' })).toBeEnabled()
+  await expect(panel.locator('.exercise-display-list')).toContainText('21 kg')
+  await expect(page.locator('.notification-banner')).toBeVisible()
+  await expect.poll(() => panel.evaluate(section => {
+    const heading = section.querySelector('h2').getBoundingClientRect()
+    const banner = document.querySelector('.notification-banner')?.getBoundingClientRect()
+    return banner && heading.top >= banner.bottom && heading.bottom < innerHeight
+  })).toBe(true)
+}

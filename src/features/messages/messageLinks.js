@@ -14,7 +14,7 @@ export function relatedMessageLinks(
     message.trainerId,
     request.trainerId,
     request.previousTrainerId,
-    request.replacementTrainerId,
+    request.type === 'session_trainer' && request.replacementTrainerId,
     ...(message.trainerIds ?? []),
   ].filter(Boolean))
   const sessionIds = new Set([message.sessionId, request.sessionId].filter(Boolean))

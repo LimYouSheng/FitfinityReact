@@ -5,7 +5,7 @@ const workflows = [
   { kind: 'client', label: 'Client Information', heading: 'General Information', confirm: 'Save Changes' },
   { kind: 'trainer', label: 'Trainer Information', heading: 'General Information', confirm: 'Save Changes' },
   { kind: 'rates', label: 'Trainer Rates', heading: 'Training & Rates', confirm: 'Save Rates' },
-  { kind: 'approvals', label: 'Approval Settings', heading: 'Owner Approval Needed', confirm: 'Save Controls' },
+  { kind: 'approvals', label: 'Approval Settings', heading: 'Permissions', confirm: 'Save Controls' },
   { kind: 'package', label: 'Package Setup', heading: null, confirm: 'Save Package' },
 ]
 
@@ -48,7 +48,7 @@ for (const workflow of workflows) for (const committed of [true, false]) test(`$
     }
     if (kind === 'trainer') await page.getByLabel('Trainer qualifications', { exact: true }).fill(`Recovered qualification ${committed}`)
     if (kind === 'rates') await page.getByLabel('Peak rate', { exact: true }).fill(committed ? '65.43' : '66.54')
-    if (kind === 'approvals') await panel.getByRole('checkbox', { name: 'Availability changes' }).setChecked(!record.approve_availability)
+    if (kind === 'approvals') await panel.getByRole('checkbox', { name: 'Availability changes' }).setChecked(record.approve_availability)
     path = `/api/${kind === 'client' ? 'clients' : 'trainers'}/${record.id}/${kind === 'rates' ? 'rates' : kind === 'approvals' ? 'approvals' : 'personal-details'}`
   }
   const writes = []

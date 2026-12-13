@@ -407,8 +407,8 @@ export function MessageInbox({
                 </div>
 
                 {selectedDetail?.error && <FailureFeedback error={selectedDetail.error} onRecover={direct?.retry} reading retained />}
-                <p>{selected.loading ? <LoadingIndicator label="Loading message content…" /> : selected.body}</p>
-                {selected.undo && <MessageUndo key={`${user.id}:${selected.undo.id}`} message={selected} timeZone={timeZone} onUndo={onUndo} />}
+                {selected.loading ? <LoadingIndicator label="Loading message content…" /> :
+                  selected.body && !(selected.request && ['Please review this change.', 'The booking stays unchanged until approval.'].includes(selected.body)) && <p>{selected.body}</p>}
                 {selected.cancelledAt && selected.cancelledBy && <p>
                   Cancelled by {selected.cancelledBy.name} · <time dateTime={selected.cancelledAt}>{formatTimestamp(selected.cancelledAt, timeZone)}</time>
                 </p>}
@@ -417,32 +417,25 @@ export function MessageInbox({
                     onResolve={managesOperations(user) && onResolveRequest ? (id, decision, version) => onResolveRequest(id, decision, version, ...(readPage ? [selected] : [])) : undefined}
                     onCancel={onCancelRequest && user.role === 'trainer' && selected.request.trainerId === user.trainerId ? id => onCancelRequest(id, ...(readPage ? [selected] : [])) : undefined} />
                 )}
-
-
-
-              </div>
-              <div className="modal-actions message-popup-actions">
                 {relatedLinks.length > 0 && (
                   <nav className="message-related" aria-label="Related records">
-                    <span>Related records</span>
-                    <div>
-                      {relatedLinks.map(link => (
-                        <div className="message-related-item" key={`${link.type}-${link.id}`}>
-                        <span>{link.label}</span>
-                        <button data-action-size="message"
-                          type="button"
-                          aria-label={link.label}
-                          title={link.label}
-                          className="secondary-button small"
-                          onClick={() => openRelated(link)}
-                        >
-                          Open
-                        </button>
-                        </div>
-                      ))}
-                    </div>
+                    {relatedLinks.map(link => {
+                      const [kind, ...parts] = link.label.split(' · ')
+                      const role = link.type === 'trainer' && selected.request?.type === 'session_trainer'
+                        ? link.id === selected.request.previousTrainerId ? 'Original trainer' : link.id === selected.request.replacementTrainerId ? 'Replacement' : kind
+                        : kind
+                      const label = link.type === 'session' && parts.length > 1 && relatedLinks.some(item => item.type === 'client' && item.label === 'Client · ' + parts.slice(0, -1).join(' · '))
+                        ? parts.at(-1) : parts.join(' · ')
+                      return <button type="button" className="message-related-item" key={`${link.type}-${link.id}`}
+                        aria-label={link.label} onClick={() => openRelated(link)}>
+                        <span>{role}</span><strong>{label}</strong><ControlIcon name="next" />
+                      </button>
+                    })}
                   </nav>
                 )}
+                {selected.undo && <MessageUndo key={`${user.id}:${selected.undo.id}`} message={selected} timeZone={timeZone} onUndo={onUndo} />}
+              </div>
+              <div className="modal-actions message-popup-actions">
                 {messageError && <FailureFeedback error={messageError} />}
                 <div className="message-popup-buttons">
                   {removeAction(selected)}

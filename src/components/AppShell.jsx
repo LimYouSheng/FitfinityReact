@@ -1,4 +1,3 @@
-import { CHECK_APP_UPDATE } from '../app/appUpdates.js'
 import { ReturnDiagnosticsDialog } from './ReturnDiagnostics.jsx'
 import ConnectionIndicator from './ConnectionIndicator.jsx'
 import ControlIcon from './ControlIcon.jsx'
@@ -357,11 +356,6 @@ export default function AppShell({
                     </svg>
                     Switch to {theme === 'dark' ? 'Light' : 'Dark'} Mode
                   </button>
-
-                  <button type="button" role="menuitem" onClick={() => {
-                    setProfileOpen(false)
-                    window.dispatchEvent(new Event(CHECK_APP_UPDATE))
-                  }}>Check for updates</button>
 
                   <button type="button" role="menuitem" onClick={() => {
                     setProfileOpen(false)

@@ -40,7 +40,7 @@ it('approval edits retain the reviewed version across refresh and close before p
   const reloaded = vi.fn(() => expect(screen.queryByRole('button', { name: 'Save', exact: true })).not.toBeInTheDocument())
   const props = { trainer: { ...seed.trainers[0], version: 1 }, viewer: owner, trainers: seed.trainers, clients: seed.clients, sessions: seed.sessions, policy: seed.settings, readOnly: true, autonomyReadOnly: false, onSaveAutonomy: save, onAutonomySaved: reloaded }
   const { rerender } = render(<TrainerProfilePage {...props} />, { wrapper: Wrapper })
-  const section = () => within(screen.getByRole('heading', { name: 'Owner Approval Needed' }).closest('.panel'))
+  const section = () => within(screen.getByRole('heading', { name: 'Permissions' }).closest('.panel'))
   expect(general().queryByRole('button', { name: 'Edit', exact: true })).not.toBeInTheDocument()
   fireEvent.click(section().getByRole('button', { name: 'Edit', exact: true }))
   fireEvent.click(section().getByRole('checkbox', { name: 'Availability changes' }))

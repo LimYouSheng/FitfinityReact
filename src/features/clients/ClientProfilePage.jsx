@@ -82,6 +82,7 @@ export default function ClientProfilePage({
   const [activeEditor, setActiveEditor] = useState(null)
   const onAssessmentEditChange = useCallback(editing => setActiveEditor(current => editing ? 'assessment' : current === 'assessment' ? null : current), [])
   const [assessmentPerson, setAssessmentPerson] = useState(0)
+  const [deactivating, setDeactivating] = useState(false)
   const [deactivateOpen, setDeactivateOpen] = useState(false)
 
   useEffect(() => { setActiveEditor(null) }, [client.id, client.status])
@@ -273,13 +274,17 @@ export default function ClientProfilePage({
         open={deactivateOpen}
         title={`Deactivate ${client.name}?`}
         confirmLabel="Deactivate Client"
+        cancelDisabled={deactivating}
+        busyLabel={deactivating && 'Deactivating'}
         danger
         onCancel={() => setDeactivateOpen(false)}
         onConfirm={async () => {
           try {
+            setDeactivating(true)
             await onDeactivate()
             setDeactivateOpen(false)
           } catch { /* Failure is shown in the action banner; keep the dialog open. */ }
+          finally { setDeactivating(false) }
         }}
       >
         <p>

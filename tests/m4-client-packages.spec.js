@@ -584,7 +584,6 @@ test('M4 Marcus retains Amanda through deactivation and reactivation restores re
   await page.getByLabel('Exercise 1 name', { exact: true }).click()
   await page.getByRole('button', { name: 'Custom Exercise', exact: true }).click()
   await page.getByLabel('Exercise 1 custom name', { exact: true }).fill('Reactivated session exercise')
-  await page.getByRole('button', { name: 'Use Custom Exercise', exact: true }).click()
   await page.locator('.exercise-plan-panel').getByRole('button', { name: 'Save', exact: true }).click()
   await page.getByRole('dialog', { name: 'Save exercise plan?', exact: true }).getByRole('button', { name: 'Save Plan', exact: true }).click()
   await expect(page.getByLabel('Exercise plan', { exact: true })).toContainText('Reactivated session exercise')

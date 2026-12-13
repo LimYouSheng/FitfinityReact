@@ -46,10 +46,12 @@ test('M3 a newly created Test client never attaches itself to unrelated messages
     return { x, y, width, height }
   }))
   expect(recordBoxes).toHaveLength(3)
+  await expect(dialog.getByRole('button', { name: 'Open', exact: true })).toHaveCount(0)
+  await expect(dialog.getByRole('button', { name: 'Client · Amanda Lim' })).toContainText('Amanda Lim')
   for (const box of recordBoxes) {
     expect(box.y).toBeGreaterThanOrEqual(recordBoxes[0].y)
-    expect(box.height).toBe(32)
-    expect(box.width).toBe(115)
+    expect(box.height).toBeGreaterThanOrEqual(44)
+    expect(box.width).toBeGreaterThanOrEqual(200)
     expect(Math.abs(box.width - recordBoxes[0].width)).toBeLessThan(1)
   }
   const actionsBox = await dialog.locator('.message-popup-buttons').boundingBox()

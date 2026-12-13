@@ -28,7 +28,7 @@ export const APPROVAL_FIELDS = [
   ['sessionTime', 'Session time changes'],
   ['trainerReassignment', 'Trainer reassignment'],
   ['fixedWeeklySchedule', 'Fixed weekly schedule changes'],
-  ['addClient', 'Allow Add Client'],
+  ['addClient', 'Add Client'],
 ]
 
 export const DAYS = [

@@ -34,7 +34,7 @@ async function ready(page) {
   await next(page, 'Training & Rates')
   await next(page, 'Trainer Availability')
   await block(page)
-  await next(page, 'Owner Approval Needed')
+  await next(page, 'Permissions')
 }
 async function reviewTrainer(page) {
   if (!(await heading(page, 'Review & Confirm').isVisible())) await next(page, 'Review & Confirm')
@@ -126,11 +126,11 @@ test('M3 owner creates a trainer with rates, phone, availability, controls, iden
   await page.getByLabel('Off-peak session rate', { exact: true }).fill('60')
   await next(page, 'Trainer Availability')
   await block(page)
-  await next(page, 'Owner Approval Needed')
+  await next(page, 'Permissions')
   for (const name of ['Availability changes', 'Session time changes', 'Trainer reassignment', 'Fixed weekly schedule changes']) {
-    await expect(page.getByRole('checkbox', { name, exact: true })).toBeChecked()
+    await expect(page.getByRole('checkbox', { name, exact: true })).not.toBeChecked()
   }
-  await page.getByRole('checkbox', { name: 'Session time changes', exact: true }).uncheck()
+  await page.getByRole('checkbox', { name: 'Session time changes', exact: true }).check()
   await confirm(page, 'M3 New Trainer')
   await expect(page.getByRole('heading', { name: 'M3 New Trainer', level: 1, exact: true })).toBeVisible()
   await expect(page.getByRole('dialog', { name: 'Leave this edit?', exact: true })).toHaveCount(0)
@@ -160,14 +160,14 @@ test('M3 trainer reset and Back preserve other sections, rates and controls with
   await page.getByLabel('Peak session rate', { exact: true }).fill('90')
   await next(page, 'Trainer Availability')
   await block(page)
-  await next(page, 'Owner Approval Needed')
-  await page.getByRole('checkbox', { name: 'Availability changes', exact: true }).uncheck()
+  await next(page, 'Permissions')
+  await page.getByRole('checkbox', { name: 'Availability changes', exact: true }).check()
   await back(page, 'Trainer Availability')
   await page.getByRole('button', { name: 'Reset Availability', exact: true }).click()
   await expect(page.getByText('No availability blocks added yet.', { exact: true })).toBeVisible()
   await expect(page.getByLabel('Availability from', { exact: true })).toHaveValue('18:00')
   await expect(page.getByLabel('Availability to', { exact: true })).toHaveValue('19:00')
-  await next(page, 'Owner Approval Needed')
+  await next(page, 'Permissions')
   await expect(heading(page, 'Trainer Availability')).toBeVisible()
   await block(page, 'Monday', '18:00', '19:00')
   await back(page, 'Training & Rates')
@@ -176,8 +176,8 @@ test('M3 trainer reset and Back preserve other sections, rates and controls with
   await expect(page.getByLabel('Trainer name', { exact: true })).toHaveValue('M3 New Trainer')
   await next(page, 'Training & Rates')
   await next(page, 'Trainer Availability')
-  await next(page, 'Owner Approval Needed')
-  await expect(page.getByRole('checkbox', { name: 'Availability changes', exact: true })).not.toBeChecked()
+  await next(page, 'Permissions')
+  await expect(page.getByRole('checkbox', { name: 'Availability changes', exact: true })).toBeChecked()
 })
 
 test('M3 trainer availability blocks overlaps and pending days and retains compact controls', async ({ page }) => {
@@ -192,7 +192,7 @@ test('M3 trainer availability blocks overlaps and pending days and retains compa
   await page.getByRole('button', { name: 'Add Time', exact: true }).click()
   await expect(page.getByLabel('Trainer availability blocks', { exact: true }).locator('.onboarding-preference-row')).toHaveCount(2)
   await page.getByRole('button', { name: 'Monday', exact: true }).click()
-  await next(page, 'Owner Approval Needed')
+  await next(page, 'Permissions')
   await expect(page.getByRole('alert')).toContainText('Select Add Time')
   for (const name of ['Add Time', 'Reset Availability']) {
     const box = await page.getByRole('button', { name, exact: true }).boundingBox()
@@ -256,7 +256,7 @@ test('M3 a newly created trainer is immediately available in automatic client ma
   await next(page, 'Training & Rates')
   await next(page, 'Trainer Availability')
   await block(page, 'Sunday', '14:00', '15:00')
-  await next(page, 'Owner Approval Needed')
+  await next(page, 'Permissions')
   await confirm(page, 'M3 New Trainer')
   await expect(page.getByRole('heading', { name: 'M3 New Trainer', level: 1, exact: true })).toBeVisible()
   const trainer = await saved(page)
@@ -303,7 +303,7 @@ test('M3 trainer summary shows all sections and saves the reviewed rate and appr
   await expect(trainerSummary(page, 'General Information')).toContainText('ACE qualification')
   await expect(trainerSummary(page, 'Training & Rates')).toContainText('S$80.00 / session')
   await expect(trainerSummary(page, 'Trainer Availability')).toContainText('Sunday · 10:00–12:00')
-  for (const title of ['General Information', 'Training & Rates', 'Trainer Availability', 'Owner Approval Needed']) {
+  for (const title of ['General Information', 'Training & Rates', 'Trainer Availability', 'Permissions']) {
     await expect(page.getByRole('button', { name: `Edit ${title}`, exact: true })).toBeVisible()
   }
   await page.getByRole('button', { name: 'Edit Training & Rates', exact: true }).click()
@@ -311,10 +311,10 @@ test('M3 trainer summary shows all sections and saves the reviewed rate and appr
   await returnToTrainerReview(page)
   await expect(heading(page, 'Review & Confirm')).toBeVisible()
   await expect(trainerSummary(page, 'Training & Rates')).toContainText('S$95.50 / session')
-  await page.getByRole('button', { name: 'Edit Owner Approval Needed', exact: true }).click()
-  await page.getByRole('checkbox', { name: 'Session time changes', exact: true }).uncheck()
+  await page.getByRole('button', { name: 'Edit Permissions', exact: true }).click()
+  await page.getByRole('checkbox', { name: 'Session time changes', exact: true }).check()
   await returnToTrainerReview(page)
-  await expect(trainerSummary(page, 'Owner Approval Needed')).toContainText('Direct action allowed')
+  await expect(trainerSummary(page, 'Permissions')).toContainText('Direct action allowed')
   expect(await page.evaluate(key => localStorage.getItem(key), KEY)).toBe(before)
   await confirm(page, 'M3 New Trainer')
   await expect(page.getByRole('heading', { name: 'M3 New Trainer', level: 1, exact: true })).toBeVisible()
@@ -343,7 +343,7 @@ test('M3 trainer summary General Information edit cannot return with an invalid 
 test('M3 trainer summary availability quick edit checks pending blocks and preserves the other draft sections', async ({ page }) => {
   await begin(page)
   await ready(page)
-  await page.getByRole('checkbox', { name: 'Availability changes', exact: true }).uncheck()
+  await page.getByRole('checkbox', { name: 'Availability changes', exact: true }).check()
   await reviewTrainer(page)
   const before = await page.evaluate(key => localStorage.getItem(key), KEY)
   await page.getByRole('button', { name: 'Edit Trainer Availability', exact: true }).click()
@@ -356,7 +356,7 @@ test('M3 trainer summary availability quick edit checks pending blocks and prese
   await expect(heading(page, 'Review & Confirm')).toBeVisible()
   await expect(trainerSummary(page, 'Trainer Availability')).toContainText('Monday')
   await expect(trainerSummary(page, 'Trainer Availability')).toContainText('Sunday')
-  await expect(trainerSummary(page, 'Owner Approval Needed')).toContainText('Direct action allowed')
+  await expect(trainerSummary(page, 'Permissions')).toContainText('Direct action allowed')
   expect(await page.evaluate(key => localStorage.getItem(key), KEY)).toBe(before)
 })
 

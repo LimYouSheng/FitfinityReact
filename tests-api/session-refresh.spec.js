@@ -28,7 +28,6 @@ async function planDraft(page) {
   await page.getByRole('combobox', { name: 'Exercise 1 name', exact: true }).click()
   await page.getByRole('button', { name: 'Custom Exercise', exact: true }).click()
   await page.getByLabel('Exercise 1 custom name', { exact: true }).fill('Retained independent plan')
-  await page.getByRole('button', { name: 'Use Custom Exercise', exact: true }).click()
   for (const [field, value] of [['weight', '17 kg'], ['reps', '8'], ['rounds', '3'], ['rest', '60s']]) await page.getByLabel(`Exercise 1 ${field}`, { exact: true }).fill(value)
 }
 

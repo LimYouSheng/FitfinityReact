@@ -8,10 +8,9 @@ import OnboardingReview from '../../components/OnboardingReview.jsx'
 import { ONBOARDING_REVIEW_STEP, trainerReviewSections, firstIncompleteSection } from '../../app/onboardingReview.js'
 import Field from '../../components/OnboardingField.jsx'
 import AvailabilityEditor from '../../components/AvailabilityEditor.jsx'
-import ApprovalSetting from '../../components/ApprovalSetting.jsx'
+import TrainerPermissions from './TrainerPermissions.jsx'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 import { useEditGuard } from '../../components/EditGuardProvider.jsx'
-import { APPROVAL_FIELDS } from '../../app/constants.js'
 import TrainerGeneralFields from './TrainerGeneralFields.jsx'
 import { DAYS, availabilityBlockError } from '../../app/availability.js'
 import { TRAINER_ONBOARDING_STEPS, createTrainerDraft, trainerStepErrors } from '../../app/trainerOnboarding.js'
@@ -118,13 +117,13 @@ export default function AddTrainerPage({ viewer, policy, trainers, onCancel, onC
     }
     submissionPending.current = true
     try {
-      const confirmed = await confirmAction({
+      await confirmAction({ busyLabel: 'Creating',
         title: `Create ${draft.name.trim()}?`,
         message: realAuthentication ? 'Create this trainer account with the reviewed profile, approved availability and approval controls, and request a login invitation?' : includeRates ? 'Create the trainer profile with these rates, approved availability and approval controls? This is a mock account; no login invitation is sent.' : 'Create the trainer profile with approved availability and approval controls? Owner-configured default rates will apply. This is a mock account; no login invitation is sent.',
         confirmLabel: 'Create Trainer',
+      }, async () => {
+        await save(structuredClone(draft))
       })
-      if (!confirmed) return
-      await save(structuredClone(draft))
     } catch (error) {
       setErrors({ save: error instanceof Error ? error.message : 'Trainer creation failed. Please try again.' })
     } finally {
@@ -182,13 +181,8 @@ export default function AddTrainerPage({ viewer, policy, trainers, onCancel, onC
             )}
             {step.key === 'autonomy' && (
               <div className="onboarding-availability">
-                <h3>Owner approval required</h3>
-                <div className="approval-grid">
-                  {APPROVAL_FIELDS.map(([field, label]) => (
-                    <ApprovalSetting key={field} label={label} checked={draft.approvalNeeded[field]} disabled={field === 'addClient' && viewer.role !== 'owner'}
-                      onChange={checked => update({ approvalNeeded: { ...draft.approvalNeeded, [field]: checked } })} />
-                  ))}
-                </div>
+                <TrainerPermissions owner={viewer.role === 'owner'} value={draft.approvalNeeded}
+                  onChange={(field, checked) => update({ approvalNeeded: { ...draft.approvalNeeded, [field]: checked } })} />
               </div>
             )}
             {reviewing && <OnboardingReview sections={trainerReviewSections(draft, { includeRates })} onEdit={editReviewSection} />}

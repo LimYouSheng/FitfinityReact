@@ -14,12 +14,11 @@ export default function useSessionSchedule({ session, policy, setActiveEditor, s
     trainerId: session.trainerId,
   })
   const [requestKind, setRequestKind] = useState(null)
-  const [timeRequestDraft, setTimeRequestDraft] = useState({
-    date: session.date ?? '',
-    from: session.from ?? '',
-    to: session.to ?? '',
-  })
-  const [trainerRequestId, setTrainerRequestId] = useState('')
+  const review = useRef(null)
+  const { date, from, to, trainerId } = detailsDraft
+  const timeRequestDraft = { date, from, to }
+  const timeChanged = date !== (session.date ?? '') || from !== (session.from ?? '') || to !== (session.to ?? '')
+  const trainerChanged = trainerId !== session.trainerId
   const [postponement, setPostponement] = useState(null)
   const requestLock = useRef(false), uncertainRequest = useRef(false)
   const [requestUncertain, setRequestUncertain] = useState(false)
@@ -59,8 +58,6 @@ export default function useSessionSchedule({ session, policy, setActiveEditor, s
       to: session.to ?? '',
       trainerId: session.trainerId,
     })
-    setTimeRequestDraft({ date: session.date ?? '', from: session.from ?? '', to: session.to ?? '' })
-    setTrainerRequestId('')
     setDetailsError('')
   }, [session.date, session.from, session.id, session.to, session.trainerId, setDetailsError])
 
@@ -91,78 +88,104 @@ export default function useSessionSchedule({ session, policy, setActiveEditor, s
       return
     }
 
-    const confirmed = await confirmAction({
+    await confirmAction({
       title: 'Save session details?',
       message: 'This will update the session date, time and assigned trainer.',
       confirmLabel: 'Save Changes',
+    }, async () => {
+      setSaving(true)
+      setDetailsError('')
+      try {
+        await onSaveDetails(detailsDraft)
+        setActiveEditor(null)
+      } catch (failure) {
+        setDetailsError(failure.message || 'Could not complete this action. Try again.')
+      } finally {
+        setSaving(false)
+      }
     })
-    if (!confirmed) return
+  }
 
+  const beginRequest = async () => {
+    if (requestLock.current) return
+    requestLock.current = true
     setSaving(true)
     setDetailsError('')
     try {
-      await onSaveDetails(detailsDraft)
-      setActiveEditor(null)
-    } catch (failure) {
-      setDetailsError(failure.message || 'Could not complete this action. Try again.')
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const openRequest = async kind => {
-    if (requestLock.current) return
-    requestLock.current = true; setSaving(true); setDetailsError('')
-    try {
-      const viewed = onBeginRequest ? await onBeginRequest(kind) : null
+      let kind = timeChangeError ? 'trainer' : 'time'
+      let viewed
+      if (onBeginRequest) {
+        try { viewed = await onBeginRequest(kind) }
+        catch (error) {
+          if (error.code !== 'SAVE_UNCERTAIN' && !(kind === 'time' && error.code === 'past_booking')) throw error
+          kind = kind === 'time' ? 'trainer' : 'time'
+          viewed = await onBeginRequest(kind)
+        }
+      }
       if (!mounted.current) return
+      review.current = { kind, viewed }
       uncertainRequest.current = Boolean(viewed?.uncertain)
       setRequestUncertain(uncertainRequest.current)
-      if (kind === 'time') setTimeRequestDraft(viewed?.draft ?? { date: session.date ?? '', from: session.from ?? '', to: session.to ?? '' })
-      else setTrainerRequestId(viewed?.draft.replacementTrainerId ?? '')
-      setRequestKind(kind)
+      const original = { date: session.date ?? '', from: session.from ?? '', to: session.to ?? '', trainerId: session.trainerId }
+      setDetailsDraft(!viewed?.uncertain ? original : kind === 'time'
+        ? { ...original, ...viewed.draft }
+        : { ...original, trainerId: viewed.draft.replacementTrainerId })
+      setActiveEditor('details')
     } catch (error) { if (mounted.current) setDetailsError(error.message) }
     finally { requestLock.current = false; if (mounted.current) setSaving(false) }
   }
 
-  const submitRequest = async kind => {
-    if (requestLock.current) return
-    if (!requestUncertain) {
-      if (kind === 'time' && (!validSchedule(timeRequestDraft) || !checkTimeRequest(timeRequestDraft))) {
-        if (!validSchedule(timeRequestDraft)) setDetailsError('Choose a valid date, start time and end time.')
-        return
-      }
-      if (kind === 'trainer' && !trainerRequestId) { setDetailsError('Choose a replacement trainer.'); return }
-    }
+  // The service issues distinct, version-bound reviews for time and trainer.
+  // A single Save must never perform two independent writes.
+  const requestValid = timeChanged !== trainerChanged && (trainerChanged ? Boolean(trainerId) : !timeRequestError)
+  const submitRequest = async () => {
+    if (requestLock.current || (!requestUncertain && !requestValid)) return
+    const kind = requestUncertain ? review.current.kind : trainerChanged ? 'trainer' : 'time'
     requestLock.current = true
+    setDetailsError('')
     try {
-      if (!requestUncertain) {
-        setRequestKind(null)
-        const confirmed = await confirmAction({
-          title: kind === 'time' ? 'Submit time-change request?' : 'Submit trainer-change request?',
-          message: kind === 'time' ? 'This will either send the proposed date and time to the owner for approval or apply it immediately under trainer autonomy.' : 'This will either ask the owner to approve the selected replacement or apply the change immediately under trainer autonomy.',
-          confirmLabel: 'Submit Request',
-        })
+      if (onBeginRequest && kind !== review.current.kind) {
+        setSaving(true)
+        const viewed = await onBeginRequest(kind)
         if (!mounted.current) return
-        if (!confirmed || (kind === 'time' && !checkTimeRequest(timeRequestDraft))) { setRequestKind(kind); return }
+        if (viewed.uncertain) throw new Error('Reopen Edit to check the original change.')
+        if (kind === 'trainer' && !viewed.reviewed.trainers.some(item => item.id === trainerId)) throw new Error('The selected trainer is no longer available.')
+        review.current = { kind, viewed }
+        setSaving(false)
       }
-      setSaving(true); setDetailsError('')
-      try {
-        if (kind === 'time') await onRequestTimeChange(timeRequestDraft)
-        else await onRequestTrainerChange(trainerRequestId)
-        uncertainRequest.current = false
-        if (mounted.current) { setRequestUncertain(false); setRequestKind(null); setActiveEditor(null) }
-      } catch (failure) {
-        uncertainRequest.current = Boolean(onBeginRequest) && !(failure.status >= 400 && failure.status < 500)
-        if (mounted.current) {
-          setRequestUncertain(uncertainRequest.current); setRequestKind(kind)
-          setDetailsError(failure.message || 'Could not complete this action. Try again.')
+      const reviewed = review.current.viewed?.reviewed
+      const submit = async () => {
+        if (!mounted.current) return
+        if (!requestUncertain && kind === 'time' && !checkTimeRequest(timeRequestDraft)) return
+        setSaving(true); setDetailsError('')
+        try {
+          if (kind === 'time') await onRequestTimeChange(timeRequestDraft, reviewed)
+          else await onRequestTrainerChange(trainerId, reviewed)
+          uncertainRequest.current = false
+          if (mounted.current) { setRequestUncertain(false); setRequestKind(null); setActiveEditor(null) }
+        } catch (failure) {
+          uncertainRequest.current = Boolean(onBeginRequest) && !(failure.status >= 400 && failure.status < 500)
+          if (mounted.current) {
+            setRequestUncertain(uncertainRequest.current)
+            setDetailsError(failure.message || 'Could not complete this action. Try again.')
+          }
         }
       }
-    } finally { requestLock.current = false; if (mounted.current) setSaving(false) }
+      if (requestUncertain) await submit()
+      else {
+        await confirmAction({
+          busyLabel: 'Submitting',
+          title: kind === 'time' ? 'Submit time-change request?' : 'Submit trainer-change request?',
+          message: reviewed?.outcome === 'requested' ? 'The booking stays unchanged until approved.' :
+            reviewed?.outcome === 'applied' ? 'This change applies immediately.' : 'Your permissions determine whether owner approval is required.',
+          confirmLabel: 'Submit Request',
+        }, submit)
+      }
+    } catch (error) { if (mounted.current) setDetailsError(error.message) }
+    finally { requestLock.current = false; if (mounted.current) setSaving(false) }
   }
-  const submitTimeRequest = () => submitRequest('time')
-  const submitTrainerRequest = () => submitRequest('trainer')
 
-  return { openRequest, requestUncertain, beginDetails, detailsDraft, setDetailsDraft, requestKind, setRequestKind, timeRequestDraft, setTimeRequestDraft, trainerRequestId, setTrainerRequestId, clock, timeChangeError, timeRequestError, checkTimeRequest, validSchedule, saveDetails, submitTimeRequest, submitTrainerRequest, postponement, openPostponement, submitPostponement }
+  return { beginRequest, requestUncertain, beginDetails, detailsDraft, setDetailsDraft, requestKind, setRequestKind,
+    clock, timeChangeError, timeRequestError, timeChanged, trainerChanged, requestValid, saveDetails, submitRequest,
+    postponement, openPostponement, submitPostponement }
 }

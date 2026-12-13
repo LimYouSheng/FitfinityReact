@@ -5,6 +5,10 @@ for (const state of ['login', 'verify', 'password', 'enroll', 'unlock']) test(`a
   await page.clock.setFixedTime(new Date('2026-09-02T10:00:00Z'))
   await page.goto('/tests/visual/auth.fixture.html?state=' + state)
   await expect(page.locator('.auth-card')).toBeVisible()
+  if (state === 'unlock') {
+    await expect(page.getByRole('heading', { name: 'Welcome Back, Alex Lee' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible()
+  }
   if (state === 'password') {
     await page.getByLabel('Email', { exact: true }).fill('review@example.test')
     await page.getByLabel('Password', { exact: true }).fill('review-password')
@@ -81,6 +85,22 @@ for (const state of ['buttons', 'fields', 'owner-email-view', 'trainer-email-vie
   await page.clock.setFixedTime(new Date('2026-09-02T10:00:00Z'))
   await page.goto('/tests/visual/controls.fixture.html?state=' + state)
   await expect(page.getByRole('heading', { name: 'Component state review', exact: true })).toBeVisible()
+  if (state === 'time-change' || state === 'trainer-change') {
+    const panel = page.locator('.session-overview-panel')
+    await expect(panel.getByRole('button', { name: /Change Trainer|Change Date & Time/ })).toHaveCount(0)
+    await expect(panel.getByLabel('Requested session date')).toBeVisible()
+    for (const input of await panel.locator('input[type="time"]').all()) {
+      expect((await input.boundingBox()).width).toBeGreaterThanOrEqual(125)
+    }
+    if (state === 'time-change') {
+      await panel.getByLabel('Requested start time').fill('09:30')
+      await expect(panel.getByLabel('Requested replacement trainer')).toBeDisabled()
+    } else {
+      await panel.getByLabel('Requested replacement trainer').click()
+      await page.getByRole('listbox').getByRole('option', { name: 'Rachel Ong' }).click()
+      await expect(panel.getByLabel('Requested session date')).toBeDisabled()
+    }
+  }
   if (state === 'buttons') {
     for (const action of await page.locator('[data-action-size="form"]').all()) {
       await expect(action).toHaveCSS('width', '80px')

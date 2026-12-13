@@ -175,11 +175,13 @@ Failed metadata/preparation retains the original File while the dialog stays ope
 
 ### Installed app updates
 
-Open the avatar menu and choose **Check for updates** for a manual check. During a download the header shows **Updating** and progress based on the number of app files saved. **Reload** appears in the same spot when the complete version is ready. The offline and connection-restored indicators take priority. You can continue working. Save or cancel changes, finish recording and close other Fitfinity windows before tapping **Reload**.
+The app checks automatically on startup and on eligible returns after an hour. The separate Account page retains **Check for updates**. During a download the header shows **Updating** and progress based on the number of app files saved. **Reload** appears in the same spot when the complete version is ready. The offline and connection-restored indicators take priority. You can continue working. Save or cancel changes, finish recording and close other Fitfinity windows before tapping **Reload**.
 
-At startup a single connected window can apply an already prepared version automatically. The weightlifting loader stays up during activation. After the reload, the app restores the session, asks for MFA if due and prepares authorized views. A new download runs in the background. Returning to an open app never automatically reloads it. A failed check leaves the current version usable. Retry from the avatar menu. Avoid clearing app data or reinstalling.
+At startup a single connected window can apply an already prepared version automatically. The weightlifting loader stays up during activation. After the reload, the app restores the session, asks for MFA if due and prepares authorized views. A new download runs in the background. Returning to an open app never automatically reloads it. A failed check leaves the current version usable. Retry from Account or let the next automatic check run. Avoid clearing app data or reinstalling.
 
 A window still running an older release keeps its existing update interface until it has loaded this version. Save any changes and close all app windows before reopening if necessary. Physical iPad and Samsung acceptance remains separate from local browser evidence.
+
+To investigate a brief shimmer, open **App diagnostics** in the profile menu and start recording. Visit the affected view, switch apps, return, and visit it again. Copy the report and stop recording. A changed page identifier with a new page-start event means the browser created a new document. On an installed app with a valid session, look for preparation-restore before the first workspace view. The same identifier across hidden and visible means the existing document survived. A shimmer-visible event marks a group of rendered placeholders. It does not capture private labels or prove the cause. Compare the timing with session verification and cache misses.
 
 ## Installed-app return diagnostics
 

@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
+import useDialogReturn from '../hooks/useDialogReturn.js'
 import usePageScrollLock from '../hooks/usePageScrollLock.js'
 
 const modalLayers = []
@@ -43,9 +44,10 @@ function focusDialog(element) {
   }
 }
 
-export default function ModalPortal({ children, blocking = false }) {
+export default function ModalPortal({ children, blocking = false, committing = false }) {
   const elementRef = useRef(null)
   usePageScrollLock()
+  useDialogReturn(elementRef, committing)
   useLayoutEffect(() => {
     const layer = { element: elementRef.current, opener: document.activeElement, parent: modalLayers.at(-1), blocking }
     const blocker = modalLayers.findIndex(item => item.blocking)

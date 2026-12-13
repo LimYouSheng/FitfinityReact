@@ -103,7 +103,7 @@ it('lets Admin finish Add Trainer without a rate step, rate review or rate input
   fireEvent.click(form.getByRole('button', { name: 'Continue to Trainer Availability' }))
   fireEvent.click(await form.findByRole('button', { name: 'Sunday', exact: true }))
   fireEvent.click(form.getByRole('button', { name: 'Add Time', exact: true }))
-  fireEvent.click(form.getByRole('button', { name: 'Continue to Owner Approval Needed' }))
+  fireEvent.click(form.getByRole('button', { name: 'Continue to Permissions' }))
   fireEvent.click(form.getByRole('button', { name: 'Continue to Review & Confirm' }))
   await form.findByRole('heading', { name: 'Review & Confirm', exact: true })
   expect(screen.queryByText('Training & Rates', { exact: true })).not.toBeInTheDocument()

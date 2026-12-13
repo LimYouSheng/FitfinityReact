@@ -59,7 +59,7 @@ demoTest('Owner creates Admin through System and the Admin cannot open rates or 
   await page.getByRole('button', { name: 'Continue to Trainer Availability' }).click()
   await page.getByRole('button', { name: 'Sunday', exact: true }).click()
   await page.getByRole('button', { name: 'Add Time', exact: true }).click()
-  await page.getByRole('button', { name: 'Continue to Owner Approval Needed' }).click()
+  await page.getByRole('button', { name: 'Continue to Permissions' }).click()
   await page.getByRole('button', { name: 'Continue to Review & Confirm' }).click()
   await expect(page.getByRole('heading', { name: 'Review & Confirm', exact: true })).toBeVisible()
   await expect(page.getByText('Training & Rates', { exact: true })).toHaveCount(0)

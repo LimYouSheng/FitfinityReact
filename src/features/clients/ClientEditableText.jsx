@@ -35,20 +35,21 @@ export default function ClientEditableText({ title, value, editable, loading = f
   const save = async () => {
     if (busy || loading || saveDisabled || !editable) return
     const isCurrent = beginReview()
-    const confirmed = await confirmAction({
+    await confirmAction({
       title: `Save ${title.toLowerCase()}?`,
       message: `This will replace the client’s current ${title.toLowerCase()}.`,
       confirmLabel: 'Save Changes',
+    }, async () => {
+      if (!isCurrent()) return
+      try {
+        setBusy(true)
+        await onSave(draft, reviewed.current)
+        recovery?.remove(recoveryKey)
+        onEndEdit()
+        setSaved(true)
+      } catch { /* The action banner reports failure; keep the draft open. */ }
+      finally { setBusy(false) }
     })
-    if (!confirmed || !isCurrent()) return
-    try {
-      setBusy(true)
-      await onSave(draft, reviewed.current)
-      recovery?.remove(recoveryKey)
-      onEndEdit()
-      setSaved(true)
-    } catch { /* The action banner reports failure; keep the draft open. */ }
-    finally { setBusy(false) }
   }
 
   return (
