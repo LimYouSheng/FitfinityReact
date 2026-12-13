@@ -20,6 +20,18 @@ function preparedViews(prepared, role) {
   ]
 }
 
+// Exercise a quick visit even when a busy runner takes longer than the Owner's
+// 500 ms PDF toolbar dwell. records.spec.js tests the sustained visit and ZIP.
+async function startTour(page) {
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 1000))
+}
+
+async function visitPreparedView(page, path, title) {
+  await page.goto('/#/' + path)
+  await expect(page.getByRole('heading', { name: title, exact: true }).first()).toBeVisible()
+  await page.clock.runFor(64) // Four animation frames, independent of host speed.
+}
+
 async function watchPlaceholders(page) {
   // Catch even short-lived placeholders that disappear before the heading assertion.
   await page.evaluate(() => {
@@ -54,16 +66,13 @@ for (const role of ['trainer', 'owner']) test(role + ' cached views survive fore
   await signIn(page, role, returnAccount(role))
   const prepared = await (await initial).json()
   const paths = preparedViews(prepared, role)
+  await startTour(page)
   const reads = []
   page.on('request', request => reads.push(new URL(request.url()).pathname))
   await watchPlaceholders(page)
   for (const elapsed of [0, 1000, 370000]) {
     if (elapsed) await returnAfter(page, elapsed)
-    for (const [path, title] of paths) {
-      await page.goto('/#/' + path)
-      await expect(page.getByRole('heading', { name: title, exact: true }).first()).toBeVisible()
-      await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
-    }
+    for (const [path, title] of paths) await visitPreparedView(page, path, title)
     if (elapsed < 120000) expect(reads.splice(0)).toEqual(elapsed ? ['/me'] : [])
     else expect(reads).toContain('/api/portal/context')
     expect.soft(await page.evaluate(() => window.flash.splice(0))).toEqual([])
@@ -75,11 +84,13 @@ for (const role of ['trainer', 'owner']) test(role + ' cached views survive fore
 for (const role of ['trainer', 'owner']) {
   const routes = ['messages', 'clients', 'client details', 'sessions', 'session details', 'profile']
   for (const [index, route] of routes.entries()) test(`${role} standalone restore at ${route} prepares every first view`, async ({ page }) => {
+    await page.clock.install()
     await standalone(page)
     const initial = page.waitForResponse(response => response.url().endsWith('/api/portal/initial'))
     await signIn(page, role, returnAccount(role))
     const paths = preparedViews(await (await initial).json(), role)
     const [path, title] = paths[index]
+    await startTour(page)
     await page.goto('about:blank')
     const reads = []
     page.on('request', request => {
@@ -90,11 +101,7 @@ for (const role of ['trainer', 'owner']) {
     await expect(page.getByRole('heading', { name: title, exact: true }).first()).toBeVisible()
     await expect(page.locator('.resource-loading-bar,.account-loading')).toHaveCount(0)
     await watchPlaceholders(page)
-    for (const [next, heading] of [...paths.slice(index + 1), ...paths.slice(0, index + 1)]) {
-      await page.goto('/#/' + next)
-      await expect(page.getByRole('heading', { name: heading, exact: true }).first()).toBeVisible()
-      await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
-    }
+    for (const [next, heading] of [...paths.slice(index + 1), ...paths.slice(0, index + 1)]) await visitPreparedView(page, next, heading)
     expect(await page.evaluate(() => window.flash)).toEqual([])
     expect(reads).toEqual(['/api/portal/initial'])
   })
