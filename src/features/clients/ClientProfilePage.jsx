@@ -1,3 +1,4 @@
+import { DeactivateMenuItem } from '../../components/LifecycleAction.jsx'
 import ApiFixedWeeklySchedule from './ApiFixedWeeklySchedule.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import ApiClientReactivationButton from './ApiClientReactivationButton.jsx'
@@ -140,14 +141,7 @@ export default function ClientProfilePage({
           {reactivationWorkflow && managesOperations(user) && client.status === 'inactive' && <ApiClientReactivationButton saveDisabled={loading || authorityPending} recordId={client.id} disabled={Boolean(activeEditor)} workflow={reactivationWorkflow} onEditing={editing => { setActiveEditor(editing ? 'reactivation' : null); setActiveEdit(editing ? 'Client reactivation' : null) }} />}
           {onReviewDeactivation && managesOperations(user) && client.status !== 'inactive' && <ClientDeactivationButton disabled={loading || authorityPending || Boolean(activeEditor)} onReview={onReviewDeactivation} onDeactivate={onDeactivate} />}
           {!readOnly && managesOperations(user) && client.status !== 'inactive' && (
-            <button
-              type="button"
-              className="profile-menu-danger"
-              disabled={Boolean(activeEditor)}
-              onClick={() => setDeactivateOpen(true)}
-            >
-              Deactivate Client
-            </button>
+            <DeactivateMenuItem label="Deactivate Client" disabled={loading || authorityPending || Boolean(activeEditor)} onClick={() => setDeactivateOpen(true)} />
           )}
 
           {!readOnly && managesOperations(user) && client.status === 'inactive' && (

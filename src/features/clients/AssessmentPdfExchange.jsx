@@ -1,21 +1,17 @@
 import { recordReturnEvent } from '../../app/returnDiagnostics.js'
 import BusyLabel from '../../components/BusyLabel.jsx'
 import PdfAction from '../../components/PdfAction.jsx'
-import useReadRetention from '../../hooks/useReadRetention.js'
-import { originalPdfHistoryKey } from '../../services/apiPortalClientReads.js'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { useEffect, useRef, useState } from 'react'
 import ConfirmDialog from '../../components/ConfirmDialog.jsx'
 import { assessmentFields, assessmentForm } from '../../app/assessmentForms.js'
 import { browserReportService, reportShareError } from '../../services/reportService.js'
 import useAssessmentArchive from './useAssessmentArchive.js'
-import { encodeFormFiles, formFiles } from '../../utils/formPdfFiles.js'
-import { formatTimestamp } from '../../utils/date.js'
+import { encodeFormFiles } from '../../utils/formPdfFiles.js'
 
-export default function AssessmentPdfExchange({ person, services, disabled, onSaved, onEditChange, timeZone }) {
+export default function AssessmentPdfExchange({ person, services, disabled, onSaved, onEditChange }) {
   const input = useRef(null)
   const [state, setState] = useState(null)
-  useReadRetention(state?.mode === 'history' ? [originalPdfHistoryKey({ personId: person.id, offset: state.page.offset })] : [])
   const [action, setAction] = useState(null)
   const busy = action !== null
   const locked = disabled || busy || Boolean(state)
@@ -63,16 +59,10 @@ export default function AssessmentPdfExchange({ person, services, disabled, onSa
     }
   })
   const close = () => { if (!busy) { setState(null); setError('') } }
-  const history = offset => perform(state?.mode === 'history' ? (offset > state.page.offset ? 'next' : 'previous') : 'history', async () => {
-    const page = await services.readOriginalAssessmentPdfs({ personId: person.id, offset })
-    if (live.current) setState({ mode: 'history', page })
-  })
   let canShare = false
   try { canShare = Boolean(state?.files && navigator.share && navigator.canShare?.({ files: state.files })) } catch { /* Download remains available. */ }
   return <div className="assessment-pdf-exchange">
     <div ref={archive.toolbar} className="assessment-pdf-actions" role="group" aria-label="Assessment PDFs">
-      <button type="button" data-action-size="report" className="secondary-button small pdf-history" disabled={locked} aria-busy={action === 'history'}
-        onClick={() => history(0)} aria-label="Imported PDF History">PDF History{action === 'history' && <BusyLabel />}</button>
       <PdfAction label="Share All 11 Forms" title="Export all 11 forms" disabled={locked} busy={action === 'export'} onClick={prepare} />
       <PdfAction icon="import" label="Import Forms" disabled={locked} busy={action === 'import'} onClick={() => {
         archive.discard()
@@ -88,18 +78,6 @@ export default function AssessmentPdfExchange({ person, services, disabled, onSa
         }} />
     </div>
     {error && !state && <FailureFeedback error={error} />}
-    {state?.mode === 'history' && <ConfirmDialog open title={`Original returned forms for ${person.name}`} hideConfirm cancelLabel="Close" onCancel={close} cancelDisabled={busy}>
-      {!state.page.items.length && <p>No PDFs have been imported.</p>}
-      {state.page.items.map(row => <div key={row.id}><p>{row.filename}</p><button aria-label={row.filename} data-action-size="assessment" type="button" className="secondary-button" disabled={busy} aria-busy={action === row.id} onClick={() => perform(row.id, async () => {
-        const value = await services.readOriginalAssessmentPdf({ id: row.id })
-        if (live.current) browserReportService.download(formFiles([value])[0])
-       })}>{action === row.id ? <BusyLabel>Download</BusyLabel> : 'Download PDF'}</button><p>{formatTimestamp(row.createdAt, timeZone)}</p></div>)}
-      <div className="inline-actions">
-        <button data-action-size="assessment" type="button" className="secondary-button" disabled={busy || !state.page.offset} onClick={() => history(state.page.offset - 25)}>{action === 'previous' ? <BusyLabel>Previous</BusyLabel> : 'Previous'}</button>
-        <button data-action-size="assessment" type="button" className="secondary-button" disabled={busy || !state.page.hasMore} onClick={() => history(state.page.offset + 25)}>{action === 'next' ? <BusyLabel>Next</BusyLabel> : 'Next'}</button>
-      </div>
-      {error && <FailureFeedback error={error} />}
-    </ConfirmDialog>}
     {state?.mode === 'export' && <ConfirmDialog open title={`Share forms for ${person.name}`} hideConfirm cancelLabel="Close" cancelDisabled={busy} onCancel={close}>
       <p>Fill and save the PDF fields digitally. Keep all filenames unchanged. Return the original files, including any partly filled forms. Do not print, scan or flatten them.</p>
       <div className="inline-actions">

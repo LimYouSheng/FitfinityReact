@@ -39,6 +39,7 @@ import ApiClientProfileEntry from './features/clients/ApiClientProfileEntry.jsx'
 import TrainersPage from './features/trainers/TrainersPage.jsx'
 import AddTrainerPage from './features/trainers/AddTrainerPage.jsx'
 import TrainerProfileRoute from './features/trainers/TrainerProfileRoute.jsx'
+import { changeExerciseSelection } from './features/exercises/exerciseSelection.js'
 import ExerciseLibraryPage from './features/exercises/ExerciseLibraryPage.jsx'
 import MessagesPage, { MessageInbox } from './features/messages/MessagesPage.jsx'
 import { MESSAGE_CATEGORIES } from './features/messages/messageFilters.js'
@@ -429,6 +430,16 @@ function StaffPortal({ navigation }) {
   } else if (route === 'exercises') {
     page = <ExerciseLibraryPage readPage={snapshot.capabilities?.readCaching ? services.readCataloguePage : undefined} revision={snapshot.serverAt} apiRecovery={apiMode} categories={policy.exerciseCategories ?? []} key={user.id} user={user} exercises={libraryExercises} detailId={detailId}
       onNavigate={navigate} onBack={() => goBack('exercises')} onLoadMedia={id => exerciseLibraryService.loadMedia({ id })}
+      onChangeStatus={async (rows, current) => {
+        try {
+          await runAction(() => changeExerciseSelection(rows, snapshot.capabilities?.readCaching ? services.readCataloguePage : null,
+            input => exerciseLibraryService.save(input), current), outcome => ({
+            tone: outcome?.submitted ? 'info' : 'success',
+            message: outcome ? `${outcome.saved} saved, ${outcome.submitted} submitted for approval.` : 'Exercise selection stopped. Review the library.',
+          }))
+        } catch { /* runAction reports the failed record. Reconcile any preceding saves below. */ }
+        if (current()) await reload()
+      }}
       onSave={async options => {
         const saved = await runAction(() => exerciseLibraryService.save(options), saved => exerciseNotification(libraryExercises.find(item => item.id === options.id), saved))
         await reload()
@@ -445,7 +456,7 @@ function StaffPortal({ navigation }) {
   } else if (route === 'packages') {
     page = <div className="page-head"><div><h1>Packages</h1><p>Package setup is available to the owner.</p></div></div>
   } else if (route === 'admins' && user.role === 'owner') {
-    page = <AdminManagementPage key={`${user.id}/${snapshot.sessionGeneration}`} services={services} readPage={snapshot.capabilities?.readCaching ? services.readAdminPage : undefined} readRevision={snapshot.serverAt} creating={creatingAdmin} selectedId={creatingAdmin ? undefined : detailId} today={today} onNavigate={navigate} onBack={() => goBack('admins')} onCreate={() => navigate('admins/new')} />
+    page = <AdminManagementPage key={`${user.id}/${snapshot.sessionGeneration}`} services={services} readPage={snapshot.capabilities?.readCaching ? services.readAdminPage : undefined} readRevision={snapshot.serverAt} creating={creatingAdmin} selectedId={creatingAdmin ? undefined : detailId} today={today} onNavigate={navigate} onCreate={() => navigate('admins/new')} />
   } else if (route === 'change-password') {
     page = <ChangePasswordPage key={`${user.id}/${snapshot.sessionGeneration ?? 'demo'}`} policy={policy.password} onBack={() => goBack('dashboard')} onSave={async draft => { await runAction(() => services.auth.changePassword(draft), { message: 'Password changed.' }) }} />
   } else if (route === 'owner-profile' && user.role === 'owner') {

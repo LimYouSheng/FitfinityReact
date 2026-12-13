@@ -40,7 +40,7 @@ export default function ClientAssessmentWorkspace({ client, viewer, services, ge
   return <>
     {editable && viewer.role === 'owner' && services.exportAssessmentPdfs && <AssessmentPdfExchange
       key={exchangeKey} person={person}
-      services={services} disabled={disabled || Boolean(data.pending)} onSaved={retry} onEditChange={onEditChange} timeZone={timeZone} />}
+      services={services} disabled={disabled || Boolean(data.pending)} onSaved={retry} onEditChange={onEditChange} />}
     {editable && !data.people[activePerson]?.birthday && <p className="onboarding-hint">Add this client’s date of birth in General Information before starting or resuming an assessment.</p>}
     {data.pending && <div><FailureFeedback error="Save not confirmed. Check the original assessment save before making another change." />
       <button data-action-size="assessment" type="button" disabled={checking} onClick={async () => {

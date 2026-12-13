@@ -56,6 +56,36 @@ describe.each(['/', '/FitfinityReact/'])('production service-worker boundaries a
     expect(w.self.clients.claim).not.toHaveBeenCalled()
   })
 
+  it('counts cached files only for clients in scope and never auto-activates', async () => {
+    const w = worker(base)
+    w.self.registration = { active: {} }
+    w.caches.has = vi.fn().mockResolvedValue(false)
+    const owner = { url: origin + base, postMessage: vi.fn() }
+    const outside = { url: 'https://unrelated.test/', postMessage: vi.fn() }
+    w.self.clients.matchAll.mockResolvedValue([owner, outside])
+    w.cache.add = vi.fn().mockResolvedValue(undefined)
+    await w.lifecycle('install')
+    expect(owner.postMessage.mock.calls.map(([message]) => message)).toEqual(resources.map((_, index) =>
+      ({ type: 'FITFINITY_UPDATE_PROGRESS', completed: index + 1, total: resources.length })))
+    expect(w.cache.add.mock.calls.map(([r]) => new URL(r.url).pathname)).toEqual(resources)
+    expect(w.cache.add.mock.calls.every(([r]) => r.cache === 'reload')).toBe(true)
+    expect(outside.postMessage).not.toHaveBeenCalled()
+    expect(w.self.skipWaiting).not.toHaveBeenCalled()
+  })
+
+  it('removes a partial new cache after every pending file settles', async () => {
+    const w = worker(base)
+    w.self.registration = { active: {} }
+    w.caches.has = vi.fn().mockResolvedValue(false)
+    let saved = false
+    w.cache.add = vi.fn().mockRejectedValueOnce(new Error('Missing icon')).mockImplementation(async () => { await Promise.resolve(); saved = true })
+    w.caches.delete.mockImplementation(async () => { expect(saved).toBe(true) })
+    await expect(w.lifecycle('install')).rejects.toThrow('Missing icon')
+    expect(w.caches.delete).toHaveBeenCalledExactlyOnceWith(revision)
+    expect(w.self.clients.claim).not.toHaveBeenCalled()
+    expect(w.self.skipWaiting).not.toHaveBeenCalled()
+  })
+
   it('cleans only older owned caches before claiming clients on activation', async () => {
     const w = worker(base)
     w.caches.keys.mockResolvedValue([revision, `${prefix}old-release`, `${prefixFor('/another-app/')}old-release`, 'fitfinity-react-shell-legacy', 'fitfinity-member-cache', 'other-app-cache'])
@@ -122,6 +152,11 @@ describe('explicit update activation', () => {
     const source = { id: 'app', postMessage: vi.fn() }
     w.self.clients.matchAll.mockResolvedValue([{ id: 'app', url: `${origin}/` }, { id: 'edit', url: `${origin}/#/clients/c1` }])
     let pending
+    w.self.clients.matchAll.mockResolvedValueOnce([{ id: 'app', url: origin + '/' }])
+    w.handlers.message({ data: { type: 'FITFINITY_UPDATE_PROBE' }, source, waitUntil: task => { pending = task } })
+    await pending
+    expect(source.postMessage).toHaveBeenCalledWith({ type: 'FITFINITY_UPDATE_READY' })
+    expect(w.self.skipWaiting).not.toHaveBeenCalled()
     w.handlers.message({ data: { type: 'FITFINITY_ACTIVATE_UPDATE' }, source, waitUntil: task => { pending = task } })
     await pending
     expect(w.self.skipWaiting).not.toHaveBeenCalled()

@@ -223,8 +223,25 @@ test('dropdown touch: exercise library and custom exercise choices', async ({ pa
   await activate(page.getByRole('button', { name: 'Edit exercise plan', exact: true }), hasTouch)
   const input = page.getByRole('combobox', { name: 'Exercise 1 name', exact: true })
   await cancelledPress(input, () => expect(input).toHaveAttribute('aria-expanded', 'false'))
+  // A tap can reveal the trigger at the bottom without room for a menu below.
+  // Assert its real on-screen position before Playwright can scroll to a choice.
+  await input.evaluate(node => node.scrollIntoView({ block: 'end', behavior: 'instant' }))
   await activate(input, hasTouch)
   const choice = page.locator('.exercise-picker-results button').first()
+  await expect(choice).toBeVisible()
+  const menu = page.getByLabel('Exercise 1 choices')
+  await expect.poll(() => menu.evaluate(element => {
+    const bounds = element.getBoundingClientRect()
+    const search = element.querySelector('input').getBoundingClientRect()
+    const viewport = window.visualViewport
+    const header = document.querySelector('.topbar').getBoundingClientRect()
+    return {
+      belowHeader: bounds.top >= header.bottom,
+      aboveBottom: bounds.bottom <= viewport.offsetTop + viewport.height,
+      searchReachable: element.contains(document.elementFromPoint(search.x + search.width / 2, search.y + search.height / 2)),
+    }
+  })).toEqual({ belowHeader: true, aboveBottom: true, searchReachable: true })
+  await expect(choice).toBeInViewport()
   const name = await choice.innerText()
   await activate(choice, hasTouch)
   await expect(input).toContainText(name)

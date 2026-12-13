@@ -150,9 +150,9 @@ for (const state of ['buttons', 'fields', 'owner-email-view', 'trainer-email-vie
       return [x, y, width, height]
     }))
     const before = await geometry()
-    expect(before).toHaveLength(3)
+    expect(before).toHaveLength(2)
     expect(before.map(([, y, width, height]) => [y, width, height])).toEqual(
-      [132, 32, 32].map(width => [before[0][1], width, 32]))
+      [32, 32].map(width => [before[0][1], width, 32]))
     const exporting = toolbar.getByRole('button', { name: 'Share All 11 Forms' })
     await exporting.click()
     await expect(exporting.locator('.saving-spinner')).toBeVisible()

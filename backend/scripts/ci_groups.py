@@ -4,7 +4,7 @@ import json
 import os
 from pathlib import Path
 
-EXPECTED = 1655
+EXPECTED = 1658
 GROUPS = json.loads(Path(__file__).with_name("test-groups.json").read_text())
 
 

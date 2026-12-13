@@ -1,3 +1,4 @@
+import { PORTAL_FAILURE_REPORTED } from '../../components/NotificationProvider.jsx'
 import { render } from '../../test/renderWithNotifications.jsx'
 import { afterEach, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
@@ -338,8 +339,13 @@ it('keeps saved session controls guarded until fresh details arrive and retries 
   show(services, { capabilities: { sessionPostponementWrites: true } })
   await waitFor(() => expect(screen.getByRole('button', { name: 'Postpone', exact: true })).toBeEnabled())
   fireEvent.click(screen.getByRole('button', { name: 'Postpone', exact: true }))
+  // A rejected read can settle before React installs the recovery listener.
+  const reported = vi.fn()
+  window.addEventListener(PORTAL_FAILURE_REPORTED, reported, { once: true })
   fireEvent.click(await screen.findByRole('button', { name: 'Confirm Postponement', exact: true }))
-  await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(2))
+  await waitFor(() => expect(reported).toHaveBeenCalledOnce())
+  expect(reported.mock.calls[0][0].detail.message).toContain('Saved. The latest details could not be loaded.')
+  expect(read).toHaveBeenCalledTimes(2)
   expect(screen.queryByRole('button', { name: /Retry/ })).not.toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Postpone', exact: true })).toBeDisabled()
   window.dispatchEvent(new CustomEvent('fitfinity:navigation', { detail: { path: location.hash } }))

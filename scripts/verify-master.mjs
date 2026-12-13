@@ -14,6 +14,7 @@ export const checkpoints = [
   'Export eleven forms and import an edited draft',
   'Check both dates and reject a stale booking',
   'Trainer creates a separate client without overlapping slots',
+  'Trainer checks the unfiltered exercise library, selects a result and saves the plan',
   'Count the exact session once in remuneration',
   'Download session PDF with selected video caption',
 ]

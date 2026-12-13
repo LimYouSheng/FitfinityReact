@@ -9,6 +9,11 @@ const field = (page, name) => page.getByLabel(name, { exact: true })
 async function ownerProfile(page) {
   await signIn(page, 'owner', account('journey'))
   const before = await read(page, '/api/owner-profile')
+  // Check the migrated catalogue before this journey creates any of its own records.
+  const starters = (await read(page, '/api/exercise-library')).items
+  expect(starters).toHaveLength(49)
+  expect(starters.every(item => item.status === 'active')).toBe(true)
+  expect(starters.map(item => item.name)).toContain('Smith back squat')
   await button(page, 'Open profile menu').click()
   await page.getByRole('menuitem', { name: 'My Profile', exact: true }).click()
   await button(page, 'Edit').click()
@@ -87,6 +92,25 @@ async function secondClient(page, { client, token, trainerId, template, start, w
   for (const row of created) expect(row).toMatchObject({ trainerId, startsAt: '19:00', endsAt: '20:00' })
 }
 
+async function plan(page, exercise, planExercises) {
+  // Compare the first page against an independent read, outside the portal cache.
+  const library = await read(page, '/api/exercise-library')
+  const active = library.items.filter(item => item.status === 'active').slice(0, 10).map(item => item.name)
+  expect(active).toContain(exercise)
+  await planExercises(page, exercise, async () => {
+    const menu = field(page, 'Exercise 1 choices')
+    const choices = menu.locator('.exercise-picker-group button')
+    await expect(field(menu, 'Search exercise 1')).toHaveValue('')
+    await expect(menu).toBeInViewport({ ratio: 0.99 })
+    await expect(choices.first()).toBeInViewport()
+    await expect.poll(async () => (await choices.allTextContents()).sort())
+      .toEqual(active.sort())
+    await expect(button(menu, 'Custom Exercise')).toBeVisible()
+    await field(menu, 'Search exercise 1').fill('Smith back squat')
+    await expect(button(menu, 'Smith back squat')).toBeVisible()
+  })
+}
+
 async function payment(page, { booking, trainerId, client }) {
   const cycles = await read(page, '/api/remuneration')
   const records = cycles.flatMap(cycle => cycle.trainers).filter(record => record.trainerId === trainerId && record.rows.some(row => row.sessionId === booking.id))
@@ -119,6 +143,7 @@ test('Owner and Trainer complete one stateful client journey', async ({ page, br
       forms: step('Export eleven forms and import an edited draft', forms),
       checkBooking: step('Check both dates and reject a stale booking', checkBooking),
       secondClient: step('Trainer creates a separate client without overlapping slots', secondClient),
+      plan: step('Trainer checks the unfiltered exercise library, selects a result and saves the plan', plan),
     }))
   await test.step('Count the exact session once in remuneration', () => payment(page, result))
   await test.step('Download session PDF with selected video caption', () => exportSession(page, result))

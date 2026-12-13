@@ -1,5 +1,5 @@
 import { startReturnDiagnostics } from './app/returnDiagnostics.js'
-import AppUpdatePrompt from './components/AppUpdatePrompt.jsx'
+import AppUpdateGate from './components/AppUpdateGate.jsx'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App.jsx'
@@ -18,8 +18,7 @@ createRoot(document.getElementById('root')).render(
     <NotificationProvider>
       <ActionConfirmationProvider>
         <EditGuardProvider>
-          <App />
-          <AppUpdatePrompt />
+          <AppUpdateGate><App /></AppUpdateGate>
         </EditGuardProvider>
       </ActionConfirmationProvider>
     </NotificationProvider>

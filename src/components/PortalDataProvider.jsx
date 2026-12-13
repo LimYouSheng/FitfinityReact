@@ -35,6 +35,8 @@ export function PortalDataProvider({ services = portalServices, children }) {
   const clientRecovery = useRef(null)
   const trainerRecovery = useRef(null)
   const sessionScope = useRef(null)
+  // A daily MFA challenge establishes identity before any private data can be prepared.
+  const restorePending = useRef(null)
   const drafts = useRef(new Map())
   const verifiedScope = useRef(null)
   const retireAdminCreation = useCallback(() => {
@@ -106,6 +108,7 @@ export function PortalDataProvider({ services = portalServices, children }) {
             pageReady(snapshot)
             return
           }
+          if (snapshot.user && snapshot.data) restorePending.current = false
           if (nextScope || snapshot.authNotice) rememberPendingMfa(null)
           window.dispatchEvent(new Event(PORTAL_CONNECTION_RESTORED))
           const ownerId = snapshot.user?.role === 'owner' ? snapshot.user.id : null
@@ -128,7 +131,8 @@ export function PortalDataProvider({ services = portalServices, children }) {
         const resources = passive ? pageResources(path) : [...new Set([...pageResources(path), 'inbox', ...(!['exercises', 'messages', 'account', 'change-password'].includes(route) ? ['directory'] : [])])]
         // Activation reloads the current URL with an empty in-memory cache. The
         // saved route may then return to Dashboard after the PWA lifetime check.
-        const restoring = !sessionScope.current && !passive && (history.state?.fitfinityUpdate === true || performance.getEntriesByType?.('navigation')?.[0]?.type === 'reload')
+        restorePending.current ??= history.state?.fitfinityUpdate === true || performance.getEntriesByType?.('navigation')?.[0]?.type === 'reload'
+        const restoring = !passive && restorePending.current
         const snapshot = await services.load({ prepareInitial: restoring || !route || route === 'dashboard', owner: readOwner.current, resources, path: path.replace(/^#?\/?/, '') || 'dashboard', calendar, calendarOwner, passive, onSnapshot: accept, fresh: !coalesce })
         accept(snapshot)
         return snapshot

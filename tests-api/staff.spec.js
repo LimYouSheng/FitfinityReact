@@ -104,7 +104,7 @@ test('Owner Admin creation retains one database identity and original receipt af
   const menu = page.locator('details.profile-menu')
   const collapsed = await menu.getAttribute('open') === null
   if (collapsed) await menu.locator('summary').click()
-  await expect(page.getByRole('button', { name: 'Deactivate', exact: true })).toHaveClass(/profile-menu-danger/)
+  await expect(page.getByRole('button', { name: 'Deactivate Admin', exact: true })).toHaveClass(/profile-menu-danger/)
   if (collapsed) await menu.locator('summary').click()
   await test.info().attach('admin-grouped-approvals', { body: await page.screenshot(), contentType: 'image/png' })
   await expect(page.getByRole('checkbox', { name: 'Manage the Exercise Library', exact: true })).toBeChecked()

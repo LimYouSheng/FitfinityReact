@@ -13,8 +13,11 @@ it('holds an open package confirmation during authority revalidation without los
   const workflow = { review: vi.fn().mockResolvedValue({ reviewed, deleteUpcomingSessions: false }), save: vi.fn().mockResolvedValue({}), saved: vi.fn().mockResolvedValue({}) }
   const page = saveDisabled => <ActionConfirmationProvider><EditGuardProvider><ApiPackageActionButton recordId="package" operation="deactivate" workflow={workflow} saveDisabled={saveDisabled} /></EditGuardProvider></ActionConfirmationProvider>
   const view = render(page(false))
-  expect(screen.getByRole('button', { name: 'Deactivate Package' })).toHaveAttribute('data-action-size', 'section')
-  await user.click(screen.getByRole('button', { name: 'Deactivate Package' }))
+  const action = screen.getByRole('button', { name: 'Deactivate Package' })
+  expect(action).toHaveClass('action-icon', 'lifecycle-action', 'danger-button')
+  expect(action.querySelector('svg')).toBeInTheDocument()
+  expect(action).toHaveTextContent(/^$/)
+  await user.click(action)
   const dialog = await screen.findByRole('dialog')
   view.rerender(page(true))
   const confirm = within(dialog).getByRole('button', { name: 'Deactivate Package' })

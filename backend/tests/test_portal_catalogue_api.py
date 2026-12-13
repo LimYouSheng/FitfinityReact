@@ -3,6 +3,7 @@
 from uuid import uuid4
 
 import pytest
+from sqlalchemy import select
 
 from app.models.training import Exercise, PackageTemplate, PackageTemplateRevision
 from tests.test_staff_api import api as api
@@ -25,13 +26,16 @@ def test_exercise_pages_search_full_description_without_returning_it(api, domain
             ]
         )
     first = api.get("/api/portal/catalogue/exercises").json()
-    second = api.get("/api/portal/catalogue/exercises", params={"page": 2}).json()
+    second = api.get(
+        "/api/portal/catalogue/exercises", params={"page": 2, "query": "Paged movement"}
+    ).json()
     initial = api.get("/api/portal/initial")
     assert initial.status_code == 200, initial.text
     details = initial.json()["exerciseDetails"]
     assert [item["id"] for item in details] == [item["id"] for item in first["items"]]
     assert all(item["description"].startswith("Body detail") for item in details)
-    assert first["total"] == 12
+    assert first["total"] == 49 + 12
+    assert second["total"] == 12
     assert len(first["items"]) == 10 and len(second["items"]) == 2
     assert all("description" not in row and "media" not in row for row in first["items"])
     subject = second["items"][0]["id"]
@@ -91,6 +95,8 @@ def test_trainer_cannot_read_inactive_exercise_or_ungranted_package_options(
     api, domain_db, graph, auth_settings, auth_service, fake_cognito
 ):
     with domain_db.transaction() as session:
+        for starter in session.scalars(select(Exercise)):
+            starter.status = "inactive"
         row = Exercise(name="Inactive selected exercise", category="Core", status="inactive")
         session.add(row)
         session.flush()

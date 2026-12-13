@@ -3,7 +3,9 @@ import { catalogueQuery, catalogueKey } from '../../services/apiPortalCatalogue.
 import usePendingResource from '../../hooks/usePendingResource.js'
 import SavingLabel from '../../components/SavingLabel.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
-import RecordRow from '../../components/RecordRow.jsx'
+import LifecycleAction from '../../components/LifecycleAction.jsx'
+import ExerciseHeading from './ExerciseHeading.jsx'
+import ExerciseTable from './ExerciseTable.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import { managesOperations } from '../../app/permissions.js'
 import SelectField from '../../components/SelectField.jsx'
@@ -19,7 +21,7 @@ import { EXERCISE_EDIT_LABEL, EXERCISE_MEDIA_TYPES, exerciseDraftErrors, exercis
 import ExerciseLibraryMedia from './ExerciseLibraryMedia.jsx'
 
 const draftFor = (exercise, categories) => ({ name: exercise?.name ?? '', category: exercise?.category ?? categories[0] ?? '', description: exercise?.description ?? '', status: exercise?.status ?? 'active' })
-const mediaLabel = media => media ? media.type.startsWith('image/') ? 'Photo' : 'Video' : '—'
+
 
 function ExerciseDetail({ exercise, exercises, categories, creating, cataloguePending, onLoadMedia, onSave, onNavigate, onBack, apiRecovery }) {
   const confirm = useActionConfirmation()
@@ -64,7 +66,7 @@ function ExerciseDetail({ exercise, exercises, categories, creating, cataloguePe
     pending.current = true; setBusy(true); setError('')
     try {
       const action = statusOnly ? nextDraft.status === 'active' ? 'Reactivate Exercise' : 'Deactivate Exercise' : creating ? 'Create Exercise' : 'Save Exercise'
-      if (!uncertain && !await confirm({ title: `${action}?`, confirmLabel: action,
+      if (!uncertain && !await confirm({ title: `${action}?`, confirmLabel: action, danger: statusOnly && nextDraft.status === 'inactive',
         message: `${nextDraft.name.trim()} · ${nextDraft.category}. ${statusOnly && nextDraft.status === 'inactive' ? 'This removes the exercise from new session selections. Saved plans keep their existing details.' : 'Save this library entry and create a related Message.'}` })) return
       const options = uncertain ? original.current : { id: exercise?.id, expectedVersion: (statusOnly ? exercise : reviewed.current)?.version, draft: nextDraft,
         mediaFile: statusOnly ? null : file, removeMedia: statusOnly ? false : removeMedia }
@@ -86,14 +88,19 @@ function ExerciseDetail({ exercise, exercises, categories, creating, cataloguePe
 
   if (approvalSubmitted) return <Panel><h2>Exercise submitted for approval</h2><p role="status">The Owner will review the entry and attachment. The published library has not changed.</p><button data-action-size="creation" type="button" onClick={onBack} className="secondary-button">Back to Library</button></Panel>
   if (!editing && !creating) return <Panel>
-    <div className="section-head exercise-summary-head"><div className="heading-with-status"><h2>{exercise?.name ?? created?.name}</h2><StatusBadge tone={exercise?.status === 'inactive' ? 'neutral' : 'green'}>{exercise?.status === 'inactive' ? 'Inactive' : 'Active'}</StatusBadge></div>
+    <div className="section-head exercise-summary-head">
+      <ExerciseHeading name={exercise?.name ?? created?.name} inactive={exercise?.status === 'inactive'} />
       <button data-action-size="edit" type="button" className="text-action" aria-label="Edit Exercise" disabled={busy || uncertain} onClick={() => { reviewed.current = exercise; setEditing(true); setDraft(draftFor(exercise, categories)) }}>Edit</button>
     </div>
     <dl className="library-summary"><div><dt>Category</dt><dd>{exercise?.category}</dd></div><div><dt>Description</dt><dd>{exercise?.description || '—'}</dd></div><div><dt>Photo / video</dt><dd>{exercise?.media?.name || 'No attachment'}</dd></div></dl>
     <ExerciseLibraryMedia onLoad={onLoadMedia} media={exercise?.media} />
     {error && <FailureFeedback error={error} />}
     {uncertain && <button data-action-size="creation" disabled={busy} onClick={() => persist(draft)} aria-label="Check original exercise save" className="secondary-button">Check Save</button>}
-    {exercise && <div className="library-lifecycle"><button data-action-size="creation" className="secondary-button" type="button" disabled={busy || uncertain} onClick={() => persist({ ...draftFor(exercise, categories), status: exercise.status === 'active' ? 'inactive' : 'active' }, true)} aria-label={exercise.status === 'active' ? 'Deactivate Exercise' : 'Reactivate Exercise'}>{exercise.status === 'active' ? "Deactivate" : "Reactivate"}</button></div>}
+    {exercise && <div className="library-lifecycle">
+      {exercise.status === 'active'
+        ? <LifecycleAction label="Deactivate Exercise" disabled={busy || uncertain} onClick={() => persist({ ...draftFor(exercise, categories), status: 'inactive' }, true)} />
+        : <button data-action-size="creation" className="secondary-button" type="button" disabled={busy || uncertain} aria-label="Reactivate Exercise" onClick={() => persist({ ...draftFor(exercise, categories), status: 'active' }, true)}>Reactivate</button>}
+    </div>}
   </Panel>
 
   return <Panel>
@@ -124,7 +131,8 @@ function ExerciseDetail({ exercise, exercises, categories, creating, cataloguePe
   </Panel>
 }
 
-function OwnerExerciseLibrary({ exercises, categories, detailId, readPage, revision, onNavigate, onBack, onLoadMedia, onSave, apiRecovery }) {
+function OwnerExerciseLibrary({ exercises, categories, detailId, readPage, revision, onNavigate, onBack, onLoadMedia, onSave, onChangeStatus, apiRecovery }) {
+  const [busy, setBusy] = useState(false)
   const legacyPending = usePendingResource('library')
   const { activeEdit } = useEditGuard()
   const [query, setQuery] = usePageState('ExerciseLibraryPage.query', ''), [category, setCategory] = usePageState('ExerciseLibraryPage.category', ''), [status, setStatus] = usePageState('ExerciseLibraryPage.status', 'active')
@@ -136,21 +144,18 @@ function OwnerExerciseLibrary({ exercises, categories, detailId, readPage, revis
   const creating = detailId === 'new'
   const selected = (remote ? remote.items : exercises).find(item => item.id === detailId)
   return <div className={`exercise-library-page${activeEdit === EXERCISE_EDIT_LABEL ? ' editing-section' : ''}`}>
-    <div className={detailId ? 'page-head' : 'page-head directory-page-head'}><div><span className="eyebrow">Operations</span><h1>{creating ? 'Add Exercise' : 'Exercise Library'}</h1></div>{detailId
+    <div className={detailId ? 'page-head' : 'page-head directory-page-head'}><div><span className="eyebrow">Management</span><h1>{creating ? 'Add Exercise' : 'Exercise Library'}</h1></div>{detailId
       ? <button data-action-size="creation" type="button" className="secondary-button" onClick={onBack} aria-label="Back to Exercise Library">Back to Library</button>
-      : <button data-action-size="creation" type="button" className="onboarding-button primary" onClick={() => onNavigate('exercises/new')}>Add Exercise</button>}</div>
+      : <button data-action-size="creation" type="button" className="onboarding-button primary" disabled={busy} onClick={() => onNavigate('exercises/new')}>Add Exercise</button>}</div>
     {remote?.error && <FailureFeedback error={remote.error} onRecover={remote.retry} reading retained />}
-    {detailId ? creating || selected ? <ExerciseDetail apiRecovery={apiRecovery} key={detailId} exercise={selected} exercises={exercises} categories={categories} creating={creating} cataloguePending={pending} onLoadMedia={onLoadMedia} onSave={onSave} onNavigate={onNavigate} onBack={onBack} /> : <Panel>{pending ? <><div className="section-head"><h2><LoadingIndicator label="Loading exercise name…" /></h2><button data-action-size="edit" className="text-action" disabled>Edit</button></div><dl className="library-summary">{['Category', 'Description', 'Photo / video'].map(label => <div key={label}><dt>{label}</dt><dd><LoadingIndicator label={`Loading ${label.toLowerCase()}…`} /></dd></div>)}</dl></> : <p>Exercise not found.</p>}</Panel>
+    {detailId ? creating || selected ? <ExerciseDetail apiRecovery={apiRecovery} key={detailId} exercise={selected} exercises={exercises} categories={categories} creating={creating} cataloguePending={pending} onLoadMedia={onLoadMedia} onSave={onSave} onNavigate={onNavigate} onBack={onBack} /> : <Panel>{pending ? <><div className="section-head exercise-summary-head"><div className="heading-with-status"><h2><LoadingIndicator label="Loading exercise name…" /></h2><StatusBadge><LoadingIndicator label="Loading exercise status…" /></StatusBadge></div><button data-action-size="edit" className="text-action" disabled>Edit</button></div><dl className="library-summary">{['Category', 'Description', 'Photo / video'].map(label => <div key={label}><dt>{label}</dt><dd><LoadingIndicator label={`Loading ${label.toLowerCase()}…`} /></dd></div>)}</dl></> : <p>Exercise not found.</p>}</Panel>
       : <Panel>
-        <div className="library-filters"><input autoComplete="off" type="search" aria-label="Search exercises" placeholder="Search exercises" value={query} onChange={event => setQuery(event.target.value)} /><SelectField aria-label="Exercise category" value={category} onChange={event => setCategory(event.target.value)}><option value="">All categories</option>{categories.map(item => <option key={item}>{item}</option>)}</SelectField><SelectField aria-label="Exercise status" value={status} onChange={event => setStatus(event.target.value)}><option value="active">Active</option><option value="inactive">Inactive</option><option value="">All statuses</option></SelectField></div>
+        <div className="library-filters"><input autoComplete="off" type="search" disabled={busy} aria-label="Search exercises" placeholder="Search exercises" value={query} onChange={event => setQuery(event.target.value)} /><SelectField disabled={busy} aria-label="Exercise category" value={category} onChange={event => setCategory(event.target.value)}><option value="">All categories</option>{categories.map(item => <option key={item}>{item}</option>)}</SelectField><SelectField disabled={busy} aria-label="Exercise status" value={status} onChange={event => setStatus(event.target.value)}><option value="active">Active</option><option value="inactive">Inactive</option><option value="">All statuses</option></SelectField></div>
         <p className="library-count">{pending ? <LoadingIndicator label="Loading exercise count…" /> : `${remote?.total ?? visible.length} exercises`}</p>
-        <div className="library-table" role="table" aria-label="Exercise library">
-          <div className="library-grid library-table-head" role="row"><span role="columnheader">Exercise</span><span role="columnheader">Category</span><span className="library-media-cell" role="columnheader">Media</span><span role="columnheader">Status</span><span role="columnheader">View</span></div>
-          {pending && !pagination.items.length && <div className="library-grid library-row" role="row">{['Exercise', 'Category', 'Media', 'Status'].map(label => <span key={label} role="cell" className={label === 'Media' ? 'library-media-cell' : undefined}><LoadingIndicator label={`Loading ${label.toLowerCase()}…`} /></span>)}<span role="cell"><button className="secondary-button action-icon" disabled aria-label="View exercise">→</button></span></div>}
-          {pagination.items.map(exercise => <RecordRow className="library-grid library-row" role="row" key={exercise.id} onOpen={() => onNavigate(`exercises/${exercise.id}`)}><strong role="cell">{exercise.name}</strong><span role="cell">{exercise.category}</span><span className="library-media-cell" role="cell">{mediaLabel(exercise.media ?? (exercise.mediaType ? { type: exercise.mediaType } : null))}</span><span role="cell"><StatusBadge tone={exercise.status === 'active' ? 'green' : 'neutral'}>{exercise.status === 'active' ? 'Active' : 'Inactive'}</StatusBadge></span><span role="cell"><button type="button" className="secondary-button action-icon" aria-label={`View exercise ${exercise.name}`} onClick={() => onNavigate(`exercises/${exercise.id}`)}><span aria-hidden="true">→</span></button></span></RecordRow>)}
-        </div>
+        <ExerciseTable key={JSON.stringify([query, category, status, pagination.currentPage])} items={pagination.items}
+          status={status} pending={pending} busy={busy} setBusy={setBusy} onNavigate={onNavigate} onChangeStatus={onChangeStatus} />
         {!pending && !remote?.error && !visible.length && <p className="empty">No exercises match your filters.</p>}
-        <PaginationControls {...pagination} onPage={pagination.setPage} />
+        <PaginationControls {...pagination} onPage={page => { if (!busy) pagination.setPage(page) }} />
       </Panel>}
   </div>
 }

@@ -35,19 +35,46 @@ async function create(page, name = 'M3 Band Row') {
 }
 const noOverflow = async page => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1)
 
+async function checkDetailHeader(page, name) {
+  const title = page.getByRole('heading', { name, exact: true })
+  await expect(title).toBeVisible()
+  const bounds = await title.evaluate(heading => {
+    const row = heading.parentElement
+    const badge = row.querySelector('.status-badge').getBoundingClientRect()
+    const edit = row.querySelector('button').getBoundingClientRect()
+    const tail = heading.querySelector('.exercise-name-tail > span').getBoundingClientRect()
+    return {
+      lines: heading.clientHeight / parseFloat(getComputedStyle(heading).lineHeight),
+      gap: badge.left - tail.right, overlap: Math.min(tail.bottom, badge.bottom) - Math.max(tail.top, badge.top),
+      editGap: edit.left - badge.right, top: edit.top - row.getBoundingClientRect().top,
+      right: row.getBoundingClientRect().right - edit.right,
+    }
+  })
+  expect(bounds.lines).toBeLessThanOrEqual(2.1)
+  expect(bounds.gap).toBeGreaterThanOrEqual(8)
+  expect(bounds.gap).toBeLessThanOrEqual(12)
+  expect(bounds.overlap).toBeGreaterThan(10)
+  expect(bounds.editGap).toBeGreaterThanOrEqual(8)
+  expect(bounds.top).toBeCloseTo(0)
+  expect(bounds.right).toBeCloseTo(0)
+  await noOverflow(page)
+}
+
 test('M3 exercise creation and editing work when the browser does not expose randomUUID', async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(crypto, 'randomUUID', { value: undefined, configurable: true })
   })
   await start(page)
   expect(await page.evaluate(() => typeof crypto.randomUUID)).toBe('undefined')
-  const created = await create(page, 'M3 HTTP Preview')
+  const name = 'M3 HTTP Preview '.padEnd(180, 'X')
+  const created = await create(page, name)
+  await checkDetailHeader(page, name)
   await button(page, 'Edit Exercise').click()
   await page.getByLabel('Description', { exact: true }).fill('Edited during device preview.')
   await save(page, 'Save Exercise')
   await expect(page.locator('.library-summary')).toContainText('Edited during device preview.')
   const db = await readDb(page)
-  expect(db.exerciseLibrary.find(item => item.name === 'M3 HTTP Preview').id).toBe(created.id)
+  expect(db.exerciseLibrary.find(item => item.name === name).id).toBe(created.id)
   expect(db.messages.filter(message => message.exerciseId === created.id)).toHaveLength(2)
 })
 
@@ -57,8 +84,14 @@ test('M3 owner exercise library retains 49 exercises, six categories, compact pa
   await expect(page.locator('.sidebar nav').getByRole('button', { name: 'Exercise Library', exact: true })).toBeEnabled()
   await expect(page.locator('.library-row')).toHaveCount(10)
   await expect(page.getByText('49 exercises', { exact: true })).toBeVisible()
+  const bulk = button(page, 'Deactivate selected exercises')
+  const selectPage = page.getByRole('checkbox', { name: 'Select all active exercises on this page' })
+  await expect(bulk).toBeDisabled()
+  await selectPage.check()
+  await expect(page.getByText('10 selected', { exact: true })).toBeVisible()
   await expect(page.getByLabel('Exercise category').locator('option')).toHaveCount(7)
   await button(page, 'Next').click(); await expect(page.getByText('Page 2 of 5')).toBeVisible()
+  await expect(bulk).toBeDisabled()
   await page.getByRole('searchbox', { name: 'Search exercises' }).fill('smith')
   await expect(page.getByText('Smith chest press', { exact: true })).toBeVisible()
   await expect(page.getByText('Page 2 of 5')).toHaveCount(0)
@@ -66,6 +99,27 @@ test('M3 owner exercise library retains 49 exercises, six categories, compact pa
   await expect(page.getByText('No exercises match your filters.')).toBeVisible()
   await page.getByRole('searchbox').fill(''); await page.getByLabel('Exercise category').selectOption('')
   await page.getByLabel('Exercise status').selectOption('inactive')
+  await expect(page.getByText('0 exercises', { exact: true })).toBeVisible()
+  await page.getByLabel('Exercise status').selectOption('active')
+  const rows = page.locator('.library-row input')
+  await rows.nth(0).check()
+  await rows.nth(1).check()
+  await expect(selectPage).toHaveJSProperty('indeterminate', true)
+  await bulk.click()
+  const modal = page.getByRole('dialog', { name: 'Deactivate 2 exercises?' })
+  await expect(modal.getByRole('listitem')).toHaveCount(2)
+  await button(modal, 'Cancel').click()
+  await expect(page.getByText('49 exercises', { exact: true })).toBeVisible()
+  await bulk.click()
+  await button(modal, 'Deactivate').click()
+  await expect(page.getByText('47 exercises', { exact: true })).toBeVisible()
+  await page.reload()
+  await waitForPortal(page)
+  await page.getByLabel('Exercise status').selectOption('inactive')
+  await expect(page.locator('.library-row')).toHaveCount(2)
+  await page.getByRole('checkbox', { name: 'Select all inactive exercises on this page' }).check()
+  await button(page, 'Reactivate selected exercises').click()
+  await button(page.getByRole('dialog'), 'Reactivate').click()
   await expect(page.getByText('0 exercises', { exact: true })).toBeVisible()
   await noOverflow(page)
 })
@@ -99,6 +153,7 @@ test('M3 exercise rename and deactivation preserve saved session names and allow
   await expect(page.getByRole('heading', { name: 'M3 Renamed Movement' })).toBeVisible()
   await save(page, 'Deactivate Exercise')
   await expect(page.locator('.section-head .status-badge')).toHaveText('Inactive')
+  await checkDetailHeader(page, 'M3 Renamed Movement')
   expect((await readDb(page)).sessions).toEqual(before.sessions)
   await go(page, 'sessions/library-session')
   await expect(page.getByLabel('Exercise plan', { exact: true })).toContainText(movement.name)

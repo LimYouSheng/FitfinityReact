@@ -117,7 +117,7 @@ test('M4 adds a Package using prefilled steps two to five and keeps separate pro
   await expect(page.getByRole('heading', { name: 'Additional Packages', exact: true })).toHaveCount(0)
   const packageHeading = await page.getByRole('heading', { name: 'Packages', exact: true }).boundingBox()
   const packageAction = await page.getByRole('button', { name: 'Add Package', exact: true }).boundingBox()
-  expect(packageAction.width).toBe(84)
+  expect(packageAction.width).toBe(32)
   expect(packageAction.height).toBe(32)
   expect(packageAction.y).toBeGreaterThanOrEqual(packageHeading.y)
   const packageHead = await page.locator('.package-section-head').boundingBox()

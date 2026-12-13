@@ -12,18 +12,28 @@ function exerciseSummary(value) {
   return structuredClone(value)
 }
 export function portalCatalogue(http, reads, revision) {
+  // An Owner can publish the first entry after a Trainer's login warmed an empty library.
+  // Confirm each empty representation only once on first use in a plan, across pickers.
+  const confirmedEmpty = new WeakSet()
   return async (input, expectedGeneration, { speculative = false, force = false } = {}) => {
     const { resource, ...query } = catalogueQuery(input)
     if (!['packages', 'exercises'].includes(resource)) fail()
     const path = `/api/portal/catalogue/${resource}?${new URLSearchParams(Object.entries(query).sort(([a], [b]) => a.localeCompare(b)))}`
     if (!speculative) http.promoteRead?.(path, expectedGeneration)
-    return reads.read(catalogueKey(input), expectedGeneration, revision(), async ({ speculative: background }) => {
+    const key = catalogueKey(input)
+    const planning = input.forPlan && resource === 'exercises' && query.status === 'active' &&
+      query.page === 1 && !query.query && !query.category && !speculative
+    const cached = planning && reads.retained(key, expectedGeneration)?.value
+    const verifyEmpty = cached?.total === 0 && !confirmedEmpty.has(cached)
+    const result = await reads.read(key, expectedGeneration, revision(), async ({ speculative: background }) => {
       let value
       try { value = await http.get(path, { expectedGeneration, sessionBound: true, readPriority: background ? 'speculative' : 'foreground' }) }
       catch (error) { if (query.subject && [403, 404].includes(error.status)) error.resourceDenied = true; throw error }
       if (http.generation() !== expectedGeneration) throw new ApiError('SESSION_CHANGED', 'Your sign-in changed. Reload before continuing.')
       return normalizeCatalogue(http, value, query, resource)
-    }, undefined, { speculative, force, maxAge: resource === 'packages' ? portalResourcePolicy.packages.freshFor : portalResourcePolicy.library.freshFor })
+    }, undefined, { speculative, force: force || verifyEmpty, maxAge: resource === 'packages' ? portalResourcePolicy.packages.freshFor : portalResourcePolicy.library.freshFor })
+    if (planning && result.total === 0) confirmedEmpty.add(result)
+    return result
   }
 }
 

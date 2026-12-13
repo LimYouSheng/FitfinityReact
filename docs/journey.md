@@ -1,5 +1,27 @@
 # Fitfinity complete journey
 
+## 13 December 2026 Singapore — Exercise planning with the performance changes
+
+[PR 220](https://github.com/LimYouSheng/FitfinityReact/pull/220) merged as `7c597db` with the same tree as `f4b0fb1`. The integration with `97c20df` passed the three stateful master journeys. On an empty synthetic database the upgrade installed all 49 exercises. The Trainer opened the picker with no search text, saw the first ten active choices, found Smith back squat through search and saved a plan. The same journeys exported all eleven health forms and imported an edited draft. The desktop library suite passed nine cases and 37 focused backend cases passed. Hosted acceptance and a physical device test remain separate.
+
+For a developer database that already contains exercises, including inactive ones, migration 0062 preserves the Owner's library. If the active list is empty, the Owner can reactivate an existing exercise or add one before the Trainer walkthrough.
+
+## 13 December 2026 Singapore — Approved controls verified locally
+
+The exercise, package and Admin controls passed 69 focused visual comparisons, nine exercise checks, nine package interactions and six PostgreSQL browser journeys. The three master walkthroughs passed. The two unit files that failed on the first run passed all 48 cases after the icon assertion was corrected and the files ran in isolation. These results cover the UI branch based on `66d7143`. They do not certify the later performance correction or a combined release.
+
+## 13 December 2026 Singapore — Library, package and Admin controls
+
+The approved phone and tablet layouts put the status immediately after the exercise name, keep Edit at top right and put the package bin level with Trainer. Admin deactivation now opens a named confirmation from the profile menu. Page selection checks complete exercise details before saving each entry in order through the existing service. Partial changes are reported and an uncertain save stops the remaining operations.
+
+## 13 December 2026 Singapore — Exercise choices on first open
+
+The Owner reported zero active library entries. The simulator supplies 49 defaults. A fresh local PostgreSQL database returned zero and reproduced the blank search with only Custom Exercise. Adding one active entry made it selectable by both Owner and Trainer. In a separate disposable database, all 49 names passed the Owner save API and appeared once across five pages for the Trainer. No AWS records changed.
+
+The Owner approved a one-time data migration for completely empty libraries. Revision 0062 preserves every existing catalogue, even one containing only inactive entries. A Trainer who signed in before the first exercise was added could still see an empty list while a search returned the new entry. Recheck an empty cached first page once when opening the picker, with the normal cache policy for positive and confirmed results.
+
+The picker now uses the anchored field menu and distinguishes an empty active library from an unmatched search. The stateful master journey checks the first page against a separate library read before typing, then verifies the selected and custom names after save and reload. The journey creates its own exercise and cannot establish what the deployed library contains.
+
 ## 13 December 2026 Singapore — Assessment export under load
 
 The [performance follow-up](api-performance-audit.md#pdf-export-connection-lifetime) separates PDF rendering from the database transaction. An interrupted render retains one authorized manifest for replay. The 34 focused backend checks and the complete Owner and Trainer walkthrough passed locally on all three browser profiles. The [original browser results and isolated recheck](api-performance-audit.md#local-browser-recheck) are recorded separately.
@@ -12156,3 +12178,9 @@ Image run48743404198 published digest5ba5da0c0143e46469e5b4c750d6f01e1cc482447dd
 PR209 final head0685bb1 passed frontend/backend/screenshots/CodeQL and API shards1/3/4. Shard2 job149809768769 completed123 cases but exceeded its20-minute budget before receipt publication; preserved artifact16497470457. Targeted rerun149819294610 and aggregate passed; no full rerun or weakened limits. Merged as1cf04aee. This timing-margin issue remains an observation, not a claimed permanent repair.
 
 Local validation for the combined candidate:1,218/1,218 offline infrastructure tests passed using the existing isolated test image with current source; workflow-input tests, semantic lint and code/CSS health passed. Actual retained candidate findings/runtime accepted by the updated policy. Host check initially lacked boto3; no AWS call or test acceptance was inferred from that failure. Documentation validator found zero new broken links, retained archived history and parsed40 Mermaid blocks including Journey (no changed diagram content to render). Scratch reader initially exceeded Node buffer on the large Journey file; increased its read buffer and completed the check. Application/test/build inputs remain unchanged; exact committed-tree compatibility and CI scope are checked before push. No API, resource, workflow, guard threshold or test inventory change. CI and deployment acceptance remain separate.
+
+## 13 December 2026 Singapore — Installed-app update and API review
+
+Reviewed the 17 local rounds at `66d7143` and kept the matched scenarios and slower single-file timings in [the audit](api-performance-audit.md). The first backend container build could not reach the package registry. The isolated backend groups passed on a cached matching test image with the current source, including the group inventory check.
+
+The installed-app draft replaces the update dialog with progress and Reload in the connection slot. A prepared startup update can switch before account data loads. Focused tests reproduced a lost preparation request after daily MFA and repeated automatic checks after a failure. Both passed after retaining the restoration flag through MFA and applying the foreground interval to failed checks. [Runbook](runbook.md#installed-app-updates) and role worksheets cover operation and device acceptance. No hosted or physical-device result is claimed here.

@@ -2,7 +2,7 @@ import pytest
 from alembic.runtime.migration import MigrationContext
 from fastapi.testclient import TestClient
 from sqlalchemy import text
-from sqlalchemy.exc import IntegrityError, TimeoutError
+from sqlalchemy.exc import DBAPIError, IntegrityError, TimeoutError
 
 from app.database import Database
 from app.main import create_app
@@ -17,18 +17,21 @@ def test_forward_backward_forward_migrations_preserve_other_data(database_settin
         with db.transaction() as session:
             session.execute(text("CREATE TABLE preservation_probe (value integer NOT NULL)"))
             session.execute(text("INSERT INTO preservation_probe VALUES (17)"))
-        migrate()
-        migrate()  # A repeated upgrade must be harmless.
+        # Exercise the full reversible chain before the first data-only library revision.
+        migrate("upgrade", "20261213_0061")
+        migrate("upgrade", "20261213_0061")
         with db.engine.connect() as connection:
-            assert (
-                set(MigrationContext.configure(connection).get_current_heads())
-                == expected_revisions()
-            )
+            assert set(MigrationContext.configure(connection).get_current_heads()) == {
+                "20261213_0061"
+            }
         migrate("downgrade", "base")
         with db.engine.connect() as connection:
             assert MigrationContext.configure(connection).get_current_heads() == ()
             assert connection.scalar(text("SELECT value FROM preservation_probe")) == 17
         migrate()
+        migrate()
+        with pytest.raises(DBAPIError, match="downgrade refused"):
+            migrate("downgrade", "base")
         with db.engine.connect() as connection:
             assert (
                 set(MigrationContext.configure(connection).get_current_heads())
@@ -44,7 +47,7 @@ def test_readiness_requires_current_migrations(database_settings, migrate):
         assert client.get("/health/ready").status_code == 503
         migrate()
         assert client.get("/health/ready").status_code == 200
-        migrate("downgrade", "base")
+        migrate("downgrade", "20261213_0061")
         assert client.get("/health/ready").status_code == 503
 
 

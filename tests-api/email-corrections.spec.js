@@ -1,7 +1,7 @@
 import { apiRequest, fetchRoute, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
 
 async function openTrainer(page, info, scope, role = 'owner') {
-  await signIn(page, role, account(scope, role))
+  await signIn(page, role, account(scope, role), '/#/trainers')
   const trainer = (await read(page, '/api/directory')).trainers.find(item => item.name === `${info.project.name} ${scope} Trainer`)
   expect(trainer).toBeTruthy()
   await page.goto(`/#/trainers/${trainer.id}`)
@@ -43,11 +43,11 @@ for (const role of ['owner', 'admin']) test(`${role} corrects reviewed pending e
   const context = await freshContext(browser, page)
   try {
     const holder = await context.newPage()
-    await signIn(holder, 'trainer', trainer.email)
+    await signIn(holder, 'trainer', trainer.email, '/#/messages')
     expect((await post(holder, `/api/trainers/${crypto.randomUUID()}/email-change`, corrected.body)).status()).toBe(403)
     expect((await apiRequest(holder, 'GET', `/api/trainer-email-requests/${corrected.key}`)).status()).toBe(404)
     expect((await post(holder, `/auth/email-change/${original.change.id}/send`, {})).status()).toBe(409)
-    await holder.getByRole('button', { name: 'Messages', exact: true }).click()
+    await expect(holder).toHaveURL(/#\/messages$/)
     for (const [title, status] of [['Email request replaced', 'Superseded'], ['Email change requested', 'Pending']]) {
       await holder.getByRole('button', { name: 'Open ' + title, exact: true }).click()
       const dialog = holder.getByRole('dialog')
@@ -65,9 +65,9 @@ for (const role of ['owner', 'admin']) test(`${role} corrects reviewed pending e
   const fresh = await freshContext(browser, page)
   try {
     const verified = await fresh.newPage()
-    await signIn(verified, 'trainer', replacement)
+    await signIn(verified, 'trainer', replacement, '/#/messages')
     expect((await read(verified, '/auth/email-change')).change).toBeNull()
-    await verified.getByRole('button', { name: 'Messages', exact: true }).click()
+    await expect(verified).toHaveURL(/#\/messages$/)
     const closed = verified.locator('article.read').filter({ hasText: 'Completed' })
     await closed.getByRole('button', { name: 'Open Login email changed' }).click()
     await expect(verified.getByRole('dialog')).toContainText('Completed')

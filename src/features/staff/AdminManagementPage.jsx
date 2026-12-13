@@ -1,3 +1,4 @@
+import { DeactivateMenuItem } from '../../components/LifecycleAction.jsx'
 import SavingLabel from '../../components/SavingLabel.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
@@ -15,7 +16,7 @@ import { ADMIN_APPROVAL_GROUPS } from '../../app/adminApprovals.js'
 import { adminErrors, adminPayload } from '../../app/adminOnboarding.js'
 import { formatDate } from '../../utils/date.js'
 
-export default function AdminManagementPage({ services, selectedId, readPage, readRevision, today, onNavigate, onBack, onCreate, creating = false }) {
+export default function AdminManagementPage({ services, selectedId, readPage, readRevision, today, onNavigate, onCreate, creating = false }) {
   const [loaded, setLoaded] = useState(null)
   const selection = `${selectedId ?? 'list'}/${creating}`
   const retained = selectedId ? services.peekRead?.({ key: `details/admins/${JSON.stringify(selectedId)}` }) : null
@@ -32,7 +33,7 @@ export default function AdminManagementPage({ services, selectedId, readPage, re
   }, [selectedId, revision, selection, readPage])
   return <>
     {error && <FailureFeedback error={error} onRecover={() => setRevision(value => value + 1)} reading retained />}
-    {selectedId ? <AdminProfile key={selectedId} loading={!records} record={records ?? { id: selectedId, details: {}, approvalNeeded: {} }} today={today} onBack={onBack}
+    {selectedId ? <AdminProfile key={selectedId} loading={!records} record={records ?? { id: selectedId, details: {}, approvalNeeded: {} }} today={today}
       onSave={body => services.staffService.update({ id: selectedId, body })} onSaved={value => setLoaded({ selection, value })} />
       : <AdminDirectory loading={!records} records={records ?? []} readPage={readPage} revision={readRevision} onNavigate={onNavigate} onCreate={onCreate} />}
   </>
@@ -43,7 +44,7 @@ function personalDraft(record) {
   return { ...details, phone: { countryCode: details.phone_country_code, number: details.phone_number } }
 }
 
-function AdminProfile({ loading = false, record, today, onBack, onSave, onSaved }) {
+function AdminProfile({ loading = false, record, today, onSave, onSaved }) {
   const [tab, setTab] = useState('general')
   const [editor, setEditor] = useState(null)
   const [draft, setDraft] = useState(() => personalDraft(record))
@@ -70,8 +71,8 @@ function AdminProfile({ loading = false, record, today, onBack, onSave, onSaved 
       ...(operation === 'details' ? { details: adminPayload(draft) } : {}),
       ...(operation === 'approvals' ? { approvalNeeded: requirements } : {}),
     }
-    if (!attempt && !await confirm({ title: `${operation === 'deactivate' ? 'Deactivate Admin' : operation === 'reactivate' ? 'Reactivate Admin' : 'Save changes'}?`,
-      message: operation === 'deactivate' ? 'Existing sign-ins will end. The account and history will be retained.' : operation === 'reactivate' ? 'This Admin must sign in afresh. Existing approval requirements are retained.' : 'Save the reviewed Admin information?', confirmLabel: 'Confirm', danger: operation === 'deactivate' })) return
+    if (!attempt && !await confirm({ title: operation === 'deactivate' ? `Deactivate ${record.details.name}?` : operation === 'reactivate' ? `Reactivate ${record.details.name}?` : 'Save changes?',
+      message: operation === 'deactivate' ? 'Existing sign-ins will end. The account and history will be retained.' : operation === 'reactivate' ? 'This Admin must sign in afresh. Existing approval requirements are retained.' : 'Save the reviewed Admin information?', confirmLabel: operation === 'deactivate' ? 'Deactivate Admin' : operation === 'reactivate' ? 'Reactivate Admin' : 'Confirm', danger: operation === 'deactivate' })) return
     setBusy(true); setErrors({}); setAttempt(body)
     try {
       const saved = await onSave(body)
@@ -85,15 +86,21 @@ function AdminProfile({ loading = false, record, today, onBack, onSave, onSaved 
   const heading = (label, kind) => <div className="section-head"><h2>{label}</h2><div className="exercise-edit-actions">
     {editor === kind ? <><button data-action-size="form" type="button" className="secondary-button" disabled={busy || Boolean(attempt)} onClick={() => { setEditor(null); setAttempt(null); setErrors({}) }}>Cancel</button>
       <button data-action-size="form" type="button" className="primary-button" disabled={busy} onClick={() => save(kind)} aria-label={busy ? 'Saving' : 'Save'}>{busy ? <SavingLabel /> : 'Save'}</button></>
-      : (loading || record.status === 'active') && <button data-action-size="edit" type="button" className="text-action" disabled={loading || Boolean(editor) || busy} onClick={() => begin(kind)}>Edit</button>}
+      : (loading || record.status === 'active') && <button data-action-size="edit" type="button" className="text-action" disabled={loading || Boolean(editor) || busy || Boolean(attempt)} onClick={() => begin(kind)}>Edit</button>}
   </div></div>
   return <>
-    <button data-action-size="form" type="button" className="text-action" disabled={busy || Boolean(attempt)} onClick={() => guardNavigation(onBack)} aria-label="Back to Admin">Back</button>
     <div className="page-head profile-identity-card"><div className="profile-identity-main"><ProfileAvatar name={record.details.name} /><div><span className="eyebrow">Admin</span><h1>{loading ? <LoadingIndicator label="Loading admin name…" /> : record.details.name}</h1></div></div>
       <div className="profile-card-statuses" aria-label="Admin status"><StatusBadge className="profile-autonomy-badge" tone={loading ? 'neutral' : supervised ? 'amber' : 'green'}>{loading ? <LoadingIndicator label="Loading approval controls…" /> : supervised ? `${supervised} approval controls` : 'Fully autonomous'}</StatusBadge><StatusBadge tone={loading ? 'neutral' : record.status === 'active' ? 'green' : 'amber'}>{loading ? <LoadingIndicator label="Loading admin status…" /> : record.status === 'active' ? 'Active' : 'Inactive'}</StatusBadge></div>
     </div>
-      <ProfileNavigation items={[["general", "General Details"], ["approvals", "Approval Requirements"], ["lifecycle", loading ? 'Status' : record.status === 'active' ? 'Deactivate' : 'Reactivate', record.status === 'active' ? 'profile-menu-danger' : '']]} activeKey={tab}
-        onSelect={key => { if (!busy && !attempt) guardNavigation(() => { setEditor(null); setErrors({}); setTab(key) }) }} />
+      <ProfileNavigation items={[['general', 'Overview'], ['approvals', 'Approval Requirements']]} activeKey={tab}
+        onSelect={key => { if (!busy && !attempt) guardNavigation(() => { setEditor(null); setErrors({}); setTab(key) }) }}>
+        {!loading && (record.status === 'active'
+          ? <DeactivateMenuItem label={attempt?.operation === 'deactivate' ? 'Check Deactivation' : 'Deactivate Admin'}
+              checking="Checking Admin" busy={busy && attempt?.operation === 'deactivate'} disabled={busy || Boolean(editor)} onClick={() => save('deactivate')} />
+          : <button type="button" className="profile-menu-reactivate" disabled={busy || Boolean(editor)} onClick={() => save('reactivate')}>
+              {attempt?.operation === 'reactivate' ? 'Check Reactivation' : 'Reactivate Admin'}
+            </button>)}
+      </ProfileNavigation>
       <div className="stack-gap">
         {tab === 'general' && <Panel className={editor === 'details' ? 'editing-section' : ''}>
           {heading('General Information', 'details')}
@@ -107,10 +114,6 @@ function AdminProfile({ loading = false, record, today, onBack, onSave, onSaved 
           <div className="stack-gap">{ADMIN_APPROVAL_GROUPS.map(([group, fields]) => <section key={group} className="approval-group" aria-label={group}>
             <h3>{group}</h3><div className="approval-grid">{fields.map(([key, label]) => <ApprovalSetting loading={loading} key={key} label={label} checked={editor === 'approvals' ? requirements[key] : record.approvalNeeded[key]} disabled={editor !== 'approvals' || busy || Boolean(attempt)} onChange={checked => setRequirements(value => ({ ...value, [key]: checked }))} />)}</div>
           </section>)}</div>
-        </Panel>}
-        {tab === 'lifecycle' && <Panel><h2>{loading ? 'Account status' : record.status === 'active' ? 'Deactivate Admin' : 'Reactivate Admin'}</h2>
-          <p>The account and its recorded history are retained. Reactivation requires a fresh sign-in.</p>
-          <button data-action-size="package" type="button" className={record.status === 'active' ? 'danger-button' : 'secondary-button'} disabled={loading || busy} onClick={() => save(record.status === 'active' ? 'deactivate' : 'reactivate')} aria-label={loading ? 'Update account status' : record.status === 'active' ? 'Deactivate Admin' : 'Reactivate Admin'}>{loading ? 'Update status' : record.status === 'active' ? 'Deactivate Admin' : 'Reactivate Admin'}</button>
         </Panel>}
         {errors.save && <FailureFeedback error={errors.save} />}
       </div>

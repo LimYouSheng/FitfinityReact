@@ -11,6 +11,9 @@ test.beforeEach(async ({ page }) => {
   const data = structuredClone(seed)
   Object.assign(data.sessions.find(session => session.id === 's1'), { date: '2026-09-02', from: '18:00', to: '19:00' })
   await page.addInitScript(data => {
+    if (location.hash === '#/admins/preview-admin') data.users.push({
+      id: 'preview-admin', role: 'admin', name: 'Jamie Tan', email: 'office@example.test', status: 'active',
+    })
     localStorage.setItem('fitfinity-m2-demo-db-v4', JSON.stringify(data))
     localStorage.setItem('fitfinity-demo-session-v1', JSON.stringify({ userId: 'u-owner', expiresAt: Date.now() + 86400000 }))
   }, data)
@@ -31,6 +34,35 @@ async function screenshot(page, name, fullPage = true) {
 for (const route of routes) test(`page ${route}`, async ({ page }) => {
   await open(page, route)
   await screenshot(page, route.replaceAll('/', '-'))
+  if (route === 'exercises') {
+    await page.getByRole('checkbox', { name: 'Select Dumbbell renegade row', exact: true }).check()
+    await page.getByRole('checkbox', { name: 'Select Cable wood chop', exact: true }).check()
+    await screenshot(page, 'exercise-selection')
+    await page.getByRole('button', { name: 'Deactivate selected exercises' }).click()
+    await expect(page.getByRole('dialog', { name: 'Deactivate 2 exercises?' })).toBeVisible()
+    await screenshot(page, 'exercise-bulk-confirm')
+    await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await open(page, 'exercises/library-001')
+    await expect(page.getByRole('heading', { name: 'Dumbbell renegade row' })).toBeVisible()
+    await screenshot(page, 'exercise-view')
+    await open(page, 'exercises/library-005')
+    await expect(page.locator('.exercise-name')).toHaveAttribute('title', seed.exerciseLibrary[4].name)
+    await screenshot(page, 'exercise-long-name')
+  }
+  if (route === 'admins') {
+    await page.goto('about:blank')
+    await open(page, 'admins/preview-admin')
+    await expect(page.getByRole('heading', { name: 'Jamie Tan' })).toBeVisible()
+    const toggle = page.locator('.profile-menu summary')
+    if (await toggle.isVisible()) await toggle.click()
+    const action = page.getByRole('button', { name: 'Deactivate Admin', exact: true })
+    await expect(action.locator('svg')).toBeVisible()
+    await screenshot(page, 'admin-profile-menu')
+    await action.click()
+    await expect(page.getByRole('dialog', { name: 'Deactivate Jamie Tan?' })).toBeVisible()
+    await screenshot(page, 'admin-deactivation')
+  }
   if (route === 'account') {
     await page.getByRole('button', { name: 'Open profile menu' }).click()
     await page.getByRole('menuitem', { name: 'App diagnostics', exact: true }).click()
