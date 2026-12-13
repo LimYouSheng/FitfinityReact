@@ -2,7 +2,7 @@
 
 ## Developer release candidate, 13 December 2026 Singapore
 
-[PR 221](https://github.com/LimYouSheng/FitfinityReact/pull/221) merged on top of PR 220 at `b6d3e479`. [Main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49067860366) passed all 22 jobs. [Image run 49069694752](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49069694752) published the combined image and stopped at scan policy. The user approved the [exact developer waiver](docs/deployment/workflows/index.md#temporary-developer-image-exception) through 17 December 2026 at 23:59:59 Singapore time. Retain artifact `16657499587`. A separate rollout decision is pending. The last verified developer deployment remains at migration 0059.
+[PR 221](https://github.com/LimYouSheng/FitfinityReact/pull/221) merged on top of PR 220 at `b6d3e479`. [Main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49067860366) passed all 22 jobs. [PR 222](https://github.com/LimYouSheng/FitfinityReact/pull/222) covered the standalone build. [Coordinator 49073496589](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49073496589) built a different image on `a91e9706` and stopped at the digest check. The user approved the [replacement developer waiver and recovery](docs/deployment/workflows/index.md#temporary-developer-image-exception) for `ded72ccb` through 17 December 2026 at 23:59:59 Singapore time. Retain artifact `16658944052` and use `recovery_run=49073496589`. The last verified developer deployment remains at migration 0059.
 
 ## Exercise planning and portal updates on top of PR 220
 
