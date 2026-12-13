@@ -21,7 +21,7 @@ class DeveloperWaiverChecks(unittest.TestCase):
     def setUp(self):
         self.policy = json.loads(scan_waiver.POLICY.read_text())
         self.now = datetime.fromisoformat(self.policy["approved_at"]) + timedelta(seconds=1)
-        self.digest = "sha256:2b6f651392ad455dae382d6c573aa994173abd4549a76810cbab0b71ad5bbda1"
+        self.digest = "sha256:1a7edfcc6d86f9d372384b96ae493d8702e5d292197fa90b61817ad94096116a"
         self.files = json.loads(
             Path(__file__).with_name("scan-waiver-source-fixture.json").read_text()
         )
@@ -77,7 +77,7 @@ class DeveloperWaiverChecks(unittest.TestCase):
         self.assertEqual(decision["expires_at"], "2026-12-17T23:59:59+08:00")
         self.assertEqual(
             decision["runtime_sha256"],
-            "0057cc54b31613a99423fa4d940eb32339b077b9125632bfae423e1d47cdb6e1",
+            "8310b9ce190b1f44d272d049783b7163104bde3ee146b17bd598fdde91a1d403",
         )
 
     def test_expiry_and_future_approval_block(self):
