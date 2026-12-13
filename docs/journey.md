@@ -1,5 +1,9 @@
 # Fitfinity complete journey
 
+## 13 December 2026 Singapore — Developer waiver for the combined image
+
+[Main verification](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49067860366) passed on `b6d3e479`. The two automatic coordinator requests ended before either rollout started. [Standalone image run 49069694752](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49069694752) published digest `1a7edfcc` and retained artifact `16657499587` after the previous waiver rejected the changed runtime. The seven CVEs, package versions and severities matched the prior review. The user approved the same developer-only scope and expiry for this digest on 13 December. The exception leaves five High and two Medium findings open. No Critical finding is permitted. A separate rollout approval is still required.
+
 ## 13 December 2026 Singapore — Exercise picker and interrupted Undo
 
 The first [PR 221 run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49063014970) exposed an obsolete row-scoped exercise selector across all three browser profiles and an interrupted Undo on tablet. The menu is anchored to its field in the editing panel. The selection checks passed locally on all three profiles. With the server response deliberately interrupted after a committed inbox refresh, the old dialog hid recovery. The original login can now check the receipt even after reopening the message. Both Trainer and Admin recovery checks passed locally on tablet with one write each.
