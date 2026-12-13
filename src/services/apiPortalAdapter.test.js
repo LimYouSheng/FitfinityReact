@@ -567,3 +567,38 @@ it.each(['freshness', 'dailyMfa', 'session'])('does not reuse identity beyond it
   if (boundary === 'dailyMfa') expect(result).toMatchObject({ data: null, dailyMfa: { state: 'locked' } })
   if (boundary === 'session') expect(result.user).toBeNull()
 })
+
+it('keeps exercise reads available while three inbox queries compete for the read slots', async () => {
+  const identity = sessionInfo()
+  const started = []
+  let release
+  const held = new Promise(resolve => { release = resolve })
+  const adapter = make(async raw => {
+    const url = new URL(raw)
+    if (url.pathname === '/auth/policy') return jsonResponse(authPolicy)
+    if (url.pathname === '/me') return jsonResponse(identity)
+    if (url.pathname === '/api/directory') return jsonResponse(emptyDirectory())
+    const page = { identity, page: 1, pageCount: 1, total: 0, subject: null, items: [], query: url.searchParams.get('query') }
+    if (url.pathname === '/api/portal/inbox') {
+      started.push(page.query)
+      await held
+      return jsonResponse({ ...page, category: 'all', start: null, end: null, unread: 0 })
+    }
+    if (url.pathname === '/api/portal/catalogue/exercises') {
+      started.push('exercises')
+      return jsonResponse({ ...page, resource: 'exercises', categories: [], category: '', status: 'active' })
+    }
+    throw new Error('Unexpected read ' + raw)
+  })
+  await adapter.load({ resources: [] })
+  const inbox = ['first', 'second', 'third'].map(query => adapter.readInboxPage({ query }))
+  const library = adapter.readCataloguePage({ resource: 'exercises', status: 'active' })
+  try {
+    await vi.waitFor(() => expect(started).toEqual(['first', 'second', 'exercises']))
+    await expect(library).resolves.toMatchObject({ items: [] })
+  } finally {
+    release()
+    await Promise.all([...inbox, library])
+  }
+  expect(started).toEqual(['first', 'second', 'exercises', 'third'])
+})

@@ -1,10 +1,10 @@
 # Fitfinity current progress and handover
 
-## Return checks after PR 224, 13 December 2026 Singapore
+## Slow inbox reads after PR 225, 13 December 2026 Singapore
 
-[PR 224](https://github.com/LimYouSheng/FitfinityReact/pull/224) merged at `6492bd3f` after all PR checks passed. [Main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49122130621) caught a timing conflict between the Owner return test and automatic ZIP preparation. The coordinator skipped deployment. The previous developer release remains the one recovered after [PR 223](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49076627528).
+[PR 225](https://github.com/LimYouSheng/FitfinityReact/pull/225) merged at `ef88e5cc`. The return checks passed on main. [Main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49128129761) then exposed a separate exercise detail delay. The previous developer release remains the one recovered after [PR 223](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49076627528).
 
-The [return test](tests-api/return-check.spec.js) now controls time during brief visits. The [assessment test](tests-api/records.spec.js) covers sustained visibility and reuse of the prepared ZIP. The [journey](docs/journey.md) records the reproduction and physical device limitations. Application code and test counts are unchanged by this correction. Require passing PR and fresh main checks before proceeding with release. Confirm the installed app on the affected device after deployment.
+The [read scheduler](src/services/portalReadScheduler.js) now leaves one of three ordinary read slots available to other resources when inbox requests overlap. The [journey](docs/journey.md) records the trace and regression. Verify the exercise media workflow and all required checks on the PR and fresh main before release. Physical device confirmation follows deployment.
 
 ## Exercise planning and portal updates on top of PR 220
 
