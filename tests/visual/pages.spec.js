@@ -15,7 +15,7 @@ test.beforeEach(async ({ page }) => {
       id: 'preview-admin', role: 'admin', name: 'Jamie Tan', email: 'office@example.test', status: 'active',
     })
     localStorage.setItem('fitfinity-m2-demo-db-v4', JSON.stringify(data))
-    localStorage.setItem('fitfinity-demo-session-v1', JSON.stringify({ userId: 'u-owner', expiresAt: Date.now() + 86400000 }))
+    localStorage.setItem('fitfinity-demo-session-v1', JSON.stringify({ userId: location.search === '?trainer' ? 'u-daniel' : 'u-owner', expiresAt: Date.now() + 86400000 }))
   }, data)
 })
 
@@ -34,6 +34,27 @@ async function screenshot(page, name, fullPage = true) {
 for (const route of routes) test(`page ${route}`, async ({ page }) => {
   await open(page, route)
   await screenshot(page, route.replaceAll('/', '-'))
+  if (route === 'dashboard') {
+    await page.getByRole('button', { name: 'Show sessions for 2026-09-02' }).click()
+    const day = page.getByRole('dialog', { name: 'Calendar sessions' })
+    await expect(day.locator('.calendar-trainer-group').first()).toBeVisible()
+    await screenshot(page, 'dashboard-day', false)
+    await day.getByRole('button', { name: 'Close calendar sessions' }).click()
+    await expect(day).toHaveCount(0)
+    await page.getByRole('button', { name: 'Monthly', exact: true }).click()
+    await expect(page.locator('.calendar-month .session-count-icon').first()).toBeVisible()
+    await screenshot(page, 'dashboard-month')
+    await page.goto('/?trainer#/dashboard')
+    await expect(page.locator('.portal-shell')).toHaveAttribute('aria-busy', 'false')
+    await page.evaluate(() => document.fonts.ready)
+    await page.getByRole('button', { name: 'Weekly', exact: true }).click()
+    await expect(page.locator('.trainer-agenda .calendar-event').first()).toBeVisible()
+    await expect(page.locator('.calendar-grid, .calendar-summary')).toHaveCount(0)
+    await screenshot(page, 'dashboard-trainer-week')
+    await page.getByRole('button', { name: 'Monthly', exact: true }).click()
+    await expect(page.locator('.agenda-jump').first()).toBeVisible()
+    await screenshot(page, 'dashboard-trainer-month')
+  }
   if (route === 'messages') {
     await page.evaluate(() => {
       const key = 'fitfinity-m2-demo-db-v4'

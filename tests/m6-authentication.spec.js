@@ -21,7 +21,7 @@ test('completed MFA loads independently of a pending anonymous account read', as
       const button = card.querySelector('.auth-submit').getBoundingClientRect()
       return { before: label.top - title.bottom, after: button.top - field.bottom }
     })
-    expect(spacing).toEqual({ before: 32, after: 32 })
+    expect(spacing).toEqual({ before: 24, after: 18 })
     await expectFullWidthSubmit(page, 'Verify')
     await verifyAuthenticator(page)
     expect(held.sent).toBe(false)

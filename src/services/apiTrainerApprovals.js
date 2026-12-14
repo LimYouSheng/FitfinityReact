@@ -2,9 +2,9 @@ import { ApiError } from './apiClient.js'
 import { reconciledCommand } from './apiCommand.js'
 
 const fields = ['availability', 'sessionTime', 'trainerReassignment', 'fixedWeeklySchedule', 'addClient', 'managePackages']
-export function trainerApprovalCommands(http, actionSession) {
+export function trainerApprovalCommands(http, actionSession, committed) {
   const save = reconciledCommand(http, actionSession, {
-    label: 'Approval settings', path: input => `/api/trainers/${input.id}/approvals`, receiptPath: '/api/trainer-approval-saves',
+    committed, label: 'Approval settings', path: input => `/api/trainers/${input.id}/approvals`, receiptPath: '/api/trainer-approval-saves',
     bodyFor: ({ expectedVersion, approvalNeeded }) => ({ expectedVersion, approvalNeeded }),
     validate(value, input) {
       if (value?.id !== input.id || value.version !== input.expectedVersion + 1 || Object.keys(value).some(key => !['id', 'version', 'approvalNeeded'].includes(key)) || Object.keys(value.approvalNeeded ?? {}).length !== fields.length || fields.some(field => typeof value.approvalNeeded[field] !== 'boolean' || value.approvalNeeded[field] !== input.approvalNeeded[field])) throw new ApiError('API_RESPONSE', 'The approval settings save could not be verified. Check the same save again.')

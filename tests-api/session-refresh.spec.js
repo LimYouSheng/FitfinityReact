@@ -43,7 +43,7 @@ for (const kind of ['plan', 'outcome', 'summary']) test(`${kind} draft survives 
   } else {
     panel = page.locator(kind === 'outcome' ? '.session-outcome-panel' : '.client-summary-panel')
     await panel.getByRole('button', { name: 'Edit', exact: true }).click()
-    field = page.getByRole('textbox', { name: kind === 'outcome' ? 'Trainer comments' : 'Client-facing summary', exact: true })
+    field = page.getByRole('textbox', { name: kind === 'outcome' ? 'Personal notes' : 'Client-facing summary', exact: true })
     await field.fill(`Retained ${kind} draft`)
   }
   let interrupted = false
@@ -62,7 +62,7 @@ for (const kind of ['plan', 'outcome', 'summary']) test(`${kind} draft survives 
   await expect(page.getByRole('status', { name: 'No connection', exact: true })).toHaveCount(0)
   await expect(field).toHaveValue(kind === 'plan' ? '17 kg' : `Retained ${kind} draft`)
   await (kind === 'plan' ? page : panel).getByRole('button', { name: 'Save', exact: true }).click()
-  await page.getByRole('dialog').getByRole('button', { name: kind === 'plan' ? 'Save Plan' : kind === 'outcome' ? 'Save Outcome' : 'Save Summary', exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: kind === 'plan' ? 'Save Plan' : kind === 'outcome' ? 'Save Notes' : 'Save Summary', exact: true }).click()
   await expect(field).toHaveCount(0)
   await page.reload()
   await expect(page.getByText(kind === 'plan' ? 'Retained independent plan' : `Retained ${kind} draft`, { exact: true }).first()).toBeVisible()

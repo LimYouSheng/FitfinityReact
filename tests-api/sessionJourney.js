@@ -1,3 +1,4 @@
+import { provideCamera } from './camera.js'
 import { drawSignature } from '../tests/drawSignature.js'
 import { finishPreparation } from './mediaPreparation.js'
 import { createHmac, randomUUID } from 'node:crypto'
@@ -242,14 +243,25 @@ export async function runSessionJourney(page, browserName, testInfo, walkthrough
   await button(page, `Manage video for ${exercise}`).click()
   await field(page, 'Include original audio (if present)').check()
   const camera = field(page, `Record new video for ${exercise}`)
-  await expect(camera).toHaveAttribute('capture', 'environment')
+  const supported = await provideCamera(page)
+  if (browserName === 'chromium') expect(supported).toBe(true)
+  await camera.click()
   const intent = page.waitForRequest(request => request.url().endsWith('/api/session-media/intents') && request.method() === 'POST')
-  await camera.setInputFiles('tests/fixtures/tone-one-second.webm')
-  await finishPreparation(page)
+  if (supported) {
+    await expect(page.getByText(/Microphone on/)).toBeVisible()
+    await button(page, 'Start').click()
+    await expect(page.getByRole('timer')).toHaveText(/Recording · 0:0[1-9]/)
+    await button(page, 'Stop').click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  } else {
+    await expect(page.getByRole('alert')).toContainText('cannot record in Fitfinity')
+    await field(page, `Attach video for ${exercise}`).setInputFiles('tests/fixtures/tone-one-second.webm')
+    await finishPreparation(page)
+  }
   const metadata = (await intent).postDataJSON()
   const converted = metadata.processingStatus === 'complete'
-  if (browserName === 'chromium') expect(converted).toBe(true)
-  expect(metadata).toMatchObject({ source: 'recorded', audioIncluded: converted ? true : null,
+  if (supported) expect(converted).toBe(true)
+  expect(metadata).toMatchObject({ source: supported ? 'recorded' : 'attached', audioIncluded: converted ? true : null,
     processingStatus: converted ? 'complete' : 'deferred', caption: `${exercise} — 8 reps · 3 rounds · 1 minute rest interval` })
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await page.reload()

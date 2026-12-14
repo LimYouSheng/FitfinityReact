@@ -213,21 +213,21 @@ it('retains a file selected as the dialog opens before passive effects flush', a
   await waitFor(() => expect(saved).toHaveBeenCalledWith(file, expect.objectContaining({ name: 'immediate.webm', processingStatus: 'deferred', audioIncluded: null })))
 })
 
-it('reports when the native camera returns without a file and accepts the next recording', async () => {
+it('explains unsupported in-app recording and still accepts an attachment', async () => {
   const saved = setup()
-  const camera = screen.getByLabelText('Record new video for Squat')
-  fireEvent(camera, new Event('cancel', { bubbles: true }))
-  expect(screen.getByText(/No recording was returned/)).toBeVisible()
+  vi.stubGlobal('MediaRecorder', undefined)
+  fireEvent.click(screen.getByLabelText('Record new video for Squat'))
+  expect(screen.getByText(/cannot record in Fitfinity/)).toBeVisible()
   expect(screen.queryByRole('button', { name: 'Save Video' })).not.toBeInTheDocument()
   expect(saved).not.toHaveBeenCalled()
   const file = new File(['camera-original'], 'camera.mp4', { type: 'video/mp4' })
   prepareExerciseVideo.mockRejectedValue(new Error('Encoder unavailable'))
-  fireEvent.change(camera, { target: { files: [file] } })
-  expect(await screen.findByText('Camera recording')).toBeVisible()
-  expect(screen.queryByText(/No recording was returned/)).not.toBeInTheDocument()
+  fireEvent.change(screen.getByLabelText('Attach video for Squat'), { target: { files: [file] } })
+  expect(await screen.findByText('camera.mp4')).toBeVisible()
+  expect(screen.queryByText(/cannot record in Fitfinity/)).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Save Video' }))
   await waitFor(() => expect(saved).toHaveBeenCalledExactlyOnceWith(file, expect.objectContaining({
-    processingStatus: 'deferred', audioIncluded: null, source: 'recorded',
+    processingStatus: 'deferred', audioIncluded: null, source: 'attached',
   })))
 })
 
@@ -235,16 +235,16 @@ it.each([[0, 'positive duration'], [61, '1 minute']])('rejects a recording of %i
   const saved = setup()
   vi.stubGlobal('MediaRecorder', undefined)
   readVideoDuration.mockResolvedValueOnce(seconds).mockResolvedValueOnce(60)
-  const camera = screen.getByLabelText('Record new video for Squat')
+  const camera = screen.getByLabelText('Attach video for Squat')
   await act(async () => fireEvent.change(camera, { target: { files: [new File(['long'], 'long.mp4', { type: 'video/mp4' })] } }))
   expect(await screen.findByRole('alert')).toHaveTextContent(message)
   expect(screen.queryByRole('button', { name: 'Save Video' })).not.toBeInTheDocument()
   expect(saved).not.toHaveBeenCalled()
   const original = new File(['valid'], 'valid.mp4', { type: 'video/mp4' })
-  fireEvent.change(screen.getByLabelText('Record new video for Squat'), { target: { files: [original] } })
+  fireEvent.change(screen.getByLabelText('Attach video for Squat'), { target: { files: [original] } })
   fireEvent.click(await screen.findByRole('button', { name: 'Save Video' }))
   await waitFor(() => expect(saved).toHaveBeenCalledExactlyOnceWith(original, expect.objectContaining({
-    duration: 60, audioIncluded: null, processingStatus: 'deferred', source: 'recorded',
+    duration: 60, audioIncluded: null, processingStatus: 'deferred', source: 'attached',
   })))
 })
 
@@ -272,7 +272,7 @@ it('retains slow metadata past the old cutoff and retries the same recording aft
   const before = prepareExerciseVideo.mock.calls.length
   const file = new File([new Uint8Array(11 * 1024 * 1024)], 'private-camera.mp4', { type: 'video/mp4' })
   await act(async () => {
-    fireEvent.change(screen.getByLabelText('Record new video for Squat'), { target: { files: [file] } })
+    fireEvent.change(screen.getByLabelText('Attach video for Squat'), { target: { files: [file] } })
     await vi.advanceTimersByTimeAsync(1501)
   })
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
@@ -286,7 +286,7 @@ it('retains slow metadata past the old cutoff and retries the same recording aft
   expect(prepareExerciseVideo).toHaveBeenLastCalledWith(file, expect.any(Array), expect.any(Function), expect.any(Object))
   expect(screen.getByRole('button', { name: 'Save Video' })).toBeEnabled()
   expect(saved).toHaveBeenCalledTimes(1)
-  expect(saved.mock.calls[0][1]).toMatchObject({ processingStatus: 'complete', source: 'recorded' })
+  expect(saved.mock.calls[0][1]).toMatchObject({ processingStatus: 'complete', source: 'attached' })
 })
 
 

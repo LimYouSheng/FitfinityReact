@@ -1,3 +1,5 @@
+import { VerificationCode, VerificationHeading, VerificationHelp } from './Verification.jsx'
+import ControlIcon from '../../components/ControlIcon.jsx'
 import BusyLabel from '../../components/BusyLabel.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
@@ -83,21 +85,28 @@ export default function DailyMfaScreen({ state, name, services, onUnlocked, hasW
     catch (failure) { if (active.current) { setError(failure.message); setOperation(null) } }
     finally { pending.current = false }
   }
+  const locked = state === 'locked'
+  const iconSignOut = locked && errorCode !== 'FRESH_MFA_REQUIRED'
   return <ModalPortal blocking><main className="daily-mfa-screen account-entry" role="dialog" aria-modal="true" aria-label={state === 'enroll' ? 'Set up daily authenticator' : 'Unlock your account'}>
     {confirmed && operation === 'Verifying' && !hasWorkspace
       ? <LoadingIndicator variant="page" label="Preparing your account…" />
-      : <Panel className="auth-card daily-mfa-card">
+      : <Panel className={locked ? 'auth-card daily-mfa-card verification-card' : 'auth-card daily-mfa-card'}>
+      {iconSignOut && <button type="button" className="auth-back" aria-label={operation === 'Signing out' ? 'Signing out' : 'Sign out'} title="Sign out" disabled={busy} onClick={signOut}>
+        {operation === 'Signing out' ? <BusyLabel /> : <ControlIcon name="signOut" />}
+      </button>}
       <BrandLogo className="auth-logo" />
-      {state === 'locked' && name && <h2 className="welcome-back">Welcome Back, {name}</h2>}
+      {locked && <VerificationHeading name={name} />}
       {state === 'enroll' && setup && <div className="daily-mfa-setup"><label>Setup key<input ref={keyField} aria-label="Authenticator setup key" readOnly value={setup.secretCode} onClick={() => void copy()} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); void copy() } }} /></label><span role="status">{copied ? 'Copied ✓' : ''}</span></div>}
       <form autoComplete="off" className="account-form" onSubmit={submit}>
-        {!confirmed && <label>Authenticator code<input autoComplete="off" data-modal-initial-focus inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required placeholder="6-digit code" value={code} disabled={busy || uncertain || state === 'enroll' && !setup} onChange={event => setCode(event.target.value)} /></label>}
+        {locked && !confirmed && <VerificationCode code={code} onChange={setCode} disabled={busy || uncertain} initialFocus />}
+        {!locked && !confirmed && <label>Authenticator code<input autoComplete="off" data-modal-initial-focus inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required placeholder="6-digit code" value={code} disabled={busy || uncertain || state === 'enroll' && !setup} onChange={event => setCode(event.target.value)} /></label>}
         {error && <FailureFeedback error={error} />}
         {state === 'enroll' && !confirmed && (!setup || errorCode === 'MFA_SETUP_EXPIRED') && errorCode !== 'FRESH_MFA_REQUIRED'
           ? <button data-action-size="auth" type="button" className="primary-button" disabled={busy} onClick={() => { request.current = null; setCode(''); setUncertain(false); setRevision(value => value + 1) }}>{operation === 'Preparing' ? <BusyLabel>Preparing</BusyLabel> : 'Set Up Authenticator'}</button>
           : errorCode !== 'FRESH_MFA_REQUIRED' && <button data-action-size="auth" className="primary-button" disabled={busy} type="submit">{operation === 'Verifying' ? <BusyLabel>Verifying</BusyLabel> : confirmed ? 'Resume' : uncertain ? 'Check Attempt' : 'Verify'}</button>}
-        <button data-action-size="auth" className="secondary-button" type="button" disabled={busy} onClick={() => void signOut()}>{operation === 'Signing out' ? <BusyLabel>Signing out</BusyLabel> : errorCode === 'FRESH_MFA_REQUIRED' ? 'Sign in again' : 'Sign out'}</button>
+        {!iconSignOut && <button data-action-size="auth" className="secondary-button" type="button" disabled={busy} onClick={() => void signOut()}>{operation === 'Signing out' ? <BusyLabel>Signing out</BusyLabel> : errorCode === 'FRESH_MFA_REQUIRED' ? 'Sign in again' : 'Sign out'}</button>}
       </form>
+      {locked && !confirmed && <VerificationHelp />}
     </Panel>}
   </main></ModalPortal>
 }

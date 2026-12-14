@@ -167,7 +167,7 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
       .map(({ id, name, loadKg, reps, sets }) => ({ id, name, loadKg, reps, sets })) }
     return saveSection({ ...view, payload }, setOutcome,
       () => services.sessionService.saveOutcome({ sessionId: id, reviewed: view.reviewed, outcome: payload }),
-      view.uncertain ? 'Original session outcome confirmed.' : 'Session outcome saved.')
+      view.uncertain ? 'Original personal notes confirmed.' : 'Personal notes saved.')
   }
   const savePlan = async items => {
     const view = await verified(plan, services.reviewSessionPlan)

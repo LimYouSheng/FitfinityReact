@@ -7,7 +7,7 @@ async function password(page, email, value = 'browser-test-password-only') {
   await page.getByRole('button', { name: 'Sign In', exact: true }).click()
 }
 async function mfa(page) {
-  await expect(page.getByRole('heading', { name: 'Verify your identity', exact: true })).toBeFocused()
+  await expect(page.getByRole('heading', { name: 'Multi-factor authentication', exact: true })).toBeFocused()
   await page.getByLabel('Authenticator code').fill('123456')
   await page.getByRole('button', { name: 'Verify', exact: true }).click()
   await preparedDashboard(page)
@@ -129,7 +129,7 @@ test('real directory pagination and Back survive reload but do not cross account
     try {
       await password(page, account('authnav'))
       const code = page.getByLabel('Authenticator code')
-      await expect(page.getByRole('heading', { name: 'Verify your identity' })).toBeFocused()
+      await expect(page.getByRole('heading', { name: 'Multi-factor authentication' })).toBeFocused()
       await expect(code).toBeVisible()
       expect(await page.evaluate(() => matchMedia('(display-mode: standalone)').matches)).toBe(true)
       const original = await code.elementHandle()

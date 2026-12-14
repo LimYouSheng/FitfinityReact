@@ -1,4 +1,4 @@
-import { fetchRoute, test, expect, signIn, read, account, freshContext } from './fixtures.js'
+import { fetchRoute, test, expect, preparedDashboard, signIn, read, account, freshContext } from './fixtures.js'
 
 /** Wait for assessment cards above Remarks before choosing click coordinates. */
 async function openNotesEditor(page, panel) {
@@ -277,4 +277,27 @@ for (const editor of ['general information', 'assessment']) test(`${editor} draf
     await expect(field).toHaveValue(editor === 'assessment' ? '17' : 'preserve-unsaved@example.test')
     expect((await read(page, `/api/clients/${client.id}/notes`)).version).toBe(client.version + 1)
   } finally { await another.close() }
+})
+
+test('a dropped startup read recovers the prepared Dashboard on reconnect without another reload', async ({ page, context }) => {
+  await signIn(page)
+  const writes = [], navigations = []
+  page.on('request', request => {
+    if (request.method() === 'POST') writes.push(new URL(request.url()).pathname)
+    if (request.isNavigationRequest()) navigations.push(request.url())
+  })
+  // Lose connectivity after the shell and identity loaded, before private views arrive.
+  await page.route('**/api/portal/initial', async route => {
+    await context.setOffline(true)
+    await route.abort('internetdisconnected')
+  }, { times: 1 })
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await expect(page.locator('.loading-caption')).toHaveText('Checking your connection…')
+  await expect(page.locator('.portal-shell')).toHaveCount(0)
+  const prepared = page.waitForResponse(r => r.url().endsWith('/api/portal/initial') && r.ok())
+  await context.setOffline(false)
+  await prepared
+  await preparedDashboard(page)
+  expect(writes).toEqual([])
+  expect(navigations).toHaveLength(1)
 })

@@ -167,3 +167,64 @@ it('retains permitted Trainer creation in the same login and retires it when the
   expect(current.clientCreation).toBeNull()
   expect(original.getSnapshot()).toEqual({})
 })
+
+it.each(['reviewPackageAction', 'deactivatePackage', 'saveAssessment'])('withholds revoked controls and refreshes once after %s without replay', async method => {
+  let current, release
+  const client = method === 'saveAssessment'
+  const initial = snapshot()
+  initial.user.role = 'trainer'
+  initial.capabilities = { ...initial.capabilities, packageActionWrites: true, clientRenewalWrites: true, clientAssessmentWorkflows: true, clientPersonalWrites: true }
+  const denied = Object.assign(new Error('Permission changed'), { code: 'forbidden', status: 403 })
+  const operation = vi.fn(async () => { throw denied })
+  const services = { load: vi.fn().mockResolvedValueOnce(initial).mockImplementation(() => new Promise(resolve => { release = resolve })),
+    reviewPackageAction: operation, clientService: { deactivatePackage: operation, saveAssessment: operation } }
+  function Probe() { current = usePortalData(); return null }
+  render(<PortalDataProvider services={services}><Probe /></PortalDataProvider>)
+  await waitFor(() => expect(current.clientCreation).toBeTruthy())
+  const action = method === 'reviewPackageAction' ? current.services[method] : current.services.clientService[method]
+  await act(async () => { await expect(action({})).rejects.toBe(denied) })
+  expect(services.load).toHaveBeenCalledTimes(2)
+  expect(current.snapshot.user).toEqual(initial.user)
+  expect(current.snapshot.capabilities.clientCreation).toBe(!client)
+  expect(current.snapshot.capabilities.clientAssessmentWorkflows).toBe(!client)
+  expect(current.snapshot.capabilities.packageActionWrites).toBe(client)
+  const confirmed = { ...current.snapshot, serverAt: 'confirmed' }
+  await act(async () => release(confirmed))
+  expect(current.snapshot.serverAt).toBe('confirmed')
+  expect(operation).toHaveBeenCalledTimes(1)
+})
+
+it.each(['offline', 'switch'])('keeps a denied assessment isolated when the grant check encounters %s', async scenario => {
+  let current, complete, fail
+  const trainer = snapshot()
+  trainer.user = { id: 'trainer', role: 'trainer' }
+  trainer.capabilities.clientAssessmentWorkflows = true
+  const replacement = { ...snapshot(), sessionGeneration: 1 }
+  const denied = Object.assign(new Error('Access changed'), { status: 403, code: 'forbidden' })
+  const saveAssessment = vi.fn().mockRejectedValue(denied)
+  const load = vi.fn().mockResolvedValueOnce(trainer)
+    .mockImplementationOnce(() => new Promise((resolve, reject) => { complete = resolve; fail = reject }))
+    .mockResolvedValueOnce(replacement)
+  function Probe() { current = usePortalData(); return null }
+  render(<PortalDataProvider services={{ load, clientService: { saveAssessment } }}><Probe /></PortalDataProvider>)
+  await waitFor(() => expect(current.clientCreation).toBeTruthy())
+  const prior = current.clientCreation
+  prior.update({ form: { draft: { name: 'Retired client' } } })
+  await act(async () => { await expect(current.services.clientService.saveAssessment({})).rejects.toBe(denied) })
+  expect(load).toHaveBeenLastCalledWith(expect.objectContaining({ recheckGrants: true, passive: true, fresh: true }))
+  if (scenario === 'offline') {
+    await act(async () => fail(Object.assign(new Error('Offline'), { code: 'NETWORK_ERROR' })))
+    expect(current.snapshot.user).toEqual(trainer.user)
+    expect(current.snapshot.capabilities.clientAssessmentWorkflows).toBe(false)
+    expect(current.clientCreation).toBeNull()
+    expect(load).toHaveBeenCalledTimes(2)
+  } else {
+    await act(async () => { await current.refresh() })
+    await act(async () => complete(trainer))
+    expect(current.snapshot.user).toEqual(replacement.user)
+    expect(current.clientCreation).not.toBe(prior)
+    expect(load).toHaveBeenCalledTimes(3)
+  }
+  expect(prior.getSnapshot()).toEqual({})
+  expect(saveAssessment).toHaveBeenCalledTimes(1)
+})

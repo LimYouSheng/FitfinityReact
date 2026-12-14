@@ -58,12 +58,12 @@ export function readVideoDuration(file, { signal } = {}) {
   })
 }
 
-function recorderMimeType(includeAudio) {
+export function recorderMimeType(includeAudio) {
   const choices = [includeAudio ? 'video/webm;codecs=vp8,opus' : 'video/webm;codecs=vp8', 'video/webm', 'video/mp4']
   return choices.find(type => globalThis.MediaRecorder?.isTypeSupported?.(type)) ?? ''
 }
 
-function drawCoveredVideo(context, video, x, y, width, height) {
+export function drawCoveredVideo(context, video, x, y, width, height) {
   const sourceRatio = video.videoWidth / video.videoHeight
   const targetRatio = width / height
   let sourceX = 0
@@ -99,7 +99,7 @@ function wrapCaptionLine(context, value, maxWidth) {
   return lines
 }
 
-function drawCaptionPanel(context, captionLines, x, width, height) {
+export function drawCaptionPanel(context, captionLines, x, width, height) {
   context.fillStyle = '#ffffff'
   context.fillRect(x, 0, width, height)
   context.fillStyle = '#111111'

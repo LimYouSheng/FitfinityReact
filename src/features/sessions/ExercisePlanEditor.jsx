@@ -17,21 +17,24 @@ const FIELDS = [
   ['rest', 'Rest', 'e.g. 60 sec'],
 ]
 
-const blankExercise = defaults => ({
+const blankExercise = () => ({
   id: `draft-${Date.now()}`,
   exerciseChoice: CUSTOM_EXERCISE,
   name: '',
   weight: '',
   customDetails: [],
-  ...defaults,
+  reps: '',
+  rounds: '',
+  rest: '',
   videoAttached: false,
 })
 
-const editableItems = (items, catalog, defaults) => items.map(item => ({
+const editableItems = (items, catalog) => items.map(item => ({
   ...item,
-  reps: item.reps || defaults.reps,
-  rounds: item.rounds || defaults.rounds,
-  rest: item.rest || defaults.rest,
+  weight: item.weight ?? '',
+  reps: item.reps ?? '',
+  rounds: item.rounds ?? '',
+  rest: item.rest ?? '',
   exerciseChoice: item.exerciseChoice ?? exerciseChoiceFor(item.name, catalog),
   customDetails: (item.customDetails ?? []).map((detail, index) => ({
     id: detail.id ?? `detail-${item.id}-${index + 1}`,
@@ -52,7 +55,6 @@ export default function ExercisePlanEditor({
   items,
   loading = false,
   previousPlan,
-  defaults,
   catalog,
   sessionId,
   timeZone,
@@ -75,7 +77,7 @@ export default function ExercisePlanEditor({
   onRemoveVideo,
 }) {
   const confirmAction = useActionConfirmation()
-  const [draft, setDraft] = useState(() => editableItems(items, catalog, defaults))
+  const [draft, setDraft] = useState(() => editableItems(items, catalog))
   const [pendingId, setPendingId] = useState(null)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -99,13 +101,13 @@ export default function ExercisePlanEditor({
   const hasBlankName = draft.some(item => !item.name.trim())
 
   useEffect(() => {
-    if (!editing) setDraft(editableItems(items, catalog, defaults))
-  }, [catalog, defaults, editing, items])
+    if (!editing) setDraft(editableItems(items, catalog))
+  }, [catalog, editing, items])
 
   const begin = start => {
     if (saving) return
-    const first = start && !items.length ? blankExercise(defaults) : null
-    const initial = first ? [first] : editableItems(items, catalog, defaults)
+    const first = start && !items.length ? blankExercise() : null
+    const initial = first ? [first] : editableItems(items, catalog)
     setDraft(initial)
     setPendingId(first?.id ?? null)
     setError('')
@@ -115,7 +117,7 @@ export default function ExercisePlanEditor({
   const editPlan = () => begin(false)
 
   const addExercise = () => {
-    const next = blankExercise(defaults)
+    const next = blankExercise()
     setDraft(current => [next, ...current])
     setPendingId(next.id)
     setError('')
@@ -169,7 +171,7 @@ export default function ExercisePlanEditor({
   }
 
   const cancelEditing = () => {
-    setDraft(editableItems(items, catalog, defaults))
+    setDraft(editableItems(items, catalog))
     setPendingId(null)
     setError('')
     onEndEdit()

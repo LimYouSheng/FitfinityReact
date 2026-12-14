@@ -1,0 +1,38 @@
+import { readDomain } from './portalResourcePolicy.js'
+
+// An explicit denial concerns this operation. Only fresh server facts can establish
+// whether a grant, assignment or individual record changed.
+const clientActions = new Set(['previewClientMatches', 'clientService.create', 'clientService.update', 'clientService.saveAssessment'])
+const packageActions = new Set(['reviewPackageAction', 'reviewClientRenewal', 'previewClientRenewalMatches',
+  'clientService.renewPackage', 'clientService.deactivatePackage', 'clientService.deletePackageSessions'])
+
+export function deniedTrainerAction(name, error) {
+  if (error.status !== 403 || error.code !== 'forbidden') return null
+  if (clientActions.has(name)) return 'client'
+  if (packageActions.has(name)) return 'package'
+  return null
+}
+
+const affected = new Set(['clients', 'trainers', 'packages', 'assessments', 'assessment-pdfs', 'directory'])
+export const containsTrainerAccess = key => affected.has(readDomain(key))
+
+export function withholdTrainerAccess(snapshot, action) {
+  const client = action === 'client'
+  const blocked = client
+    ? { clientCreation: false, clientAssessmentWorkflows: false, clientPersonalWrites: false }
+    : { packageActionWrites: false, clientRenewalWrites: false }
+  return { ...snapshot, ...(client ? { canAddClient: false } : { canManagePackages: false }),
+    accountReads: { ...snapshot.accountReads, trainerProfile: undefined },
+    capabilities: { ...snapshot.capabilities, ...blocked } }
+}
+
+/** Only advance exact copies of the Trainer version reviewed in this login. */
+export function patchTrainerPermissions(key, page, previousVersion, saved) {
+  const domain = readDomain(key)
+  if (!['clients', 'trainers'].includes(domain)) return page
+  const trainers = page.directory?.data?.trainers
+  if (!trainers?.some(row => row.id === saved.id && row.version === previousVersion)) return page
+  const update = row => row.id === saved.id && row.version === previousVersion ? { ...row, ...saved } : row
+  const directory = { ...page.directory, data: { ...page.directory.data, trainers: trainers.map(update) } }
+  return { ...page, directory, revision: undefined, items: domain === 'trainers' ? page.items.map(update) : page.items }
+}

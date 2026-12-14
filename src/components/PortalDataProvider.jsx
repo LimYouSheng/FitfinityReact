@@ -1,3 +1,5 @@
+import useStartupReconnect from '../hooks/useStartupReconnect.js'
+import { deniedTrainerAction, withholdTrainerAccess } from '../services/trainerAccess.js'
 import { recordReturnEvent } from '../app/returnDiagnostics.js'
 import { portalResourcePolicy } from '../services/portalResourcePolicy.js'
 import { PORTAL_READ_FAILED } from '../services/portalReadEvents.js'
@@ -10,7 +12,7 @@ import { businessClock } from '../app/clock.js'
 import { PortalData, PORTAL_SESSION_ENDED, PORTAL_NAVIGATION } from '../hooks/usePortalData.js'
 import { createAdminCreationState } from '../app/adminOnboarding.js'
 import { PORTAL_DRAFT_DISCARDED } from '../hooks/usePortalData.js'
-import { PORTAL_ACTION_FAILED, PORTAL_CONNECTION_RESTORED, PORTAL_FAILURE_REPORTED } from './NotificationProvider.jsx'
+import { useAccessNotice, PORTAL_ACTION_FAILED, PORTAL_CONNECTION_RESTORED, PORTAL_FAILURE_REPORTED } from './NotificationProvider.jsx'
 import { createCreationState } from '../app/creationState.js'
 
 const identityScope = (user, sessionGeneration) => user ? `${user.id}/${user.role}/${sessionGeneration ?? 'demo'}` : null
@@ -76,7 +78,7 @@ export function PortalDataProvider({ services = portalServices, children }) {
     setState(current => ({ ...current, adminCreation: null, clientCreation: null, trainerCreation: null, snapshot: current.snapshot ? { ...current.snapshot, user: null, data: null, authNotice: error.code === 'SESSION_RECHECK' ? error.message : undefined } : null, error: '', errorCode: '', loading: false }))
     return 'ended'
   }, [invalidateRequests, retireWorkflows, services])
-  const refresh = useCallback(function refresh({ path = location.hash, calendar = history.state?.fitfinityPageState?.calendar, calendarOwner = history.state?.fitfinityUserId, waitForBackground = false, coalesce = false, passive = false, recheckBinding = true } = {}) {
+  const refresh = useCallback(function refresh({ path = location.hash, calendar = history.state?.fitfinityPageState?.calendar, calendarOwner = history.state?.fitfinityUserId, waitForBackground = false, coalesce = false, passive = false, recheckGrants = false, recheckBinding = true } = {}) {
     const startedAt = performance.now()
     recordReturnEvent(passive ? 'background-read-start' : 'portal-read-start')
     const required = pageResources(path)
@@ -142,7 +144,7 @@ export function PortalDataProvider({ services = portalServices, children }) {
           catch { /* Restricted history must not prevent sign-in. */ }
         }
         const restoring = !passive && restorePending.current
-        const snapshot = await services.load({ prepareInitial: restoring || !route || route === 'dashboard', owner: readOwner.current, resources, path: path.replace(/^#?\/?/, '') || 'dashboard', calendar, calendarOwner, passive, onSnapshot: accept, fresh: !coalesce })
+        const snapshot = await services.load({ ...(recheckGrants ? { recheckGrants } : {}), prepareInitial: restoring || !route || route === 'dashboard', owner: readOwner.current, resources, path: path.replace(/^#?\/?/, '') || 'dashboard', calendar, calendarOwner, passive, onSnapshot: accept, fresh: !coalesce })
         accept(snapshot)
         return snapshot
       } catch (error) {
@@ -267,6 +269,7 @@ export function PortalDataProvider({ services = portalServices, children }) {
       window.removeEventListener('pageshow', restoredPage)
     }
   }, [refresh, invalidateRequests, services, applyAuthenticationFailure])
+  useStartupReconnect(!state.snapshot && state.errorCode === 'NETWORK_ERROR', refresh)
   const dailyDeadline = state.snapshot?.dailyMfa?.state === 'ready' ? state.snapshot.dailyMfa.checkAtMs : null
   useEffect(() => {
     if (!dailyDeadline) return
@@ -301,6 +304,9 @@ export function PortalDataProvider({ services = portalServices, children }) {
     }, Math.min(2147483647, Math.max(0, remaining)))
     return () => clearTimeout(timer)
   }, [sessionExpiresAt, services, invalidateRequests, retireWorkflows, clock])
+  const notifyAccess = useAccessNotice()
+  const checkingGrants = useRef(null)
+  const trainerSession = state.snapshot?.user?.role === 'trainer'
   const renderedScope = identityScope(state.snapshot?.user, state.snapshot?.sessionGeneration)
   const renderedGeneration = state.snapshot?.sessionGeneration
   const guardedServices = useMemo(() => {
@@ -346,6 +352,21 @@ export function PortalDataProvider({ services = portalServices, children }) {
       catch (error) {
         const handled = isCurrent() && applyAuthenticationFailure(error, scopeAtStart)
         if (handled === 'recheck') void refresh().catch(() => {})
+        const denied = trainerSession && isCurrent() && deniedTrainerAction(readName, error)
+        if (denied) {
+          notifyAccess?.({ tone: 'error', message: error.message })
+          if (denied === 'client') retireClientCreation()
+          setState(current => current.snapshot ? { ...current, clientCreation: clientRecovery.current,
+            snapshot: withholdTrainerAccess(current.snapshot, denied) } : current)
+          if (checkingGrants.current?.scope !== scopeAtStart) {
+            const check = { scope: scopeAtStart }
+            checkingGrants.current = check
+            void refresh({ recheckGrants: true, passive: true, waitForBackground: true }).catch(() => {}).finally(() => {
+              if (checkingGrants.current === check) checkingGrants.current = null
+            })
+          }
+          throw error
+        }
         if (!handled && authorityLost(error) && isCurrent()) drafts.current.clear()
         if (!handled && creationType && recoveryAtStart === recovery() && authorityLost(error) && isCurrent()) {
           retireWorkflows()
@@ -355,8 +376,8 @@ export function PortalDataProvider({ services = portalServices, children }) {
         throw error
       }
     }
-    return Object.fromEntries(Object.entries(scopedServices).filter(([key]) => key !== 'forSession').map(([key, value]) => [key, ['peekRead', 'peekRecovery'].includes(key) ? (...args) => renderedScope && renderedScope === sessionScope.current ? value(...args) : null : key === 'reportService' ? value : typeof value === 'function' ? wrap(value, false, null, false, key) : Object.fromEntries(Object.entries(value).map(([method, operation]) => [method, wrap(operation, key === 'auth' && method === 'signOut', key === 'staffService' && method === 'createAdmin' ? 'admin' : key === 'clientService' && method === 'create' ? 'client' : key === 'trainerService' && method === 'create' ? 'trainer' : null, key === 'auth' && ['signIn', 'challenge', 'forgotPassword', 'resetPassword'].includes(method))]))]))
-  }, [services, renderedScope, renderedGeneration, refresh, invalidateRequests, retireWorkflows, applyAuthenticationFailure])
+    return Object.fromEntries(Object.entries(scopedServices).filter(([key]) => key !== 'forSession').map(([key, value]) => [key, ['peekRead', 'peekRecovery'].includes(key) ? (...args) => renderedScope && renderedScope === sessionScope.current ? value(...args) : null : key === 'reportService' ? value : typeof value === 'function' ? wrap(value, false, null, false, key) : Object.fromEntries(Object.entries(value).map(([method, operation]) => [method, wrap(operation, key === 'auth' && method === 'signOut', key === 'staffService' && method === 'createAdmin' ? 'admin' : key === 'clientService' && method === 'create' ? 'client' : key === 'trainerService' && method === 'create' ? 'trainer' : null, key === 'auth' && ['signIn', 'challenge', 'forgotPassword', 'resetPassword'].includes(method), key + '.' + method)]))]))
+  }, [services, renderedScope, renderedGeneration, refresh, invalidateRequests, retireWorkflows, applyAuthenticationFailure, trainerSession, retireClientCreation, notifyAccess])
   // Drafts never leave memory and are inaccessible until this exact login is verified again.
   const draftRecovery = useMemo(() => {
     const current = () => renderedScope && renderedScope === verifiedScope.current

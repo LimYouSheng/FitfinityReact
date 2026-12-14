@@ -1,4 +1,4 @@
-import { act, cleanup, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { render } from '../../test/renderWithNotifications.jsx'
 import { PortalData } from '../../hooks/usePortalData.js'
@@ -38,4 +38,30 @@ it.each([true, false])('seeds the first self-profile render only with current gr
   render(<PortalData value={{ snapshot, services: { readDirectoryPage, trainerService: {} }, refresh: vi.fn() }}><ActionConfirmationProvider><EditGuardProvider><ApiTrainerProfileEntry subject={trainer.id} navigate={vi.fn()} openClient={vi.fn()} /></EditGuardProvider></ActionConfirmationProvider></PortalData>)
   expect(document.querySelectorAll('.profile-info-grid .resource-loading-bar')).toHaveLength(matches ? 0 : 8)
   if (matches) expect(screen.getByRole('heading', { name: trainer.name })).toBeVisible()
+})
+
+it('shows verified permissions immediately and starts the next edit from the saved version', async () => {
+  const trainer = { ...seed.trainers[0], version: 7, approvalNeeded: { ...seed.trainers[0].approvalNeeded, addClient: true } }
+  const profile = { items: [trainer], scope: { authority: 'a'.repeat(64), personalWrite: true, rates: true, ownAvailability: false } }
+  const readDirectoryPage = vi.fn().mockResolvedValueOnce(profile).mockImplementation(() => new Promise(() => {}))
+  const updateAutonomy = vi.fn(async ({ id, expectedVersion, approvalNeeded }) => ({ id, version: expectedVersion + 1, approvalNeeded }))
+  const snapshot = { user: { id: 'owner', role: 'owner' }, sessionGeneration: 0, policy: seed.settings, serverAt: 'first',
+    data: { trainers: [], clients: [], sessions: [] }, capabilities: { readCaching: true, apiBackedWorkflows: true, trainerApprovalWrites: true } }
+  const refresh = vi.fn(async () => ({}))
+  const view = serverAt => <PortalData value={{ snapshot: { ...snapshot, serverAt }, services: { readDirectoryPage, trainerService: { updateAutonomy } }, refresh }}><ActionConfirmationProvider><EditGuardProvider><ApiTrainerProfileEntry subject={trainer.id} ownerMode navigate={vi.fn()} openClient={vi.fn()} /></EditGuardProvider></ActionConfirmationProvider></PortalData>
+  const { rerender } = render(view('first'))
+  await screen.findByRole('heading', { name: trainer.name })
+  const section = within(screen.getByRole('heading', { name: 'Permissions' }).closest('section'))
+  const grant = () => section.getByLabelText('Add and Edit Clients')
+  expect(grant()).toBeChecked()
+  for (const version of [7, 8]) {
+    fireEvent.click(section.getByRole('button', { name: 'Edit' }))
+    fireEvent.click(grant())
+    fireEvent.click(section.getByRole('button', { name: 'Save' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Save Controls' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(updateAutonomy).toHaveBeenLastCalledWith(expect.objectContaining({ id: trainer.id, expectedVersion: version }))
+    expect(grant().checked).toBe(version === 8)
+    if (version === 7) rerender(view('second'))
+  }
 })

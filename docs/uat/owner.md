@@ -24,6 +24,10 @@ Trainer A requires approval for schedule changes; Trainer B has the permitted ap
 
 ## Owner and Trainer walkthrough
 
+**Offline startup.** With the app already installed, disconnect before opening it. Check for “Checking your connection…” and reconnect without tapping or refreshing. Confirm that normal preparation resumes or the appropriate authentication screen appears. Repeat with the app hidden and return after reconnecting. An existing workspace should keep its screen and drafts.
+
+**Verification and layout check.** Sign in on phone and iPad. At Multi-factor authentication, check the borderless back chevron. Type a code and check that both the placeholder and entered digits are centered. Verify should show its spinner in place. On the returning daily lock, check the name, top-left door icon and accessible Sign out action. Keep the old workspace covered until verification succeeds. Compare the loaded and editing states of Session Details, Messages, Clients and health forms in both themes. Sections should have square corners and controls should stay rounded.
+
 Run [the stateful regression](../development.md) with `npm run test:master` before device acceptance. It checks a new Trainer invitation through the synthetic provider and signs in with that exact address. Verify real inbox receipt separately in LIVE-02. Changing a Trainer’s address uses a separate verification code. The automated export compares the PDF and recording bytes at the simulated native picker. Confirm receipt and playback separately.
 
 Start a fresh pass with a unique test Trainer address and new synthetic client. Check [mail readiness](../deployment/email.md#developer-walkthrough-mail-preflight) before generating notices. No reset is required. Deactivation retains historical records and the login address. If retiring a Trainer, review every affected booking and assign an available replacement before confirming. Delete Upcoming Sessions applies only to eligible unacknowledged bookings. It cannot erase completed evidence.
@@ -153,7 +157,7 @@ Use the same designated Trainer, client, purchase and session throughout. Record
 | UAT-071 | Compare Active in Exercise Library with the first page of the session picker before typing. Search for a saved name, select it and reopen the plan after saving. As manager add/edit an exercise, try duplicate/reserved name, name over 180 characters and description over 2,000. | Invalid entries are rejected. Trainers see active exercises but cannot edit the catalogue. A blank search with an empty active list keeps Custom Exercise available. An unmatched search has a distinct message. Existing session plans retain their saved names. | | |
 | UAT-072 | Attach an allowed image/video. Try empty, unsupported and over-50-MiB files. Save, refresh and open the attachment. Reopen from a fresh sign-in or second permitted device on the developer website. | Allowed JPEG/PNG/WebP/MP4/WebM/MOV within the limit works. Invalid files are rejected, not shown as successfully saved. | | |
 | UAT-073 | With assistance: Replace/remove a library attachment. Try opening the old attachment and try as someone without access. Interrupt an upload. Check from a second browser using the developer website; do not manually remove stored files. | Removed or private attachments cannot be newly opened. Interrupted saving can be checked without creating duplicate attachments. | | |
-| UAT-074 | On your phone/tablet, record or select a test video through the developer website. Save, then play it from a fresh sign-in or second permitted device. Use separate records for replacement/removal. Try a clip with sound with Include original audio unchecked, then checked; listen to the preview and saved clip. | The deployed app saves and retrieves the correct permitted recording across devices. Converted unchecked clips are silent; checked clips retain original sound if present. An unavailable conversion warns that the original audio is unchanged. Exercise/credit records stay unchanged. Picture, sound and playback are usable; record any delay or failure. | | |
+| UAT-074 | On Samsung, iPad and desktop, open Record and check the in-app preview. Try Cancel, deny access, interrupt capture, then record again. Stop manually and test the one-minute automatic stop separately. Verify one automatic save without switching to the native camera. Test Attach with a saved file as well. Play the result from a fresh sign-in or second permitted device. Use separate records for replacement/removal. Try a clip with sound with Include original audio unchecked, then checked; listen to the preview and saved clip. | The deployed app saves and retrieves the correct permitted recording across devices. Converted unchecked clips are silent; checked clips retain original sound if present. An unavailable conversion warns that the original audio is unchanged. Exercise/credit records stay unchanged. Picture, sound and playback are usable; record any delay or failure. | | |
 | UAT-075 | Use prepared developer-site recordings that are recent, expired or intentionally unavailable. Try edits after completion/inactivity; with a manager, remove access while a recording loads. Do not change device time or storage settings yourself. | Expired/missing or newly restricted recordings do not play as if available. Restricted edits are blocked. Editing or Undo does not extend original expiry. | | |
 
 ## Two users editing and interrupted actions
@@ -171,6 +175,17 @@ Use the same designated Trainer, client, purchase and session throughout. Record
 | UAT-084 | Disconnect while editing notes. Reconnect as the same signed-in user. Repeat after signing out or changing accounts. | Only the same sign-in can recover the unsaved draft. Private notes stay hidden while identity is unconfirmed. Another account does not inherit the draft. | | |
 | UAT-085 | With assistance: Leave a slow page loading. Sign out and sign in as another user before the old page finishes. | The old user’s information, errors and dialogs do not appear for the new user. | | |
 | UAT-086 | During a separately agreed developer AWS interruption/recovery check, revisit a finished save and a save interrupted before completion. Ask the organiser to confirm which occurred; do not stop shared services yourself. | Finished changes survive recovery. Interrupted work leaves no partial change or duplicate when checked/retried. Mark Blocked if the controlled check has not been arranged. | | |
+
+## Calendar and in-app banners
+
+Use a week with an empty day and a day shared by two trainers. Check on a phone in portrait and an iPad in landscape.
+
+| Check | Expected result | Result |
+| --- | --- | --- |
+| Owner or Admin, Weekly | Seven dates starting today. The total matches all seven rows. Empty dates have a dash and cannot be opened. | |
+| Owner or Admin, Monthly | Dates align under Monday through Sunday. Each booked date has a centered dumbbell count below its number. Tap a date and compare the total with the trainer groups. | |
+| Trainer, Weekly and Monthly | Weekly shows each assigned appointment once with its client, time and status. No empty days or daily counts. Monthly dots jump to the correct heading. Tap the heading, open a session and go Back to check the selected period. | |
+| Save and validation notices | A translucent banner appears under the header. Timed notices clear after six idle seconds. Errors stay available for correction. With reduced motion, the slide and countdown are absent. | |
 
 ## Devices, navigation and response time
 

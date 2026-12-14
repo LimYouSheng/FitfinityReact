@@ -14,23 +14,23 @@ async function open(page, info, purpose, role = 'trainer') {
   await page.goto(`/#/sessions/${session.id}`)
   const panel = page.locator('.session-outcome-panel')
   await panel.getByRole('button', { name: 'Edit', exact: true }).click()
-  await expect(panel.getByRole('textbox', { name: 'Trainer comments', exact: true })).toBeVisible()
+  await expect(panel.getByRole('textbox', { name: 'Personal notes', exact: true })).toBeVisible()
   await expect(panel.getByLabel('Load (kg) for Measured squat', { exact: true })).toHaveCount(0)
   return { client, session, before, panel }
 }
 async function draft(panel) {
-  await panel.getByRole('textbox', { name: 'Trainer comments', exact: true }).fill('Measured safely and reviewed')
+  await panel.getByRole('textbox', { name: 'Personal notes', exact: true }).fill('Measured safely and reviewed')
 }
 async function submit(page, panel) {
   await panel.getByRole('button', { name: 'Save', exact: true }).click()
-  await page.getByRole('dialog', { name: 'Save session outcome?', exact: true }).getByRole('button', { name: 'Save Outcome', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Save personal notes?', exact: true }).getByRole('button', { name: 'Save Notes', exact: true }).click()
 }
 for (const [purpose, role] of [['outcome', 'trainer'], ['outcomeadmin', 'admin']]) {
   test(`${role} outcome UI saves comments and preserves real measurements and fresh-login client progress without changing signed credit evidence`, async ({ page, browser }, info) => {
     const { client, session, before, panel } = await open(page, info, purpose, role)
     await draft(panel)
     await submit(page, panel)
-    await expect(page.getByText('Session outcome saved.', { exact: true })).toBeVisible()
+    await expect(page.getByText('Personal notes saved.', { exact: true })).toBeVisible()
     await page.reload()
     await expect(page.getByText('Measured safely and reviewed', { exact: true })).toBeVisible()
     const context = await freshContext(browser, page), next = await context.newPage()
@@ -92,14 +92,14 @@ test('lost committed outcome freezes measured fields and focus refresh recovers 
   const { session, before, panel } = await open(page, info, 'outcomeloss')
   await draft(panel)
   await submit(page, panel)
-  await expect(panel.getByRole('textbox', { name: 'Trainer comments', exact: true })).toBeDisabled()
+  await expect(panel.getByRole('textbox', { name: 'Personal notes', exact: true })).toBeDisabled()
   await expect(panel.getByRole('button', { name: 'Cancel', exact: true })).toBeDisabled()
   // Disabled fields also occur during saving; focus recovery needs the uncertain receipt first.
-  await expect(panel.getByRole('button', { name: 'Check original outcome', exact: true })).toBeEnabled()
+  await expect(panel.getByRole('button', { name: 'Check original notes', exact: true })).toBeEnabled()
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
-  await expect(page.getByRole('heading', { name: 'Session outcome', exact: true, level: 2 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Personal Notes', exact: true, level: 2 })).toBeVisible()
   await page.getByRole('button', { name: 'Save original request', exact: true }).click()
-  await expect(page.getByText('Original session outcome confirmed.', { exact: true })).toBeVisible()
+  await expect(page.getByText('Original personal notes confirmed.', { exact: true })).toBeVisible()
   expect(await page.evaluate(() => window.outcomeWrites)).toBe(1)
   const key = await page.evaluate(() => window.outcomeKey)
   expect((await read(page, `/api/session-outcomes/${key}`)).sessionId).toBe(session.id)

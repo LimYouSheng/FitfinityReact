@@ -5,6 +5,20 @@ for (const state of ['login', 'verify', 'password', 'enroll', 'unlock']) test(`a
   await page.clock.setFixedTime(new Date('2026-09-02T10:00:00Z'))
   await page.goto('/tests/visual/auth.fixture.html?state=' + state)
   await expect(page.locator('.auth-card')).toBeVisible()
+  if (['verify', 'unlock'].includes(state)) {
+    await expect(page.getByRole('heading', { name: 'Multi-factor authentication' })).toBeVisible()
+    const code = page.getByLabel('Authenticator code', { exact: true })
+    await expect(code).toHaveCSS('text-align', 'center')
+    await expect(code).toHaveAttribute('placeholder', '6-digit code')
+    await expect(code).toHaveAccessibleDescription('Enter the 6-digit code from your authenticator app.')
+    await expect(page.getByText('Can’t get a code? Contact your administrator.')).toBeVisible()
+    const corner = page.getByRole('button', { name: state === 'verify' ? 'Back to sign in' : 'Sign out', exact: true })
+    await expect(corner).toHaveCSS('border-top-width', '0px')
+    await expect(corner).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+    const card = await page.locator('.auth-card').boundingBox(), target = await corner.boundingBox()
+    expect([target.x - card.x, target.y - card.y, target.width, target.height]).toEqual([9, 9, 44, 44])
+    expect((await code.boundingBox()).width).toBe((await page.getByRole('button', { name: 'Verify', exact: true }).boundingBox()).width)
+  }
   if (state === 'unlock') {
     await expect(page.getByRole('heading', { name: 'Welcome Back, Alex Lee' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible()
@@ -24,8 +38,8 @@ for (const state of ['login', 'verify', 'password', 'enroll', 'unlock']) test(`a
     const card = await page.locator('.auth-card').boundingBox(), button = await back.boundingBox()
     expect(button.x - card.x).toBeLessThan(20)
     expect(button.y - card.y).toBeLessThan(20)
-    expect(button.width).toBe(32)
-    expect(button.height).toBe(32)
+    expect(button.width).toBe(state === 'verify' ? 44 : 32)
+    expect(button.height).toBe(state === 'verify' ? 44 : 32)
   }
   await assertLayout(page)
   await expect(page).toHaveScreenshot('auth-' + state + '.png', { fullPage: true })
@@ -124,6 +138,9 @@ for (const state of ['buttons', 'fields', 'owner-email-view', 'trainer-email-vie
   if (state.startsWith('banner-') || ['write-failure'].includes(state)) {
     const banner = page.locator('.notification-banner')
     await expect(banner).toBeVisible()
+    await expect(banner.locator('p')).toHaveCSS('font-weight', '400')
+    await expect(banner.locator('p')).toHaveCSS('font-size', '14px')
+    await expect(banner).toHaveCSS('animation-name', 'none')
     await expect(banner.getByRole('button', { name: 'Dismiss notification' })).toHaveCSS('width', '32px')
     await expect(banner.getByRole('button', { name: 'Dismiss notification' })).toHaveCSS('height', '32px')
     const bounds = await banner.boundingBox()

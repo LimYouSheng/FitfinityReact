@@ -1,3 +1,4 @@
+import { provideCamera } from './camera.js'
 import { finishPreparation } from './mediaPreparation.js'
 import { activeMarkup, assertInert, proveActiveControl, settleMedia, appendWebmVoid } from './mediaSecurity.js'
 import { readFileSync } from 'node:fs'
@@ -91,24 +92,46 @@ test('Trainer recording UI persists real bytes after fresh login and removal rem
   } finally { await context.close() }
 })
 
-test('camera cancellation, MP4 recording, playback and removal use the same staff flow on every device', async ({ page }, info) => {
-  const { path } = await open(page, info, 'videowrite')
+test('camera cancellation or unavailable notice, MP4 attachment, playback and removal use the same staff flow on every device', async ({ page }, info) => {
+  await signIn(page, 'trainer', `${info.project.name}-videowrite@example.test`, '/#/sessions')
+  const booking = (await read(page, '/api/session-calendar')).sessions.find(row => row.sessionNumber === 2)
+  const details = `/api/sessions/${booking.id}/details`
+  await page.goto(`/#/sessions/${booking.id}`)
+  await page.getByRole('button', { name: 'Start Plan', exact: true }).click()
+  await page.getByRole('combobox', { name: 'Exercise 1 name', exact: true }).click()
+  await page.getByRole('button', { name: 'Custom Exercise', exact: true }).click()
+  await page.getByLabel('Exercise 1 custom name', { exact: true }).fill('Recorded squat')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await page.getByRole('button', { name: 'Save Plan', exact: true }).click()
+  await expect(page.getByText('Exercise plan saved.', { exact: true })).toBeVisible()
+  const [item] = (await read(page, details)).exercisePlan
+  const nameOnly = { name: 'Recorded squat', weight: '', reps: '', rounds: '', rest: '', customDetails: [] }
+  expect(item).toMatchObject({ ...nameOnly, videoAttached: false })
+  const path = `/api/sessions/${booking.id}/exercises/${item.id}/video`
+  await page.getByRole('button', { name: 'Manage video for Recorded squat' }).click()
   const camera = page.getByLabel('Record new video for Recorded squat', { exact: true })
   const dialog = page.getByRole('dialog')
-  await expect(camera).toHaveAttribute('capture', 'environment')
+  await expect(dialog.locator('input[capture]')).toHaveCount(0)
   await expect(dialog.getByText('Maximum video length: 1 minute')).toBeVisible()
   await expect(dialog.getByLabel('Include original audio (if present)')).not.toBeChecked()
   await expect(page.getByRole('button', { name: /Trace recording|Export trace|Clear trace/ })).toHaveCount(0)
-  await camera.dispatchEvent('click')
-  await camera.dispatchEvent('cancel')
-  await expect(dialog.getByText(/No recording was returned/)).toBeVisible()
+  const supported = await provideCamera(page)
+  await camera.click()
+  if (supported) {
+    await expect(dialog.getByRole('button', { name: 'Start' })).toBeEnabled()
+    await expect(dialog.getByText(/Microphone off/)).toBeVisible()
+    await dialog.getByRole('button', { name: 'Cancel' }).click()
+  } else {
+    await expect(page.getByRole('alert')).toContainText('cannot record in Fitfinity')
+  }
+  await expect(camera).toBeVisible()
   expect(await read(page, path)).toBeNull()
-  await camera.dispatchEvent('click')
   const intent = page.waitForRequest(request => request.method() === 'POST' && request.url().endsWith('/api/session-media/intents'))
-  await camera.setInputFiles('tests/fixtures/camera-one-second.mp4')
+  await dialog.getByLabel('Attach video for Recorded squat').setInputFiles('tests/fixtures/camera-one-second.mp4')
   await save(page)
-  expect((await intent).postDataJSON()).toMatchObject({ source: 'recorded' })
+  expect((await intent).postDataJSON()).toMatchObject({ source: 'attached' })
   await page.reload()
+  expect((await read(page, details)).exercisePlan[0]).toMatchObject({ ...nameOnly, id: item.id, videoAttached: true })
   await page.getByRole('button', { name: 'Manage video for Recorded squat' }).click()
   const clip = dialog.locator('video')
   await expect(clip).toHaveAttribute('src', /^blob:/)
@@ -193,7 +216,7 @@ test('failed conversion retains the 10 MiB camera original byte-for-byte after a
   padding.writeUInt32BE(0x10000000 + total - clip.length - padding.length, 1)
   const bytes = Buffer.concat([clip, padding, Buffer.alloc(total - clip.length - padding.length)])
   const digest = createHash('sha256').update(bytes).digest('hex')
-  await page.getByLabel('Record new video for Recorded squat', { exact: true }).setInputFiles({ name: 'camera-original.webm', mimeType: 'video/webm', buffer: bytes })
+  await page.getByLabel('Attach video for Recorded squat', { exact: true }).setInputFiles({ name: 'camera-original.webm', mimeType: 'video/webm', buffer: bytes })
   await expect(page.getByRole('dialog').getByRole('button', { name: 'Save Video', exact: true })).toBeEnabled()
   if (info.project.name === 'desktop-chromium') expect(await page.evaluate(() => window.__recordingConversionFailures)).toBe(1)
   await expect(page.getByText(/it will not be converted later/)).toBeVisible()
@@ -202,7 +225,7 @@ test('failed conversion retains the 10 MiB camera original byte-for-byte after a
   if (info.project.name === 'desktop-chromium') expect(await page.evaluate(() => window.__recordingConversionFailures)).toBe(2)
   const intent = page.waitForRequest(request => request.url().endsWith('/api/session-media/intents') && request.method() === 'POST')
   await save(page)
-  expect((await intent).postDataJSON()).toMatchObject({ source: 'recorded', processingStatus: 'deferred', audioIncluded: null, upload: { size: total, sha256: digest } })
+  expect((await intent).postDataJSON()).toMatchObject({ source: 'attached', processingStatus: 'deferred', audioIncluded: null, upload: { size: total, sha256: digest } })
   const context = await freshContext(browser, page)
   try {
     const fresh = await context.newPage()

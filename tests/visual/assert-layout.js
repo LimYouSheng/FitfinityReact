@@ -20,9 +20,16 @@ async function assertRecordLinks(page) {
   expect(brokenLinks, 'Row links use a borderless chevron with the full tap area').toEqual([])
 }
 
+async function assertSquareSections(page) {
+  const rounded = await page.locator('.panel,.profile-identity-card,.session-overview-grid,.assessment-card,.assessment-answer-section,.exercise-display-list,.message-title-row,.calendar-grid,.schedule-row').evaluateAll(nodes =>
+    nodes.filter(node => getComputedStyle(node).borderRadius !== '0px').map(node => node.className))
+  expect(rounded, 'Section containers have square corners').toEqual([])
+}
+
 export async function assertLayout(page) {
   await assertSessionHeadings(page)
   await assertRecordLinks(page)
+  await assertSquareSections(page)
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
   const overflow = await page.locator('button:visible').evaluateAll(buttons => buttons.flatMap(button => {
     const bounds = button.getBoundingClientRect()
@@ -38,8 +45,8 @@ export async function assertLayout(page) {
     return failures
   }))
   expect(overflow, 'Button text must fit horizontally and vertically before capture').toEqual([])
-  const wrongHeight = await page.locator('[data-action-size]:visible').evaluateAll(nodes => nodes.filter(node => Math.abs(node.getBoundingClientRect().height - 32) > .1).map(node => ({ label: node.textContent, height: node.getBoundingClientRect().height })))
-  expect(wrongHeight, 'Every ordinary action uses the approved 32px height').toEqual([])
+  const wrongHeight = await page.locator('[data-action-size]:visible').evaluateAll(nodes => nodes.filter(node => Math.abs(node.getBoundingClientRect().height - (node.matches('.verification-card .primary-button') ? 44 : 32)) > .1).map(node => ({ label: node.textContent, height: node.getBoundingClientRect().height })))
+  expect(wrongHeight, 'Verification uses 44px and other actions use 32px').toEqual([])
   const expectedWidths = { form: 80, section: 84, creation: 127, package: 152, schedule: 121, plan: 103, video: 116, assessment: 140, report: 132, message: 115, remuneration: 109, recovery: 116, pagination: 73 }
   const wrongWidths = await page.locator('[data-action-size]:visible').evaluateAll((nodes, widths) => nodes.flatMap(node => {
     if (node.matches('.action-icon,.compact-view') || node.closest('.exercise-video-choices')) return []
@@ -77,6 +84,7 @@ export async function assertLayout(page) {
 export async function assertLoadingLayout(page) {
   await assertSessionHeadings(page)
   await assertRecordLinks(page)
+  await assertSquareSections(page)
   const collisions = await page.locator('.resource-loading-bar:visible').evaluateAll(bars => {
     const overlap = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > .5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > .5
     const label = node => node.closest('.resource-loading')?.textContent.trim() || node.getAttribute('aria-label') || node.textContent.trim()

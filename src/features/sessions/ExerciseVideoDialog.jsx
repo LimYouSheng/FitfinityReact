@@ -1,3 +1,4 @@
+import ExerciseCamera from './ExerciseCamera.jsx'
 import ExerciseVideoPreview from './ExerciseVideoPreview.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { MAX_EXERCISE_VIDEO_SECONDS, exerciseVideoDurationValidation, exerciseVideoSourceValidation } from '../../app/video.js'
@@ -94,15 +95,30 @@ export default function ExerciseVideoDialog({ open, loading = false, sessionId, 
   const caption = exerciseVideoCaption(exercise)
   const captionLines = exerciseVideoCaptionLines(exercise)
 
-  const chooseVideoFile = async (event, source) => {
-    const file = event.target.files?.[0]
+  const acceptCandidate = async prepared => {
+    savedPreviewLoad.current?.abort()
+    setError('')
+    setPreviewUnavailable(false)
+    setCandidate(prepared)
+    setPreviewUrl(URL.createObjectURL(prepared.blob))
+    setMode('preview')
+    if (prepared.processed) await commitVideo(prepared)
+  }
 
-    event.target.value = ''
+  const openCamera = () => {
     if (!editable || uncertain || committing.current) return
-    if (!file) {
-      if (source === 'recorded') setMode('no-recording')
-      return
-    }
+    setError('')
+    processing.current?.abort()
+    processing.current = null
+    originalSelection.current = null
+    setMode('camera')
+  }
+
+  const chooseVideoFile = async event => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file || !editable || uncertain || committing.current) return
+    const source = 'attached'
     originalSelection.current = { file, source }
     await prepareSelection(file, source)
   }
@@ -122,15 +138,6 @@ export default function ExerciseVideoDialog({ open, loading = false, sessionId, 
       return
     }
 
-    const acceptCandidate = async prepared => {
-      savedPreviewLoad.current?.abort()
-      setError('')
-      setPreviewUnavailable(false)
-      setCandidate(prepared)
-      setPreviewUrl(URL.createObjectURL(prepared.blob))
-      setMode('preview')
-      if (prepared.processed) await commitVideo(prepared)
-    }
     const keepOriginalForDeferredProcessing = (duration, preparationIssue) => {
       if (exerciseVideoFileValidation(file)) {
         setMode('preparation-error')
@@ -261,8 +268,9 @@ export default function ExerciseVideoDialog({ open, loading = false, sessionId, 
     } catch (failure) { setError(failure.message) }
     finally { committing.current = false; setSaving(false) }
   }
+  const recording = mode === 'camera' && editable && !uncertain
   const removing = mode === 'remove'
-  const visibleState = uncertain ? ''
+  const visibleState = uncertain || recording ? ''
     : saving ? (removing ? 'Removing video…' : 'Saving video… Keep this popup open.')
       : error ? ''
         : ['metadata', 'compressing'].includes(mode) ? ''
@@ -286,7 +294,8 @@ export default function ExerciseVideoDialog({ open, loading = false, sessionId, 
       {visibleState && <p className="exercise-video-state" role="status" aria-live="polite">{visibleState}</p>}
       {(error || uncertain) && <FailureFeedback error={error || 'Save not confirmed. Check the original request before making another change.'} reading={readFailure && !uncertain} retained onRecover={() => setPreviewRevision(value => value + 1)} />}
       {uncertain && resumable && <button data-action-size="video" type="button" className="secondary-button" disabled={saving} onClick={() => recover(true)} aria-label="Resume Original Upload">Resume Upload</button>}
-      {removing ? (
+      {recording ? <ExerciseCamera includeAudio={includeAudio} captionLines={captionLines} onComplete={acceptCandidate}
+        onCancel={message => { setMode('choose'); setError(message || '') }} /> : removing ? (
         <p>Remove the saved video from <strong>{exercise.name}</strong>? The planned exercise details remain unchanged.</p>
       ) : (
         <div className="exercise-video-dialog">
@@ -325,32 +334,19 @@ export default function ExerciseVideoDialog({ open, loading = false, sessionId, 
           )}
           {editable && !uncertain && !['metadata', 'compressing'].includes(mode) && !candidate && (
             <div className="exercise-video-choices">
-              <label data-action-size="video" className="primary-button exercise-video-file-action">
-                Record
-                <input autoComplete="off"
-                  type="file"
-                  accept="video/*"
-                  capture="environment"
-                  aria-label={`Record new video for ${exercise.name}`}
-
-                  onCancelCapture={() => { setMode('no-recording') }}
-                  onChange={event => chooseVideoFile(event, 'recorded')}
-                />
-              </label>
+              <button type="button" data-action-size="video" className="primary-button" onClick={openCamera}
+                aria-label={`Record new video for ${exercise.name}`}>Record</button>
               <label data-action-size="video" className="secondary-button exercise-video-file-action">
                 Attach
                 <input autoComplete="off"
                   type="file"
                   accept="video/*"
                   aria-label={`Attach video for ${exercise.name}`}
-
-                  onChange={event => chooseVideoFile(event, 'attached')}
+                  onChange={chooseVideoFile}
                 />
               </label>
             </div>
           )}
-
-          {mode === 'no-recording' && <p role="status">No recording was returned. Record again or attach a saved video.</p>}
 
           {candidate && (
             <dl className="exercise-video-meta">

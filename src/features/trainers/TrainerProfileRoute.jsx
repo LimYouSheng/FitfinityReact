@@ -3,7 +3,7 @@ import usePortalActions from '../../hooks/usePortalActions.js'
 import TrainerProfilePage from './TrainerProfilePage.jsx'
 import { scheduleNotification } from '../../app/actionNotifications.js'
 
-export default function TrainerProfileRoute({ trainer, ownerMode, navigate, openClient, loading = false, authorityPending = false }) {
+export default function TrainerProfileRoute({ trainer, onPermissionsSaved, ownerMode, navigate, openClient, loading = false, authorityPending = false }) {
   const { snapshot, services } = usePortalData()
   const { runAction, reload } = usePortalActions()
   const { user, data: db, policy } = snapshot
@@ -58,7 +58,9 @@ export default function TrainerProfileRoute({ trainer, ownerMode, navigate, open
         }
       }}
       onSaveAutonomy={async (settings, expectedVersion) => {
-        return runAction(() => trainerService.updateAutonomy({ id: trainer.id, approvalNeeded: settings, ...(expectedVersion === undefined ? {} : { expectedVersion }) }), { message: 'Approval settings saved.' })
+        const result = await runAction(() => trainerService.updateAutonomy({ id: trainer.id, approvalNeeded: settings, ...(expectedVersion === undefined ? {} : { expectedVersion }) }), { message: 'Permissions saved.' })
+        if (apiMode && result?.id === trainer.id && result.version === expectedVersion + 1 && result.approvalNeeded) onPermissionsSaved?.(result)
+        return result
       }}
       onUpdate={async (patch, expectedVersion) => {
         await runAction(() => trainerService.update({ id: trainer.id, patch, ...(apiMode ? { expectedVersion } : {}) }), { message: 'Trainer details saved.' })

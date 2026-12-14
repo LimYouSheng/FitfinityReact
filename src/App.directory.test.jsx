@@ -45,21 +45,62 @@ function tab(label) {
   menu?.setAttribute('open', '')
   fireEvent.click(within(menu).getByRole('button', { name: label, exact: true }))
 }
-it.each([true, false])('uses the ripple connection entry after a cold-open network failure (browser online: %s)', async online => {
-  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(online)
+it.each([true, false])('recovers the cold-open connection loader without navigation (browser online: %s)', async online => {
+  const network = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(online)
+  vi.useFakeTimers()
   const state = show('clients', directoryData(), { networkDown: true })
-  await waitFor(() => expect(document.querySelector('.loading-caption')).toHaveTextContent('Checking your connection…'))
-  await act(async () => {})
+  await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+  expect(document.querySelector('.loading-caption')).toHaveTextContent('Checking your connection…')
   expect(document.querySelector('.loading-indicator svg')).toBeInTheDocument()
   expect(document.querySelector('.resource-loading')).toBeNull()
   expect(screen.queryByText('Lifting the weights...')).not.toBeInTheDocument()
   const calls = state.fetch.mock.calls.length
-  await act(async () => { window.dispatchEvent(new Event('focus')); window.dispatchEvent(new Event('online')); document.dispatchEvent(new Event('visibilitychange')) })
+  await act(async () => { window.dispatchEvent(new Event('focus')) })
   expect(state.fetch).toHaveBeenCalledTimes(calls)
   state.networkDown = false
-  await act(async () => { window.dispatchEvent(new CustomEvent(PORTAL_NAVIGATION, { detail: { path: 'clients' } })) })
-  await screen.findByRole('textbox', { name: /search client/i })
+  if (online) {
+    // Wi-Fi can remain connected throughout a loss of Internet access.
+    await act(async () => { await vi.advanceTimersByTimeAsync(2000) })
+  } else {
+    await act(async () => { await vi.advanceTimersByTimeAsync(60000) })
+    expect(state.fetch).toHaveBeenCalledTimes(calls)
+    network.mockReturnValue(true)
+    await act(async () => {
+      window.dispatchEvent(new Event('online'))
+      window.dispatchEvent(new Event('online'))
+    })
+  }
+  expect(screen.getByRole('textbox', { name: /search client/i })).toBeVisible()
   expect(document.querySelector('.account-loading')).toBeNull()
+  expect(state.fetch.mock.calls.filter(([url]) => url.endsWith('/me'))).toHaveLength(1)
+  expect(state.fetch.mock.calls.some(([, init]) => init.method === 'POST')).toBe(false)
+})
+
+it('waits while hidden, retries an early online signal and stops after reaching sign in', async () => {
+  vi.useFakeTimers()
+  const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+  const state = show('clients', directoryData(), { networkDown: true, signedIn: false })
+  await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+  const calls = state.fetch.mock.calls.length
+  hidden.mockReturnValue(true)
+  await act(async () => {
+    document.dispatchEvent(new Event('visibilitychange'))
+    window.dispatchEvent(new Event('online'))
+    await vi.advanceTimersByTimeAsync(60000)
+  })
+  expect(state.fetch).toHaveBeenCalledTimes(calls)
+  hidden.mockReturnValue(false)
+  await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+  expect(state.fetch).toHaveBeenCalledTimes(calls + 1)
+  state.networkDown = false
+  await act(async () => { await vi.advanceTimersByTimeAsync(5000) })
+  expect(screen.getByRole('button', { name: 'Sign In', exact: true })).toBeEnabled()
+  const recovered = state.fetch.mock.calls.length
+  await act(async () => {
+    window.dispatchEvent(new Event('online'))
+    await vi.advanceTimersByTimeAsync(60000)
+  })
+  expect(state.fetch).toHaveBeenCalledTimes(recovered)
 })
 
 it('does not replace an already-open page with the connection entry loader', async () => {

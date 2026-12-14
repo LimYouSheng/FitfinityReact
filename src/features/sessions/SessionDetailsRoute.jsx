@@ -50,7 +50,7 @@ export default function SessionDetailsRoute({ selectedSession, navigate, openCli
         await reload()
       }}
       onSaveOutcome={async outcome => {
-        await runAction(() => sessionService.saveOutcome({ sessionId: selectedSession.id, outcome }), { message: 'Session outcome saved.' })
+        await runAction(() => sessionService.saveOutcome({ sessionId: selectedSession.id, outcome }), { message: 'Personal notes saved.' })
         await reload()
       }}
       onSaveClientSummary={async summary => {

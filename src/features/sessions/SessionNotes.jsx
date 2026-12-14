@@ -3,9 +3,8 @@ import SavingLabel from '../../components/SavingLabel.jsx'
 import { useEffect, useState } from 'react'
 import Panel from '../../components/Panel.jsx'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
-import { sessionDurationMinutes } from '../../app/sessionRules.js'
 
-export default function SessionNotes({ loading = false, session, outcome, displayedSummary, activeEditor, setActiveEditor, saving, setSaving, setDetailsError, canEditNotes, canEditSummary = canEditNotes, summaryUncertain = false, canEditOutcome = canEditNotes, outcomeUncertain = false, onSaveOutcome, onSaveClientSummary }) {
+export default function SessionNotes({ loading = false, outcome, displayedSummary, activeEditor, setActiveEditor, saving, setSaving, setDetailsError, canEditNotes, canEditSummary = canEditNotes, summaryUncertain = false, canEditOutcome = canEditNotes, outcomeUncertain = false, onSaveOutcome, onSaveClientSummary }) {
   const confirmAction = useActionConfirmation()
   const [outcomeDraft, setOutcomeDraft] = useState(outcome)
   const [summaryDraft, setSummaryDraft] = useState(displayedSummary)
@@ -38,9 +37,9 @@ export default function SessionNotes({ loading = false, session, outcome, displa
     }
     if (outcomeUncertain) await commit()
     else await confirmAction({
-      title: 'Save session outcome?',
-      message: 'This will save trainer comments and keep recorded exercise results unchanged. Duration follows the session booking.',
-      confirmLabel: 'Save Outcome',
+      title: 'Save personal notes?',
+      message: 'These notes are for staff and stay out of the client summary.',
+      confirmLabel: 'Save Notes',
     }, commit)
   }
 
@@ -75,11 +74,11 @@ export default function SessionNotes({ loading = false, session, outcome, displa
     <>
           <Panel className={`top-gap session-outcome-panel ${activeEditor === 'outcome' ? 'editing-section' : ''}`}>
             <div className="section-head">
-              <h2>Session Outcome</h2>
+              <h2>Personal Notes</h2>
               {activeEditor === 'outcome' ? (
                 <div className="inline-actions">
                   <button data-action-size="form" type="button" className="text-action muted-action" disabled={saving || outcomeUncertain} onClick={cancel}>Cancel</button>
-                  <button data-action-size="form" type="button" className="text-action" disabled={saving} onClick={saveOutcome} aria-label={saving ? 'Saving' : outcomeUncertain ? 'Check original outcome' : 'Save'}>{saving ? <SavingLabel /> : outcomeUncertain ? "Check" : 'Save'}</button>
+                  <button data-action-size="form" type="button" className="text-action" disabled={saving} onClick={saveOutcome} aria-label={saving ? 'Saving' : outcomeUncertain ? 'Check original notes' : 'Save'}>{saving ? <SavingLabel /> : outcomeUncertain ? "Check" : 'Save'}</button>
                 </div>
               ) : canEditOutcome && (
                 <button data-action-size="edit" type="button" className="text-action" disabled={Boolean(activeEditor) || saving} onClick={beginOutcome}>Edit</button>
@@ -88,22 +87,11 @@ export default function SessionNotes({ loading = false, session, outcome, displa
 
             {activeEditor === 'outcome' ? (
               <div className="session-outcome-editor">
-                <label>
-                  Duration (minutes)
-                  <input autoComplete="off" type="number" readOnly value={sessionDurationMinutes(session)} />
-                </label>
-                <label>
-                  Trainer comments
-                  <textarea autoComplete="off" rows="3" disabled={saving || outcomeUncertain} value={outcomeDraft.trainerComments} onChange={event => setOutcomeDraft(current => ({ ...current, trainerComments: event.target.value }))} />
-                </label>
-
+                <textarea aria-label="Personal notes" autoComplete="off" rows="3" disabled={saving || outcomeUncertain}
+                  value={outcomeDraft.trainerComments} onChange={event => setOutcomeDraft(current => ({ ...current, trainerComments: event.target.value }))} />
               </div>
             ) : (
-              <dl className="session-outcome-list">
-                <div><dt>Duration</dt><dd>{loading ? <LoadingIndicator label="Loading duration…" /> : `${outcome.durationMinutes} minutes`}</dd></div>
-                <div><dt>Trainer comments</dt><dd>{loading ? <LoadingIndicator label="Loading trainer comments…" /> : outcome.trainerComments || 'No comments yet.'}</dd></div>
-                {(session.exerciseResults ?? []).map(result => <div key={result.id}><dt>{result.name}</dt><dd>{result.loadKg} kg · {result.reps} reps · {result.sets} sets</dd></div>)}
-              </dl>
+              <div className="session-outcome-list">{loading ? <LoadingIndicator label="Loading personal notes…" /> : outcome.trainerComments || 'No notes yet.'}</div>
             )}
           </Panel>
 

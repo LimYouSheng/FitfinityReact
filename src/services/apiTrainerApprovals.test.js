@@ -1,7 +1,8 @@
+import { directoryPageKey } from './apiPortalDirectory.js'
 import { expect, it, vi } from 'vitest'
 import { createApiPortalAdapter } from './apiPortalAdapter.js'
 import { authPolicy, csrfToken, failure, jsonResponse, sessionInfo } from '../test/api.js'
-import { directoryData, directoryId } from '../test/directory.js'
+import { directoryData, directoryId, portalContextData } from '../test/directory.js'
 
 const controls = { availability: false, sessionTime: true, trainerReassignment: false, fixedWeeklySchedule: true, addClient: false, managePackages: false }
 const input = { id: directoryId(1), expectedVersion: 1, approvalNeeded: controls }
@@ -67,4 +68,30 @@ it('enables only the advertised controls and rejects invalid capability types', 
   expect((await adapter.load()).capabilities.trainerApprovalWrites).toBe(true)
   directory.trainerApprovalWrites = 'true'
   await expect(adapter.load()).rejects.toMatchObject({ code: 'API_RESPONSE' })
+})
+
+it('advances retained Trainer and Client pages from the verified Owner receipt without refetching', async () => {
+  const identity = { ...sessionInfo(), readCaching: true }
+  const value = directoryData()
+  const fetch = vi.fn(async (raw, options) => {
+    const url = new URL(raw)
+    if (options.method === 'POST') return jsonResponse(result)
+    if (url.pathname === '/auth/policy') return jsonResponse(authPolicy)
+    if (url.pathname === '/api/portal/context') return jsonResponse(portalContextData(identity, value))
+    if (url.pathname === '/api/portal/summary') return jsonResponse({ identity, unread: 0, renewalCount: 0, approvalCount: 0, renewals: [] })
+    if (url.pathname === '/api/portal/directory') return jsonResponse({ identity, resource: url.searchParams.get('resource'),
+      subject: null, page: 1, pageCount: 1, total: 1, query: '', status: 'all', kind: '', gender: '', trainer: null,
+      trainerChoices: [], typeChoices: [], value })
+    return jsonResponse(identity)
+  })
+  const adapter = make(fetch)
+  await adapter.load({ resources: ['directory'], path: 'account', passive: true })
+  const pages = [{ resource: 'trainers' }, { resource: 'clients' }]
+  for (const page of pages) await adapter.readDirectoryPage(page)
+  const cached = page => adapter.peekRead({ key: directoryPageKey(page) }).value
+  expect(cached(pages[0]).items[0].version).toBe(1)
+  await adapter.invoke(request())
+  expect(cached(pages[0]).items[0]).toMatchObject(result)
+  for (const page of pages) expect(cached(page).directory.data.trainers[0]).toMatchObject(result)
+  expect(fetch.mock.calls.filter(([url]) => url.includes('/api/portal/directory'))).toHaveLength(2)
 })

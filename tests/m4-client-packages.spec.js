@@ -638,7 +638,7 @@ test('M4 owner edits client and trainer names with confirmation, persistence and
   await expect(page.getByRole('button', { name: 'View Amanda Updated', exact: true })).toBeVisible()
 })
 
-test('M4 calendar day and date are both centred in owner weekly and both roles monthly tiles', async ({ page }) => {
+test('M4 calendar aligns weekly rows and centres month dates with weekdays and session badges', async ({ page }) => {
   await start(page)
   for (const [userId, mode] of [['u-owner', 'Weekly'], ['u-owner', 'Monthly'], ['u-marcus', 'Monthly']]) {
     await selectDemoIdentity(page, userId)
@@ -646,11 +646,31 @@ test('M4 calendar day and date are both centred in owner weekly and both roles m
     await page.getByRole('button', { name: mode, exact: true }).click()
     const heads = page.locator('.calendar-day-head')
     await expect(heads.first()).toBeVisible()
-    const centres = await heads.evaluateAll(elements => elements.map(element => {
-      const day = element.querySelector('span').getBoundingClientRect(), date = element.querySelector('time').getBoundingClientRect(), tile = element.closest('.calendar-day').getBoundingClientRect()
-      return [Math.abs(day.x + day.width / 2 - tile.x - tile.width / 2), Math.abs(date.x + date.width / 2 - tile.x - tile.width / 2)]
-    }))
-    for (const offsets of centres) for (const offset of offsets) expect(offset).toBeLessThanOrEqual(1)
+    if (mode === 'Weekly') {
+      const positions = await heads.evaluateAll(elements => elements.map(element => {
+        const day = element.closest('.calendar-day')
+        return [element.querySelector('time').getBoundingClientRect().left, day.querySelector('.calendar-zero, .calendar-quantity').getBoundingClientRect().right]
+      }))
+      expect(positions).toHaveLength(7)
+      for (const [left, right] of positions) {
+        expect(Math.abs(left - positions[0][0])).toBeLessThanOrEqual(1)
+        expect(Math.abs(right - positions[0][1])).toBeLessThanOrEqual(1)
+      }
+    } else {
+      await expect(page.locator('.month-weekday')).toHaveCount(7)
+      const offsets = await heads.evaluateAll(elements => elements.flatMap(element => {
+        const tile = element.closest('.calendar-day')
+        const time = element.querySelector('time')
+        const weekday = (new Date(time.dateTime).getUTCDay() + 6) % 7
+        const label = document.querySelectorAll('.month-weekday')[weekday]
+        const centre = rect => rect.left + rect.width / 2
+        const text = document.createRange()
+        text.selectNodeContents(time)
+        return [text.getBoundingClientRect(), label.getBoundingClientRect(), ...[...tile.querySelectorAll('.calendar-quantity, .agenda-jump span')].map(item => item.getBoundingClientRect())]
+          .map(rect => Math.abs(centre(rect) - centre(tile.getBoundingClientRect())))
+      }))
+      for (const offset of offsets) expect(offset).toBeLessThanOrEqual(1)
+    }
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1)
   }
 })

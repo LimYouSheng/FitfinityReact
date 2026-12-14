@@ -514,22 +514,17 @@ it('owner counts and trainer weekly rows open complete scoped days and retain Mo
     expect(screen.queryByLabelText('Calendar date')).not.toBeInTheDocument()
     const date = calendarDate('2026-09-02')
     expect(date).toHaveAttribute('aria-haspopup', 'dialog')
-    const busy = date.closest('.calendar-day')
-    if (mode === 'Weekly') expect(busy.querySelectorAll('.calendar-event')).toHaveLength(8)
-    else {
-      expect(date.querySelector('strong')).toHaveTextContent(/^8$/)
-      expect(busy.querySelector('.calendar-event')).toBeNull()
-    }
-    const empty = calendarDay('2026-09-04')
-    expect(empty.querySelector('.calendar-event, .calendar-more')).toBeNull()
-    expect(empty.querySelector('button, [tabindex], .calendar-date-action, .calendar-count-label')).toBeNull()
-    expect(empty).not.toHaveTextContent('View day')
+    const busy = date.closest('[data-agenda-date]')
+    expect(busy.querySelectorAll('.calendar-event')).toHaveLength(8)
+    expect(document.querySelector('[data-agenda-date="2026-09-04"]')).toBeNull()
     if (mode === 'Weekly') {
-      expect(empty.querySelector('.calendar-agenda-date')).toHaveTextContent('Friday, 04/09/2026')
-      expect(empty).toHaveTextContent('No sessions')
+      expect(document.querySelector('.calendar-grid, .calendar-summary, .calendar-agenda-date > span')).toBeNull()
+      expect(date.querySelector('time')).toHaveAttribute('datetime', '2026-09-02')
     } else {
+      expect(calendarDay('2026-09-02').querySelector('.agenda-jump')).toHaveAccessibleName('Jump to 2026-09-02, 8 sessions')
+      const empty = calendarDay('2026-09-04')
+      expect(empty.querySelector('button, [tabindex], .calendar-event, .calendar-more')).toBeNull()
       expect(empty.querySelector('time')).toHaveTextContent('4')
-      expect(empty).not.toHaveTextContent('No sessions')
     }
     await act(async () => { fireEvent.click(date) })
     const dialog = screen.getByRole('dialog', { name: 'Calendar sessions' })

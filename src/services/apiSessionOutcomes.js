@@ -11,14 +11,14 @@ const measured = r => load(r.loadKg) && integer(r.reps, 1, 1000) && integer(r.se
 const validRow = r => keys(r, ['id', 'resultId', 'planItemId', 'name', 'loadKg', 'reps', 'sets']) && uuid(r.id) && (r.resultId === null || uuid(r.resultId)) && (r.planItemId === null || uuid(r.planItemId)) && r.id === (r.planItemId ?? r.resultId) && typeof r.name === 'string' && r.name.trim() && (r.loadKg === null ? r.reps === null && r.sets === null : measured(r))
 const validBase = v => uuid(v?.sessionId) && integer(v.version, 1, Number.MAX_SAFE_INTEGER) && integer(v.durationMinutes, 0, 1440) && typeof v.trainerComments === 'string' && rows(v.rows) && v.rows.every(r => validRow(r) && (r.loadKg === null || uuid(r.resultId)))
 const validReview = v => keys(v, ['sessionId', 'version', 'expected', 'durationMinutes', 'trainerComments', 'rows', 'draftRows']) && validBase(v) && rows(v.draftRows) && v.draftRows.length === v.rows.length && v.draftRows.every((r, i) => validRow(r) && r.id === v.rows[i].id && r.name === v.rows[i].name && r.resultId === v.rows[i].resultId) && /^[0-9a-f]{64}$/.test(v.expected)
-const fail = () => { throw new ApiError('API_RESPONSE', 'The session outcome could not be verified. Check the original save.') }
-const invalid = () => { throw new ApiError('INVALID_REQUEST', 'Review the session outcome and enter valid measured loads, reps and sets.') }
+const fail = () => { throw new ApiError('API_RESPONSE', 'The personal notes could not be verified. Check the original save.') }
+const invalid = () => { throw new ApiError('INVALID_REQUEST', 'The saved measurements could not be verified. Reopen the session before saving your notes.') }
 const draft = v => ({ durationMinutes: v.durationMinutes, trainerComments: v.trainerComments, exerciseResults: v.draftRows.map(r => ({ id: r.id, name: r.name, loadKg: r.loadKg ?? '', reps: r.reps ?? '', sets: r.sets ?? '' })) })
 
 /** Freeze original measured values until a committed or interrupted outcome is reconciled. */
 export function sessionOutcomeCommands(http, actionSession) {
   const command = reconciledCommand(http, actionSession, {
-    label: 'Session outcome', roles: ['owner', 'admin', 'trainer'], path: v => `/api/sessions/${v.sessionId}/outcome`, receiptPath: '/api/session-outcomes',
+    label: 'Personal Notes', roles: ['owner', 'admin', 'trainer'], path: v => `/api/sessions/${v.sessionId}/outcome`, receiptPath: '/api/session-outcomes',
     bodyFor: v => ({ expected: v.reviewed.expected, trainerComments: v.outcome.trainerComments, measurements: v.outcome.exerciseResults.map(({ id, loadKg, reps, sets }) => ({ id, loadKg, reps, sets })) }),
     validate(value, input) {
       if (!keys(value, ['sessionId', 'version', 'durationMinutes', 'trainerComments', 'rows', 'savedAt']) || !validBase(value) || value.sessionId !== input.sessionId || value.version <= input.reviewed.version || value.durationMinutes !== input.reviewed.durationMinutes || value.trainerComments !== input.outcome.trainerComments || typeof value.savedAt !== 'string' || !Number.isFinite(Date.parse(value.savedAt))) fail()
@@ -35,12 +35,12 @@ export function sessionOutcomeCommands(http, actionSession) {
       const { sessionGeneration } = await actionSession(generation)
       const pending = command.pendingInput(sessionGeneration)
       if (pending) {
-        if (pending.sessionId !== id) throw new ApiError('SAVE_UNCERTAIN', 'Check the original outcome before editing another.')
+        if (pending.sessionId !== id) throw new ApiError('SAVE_UNCERTAIN', 'Check the original notes before editing another session.')
         return { reviewed: pending.reviewed, draft: pending.outcome, uncertain: true }
       }
       const viewed = await http.get(`/api/sessions/${id}/outcome-review`, { expectedGeneration: sessionGeneration })
       if (!validReview(viewed) || viewed.sessionId !== id) fail()
-      if (viewed.version !== expectedVersion) throw new ApiError('VERSION_CONFLICT', 'This session changed. Reload before editing its outcome.', 409)
+      if (viewed.version !== expectedVersion) throw new ApiError('VERSION_CONFLICT', 'This session changed. Reload before editing your notes.', 409)
       return { reviewed: viewed, draft: draft(viewed), uncertain: false }
     },
     async save(input, generation) {

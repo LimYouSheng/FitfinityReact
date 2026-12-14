@@ -47,7 +47,7 @@ describe('value-only loading structure', () => {
   })
   it('retains session grids, exercise fields and disabled controls without claiming any status', () => {
     const { container } = wrap(<SessionDetailsLoading />)
-    for (const heading of ['Session Overview', 'Exercise Plan', 'Session Outcome', 'Client-Facing Summary', 'Acknowledgement']) expect(screen.getByRole('heading', { name: heading })).toBeVisible()
+    for (const heading of ['Session Overview', 'Exercise Plan', 'Personal Notes', 'Client-Facing Summary', 'Acknowledgement']) expect(screen.getByRole('heading', { name: heading })).toBeVisible()
     expect(container.querySelectorAll('.session-overview-grid > .session-overview-item')).toHaveLength(4)
     for (const label of ['Weight', 'Reps', 'Rounds', 'Rest']) expect(screen.getByText(label, { exact: true })).toBeVisible()
     expect(screen.getByRole('button', { name: 'Postpone' })).toBeDisabled()

@@ -126,13 +126,16 @@ it('shows package inactivity under Package Details and locks its sessions for th
   expect(screen.getByLabelText('Session package details')).toHaveTextContent('Package details unavailable')
 })
 
-it('derives outcome and generated summary duration from session times instead of a stored duration', () => {
+it('keeps duration in the client summary and only the saved text in Personal Notes', () => {
   renderDetails({ session: { ...session, from: '18:00', to: '19:45', outcome: { durationMinutes: 60, trainerComments: 'Preserved' } } })
-  expect(document.querySelector('.session-outcome-list')).toHaveTextContent('105 minutes')
+  const notes = document.querySelector('.session-outcome-panel')
+  expect(notes).toHaveTextContent('Preserved')
+  expect(notes).not.toHaveTextContent(/duration|minutes/i)
   expect(document.querySelector('.client-summary-copy')).toHaveTextContent('Session duration: 105 minutes')
   fireEvent.click(within(document.querySelector('.session-outcome-panel')).getByRole('button', { name: 'Edit' }))
-  expect(screen.getByLabelText('Duration (minutes)')).toHaveValue(105)
-  expect(screen.getByLabelText('Duration (minutes)')).toHaveAttribute('readonly')
+  expect(within(notes).getByRole('textbox', { name: 'Personal notes' })).toHaveValue('Preserved')
+  expect(notes.querySelectorAll('textarea, input')).toHaveLength(1)
+  expect(notes).not.toHaveTextContent(/duration|minutes/i)
 })
 
 describe('session detail confirmations', () => {
@@ -202,7 +205,7 @@ describe('session detail confirmations', () => {
 
   it('saves the client first and confirms trainer signature with completion without requiring duration or WhatsApp', async () => {
     const props = renderDetails({ session: { ...session, outcome: { durationMinutes: 0 }, whatsappOpenedAt: null } })
-    expect([...document.querySelectorAll('.panel h2')].map(heading => heading.textContent)).toEqual(['Session Overview', 'Exercise Plan', 'Session Outcome', 'Client-Facing Summary', 'Acknowledgement'])
+    expect([...document.querySelectorAll('.panel h2')].map(heading => heading.textContent)).toEqual(['Session Overview', 'Exercise Plan', 'Personal Notes', 'Client-Facing Summary', 'Acknowledgement'])
     fireEvent.click(screen.getByRole('button', { name: 'Client Sign' }))
     drawSignature(await screen.findByRole('img', { name: 'Draw client signature' }))
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save Signature' })))

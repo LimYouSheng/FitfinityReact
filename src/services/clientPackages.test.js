@@ -211,6 +211,8 @@ it('records report actions per purchase and preserves package-scoped idempotency
 })
 
 it('keeps inactive sessions unchanged and rejects every session mutation through the authenticated adapter', async () => {
+  // Exercise the full permission matrix without accumulating simulated network latency.
+  vi.spyOn(await import('./mockDb.js'), 'delay').mockResolvedValue()
   const beforeSessions = mockDb.read().sessions
   await clientService.deactivate('c1', owner())
   expect(mockDb.read().sessions).toEqual(beforeSessions)

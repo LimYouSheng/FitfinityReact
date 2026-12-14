@@ -88,14 +88,14 @@ it('preserves session comments while editing and uses refreshed outcome data aft
     return <SessionNotes saving={saving} setSaving={setSaving} setDetailsError={setDetailsError} session={seed.sessions[0]} outcome={outcome} displayedSummary="Summary" canEditNotes activeEditor={activeEditor} setActiveEditor={setActiveEditor} />
   }
   const { rerender } = render(<Notes outcome={{ trainerComments: 'Original', durationMinutes: 60 }} />, { wrapper: Wrapper })
-  const panel = () => within(screen.getByRole('heading', { name: 'Session Outcome' }).closest('.panel'))
+  const panel = () => within(screen.getByRole('heading', { name: 'Personal Notes' }).closest('.panel'))
   fireEvent.click(panel().getByRole('button', { name: 'Edit' }))
-  fireEvent.change(screen.getByLabelText('Trainer comments'), { target: { value: 'Unsaved comments' } })
+  fireEvent.change(screen.getByLabelText('Personal notes'), { target: { value: 'Unsaved comments' } })
   rerender(<Notes outcome={{ trainerComments: 'Refreshed', durationMinutes: 90 }} />)
-  expect(screen.getByLabelText('Trainer comments')).toHaveValue('Unsaved comments')
+  expect(screen.getByLabelText('Personal notes')).toHaveValue('Unsaved comments')
   fireEvent.click(panel().getByRole('button', { name: 'Cancel' }))
   fireEvent.click(panel().getByRole('button', { name: 'Edit' }))
-  expect(screen.getByLabelText('Trainer comments')).toHaveValue('Refreshed')
+  expect(screen.getByLabelText('Personal notes')).toHaveValue('Refreshed')
 })
 
 it('retains a loaded media preview across callback refreshes and uses the latest loader for a changed resource', async () => {

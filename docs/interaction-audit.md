@@ -2,6 +2,12 @@
 
 14 December 2026 Singapore · Local worktree `fix/session-overview-recording` based on `c80b2305`. [Ordered task list](../PROGRESS.md#interaction-and-permission-work). This audit describes the branch candidate. Session file sharing moved into this branch. Permission cache reconciliation remains separate.
 
+## Permission repair
+
+The observations below describe the earlier implementation. On `fix/permission-refresh`, the [provider](../src/components/PortalDataProvider.jsx) withholds affected actions after a confirmed Trainer denial. It refreshes account grants once without repeating the write. A denial alone cannot establish which grant or assignment changed. The [adapter](../src/services/apiPortalAdapter.js) discards affected reads on changed access and updates matching Trainer versions only after an authoritative permission save.
+
+[Two signed-in users](../tests-api/package-actions.spec.js) exercise a real revocation while confirmation is open. [Retained page tests](../src/services/apiPortalMembership.test.js) cover grant changes in both directions, the first visit to a client prepared at login, repeat visits and a late response. The [Owner view test](../src/features/trainers/ApiTrainerProfileEntry.test.jsx) holds the reread while a second edit starts. [Provider tests](../src/components/ClientCreationScope.test.jsx) cover package review and save, assessment denial, offline recheck failure and a late recheck after switching accounts.
+
 ## Recheck and implementation order
 
 **Edit uses the authorized record already displayed. Save checks the proposed change.** This supersedes the earlier background review on Edit. The [session regression tests](../src/features/sessions/ImmediateSessionActions.test.jsx) cover both roles through the production adapter and synthetic transport, plus ten cases with missing information held indefinitely.
@@ -23,7 +29,7 @@ Local component probes held the review unresolved, entered a value and cancelled
 | --- | --- | --- | --- |
 | Overview | /me then booking-review | /me then change-review | No validation requests |
 | Exercise Plan | /me then plan-review | /me then plan-review | No validation requests |
-| Session Outcome | /me then outcome-review | /me then outcome-review | No validation requests |
+| Personal Notes (formerly Session Outcome) | /me then outcome-review | /me then outcome-review | No validation requests |
 | Client-facing Summary | /me then summary-review | /me then summary-review | No validation requests |
 
 Before the change, each Edit triggered two requests and held Save behind the review. The eight isolated Edit taps went from **16 HTTP requests to zero**. A fresh cached mount and Cancel also used zero. This excludes intentional lookups, stale refreshes, authentication and actual saves. [Closing an editor](../src/features/sessions/ApiSessionDetailsRoute.jsx) can still consult the detail reader to apply a deferred update.
@@ -55,7 +61,7 @@ Use existing Save-time reviews where the original state can be compared or the u
 | [Email Report](../src/features/clients/ReportEmailButton.jsx) starts [sharing preparation](../src/services/apiReportSharing.js) before recipient confirmation. That path can create an approval request. | Keep opening and recipient display free of side effects. Keep approval and sending explicit. Closing a preview must not submit, queue, retry or lose track of a request. |
 | Profile, general client fields, package setup and exercise editing have local entry paths. Messages selects the row before marking read. | Preserve these paths. Test open controls while a normal refresh is outstanding. Keep intentional read receipts separate from validation. Exercise search and history can load missing data within their own controls. |
 
-The pre-change inventory covered 335 production JS/JSX files, 269 literal buttons and 453 JSX interaction sites. The original focused run passed 597 of 611 tests. Twelve failures involved replacing a temporary dialog and two covered stale export text. The final dialog now owns both loading and ready states, and the export expectations match the current labels. The separate seven access probes below remain next-branch work.
+The pre-change inventory covered 335 production JS/JSX files, 269 literal buttons and 453 JSX interaction sites. The original focused run passed 597 of 611 tests. Twelve failures involved replacing a temporary dialog and two covered stale export text. The final dialog now owns both loading and ready states, and the export expectations match the current labels. See the [follow-up checks](#permission-repair) for access changes.
 
 ### Local verification
 
@@ -79,7 +85,7 @@ The server checks the current grant, client assignment and applicable package co
 
 ### Reproduction and required regression cases
 
-The seven local probes below failed their intended assertions. They used the real adapter with synthetic HTTP responses or the mounted provider with a stubbed service. Turn each case into a permanent regression test during implementation. Keep the account and login generation constant throughout each grant change.
+The seven local probes below failed their intended assertions. They used the real adapter with synthetic HTTP responses or the mounted provider with a stubbed service. They define the regression cases for the repair. Keep the account and login generation constant throughout each grant change.
 
 | Case | Observed before repair | Required result |
 | --- | --- | --- |

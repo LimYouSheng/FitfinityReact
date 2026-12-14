@@ -23,7 +23,6 @@ import { formatTimestamp } from '../../utils/date.js'
 import PreviousPlanDialog from './PreviousPlanDialog.jsx'
 import ExercisePlanEditor from './ExercisePlanEditor.jsx'
 
-const READ_DEFAULTS = Object.freeze({ reps: '', rounds: '', rest: '' })
 const READ_CATALOG = Object.freeze([])
 
 export default function SessionDetailsPage({
@@ -118,7 +117,7 @@ export default function SessionDetailsPage({
     : activeEditor === 'video' ? 'Session recording' : ['exercise', 'previous'].includes(activeEditor)
       ? 'Exercise plan'
       : activeEditor === 'outcome'
-        ? 'Session outcome'
+        ? 'Personal Notes'
         : activeEditor === 'summary'
           ? 'Client-facing summary'
           : requestKind === 'postpone' ? 'Postpone session' : acknowledgementMethod
@@ -260,7 +259,6 @@ export default function SessionDetailsPage({
               onPreview={onPreviewPreviousPlan} onCopy={onCopyPreviousPlan}
               onBegin={() => setActiveEditor('previous')} onEnd={() => setActiveEditor(null)} />
           )}
-          defaults={policy.exerciseDefaults ?? READ_DEFAULTS}
           catalog={exerciseCatalog ?? READ_CATALOG}
           items={session.exercisePlan ?? []}
           sessionId={session.id}
@@ -284,7 +282,7 @@ export default function SessionDetailsPage({
         />
       </Panel>
 
-      <SessionNotes session={session} outcome={outcome} displayedSummary={displayedSummary}
+      <SessionNotes outcome={outcome} displayedSummary={displayedSummary}
         activeEditor={activeEditor} setActiveEditor={setActiveEditor} saving={saving} setSaving={setSaving}
         setDetailsError={setDetailsError} canEditNotes={canEditNotes}
         canEditSummary={canEditNotes || (readOnly && summaryEditable && !recordInactive && (isOwner || assignedTrainer))} summaryUncertain={summaryUncertain}
