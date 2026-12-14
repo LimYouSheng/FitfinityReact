@@ -11,6 +11,7 @@ from app.api.email_changes import PendingEmail, result
 from app.api.portal_client_pages import first_pages
 from app.api.portal_directory_models import DirectoryPage, subject_revision, subject_scope
 from app.api.portal_session_page import SessionPage
+from app.api.renewal_policy import client_active
 from app.api.schemas import ClientAssessmentRecords, Contract
 from app.authorization import unavailable
 from app.models.email_changes import StaffEmailChange
@@ -126,7 +127,7 @@ def assignments(session, principal, trainer_ids):
         .scalar_subquery()
     )
     order = (
-        Client.status != "active",
+        ~client_active(),
         first.desc().nulls_last(),
         func.lower(Client.name),
         Client.name,

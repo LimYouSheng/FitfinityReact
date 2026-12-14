@@ -1,5 +1,9 @@
 # Fitfinity API contracts
 
+### Client activity and attendance
+
+Directory status filtering, counts and ordering use participation across all purchases under [BR-039](business-rules.md#br-039). The stored lifecycle `status` still controls manual deactivation. `DirectoryClient.last_attended_at` is nullable and uses the Singapore offset. It covers all authorized signed and completed visits, independently of history pagination. A Trainer sees only visits they trained. Session labels may include `inactiveFromPackages: true` when no purchase has usable credits and the client has purchase history. Absence means false. The server calculates the flag across purchases because a calendar range or single session can contain only part of the purchase history. No additional profile request or contact fields are needed.
+
 Client creation accepts an omitted or empty `NewPerson.email` (default empty string); a supplied address still requires validation. Trainer/staff email remains mandatory. Blank-recipient welcome events are not queued, and adding an email later does not replay historical emails. Date display uses DD MM YYYY while API dates retain ISO YYYY-MM-DD. Expired but otherwise valid access tokens return `TOKEN_EXPIRED` for refresh; this does not extend the configured session expiry or accept revoked sessions.
 
 This document owns the **named domain operation inventory (the original55-operation milestone and explicit later extensions)**, current HTTP contract index and schema reference. [Business rules](business-rules.md) owns permissions and business invariants; [Journey](journey.md) retains all detailed historical API decisions and receipts, including superseded DTOs and incomplete checkpoints. [Progress](../PROGRESS.md) owns current acceptance. A historical candidate contract does not override the implemented schema.
@@ -430,7 +434,7 @@ Source-derived schema navigation; required fields alone are not a complete paylo
 | [DeactivationReview](../backend/contracts/openapi.json#L3070) | `id`, `version`, `name`, `trainerId`, `purchases` |
 | [DeactivationState](../backend/contracts/openapi.json#L3111) | `id`, `version` |
 | [DirectoryChoice](../backend/contracts/openapi.json#L3138) | `id`, `name` |
-| [DirectoryClient](../backend/contracts/openapi.json#L3158) | `id`, `version`, `name`, `kind`, `status`, `trainer_id`, `gender_preference`, `remarks`, `people`, `purchases` |
+| [DirectoryClient](../backend/contracts/openapi.json#L3158) | `id`, `version`, `name`, `kind`, `status`, `trainer_id`, `start_date`, `last_attended_at`, `gender_preference`, `remarks`, `people`, `purchases` |
 | [DirectoryPackage](../backend/contracts/openapi.json#L3245) | `id`, `version`, `revision`, `status`, `name`, `total_sessions`, `validity_days` |
 | [DirectoryPage](../backend/contracts/openapi.json#L3294) | `identity`, `resource`, `subject`, `page`, `pageCount`, `total`, `query`, `status`, `kind`, `gender`, `trainer`, `trainerChoices`, `typeChoices`, `value` |
 | [DirectoryPerson](../backend/contracts/openapi.json#L3454) | `id`, `version`, `position`, `name`, `birthday`, `email`, `phone_country_code`, `phone_number`, `gender`, `emergency_name`, `emergency_relationship`, `emergency_country_code`, `emergency_number` |
@@ -621,7 +625,7 @@ Source-derived schema navigation; required fields alone are not a complete paylo
 | [SessionChangeReview](../backend/contracts/openapi.json#L12261) | `id`, `version`, `clientId`, `clientVersion`, `purchaseId`, `purchaseVersion`, `expected`, `session`, `trainers`, `kind`, `outcome` |
 | [SessionChangeState](../backend/contracts/openapi.json#L12338) | `kind`, `outcome`, `session`, `requestId`, `messageId` |
 | [SessionClient](../backend/contracts/openapi.json#L12395) | `session_id`, `client_id`, `name`, `kind`, `person_names` |
-| [SessionClientLabel](../backend/contracts/openapi.json#L12438) | `id`, `name`, `kind`, `status` |
+| [SessionClientLabel](../backend/contracts/openapi.json#L12450) | `id`, `name`, `kind`, `status`, `inactiveFromPackages` |
 | [SessionDetailRead](../backend/contracts/openapi.json#L12476) | `session`, `client`, `trainer`, `purchase`, `exercisePlan`, `retiredPlanItemIds`, `exerciseResults`, `acknowledgementHistory`, `signoffHistory`, `trainerComments`, `clientSummary`, `whatsappOpenedAt`, `whatsappOpenCount` |
 | [SessionInfo](../backend/contracts/openapi.json#L12570) | `user`, `csrfToken`, `expiresAt`, `accessExpiresAt` |
 | [SessionPage](../backend/contracts/openapi.json#L12616) | `identity`, `page`, `pageCount`, `total`, `query`, `period`, `status`, `start`, `end`, `businessDate`, `value` |

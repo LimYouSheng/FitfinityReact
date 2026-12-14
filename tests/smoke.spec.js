@@ -1431,7 +1431,7 @@ test('client contact editing uses structured phone and emergency fields', async 
     const rowTops = await general.locator('.profile-info-grid .info-row').evaluateAll(elements =>
       elements.map(element => Math.round(element.getBoundingClientRect().top))
     )
-    expect(rowTops).toHaveLength(9)
+    expect(rowTops).toHaveLength(10)
     for (let index = 0; index + 1 < rowTops.length; index += 2) {
       expect(Math.abs(rowTops[index] - rowTops[index + 1])).toBeLessThanOrEqual(2)
     }

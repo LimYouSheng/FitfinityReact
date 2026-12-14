@@ -80,7 +80,6 @@ function PackageTab({ recordLoading = false, saveDisabled = false, assignmentWor
               <div className="package-fact-trainer"><dt>Trainer</dt><dd><strong>{pending ? <LoadingIndicator label="Loading package trainer…" /> : trainerName(item)}</strong>{!pending && assignment(item)}</dd></div>
               <div><dt>Validity</dt><dd>{pending ? <LoadingIndicator label="Loading validity…" /> : <>{packageDayProgress(item.startDate, item.validityDays, today)} / {item.validityDays} days</>}</dd></div>
               <div><dt>Frequency</dt><dd>{pending ? <LoadingIndicator label="Loading frequency…" /> : <>{weeklyFrequencyLabel(item.sessionsPerWeek, true)}</>}</dd></div>
-              <div><dt>Gym Membership</dt><dd>{pending ? <LoadingIndicator label="Loading gym membership…" /> : <>{item.freeGym ? 'Included' : 'Not included'}</>}</dd></div>
               <div><dt>Start Date</dt><dd>{pending ? <LoadingIndicator label="Loading start date…" /> : <><time dateTime={item.startDate}>{formatDate(item.startDate)}</time></>}</dd></div>
               <div><dt>End Date</dt><dd>{pending ? <LoadingIndicator label="Loading end date…" /> : <><time dateTime={item.endDate}>{formatDate(item.endDate)}</time></>}</dd></div>
             </dl>

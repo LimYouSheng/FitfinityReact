@@ -34,8 +34,10 @@ function client(row) {
   const people = unique(list(row.people).map(person)), purchases = unique(list(row.purchases).map(purchase))
   const type = choice(row.kind, ['individual', 'couple']) === 'couple' ? 'Couple' : 'Individual'
   if (people.length !== (type === 'Couple' ? 2 : 1) || purchases.filter(p => p.stage === 'current').length > 1) fail()
+  const at = row.last_attended_at
+  if (at != null && (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:00\+08:00$/.test(text(at)) || !date(at.slice(0, 10)) || !clockTime(at.slice(11, 16)))) fail()
   const current = purchases.find(p => p.stage === 'current') ?? null
-  return { ...people[0], ...base(row), type, people, trainerId: identity(row.trainer_id), remarks: text(row.remarks),
+  return { ...people[0], ...base(row), type, people, lastAttendedAt: at ?? null, trainerId: identity(row.trainer_id), remarks: text(row.remarks),
     genderPreference: ({ any: 'No gender preference', female: 'Female trainer preferred', male: 'Male trainer preferred' })[choice(row.gender_preference, ['any', 'female', 'male'])],
     package: current, additionalPackages: purchases.filter(p => p.stage === 'queued'), packageHistory: purchases.filter(p => p.stage === 'archived'),
     startDate: row.start_date == null ? current?.startDate ?? null : date(row.start_date), fixedWeeklySchedule: current?.fixedWeeklySchedule ?? [] }

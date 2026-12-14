@@ -1,5 +1,34 @@
 # Fitfinity complete journey
 
+## 14 December 2026 Singapore — Client activity across purchases
+
+The Owner approved the header timestamp, automatic membership at two sessions weekly, a separate inactive badge below the client name, and centered remuneration controls. Expiry with unused credits alone keeps the client active. New or overlapping eligible purchases keep the client active unless manually frozen. Directory and session reads project these facts without a migration or additional API calls.
+
+The new General Information assertion failed against the old package-only review. Loading tests caught the move from nine to ten client fields and six to five package facts. The PostgreSQL regression covers no-show correction, the final debit, status filters, session labels and a subsequent queued purchase.
+
+The [post-merge desktop trace](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49234329563/job/151465953615) showed the test reading the reminder about 43 ms after clicking. The simulator persists its read receipt after an 80 ms delay. The test now observes the Owner receipt before asserting the exact renewal facts and independent Trainer state. It passed locally on desktop, phone and tablet. No receipt delay, product behaviour or timeout changed.
+
+The isolated PostgreSQL directory and session suites passed 55 tests. The API contract check verified all 205 operations. A separate built-app check covered client and session views with and without a queued purchase at 320, 390, 1180 and 1440 pixels. The retained session kept its package badge in both cases. Only the client without a remaining eligible purchase showed both badges. None of the 16 views overflowed. These were browser simulations with synthetic data.
+
+The production build and PWA checks passed. The complete frontend suite passed all 1,984 tests in 199 files. Preflight passed, including 227 quality checks and 414 strict screenshots across desktop, iPad and phone. The Admin creation popup, which had timed out while the page was starting in an earlier local run, passed across the three projects with unchanged timing limits. Updated health form snapshots show the new header behind the dialog and minor browser-native control hover differences.
+
+The package browser tests cover deactivation with and without a second purchase across all three projects. All six paths passed. The isolated API master walkthrough also passed on desktop, phone and tablet. It verifies both files handed to the simulated picker. It does not establish physical-device delivery or live AWS behaviour. Full hosted CI for this branch remains outstanding.
+
+## 14 December 2026 Singapore — PR #228 merged
+
+All 29 checks succeeded on `9ef8d7e9`. The Owner merged [#228](https://github.com/LimYouSheng/FitfinityReact/pull/228) as `31fbcc56`. The pre-merge checkpoint follows.
+
+## Interaction audit and trainer access, 14 December 2026 Singapore
+
+[PR #228](https://github.com/LimYouSheng/FitfinityReact/pull/228) is open with merge on hold. The [first hosted run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49221140242) exposed a strength progress column narrower than its chevron and stale browser expectations for row styling, saved video loading, read receipts and review readiness. The corrected layout and test synchronization passed 36 focused browser cases and six real-API cases across desktop, phone and tablet locally. The [second hosted run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49225328820) passed those checks. Three cases in API browser shard 3 timed out at signature confirmation. The shared drawing helper now checks pad readiness and a new stroke. A held review exercises the pending state. All 15 real-API acknowledgement cases passed locally. Check the next hosted head before considering merge.
+
+The [interaction changes](interaction-audit.md#recheck-and-implementation-order) are on `fix/session-overview-recording`. Across eight fresh cached Owner and Trainer cases, opening and cancelling a session edit went from 16 HTTP requests to zero. The weekly editor also starts locally. Record actions open their final dialog immediately, with missing facts and consequential controls gated until ready. Explicit submission is required for report email or approval. Failed writes use the shared banner, preserving permission guidance, conflict details and uncertainty. The Owner authorized GitHub CI and requested a hold on merge. No deployment is included.
+
+Local checks during this work passed all 1,971 frontend tests across 198 files, production build, PWA verification, lint and code health. The stateful master walkthrough passed on desktop, phone and tablet browser projects, including byte comparisons for the PDF and recording handed to the simulated picker. The full preflight passed all 414 strict screenshot cases and 227 quality checks. All 42 targeted browser checks across desktop, tablet and phone passed. The 39 Trainer creation and permission checks include the original invitation receipt and preservation of a grant omitted by an older app. See the [verification notes](interaction-audit.md#local-verification) for scope and limitations.
+
+The branch includes an extension of Add and Edit Clients to eligible assigned-client forms and a separate Manage Client Packages grant with [migration 0063](../backend/migrations/versions/20261214_0063_trainer_packages.py). The existing coaching rules and Owner-only form PDF exchange remain separate. Local session editing and message opening have changed. Session export now prepares the PDF and selected recording files in one dialog for the Owner or assigned Trainer. Admin sharing keeps PDF-only approval. The earlier verification below predates these additions.
+
+
 ## 14 December 2026 Singapore — Signature readiness on PR #228
 
 The [second run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49225328820/job/151436482460) on `c300141a` passed the earlier problem cases. Three desktop and phone journeys stalled on a disabled Confirm. The signature dialog appears during the server review. The pad ignores pointer input until enabled and can move when the review completes. The old tests used mouse coordinates immediately. The [drawing helper](../tests/drawSignature.js) shared by the simulator, API tests and master walkthrough now checks readiness before measuring the pad and verifies a new visible stroke. The [API journey](../tests-api/session-acknowledgements.spec.js) also holds the review to verify the initial disabled state. Application signing and credit rules are unchanged.

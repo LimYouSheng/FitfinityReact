@@ -11,7 +11,7 @@ const time = v => text(v) && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v)
 const timestamp = v => text(v) && Number.isFinite(Date.parse(v))
 const status = v => ['active', 'inactive'].includes(v)
 const fail = () => { throw new ApiError('API_RESPONSE', 'Session records could not be verified. Reload before continuing.') }
-const client = c => keys(c, ['id', 'name', 'kind', 'status']) && uuid(c.id) && text(c.name) && ['individual', 'couple'].includes(c.kind) && status(c.status)
+const client = c => keys(c, ['id', 'name', 'kind', 'status', 'inactiveFromPackages']) && (c.inactiveFromPackages === undefined || typeof c.inactiveFromPackages === 'boolean') && uuid(c.id) && text(c.name) && ['individual', 'couple'].includes(c.kind) && status(c.status)
 const trainer = t => keys(t, ['id', 'name', 'status']) && uuid(t.id) && text(t.name) && status(t.status)
 const purchase = p => keys(p, ['id', 'clientId', 'trainerId', 'name', 'status', 'stage', 'total', 'used', 'validityDays', 'startDate', 'endDate']) && uuid(p.id) && uuid(p.clientId) && uuid(p.trainerId) && text(p.name) && status(p.status) && ['current', 'queued', 'archived'].includes(p.stage) && integer(p.total, 1) && integer(p.used) && p.used <= p.total && integer(p.validityDays, 1) && validSessionDate(p.startDate) && validSessionDate(p.endDate) && p.startDate <= p.endDate
 function sessionRow(s) {
@@ -20,7 +20,7 @@ function sessionRow(s) {
 }
 const authorized = (s, user) => user.role === 'trainer' ? (s.readAccess === (s.trainerId === user.trainerId ? 'assigned' : 'historical')) : s.readAccess === 'operations'
 const mapped = (s, user) => ({ ...(user.role === 'trainer' ? { readableByTrainerId: user.trainerId } : {}), id: s.id, version: s.version, clientId: s.clientId, packageId: s.purchaseId, trainerId: s.trainerId, scheduleState: s.scheduleState === 'booked' ? 'scheduled' : 'open', sessionNumber: s.sessionNumber, date: s.date, from: s.startsAt, to: s.endsAt, status: s.status === 'scheduled' ? 'not_planned' : s.status })
-const context = (c, purchases) => ({ ...c, package: purchases.find(p => p.clientId === c.id && p.stage === 'current') ?? null, additionalPackages: purchases.filter(p => p.clientId === c.id && p.stage === 'queued'), packageHistory: purchases.filter(p => p.clientId === c.id && p.stage === 'archived') })
+const context = (c, purchases) => ({ inactiveFromPackages: false, ...c, package: purchases.find(p => p.clientId === c.id && p.stage === 'current') ?? null, additionalPackages: purchases.filter(p => p.clientId === c.id && p.stage === 'queued'), packageHistory: purchases.filter(p => p.clientId === c.id && p.stage === 'archived') })
 export function sessionCalendar(value, user) {
   if (!keys(value, ['viewerId', 'sessions', 'clients', 'trainers', 'purchases']) || value.viewerId !== user.id || !rows(value.sessions, 730000) || !rows(value.clients) || !rows(value.trainers) || !rows(value.purchases, 730000) || !value.clients.every(client) || !value.trainers.every(trainer) || !value.purchases.every(purchase)) fail()
   const clients = new Map(value.clients.map(c => [c.id, c])), trainers = new Map(value.trainers.map(t => [t.id, t])), purchases = new Map(value.purchases.map(p => [p.id, p]))

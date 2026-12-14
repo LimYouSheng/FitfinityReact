@@ -731,11 +731,12 @@ it('keeps package facts visible while unknown and distinguishes loaded empty pac
   const props = { tab: 'package', user: owner, trainers: seed.trainers, clients: seed.clients, sessions: [], packages: seed.packages, policy: seed.settings, today: '2026-09-02', timeZone: 'Asia/Singapore' }
   const empty = { id: 'cold-client', people: [] }
   const view = render(<Wrapper><ClientProfileTabs {...props} client={empty} recordLoading /></Wrapper>)
-  for (const label of ['Trainer', 'Validity', 'Frequency', 'Gym Membership', 'Start Date', 'End Date']) expect(screen.getByText(label, { exact: true })).toBeVisible()
+  for (const label of ['Trainer', 'Validity', 'Frequency', 'Start Date', 'End Date']) expect(screen.getByText(label, { exact: true })).toBeVisible()
   expect(screen.queryByText('No current packages.')).not.toBeInTheDocument()
   expect(screen.queryByText('No past packages.')).not.toBeInTheDocument()
   expect(screen.getByRole('progressbar', { name: 'Sessions completed' })).not.toHaveAttribute('aria-valuenow')
-  expect(view.container.querySelectorAll('.package-facts .resource-loading-bar')).toHaveLength(6)
+  expect(screen.queryByText(/gym membership/i)).not.toBeInTheDocument()
+  expect(view.container.querySelectorAll('.package-facts .resource-loading-bar')).toHaveLength(5)
   expect(view.container.querySelectorAll('.status-badge.green,.status-badge.blue')).toHaveLength(0)
   expect(screen.getByRole('button', { name: 'Add Package' })).toBeDisabled()
   view.rerender(<Wrapper><ClientProfileTabs {...props} client={empty} /></Wrapper>)

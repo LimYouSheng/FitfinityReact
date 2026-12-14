@@ -16,14 +16,16 @@ from app.api.schemas import (
     TrainerOnboardingPolicy,
 )
 from app.auth.errors import AuthError
-from app.authorization import client_profile_scope, coaching_scope
+from app.authorization import client_profile_scope, coaching_scope, session_scope
 from app.models.people import Client, ClientPerson, Trainer, TrainerAvailability
 from app.models.training import (
+    Acknowledgement,
     CreditDebit,
     PackagePurchase,
     PackageTemplate,
     PackageTemplateRevision,
     PurchaseScheduleSlot,
+    TrainingSession,
 )
 
 # A complete snapshot fits the agreed 200–300 clients/5–10 trainers. Never truncate it.
@@ -45,6 +47,35 @@ def bounded(session, statement, maximum=MAX_RECORDS, *, scalars=True):
 
 def fields(record):
     return {column.key: getattr(record, column.key) for column in record.__table__.columns}
+
+
+def last_attendance(principal):
+    """Singapore booking time of the most recent visible, completed, signed visit."""
+    signed = (
+        select(Acknowledgement.id)
+        .where(
+            Acknowledgement.session_id == TrainingSession.id,
+            Acknowledgement.method == "signature",
+        )
+        .exists()
+    )
+    visible = session_scope(principal)
+    if principal.role == "trainer":
+        visible &= TrainingSession.trainer_id == principal.trainer_id
+    return (
+        select(TrainingSession.training_date + TrainingSession.starts_at)
+        .where(
+            TrainingSession.client_id == Client.id,
+            TrainingSession.status == "completed",
+            TrainingSession.training_date.is_not(None),
+            signed,
+            visible,
+        )
+        .correlate(Client)
+        .order_by(TrainingSession.training_date.desc(), TrainingSession.starts_at.desc())
+        .limit(1)
+        .scalar_subquery()
+    )
 
 
 def client_records(principal):
@@ -81,7 +112,20 @@ def snapshot(
     trainer_query = trainer_records(principal).order_by(Trainer.id)
     if client_ids is not None:
         client_query = client_query.where(Client.id.in_(client_ids))
-    clients = [] if client_ids == [] else bounded(session, client_query.with_for_update(read=True))
+    attended = (
+        {}
+        if client_ids == []
+        else dict(
+            bounded(
+                session,
+                client_query.add_columns(last_attendance(principal)).with_for_update(
+                    read=True, of=Client
+                ),
+                scalars=False,
+            )
+        )
+    )
+    clients = list(attended)
     if client_ids is not None:
         # Preserve Trainer scope even when a historical purchase names another Trainer.
         if clients:
@@ -264,6 +308,9 @@ def snapshot(
                 DirectoryClient,
                 {
                     **fields(client),
+                    "last_attended_at": attended[client].replace(tzinfo=ZoneInfo("Asia/Singapore"))
+                    if attended[client] is not None
+                    else None,
                     "remarks": client.remarks if client.id in coaching_ids else "",
                     "people": client_people,
                     "purchases": client_purchases,

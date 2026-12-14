@@ -1,3 +1,4 @@
+import { clientIsActive } from '../../app/clientActivity.js'
 import RecordLink from '../../components/RecordLink.jsx'
 import { portalResourcePolicy } from '../../services/portalResourcePolicy.js'
 import useResourcePage from '../../hooks/useResourcePage.js'
@@ -146,7 +147,7 @@ export default function SessionsPage({ user, sessions, clients, trainers, today,
 
                 <div className="session-client-cell">
                   <strong className="compact-primary">{clientName(session.clientId)}</strong>
-                  {pageClients.find(client => client.id === session.clientId)?.status === 'inactive' && <span className="inline-inactive">Client inactive</span>}
+                  {pageClients.some(client => client.id === session.clientId && !clientIsActive(client)) && <span className="inline-inactive">Client inactive</span>}
                   <span className="compact-secondary">
                     {managesOperations(user) ? `Trainer: ${trainerName(session.trainerId)} · ` : ''}
                     {sessionSequence(session)} / {session.packageTotal}

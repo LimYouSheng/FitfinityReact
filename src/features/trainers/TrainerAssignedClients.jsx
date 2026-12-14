@@ -1,3 +1,4 @@
+import { clientIsActive } from '../../app/clientActivity.js'
 import RecordLink from '../../components/RecordLink.jsx'
 import usePendingResource from '../../hooks/usePendingResource.js'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
@@ -27,7 +28,7 @@ export default function TrainerAssignedClients({ trainer, clients, sessions, onO
     .filter(client =>
       clientAssignedToTrainer(client, trainer.id, sessions)
     )
-    .sort((a, b) => Number(a.status === 'inactive') - Number(b.status === 'inactive') || (b.startDate ?? '').localeCompare(a.startDate ?? ''))
+    .sort((a, b) => Number(clientIsActive(b)) - Number(clientIsActive(a)) || (b.startDate ?? '').localeCompare(a.startDate ?? ''))
 
   const filteredAssignedClients = useMemo(() => {
     const search = assignedQuery.trim().toLowerCase()
@@ -70,8 +71,8 @@ export default function TrainerAssignedClients({ trainer, clients, sessions, onO
       <div className="compact-list" aria-label="Assigned client list">
         <div className="compact-list-head client-compact-grid"><span>Client</span><span>Package</span><span>View</span></div>
         {assignedClientPagination.items.map(client => (
-          <RecordRow className={`compact-list-row client-compact-grid ${client.status === 'inactive' ? 'inactive-row' : ''}`} key={client.id} onOpen={() => onOpenClient(client.id)}>
-            <div className="compact-name-wrap"><strong className="compact-primary">{client.name}</strong>{client.status === 'inactive' && <span className="inline-inactive">Client inactive</span>}</div>
+          <RecordRow className={`compact-list-row client-compact-grid ${!clientIsActive(client) ? 'inactive-row' : ''}`} key={client.id} onOpen={() => onOpenClient(client.id)}>
+            <div className="compact-name-wrap"><strong className="compact-primary">{client.name}</strong>{!clientIsActive(client) && <span className="inline-inactive">Client inactive</span>}</div>
             <span className="compact-secondary">{client.package ? `${client.type} · ${client.package.total} sessions · ${client.package.sessionsPerWeek === 2 ? 'Twice' : 'Once'} weekly` : 'No current package'}</span>
             <RecordLink className="compact-view" aria-label={`View ${client.name}`} onClick={() => onOpenClient(client.id)} />
           </RecordRow>

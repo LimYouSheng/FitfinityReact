@@ -17,7 +17,7 @@ from app.api.portal_roster import (
     subset,
 )
 from app.api.portal_snapshot import consistent_read, page_rows
-from app.api.renewal_policy import usable_purchase
+from app.api.renewal_policy import client_active, usable_purchase
 from app.api.schemas import ERROR_RESPONSES
 from app.auth.errors import AuthError
 from app.authorization import unavailable
@@ -341,12 +341,13 @@ def select_page(
             )
         )
         entity = Trainer
+    active = client_active() if resource == "clients" else entity.status == "active"
     if status != "all":
-        statement = statement.where(entity.status == status)
+        statement = statement.where(active if status == "active" else ~active)
     if subject:
         statement = statement.where(entity.id == subject)
     count_source = statement.with_only_columns(entity.id)
-    ordering = [(entity.status != "active").asc()]
+    ordering = [(~active).asc()]
     if resource == "clients" and not subject:
         # For an unrestricted list compute the first purchase once per client.
         # Keep selective filters on indexed lookups instead of grouping unrelated rows.

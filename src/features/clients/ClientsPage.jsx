@@ -1,3 +1,4 @@
+import { clientIsActive } from '../../app/clientActivity.js'
 import RecordLink from '../../components/RecordLink.jsx'
 import useDirectoryPage from '../../hooks/useDirectoryPage.js'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
@@ -10,7 +11,7 @@ import usePageState from '../../hooks/usePageState.js'
 import { useCallback, useMemo, useState } from 'react'
 import Panel from '../../components/Panel.jsx'
 import PaginationControls from '../../components/PaginationControls.jsx'
-import { isActive, visibleClientsForUser } from '../../app/status.js'
+import { visibleClientsForUser } from '../../app/status.js'
 import usePagination from '../../hooks/usePagination.js'
 
 export default function ClientsPage({ user, clients, trainers, sessions = [], onOpen, onAdd, creationAllowed, readPage, revision }) {
@@ -62,8 +63,8 @@ export default function ClientsPage({ user, clients, trainers, sessions = [], on
         !trainerName(client).toLowerCase().includes(value)
       ) return false
 
-      if (effectiveStatus === 'active' && !isActive(client)) return false
-      if (effectiveStatus === 'inactive' && isActive(client)) return false
+      if (effectiveStatus === 'active' && !clientIsActive(client)) return false
+      if (effectiveStatus === 'inactive' && clientIsActive(client)) return false
       if (typeFilter && client.type !== typeFilter) return false
       if (effectiveTrainer && !assignedTrainers(client).some(trainer => trainer.id === effectiveTrainer)) return false
 
@@ -122,7 +123,7 @@ export default function ClientsPage({ user, clients, trainers, sessions = [], on
                     }}
                   >
                     <strong>{client.name}</strong>
-                    <span>{trainerName(client)}{!isActive(client) ? ' • Inactive' : ''}</span>
+                    <span>{trainerName(client)}{!clientIsActive(client) ? ' • Inactive' : ''}</span>
                   </button>
                 ))}
               </div>
@@ -171,13 +172,13 @@ export default function ClientsPage({ user, clients, trainers, sessions = [], on
           {remote?.pending && <div className="compact-list-row client-compact-grid"><div className="compact-name-wrap"><strong className="compact-primary"><LoadingIndicator label="Loading client name…" /></strong></div><span className="compact-secondary"><LoadingIndicator label="Loading trainer name…" /></span><RecordLink disabled className="compact-view" aria-label="View client" /></div>}
           {pagination.items.map(client => (
             <RecordRow
-              className={`compact-list-row client-compact-grid ${isActive(client) ? '' : 'inactive-row'}`.trim()}
+              className={`compact-list-row client-compact-grid ${clientIsActive(client) ? '' : 'inactive-row'}`.trim()}
               key={client.id}
               onOpen={() => onOpen(client.id)}
             >
               <div className="compact-name-wrap">
                 <strong className="compact-primary">{client.name}</strong>
-                {!isActive(client) && <span className="inline-inactive">Inactive</span>}
+                {!clientIsActive(client) && <span className="inline-inactive">Inactive</span>}
               </div>
 
               <span className="compact-secondary">{trainerName(client)}</span>

@@ -60,8 +60,9 @@ describe('onboarding review', () => {
     draft.clientPreferences.push({ days: ['Wednesday'], from: '19:00', to: '20:00' })
     draft.fixedWeeklySchedule.push({ day: 'Wednesday', from: '19:00', to: '20:00' })
     const sections = clientReviewSections(draft, { name: 'Chosen Trainer' }, mockPolicy)
-    expect(rows(sections[2])).toMatchObject({ 'PT Package': '24 sessions', Validity: '180 days', 'Free gym package': 'Included',
+    expect(rows(sections[2])).toMatchObject({ 'PT Package': '24 sessions', Validity: '180 days',
       'Total sessions': '24', 'Weekly frequency': 'Twice per week' })
+    expect(rows(sections[0])['Gym membership']).toBe('Included')
     expect(rows(sections[0]).Remarks).toBe('Shared remark')
     expect(rows(sections[2])).not.toHaveProperty('Remarks')
     expect(rows(sections[2])['Expiry date']).toBe('05/03/2027')

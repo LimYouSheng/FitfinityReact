@@ -93,20 +93,15 @@ for (const [total, validity, frequency] of [[12, 90, 2], [24, 180, 1], [36, 270,
     await page.getByLabel('PT Package', { exact: true }).selectOption(`package-${total}`)
     await page.getByLabel('Start date', { exact: true }).fill('2026-09-07')
     const membership = page.getByLabel('Gym membership', { exact: true })
-    await expect(membership).toHaveAttribute('readonly', '')
-    await expect(membership).not.toBeEditable()
+    await expect(membership).toHaveCount(0)
     for (const cadence of [1, 2, 7, frequency]) {
       await page.getByLabel('Weekly frequency', { exact: true }).selectOption(String(cadence))
-      await expect(membership).toHaveValue(cadence >= 2 ? 'Included' : 'Not included')
+      await expect(membership).toHaveCount(0)
       await expect(page.getByLabel('PT Package', { exact: true })).toHaveValue(`package-${total}`)
     }
     await expect(page.getByLabel('Remarks', { exact: true })).toHaveCount(0)
-    await expect(page.locator('.onboarding-package-fields > .onboarding-field')).toHaveCount(4)
+    await expect(page.locator('.onboarding-package-fields > .onboarding-field')).toHaveCount(3)
     await expect(page.locator('.onboarding-step-body .onboarding-hint')).toHaveCount(0)
-    const gymBox = await membership.boundingBox(), frequencyBox = await page.getByLabel('Weekly frequency', { exact: true }).boundingBox()
-    expect(gymBox.y).toBeGreaterThanOrEqual(frequencyBox.y + frequencyBox.height)
-    expect(gymBox.x).toBe(frequencyBox.x)
-    expect(gymBox.width).toBe(frequencyBox.width)
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
     await page.getByRole('button', { name: 'Continue to Client Availability', exact: true }).click()
     for (const day of ['Monday', 'Wednesday', 'Friday'].slice(0, frequency)) await page.getByRole('button', { name: day, exact: true }).click()
@@ -118,7 +113,7 @@ for (const [total, validity, frequency] of [[12, 90, 2], [24, 180, 1], [36, 270,
     const summary = page.getByLabel('Form summary')
     await expect(summary).toContainText(`${validity} days`)
     // Assert the exact summary row, without matching unrelated Included/Not included text.
-    await expect(summary.locator('dt').filter({ hasText: /^Free gym package$/ }).locator('..')).toContainText(frequency >= 2 ? 'Included' : 'Not included')
+    await expect(summary.locator('dt').filter({ hasText: /^Gym membership$/ }).locator('..')).toContainText(frequency >= 2 ? 'Included' : 'Not included')
     await page.getByRole('button', { name: 'Create Client', exact: true }).click()
     await confirm(page, `Create ${name}?`, 'Create Client')
     // The assessment review also contains the client name; wait for the saved profile and persisted record.
@@ -129,12 +124,27 @@ for (const [total, validity, frequency] of [[12, 90, 2], [24, 180, 1], [36, 270,
     const sessions = db.sessions.filter(item => item.clientId === client.id)
     expect(sessions).toHaveLength(total)
     expect(sessions.every(item => item.date <= client.package.endDate)).toBe(true)
+    await expect(page.locator('.profile-info-grid')).toContainText('Gym membershipNot included')
+    await page.clock.setFixedTime(new Date('2026-09-07T04:00:00Z'))
+    await page.reload()
+    await expect(page.getByRole('heading', { name, level: 1, exact: true })).toBeVisible()
+    await expect(page.locator('.profile-info-grid')).toContainText(`Gym membership${frequency >= 2 ? 'Included' : 'Not included'}`)
     const menu = page.locator('.profile-menu')
     await expect(menu).toBeVisible()
     if (await menu.locator('summary').isVisible()) await menu.locator('summary').click()
     await menu.getByRole('button', { name: 'Package', exact: true }).click()
-    await expect(page.locator('.package-purchase').first()).toContainText(`Gym Membership${frequency >= 2 ? 'Included' : 'Not included'}`)
+    await expect(page.locator('.package-purchase').first()).not.toContainText(/gym membership/i)
   })
+}
+
+async function expectCenteredMoneyToggle(button) {
+  const offset = await button.evaluate(element => {
+    const box = element.getBoundingClientRect()
+    const icon = element.querySelector('svg').getBoundingClientRect()
+    const label = element.querySelector('span').getBoundingClientRect()
+    return Math.abs((icon.left + label.right - box.left - box.right) / 2)
+  })
+  expect(offset).toBeLessThanOrEqual(1)
 }
 
 test('M3 owner package management is reachable from the menu and both roles have a compact labelled remuneration eye without header copy', async ({ page }) => {
@@ -165,6 +175,7 @@ test('M3 owner package management is reachable from the menu and both roles have
     await expect(eye).toBeVisible()
     await expect(eye).toHaveText('Show')
     await expect(eye).toHaveAttribute('aria-pressed', 'true')
+    await expectCenteredMoneyToggle(eye)
     const size = await eye.boundingBox()
     const mobile = page.viewportSize().width <= 720
     expect(size.height).toBe(32)
@@ -183,6 +194,7 @@ test('M3 owner package management is reachable from the menu and both roles have
     await expect(hide).toBeVisible()
     await expect(hide).toHaveText('Hide')
     await expect(hide).toHaveAttribute('aria-pressed', 'false')
+    await expectCenteredMoneyToggle(hide)
     expect((await hide.boundingBox()).height).toBe(size.height)
     if (trainer) {
       await expect(nav.getByRole('button', { name: 'Packages', exact: true })).toHaveCount(0)

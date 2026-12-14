@@ -3175,6 +3175,18 @@
             "title": "Kind",
             "type": "string"
           },
+          "last_attended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Attended At"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -12442,6 +12454,11 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "inactiveFromPackages": {
+            "default": false,
+            "title": "Inactivefrompackages",
+            "type": "boolean"
           },
           "kind": {
             "enum": [

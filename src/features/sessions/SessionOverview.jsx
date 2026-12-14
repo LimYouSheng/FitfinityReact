@@ -72,9 +72,9 @@ export default function SessionOverview({ loading = false, children, session, cl
           <span className="session-fact-label">Client</span>
           <div className="session-overview-value">
             <strong>{loading ? <LoadingIndicator label="Loading client…" /> : client.name}</strong>
-            {clientInactive && <StatusBadge tone="amber">Client inactive</StatusBadge>}
             {activeEditor !== 'details' && <RecordLink aria-label="View Client" disabled={!onOpenClient} onClick={onOpenClient} />}
           </div>
+          {clientInactive && <StatusBadge tone="amber">Client inactive</StatusBadge>}
         </div>
 
         <div className="session-overview-item">

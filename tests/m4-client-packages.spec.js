@@ -173,6 +173,20 @@ test('M4 adds a Package using prefilled steps two to five and keeps separate pro
   await page.reload()
   await expect(page).toHaveURL(new RegExp(`/progress/${client.package.id}$`))
   await expect(page.getByRole('button', { name: 'Show Goblet Squat progress chart', exact: true })).toBeVisible()
+
+  // An inactive purchase freezes its own sessions. The queued purchase keeps this client active.
+  await page.goto('/#/clients/c1')
+  await tab(page, 'Package')
+  const first = page.locator(`[data-package-id="${client.package.id}"]`)
+  await first.getByRole('button', { name: 'Deactivate Package', exact: true }).click()
+  const confirmation = page.getByRole('dialog', { name: 'Deactivate Package?' })
+  await confirmation.getByRole('button', { name: 'Deactivate Package', exact: true }).click()
+  await expect(confirmation).toHaveCount(0)
+  await expect(page.getByLabel('Client status').getByText('Active', { exact: true })).toBeVisible()
+  await expect(page.getByLabel('Client status')).toContainText('Renewal booked')
+  await page.goto('/#/sessions/s1')
+  await expect(page.getByText('Package inactive', { exact: true })).toBeVisible()
+  await expect(page.getByText('Client inactive', { exact: true })).toHaveCount(0)
 })
 
 test('M4 Progress package drill-in preserves independent package, exercise and audit pages through reload and Back', async ({ page }) => {
@@ -434,6 +448,7 @@ test('M4 package deactivation defaults to retention, freezes its session and all
   expect(retained.sessions).toEqual(before.sessions)
   const session = retained.sessions.find(item => item.clientId === 'c1' && item.status !== 'completed' && item.date > '2026-09-09')
   await page.goto(`/#/sessions/${session.id}`)
+  await expect(page.getByText('Client inactive', { exact: true })).toBeVisible()
   await expect(page.getByText('Package inactive', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Export Summary', exact: true })).toBeDisabled()
   await page.goto('/#/clients/c1')
