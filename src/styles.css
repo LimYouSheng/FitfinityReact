@@ -2637,7 +2637,7 @@ body:has(.notification-region) .modal-backdrop{--modal-notice-offset:calc(var(--
 /* Remuneration: cycle list and completed-session review. */
 .remuneration-page{min-width:0}
 .remuneration-page .page-head>button{display:inline-flex;align-items:center;gap:5px;flex-shrink:0}
-.remuneration-page .remuneration-money-toggle{height:var(--action-height);min-height:var(--action-height);width:var(--action-width,var(--action-form-width));max-width:100%;border:1px solid #8191ff;background:#25378a;color:#fff;white-space:nowrap}
+.remuneration-page .remuneration-money-toggle{justify-content:center;height:var(--action-height);min-height:var(--action-height);width:var(--action-width,var(--action-form-width));max-width:100%;border:1px solid #8191ff;background:#25378a;color:#fff;white-space:nowrap}
 .remuneration-page .remuneration-money-toggle:hover{background:#3147aa;border-color:#a6b1ff}
 .remuneration-money-toggle svg{width:17px;height:17px;flex:0 0 17px}
 .remuneration-toolbar,.remuneration-section-head,.remuneration-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
@@ -3069,3 +3069,35 @@ body:has(.notification-region) .modal-backdrop{--modal-notice-offset:calc(var(--
 .package-terms .lifecycle-action{align-self:flex-end}
 .package-terms .package-details{flex:1;min-width:0;grid-template-columns:repeat(2,minmax(0,1fr));margin:0}
 .package-terms + button{margin-top:16px}
+
+.profile-identity-card.client-identity{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:center;
+  gap:11px 8px;
+}
+.client-identity .profile-identity-main{gap:10px}
+.client-identity h1{line-height:1.24;overflow-wrap:anywhere}
+.client-identity .profile-card-statuses{display:grid;justify-items:end;gap:5px}
+.client-status-reason{font-size:12px;line-height:16px;color:var(--grey)}
+.client-last-session{
+  border-top:1px solid light-dark(#d6dce6,#2c313b);
+  padding-top:10px;
+  grid-column:1/-1;
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  flex-wrap:wrap;
+  gap:4px 16px;
+  font-size:13px;
+  color:var(--grey);
+}
+.client-last-session strong{color:var(--white);font-weight:500;font-variant-numeric:tabular-nums}
+.client-last-session strong:has(.resource-loading){width:min(152px,55%)}
+.session-overview-item>.status-badge{justify-self:start}
+@media(max-width:699px){
+  .client-last-session{justify-content:space-between;column-gap:10px}
+}
+@media(max-width:360px){
+  .client-identity .profile-avatar{height:38px;width:38px;flex-basis:38px}
+}

@@ -159,6 +159,8 @@ Source owners: [client create](../../backend/app/api/client_creation.py), [clien
 
 ### 5.1 Purchase and package lifecycle expansion
 
+[Client activity](../../src/app/clientActivity.js) owns participation, membership and last attendance presentation. [Purchase eligibility](../../backend/app/api/renewal_policy.py) supplies directory filters, ordering and session labels. [Directory reads](../../backend/app/api/directory.py) select the last visible signed visit. See [BR-039](../business-rules.md#br-039) and [BR-057](../business-rules.md#br-057).
+
 ```mermaid
 flowchart TB
 Purchase["Client purchase and package lifecycle"]

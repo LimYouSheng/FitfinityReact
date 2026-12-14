@@ -4,6 +4,8 @@ from datetime import date, datetime
 from typing import Literal
 from uuid import UUID
 
+from pydantic import Field
+
 from app.api.schemas import Contract
 from app.api.session_signoffs import SignoffRead
 
@@ -24,6 +26,7 @@ class CalendarSession(Contract):
 
 
 class SessionClientLabel(Contract):
+    inactiveFromPackages: bool = Field(default=False, exclude_if=lambda v: not v)
     id: UUID
     name: str
     kind: Literal["individual", "couple"]

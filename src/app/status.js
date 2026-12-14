@@ -1,3 +1,4 @@
+import { clientIsActive } from './clientActivity.js'
 import { managesOperations } from './permissions.js'
 import { clientAssignedToTrainer, sessionIsInactive } from './clientPackages.js'
 export function isActive(record) {
@@ -13,7 +14,7 @@ const compareText = (a, b) => a < b ? -1 : a > b ? 1 : 0
 const compareNames = (a, b) => compareText(String(a.name ?? '').toLowerCase(), String(b.name ?? '').toLowerCase())
   || compareText(String(a.name ?? ''), String(b.name ?? ''))
   || compareText(String(a.id ?? ''), String(b.id ?? ''))
-const compareClientOrder = (a, b) => compareStatus(a, b)
+const compareClientOrder = (a, b) => Number(clientIsActive(b)) - Number(clientIsActive(a))
   || Number(!a.startDate) - Number(!b.startDate)
   || (a.startDate && b.startDate ? compareText(b.startDate, a.startDate) : 0)
   || compareNames(a, b)

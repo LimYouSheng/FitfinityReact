@@ -81,3 +81,14 @@ it('retains result identity for a retired plan item without presenting it as the
   data.retiredPlanItemIds = [directoryId(99)]
   expect(() => sessionDetail(data, directoryId(30), staff)).toThrow('could not be verified')
 })
+
+it('keeps aggregate client participation separate from the single visible purchase', () => {
+  const data = sessionDetailData()
+  data.purchase.status = 'inactive'
+  const read = () => sessionDetail(data, data.session.id, staff).client
+  expect(read()).toMatchObject({ status: 'active', inactiveFromPackages: false })
+  data.client.inactiveFromPackages = true
+  expect(read()).toMatchObject({ status: 'active', inactiveFromPackages: true })
+  data.client.inactiveFromPackages = 'false'
+  expect(read).toThrow('could not be verified')
+})

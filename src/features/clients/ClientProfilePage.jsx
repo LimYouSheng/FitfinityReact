@@ -1,3 +1,4 @@
+import { clientActivity, lastAttendance } from '../../app/clientActivity.js'
 import { DeactivateMenuItem } from '../../components/LifecycleAction.jsx'
 import ApiFixedWeeklySchedule from './ApiFixedWeeklySchedule.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
@@ -93,6 +94,7 @@ export default function ClientProfilePage({
     return () => setActiveEdit(null)
   }, [activeEditor, setActiveEdit])
 
+  const activity = clientActivity(client, today)
   const ownerEditable = !readOnly && managesOperations(user) && client.status !== 'inactive'
   const personalEditable = !personalReadOnly && canEditClientGeneral(user, client, trainers)
   useEffect(() => {
@@ -111,7 +113,7 @@ export default function ClientProfilePage({
 
   return (
     <>
-      <div className="page-head profile-identity-card">
+      <div className="page-head profile-identity-card client-identity">
         <div className="profile-identity-main">
           <ProfileAvatar name={client.name} />
 
@@ -122,9 +124,14 @@ export default function ClientProfilePage({
         </div>
 
         <div className="profile-card-statuses" aria-label="Client status">
-          <StatusBadge tone={loading ? 'neutral' : client.status === 'inactive' ? 'amber' : 'green'}>
-            {loading ? <LoadingIndicator label="Loading client status…" /> : client.status === 'inactive' ? 'Inactive' : 'Active'}
+          <StatusBadge tone={loading ? 'neutral' : activity.active ? 'green' : 'amber'}>
+            {loading ? <LoadingIndicator label="Loading client status…" /> : activity.active ? 'Active' : 'Inactive'}
           </StatusBadge>
+          {!loading && activity.reason && <span className="client-status-reason">{activity.reason}</span>}
+        </div>
+        <div className="client-last-session">
+          <span>Last session</span>
+          <strong>{loading ? <LoadingIndicator label="Loading last session…" /> : lastAttendance(client, sessions)}</strong>
         </div>
       </div>
 
@@ -167,7 +174,7 @@ export default function ClientProfilePage({
 
       {tab === 'overview' && <>
       <div className="profile-overview-stack">
-        <ClientGeneralInformation client={client} trainer={trainer} trainers={trainers} policy={policy}
+        <ClientGeneralInformation membership={activity.membership} client={client} trainer={trainer} trainers={trainers} policy={policy}
           loading={loading} saveDisabled={authorityPending}
           ownerEditable={ownerEditable} personalEditable={personalEditable} contactOnly={user.role === 'trainer'} activeEditor={activeEditor} setActiveEditor={setActiveEditor} onUpdate={onUpdateGeneral ?? onUpdate} onSaved={onGeneralSaved} />
 

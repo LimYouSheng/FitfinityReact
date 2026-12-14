@@ -20,7 +20,7 @@ function displayEmergency(contact) {
   return [contact.name, contact.relationship, displayPhone(contact)].filter(Boolean).join(' · ')
 }
 
-export default function ClientGeneralInformation({ client, trainer, trainers = [], policy, ownerEditable, personalEditable = ownerEditable, contactOnly = false, activeEditor, setActiveEditor, onUpdate, onSaved, loading = false, saveDisabled = false }) {
+export default function ClientGeneralInformation({ client, membership, trainer, trainers = [], policy, ownerEditable, personalEditable = ownerEditable, contactOnly = false, activeEditor, setActiveEditor, onUpdate, onSaved, loading = false, saveDisabled = false }) {
   const confirmAction = useActionConfirmation()
   const beginReview = useReviewLifetime(loading || saveDisabled || !personalEditable, client.id)
   const value = (label, content) => loading ? <LoadingIndicator label={`Loading ${label.toLowerCase()}…`} /> : content
@@ -120,6 +120,7 @@ export default function ClientGeneralInformation({ client, trainer, trainers = [
         {generalErrors.save && <FailureFeedback error={generalErrors.save} />}
       </div> : <div className="info-list profile-info-grid">
         <div className="info-row"><span>Name</span><strong>{value('Name', client.name)}</strong></div>
+        <div className="info-row"><span>Gym membership</span><strong>{value('Gym membership', membership ? 'Included' : 'Not included')}</strong></div>
         <div className="info-row"><span>Phone</span><strong>{value('Phone', displayPhone(client.phone))}</strong></div>
         {[['Email', 'email'], ['Birthday', 'birthday'], ['Gender', 'gender']].map(([label, key]) => (
           <div className="info-row" key={key}><span>{label}</span><strong>{value(label, key === 'birthday' ? formatDate(client[key]) : client[key])}</strong></div>

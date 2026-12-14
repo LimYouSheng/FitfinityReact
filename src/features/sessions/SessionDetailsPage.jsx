@@ -1,3 +1,4 @@
+import { clientIsActive } from '../../app/clientActivity.js'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import useOpeningReview from '../../hooks/useOpeningReview.js'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
@@ -239,7 +240,7 @@ export default function SessionDetailsPage({
   return (
     <>
       <SessionOverview requestEditable={!readOnly ? sessionEditable : requestEditable && !recordInactive && assignedTrainer && !['completed', 'cancelled'].includes(session.status)} session={session} client={client} trainer={trainer} trainers={trainers}
-        purchased={purchased} clientInactive={clientInactive} packageInactive={packageInactive}
+        purchased={purchased} clientInactive={!clientIsActive(client)} packageInactive={packageInactive}
         status={status} pendingChanges={pendingChanges} isOwner={isOwner} sessionEditable={sessionEditable}
         postponementEditable={(isOwner || assignedTrainer) && (sessionEditable || postponementEditable) && !recordInactive && !['completed', 'cancelled'].includes(session.status)}
         bookingEditable={(sessionEditable || bookingEditable) && !recordInactive && !['completed', 'cancelled'].includes(session.status)} bookingUncertain={bookingUncertain}

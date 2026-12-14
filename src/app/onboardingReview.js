@@ -27,7 +27,7 @@ export function clientReviewSections(draft, trainer, policy) {
   const pack = packageFor(draft.startDate, draft.sessionsPerWeek, draft.packageDefinition, policy.freeGymMinimumFrequency)
   return [
     { key: 'general', title: 'General Information', groups: [
-      group([row('Client type', draft.type === 'Couple' ? 'Couple' : 'Single'), row('Remarks', draft.remarks)]),
+      group([row('Client type', draft.type === 'Couple' ? 'Couple' : 'Single'), row('Remarks', draft.remarks), row('Gym membership', pack.freeGym ? 'Included' : 'Not included')]),
       ...people.map((person, index) => ({
         title: draft.type === 'Couple' ? `Client ${index + 1}` : 'Client',
         rows: [
@@ -51,7 +51,6 @@ export function clientReviewSections(draft, trainer, policy) {
     })) },
     { key: 'package', title: 'Package & Preferences', groups: [group([
       row('PT Package', `${pack.total} sessions`), row('Validity', `${pack.validityDays} days`),
-      row('Free gym package', pack.freeGym ? 'Included' : 'Not included'),
       ...(draft.packageName ? [row('Package name', draft.packageName)] : []),
       row('Start date', formatDate(draft.startDate)), row('Expiry date', formatDate(pack.endDate)),
       row('Weekly frequency', weeklyFrequencyLabel(draft.sessionsPerWeek)),

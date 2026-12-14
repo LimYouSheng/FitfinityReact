@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import func, select
 
 from app.api.directory import MAX_RECORDS, bounded
+from app.api.renewal_policy import packages_exhausted
 from app.api.session_read_schemas import (
     CalendarSession,
     SessionAcknowledgementRead,
@@ -109,7 +110,7 @@ def calendar_rows(session, principal, start, end, ids, capacity):
         .scalar_subquery()
     )
     result = session.execute(
-        select(TrainingSession, Client, Trainer, PackagePurchase, used_count)
+        select(TrainingSession, Client, Trainer, PackagePurchase, used_count, packages_exhausted())
         .join(Client, TrainingSession.client_id == Client.id)
         .join(Trainer, TrainingSession.trainer_id == Trainer.id)
         .join(PackagePurchase, TrainingSession.purchase_id == PackagePurchase.id)
@@ -136,13 +137,16 @@ def calendar_rows(session, principal, start, end, ids, capacity):
 
 def project_calendar(principal, result):
     clients, trainers, purchases, used = {}, {}, {}, {}
-    for _, client, trainer, purchase, count in result:
-        clients[client.id], trainers[trainer.id], purchases[purchase.id] = client, trainer, purchase
+    for _, client, trainer, purchase, count, exhausted in result:
+        clients[client.id] = SessionClientLabel.model_validate(client).model_copy(
+            update={"inactiveFromPackages": exhausted}
+        )
+        trainers[trainer.id], purchases[purchase.id] = trainer, purchase
         used[purchase.id] = count
     return SessionCalendar(
         viewerId=principal.user_id,
         sessions=[row(booking, principal) for booking, *_ in result],
-        clients=[SessionClientLabel.model_validate(c) for c in clients.values()],
+        clients=list(clients.values()),
         trainers=[SessionTrainerLabel.model_validate(t) for t in trainers.values()],
         purchases=[purchase_label(p, used.get(p.id, 0)) for p in purchases.values()],
     )
@@ -235,17 +239,21 @@ def project_details(session, principal, records, *, usage=None):
         select(SessionSignoff).order_by(SessionSignoff.created_at, SessionSignoff.id),
     )
     videos = attached_videos(session, ids, active)
-    counts = (
-        usage
-        if usage is not None
-        else dict(
-            session.execute(
-                select(CreditDebit.purchase_id, func.count())
-                .where(CreditDebit.purchase_id.in_({row[3].id for row in records}))
-                .group_by(CreditDebit.purchase_id)
-            ).all()
+    if usage is None:
+        used = (
+            select(func.count(CreditDebit.id))
+            .where(CreditDebit.purchase_id == PackagePurchase.id)
+            .correlate(PackagePurchase)
+            .scalar_subquery()
         )
-    )
+        usage = {
+            key: (count, exhausted)
+            for key, count, exhausted in session.execute(
+                select(PackagePurchase.id, used, packages_exhausted())
+                .join_from(PackagePurchase, Client, PackagePurchase.client_id == Client.id)
+                .where(PackagePurchase.id.in_({row[3].id for row in records}))
+            )
+        }
     return [
         project_detail(
             principal,
@@ -253,7 +261,7 @@ def project_details(session, principal, records, *, usage=None):
             client,
             trainer,
             purchase,
-            counts.get(purchase.id, 0),
+            usage[purchase.id][0],
             plans[booking.id],
             detail_rows,
             results[booking.id],
@@ -261,6 +269,7 @@ def project_details(session, principal, records, *, usage=None):
             acknowledgements[booking.id],
             signoffs[booking.id],
             videos[booking.id],
+            usage[purchase.id][1],
         )
         for booking, client, trainer, purchase in records
     ]
@@ -280,6 +289,7 @@ def project_detail(
     acknowledgements,
     signoffs,
     videos,
+    exhausted,
 ):
     history = []
     for entry in acknowledgements:
@@ -310,7 +320,9 @@ def project_detail(
         )
     return SessionDetailRead(
         session=row(booking, principal),
-        client=SessionClientLabel.model_validate(client),
+        client=SessionClientLabel.model_validate(client).model_copy(
+            update={"inactiveFromPackages": exhausted}
+        ),
         trainer=SessionTrainerLabel.model_validate(trainer),
         purchase=purchase_label(purchase, used),
         exercisePlan=project_plan(plan, detail_rows, videos),

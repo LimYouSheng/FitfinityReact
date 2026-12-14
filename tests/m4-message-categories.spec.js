@@ -181,6 +181,10 @@ test('M4 completing the tenth session creates one renewal reminder with independ
   await expect(dialog).toContainText('10/12 sessions used · 2 sessions remaining.')
   await dialog.getByRole('button', { name: 'Close message', exact: true }).click()
   await expect(dialog).toHaveCount(0)
+  // Closing the cached preview does not await its independent receipt.
+  await expect.poll(async () => (await reminders())[0]?.readBy).toEqual({
+    'u-owner': { readAt: expect.any(String) },
+  })
   const [readReminder] = await reminders()
   expect(readReminder).toMatchObject({ readBy: { 'u-owner': { readAt: expect.any(String) } }, renewal: { type: 'last_sessions', used: 10, total: 12, remaining: 2 } })
   expect(readReminder.readBy['u-owner'].readAt).toBeTruthy()

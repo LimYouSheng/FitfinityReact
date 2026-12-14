@@ -251,7 +251,7 @@ export default function ClientOnboardingForm({ loading = false, saveDisabled = f
       const displayName = (draft.type === 'Couple' ? draft.people : draft.people.slice(0, 1)).map(person => person.name.trim()).join(' & ')
       await confirmAction({ busyLabel: addingPackage ? 'Adding' : 'Creating',
         title: addingPackage ? `Add package for ${packageDraft.clientName}?` : `Create ${displayName}?`,
-        message: `${selectedTrainer.name} will be assigned. ${selectedPack.total} sessions will be created with ${selectedPack.validityDays}-day validity. ${freeGymEligible(draft.sessionsPerWeek, policy.freeGymMinimumFrequency) ? 'Free gym package included.' : ''}`,
+        message: `${selectedTrainer.name} will be assigned. ${selectedPack.total} sessions will be created with ${selectedPack.validityDays}-day validity. ${freeGymEligible(draft.sessionsPerWeek, policy.freeGymMinimumFrequency) ? 'Gym membership included.' : ''}`,
         confirmLabel: addingPackage ? 'Add Package' : 'Create Client',
       }, async () => {
         if (!isCurrent()) return

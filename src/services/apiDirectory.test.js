@@ -154,3 +154,13 @@ it('accepts purchase templates only for the active self Trainer with explicit on
   raw.trainers[0].id = directoryId(99)
   expect(() => directorySnapshot(raw, user)).toThrow()
 })
+
+it('retains the latest attended Singapore booking and rejects malformed times', () => {
+  const raw = directoryData()
+  raw.clients[0].last_attended_at = '2026-09-02T18:00:00+08:00'
+  expect(directorySnapshot(raw, staff).data.clients[0].lastAttendedAt).toBe(raw.clients[0].last_attended_at)
+  for (const at of ['2026-09-02T24:00:00+08:00', '2026-02-30T10:00:00+08:00', '2026-09-02T10:00:00Z']) {
+    raw.clients[0].last_attended_at = at
+    expect(() => directorySnapshot(raw, staff)).toThrow('could not be verified')
+  }
+})

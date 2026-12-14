@@ -320,6 +320,7 @@ class DirectoryPurchase(Contract):
 
 
 class DirectoryClient(ClientSummary):
+    last_attended_at: datetime | None = None
     start_date: date | None = None
     gender_preference: str
     remarks: str

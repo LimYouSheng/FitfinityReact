@@ -12,7 +12,7 @@ for (const state of ['client', 'trainer', 'clients', 'trainers', 'session', 'mes
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
       if (phase === 'loading') {
         if (state === 'package-form') {
-          await expect(page.locator('.pending-field .resource-loading-bar')).toHaveCount(5)
+          await expect(page.locator('.pending-field .resource-loading-bar')).toHaveCount(4)
           await expect(page.locator('.select-field-chevron:visible')).toHaveCount(3)
           pendingFieldSizes = await page.locator('.onboarding-field').evaluateAll(fields => fields.map(field => ({ width: field.getBoundingClientRect().width, height: field.getBoundingClientRect().height })))
           for (const control of await page.locator('.pending-field :is(input,select)').all()) await expect(control).toBeDisabled()
@@ -39,7 +39,7 @@ for (const state of ['client', 'trainer', 'clients', 'trainers', 'session', 'mes
         }
         if (state === 'client-packages') {
           for (const toggle of await page.locator('.package-purchase-toggle').all()) expect(await toggle.evaluate(button => getComputedStyle(button).backgroundColor)).toBe('rgba(0, 0, 0, 0)')
-          for (const label of ['Trainer', 'Validity', 'Frequency', 'Gym Membership', 'Start Date', 'End Date']) await expect(page.getByText(label, { exact: true })).toBeVisible()
+          for (const label of ['Trainer', 'Validity', 'Frequency', 'Start Date', 'End Date']) await expect(page.getByText(label, { exact: true })).toBeVisible()
           await expect(page.getByText('No current packages.', { exact: true })).toHaveCount(0)
         }
 

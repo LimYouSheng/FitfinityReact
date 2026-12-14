@@ -2,6 +2,7 @@
 
 from sqlalchemy import and_, func, select
 
+from app.models.people import Client
 from app.models.training import CreditDebit, PackagePurchase
 
 
@@ -17,3 +18,18 @@ def usable_purchase():
         PackagePurchase.status == "active",
         used < PackagePurchase.total_sessions,
     )
+
+
+def packages_exhausted():
+    """No active purchase has credit left. Never classify a new client with no history as spent."""
+
+    purchases = (
+        select(PackagePurchase.id).where(PackagePurchase.client_id == Client.id).correlate(Client)
+    )
+    return purchases.exists() & ~purchases.where(usable_purchase()).exists()
+
+
+def client_active():
+    """Use in directory filters before counting and paging. Manual status remains authoritative."""
+
+    return (Client.status == "active") & ~packages_exhausted()

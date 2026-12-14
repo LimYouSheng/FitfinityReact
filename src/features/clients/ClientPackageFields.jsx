@@ -2,7 +2,7 @@ import PaginationControls from '../../components/PaginationControls.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import DateField from '../../components/DateField.jsx'
 import SelectField from '../../components/SelectField.jsx'
-import { weeklyFrequencyLabel, freeGymEligible } from '../../app/packages.js'
+import { weeklyFrequencyLabel } from '../../app/packages.js'
 import { GENDER_PREFERENCES } from '../../app/contact.js'
 import Field from '../../components/OnboardingField.jsx'
 
@@ -27,9 +27,6 @@ export default function ClientPackageFields({ loading = false, packages, package
           }}>
             {policy.weeklyFrequencies.map(frequency => <option key={frequency} value={frequency}>{weeklyFrequencyLabel(frequency)}</option>)}
           </SelectField>
-        </Field>
-        <Field loading={loading} label="Gym membership">
-          <input autoComplete="off" aria-label="Gym membership" readOnly value={freeGymEligible(draft.sessionsPerWeek, policy.freeGymMinimumFrequency) ? 'Included' : 'Not included'} />
         </Field>
       </div>
       <Field loading={loading} label="Trainer preference">

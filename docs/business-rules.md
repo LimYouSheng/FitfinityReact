@@ -202,6 +202,10 @@ Coaching notes and remarks have a separate rule. The assigned active purchase mu
 
 **BR-039** — **Lifecycle and scope.** Owner/Admin lifecycle operations retain actor, time, reason and history. Historical assignment grants scoped read access, not mutation authority. Client/purchase inactivity blocks all content, scheduling, media, outcome, summary, acknowledgement and handoff mutations, including checks after asynchronous storage. Authorized read/report audits remain separate.
 
+**Client participation, approved 14 December 2026.** The client list, assigned clients, profile and session labels consider all purchased packages together. A manually deactivated client is inactive until explicitly reactivated. Otherwise a new client with no purchases is active. A client with purchases stays active if any enabled purchase has credit remaining, including a future renewal or expired purchase with unused credits. Expiry still limits the purchase itself. When all purchases are deactivated or out of credits, show Inactive and the reason. A new eligible purchase restores participation automatically. This derived status does not perform a manual freeze, cancel sessions, remove history, grant access or prevent an authorized renewal.
+
+Keep the client and package indicators independent. Place the client badge below the name in Session Overview and the package badge below the package dates. Keep the original session state and all existing edit, export and cleanup checks. Show Last session across client tabs using the latest visible completed visit with a client signature, by booking start in Singapore time. Exclude cancelled, scheduled and late/no-show entries. Show “No sessions yet” when none qualifies.
+
 | Record | Deactivation | Reactivation |
 | --- | --- | --- |
 | Client | Freeze the client and its active purchases; retain sessions and history by default. | Restore only purchases disabled by that client action. Independently inactive purchases and ambiguous legacy provenance stay inactive; deleted sessions are not recreated. Revalidate retained scheduling without resetting expiry or used credits. |
@@ -288,7 +292,7 @@ The Owner may prepare the selected active person's 11 forms when Health & Assess
 
 <a id="br-057"></a>
 
-**BR-057** — Business time is `Asia/Singapore`, locale `en-SG` and currency SGD. Package counts are integers 1–365; standard validity is 90 days per 12 sessions rounded up, including the explicit 12/24/36 mappings above. Weekly frequency is 1–7; gym inclusion starts at two sessions per week. Renewal threshold is loaded policy, default two. Session video retention defaults to seven days from save, preserving original expiry after later configuration changes. Pay-cycle payout is the 16th. Loaded policy is authoritative for display; the server rechecks time and rules on writes. Missing records never invent an Owner, catalogue or purchased package.
+**BR-057** — Business time is `Asia/Singapore`, locale `en-SG` and currency SGD. Package counts are integers 1–365; standard validity is 90 days per 12 sessions rounded up, including the explicit 12/24/36 mappings above. Weekly frequency is 1–7; gym inclusion starts at two sessions per week. Display Gym membership once in client General Information and in the client creation review. Derive current inclusion from any enabled, in-date purchase with credit left and the qualifying frequency. Future purchases qualify from their start date. Do not show a membership field in Package or its form. Renewal threshold is loaded policy, default two. Session video retention defaults to seven days from save, preserving original expiry after later configuration changes. Pay-cycle payout is the 16th. Loaded policy is authoritative for display; the server rechecks time and rules on writes. Missing records never invent an Owner, catalogue or purchased package.
 
 <a id="br-058"></a>
 

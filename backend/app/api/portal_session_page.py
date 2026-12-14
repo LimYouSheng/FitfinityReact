@@ -101,7 +101,7 @@ def page_details(session, principal, identity, value, joined):
             item.session.id,
         )
         for item in project_details(
-            session, principal, records, usage={p.id: p.used for p in value.purchases}
+            session, principal, records, usage={row[3].id: (row[4], row[5]) for row in joined}
         )
     ]
 

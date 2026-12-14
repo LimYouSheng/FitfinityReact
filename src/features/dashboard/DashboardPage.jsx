@@ -1,3 +1,4 @@
+import { clientIsActive } from '../../app/clientActivity.js'
 import usePendingResource from '../../hooks/usePendingResource.js'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import ControlIcon from '../../components/ControlIcon.jsx'
@@ -40,7 +41,7 @@ export default function DashboardPage({ user, sessions, clients, trainers, today
     const status = sessionStatus(session.status)
     return <button type="button" className="calendar-event" key={session.id} aria-label={`${session.from}–${session.to}, ${client}, ${status.label}`} onClick={() => onOpenSession(session.id)}>
       <strong>{session.from}–{session.to}</strong>
-      <span className="calendar-event-client">{client}{clientRecord?.status === 'inactive' && <small className="inline-inactive">Client inactive</small>}</span>
+      <span className="calendar-event-client">{client}{clientRecord && !clientIsActive(clientRecord) && <small className="inline-inactive">Client inactive</small>}</span>
       <StatusBadge tone={status.tone} className="calendar-event-status">{status.label}</StatusBadge>
       <ControlIcon name="next" />
     </button>

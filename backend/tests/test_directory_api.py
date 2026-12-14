@@ -766,3 +766,54 @@ def test_initial_assignment_only_clients_get_no_private_tabs_or_extra_audits(api
     with domain_db.transaction() as session:
         assert session.scalar(select(func.count()).select_from(ClientNoteAccess)) == 10
         assert session.scalar(select(func.count()).select_from(AssessmentAccess)) == 10
+
+
+def test_activity_filters_and_last_attendance_share_real_credit_history(api, domain_db, graph):
+    def count(status):
+        response = api.get(
+            "/api/portal/directory", params={"resource": "clients", "status": status}
+        )
+        assert response.status_code == 200, response.text
+        return response.json()["total"]
+
+    def summary():
+        return api.get("/api/directory").json()["clients"][0]
+
+    def detail():
+        return api.get(f"/api/sessions/{graph['session_id']}/details").json()["client"]
+
+    assert count("active") == 1 and count("inactive") == 0
+    assert summary()["last_attended_at"] is None
+    with domain_db.transaction() as session:
+        row = session.get(TrainingSession, graph["session_id"])
+        acknowledge(session, row.id, row.version, graph["owner_id"], method="late_no_show")
+    assert summary()["last_attended_at"] is None
+    assert not detail().get("inactiveFromPackages", False)
+    with domain_db.transaction() as session:
+        row = session.get(TrainingSession, graph["session_id"])
+        start = datetime.combine(row.training_date, row.starts_at)
+        acknowledge(
+            session,
+            row.id,
+            row.version,
+            graph["owner_id"],
+            method="signature",
+            signer_name="Client Original",
+            strokes=[[{"x": 1, "y": 2}, {"x": 20, "y": 5}, {"x": 40, "y": 30}]],
+        )
+        second = session.get(TrainingSession, graph["second_session_id"])
+        acknowledge(session, second.id, second.version, graph["owner_id"], method="late_no_show")
+    assert count("active") == 0 and count("inactive") == 1
+    assert summary()["status"] == "active"
+    assert summary()["last_attended_at"] == start.isoformat() + "+08:00"
+    assert detail()["inactiveFromPackages"]
+    assert api.get("/api/session-calendar").json()["clients"][0]["inactiveFromPackages"]
+    with domain_db.transaction() as session:
+        client = session.get(Client, graph["client_id"])
+        purchase, slots, preferences, bookings = purchase_parts(graph)
+        add_purchase(
+            session, purchase, slots, preferences, bookings, expected_client_version=client.version
+        )
+    assert count("active") == 1 and count("inactive") == 0
+    assert not detail().get("inactiveFromPackages", False)
+    assert summary()["last_attended_at"] == start.isoformat() + "+08:00"
