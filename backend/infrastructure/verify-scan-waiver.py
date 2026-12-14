@@ -21,7 +21,7 @@ class DeveloperWaiverChecks(unittest.TestCase):
     def setUp(self):
         self.policy = json.loads(scan_waiver.POLICY.read_text())
         self.now = datetime.fromisoformat(self.policy["approved_at"]) + timedelta(seconds=1)
-        self.digest = "sha256:ded72ccba4769e886955a92e8852b5d0f102651df45c3012a8b26b8a59fe78be"
+        self.digest = "sha256:3814b61a5701d5b59477114216706a9518ecefabd3e8c09bc7ecd65ebc33932c"
         self.files = json.loads(
             Path(__file__).with_name("scan-waiver-source-fixture.json").read_text()
         )

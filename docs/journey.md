@@ -1,5 +1,9 @@
 # Fitfinity complete journey
 
+## 14 December 2026 Singapore — Standalone image for PRs 224–226
+
+[PR 226](https://github.com/LimYouSheng/FitfinityReact/pull/226) and [main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49135456931) passed. [Automatic coordination](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49137496544) was cancelled before any rollout steps. [Standalone run 49178054692](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49178054692) published `3814b61a` and stopped because the existing waiver named the previous digest. Artifact `16704811150` matched all 611 source files in the backend manifest. The developer target, runtime fingerprint, seven CVEs, package versions and severities matched the prior review. The user approved the replacement binding for five High and two Medium findings through 17 December 2026 at 23:59:59 Singapore time. No Critical findings were reported. Deployment requires separate approval and a fresh scan check.
+
 ## 13 December 2026 Singapore — Exercise detail waiting behind inbox reads
 
 [PR 225](https://github.com/LimYouSheng/FitfinityReact/pull/225) passed all PR checks. The [return shard](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49128129761/job/151124783082) passed all 120 cases on main. A separate [desktop exercise case](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49128129761/job/151124783091) failed after Create Exercise. Trace artifact `16681794291` showed successful intent, upload and commit requests, then a saved notification alongside a loading detail. The test deliberately held inbox responses. A search and two default inbox requests occupied all three slots. Catalogue reads resumed only after the test released the inbox.
