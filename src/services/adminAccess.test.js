@@ -20,15 +20,15 @@ beforeEach(() => { localStorage.clear(); mockDb.reset(); signIn(owner().id) })
 afterEach(() => { vi.unstubAllGlobals() })
 
 it.each([
-  ['renewPackage', actor => clientService.renewPackage('c1', {}, actor), 'Only the owner or Admin can add packages.'],
-  ['deactivatePackage', actor => clientService.deactivatePackage('c1', {}, actor), 'Only the owner or Admin can deactivate packages.'],
-  ['deletePackageSessions', actor => clientService.deletePackageSessions('c1', {}, actor), 'Only the owner or Admin can delete package sessions.'],
+  ['renewPackage', actor => clientService.renewPackage('c1', {}, actor), 'Ask the owner to enable Manage Client Packages for your assigned clients.'],
+  ['deactivatePackage', actor => clientService.deactivatePackage('c1', {}, actor), 'Ask the owner to enable Manage Client Packages for your assigned clients.'],
+  ['deletePackageSessions', actor => clientService.deletePackageSessions('c1', {}, actor), 'Ask the owner to enable Manage Client Packages for your assigned clients.'],
   ['reassignTrainer', actor => clientService.reassignTrainer('c1', {}, actor), 'Only the owner or Admin can permanently reassign trainers.'],
-  ['saveAssessment', actor => clientService.saveAssessment('c1', {}, actor), 'Assessment recording is available to the owner or Admin.'],
+  ['saveAssessment', actor => clientService.saveAssessment('c1', {}, actor), 'Ask the owner to enable Add and Edit Clients for your assigned clients.'],
   ['progressReportHistory', actor => clientService.progressReportHistory('c1', actor), 'Report history is available to the owner or Admin.'],
   ['deactivate', actor => clientService.deactivate('c1', actor), 'Only the owner or Admin can deactivate clients.'],
   ['reactivate', actor => clientService.reactivate('c1', actor), 'Only the owner or Admin can reactivate clients.'],
-])('names both operational roles when %s rejects a trainer, including forged role claims', async (_operation, invoke, message) => {
+])('shows the access requirement when %s rejects a trainer, including forged role claims', async (_operation, invoke, message) => {
   const before = mockDb.read(), trainer = before.users.find(row => row.role === 'trainer')
   for (const [actor, expected] of [[trainer, message], [{ ...trainer, role: 'owner' }, 'An active staff identity is required.'], [{ ...trainer, role: 'admin' }, 'An active staff identity is required.']]) {
     await expect(invoke(actor)).rejects.toThrow(expected)

@@ -54,6 +54,16 @@ it('views historical identity then starts a blank reviewed reassessment without 
   expect(record.answers).toEqual({ eyes_open_1: 0 })
 })
 
+it('opens a retained draft immediately but blocks submission during scope revalidation', () => {
+  const record = assessmentRecord(assessmentRevision({ revision: 1, previous_revision: null, status: 'draft', event: 'draft', answers: {} }))
+  const actions = show({ record, saveDisabled: true })
+  fireEvent.click(screen.getByRole('button', { name: 'Resume Draft' }))
+  expect(screen.getByLabelText('Eyes open — trial 1 (seconds)', { exact: true })).toBeEnabled()
+  expect(screen.getByRole('button', { name: 'Save Draft' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Complete Assessment' })).toBeDisabled()
+  expect(actions.onSave).not.toHaveBeenCalled()
+})
+
 it('resumes a saved draft on the same occasion and version', async () => {
   const record = assessmentRecord(assessmentRevision({ revision: 1, previous_revision: null, status: 'draft', event: 'draft', answers: {} }))
   const actions = show({ record })

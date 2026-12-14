@@ -168,6 +168,7 @@ test('message rows: renewal deletion is popup-only and cancellation preserves th
   const dialog = page.getByRole('dialog', { name: title, exact: true })
   await expect(dialog).toBeVisible()
   await expect(page.getByRole('dialog', { name: 'Delete renewal follow-up?', exact: true })).toHaveCount(0)
+  await expect(dialog.getByRole('button', { name: 'Mark as Unread', exact: true })).toBeEnabled()
   const after = await read(page)
   expect(after.clients).toEqual(before.clients)
   expect(after.sessions).toEqual(before.sessions)

@@ -3,13 +3,12 @@ import FailureFeedback from '../../components/FailureFeedback.jsx'
 import useReadRetention from '../../hooks/useReadRetention.js'
 import { clientReadKey } from '../../services/apiPortalClientReads.js'
 import { useEffect, useMemo, useState } from 'react'
-import { managesOperations } from '../../app/permissions.js'
 import usePortalActions from '../../hooks/usePortalActions.js'
 import ClientAssessments from './ClientAssessments.jsx'
 import AssessmentRecordDialog from './AssessmentRecordDialog.jsx'
 import AssessmentPdfExchange from './AssessmentPdfExchange.jsx'
 
-export default function ClientAssessmentWorkspace({ client, viewer, services, generation, timeZone, disabled, onEditChange, loading = false }) {
+export default function ClientAssessmentWorkspace({ client, viewer, services, generation, timeZone, disabled, saveDisabled = false, onEditChange, loading = false }) {
   useReadRetention(loading ? [] : [clientReadKey('assessments', client)])
   const { runAction } = usePortalActions()
   const [result, setResult] = useState(null)
@@ -20,7 +19,7 @@ export default function ClientAssessmentWorkspace({ client, viewer, services, ge
   const source = JSON.stringify({ id: client.id, version: client.version, status: client.status, trainerId: client.trainerId,
     people: client.people.map(({ id, version, name, birthday }) => ({ id, version, name, birthday })) })
   const reviewedClient = useMemo(() => JSON.parse(source), [source])
-  const editable = managesOperations(viewer) && client.status === 'active'
+  const editable = client.status === 'active'
   useEffect(() => {
     if (loading) return
     let current = true
@@ -40,7 +39,7 @@ export default function ClientAssessmentWorkspace({ client, viewer, services, ge
   return <>
     {editable && viewer.role === 'owner' && services.exportAssessmentPdfs && <AssessmentPdfExchange
       key={exchangeKey} person={person}
-      services={services} disabled={disabled || Boolean(data.pending)} onSaved={retry} onEditChange={onEditChange} />}
+      services={services} disabled={disabled || saveDisabled || Boolean(data.pending)} onSaved={retry} onEditChange={onEditChange} />}
     {editable && !data.people[activePerson]?.birthday && <p className="onboarding-hint">Add this client’s date of birth in General Information before starting or resuming an assessment.</p>}
     {data.pending && <div><FailureFeedback error="Save not confirmed. Check the original assessment save before making another change." />
       <button data-action-size="assessment" type="button" disabled={checking} onClick={async () => {
@@ -54,7 +53,7 @@ export default function ClientAssessmentWorkspace({ client, viewer, services, ge
       disabled={disabled || Boolean(data.pending)} assessor={viewer.name} timeZone={timeZone}
       canOpenForm={(person, _definition, record) => Boolean(record) || (editable && Boolean(person.birthday))}
       renderForm={context => <AssessmentRecordDialog {...context} key={`${context.person.id}-${context.definition.id}`}
-        businessDate={data.businessDate} viewer={viewer} timeZone={timeZone} services={services} editable={editable} saveDisabled={disabled}
+        businessDate={data.businessDate} viewer={viewer} timeZone={timeZone} services={services} editable={editable} saveDisabled={disabled || saveDisabled}
         onEditChange={onEditChange} onSaved={retry} onSave={assessment => runAction(
           () => services.clientService.saveAssessment({ id: client.id, assessment }),
           { message: assessment.event === 'draft' ? 'Assessment draft saved.' : 'Assessment saved.' },

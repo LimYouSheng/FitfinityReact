@@ -257,11 +257,12 @@ def test_directory_does_not_load_assessment_answers_or_manufacture_other_domains
     assert data["trainerOnboardingPolicy"] == {
         "availability": {"from": "18:00", "to": "19:00"},
         "approvalDefaults": {
-            "addClient": False,
-            "availability": True,
-            "sessionTime": True,
-            "trainerReassignment": True,
-            "fixedWeeklySchedule": True,
+            "addClient": True,
+            "availability": False,
+            "sessionTime": False,
+            "trainerReassignment": False,
+            "fixedWeeklySchedule": False,
+            "managePackages": True,
         },
         "trainerRates": {"peak": 80, "offPeak": 55},
     }

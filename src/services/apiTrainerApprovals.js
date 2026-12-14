@@ -1,7 +1,7 @@
 import { ApiError } from './apiClient.js'
 import { reconciledCommand } from './apiCommand.js'
 
-const fields = ['availability', 'sessionTime', 'trainerReassignment', 'fixedWeeklySchedule', 'addClient']
+const fields = ['availability', 'sessionTime', 'trainerReassignment', 'fixedWeeklySchedule', 'addClient', 'managePackages']
 export function trainerApprovalCommands(http, actionSession) {
   const save = reconciledCommand(http, actionSession, {
     label: 'Approval settings', path: input => `/api/trainers/${input.id}/approvals`, receiptPath: '/api/trainer-approval-saves',

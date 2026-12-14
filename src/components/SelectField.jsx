@@ -12,7 +12,7 @@ const optionRows = (children, disabled = false) => Children.toArray(children).fl
 })
 
 /** Preserve native form semantics while all pointer/keyboard opening uses the app's compact menu. */
-export default function SelectField({ children, onChange, menuControls, ...props }) {
+export default function SelectField({ children, onChange, menuControls, onOpen, ...props }) {
   const ref = useRef(null)
   const id = useId()
   const keyboardOpened = useRef(false)
@@ -31,6 +31,7 @@ export default function SelectField({ children, onChange, menuControls, ...props
     setActive(items[selected] && !items[selected].disabled && !items[selected].hidden
       ? selected : items.findIndex(option => !option.disabled && !option.hidden))
     setOpen(true)
+    onOpen?.()
   }
   const activation = useFieldActivation(openMenu)
   const choose = index => {

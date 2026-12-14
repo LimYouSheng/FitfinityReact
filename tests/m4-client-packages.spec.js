@@ -283,12 +283,13 @@ test('M4 client session date ranges and trainer assigned-client pagination survi
         const a = status.getBoundingClientRect(), b = view.getBoundingClientRect(), style = getComputedStyle(view)
         return { adjacent: status.nextElementSibling === view, statusRight: a.right, viewLeft: b.left,
           overlap: Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top),
-          background: style.backgroundColor, border: style.borderTopColor, color: style.color }
+          background: style.backgroundColor, border: style.borderTopWidth, color: style.color,
+          width: b.width, height: b.height, chevron: view.querySelector('svg path')?.getAttribute('d') }
       })
       expect(layout.adjacent).toBe(true)
       expect(layout.statusRight).toBeLessThanOrEqual(layout.viewLeft)
       expect(layout.overlap).toBeGreaterThan(0)
-      expect(layout).toMatchObject({ background: 'rgb(21, 23, 29)', border: 'rgb(59, 64, 74)', color: 'rgb(211, 215, 224)' })
+      expect(layout).toMatchObject({ background: 'rgba(0, 0, 0, 0)', border: '0px', color: 'rgb(211, 215, 224)', width: 32, height: 32, chevron: 'm9 6 6 6-6 6' })
     }
     await page.getByRole('button', { name: 'Next', exact: true }).click()
     await expect(page.getByText('Page 2 of 3', { exact: true })).toBeVisible()
@@ -304,7 +305,7 @@ test('M4 client session date ranges and trainer assigned-client pagination survi
     await expect(page.getByRole('heading', { name: 'Session Overview' })).toBeVisible()
     for (const label of ['View Client', 'View Trainer']) {
       const view = page.getByRole('button', { name: label, exact: true })
-      await expect(view).toHaveCSS('background-color', 'rgb(21, 23, 29)')
+      await expect(view).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
       await expect(view).toHaveCSS('color', 'rgb(211, 215, 224)')
     }
     await page.getByRole('button', { name: 'Back', exact: true }).click()
@@ -321,7 +322,7 @@ test('M4 client session date ranges and trainer assigned-client pagination survi
   const assigned = page.getByLabel('Assigned client list', { exact: true })
   await expect(assigned.locator('.compact-list-row')).toHaveCount(10)
   await expect(assigned).toHaveClass('compact-list')
-  await expect(assigned.getByRole('button', { name: /^View / }).first()).toHaveCSS('background-color', 'rgb(21, 23, 29)')
+  await expect(assigned.getByRole('button', { name: /^View / }).first()).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
   expect(await assigned.locator('.compact-list-row').first().evaluate(row => getComputedStyle(row).display)).toBe('grid')
   await page.getByRole('button', { name: 'Next', exact: true }).click()
   await expect(assigned.locator('.compact-list-row')).toHaveCount(3)

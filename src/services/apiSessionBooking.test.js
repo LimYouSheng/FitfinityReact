@@ -23,6 +23,9 @@ it('reads the original receipt after response loss without another write', async
   const http = { get: vi.fn(async () => result()), post: vi.fn(async () => { throw new ApiError('NETWORK_ERROR', 'offline') }) }
   const command = sessionBookingCommands(http, sessionFor)
   await expect(command.save(input(), 0)).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
+  expect(command.pendingInput(0)).toEqual(input())
+  expect(command.pendingInput(1)).toBeNull()
+  expect(http.get).not.toHaveBeenCalled()
   expect(await command.review({ id: id(1), expectedVersion: 2 }, 0)).toEqual({ reviewed: review(), draft: input().patch, uncertain: true })
   await expect(command.save({ ...input(), patch: { ...input().patch, from: '12:15' } }, 0)).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
   expect(await command.save(input(), 0)).toEqual(result())

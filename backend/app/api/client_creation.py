@@ -18,7 +18,7 @@ from app.api.purchase_creation import persist_purchase, prepare_purchase
 from app.api.schemas import Contract
 from app.assessment_persistence import create_assessment, save_assessment
 from app.auth.errors import AuthError
-from app.authorization import require_client_creation, unavailable
+from app.authorization import require_client_management, unavailable
 from app.email_events import client_welcome
 from app.models.api import ClientCreateReceipt
 from app.models.communications import Message, MessageReceipt
@@ -96,7 +96,7 @@ class CreatedClient(Contract):
 
 
 def receipt(session, principal, key):
-    require_client_creation(session, principal)
+    require_client_management(session, principal)
     session.execute(text("SELECT pg_advisory_xact_lock(714602038)"))
     return session.scalar(
         select(ClientCreateReceipt).where(

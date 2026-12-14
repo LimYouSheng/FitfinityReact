@@ -438,6 +438,11 @@
             "title": "Fixedweeklyschedule",
             "type": "boolean"
           },
+          "managePackages": {
+            "default": false,
+            "title": "Managepackages",
+            "type": "boolean"
+          },
           "sessionTime": {
             "title": "Sessiontime",
             "type": "boolean"
@@ -4282,6 +4287,11 @@
             "title": "Can Add Client",
             "type": "boolean"
           },
+          "can_manage_packages": {
+            "default": false,
+            "title": "Can Manage Packages",
+            "type": "boolean"
+          },
           "email": {
             "title": "Email",
             "type": "string"
@@ -6483,6 +6493,11 @@
             "title": "Can Add Client",
             "type": "boolean"
           },
+          "can_manage_packages": {
+            "default": false,
+            "title": "Can Manage Packages",
+            "type": "boolean"
+          },
           "email": {
             "title": "Email",
             "type": "string"
@@ -6739,11 +6754,54 @@
         "title": "OutcomeSaved",
         "type": "object"
       },
+      "OwnerApprovalDefaults": {
+        "additionalProperties": false,
+        "properties": {
+          "addClient": {
+            "const": true,
+            "default": true,
+            "title": "Addclient",
+            "type": "boolean"
+          },
+          "availability": {
+            "const": false,
+            "default": false,
+            "title": "Availability",
+            "type": "boolean"
+          },
+          "fixedWeeklySchedule": {
+            "const": false,
+            "default": false,
+            "title": "Fixedweeklyschedule",
+            "type": "boolean"
+          },
+          "managePackages": {
+            "const": true,
+            "default": true,
+            "title": "Managepackages",
+            "type": "boolean"
+          },
+          "sessionTime": {
+            "const": false,
+            "default": false,
+            "title": "Sessiontime",
+            "type": "boolean"
+          },
+          "trainerReassignment": {
+            "const": false,
+            "default": false,
+            "title": "Trainerreassignment",
+            "type": "boolean"
+          }
+        },
+        "title": "OwnerApprovalDefaults",
+        "type": "object"
+      },
       "OwnerTrainerOnboardingPolicy": {
         "additionalProperties": false,
         "properties": {
           "approvalDefaults": {
-            "$ref": "#/components/schemas/TrainerApprovalDefaults"
+            "$ref": "#/components/schemas/OwnerApprovalDefaults"
           },
           "availability": {
             "$ref": "#/components/schemas/OnboardingAvailability"
@@ -8838,6 +8896,10 @@
             "title": "Canaddclient",
             "type": "boolean"
           },
+          "canManagePackages": {
+            "title": "Canmanagepackages",
+            "type": "boolean"
+          },
           "clientAssessmentWorkflows": {
             "const": true,
             "default": true,
@@ -9138,7 +9200,8 @@
           "packagePolicy",
           "trainerOnboardingPolicy",
           "identity",
-          "canAddClient"
+          "canAddClient",
+          "canManagePackages"
         ],
         "title": "PortalContext",
         "type": "object"
@@ -13332,6 +13395,12 @@
             "const": true,
             "default": true,
             "title": "Fixedweeklyschedule",
+            "type": "boolean"
+          },
+          "managePackages": {
+            "const": false,
+            "default": false,
+            "title": "Managepackages",
             "type": "boolean"
           },
           "sessionTime": {

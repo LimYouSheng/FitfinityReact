@@ -21,6 +21,7 @@ FIELDS = {
     "trainerReassignment": "approve_session_trainer",
     "fixedWeeklySchedule": "approve_weekly_schedule",
     "addClient": "can_add_client",
+    "managePackages": "can_manage_packages",
 }
 
 
@@ -30,6 +31,7 @@ class ApprovalControls(Contract):
     trainerReassignment: StrictBool
     fixedWeeklySchedule: StrictBool
     addClient: StrictBool
+    managePackages: StrictBool = False
 
 
 class SaveApprovals(Contract):
@@ -70,7 +72,7 @@ def save(session, principal, trainer_id, key, body):
     previous = receipt(session, principal, key)
     digest = hashlib.sha256(
         json.dumps(
-            {"id": str(trainer_id), **body.model_dump(mode="json")},
+            {"id": str(trainer_id), **body.model_dump(mode="json", exclude_unset=True)},
             sort_keys=True,
             separators=(",", ":"),
         ).encode()
@@ -84,16 +86,21 @@ def save(session, principal, trainer_id, key, body):
         raise unavailable()
     if trainer.version != body.expectedVersion:
         raise conflict()
-    if body.approvalNeeded.addClient != trainer.can_add_client:
+    # An older installed app can only edit the five controls it displayed.
+    controls = body.approvalNeeded
+    if "managePackages" not in controls.model_fields_set:
+        controls = controls.model_copy(update={"managePackages": trainer.can_manage_packages})
+    if (
+        controls.addClient != trainer.can_add_client
+        or controls.managePackages != trainer.can_manage_packages
+    ):
         principal.owner()
     before = {field: getattr(trainer, column) for field, column in FIELDS.items()}
     for field, column in FIELDS.items():
-        setattr(trainer, column, getattr(body.approvalNeeded, field))
+        setattr(trainer, column, getattr(controls, field))
     trainer.version += 1
     session.flush()
-    result = ApprovalState(
-        id=trainer.id, version=trainer.version, approvalNeeded=body.approvalNeeded
-    )
+    result = ApprovalState(id=trainer.id, version=trainer.version, approvalNeeded=controls)
     session.add(
         TrainerApprovalReceipt(
             request_key=key,

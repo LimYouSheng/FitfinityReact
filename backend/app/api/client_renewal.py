@@ -14,7 +14,7 @@ from app.api.client_matching import DAYS, MatchedSlot, MatchRequest, Preference,
 from app.api.directory import bounded
 from app.api.schemas import Contract
 from app.auth.errors import AuthError
-from app.authorization import conflict
+from app.authorization import assigned_client, conflict, require_package_management, unavailable
 from app.models.training import PurchasePreference, PurchaseScheduleSlot
 from app.purchase_schedule import WeeklySlot
 
@@ -69,11 +69,18 @@ class RenewalMatchRequest(MatchRequest):
 
 
 def review(session, principal, identity, *, write=False):
-    principal.operations()
+    require_package_management(session, principal)
+    if not principal.manages_operations:
+        assigned_client(session, principal, identity, write=write)
     client, purchases = target(session, identity, write=write)
     if client.status != "active":
         raise conflict()
     current = next((p for p in purchases if p.stage == "current"), None)
+    if not principal.manages_operations:
+        own = [
+            p for p in purchases if p.trainer_id == principal.trainer_id and p.status == "active"
+        ]
+        current = max(own, key=lambda p: (p.start_date, p.id), default=None)
     if current is None:
         raise AuthError("directory_incomplete", "Current package details are unavailable.", 503)
     slots = bounded(
@@ -119,7 +126,7 @@ def review(session, principal, identity, *, write=False):
         id=client.id,
         version=client.version,
         name=client.name,
-        trainerId=client.trainer_id,
+        trainerId=client.trainer_id if principal.manages_operations else principal.trainer_id,
         genderPreference={
             "any": "No gender preference",
             "female": "Female trainer preferred",
@@ -157,6 +164,8 @@ def review(session, principal, identity, *, write=False):
 
 def matches(session, principal, identity, body, *, include_trainer_names=False):
     viewed = review(session, principal, identity)
+    if not principal.manages_operations and body.trainerId not in (None, principal.trainer_id):
+        raise unavailable()
     if viewed.expected != body.expected:
         raise conflict()
     if body.startDate < viewed.minimumStartDate:

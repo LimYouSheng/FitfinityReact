@@ -50,6 +50,7 @@ export function sessionBookingCommands(http, actionSession) {
       if (!validBookingReview(input?.reviewed) || input.sessionId !== input.reviewed.id || !validDraft(input.patch)) throw new ApiError('INVALID_REQUEST', 'Review this session and choose valid booking details.')
       return save(input, generation)
     },
+    pendingInput: save.pendingInput,
     reconcile: save.reconcile,
   }
 }

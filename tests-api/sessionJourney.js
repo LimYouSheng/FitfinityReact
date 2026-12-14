@@ -1,3 +1,4 @@
+import { drawSignature } from '../tests/drawSignature.js'
 import { finishPreparation } from './mediaPreparation.js'
 import { createHmac, randomUUID } from 'node:crypto'
 import { apiRequest, expect, read, post, confirm } from './fixtures.js'
@@ -34,7 +35,13 @@ async function inviteTrainer(page, name, email, weekday, allowAddClient) {
   await button(page, weekday).click()
   await button(page, 'Add Time').click()
   await button(page, 'Continue to Permissions').click()
-  if (allowAddClient) await field(page, 'Add Client').check()
+  const permissions = page.locator('.approval-grid input[type="checkbox"]')
+  await expect(permissions).toHaveCount(6)
+  await expect(page.locator('.approval-grid input:checked')).toHaveCount(6)
+  if (!allowAddClient) await field(page, 'Add and Edit Clients').uncheck()
+  for (const label of ['Availability changes', 'Session time changes', 'Trainer reassignment', 'Fixed weekly schedule changes']) {
+    await field(page, label).uncheck()
+  }
   await button(page, 'Continue to Review & Confirm').click()
   await button(page, 'Create Trainer').click()
   const created = page.waitForResponse(response => response.url().endsWith('/api/staff/trainers') && response.request().method() === 'POST')
@@ -124,14 +131,7 @@ async function enterInvitedAccount(page, email) {
 async function signAndComplete(page) {
   for (const [action, label] of [['Client Sign', 'Draw client signature'], ['Trainer Sign', 'Draw trainer signature']]) {
     await button(page, action).click()
-    const pad = page.getByRole('img', { name: label })
-    await pad.scrollIntoViewIfNeeded()
-    const box = await pad.boundingBox()
-    await page.mouse.move(box.x + 20, box.y + 20)
-    await page.mouse.down()
-    await page.mouse.move(box.x + 60, box.y + 45, { steps: 5 })
-    await page.mouse.move(box.x + 110, box.y + 20, { steps: 5 })
-    await page.mouse.up()
+    await drawSignature(page, label)
     await button(page.getByRole('dialog'), action === 'Client Sign' ? 'Save Signature' : 'Confirm').click()
     if (action === 'Client Sign') await expect(page.getByRole('dialog')).toHaveCount(0)
   }
@@ -269,7 +269,8 @@ export async function runSessionJourney(page, browserName, testInfo, walkthrough
     expect(media.ink).toBeGreaterThan(500)
     expect(media.peak).toBeGreaterThan(0.02)
   }
-  await button(page.getByRole('dialog'), 'Close').click()
+  await expect(button(page.getByRole('dialog'), 'Close')).toHaveCount(0)
+  await button(page.getByRole('dialog'), 'Close dialog').click()
   await signAndComplete(page)
   // Completion is confirmed above. Independently verify durable state, delivery and
   // a fresh UI read together, retaining the same account/database and all assertions.
@@ -289,5 +290,5 @@ export async function runSessionJourney(page, browserName, testInfo, walkthrough
   expect(deliveries[0].text).toContain('Sessions used: 1 of 2')
   expect(deliveries[0].text).toContain('Sessions remaining: 1')
   expect(deliveries[0].id).not.toBe(welcome.id)
-  return { booking, exercise, trainerId, client, final }
+  return { booking, exercise, trainerId, client, final, savedClip }
 }

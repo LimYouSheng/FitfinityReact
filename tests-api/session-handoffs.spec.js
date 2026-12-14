@@ -35,7 +35,7 @@ for (const [purpose, role] of [['handoff', 'trainer'], ['handoffadmin', 'admin']
   const file = await download
   expect(await file.failure()).toBeNull()
   expect((await readFile(await file.path())).subarray(0, 5).toString()).toBe('%PDF-')
-  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Close dialog', exact: true }).click()
   expect((await read(page, `/api/sessions/${session.id}/details`)).whatsappOpenCount).toBe(0)
   const review = await read(page, `/api/sessions/${session.id}/handoff-review`)
   const key = crypto.randomUUID(), body = { expected: review.expected }

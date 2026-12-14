@@ -32,7 +32,7 @@ function Review(){const{notify}=useNotifications();const[editing,setEditing]=use
 useEffect(()=>{if(state.startsWith('banner-'))notify({tone:state.slice(7),message:state==='banner-error'?'Save not done. Try again.':state==='banner-warning'?'Review the changes before continuing.':state==='banner-info'?'Submitted for Owner approval.':'Changes saved.'})},[notify]);
 const booking={id:'s1', trainerId:'t1', date:'2026-12-08',from:'09:00',to:'10:00',sessionNumber:1,status:'planned'}
 const [detailsDraft, setDetailsDraft]=useState(booking)
-const schedule={detailsDraft,setDetailsDraft,clock:{date:'2026-12-02',time:'09:00'},timeChanged:detailsDraft.from!==booking.from,trainerChanged:detailsDraft.trainerId!==booking.trainerId,requestValid:detailsDraft.from!==booking.from||detailsDraft.trainerId!==booking.trainerId}
+const schedule={editReview:{action:null,cancel(){}},detailsDraft,setDetailsDraft,clock:{date:'2026-12-02',time:'09:00'},timeChanged:detailsDraft.from!==booking.from,trainerChanged:detailsDraft.trainerId!==booking.trainerId,requestValid:detailsDraft.from!==booking.from||detailsDraft.trainerId!==booking.trainerId}
 if(state==='verification-message'){
   const user={id:'holder',role:'trainer',email:'original@example.test'}
   const notice={id:'verification',kind:'trainer_email_verification',title:'Email change requested',body:'Your current email stays active until the new address is verified.',recipientUserId:user.id,createdAt:'2026-09-02T09:00:00Z',read:false}

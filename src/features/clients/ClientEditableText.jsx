@@ -58,7 +58,7 @@ export default function ClientEditableText({ title, value, editable, loading = f
         <h2>{title}</h2>
 
         {editable && (!editing ? (
-          <button data-action-size="edit" type="button" className="text-action" disabled={editDisabled || loading || saveDisabled} onClick={begin}>
+          <button data-action-size="edit" type="button" className="text-action" disabled={editDisabled || loading} onClick={begin}>
             Edit
           </button>
         ) : (

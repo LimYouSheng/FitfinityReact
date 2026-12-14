@@ -96,6 +96,7 @@ test('API client reactivation rejects a stale reviewed client without changing p
   await clientAction(page, 'Reactivate Client')
   const dialog = page.getByRole('dialog', { name: 'Reactivate API Client?', exact: true })
   await expect(dialog).toBeVisible()
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Reactivate Client', exact: true })).toBeEnabled()
   staffApi.state.directory.clients[0].version++
   await confirm(page)
   await expect(page.getByRole('alert')).toBeVisible()

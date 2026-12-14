@@ -22,7 +22,7 @@ export default function AddTrainerPage({ viewer, policy, trainers, onCancel, onC
   const confirmAction = useActionConfirmation()
   const { activeEdit, setActiveEdit } = useEditGuard()
   const { form: creation, update: updateCreation, setter } = useCreationForm(recovery, () => {
-    const initialDraft = { ...createTrainerDraft(policy, { includeRates }), ...(realAuthentication ? { requestId: crypto.randomUUID() } : {}) }
+    const initialDraft = { ...createTrainerDraft(policy, { includeRates, owner: viewer.role === 'owner' }), ...(realAuthentication ? { requestId: crypto.randomUUID() } : {}) }
     return { initialDraft, draft: initialDraft, stepIndex: 0, returningToReview: false, selectedDays: [],
       from: policy.availability.from, to: policy.availability.to, errors: {}, saving: false, created: null, submitted: null, approvalSubmitted: false }
   })

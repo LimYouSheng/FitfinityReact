@@ -1,4 +1,4 @@
-import { APPROVAL_FIELDS } from './constants.js'
+import { APPROVAL_FIELDS, isTrainerGrant } from './constants.js'
 import { COUNTRY_CODES, GENDERS, phoneDraft, phoneText, validPhoneNumber } from './contact.js'
 import { availabilityBlockError, availabilityByDay } from './availability.js'
 
@@ -9,13 +9,13 @@ export const TRAINER_ONBOARDING_STEPS = [
   { key: 'autonomy', title: 'Permissions' },
 ]
 
-export function createTrainerDraft(policy, { includeRates = true } = {}) {
+export function createTrainerDraft(policy, { includeRates = true, owner = includeRates } = {}) {
   return {
     name: '', email: '', phone: { countryCode: policy.defaultCountryCode, number: '' },
     birthday: '', gender: '', trainerType: '', qualifications: '', publicProfile: 'Visible',
     ...(includeRates ? { rates: { peak: String(policy.trainerRates.peak), offPeak: String(policy.trainerRates.offPeak) } } : {}),
     availabilityBlocks: [],
-    approvalNeeded: { ...policy.approvalDefaults, addClient: policy.approvalDefaults.addClient ?? false },
+    approvalNeeded: Object.fromEntries(APPROVAL_FIELDS.map(([field]) => [field, isTrainerGrant(field) ? owner : !owner])),
   }
 }
 

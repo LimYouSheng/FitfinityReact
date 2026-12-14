@@ -34,7 +34,7 @@ export default function DashboardPage({ user, sessions, clients, trainers, today
     id, name: trainerName(id), sessions: dayRecords.filter(session => session.trainerId === id),
   })) : []
   const event = session => {
-    if (!session) return <button type="button" className="calendar-event" disabled aria-label="Loading session"><strong><LoadingIndicator label="Loading time…" /></strong><span className="calendar-event-client"><LoadingIndicator label="Loading client…" /></span><StatusBadge className="calendar-event-status"><LoadingIndicator label="Loading status…" /></StatusBadge><span aria-hidden="true">›</span></button>
+    if (!session) return <button type="button" className="calendar-event" disabled aria-label="Loading session"><strong><LoadingIndicator label="Loading time…" /></strong><span className="calendar-event-client"><LoadingIndicator label="Loading client…" /></span><StatusBadge className="calendar-event-status"><LoadingIndicator label="Loading status…" /></StatusBadge><ControlIcon name="next" /></button>
     const clientRecord = clients.find(client => client.id === session.clientId)
     const client = clientRecord?.name ?? 'Client unavailable'
     const status = sessionStatus(session.status)
@@ -42,7 +42,7 @@ export default function DashboardPage({ user, sessions, clients, trainers, today
       <strong>{session.from}–{session.to}</strong>
       <span className="calendar-event-client">{client}{clientRecord?.status === 'inactive' && <small className="inline-inactive">Client inactive</small>}</span>
       <StatusBadge tone={status.tone} className="calendar-event-status">{status.label}</StatusBadge>
-      <span aria-hidden="true">›</span>
+      <ControlIcon name="next" />
     </button>
   }
   return (

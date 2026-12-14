@@ -1,4 +1,4 @@
-"""Owner-scoped assessment use cases. Outer authenticated transaction owns atomicity."""
+"""Assignment-scoped assessment use cases. Outer authenticated transaction owns atomicity."""
 
 import hashlib
 import json
@@ -17,7 +17,7 @@ from app.api.schemas import (
 )
 from app.assessment_persistence import create_assessment, save_assessment
 from app.auth.errors import AuthError
-from app.authorization import client_record, conflict, unavailable
+from app.authorization import assigned_client, conflict, require_client_management, unavailable
 from app.models.api import ApiReceipt, AssessmentAccess
 from app.models.assessments import ClientAssessment, ClientAssessmentRevision
 from app.models.people import ClientPerson
@@ -25,11 +25,11 @@ from app.persistence import PersistenceConflict
 
 
 def person_record(session, principal, person_id, *, write=False):
-    principal.operations()  # Sensitive health access is not inherited from historical assignment.
+    require_client_management(session, principal)
     found = session.get(ClientPerson, person_id)
     if found is None:
         raise unavailable()
-    client_record(session, principal, found.client_id, write=write)
+    assigned_client(session, principal, found.client_id, write=write)
     return session.scalar(
         select(ClientPerson)
         .where(ClientPerson.id == person_id)
@@ -39,7 +39,7 @@ def person_record(session, principal, person_id, *, write=False):
 
 
 def assessment_record(session, principal, identity, *, write=False):
-    principal.operations()
+    require_client_management(session, principal)
     found = session.get(ClientAssessment, identity)
     if found is None:
         raise unavailable()
@@ -225,7 +225,7 @@ def save(session, principal, assessment_id, key, body):
 
 @supervised_recovery("assessment.create", "assessment.save")
 def reconcile(session, principal, key):
-    principal.operations()
+    require_client_management(session, principal)
     # authorized_transaction holds this actor's auth-account lock, serializing writes and reads.
     previous = session.scalar(
         select(ApiReceipt).where(
@@ -242,8 +242,8 @@ def reconcile(session, principal, key):
 
 
 def current_records(session, principal, client_id):
-    principal.operations()
-    client = client_record(session, principal, client_id)
+    require_client_management(session, principal)
+    client = assigned_client(session, principal, client_id)
     people = session.scalars(
         select(ClientPerson)
         .where(
@@ -285,7 +285,10 @@ def latest_revisions(session, person_ids):
 
 
 def project_records(session, principal, client, people, latest, day):
-    principal.operations()
+    # Managers batch this projection. Trainer reads are authorized per client.
+    if not principal.manages_operations:
+        require_client_management(session, principal)
+        assigned_client(session, principal, client.id)
     result = []
     for person in people:
         records = latest[person.id]

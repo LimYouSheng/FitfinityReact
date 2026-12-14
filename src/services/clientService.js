@@ -1,6 +1,6 @@
 import { mutateSessionRecords } from './sessionMutation.js'
 import { applyClientReactivationDates } from '../app/clientReactivation.js'
-import { canAddClient, managesOperations, canEditClientCoachingNotes } from '../app/permissions.js'
+import { canAddClient, managesOperations, canEditClientGeneral, canManageClientPackage, editsClientDetails, canEditClientCoachingNotes } from '../app/permissions.js'
 import { applyTrainerReassignment } from '../app/trainerReassignment.js'
 import { clientAssignedToTrainer, clientPackages, deletablePackageSessions, ensureClientPackageReferences, requireActiveClient } from '../app/clientPackages.js'
 import { deactivatePurchase, restoreClientPurchases, restorePurchase } from '../app/packageLifecycle.js'
@@ -131,8 +131,9 @@ export const clientService = {
   async renewPackage(id, draft, actor) {
     await delay(180)
     const state = mutateSessionRecords(actor, 'client.renewPackage', db => {
-      if (!managesOperations(requireActiveActor(db, actor))) throw new Error('Only the owner or Admin can add packages.')
+      const staff = requireActiveActor(db, actor)
       const client = requireActiveClient(db.clients.find(item => item.id === id))
+      if (!canManageClientPackage(staff, client, db.trainers) || (!managesOperations(staff) && draft.trainerId !== staff.trainerId)) throw new Error('Ask the owner to enable Manage Client Packages for your assigned clients.')
       if (!/^[a-zA-Z0-9_-]{1,120}$/.test(draft.requestId ?? '')) throw new Error('A renewal request ID is required.')
       const packageId = `client-package-${id}-${draft.requestId}`
       const existing = clientPackages(client).find(item => item.id === packageId)
@@ -158,10 +159,11 @@ export const clientService = {
     await delay(180)
     const state = mutateSessionRecords(actor, 'client.deactivatePackage', db => {
       const staff = requireActiveActor(db, actor)
-      if (!managesOperations(staff)) throw new Error('Only the owner or Admin can deactivate packages.')
+      if (!managesOperations(staff) && !db.trainers.some(row => row.id === staff.trainerId && row.status === 'active' && row.approvalNeeded?.managePackages === true)) throw new Error('Ask the owner to enable Manage Client Packages for your assigned clients.')
       const client = requireActiveClient(db.clients.find(item => item.id === id))
       const purchased = clientPackages(client).find(item => item.id === packageId)
       if (!purchased) throw new Error('Package not found.')
+      if (!canManageClientPackage(staff, client, db.trainers, purchased)) throw new Error('Ask the owner to enable Manage Client Packages for your assigned clients.')
       if (purchased.status === 'inactive') return
       if (typeof deleteUpcomingSessions !== 'boolean') throw new Error('Choose whether to delete upcoming sessions.')
       deactivatePurchase(purchased, staff, new Date().toISOString(), 'package')
@@ -197,11 +199,12 @@ export const clientService = {
     await delay(180)
     const state = mutateSessionRecords(actor, 'client.deletePackageSessions', db => {
       const staff = requireActiveActor(db, actor)
-      if (!managesOperations(staff)) throw new Error('Only the owner or Admin can delete package sessions.')
+      if (!managesOperations(staff) && !db.trainers.some(row => row.id === staff.trainerId && row.status === 'active' && row.approvalNeeded?.managePackages === true)) throw new Error('Ask the owner to enable Manage Client Packages for your assigned clients.')
       const client = db.clients.find(item => item.id === id)
       if (!client) throw new Error('Client not found.')
       const purchased = clientPackages(client).find(item => item.id === packageId)
       if (!purchased || purchased.status !== 'inactive') throw new Error('Deactivate the package before deleting its upcoming sessions.')
+      if (!canManageClientPackage(staff, client, db.trainers, purchased)) throw new Error('Ask the owner to enable Manage Client Packages for your assigned clients.')
       const count = deleteUpcomingForPackage(db, client, purchased, staff)
       if (count) appendSavedEditMessage(db, { clientId: id, trainerId: client.trainerId,
         title: `Package sessions deleted: ${client.name}`, body: `${count} upcoming sessions deleted; Undo is available in Messages for 24 hours · ${staff.name}` })
@@ -229,8 +232,11 @@ export const clientService = {
       if (!client) throw new Error('Client not found')
       requireActiveClient(client)
       const staff = requireActiveActor(db, actor)
-      if (!managesOperations(staff) && (!canEditClientCoachingNotes(staff, client) || !db.trainers.some(item => item.id === staff.trainerId && item.status === 'active'))) throw new Error('This client is unavailable for your account.')
-      if (!managesOperations(staff) && Object.keys(patch ?? {}).some(key => !['healthNotes', 'remarks', 'notes'].includes(key))) throw new Error('Client information can only be edited by the owner or Admin.')
+      const contactOnly = !managesOperations(staff) && editsClientDetails(patch)
+      if (contactOnly) {
+        if (!canEditClientGeneral(staff, client, db.trainers)) throw new Error('The owner must allow contact edits for assigned clients.')
+        if (patch.remarks || 'healthNotes' in patch || 'notes' in patch) throw new Error('Use the separate coaching notes editor.')
+      } else if (!managesOperations(staff) && (!canEditClientCoachingNotes(staff, client) || !db.trainers.some(item => item.id === staff.trainerId && item.status === 'active'))) throw new Error('This client is unavailable for your account.')
       const fields = ['name', 'phone', 'email', 'birthday', 'gender', 'emergencyContact', 'genderPreference', 'healthNotes', 'remarks', 'notes', 'people']
       if (!patch || Object.keys(patch).some(key => !fields.includes(key))) throw new Error('Use the dedicated package, schedule or client status action for these changes.')
       const personalFields = ['name', 'phone', 'email', 'birthday', 'gender', 'emergencyContact']
@@ -240,6 +246,7 @@ export const clientService = {
         const draft = { ...client, ...changes, type: client.type }
         if (!Array.isArray(draft.people) || draft.people.length !== (client.type === 'Couple' ? 2 : 1)) throw new Error('Review each client’s personal details.')
         draft.people = draft.people.map((person, index) => {
+          if (contactOnly && person.healthNotes) throw new Error('Use the separate coaching notes editor.')
           const assessments = client.people?.[index]?.assessments ?? {}
           if (person.assessments !== undefined && JSON.stringify(person.assessments) !== JSON.stringify(assessments)) throw new Error('Saved assessments cannot be changed through a contact edit.')
           return { ...person, assessments }
@@ -262,6 +269,14 @@ export const clientService = {
         changes.name = changes.name.trim()
         if (client.type === 'Individual' && client.people?.length === 1) client.people[0].name = changes.name
       }
+      if (contactOnly) {
+        delete changes.remarks
+        delete changes.healthNotes
+        if (changes.people) {
+          const existing = clientProfileDraft(client, db.settings).people
+          changes.people.forEach((person, index) => { person.healthNotes = existing[index].healthNotes })
+        }
+      }
       Object.assign(client, changes)
       appendSavedEditMessage(db, {
         clientId: client.id,
@@ -278,8 +293,8 @@ export const clientService = {
     await delay(180)
     const state = mutateSessionRecords(actor, 'client.saveAssessment', db => {
       const staff = requireActiveActor(db, actor)
-      if (!managesOperations(staff)) throw new Error('Assessment recording is available to the owner or Admin.')
       const client = requireActiveClient(db.clients.find(item => item.id === id))
+      if (!canEditClientGeneral(staff, client, db.trainers)) throw new Error('Ask the owner to enable Add and Edit Clients for your assigned clients.')
       if (!Number.isInteger(personIndex) || personIndex < 0 || personIndex >= (client.type === 'Couple' ? 2 : 1)
         || !assessmentForm(formId)) throw new Error('Choose a client and supported form.')
       if (client.type === 'Couple' && client.people?.length !== 2) throw new Error('Complete both clients’ General Information first.')

@@ -2,7 +2,7 @@ import { businessClock } from './clock.js'
 
 export const managesOperations = user => ['owner', 'admin'].includes(user?.role)
 export const canAddClient = (user, trainers = []) => managesOperations(user) || (user?.role === 'trainer' && trainers.some(trainer =>
-  trainer.id === user.trainerId && trainer.status !== 'inactive' && trainer.approvalNeeded?.addClient === true))
+  trainer.id === user.trainerId && trainer.status === 'active' && trainer.approvalNeeded?.addClient === true))
 export const canViewTrainerRates = user => ['owner', 'trainer'].includes(user?.role)
 export const canEditTrainerRates = user => user?.role === 'owner'
 export const canViewRemuneration = user => ['owner', 'trainer'].includes(user?.role)
@@ -12,8 +12,27 @@ export function directChangeAllowed(approvalNeeded) {
   return !approvalNeeded
 }
 
-export function canEditClientGeneral(user, client) {
-  return client?.status !== 'inactive' && managesOperations(user)
+export function editsClientDetails(patch) {
+  return Object.keys(patch ?? {}).some(key => !['healthNotes', 'remarks', 'notes'].includes(key))
+}
+
+function assignedPurchase(user, client, startedBy) {
+  return [client.package, ...(client.additionalPackages ?? []), ...(client.packageHistory ?? [])].some(purchase =>
+    purchase && purchase.trainerId === user.trainerId && (purchase.status ?? 'active') === 'active' &&
+    purchase.used < purchase.total && (!startedBy || purchase.startDate <= startedBy))
+}
+
+export function canEditClientGeneral(user, client, trainers) {
+  if (managesOperations(user)) return client?.status !== 'inactive'
+  return client?.status === 'active' && Boolean(user?.trainerId) &&
+    canAddClient(user, trainers) && assignedPurchase(user, client)
+}
+
+export function canManageClientPackage(user, client, trainers = [], purchase) {
+  if (managesOperations(user)) return true
+  return user?.role === 'trainer' && Boolean(user.trainerId) && client?.status === 'active' &&
+    trainers.some(row => row.id === user.trainerId && row.status === 'active' && row.approvalNeeded?.managePackages === true) &&
+    (purchase ? purchase.trainerId === user.trainerId : assignedPurchase(user, client))
 }
 
 export function canEditClientCoachingNotes(user, client) {
@@ -23,9 +42,7 @@ export function canEditClientCoachingNotes(user, client) {
 export function canReadClientCoachingNotes(user, client) {
   if (managesOperations(user)) return true
   if (user?.role !== 'trainer' || !user.trainerId) return false
-  const today = businessClock().date
-  return [client.package, ...(client.additionalPackages ?? []), ...(client.packageHistory ?? [])].filter(Boolean).some(purchased =>
-    purchased.trainerId === user.trainerId && purchased.status !== 'inactive' && purchased.used < purchased.total && purchased.startDate <= today)
+  return assignedPurchase(user, client, businessClock().date)
 }
 
 export function routeTrainerChange(approvalSettings, field) {

@@ -30,7 +30,25 @@ export function openReport(file) {
   }
 }
 
-export function reportShareError(error) {
+export function reportShareError(error, kind = 'progress') {
+  if (kind === 'session') {
+    const messages = {
+      NotAllowedError: 'Your browser blocked file sharing.',
+      DataError: 'The browser could not transfer the PDF.',
+      InvalidStateError: 'Close the other share menu and try again.',
+      TypeError: 'This browser cannot share this PDF.',
+    }
+    return messages[error.name] ?? error.message ?? 'The PDF could not be shared.'
+  }
+  if (kind === 'files') {
+    const failures = {
+      NotAllowedError: 'Your browser blocked sharing the selected files.',
+      DataError: 'The browser could not transfer the selected files.',
+      InvalidStateError: 'Close the other share menu and try again.',
+      TypeError: 'This device cannot share the selected files together.',
+    }
+    return failures[error.name] ?? error.message ?? 'The selected files could not be shared.'
+  }
   const messages = {
     NotAllowedError: 'Your browser blocked file sharing. Try Open PDF or Download PDF.',
     DataError: 'The browser could not transfer the PDF. Try Open PDF or Download PDF.',
@@ -57,6 +75,10 @@ export const browserReportService = {
     return new File([blob], reportFilename(input.client.name, `session-${input.session.sessionNumber}-summary`), { type: 'application/pdf' })
   },
   canShare: canShareReport,
+  shareFiles(files) {
+    if (!navigator.share || !navigator.canShare?.({ files })) throw new Error('This device cannot share the selected files together.')
+    return navigator.share({ files })
+  },
   share(file) {
     if (!canShareReport(file)) throw new Error('PDF sharing is unavailable in this browser. Use Download PDF to share the file manually.')
     return navigator.share({ files: [file] })

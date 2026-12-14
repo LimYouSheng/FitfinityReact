@@ -5,7 +5,7 @@ import Panel from '../../components/Panel.jsx'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 import { sessionDurationMinutes } from '../../app/sessionRules.js'
 
-export default function SessionNotes({ loading = false, session, outcome, displayedSummary, activeEditor, setActiveEditor, saving, setSaving, setDetailsError, canEditNotes, canEditSummary = canEditNotes, summaryUncertain = false, onBeginSummary, canEditOutcome = canEditNotes, outcomeUncertain = false, onBeginOutcome, onSaveOutcome, onSaveClientSummary }) {
+export default function SessionNotes({ loading = false, session, outcome, displayedSummary, activeEditor, setActiveEditor, saving, setSaving, setDetailsError, canEditNotes, canEditSummary = canEditNotes, summaryUncertain = false, canEditOutcome = canEditNotes, outcomeUncertain = false, onSaveOutcome, onSaveClientSummary }) {
   const confirmAction = useActionConfirmation()
   const [outcomeDraft, setOutcomeDraft] = useState(outcome)
   const [summaryDraft, setSummaryDraft] = useState(displayedSummary)
@@ -17,12 +17,11 @@ export default function SessionNotes({ loading = false, session, outcome, displa
     }
   }, [activeEditor, displayedSummary, outcome])
 
-  const beginOutcome = async () => {
+  const cancel = () => setActiveEditor(null)
+  const beginOutcome = () => {
     if (saving) return
-    setSaving(true); setDetailsError(''); setActiveEditor('outcome')
-    try { if (onBeginOutcome) setOutcomeDraft(await onBeginOutcome()) }
-    catch (error) { setDetailsError(error.message); setActiveEditor(null) }
-    finally { setSaving(false) }
+    setDetailsError(''); setActiveEditor('outcome')
+    setOutcomeDraft(outcome)
   }
   const saveOutcome = async () => {
     const commit = async () => {
@@ -45,16 +44,10 @@ export default function SessionNotes({ loading = false, session, outcome, displa
     }, commit)
   }
 
-  const beginSummary = async () => {
+  const beginSummary = () => {
     if (saving) return
-    setSaving(true); setDetailsError(''); setActiveEditor('summary')
-    try {
-      if (onBeginSummary) {
-        const draft = await onBeginSummary()
-        setSummaryDraft(draft || displayedSummary)
-      }
-    } catch (error) { setDetailsError(error.message); setActiveEditor(null) }
-    finally { setSaving(false) }
+    setDetailsError(''); setActiveEditor('summary')
+    setSummaryDraft(displayedSummary)
   }
   const saveSummary = async () => {
     const commit = async () => {
@@ -85,7 +78,7 @@ export default function SessionNotes({ loading = false, session, outcome, displa
               <h2>Session Outcome</h2>
               {activeEditor === 'outcome' ? (
                 <div className="inline-actions">
-                  <button data-action-size="form" type="button" className="text-action muted-action" disabled={saving || outcomeUncertain} onClick={() => setActiveEditor(null)}>Cancel</button>
+                  <button data-action-size="form" type="button" className="text-action muted-action" disabled={saving || outcomeUncertain} onClick={cancel}>Cancel</button>
                   <button data-action-size="form" type="button" className="text-action" disabled={saving} onClick={saveOutcome} aria-label={saving ? 'Saving' : outcomeUncertain ? 'Check original outcome' : 'Save'}>{saving ? <SavingLabel /> : outcomeUncertain ? "Check" : 'Save'}</button>
                 </div>
               ) : canEditOutcome && (
@@ -119,7 +112,7 @@ export default function SessionNotes({ loading = false, session, outcome, displa
               <h2>Client-Facing Summary</h2>
               {activeEditor === 'summary' ? (
                 <div className="inline-actions">
-                  <button data-action-size="form" type="button" className="text-action muted-action" disabled={saving || summaryUncertain} onClick={() => setActiveEditor(null)}>Cancel</button>
+                  <button data-action-size="form" type="button" className="text-action muted-action" disabled={saving || summaryUncertain} onClick={cancel}>Cancel</button>
                   <button data-action-size="form" type="button" className="text-action" disabled={saving || !summaryDraft.trim()} onClick={saveSummary} aria-label={summaryUncertain ? 'Check original summary' : saving ? 'Saving' : 'Save'}>{summaryUncertain ? "Check" : saving ? <SavingLabel /> : 'Save'}</button>
                 </div>
               ) : canEditSummary && (

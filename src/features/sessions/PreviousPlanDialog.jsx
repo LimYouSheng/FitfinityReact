@@ -1,9 +1,12 @@
+import useOpeningReview from '../../hooks/useOpeningReview.js'
+import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { useRef, useState } from 'react'
 import ConfirmDialog from '../../components/ConfirmDialog.jsx'
 
 /** Keep the preview and original intent visible until confirmation or reconciliation finishes. */
 export default function PreviousPlanDialog({ available, onPreview, onCopy, onBegin, onEnd }) {
+  const opening = useOpeningReview()
   const [preview, setPreview] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -11,11 +14,12 @@ export default function PreviousPlanDialog({ available, onPreview, onCopy, onBeg
   const open = async () => {
     if (locked.current) return
     locked.current = true; setBusy(true); setError(''); onBegin()
-    try { const value = await onPreview(); setPreview(value) }
+    try { const value = await opening.read(() => onPreview()); if (value) setPreview(value); else onEnd() }
     catch (failure) { setError(failure.message); onEnd() }
     finally { locked.current = false; setBusy(false) }
   }
   const close = () => {
+    if (opening.pending) return opening.cancel()
     if (locked.current || preview?.uncertain) return
     setPreview(null); setError(''); onEnd()
   }
@@ -31,10 +35,11 @@ export default function PreviousPlanDialog({ available, onPreview, onCopy, onBeg
   return <>
     {available && <button data-action-size="plan" type="button" className="text-action" disabled={busy} onClick={open}>Previous Plan</button>}
     {!preview && error && <FailureFeedback error={error} />}
-    <ConfirmDialog open={Boolean(preview)} title="Previous exercise plan" onCancel={close} onConfirm={copy}
-      cancelDisabled={busy || preview?.uncertain} hideConfirm={!preview?.source} confirmDisabled={busy || preview?.rejected}
-      busyLabel={busy && (preview?.uncertain ? 'Checking' : 'Saving')} confirmLabel={preview?.uncertain ? 'Check original copy' : 'Replace Plan'}>
-      {preview?.source ? <>
+    <ConfirmDialog open={opening.pending || Boolean(preview)} title="Previous exercise plan" onCancel={close} onConfirm={copy}
+      cancelDisabled={busy && !opening.pending || preview?.uncertain} hideConfirm={!opening.pending && !preview?.source} confirmDisabled={busy || preview?.rejected}
+      busyLabel={busy && !opening.pending && (preview?.uncertain ? 'Checking' : 'Saving')} confirmLabel={preview?.uncertain ? 'Check original copy' : 'Replace Plan'}>
+      {opening.pending ? <><p>From <LoadingIndicator label="Loading previous session…" /></p>
+        <LoadingIndicator label="Loading previous exercises…" /></> : preview?.source ? <>
         {preview.source.date && <p>From {preview.source.date}</p>}
         <p>Confirm to replace this session’s exercise plan. Videos remain with their original session.</p>
         <ol>{preview.source.items.map(item => <li key={item.id}><strong>{item.name}</strong>

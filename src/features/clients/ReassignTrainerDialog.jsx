@@ -1,3 +1,4 @@
+import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import useReviewLifetime from '../../hooks/useReviewLifetime.js'
 import SelectField from '../../components/SelectField.jsx'
@@ -10,16 +11,20 @@ import { businessClock } from '../../app/clock.js'
 import { trainerReassignmentAvailabilityError, trainerReassignmentSnapshot } from '../../app/trainerReassignment.js'
 import { formatTimestamp } from '../../utils/date.js'
 
-export default function ReassignTrainerDialog({ client, purchaseId = client.package?.id, trainers, sessions, packageCreditTransactions = [], timeZone, onSave, onClose, reviewed, initialTrainerId = '', uncertain = false, saveDisabled = false }) {
+export default function ReassignTrainerDialog({ opening, client, purchaseId = client.package?.id, trainers, sessions, packageCreditTransactions = [], timeZone, onSave, onClose, reviewed, initialTrainerId = '', uncertain = false, saveDisabled = false }) {
   const confirmAction = useActionConfirmation()
   const beginReview = useReviewLifetime(saveDisabled, `${client.id}/${purchaseId}`)
   const { guardNavigation } = useEditGuard()
-  const [initial] = useState(() => ({
+  const [requestId] = useState(() => globalThis.crypto?.randomUUID?.() ?? `reassign-${Date.now()}-${Math.random().toString(36).slice(2)}`)
+  const [snapshot] = useState(() => opening?.pending || reviewed ? null
+    : trainerReassignmentSnapshot(client, sessions, packageCreditTransactions, businessClock(new Date(), timeZone), purchaseId))
+  const initial = {
     purchaseId,
-    requestId: globalThis.crypto?.randomUUID?.() ?? `reassign-${Date.now()}-${Math.random().toString(36).slice(2)}`,
-    expected: reviewed ? { trainerId: reviewed.current.id, packages: reviewed.purchases, sessions: reviewed.sessions } : trainerReassignmentSnapshot(client, sessions, packageCreditTransactions, businessClock(new Date(), timeZone), purchaseId),
-  }))
-  const [trainerId, setTrainerId] = useState(initialTrainerId)
+    requestId,
+    expected: reviewed ? { trainerId: reviewed.current.id, packages: reviewed.purchases, sessions: reviewed.sessions } : snapshot ?? {},
+  }
+  const [selection, setTrainerId] = useState(null)
+  const trainerId = selection ?? initialTrainerId
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const choices = reviewed ? reviewed.choices.map(t => ({ ...t, availabilityError: t.error })) : trainers.filter(item => item.status === 'active' && item.id !== initial.expected.trainerId)
@@ -44,8 +49,11 @@ export default function ReassignTrainerDialog({ client, purchaseId = client.pack
     finally { setSaving(false) }
   }
   return <ConfirmDialog open title="Permanently Reassign Trainer" busyLabel={saving && 'Reassigning'} confirmLabel={uncertain ? 'Check Reassignment' : 'Review Reassignment'}
-    confirmDisabled={saving || saveDisabled || !selected || Boolean(selected.availabilityError)} onConfirm={save} onCancel={() => { if (!saving) guardNavigation(onClose) }}>
-    <div className="stack-gap">
+    confirmDisabled={opening?.pending || saving || saveDisabled || !selected || Boolean(selected.availabilityError)} onConfirm={save} onCancel={() => { if (opening?.pending) opening.cancel(); else if (!saving) guardNavigation(onClose) }}>
+    {opening?.pending ? <div className="stack-gap">
+      {['Package', 'Current trainer', 'New trainer', 'Eligible upcoming sessions'].map(label =>
+        <div key={label}>{label}<LoadingIndicator label={`Loading ${label}…`} /></div>)}
+    </div> : <div className="stack-gap">
       <p>Package: <strong>{reviewed?.purchases[0]?.name ?? [client.package, ...(client.additionalPackages ?? [])].find(item => item?.id === purchaseId)?.name ?? purchaseId}</strong></p>
       <p>Current trainer: <strong>{previous?.name ?? 'Unknown trainer'}</strong></p>
       <Field label="New trainer" required><SelectField aria-label="New trainer" value={trainerId} disabled={saving || uncertain} onChange={event => setTrainerId(event.target.value)}>
@@ -62,6 +70,6 @@ export default function ReassignTrainerDialog({ client, purchaseId = client.pack
           <div><strong>{entry.from.name} → {entry.to.name}</strong><span><time dateTime={entry.at}>{formatTimestamp(entry.at, timeZone)}</time> · {entry.by.name}</span></div>
         </div>)}</div>
       </section>}
-    </div>
+    </div>}
   </ConfirmDialog>
 }

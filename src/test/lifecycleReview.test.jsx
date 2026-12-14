@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { ActionConfirmationProvider } from '../components/ActionConfirmationProvider.jsx'
 import { EditGuardProvider, useEditGuard } from '../components/EditGuardProvider.jsx'
@@ -23,18 +23,30 @@ const cases = [
   ['Package deactivation', 'Deactivate Package', ApiPackageActionButton, { reviewed: { name: 'Purchased', eligible: [] }, deleteUpcomingSessions: false }],
   ['Weekly schedule', 'Edit', ApiFixedWeeklySchedule, { reviewed: weeklyReview(), slots: weeklySlots(weeklyReview()) }],
 ]
-for (const [label, button, Component, result] of cases) it.each(['removed', 'disabled', 'resumed', ...(['Client reactivation', 'Package deactivation'].includes(label) ? ['record changed'] : [])])(`${label} retires a delayed opening review when %s`, async change => {
+for (const [label, button, Component, result] of cases) it.each(['removed', 'disabled', 'resumed', ...(['Client reactivation', 'Package deactivation'].includes(label) ? ['record changed'] : [])])(`${label} retires a delayed review when %s`, async change => {
   let resolve
   const review = vi.fn(() => new Promise(done => { resolve = done }))
-  const save = vi.fn(), onEditing = vi.fn()
+  const save = vi.fn(), onEditing = vi.fn(), preview = vi.fn()
+  let editing = false
   const app = (visible, disabled = false, recordId = 'first') => <ActionConfirmationProvider><EditGuardProvider>
     <GuardState />
-    {visible && <Component recordId={recordId} disabled={disabled} workflow={{ review, save }} onReview={review} onDeactivate={save} onReactivate={save}
-      onEditing={onEditing} trainer={{ id: 'trainer', name: 'Trainer' }} client={{ id: 'client', fixedWeeklySchedule: [] }}
-      operation="deactivate" editable editing={false} />}
+    {visible && <Component recordId={recordId} disabled={disabled} saveDisabled={disabled} workflow={{ review, save, preview }} onReview={review} onDeactivate={save} onReactivate={save}
+      onEditing={onEditing} trainer={{ id: 'trainer', name: 'Trainer' }} client={{ id: 'client', fixedWeeklySchedule: result.slots ?? [] }}
+      operation="deactivate" editable editing={editing} />}
   </EditGuardProvider></ActionConfirmationProvider>
   const view = render(app(true))
   fireEvent.click(screen.getByRole('button', { name: button, exact: true }))
+  if (Component === TrainerReactivationButton) {
+    expect(review).not.toHaveBeenCalled()
+    await act(async () => fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: button })))
+  } else if (Component === ApiFixedWeeklySchedule) {
+    expect(review).not.toHaveBeenCalled()
+    expect(onEditing).toHaveBeenCalledExactlyOnceWith(true)
+    onEditing.mockClear()
+    editing = true
+    view.rerender(app(true))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  }
   expect(review).toHaveBeenCalledTimes(1)
   if (change === 'record changed') view.rerender(app(true, false, 'second'))
   else {
@@ -45,5 +57,6 @@ for (const [label, button, Component, result] of cases) it.each(['removed', 'dis
   expect(onEditing).not.toHaveBeenCalled()
   expect(screen.getByTestId('active-edit')).toHaveTextContent('none')
   expect(screen.queryByRole('dialog')).toBeNull()
+  expect(preview).not.toHaveBeenCalled()
   expect(save).not.toHaveBeenCalled()
 })

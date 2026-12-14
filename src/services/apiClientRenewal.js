@@ -31,6 +31,7 @@ export function renewalMatchBody(draft) {
 
 export function clientRenewalCommands(http, actionSession) {
   const save = reconciledCommand(http, actionSession, {
+    roles: ['owner', 'admin', 'trainer'],
     label: 'Package addition', path: input => `/api/clients/${input.id}/packages`, receiptPath: '/api/client-renewals',
     keyFor: input => input.draft.requestId,
     bodyFor: ({ draft }) => ({ ...purchaseTermsBody(draft), expected: draft.renewalExpected, trainerId: draft.trainerId,
@@ -42,7 +43,7 @@ export function clientRenewalCommands(http, actionSession) {
   })
   const sessionFor = async generation => {
     const current = await actionSession(generation)
-    if (!['owner', 'admin'].includes(current.user.role)) throw new ApiError('forbidden', 'Only the owner or Admin can add packages.', 403)
+    if (!['owner', 'admin', 'trainer'].includes(current.user.role)) throw new ApiError('forbidden', 'Adding packages is unavailable for this account.', 403)
     return current.sessionGeneration
   }
   return {

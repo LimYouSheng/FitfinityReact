@@ -38,6 +38,7 @@ def trainer_scope(principal, trainer, *, email_corrections=False):
         trainer.approve_session_trainer,
         trainer.approve_weekly_schedule,
         trainer.can_add_client,
+        trainer.can_manage_packages,
     ]
     return {
         **grants,

@@ -6,6 +6,12 @@ The release workflow consolidates normal stages into one protected `coordinate` 
 
 ## 6. Deployments and rollback
 
+### Trainer package grant and session export
+
+Release the UI and API together with [migration 0063](../../../backend/migrations/versions/20261214_0063_trainer_packages.py) and matching [runtime grants](../../../backend/app/runtime-grants.json). The migration starts existing Trainers with package management disabled. Verify the deployed schema and a new Owner-created Trainer’s six defaults separately. Downgrade refuses to drop enabled grants. Follow the normal compatibility checks before rollback.
+
+Session sharing uses the existing protected recording storage and browser picker. It needs no additional AWS resources or messaging credentials. Verify the [device handoff](../../uat/owner.md) after deployment. An image exception for an earlier runtime does not cover this candidate.
+
 ### Shared Pages staging before merge
 
 The verified same-repository PR build replaces the current [Pages demo](https://limyousheng.github.io/FitfinityReact/); main republishes after merge. This is the demo composition, not the AWS application. Fork PRs retain artifacts only. The `github-pages` environment retains its `main` branch policy and needs a second Branch policy `refs/pull/*/merge`. No reviewer is added for Pages. Publication jobs are serialized and reject closed or superseded PR heads and superseded main commits immediately before deployment. AWS remains behind its separate single protected coordinator approval.
@@ -15,7 +21,7 @@ The verified same-repository PR build replaces the current [Pages demo](https://
 
 The [developer policy](../../../backend/infrastructure/developer-scan-waiver.json) covers only image `sha256:3814b61a5701d5b59477114216706a9518ecefabd3e8c09bc7ecd65ebc33932c` from [standalone image run 49178054692](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49178054692), attempt 1, source `ce69a8fbe23e8f4799b224e4b35d3c1e4bc3c2dd`. LimYouSheng approved the exact five High and two Medium findings on 14 December 2026 through 17 December 2026 at 23:59:59 Singapore time. Only the developer target qualifies. Critical findings remain blocked.
 
-Preserve [candidate artifact 16704811150](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49178054692/artifacts/16704811150). For [standalone image reuse](#reuse-a-standalone-published-image-after-a-scan-hold), start a manual coordinator on verified main with `target=developer` and `image_run=49178054692`. Leave `recovery_run` and `continuation_run` blank. Check the source and image run before approving the manual coordinator. The automatic coordinator would publish a different build. Verify fresh ECR evidence, frontend and API installation, resume, health and cleanup.
+Preserve [candidate artifact 16704811150](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49178054692/artifacts/16704811150). The [developer coordinator](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49184333614) completed rollout, resume and cleanup on `c80b2305` using `image_run=49178054692` with blank recovery and continuation inputs. This release is complete. For a new scan hold, follow the [standalone image reuse procedure](#reuse-a-standalone-published-image-after-a-scan-hold) with that release’s own evidence.
 
 The previous [Developer coordination 48978694023](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48978694023) completed on 12 December 2026 with operator `e75a172`, `target=developer`, `image_run=48972242805` and both recovery inputs blank. Migration `20261212_0059`, the API and the client were installed together. Health, resume and worker cleanup passed. This receipt applies only to that release.
 

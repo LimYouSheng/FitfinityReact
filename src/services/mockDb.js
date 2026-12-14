@@ -52,7 +52,7 @@ function load() {
   const before = JSON.stringify(loaded)
   // Only newly issued demo sessions use the current lifetime. Preserve stored handle expiries.
   if ([8, 180 * 24].includes(loaded.settings?.sessionHours)) normalized.settings.sessionHours = seed.settings.sessionHours
-  normalized.trainers = loaded.trainers.map(trainer => ({ ...trainer, approvalNeeded: { ...trainer.approvalNeeded, addClient: trainer.approvalNeeded?.addClient === true } }))
+  normalized.trainers = loaded.trainers.map(trainer => ({ ...trainer, approvalNeeded: { ...trainer.approvalNeeded, addClient: trainer.approvalNeeded?.addClient === true, managePackages: trainer.approvalNeeded?.managePackages === true } }))
   normalized.users = loaded.users.map(user => user.role === 'owner' && !user.email
     ? { ...user, email: seed.users.find(person => person.id === user.id)?.email ?? '' } : user)
   for (const client of normalized.clients) normalizeClientRecords(normalized, client)

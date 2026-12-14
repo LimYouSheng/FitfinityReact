@@ -36,6 +36,7 @@ test('API Owner client deactivation rejects stale purchases and recovers a commi
   await openClient(page, staffApi)
   await clientAction(page, 'Deactivate Client')
   await expect(page.getByRole('dialog', { name: 'Deactivate API Client?', exact: true })).toBeVisible()
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Deactivate Client', exact: true })).toBeEnabled()
   staffApi.state.directory.clients[0].purchases[0].version++
   await confirm(page)
   await expect(page.getByRole('alert').first()).toBeVisible()

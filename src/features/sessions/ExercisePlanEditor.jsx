@@ -1,3 +1,4 @@
+import useOpeningReview from '../../hooks/useOpeningReview.js'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import SavingLabel from '../../components/SavingLabel.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
@@ -64,6 +65,7 @@ export default function ExercisePlanEditor({
   onEndEdit,
   onSave,
   onBeginVideo,
+  onOpenVideo,
   onEndVideo,
   videoUncertain = false,
   onRecoverVideo,
@@ -78,23 +80,36 @@ export default function ExercisePlanEditor({
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const [videoExercise, setVideoExercise] = useState(null)
+  const recording = useOpeningReview(!mediaEditable && !canViewVideo, sessionId)
+  const closeVideo = () => {
+    recording.cancel()
+    setVideoExercise(null)
+    onEndVideo?.()
+  }
+  const openVideo = async item => {
+    setError(''); setVideoExercise(item); onOpenVideo?.()
+    if (!onBeginVideo) return
+    try {
+      const result = await recording.read(async signal => ({ media: await onBeginVideo(item.id, signal) }))
+      if (result && result.media !== undefined) {
+        setVideoExercise({ ...item, video: result.media, videoAttached: Boolean(result.media) })
+      }
+    } catch (failure) { closeVideo(); setError(failure.message) }
+  }
   const hasBlankName = draft.some(item => !item.name.trim())
 
   useEffect(() => {
     if (!editing) setDraft(editableItems(items, catalog, defaults))
   }, [catalog, defaults, editing, items])
 
-  const begin = async start => {
+  const begin = start => {
     if (saving) return
-    setSaving(true); setError('')
-    try {
-      const reviewed = await onBeginEdit()
-      const next = reviewed === undefined ? items : reviewed
-      const first = start && !next.length ? blankExercise(defaults) : null
-      setDraft(first ? [first] : editableItems(next, catalog, defaults))
-      setPendingId(first?.id ?? null)
-    } catch (failure) { setError(failure.message) }
-    finally { setSaving(false) }
+    const first = start && !items.length ? blankExercise(defaults) : null
+    const initial = first ? [first] : editableItems(items, catalog, defaults)
+    setDraft(initial)
+    setPendingId(first?.id ?? null)
+    setError('')
+    onBeginEdit()
   }
   const startPlan = () => begin(true)
   const editPlan = () => begin(false)
@@ -243,12 +258,7 @@ export default function ExercisePlanEditor({
                     aria-label={loading ? 'Video status loading' : `${mediaEditable ? 'Manage' : 'View'} video for ${item.name}`}
                     aria-description={loading ? undefined : item.videoAttached ? 'Video saved' : 'No saved video'}
                     disabled={loading || saving}
-                    onClick={async () => {
-                      setSaving(true); setError('')
-                      try { const media = onBeginVideo ? await onBeginVideo(item.id) : undefined; setVideoExercise(media === undefined ? item : { ...item, video: media, videoAttached: Boolean(media) }) }
-                      catch (failure) { setError(failure.message) }
-                      finally { setSaving(false) }
-                    }}
+                    onClick={() => openVideo(item)}
                   >
                     <CameraIcon />
                     {item.videoAttached && <span className="exercise-video-saved-badge" aria-hidden="true">✓</span>}
@@ -338,11 +348,12 @@ export default function ExercisePlanEditor({
 
       {error && <FailureFeedback error={error} />}
       <ExerciseVideoDialog
-        open={Boolean(videoExercise)}
+        open={Boolean(videoExercise && (mediaEditable || canViewVideo))}
+        loading={recording.pending}
         sessionId={sessionId}
         timeZone={timeZone}
         exercise={videoExercise}
-        onCancel={() => { setVideoExercise(null); onEndVideo?.() }}
+        onCancel={closeVideo}
         uncertain={videoUncertain}
         onRecover={() => onRecoverVideo(videoExercise.id)}
         onResume={() => onResumeVideo(videoExercise.id)}

@@ -34,7 +34,9 @@ function DialogContents({
   children,
   confirmLabel = 'Confirm',
   busyLabel,
+  preparingLabel,
   cancelLabel = 'Cancel',
+  secondaryAction,
   danger = false,
   confirmDisabled = false,
   cancelDisabled = false,
@@ -58,21 +60,24 @@ function DialogContents({
             <button type="button" className="icon-button" aria-label="Close dialog" disabled={cancelDisabled || Boolean(busyLabel)} onClick={onCancel}><ControlIcon name="close" /></button>
           </div>
           <div className="modal-body">{children}</div>
-          <div className="modal-actions"><div className="modal-action-group">
-            <button data-action-size="confirmation" type="button" className="secondary-button" disabled={cancelDisabled || Boolean(busyLabel)} onClick={onCancel}>{cancelLabel}</button>
-            {!hideConfirm && (
-              <button data-action-size="confirmation"
-                type={confirmForm ? 'submit' : 'button'}
-                form={confirmForm}
-                className={danger ? 'danger-button' : 'primary-button'}
-                disabled={confirmDisabled || Boolean(busyLabel)}
-                onClick={onConfirm}
-                aria-label={busyLabel || confirmLabel}
-              >
-                {busyLabel ? <BusyLabel>{busyLabel}</BusyLabel> : compactLabels[confirmLabel] ?? confirmLabel}
-              </button>
-            )}
-          </div></div>
+          {(cancelLabel || !hideConfirm) && (
+            <div className="modal-actions"><div className="modal-action-group">
+              {secondaryAction}
+              {cancelLabel && <button data-action-size="confirmation" type="button" className="secondary-button" disabled={cancelDisabled || Boolean(busyLabel)} onClick={onCancel}>{cancelLabel}</button>}
+              {!hideConfirm && (
+                <button data-action-size="confirmation"
+                  type={confirmForm ? 'submit' : 'button'}
+                  form={confirmForm}
+                  className={danger ? 'danger-button' : 'primary-button'}
+                  disabled={confirmDisabled || Boolean(busyLabel || preparingLabel)}
+                  onClick={onConfirm}
+                  aria-label={busyLabel || preparingLabel || confirmLabel}
+                >
+                  {busyLabel || preparingLabel ? <BusyLabel>{busyLabel || preparingLabel}</BusyLabel> : compactLabels[confirmLabel] ?? confirmLabel}
+                </button>
+              )}
+            </div></div>
+          )}
         </section>
       </div>
     </ModalPortal>

@@ -34,7 +34,7 @@ for (const state of ['client', 'trainer', 'clients', 'trainers', 'session', 'mes
         if (state === 'packages') await expect(page.getByRole('button', { name: 'View package', exact: true })).toBeDisabled()
         if (state === 'strength') {
           await expect(page.locator('button.strength-progress-row')).toBeDisabled()
-          await expect(page.locator('.strength-progress-chevron')).toHaveText('›')
+          await expect(page.locator('svg.strength-progress-chevron path')).toHaveAttribute('d', 'm9 6 6 6-6 6')
           await expect(page.locator('.strength-progress-row .resource-loading-bar')).toHaveCount(4)
         }
         if (state === 'client-packages') {

@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { useEffect } from 'react'
-import AppUpdateGate from './AppUpdateGate.jsx'
+import { useEffect, useState } from 'react'
+import AppUpdateGate, { BeforeVerification } from './AppUpdateGate.jsx'
 import { CHECK_APP_UPDATE } from '../app/appUpdates.js'
 import { createApiClient } from '../services/apiClient.js'
 import ConnectionIndicator from './ConnectionIndicator.jsx'
@@ -10,9 +10,18 @@ import { ActionConfirmationProvider } from './ActionConfirmationProvider.jsx'
 import { EditGuardProvider, useEditGuard } from './EditGuardProvider.jsx'
 
 function Session({ prepare, edit }) {
+  const [locked, setLocked] = useState(false)
   const { setActiveEdit } = useEditGuard()
   useEffect(() => { prepare(); setActiveEdit(edit) }, [edit, prepare, setActiveEdit])
-  return <div className="portal-shell" aria-busy="false"><ConnectionIndicator offline={false} /><h1>Dashboard</h1></div>
+  useEffect(() => {
+    const lock = () => setLocked(true)
+    window.addEventListener('lock-test', lock)
+    return () => window.removeEventListener('lock-test', lock)
+  }, [])
+  return <>
+    <div className="portal-shell" hidden={locked} aria-busy="false"><ConnectionIndicator offline={false} /><h1>Dashboard</h1></div>
+    {locked && <BeforeVerification hasWorkspace><p>Verify account</p></BeforeVerification>}
+  </>
 }
 function setup({ edit, waiting = false, firstInstall = false, slow, update } = {}) {
   const worker = Object.assign(new EventTarget(), { postMessage: vi.fn() })
@@ -44,10 +53,12 @@ function setup({ edit, waiting = false, firstInstall = false, slow, update } = {
   return { workers, worker, reg, reload, prepare, root, message, install, installed, control }
 }
 const reloadButton = () => screen.getByRole('button', { name: 'Update ready. Reload Fitfinity' })
+const lockAccount = () => fireEvent(window, new Event('lock-test'))
 const resume = () => fireEvent(document, new Event('visibilitychange'))
 afterEach(() => {
   cleanup()
   vi.useRealTimers()
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
   history.replaceState(null, '', location.href)
 })
@@ -69,12 +80,32 @@ it('switches the sole window before any old account read, then prepares once aft
   await screen.findByText('Dashboard')
   expect(next.prepare).toHaveBeenCalledOnce()
   expect(next.worker.postMessage).not.toHaveBeenCalled()
+  next.root.unmount()
+  history.replaceState(null, '', location.href)
+
+  // Newly discovered version, including progress, must also precede account preparation.
+  let checked
+  const cold = setup({ update: () => new Promise(resolve => { checked = resolve }) })
+  await waitFor(() => expect(cold.reg.update).toHaveBeenCalledOnce())
+  expect(cold.prepare).not.toHaveBeenCalled()
+  cold.install()
+  await act(async () => checked())
+  cold.message('FITFINITY_UPDATE_PROGRESS', { completed: 1, total: 2 })
+  expect(cold.prepare).not.toHaveBeenCalled()
+  cold.installed()
+  expect(cold.worker.postMessage).toHaveBeenCalledExactlyOnceWith({ type: 'FITFINITY_UPDATE_PROBE' })
+  cold.message('FITFINITY_UPDATE_READY')
+  cold.control()
+  await waitFor(() => expect(cold.reload).toHaveBeenCalledOnce())
+  expect(cold.prepare).not.toHaveBeenCalled()
 })
 
 it('keeps the same screen during slow and failed silent checks and throttles foreground checks', async () => {
   let reject
-  const { reg, prepare } = setup({ update: () => new Promise((_, fail) => { reject = fail }) })
+  const { reg, prepare, worker, install, installed, message, control, reload } = setup()
   const page = await screen.findByText('Dashboard')
+  reg.update.mockClear().mockImplementation(() => new Promise((_, fail) => { reject = fail }))
+  const clock = vi.spyOn(performance, 'now').mockReturnValue(performance.now() + 3600001)
   const changes = []
   const observer = new MutationObserver(events => changes.push(...events))
   observer.observe(document.body, { childList: true, attributes: true, subtree: true })
@@ -87,6 +118,31 @@ it('keeps the same screen during slow and failed silent checks and throttles for
   expect(reg.update).toHaveBeenCalledOnce()
   expect(changes).toEqual([])
   observer.disconnect()
+  clock.mockRestore()
+
+  // A lock while hidden must wait for foreground, bypass the hourly throttle and activate safely.
+  const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+  lockAccount()
+  expect(page).not.toBeVisible()
+  expect(screen.queryByText('Verify account')).toBeNull()
+  expect(reg.update).toHaveBeenCalledOnce()
+  let checked
+  reg.update.mockImplementationOnce(() => new Promise(resolve => { checked = resolve }))
+  hidden.mockReturnValue(false)
+  resume()
+  hidden.mockRestore()
+  expect(reg.update).toHaveBeenCalledTimes(2)
+  install()
+  await act(async () => checked())
+  message('FITFINITY_UPDATE_PROGRESS', { completed: 1, total: 2 })
+  installed()
+  expect(worker.postMessage).toHaveBeenCalledExactlyOnceWith({ type: 'FITFINITY_UPDATE_PROBE' })
+  message('FITFINITY_UPDATE_READY')
+  expect(worker.postMessage).toHaveBeenLastCalledWith({ type: 'FITFINITY_ACTIVATE_UPDATE' })
+  control()
+  await waitFor(() => expect(reload).toHaveBeenCalledOnce())
+  expect(prepare).toHaveBeenCalledOnce()
+  expect(screen.queryByText('Verify account')).toBeNull()
 })
 
 it('reports actual files, then waits for Reload, ignores foreign messages and reloads once', async () => {
@@ -124,6 +180,9 @@ it.each(['Owner details', 'Session recording'])('preserves %s on an attempted re
   installed()
   fireEvent.click(reloadButton())
   expect(screen.getByText('Finish your current task before reloading Fitfinity.')).toBeVisible()
+  expect(worker.postMessage).not.toHaveBeenCalled()
+  lockAccount()
+  expect(await screen.findByText('Verify account')).toBeVisible()
   expect(worker.postMessage).not.toHaveBeenCalled()
 })
 
@@ -169,8 +228,12 @@ it('retains the current app on a blocked update without reloading after a late c
 
 it('answers a manual check during an automatic check with one request and an inline spinner', async () => {
   let finish
-  const { reg } = setup({ update: () => new Promise(resolve => { finish = resolve }) })
+  const { reg } = setup()
   await screen.findByText('Dashboard')
+  reg.update.mockClear().mockImplementation(() => new Promise(resolve => { finish = resolve }))
+  const clock = vi.spyOn(performance, 'now').mockReturnValue(performance.now() + 3600001)
+  resume()
+  clock.mockRestore()
   fireEvent(window, new Event(CHECK_APP_UPDATE))
   expect(screen.getByText('Checking').querySelector('.saving-spinner')).toBeVisible()
   await act(async () => finish())
@@ -192,9 +255,29 @@ it('failed installation clears progress without activation', async () => {
 
 it('a stalled local registration cannot hold up login', async () => {
   vi.useFakeTimers()
-  const { prepare } = setup({ slow: new Promise(() => {}) })
+  const { prepare, root } = setup({ slow: new Promise(() => {}) })
   await act(async () => vi.advanceTimersByTimeAsync(501))
   expect(prepare).toHaveBeenCalledOnce()
+  root.unmount()
+  let resolveCheck
+  const slow = setup({ update: () => new Promise(resolve => { resolveCheck = resolve }) })
+  await act(async () => vi.advanceTimersByTimeAsync(15001))
+  expect(slow.prepare).toHaveBeenCalledOnce()
+  slow.install()
+  slow.installed()
+  await act(async () => resolveCheck())
+  expect(slow.worker.postMessage).not.toHaveBeenCalled()
+  expect(reloadButton()).toBeEnabled()
+  slow.root.unmount()
+
+  const failed = setup({ update: () => Promise.reject(new Error('Offline')) })
+  await act(async () => vi.advanceTimersByTimeAsync(0))
+  expect(failed.prepare).toHaveBeenCalledOnce()
+  lockAccount()
+  await act(async () => vi.advanceTimersByTimeAsync(0))
+  expect(failed.reg.update).toHaveBeenCalledTimes(2)
+  expect(screen.getByText('Verify account')).toBeVisible()
+  expect(failed.reload).not.toHaveBeenCalled()
 })
 
 it('an activation timeout restores access and late worker events cannot restart the page', async () => {

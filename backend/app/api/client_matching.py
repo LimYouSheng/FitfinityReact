@@ -13,7 +13,12 @@ from sqlalchemy import func, or_, select
 from app.api.directory import MAX_RECORDS, bounded
 from app.api.schemas import Contract
 from app.auth.errors import AuthError
-from app.authorization import conflict, require_client_creation, unavailable
+from app.authorization import (
+    conflict,
+    require_client_management,
+    require_package_management,
+    unavailable,
+)
 from app.models.people import Client, Trainer, TrainerAvailability
 from app.models.training import (
     PackagePurchase,
@@ -137,9 +142,9 @@ def preview(
     include_trainer_names=False,
 ):
     if client_id is None:
-        require_client_creation(session, principal)
+        require_client_management(session, principal)
     else:
-        principal.operations()
+        require_package_management(session, principal)
     require_future_start(session, body.startDate)
     terms = package_terms(session, body)
     try:

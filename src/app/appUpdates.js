@@ -65,21 +65,29 @@ async function localRegistration(workers) {
   finally { clearTimeout(timer) }
 }
 
-/** A running app only offers Reload. Starting with a complete update is the sole automatic switch. */
+/** Automatic activation is limited to startup and the interval before a daily unlock prompt. */
 export function watchUpdates({ workers, safe, show, reload, signal }) {
   let reg, installing, checking, switching, manual, deadline, lastCheck = -Infinity
+  let entry = { startup: true }
   const ready = () => Boolean(workers?.controller && reg?.active && reg.waiting && reg.waiting !== reg.active)
   const finish = status => {
     if (signal.aborted || switching) return
     clearTimeout(deadline)
+    deadline = undefined
+    const completed = entry
+    entry = undefined
     show(ready() ? 'ready' : 'idle', manual ? status : undefined)
     manual = false
+    completed?.resume?.()
   }
-  const switchVersion = async (startup = false) => {
+  const switchVersion = async () => {
     if (signal.aborted || switching) return
-    if (!visible() || !ready() || (!startup && !safe())) return finish('deferred')
+    const request = entry
+    const permitted = () => request === entry && (request?.startup || safe())
+    if (!visible() || !ready() || !permitted()) return finish('deferred')
     switching = true
-    const result = await activate(workers, reg, () => startup || safe(), show, signal)
+    clearTimeout(deadline)
+    const result = await activate(workers, reg, permitted, request?.resume ? () => {} : show, signal)
     if (signal.aborted) return
     if (result === 'reload') {
       recordReturnEvent('update-reload')
@@ -88,6 +96,10 @@ export function watchUpdates({ workers, safe, show, reload, signal }) {
     }
     switching = false
     finish(result)
+  }
+  const checked = () => {
+    if (entry && ready()) return switchVersion()
+    finish(ready() ? undefined : 'current')
   }
   const progress = event => {
     if (switching || !reg?.active || !workers.controller || !installing || event.source !== installing
@@ -98,7 +110,7 @@ export function watchUpdates({ workers, safe, show, reload, signal }) {
     }
   }
   const changed = () => {
-    if (installing.state === 'installed') finish()
+    if (installing.state === 'installed') checked()
     if (installing.state === 'redundant') finish('failed')
   }
   const found = () => {
@@ -115,14 +127,14 @@ export function watchUpdates({ workers, safe, show, reload, signal }) {
     if (signal.aborted || switching || document.hidden) return
     if (event?.type === CHECK_APP_UPDATE) {
       manual = true
-      clearTimeout(deadline)
-      deadline = setTimeout(() => finish('failed'), 15000)
-      if (!reg?.installing) show('checking')
+      if (!entry && !reg?.installing) show('checking')
     }
     if (!visible() || !workers) return finish('failed')
-    if (ready()) return finish()
+    if (ready()) return checked()
+    // Timeout releases only the current entry. A late install then uses the ordinary Reload prompt.
+    if ((entry || manual) && !deadline) deadline = setTimeout(() => finish('failed'), 15000)
     if (checking || reg?.installing) return
-    if (!manual && performance.now() - lastCheck < hour) return
+    if (!entry && !manual && performance.now() - lastCheck < hour) return
     checking = true
     lastCheck = performance.now()
     try {
@@ -132,7 +144,7 @@ export function watchUpdates({ workers, safe, show, reload, signal }) {
         attach(registration)
       }
       if (!reg.installing && !ready()) await reg.update()
-      if (!reg.installing) finish(ready() ? undefined : 'current')
+      if (!reg.installing) checked()
     } catch {
       finish('failed')
     } finally { checking = false }
@@ -151,8 +163,12 @@ export function watchUpdates({ workers, safe, show, reload, signal }) {
     window.addEventListener(RELOAD_APP, requestReload)
     document.addEventListener('visibilitychange', check)
     window.addEventListener('online', check)
-    if (ready() && !history.state?.fitfinityUpdate) return switchVersion(true)
-    finish()
+    // First installation has no older controlled shell. Do not loop after our own reload.
+    if (history.state?.fitfinityUpdate === true) {
+      lastCheck = performance.now()
+      return finish()
+    }
+    if (!workers?.controller) finish()
     void check()
   }
   signal.addEventListener('abort', () => {
@@ -166,4 +182,15 @@ export function watchUpdates({ workers, safe, show, reload, signal }) {
     window.removeEventListener('online', check)
   }, { once: true })
   void start()
+  return resume => {
+    const request = { resume }
+    entry = request
+    void check()
+    return () => {
+      if (entry !== request) return
+      entry = undefined
+      clearTimeout(deadline)
+      deadline = undefined
+    }
+  }
 }

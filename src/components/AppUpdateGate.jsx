@@ -1,4 +1,4 @@
-import { createContext, useEffect, useEffectEvent, useState } from 'react'
+import { createContext, useContext, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { reloadApp, watchUpdates } from '../app/appUpdates.js'
 import { hasPendingPost } from '../services/apiClient.js'
 import { useEditGuard } from './EditGuardProvider.jsx'
@@ -7,6 +7,22 @@ import LoadingIndicator from './LoadingIndicator.jsx'
 import ModalPortal from './ModalPortal.jsx'
 
 export const UpdateStatus = createContext('idle')
+const VerificationCheck = createContext(null)
+
+/** A fresh account has already crossed the startup check. Keep an existing locked workspace mounted. */
+export function BeforeVerification({ hasWorkspace, children }) {
+  const check = useContext(VerificationCheck)
+  const [complete, setComplete] = useState(false)
+  const waiting = hasWorkspace && check && !complete
+  useEffect(() => {
+    if (waiting) return check.current(() => setComplete(true))
+  }, [check, waiting])
+  if (!waiting) return children
+  return <ModalPortal blocking><div className="app-update-cover" data-unlock-check>
+    <main className="account-loading"><LoadingIndicator variant="page" label="Checking for updates" /></main>
+  </div></ModalPortal>
+}
+
 const notices = {
   current: 'You’re using the latest version of Fitfinity.',
   failed: 'Couldn’t finish the update. Please try again later.',
@@ -17,28 +33,29 @@ const notices = {
 export default function AppUpdateGate({ children, enabled = import.meta.env.PROD, reload = reloadApp }) {
   const { activeEdit } = useEditGuard()
   const { notify } = useNotifications()
+  const check = useRef(null)
   const [starting, setStarting] = useState(enabled)
   const [status, setStatus] = useState('idle')
   const safe = useEffectEvent(() => !activeEdit && !hasPendingPost()
     && Boolean(document.querySelector('.portal-shell[aria-busy="false"]'))
-    && !document.querySelector('[data-modal-layer],.saving-spinner,[aria-busy="true"]')
+    && !document.querySelector('[data-modal-layer]:not(:has(> [data-unlock-check])),.saving-spinner,[aria-busy="true"]')
     && !document.activeElement?.matches('input,textarea,select,[contenteditable="true"]'))
   const show = useEffectEvent((next, notice) => {
-    if (next !== 'updating') setStarting(false)
+    if (next === 'idle' || next === 'ready') setStarting(false)
     setStatus(next)
     if (notices[notice]) notify({ tone: notice === 'current' ? 'success' : 'warning', message: notices[notice] })
   })
   useEffect(() => {
     if (!enabled) return
     const controller = new AbortController()
-    watchUpdates({ workers: navigator.serviceWorker, safe: () => safe(), show: (...args) => show(...args), reload, signal: controller.signal })
+    check.current = watchUpdates({ workers: navigator.serviceWorker, safe: () => safe(), show: (...args) => show(...args), reload, signal: controller.signal })
     return () => controller.abort()
   }, [enabled, reload])
   const updating = status === 'updating'
   const loader = <main className="account-loading"><LoadingIndicator variant="page" label={updating ? 'Updating Fitfinity' : 'Loading staff portal…'} caption={navigator.onLine === false ? 'Checking your connection…' : undefined} /></main>
   if (starting) return loader
   return <UpdateStatus.Provider value={status}>
-    {children}
+    <VerificationCheck.Provider value={enabled ? check : null}>{children}</VerificationCheck.Provider>
     {updating && <ModalPortal blocking><div className="app-update-cover">{loader}</div></ModalPortal>}
   </UpdateStatus.Provider>
 }

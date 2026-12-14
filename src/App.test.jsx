@@ -430,7 +430,7 @@ it('dashboard renewals share persisted read state with the routed renewal filter
   expect(renewals.compareDocumentPosition(screen.getByLabelText('Weekly calendar')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   fireEvent.click(within(renewals).getByRole('button', { name: 'Open Renewal follow-up: Nadia Koh' }))
   expect(await screen.findByRole('dialog', { name: 'Renewal follow-up: Nadia Koh' })).toHaveTextContent('10/12 sessions used · 2 sessions remaining.')
-  expect(mockDb.read().messages.find(item => item.id === 'm3').readBy['u-owner'].readAt).toEqual(expect.any(String))
+  await waitFor(() => expect(mockDb.read().messages.find(item => item.id === 'm3').readBy['u-owner']?.readAt).toEqual(expect.any(String)))
   click('Close message')
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   click('View All Renewals')

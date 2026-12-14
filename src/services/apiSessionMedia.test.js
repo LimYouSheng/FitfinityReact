@@ -116,3 +116,20 @@ it('normalizes MediaRecorder codec parameters while signing and retaining the ex
   expect(fetch.mock.calls[0][1].body.type).toBe('video/webm')
   expect(await fetch.mock.calls[0][1].body.text()).toBe('recording')
 })
+
+it('exports only the reviewed recording after verifying bytes and checking scope again', async () => {
+  const file = input().file
+  const media = saved().media
+  const lease = { url: signed, sha256: await fileDigest(file), size: file.size, type: file.type, version: 2, assetId: id(7) }
+  const http = { generation: () => 0, get: vi.fn(async path =>
+    path.endsWith('/review') ? { ...reviewed(), media } : path.includes('/check?') ? { valid: true } : lease) }
+  const fetch = vi.fn(async () => new Response('recording', { headers: { 'Content-Type': file.type, 'Content-Length': String(file.size) } }))
+  const load = () => sessionMediaCommands(http, actor, fetch).load({ ...target(), forExport: true, expectedVersion: 3 }, 0)
+  await expect(load()).rejects.toMatchObject({ code: 'MEDIA_RESPONSE' })
+  expect(fetch).not.toHaveBeenCalled()
+  lease.assetId = media.id
+  const exported = await load()
+  expect(await exported.blob.text()).toBe('recording')
+  expect(exported.expiresAt).toBe(media.expiresAt)
+  expect(http.get.mock.lastCall[0]).toContain('/check?version=2&assetId=' + media.id)
+})

@@ -1,3 +1,4 @@
+import RecordLink from '../../components/RecordLink.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import useResourcePage from '../../hooks/useResourcePage.js'
@@ -52,9 +53,9 @@ export default function AdminDirectory({ loading = false, records: initialRecord
         {pagination.items.map(record => <RecordRow className={`compact-list-row trainer-compact-grid ${record.status === 'inactive' ? 'inactive-row' : ''}`.trim()} key={record.id} onOpen={() => onNavigate(`admins/${record.id}`)}>
           <div className="compact-name-wrap"><strong className="compact-primary">{record.details.name}</strong>{record.status === 'inactive' && <span className="inline-inactive">Inactive</span>}</div>
           <span className="compact-secondary">{record.details.email}</span>
-          <button type="button" className="secondary-button small compact-view action-icon" aria-label={`View ${record.details.name}`} onClick={() => onNavigate(`admins/${record.id}`)}><span aria-hidden="true">→</span></button>
+          <RecordLink className="compact-view" aria-label={`View ${record.details.name}`} onClick={() => onNavigate(`admins/${record.id}`)} />
         </RecordRow>)}
-        {pending && <div className="compact-list-row trainer-compact-grid"><div className="compact-name-wrap"><strong className="compact-primary"><LoadingIndicator label="Loading admin name…" /></strong></div><span className="compact-secondary"><LoadingIndicator label="Loading admin email…" /></span><button type="button" className="secondary-button small compact-view action-icon" disabled aria-label="View admin"><span aria-hidden="true">→</span></button></div>}{!pending && !remote?.error && !visible.length && <div className="empty">No matching admins.</div>}
+        {pending && <div className="compact-list-row trainer-compact-grid"><div className="compact-name-wrap"><strong className="compact-primary"><LoadingIndicator label="Loading admin name…" /></strong></div><span className="compact-secondary"><LoadingIndicator label="Loading admin email…" /></span><RecordLink className="compact-view" disabled aria-label="View admin" /></div>}{!pending && !remote?.error && !visible.length && <div className="empty">No matching admins.</div>}
       </div>
       <PaginationControls {...pagination} onPage={pagination.setPage} />
     </Panel>

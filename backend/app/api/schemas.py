@@ -341,6 +341,7 @@ class OperationalTrainer(TrainerSummary):
     approve_session_trainer: bool
     approve_weekly_schedule: bool
     can_add_client: bool = False
+    can_manage_packages: bool = False
     availability: list[DirectorySlot]
 
 
@@ -385,6 +386,7 @@ class TrainerApprovalDefaults(Contract):
     trainerReassignment: Literal[True] = True
     fixedWeeklySchedule: Literal[True] = True
     addClient: Literal[False] = False
+    managePackages: Literal[False] = False
 
 
 class TrainerDefaultRates(Contract):
@@ -397,7 +399,17 @@ class TrainerOnboardingPolicy(Contract):
     approvalDefaults: TrainerApprovalDefaults = Field(default_factory=TrainerApprovalDefaults)
 
 
+class OwnerApprovalDefaults(Contract):
+    availability: Literal[False] = False
+    sessionTime: Literal[False] = False
+    trainerReassignment: Literal[False] = False
+    fixedWeeklySchedule: Literal[False] = False
+    addClient: Literal[True] = True
+    managePackages: Literal[True] = True
+
+
 class OwnerTrainerOnboardingPolicy(TrainerOnboardingPolicy):
+    approvalDefaults: OwnerApprovalDefaults = Field(default_factory=OwnerApprovalDefaults)
     trainerRates: TrainerDefaultRates = Field(default_factory=TrainerDefaultRates)
 
 

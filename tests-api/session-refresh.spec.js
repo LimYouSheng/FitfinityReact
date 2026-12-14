@@ -90,9 +90,13 @@ test('competing booking refresh preserves reviewed draft and stale rejection, th
   expect((await refreshed).status()).toBe(200)
   await expect(page.getByLabel('Session start time', { exact: true })).toHaveValue('14:00')
   await panel.getByRole('button', { name: 'Save', exact: true }).click()
-  const rejected = page.waitForResponse(response => response.request().method() === 'POST' && response.url().endsWith(`/api/sessions/${id}/booking`))
+  const writes = []
+  page.on('request', request => {
+    if (request.method() === 'POST' && request.url().endsWith(`/api/sessions/${id}/booking`)) writes.push(request)
+  })
   await page.getByRole('dialog').getByRole('button', { name: 'Save Changes', exact: true }).click()
-  expect((await rejected).status()).toBe(409)
+  await expect(page.getByRole('alert')).toContainText('This session changed.')
+  expect(writes).toHaveLength(0)
   await expect(page.getByLabel('Session start time', { exact: true })).toHaveValue('14:00')
   await panel.getByRole('button', { name: 'Cancel', exact: true }).click()
   await expect(panel).toContainText('16:00–17:00')

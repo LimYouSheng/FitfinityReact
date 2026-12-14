@@ -39,6 +39,11 @@ for (const state of states) test(`video ${state}`, async ({ page }) => {
     await expect(page.getByRole('alert')).toHaveCount(1)
     await expect(dialog.locator('.exercise-video-state')).toHaveCount(0)
   }
+  await expect(dialog.getByRole('button', { name: 'Close', exact: true })).toHaveCount(0)
+  if (['empty', 'cancelled', 'saved', 'readonly', 'loading', 'unavailable'].includes(state)) {
+    await expect(dialog.getByRole('button', { name: 'Close dialog' })).toBeEnabled()
+    await expect(dialog.locator('.modal-actions')).toHaveCount(0)
+  }
   await assertLayout(page)
   await expect(page).toHaveScreenshot(`video-${state}.png`, { fullPage: true })
   if (await dialog.count()) {

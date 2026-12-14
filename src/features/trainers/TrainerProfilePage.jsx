@@ -1,3 +1,4 @@
+import { isTrainerGrant } from '../../app/constants.js'
 import { DeactivateMenuItem } from '../../components/LifecycleAction.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
@@ -118,7 +119,7 @@ export default function TrainerProfilePage({
     onAvailabilitySaved?.()
   }, [availabilitySaved, activeEditor, onAvailabilitySaved])
 
-  const supervised = Object.entries(trainer.approvalNeeded).filter(([field, required]) => field !== 'addClient' && required).length
+  const supervised = Object.entries(trainer.approvalNeeded).filter(([field, required]) => !isTrainerGrant(field) && required).length
   useEffect(() => {
     if (!generalSaved || activeEditor) return
     setGeneralSaved(false)
@@ -128,7 +129,7 @@ export default function TrainerProfilePage({
     if (generalReadOnly || !isManager || generalBusy || loading || authorityPending) return
     const isCurrent = beginReview()
     const errors = trainerStepErrors(generalDraft, 'general', { requireComplete: false })
-    if (Object.keys(errors).length) { setGeneralErrors(errors); return }
+    if (Object.keys(errors).length) { setGeneralErrors({ ...errors, save: `Trainer information not saved. ${Object.values(errors)[0]}` }); return }
     await confirmAction({
       title: 'Save trainer information?',
       message: 'This will update the trainer’s contact, profile and qualification details.',
@@ -226,7 +227,7 @@ export default function TrainerProfilePage({
         })}
       >
 
-          {deactivationWorkflow && isManager && trainer.status !== 'inactive' && <ApiTrainerDeactivationButton trainer={trainer} workflow={deactivationWorkflow} disabled={loading || authorityPending || Boolean(activeEditor)} onEditing={editing => setActiveEditor(editing ? 'deactivation' : null)} />}
+          {deactivationWorkflow && isManager && trainer.status !== 'inactive' && <ApiTrainerDeactivationButton trainer={trainer} workflow={deactivationWorkflow} saveDisabled={authorityPending} disabled={loading || Boolean(activeEditor)} onEditing={editing => setActiveEditor(editing ? 'deactivation' : null)} />}
           {!readOnly && isManager && trainer.status !== 'inactive' && (
             <DeactivateMenuItem label="Deactivate Trainer" disabled={loading || authorityPending || Boolean(activeEditor)} onClick={() => setDeactivateOpen(true)} />
           )}
@@ -242,10 +243,10 @@ export default function TrainerProfilePage({
             <div className="section-head">
               <div><h2>General Information</h2></div>
               {!generalReadOnly && isManager && (activeEditor !== 'general' ? (
-                <button data-action-size="edit" type="button" className="text-action" disabled={loading || authorityPending || Boolean(activeEditor)} onClick={() => { generalVersion.current = trainer.version; setGeneralErrors({}); setActiveEditor('general') }}>Edit</button>
+                <button data-action-size="edit" type="button" className="text-action" disabled={loading || Boolean(activeEditor)} onClick={() => { generalVersion.current = trainer.version; setGeneralErrors({}); setActiveEditor('general') }}>Edit</button>
               ) : (
                 <div className="exercise-edit-actions">
-                  <button data-action-size="form" type="button" className="secondary-button" disabled={generalBusy || authorityPending} onClick={() => {
+                  <button data-action-size="form" type="button" className="secondary-button" disabled={generalBusy} onClick={() => {
                     setGeneralDraft(trainerProfileDraft(trainer, policy))
                     setActiveEditor(null)
                   }}>Cancel</button>
@@ -254,7 +255,7 @@ export default function TrainerProfilePage({
               ))}
             </div>
 
-            {activeEditor === 'general' && <fieldset ref={generalFields} className="onboarding-step-body" disabled={generalBusy || authorityPending}>
+            {activeEditor === 'general' && <fieldset ref={generalFields} className="onboarding-step-body" disabled={generalBusy}>
               <TrainerGeneralFields draft={generalDraft} errors={generalErrors} policy={policy} trainers={trainers} emailReadOnly={readOnly}
                 onChange={patch => { setGeneralDraft(current => ({ ...current, ...patch })); setGeneralErrors({}) }} />
               {generalErrors.save && <FailureFeedback error={generalErrors.save} />}
@@ -279,13 +280,13 @@ export default function TrainerProfilePage({
               <h2>Training & Rates</h2>
 
               {!ratesReadOnly && canEditRates && (activeEditor !== 'rates' ? (
-                <button data-action-size="edit" type="button" className="text-action" disabled={loading || authorityPending || Boolean(activeEditor)} onClick={() => { rateVersion.current = trainer.version; setRatesErrors({}); setActiveEditor('rates') }}>Edit</button>
+                <button data-action-size="edit" type="button" className="text-action" disabled={loading || Boolean(activeEditor)} onClick={() => { rateVersion.current = trainer.version; setRatesErrors({}); setActiveEditor('rates') }}>Edit</button>
               ) : (
                 <div className="exercise-edit-actions">
                   <button data-action-size="form"
                     type="button"
                     className="secondary-button"
-                    disabled={ratesBusy || authorityPending}
+                    disabled={ratesBusy}
                     onClick={() => {
                       setRatesDraft(trainer.rates)
                       setActiveEditor(null)
@@ -305,7 +306,7 @@ export default function TrainerProfilePage({
                   ? (
                     <input autoComplete="off"
                       aria-label="Peak rate"
-                      disabled={ratesBusy || authorityPending}
+                      disabled={ratesBusy}
                       aria-invalid={Boolean(ratesErrors.peak)}
                       type="number"
                       min="0"
@@ -326,7 +327,7 @@ export default function TrainerProfilePage({
                   ? (
                     <input autoComplete="off"
                       aria-label="Off-peak rate"
-                      disabled={ratesBusy || authorityPending}
+                      disabled={ratesBusy}
                       aria-invalid={Boolean(ratesErrors.offPeak)}
                       type="number"
                       min="0"
@@ -351,10 +352,10 @@ export default function TrainerProfilePage({
               </div>
 
               {!autonomyReadOnly && isManager && (activeEditor !== 'autonomy' ? (
-                <button data-action-size="edit" type="button" className="text-action" disabled={loading || authorityPending || Boolean(activeEditor)} onClick={() => { reviewedVersion.current = trainer.version; setActiveEditor('autonomy') }}>Edit</button>
+                <button data-action-size="edit" type="button" className="text-action" disabled={loading || Boolean(activeEditor)} onClick={() => { reviewedVersion.current = trainer.version; setActiveEditor('autonomy') }}>Edit</button>
               ) : (
                 <div className="exercise-edit-actions">
-                  <button data-action-size="form" type="button" className="secondary-button" disabled={autonomyBusy || authorityPending} onClick={() => {
+                  <button data-action-size="form" type="button" className="secondary-button" disabled={autonomyBusy} onClick={() => {
                     if (autonomyBusy) return
                     setAutonomyDraft(trainer.approvalNeeded)
                     setActiveEditor(null)
@@ -402,7 +403,7 @@ export default function TrainerProfilePage({
           ) : <>
             <div className="section-head">
               <h2>Approved Availability</h2>
-              {!availabilityReadOnly && !isManager && viewer.trainerId === trainer.id && trainer.status === 'active' && <button data-action-size={trainer.approvalNeeded?.availability !== false ? 'schedule' : 'edit'} type="button" className="text-action" disabled={loading || authorityPending || Boolean(activeEditor)} onClick={() => { availabilityVersion.current = trainer.version; setActiveEditor('availability') }}>{trainer.approvalNeeded?.availability !== false ? 'Request Change' : 'Edit'}</button>}
+              {!availabilityReadOnly && !isManager && viewer.trainerId === trainer.id && trainer.status === 'active' && <button data-action-size={trainer.approvalNeeded?.availability !== false ? 'schedule' : 'edit'} type="button" className="text-action" disabled={loading || Boolean(activeEditor)} onClick={() => { availabilityVersion.current = trainer.version; setActiveEditor('availability') }}>{trainer.approvalNeeded?.availability !== false ? 'Request Change' : 'Edit'}</button>}
             </div>
             <TrainerAvailabilityGrid availability={trainer.availability} loading={loading} />
           </>}

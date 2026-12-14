@@ -134,6 +134,13 @@ export function PortalDataProvider({ services = portalServices, children }) {
         restorePending.current ??= history.state?.fitfinityUpdate === true ||
           navigator.standalone === true || window.matchMedia?.('(display-mode: standalone)').matches === true ||
           ['reload', 'back_forward'].includes(performance.getEntriesByType?.('navigation')?.[0]?.type)
+        // The update marker protects one reload. Retain preparation in memory through MFA.
+        if (history.state?.fitfinityUpdate === true) {
+          const state = { ...history.state }
+          delete state.fitfinityUpdate
+          try { history.replaceState(state, '', location.href) }
+          catch { /* Restricted history must not prevent sign-in. */ }
+        }
         const restoring = !passive && restorePending.current
         const snapshot = await services.load({ prepareInitial: restoring || !route || route === 'dashboard', owner: readOwner.current, resources, path: path.replace(/^#?\/?/, '') || 'dashboard', calendar, calendarOwner, passive, onSnapshot: accept, fresh: !coalesce })
         accept(snapshot)

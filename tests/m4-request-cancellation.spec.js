@@ -45,8 +45,10 @@ async function start(page, type = 'session_time') {
   await page.getByLabel('Search messages', { exact: true }).fill('Cancellation test')
   await page.getByRole('button', { name: 'Open Cancellation test 1', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Cancellation test 1', exact: true })
-  // Opening an unread message awaits its save; fault injection must target cancellation afterwards.
+  // Opening is immediate. Freeze the baseline only after the independent read receipt.
   await expect(dialog).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Mark as Unread', exact: true })).toBeEnabled()
+  expect((await current(page)).messages.find(row => row.id === 'cancel-receipt-1').readBy[identities.trainer]).toBeTruthy()
   return { identities, dialog }
 }
 

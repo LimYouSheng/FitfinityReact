@@ -70,7 +70,7 @@ describe('onboarding review', () => {
     expect(rows(sections[4])['Fixed Weekly Schedule']).toBe('Monday · 18:00–19:00\nWednesday · 19:00–20:00')
   })
   it('shows trainer rates including zero, all profile fields and the meaning of every approval control', () => {
-    const draft = trainer(); draft.rates = { peak: '85.50', offPeak: '0' }; draft.approvalNeeded.sessionTime = false
+    const draft = trainer(); draft.rates = { peak: '85.50', offPeak: '0' }; draft.approvalNeeded.availability = true; draft.approvalNeeded.addClient = false
     const sections = trainerReviewSections(draft)
     expect(sections.map(section => section.key)).toEqual(TRAINER_ONBOARDING_STEPS.map(step => step.key))
     expect(rows(sections[0])).toMatchObject({ 'Trainer name': 'Review Trainer', Email: 'review@example.com',
@@ -78,8 +78,9 @@ describe('onboarding review', () => {
     expect(rows(sections[1])).toEqual({ 'Peak session rate': 'S$85.50 / session', 'Off-peak session rate': 'S$0.00 / session' })
     expect(rows(sections[3])['Session time changes']).toBe('Direct action allowed')
     expect(rows(sections[3])['Availability changes']).toBe('Owner approval needed')
-    expect(rows(sections[3])['Add Client']).toBe('Not allowed')
-    expect(Object.keys(rows(sections[3]))).toHaveLength(5)
+    expect(rows(sections[3])['Add and Edit Clients']).toBe('Not allowed')
+    expect(rows(sections[3])['Manage Client Packages']).toBe('Allowed')
+    expect(Object.keys(rows(sections[3]))).toHaveLength(6)
   })
   it('returns the specific earliest incomplete section after a quick edit without mutating the draft', () => {
     const draft = client(); draft.people[0].name = ''; draft.startDate = ''

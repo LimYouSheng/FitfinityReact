@@ -212,6 +212,7 @@ for (const committed of [true, false]) test(`cancelled notes recover their origi
   })
   await panel.getByRole('button', { name: 'Save', exact: true }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Save Changes', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText("Connection interrupted. We couldn't confirm the client notes save. Check the original request before trying again.")
   await expect(panel.getByRole('button', { name: 'Cancel', exact: true })).toBeEnabled()
   await panel.getByRole('button', { name: 'Cancel', exact: true }).click()
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('fitfinity:navigation', { detail: { path: location.hash } })))
@@ -222,7 +223,7 @@ for (const committed of [true, false]) test(`cancelled notes recover their origi
     await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click()
   }
   await expect(panel.getByText(original, { exact: true })).toBeVisible()
-  await expect(page.getByText('The response was interrupted. Check the current state before trying again.', { exact: true })).toHaveCount(0)
+  await expect(page.getByText("Connection interrupted. We couldn't confirm the client notes save. Check the original request before trying again.", { exact: true })).toHaveCount(0)
   expect(writes).toHaveLength(committed ? 1 : 2)
   if (!committed) expect(writes[1]).toEqual(writes[0])
   const fresh = await freshContext(browser, page)

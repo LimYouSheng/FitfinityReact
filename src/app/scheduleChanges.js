@@ -45,11 +45,11 @@ export function sessionTimeChangeError(session, next, clock) {
     /^([01]\d|2[0-3]):[0-5]\d$/.test(slot.from ?? '') &&
     Number.isFinite(parseDateOnly(slot.date).getTime()) && parseDateOnly(slot.date).toISOString().slice(0, 10) === slot.date
   const hasStarted = slot => slot.date < clock.date || (slot.date === clock.date && slot.from <= clock.time)
-  if (session.acknowledgement) return 'Acknowledged sessions cannot change their booking.'
-  if (!isOpenSession(session) && !validStart(session)) return 'The session date or start time is invalid.'
-  if (!isOpenSession(session) && hasStarted(session)) return 'Time changes are only available before the session starts.'
-  if (next && sessionScheduleError({ ...session, ...next })) return 'Choose a valid requested date, start time and end time.'
-  return next && hasStarted(next) ? 'Choose a requested date and start time in the future.' : null
+  if (session.acknowledgement) return 'Acknowledged bookings are locked.'
+  if (!isOpenSession(session) && !validStart(session)) return 'Invalid session date or start time.'
+  if (!isOpenSession(session) && hasStarted(session)) return 'Edit time before the session starts.'
+  if (next && sessionScheduleError({ ...session, ...next })) return 'Check the date and start/end times.'
+  return next && hasStarted(next) ? 'Choose a start time in the future.' : null
 }
 
 export function weeklyScheduleChanges(db, client, nextSlots, now = new Date()) {

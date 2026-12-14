@@ -1,8 +1,10 @@
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import PdfAction from '../../components/PdfAction.jsx'
-import { useEffect, useState } from 'react'
+import { useCallback, useContext, useState } from 'react'
+import { PortalData } from '../../hooks/usePortalData.js'
+import useSessionAttachments, { expiredVideo } from './useSessionAttachments.js'
 import ConfirmDialog from '../../components/ConfirmDialog.jsx'
-import { exerciseVideoCaption } from './exerciseVideo.js'
+import { exerciseVideoCaptionLines } from './exerciseVideo.js'
 import useReportService from '../../hooks/useReportService.js'
 import usePreparedReport from '../../hooks/usePreparedReport.js'
 import useReportSharing from '../../hooks/useReportSharing.js'
@@ -12,106 +14,122 @@ export function SessionShareButton({ disabled = false, title = 'Export Summary',
   return <PdfAction label="Export Summary" title={title} disabled={disabled} onClick={onClick} />
 }
 
-export default function SessionSummaryExport({ client, session, displayedSummary, recordInactive, activeEditor, requestKind, dateError, checkTrainingDate, saving, setSaving }) {
-  const [exportOpen, setExportOpen] = useState(false)
+export default function SessionSummaryExport(props) {
+  const { recordInactive, activeEditor, requestKind, saving, dateError, checkTrainingDate, session, role } = props
+  const scope = JSON.stringify([session.id, session.version, role, props.client.id])
+  const [opened, setOpened] = useState(null)
+  if (opened && (opened !== scope || recordInactive)) setOpened(null)
+  return <>
+    <SessionShareButton
+      disabled={Boolean(recordInactive || activeEditor || requestKind || saving || dateError)}
+      title={dateError ?? 'Export Summary'}
+      onClick={() => { if (checkTrainingDate()) setOpened(scope) }}
+    />
+    {opened === scope && !recordInactive && <ExportDialog key={scope}
+      {...props} close={() => setOpened(null)} />}
+  </>
+}
+
+function ExportDialog({ client, session, displayedSummary, dateError, checkTrainingDate, saving, setSaving, close, role, loadRecording }) {
   const [shareError, setShareError] = useState('')
-  const [selectedVideoIds, setSelectedVideoIds] = useState([])
-  const [includeClientSummary, setIncludeClientSummary] = useState(true)
   const recordedVideos = (session.exercisePlan ?? []).filter(item => item.videoAttached)
+  const hasSummary = Boolean(displayedSummary.trim())
+  const [selectedVideoIds, setSelectedVideoIds] = useState(() => recordedVideos.map(item => item.id))
+  const [includeClientSummary, setIncludeClientSummary] = useState(hasSummary)
   const selectedVideos = recordedVideos.filter(item => selectedVideoIds.includes(item.id))
-  const hasExportSelection = selectedVideos.length > 0 || (includeClientSummary && Boolean(displayedSummary.trim()))
+  const hasExportSelection = selectedVideos.length > 0 || (includeClientSummary && hasSummary)
   const reportService = useReportService()
-  const report = usePreparedReport(reportService.sessionFile, { client, session, summary: includeClientSummary ? displayedSummary : '', videos: selectedVideos }, exportOpen && hasExportSelection)
-
-  const sharing = useReportSharing({ kind: 'session', targetId: session.id, purchaseId: session.packageId, includeSummary: includeClientSummary, videoIds: selectedVideoIds }, { client, session, summary: displayedSummary }, reportService.sessionFile)
+  const services = useContext(PortalData)?.services
+  const direct = role === 'owner' || role === 'trainer'
+  const selection = { kind: 'session', targetId: session.id, purchaseId: session.packageId, includeSummary: includeClientSummary, videoIds: selectedVideos.map(item => item.id) }
+  const prepare = useCallback(async ({ selection, input }) => {
+    // Only Owner/Trainer authorization is read-only. Admin approval always needs an explicit action.
+    const reviewed = direct && services?.prepareReportSharing
+      ? (await services.prepareReportSharing({ ...selection, background: true })).inputs : input
+    try { return await reportService.sessionFile(reviewed) }
+    catch (error) { throw new Error('Could not prepare the session PDF. ' + error.message, { cause: error }) }
+  }, [direct, services, reportService])
+  const input = { client, session, summary: includeClientSummary ? displayedSummary : '', videos: selectedVideos }
+  const report = usePreparedReport(prepare, { selection, input }, hasExportSelection)
+  const sharing = useReportSharing(selection, input, reportService.sessionFile)
   const file = sharing.file ?? report.file
-
-  useEffect(() => { if (recordInactive) setExportOpen(false) }, [recordInactive])
-
-  const openExportSummary = () => {
-    if (recordInactive || !checkTrainingDate()) return
-    setSelectedVideoIds(recordedVideos.map(item => item.id))
-    setIncludeClientSummary(true)
-    setShareError('')
-    setExportOpen(true)
-  }
+  const attach = direct && Boolean(loadRecording || services?.prepareReportSharing)
+  const attachments = useSessionAttachments(attach ? selectedVideos.map((item, i) => ({ ...item, number: i + 1 })) : [], loadRecording)
+  const withVideos = attach && selectedVideos.length > 0
+  const error = report.error || attachments.error
+  const busy = saving || sharing.busy
+  const preparing = !error && (report.preparing || attachments.preparing)
 
   const exportSummary = async () => {
-    if (saving || !checkTrainingDate() || !hasExportSelection) return
-    if (report.error) { report.retry(); return }
+    if (busy || preparing || !checkTrainingDate() || !hasExportSelection) return
+    if (error) {
+      if (report.error) report.retry()
+      if (attachments.error) attachments.retry()
+      return
+    }
     if (!file) return
-    if (sharing.enabled && !sharing.file) return sharing.authorize(sharing.retry)
+    if (!direct && sharing.enabled && !sharing.file) return sharing.authorize(sharing.retry)
+    const expired = expiredVideo(attachments.files)
+    if (expired) { setShareError(expired); return }
     setShareError('')
     setSaving(true)
     try {
-      // Preserve browser user activation for native sharing.
-      await reportService.share(file)
-      setExportOpen(false)
-    } catch (error) {
-      if (error.name !== 'AbortError') setShareError(reportShareError(error))
+      // Keep the native call in the tap handler, with no intervening await.
+      if (withVideos) await reportService.shareFiles([file, ...attachments.files.map(item => item.file)])
+      else await reportService.share(file)
+      close()
+    } catch (failure) {
+      if (failure.name !== 'AbortError') setShareError(reportShareError(failure, withVideos ? 'files' : 'session'))
     } finally { setSaving(false) }
   }
 
+  const download = () => {
+    try { reportService.download(file); setShareError('') }
+    catch (failure) { setShareError(failure.message) }
+  }
 
-  return (
-    <>
-            <SessionShareButton
-              disabled={Boolean(recordInactive || activeEditor || requestKind || saving || dateError)}
-              title={dateError ?? 'Export Summary'}
-              onClick={openExportSummary}
-            />
-          <ConfirmDialog
-            open={exportOpen}
-            title="Export Summary"
-            busyLabel={saving ? 'Sharing' : sharing.busy ? 'Checking report' : report.preparing && !file ? 'Preparing' : null}
-            confirmLabel={sharing.pending ? 'Check Approval' : 'Share PDF'}
-            confirmDisabled={saving || sharing.busy || Boolean(dateError) || !hasExportSelection || (!file && !report.error)}
-            onCancel={() => { if (!saving) setExportOpen(false) }}
-            onConfirm={exportSummary}
-          >
-            <fieldset className="export-summary-section" disabled={saving || sharing.busy}>
-            <legend>Selected Videos</legend>
-            {recordedVideos.length ? (
-              <div className="export-video-list">
-                {recordedVideos.map(item => (
-                  <label className="export-video-option" key={item.id}>
-                    <input autoComplete="off"
-                      type="checkbox"
-                      aria-label={`Include video for ${item.name}`}
-                      checked={selectedVideoIds.includes(item.id)}
-                      onChange={() => { setShareError(''); setSelectedVideoIds(current => current.includes(item.id)
-                        ? current.filter(id => id !== item.id)
-                        : [...current, item.id]) }}
-                    />
-                    <span>
-                      <strong>{item.name}</strong>
-                      <small>{exerciseVideoCaption(item)}</small>
-                    </span>
-                  </label>
-                ))}
-              </div>
-            ) : (
-              <p className="empty">No videos</p>
-            )}
-            </fieldset>
-            <fieldset className="export-summary-section" disabled={saving || sharing.busy}>
-              <legend>Select Client Facing Summary</legend>
-              <label className="export-summary-option">
-                <input autoComplete="off" type="checkbox" aria-label="Include Client-Facing Summary" checked={includeClientSummary}
-                  onChange={event => { setIncludeClientSummary(event.target.checked); setShareError('') }} />
-                <span>Client-Facing Summary</span>
-              </label>
-              {includeClientSummary && <div className="client-summary-copy">{displayedSummary}</div>}
-            </fieldset>
-            {report.error && <FailureFeedback error={report.error} />}
-            {sharing.message && (sharing.failed ? <FailureFeedback error={sharing.message} /> : <p role="status">{sharing.message}</p>)}
-            {shareError && <FailureFeedback error={shareError} />}
-            {file && <div className="report-file-actions"><button data-action-size="report" type="button" className="secondary-button" disabled={saving} onClick={() => {
-              try { reportService.download(file); setShareError('') }
-              catch (error) { setShareError(error.message) }
-            }}>Download PDF</button></div>}
-          </ConfirmDialog>
-
-    </>
-  )
+  return <ConfirmDialog
+      open
+      title="Export Summary"
+      className="session-export"
+      busyLabel={saving ? 'Sharing' : sharing.busy ? 'Checking report' : null}
+      preparingLabel={preparing ? 'Preparing' : null}
+      confirmLabel={error ? 'Retry' : sharing.pending ? 'Check Approval' : withVideos ? 'Share files' : 'Share PDF'}
+      confirmDisabled={busy || Boolean(dateError) || !hasExportSelection || (!file && !error)}
+      cancelLabel={null}
+      secondaryAction={<button type="button" className="secondary-button" disabled={busy || !file || !hasExportSelection || Boolean(dateError)} onClick={download}>Download PDF</button>}
+      onCancel={close}
+      onConfirm={exportSummary}
+    >
+      {hasSummary && <label className="export-video-option">
+        <input autoComplete="off" type="checkbox" aria-label="Include Client-Facing Summary" checked={includeClientSummary}
+          disabled={busy} onChange={event => { setIncludeClientSummary(event.target.checked); setShareError('') }} />
+        <span><strong>Client summary</strong><small>{displayedSummary}</small></span>
+      </label>}
+      {recordedVideos.length > 0 && <fieldset className="export-summary-section" disabled={busy} aria-label="Selected Videos">
+        <legend>{attach ? 'Videos to share' : 'Video captions'}</legend>
+        <div className="export-video-list">
+          {recordedVideos.map(item => {
+            const [name, ...details] = exerciseVideoCaptionLines(item)
+            return <label className="export-video-option" key={item.id}>
+              <input autoComplete="off" type="checkbox" aria-label={`Include video for ${name}`}
+                checked={selectedVideoIds.includes(item.id)}
+                onChange={() => {
+                  setShareError('')
+                  setSelectedVideoIds(current => current.includes(item.id)
+                    ? current.filter(id => id !== item.id)
+                    : [...current, item.id])
+                }}
+              />
+              <span><strong>{name}</strong>{details.length > 0 && <small>{details.join(' · ')}</small>}</span>
+            </label>
+          })}
+        </div>
+      </fieldset>}
+      {!hasExportSelection && <p className="muted" role="status">{hasSummary || recordedVideos.length
+        ? 'Select something to include in the PDF.' : 'There is no summary or video to export yet.'}</p>}
+      {error && <FailureFeedback error={error} />}
+      {sharing.message && (sharing.failed ? <FailureFeedback error={sharing.message} /> : <p role="status">{sharing.message}</p>)}
+      {shareError && <FailureFeedback error={shareError} />}
+    </ConfirmDialog>
 }

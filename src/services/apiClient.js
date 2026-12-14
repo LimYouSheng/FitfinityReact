@@ -99,6 +99,9 @@ export function createApiClient({ baseUrl = '', origin, fetchImpl = globalThis.f
       const code = /^[A-Za-z_]{1,64}$/.test(detail?.code ?? '') ? detail.code : 'API_ERROR'
       const requestId = /^[A-Za-z0-9_-]{1,100}$/.test(detail?.requestId ?? '') ? detail.requestId : ''
       const message = typeof detail?.message === 'string' && detail.message.length <= 500 ? detail.message : 'The staff request could not be completed.'
+      if (code === 'not_found' && response.status === 404 && path.split('?')[0].endsWith('-review')) {
+        throw new ApiError(code, 'This record is no longer available to you. Reopen the list to check your access.', response.status, requestId)
+      }
       if (code === 'SESSION_EXPIRED') clear()
       throw new ApiError(code, message, response.status, requestId)
     }

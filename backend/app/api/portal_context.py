@@ -28,6 +28,7 @@ class PortalContext(PortalCapabilities, ServerClock):
     schemaVersion: Literal[1] = 1
     identity: SessionInfo
     canAddClient: bool
+    canManagePackages: bool
     trainerEmailApproval: bool = False
     trainerEmailVerification: bool = False
 
@@ -64,6 +65,13 @@ def scoped_read_context(session, principal, identity, request):
         trainerEmailVerification=bool(getattr(request.app.state, "trainer_email", None)),
         identity=identity,
         canAddClient=can_add,
+        canManagePackages=principal.manages_operations
+        or bool(
+            principal.role == "trainer"
+            and trainer
+            and trainer.status == "active"
+            and trainer.can_manage_packages
+        ),
         serverAt=now,
         businessDate=now.astimezone(ZoneInfo("Asia/Singapore")).date(),
         timeZone="Asia/Singapore",

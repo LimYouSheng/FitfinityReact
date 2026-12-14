@@ -23,6 +23,7 @@ CONTROLS = {
     "trainerReassignment": False,
     "fixedWeeklySchedule": True,
     "addClient": False,
+    "managePackages": False,
 }
 
 
@@ -61,7 +62,11 @@ def test_save_persists_only_controls_with_atomic_audit_and_notice(api, domain_db
     }
     with domain_db.transaction() as session:
         receipt = session.scalar(select(TrainerApprovalReceipt))
-        assert receipt.previous == {**dict.fromkeys(CONTROLS, True), "addClient": False}
+        assert receipt.previous == {
+            **dict.fromkeys(CONTROLS, True),
+            "addClient": False,
+            "managePackages": False,
+        }
         assert receipt.result == response.json()
         assert receipt.actor_id == graph["owner_id"]
         assert session.scalar(select(func.count()).select_from(Message)) == 1
@@ -80,6 +85,19 @@ def test_reconcile_and_replay_preserve_original_result_after_later_edit(api, gra
     assert save(api, graph, payload(expectedVersion=3), key).status_code == 409
     assert save(api, graph).status_code == 409
     assert api.get(f"/api/trainer-approval-saves/{uuid4()}").status_code == 404
+
+    # A pre-migration browser editing another control cannot revoke the new grant.
+    granted = {**CONTROLS, "managePackages": True}
+    assert save(api, graph, payload(expectedVersion=3, approvalNeeded=granted)).status_code == 200
+    legacy = {k: v for k, v in CONTROLS.items() if k != "managePackages"}
+    legacy["availability"] = True
+    change = payload(expectedVersion=4, approvalNeeded=legacy)
+    legacy_key = uuid4()
+    saved = save(api, graph, change, legacy_key).json()
+    assert saved["approvalNeeded"] == {**legacy, "managePackages": True}
+    assert save(api, graph, change, legacy_key).json() == saved
+    revoke = payload(expectedVersion=4, approvalNeeded={**legacy, "managePackages": False})
+    assert save(api, graph, revoke, legacy_key).status_code == 409
 
 
 @pytest.mark.parametrize(

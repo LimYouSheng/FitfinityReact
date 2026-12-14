@@ -28,7 +28,11 @@ export default function SessionDetailsRoute({ selectedSession, navigate, openCli
       trainers={trainers}
       onOpenClient={() => openClient(sessionClient.id)}
       onOpenTrainer={() => navigate(managesOperations(user) ? `trainers/${sessionTrainer.id}` : 'my-profile')}
-      onLoadVideo={exerciseId => sessionService.loadVideo({ sessionId: selectedSession.id, exerciseId })}
+      onLoadVideo={async (exerciseId, forExport) => {
+        const blob = await sessionService.loadVideo({ sessionId: selectedSession.id, exerciseId })
+        if (!forExport) return blob
+        return { blob, expiresAt: selectedSession.exercisePlan.find(item => item.id === exerciseId)?.video?.expiresAt }
+      }}
       onSaveVideo={async (exerciseId, blob, metadata) => { const result = await runAction(() => sessionService.saveVideo({ sessionId: selectedSession.id, exerciseId, file: blob, metadata }), { message: 'Exercise video saved.' }); await reload(); return result }}
       onRemoveVideo={async exerciseId => { await runAction(() => sessionService.removeVideo({ sessionId: selectedSession.id, exerciseId }), { tone: 'warning', message: 'Exercise video removed.' }); await reload() }}
       onSavePlan={async items => {

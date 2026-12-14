@@ -55,10 +55,14 @@ test('Trainer recording UI persists real bytes after fresh login and removal rem
     const previewGate = new Promise(resolve => { releasePreview = resolve })
     await fresh.route(`**${original.path}`, async route => { await previewGate; await route.continue() })
     await fresh.getByRole('button', { name: 'Manage video for Recorded squat', exact: true }).click()
-    const shimmer = fresh.locator('.exercise-video-placeholder .resource-loading-bar')
-    await expect(shimmer).toHaveCount(1)
-    for (const bar of await shimmer.all()) expect((await bar.boundingBox()).width).toBeGreaterThan(40)
-    releasePreview()
+    try {
+      // The immediate details placeholder is replaced before the saved file arrives.
+      const preview = fresh.locator('.exercise-video-placeholder').filter({ hasText: 'Loading saved video…' })
+      const shimmer = preview.locator('.resource-loading-bar')
+      await expect(shimmer).toHaveCount(1)
+      await expect(shimmer).toBeVisible()
+      expect((await shimmer.boundingBox()).width).toBeGreaterThan(40)
+    } finally { releasePreview() }
     await expect(fresh.locator('video')).toHaveAttribute('src', /^blob:/)
     await fresh.unroute(`**${original.path}`)
     expect(await fresh.evaluate(() => globalThis.mediaInjected)).toBeUndefined()

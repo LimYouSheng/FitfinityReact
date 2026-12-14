@@ -47,7 +47,7 @@ function trainer(row, user) {
   return { ...base(row), email: text(row.email), phone: `${text(row.phone_country_code)} ${text(row.phone_number)}`, birthday: row.birthday === null ? '' : date(row.birthday), gender: text(row.gender),
     trainerType: text(row.trainer_type), qualifications: text(row.qualifications), publicProfile: flag(row.public_profile) ? 'Visible' : 'Hidden', availability,
     ...(user.role === 'admin' ? {} : { rates: { peak: number(row.peak_rate_cents) / 100, offPeak: number(row.off_peak_rate_cents) / 100 } }),
-    approvalNeeded: { availability: flag(row.approve_availability), sessionTime: flag(row.approve_session_time), trainerReassignment: flag(row.approve_session_trainer), fixedWeeklySchedule: flag(row.approve_weekly_schedule), addClient: row.can_add_client === true } }
+    approvalNeeded: { availability: flag(row.approve_availability), sessionTime: flag(row.approve_session_time), trainerReassignment: flag(row.approve_session_trainer), fixedWeeklySchedule: flag(row.approve_weekly_schedule), addClient: row.can_add_client === true, managePackages: row.can_manage_packages === true } }
 }
 
 export function directoryPackage(row) {
@@ -61,7 +61,7 @@ export function directorySnapshot(value, user) {
     const packages = unique(list(value.packages).map(directoryPackage))
     if (user.role === 'trainer') {
       date(value.businessDate)
-      if (trainers.some(row => row.id !== user.trainerId) || (packages.length && !trainers.some(row => row.id === user.trainerId && row.status === 'active' && row.approvalNeeded.addClient)) || clients.some(row =>
+      if (trainers.some(row => row.id !== user.trainerId) || (packages.length && !trainers.some(row => row.id === user.trainerId && row.status === 'active' && (row.approvalNeeded.addClient || row.approvalNeeded.managePackages))) || clients.some(row =>
         !clientPackages(row).some(purchased => purchased.trainerId === user.trainerId))) fail()
     } else if (clients.some(row => !trainers.some(t => t.id === row.trainerId))) fail()
     return { ...directoryCapabilities(value, user), data: { clients, trainers, packages }, serverAt: value.serverAt, businessDate: date(value.businessDate) }

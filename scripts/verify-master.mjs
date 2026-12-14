@@ -16,7 +16,7 @@ export const checkpoints = [
   'Trainer creates a separate client without overlapping slots',
   'Trainer checks the unfiltered exercise library, selects a result and saves the plan',
   'Count the exact session once in remuneration',
-  'Download session PDF with selected video caption',
+  'Download session PDF and share it with the exact saved video',
 ]
 
 function stepTitles(steps = []) {

@@ -1,3 +1,4 @@
+import RecordLink from '../../components/RecordLink.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import RecordRow from '../../components/RecordRow.jsx'
@@ -90,7 +91,7 @@ function TrainerBreakdown({ record, owner, hidden, money, onApprove, onOpenSessi
         <strong className="remuneration-session-client">{row.clientName}</strong>
         <time className="remuneration-session-date" dateTime={row.date}>{formatDate(row.date)}</time>
         <strong className="remuneration-session-rate">{row.amountCents === null ? '—' : money(row.amountCents)}</strong>
-        <button type="button" className="secondary-button compact-view action-icon" aria-label={`View Session · ${row.clientName} · ${formatDate(row.date)}`} onClick={() => onOpenSession(row.sessionId)}><span aria-hidden="true">→</span></button>
+        <RecordLink className="compact-view" aria-label={`View Session · ${row.clientName} · ${formatDate(row.date)}`} onClick={() => onOpenSession(row.sessionId)} />
       </RecordRow>)}
       {!record.rows.length && <p className="empty">No sessions in this cycle.</p>}
     </div>
@@ -111,9 +112,9 @@ function PayCycleList({ views, user, money, onNavigate, loading, remote }) {
         <strong>{cycleLabel(view.cycle)}</strong>
         <span>{view.totals ? view.totals.sessions : view.trainers.reduce((total, record) => total + record.sessions, 0)}</span>
         <span>{money(view.totals ? view.totals.amountCents : view.trainers.reduce((total, record) => total + record.amountCents, 0))}</span>
-        <div className="remuneration-cycle-actions">{view.isCurrent && <StatusBadge tone="blue">Current</StatusBadge>}<button type="button" className="secondary-button compact-view action-icon" aria-label={`View pay cycle ${view.key}`} onClick={() => onNavigate(`remuneration/${view.key}`)}><span aria-hidden="true">→</span></button></div>
+        <div className="remuneration-cycle-actions">{view.isCurrent && <StatusBadge tone="blue">Current</StatusBadge>}<RecordLink className="compact-view" aria-label={`View pay cycle ${view.key}`} onClick={() => onNavigate(`remuneration/${view.key}`)} /></div>
       </RecordRow>)}
-      {loading && !views.length && <article className="compact-list-row remuneration-cycle-grid">{['Pay cycle', 'Completed', 'Remuneration'].map(label => <span key={label}><LoadingIndicator label={`Loading ${label.toLowerCase()}…`} /></span>)}<button className="secondary-button compact-view action-icon" disabled aria-label="View pay cycle">→</button></article>}
+      {loading && !views.length && <article className="compact-list-row remuneration-cycle-grid">{['Pay cycle', 'Completed', 'Remuneration'].map(label => <span key={label}><LoadingIndicator label={`Loading ${label.toLowerCase()}…`} /></span>)}<RecordLink className="compact-view" disabled aria-label="View pay cycle" /></article>}
       {!loading && !views.length && <p className="empty">No pay cycles available.</p>}
     </div>
     <PaginationControls {...pagination} onPage={pagination.setPage} />
@@ -128,7 +129,7 @@ function TrainerList({ view, user, money, onNavigate, remote }) {
     <div className="compact-list remuneration-table" role="table" aria-label="Trainer remuneration">
       <BreakdownHead trainer />
       {pagination.items.map(record => <RecordRow className="compact-list-row remuneration-trainer-grid remuneration-trainer-row" role="row" key={record.trainerId} onOpen={() => onNavigate(`remuneration/${view.key}/${record.trainerId}`)}>
-        <strong role="cell">{record.trainerName}</strong><span role="cell" data-label="Sessions">{record.sessions}</span><span role="cell" data-label="Remuneration">{money(record.amountCents)}{record.reviewCount > 0 && <small>Partial</small>}</span><span role="cell" data-label="Status"><StatusBadge className="remuneration-status" tone={tones[record.status]}>{record.status}</StatusBadge>{record.changed && <small>Review changes</small>}</span><span role="cell"><button type="button" className="secondary-button compact-view action-icon" aria-label={`View remuneration for ${record.trainerName}`} onClick={() => onNavigate(`remuneration/${view.key}/${record.trainerId}`)}><span aria-hidden="true">→</span></button></span>
+        <strong role="cell">{record.trainerName}</strong><span role="cell" data-label="Sessions">{record.sessions}</span><span role="cell" data-label="Remuneration">{money(record.amountCents)}{record.reviewCount > 0 && <small>Partial</small>}</span><span role="cell" data-label="Status"><StatusBadge className="remuneration-status" tone={tones[record.status]}>{record.status}</StatusBadge>{record.changed && <small>Review changes</small>}</span><span role="cell"><RecordLink className="compact-view" aria-label={`View remuneration for ${record.trainerName}`} onClick={() => onNavigate(`remuneration/${view.key}/${record.trainerId}`)} /></span>
       </RecordRow>)}
     </div>
     {!records.length && <p className="empty">No trainer remuneration in this cycle.</p>}
@@ -153,11 +154,11 @@ export default function RemunerationPage({ user, views, policy, cycleKey, traine
           <strong className="remuneration-session-client"><LoadingIndicator label="Loading client…" /></strong>
           <span className="remuneration-session-date"><LoadingIndicator label="Loading date…" /></span>
           <strong className="remuneration-session-rate"><LoadingIndicator label="Loading amount…" /></strong>
-          <button className="secondary-button compact-view action-icon" disabled aria-label="View session">→</button>
+          <RecordLink className="compact-view" disabled aria-label="View session" />
         </article> : <div className="compact-list-row remuneration-trainer-grid remuneration-trainer-row" role="row">
           <strong role="cell"><LoadingIndicator label="Loading trainer name…" /></strong>
           {['Sessions', 'Remuneration', 'Status'].map(label => <span role="cell" data-label={label} key={label}>{label === 'Status' ? <StatusBadge className="remuneration-status"><LoadingIndicator label="Loading remuneration status…" /></StatusBadge> : <LoadingIndicator label={`Loading ${label.toLowerCase()}…`} />}</span>)}
-          <span role="cell"><button className="secondary-button compact-view action-icon" disabled aria-label="View remuneration">→</button></span>
+          <span role="cell"><RecordLink className="compact-view" disabled aria-label="View remuneration" /></span>
         </div>}
       </div></Panel>
     </> : inaccessible && !loading ? <Panel><p>This remuneration record is unavailable for your account.</p><button data-action-size="remuneration" className="secondary-button" onClick={() => onNavigate('remuneration')} aria-label="Back to Remuneration">Back</button></Panel>

@@ -15,7 +15,8 @@ export function mutationReads(path) {
   // Export creates an audit and manifest. Only imports change answers or returned PDF history.
   if (/^\/api\/people\/[^/]+\/assessment-pdfs\/export$/.test(route)) return null
   let domains
-  if (route === '/api/owner-profile') domains = ['ownProfile', 'inbox', 'summary']
+  if (route === '/api/report-sharing') domains = notices
+  else if (route === '/api/owner-profile') domains = ['ownProfile', 'inbox', 'summary']
   else if (route.startsWith('/auth/email-change/') || route === '/api/owner-profile/email-change') domains = ['ownEmail', 'ownProfile', 'trainers', 'context', ...notices]
   else if (route === '/api/content') domains = ['content', 'approvals', 'inbox', 'summary']
   else if (/^\/api\/messages\/[^/]+\/read-state$/.test(route)) domains = ['inbox', 'summary']

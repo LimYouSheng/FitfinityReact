@@ -8,7 +8,10 @@ async function open(page, staffApi, role = 'owner') {
   state.user = { ...state.user, role, ...(role === 'trainer' ? { trainerId: directoryId(1) } : {}) }
   state.directory = { ...directoryData(), viewerId: state.user.id, trainerCreation: true, personalMessages: true,
     trainerProfilePolicy: { defaultCountryCode: '+65', trainerTypes: ['Strength & Conditioning', 'Personal Trainer'] },
-    trainerOnboardingPolicy: { availability: { from: '18:00', to: '19:00' }, approvalDefaults: { availability: true, sessionTime: true, trainerReassignment: true, fixedWeeklySchedule: true }, ...(role === 'owner' ? { trainerRates: { peak: 80, offPeak: 55 } } : {}) } }
+    trainerOnboardingPolicy: { availability: { from: '18:00', to: '19:00' }, approvalDefaults: {
+      availability: role !== 'owner', sessionTime: role !== 'owner', trainerReassignment: role !== 'owner',
+      fixedWeeklySchedule: role !== 'owner', addClient: role === 'owner', managePackages: role === 'owner',
+    }, ...(role === 'owner' ? { trainerRates: { peak: 80, offPeak: 55 } } : {}) } }
   state.messageRecords = []
   if (role === 'admin') { delete state.directory.trainers[0].peak_rate_cents; delete state.directory.trainers[0].off_peak_rate_cents }
   if (role === 'trainer') state.directory.packages = []
@@ -32,6 +35,11 @@ async function review(page, role = 'owner') {
   await page.getByRole('button', { name: 'Monday', exact: true }).click()
   await page.getByRole('button', { name: 'Add Time', exact: true }).click()
   await page.getByRole('button', { name: 'Continue to Permissions', exact: true }).click()
+  await expect(page.locator('.approval-grid input[type="checkbox"]')).toHaveCount(6)
+  await expect(page.locator('.approval-grid input:checked')).toHaveCount(role === 'owner' ? 6 : 0)
+  for (const label of ['Add and Edit Clients', 'Manage Client Packages']) {
+    await expect(page.getByLabel(label, { exact: true })).toBeEnabled({ enabled: role === 'owner' })
+  }
   await page.getByRole('button', { name: 'Continue to Review & Confirm', exact: true }).click()
   if (role === 'admin') await expect(page.getByText(/S\$|Training & Rates/)).toHaveCount(0)
   await page.getByRole('button', { name: 'Create Trainer', exact: true }).click()
@@ -45,6 +53,7 @@ for (const role of ['owner', 'admin']) test(`API ${role} creates a complete Trai
   await review(page, role)
   await saved(page)
   const body = staffApi.state.trainerCreationAttempts[0].body
+  expect(body.approvalNeeded).toEqual(staffApi.state.directory.trainerOnboardingPolicy.approvalDefaults)
   if (role === 'admin') expect(body).not.toHaveProperty('rates')
   else expect(body.rates).toEqual({ peak: 8000, offPeak: 5500 })
   expect(body.slots).toEqual([{ weekday: 0, startsAt: '18:00', endsAt: '19:00' }])

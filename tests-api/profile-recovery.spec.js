@@ -114,7 +114,7 @@ test('an active package creation editor retains its original receipt for Save ag
   })
   await page.getByRole('button', { name: 'Create Package', exact: true }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Create Package', exact: true }).click()
-  await expect(page.getByRole('alert')).toContainText('The response was interrupted')
+  await expect(page.getByRole('alert')).toContainText("Connection interrupted. We couldn't confirm the package setup save. Check the original request before trying again.")
   await expect(page.getByRole('button', { name: 'Create Package', exact: true })).toBeEnabled()
   await page.getByRole('button', { name: 'Create Package', exact: true }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Create Package', exact: true }).click()

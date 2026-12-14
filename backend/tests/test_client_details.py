@@ -11,8 +11,9 @@ from app.api import client_details as commands
 from app.auth.errors import AuthError
 from app.authorization import Principal
 from app.models.api import ClientDetailReceipt
-from app.models.people import Client, ClientPerson, LifecycleEvent, StaffUser
+from app.models.people import Client, ClientPerson, LifecycleEvent, StaffUser, Trainer
 from app.models.training import PackagePurchase
+from tests.test_client_assignment_review import replacement as replacement
 from tests.test_staff_api import api as api
 from tests.test_staff_api import create as create_assessment
 from tests.test_staff_api import trainer_login
@@ -243,3 +244,48 @@ def test_receipts_immutable_and_populated_downgrade_refused(api, domain_db, grap
         session.delete(session.scalar(select(ClientDetailReceipt)))
     with pytest.raises(DBAPIError, match="downgrade refused"):
         migrate("downgrade", "20261013_0008")
+
+
+def test_client_grant_controls_trainer_profile_save_and_recovery(
+    api, domain_db, graph, auth_settings, auth_service, fake_cognito, replacement
+):
+    trainer_login(api, domain_db, graph, auth_settings, auth_service, fake_cognito)
+    params = {"resource": "clients", "subject": str(graph["client_id"])}
+    url = "/api/portal/directory"
+    key = uuid4()
+    recovery = f"/api/client-detail-saves/{key}"
+    with domain_db.transaction() as session:
+        session.get(Client, graph["client_id"]).remarks = "Keep this coaching note"
+    body = payload(api, graph)
+    body["remarks"] = ""
+    body["people"][0]["name"] = "Corrected name"
+    before = api.get(url, params=params).json()
+    assert not before["scope"]["personalWrite"]
+    assert save(api, graph, body, key).status_code == 403
+    with domain_db.transaction() as session:
+        session.get(Trainer, graph["trainer_id"]).can_add_client = True
+    allowed = api.get(url, params={**params, "revision": before["revision"]}).json()
+    assert allowed["scope"]["personalWrite"] and not allowed["unchanged"]
+    assert allowed["scope"]["authority"] != before["scope"]["authority"]
+    assert save(api, graph, {**body, "remarks": "Overwrite"}).status_code == 403
+    person = {**body["people"][0], "healthNotes": "Overwrite"}
+    assert save(api, graph, {**body, "people": [person]}).status_code == 403
+    saved = save(api, graph, body, key)
+    assert saved.status_code == 200, saved.text
+    assert save(api, graph, body, key).json() == saved.json()
+    assert api.get(recovery).json() == saved.json()
+    assert save(api, graph, body).status_code == 409
+    with domain_db.transaction() as session:
+        client = session.get(Client, graph["client_id"])
+        assert client.name == "Corrected name"
+        assert client.remarks == "Keep this coaching note"
+        assert client.version == body["expectedVersion"] + 1
+        session.get(Trainer, graph["trainer_id"]).can_add_client = False
+    assert save(api, graph, body, key).status_code == 403
+    assert api.get(recovery).status_code == 403
+    assert not api.get(url, params=params).json()["scope"]["personalWrite"]
+    with domain_db.transaction() as session:
+        session.get(Trainer, graph["trainer_id"]).can_add_client = True
+        session.get(PackagePurchase, graph["purchase_id"]).trainer_id = replacement
+    assert save(api, graph, body, key).status_code == 404
+    assert api.get(recovery).status_code == 404
