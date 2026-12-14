@@ -1,3 +1,4 @@
+import RecordLink from '../../components/RecordLink.jsx'
 import { useRef, useState } from 'react'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 import LifecycleAction from '../../components/LifecycleAction.jsx'
@@ -59,7 +60,7 @@ export default function ExerciseTable({ items, pending, status, onNavigate, onCh
       {pending && !items.length && <div className="library-grid library-row" role="row">
         <span role="cell"><input type="checkbox" autoComplete="off" disabled aria-label="Select exercise" /></span>
         {['Exercise', 'Category', 'Media', 'Status'].map(label => <span key={label} role="cell" className={label === 'Media' || label === 'Category' ? 'library-extra-cell' : undefined}><LoadingIndicator label={`Loading ${label.toLowerCase()}…`} /></span>)}
-        <span role="cell"><button className="secondary-button action-icon" disabled aria-label="View exercise">→</button></span>
+        <span role="cell"><RecordLink disabled aria-label="View exercise" /></span>
       </div>}
       {items.map(item => {
         const checked = selected.includes(item)
@@ -72,7 +73,7 @@ export default function ExerciseTable({ items, pending, status, onNavigate, onCh
           <span role="cell" className="library-extra-cell">{item.category}</span>
           <span role="cell" className="library-extra-cell library-media-cell">{mediaLabel(item.media?.type ?? item.mediaType)}</span>
           <span role="cell"><StatusBadge tone={item.status === 'active' ? 'green' : 'neutral'}>{item.status === 'active' ? 'Active' : 'Inactive'}</StatusBadge></span>
-          <span role="cell"><button type="button" disabled={busy} className="secondary-button action-icon" aria-label={`View exercise ${item.name}`} onClick={open}><span aria-hidden="true">→</span></button></span>
+          <span role="cell"><RecordLink disabled={busy} aria-label={`View exercise ${item.name}`} onClick={open} /></span>
         </RecordRow>
       })}
     </div>

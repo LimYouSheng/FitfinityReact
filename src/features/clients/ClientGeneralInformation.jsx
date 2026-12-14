@@ -20,7 +20,7 @@ function displayEmergency(contact) {
   return [contact.name, contact.relationship, displayPhone(contact)].filter(Boolean).join(' · ')
 }
 
-export default function ClientGeneralInformation({ client, trainer, trainers = [], policy, ownerEditable, personalEditable = ownerEditable, activeEditor, setActiveEditor, onUpdate, onSaved, loading = false, saveDisabled = false }) {
+export default function ClientGeneralInformation({ client, trainer, trainers = [], policy, ownerEditable, personalEditable = ownerEditable, contactOnly = false, activeEditor, setActiveEditor, onUpdate, onSaved, loading = false, saveDisabled = false }) {
   const confirmAction = useActionConfirmation()
   const beginReview = useReviewLifetime(loading || saveDisabled || !personalEditable, client.id)
   const value = (label, content) => loading ? <LoadingIndicator label={`Loading ${label.toLowerCase()}…`} /> : content
@@ -51,7 +51,7 @@ export default function ClientGeneralInformation({ client, trainer, trainers = [
     const isCurrent = beginReview()
     const errors = clientStepErrors(draft, 'general', { requireComplete: false })
     if (Object.keys(errors).length) {
-      setGeneralErrors(errors)
+      setGeneralErrors({ ...errors, save: `Client information not saved. ${Object.values(errors)[0]}` })
       setActivePerson(Number(Object.keys(errors)[0].split('.')[1]) || 0)
       return
     }
@@ -64,8 +64,8 @@ export default function ClientGeneralInformation({ client, trainer, trainers = [
       try {
         setBusy(true)
         await onUpdate({
-          people: draft.people,
-          remarks: draft.remarks,
+          people: contactOnly ? draft.people.map(person => ({ ...person, healthNotes: '' })) : draft.people,
+          remarks: contactOnly ? '' : draft.remarks,
           genderPreference: draft.genderPreference,
         }, reviewed.current)
         setActiveEditor(null)
@@ -90,8 +90,8 @@ export default function ClientGeneralInformation({ client, trainer, trainers = [
           <button data-action-size="edit"
             type="button"
             className="text-action"
-            disabled={loading || saveDisabled || Boolean(activeEditor)}
-            onClick={() => { reviewed.current = { ...(client.notesAvailable ? { notesEnabled: true } : {}), expectedVersion: client.version, people: (client.people ?? []).map(person => ({ id: person.id, expectedVersion: person.version })) }; setGeneralErrors({}); setActivePerson(0); setActiveEditor('general') }}
+            disabled={loading || Boolean(activeEditor)}
+            onClick={() => { reviewed.current = { ...(!contactOnly && client.notesAvailable ? { notesEnabled: true } : {}), expectedVersion: client.version, people: (client.people ?? []).map(person => ({ id: person.id, expectedVersion: person.version })) }; setGeneralErrors({}); setActivePerson(0); setActiveEditor('general') }}
           >
             Edit
           </button>
@@ -113,9 +113,9 @@ export default function ClientGeneralInformation({ client, trainer, trainers = [
         ))}
       </div>
 
-      {activeEditor === 'general' ? <div ref={generalFields}>
+      {personalEditable && activeEditor === 'general' ? <div ref={generalFields}>
         {client.type === 'Couple' && client.people?.length !== 2 && <p className="helper">This older couple profile has one combined record. Review both clients’ names and details before saving.</p>}
-        <ClientGeneralFields editing draft={draft} errors={generalErrors} activePerson={activePerson} setActivePerson={setActivePerson}
+        <ClientGeneralFields editing contactOnly={contactOnly} draft={draft} errors={generalErrors} activePerson={activePerson} setActivePerson={setActivePerson}
           onChange={patch => { setDraft(current => ({ ...current, ...patch })); setGeneralErrors({}) }} />
         {generalErrors.save && <FailureFeedback error={generalErrors.save} />}
       </div> : <div className="info-list profile-info-grid">

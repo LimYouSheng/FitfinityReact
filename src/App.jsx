@@ -1,6 +1,7 @@
 import ResourceReadiness from './app/ResourceReadiness.js'
 import { PORTAL_NAVIGATION } from './hooks/usePortalData.js'
 import FailureFeedback from './components/FailureFeedback.jsx'
+import { BeforeVerification } from './components/AppUpdateGate.jsx'
 import DailyMfaScreen from './features/account/DailyMfaScreen.jsx'
 import { pageResources, resourceEnabled } from './app/portalResources.js'
 import LoadingIndicator from './components/LoadingIndicator.jsx'
@@ -77,7 +78,9 @@ function PortalRoot() {
       <div hidden={Boolean(locked)} inert={Boolean(locked)}>
         {snapshot?.data && <PortalWorkspace key={`${workspaceUserId}/${snapshot.user?.role}/${snapshot.sessionGeneration}/${viewRevision}`} userId={workspaceUserId} onViewExpired={expireView} />}
       </div>
-      {locked && <DailyMfaScreen key={`${workspaceUserId}/${snapshot.sessionGeneration}`} name={snapshot.user?.name} state={snapshot.dailyMfa.state} hasWorkspace={Boolean(snapshot.data)} services={services} onUnlocked={() => refresh({ waitForBackground: true })} />}
+      {locked && <BeforeVerification key={`${workspaceUserId}/${snapshot.sessionGeneration}`} hasWorkspace={Boolean(snapshot.data)}>
+        <DailyMfaScreen name={snapshot.user?.name} state={snapshot.dailyMfa.state} hasWorkspace={Boolean(snapshot.data)} services={services} onUnlocked={() => refresh({ waitForBackground: true })} />
+      </BeforeVerification>}
     </>
   }
   if (!snapshot) return <PortalUnavailable />

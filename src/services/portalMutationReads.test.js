@@ -28,7 +28,10 @@ it('preserves report previews but retains conservative invalidation for commands
   const imported = mutationReads('/api/people/a/assessment-pdfs/import')
   for (const key of ['details/clients/a', 'details/assessment-pdfs/a/0', 'details/assessments/a']) expect(imported(key)).toBe(true)
   for (const path of ['/api/report-sharing/review', '/api/report-email/review']) expect(mutationReads(path)).toBeNull()
-  for (const path of ['/api/new-command', '/api/report-sharing', '/api/report-email']) {
+  const share = mutationReads('/api/report-sharing')
+  for (const key of ['approvals/page=1', 'inbox/page=1', 'summary']) expect(share(key)).toBe(true)
+  for (const key of ['ownProfile', 'context', 'details/clients/x', 'view/calendar/week', 'view/session/subject=a']) expect(share(key)).toBe(false)
+  for (const path of ['/api/new-command', '/api/report-email']) {
     const matches = mutationReads(path)
     for (const key of ['ownProfile', 'context', 'details/clients/x', 'view/calendar/week']) expect(matches(key)).toBe(true)
   }

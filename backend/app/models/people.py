@@ -99,6 +99,7 @@ class Trainer(Versioned, Base):
     approve_session_time: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
     approve_session_trainer: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
     approve_weekly_schedule: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
+    can_manage_packages: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     can_add_client: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
 
 

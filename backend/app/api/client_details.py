@@ -1,4 +1,4 @@
-"""Owner/Admin personal edits and approved general notes; never accept assessment answers."""
+"""Contact edits with separate authority for coaching notes and assessments."""
 
 import hashlib
 import json
@@ -13,7 +13,7 @@ from sqlalchemy import or_, select, text
 from app.api.admin_supervision import supervised, supervised_recovery
 from app.api.schemas import Contract
 from app.auth.errors import AuthError
-from app.authorization import client_write, conflict, unavailable
+from app.authorization import client_write, conflict, require_client_management, unavailable
 from app.models.api import ClientDetailReceipt
 from app.models.communications import Message, MessageReceipt
 from app.models.people import ClientPerson, StaffUser, Trainer
@@ -102,7 +102,6 @@ class ClientDetailState(Contract):
 
 
 def receipt(session, principal, key):
-    principal.operations()
     session.execute(text("SELECT pg_advisory_xact_lock(714602033)"))
     return session.scalar(
         select(ClientDetailReceipt).where(
@@ -116,7 +115,10 @@ def receipt(session, principal, key):
 def reconcile(session, principal, key):
     saved = receipt(session, principal, key)
     if saved is None:
+        require_client_management(session, principal)
         raise unavailable()
+    if not principal.manages_operations:
+        client_write(session, principal, saved.client_id)
     return ClientDetailState.model_validate(saved.result)
 
 
@@ -133,10 +135,18 @@ def save(session, principal, client_id, key, body):
         ).encode()
     ).hexdigest()
     if previous:
+        if not principal.manages_operations:
+            client_write(session, principal, previous.client_id)
         if previous.request_sha256 != digest:
             raise AuthError("idempotency_conflict", "Review this request before retrying.", 409)
         return ClientDetailState.model_validate(previous.result)
     client = client_write(session, principal, client_id)
+    # The legacy request requires remarks, even when the directory redacts them.
+    # A Trainer's contact save must never replace those private fields.
+    if not principal.manages_operations and (
+        body.remarks or any(person.healthNotes is not None for person in body.people)
+    ):
+        raise AuthError("forbidden", "Use the separate coaching notes editor.", 403)
     people = session.scalars(
         select(ClientPerson)
         .where(ClientPerson.client_id == client_id)
@@ -178,7 +188,8 @@ def save(session, principal, client_id, key, body):
     client.name = " & ".join(p.name for p in people)
     if len(client.name) > 400:
         raise AuthError("invalid_request", "The combined client name is too long.", 422)
-    client.remarks = body.remarks
+    if principal.manages_operations:
+        client.remarks = body.remarks
     client.gender_preference = {
         "No gender preference": "any",
         "Female trainer preferred": "female",
@@ -202,7 +213,12 @@ def save(session, principal, client_id, key, body):
         )
     )
     notify_saved(
-        session, principal, client, "Updated personal information, remarks and gender preference."
+        session,
+        principal,
+        client,
+        "Updated personal information, remarks and gender preference."
+        if principal.manages_operations
+        else "Updated personal information and gender preference.",
     )
     return result
 

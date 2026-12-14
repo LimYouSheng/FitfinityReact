@@ -39,3 +39,15 @@ it('rejects a response for another purchase before preparing or authorizing a re
   expect(http.post).toHaveBeenCalledTimes(1)
   expect(http.get).not.toHaveBeenCalled()
 })
+
+it('only permits background review for direct session sharing and never sends an Admin proposal', async () => {
+  const { http, commands } = setup()
+  const request = { ...selection, background: true }
+  await expect(commands.prepare(request, 1)).rejects.toMatchObject({ code: 'forbidden' })
+  expect(http.post).not.toHaveBeenCalled()
+  const direct = reportSharingCommands(http, async () => ({ user: { role: 'trainer' }, sessionGeneration: 1 }))
+  await expect(direct.prepare(request, 1)).resolves.toEqual(reviewed)
+  expect(http.post.mock.calls.map(call => call[0])).toEqual(['/api/report-sharing/review', '/api/report-sharing'])
+  expect(http.post.mock.calls[0][1]).toEqual(selection)
+  expect(http.post.mock.calls[1][1]).toMatchObject({ ...selection, expected: reviewed.expected })
+})

@@ -58,7 +58,7 @@ class TrainerCreated(Contract):
 def allowed(principal, body=None):
     principal.operations()
     if body is not None:
-        if body.approvalNeeded.addClient:
+        if body.approvalNeeded.addClient or body.approvalNeeded.managePackages:
             principal.owner()
         if principal.role == "admin" and "rates" in body.model_fields_set:
             raise AuthError("forbidden", "Trainer pay rates are restricted.", 403)
@@ -117,7 +117,12 @@ def invitation_receipt(session, principal, key):
 def reserve(session, principal, key, body):
     """Reserve profile and invitation atomically; provider delivery runs only after commit."""
     allowed(principal, body)
-    digest = hashlib.sha256(("trainer.create/" + body.model_dump_json()).encode()).hexdigest()
+    # Keep the original invitation digest when replaying a pre-0063 request.
+    omitted = "managePackages" not in body.approvalNeeded.model_fields_set
+    serialized = body.model_dump_json(
+        exclude={"approvalNeeded": {"managePackages"}} if omitted else None
+    )
+    digest = hashlib.sha256(("trainer.create/" + serialized).encode()).hexdigest()
     now = datetime.now(UTC)
     session.execute(
         text("SELECT pg_advisory_xact_lock(hashtextextended(:actor, 0))"),

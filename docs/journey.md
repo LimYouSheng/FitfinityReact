@@ -1,5 +1,39 @@
 # Fitfinity complete journey
 
+## 14 December 2026 Singapore — Session files and trainer grants
+
+The Owner brought multi-file sharing into the current branch. The prior dialog selected captions but passed only a PDF. Export now prepares the reviewed PDF and selected recordings for the Owner or assigned Trainer. The final tap opens one device picker. Admin approval remains limited to PDFs. The [master walkthrough](../tests-api/master.walkthrough.js) compares the files passed to the browser with the original download and saved recording. A physical recipient still needs to confirm delivery.
+
+[BR-004](business-rules.md#br-004) now covers forms for eligible assigned Trainers. [BR-038](business-rules.md#br-038) defines the independent package grant. Existing Trainers keep their client permission and start without package management. Owner-created Trainer drafts start with all six actions enabled. The changes supersede earlier contact-only rules. Local checks found missing inventory updates, a stale rollback fixture and a synthetic Trainer missing its new boolean. The fixes retain the original checks for incomplete results, incompatible rollback and private rates.
+
+Two regression tests reproduced a compatibility issue with pre-0063 requests. Sending the original Trainer creation payload changed its invitation digest. Editing one of the five previous permissions could also clear the sixth. The [creation check](../backend/tests/test_trainer_creation.py) now verifies the stored digest, and the [permission check](../backend/tests/test_trainer_approvals.py) verifies preservation and replay. All 39 cases across those suites passed after correction.
+
+The first full visual comparison differed on one phone exercise checkbox. The 245 changed pixels were entirely within the checked control. Both captures showed the normal checked color even when a hover assertion passed before full-page capture. The [exercise test](../tests/visual/pages.spec.js) now moves the pointer clear on phone and checks the selected state. The new phone reference and unchanged desktop and iPad references passed the focused check.
+
+## 14 December 2026 Singapore — Local interaction changes
+
+The Owner grouped [immediate opening and save feedback](interaction-audit.md#recheck-and-implementation-order) with the existing local fixes. Session Edit and weekly schedule Edit use displayed values. Missing facts load within the requested dialog. Approval, eligibility, version checks and original receipts remain server responsibilities. The [remaining work](../PROGRESS.md#interaction-and-permission-work) moves to a separate branch.
+
+## 14 December 2026 Singapore — Interaction audit
+
+The Owner chose startup permissions, normal refreshes and immediate local correction when a protected action confirms a change. This supersedes the proposal for dedicated polling. The [local audit](interaction-audit.md) reproduced stale authorization on a client prepared at login and on ordinary revisits, including delayed responses and re-grants. The [work queue](../PROGRESS.md#interaction-and-permission-work) puts these fixes before the remaining interaction changes. The audit left implementation paused.
+
+## 14 December 2026 Singapore — Update before verification
+
+The earlier startup gate handled a waiting worker but released account preparation while an online check was still pending. The daily lock also displayed the code field independently. The shared update check now holds startup and the first prompt for a returning locked workspace, with a bounded fallback and protection for edits, pending saves and additional windows. The consecutive-release browser test exposed a persistent reload marker that skipped activation on later launches. The portal consumes that marker once, preserving the original route and cache preparation through verification.
+
+## 14 December 2026 Singapore — Add and Edit Clients
+
+The Owner approved extending the existing Add Client checkbox after the investigation below. The same setting now permits personal and contact edits for active clients with a usable purchase assigned to that Trainer. It applies before the first session and preserves private notes. The directory, save and receipt paths check current access. The local master walkthrough now creates a client as a Trainer, edits the phone number, reloads and verifies the saved changes. The regression tests also cover revocation, reassignment and duplicate submissions.
+
+## 14 December 2026 Singapore — Session Overview and exercise video
+
+[Waiver PR 227](https://github.com/LimYouSheng/FitfinityReact/pull/227) passed and merged. [The retained-image coordinator](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49184333614) deployed image `3814b61a` and finished resume and cleanup. The session UI changes below are local work after that release.
+
+Tablet browser tests reproduced the duplicate video footer and both booking actions remaining visible during editing. The inline time warning occupied one input column. At 1024 pixels it wrapped to three lines in WebKit. The warning now has its own row below the booking details. The edit hides Share and Postpone together and keeps the share component mounted across Cancel. The video dialog retains its header close control, removes the redundant bottom Close and keeps the action footer for confirmation or cancellation. The master walkthrough closes the saved clip from its header before signing.
+
+The Trainer question was checked against the assigned client UI and isolated API tests. Add Client grants creation only. General information remains restricted to operations staff. Eligible assigned trainers retain Health / Limitation Notes and Remarks.
+
 ## 14 December 2026 Singapore — Standalone image for PRs 224–226
 
 [PR 226](https://github.com/LimYouSheng/FitfinityReact/pull/226) and [main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49135456931) passed. [Automatic coordination](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49137496544) was cancelled before any rollout steps. [Standalone run 49178054692](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49178054692) published `3814b61a` and stopped because the existing waiver named the previous digest. Artifact `16704811150` matched all 611 source files in the backend manifest. The developer target, runtime fingerprint, seven CVEs, package versions and severities matched the prior review. The user approved the replacement binding for five High and two Medium findings through 17 December 2026 at 23:59:59 Singapore time. No Critical findings were reported. Deployment requires separate approval and a fresh scan check.

@@ -53,13 +53,13 @@ it('rejects forged result identities while retaining the original recovery key',
   await expect(adapter.invoke(request())).rejects.toMatchObject({ code: 'API_RESPONSE' })
   expect(await adapter.invoke(request())).toEqual(result)
 })
-it('denies Trainer writes and rejects health or incomplete-version contact requests', async () => {
-  const fetch = vi.fn(async () => jsonResponse({ ...sessionInfo(), user: { ...sessionInfo().user, role: 'trainer', trainerId: directoryId(1) } }))
+it('honours server denial of trainer contact edits and rejects unrelated or incomplete fields locally', async () => {
+  const fetch = vi.fn(async (_url, options) => options.method === 'POST' ? failure('forbidden', 403) : jsonResponse({ ...sessionInfo(), user: { ...sessionInfo().user, role: 'trainer', trainerId: directoryId(1) } }))
   const adapter = make(fetch)
   await expect(adapter.invoke(request())).rejects.toMatchObject({ code: 'forbidden' })
   await expect(adapter.invoke(request({ ...input, reviewed: {} }))).rejects.toMatchObject({ code: 'INVALID_REQUEST' })
   await expect(adapter.invoke(request({ ...input, patch: { ...input.patch, healthNotes: 'secret' } }))).rejects.toMatchObject({ code: 'OPERATION_UNAVAILABLE' })
-  expect(fetch.mock.calls.every(([, options]) => options.method === 'GET')).toBe(true)
+  expect(fetch.mock.calls.filter(([, options]) => options.method === 'POST')).toHaveLength(1)
 })
 it('requires explicit server capability before enabling personal edits', async () => {
   const directory = directoryData()

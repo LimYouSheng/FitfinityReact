@@ -13,7 +13,7 @@ from app.api.client_renewal import RenewalMatchRequest, review
 from app.api.purchase_creation import persist_purchase, prepare_purchase
 from app.api.schemas import Contract
 from app.auth.errors import AuthError
-from app.authorization import conflict, unavailable
+from app.authorization import conflict, require_package_management, unavailable
 from app.email_events import package_notice
 from app.models.api import ClientRenewalReceipt
 from app.models.communications import Message, MessageReceipt
@@ -55,7 +55,7 @@ def receipt(session, principal, key):
 
 @supervised_recovery("client.purchase")
 def reconcile(session, principal, key):
-    principal.operations()
+    require_package_management(session, principal)
     saved = receipt(session, principal, key)
     if saved is None:
         raise unavailable()
@@ -64,7 +64,9 @@ def reconcile(session, principal, key):
 
 @supervised("clientPackages", "client.purchase", RenewPackage, receipt=receipt, target="identity")
 def save(session, principal, identity, key, body):
-    principal.operations()
+    require_package_management(session, principal)
+    if not principal.manages_operations and body.trainerId != principal.trainer_id:
+        raise unavailable()
     saved = receipt(session, principal, key)
     digest = hashlib.sha256(
         json.dumps(
@@ -106,7 +108,8 @@ def save(session, principal, identity, key, body):
 
 
 def notify(session, principal, client, purchase):
-    trainer = session.get(Trainer, client.trainer_id)
+    recipient = client.trainer_id if principal.manages_operations else purchase.trainer_id
+    trainer = session.get(Trainer, recipient)
     owners = session.scalars(
         select(StaffUser.id).where(
             StaffUser.role == "owner",
@@ -119,7 +122,7 @@ def notify(session, principal, client, purchase):
         body=f"{purchase.name} · {purchase.total_sessions} sessions · "
         f"{purchase.start_date}–{purchase.end_date}",
         client_id=client.id,
-        trainer_id=client.trainer_id,
+        trainer_id=recipient,
         actor_id=principal.user_id,
         actor_name=principal.name,
     )

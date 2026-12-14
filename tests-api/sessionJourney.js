@@ -34,7 +34,13 @@ async function inviteTrainer(page, name, email, weekday, allowAddClient) {
   await button(page, weekday).click()
   await button(page, 'Add Time').click()
   await button(page, 'Continue to Permissions').click()
-  if (allowAddClient) await field(page, 'Add Client').check()
+  const permissions = page.locator('.approval-grid input[type="checkbox"]')
+  await expect(permissions).toHaveCount(6)
+  await expect(page.locator('.approval-grid input:checked')).toHaveCount(6)
+  if (!allowAddClient) await field(page, 'Add and Edit Clients').uncheck()
+  for (const label of ['Availability changes', 'Session time changes', 'Trainer reassignment', 'Fixed weekly schedule changes']) {
+    await field(page, label).uncheck()
+  }
   await button(page, 'Continue to Review & Confirm').click()
   await button(page, 'Create Trainer').click()
   const created = page.waitForResponse(response => response.url().endsWith('/api/staff/trainers') && response.request().method() === 'POST')
@@ -269,7 +275,8 @@ export async function runSessionJourney(page, browserName, testInfo, walkthrough
     expect(media.ink).toBeGreaterThan(500)
     expect(media.peak).toBeGreaterThan(0.02)
   }
-  await button(page.getByRole('dialog'), 'Close').click()
+  await expect(button(page.getByRole('dialog'), 'Close')).toHaveCount(0)
+  await button(page.getByRole('dialog'), 'Close dialog').click()
   await signAndComplete(page)
   // Completion is confirmed above. Independently verify durable state, delivery and
   // a fresh UI read together, retaining the same account/database and all assertions.
@@ -289,5 +296,5 @@ export async function runSessionJourney(page, browserName, testInfo, walkthrough
   expect(deliveries[0].text).toContain('Sessions used: 1 of 2')
   expect(deliveries[0].text).toContain('Sessions remaining: 1')
   expect(deliveries[0].id).not.toBe(welcome.id)
-  return { booking, exercise, trainerId, client, final }
+  return { booking, exercise, trainerId, client, final, savedClip }
 }

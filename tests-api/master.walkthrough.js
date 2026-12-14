@@ -86,6 +86,29 @@ async function secondClient(page, { client, token, trainerId, template, start, w
   await expect(button(page, 'Add Client')).toBeVisible()
   const second = await onboardClient(page, 'Second ' + token, 'other-' + token + '@example.test', trainerId, template.id, start, weekday, true)
   expect(second.id).not.toBe(client.id)
+  // Correct a newly assigned client before the first booking, without opening coaching access.
+  const panel = page.locator('.panel').filter({ has: page.getByRole('heading', { name: 'General Information', exact: true }) })
+  await button(panel, 'Edit').click()
+  await expect(panel.getByLabel('Remarks')).toHaveCount(0)
+  await field(panel, 'Client phone number').fill('91234568')
+  await button(panel, 'Save').click()
+  await button(page.getByRole('dialog'), 'Save Changes').click()
+  await expect(panel).toContainText('91234568')
+  await page.reload()
+  await expect(panel).toContainText('91234568')
+  const updated = (await read(page, '/api/directory')).clients.find(row => row.id === second.id)
+  expect(updated.people[0].phone_number).toBe('91234568')
+  expect(updated.purchases).toEqual(second.purchases)
+  await expect(button(page, 'Share All 11 Forms')).toHaveCount(0)
+  await button(page, 'Static Balance — Not filled').click()
+  await field(page, 'Eyes open — trial 1 (seconds)').fill('12')
+  await button(page, 'Save Draft').click()
+  await expect(button(page, 'Static Balance — Draft')).toBeVisible()
+  const menu = page.locator('details.profile-menu')
+  if (await menu.locator('summary').isVisible() && await menu.getAttribute('open') === null) await menu.locator('summary').click()
+  await button(menu, 'Package').click()
+  await expect(button(page, 'Add Package')).toBeEnabled()
+  await expect(button(page, 'Deactivate Package')).toBeEnabled()
   const { sessions } = await read(page, '/api/session-calendar')
   const created = sessions.filter(row => row.clientId === second.id)
   expect(created).toHaveLength(2)
@@ -122,7 +145,17 @@ async function payment(page, { booking, trainerId, client }) {
   expect(records[0].amountCents).toBe(items[0].amountCents)
 }
 
-async function exportSession(page, { exercise }) {
+async function exportSession(page, { exercise, savedClip, booking }) {
+  // Capture only the browser handoff. The authenticated media and PDF paths stay real.
+  await page.evaluate(() => {
+    window.handoffs = []
+    Object.defineProperty(navigator, 'canShare', { configurable: true, value: ({ files }) => files.every(file => file instanceof File) })
+    Object.defineProperty(navigator, 'share', { configurable: true, value: async ({ files }) => {
+      window.handoffs.push(await Promise.all(files.map(async file => ({
+        type: file.type, bytes: Array.from(new Uint8Array(await file.arrayBuffer())),
+      }))))
+    } })
+  })
   await button(page, 'Export Summary').click()
   await expect(field(page, 'Include video for ' + exercise)).toBeChecked()
   const download = page.waitForEvent('download')
@@ -130,7 +163,19 @@ async function exportSession(page, { exercise }) {
   const bytes = await readFile(await (await download).path())
   expect(bytes.subarray(0, 5).toString()).toBe('%PDF-')
   expect(bytes.subarray(-16).toString()).toContain('%%EOF')
-  // This is a caption PDF. A saved, playable internal clip does not prove client delivery.
+  const share = button(page, 'Share files')
+  await expect(share).toBeEnabled()
+  expect(await page.evaluate(() => window.handoffs.length)).toBe(0)
+  await share.click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  const handoffs = await page.evaluate(() => window.handoffs)
+  expect(handoffs).toHaveLength(1)
+  expect(handoffs[0]).toHaveLength(2)
+  expect(handoffs[0][0].type).toBe('application/pdf')
+  expect(Buffer.from(handoffs[0][0].bytes).equals(bytes)).toBe(true)
+  expect(handoffs[0][1].type).toBe(savedClip.type)
+  expect(Buffer.from(handoffs[0][1].bytes).equals(Buffer.from(savedClip.bytes))).toBe(true)
+  expect((await read(page, '/api/sessions/' + booking.id + '/details')).whatsappOpenCount).toBe(0)
 }
 
 const step = (title, action) => (...args) => test.step(title, () => action(...args))
@@ -146,5 +191,5 @@ test('Owner and Trainer complete one stateful client journey', async ({ page, br
       plan: step('Trainer checks the unfiltered exercise library, selects a result and saves the plan', plan),
     }))
   await test.step('Count the exact session once in remuneration', () => payment(page, result))
-  await test.step('Download session PDF with selected video caption', () => exportSession(page, result))
+  await test.step('Download session PDF and share it with the exact saved video', () => exportSession(page, result))
 })

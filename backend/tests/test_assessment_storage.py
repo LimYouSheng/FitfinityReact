@@ -77,7 +77,7 @@ def test_saved_assessment_prevents_destructive_downgrade(domain_db, assessment, 
         assert session.get(ClientAssessmentRevision, assessment["first"]).answers == {
             "eyes_open_1": 0
         }
-        assert session.scalar(text("SELECT version_num FROM alembic_version")) == "20261213_0062"
+        assert session.scalar(text("SELECT version_num FROM alembic_version")) == "20261214_0063"
 
 
 def test_draft_completion_correction_preserves_submitted_names_and_values(

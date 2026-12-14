@@ -45,13 +45,14 @@ Trainer A requires approval for schedule changes; Trainer B has the permitted ap
 | UAT-016 | View your own rates. Try changing them and try another Trainer’s financial information. | You can view permitted own rates but cannot change them or read another Trainer’s private financial information. | | |
 | UAT-017 | Edit your availability. Try overlapping/invalid times, then valid times. Try changing another Trainer’s availability. | Valid changes to your own availability save. Invalid times and changes to another Trainer are rejected. | | |
 | UAT-018 | Ask a manager to change whether your schedule changes need approval. Make a schedule change, then try changing the approval setting yourself. | The saved setting controls approval. You cannot grant yourself permission to bypass it. | | |
-| UAT-T01 | With Add Client off, try Add Client. Have the Owner enable it and start a fresh Trainer session. Create a second test client. Try adding a Trainer, changing package setup, permanent reassignment and deactivation. | Add Client requires the active Trainer’s explicit grant. Other manager-only operations remain denied. Confirm that the second client is assigned to this Trainer and that the first client is unchanged. | | |
+| UAT-T01 | Try Add Client and contact edits with Add and Edit Clients off, then enabled by the Owner. Reopen the assigned client after saving. | Creation and eligible contact edits require the permission. Editing contact details preserves coaching notes. An unrelated client stays inaccessible. | | |
+| UAT-T02 | Ask the Owner to grant only Manage Client Packages. Add a purchase for yourself on an eligible assigned client, deactivate it and review Delete Upcoming Sessions. Repeat with a booking assigned to someone else. | Only your own eligible purchases and sessions can change. Protected history remains. You cannot reactivate a package, change the catalogue or grant yourself access. | | |
 
 ## Health notes and assessments
 
 | Case | What to do | What should happen | Result | Remarks |
 | --- | --- | --- | --- | --- |
-| UAT-023 | Read/edit Client A’s general health notes. Try the initial assessment forms and Client B’s notes. | Assigned-client notes can be saved. The initial 11 forms and another Trainer’s client notes remain private. | | |
+| UAT-023 | With Add and Edit Clients enabled, view an eligible assigned client’s forms, save a draft, reopen and complete it. Repeat without the grant and with another Trainer’s client. | The assigned draft and completed assessment persist. Other clients and revoked access are denied. Form PDF controls remain hidden. Coaching notes require a started purchase separately. | | |
 | UAT-027 | Open general notes for an inactive assigned client and try editing. Also try initial assessment forms. | Inactive notes are read-only; initial 11 forms remain inaccessible. No private form answers are disclosed. | | |
 
 ## Sessions, schedules and approvals
@@ -82,7 +83,7 @@ Trainer A requires approval for schedule changes; Trainer B has the permitted ap
 | UAT-048 | As the assigned Trainer, choose late/no-show in Trainer Sign and confirm Trainer ink/completion; edit and save its outcome comments, reload, then correct it to a signature. Try changing the signature back to no-show. | One credit is used overall. Saved comments and existing results survive correction and fresh sign-in. Both acknowledgement records remain in history. The reverse correction is not allowed. | | |
 | UAT-049 | Complete a session that leaves two credits. Refresh and check again. Repeat with a client who already has a later active purchase. | One applicable reminder appears, without duplicates. A later active purchase suppresses the renewal reminder as required. | | |
 | UAT-050 | Open a completed/cancelled cover session and inactive client/package. Try changing results, summary, completion, schedule and recording. | Permitted history is visible, but restricted changes are blocked. Cover-session access does not expose the whole client profile or progress. | | |
-| UAT-051 | Export a session PDF with captions and the optional summary. Unselect every available item and try to continue. | PDF includes only selected content. With no content selected, Continue is disabled. Captions do not include video files or claim a WhatsApp message was sent. | | |
+| UAT-051 | Open Export Summary with three saved clips. Select the summary and all videos. Deselect one during preparation. Cancel the picker, then retry. Test an unavailable clip, an unsupported combination and an empty selection. | The dialog opens immediately. Download PDF contains captions. Share files offers one PDF and exactly the selected playable files in one picker. An empty selection disables export. Failure names the step and preserves choices. Cancellation stays silent. Record preparation time and verify real receipt separately. | | |
 
 ## Client, Trainer and purchase lifecycle
 
@@ -191,7 +192,7 @@ These blank cases cover the [approved capped scope](../business-rules.md#approve
 
 | Area | Planned check | Result | Remarks |
 | --- | --- | --- | --- |
-| Trainer authority | Add Client fifth permission: allowed/denied server enforcement, existing approval boundaries and client email warning. | | |
+| Trainer authority | Check Add and Edit Clients and Manage Client Packages independently, including approval boundaries and the client email warning. | | |
 | Session sign-off | PT sign-off in addition to client; missing sign-off must not silently complete the session. | | |
 | Device/session | Active-use token refresh, tab switching, pending MFA return, daily MFA after implementation, iPad landscape/custom dropdowns and date formatting. | | |
 

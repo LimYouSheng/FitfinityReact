@@ -30,7 +30,7 @@ describe('saved edit messages', () => {
   it('adds messages for saved trainer profile and autonomy edits', async () => {
     await trainerService.update('t1', { qualifications: 'Strength and conditioning' }, mockDb.read().users.find(user => user.role === 'owner'))
     await trainerService.updateAutonomy('t1', {
-      addClient: false,
+      addClient: false, managePackages: false,
       availability: true,
       fixedWeeklySchedule: false,
       sessionTime: true,

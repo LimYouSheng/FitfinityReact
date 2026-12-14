@@ -1,3 +1,4 @@
+import ControlIcon from '../../components/ControlIcon.jsx'
 import BusyLabel from '../../components/BusyLabel.jsx'
 import useReadRetention from '../../hooks/useReadRetention.js'
 import { PortalData } from '../../hooks/usePortalData.js'
@@ -212,7 +213,7 @@ function ExerciseProgressRow({ exercise, expanded, onToggle, loading = false }) 
       <span>{loading ? <LoadingIndicator label="Loading latest weight…" /> : <>{progressNumber(summary.latest)} <small>kg</small></>}</span>
       <em className={summary.change < 0 ? 'negative' : undefined}>{loading ? <LoadingIndicator label="Loading weight change…" /> : <>{progressChange(summary.change)} <small>kg</small></>}</em>
       <span>{loading ? <LoadingIndicator label="Loading completed count…" /> : exercise.points.length}</span>
-      <span className="strength-progress-chevron" aria-hidden="true">›</span>
+      <ControlIcon name="next" className="strength-progress-chevron" />
     </button>
     <div className="strength-chart-panel" id={chartId} hidden={!expanded}>
       {expanded && <>

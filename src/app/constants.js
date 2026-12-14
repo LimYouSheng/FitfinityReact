@@ -28,8 +28,11 @@ export const APPROVAL_FIELDS = [
   ['sessionTime', 'Session time changes'],
   ['trainerReassignment', 'Trainer reassignment'],
   ['fixedWeeklySchedule', 'Fixed weekly schedule changes'],
-  ['addClient', 'Add Client'],
+  ['addClient', 'Add and Edit Clients'],
+  ['managePackages', 'Manage Client Packages'],
 ]
+
+export const isTrainerGrant = field => field === 'addClient' || field === 'managePackages'
 
 export const DAYS = [
   'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday',

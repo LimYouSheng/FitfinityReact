@@ -1,3 +1,4 @@
+import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { useMemo, useState } from 'react'
 import ConfirmDialog from '../../components/ConfirmDialog.jsx'
@@ -10,10 +11,12 @@ import { formatDate } from '../../utils/date.js'
 import { formatTime } from './trainerTime.js'
 import { useEditGuard } from '../../components/EditGuardProvider.jsx'
 
-export default function TrainerDeactivationDialog({ trainer, trainers, clients, sessions, deactivateOpen, setDeactivateOpen, onDeactivate, reviewed, initialReplacements = {}, uncertain = false, onPreview }) {
+export default function TrainerDeactivationDialog({ saveDisabled = false, opening, trainer, trainers, clients, sessions, deactivateOpen, setDeactivateOpen, onDeactivate, reviewed, initialReplacements = {}, uncertain = false, onPreview }) {
   const { guardNavigation } = useEditGuard()
-  const [replacements, setReplacements] = useState(initialReplacements)
-  const [view, setView] = useState(reviewed)
+  const [selection, setReplacements] = useState(null)
+  const [preview, setView] = useState(null)
+  const replacements = selection ?? initialReplacements
+  const view = preview ?? reviewed
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const remaining = useMemo(
@@ -32,15 +35,16 @@ export default function TrainerDeactivationDialog({ trainer, trainers, clients, 
       title={`Deactivate ${trainer.name}?`}
       busyLabel={busy && 'Checking'} confirmLabel={uncertain ? 'Check Deactivation' : 'Deactivate Trainer'}
       danger
-      confirmDisabled={!allAssigned || busy || Boolean(error && !uncertain)}
+      confirmDisabled={saveDisabled || opening?.pending || !allAssigned || busy || Boolean(error && !uncertain)}
       onCancel={() => {
+        if (opening?.pending) return opening.cancel()
         if (busy) return
         const close = () => { setDeactivateOpen(false); setReplacements({}) }
         if (view) guardNavigation(close)
         else close()
       }}
       onConfirm={async () => {
-        if (busy) return
+        if (busy || saveDisabled) return
         setBusy(true); setError('')
         try {
           await onDeactivate(replacements, view)
@@ -55,7 +59,7 @@ export default function TrainerDeactivationDialog({ trainer, trainers, clients, 
         Any remaining tagged sessions must be reassigned first.
       </p>
 
-      {remaining.length > 0 ? (
+      {opening?.pending ? <div>Remaining sessions<LoadingIndicator label="Loading reassignment choices…" /></div> : remaining.length > 0 ? (
         <div className="reassign-list">
           {remainingPagination.items.map(session => {
             const client = view ? { name: session.clientName } : clients.find(item => item.id === session.clientId)

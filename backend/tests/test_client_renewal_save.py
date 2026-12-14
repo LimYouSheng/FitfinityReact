@@ -333,3 +333,22 @@ def test_rollback_and_immutable_receipt_prevent_partial_or_lossy_changes(
             session.execute(text("UPDATE client_renewal_receipts SET actor_name = 'Changed'"))
     with pytest.raises(DBAPIError, match="populated attribution downgrade refused"):
         migrate("downgrade", "20261013_0025")
+
+
+def test_trainer_adds_own_package_without_client_creation_grant(
+    api, domain_db, graph, ready, auth_settings, auth_service, fake_cognito
+):
+    trainer_login(api, domain_db, graph, auth_settings, auth_service, fake_cognito)
+    with domain_db.transaction() as session:
+        trainer = session.get(Trainer, graph["trainer_id"])
+        trainer.can_manage_packages = True
+        trainer.can_add_client = False
+    context = api.get("/api/portal/context").json()
+    assert context["canManagePackages"] and not context["canAddClient"]
+    current = read(api, graph)
+    with domain_db.transaction() as session:
+        ready["trainerVersion"] = session.get(Trainer, graph["trainer_id"]).version
+    ready["expected"] = current["expected"]
+    assert save(api, graph, {**ready, "trainerId": str(uuid4())}).status_code == 404
+    added = save(api, graph, ready)
+    assert added.status_code == 200, added.text

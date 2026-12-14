@@ -10,14 +10,15 @@ function validDraft() {
 }
 
 describe('trainer onboarding', () => {
-  it('starts with +65, 80/55 rates and four independent supervised controls', () => {
+  it('starts with +65, 80/55 rates and all six Owner permissions checked', () => {
     const a = createTrainerDraft(mockPolicy), b = createTrainerDraft(mockPolicy)
     expect(a.phone.countryCode).toBe('+65')
     expect(a.rates).toEqual({ peak: '80', offPeak: '55' })
     expect(Object.keys(a.approvalNeeded)).toEqual(APPROVAL_FIELDS.map(([key]) => key))
-    expect(Object.values(a.approvalNeeded)).toEqual([true, true, true, true, false])
-    a.approvalNeeded.availability = false
-    expect(b.approvalNeeded.availability).toBe(true)
+    expect(Object.values(a.approvalNeeded)).toEqual([false, false, false, false, true, true])
+    expect(Object.values(createTrainerDraft(mockPolicy, { includeRates: false }).approvalNeeded)).toEqual([true, true, true, true, false, false])
+    a.approvalNeeded.availability = true
+    expect(b.approvalNeeded.availability).toBe(false)
   })
   it('requires complete general information while qualifications remain optional', () => {
     expect(trainerStepErrors(validDraft(), 'general')).toEqual({})

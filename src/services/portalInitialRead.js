@@ -55,7 +55,7 @@ export function initialRead(http, value, generation, assessments) {
   optional('pay', holder && context.currentPayCycle, payPageKey(pay), data => normalizePay(http, data, pay))
   for (const input of [{ resource: 'packages' }, { resource: 'exercises', status: 'active' }]) {
     const { resource, ...query } = catalogueQuery(input)
-    optional(resource, resource === 'packages' ? context.canAddClient : context.exerciseLibraryWorkflows,
+    optional(resource, resource === 'packages' ? (context.canAddClient || context.canManagePackages) : context.exerciseLibraryWorkflows,
       catalogueKey(input), data => normalizeCatalogue(http, data, query, resource))
   }
   optional('admins', owner, adminPageKey({}), data => normalizeAdmins(http, data, adminPageQuery({})))

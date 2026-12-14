@@ -1,3 +1,4 @@
+import RecordLink from '../../components/RecordLink.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import SavingLabel from '../../components/SavingLabel.jsx'
 import { isOpenSession, sessionSequence } from '../../app/sessionRules.js'
@@ -11,6 +12,7 @@ import { formatDate, weekday } from '../../utils/date.js'
 export default function SessionOverview({ loading = false, children, session, client, trainer, trainers, purchased, clientInactive, packageInactive, status, pendingChanges, isOwner, sessionEditable, requestEditable = sessionEditable, bookingEditable = sessionEditable, postponementEditable = sessionEditable, bookingUncertain = false, activeEditor, setActiveEditor, saving, setDetailsError, schedule, onOpenClient, onOpenTrainer }) {
   const { detailsDraft, setDetailsDraft, requestKind, timeChangeError, saveDetails } = schedule
 
+  const options = schedule.eligible ?? trainers
   const uncertain = isOwner ? bookingUncertain : schedule.requestUncertain
   const timeDisabled = saving || uncertain || (!isOwner && (schedule.trainerChanged || Boolean(timeChangeError)))
   const updateField = field => event => {
@@ -38,13 +40,15 @@ export default function SessionOverview({ loading = false, children, session, cl
           </div>
         </div>
         <div className="session-detail-actions">
-          <div className="session-share-postpone">
+          {/* Keep any pending share approval available if the booking edit is cancelled. */}
+          <div className="session-share-postpone" hidden={activeEditor === 'details'}>
             {children}
             <button data-action-size="section" type="button" className="secondary-button small session-postpone" title={postponementError || undefined} disabled={saving || !postponementEditable || Boolean(activeEditor) || Boolean(requestKind) || Boolean(postponementError) || pendingChanges.length > 0} onClick={schedule.openPostponement}>Postpone</button>
           </div>
           {activeEditor === 'details' ? (
             <div className="inline-actions">
-              <button data-action-size="form" type="button" className="text-action muted-action" disabled={saving || Boolean(requestKind)} onClick={() => {
+              <button data-action-size="form" type="button" className="text-action muted-action" disabled={saving || uncertain || Boolean(requestKind)} onClick={() => {
+                schedule.cancelChoices()
                 setDetailsDraft({ date: session.date ?? '', from: session.from ?? '', to: session.to ?? '', trainerId: session.trainerId })
                 setDetailsError('')
                 setActiveEditor(null)
@@ -69,7 +73,7 @@ export default function SessionOverview({ loading = false, children, session, cl
           <div className="session-overview-value">
             <strong>{loading ? <LoadingIndicator label="Loading client…" /> : client.name}</strong>
             {clientInactive && <StatusBadge tone="amber">Client inactive</StatusBadge>}
-            {activeEditor !== 'details' && <button type="button" className="secondary-button small action-icon" aria-label="View Client" disabled={!onOpenClient} onClick={onOpenClient}><span aria-hidden="true">→</span></button>}
+            {activeEditor !== 'details' && <RecordLink aria-label="View Client" disabled={!onOpenClient} onClick={onOpenClient} />}
           </div>
         </div>
 
@@ -77,13 +81,14 @@ export default function SessionOverview({ loading = false, children, session, cl
           <span className="session-fact-label">Trainer</span>
           <div className="session-overview-value">
             {activeEditor === 'details' ? (
-              <SelectField aria-label={isOwner ? 'Session trainer' : 'Requested replacement trainer'}
+              <SelectField onOpen={schedule.loadTrainers} aria-label={isOwner ? 'Session trainer' : 'Requested replacement trainer'}
                 disabled={saving || uncertain || (!isOwner && schedule.timeChanged)} value={detailsDraft.trainerId} onChange={updateField('trainerId')}>
-                {!isOwner && !trainers.some(item => item.id === trainer.id) && <option value={trainer.id}>{trainer.name}</option>}
-                {trainers.filter(item => item.status !== 'inactive').map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+                {!options.some(item => item.id === trainer.id) && <option value={trainer.id}>{trainer.name}</option>}
+                {schedule.loadingTrainers && <option disabled value="">Loading trainers…</option>}
+                {options.filter(item => item.status !== 'inactive').map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
               </SelectField>
             ) : <strong>{loading ? <LoadingIndicator label="Loading trainer…" /> : trainer.name}</strong>}
-            {activeEditor !== 'details' && <button type="button" className="secondary-button small action-icon" aria-label="View Trainer" disabled={!onOpenTrainer} onClick={onOpenTrainer}><span aria-hidden="true">→</span></button>}
+            {activeEditor !== 'details' && <RecordLink aria-label="View Trainer" disabled={!onOpenTrainer} onClick={onOpenTrainer} />}
           </div>
         </div>
 
@@ -97,7 +102,6 @@ export default function SessionOverview({ loading = false, children, session, cl
                 min={!isOwner && detailsDraft.date === schedule.clock.date ? schedule.clock.time : undefined} value={detailsDraft.from} onChange={updateField('from')} /></label>
               <label>To<input autoComplete="off" aria-label={isOwner ? 'Session end time' : 'Requested end time'} type="time" disabled={timeDisabled}
                 value={detailsDraft.to} onChange={updateField('to')} /></label>
-              {!isOwner && !uncertain && !schedule.trainerChanged && schedule.timeRequestError && <p className="validation-copy" role="alert">{schedule.timeRequestError}</p>}
             </div>
           ) : <strong>{loading ? <LoadingIndicator label="Loading date and time…" /> : isOpenSession(session) ? 'Date/time not set' : `${weekday(session.date)}, ${formatDate(session.date)} · ${session.from}–${session.to}`}</strong>}
         </div>
@@ -111,6 +115,9 @@ export default function SessionOverview({ loading = false, children, session, cl
           {packageInactive && <StatusBadge tone="amber">Package inactive</StatusBadge>}
         </div>
       </div>
+      {activeEditor === 'details' && !isOwner && !uncertain && !schedule.trainerChanged && schedule.timeRequestError && (
+        <p className="session-schedule-warning validation-copy" role="alert">{schedule.timeRequestError}</p>
+      )}
     </Panel>
   )
 }

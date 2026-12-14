@@ -63,22 +63,32 @@ class Principal:
             raise AuthError("forbidden", "This action is available to the owner.", 403)
 
 
-def require_client_creation(session, principal):
-    """Read current owner-granted authority without expanding existing record scope."""
+def require_client_management(session, principal):
+    """Lock the current Owner grant shared by creation and assigned-client contact edits."""
     if principal.manages_operations:
         return
+    if not _active_trainer(session, principal).can_add_client:
+        raise AuthError("forbidden", "Ask the owner to enable Add and Edit Clients.", 403)
+
+
+def require_package_management(session, principal):
+    if (
+        not principal.manages_operations
+        and not _active_trainer(session, principal).can_manage_packages
+    ):
+        raise AuthError("forbidden", "Ask the owner to enable Manage Client Packages.", 403)
+
+
+def _active_trainer(session, principal):
     trainer = session.scalar(
         select(Trainer)
         .where(Trainer.id == principal.trainer_id, Trainer.user_id == principal.user_id)
         .with_for_update(read=True)
+        .execution_options(populate_existing=True)
     )
-    if (
-        principal.role != "trainer"
-        or trainer is None
-        or trainer.status != "active"
-        or not trainer.can_add_client
-    ):
-        raise AuthError("forbidden", "Client creation is not enabled for your account.", 403)
+    if principal.role != "trainer" or trainer is None or trainer.status != "active":
+        raise AuthError("forbidden", "Active trainer access required.", 403)
+    return trainer
 
 
 def client_scope(principal: Principal):
@@ -101,7 +111,13 @@ def client_scope(principal: Principal):
 
 
 def coaching_scope(principal: Principal):
-    """Require an assigned, started purchase with remaining credits."""
+    """Coaching access starts on the assigned purchase's first day."""
+    return _assigned_purchase(principal, started=True)
+
+
+def _assigned_purchase(principal: Principal, *, started: bool):
+    """A contact correction can precede the first session. Notes cannot."""
+
     if principal.manages_operations:
         return true()
     today = text("(CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Singapore')::date")
@@ -109,7 +125,7 @@ def coaching_scope(principal: Principal):
         PackagePurchase.client_id == Client.id,
         PackagePurchase.trainer_id == principal.trainer_id,
         PackagePurchase.status == "active",
-        PackagePurchase.start_date <= today,
+        PackagePurchase.start_date <= today if started else true(),
         select(func.count(CreditDebit.id))
         .where(CreditDebit.purchase_id == PackagePurchase.id)
         .correlate(PackagePurchase)
@@ -267,11 +283,27 @@ def session_aggregate(
     return record, client, purchase
 
 
+def assigned_client(session, principal, identity, *, write=False):
+    record = client_record(session, principal, identity, write=write)
+    if not principal.manages_operations and (
+        record.status != "active"
+        or session.scalar(
+            select(Client.id).where(
+                Client.id == identity, _assigned_purchase(principal, started=False)
+            )
+        )
+        is None
+    ):
+        raise unavailable()
+    return record
+
+
 def client_write(session: Session, principal: Principal, identity: UUID, *, coaching=False):
     """Authorize general-data or assigned-Trainer coaching updates."""
     if not coaching:
-        principal.operations()
+        require_client_management(session, principal)
     record = client_record(session, principal, identity, write=True)
-    if not can_coach_client(session, principal, identity):
+    scope = _assigned_purchase(principal, started=coaching)
+    if session.scalar(select(Client.id).where(Client.id == identity, scope)) is None:
         raise unavailable()
     return record

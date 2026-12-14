@@ -32,7 +32,7 @@ const test = base.extend({
         }
         if (path === 'sw.js') {
           response.setHeader('Content-Type', 'text/javascript')
-          response.end(state.version === 1 ? originalWorker : originalWorker.replace(revision, `${revision}-next`))
+          response.end(state.version === 1 ? originalWorker : originalWorker.replace(revision, state.version === 2 ? `${revision}-next` : `${revision}-latest`))
           return
         }
         const file = resolve(directory, path === '' ? 'index.html' : path)
@@ -45,7 +45,7 @@ const test = base.extend({
     try {
       const origin = `http://127.0.0.1:${server.address().port}`
       const prefix = prefixFor(mountBase)
-      await use({ origin, base: mountBase, url: `${origin}${mountBase}`, state, cache: `${prefix}${revision}`, nextCache: `${prefix}${revision}-next` })
+      await use({ origin, base: mountBase, url: `${origin}${mountBase}`, state, cache: `${prefix}${revision}`, nextCache: `${prefix}${revision}-next`, latestCache: `${prefix}${revision}-latest` })
     } finally {
       server.closeAllConnections()
       await new Promise(resolveClosed => server.close(resolveClosed))
@@ -211,6 +211,14 @@ for (const mountBase of ['/', '/FitfinityReact/']) {
       expect(await page.evaluate(() => caches.keys())).toContain(release.nextCache)
       await expect(page.locator('.app-reload,.update-progress')).toHaveCount(0)
       expect(await page.evaluate(async () => Boolean((await navigator.serviceWorker.getRegistration()).waiting))).toBe(false)
+
+      // This time the new worker is discovered by startup itself, without a prior download.
+      release.state.version = 3
+      await page.reload({ waitUntil: 'commit' })
+      await expect(page.getByRole('heading', { name: 'Owner Dashboard', exact: true })).toBeVisible()
+      expect(await page.evaluate(() => caches.keys())).toContain(release.latestCache)
+      expect(await page.evaluate(() => caches.keys())).not.toContain(release.nextCache)
+      await expect(page.locator('.app-reload,.update-progress')).toHaveCount(0)
     })
 
     test('M4 a failed update keeps the working release and can retry successfully', async ({ page, context, release, browserName }) => {

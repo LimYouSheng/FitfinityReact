@@ -1,3 +1,5 @@
+import LoadingIndicator from '../../components/LoadingIndicator.jsx'
+import useOpeningReview from '../../hooks/useOpeningReview.js'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { automaticClientSummary } from './sessionSummary.js'
 import SessionSummaryExport from './SessionSummaryExport.jsx'
@@ -33,12 +35,9 @@ export default function SessionDetailsPage({
   summaryEditable = false,
   summaryExportEnabled = false,
   summaryUncertain = false,
-  onBeginSummary,
   outcomeEditable = false,
   outcomeUncertain = false,
-  onBeginOutcome,
   planUncertain = false,
-  onBeginPlan,
   onPreviewPreviousPlan,
   onCopyPreviousPlan,
   bookingEditable = false,
@@ -46,7 +45,8 @@ export default function SessionDetailsPage({
   onBeginRequest,
   postponementEditable = false,
   bookingUncertain = false,
-  onBeginDetails,
+  onLoadTrainers,
+  bookingRecovery,
   policy,
   today = businessClock(new Date(), policy?.timeZone).date,
   user,
@@ -109,7 +109,7 @@ export default function SessionDetailsPage({
 
 
   const schedule = useSessionSchedule({ session, policy, setActiveEditor, setDetailsError, setSaving,
-    onBeginRequest, onBeginDetails, onSaveDetails, onRequestTimeChange, onRequestTrainerChange, onPreviewPostponement, onPostpone })
+    onBeginRequest, onLoadTrainers, bookingRecovery, onSaveDetails, onRequestTimeChange, onRequestTrainerChange, onPreviewPostponement, onPostpone })
   const { requestKind, setRequestKind } = schedule
 
   const editLabel = activeEditor === 'details'
@@ -167,12 +167,19 @@ export default function SessionDetailsPage({
   }
 
 
+  const signing = useOpeningReview(!canSign, session.id)
   const beginSigning = async kind => {
     const complete = kind === 'trainer' && !signed
     if (!checkSigningTime()) return
-    setSaving(true); setDetailsError('')
+    if (signing.pending) return
+    setDetailsError(''); setSigningKind(kind); setCompletionReview(complete)
+    setSignature([]); setNote(''); setCurrentSignoffs([])
+    setSignerName(kind === 'trainer' ? user.name : client.name)
     try {
-      const draft = await onBeginAcknowledgement?.(!complete)
+      const draft = onBeginAcknowledgement
+        ? await signing.read(async signal => (await onBeginAcknowledgement(!complete, signal)) ?? {})
+        : {}
+      if (!draft) return
       const signatures = draft?.signoffs ?? []
       setCurrentSignoffs(signatures)
       setSigningKind(draft?.kind ?? kind); setCompletionReview(draft?.kind ? false : complete)
@@ -181,7 +188,6 @@ export default function SessionDetailsPage({
       setNote(draft?.note ?? '')
       setAcknowledgementMethod(draft?.method ?? 'signature')
     } catch (error) { setDetailsError(error.message) }
-    finally { setSaving(false) }
   }
 
   const confirmAcknowledgement = async () => {
@@ -239,7 +245,7 @@ export default function SessionDetailsPage({
         bookingEditable={(sessionEditable || bookingEditable) && !recordInactive && !['completed', 'cancelled'].includes(session.status)} bookingUncertain={bookingUncertain}
         activeEditor={activeEditor} setActiveEditor={setActiveEditor} saving={saving}
         setDetailsError={setDetailsError} schedule={schedule} onOpenClient={onOpenClient} onOpenTrainer={onOpenTrainer}>
-        <SessionSummaryExport client={client} session={session} displayedSummary={displayedSummary}
+        <SessionSummaryExport role={user.role} loadRecording={user.role === 'owner' || assignedTrainer ? onLoadVideo : undefined} client={client} session={session} displayedSummary={displayedSummary}
           recordInactive={recordInactive || (readOnly && !summaryExportEnabled)} activeEditor={activeEditor} requestKind={requestKind}
           dateError={dateError} checkTrainingDate={checkTrainingDate} saving={saving} setSaving={setSaving} />
       </SessionOverview>
@@ -260,7 +266,7 @@ export default function SessionDetailsPage({
           canEdit={canEditPlan && (!activeEditor || activeEditor === 'exercise')}
           mediaEditable={(!readOnly || videoWorkflows) && !recordInactive && !['completed', 'cancelled'].includes(session.status) && (isOwner || assignedTrainer) && (!activeEditor || activeEditor === 'video')}
           videoUncertain={videoUncertain}
-          onBeginVideo={onBeginVideo ? async exerciseId => { const media = await onBeginVideo(exerciseId); setActiveEditor('video'); return media } : undefined}
+          onBeginVideo={onBeginVideo} onOpenVideo={() => setActiveEditor('video')}
           onEndVideo={() => setActiveEditor(null)}
           onRecoverVideo={onRecoverVideo}
           onResumeVideo={onResumeVideo}
@@ -268,7 +274,7 @@ export default function SessionDetailsPage({
           canViewVideo={(!readOnly || videoWorkflows) && (isOwner || assignedTrainer || (readOnly && session.readableByTrainerId === user.trainerId)) && (!activeEditor || activeEditor === 'video')}
           timeZone={policy.timeZone}
           editing={activeEditor === 'exercise'}
-          onBeginEdit={async () => { const items = onBeginPlan ? await onBeginPlan() : undefined; setActiveEditor('exercise'); return items }}
+          onBeginEdit={() => setActiveEditor('exercise')}
           onEndEdit={() => setActiveEditor(null)}
           onSave={onSavePlan}
           onLoadVideo={onLoadVideo}
@@ -280,8 +286,8 @@ export default function SessionDetailsPage({
       <SessionNotes session={session} outcome={outcome} displayedSummary={displayedSummary}
         activeEditor={activeEditor} setActiveEditor={setActiveEditor} saving={saving} setSaving={setSaving}
         setDetailsError={setDetailsError} canEditNotes={canEditNotes}
-        canEditSummary={canEditNotes || (readOnly && summaryEditable && !recordInactive && (isOwner || assignedTrainer))} summaryUncertain={summaryUncertain} onBeginSummary={onBeginSummary}
-        canEditOutcome={canEditNotes || (readOnly && outcomeEditable && !recordInactive && (isOwner || assignedTrainer))} outcomeUncertain={outcomeUncertain} onBeginOutcome={onBeginOutcome}
+        canEditSummary={canEditNotes || (readOnly && summaryEditable && !recordInactive && (isOwner || assignedTrainer))} summaryUncertain={summaryUncertain}
+        canEditOutcome={canEditNotes || (readOnly && outcomeEditable && !recordInactive && (isOwner || assignedTrainer))} outcomeUncertain={outcomeUncertain}
         onSaveOutcome={onSaveOutcome} onSaveClientSummary={onSaveClientSummary} />
 
       <Panel className="top-gap session-acknowledgement-panel">
@@ -334,18 +340,19 @@ export default function SessionDetailsPage({
       </ConfirmDialog>
 
       <ConfirmDialog
-        open={Boolean(acknowledgementMethod)}
+        open={signing.pending || Boolean(acknowledgementMethod)}
         title={signingKind === 'trainer' ? 'Trainer signature' : 'Client signature'}
         busyLabel={saving && 'Saving'} confirmLabel={acknowledgementUncertain ? 'Check original acknowledgement' : completionReview ? 'Confirm' : 'Save Signature'}
-        confirmDisabled={saving || (completionReview && acknowledgementMethod === 'signature' && !currentSignoffs.some(row => row.kind === 'client')) || (!signerName.trim() || !validSignature(signature))}
+        confirmDisabled={signing.pending || saving || (completionReview && acknowledgementMethod === 'signature' && !currentSignoffs.some(row => row.kind === 'client')) || (!signerName.trim() || !validSignature(signature))}
         cancelDisabled={saving || acknowledgementUncertain}
-        onCancel={() => { if (!saving && !acknowledgementUncertain) setAcknowledgementMethod(null) }}
+        onCancel={() => { if (signing.pending) return signing.cancel(); if (!saving && !acknowledgementUncertain) setAcknowledgementMethod(null) }}
         onConfirm={confirmAcknowledgement}
       >
-        {completionReview && <>
+        {signing.pending && <LoadingIndicator label="Loading signature details…" />}
+        {completionReview && !signing.pending && <>
           <p>{currentSignoffs.some(row => row.kind === 'client') ? 'Client signature saved. Confirming your signature will prompt you to complete this session.' : 'Save the client signature first, or select late / no-show below.'}</p>
           {!session.acknowledgement && <label className="acknowledgement-method-switch">
-            <input autoComplete="off" type="checkbox" checked={acknowledgementMethod === 'late_no_show'} disabled={saving || acknowledgementUncertain}
+            <input autoComplete="off" type="checkbox" checked={acknowledgementMethod === 'late_no_show'} disabled={signing.pending || saving || acknowledgementUncertain}
               onChange={event => setAcknowledgementMethod(event.target.checked ? 'late_no_show' : 'signature')} />
             Record late / no-show instead
           </label>}
@@ -353,12 +360,12 @@ export default function SessionDetailsPage({
         </>}
         <label className="acknowledgement-field">
           {signingKind === 'trainer' ? 'Trainer name' : 'Client name'}
-          <input autoComplete="off" disabled={saving || acknowledgementUncertain || signingKind === 'trainer'} aria-label={signingKind === 'trainer' ? 'Trainer name' : 'Client name'} value={signerName} onChange={event => setSignerName(event.target.value)} />
+          <input autoComplete="off" disabled={signing.pending || saving || acknowledgementUncertain || signingKind === 'trainer'} aria-label={signingKind === 'trainer' ? 'Trainer name' : 'Client name'} value={signerName} onChange={event => setSignerName(event.target.value)} />
         </label>
-        <SignaturePad title={signingKind === 'trainer' ? 'Trainer signature' : 'Client signature'} label={signingKind === 'trainer' ? 'Draw trainer signature' : 'Draw client signature'} strokes={signature} onChange={setSignature} disabled={saving || acknowledgementUncertain} />
+        <SignaturePad title={signingKind === 'trainer' ? 'Trainer signature' : 'Client signature'} label={signingKind === 'trainer' ? 'Draw trainer signature' : 'Draw client signature'} strokes={signature} onChange={setSignature} disabled={signing.pending || saving || acknowledgementUncertain} />
         {completionReview && <label className="acknowledgement-field">
           Note (optional)
-          <textarea autoComplete="off" disabled={saving || acknowledgementUncertain} aria-label="Acknowledgement note" rows="3" value={note} onChange={event => setNote(event.target.value)} />
+          <textarea autoComplete="off" disabled={signing.pending || saving || acknowledgementUncertain} aria-label="Acknowledgement note" rows="3" value={note} onChange={event => setNote(event.target.value)} />
         </label>}
         {detailsError && <FailureFeedback error={detailsError} />}
       </ConfirmDialog>

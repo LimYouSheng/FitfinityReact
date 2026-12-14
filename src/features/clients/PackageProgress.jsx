@@ -1,3 +1,4 @@
+import RecordLink from '../../components/RecordLink.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import RecordRow from '../../components/RecordRow.jsx'
 import { pastClientPackages, progressForPackage } from '../../app/clientPackages.js'
@@ -39,9 +40,9 @@ export default function PackageProgress({ loading = false, client, sessions = []
         <div><strong>{purchased.name ?? `${purchased.total} Sessions`}</strong><span>{kind(purchased)}{purchased.status === 'inactive' ? ' · Inactive' : ''}</span></div>
         <span>{formatDate(purchased.startDate)} – {formatDate(purchased.endDate)}</span>
         <span>{loading ? <LoadingIndicator label="Loading completed sessions…" /> : `${completedByPackage ? (completedByPackage[purchased.id] ?? 0) : progressSessionSummary(client, sessions, purchased.id).completed} / ${purchased.total}`}</span>
-        <button type="button" className="secondary-button small compact-view action-icon" onClick={() => onOpenPackage(purchased.id)} aria-label="View"><span aria-hidden="true">→</span></button>
+        <RecordLink className="compact-view" onClick={() => onOpenPackage(purchased.id)} aria-label="View" />
       </RecordRow>)}
-      {loading && !packages.length && <article className="compact-list-row package-progress-grid"><div><strong><LoadingIndicator label="Loading package name…" /></strong><span><LoadingIndicator label="Loading package kind…" /></span></div><span><LoadingIndicator label="Loading package dates…" /></span><span><LoadingIndicator label="Loading completed sessions…" /></span><button className="secondary-button small compact-view action-icon" disabled aria-label="View">→</button></article>}
+      {loading && !packages.length && <article className="compact-list-row package-progress-grid"><div><strong><LoadingIndicator label="Loading package name…" /></strong><span><LoadingIndicator label="Loading package kind…" /></span></div><span><LoadingIndicator label="Loading package dates…" /></span><span><LoadingIndicator label="Loading completed sessions…" /></span><RecordLink className="compact-view" disabled aria-label="View" /></article>}
       {!loading && !packages.length && <p className="empty">No packages yet.</p>}
     </div>
     <PaginationControls {...pages} onPage={pages.setPage} />

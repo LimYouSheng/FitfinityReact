@@ -48,7 +48,11 @@ class CataloguePage(Contract):
 def package_statement(session, principal):
     if not principal.manages_operations:
         own = session.get(Trainer, principal.trainer_id)
-        if own is None or own.status != "active" or not own.can_add_client:
+        if (
+            own is None
+            or own.status != "active"
+            or not (own.can_add_client or own.can_manage_packages)
+        ):
             raise AuthError("forbidden", "Package catalogue access is unavailable.", 403)
     latest = (
         select(func.max(PackageTemplateRevision.revision))

@@ -278,6 +278,7 @@ def test_actual_directory_projection_and_response_serialization_preserve_rate_bo
         approve_session_trainer=True,
         approve_weekly_schedule=True,
         can_add_client=False,
+        can_manage_packages=False,
     )
     query_results = iter([[], [trainer], [], [], [], [], []])
     monkeypatch.setattr(directory, "bounded", lambda *args: next(query_results))
@@ -287,6 +288,7 @@ def test_actual_directory_projection_and_response_serialization_preserve_rate_bo
     principal = Principal(uuid4(), "Viewer", role, trainer.id if role == "trainer" else None)
     value = directory.snapshot(session, principal).model_dump(mode="json")
     assert value["trainers"][0]["name"] == "Coach"
+    assert value["trainers"][0]["can_manage_packages"] is False
     if role == "admin":
         assert "peak_rate_cents" not in value["trainers"][0]
         assert "off_peak_rate_cents" not in value["trainers"][0]

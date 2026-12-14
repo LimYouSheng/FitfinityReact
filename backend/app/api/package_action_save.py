@@ -13,7 +13,7 @@ from app.api.request_cancellation import DECISION_LOCK
 from app.api.request_resolution import notify_all
 from app.api.transaction_locks import transaction_lock
 from app.auth.errors import AuthError
-from app.authorization import conflict, unavailable
+from app.authorization import conflict, require_package_management, unavailable
 from app.models.communications import RequestEvent, SessionEvent
 from app.models.media import MediaAsset, MediaDeletion
 from app.models.package_actions import (
@@ -57,7 +57,7 @@ def receipt(session, principal, key):
 
 @supervised_recovery("purchase.action")
 def reconcile(session, principal, key):
-    principal.operations()
+    require_package_management(session, principal)
     saved = receipt(session, principal, key)
     if saved is None:
         raise unavailable()
@@ -202,7 +202,7 @@ def detach_media(session, archives, now, undo_until):
 )
 def save(session, principal, client_id, purchase_id, key, body):
     """The original key recovers one immutable result; changed intent never reuses it."""
-    principal.operations()
+    require_package_management(session, principal)
     saved = receipt(session, principal, key)
     digest = reviews.digest(
         {"clientId": client_id, "purchaseId": purchase_id, **body.model_dump(mode="json")}
@@ -213,7 +213,9 @@ def save(session, principal, client_id, purchase_id, key, body):
                 "idempotency_conflict", "Review the original package action before retrying.", 409
             )
         return PackageActionState.model_validate(saved.result)
-    client, purchase, bookings = reviews.target(session, client_id, purchase_id)
+    client, purchase, bookings = reviews.authorized_target(
+        session, principal, client_id, purchase_id
+    )
     view, _, _, eligible, requests = reviews.review_locked(
         session, client, purchase, bookings, body.operation
     )

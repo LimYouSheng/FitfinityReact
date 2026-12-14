@@ -11,7 +11,7 @@ from sqlalchemy.orm import aliased
 from app.api.directory import bounded
 from app.api.package_action_schemas import PackageActionReview
 from app.api.session_booking_review import position
-from app.authorization import conflict, unavailable
+from app.authorization import conflict, require_package_management, unavailable
 from app.models.communications import ChangeRequest
 from app.models.people import Client
 from app.models.training import Acknowledgement, CreditDebit, PackagePurchase, TrainingSession
@@ -54,8 +54,25 @@ def target(session, client_id, purchase_id):
 
 def review(session, principal, client_id, purchase_id, operation):
     """Eligibility is recomputed at save; a booking starting during review changes the hash."""
-    principal.operations()
-    return review_locked(session, *target(session, client_id, purchase_id), operation)
+    require_package_management(session, principal)
+    return review_locked(
+        session, *authorized_target(session, principal, client_id, purchase_id), operation
+    )
+
+
+def authorized_target(session, principal, client_id, purchase_id):
+    client, purchase, rows = target(session, client_id, purchase_id)
+    if not principal.manages_operations and (
+        client.status != "active"
+        or purchase.trainer_id != principal.trainer_id
+        or any(
+            row.trainer_id != principal.trainer_id
+            for row in rows
+            if row.status not in {"completed", "cancelled"}
+        )
+    ):
+        raise unavailable()
+    return client, purchase, rows
 
 
 def review_locked(session, client, purchase, rows, operation):

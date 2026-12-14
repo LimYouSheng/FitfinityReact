@@ -10,6 +10,7 @@ const path = input => `/api/clients/${input.id}/purchases/${input.packageId}`
 // Keep the reviewed target, checkbox and original command together through uncertain responses.
 export function packageActionCommands(http, actionSession) {
   const save = reconciledCommand(http, actionSession, {
+    roles: ['owner', 'admin', 'trainer'],
     label: 'Package action', path: input => `${path(input)}/actions`, receiptPath: '/api/package-actions',
     bodyFor: input => ({ operation: input.operation, expected: input.reviewed.expected, deleteUpcomingSessions: input.deleteUpcomingSessions }),
     validate(value, input) {
@@ -25,7 +26,7 @@ export function packageActionCommands(http, actionSession) {
   return {
     async review(input, generation) {
       const current = await actionSession(generation)
-      if (!['owner', 'admin'].includes(current.user.role)) throw new ApiError('forbidden', 'Package actions require Owner or Admin.', 403)
+      if (!['owner', 'admin'].includes(current.user.role) && !(current.user.role === 'trainer' && uuid(current.user.trainerId))) throw new ApiError('forbidden', 'Package actions are unavailable for this account.', 403)
       if (!uuid(input.id) || !uuid(input.packageId) || !['deactivate', 'delete_sessions'].includes(input.operation)) throw new ApiError('INVALID_REQUEST', 'Choose a package action.')
       const pending = save.pendingInput(generation)
       if (pending) {

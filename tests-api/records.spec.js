@@ -146,21 +146,30 @@ for (const role of ['owner', 'admin']) test(`${role} content UI save persists ac
 test('weekly schedule UI commits real session times without changing purchased terms', async ({ page }, info) => {
   const client = await clientPage(page, info, 'weekly')
   const panel = page.locator('.schedule-panel')
-  const held = await holdReview(page, `/api/clients/${client.id}/weekly-schedule-review`)
-  await panel.getByRole('button', { name: 'Edit', exact: true }).click()
-  await held.ready
+  const path = `/api/clients/${client.id}/weekly-schedule-review`
+  const held = await holdReview(page, path)
+  const calls = []
+  page.on('request', request => { if (request.url().endsWith(path)) calls.push(request.method()) })
   const general = page.locator('.panel').filter({ has: page.getByRole('heading', { name: 'General Information', exact: true }) })
+  await panel.getByRole('button', { name: 'Edit', exact: true }).click()
+  await expect(panel.getByLabel(/ from$/)).toBeEditable()
+  await expect(general.getByRole('button', { name: 'Edit', exact: true })).toBeDisabled()
+  await panel.getByRole('button', { name: 'Cancel', exact: true }).click()
   await general.getByRole('button', { name: 'Edit', exact: true }).click()
   await page.getByLabel('Client email', { exact: true }).fill('weekly-draft@example.test')
-  held.release()
-  await expect(panel.getByRole('button', { name: 'Checking', exact: true })).toHaveCount(0)
   await expect(panel.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0)
   await expect(page.getByLabel('Client email', { exact: true })).toHaveValue('weekly-draft@example.test')
   await general.getByRole('button', { name: 'Cancel', exact: true }).click()
   await panel.getByRole('button', { name: 'Edit', exact: true }).click()
   await panel.getByLabel(/ from$/).fill('12:00')
   await panel.getByLabel(/ to$/).fill('13:00')
+  expect(calls).toEqual([])
   await panel.getByRole('button', { name: 'Save', exact: true }).click()
+  await held.ready
+  expect(calls).toEqual(['GET'])
+  await expect(panel.getByRole('button', { name: 'Saving' }).locator('.saving-spinner')).toBeVisible()
+  await expect(panel.getByLabel(/ from$/)).toHaveValue('12:00')
+  held.release()
   await page.getByRole('dialog', { name: 'Save fixed weekly schedule?', exact: true }).getByRole('button', { name: 'Save Schedule', exact: true }).click()
   await expect(panel.getByRole('button', { name: 'Edit', exact: true })).toBeVisible()
   await page.reload()
@@ -181,9 +190,11 @@ test('single-purchase reactivation UI restores only its real retained purchase',
   const checking = page.getByRole('button', { name: 'Checking Package', exact: true })
   await expect(checking.locator('.saving-spinner')).toBeVisible()
   expect(await checking.evaluate(button => button.scrollWidth <= button.clientWidth)).toBe(true)
+  await cancelPending(page, 'Reactivate Package?', 'Reactivate Package')
   await page.getByRole('button', { name: 'Delete Upcoming Sessions', exact: true }).click()
   const deletion = page.getByRole('dialog', { name: 'Delete Upcoming Sessions?', exact: true })
   await expect(deletion).toBeVisible()
+  await expect(deletion.getByRole('button', { name: 'Delete Sessions', exact: true })).toBeEnabled()
   held.release()
   await expect(page.getByRole('button', { name: 'Checking Package', exact: true })).toHaveCount(0)
   await expect(page.getByRole('dialog', { name: 'Reactivate Package?', exact: true })).toHaveCount(0)
@@ -237,6 +248,14 @@ test('personal read/unread and renewal removal persist without changing client c
   expect((await read(page, '/api/directory')).clients.find(row => row.id === client.id).purchases).toEqual(client.purchases)
 })
 
+async function cancelPending(page, title, action) {
+  const dialog = page.getByRole('dialog', { name: title, exact: true })
+  await expect(dialog).toBeVisible()
+  await expect(dialog.getByRole('button', { name: action, exact: true })).toBeDisabled()
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+}
+
 /** Hold one real review response while the user starts a different edit. */
 async function holdReview(page, path) {
   let release, arrived
@@ -259,6 +278,7 @@ test('permanent reassignment UI persists assignment and preserves original purch
   const held = await holdReview(page, `/api/clients/${client.id}/trainer-assignment-review?purchaseId=${client.purchases[0].id}`)
   await page.getByRole('button', { name: 'Reassign Trainer', exact: true }).click()
   await held.ready
+  await cancelPending(page, 'Permanently Reassign Trainer', 'Review Reassignment')
   await profileAction(page, 'Overview')
   const general = page.locator('.panel').filter({ has: page.getByRole('heading', { name: 'General Information', exact: true }) })
   await general.getByRole('button', { name: 'Edit', exact: true }).click()
@@ -292,6 +312,7 @@ test('Trainer approval controls and deactivate/reactivate UI retain durable sess
   const held = await holdReview(page, `/api/trainers/${trainer.id}/deactivation-review`)
   await profileAction(page, 'Deactivate Trainer')
   await held.ready
+  await cancelPending(page, `Deactivate ${trainer.name}?`, 'Deactivate Trainer')
   const menu = page.locator('details.profile-menu')
   if (await menu.locator('summary').isVisible() && await menu.getAttribute('open') !== null) await menu.locator('summary').click()
   const general = page.locator('.panel').filter({ has: page.getByRole('heading', { name: 'General Information', exact: true }) })

@@ -83,7 +83,8 @@ export function MessageInbox({
       ? history.state?.messageId ?? null
       : null
   )
-  const openingMessage = useRef(false)
+  const receipts = useRef(new Map())
+  const [reading, setReading] = useState([])
   const mounted = useRef(false)
   const closingMessage = useRef(false)
   const markingUnread = useRef(false)
@@ -127,7 +128,7 @@ export function MessageInbox({
   const toggleSelection = (id, checked) => setSelection({ scope: selectionScope,
     ids: checked ? [...new Set([...checkedIds, id])] : checkedIds.filter(value => value !== id) })
   const markSelected = async read => {
-    if (bulkPending.current) return
+    if (bulkPending.current || receipts.current.size) return
     const targets = pagination.items.filter(message => checkedIds.includes(message.id) && message.read !== read)
     bulkPending.current = true
     setBulkBusy(true)
@@ -165,42 +166,43 @@ export function MessageInbox({
     return () => { mounted.current = false; window.removeEventListener('popstate', syncOverlay) }
   }, [])
 
-  const openMessage = async message => {
-    if (openingMessage.current || bulkPending.current) return
-    openingMessage.current = true
-    const origin = `${location.href}|${history.state?.fitfinityDepth ?? 0}`
+  const openMessage = message => {
+    if (history.state?.fitfinityOverlay === 'message' || bulkPending.current) return
+    const overlayId = crypto.randomUUID()
     setMessageError('')
-    try {
-      if (!message.read) {
-        await onMarkRead(message.id, ...(readPage ? [message] : []))
+    history.pushState({
+      ...history.state,
+      fitfinity: true,
+      fitfinityDepth: (history.state?.fitfinityDepth ?? 0) + 1,
+      fitfinityOverlay: 'message',
+      fitfinityOverlayId: overlayId,
+      messageId: message.id,
+    }, '', location.href)
+    setOpenedMessage({ scope, revision, message })
+    setSelectedId(message.id)
+    if (message.read) return
+
+    // Present cached content now. Serialize receipt writes, including rapid close/reopen.
+    const pending = receipts.current
+    let receipt = pending.get(message.id)
+    if (!receipt) {
+      const previous = [...pending.values()].at(-1)
+      const mark = async () => {
+        if (previous) await previous.catch(() => {})
+        if (mounted.current) await onMarkRead(message.id, ...(readPage ? [message] : []))
       }
-
-      // A delayed read receipt must not open a popup over a different page.
-      if (!mounted.current || origin !== `${location.href}|${history.state?.fitfinityDepth ?? 0}`) return
-
-      const depth = history.state?.fitfinityDepth ?? 0
-      const overlayId = `message-${message.id}-${Date.now()}`
-
-      history.pushState(
-        {
-          ...history.state,
-          fitfinity: true,
-          fitfinityDepth: depth + 1,
-          fitfinityOverlay: 'message',
-          fitfinityOverlayId: overlayId,
-          messageId: message.id,
-        },
-        '',
-        location.href,
-      )
-
-      setOpenedMessage({ scope, revision, message })
-      setSelectedId(message.id)
-    } catch (error) {
-      setMessageError(error.message || 'Could not open the message. Try again.')
-    } finally {
-      openingMessage.current = false
+      receipt = mark().finally(() => {
+        pending.delete(message.id)
+        if (mounted.current) setReading([...pending.keys()])
+      })
+      pending.set(message.id, receipt)
+      setReading([...pending.keys()])
     }
+    receipt.catch(error => {
+      if (mounted.current && history.state?.fitfinityOverlayId === overlayId) {
+        setMessageError(error.message || 'Could not mark the message as read.')
+      }
+    })
   }
 
   const closeMessage = useCallback(() => {
@@ -306,8 +308,8 @@ export function MessageInbox({
             <span aria-live="polite">{checkedIds.length} selected</span>
           </div>
           <div className="message-selection-buttons">
-            <button data-action-size="message" type="button" className="secondary-button small" disabled={bulkBusy || !checkedIds.length} onClick={() => markSelected(true)} aria-label="Mark selected as read">Mark Read</button>
-            <button data-action-size="message" type="button" className="secondary-button small" disabled={bulkBusy || !checkedIds.length} onClick={() => markSelected(false)} aria-label="Mark selected as unread">Mark Unread</button>
+            <button data-action-size="message" type="button" className="secondary-button small" disabled={bulkBusy || reading.length > 0 || !checkedIds.length} onClick={() => markSelected(true)} aria-label="Mark selected as read">Mark Read</button>
+            <button data-action-size="message" type="button" className="secondary-button small" disabled={bulkBusy || reading.length > 0 || !checkedIds.length} onClick={() => markSelected(false)} aria-label="Mark selected as unread">Mark Unread</button>
           </div>
         </div>}
 
@@ -440,7 +442,7 @@ export function MessageInbox({
                 <div className="message-popup-buttons">
                   {removeAction(selected)}
                   {selected.renewalStatus && selected.renewalStatus !== 'active' && <StatusBadge className="renewal-closed-status">{selected.renewalStatus === 'renewed' ? 'Renewed' : 'Removed from renewals'}</StatusBadge>}
-                  <button data-action-size="message" type="button" className="secondary-button" disabled={unreadBusy || selected.loading || selected.unavailable} onClick={markSelectedUnread}>
+                  <button data-action-size="message" type="button" className="secondary-button" disabled={unreadBusy || reading.includes(selected.id) || selected.loading || selected.unavailable} onClick={markSelectedUnread}>
                     {unreadBusy ? <BusyLabel>Marking</BusyLabel> : 'Mark as Unread'}
                   </button>
                 </div>

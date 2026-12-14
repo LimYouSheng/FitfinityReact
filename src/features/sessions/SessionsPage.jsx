@@ -1,3 +1,4 @@
+import RecordLink from '../../components/RecordLink.jsx'
 import { portalResourcePolicy } from '../../services/portalResourcePolicy.js'
 import useResourcePage from '../../hooks/useResourcePage.js'
 import { sessionPageQuery, sessionPageKey } from '../../services/apiPortalSessionPage.js'
@@ -135,7 +136,7 @@ export default function SessionsPage({ user, sessions, clients, trainers, today,
             <span>View</span>
           </div>
 
-          {pending && !pagination.items.length && <article className="compact-list-row session-compact-grid session-list-row"><div className="session-date-cell"><strong className="compact-primary"><LoadingIndicator label="Loading session date…" /></strong><span className="compact-secondary"><LoadingIndicator label="Loading session time…" /></span></div><div className="session-client-cell"><strong className="compact-primary"><LoadingIndicator label="Loading session client…" /></strong><span className="compact-secondary"><LoadingIndicator label="Loading session trainer…" /></span></div><div className="session-action-cell"><button className="secondary-button small compact-view session-view-button action-icon" disabled aria-label="View session"><span aria-hidden="true">→</span></button></div></article>}
+          {pending && !pagination.items.length && <article className="compact-list-row session-compact-grid session-list-row"><div className="session-date-cell"><strong className="compact-primary"><LoadingIndicator label="Loading session date…" /></strong><span className="compact-secondary"><LoadingIndicator label="Loading session time…" /></span></div><div className="session-client-cell"><strong className="compact-primary"><LoadingIndicator label="Loading session client…" /></strong><span className="compact-secondary"><LoadingIndicator label="Loading session trainer…" /></span></div><div className="session-action-cell"><RecordLink className="compact-view session-view-button" disabled aria-label="View session" /></div></article>}
           {pagination.items.map(session => (
               <RecordRow as="article" className={`compact-list-row session-compact-grid session-list-row ${isOpenSession(session) ? 'open-session-row' : ''}`} key={session.id} onOpen={() => onOpen(session.id)}>
                 <div className="session-date-cell">
@@ -153,12 +154,10 @@ export default function SessionsPage({ user, sessions, clients, trainers, today,
                 </div>
 
                 <div className="session-action-cell">
-                  <button
-                    type="button"
-                    className="secondary-button small compact-view session-view-button action-icon"
+                  <RecordLink
+                    className="compact-view session-view-button"
                     aria-label={`View session for ${clientName(session.clientId)} ${isOpenSession(session) ? 'with date/time not set' : `on ${formatDate(session.date)}`}`}
-                    onClick={() => onOpen(session.id)}
-                  ><span aria-hidden="true">→</span></button>
+                    onClick={() => onOpen(session.id)} />
                 </div>
               </RecordRow>
           ))}

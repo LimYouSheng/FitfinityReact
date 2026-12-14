@@ -1,5 +1,6 @@
 """Trainer onboarding is durable, actor-scoped and financially opaque to Admins."""
 
+import hashlib
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -79,7 +80,19 @@ def test_complete_owner_creation_persists_profile_and_exact_retry_once(
     calls = list(invitations.calls)
     assert receipt(api, key).json() == result and invitations.calls == calls
     with domain_db.transaction() as session:
+        # A retry from the previous app must still match its invitation receipt.
+        original = trainer_creation.NewTrainer(**BODY).model_dump_json(
+            exclude={"approvalNeeded": {"managePackages"}}
+        )
+        invitation = session.scalar(
+            select(StaffInvitation).where(StaffInvitation.request_key == key)
+        )
+        assert (
+            invitation.request_sha256
+            == hashlib.sha256(("trainer.create/" + original).encode()).hexdigest()
+        )
         trainer = session.get(Trainer, UUID(result["id"]))
+        assert not trainer.can_manage_packages
         user = session.get(StaffUser, trainer.user_id)
         assert user.role == "trainer" and user.status == trainer.status == "active"
         assert user.name == trainer.name == BODY["name"]

@@ -1,6 +1,24 @@
 import { ApiError } from './apiClient.js'
 
 
+// Only describe the outcome of the actual write. A failed receipt lookup does
+// not establish that the original save failed, and a hidden record is not proof
+// of a particular permission change.
+function writeFailure(error, label) {
+  if (!(error instanceof ApiError)) return error
+  let message
+  if (error.status === 403 && error.code === 'forbidden') {
+    message = `${label} not saved. ${error.message}`
+  } else if (error.status === 404 && error.code === 'not_found') {
+    message = `${label} not saved. This record is no longer available to you. Reopen the list to check your access.`
+  } else if (error.status === 409 && error.code === 'state_conflict') {
+    message = `${label} not saved. ${error.message}`
+  } else if (error.code === 'NETWORK_ERROR' && error.requestMethod === 'POST') {
+    message = `Connection interrupted. We couldn't confirm the ${label.toLowerCase()} save. Check the original request before trying again.`
+  } else return error
+  return Object.assign(new ApiError(error.code, message), error)
+}
+
 /** Retain one uncertain command per login; reconcile without automatic resubmission. */
 export function reconciledCommand(http, actionSession, { path, receiptPath, validate, bodyFor = input => input, label, roles = ['owner', 'admin'], keyFor = () => crypto.randomUUID(), complete = () => true, committed = () => {}, reconciled = () => {}, definitiveRejection = error => error.status >= 400 && error.status < 500 }) {
   let pending = null
@@ -52,7 +70,7 @@ export function reconciledCommand(http, actionSession, { path, receiptPath, vali
       catch (error) {
         // Only a definitive write rejection retires an uncertain command.
         if (definitiveRejection(error) && pending === attempt) pending = null
-        throw error
+        throw writeFailure(error, label)
       }
     } finally { attempt.inFlight = false }
   }

@@ -18,7 +18,7 @@ async function choose(workflow) {
   fireEvent.click(screen.getByRole('button', { name: 'Deactivate Trainer', exact: true }))
   const dialog = await screen.findByRole('dialog', { name: `Deactivate ${reviewed.name}?` })
   expect(within(dialog).getByRole('button', { name: 'Deactivate Trainer' })).toBeDisabled()
-  fireEvent.change(screen.getByLabelText('Reassign API Client'), { target: { value: reviewed.sessions[0].choices[0].id } })
+  fireEvent.change(await within(dialog).findByLabelText('Reassign API Client'), { target: { value: reviewed.sessions[0].choices[0].id } })
   await waitFor(() => expect(workflow.preview).toHaveBeenCalledTimes(1))
   await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Deactivate Trainer' })).toBeEnabled())
   return dialog
@@ -49,7 +49,7 @@ it('does not submit when server batch preview reports a replacement conflict', a
   show(workflow)
   fireEvent.click(screen.getByRole('button', { name: 'Deactivate Trainer' }))
   const dialog = await screen.findByRole('dialog')
-  fireEvent.change(screen.getByLabelText('Reassign API Client'), { target: { value: reviewed.sessions[0].choices[0].id } })
+  fireEvent.change(await within(dialog).findByLabelText('Reassign API Client'), { target: { value: reviewed.sessions[0].choices[0].id } })
   await screen.findByText('No active trainer is free for this session. Resolve the booking conflict before deactivation.')
   expect(within(dialog).getByRole('button', { name: 'Deactivate Trainer' })).toBeDisabled()
   expect(workflow.save).not.toHaveBeenCalled()

@@ -10,6 +10,7 @@ from sqlalchemy.exc import DBAPIError
 from app.auth.errors import AuthError
 from app.models.communications import Message, MessageReceipt
 from app.models.package_actions import PackageActionReceipt, SessionArchive
+from app.models.people import Trainer
 from app.models.session_attribution import SessionTrainerAttribution
 from app.models.training import (
     ExercisePlanItem,
@@ -520,3 +521,26 @@ def test_batched_rejections_keep_trainer_receipts_private(
         ):
             actual.setdefault(proposal, set()).add(user)
         assert actual == expected
+
+
+def test_trainer_package_grant_rechecked_before_deactivation_and_deletion(
+    api, domain_db, graph, future, auth_settings, auth_service, fake_cognito
+):
+    identity, bookings = future
+    trainer_login(api, domain_db, graph, auth_settings, auth_service, fake_cognito)
+
+    def grant(enabled):
+        with domain_db.transaction() as session:
+            trainer = session.get(Trainer, graph["trainer_id"])
+            trainer.can_add_client = not enabled
+            trainer.can_manage_packages = enabled
+
+    grant(True)
+    viewed = review(api, graph, identity)
+    grant(False)
+    assert save(api, graph, viewed).status_code == 403
+    grant(True)
+    assert save(api, graph, viewed).status_code == 200
+    deletion = review(api, graph, identity, "delete_sessions")
+    assert {row["id"] for row in deletion["eligible"]} == {str(row) for row in bookings}
+    assert save(api, graph, deletion).status_code == 200

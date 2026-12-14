@@ -14,7 +14,7 @@ from app.auth.errors import AuthError
 from app.authorization import Principal
 from app.models.api import ApiReceipt, AssessmentAccess
 from app.models.assessments import ClientAssessment, ClientAssessmentRevision
-from app.models.people import Client, ClientPerson
+from app.models.people import Client, ClientPerson, Trainer
 from app.persistence import add_client
 from tests.domain_fixtures import person
 from tests.test_admin_api import create_admin, login_admin
@@ -293,3 +293,27 @@ def test_concurrent_distinct_reassessments_require_review_of_the_newest_occasion
     with domain_db.transaction() as session:
         assert len(session.scalars(select(ClientAssessment)).all()) == 2
         assert len(session.scalars(select(ClientAssessmentRevision)).all()) == 4
+
+
+def test_assigned_form_draft_completion_and_revocation(
+    api, domain_db, graph, person_id, auth_settings, auth_service, fake_cognito
+):
+    trainer_login(api, domain_db, graph, auth_settings, auth_service, fake_cognito)
+    with domain_db.transaction() as session:
+        session.get(Trainer, graph["trainer_id"]).can_add_client = True
+    assert overview(api, graph).status_code == 200
+    draft = create(api, person_id, body(event="draft", answers={}))
+    assert draft.status_code == 200, draft.text
+    key = uuid4()
+    response = append(api, draft.json(), answers={"eyes_open_1": 5}, key=key)
+    assert response.status_code == 200, response.text
+    assert response.json()["status"] == "completed"
+    path = f"/api/assessments/{draft.json()['assessment_id']}"
+    assert api.get(path).status_code == 200
+    assert api.get(f"/api/assessment-saves/{key}").status_code == 200
+    with domain_db.transaction() as session:
+        session.get(Trainer, graph["trainer_id"]).can_add_client = False
+    assert overview(api, graph).status_code == 403
+    assert api.get(path).status_code == 403
+    assert api.get(f"/api/assessment-saves/{key}").status_code == 403
+    assert append(api, draft.json(), answers={"eyes_open_1": 5}, key=key).status_code == 403

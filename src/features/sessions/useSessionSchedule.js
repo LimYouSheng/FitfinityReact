@@ -1,3 +1,4 @@
+import useOpeningReview from '../../hooks/useOpeningReview.js'
 import { useEffect, useRef, useState } from 'react'
 import { businessClock } from '../../app/clock.js'
 import { sessionScheduleError } from '../../app/sessionRules.js'
@@ -5,7 +6,7 @@ import { sessionTimeChangeError } from '../../app/scheduleChanges.js'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 import { createUuid } from '../../utils/uuid.js'
 
-export default function useSessionSchedule({ session, policy, setActiveEditor, setDetailsError, setSaving, onBeginRequest, onBeginDetails, onSaveDetails, onRequestTimeChange, onRequestTrainerChange, onPreviewPostponement, onPostpone }) {
+export default function useSessionSchedule({ session, policy, setActiveEditor, setDetailsError, setSaving, onBeginRequest, onLoadTrainers, bookingRecovery, onSaveDetails, onRequestTimeChange, onRequestTrainerChange, onPreviewPostponement, onPostpone }) {
   const confirmAction = useActionConfirmation()
   const [detailsDraft, setDetailsDraft] = useState({
     date: session.date ?? '',
@@ -22,21 +23,23 @@ export default function useSessionSchedule({ session, policy, setActiveEditor, s
   const [postponement, setPostponement] = useState(null)
   const requestLock = useRef(false), uncertainRequest = useRef(false)
   const [requestUncertain, setRequestUncertain] = useState(false)
+  const opening = useOpeningReview(false, session.id)
   const postponeLock = useRef(false)
   const postponementKey = useRef(null)
   const mounted = useRef(false)
   useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
 
   const openPostponement = async () => {
-    if (postponeLock.current) return
-    postponeLock.current = true; setSaving(true); setDetailsError('')
+    if (postponeLock.current || opening.pending) return
+    setPostponement(null); setRequestKind('postpone'); setDetailsError('')
     try {
-      const preview = await onPreviewPostponement()
-      if (!mounted.current) return
+      const preview = await opening.read(onPreviewPostponement)
+      if (!mounted.current || !preview) return
       postponementKey.current = preview.requestKey ?? createUuid()
-      setPostponement(preview); setRequestKind('postpone')
-    } catch (error) { if (mounted.current) setDetailsError(error.message) }
-    finally { postponeLock.current = false; if (mounted.current) setSaving(false) }
+      setPostponement(preview)
+    } catch (error) {
+      if (mounted.current) { setRequestKind(null); setDetailsError(error.message) }
+    }
   }
   const submitPostponement = async () => {
     if (postponeLock.current || !postponement) return
@@ -71,15 +74,27 @@ export default function useSessionSchedule({ session, policy, setActiveEditor, s
   }
   const validSchedule = draft => !sessionScheduleError(draft)
 
-  const beginDetails = async () => {
-    setSaving(true); setDetailsError('')
+  const choices = useOpeningReview(false, session.id)
+  const [trainerReview, setTrainerReview] = useState(null)
+  const eligible = trainerReview?.reviewed.trainers
+  const loadTrainers = async () => {
+    if (!onLoadTrainers || choices.pending || eligible) return
     try {
-      const draft = onBeginDetails ? await onBeginDetails() : null
-      if (!mounted.current) return
-      if (draft) setDetailsDraft(draft)
-      setActiveEditor('details')
-    } catch (error) { if (mounted.current) setDetailsError(error.message) }
-    finally { if (mounted.current) setSaving(false) }
+      const options = await choices.read(onLoadTrainers)
+      if (options) setTrainerReview(options)
+    } catch (error) { setDetailsError(error.message) }
+  }
+  const openEditor = () => {
+    const initial = { date: session.date ?? '', from: session.from ?? '', to: session.to ?? '', trainerId: session.trainerId }
+    setTrainerReview(null)
+    setDetailsDraft(initial)
+    setDetailsError('')
+    setActiveEditor('details')
+    return initial
+  }
+  const beginDetails = () => {
+    openEditor()
+    if (bookingRecovery) setDetailsDraft(bookingRecovery)
   }
 
   const saveDetails = async () => {
@@ -96,7 +111,8 @@ export default function useSessionSchedule({ session, policy, setActiveEditor, s
       setSaving(true)
       setDetailsError('')
       try {
-        await onSaveDetails(detailsDraft)
+        if (trainerReview) await onSaveDetails(detailsDraft, trainerReview)
+        else await onSaveDetails(detailsDraft)
         setActiveEditor(null)
       } catch (failure) {
         setDetailsError(failure.message || 'Could not complete this action. Try again.')
@@ -106,33 +122,10 @@ export default function useSessionSchedule({ session, policy, setActiveEditor, s
     })
   }
 
-  const beginRequest = async () => {
-    if (requestLock.current) return
-    requestLock.current = true
-    setSaving(true)
-    setDetailsError('')
-    try {
-      let kind = timeChangeError ? 'trainer' : 'time'
-      let viewed
-      if (onBeginRequest) {
-        try { viewed = await onBeginRequest(kind) }
-        catch (error) {
-          if (error.code !== 'SAVE_UNCERTAIN' && !(kind === 'time' && error.code === 'past_booking')) throw error
-          kind = kind === 'time' ? 'trainer' : 'time'
-          viewed = await onBeginRequest(kind)
-        }
-      }
-      if (!mounted.current) return
-      review.current = { kind, viewed }
-      uncertainRequest.current = Boolean(viewed?.uncertain)
-      setRequestUncertain(uncertainRequest.current)
-      const original = { date: session.date ?? '', from: session.from ?? '', to: session.to ?? '', trainerId: session.trainerId }
-      setDetailsDraft(!viewed?.uncertain ? original : kind === 'time'
-        ? { ...original, ...viewed.draft }
-        : { ...original, trainerId: viewed.draft.replacementTrainerId })
-      setActiveEditor('details')
-    } catch (error) { if (mounted.current) setDetailsError(error.message) }
-    finally { requestLock.current = false; if (mounted.current) setSaving(false) }
+  const beginRequest = () => {
+    if (requestLock.current || uncertainRequest.current) return
+    openEditor()
+    review.current = null
   }
 
   // The service issues distinct, version-bound reviews for time and trainer.
@@ -144,16 +137,16 @@ export default function useSessionSchedule({ session, policy, setActiveEditor, s
     requestLock.current = true
     setDetailsError('')
     try {
-      if (onBeginRequest && kind !== review.current.kind) {
+      if (onBeginRequest && !requestUncertain) {
         setSaving(true)
-        const viewed = await onBeginRequest(kind)
+        const viewed = kind === 'trainer' && trainerReview ? trainerReview : await onBeginRequest(kind)
         if (!mounted.current) return
         if (viewed.uncertain) throw new Error('Reopen Edit to check the original change.')
         if (kind === 'trainer' && !viewed.reviewed.trainers.some(item => item.id === trainerId)) throw new Error('The selected trainer is no longer available.')
         review.current = { kind, viewed }
         setSaving(false)
       }
-      const reviewed = review.current.viewed?.reviewed
+      const reviewed = review.current?.viewed?.reviewed
       const submit = async () => {
         if (!mounted.current) return
         if (!requestUncertain && kind === 'time' && !checkTimeRequest(timeRequestDraft)) return
@@ -185,7 +178,7 @@ export default function useSessionSchedule({ session, policy, setActiveEditor, s
     finally { requestLock.current = false; if (mounted.current) setSaving(false) }
   }
 
-  return { beginRequest, requestUncertain, beginDetails, detailsDraft, setDetailsDraft, requestKind, setRequestKind,
+  return { loadTrainers, eligible, loadingTrainers: choices.pending, cancelChoices: choices.cancel, beginRequest, requestUncertain, beginDetails, detailsDraft, setDetailsDraft, requestKind, setRequestKind,
     clock, timeChangeError, timeRequestError, timeChanged, trainerChanged, requestValid, saveDetails, submitRequest,
-    postponement, openPostponement, submitPostponement }
+    postponement, openPostponement, cancelPostponement: opening.cancel, submitPostponement }
 }

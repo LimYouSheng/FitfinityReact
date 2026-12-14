@@ -1,3 +1,4 @@
+import RecordLink from '../../components/RecordLink.jsx'
 import LifecycleAction from '../../components/LifecycleAction.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import useResourcePage from '../../hooks/useResourcePage.js'
@@ -91,8 +92,8 @@ export default function PackagesPage({ readOnly = false, packages, policy, readP
           setEditing(true)
         }} onStatus={() => void save(current.status === 'active' ? 'inactive' : 'active')} />
         {errors.form && <FailureFeedback error={errors.form} />}
-      </Panel> : <Panel><div className="package-list" aria-label="Package list">{remote?.pending && <div className="package-row"><div><strong><LoadingIndicator label="Loading package name…" /></strong><span><LoadingIndicator label="Loading package terms…" /></span></div><StatusBadge><LoadingIndicator label="Loading package status…" /></StatusBadge><button className="secondary-button small action-icon" disabled aria-label="View package">→</button></div>}{pagination.items.map(item => <RecordRow className="package-row" key={item.id} onOpen={() => onNavigate(`packages/${item.id}`)}>
-        <div><strong>{item.name}</strong><span>{item.total} sessions · {item.validityDays} days</span></div><StatusBadge tone={item.status === 'active' ? 'green' : 'amber'}>{item.status === 'active' ? 'Active' : 'Inactive'}</StatusBadge><button className="secondary-button small action-icon" aria-label={`View package ${item.name}`} onClick={() => onNavigate(`packages/${item.id}`)}><span aria-hidden="true">→</span></button>
+      </Panel> : <Panel><div className="package-list" aria-label="Package list">{remote?.pending && <div className="package-row"><div><strong><LoadingIndicator label="Loading package name…" /></strong><span><LoadingIndicator label="Loading package terms…" /></span></div><StatusBadge><LoadingIndicator label="Loading package status…" /></StatusBadge><RecordLink disabled aria-label="View package" /></div>}{pagination.items.map(item => <RecordRow className="package-row" key={item.id} onOpen={() => onNavigate(`packages/${item.id}`)}>
+        <div><strong>{item.name}</strong><span>{item.total} sessions · {item.validityDays} days</span></div><StatusBadge tone={item.status === 'active' ? 'green' : 'amber'}>{item.status === 'active' ? 'Active' : 'Inactive'}</StatusBadge><RecordLink aria-label={`View package ${item.name}`} onClick={() => onNavigate(`packages/${item.id}`)} />
       </RecordRow>)}</div><PaginationControls {...pagination} onPage={pagination.setPage} /></Panel>}
   </div>
 }

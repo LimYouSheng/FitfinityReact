@@ -10,8 +10,19 @@ async function assertSessionHeadings(page) {
   }
 }
 
+async function assertRecordLinks(page) {
+  const brokenLinks = await page.locator('button.action-icon[aria-label^="View"]:visible').evaluateAll(buttons => buttons.filter(button => {
+    const { width, height } = button.getBoundingClientRect()
+    const style = getComputedStyle(button)
+    return !button.querySelector('svg[aria-hidden="true"] path[d="m9 6 6 6-6 6"]') ||
+      width !== 32 || height !== 32 || style.borderWidth !== '0px' || style.backgroundColor !== 'rgba(0, 0, 0, 0)'
+  }).map(button => button.getAttribute('aria-label')))
+  expect(brokenLinks, 'Row links use a borderless chevron with the full tap area').toEqual([])
+}
+
 export async function assertLayout(page) {
   await assertSessionHeadings(page)
+  await assertRecordLinks(page)
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
   const overflow = await page.locator('button:visible').evaluateAll(buttons => buttons.flatMap(button => {
     const bounds = button.getBoundingClientRect()
@@ -65,6 +76,7 @@ export async function assertLayout(page) {
 /** Loading values must stay distinct and never cover another control. */
 export async function assertLoadingLayout(page) {
   await assertSessionHeadings(page)
+  await assertRecordLinks(page)
   const collisions = await page.locator('.resource-loading-bar:visible').evaluateAll(bars => {
     const overlap = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > .5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > .5
     const label = node => node.closest('.resource-loading')?.textContent.trim() || node.getAttribute('aria-label') || node.textContent.trim()

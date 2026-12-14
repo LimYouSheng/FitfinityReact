@@ -1,6 +1,6 @@
-import { managesOperations, canEditTrainerRates, canAddClient } from '../app/permissions.js'
+import { managesOperations, canEditTrainerRates, canAddClient, canEditClientGeneral, canManageClientPackage, editsClientDetails } from '../app/permissions.js'
 import { messageVisibleTo } from '../app/messageInbox.js'
-import { clientAssignedToTrainer } from '../app/clientPackages.js'
+import { clientAssignedToTrainer, clientPackages } from '../app/clientPackages.js'
 import { PortalContractError } from './portalContracts.js'
 
 const deny = message => { throw new PortalContractError('FORBIDDEN', message) }
@@ -27,6 +27,14 @@ const policies = {
   assignedClient,
   session,
   operationsSession(input, actor, db) { operations(actor); session(input, actor, db) },
+  clientForm(input, actor, db) {
+    if (!canEditClientGeneral(actor, db.clients.find(row => row.id === input.id), db.trainers)) deny('Ask the owner to enable Add and Edit Clients for your assigned clients.')
+  },
+  clientPackage(input, actor, db) {
+    const client = db.clients.find(row => row.id === input.id)
+    const purchase = input.options && client && clientPackages(client).find(row => row.id === input.options.packageId)
+    if ((!managesOperations(actor) && input.options && !purchase) || !canManageClientPackage(actor, client, db.trainers, purchase)) deny('Ask the owner to enable Manage Client Packages for your assigned clients.')
+  },
   clientCreate(input, actor, db) { if (!canAddClient(actor, db.trainers)) deny('Client creation is not enabled for your account.') },
   trainerCreate(input, actor) { operations(actor); rates(input.draft, actor) },
   trainerEdit(input, actor) {
@@ -35,8 +43,10 @@ const policies = {
     rates(input.patch, actor)
   },
   clientEdit(input, actor, db) {
-    assignedClient(input, actor, db)
-    if (!managesOperations(actor) && Object.keys(input.patch).some(key => !['healthNotes', 'remarks', 'notes'].includes(key))) deny('Client information can only be edited by the owner or Admin.')
+    if (managesOperations(actor)) return
+    if (!editsClientDetails(input.patch)) return assignedClient(input, actor, db)
+    const client = db.clients.find(item => item.id === input.id)
+    if (!canEditClientGeneral(actor, client, db.trainers)) deny('The owner must allow contact edits for assigned clients.')
   },
   reportClient(input, actor, db) {
     const client = db.clients.find(item => item.id === input.id)

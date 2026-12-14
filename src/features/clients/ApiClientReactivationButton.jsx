@@ -1,6 +1,7 @@
+import LoadingIndicator from '../../components/LoadingIndicator.jsx'
+import useOpeningReview from '../../hooks/useOpeningReview.js'
 import BusyLabel from '../../components/BusyLabel.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
-import useReviewLifetime from '../../hooks/useReviewLifetime.js'
 import { useEffect, useRef, useState } from 'react'
 import ConfirmDialog from '../../components/ConfirmDialog.jsx'
 import DateField from '../../components/DateField.jsx'
@@ -8,11 +9,11 @@ import Field from '../../components/OnboardingField.jsx'
 import { useEditGuard } from '../../components/EditGuardProvider.jsx'
 import { formatDate } from '../../utils/date.js'
 
-export default function ApiClientReactivationButton({ disabled, saveDisabled = false, workflow, onEditing, packageName, recordId }) {
+export default function ApiClientReactivationButton({ disabled, saveDisabled = false, workflow, onEditing, packageName, clientName, recordId }) {
   const { guardNavigation, activeEdit } = useEditGuard()
   const target = packageName === undefined ? 'Client' : 'Package'
   const actionLabel = `Reactivate ${target}`
-  const beginReview = useReviewLifetime(disabled, recordId ?? packageName)
+  const opening = useOpeningReview(disabled, recordId ?? packageName)
   const locked = useRef(false)
   const [review, setReview] = useState(null)
   const [dates, setDates] = useState({})
@@ -31,14 +32,13 @@ export default function ApiClientReactivationButton({ disabled, saveDisabled = f
   const close = () => { setReview(null); onEditing(false) }
   const open = async () => {
     if (locked.current) return
-    const isCurrent = beginReview()
     locked.current = true; setBusy(true); setError('')
     try {
-      const value = await workflow.review()
-      if (!isCurrent()) return
+      const value = await opening.read(() => workflow.review())
+      if (!value) return
       setReview(value.reviewed); setDates(value.dates); setUncertain(value.uncertain)
       setInitialConflicts(value.reviewed.rows.filter(r => r.error).map(r => r.id)); onEditing(true)
-    } catch (failure) { if (isCurrent()) setError(failure.message) }
+    } catch (failure) { setError(failure.message) }
     finally { locked.current = false; setBusy(false) }
   }
   const preview = async (id, day) => {
@@ -62,12 +62,17 @@ export default function ApiClientReactivationButton({ disabled, saveDisabled = f
   const openCount = review?.rows.filter(r => r.scheduleState === 'open').length ?? 0
   if (saved) return null
   return <>
+
     <button type="button" data-action-size={packageName === undefined ? undefined : 'package'} className={packageName === undefined ? 'profile-menu-reactivate' : 'secondary-button'} disabled={disabled || busy} onClick={open}>{busy ? <BusyLabel>Checking {target}</BusyLabel> : uncertain ? 'Check Reactivation' : actionLabel}</button>
-    {review && <ConfirmDialog open title={packageName === undefined ? `Reactivate ${review.name}?` : 'Reactivate Package?'} busyLabel={busy && 'Checking'} confirmLabel={uncertain ? 'Check Reactivation' : actionLabel}
-      confirmDisabled={busy || saveDisabled || (!uncertain && (Boolean(error) || Boolean(review.packageError) || review.rows.some(r => r.error)))} onConfirm={save}
-      onCancel={() => { if (!busy) guardNavigation(close) }}>
+    {(opening.pending || review) && <ConfirmDialog open title={packageName === undefined ? `Reactivate ${review?.name ?? clientName ?? 'Client'}?` : 'Reactivate Package?'} busyLabel={busy && !opening.pending && 'Checking'} confirmLabel={uncertain ? 'Check Reactivation' : actionLabel}
+      confirmDisabled={!review || busy || saveDisabled || (!uncertain && (Boolean(error) || Boolean(review.packageError) || review.rows.some(r => r.error)))} onConfirm={save}
+      onCancel={() => { if (opening.pending) opening.cancel(); else if (!busy) guardNavigation(close) }}>
       <div className="stack-gap">
         {packageName !== undefined ? <p>{packageName} will become active again. Used credits and the expiry date stay the same. Deleted sessions are not recreated.</p> : <p>Packages disabled with this client and their retained sessions will become active again. Separately deactivated packages stay inactive. Deleted sessions are not recreated; used credits and purchased terms stay unchanged.</p>}
+        {!review ? <>
+          <div>Open sessions<LoadingIndicator label="Loading open sessions…" /></div>
+          <div>Retained sessions<LoadingIndicator label="Loading retained sessions…" /></div>
+        </> : <>
         <p>{openCount} open {openCount === 1 ? 'session' : 'sessions'} will remain unscheduled.</p>
         <p>{review.rows.length} retained sessions checked. Each conflicting session needs a free date. Its time, trainer and original package stay the same.</p>
         {rows.map(row => {
@@ -80,6 +85,7 @@ export default function ApiClientReactivationButton({ disabled, saveDisabled = f
         })}
         {!review.packageError && !review.rows.some(r => r.error) && <p role="status">All retained sessions are conflict-free.</p>}
         {review.packageError && <p role="alert" className="onboarding-error">{review.packageError}</p>}
+        </>}
         {error && <FailureFeedback error={error} />}
       </div>
     </ConfirmDialog>}

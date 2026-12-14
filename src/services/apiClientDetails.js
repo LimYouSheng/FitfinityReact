@@ -5,7 +5,7 @@ const identity = value => typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]
 const version = value => Number.isSafeInteger(value) && value >= 1
 export function clientDetailCommands(http, actionSession) {
   const save = reconciledCommand(http, actionSession, {
-    label: 'Client information', path: input => `/api/clients/${input.id}/personal-details`, receiptPath: '/api/client-detail-saves',
+    label: 'Client information', roles: ['owner', 'admin', 'trainer'], path: input => `/api/clients/${input.id}/personal-details`, receiptPath: '/api/client-detail-saves',
     bodyFor: ({ id: _id, ...body }) => body,
     validate(value, input) {
       if (value?.id !== input.id || value.version !== input.expectedVersion + 1 || Object.keys(value).some(key => !['id', 'version', 'people'].includes(key)) || !Array.isArray(value.people) || value.people.length !== input.people.length || value.people.some((person, index) => person.id !== input.people[index].id || person.version !== input.people[index].expectedVersion + 1 || Object.keys(person).some(key => !['id', 'version'].includes(key)))) throw new ApiError('API_RESPONSE', 'The client save could not be verified. Check the same save again.')

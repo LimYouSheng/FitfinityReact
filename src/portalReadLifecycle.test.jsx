@@ -134,7 +134,7 @@ it.each(['dashboard', 'sessions/prepared'])('keeps cache peeks synchronous and p
 })
 
 it('retains update preparation across the daily MFA gate on a restored non-dashboard route', async () => {
-  history.replaceState({ fitfinityUpdate: true }, '', '/#/clients')
+  history.replaceState({ fitfinityUpdate: true, fitfinityPath: 'clients' }, '', '/#/clients')
   const session = { user: sessionInfo().user, sessionGeneration: 1, policy: {} }
   const services = { load: vi.fn()
     .mockResolvedValueOnce({ ...session, data: null, dailyMfa: { state: 'locked' } })
@@ -146,6 +146,7 @@ it('retains update preparation across the daily MFA gate on a restored non-dashb
   }
   render(<PortalDataProvider services={services}><Probe /></PortalDataProvider>)
   await screen.findByText('locked')
+  expect(history.state).toEqual({ fitfinityPath: 'clients' })
   history.replaceState({}, '', '/#/clients')
   await act(async () => portal.refresh({ waitForBackground: true }))
   await screen.findByText('ready')

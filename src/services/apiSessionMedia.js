@@ -115,8 +115,17 @@ export function sessionMediaCommands(http, actionSession, fetchImpl = globalThis
     },
     async load(input, generation) {
       if (!validTarget(input)) throw new ApiError('INVALID_REQUEST', 'Choose a session recording.', 422)
-      await current(generation)
-      return getProtectedMedia(http, fetchImpl, path(input), generation, () => assertCurrent(generation), { maximum: MAX_EXERCISE_VIDEO_BYTES, recording: true })
+      let media
+      if (input.forExport) {
+        const { reviewed, uncertain } = await commands.review(input, generation)
+        if (uncertain || !reviewed.media) fail()
+        media = reviewed.media
+      } else await current(generation)
+      const blob = await getProtectedMedia(http, fetchImpl, path(input), generation, () => assertCurrent(generation),
+        { maximum: MAX_EXERCISE_VIDEO_BYTES, recording: true, expectedAsset: media?.id })
+      if (!media) return blob
+      if (!blob || media.type !== blob.type || media.size !== blob.size) fail()
+      return { blob, expiresAt: media.expiresAt }
     },
   }
   return commands

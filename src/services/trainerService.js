@@ -26,7 +26,7 @@ export const trainerService = {
       if (!managesOperations(actor) || !managesOperations(owner) || owner.role !== actor.role || (owner.status ?? 'active') !== 'active') {
         throw new Error('Only an active owner can create a trainer.')
       }
-      if (owner.role !== 'owner' && draft.approvalNeeded?.addClient) throw new Error('Only the owner can grant Add Client.')
+      if (owner.role !== 'owner' && (draft.approvalNeeded?.addClient || draft.approvalNeeded?.managePackages)) throw new Error('Only the owner can grant client or package permissions.')
       if (owner.role === 'admin' && Object.hasOwn(draft, 'rates')) throw new Error('Trainer pay rates are restricted.')
       const source = owner.role === 'admin' ? { ...draft, rates: { ...db.settings.trainerRates } } : draft
       const errors = validateTrainerDraft(source)
@@ -162,7 +162,7 @@ export const trainerService = {
           APPROVAL_FIELDS.some(([field]) => typeof approvalNeeded[field] !== 'boolean')) throw new Error('Set all trainer approval and permission controls.')
       const trainer = db.trainers.find(item => item.id === id)
       if (!trainer) throw new Error('Trainer not found')
-      if (requireActiveActor(db, actor).role !== 'owner' && Boolean(approvalNeeded.addClient) !== Boolean(trainer.approvalNeeded?.addClient)) throw new Error('Only the owner can change Add Client permission.')
+      if (requireActiveActor(db, actor).role !== 'owner' && ['addClient', 'managePackages'].some(key => Boolean(approvalNeeded[key]) !== Boolean(trainer.approvalNeeded?.[key]))) throw new Error('Only the owner can change client or package permissions.')
       trainer.approvalNeeded = { ...approvalNeeded }
       appendSavedEditMessage(db, {
         trainerId: trainer.id,

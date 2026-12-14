@@ -4,6 +4,7 @@ import usePortalData from './hooks/usePortalData.js'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import App from './App.jsx'
+import AppUpdateGate from './components/AppUpdateGate.jsx'
 import { ActionConfirmationProvider } from './components/ActionConfirmationProvider.jsx'
 import { EditGuardProvider } from './components/EditGuardProvider.jsx'
 import { NotificationProvider } from './components/NotificationProvider.jsx'
@@ -36,7 +37,7 @@ function show(route = 'dashboard', data = directoryData(), authentication = {}) 
   })
   state.fetch = fetchImpl
   const services = createConfiguredPortalServices({ mode: 'api', baseUrl: 'https://api.example', fetchImpl })
-  render(<NotificationProvider><ActionConfirmationProvider><EditGuardProvider><App services={services} /></EditGuardProvider></ActionConfirmationProvider></NotificationProvider>)
+  render(<NotificationProvider><ActionConfirmationProvider><EditGuardProvider><AppUpdateGate enabled={Boolean(authentication.updates)}><App services={services} /></AppUpdateGate></EditGuardProvider></ActionConfirmationProvider></NotificationProvider>)
   return state
 }
 function tab(label) {
@@ -73,12 +74,25 @@ it('does not replace an already-open page with the connection entry loader', asy
 })
 
 it('locks the mounted page on daily MFA and resumes the same search without replaying writes', async () => {
-  const state = show('clients')
+  const active = {}
+  const reg = Object.assign(new EventTarget(), { scope: location.origin + '/', active, update: vi.fn().mockResolvedValue(undefined) })
+  const workers = Object.assign(new EventTarget(), { controller: active, getRegistration: async () => reg })
+  vi.stubGlobal('navigator', { serviceWorker: workers, onLine: true, userAgent: navigator.userAgent })
+  const state = show('clients', directoryData(), { updates: true })
+  let releaseCheck
   const search = await screen.findByRole('textbox', { name: /search client/i })
   fireEvent.change(search, { target: { value: 'Amanda' } })
+  expect(reg.update).toHaveBeenCalledOnce()
+  reg.update.mockImplementationOnce(() => new Promise(resolve => { releaseCheck = resolve }))
   state.dailyMfa = { state: 'locked', serverTime: new Date().toISOString(), nextCheckAt: new Date(Date.now() - 1000).toISOString() }
   const before = state.fetch.mock.calls.length
   await act(async () => { window.dispatchEvent(new Event('focus')) })
+  await waitFor(() => expect(reg.update).toHaveBeenCalledTimes(2))
+  expect(search).not.toBeVisible()
+  expect(search.closest('[inert]')).not.toBeNull()
+  expect(screen.queryByLabelText('Authenticator code')).toBeNull()
+  expect(screen.getByText('Lifting the weights...')).toBeVisible()
+  await act(async () => releaseCheck())
   const lock = await screen.findByRole('dialog', { name: 'Unlock your account' })
   expect(search).not.toBeVisible()
   expect(search.closest('[inert]')).not.toBeNull()

@@ -1,4 +1,3 @@
-import BusyLabel from '../../components/BusyLabel.jsx'
 import SavingLabel from '../../components/SavingLabel.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import useReviewLifetime from '../../hooks/useReviewLifetime.js'
@@ -27,22 +26,16 @@ export default function FixedWeeklySchedule({
   const beginReview = useReviewLifetime(recordLoading || saveDisabled || !editable)
   const [draft, setDraft] = useState(() => cloneSlots(slots))
   const [saving, setSaving] = useState(false)
-  const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
   useEffect(() => {
     if (!editing) setDraft(cloneSlots(slots))
   }, [slots, editing])
 
-  const begin = async () => {
+  const begin = () => {
     setError('')
     setDraft(cloneSlots(slots))
-    setLoading(true)
-    try {
-      const reviewed = await onBeginEdit()
-      if (reviewed?.slots) setDraft(cloneSlots(reviewed.slots))
-    } catch (failure) { setError(failure.message) }
-    finally { setLoading(false) }
+    onBeginEdit()
   }
 
   const cancel = () => {
@@ -56,7 +49,8 @@ export default function FixedWeeklySchedule({
     setError('')
     setSaving(true)
     try {
-      const message = !uncertain && onReviewSave ? await onReviewSave(draft) : null
+      const message = !uncertain && onReviewSave ? await onReviewSave(draft, isCurrent) : null
+      if (!isCurrent()) return
       const commit = async () => {
         if (!isCurrent()) return
         const result = await onSave(draft)
@@ -74,7 +68,7 @@ export default function FixedWeeklySchedule({
         confirmLabel: 'Save Schedule',
       }, commit)
     } catch (failure) {
-      setError(failure.message)
+      if (isCurrent()) setError(failure.message)
     } finally {
       setSaving(false)
     }
@@ -88,7 +82,7 @@ export default function FixedWeeklySchedule({
         <h2>Fixed Weekly Schedule</h2>
 
         {editable && (!editing ? (
-          <button data-action-size="edit" type="button" className="text-action" disabled={editDisabled || loading || recordLoading || saveDisabled} onClick={begin}>{loading ? <BusyLabel>Checking</BusyLabel> : 'Edit'}</button>
+          <button data-action-size="edit" type="button" className="text-action" disabled={editDisabled || recordLoading} onClick={begin}>Edit</button>
         ) : (
           <div className="inline-actions">
             <button data-action-size="form"

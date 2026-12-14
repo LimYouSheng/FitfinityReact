@@ -91,7 +91,7 @@ def initial(request: Request):
             if holder and context.currentPayCycle
             else None,
             packages=portal_catalogue.scoped_catalogue(*args, "packages")
-            if context.canAddClient
+            if context.canAddClient or context.canManagePackages
             else None,
             exercises=portal_catalogue.scoped_catalogue(
                 *args, "exercises", status="active", details=exercise_details

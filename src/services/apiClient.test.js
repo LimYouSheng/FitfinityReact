@@ -12,6 +12,13 @@ describe('real API transport', () => {
     await make(fetch).get('/api/clock')
     expect(fetch).toHaveBeenCalledWith('https://api.example.test/staff/api/clock', expect.objectContaining({ credentials: 'include', cache: 'no-store', redirect: 'error', referrerPolicy: 'no-referrer' }))
   })
+  it('explains an unavailable review without inferring a revoked permission or changing receipt errors', async () => {
+    const http = make(async () => failure('not_found', 404))
+    await expect(http.get('/api/sessions/1/change-review?kind=time')).rejects.toMatchObject({
+      code: 'not_found', status: 404, requestId: 'request-one', message: 'This record is no longer available to you. Reopen the list to check your access.',
+    })
+    await expect(http.get('/api/session-changes/1')).rejects.toMatchObject({ code: 'not_found', message: 'Request failed safely.' })
+  })
   it('rejects external, traversing and invalid-method requests before fetching', async () => {
     const fetch = vi.fn(), http = make(fetch)
     for (const path of ['//evil.test', 'https://evil.test', '/api/../private', '/api/%2e%2e/private', '/api/clock#secret', '/api/\\evil']) await expect(http.get(path)).rejects.toMatchObject({ code: 'API_PATH' })

@@ -39,10 +39,11 @@ function restoreInput(command) {
 export function assessmentCommands(http, actionSession, readSession = actionSession) {
   const authorize = async generation => {
     const session = await readSession(generation)
-    if (!['owner', 'admin'].includes(session.user.role)) throw new ApiError('forbidden', 'Assessment forms are available to the Owner or Admin.', 403)
+    if (!['owner', 'admin', 'trainer'].includes(session.user.role)) throw new ApiError('forbidden', 'Assessment forms are unavailable for this account.', 403)
     return session.sessionGeneration
   }
   const save = reconciledCommand(http, actionSession, {
+    roles: ['owner', 'admin', 'trainer'],
     label: 'Assessment', receiptPath: '/api/assessment-saves',
     path: input => input.assessmentId ? `/api/assessments/${input.assessmentId}/revisions` : `/api/people/${input.personId}/assessments`,
     bodyFor: input => input.body,

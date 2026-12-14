@@ -93,7 +93,11 @@ export default function ClientProfilePage({
     return () => setActiveEdit(null)
   }, [activeEditor, setActiveEdit])
 
-  const ownerEditable = !readOnly && canEditClientGeneral(user, client)
+  const ownerEditable = !readOnly && managesOperations(user) && client.status !== 'inactive'
+  const personalEditable = !personalReadOnly && canEditClientGeneral(user, client, trainers)
+  useEffect(() => {
+    if (!personalEditable && activeEditor === 'general') setActiveEditor(null)
+  }, [personalEditable, activeEditor])
   const notesEditable = !notesReadOnly && canEditClientCoachingNotes(user, client)
 
   const assignedTrainerEditable =
@@ -139,8 +143,8 @@ export default function ClientProfilePage({
         })}
       >
 
-          {reactivationWorkflow && managesOperations(user) && client.status === 'inactive' && <ApiClientReactivationButton saveDisabled={loading || authorityPending} recordId={client.id} disabled={Boolean(activeEditor)} workflow={reactivationWorkflow} onEditing={editing => { setActiveEditor(editing ? 'reactivation' : null); setActiveEdit(editing ? 'Client reactivation' : null) }} />}
-          {onReviewDeactivation && managesOperations(user) && client.status !== 'inactive' && <ClientDeactivationButton disabled={loading || authorityPending || Boolean(activeEditor)} onReview={onReviewDeactivation} onDeactivate={onDeactivate} />}
+          {reactivationWorkflow && managesOperations(user) && client.status === 'inactive' && <ApiClientReactivationButton clientName={client.name} saveDisabled={loading || authorityPending} recordId={client.id} disabled={loading || Boolean(activeEditor)} workflow={reactivationWorkflow} onEditing={editing => { setActiveEditor(editing ? 'reactivation' : null); setActiveEdit(editing ? 'Client reactivation' : null) }} />}
+          {onReviewDeactivation && managesOperations(user) && client.status !== 'inactive' && <ClientDeactivationButton recordId={client.id} clientName={client.name} disabled={loading || Boolean(activeEditor)} saveDisabled={authorityPending} onReview={onReviewDeactivation} onDeactivate={onDeactivate} />}
           {!readOnly && managesOperations(user) && client.status !== 'inactive' && (
             <DeactivateMenuItem label="Deactivate Client" disabled={loading || authorityPending || Boolean(activeEditor)} onClick={() => setDeactivateOpen(true)} />
           )}
@@ -165,11 +169,11 @@ export default function ClientProfilePage({
       <div className="profile-overview-stack">
         <ClientGeneralInformation client={client} trainer={trainer} trainers={trainers} policy={policy}
           loading={loading} saveDisabled={authorityPending}
-          ownerEditable={ownerEditable} personalEditable={!personalReadOnly && canEditClientGeneral(user, client)} activeEditor={activeEditor} setActiveEditor={setActiveEditor} onUpdate={onUpdateGeneral ?? onUpdate} onSaved={onGeneralSaved} />
+          ownerEditable={ownerEditable} personalEditable={personalEditable} contactOnly={user.role === 'trainer'} activeEditor={activeEditor} setActiveEditor={setActiveEditor} onUpdate={onUpdateGeneral ?? onUpdate} onSaved={onGeneralSaved} />
 
         {weeklyScheduleWorkflow ? <ApiFixedWeeklySchedule client={client} workflow={weeklyScheduleWorkflow} loading={loading} saveDisabled={authorityPending}
           editable={client.status !== 'inactive' && (managesOperations(user) || assignedTrainerEditable)}
-          editing={activeEditor === 'schedule'} disabled={loading || authorityPending || Boolean(activeEditor)}
+          editing={activeEditor === 'schedule'} disabled={loading || Boolean(activeEditor)}
           onEditing={editing => setActiveEditor(editing ? 'schedule' : null)} /> : <FixedWeeklySchedule
           slots={client.fixedWeeklySchedule}
           recordLoading={loading} saveDisabled={authorityPending}
@@ -183,13 +187,13 @@ export default function ClientProfilePage({
       </div>
 
       <div className="stack-gap">
-        {assessmentsAvailable && <Panel>
+        {assessmentsAvailable && (managesOperations(user) || canEditClientGeneral(user, client, trainers)) && <Panel>
           <div className="section-head"><h2>Health & Assessments</h2></div>
           {assessmentApi ? <ClientAssessmentWorkspace client={client} viewer={user} services={assessmentApi.services}
             loading={loading}
             generation={assessmentApi.generation} timeZone={timeZone} onEditChange={onAssessmentEditChange}
-            disabled={authorityPending || (Boolean(activeEditor) && activeEditor !== 'assessment')} /> : <ClientAssessments loading={loading} people={clientProfileDraft(client, policy).people} activePerson={assessmentPerson}
-            setActivePerson={setAssessmentPerson} readOnly fillUnfilled={ownerEditable && Boolean(onSaveAssessment)}
+            saveDisabled={authorityPending} disabled={Boolean(activeEditor) && activeEditor !== 'assessment'} /> : <ClientAssessments loading={loading} people={clientProfileDraft(client, policy).people} activePerson={assessmentPerson}
+            setActivePerson={setAssessmentPerson} readOnly fillUnfilled={(ownerEditable || personalEditable) && Boolean(onSaveAssessment)}
             disabled={Boolean(activeEditor) && activeEditor !== 'assessment'} assessor={user.name} timeZone={timeZone}
             onEditChange={onAssessmentEditChange}
             onSaveForm={(personIndex, formId, record) => {

@@ -84,11 +84,13 @@ export default function ProfileEmailEditor({
   }
   if (!editing) return <>
     <strong>{recordLoading ? <LoadingIndicator label="Loading email…" /> : currentEmail}</strong>
-    <EmailPencil disabled={disabled || loading || recordLoading || trainer.status === 'inactive'} onClick={() => begin()} />
+    <EmailPencil disabled={disabled || recordLoading || trainer.status === 'inactive'} onClick={() => begin()} />
   </>
   const cancelButton = <button data-action-size="form" type="button" className="secondary-button profile-email-action" disabled={busy || uncertain || (waiting && saveDisabled)} onClick={cancel}>{busy && !confirming && !uncertain ? <BusyLabel>Cancelling</BusyLabel> : 'Cancel'}</button>
   if (recordLoading || loading || readError) return <>
-    <strong>{currentEmail}</strong><button type="button" className="secondary-button" onClick={close}>Close</button>
+    <div><span>Current email</span><strong>{currentEmail}</strong></div>
+    {(recordLoading || loading) && <div>Email change<LoadingIndicator label="Loading email change…" /></div>}
+    <button type="button" className="secondary-button" onClick={close}>Close</button>
     {readError && <FailureFeedback error={readError} onRecover={retry} reading retained />}
   </>
   if (waiting && !correcting) return <>

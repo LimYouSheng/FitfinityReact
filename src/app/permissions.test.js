@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canAddClient, canEditClientCoachingNotes, canReadClientCoachingNotes, directChangeAllowed, routeTrainerChange } from './permissions.js'
+import { canAddClient, canEditClientGeneral, canEditClientCoachingNotes, canReadClientCoachingNotes, directChangeAllowed, routeTrainerChange } from './permissions.js'
 
 describe('trainer autonomy checkbox semantics', () => {
   it('checked approval-needed means direct change is not allowed', () => {
@@ -31,10 +31,22 @@ it('grants coaching notes for a started concurrent purchase without general or f
   expect(canEditClientCoachingNotes({ role: 'unknown', trainerId: trainer.trainerId }, client)).toBe(false)
 })
 
-it('allows client creation only with current explicit trainer permission', () => {
+it('uses the current grant for creation and editing assigned clients, independently of coaching', () => {
   const user = { role: 'trainer', trainerId: 'self' }
   const trainer = { id: 'self', status: 'active', approvalNeeded: { addClient: true } }
   expect(canAddClient(user, [trainer])).toBe(true)
-  for (const row of [{ ...trainer, id: 'foreign' }, { ...trainer, status: 'inactive' }, { ...trainer, approvalNeeded: {} }]) expect(canAddClient(user, [row])).toBe(false)
+  const purchase = { trainerId: user.trainerId, status: 'active', startDate: '2099-01-01', total: 10, used: 0 }
+  const client = { status: 'active', additionalPackages: [purchase] }
+  expect(canEditClientGeneral(user, client, [trainer])).toBe(true)
+  expect(canEditClientCoachingNotes(user, client)).toBe(false)
+  expect(canEditClientGeneral(user, client, [])).toBe(false)
+  expect(canEditClientGeneral(user, { ...client, status: 'inactive' }, [trainer])).toBe(false)
+  for (const patch of [{ trainerId: 'other' }, { status: 'inactive' }, { used: 10 }]) {
+    expect(canEditClientGeneral(user, { ...client, additionalPackages: [{ ...purchase, ...patch }] }, [trainer])).toBe(false)
+  }
+  for (const row of [{ ...trainer, id: 'foreign' }, { ...trainer, status: 'inactive' }, { ...trainer, approvalNeeded: {} }]) {
+    expect(canAddClient(user, [row])).toBe(false)
+    expect(canEditClientGeneral(user, client, [row])).toBe(false)
+  }
   expect(canAddClient({ role: 'owner' }, [])).toBe(true)
 })

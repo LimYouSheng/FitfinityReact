@@ -36,7 +36,15 @@ def subject_scope(session, principal, resource, value, *, coaching=None):
     record = value.clients[0]
     if coaching is None:
         coaching = can_coach_client(session, principal, record.id)
-    personal = principal.manages_operations and record.status == "active"
+    granted = principal.role == "trainer" and any(
+        t.id == principal.trainer_id and t.status == "active" and t.can_add_client
+        for t in value.trainers
+    )
+    assigned = granted and any(
+        p.trainer_id == principal.trainer_id and p.status == "active" and p.used < p.total_sessions
+        for p in record.purchases
+    )
+    personal = record.status == "active" and (principal.manages_operations or assigned)
     facts = [
         str(principal.user_id),
         principal.role,

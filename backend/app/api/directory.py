@@ -192,7 +192,9 @@ def snapshot(
     packages = []
     if include_packages and (
         principal.manages_operations
-        or any(t.can_add_client and t.status == "active" for t in trainers)
+        or any(
+            (t.can_add_client or t.can_manage_packages) and t.status == "active" for t in trainers
+        )
     ):
         templates = bounded(
             session, select(PackageTemplate).order_by(PackageTemplate.id).with_for_update(read=True)

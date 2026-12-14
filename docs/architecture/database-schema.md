@@ -1,6 +1,6 @@
 # Database schema
 
-The source map covers **113 application PostgreSQL tables** through the 62 Alembic revisions ending at `20261213_0062` on 13 December 2026 (Singapore). It excludes migration bookkeeping (`alembic_version`), PostgreSQL system tables and test-only fixtures. The original inventory was reviewed against `68b2eb2`.
+The source map covers **113 application PostgreSQL tables** through the 63 Alembic revisions ending at `20261214_0063` on 14 December 2026 (Singapore). It excludes migration bookkeeping (`alembic_version`), PostgreSQL system tables and test-only fixtures. The original inventory was reviewed against `68b2eb2`.
 
 **Deployment distinction:** this is a source-derived schema map verified in disposable local PostgreSQL 17.11. It is not an inspection of deployed RDS or customer records; the deployed migration head remains separately verified during release. Table presence does not certify provider, device or production acceptance.
 
@@ -312,7 +312,9 @@ Database constraints protect structural invariants even if a writer bypasses the
 
 ## Trainer permission, session signatures and assessment PDFs
 
-Revision 0055 adds the default-off trainer permission to create clients. Revision 0056 adds `session_signoffs` (PK id, unique actor/request key). Each row identifies the session and trainer and binds the signature bytes to the reviewed content. [Sign-off model](../../backend/app/models/session_signoffs.py)
+Revision 0055 introduced `trainers.can_add_client`. [BR-004](../business-rules.md#br-004) extends this grant to personal details and forms for eligible assigned clients. [Revision 0063](../../backend/migrations/versions/20261214_0063_trainer_packages.py) adds `trainers.can_manage_packages BOOLEAN NOT NULL DEFAULT false`. It preserves existing client permissions and leaves existing Trainers without the new package grant. Downgrade refuses to discard enabled grants. The Owner’s new-Trainer creation defaults are applied in the application.
+
+Revision 0056 adds `session_signoffs` (PK id, unique actor/request key). Each row identifies the session and trainer and binds the signature bytes to the reviewed content. [Sign-off model](../../backend/app/models/session_signoffs.py)
 
 Revision 0057 adds `assessment_pdf_exports` and `assessment_pdf_imports` (PK id, unique actor/request key on each). Each references a client person. The export retains the form manifest and the import retains the reviewed result. `assessment_pdf_originals` (PK id, unique import/filename) stores the uploaded bytes and digest, links them to the import and export, and optionally references the resulting assessment revision. All four new tables have immutable-row triggers and SELECT/INSERT runtime grants. [PDF models](../../backend/app/models/assessment_pdf.py)
 

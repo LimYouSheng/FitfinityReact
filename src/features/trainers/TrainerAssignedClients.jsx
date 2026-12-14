@@ -1,3 +1,4 @@
+import RecordLink from '../../components/RecordLink.jsx'
 import usePendingResource from '../../hooks/usePendingResource.js'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import RecordRow from '../../components/RecordRow.jsx'
@@ -72,10 +73,10 @@ export default function TrainerAssignedClients({ trainer, clients, sessions, onO
           <RecordRow className={`compact-list-row client-compact-grid ${client.status === 'inactive' ? 'inactive-row' : ''}`} key={client.id} onOpen={() => onOpenClient(client.id)}>
             <div className="compact-name-wrap"><strong className="compact-primary">{client.name}</strong>{client.status === 'inactive' && <span className="inline-inactive">Client inactive</span>}</div>
             <span className="compact-secondary">{client.package ? `${client.type} · ${client.package.total} sessions · ${client.package.sessionsPerWeek === 2 ? 'Twice' : 'Once'} weekly` : 'No current package'}</span>
-            <button type="button" className="secondary-button small compact-view action-icon" aria-label={`View ${client.name}`} onClick={() => onOpenClient(client.id)}><span aria-hidden="true">→</span></button>
+            <RecordLink className="compact-view" aria-label={`View ${client.name}`} onClick={() => onOpenClient(client.id)} />
           </RecordRow>
         ))}
-        {loading && !assignedClientPagination.items.length && <div className="compact-list-row client-compact-grid"><div className="compact-name-wrap"><strong className="compact-primary"><LoadingIndicator label="Loading assigned client…" /></strong></div><span className="compact-secondary"><LoadingIndicator label="Loading client package…" /></span><button className="secondary-button small compact-view action-icon" disabled aria-label="View client"><span aria-hidden="true">→</span></button></div>}
+        {loading && !assignedClientPagination.items.length && <div className="compact-list-row client-compact-grid"><div className="compact-name-wrap"><strong className="compact-primary"><LoadingIndicator label="Loading assigned client…" /></strong></div><span className="compact-secondary"><LoadingIndicator label="Loading client package…" /></span><RecordLink className="compact-view" disabled aria-label="View client" /></div>}
         {!loading && !remote?.error && !assignedClientPagination.items.length && <div className="empty">No matching assigned clients.</div>}
       </div>
       <PaginationControls {...assignedClientPagination} onPage={assignedClientPagination.setPage} />

@@ -640,6 +640,19 @@ it('renames clients and trainer accounts without changing IDs, bookings or histo
   localStorage.setItem(MOCK_SESSION_KEY, JSON.stringify({ userId: 'u-marcus', expiresAt: Date.now() + 3600000 }))
   await expect(mockPortalAdapter.invoke({ service: 'clientService', operation: 'update', input: { id: 'c1', patch: { name: 'Changed' } } })).rejects.toThrow('owner')
   await expect(mockPortalAdapter.invoke({ service: 'trainerService', operation: 'update', input: { id: 't1', patch: { name: 'Changed' } } })).rejects.toThrow('owner')
+  mockDb.mutate(db => {
+    db.trainers.find(item => item.id === 't1').approvalNeeded.addClient = true
+    const assigned = db.clients.find(item => item.id === 'c1')
+    assigned.remarks = 'Preserve the coaching record'
+    assigned.healthNotes = 'Existing limitation'
+  })
+  const edit = patch => mockPortalAdapter.invoke({ service: 'clientService', operation: 'update', input: { id: 'c1', patch } })
+  await expect(edit({ name: 'Changed', remarks: 'Overwrite' })).rejects.toThrow('coaching notes')
+  await edit({ name: 'Amanda Corrected', remarks: '' })
+  expect(mockDb.reload().clients.find(item => item.id === 'c1')).toMatchObject({
+    name: 'Amanda Corrected', remarks: 'Preserve the coaching record', healthNotes: 'Existing limitation',
+  })
+  expect(mockDb.read().sessions).toEqual(before.sessions)
   expect((await mockPortalAdapter.load()).user.name).toBe('Marcus Updated')
 })
 

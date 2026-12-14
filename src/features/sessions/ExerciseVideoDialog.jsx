@@ -20,7 +20,7 @@ const browserCanProcessVideo = () => Boolean(
   globalThis.MediaRecorder && globalThis.HTMLCanvasElement?.prototype?.captureStream,
 )
 
-export default function ExerciseVideoDialog({ open, sessionId, timeZone, exercise, editable = true, uncertain = false, onRecover, onResume, onLoad, onCancel, onSaved, onRemoved }) {
+export default function ExerciseVideoDialog({ open, loading = false, sessionId, timeZone, exercise, editable = true, uncertain = false, onRecover, onResume, onLoad, onCancel, onSaved, onRemoved }) {
   const originalSelection = useRef(null)
   const processing = useRef(null)
   const savedPreviewLoad = useRef(null)
@@ -49,7 +49,7 @@ export default function ExerciseVideoDialog({ open, sessionId, timeZone, exercis
     setCandidate(null)
     setPreviewUrl('')
     setResumable(false)
-    if (!open || !exercise) return undefined
+    if (loading || !open || !exercise) return undefined
     const request = new AbortController()
     savedPreviewLoad.current = request
     setMode('choose')
@@ -73,13 +73,22 @@ export default function ExerciseVideoDialog({ open, sessionId, timeZone, exercis
       processing.current?.abort()
       processing.current = null
     }
-  }, [exercise, open, sessionId, previewRevision])
+  }, [exercise, open, loading, sessionId, previewRevision])
 
   useEffect(() => () => {
     if (previewUrl) URL.revokeObjectURL(previewUrl)
   }, [previewUrl])
 
   if (!open || !exercise) return null
+  if (loading) return <ConfirmDialog open title={exercise.name} hideConfirm cancelLabel={null} onCancel={onCancel}>
+    <div className="exercise-video-dialog">
+      <div className="exercise-video-preview exercise-video-placeholder"><LoadingIndicator label="Loading video details…" /></div>
+      {editable && <div className="exercise-video-choices">
+        <button type="button" data-action-size="video" className="primary-button" disabled>Record</button>
+        <button type="button" data-action-size="video" className="secondary-button" disabled>Attach</button>
+      </div>}
+    </div>
+  </ConfirmDialog>
 
   const readFailure = previewUnavailable && mode === 'choose'
   const caption = exerciseVideoCaption(exercise)
@@ -264,7 +273,7 @@ export default function ExerciseVideoDialog({ open, sessionId, timeZone, exercis
     <ConfirmDialog
       open
       title={exercise.name}
-      cancelLabel={candidate || removing || ['metadata', 'compressing'].includes(mode) ? 'Cancel' : 'Close'}
+      cancelLabel={candidate || removing || ['metadata', 'compressing'].includes(mode) ? 'Cancel' : null}
       cancelDisabled={saving}
       busyLabel={saving ? (uncertain ? 'Checking' : removing ? 'Removing' : 'Saving') : null}
       confirmLabel={mode === 'preparation-error' ? 'Prepare Video' : uncertain ? 'Check Original Request' : removing ? 'Remove Video' : 'Save Video'}

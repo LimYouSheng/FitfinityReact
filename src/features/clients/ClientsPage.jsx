@@ -1,3 +1,4 @@
+import RecordLink from '../../components/RecordLink.jsx'
 import useDirectoryPage from '../../hooks/useDirectoryPage.js'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
@@ -167,7 +168,7 @@ export default function ClientsPage({ user, clients, trainers, sessions = [], on
             <span>View</span>
           </div>
 
-          {remote?.pending && <div className="compact-list-row client-compact-grid"><div className="compact-name-wrap"><strong className="compact-primary"><LoadingIndicator label="Loading client name…" /></strong></div><span className="compact-secondary"><LoadingIndicator label="Loading trainer name…" /></span><button type="button" disabled className="secondary-button small compact-view action-icon" aria-label="View client">→</button></div>}
+          {remote?.pending && <div className="compact-list-row client-compact-grid"><div className="compact-name-wrap"><strong className="compact-primary"><LoadingIndicator label="Loading client name…" /></strong></div><span className="compact-secondary"><LoadingIndicator label="Loading trainer name…" /></span><RecordLink disabled className="compact-view" aria-label="View client" /></div>}
           {pagination.items.map(client => (
             <RecordRow
               className={`compact-list-row client-compact-grid ${isActive(client) ? '' : 'inactive-row'}`.trim()}
@@ -181,12 +182,10 @@ export default function ClientsPage({ user, clients, trainers, sessions = [], on
 
               <span className="compact-secondary">{trainerName(client)}</span>
 
-              <button
-                className="secondary-button small compact-view action-icon"
-                type="button"
+              <RecordLink
+                className="compact-view"
                 onClick={() => onOpen(client.id)}
-                aria-label={`View ${client.name}`}
-              ><span aria-hidden="true">→</span></button>
+                aria-label={`View ${client.name}`} />
             </RecordRow>
           ))}
 

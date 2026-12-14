@@ -1,3 +1,4 @@
+import RecordLink from '../../components/RecordLink.jsx'
 import useDirectoryPage from '../../hooks/useDirectoryPage.js'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
@@ -152,7 +153,7 @@ export default function TrainersPage({ trainers, onOpen, onAdd, readPage, revisi
             <span>View</span>
           </div>
 
-          {remote?.pending && <div className="compact-list-row trainer-compact-grid"><div className="compact-name-wrap"><strong className="compact-primary"><LoadingIndicator label="Loading trainer name…" /></strong></div><span className="compact-secondary"><LoadingIndicator label="Loading trainer type…" /></span><button type="button" disabled className="secondary-button small compact-view action-icon" aria-label="View trainer">→</button></div>}
+          {remote?.pending && <div className="compact-list-row trainer-compact-grid"><div className="compact-name-wrap"><strong className="compact-primary"><LoadingIndicator label="Loading trainer name…" /></strong></div><span className="compact-secondary"><LoadingIndicator label="Loading trainer type…" /></span><RecordLink disabled className="compact-view" aria-label="View trainer" /></div>}
           {pagination.items.map(trainer => (
             <RecordRow
               className={`compact-list-row trainer-compact-grid ${isActive(trainer) ? '' : 'inactive-row'}`.trim()}
@@ -166,12 +167,10 @@ export default function TrainersPage({ trainers, onOpen, onAdd, readPage, revisi
 
               <span className="compact-secondary">{trainer.trainerType}</span>
 
-              <button
-                type="button"
-                className="secondary-button small compact-view action-icon"
+              <RecordLink
+                className="compact-view"
                 onClick={() => onOpen(trainer.id)}
-                aria-label={`View ${trainer.name}`}
-              ><span aria-hidden="true">→</span></button>
+                aria-label={`View ${trainer.name}`} />
             </RecordRow>
           ))}
 

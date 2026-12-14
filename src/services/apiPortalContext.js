@@ -7,7 +7,7 @@ export function portalContext(value, user) {
     throw new ApiError('API_RESPONSE', 'The account permissions could not be verified.')
   }
   if (user.role === 'admin' && value.remunerationWorkflows !== false) throw new ApiError('API_RESPONSE', 'The account permissions could not be verified.')
-  return { ...directoryCapabilities(value, user), canAddClient: value.canAddClient, serverAt: value.serverAt, businessDate: value.businessDate }
+  return { ...directoryCapabilities(value, user), canAddClient: value.canAddClient, canManagePackages: value.canManagePackages === true, serverAt: value.serverAt, businessDate: value.businessDate }
 }
 
 const fail = () => { throw new ApiError('API_RESPONSE', 'The staff directory could not be verified. Please reload.') }
@@ -73,7 +73,7 @@ export function directoryCapabilities(value, user) {
     let trainerOnboardingPolicy
     if (value.trainerOnboardingPolicy !== undefined) {
       const p = value.trainerOnboardingPolicy
-      if (p?.availability?.from !== '18:00' || p.availability.to !== '19:00' || ['availability', 'sessionTime', 'trainerReassignment', 'fixedWeeklySchedule'].some(key => p.approvalDefaults?.[key] !== true)) fail()
+      if (p?.availability?.from !== '18:00' || p.availability.to !== '19:00' || ['availability', 'sessionTime', 'trainerReassignment', 'fixedWeeklySchedule'].some(key => p.approvalDefaults?.[key] !== !(user.role === 'owner' && p.approvalDefaults?.managePackages === true && p.approvalDefaults.addClient === true))) fail()
       if (user.role === 'owner' ? p.trainerRates?.peak !== 80 || p.trainerRates?.offPeak !== 55 : Object.hasOwn(p, 'trainerRates')) fail()
       trainerOnboardingPolicy = structuredClone(p)
     }

@@ -56,7 +56,17 @@ for (const route of routes) test(`page ${route}`, async ({ page }) => {
   }
   if (route === 'exercises') {
     await page.getByRole('checkbox', { name: 'Select Dumbbell renegade row', exact: true }).check()
-    await page.getByRole('checkbox', { name: 'Select Cable wood chop', exact: true }).check()
+    const second = page.getByRole('checkbox', { name: 'Select Cable wood chop', exact: true })
+    await second.check()
+    await expect(second).toBeChecked()
+    // Full-page capture can move the emulated pointer when the phone viewport expands.
+    if (test.info().project.name === 'phone') {
+      await page.mouse.move(0, 0)
+      await expect(second.and(page.locator(':hover'))).toHaveCount(0)
+    } else {
+      await second.hover()
+      await expect(second.and(page.locator(':hover'))).toBeVisible()
+    }
     await screenshot(page, 'exercise-selection')
     await page.getByRole('button', { name: 'Deactivate selected exercises' }).click()
     await expect(page.getByRole('dialog', { name: 'Deactivate 2 exercises?' })).toBeVisible()
@@ -176,6 +186,11 @@ test('session detail and signing controls', async ({ page }) => {
   await open(page, 'sessions/s1')
   await expect(page.getByRole('button', { name: 'Client Sign', exact: true })).toBeEnabled()
   await screenshot(page, 'session-detail')
+  await page.getByRole('button', { name: 'Export Summary' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Export Summary' })
+  await expect(dialog.getByRole('button', { name: 'Download PDF' })).toBeEnabled()
+  await screenshot(page, 'session-export')
+  await dialog.getByRole('button', { name: 'Close dialog' }).click()
   await page.getByRole('button', { name: 'Client Sign', exact: true }).click()
   await expect(page.getByRole('img', { name: 'Draw client signature' })).toBeVisible()
   await screenshot(page, 'session-client-signature')

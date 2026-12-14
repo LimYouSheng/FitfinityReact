@@ -1,10 +1,24 @@
 # Fitfinity current progress and handover
 
-## Developer image review, 14 December 2026 Singapore
+## Interaction audit and trainer access, 14 December 2026 Singapore
 
-[PR 226](https://github.com/LimYouSheng/FitfinityReact/pull/226) merged at `ce69a8fb`. [Fresh main verification](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49135456931) passed, including the previously failing exercise and installed app return cases. The [standalone image](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49178054692) was published and held for review. The developer exception covers only digest `3814b61a` through 17 December 2026 at 23:59:59 Singapore time.
+The [interaction changes](docs/interaction-audit.md#recheck-and-implementation-order) are on `fix/session-overview-recording`. Across eight fresh cached Owner and Trainer cases, opening and cancelling a session edit went from 16 HTTP requests to zero. The weekly editor also starts locally. Record actions open their final dialog immediately, with missing facts and consequential controls gated until ready. Explicit submission is required for report email or approval. Failed writes use the shared banner, preserving permission guidance, conflict details and uncertainty. The Owner authorized GitHub CI and requested a hold on merge. No deployment is included.
 
-After waiver verification and merge, use the [retained image procedure](docs/deployment/workflows/index.md#temporary-developer-image-exception). Confirm the manual coordinator has `image_run=49178054692` before separate rollout approval. The previous verified [developer release](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49076627528) remains the installation reference until rollout and cleanup are confirmed. Physical device checks remain outstanding.
+Local checks during this work passed all 1,971 frontend tests across 198 files, production build, PWA verification, lint and code health. The stateful master walkthrough passed on desktop, phone and tablet browser projects, including byte comparisons for the PDF and recording handed to the simulated picker. The full preflight passed all 414 strict screenshot cases and 227 quality checks. All 42 targeted browser checks across desktop, tablet and phone passed. The 39 Trainer creation and permission checks include the original invitation receipt and preservation of a grant omitted by an older app. See the [verification notes](docs/interaction-audit.md#local-verification) for scope and limitations.
+
+The branch includes an extension of Add and Edit Clients to eligible assigned-client forms and a separate Manage Client Packages grant with [migration 0063](backend/migrations/versions/20261214_0063_trainer_packages.py). The existing coaching rules and Owner-only form PDF exchange remain separate. Local session editing and message opening have changed. Session export now prepares the PDF and selected recording files in one dialog for the Owner or assigned Trainer. Admin sharing keeps PDF-only approval. The earlier verification below predates these additions.
+
+## Earlier update order, trainer permissions and session editing, 14 December 2026 Singapore
+
+[PR 227](https://github.com/LimYouSheng/FitfinityReact/pull/227) merged at `c80b2305`. [Main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49183926021) and [developer rollout](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49184333614) passed, including resume and cleanup. The developer waiver for image `3814b61a` expires on 17 December 2026 at 23:59:59 Singapore time.
+
+The earlier local change on `fix/session-overview-recording` removes the duplicate video Close action, hides Share and Postpone while editing Session Overview and gives the booking warning a full row. The Owner’s **Add and Edit Clients** checkbox reuses the existing Add Client grant. Trainers with that permission can also edit personal and contact details on assigned active clients with remaining credits, even before the first session. This original contact-edit change alone required no migration.
+
+Local startup now checks for and applies a safe update before account preparation. A due daily lock hides the workspace immediately and checks before showing the code field. Ordinary authenticated returns still preserve the page and offer Reload. See [installed app updates](docs/runbook.md#installed-app-updates).
+
+Local permission checks passed for 316 frontend tests, 84 PostgreSQL-backed API tests and 24 strict trainer screenshots. All three master walkthroughs passed with the new Trainer edit and reload step. Frontend lint, code health and backend lint and formatting passed.
+
+The earlier session checks passed for 307 focused unit tests, nine browser interactions, three stateful master walkthroughs, four API permission tests, 84 distinct strict visual scenarios, lint and code health. The timing warning occupied one line in Chromium and WebKit at ten widths each from 320 to 1440 pixels. After retaining the share component during editing, the session checks passed again. The work remains local. Run full preflight before publication and check physical devices after release.
 
 ## Exercise planning and portal updates on top of PR 220
 
@@ -71,6 +85,38 @@ The [API performance plan](docs/api-performance.md) tracks four merged operation
 The [master regression](docs/development.md) checks the blank exercise picker against a separate active library read before searching and saving. It follows one Owner and invited Trainer through a shared set of records per device. It runs separately from the existing API shards. Real inbox delivery and camera acceptance still need the target environment.
 
 ## Remaining work
+
+### Interaction and permission work
+
+This branch covers session file sharing, immediate interactions and save feedback in the [handler inventory](docs/interaction-audit.md#thirteen-handlers-that-wait-before-showing-the-requested-ui). The Owner reserved the remaining tasks for the next branch.
+
+1. **Fix permission rejection and prepared pages together.** On a confirmed denial, withhold affected controls and data immediately, recheck the current grants once, and update the Trainer cache, mounted screen, menus, active dialogs and affected login-prepared and on-demand pages. Prevent late responses from restoring revoked access. Keep unrelated authorized work and the sign-in intact. Show the rejection banner and never replay the write. A restored grant must reach cached pages on the next normal refresh. No dedicated polling or new permission lookups on every tap.
+   - **Correct the Owner's saved view.** [The confirmation currently closes on the previous checkbox value](docs/interaction-audit.md#owner-screen-after-saving-trainer-permissions). Apply the verified saved permissions and version before closing. Guard against a delayed refresh restoring old values.
+2. **Prove both directions of permission changes.** Add the [seven reproduced cases](docs/interaction-audit.md#reproduction-and-required-regression-cases) to the permanent suite. Include two logged-in users, a real Owner change during Trainer editing, database verification, Back, first visit, repeated visits, failed refresh, account switch and overlapping responses.
+3. **Check device delivery.** Measure preparation for three recordings and a PDF on installed phones and tablets. Check the receiving app supports the mixed files, then inspect the PDF and play each received video. See [UAT-051](docs/uat/owner.md).
+4. **Verify consistent cache and recovery behavior.** Cover [remaining flows](docs/interaction-audit.md#keep-and-extend-existing-patterns), including successful writes, field validation, stale versions, removed records, lost responses and offline recovery. Preserve approval requirements, scope, MFA and receipt checks. Run final local verification before any publication.
+
+### Next branch Personal Notes
+
+Rename [Session Outcome](src/features/sessions/SessionNotes.jsx) to **Personal Notes**. Show one notes field and remove the duration row from this section in loading, read and edit states. Preserve existing notes, save recovery and access controls. Keep duration calculations intact for the [client-facing summary](src/features/sessions/sessionSummary.js) and keep the notes out of that summary and shared files. Check both roles, all three screen sizes and the stateful session journey.
+
+### Next branch section corners
+
+Use square corners for section containers throughout the app. The shared [panel](src/styles.css) currently uses 9px. Cover its independent counterparts, including calendar and session grids, profile headers, assessment cards and answer sections, exercise rows, schedule sections and message cards. Check nested backgrounds, selected states, pressed states, focus outlines, loading placeholders and edit highlights against the same edges.
+
+Keep the change scoped to sections. Preserve button, input, avatar, badge and other control shapes. Show the proposed light and dark layouts before implementation and review the affected phone, iPad and desktop screenshots without relaxing comparison thresholds.
+
+### Next branch Verify design
+
+Use the Owner's MFA reference for the [sign-in challenge](src/features/account/SignInPage.jsx) and [returning account](src/features/account/DailyMfaScreen.jsx). Mock both states before implementation. Keep the Fitfinity logo and theme. Give the heading, field and action a common left edge, consistent spacing and a single full-width primary button. Keep the heading free of a surrounding border. Use this proposed copy in the mockups.
+
+- **Multi-factor authentication**
+- **Welcome Back, {name}** only for an identified returning account.
+- **Authenticator code** with the prompt “Enter the 6-digit code from your authenticator app.”
+- **Verify** with an inline spinner while submitting.
+- “Can’t get a code? Contact your administrator.” On the returning-account screen, replace the bottom Sign out button with a borderless door-and-outward-arrow icon in the top-left corner. Give it the accessible name “Sign out” and a full touch target. Keep it distinct from the initial sign-in back chevron.
+
+Show a method selector only when more than one method is available. Preserve the sign-in back chevron, enrollment, error banner, update order, daily lock and account preparation. Check phone, iPad and desktop in both themes. The current interaction branch leaves the Verify design unchanged.
 
 ### Deferred: app-wide click safety and idempotency audit
 
