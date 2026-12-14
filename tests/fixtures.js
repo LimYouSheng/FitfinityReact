@@ -1,3 +1,4 @@
+import { drawSignature as drawClientSignature } from './drawSignature.js'
 import { test as base, expect } from '@playwright/test'
 export { expect }
 const readFailures = new WeakMap()
@@ -24,17 +25,7 @@ export async function waitForPortal(page) {
   await expect(page.locator('.portal-shell')).toHaveAttribute('aria-busy', 'false')
 }
 
-export async function drawClientSignature(page, label = 'Draw client signature') {
-  const pad=page.getByRole('img',{name:label})
-  await pad.scrollIntoViewIfNeeded()
-  const rect=await pad.boundingBox()
-  expect(rect?.width).toBeGreaterThan(0)
-  await page.mouse.move(rect.x+rect.width*.1,rect.y+rect.height*.4)
-  await page.mouse.down()
-  await page.mouse.move(rect.x+rect.width*.3,rect.y+rect.height*.7,{steps:4})
-  await page.mouse.move(rect.x+rect.width*.6,rect.y+rect.height*.2,{steps:4})
-  await page.mouse.up()
-}
+export { drawClientSignature }
 
 export async function selectDemoIdentity(page, id) {
   await page.locator('.role-switcher select').selectOption(id)

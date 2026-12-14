@@ -1,3 +1,4 @@
+import { drawSignature as draw } from '../tests/drawSignature.js'
 import { signatureFixture } from '../src/test/fixtures/signature.js'
 import { apiRequest, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
 
@@ -16,7 +17,25 @@ async function open(page, browser, info, purpose, role = 'trainer') {
     await switchToTrainer(page, info, purpose)
   }
   await page.goto(`/#/sessions/${session.id}`)
-  await page.getByRole('button', { name: 'Trainer Sign', exact: true }).click()
+  // Hold the first review so this journey also exercises the disabled state.
+  if (purpose === 'ack') {
+    const { promise, resolve } = Promise.withResolvers()
+    const review = `**/sessions/${session.id}/acknowledgement-review`
+    await page.route(review, async route => {
+      await promise
+      await route.continue()
+    }, { times: 1 })
+    try {
+      await Promise.all([
+        page.waitForRequest(review),
+        page.getByRole('button', { name: 'Trainer Sign', exact: true }).click(),
+      ])
+      const pad = page.getByRole('img', { name: 'Draw trainer signature' })
+      await expect(pad).toHaveAttribute('aria-disabled', 'true')
+      await expect(pad.locator('path')).toHaveCount(0)
+      await expect(page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true })).toBeDisabled()
+    } finally { resolve() }
+  } else await page.getByRole('button', { name: 'Trainer Sign', exact: true }).click()
   await draw(page, 'Draw trainer signature')
   await page.getByRole('checkbox', { name: 'Record late / no-show instead' }).click()
   await page.getByLabel('Acknowledgement note').fill('Client absent; retained completion evidence.')
@@ -25,16 +44,6 @@ async function open(page, browser, info, purpose, role = 'trainer') {
 async function submit(page) {
   await page.getByRole('dialog', { name: 'Trainer signature', exact: true }).getByRole('button', { name: 'Confirm', exact: true }).click()
   await page.getByRole('dialog', { name: 'Complete this session?' }).getByRole('button', { name: 'Complete Session', exact: true }).click()
-}
-async function draw(page, label = 'Draw client signature') {
-  const pad = page.getByRole('img', { name: label })
-  await pad.scrollIntoViewIfNeeded()
-  const box = await pad.boundingBox()
-  await page.mouse.move(box.x + 20, box.y + 20)
-  await page.mouse.down()
-  await page.mouse.move(box.x + 60, box.y + 50, { steps: 4 })
-  await page.mouse.move(box.x + 100, box.y + 25, { steps: 4 })
-  await page.mouse.up()
 }
 async function switchToTrainer(page, info, purpose) {
   await page.goto('/#/account')

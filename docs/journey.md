@@ -1,5 +1,11 @@
 # Fitfinity complete journey
 
+## 14 December 2026 Singapore — Signature readiness on PR #228
+
+The [second run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49225328820/job/151436482460) on `c300141a` passed the earlier problem cases. Three desktop and phone journeys stalled on a disabled Confirm. The signature dialog appears during the server review. The pad ignores pointer input until enabled and can move when the review completes. The old tests used mouse coordinates immediately. The [drawing helper](../tests/drawSignature.js) shared by the simulator, API tests and master walkthrough now checks readiness before measuring the pad and verifies a new visible stroke. The [API journey](../tests-api/session-acknowledgements.spec.js) also holds the review to verify the initial disabled state. Application signing and credit rules are unchanged.
+
+All 15 API acknowledgement cases passed locally, including no-show correction, interrupted save, stale writes and cross-tab logout. Three tablet simulator cases and one connected phone journey exceeded their time budgets while concurrent suites ran. Isolated execution passed those cases with the existing timeouts. The phone journey took 21.4 seconds and the three tablet cases took 11.5 to 14.3 seconds each. Six additional checks confirmed acknowledgement finality in Messages.
+
 ## 14 December 2026 Singapore — First hosted checks on PR #228
 
 [GitHub CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49221140242) on `f3b2bb19` caught a 22px chevron in a 14px progress column. The loaded and loading layouts now reserve 22px. The six affected screenshots were updated after inspecting the changed regions. The original geometry checks stay in place.

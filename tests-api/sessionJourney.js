@@ -1,3 +1,4 @@
+import { drawSignature } from '../tests/drawSignature.js'
 import { finishPreparation } from './mediaPreparation.js'
 import { createHmac, randomUUID } from 'node:crypto'
 import { apiRequest, expect, read, post, confirm } from './fixtures.js'
@@ -130,14 +131,7 @@ async function enterInvitedAccount(page, email) {
 async function signAndComplete(page) {
   for (const [action, label] of [['Client Sign', 'Draw client signature'], ['Trainer Sign', 'Draw trainer signature']]) {
     await button(page, action).click()
-    const pad = page.getByRole('img', { name: label })
-    await pad.scrollIntoViewIfNeeded()
-    const box = await pad.boundingBox()
-    await page.mouse.move(box.x + 20, box.y + 20)
-    await page.mouse.down()
-    await page.mouse.move(box.x + 60, box.y + 45, { steps: 5 })
-    await page.mouse.move(box.x + 110, box.y + 20, { steps: 5 })
-    await page.mouse.up()
+    await drawSignature(page, label)
     await button(page.getByRole('dialog'), action === 'Client Sign' ? 'Save Signature' : 'Confirm').click()
     if (action === 'Client Sign') await expect(page.getByRole('dialog')).toHaveCount(0)
   }
