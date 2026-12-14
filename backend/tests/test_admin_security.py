@@ -251,7 +251,7 @@ def test_invitation_setting_requires_trusted_https_portal(auth_settings, url):
 
 @pytest.mark.parametrize("role", ["owner", "admin", "trainer"])
 def test_actual_directory_projection_and_response_serialization_preserve_rate_boundary(
-    monkeypatch, role
+    role,
 ):
     from datetime import date
 
@@ -280,11 +280,16 @@ def test_actual_directory_projection_and_response_serialization_preserve_rate_bo
         can_add_client=False,
         can_manage_packages=False,
     )
-    query_results = iter([[], [trainer], [], [], [], [], []])
-    monkeypatch.setattr(directory, "bounded", lambda *args: next(query_results))
-    session = SimpleNamespace(
-        execute=lambda _: SimpleNamespace(all=lambda: []), scalars=lambda _: []
-    )
+
+    # Exercise the real bounded reader for both attendance rows and scalar records.
+    class Rows(list):
+        def all(self):
+            return list(self)
+
+    def scalars(statement):
+        return Rows([trainer]) if statement.column_descriptions[0]["entity"] is Trainer else Rows()
+
+    session = SimpleNamespace(execute=lambda _: Rows(), scalars=scalars)
     principal = Principal(uuid4(), "Viewer", role, trainer.id if role == "trainer" else None)
     value = directory.snapshot(session, principal).model_dump(mode="json")
     assert value["trainers"][0]["name"] == "Coach"
