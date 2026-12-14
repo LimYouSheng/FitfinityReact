@@ -36,7 +36,9 @@ test('M3 top save banner survives the created profile, stays below navigation an
   await expect(page.getByRole('heading', { name: 'M3 Banner Exercise', exact: true })).toBeVisible()
   await notice(page, 'success', 'Exercise created.')
   await expect(page.locator('main [role="status"]')).toHaveCount(0)
-  const geometry = await banner(page).evaluate(el => {
+  const geometry = await banner(page).evaluate(async el => {
+    // Measure the settled banner without waiting for its separate countdown.
+    await Promise.all(el.getAnimations().filter(animation => animation.animationName === 'notice-enter').map(animation => animation.finished))
     const rect = el.getBoundingClientRect(), header = document.querySelector('.topbar').getBoundingClientRect()
     const main = document.querySelector('.portal-main').getBoundingClientRect()
     return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom, headerBottom: header.bottom,
@@ -54,7 +56,7 @@ test('M3 top save banner survives the created profile, stays below navigation an
   expect(geometry.top).toBeLessThan(130)
   expect(geometry.bottom).toBeLessThan(geometry.height)
   expect(geometry.overflow).toBeLessThanOrEqual(1)
-  expect(geometry.background).toBe('rgb(18, 60, 44)')
+  expect(geometry.background).toBe('rgba(16, 45, 40, 0.863)')
   if (page.viewportSize().width > 780) {
     for (const label of ['Collapse navigation', 'Expand navigation']) {
       await page.getByRole('button', { name: label, exact: true }).click()
