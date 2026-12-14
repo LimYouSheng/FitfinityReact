@@ -1,10 +1,10 @@
 # Fitfinity current progress and handover
 
-## Slow inbox reads after PR 225, 13 December 2026 Singapore
+## Developer image review, 14 December 2026 Singapore
 
-[PR 225](https://github.com/LimYouSheng/FitfinityReact/pull/225) merged at `ef88e5cc`. The return checks passed on main. [Main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49128129761) then exposed a separate exercise detail delay. The previous developer release remains the one recovered after [PR 223](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49076627528).
+[PR 226](https://github.com/LimYouSheng/FitfinityReact/pull/226) merged at `ce69a8fb`. [Fresh main verification](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49135456931) passed, including the previously failing exercise and installed app return cases. The [standalone image](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49178054692) was published and held for review. The developer exception covers only digest `3814b61a` through 17 December 2026 at 23:59:59 Singapore time.
 
-The [read scheduler](src/services/portalReadScheduler.js) now leaves one of three ordinary read slots available to other resources when inbox requests overlap. The [journey](docs/journey.md) records the trace and regression. Verify the exercise media workflow and all required checks on the PR and fresh main before release. Physical device confirmation follows deployment.
+After waiver verification and merge, use the [retained image procedure](docs/deployment/workflows/index.md#temporary-developer-image-exception). Confirm the manual coordinator has `image_run=49178054692` before separate rollout approval. The previous verified [developer release](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49076627528) remains the installation reference until rollout and cleanup are confirmed. Physical device checks remain outstanding.
 
 ## Exercise planning and portal updates on top of PR 220
 
