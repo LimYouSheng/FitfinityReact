@@ -217,9 +217,12 @@ test('personal read/unread and renewal removal persist without changing client c
   const title = `${info.project.name} messages renewal`
   await page.goto('/#/messages')
   await page.getByRole('textbox', { name: 'Search messages', exact: true }).fill(title)
+  const receipt = page.waitForResponse(response => response.request().method() === 'POST' &&
+    /^\/api\/messages\/[^/]+\/read-state$/.test(new URL(response.url()).pathname))
   await page.getByRole('button', { name: `Open ${title}`, exact: true }).click()
   const dialog = page.getByRole('dialog', { name: title, exact: true })
   await expect(dialog).toBeVisible()
+  expect((await receipt).status()).toBe(200)
   let saved = (await read(page, '/api/messages')).find(row => row.title === title)
   expect(saved.read).toBe(true)
   await dialog.getByRole('button', { name: 'Mark as Unread', exact: true }).click()

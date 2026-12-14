@@ -1597,7 +1597,7 @@ button.onboarding-review-form:focus-visible{outline:2px solid #a4b0ff;outline-of
 .strength-progress-list{min-width:0}
 .strength-progress-columns,.strength-progress-row{
   display:grid;
-  grid-template-columns:minmax(0,1.7fr) minmax(0,.9fr) minmax(0,.9fr) minmax(72px,.75fr) 14px;
+  grid-template-columns:minmax(0,1.7fr) minmax(0,.9fr) minmax(0,.9fr) minmax(72px,.75fr) 22px;
   gap:8px;
   align-items:center;
   padding:10px 6px;

@@ -59,6 +59,7 @@ test('API Admin Messages excludes financial notices and preserves request compar
   await expect(dialog.getByLabel('Requested', { exact: true }).getByText('11:00–12:00')).toBeVisible()
   await expect(dialog.getByRole('button', { name: 'Approve Request', exact: true })).toHaveCount(0)
   await expect(dialog.getByRole('button', { name: 'Cancel Request', exact: true })).toHaveCount(0)
+  await expect(dialog.getByRole('button', { name: 'Mark as Unread', exact: true })).toBeEnabled()
   expect(writes(staffApi)[0].body.expectedVersion).toBe(0)
 })
 

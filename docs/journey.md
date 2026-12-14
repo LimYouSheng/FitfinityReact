@@ -1,5 +1,11 @@
 # Fitfinity complete journey
 
+## 14 December 2026 Singapore — First hosted checks on PR #228
+
+[GitHub CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49221140242) on `f3b2bb19` caught a 22px chevron in a 14px progress column. The loaded and loading layouts now reserve 22px. The six affected screenshots were updated after inspecting the changed regions. The original geometry checks stay in place.
+
+Browser tests now check the borderless client chevron and wait for the relevant read receipt, review control or saved-video placeholder before making assertions or injecting a conflict. Previously a visible dialog could precede that work. Locally 33 simulator cases passed on the first focused run. Three still expected the old client button background and passed after those remaining assertions were updated. All six real-API rechecks passed. There were no changes to retries, timeouts or thresholds. The next branch's notification review is separate.
+
 ## 14 December 2026 Singapore — Session files and trainer grants
 
 The Owner brought multi-file sharing into the current branch. The prior dialog selected captions but passed only a PDF. Export now prepares the reviewed PDF and selected recordings for the Owner or assigned Trainer. The final tap opens one device picker. Admin approval remains limited to PDFs. The [master walkthrough](../tests-api/master.walkthrough.js) compares the files passed to the browser with the original download and saved recording. A physical recipient still needs to confirm delivery.
