@@ -1,14 +1,63 @@
 # Fitfinity current progress and handover
 
+## 15 December 2026 Singapore — Preserve explicit Mark as Unread
+
+The [phone API job](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49552123180/job/152569458647) on `be5e42ef` failed after marking a message unread and reloading. A refresh that delivered the unread row before the popup finished closing could cause the browser Back event to mark it read again. The component test reproduced the second write. The popup now uses the same guarded close path as other message actions and checks the original popup identity. The API test verifies the saved unread state before reload and the rendered row afterward.
+
+Local verification passed 26 Messages unit tests, three real API browser cases, 15 simulator cases, lint and code health. The previous run's queued phone and tablet simulator jobs were cancelled. Review the full GitHub checks on the latest [draft PR 230](https://github.com/LimYouSheng/FitfinityReact/pull/230) commit. The Owner, Admin and Trainer worksheets now include an immediate refresh after Mark as Unread.
+
+## 15 December 2026 Singapore — Browser verification follow-up
+
+[PR 230](https://github.com/LimYouSheng/FitfinityReact/pull/230) remains in draft. On `241192f6`, [all three visual suites](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49541298805), CodeQL, backend, API browser, unit and master checks passed. [Simulator verification](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49541298785) failed in eight cases across four scenarios.
+
+Calendar ranges, trainer activity, reminder dates and the signing hint now use the same short month names, including Sept. The signing hint uses the scheduled gym time. The Undo test waits for the read receipt after closing the message and uses that saved state for each expiry and reversal check. The 12 focused browser cases and 62 related unit tests passed locally, along with lint and code health. Check GitHub Actions on the follow-up commit for full verification. Physical-device acceptance remains open.
+
+## 15 December 2026 Singapore — Revision 14 verification for draft PR 230
+
+The UI workflow on `fix/permission-refresh` splits regression, dark and light into parallel jobs. The inventory maps 246 Oracle entries to 138 states. Both themes exercise every state on phone, iPad and desktop, including 30 states originally illustrated in only one theme. The 828 theme screenshots use local fixtures. Together with 414 existing regression screenshots they give 1,242 visual checks.
+
+Current membership remains visible when a qualifying package has started and health forms are outstanding. A future package does not confer current membership. The master walkthrough retains its existing scope.
+
+Preflight passed all 1,242 screenshot comparisons and 227 quality checks. The local backend suite passed 1,670 tests with isolated PostgreSQL and the prepared dependency image. In the full API browser run, 497 of 498 passed. The phone Admin Undo case hit the 30-second deadline at the final Owner confirmation. The same case passed on desktop and tablet. On a fresh isolated phone run it passed in 19.1 seconds with the same deadline and verified the single reversal.
+
+The remaining full runs moved to GitHub Actions at the user’s request. Physical camera and native sharing still need device verification.
+
+## 15 December 2026 Singapore — Local profile and session updates
+
+An Admin can verify a new login email from My Profile. Browser tests covered resuming verification, signing out and returning to the same account on desktop, phone and tablet with the test identity provider. Session History and Upcoming Sessions share three columns on larger screens. Add package now sits beside the primary action. The [Revision 14 Oracle](https://drive.google.com/file/d/1PjjdFg5Sa3-AKHDUEZr5iBFMVElKXd6_/view) gives each signer a row in Acknowledgement. The eye opens the saved evidence. Correct saves the client signature against the original no-show with no second trainer signature or debit. A legacy no-show without original trainer evidence displays a warning and cannot be corrected from the signing panel.
+
+All three local master journeys passed with Personal Notes and the client-facing summary saved before signing. The walkthrough waits for Completed and both saved signatures before reading the credit balance and checking both signatures after reload. The 30 strict session visual cases passed across three viewports. WebKit used the file attachment fallback. Physical camera, operating system share targets and delivery remain device checks.
+
 ## Client participation and membership, 14 December 2026 Singapore
 
-[PR #228](https://github.com/LimYouSheng/FitfinityReact/pull/228) merged as `31fbcc56`. The [PR checks](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49230933354) passed. The next local branch is `feat/client-status-membership`. No AWS changes are included.
+[PR #228](https://github.com/LimYouSheng/FitfinityReact/pull/228) merged as `31fbcc56`. The [PR checks](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49230933354) passed. [PR #229](https://github.com/LimYouSheng/FitfinityReact/pull/229) merged on top as `e1266746`. [Fresh main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49253607371) passed all 22 jobs after a targeted retry of the unallocated desktop runner. The [release coordinator](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49261883216) reached approval. Neither merge deployed the application.
 
 The Owner approved [cross-package client status and signed attendance](docs/business-rules.md#br-039), [automatic membership](docs/business-rules.md#br-057), separate client and purchase badges, and centered remuneration visibility controls. The branch keeps manual lifecycle authority independent of credit exhaustion so renewal and completed-session history remain available. The [interaction work](docs/interaction-audit.md) and migration 0063 are in #228. See [Journey](docs/journey.md) for earlier test evidence.
 
-[Post-merge CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49234329563) failed in the desktop renewal reminder test. The local fix waits for the asynchronous Owner receipt before checking its contents. The desktop, phone and tablet reminder tests passed locally. Hosted verification and deployment of these changes remain outstanding.
+[Post-merge CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49234329563) failed in the desktop renewal reminder test. The merged fix waits for the asynchronous Owner receipt before checking its contents. The desktop, phone and tablet reminder tests passed locally. The fix passed on PR #229. Post-merge checks and deployment remain separate.
 
-Local preflight, the complete frontend unit suite, the affected PostgreSQL tests and the stateful master walkthrough on all three browser projects passed. See [local evidence](docs/journey.md#14-december-2026-singapore--client-activity-across-purchases). Next, publish the local branch when requested and check the hosted results before merge or rollout.
+Local preflight, the complete frontend unit suite, the affected PostgreSQL tests and the stateful master walkthrough on all three browser projects passed. See [local evidence](docs/journey.md#14-december-2026-singapore--client-activity-across-purchases). The [first hosted run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49241297321) passed the browser checks. Three role cases in the directory projection test used a stale replacement for the bounded query helper. Revision `15c500ff` uses the real helper with synthetic rows. All 29 PR checks passed at that revision. The [targeted retry](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49244447670/attempts/2) cleared a Microsoft package repository HTTP 403 during browser installation on shard 2. The combined API check and build passed.
+
+### Local follow-up on fix/permission-refresh
+
+- [PR #230](https://github.com/LimYouSheng/FitfinityReact/pull/230) remains in draft. The [rollback and directory fixture corrections](docs/journey.md#15-december-2026-singapore--oracle-and-workflow-review-on-pr-230) passed all 1,219 offline infrastructure checks and 40 Admin security tests locally. Verify the new head in CI before review.
+
+- [UI Oracle, Revision 10](https://drive.google.com/file/d/1PjjdFg5Sa3-AKHDUEZr5iBFMVElKXd6_/view) is the approved screen reference with corrections for review. The 214-page Drive PDF matches the local copy (MD5 `4cbc004f5f2068fade2bd5533184a6b2`). The light index starts on page 118. The account menu and Owner profile with email changes enabled are on 123–124. The client and trainer directories on 137–138 show only Pending. Open the profile for remaining requirements.
+- Check signature clearing on 176, video saving on 183, PDF sharing on 187 and the Messages tabs on 188. Each reference has phone, iPad and desktop captures with synthetic records. Preserve the agreed screens and update only approved changes.
+- The [Owner walkthrough](docs/uat/owner.md) passed locally across all three automated browser projects with a disposable API and database. Check the new [approval and intake rules](docs/business-rules.md#br-044) with migrations 0064 and 0065. Hosted sign-in, email delivery, physical camera, device sharing, staging and CI still need separate evidence for the new head.
+
+- [Calendar](docs/business-rules.md#br-051) shows Owner and Admin totals, seven weekly rows and a monthly grid with centered dates above dumbbell counts. The default week follows today. Reset to today in the picker clears the date label. Trainer Weekly lists appointments by date without duplicate counts. Trainer Monthly uses the same count grid and opens a day popup with the trainer’s sessions.
+- In-app banners appear below the header. Success, info and warning notices show a six-second timer while idle. Errors stay until dismissed or resolved. Reduced motion disables the entrance and countdown animations.
+- The returning MFA screen identifies the account, centers the six digits and provides a top-left exit. First login keeps Back. Section corners are square and controls stay rounded.
+- Record stays inside Fitfinity on supported phones, tablets and computers. Stop or the one-minute limit saves the captioned clip automatically. Attach remains available independently. Real Samsung and iPad capture still require device acceptance.
+- Installed phones request portrait and iPads request landscape on entry and resume. Browser support varies. No overlay blocks access.
+- Offline startup can resume the initial read without navigation. Background tabs and mounted workspaces do not run these retries.
+- [Trainer permission changes](docs/interaction-audit.md#permission-repair) update the affected account and retained pages. The Owner sees a verified checkbox change immediately.
+- [Exercise planning](docs/business-rules.md#exercise-planning) requires only a name. A saved name-only plan can take a recording. Reopening the session keeps missing targets empty regardless of the filename.
+- Personal Notes displays one staff-only field. The client summary still includes duration.
+- [Notification review](docs/code-owners/notification-review.md) covers the 80 POST operations and links to current role coverage. Branch 4 owns changes to email and push delivery. [Role and channel decisions](docs/code-owners/notification-roles.md) are still pending. No delivery or backfill is enabled by this review.
+- [API Contracts](docs/api-contracts.md#query-structure-and-local-timings) now contains the query design and historical local measurements. The separate performance reports have been retired.
+- [Branch 3 verification](docs/journey.md#14-december-2026-singapore--branch-3-calendar-and-local-verification) passed preflight, 414 screenshot cases, 227 quality checks, 2,001 unit tests and 45 focused browser checks. All three stateful master walkthroughs passed before the final dashboard and banner edits. That check covered the earlier revision.
 
 ## Earlier update order, trainer permissions and session editing, 14 December 2026 Singapore
 
@@ -20,7 +69,7 @@ Local startup now checks for and applies a safe update before account preparatio
 
 Local permission checks passed for 316 frontend tests, 84 PostgreSQL-backed API tests and 24 strict trainer screenshots. All three master walkthroughs passed with the new Trainer edit and reload step. Frontend lint, code health and backend lint and formatting passed.
 
-The earlier session checks passed for 307 focused unit tests, nine browser interactions, three stateful master walkthroughs, four API permission tests, 84 distinct strict visual scenarios, lint and code health. The timing warning occupied one line in Chromium and WebKit at ten widths each from 320 to 1440 pixels. After retaining the share component during editing, the session checks passed again. The work remains local. Run full preflight before publication and check physical devices after release.
+The earlier session checks passed for 307 focused unit tests, nine browser interactions, three stateful master walkthroughs, four API permission tests, 84 distinct strict visual scenarios, lint and code health. The timing warning occupied one line in Chromium and WebKit at ten widths each from 320 to 1440 pixels. After retaining the share component during editing, the session checks passed again. These were pre-merge checks. Check physical devices after release.
 
 ## Exercise planning and portal updates on top of PR 220
 
@@ -34,41 +83,7 @@ The client package bin aligns with Trainer and the plus opens Add Package. Admin
 
 [Header progress and Reload](docs/runbook.md#installed-app-updates) replace the update dialog. A prepared replacement can activate at startup before the portal prepares private data. A return to an open window keeps work on screen. The [role worksheets](docs/uat/owner.md) describe device checks. The combined master walkthrough passed locally on all three profiles. Physical device testing still requires deployment.
 
-The [PDF export correction](docs/api-performance-audit.md#pdf-export-connection-lifetime) in PR 220 releases the database connection before rendering. An interrupted response can reuse the original authorized snapshot and export ID. All 32 earlier API failures and the 12 affected simulator cases passed on [focused recheck](docs/api-performance-audit.md#local-browser-recheck). The [hosted PR run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49060528713) passed all 22 jobs.
-
-The [local follow-up](docs/api-performance-audit.md#follow-up-on-the-four-slower-measurements) on `perf/audit-followup` builds on `97f364a`. It batches isolated PDF parsing by submission, limits text appearance generation to populated fields on each page, projects weekly review data and indexes exercise names needing special comparison. [Migration 0061](backend/migrations/versions/20261213_0061_exercise_names.py) is required for the new index. The 17-round figures below describe their original checkpoints. Provider timing, physical devices and deployment remain unverified.
-
-[Round 17](docs/api-performance.md#round-17-local-results) on `perf/round-17-report-email` builds on `ffec85d`. Progress review fell from 17 to 7 SQL executions, email preview from 18 to 8 and queueing from 23 to 12. The same request replayed in 5 executions instead of 14. The 17 local rounds cover all 51 selected operations. The [matched audit](docs/api-performance-audit.md) records 68 scenarios, including four slower medians. The 365-session fixture is for boundary testing only. Hosted CI and deployment remain separate.
-
-[Round 16](docs/api-performance.md#round-16-local-results) on `perf/round-16-publication-sharing` builds on `889e6f3`. Reserving a library exercise fell from 18 to 9 SQL executions and publishing it without an image from 39 to 14. Progress report authorization fell from 17 to 7 and session report authorization from 26 to 17.
-
-[Round 15](docs/api-performance.md#round-15-local-results) on `perf/round-15-assessment-pdf` builds on `c2e34f1`. Exporting 11 forms took 12 SQL executions instead of 21. A three-file review took 9 instead of 20 and import took 21 instead of 36. Rendering and isolated PDF parsing still dominate elapsed time.
-
-[Round 14](docs/api-performance.md#round-14-local-results) on `perf/round-14-recording-playback` builds on `6571cd3`. Reviewing an attached recording fell from 36 to 13 SQL executions, obtaining a playback URL from 75 to 24 and rechecking it from 37 to 12. Each check verified the asset ID and version on a live exercise. Playback retained both authority checks.
-
-[Round 13](docs/api-performance.md#round-13-local-results) on `perf/round-13-recording-write` builds on `a077dc8`. Recording reservation fell from 41 to 16 SQL executions, upload permission from 41 to 15 and commit from 139 to 50. Commit still checks current access on both sides of object verification. Downloaded bytes matched the original clip.
-
-[Round 12](docs/api-performance.md#round-12-local-results) on `perf/round-12-completion` builds on `edb2374`. On an assigned Trainer account with six planned exercises, review dropped from 30 to 13 SQL executions, each signature from 37 to 15 and completion from 46 to 26. The signed review, permanent acknowledgement, exactly one debit and repeat receipts were verified separately.
-
-[Round 11](docs/api-performance.md#round-11-local-results) on `perf/round-11-session-content` builds on `b5e19a4`. A six-exercise plan save fell from 100 to 39 SQL executions. Recording six measurements fell from 60 to 32 and correcting them from 66 to 32. The client summary went from 47 to 26. The regression checks all six original values against their permanent revisions.
-
-[Round 10](docs/api-performance.md#round-10-local-results) on `perf/round-10-plan-copy` builds on `be0fd4c`. Copying six exercises with two instructions apiece dropped from 138 SQL executions to 55. The two- and ten-exercise copies also used 55, down from 126 and 150 respectively.
-
-[Round 9](docs/api-performance.md#round-9-local-results) on `perf/round-9-undo-handoff` builds on `ac09291`. Reversing a postponement across 12 positions dropped from 389 to 45 SQL executions. Undoing a single handoff dropped from 105 to 30. Original recording bytes still require independent verification and a fresh authority check.
-
-[Round 8](docs/api-performance.md#round-8-local-results) on `perf/round-8-session-changes` builds on `66b044e`. With five clients on 12-session packages, postponing the first session fell from 176 to 37 SQL executions. Direct time and Trainer changes fell from 65 to 32 and 63 to 31. The supervised paths left bookings untouched until approval.
-
-[Round 7](docs/api-performance.md#round-7-local-results) on `perf/round-7-trainer-deactivation` builds on `ce9a3bf`. Closing a Trainer account and reassigning 12 sessions to a linked replacement used 238 → 41 SQL executions and 172.7 → 79.2 ms locally. Both passes include recipient notices, termination outbox and Undo evidence.
-
-[Round 6](docs/api-performance.md#round-6-local-results) on `perf/round-6-weekly` builds on `7d8866c`. Both scheduling passes and the [matched recheck of the earlier batches](docs/api-performance-audit.md) are local. Use a 12-session, 90-day package for this comparison. The 365-session case is a boundary check. With five scheduled clients, editing one current package took 182 → 36 SQL executions and 133.2 → 71.5 ms. Reassigning it took 183 → 38 and 131.2 → 73.0 ms.
-
-[Round 5](docs/api-performance.md#round-5-local-results) on `perf/round-5-client-lifecycle` builds on `0af5896`. Both passes are complete locally. Assignment, deactivation and reactivation preview fell from 139 executions on main to 110 after round 4, then 76 and 69 across the two passes.
-
-[Second passes for rounds 3 and 4](docs/api-performance.md#rounds-3-and-4-second-pass) on `perf/round-4-reactivation` build on `4aab357`. The seven two-booking scenarios used 302 SQL cursor executions on main, 128 on the first passes and 112 now. Package operations held at 13, 16, 8 and 14 executions. Calendar preview and purchase save held at 8 and 18. Client restoration varies with the package and retained history.
-
-The [round 2 comparison](docs/api-performance.md#round-2-second-pass) covers six routes in seven scenarios on `perf/round-2-approvals`. One execution of each write fell from 475 to 206 SQL executions against main, and same-key retries from 207 to 56. Owner email, managed Trainer email and direct Trainer creation now take 14, 20 and 30. Content approval, Trainer approval, session-time approval and Admin creation take 20, 49, 43 and 30. The largest second-pass gain came from batching Undo reads and reusing locked bookings. Session-time approval still succeeds with 10,000 additional Trainers.
-
-[Round 1](docs/api-performance.md#round-1-second-pass) includes migration `20261212_0060` to replace the invitation index without grant changes. Rounds 2–17 change no schema or HTTP contract. All 17 rounds merged in PR 220. The measurements are local.
+[API Contracts](docs/api-contracts.md#query-structure-and-local-timings) contains the merged query designs, route classifications and local measurements. See [Assessment PDFs](docs/api-contracts.md#assessment-pdfs) for export connection lifetime and batch limits. The [journey](docs/journey.md) retains the earlier experiments.
 
 ### Previous application releases
 
@@ -82,7 +97,7 @@ The [previous developer image](https://github.com/LimYouSheng/FitfinityReact/act
 
 [Main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48938528404) passed all 21 jobs. The user approved the exact developer waiver for retained image `8bdbc46c` after the scan hold. [PR 216](https://github.com/LimYouSheng/FitfinityReact/pull/216) merged the waiver. [Release 48942013966](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48942013966) installed the paired application and passed index, liveness, readiness, resume and cleanup checks. The operator subsequently confirmed [the SES sandbox and disabled dispatcher](docs/deployment/email.md#developer-walkthrough-mail-preflight). Complete the [Owner walkthrough](docs/uat/owner.md#owner-and-trainer-walkthrough), including installed Samsung file-picker return, iPad sharing and [managed Trainer mail](docs/deployment/workflows/index.md#managed-trainer-email-verification). Browser simulation alone cannot establish device memory behaviour or delivery.
 
-The [API performance plan](docs/api-performance.md) tracks four merged operations, 51 additional merged operations, no pending rewrites in the original shortlist and 149 deferred or retained routes. [PR 217](https://github.com/LimYouSheng/FitfinityReact/pull/217) merged as `c0bd95a` and includes email send, verify and reconcile. It uses a [combined portal read](docs/api-contracts.md#http-endpoint-index) after a fresh challenge or an authenticated update reload. It preserves the prior login and daily verification requirements. The [browser regression](tests-api/read-cache.spec.js) checks initial preparation, opening records and page-two navigation. Validate large rosters, activity-heavy accounts and actual AWS latency before extrapolating local results.
+The [API contract index](docs/api-contracts.md#query-structure-and-local-timings) tracks four merged operations, 51 additional merged operations, no pending rewrites in the original shortlist and 149 deferred or retained routes. [PR 217](https://github.com/LimYouSheng/FitfinityReact/pull/217) merged as `c0bd95a` and includes email send, verify and reconcile. It uses a [combined portal read](docs/api-contracts.md#http-endpoint-index) after a fresh challenge or an authenticated update reload. It preserves the prior login and daily verification requirements. The [browser regression](tests-api/read-cache.spec.js) checks initial preparation, opening records and page-two navigation. Validate large rosters, activity-heavy accounts and actual AWS latency before extrapolating local results.
 
 The [master regression](docs/development.md) checks the blank exercise picker against a separate active library read before searching and saving. It follows one Owner and invited Trainer through a shared set of records per device. It runs separately from the existing API shards. Real inbox delivery and camera acceptance still need the target environment.
 
@@ -90,35 +105,18 @@ The [master regression](docs/development.md) checks the blank exercise picker ag
 
 ### Interaction and permission work
 
-PR #228 covers session file sharing, immediate interactions and save feedback in the [handler inventory](docs/interaction-audit.md#thirteen-handlers-that-wait-before-showing-the-requested-ui). The Owner reserved the remaining tasks for the next branch.
+PR #228 covers session file sharing, immediate interactions and save feedback in the [handler inventory](docs/interaction-audit.md#thirteen-handlers-that-wait-before-showing-the-requested-ui). The [permission repair](docs/interaction-audit.md#permission-repair) is local. The Trainer loses the affected actions on confirmed denial. The portal rechecks permissions once without replaying the request. The Owner sees the verified saved state even during a slow refresh.
 
-1. **Fix permission rejection and prepared pages together.** On a confirmed denial, withhold affected controls and data immediately, recheck the current grants once, and update the Trainer cache, mounted screen, menus, active dialogs and affected login-prepared and on-demand pages. Prevent late responses from restoring revoked access. Keep unrelated authorized work and the sign-in intact. Show the rejection banner and never replay the write. A restored grant must reach cached pages on the next normal refresh. No dedicated polling or new permission lookups on every tap.
-   - **Correct the Owner's saved view.** [The confirmation currently closes on the previous checkbox value](docs/interaction-audit.md#owner-screen-after-saving-trainer-permissions). Apply the verified saved permissions and version before closing. Guard against a delayed refresh restoring old values.
-2. **Prove both directions of permission changes.** Add the [seven reproduced cases](docs/interaction-audit.md#reproduction-and-required-regression-cases) to the permanent suite. Include two logged-in users, a real Owner change during Trainer editing, database verification, Back, first visit, repeated visits, failed refresh, account switch and overlapping responses.
-3. **Check device delivery.** Measure preparation for three recordings and a PDF on installed phones and tablets. Check the receiving app supports the mixed files, then inspect the PDF and play each received video. See [UAT-051](docs/uat/owner.md).
-4. **Verify consistent cache and recovery behavior.** Cover [remaining flows](docs/interaction-audit.md#keep-and-extend-existing-patterns), including successful writes, field validation, stale versions, removed records, lost responses and offline recovery. Preserve approval requirements, scope, MFA and receipt checks. Run final local verification before any publication.
+1. Run the integrated checks after the new regression tests. Focused checks passed for previously unopened login-prepared records, revisits, an offline recheck and switching accounts during a recheck.
+2. Check delivery of three recordings and a PDF on installed phones and tablets. Inspect the received PDF and play each video. See [UAT-051](docs/uat/owner.md).
+3. Decide [push audiences by role](docs/code-owners/notification-roles.md) before enabling any device events. Never send old events when a flag changes or a device reconnects.
+4. Keep the [remaining recovery audit](docs/interaction-audit.md#keep-and-extend-existing-patterns) separate. Check stale versions, removed records, uncertain writes and offline recovery without weakening MFA, approval or receipt checks.
 
-### Next branch Personal Notes
+### Approved verification and section layouts
 
-Rename [Session Outcome](src/features/sessions/SessionNotes.jsx) to **Personal Notes**. Show one notes field and remove the duration row from this section in loading, read and edit states. Preserve existing notes, save recovery and access controls. Keep duration calculations intact for the [client-facing summary](src/features/sessions/sessionSummary.js) and keep the notes out of that summary and shared files. Check both roles, all three screen sizes and the stateful session journey.
+The [shared verification form](src/features/account/Verification.jsx) has centered digits and placeholder text, a left-aligned heading and guidance, and a full-width Verify button. First sign-in keeps the back chevron. The returning account has a name when known and a top-left Sign out icon. Keep verification feedback inline until the workspace actually needs preparation.
 
-### Next branch section corners
-
-Use square corners for section containers throughout the app. The shared [panel](src/styles.css) currently uses 9px. Cover its independent counterparts, including calendar and session grids, profile headers, assessment cards and answer sections, exercise rows, schedule sections and message cards. Check nested backgrounds, selected states, pressed states, focus outlines, loading placeholders and edit highlights against the same edges.
-
-Keep the change scoped to sections. Preserve button, input, avatar, badge and other control shapes. Show the proposed light and dark layouts before implementation and review the affected phone, iPad and desktop screenshots without relaxing comparison thresholds.
-
-### Next branch Verify design
-
-Use the Owner's MFA reference for the [sign-in challenge](src/features/account/SignInPage.jsx) and [returning account](src/features/account/DailyMfaScreen.jsx). Mock both states before implementation. Keep the Fitfinity logo and theme. Give the heading, field and action a common left edge, consistent spacing and a single full-width primary button. Keep the heading free of a surrounding border. Use this proposed copy in the mockups.
-
-- **Multi-factor authentication**
-- **Welcome Back, {name}** only for an identified returning account.
-- **Authenticator code** with the prompt “Enter the 6-digit code from your authenticator app.”
-- **Verify** with an inline spinner while submitting.
-- “Can’t get a code? Contact your administrator.” On the returning-account screen, replace the bottom Sign out button with a borderless door-and-outward-arrow icon in the top-left corner. Give it the accessible name “Sign out” and a full touch target. Keep it distinct from the initial sign-in back chevron.
-
-Show a method selector only when more than one method is available. Preserve the sign-in back chevron, enrollment, error banner, update order, daily lock and account preparation. Check phone, iPad and desktop in both themes. The current interaction branch leaves the Verify design unchanged.
+[Section containers](src/styles.css) have square corners, including loading and editing states. Buttons, fields, badges and avatars keep their existing shapes. Review the three browser layouts and check the installed app after deployment.
 
 ### Deferred: app-wide click safety and idempotency audit
 

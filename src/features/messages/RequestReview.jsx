@@ -53,10 +53,14 @@ export default function RequestReview({ message, trainers, sessions, onResolve, 
     }
     finally { locked.current = false; setBusy(false) }
   }
+  const sameDay = comparesTime && request.previous?.date && request.previous.date === request.next?.date
+  const timeLabel = value => sameDay ? `${value.from}–${value.to}` : stamp(value)
   const labels = ['Current at request', 'Requested']
   return (
-    <section className={`request-review${comparesTime || comparesTrainer ? ' session-comparison' : ''}`} aria-label="Requested change">
+    <section className={`request-review${isAvailability ? ' availability-comparison' : ''}${comparesTime || comparesTrainer || isPostponement ? ' session-comparison' : ''}`} aria-label="Requested change">
       {(isAvailability || isWeekly) && <h3>{isAvailability ? 'Availability change' : 'Fixed weekly schedule change'}</h3>}
+      {sameDay && !message.relatedLinks?.some(link => link.type === 'session' && link.label.includes(formatDate(request.previous.date))) &&
+        session?.date !== request.previous.date && <p className="request-session-context">{formatDate(request.previous.date)}</p>}
       {comparesTrainer && (request.previous || session) && <p className="request-session-context">{stamp(request.previous ?? session)}</p>}
       <div className="request-comparison">
         {labels.map((label, index) => (
@@ -71,7 +75,7 @@ export default function RequestReview({ message, trainers, sessions, onResolve, 
               )) : isWeekly ? (index ? request.newSlots : request.oldSlots).map(slot => (
                 <div key={slot.day}><dt>{slot.day}</dt><dd>{slot.from}–{slot.to}</dd></div>
               )) : isPostponement ? request.changes.map(change => <div key={change.sessionId}><dt>Session</dt><dd>{index && change.next.scheduleState === 'open' ? 'Open session · Date/time not set' : stamp(index ? change.next : change.before)}</dd></div>) : request.type === 'session_time' ? (
-                <div><dt>Date & time</dt><dd>{stamp(index ? request.next : request.previous)}</dd></div>
+                <div><dt>Date & time</dt><dd>{timeLabel(index ? request.next : request.previous)}</dd></div>
               ) : (
                 <div><dt>Trainer</dt><dd>{name(index ? request.replacementTrainerId : request.previousTrainerId)}</dd></div>
               )}

@@ -12,11 +12,17 @@ const setup = (state = 'locked', patch = {}) => {
   render(<DailyMfaScreen name="Taylor" state={state} services={services} onUnlocked={onUnlocked} />)
   return { services, onUnlocked }
 }
-it('identifies the returning account between the logo and code, with sign out available', () => {
-  setup()
+it('identifies the returning account between the logo and code, with sign out available', async () => {
+  const { services } = setup()
   const welcome = screen.getByRole('heading', { name: 'Welcome Back, Taylor' })
   expect(welcome.previousElementSibling).toHaveClass('auth-logo')
-  expect(screen.getByRole('button', { name: 'Sign out' })).toBeEnabled()
+  const exit = screen.getByRole('button', { name: 'Sign out' })
+  expect(exit).toBeEnabled()
+  expect(exit).toHaveClass('auth-back')
+  expect(exit.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+  await act(async () => fireEvent.click(exit))
+  expect(services.auth.signOut).toHaveBeenCalledTimes(1)
+  expect(services.verifyDailyMfa).not.toHaveBeenCalled()
 })
 
 const submit = () => {

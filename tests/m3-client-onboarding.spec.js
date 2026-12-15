@@ -1,3 +1,4 @@
+import { removeAvailability, checkTimeRow } from './availability-controls.js'
 import { mockPhysicalOrientation, expectRequiredFieldHighlights, fillClientRequiredFields, waitForPortal, expect, test, selectDemoIdentity } from './fixtures.js'
 
 // Historical September purchase fixtures need a deterministic, earlier Singapore date.
@@ -6,10 +7,8 @@ test.beforeEach(async ({ page }) => { await page.clock.setFixedTime(new Date('20
 const DB_KEY = 'fitfinity-m2-demo-db-v4'
 const stepHeading = (page, name) => page.getByRole('heading', { level: 2, name, exact: true })
 const continueTo = async (page, name) => {
-  if (name === 'Package & Preferences' && await stepHeading(page, 'General Information').isVisible()) {
-    await page.getByRole('button', { name: 'Continue to Health & Assessments', exact: true }).click()
-    if (await stepHeading(page, 'General Information').isVisible()) return
-    await expect(stepHeading(page, 'Health & Assessments')).toBeVisible()
+  if (name === 'Package Details' && await stepHeading(page, 'General Information').isVisible()) {
+    await page.getByRole('checkbox', { name: 'Add package now' }).check()
   }
   await page.getByRole('button', { name: `Continue to ${name}`, exact: true }).click()
   const actions = page.locator('.onboarding-step-actions')
@@ -22,15 +21,25 @@ const continueTo = async (page, name) => {
   }
 }
 const backTo = async (page, name) => {
-  if (name === 'General Information') await page.getByRole('button', { name: 'Back to Health & Assessments', exact: true }).click()
   await page.getByRole('button', { name: `Back to ${name}`, exact: true }).click()
+}
+
+async function completeBalances(page, names, scores) {
+  const menu = page.locator('details.profile-menu')
+  await menu.waitFor()
+  if (await menu.locator('summary').isVisible() && await menu.getAttribute('open') === null) await menu.locator('summary').click()
+  await menu.getByRole('button', { name: 'Health & Assessments', exact: true }).click()
+  for (const [index, person] of names.entries()) {
+    await page.getByRole('button', { name: person, exact: true }).click()
+    await saveBalance(page, scores[index])
+  }
 }
 
 async function saveBalance(page, seconds) {
   await page.getByRole('button', { name: /^Static Balance — / }).click()
   const dialog = page.getByRole('dialog', { name: 'Static Balance', exact: true })
   await dialog.getByLabel('Eyes open — trial 1 (seconds)', { exact: true }).fill(seconds)
-  await dialog.getByRole('button', { name: 'Save', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Complete', exact: true }).click()
   await expect(dialog).toHaveCount(0)
 }
 
@@ -39,7 +48,7 @@ async function beginClient(page, name = 'M3 Created Client', frequency = '1', re
   await page.getByLabel('Client name', { exact: true }).fill(name)
   await fillClientRequiredFields(page)
   await page.getByLabel('Remarks', { exact: true }).fill(remarks)
-  await continueTo(page, 'Package & Preferences')
+  await continueTo(page, 'Package Details')
   await page.getByLabel('Start date', { exact: true }).fill('2026-09-07')
   await page.getByLabel('Weekly frequency', { exact: true }).selectOption(frequency)
 }
@@ -98,36 +107,37 @@ test('M3 Add Client shows only the current section, labels required fields and v
   await expect(page.locator('.client-onboarding .panel')).toHaveCount(1)
   await expect(page.getByLabel('Start date', { exact: true })).toHaveCount(0)
   await expect(page.getByLabel('Matched trainer', { exact: true })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Create Client', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Create Client', exact: true })).toBeVisible()
+  await expect(page.getByRole('checkbox', { name: 'Add package now' })).not.toBeChecked()
   await expect(page.getByLabel('Client name', { exact: true })).toHaveAttribute('aria-required', 'true')
   await expect(page.getByLabel('Client birthday', { exact: true })).toHaveAttribute('aria-required', 'true')
   await expectRequiredFieldHighlights(page, 10)
   await expect(page.getByLabel('Client health or limitation notes', { exact: true })).toHaveCount(0)
   for (const label of ['Remarks']) {
     await expect(page.getByLabel(label, { exact: true })).not.toHaveAttribute('required')
-    await expect(page.getByLabel(label, { exact: true })).toHaveCSS('border-top-color', 'rgb(58, 63, 75)')
+    await expect(page.getByLabel(label, { exact: true })).toHaveCSS('border-top-color', 'rgb(59, 66, 81)')
   }
 
-  await continueTo(page, 'Package & Preferences')
+  await continueTo(page, 'Package Details')
   await expect(stepHeading(page, 'General Information')).toBeVisible()
   await expect(page.getByLabel('Client name', { exact: true })).toHaveAttribute('aria-invalid', 'true')
   await expectRequiredFieldHighlights(page, 10)
   await page.getByLabel('Client name', { exact: true }).fill('Sequential Client')
-  await expect(page.getByLabel('Client name', { exact: true })).toHaveCSS('border-top-color', 'rgb(58, 63, 75)')
+  await expect(page.getByLabel('Client name', { exact: true })).toHaveCSS('border-top-color', 'rgb(59, 66, 81)')
   await page.getByLabel('Client name', { exact: true }).fill(' ')
-  await expect(page.getByLabel('Client name', { exact: true })).toHaveCSS('border-top-color', 'rgb(150, 80, 110)')
+  await expect(page.getByLabel('Client name', { exact: true })).toHaveCSS('border-top-color', 'rgb(59, 66, 81)')
   await page.getByLabel('Client name', { exact: true }).fill('Sequential Client')
   await fillClientRequiredFields(page)
   await expectRequiredFieldHighlights(page, 10)
-  await continueTo(page, 'Package & Preferences')
+  await continueTo(page, 'Package Details')
   await expect(page.getByLabel('Client name', { exact: true })).toHaveCount(0)
   await expect(page.getByLabel('Start date', { exact: true })).toHaveAttribute('aria-required', 'true')
   await continueTo(page, 'Client Availability')
-  await expect(stepHeading(page, 'Package & Preferences')).toBeVisible()
+  await expect(stepHeading(page, 'Package Details')).toBeVisible()
   await expect(page.getByLabel('Start date', { exact: true })).toHaveAttribute('aria-invalid', 'true')
   await page.getByLabel('Start date', { exact: true }).fill('2026-09-07')
   await continueTo(page, 'Client Availability')
-  await expect(stepHeading(page, 'Package & Preferences')).toHaveCount(0)
+  await expect(stepHeading(page, 'Package Details')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Find Matching Trainers', exact: true })).toHaveCount(0)
   await continueTo(page, 'Trainer Matching')
   await expect(stepHeading(page, 'Client Availability')).toBeVisible()
@@ -138,22 +148,22 @@ test('M3 Add Client shows only the current section, labels required fields and v
 
 test('M3 Add Client reset clears only availability and matching, then rematching works again', async ({ page }) => {
   await beginClient(page, 'Reset Test Client', '2', 'Keep this shared remark')
-  await page.getByLabel('Trainer preference', { exact: true }).selectOption('Female trainer preferred')
+  await expect(page.getByLabel('Trainer preference', { exact: true })).toHaveCount(0)
   await finishMatching(page, ['Monday', 'Wednesday'])
   await backTo(page, 'Client Availability')
-  await page.getByRole('button', { name: 'Reset Availability', exact: true }).click()
+  await removeAvailability(page)
   await expect(page.getByText('No availability blocks added yet.', { exact: true })).toBeVisible()
   await expect(page.getByLabel('Availability from', { exact: true })).toHaveValue('18:00')
   await expect(page.getByLabel('Availability to', { exact: true })).toHaveValue('19:00')
-  await backTo(page, 'Package & Preferences')
+  await backTo(page, 'Package Details')
   await expect(page.getByLabel('Start date', { exact: true })).toHaveValue('07/09/2026')
   await expect(page.getByLabel('Weekly frequency', { exact: true })).toHaveValue('2')
-  await expect(page.getByLabel('Trainer preference', { exact: true })).toHaveValue('Female trainer preferred')
+  await expect(page.getByLabel('Trainer preference', { exact: true })).toHaveCount(0)
   await expect(page.getByLabel('Remarks', { exact: true })).toHaveCount(0)
   await backTo(page, 'General Information')
   await expect(page.getByLabel('Remarks', { exact: true })).toHaveValue('Keep this shared remark')
   await expect(page.getByLabel('Client name', { exact: true })).toHaveValue('Reset Test Client')
-  await continueTo(page, 'Package & Preferences')
+  await continueTo(page, 'Package Details')
   await continueTo(page, 'Client Availability')
   await addPreference(page, ['Monday', 'Wednesday'])
   await continueTo(page, 'Trainer Matching')
@@ -188,7 +198,10 @@ test('M3 Add Client keeps Client name clear of Client type and uses compact acti
   const label = await page.locator('.onboarding-field').filter({ has: page.getByLabel('Client name', { exact: true }) }).locator('.onboarding-label').boundingBox()
   const input = await page.getByLabel('Client name', { exact: true }).boundingBox()
   expect(type).not.toBeNull(); expect(label).not.toBeNull(); expect(input).not.toBeNull()
-  expect(label.y).toBeGreaterThanOrEqual(type.y + type.height + 12)
+  expect(label.x + label.width).toBeLessThan(type.x)
+  expect(input.x + input.width).toBeLessThan(type.x)
+  if (page.viewportSize().width < 768) expect(Math.abs(type.y - input.y)).toBeLessThan(2)
+  else expect(type.y).toBeGreaterThan(input.y + input.height)
   expect(input.y).toBeGreaterThan(label.y + label.height)
   await noHorizontalOverflow(page)
   await page.getByLabel('Client name', { exact: true }).fill('Size Test')
@@ -219,22 +232,21 @@ test('M3 Add Client keeps Client name clear of Client type and uses compact acti
   if (isMobile) {
     await page.evaluate(() => { screen.orientation.type = /iPad/.test(navigator.userAgent) ? 'portrait-primary' : 'landscape-primary'; screen.orientation.dispatchEvent(new Event('change')) })
     await expect(page.getByRole('dialog', { name: 'Please rotate your device' })).toHaveCount(0)
-    await expect(page.locator('#root')).not.toHaveAttribute('inert', '')
+    // The modal leaves the page behind it inert while the form stays interactive.
+    await expect(page.locator('#root')).toHaveAttribute('inert', '')
+    const activeName = page.getByLabel('Client name', { exact: true })
+    await expect(activeName).toBeEditable()
+    await activeName.click()
+    await expect(activeName).toBeFocused()
     await page.evaluate(() => { screen.orientation.type = /iPad/.test(navigator.userAgent) ? 'landscape-primary' : 'portrait-primary'; screen.orientation.dispatchEvent(new Event('change')) })
     await expect(page.getByRole('dialog', { name: 'Please rotate your device' })).toHaveCount(0)
     await expect(page.getByLabel('Client name', { exact: true })).toHaveValue('Size Test')
     await expect(birthday).toHaveValue('03/02/1990')
   }
-  await continueTo(page, 'Package & Preferences')
+  await continueTo(page, 'Package Details')
   await page.getByLabel('Start date', { exact: true }).fill('2026-09-07')
   await continueTo(page, 'Client Availability')
-  for (const name of ['Add Time', 'Reset Availability']) {
-    const button = page.getByRole('button', { name, exact: true })
-    const box = await button.boundingBox()
-    expect(box.height).toBe(32)
-    expect(box.width).toBe(121)
-    await expect(button).toHaveCSS('font-size', '13px')
-  }
+  await checkTimeRow(page)
   await noHorizontalOverflow(page)
 })
 
@@ -243,12 +255,12 @@ test('M3 current section scrolls without CSS overrides on desktop and mobile Web
   const originalViewport = page.viewportSize()
   await page.setViewportSize({ width: originalViewport.width, height: 480 })
   await page.goto('/#/clients/new')
-  const continueButton = page.getByRole('button', { name: 'Continue to Health & Assessments', exact: true })
+  const continueButton = page.getByRole('button', { name: 'Create Client', exact: true })
   // Navigation can finish before React renders the form. Wait for the actual
   // section and its layout before measuring overflow in the short viewport.
   await expect(continueButton).toBeVisible()
-  await expect.poll(() => page.evaluate(() => document.scrollingElement.scrollHeight - innerHeight)).toBeGreaterThan(0)
-  await expect(page.locator('body')).not.toHaveCSS('position', 'fixed')
+  await expect.poll(() => page.locator('.new-person .modal-body').evaluate(node => node.scrollHeight - node.clientHeight)).toBeGreaterThan(0)
+  await expect(page.locator('body')).toHaveCSS('position', 'fixed')
 
   if (browserName === 'chromium') {
     // Exercise native touch scrolling in Chrome's narrow phone emulation too;
@@ -257,7 +269,7 @@ test('M3 current section scrolls without CSS overrides on desktop and mobile Web
     try {
       await page.setViewportSize({ width: 390, height: 480 })
       await input.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 })
-      await page.evaluate(() => scrollTo(0, 0))
+      await page.locator('.new-person .modal-body').evaluate(node => node.scrollTo(0, 0))
       // Send the actual move sequence: synthesizeScrollGesture in Chromium
       // 1248 emitted start/end without touchmove and never exercised scrolling.
       const swipe = async (start, end) => {
@@ -270,30 +282,30 @@ test('M3 current section scrolls without CSS overrides on desktop and mobile Web
         await input.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
       }
       await swipe(360, 120)
-      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
-      const lowerPosition = await page.evaluate(() => window.scrollY)
+      await expect.poll(() => page.locator('.new-person .modal-body').evaluate(node => node.scrollTop)).toBeGreaterThan(0)
+      const lowerPosition = await page.locator('.new-person .modal-body').evaluate(node => node.scrollTop)
       await swipe(140, 300)
-      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeLessThan(lowerPosition)
+      await expect.poll(() => page.locator('.new-person .modal-body').evaluate(node => node.scrollTop)).toBeLessThan(lowerPosition)
     } finally {
       await input.send('Emulation.setTouchEmulationEnabled', { enabled: false })
       await input.detach()
       await page.setViewportSize({ width: originalViewport.width, height: 480 })
-      await page.evaluate(() => scrollTo(0, 0))
+      await page.locator('.new-person .modal-body').evaluate(node => node.scrollTo(0, 0))
     }
   }
 
   if (browserName === 'webkit' && isMobile) {
     // Mobile WebKit has no mouse-wheel command. Exercise document scrolling
     // without modifying styles; physical finger-swipe feel remains manual QA.
-    await page.evaluate(() => window.scrollTo(0, document.scrollingElement.scrollHeight))
+    await page.locator('.new-person .modal-body').evaluate(node => node.scrollTo(0, node.scrollHeight))
   } else {
-    await page.mouse.move(originalViewport.width - 22, 250)
+    await page.locator('.new-person .modal-body').hover()
     await page.mouse.wheel(0, 10000)
   }
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
+  await expect.poll(() => page.locator('.new-person .modal-body').evaluate(node => node.scrollTop)).toBeGreaterThan(0)
   await expect(continueButton).toBeInViewport()
-  await page.evaluate(() => window.scrollTo(0, 0))
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
+  await page.locator('.new-person .modal-body').evaluate(node => node.scrollTo(0, 0))
+  await expect.poll(() => page.locator('.new-person .modal-body').evaluate(node => node.scrollTop)).toBe(0)
   await expect(page.getByLabel('Client type', { exact: true })).toBeInViewport()
   await noHorizontalOverflow(page)
 })
@@ -304,7 +316,7 @@ test('M3 Couple requires both names and creates one account with two people and 
   await page.getByLabel('Client 1 name', { exact: true }).fill('Alpha Test')
   await expectRequiredFieldHighlights(page, 10)
   await fillClientRequiredFields(page, 'Client 1')
-  await continueTo(page, 'Package & Preferences')
+  await continueTo(page, 'Package Details')
   await expect(stepHeading(page, 'General Information')).toBeVisible()
   await expect(page.getByLabel('Client 2 name', { exact: true })).toHaveAttribute('aria-invalid', 'true')
   await page.getByLabel('Client 2 name', { exact: true }).fill('Beta Test')
@@ -313,16 +325,13 @@ test('M3 Couple requires both names and creates one account with two people and 
   await page.getByLabel('Remarks', { exact: true }).fill('Shared couple remark')
   await page.getByRole('button', { name: 'Client 1', exact: true }).click()
   await expect(page.getByLabel('Client 1 name', { exact: true })).toHaveValue('Alpha Test')
-  await continueTo(page, 'Health & Assessments')
-  await saveBalance(page, '10')
-  await page.getByRole('button', { name: 'Client 2', exact: true }).click()
-  await saveBalance(page, '20')
-  await continueTo(page, 'Package & Preferences')
+  await continueTo(page, 'Package Details')
   await page.getByLabel('Start date', { exact: true }).fill('2026-09-07')
   await page.getByLabel('PT Package', { exact: true }).selectOption('package-24')
   await page.getByLabel('Weekly frequency', { exact: true }).selectOption('2')
   await finishMatching(page, ['Monday', 'Wednesday'])
   await createClient(page, 'Alpha Test & Beta Test')
+  await completeBalances(page, ['Alpha Test', 'Beta Test'], ['10', '20'])
   const saved = await savedClient(page, 'Alpha Test & Beta Test')
   expect(saved.count).toBe(1)
   expect(saved.client.people).toHaveLength(2)
@@ -337,10 +346,10 @@ test('M3 editing earlier scheduling choices clears stale matches and revalidates
   await beginClient(page, 'Changed Match Client')
   await finishMatching(page)
   await backTo(page, 'Client Availability')
-  await backTo(page, 'Package & Preferences')
+  await backTo(page, 'Package Details')
   await page.getByLabel('PT Package', { exact: true }).selectOption('package-24')
   await page.getByLabel('Weekly frequency', { exact: true }).selectOption('2')
-  await page.getByLabel('Trainer preference', { exact: true }).selectOption('Female trainer preferred')
+  await expect(page.getByLabel('Trainer preference', { exact: true })).toHaveCount(0)
   await continueTo(page, 'Client Availability')
   await continueTo(page, 'Trainer Matching')
   await expect(stepHeading(page, 'Client Availability')).toBeVisible()
@@ -349,7 +358,9 @@ test('M3 editing earlier scheduling choices clears stale matches and revalidates
   await continueTo(page, 'Trainer Matching')
   await expect(page.getByRole('button', { name: 'Find Matching Trainers', exact: true })).toHaveCount(0)
   await expect(page.getByLabel('Matched trainer', { exact: true })).toBeVisible()
-  await expect(page.getByLabel('Matched trainer', { exact: true }).locator('option', { hasText: 'Marcus Tan' })).toHaveCount(0)
+  const matches = page.getByLabel('Matched trainer', { exact: true })
+  await expect(matches.locator('option', { hasText: 'Marcus Tan' })).toHaveCount(0)
+  await expect(matches.locator('option', { hasText: 'Ethan Ng' })).toHaveCount(1)
   await expect(page.getByLabel('Fixed Weekly Schedule', { exact: true }).locator('div')).toHaveCount(2)
 })
 
@@ -370,13 +381,13 @@ test('M3 cancel uses the existing unsaved-edit guard without losing the draft wh
   await page.goto('/#/clients/new')
   await page.getByLabel('Client name', { exact: true }).fill('Keep My Draft')
   await fillClientRequiredFields(page)
-  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
-  const dialog = page.getByRole('dialog', { name: 'Leave this edit?', exact: true })
+  await page.getByRole('button', { name: 'Close dialog', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Leave without saving?', exact: true })
   await expect(dialog).toBeVisible()
-  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Stay', exact: true }).click()
   await expect(page.getByLabel('Client name', { exact: true })).toHaveValue('Keep My Draft')
-  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
-  await dialog.getByRole('button', { name: 'Discard Changes', exact: true }).click()
+  await page.getByRole('button', { name: 'Close dialog', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Leave', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Clients', level: 1, exact: true })).toBeVisible()
 })
 
@@ -392,10 +403,11 @@ test('M3 automatic matching shows the dropdown and a recoverable no-results stat
   const before = await page.evaluate(key => localStorage.getItem(key), DB_KEY)
   await continueTo(page, 'Review & Confirm')
   await expect(stepHeading(page, 'Trainer Matching')).toBeVisible()
-  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.getByRole('dialog')).toHaveCount(1)
+  await expect(page.getByRole('dialog', { name: /Add Client/ })).toBeVisible()
   expect(await page.evaluate(key => localStorage.getItem(key), DB_KEY)).toBe(before)
   await backTo(page, 'Client Availability')
-  await page.getByRole('button', { name: 'Reset Availability', exact: true }).click()
+  await removeAvailability(page)
   await addPreference(page)
   await continueTo(page, 'Trainer Matching')
   await expect(page.getByLabel('Matched trainer', { exact: true })).toBeEnabled()
@@ -440,19 +452,19 @@ test('M3 owner dashboard Add Client quick action opens the canonical form and re
   const action = page.getByRole('button', { name: 'Add Client', exact: true })
   await expect(action).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Calendar', exact: true })).toBeVisible()
-  expect((await action.boundingBox()).height).toBe(32)
+  expect((await action.boundingBox()).height).toBe(36)
   await noHorizontalOverflow(page)
   await action.click()
   await expect(page).toHaveURL(/#\/clients\/new$/)
   await expect(page.getByRole('heading', { name: 'Add Client', exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Owner Dashboard', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Close dialog', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Welcome back, Chau', exact: true })).toBeVisible()
 })
 
 test('M3 trainer has no owner dashboard quick action or trainer-creation route', async ({ page }) => {
   await page.goto('/#/dashboard')
   await selectDemoIdentity(page, 'u-marcus')
-  await expect(page.getByRole('heading', { name: 'Trainer Dashboard', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Welcome back, Marcus Tan', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Add Client', exact: true })).toHaveCount(0)
   await page.evaluate(() => { location.hash = '#/trainers/new' })
   await expect(page.getByRole('heading', { name: 'Add Trainer', exact: true })).toHaveCount(0)
@@ -477,24 +489,22 @@ test('M3 client summary displays all entered information and section-specific Ed
   await page.getByLabel('Client emergency contact country code', { exact: true }).selectOption('+60')
   await page.getByLabel('Client emergency contact phone number', { exact: true }).fill('123456789')
   await page.getByLabel('Remarks', { exact: true }).fill('Shared review remark')
-  await continueTo(page, 'Health & Assessments')
-  await saveBalance(page, '12')
-  await continueTo(page, 'Package & Preferences')
+  await continueTo(page, 'Package Details')
   await page.getByLabel('Start date', { exact: true }).fill('2026-09-07')
   await finishMatching(page)
   const trainerName = await page.getByLabel('Matched trainer', { exact: true }).locator('option:checked').innerText()
   await expect(page.getByRole('button', { name: 'Create Client', exact: true })).toHaveCount(0)
   await reviewClient(page)
-  await expect(page.getByLabel('Creation progress', { exact: true })).toHaveText('Step 6 of 6')
+  await expect(page.getByLabel('Creation progress', { exact: true })).toHaveText('Step 5 of 5')
   await expect(page.getByLabel('Form summary', { exact: true }).locator('input,select,textarea')).toHaveCount(0)
   for (const text of ['Summary Client', '+65 9123 4567', 'summary@example.com', '12/04/1994', 'Female', 'Emergency Person', 'Sibling', '+60 123456789']) {
     await expect(clientSummary(page, 'General Information')).toContainText(text)
   }
-  await expect(clientSummary(page, 'Health & Assessments')).toContainText(/Static Balance\s*Filled/)
+  await expect(clientSummary(page, 'Health & Assessments')).toHaveCount(0)
   await expect(clientSummary(page, 'General Information')).toContainText('Shared review remark')
   await expect(clientSummary(page, 'Client Availability')).toContainText('Monday · 18:00–19:00')
   await expect(clientSummary(page, 'Trainer Matching')).toContainText(trainerName)
-  for (const title of ['General Information', 'Health & Assessments', 'Package & Preferences', 'Client Availability', 'Trainer Matching']) {
+  for (const title of ['General Information', 'Package Details', 'Client Availability', 'Trainer Matching']) {
     await expect(page.getByRole('button', { name: `Edit ${title}`, exact: true })).toBeVisible()
   }
   expect(await page.evaluate(key => localStorage.getItem(key), DB_KEY)).toBe(before)
@@ -530,7 +540,7 @@ test('M3 client summary scheduling edit revalidates availability and matching in
   await beginClient(page, 'Review Schedule Client')
   await finishMatching(page)
   await reviewClient(page)
-  await page.getByRole('button', { name: 'Edit Package & Preferences', exact: true }).click()
+  await page.getByRole('button', { name: 'Edit Package Details', exact: true }).click()
   await page.getByLabel('PT Package', { exact: true }).selectOption('package-24')
   await page.getByLabel('Weekly frequency', { exact: true }).selectOption('2')
   await returnToClientReview(page)
@@ -543,13 +553,13 @@ test('M3 client summary scheduling edit revalidates availability and matching in
   await expect(page.getByLabel('Fixed Weekly Schedule', { exact: true }).locator('div')).toHaveCount(2)
   await returnToClientReview(page)
   await expect(stepHeading(page, 'Review & Confirm')).toBeVisible()
-  await expect(clientSummary(page, 'Package & Preferences')).toContainText('Twice per week')
+  await expect(clientSummary(page, 'Package Details')).toContainText('Twice per week')
   await expect(clientSummary(page, 'Trainer Matching')).toContainText('Wednesday')
   await createClient(page, 'Review Schedule Client')
   expect((await savedClient(page, 'Review Schedule Client')).sessions).toHaveLength(24)
 })
 
-test('M3 Couple summary shows both people and preserves person-specific edits through final creation', async ({ page }) => {
+test('M3 Couple summary shows both people and the saved profile isolates their completed forms', async ({ page }) => {
   await page.goto('/#/clients/new')
   await page.getByLabel('Client type', { exact: true }).selectOption('Couple')
   await page.getByLabel('Client 1 name', { exact: true }).fill('Review Alpha')
@@ -557,20 +567,19 @@ test('M3 Couple summary shows both people and preserves person-specific edits th
   await page.getByRole('button', { name: 'Client 2', exact: true }).click()
   await page.getByLabel('Client 2 name', { exact: true }).fill('Review Beta')
   await fillClientRequiredFields(page, 'Client 2')
-  await continueTo(page, 'Health & Assessments')
-  await page.getByRole('button', { name: 'Client 1', exact: true }).click()
-  await saveBalance(page, '10')
-  await page.getByRole('button', { name: 'Client 2', exact: true }).click()
-  await saveBalance(page, '20')
-  await continueTo(page, 'Package & Preferences')
+  await continueTo(page, 'Package Details')
   await page.getByLabel('Start date', { exact: true }).fill('2026-09-07')
   await finishMatching(page)
   await reviewClient(page)
-  await expect(clientSummary(page, 'Health & Assessments')).toContainText('Review Alpha')
-  await expect(clientSummary(page, 'Health & Assessments')).toContainText('Review Beta')
+  await expect(clientSummary(page, 'General Information')).toContainText('Review Alpha')
+  await expect(clientSummary(page, 'General Information')).toContainText('Review Beta')
+  await expect(clientSummary(page, 'Health & Assessments')).toHaveCount(0)
+  await createClient(page, 'Review Alpha & Review Beta')
+  await completeBalances(page, ['Review Alpha', 'Review Beta'], ['10', '25'])
   const beforeView = await page.evaluate(() => localStorage.getItem('fitfinity-m2-demo-db-v4'))
-  for (const [person, expected] of [['Client 1 · Review Alpha', '10'], ['Client 2 · Review Beta', '20']]) {
-    const button = clientSummary(page, 'Health & Assessments').getByRole('button', { name: `View Static Balance for ${person}`, exact: true })
+  for (const [person, expected] of [['Review Alpha', '10'], ['Review Beta', '25']]) {
+    await page.getByRole('button', { name: person, exact: true }).click()
+    const button = page.getByRole('button', { name: 'Static Balance — Filled', exact: true })
     await button.click()
     const popup = page.getByRole('dialog', { name: 'Static Balance', exact: true })
     await expect(popup.getByLabel('Eyes open — trial 1 (seconds)', { exact: true })).toHaveText(expected)
@@ -578,24 +587,10 @@ test('M3 Couple summary shows both people and preserves person-specific edits th
     await expect(popup.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0)
     await popup.getByRole('button', { name: 'Close', exact: true }).click()
     await expect(button).toBeFocused()
-    await expect(stepHeading(page, 'Review & Confirm')).toBeVisible()
+    await expect(stepHeading(page, 'Health & Assessments')).toBeVisible()
   }
   expect(await page.evaluate(() => localStorage.getItem('fitfinity-m2-demo-db-v4'))).toBe(beforeView)
-  await expect(clientSummary(page, 'Health & Assessments').getByRole('button', { name: /View Hurdle/ })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Edit Health & Assessments', exact: true }).click()
-  await page.getByRole('button', { name: 'Client 2', exact: true }).click()
-  await page.getByRole('button', { name: 'Static Balance — Filled', exact: true }).click()
-  await expect(page.getByLabel('Eyes open — trial 1 (seconds)', { exact: true })).toHaveValue('20')
-  await page.getByLabel('Eyes open — trial 1 (seconds)', { exact: true }).fill('25')
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await returnToClientReview(page)
-  await expect(clientSummary(page, 'Health & Assessments')).toContainText(/Static Balance\s*Filled/)
-  await clientSummary(page, 'Health & Assessments').getByRole('button', { name: 'View Static Balance for Client 2 · Review Beta', exact: true }).click()
-  const updated = page.getByRole('dialog', { name: 'Static Balance', exact: true })
-  await expect(updated.getByLabel('Eyes open — trial 1 (seconds)', { exact: true })).toHaveText('25')
-  await page.keyboard.press('Escape')
-  await expect(updated).toHaveCount(0)
-  await createClient(page, 'Review Alpha & Review Beta')
+  await expect(page.getByRole('button', { name: /Hurdle Step Screen — Not filled/ })).toBeVisible()
   expect((await savedClient(page, 'Review Alpha & Review Beta')).client.people.map(person => person.assessments.balance.answers.eyes_open_1))
     .toEqual([10, 25])
 })

@@ -1,3 +1,5 @@
+import { removeAvailability } from './availability-controls.js'
+import { expandFilters } from './expand-filters.js'
 import { test, expect, selectDemoIdentity, mockPdfSharing } from './fixtures.js'
 import { seed } from '../src/data/seed.js'
 import { clientProfileDraft } from '../src/app/clientOnboarding.js'
@@ -9,7 +11,7 @@ async function start(page, modify = () => {}) {
   await page.clock.setFixedTime(new Date('2026-09-09T04:00:00Z'))
   await page.addInitScript(({ key, data }) => { if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(data)) }, { key: KEY, data })
   await page.goto('/#/dashboard')
-  await expect(page.getByRole('heading', { name: 'Owner Dashboard' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Welcome back, Chau' })).toBeVisible()
 }
 async function tab(page, name) {
   const menu = page.locator('.profile-menu'), summary = menu.locator('summary')
@@ -71,12 +73,18 @@ test('M4 trainer profile uses creation controls, blocks incomplete details and p
   await general.getByLabel('Trainer phone number', { exact: true }).fill('123456789')
   await expect(general.getByLabel('Trainer birthday', { exact: true })).toHaveAttribute('type', 'text')
   await expect(general.getByLabel('Trainer type', { exact: true })).toHaveAttribute('aria-autocomplete', 'list')
-  await expect(general.getByLabel('Trainer qualifications', { exact: true })).toHaveJSProperty('tagName', 'TEXTAREA')
-  await general.getByLabel('Trainer qualifications', { exact: true }).fill('Updated certification\nFirst aid')
+  await general.getByLabel('Qualification 1', { exact: true }).fill('Updated certification')
+  await general.getByRole('button', { name: 'Add qualification' }).click()
+  await general.getByLabel('Qualification 2', { exact: true }).fill('First aid')
   await general.getByRole('button', { name: 'Save', exact: true }).click()
   await page.getByRole('dialog', { name: 'Save trainer information?' }).getByRole('button', { name: 'Save Changes', exact: true }).click()
   await expect(general.getByRole('button', { name: 'Edit', exact: true })).toBeEnabled()
   const rates = page.locator('.panel').filter({ has: page.getByRole('heading', { name: 'Training & Rates', exact: true }) })
+  for (const index of [0, 1]) {
+    const column = await general.locator('.profile-info-grid > .info-row').nth(index).boundingBox()
+    const rate = await rates.locator('.info-row').nth(index).boundingBox()
+    expect(Math.abs(column.x - rate.x)).toBeLessThan(1)
+  }
   await rates.getByRole('button', { name: 'Edit', exact: true }).click()
   await expect(rates.getByLabel('Peak rate', { exact: true })).toHaveAttribute('step', '0.01')
   await rates.getByLabel('Peak rate', { exact: true }).fill('')
@@ -92,7 +100,8 @@ test('M4 trainer profile uses creation controls, blocks incomplete details and p
   await general.getByRole('button', { name: 'Edit', exact: true }).click()
   await expect(general.getByLabel('Trainer phone country code', { exact: true })).toHaveValue('+60')
   await expect(general.getByLabel('Trainer phone number', { exact: true })).toHaveValue('123456789')
-  await expect(general.getByLabel('Trainer qualifications', { exact: true })).toHaveValue('Updated certification\nFirst aid')
+  await expect(general.getByLabel('Qualification 1', { exact: true })).toHaveValue('Updated certification')
+  await expect(general.getByLabel('Qualification 2', { exact: true })).toHaveValue('First aid')
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1)
 })
 
@@ -102,10 +111,20 @@ for (const [route, heading, add] of [['clients', 'Clients', 'Add Client'], ['tra
     await page.goto(`/#/${route}`)
     const title = page.getByRole('heading', { name: heading, exact: true }), button = page.getByRole('button', { name: add, exact: true })
     await expect(title).toBeVisible()
-    const head = await page.locator('.directory-page-head').boundingBox(), addBox = await button.boundingBox(), titleBox = await title.boundingBox()
-    expect(addBox.x).toBeGreaterThan(titleBox.x)
-    expect(Math.abs(addBox.x + addBox.width - head.x - head.width)).toBeLessThan(2)
-    expect(addBox.y).toBeLessThan(titleBox.y + titleBox.height)
+    const panel = await page.locator('.record-panel').boundingBox()
+    const addBox = await button.boundingBox()
+    expect(addBox.y + addBox.height).toBeLessThan(panel.y)
+    expect(Math.abs(addBox.x + addBox.width - panel.x - panel.width)).toBeLessThan(1)
+    expect([addBox.width, addBox.height]).toEqual([116, 36])
+    await expandFilters(page)
+    const filters = await page.locator('.list-controls').boundingBox()
+    if (filters.width <= 760) {
+      const search = await page.locator('.list-controls input').boundingBox()
+      expect(Math.abs(search.width - filters.width)).toBeLessThan(1)
+      const columns = await page.locator('.compact-list-head span').evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().x))
+      const inputs = await page.locator('.list-controls select').evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().x))
+      expect(columns.slice(0, 2)).toEqual(inputs.slice(0, 2))
+    }
     expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false)
   })
 }
@@ -119,12 +138,12 @@ test('M4 adds a Package using prefilled steps two to five and keeps separate pro
   const packageAction = await page.getByRole('button', { name: 'Add Package', exact: true }).boundingBox()
   expect(packageAction.width).toBe(32)
   expect(packageAction.height).toBe(32)
-  expect(packageAction.y).toBeGreaterThanOrEqual(packageHeading.y)
-  const packageHead = await page.locator('.package-section-head').boundingBox()
+  expect(packageAction.y + packageAction.height).toBeLessThan(packageHeading.y)
+  const packageHead = await page.locator('.record-directory .record-panel').boundingBox()
   expect(Math.abs(packageAction.x + packageAction.width - packageHead.x - packageHead.width)).toBeLessThan(2)
   const before = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), KEY)
   await page.getByRole('button', { name: 'Add Package', exact: true }).click()
-  const dialog = page.getByRole('dialog', { name: 'Add Package', exact: true })
+  const dialog = page.getByRole('dialog', { name: 'Add Package · Amanda Lim', exact: true })
   await expect(dialog.getByLabel('PT Package', { exact: true })).toBeVisible()
   await expect(dialog.getByLabel('Client name', { exact: true })).toHaveCount(0)
   await expect(dialog.getByLabel('Matched trainer', { exact: true })).toHaveCount(0)
@@ -159,16 +178,16 @@ test('M4 adds a Package using prefilled steps two to five and keeps separate pro
   const current = page.locator('.package-purchase').first()
   expect((await additional.boundingBox()).y).toBeGreaterThan((await current.boundingBox()).y)
   await tab(page, 'Progress')
-  const list = page.getByLabel('Progress packages', { exact: true })
-  await expect(list.locator(`[data-package-id="${client.package.id}"]`)).toContainText('Current')
+  const list = page.locator('main')
+  await expect(list.getByRole('heading', { name: 'Past Progress', exact: true })).toBeVisible()
+  await expect(list.locator(`[data-package-id="${client.package.id}"] .package-purchase-toggle`)).toHaveAttribute('aria-expanded', 'true')
   await expect(list.locator(`[data-package-id="${client.additionalPackages[0].id}"]`)).toHaveCount(0)
   await expect(page.getByText('Unassigned Historical Records', { exact: true })).toHaveCount(0)
-  await list.locator(`[data-package-id="${client.packageHistory[0].id}"]`).getByRole('button', { name: 'View', exact: true }).click()
+  await list.locator(`[data-package-id="${client.packageHistory[0].id}"] .package-purchase-toggle`).click()
   await expect(page.getByText('No completed exercise loads yet.')).toBeVisible()
   await page.reload()
   await expect(page).toHaveURL(new RegExp(`/progress/${client.packageHistory[0].id}$`))
-  await page.getByRole('button', { name: 'Back', exact: true }).click()
-  await list.locator(`[data-package-id="${client.package.id}"]`).getByRole('button', { name: 'View', exact: true }).click()
+  await list.locator(`[data-package-id="${client.package.id}"] .package-purchase-toggle`).click()
   await expect(page.getByRole('button', { name: 'Show Goblet Squat progress chart', exact: true })).toBeVisible()
   await page.reload()
   await expect(page).toHaveURL(new RegExp(`/progress/${client.package.id}$`))
@@ -189,72 +208,67 @@ test('M4 adds a Package using prefilled steps two to five and keeps separate pro
   await expect(page.getByText('Client inactive', { exact: true })).toHaveCount(0)
 })
 
-test('M4 Progress package drill-in preserves independent package, exercise and audit pages through reload and Back', async ({ page }) => {
+test('M4 Progress preserves separate package and exercise pages through reload and Back', async ({ page }) => {
   await start(page, data => {
     const client = data.clients[0], sample = data.sessions.find(item => item.id === 's0')
     client.packageHistory = Array.from({ length: 12 }, (_, index) => ({ ...client.packageHistory[0],
-      id: `report-purchase-${index}`, name: `Past purchase ${index + 1}`, startDate: `${2014 + index}-01-01`, endDate: `${2014 + index}-03-31`, used: 1,
+      id: `report-purchase-${index}`, name: `Past purchase ${index + 1}`, startDate: `${2014 + index}-01-01`, endDate: `${2014 + index}-03-31`, used: 1, total: 1, fullyUsedAt: `${2014 + index}-01-04T10:00:00Z`,
     }))
-    data.sessions.push({ ...sample, id: 'many-exercises', packageId: 'report-purchase-2', date: '2016-01-04',
+    data.sessions.push({ ...sample, id: 'many-exercises', packageId: 'report-purchase-1', date: '2015-01-04',
       exerciseResults: Array.from({ length: 12 }, (_, index) => ({ id: `measured-${index}`, name: `Measured exercise ${index + 1}`, loadKg: index + 10, sets: 3, reps: 8 })),
     })
-    data.progressReportEvents = Array.from({ length: 12 }, (_, index) => ({ id: `report-event-${index}`, clientId: 'c1', packageId: 'report-purchase-2',
+    data.progressReportEvents = Array.from({ length: 12 }, (_, index) => ({ id: `report-event-${index}`, clientId: 'c1', packageId: 'report-purchase-1',
       kind: 'pdf_export', at: `2026-09-${String(index + 1).padStart(2, '0')}T04:00:00.000Z`, by: { id: 'u-owner', name: 'Owner' },
     }))
   })
   await page.goto('/#/clients/c1')
   await tab(page, 'Progress')
-  const packages = page.getByLabel('Progress packages', { exact: true })
-  await expect(packages.locator('article')).toHaveCount(10)
-  for (const row of await packages.locator('article').all()) {
-    const { bounds, container } = await row.evaluate(node => ({
-      bounds: [...node.children].map(cell => cell.getBoundingClientRect()), container: node.getBoundingClientRect(),
-    }))
-    for (const cell of bounds) {
-      expect(cell.left).toBeGreaterThanOrEqual(container.left)
-      expect(cell.right).toBeLessThanOrEqual(container.right)
-      expect(cell.top).toBeGreaterThanOrEqual(container.top)
-      expect(cell.bottom).toBeLessThanOrEqual(container.bottom)
+  const packages = page.locator('.record-panel').filter({ has: page.getByRole('heading', { name: 'Past Progress', exact: true }) })
+  const rows = packages.locator('.package-purchase-toggle')
+  await expect(rows).toHaveCount(10)
+  for (const row of await rows.all()) {
+    const bounds = await row.evaluate(node => {
+      const box = selector => node.querySelector(selector).getBoundingClientRect()
+      return { title: box('.package-purchase-title'), dates: box('.package-purchase-dates'),
+        arrow: box('.package-purchase-chevron'), container: node.getBoundingClientRect() }
+    })
+    for (const cell of [bounds.title, bounds.dates, bounds.arrow]) {
+      expect(cell.left).toBeGreaterThanOrEqual(bounds.container.left)
+      expect(cell.right).toBeLessThanOrEqual(bounds.container.right)
+      expect(cell.top).toBeGreaterThanOrEqual(bounds.container.top)
+      expect(cell.bottom).toBeLessThanOrEqual(bounds.container.bottom)
     }
-    if (page.viewportSize().width <= 780) {
-      // Phone rows stack name, dates and completion; the View control stays to their right.
-      expect(bounds[1].top).toBeGreaterThanOrEqual(bounds[0].bottom)
-      expect(bounds[2].top).toBeGreaterThanOrEqual(bounds[1].bottom)
-      for (const cell of bounds.slice(0, 3)) expect(cell.right).toBeLessThanOrEqual(bounds[3].left)
-    } else {
-      const overlap = Math.min(...bounds.map(b => b.bottom)) - Math.max(...bounds.map(b => b.top))
-      expect(overlap).toBeGreaterThan(0)
-    }
+    expect(bounds.dates.top).toBeGreaterThanOrEqual(bounds.title.bottom)
+    expect(Math.max(bounds.title.right, bounds.dates.right)).toBeLessThanOrEqual(bounds.arrow.left)
   }
   await expect(page.getByRole('heading', { name: 'Strength Progress', exact: true })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Next', exact: true }).click()
-  await expect(packages.locator('article')).toHaveCount(3)
-  await packages.locator('[data-package-id="report-purchase-2"]').getByRole('button', { name: 'View', exact: true }).click()
-  await expect(page).toHaveURL(/\/progress\/report-purchase-2$/)
-  const exercises = page.locator('.panel').filter({ has: page.getByRole('heading', { name: 'Strength Progress', exact: true }) })
+  await packages.getByRole('button', { name: 'Next', exact: true }).click()
+  await expect(rows).toHaveCount(2)
+  await packages.locator('[data-package-id="report-purchase-1"] .package-purchase-toggle').click()
+  await expect(page).toHaveURL(/\/progress\/report-purchase-1$/)
+  const exercises = packages.getByLabel('Strength progress', { exact: true })
   await expect(exercises.locator('.strength-progress-item')).toHaveCount(10)
   await exercises.getByRole('button', { name: 'Next', exact: true }).click()
   await expect(exercises.locator('.strength-progress-item')).toHaveCount(2)
   // Chart navigation remains available while the multi-page PDF prepares.
   await exercises.getByRole('button', { name: 'Show Measured exercise 11 progress chart', exact: true }).click()
   await expect(exercises.getByRole('button', { name: 'Hide Measured exercise 11 progress chart', exact: true })).toHaveAttribute('aria-expanded', 'true')
-  await page.getByRole('button', { name: 'View Export/WhatsApp History', exact: true }).click()
   const history = page.getByLabel('Export/WhatsApp history', { exact: true })
-  await expect(history.locator('article')).toHaveCount(10)
-  await history.getByRole('button', { name: 'Next', exact: true }).click()
-  await expect(history.locator('article')).toHaveCount(2)
+  await expect(history).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /Export.*History/i })).toHaveCount(0)
   await expect(exercises).toContainText('Page 2 of 2')
   await expect(exercises.getByRole('button', { name: 'Hide Measured exercise 11 progress chart', exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Download Progress Report PDF', exact: true })).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'Download Progress Report PDF' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Share Progress Report PDF', exact: true })).toBeEnabled()
   await page.reload()
-  await expect(history.locator('article')).toHaveCount(2)
-  await expect(history).toContainText('Page 2 of 2')
+  await expect(history).toHaveCount(0)
+  await expect(rows).toHaveCount(2)
   await expect(exercises.getByRole('button', { name: 'Hide Measured exercise 11 progress chart', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Back', exact: true }).click()
-  await expect(packages.locator('article')).toHaveCount(3)
+  await expect(rows).toHaveCount(2)
   await expect(page.getByText('Page 2 of 2', { exact: true })).toBeVisible()
   await page.goForward()
-  await expect(history).toContainText('Page 2 of 2')
+  await expect(history).toHaveCount(0)
   await expect(exercises).toContainText('Page 2 of 2')
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1)
 })
@@ -274,8 +288,9 @@ test('M4 client session date ranges and trainer assigned-client pagination survi
   for (const [title, month] of [['Session History', '08'], ['Upcoming Sessions', '10']]) {
     await tab(page, title)
     const list = page.getByLabel(title, { exact: true })
-    await expect(page.getByText('Select start date', { exact: true })).toBeVisible()
-    await expect(page.getByText('Select end date', { exact: true })).toBeVisible()
+    await expandFilters(page)
+    await expect(page.getByText('Start date', { exact: true })).toBeVisible()
+    await expect(page.getByText('End date', { exact: true })).toBeVisible()
     const controls = page.getByLabel(`${title} date filters`, { exact: true }).locator('.date-filter-control')
     await expect(controls).toHaveCount(2)
     for (const control of await controls.all()) {
@@ -289,17 +304,18 @@ test('M4 client session date ranges and trainer assigned-client pagination survi
     }
     await expect(list.locator('article')).toHaveCount(10)
     await expect(list.locator('.status-badge').filter({ hasText: title === 'Session History' ? /^Completed$/ : /^Planned$/ })).toHaveCount(5)
-    await expect(list.locator('.status-badge').filter({ hasText: title === 'Session History' ? /^Not completed$/ : /^Not Planned$/ })).toHaveCount(5)
+    await expect(list.locator('.status-badge').filter({ hasText: title === 'Session History' ? /^Not completed$/ : /^Not planned$/ })).toHaveCount(5)
     await expect(list).not.toContainText('Package started')
-    for (const row of await list.locator('article').all()) {
-      const layout = await row.evaluate(node => {
+    const layouts = await list.locator('article').evaluateAll(rows => rows.map(node => {
         const status = node.querySelector('.status-badge'), view = node.querySelector('button')
         const a = status.getBoundingClientRect(), b = view.getBoundingClientRect(), style = getComputedStyle(view)
         return { adjacent: status.nextElementSibling === view, statusRight: a.right, viewLeft: b.left,
           overlap: Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top),
           background: style.backgroundColor, border: style.borderTopWidth, color: style.color,
           width: b.width, height: b.height, chevron: view.querySelector('svg path')?.getAttribute('d') }
-      })
+    }))
+    expect(layouts).toHaveLength(10)
+    for (const layout of layouts) {
       expect(layout.adjacent).toBe(true)
       expect(layout.statusRight).toBeLessThanOrEqual(layout.viewLeft)
       expect(layout.overlap).toBeGreaterThan(0)
@@ -325,6 +341,7 @@ test('M4 client session date ranges and trainer assigned-client pagination survi
     await page.getByRole('button', { name: 'Back', exact: true }).click()
     await expect(list.locator('article')).toHaveCount(2)
     await page.reload()
+    await expandFilters(page)
     await expect(page.getByLabel(`${title} from`, { exact: true })).toHaveValue(`05/${month}/2026`)
     await expect(page.getByLabel(`${title} to`, { exact: true })).toHaveValue(`16/${month}/2026`)
     await expect(list.locator('article')).toHaveCount(2)
@@ -346,6 +363,7 @@ test('M4 client session date ranges and trainer assigned-client pagination survi
   await expect(assigned.locator('.compact-list-row')).toHaveCount(3)
   await page.reload()
   await expect(assigned.locator('.compact-list-row')).toHaveCount(3)
+  await expandFilters(page)
   await page.getByLabel('Search assigned clients', { exact: true }).fill('Amanda')
   await expect(assigned.locator('.compact-list-row')).toHaveCount(1)
   await expect(assigned).toContainText('Amanda Lim')
@@ -358,6 +376,7 @@ test('M4 inactive profiles and remaining sessions stay visible and read-only for
     await page.goto('/#/dashboard')
     await selectDemoIdentity(page, user)
     await page.goto('/#/clients')
+    await expandFilters(page)
     await page.getByLabel('Search client', { exact: true }).fill('Amanda')
     await page.getByRole('button', { name: 'View Amanda Lim' }).click()
     await expect(page.getByLabel('Client status')).toContainText('Inactive')
@@ -390,12 +409,19 @@ test('M4 package progress excludes older purchases from both visible loads and P
   })
   await page.goto('/#/clients/c1')
   await tab(page, 'Progress')
-  await page.getByLabel('Progress packages', { exact: true }).locator('[data-package-id="client-package-c1"]').getByRole('button', { name: 'View', exact: true }).click()
+  const current = page.locator('[data-package-id="client-package-c1"] .package-purchase-toggle')
+  await expect(current).toHaveAttribute('aria-expanded', 'true')
   const row = page.getByRole('button', { name: 'Show Package-specific row progress chart', exact: true })
   await expect(row).toContainText('25 kg')
-  await page.getByRole('button', { name: 'Back', exact: true }).click()
-  await page.getByLabel('Progress packages', { exact: true }).locator('[data-package-id="c1-package-2026-1"]').getByRole('button', { name: 'View', exact: true }).click()
+  const actions = page.locator('.strength-progress-actions button')
+  await expect(actions).toHaveCount(1)
+  await expect(actions).toHaveAccessibleName('Share Progress Report PDF')
+  const past = page.locator('.record-panel').filter({ has: page.getByRole('heading', { name: 'Past Progress', exact: true }) })
+  await past.locator('[data-package-id="c1-package-2026-1"] .package-purchase-toggle').click()
+  await expect(current).toHaveAttribute('aria-expanded', 'false')
   await expect(row).toContainText('200 kg')
+  await expect(actions).toHaveCount(1)
+  await expect(actions).toHaveAccessibleName('Share Progress Report PDF')
   await page.goto('/#/clients')
   await page.goBack()
   await expect(page).toHaveURL(/\/progress\/c1-package-2026-1$/)
@@ -414,7 +440,7 @@ test('M4 browser PDF fallback opens the generated PDF and reports blocked window
   await start(page)
   await page.goto('/#/clients/c1')
   await tab(page, 'Progress')
-  await page.getByLabel('Progress packages', { exact: true }).locator('article').first().getByRole('button', { name: 'View', exact: true }).click()
+  await expect(page.locator('.package-purchase-toggle').first()).toHaveAttribute('aria-expanded', 'true')
   await mockPdfSharing(page, { supported: false })
   await page.getByRole('button', { name: 'Share Progress Report PDF' }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -430,7 +456,8 @@ test('M4 browser PDF fallback opens the generated PDF and reports blocked window
   })
   expect(opened).toEqual({ active: true, type: 'application/pdf', header: '%PDF-1.4\n' })
   expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).progressReportEvents ?? [], KEY)).toEqual([])
-  await expect(page.getByRole('button', { name: 'Download Progress Report PDF', exact: true })).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'Download Progress Report PDF' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Share Progress Report PDF', exact: true })).toBeEnabled()
 })
 
 test('M4 package deactivation defaults to retention, freezes its session and allows later deletion', async ({ page }) => {
@@ -495,10 +522,10 @@ test('M4 Add Package queues the selected trainer and weekly time without rewriti
   const trainer = before.trainers.find(item => item.id !== 't1' && item.status === 'active' && item.availability.Monday?.length)
   const [from, to] = trainer.availability.Monday[0]
   await page.getByRole('button', { name: 'Add Package', exact: true }).click()
-  const dialog = page.getByRole('dialog', { name: 'Add Package', exact: true })
+  const dialog = page.getByRole('dialog', { name: 'Add Package · Amanda Lim', exact: true })
   await dialog.getByLabel('Start date', { exact: true }).fill('2027-01-04')
   await dialog.getByRole('button', { name: 'Continue to Client Availability' }).click()
-  await dialog.getByRole('button', { name: 'Reset Availability' }).click()
+  await removeAvailability(dialog)
   await dialog.getByRole('button', { name: 'Monday', exact: true }).click()
   await dialog.getByLabel('Availability from', { exact: true }).fill(from)
   await dialog.getByLabel('Availability to', { exact: true }).fill(to)
@@ -551,10 +578,9 @@ test('M4 Add Package prefills a legacy 24-session choice instead of the first te
   await page.goto('/#/clients/c2')
   await tab(page, 'Package')
   await page.getByRole('button', { name: 'Add Package', exact: true }).click()
-  const dialog = page.getByRole('dialog', { name: 'Add Package', exact: true })
+  const dialog = page.getByRole('dialog', { name: 'Add Package · Daniel & Mei Wong', exact: true })
   await expect(dialog.getByLabel('PT Package', { exact: true })).toHaveValue('package-24')
   await expect(dialog.getByLabel('Weekly frequency', { exact: true })).toHaveValue('2')
-  await expect(dialog.getByLabel('Trainer preference', { exact: true })).toHaveValue(seed.clients.find(item => item.id === 'c2').genderPreference)
   await dialog.getByRole('button', { name: 'Continue to Client Availability' }).click()
   await expect(dialog.getByLabel('Client availability blocks')).toContainText('Wednesday')
   await expect(dialog.getByLabel('Client availability blocks')).toContainText('Saturday')
@@ -573,6 +599,7 @@ test('M4 Marcus retains Amanda through deactivation and reactivation restores re
   expect(frozen.messages.findLast(item => item.clientId === 'c1' && item.recipientRole === 'owner').body).toContain('Package tab')
   await selectDemoIdentity(page, 'u-marcus')
   await page.goto('/#/clients')
+  await expandFilters(page)
   await page.getByLabel('Search client', { exact: true }).fill('Amanda')
   await page.getByRole('button', { name: 'View Amanda Lim', exact: true }).click()
   await expect(page.getByLabel('Client status')).toContainText('Inactive')
@@ -588,6 +615,7 @@ test('M4 Marcus retains Amanda through deactivation and reactivation restores re
   expect(restored.clients.find(item => item.id === 'c1').package.status).toBe('active')
   await selectDemoIdentity(page, 'u-marcus')
   await page.goto('/#/clients')
+  await expandFilters(page)
   await page.getByLabel('Search client', { exact: true }).fill('Amanda')
   await page.getByRole('button', { name: 'View Amanda Lim', exact: true }).click()
   await expect(page.getByLabel('Client status')).toContainText('Active')
@@ -634,23 +662,47 @@ test('M4 owner edits client and trainer names with confirmation, persistence and
   expect(after.users.find(item => item.id === 'u-marcus').name).toBe('Marcus Updated')
   await selectDemoIdentity(page, 'u-marcus')
   await page.goto('/#/clients')
+  await expandFilters(page)
   await page.getByLabel('Search client', { exact: true }).fill('Amanda Updated')
   await expect(page.getByRole('button', { name: 'View Amanda Updated', exact: true })).toBeVisible()
 })
 
-test('M4 calendar day and date are both centred in owner weekly and both roles monthly tiles', async ({ page }) => {
+test('M4 calendar aligns weekly rows and centres month dates with weekdays and session badges', async ({ page }) => {
   await start(page)
   for (const [userId, mode] of [['u-owner', 'Weekly'], ['u-owner', 'Monthly'], ['u-marcus', 'Monthly']]) {
     await selectDemoIdentity(page, userId)
     await page.goto('/#/dashboard')
+    const filters = page.getByRole('button', { name: 'Calendar filters' })
+    await expect(filters).toBeVisible()
+    if (await filters.getAttribute('aria-expanded') === 'false') await filters.click()
     await page.getByRole('button', { name: mode, exact: true }).click()
     const heads = page.locator('.calendar-day-head')
     await expect(heads.first()).toBeVisible()
-    const centres = await heads.evaluateAll(elements => elements.map(element => {
-      const day = element.querySelector('span').getBoundingClientRect(), date = element.querySelector('time').getBoundingClientRect(), tile = element.closest('.calendar-day').getBoundingClientRect()
-      return [Math.abs(day.x + day.width / 2 - tile.x - tile.width / 2), Math.abs(date.x + date.width / 2 - tile.x - tile.width / 2)]
-    }))
-    for (const offsets of centres) for (const offset of offsets) expect(offset).toBeLessThanOrEqual(1)
+    if (mode === 'Weekly') {
+      const positions = await heads.evaluateAll(elements => elements.map(element => {
+        const day = element.closest('.calendar-day')
+        return [element.querySelector('time').getBoundingClientRect().left, day.querySelector('.calendar-zero, .calendar-quantity').getBoundingClientRect().right]
+      }))
+      expect(positions).toHaveLength(7)
+      for (const [left, right] of positions) {
+        expect(Math.abs(left - positions[0][0])).toBeLessThanOrEqual(1)
+        expect(Math.abs(right - positions[0][1])).toBeLessThanOrEqual(1)
+      }
+    } else {
+      await expect(page.locator('.month-weekday')).toHaveCount(7)
+      const offsets = await heads.evaluateAll(elements => elements.flatMap(element => {
+        const tile = element.closest('.calendar-day')
+        const time = element.querySelector('time')
+        const weekday = (new Date(time.dateTime).getUTCDay() + 6) % 7
+        const label = document.querySelectorAll('.month-weekday')[weekday]
+        const centre = rect => rect.left + rect.width / 2
+        const text = document.createRange()
+        text.selectNodeContents(time)
+        return [text.getBoundingClientRect(), label.getBoundingClientRect(), ...[...tile.querySelectorAll('.calendar-quantity')].map(item => item.getBoundingClientRect())]
+          .map(rect => Math.abs(centre(rect) - centre(tile.getBoundingClientRect())))
+      }))
+      for (const offset of offsets) expect(offset).toBeLessThanOrEqual(1)
+    }
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1)
   }
 })

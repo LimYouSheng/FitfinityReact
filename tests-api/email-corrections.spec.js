@@ -1,4 +1,4 @@
-import { apiRequest, fetchRoute, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
+import { apiRequest, fetchRoute, test, expect, signIn, read, post, account, freshContext, openApprovalMessage } from './fixtures.js'
 
 async function openTrainer(page, info, scope, role = 'owner') {
   await signIn(page, role, account(scope, role), '/#/trainers')
@@ -21,7 +21,7 @@ async function requestAddress(page, trainer, address, correction = false) {
   await page.getByRole('button', { name: correction ? 'Correct Pending Email' : 'Change Login Email', exact: true }).click()
   await page.getByLabel('New trainer login email', { exact: true }).fill(address)
   const response = page.waitForResponse(item => item.url().endsWith(`/api/trainers/${trainer.id}/email-change`) && item.request().method() === 'POST')
-  await page.getByRole('button', { name: 'Request email verification', exact: true }).click()
+  await page.getByRole('button', { name: 'Send code', exact: true }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()
   const saved = await response
   expect(saved.status()).toBe(200)
@@ -84,7 +84,7 @@ test('stale email correction and foreign receipts cannot replace the current req
   const original = await requestAddress(page, trainer, `${info.project.name}-emailstale-first@example.test`)
   await page.getByRole('button', { name: 'Correct Pending Email', exact: true }).click()
   await page.getByLabel('New trainer login email', { exact: true }).fill(`${info.project.name}-emailstale-reviewed@example.test`)
-  await page.getByRole('button', { name: 'Request email verification', exact: true }).click()
+  await page.getByRole('button', { name: 'Send code', exact: true }).click()
   const context = await freshContext(browser, page)
   try {
     const other = await context.newPage()
@@ -119,7 +119,7 @@ test('lost correction response recovers one original request and survives fresh 
   })
   await page.getByRole('button', { name: 'Correct Pending Email', exact: true }).click()
   await page.getByLabel('New trainer login email', { exact: true }).fill(address)
-  await page.getByRole('button', { name: 'Request email verification', exact: true }).click()
+  await page.getByRole('button', { name: 'Send code', exact: true }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Check Original Request', exact: true })).toBeVisible()
   await expect(page.getByLabel('New trainer login email', { exact: true })).toBeDisabled()
@@ -174,7 +174,7 @@ test('supervised request recovers before Owner approval, Admin verification and 
     })
     await manager.getByRole('button', { name: 'Change Login Email', exact: true }).click()
     await manager.getByLabel('New trainer login email', { exact: true }).fill(address)
-    await manager.getByRole('button', { name: 'Request email verification', exact: true }).click()
+    await manager.getByRole('button', { name: 'Request approval', exact: true }).click()
     await manager.getByRole('dialog').getByRole('button', { name: 'Submit', exact: true }).click()
     await expect(manager.getByRole('button', { name: 'Check Original Request', exact: true })).toBeVisible()
     await manager.unroute(path)
@@ -185,10 +185,7 @@ test('supervised request recovers before Owner approval, Admin verification and 
     expect((await read(manager, '/api/directory')).trainers.find(item => item.id === trainer.id).email).toBe(trainer.email)
     const requests = (await read(manager, '/api/admin-requests')).filter(item => item.operation === 'trainer.email')
     expect(requests).toHaveLength(1)
-    await page.goto('/#/messages/approvals')
-    await page.getByRole('button', { name: 'Refresh Requests', exact: true }).click()
-    const row = page.locator('.info-row').filter({ hasText: 'emailapproval admin' }).filter({ hasText: 'pending' })
-    await row.getByRole('button', { name: 'Review', exact: true }).click()
+    await openApprovalMessage(page, 'emailapproval admin')
     await expect(page.getByRole('heading', { name: 'Request verified Trainer email change', exact: true })).toBeVisible()
     await expect(page.getByText(address, { exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Approve', exact: true }).click()

@@ -10,11 +10,34 @@ for (const state of states) test(`video ${state}`, async ({ page }) => {
   const dialog=page.getByRole('dialog')
   await dialog.waitFor()
   if(['metadata','preparing','saving','complete','metadata-error','too-long','original','oversized','save-error','uncertain','checking','resumable','resuming'].includes(state)) {
-   await page.getByLabel('Record new video for Dumbbell Row',{exact:true}).setInputFiles({name:'recording.webm',mimeType:'video/webm',buffer:state==='oversized'?Buffer.alloc(11*1024*1024):readFileSync('tests/fixtures/silent-one-second.webm')})
-   const expected={'metadata':/Reading video details/,'preparing':/Preparing silent video/,'saving':/Saving video/,'complete':/Video saved/,'metadata-error':/Nothing has been saved/,'too-long':/minute/,'original':/captions and your audio option/,'oversized':/10 MB/,'save-error':/Save not done/,'uncertain':/Save not confirmed/,'checking':/Save not confirmed/,'resumable':/Save not confirmed/,'resuming':/Save not confirmed/}[state]
+   await page.getByLabel('Attach video for Dumbbell Row',{exact:true}).setInputFiles({name:'recording.webm',mimeType:'video/webm',buffer:state==='oversized'?Buffer.alloc(11*1024*1024):readFileSync('tests/fixtures/silent-one-second.webm')})
+   const expected={'metadata':/Reading video details/,'preparing':/Preparing silent video/,'saving':/Saving video/,'complete':/Video saved/,'metadata-error':/Nothing has been saved/,'too-long':/Video must be 1 minute or shorter/,'original':/captions and your audio option/,'oversized':/10 MB/,'save-error':/Save not done/,'uncertain':/Save not confirmed/,'checking':/Save not confirmed/,'resumable':/Save not confirmed/,'resuming':/Save not confirmed/}[state]
    await page.getByText(expected).first().waitFor()
   }
-  if(state==='cancelled') await page.getByLabel('Record new video for Dumbbell Row',{exact:true}).dispatchEvent('cancel')
+  if (state === 'cancelled') {
+    await page.evaluate(() => {
+      navigator.mediaDevices.getUserMedia = async () => {
+        const canvas = document.createElement('canvas')
+        canvas.width = 360
+        canvas.height = 720
+        const stream = canvas.captureStream(24)
+        const context = canvas.getContext('2d')
+        const paint = setInterval(() => {
+          if (!stream.active) return clearInterval(paint)
+          context.fillStyle = '#28738c'
+          context.fillRect(0, 0, 360, 720)
+        }, 40)
+        return stream
+      }
+    })
+    const record = dialog.getByRole('button', { name: /Record new video/ })
+    await record.click()
+    await expect(dialog.getByRole('button', { name: 'Start' })).toBeEnabled()
+    await assertLayout(page)
+    await expect(page).toHaveScreenshot('video-camera-ready.png', { fullPage: true })
+    await dialog.getByRole('button', { name: 'Cancel' }).click()
+    await expect(record).toBeVisible()
+  }
   if(['checking','resumable','resuming'].includes(state)) {
    await page.getByRole('button',{name:'Check Original Request',exact:true}).click()
    await page.getByRole('button',{name:state==='checking'?'Checking':'Resume Original Upload',exact:true}).waitFor()
@@ -23,6 +46,12 @@ for (const state of states) test(`video ${state}`, async ({ page }) => {
   if(['remove','removing','remove-error'].includes(state)) {
    await page.getByRole('button',{name:'Remove saved video',exact:true}).click()
    if(state!=='remove') await page.getByRole('button',{name:'Remove Video',exact:true}).click()
+  }
+  if (['saving', 'checking', 'resuming'].includes(state)) {
+    const preview = dialog.locator('video')
+    await expect(preview).toHaveJSProperty('controls', false)
+    await expect(dialog.getByRole('button', { name: 'Play video' })).toHaveCount(0)
+    await expect.poll(() => preview.evaluate(node => node.readyState)).toBeGreaterThanOrEqual(2)
   }
   if(['saved','readonly','remove-error','playback-error'].includes(state)) {
    await page.getByRole('button',{name:'Play video',exact:true}).waitFor()

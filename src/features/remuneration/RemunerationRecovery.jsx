@@ -12,7 +12,7 @@ export default function RemunerationRecovery({ pending, services }) {
       if (locked.current) return
       locked.current = true; setBusy(true)
       try {
-        await runAction(() => services.remunerationService.approve(pending), { message: 'Original remuneration approval confirmed.' })
+        await runAction(() => services.remunerationService[pending.reviews ? 'approveAll' : 'approve'](pending), { message: 'Original remuneration approval confirmed.' })
         await reload()
       } catch (error) {
         if (error.status >= 400 && error.status < 500) { try { await reload() } catch { /* Navigation recovers the failed read. */ } }

@@ -114,17 +114,16 @@ def reserve(session, principal, trainer_id, key, body):
     return reserve_account(session, principal, trainer_id, key, body)
 
 
-def reserve_account(session, principal, trainer_id, key, body, *, own_owner=False):
+def reserve_account(session, principal, trainer_id, key, body, *, personal=False):
     """Bind the verified identity and reviewed target revision before reserving email."""
     context = session.info["email_change_context"]
-    if own_owner or principal.role != "trainer" or principal.trainer_id != trainer_id:
+    if personal or principal.role != "trainer" or principal.trainer_id != trainer_id:
         principal.operations()
     if body.supersedes is not None and not context["corrections_enabled"]:
         raise AuthError(
             "EMAIL_CORRECTION_UNAVAILABLE", "Pending email correction is not enabled.", 409
         )
-    if own_owner:
-        principal.owner()
+    if personal:
         # The caller already holds the exclusive actor lock.
         user = session.get(StaffUser, principal.user_id)
         trainer = None
@@ -146,7 +145,7 @@ def reserve_account(session, principal, trainer_id, key, body, *, own_owner=Fals
         ):
             raise conflict()
         return result(prior)
-    if (user.version if own_owner else trainer.version) != body.expectedVersion or (
+    if (user.version if personal else trainer.version) != body.expectedVersion or (
         trainer and trainer.email != user.email
     ):
         raise conflict()
@@ -205,7 +204,7 @@ def reserve_account(session, principal, trainer_id, key, body, *, own_owner=Fals
         if pending.new_email == body.email:
             raise AuthError("EMAIL_UNCHANGED", "Enter a different pending email address.", 422)
         pending.state, pending.superseded_at = "superseded", context["clock"]()
-        if not own_owner:
+        if not personal:
             close_notice(session, pending, pending.superseded_at)
         session.flush()
     elif body.supersedes is not None:
@@ -226,8 +225,8 @@ def reserve_account(session, principal, trainer_id, key, body, *, own_owner=Fals
     )
     session.add(change)
     session.flush()
-    if own_owner:
-        session.info["new_owner_email"] = change
+    if personal:
+        session.info["new_personal_email"] = change
     else:
         notify_trainer(session, change)
         session.info["new_trainer_email"] = change
@@ -241,6 +240,27 @@ def reserve_account(session, principal, trainer_id, key, body, *, own_owner=Fals
 )
 def request_owner_change(body: EmailRequest, request: Request, key: RequestKey):
     """Send only after committing a new reservation for this Owner."""
+    return request_personal_change(body, request, key, "owner")
+
+
+@router.post(
+    "/api/admin-profile/email-change",
+    response_model=EmailState,
+    operation_id="requestAdminEmailChange",
+)
+def request_admin_change(body: EmailRequest, request: Request, key: RequestKey):
+    return request_personal_change(body, request, key, "admin")
+
+
+def require_personal_role(principal, role):
+    if role == "owner":
+        principal.owner()
+    elif principal.role != role:
+        raise unavailable()
+
+
+def request_personal_change(body, request, key, role):
+    """Only the signed-in holder can reserve their own address on their role's route."""
     with authorized_transaction(request, exclusive_user=True, email_change=True) as (
         session,
         principal,
@@ -248,8 +268,9 @@ def request_owner_change(body: EmailRequest, request: Request, key: RequestKey):
         address,
     ):
         bind_request_context(session, request)
-        response = reserve_account(session, principal, None, key, body, own_owner=True)
-        initial = session.info.get("new_owner_email")
+        require_personal_role(principal, role)
+        response = reserve_account(session, principal, None, key, body, personal=True)
+        initial = session.info.get("new_personal_email")
         if not initial:
             return response
         # Persist the request before handling exceptional identity or budget states.
@@ -272,8 +293,21 @@ def request_owner_change(body: EmailRequest, request: Request, key: RequestKey):
     operation_id="ownerEmailRequestReceipt",
 )
 def owner_request_receipt(key: UUID, request: Request):
+    return personal_request_receipt(key, request, "owner")
+
+
+@router.get(
+    "/api/admin-email-requests/{key}",
+    response_model=EmailState,
+    operation_id="adminEmailRequestReceipt",
+)
+def admin_request_receipt(key: UUID, request: Request):
+    return personal_request_receipt(key, request, "admin")
+
+
+def personal_request_receipt(key, request, role):
     with authorized_transaction(request) as (session, principal):
-        principal.owner()
+        require_personal_role(principal, role)
         change = email_receipt(session, principal, key)
         if change is None or change.user_id != principal.user_id:
             raise unavailable()
@@ -376,7 +410,7 @@ def reconcile_locked(session, principal, change, address, auth, lease=None):
     user = session.get(StaffUser, principal.user_id)
     trainer = session.get(Trainer, principal.trainer_id) if principal.trainer_id else None
     if user.email != change.old_email or (
-        user.role != "owner" and (not trainer or trainer.email != change.old_email)
+        user.role == "trainer" and (not trainer or trainer.email != change.old_email)
     ):
         raise conflict()
     if address == change.new_email and change.state in {"sending", "pending", "verifying"}:
@@ -412,7 +446,7 @@ def prepare_personal(request, session, principal, record, address, change, actio
     lease = uuid4()
     if action == "send":
         if (
-            (principal.role != "owner" or change.state != "requested")
+            (principal.role == "trainer" or change.state != "requested")
             and change.last_sent_at
             and change.last_sent_at > now - timedelta(seconds=60)
         ):
@@ -488,7 +522,7 @@ def transition(request, change_id, action, code=None):
         target = (
             trainer_codes.target_id(session, change_id) if trainer_codes.provider(request) else None
         )
-        managed = target is not None and (actor.role != "owner" or actor.user_id != target)
+        managed = target is not None and (actor.role == "trainer" or actor.user_id != target)
         if managed:
             _, row, _, _, identity, _ = trainer_codes.lock_target(
                 request, session, actor, change_id, target

@@ -1,3 +1,4 @@
+import { removeAvailability } from './availability-controls.js'
 import { recoverPortalOnReturn, expectBackgroundReadFailure } from './fixtures.js'
 import { directoryData, directoryId, onboardingPolicy } from '../src/test/directory.js'
 import { expect, passwordSignIn, test, verifyAuthenticator } from './auth-api-fixture.js'
@@ -18,7 +19,7 @@ async function openAvailability(page, staffApi, supervised = true) {
   await menu.getByRole('button', { name: 'Availability', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Approved Availability', exact: true })).toBeVisible()
   await page.getByRole('button', { name: supervised ? 'Request Change' : 'Edit', exact: true }).click()
-  await page.getByRole('button', { name: 'Reset Availability', exact: true }).click()
+  await removeAvailability(page)
 }
 async function submit(page, supervised = true) {
   await page.getByRole('button', { name: supervised ? 'Send Request' : 'Save', exact: true }).click()
@@ -29,7 +30,7 @@ test('API supervised availability keeps approved hours, persists its proposal an
   await openAvailability(page, staffApi)
   await submit(page)
   await expect(page.getByRole('heading', { name: 'Approved Availability', exact: true })).toBeVisible()
-  await expect(page.getByText('10:00am–11:00am', { exact: true })).toBeVisible()
+  await expect(page.getByText('10:00 – 11:00', { exact: true })).toBeVisible()
   expect(staffApi.state.directory.trainers[0].availability).toHaveLength(1)
   await page.goto(`${staffApi.origin}/#/messages`)
   await page.getByRole('button', { name: 'Open Availability change request', exact: true }).click()
@@ -49,7 +50,7 @@ test('API direct availability save survives a failed directory refresh without r
   staffApi.state.unavailable = false
   await recoverPortalOnReturn(page)
   await expect(page.getByRole('heading', { name: 'Approved Availability', exact: true })).toBeVisible()
-  await expect(page.getByText('10:00am–11:00am', { exact: true })).toHaveCount(0)
+  await expect(page.getByText('10:00 – 11:00', { exact: true })).toHaveCount(0)
   expect(staffApi.state.directory.trainers[0].availability).toEqual([])
   expect(staffApi.state.availabilityAttempts).toHaveLength(1)
 })

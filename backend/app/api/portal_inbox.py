@@ -80,9 +80,12 @@ def read_inbox(
     query: Annotated[str, Query(max_length=100)] = "",
     start: date | None = None,
     end: date | None = None,
+    read: bool | None = None,
+    pinned: Annotated[str, Query(max_length=4096)] = "",
 ):
     if (start and end and start > end) or (
-        subject and (page != 1 or category != "all" or query or start or end)
+        subject
+        and (page != 1 or category != "all" or query or start or end or read is not None or pinned)
     ):
         raise AuthError("INVALID_REQUEST", "Choose one message or valid inbox filters.", 422)
     with authorized_transaction(
@@ -93,7 +96,17 @@ def read_inbox(
         identity,
     ):
         return scoped_read_inbox(
-            session, principal, identity, page, subject, category, query, start, end
+            session,
+            principal,
+            identity,
+            page,
+            subject,
+            category,
+            query,
+            start,
+            end,
+            read=read,
+            pinned=pinned,
         )
 
 
@@ -109,6 +122,8 @@ def scoped_read_inbox(
     end=None,
     *,
     summary=None,
+    read=None,
+    pinned="",
 ):
     own_receipt = aliased(MessageReceipt)
     statement = (
@@ -127,6 +142,14 @@ def scoped_read_inbox(
                 statement.where(own_receipt.read_at.is_(None)).subquery()
             )
         ).one()
+    if read is not None:
+        statement = statement.where(
+            own_receipt.read_at.is_not(None) if read else own_receipt.read_at.is_(None)
+        )
+    try:
+        pins = [UUID(value) for value in pinned.split(",") if value]
+    except ValueError as error:
+        raise AuthError("INVALID_REQUEST", "Invalid message flag.", 422) from error
     if subject:
         statement = statement.where(Message.id == subject)
     if category != "all":
@@ -147,8 +170,7 @@ def scoped_read_inbox(
     rows, total, current_page, page_count = page_rows(
         session,
         statement.order_by(
-            own_receipt.read_at.is_not(None),
-            func.coalesce(own_receipt.read_at, Message.created_at).desc(),
+            *([Message.id.in_(pins).desc()] if pins else []),
             Message.created_at.desc(),
             Message.id,
         ),

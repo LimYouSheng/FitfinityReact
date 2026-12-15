@@ -87,7 +87,9 @@ def save(session, principal, identity, key, body):
     client = session.get(Client, identity)
     prepared = prepare_purchase(session, body)
     try:
-        purchase = persist_purchase(session, client, body, prepared, stage="queued")
+        purchase = persist_purchase(
+            session, client, body, prepared, stage="current" if viewed.package is None else "queued"
+        )
     except PersistenceConflict:
         raise conflict() from None
     package_notice(session, purchase, f"package.added:{purchase.id}")

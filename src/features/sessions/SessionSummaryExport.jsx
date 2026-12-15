@@ -1,3 +1,6 @@
+import { formArchive } from '../../utils/formPdfFiles.js'
+import ControlIcon from '../../components/ControlIcon.jsx'
+import { formatDate } from '../../utils/date.js'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import PdfAction from '../../components/PdfAction.jsx'
 import { useCallback, useContext, useState } from 'react'
@@ -31,6 +34,8 @@ export default function SessionSummaryExport(props) {
 }
 
 function ExportDialog({ client, session, displayedSummary, dateError, checkTrainingDate, saving, setSaving, close, role, loadRecording }) {
+  const [packing,setPacking]=useState(false)
+  const [expanded,setExpanded]=useState(false)
   const [shareError, setShareError] = useState('')
   const recordedVideos = (session.exercisePlan ?? []).filter(item => item.videoAttached)
   const hasSummary = Boolean(displayedSummary.trim())
@@ -57,7 +62,7 @@ function ExportDialog({ client, session, displayedSummary, dateError, checkTrain
   const attachments = useSessionAttachments(attach ? selectedVideos.map((item, i) => ({ ...item, number: i + 1 })) : [], loadRecording)
   const withVideos = attach && selectedVideos.length > 0
   const error = report.error || attachments.error
-  const busy = saving || sharing.busy
+  const busy = saving || sharing.busy || packing
   const preparing = !error && (report.preparing || attachments.preparing)
 
   const exportSummary = async () => {
@@ -83,34 +88,50 @@ function ExportDialog({ client, session, displayedSummary, dateError, checkTrain
     } finally { setSaving(false) }
   }
 
-  const download = () => {
-    try { reportService.download(file); setShareError('') }
-    catch (failure) { setShareError(failure.message) }
+  const download = async () => {
+    if (busy || preparing || error || !file || !checkTrainingDate()) return
+    try {
+      if (!withVideos) { reportService.download(file);setShareError('');return }
+      const clips = attachments.files
+      if (expiredVideo(clips) || clips.length!==selectedVideos.length) throw Error('The selected videos are unavailable.')
+      setPacking(true)
+      const zip = await formArchive([file,...clips.map(v=>v.file)])
+      if (expiredVideo(clips)) throw Error(expiredVideo(clips))
+      reportService.download(new File([zip],file.name.slice(0,-4)+'.zip',{type:'application/zip'}))
+      setShareError('')
+    } catch (failure) { setShareError(failure.message) }
+    finally {setPacking(false)}
   }
 
   return <ConfirmDialog
       open
       title="Export Summary"
-      className="session-export"
+      className="session-export" cancelDisabled={packing}
       busyLabel={saving ? 'Sharing' : sharing.busy ? 'Checking report' : null}
       preparingLabel={preparing ? 'Preparing' : null}
+      confirmIcon={!error && !sharing.pending && <ControlIcon name="share" />}
       confirmLabel={error ? 'Retry' : sharing.pending ? 'Check Approval' : withVideos ? 'Share files' : 'Share PDF'}
       confirmDisabled={busy || Boolean(dateError) || !hasExportSelection || (!file && !error)}
       cancelLabel={null}
-      secondaryAction={<button type="button" className="secondary-button" disabled={busy || !file || !hasExportSelection || Boolean(dateError)} onClick={download}>Download PDF</button>}
+      secondaryAction={<button type="button" className="secondary-button" disabled={busy || preparing || Boolean(error) || !file || !hasExportSelection || Boolean(dateError)} onClick={download}>{packing ? <span className="saving-spinner"/> : <ControlIcon name="import" />} {withVideos ? "Download ZIP" : "Download PDF"}</button>}
       onCancel={close}
       onConfirm={exportSummary}
     >
-      {hasSummary && <label className="export-video-option">
-        <input autoComplete="off" type="checkbox" aria-label="Include Client-Facing Summary" checked={includeClientSummary}
-          disabled={busy} onChange={event => { setIncludeClientSummary(event.target.checked); setShareError('') }} />
-        <span><strong>Client summary</strong><small>{displayedSummary}</small></span>
-      </label>}
+      <div className="review-client"><strong>{client.name}</strong><span>{formatDate(session.date)} · {session.from}–{session.to}</span></div>
+      {hasSummary && <div className="review-summary">
+        <div className="summary-line">{recordedVideos.length ? <label className="export-video-option">
+          <input autoComplete="off" type="checkbox" aria-label="Include Client-Facing Summary" checked={includeClientSummary}
+            disabled={busy} onChange={event => { setIncludeClientSummary(event.target.checked); setShareError('') }} />
+          <span><strong>Client summary</strong></span>
+        </label> : <span>Client summary</span>}
+        <button type="button" aria-label="Preview client summary" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}><ControlIcon name="chevron"/></button></div>
+        {expanded && <div className="review-preview">{displayedSummary}</div>}
+      </div>}
       {recordedVideos.length > 0 && <fieldset className="export-summary-section" disabled={busy} aria-label="Selected Videos">
-        <legend>{attach ? 'Videos to share' : 'Video captions'}</legend>
+        <legend><span>{attach ? 'Videos to share' : 'Video captions'}</span><small>{selectedVideos.length} selected</small></legend>
         <div className="export-video-list">
           {recordedVideos.map(item => {
-            const [name, ...details] = exerciseVideoCaptionLines(item)
+            const [name] = exerciseVideoCaptionLines(item)
             return <label className="export-video-option" key={item.id}>
               <input autoComplete="off" type="checkbox" aria-label={`Include video for ${name}`}
                 checked={selectedVideoIds.includes(item.id)}
@@ -121,7 +142,7 @@ function ExportDialog({ client, session, displayedSummary, dateError, checkTrain
                     : [...current, item.id])
                 }}
               />
-              <span><strong>{name}</strong>{details.length > 0 && <small>{details.join(' · ')}</small>}</span>
+              <span><strong>{name}</strong></span>
             </label>
           })}
         </div>

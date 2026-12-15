@@ -15,7 +15,7 @@ from app.api.directory import MAX_RECORDS, bounded
 from app.api.locked_updates import apply_columns
 from app.api.request_cancellation import DECISION_LOCK as PLAN_LOCK
 from app.api.schemas import Contract
-from app.api.session_mutation_journal import journal, remember_locked
+from app.api.session_mutation_journal import remember_locked
 from app.api.session_read_schemas import SessionPlanRead
 from app.api.transaction_locks import transaction_lock
 from app.auth.errors import AuthError
@@ -192,7 +192,6 @@ def reconcile(session, principal, key):
 
 
 @supervised("sessionContent", "session.plan", SavePlan, receipt=receipt, target="identity")
-@journal("session.plan")
 def save(session, principal, identity, key, body):
     """Retire removals; never move results or media to newly inserted plan identities."""
     saved = receipt(session, principal, key)
@@ -403,7 +402,6 @@ def previous_context(session, principal, identity, *, write):
 
 
 @supervised("sessionContent", "session.copy_plan", CopyPlan, receipt=receipt, target="identity")
-@journal("session.copy_plan")
 def copy_previous(session, principal, identity, key, body):
     """Confirm both reviewed plans and latest-source selection before replacing the target."""
     saved = receipt(session, principal, key)

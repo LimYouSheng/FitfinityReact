@@ -1,9 +1,12 @@
 import { apiRequest, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
 
-async function previousPlanInHeader(page) {
+async function previousPlanInHeader(page, entryAction) {
   const previous = page.getByRole('button', { name: 'Previous Plan', exact: true })
+  const enter = page.getByRole('button', { name: entryAction, exact: true })
+  await expect(enter).toBeEnabled()
+  await expect(previous).toHaveCount(0)
+  await enter.click()
   await expect(previous).toBeVisible()
-  // The structure-first loading view includes this disabled action before data arrives.
   await expect(previous).toBeEnabled()
   const heading = await page.getByRole('heading', { name: 'Exercise Plan', exact: true }).boundingBox()
   const button = await previous.boundingBox()
@@ -29,7 +32,7 @@ async function prepare(page, info, purpose) {
   expect(response.ok()).toBe(true)
   const saved = await response.json()
   await page.goto(`/#/sessions/${target.id}`)
-  const previous = await previousPlanInHeader(page)
+  const previous = await previousPlanInHeader(page, 'Start Plan')
   await previous.click()
   const dialog = page.getByRole('dialog', { name: 'Previous exercise plan', exact: true })
   await expect(dialog.getByText('Slow descent', { exact: true })).toBeVisible()
@@ -43,7 +46,7 @@ test('preview requires confirmation and copied prescriptions persist through a f
   await expect(page.getByText('Previous exercise plan copied.', { exact: true })).toBeVisible()
   await page.reload()
   await expect(page.getByLabel('Exercise plan', { exact: true }).getByText('Slow descent', { exact: true })).toBeVisible()
-  await previousPlanInHeader(page)
+  await previousPlanInHeader(page, 'Edit exercise plan')
   const context = await freshContext(browser, page), next = await context.newPage()
   await signIn(next, 'trainer', `${info.project.name}-plancopy@example.test`, '/#/sessions')
   const copied = (await read(next, `/api/sessions/${target.id}/details`)).exercisePlan

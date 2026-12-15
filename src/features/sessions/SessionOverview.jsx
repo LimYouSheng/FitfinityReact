@@ -1,3 +1,4 @@
+import { clientPending } from '../../app/clientActivity.js'
 import RecordLink from '../../components/RecordLink.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import SavingLabel from '../../components/SavingLabel.jsx'
@@ -29,9 +30,9 @@ export default function SessionOverview({ loading = false, children, session, cl
           <h2>Session Overview</h2>
           <div className={`session-status-groups ${pendingChanges.length ? 'has-pending' : ''}`}>
             <div className="session-overview-statuses" aria-label="Session status summary">
-              <StatusBadge tone={loading ? 'neutral' : status.tone}>{loading ? <LoadingIndicator label="Loading session status…" /> : `Session · ${status.label}`}</StatusBadge>
+              <StatusBadge tone={loading ? 'neutral' : status.tone}>{loading ? <LoadingIndicator label="Loading session status…" /> : status.label}</StatusBadge>
               {loading ? <StatusBadge><LoadingIndicator label="Loading acknowledgement status…" /></StatusBadge> : session.status === 'completed'
-                ? <StatusBadge tone={session.whatsappOpenedAt ? 'green' : 'amber'}>WhatsApp · {session.whatsappOpenedAt ? 'Opened' : 'Not opened'}</StatusBadge>
+                ? (session.acknowledgement?.method === 'late_no_show' && <StatusBadge tone="amber">No-show</StatusBadge>)
                 : <StatusBadge tone={hasSessionAcknowledgement(session) ? 'green' : 'amber'}>{hasSessionAcknowledgement(session) ? 'Acknowledged' : 'Not acknowledged'}</StatusBadge>}
             </div>
             {pendingChanges.length > 0 && <div className="session-pending-statuses" aria-label="Pending session approvals">
@@ -74,7 +75,7 @@ export default function SessionOverview({ loading = false, children, session, cl
             <strong>{loading ? <LoadingIndicator label="Loading client…" /> : client.name}</strong>
             {activeEditor !== 'details' && <RecordLink aria-label="View Client" disabled={!onOpenClient} onClick={onOpenClient} />}
           </div>
-          {clientInactive && <StatusBadge tone="amber">Client inactive</StatusBadge>}
+          {clientInactive && <StatusBadge tone={clientPending(client) ? 'amber' : 'neutral'}>{clientPending(client) ? 'Client pending' : 'Client inactive'}</StatusBadge>}
         </div>
 
         <div className="session-overview-item">
@@ -112,7 +113,7 @@ export default function SessionOverview({ loading = false, children, session, cl
             <strong>{purchased.name ?? `${purchased.total} Sessions`} · {sessionSequence(session)} / {purchased.total}</strong>
             <span><time dateTime={purchased.startDate}>{formatDate(purchased.startDate)}</time> – <time dateTime={purchased.endDate}>{formatDate(purchased.endDate)}</time></span>
           </div> : <strong>Package details unavailable</strong>}
-          {packageInactive && <StatusBadge tone="amber">Package inactive</StatusBadge>}
+          {packageInactive && <StatusBadge tone="neutral">Package inactive</StatusBadge>}
         </div>
       </div>
       {activeEditor === 'details' && !isOwner && !uncertain && !schedule.trainerChanged && schedule.timeRequestError && (

@@ -66,6 +66,7 @@ import { clientDetailCommands } from './apiClientDetails.js'
 import { trainerApprovalCommands } from './apiTrainerApprovals.js'
 import { packageCommands } from './apiPackages.js'
 import { ApiError, createApiClient } from './apiClient.js'
+import { containsTrainerAccess, patchTrainerPermissions } from './trainerAccess.js'
 import { mutationReads } from './portalMutationReads.js'
 import { directorySnapshot } from './apiDirectory.js'
 import { portalRequest, authRequest } from './portalContracts.js'
@@ -136,8 +137,7 @@ export function createApiPortalAdapter(options = {}) {
     if (value.sessionGeneration === http.generation()) {
       const previous = currentIdentity
       if (previous?.sessionGeneration === value.sessionGeneration && (previous.user.trainerId !== value.user.trainerId || previous.user.selfProfileAuthority !== value.user.selfProfileAuthority)) {
-        const subjects = [previous.user.trainerId, value.user.trainerId].filter(Boolean).map(subject => directoryPageKey({ resource: 'trainers', subject }))
-        reads.invalidate(value.sessionGeneration, name => (!currentContext && name === 'context') || name === 'directory' || subjects.includes(name) || name.startsWith('packages/') || name.startsWith('details/packages/'))
+        reads.invalidate(value.sessionGeneration, name => (!currentContext && name === 'context') || containsTrainerAccess(name), { withhold: true })
         cachedDirectory = undefined
       }
       currentIdentity = value
@@ -225,7 +225,9 @@ export function createApiPortalAdapter(options = {}) {
   const saveTrainerDetails = trainerDetailCommands(http, actionSession)
   const { request: requestEmailChange, ...emailMethods } = emailCommands(http, actionSession, readSession)
   const ownerProfile = ownerProfileCommands(http, actionSession, (value, input, expected) => reads.commit('ownProfile', expected, 0, value, input.expectedVersion))
-  const saveTrainerApprovals = trainerApprovalCommands(http, actionSession)
+  const saveTrainerApprovals = trainerApprovalCommands(http, actionSession, (saved, input, expected) => {
+    reads.patch(expected, (key, page) => patchTrainerPermissions(key, page, input.expectedVersion, saved))
+  })
   const saveClientNotes = clientNoteCommands(http, actionSession)
   const saveClientDetails = clientDetailCommands(http, actionSession)
   const clientReactivation = clientReactivationCommands(http, actionSession)
@@ -488,7 +490,11 @@ export function createApiPortalAdapter(options = {}) {
     async previewClientMatches(draft, { expectedGeneration = http.generation() } = {}) {
       return clientCreation.preview(draft, expectedGeneration)
     },
-    async load({ owner, resources = ['directory', 'calendar', 'library', 'inbox'], onSnapshot, fresh = false, path, calendar, calendarOwner, passive = false, prepareInitial = false } = {}) {
+    async load({ owner, resources = ['directory', 'calendar', 'library', 'inbox'], onSnapshot, fresh = false, path, calendar, calendarOwner, passive = false, prepareInitial = false, recheckGrants = false } = {}) {
+      if (recheckGrants) {
+        reads.invalidate(http.generation(), name => name === 'context' || containsTrainerAccess(name), { withhold: true })
+        cachedDirectory = undefined
+      }
       const alive = () => !owner || activeReadOwners.has(owner)
       const key = JSON.stringify([[...resources].sort(), path, calendar, calendarOwner, passive, prepareInitial])
       if (!fresh && loading && loading.owner === owner && loading.key === key && loading.generation === http.generation() && loading.revision === writeRevision && loading.authority === authorityRevision) {
@@ -622,6 +628,10 @@ export function createApiPortalAdapter(options = {}) {
           assertSession(sessionGeneration)
           if (!alive()) throw new ApiError('READ_SUPERSEDED', 'The view was closed.')
           // An accepted directory change is new membership evidence, unlike a focus event.
+          if (user.role === 'trainer' && cachedDirectory && directoryGeneration === sessionGeneration &&
+              (directory.canAddClient !== cachedDirectory.canAddClient || directory.canManagePackages !== cachedDirectory.canManagePackages)) {
+            reads.invalidate(sessionGeneration, containsTrainerAccess, { withhold: true })
+          }
           if (cachedDirectory && directoryGeneration === sessionGeneration && JSON.stringify(directory.data) !== JSON.stringify(cachedDirectory.data)) reads.invalidate(sessionGeneration)
           if (directory !== cachedDirectory) directoryReceivedAt = Date.now()
           cachedDirectory = directory
@@ -819,6 +829,7 @@ export function createApiPortalAdapter(options = {}) {
       if (service === 'sessionService' && operation === 'markWhatsAppOpened') return sessionHandoffs.mark(input, expectedGeneration)
       if (service === 'remunerationService' && operation === 'list') return remuneration.list(expectedGeneration)
       if (service === 'remunerationService' && operation === 'detail') return (await readPayDetail(input, expectedGeneration)).items[0]
+      if (service === 'remunerationService' && operation === 'approveAll') return remuneration.approveAll(input, expectedGeneration)
       if (service === 'remunerationService' && operation === 'approve') return remuneration.approve(input, expectedGeneration)
       if (service === 'clientService' && operation === 'recordProgressReportAction') return progressReports.record(input, expectedGeneration)
       if (service === 'clientService' && operation === 'progressReportHistory') return clientReads.reportHistory(input, expectedGeneration)

@@ -163,11 +163,6 @@ def preview(
     query = select(Trainer).where(Trainer.status == "active").order_by(Trainer.name, Trainer.id)
     if principal.role == "trainer":
         query = query.where(Trainer.id == principal.trainer_id)
-    gender = {"Female trainer preferred": "Female", "Male trainer preferred": "Male"}.get(
-        body.genderPreference
-    )
-    if gender:
-        query = query.where(Trainer.gender == gender)
     trainers = bounded(session, query.with_for_update(read=True))
     ids = [t.id for t in trainers]
     availability, occupied = defaultdict(list), defaultdict(list)

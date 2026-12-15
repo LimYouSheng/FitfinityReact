@@ -1,3 +1,5 @@
+import StatusBadge from '../../components/StatusBadge.jsx'
+import ControlIcon from '../../components/ControlIcon.jsx'
 import BusyLabel from '../../components/BusyLabel.jsx'
 import LoadingIndicator from "../../components/LoadingIndicator.jsx"
 import FailureFeedback from '../../components/FailureFeedback.jsx'
@@ -12,10 +14,14 @@ import useSwipeBack from '../../hooks/useSwipeBack.js'
 import { ASSESSMENT_FORMS, assessmentErrors, saveAssessment } from '../../app/assessmentForms.js'
 
 /** Entry uses the immutable paper field IDs; the original PDF remains the reference. */
-function AssessmentAnswers({ definition, draft, errors, onChange, readOnly }) {
+function formLayout(definition) {
   const placements = paperLayouts[definition.id].flatMap(page => page.fields)
   const paperFields = new Map(placements.filter(field => !field.id.startsWith('$')).map(field => [field.id, field]))
   const sections = definition.sections.map(section => ({ ...section, fields: section.fields.filter(field => paperFields.has(field.id)) }))
+  return { sections, paperFields }
+}
+function AssessmentAnswers({ definition, draft, errors, onChange, readOnly }) {
+  const {sections,paperFields} = formLayout(definition)
   return <div className="assessment-answers">
     {sections.filter(section => section.fields.length).map(section => <fieldset key={section.title} className="assessment-answer-section">
       <legend>{section.title}</legend>
@@ -41,7 +47,7 @@ function AssessmentAnswers({ definition, draft, errors, onChange, readOnly }) {
 }
 
 export function AssessmentDialog({ definition, person, record, onSave, onSaveDraft, onClose, readOnly, assessor, timeZone,
-  saveLabel = 'Save', actions, guardUncertain = false, saveDisabled = false }) {
+  fileActions, onEditFilled, actions, guardUncertain = false, saveDisabled = false }) {
   const confirmAction = useActionConfirmation()
   const [initial] = useState(() => record ?? { date: businessClock(new Date(), timeZone).date, assessor: assessor ?? '', answers: {} })
   const [draft, setDraft] = useState(initial)
@@ -97,25 +103,31 @@ export function AssessmentDialog({ definition, person, record, onSave, onSaveDra
     setDraft(current => ({ ...current, answers: { ...current.answers, [id]: value } }))
     setErrors(current => Object.keys(current).length ? {} : current)
   }, [])
-  return <ConfirmDialog open title={definition.title} className="assessment-dialog" cancelDisabled={saving} busyLabel={savingAction === 'complete' && 'Saving'} confirmLabel={uncertain ? 'Check Assessment Save' : saveLabel} confirmDisabled={saving || saveDisabled}
-    cancelLabel={readOnly ? 'Close' : 'Cancel'} hideConfirm={readOnly} onConfirm={() => save()} onCancel={close}
+  const {sections,paperFields}=formLayout(definition)
+  const fields=sections.flatMap(section=>section.fields)
+  const filled=fields.filter(field=>{
+    const v=draft.answers[field.id]
+    if(field.type==='checkbox') return v!=null && v===paperFields.get(field.id).value
+    return v!=null && String(v).trim()!==''
+  }).length
+  const progress=fields.length ? filled*100/fields.length : 0
+  return <ConfirmDialog open title={definition.title} className="assessment-dialog" cancelDisabled={saving} busyLabel={savingAction === 'complete' && 'Saving'} confirmLabel={onEditFilled ? 'Edit' : uncertain ? 'Check Assessment Save' : 'Complete'} confirmDisabled={saving || saveDisabled}
+    progress={<div className="form-progress" role="progressbar" aria-label="Form progress" aria-valuenow={Math.round(progress)}>
+      <div style={{width:progress+'%'}} />
+    </div>}
+    formStatus={readOnly && record?.status==='filled' && <StatusBadge tone="green">Completed</StatusBadge>}
+    headerActions={fileActions?.(saving || uncertain)}
+    draftAction={!readOnly && onSaveDraft && <button data-action-size="assessment" type="button" className="secondary-button save-partial" disabled={saving || uncertain || saveDisabled} onClick={() => save(false)}>{savingAction === 'draft' ? <BusyLabel>Saving</BusyLabel> : 'Save as Draft'}</button>}
+    cancelLabel={readOnly ? (onEditFilled ? null : 'Close') : 'Cancel'} hideConfirm={readOnly && !onEditFilled} onConfirm={onEditFilled ?? (() => save())} onCancel={close}
     onKeyDown={event => { if (event.key === 'Escape' && !event.defaultPrevented) { event.preventDefault(); event.stopPropagation(); void close() } }}>
     <div ref={body} className="assessment-form">
-      <div className="assessment-form-heading"><div><h3 tabIndex={-1} data-modal-initial-focus>{definition.paperTitle}</h3><p className="assessment-person">{definition.subtitle}</p></div>
-        <a data-action-size="assessment" className="secondary-button assessment-source" href={`${import.meta.env.BASE_URL}assessment-forms/${definition.source}`}
-          target="_blank" rel="noopener noreferrer">Open original PDF <span className="visually-hidden">(opens in a new tab)</span></a>
-      </div>
-      {!readOnly && <p className="onboarding-hint">Leave unassessed items blank. The original PDF contains the assessment instructions and reference illustrations.</p>}
-      {definition.id === 'hurdle_step' && <p className="onboarding-hint">The hurdle-step pages contain the protocol and reference findings. {!readOnly && 'Tick only findings you observe in this client. '}Printed examples are not saved as results.</p>}
       {errors.save && <FailureFeedback error={errors.save} />}
       {Object.keys(errors).some(key => key !== 'save') && <p className="onboarding-error" role="alert" tabIndex={-1}>{Object.entries(errors).find(([key]) => key !== 'save')?.[1]}</p>}
       {actions}
-      {!readOnly && onSaveDraft && <button data-action-size="assessment" type="button" className="secondary-button" disabled={saving || uncertain || saveDisabled} onClick={() => save(false)}>{savingAction === 'draft' ? <BusyLabel>Saving</BusyLabel> : 'Save Draft'}</button>}
-      <div className="assessment-metadata" role="group" aria-label="Form details">
+
+      <div tabIndex={-1} data-modal-initial-focus className="assessment-metadata" role="group" aria-label="Form details">
         <p className="assessment-answer"><strong>Name</strong><span>{person.name}</span></p>
-        <p className="assessment-answer"><strong>Date of birth</strong><span>{person.birthday ? formatDate(person.birthday) : 'Not recorded'}</span></p>
         <p className="assessment-answer"><strong>Assessment date</strong><span>{formatDate(draft.date)}</span></p>
-        <p className="assessment-answer"><strong>Assessor</strong><span>{draft.assessor || 'Not available'}</span></p>
       </div>
       <AssessmentAnswers definition={definition} draft={draft} errors={errors} onChange={changeAnswer} readOnly={readOnly || saving || uncertain} />
     </div>
@@ -133,14 +145,14 @@ export default function ClientAssessments({ people, activePerson, setActivePerso
   return <div className="client-assessments">
     {people.length > 1 && <div className="onboarding-person-tabs" role="group" aria-label="Assessment client tabs">
       {people.map((item, index) => <button key={index} type="button" aria-pressed={activePerson === index}
-        className={activePerson === index ? 'active' : ''} onClick={() => { setActivePerson(index); setAnnouncement('') }}>Client {index + 1}</button>)}
+        className={activePerson === index ? 'active' : ''} onClick={() => { setActivePerson(index); setAnnouncement('') }}>{item.name?.trim() || `Client ${index + 1}`}</button>)}
     </div>}
-    <div className="assessment-grid-heading"><strong>{loading && !person.name ? <LoadingIndicator label="Loading assessment client…" /> : person.name}</strong><span>{loading ? <LoadingIndicator label="Loading filled assessment count…" /> : `${count} of ${ASSESSMENT_FORMS.length} filled`}</span></div>
+    <div className="assessment-grid-heading"><span>{loading ? <LoadingIndicator label="Loading filled assessment count…" /> : `${count} of ${ASSESSMENT_FORMS.length} filled`}</span></div>
     <div className="assessment-grid" aria-label={`Assessment forms for ${person.name}`}>
       {ASSESSMENT_FORMS.map(definition => {
         const filled = !loading && records[definition.id]?.status === 'filled'
         const status = filled ? 'Filled' : records[definition.id]?.status === 'draft' ? 'Draft' : records[definition.id]?.status === 'voided' ? 'Voided' : 'Not filled'
-        return <button key={definition.id} type="button" className={`assessment-card${filled ? ' is-filled' : ''}`}
+        return <button key={definition.id} type="button" className={`assessment-card${filled ? ' is-filled' : status==='Draft' ? ' is-draft' : ''}`}
           aria-label={`${definition.title} — ${loading ? 'Loading' : status}`} disabled={loading || disabled || (canOpenForm ? !canOpenForm(person, definition, records[definition.id]) : readOnly && !filled && !fillUnfilled)}
           onClick={event => {
             // Touch browsers do not necessarily focus a tapped button. Give the shared modal owner a reliable return target.
@@ -148,8 +160,8 @@ export default function ClientAssessments({ people, activePerson, setActivePerso
             if (fillUnfilled && !filled) onEditChange?.(true)
             setOpenForm(definition)
           }}>
-          <strong>{definition.title}</strong><span className="assessment-card-description">{definition.subtitle}</span>
-          <span className="assessment-status">{loading ? <LoadingIndicator label={`Loading ${definition.title} status…`} /> : <><span aria-hidden="true">{filled ? '✓' : '○'}</span>{status}</>}</span>
+          <strong>{definition.title}</strong>
+          <span className="assessment-status">{loading ? <LoadingIndicator label={`Loading ${definition.title} status…`} /> : <>{status}</>}</span><ControlIcon name="next"/>
         </button>
       })}
     </div>

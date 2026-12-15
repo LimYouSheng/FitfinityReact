@@ -8,7 +8,6 @@ import usePagination from '../../hooks/usePagination.js'
 import { remainingTrainerSessions } from '../../app/status.js'
 import { availableReplacementTrainers } from '../../app/bookingAvailability.js'
 import { formatDate } from '../../utils/date.js'
-import { formatTime } from './trainerTime.js'
 import { useEditGuard } from '../../components/EditGuardProvider.jsx'
 
 export default function TrainerDeactivationDialog({ saveDisabled = false, opening, trainer, trainers, clients, sessions, deactivateOpen, setDeactivateOpen, onDeactivate, reviewed, initialReplacements = {}, uncertain = false, onPreview }) {
@@ -55,12 +54,11 @@ export default function TrainerDeactivationDialog({ saveDisabled = false, openin
       }}
     >
       <p>
-        An inactive trainer will immediately stop appearing in active trainer lists and availability matching.
-        Any remaining tagged sessions must be reassigned first.
+        Deactivation removes this trainer from active lists and availability matching.
       </p>
 
       {opening?.pending ? <div>Remaining sessions<LoadingIndicator label="Loading reassignment choices…" /></div> : remaining.length > 0 ? (
-        <div className="reassign-list">
+        <div className="reassign-list"><strong className="remaining-label">Reassign {remaining.length} remaining {remaining.length===1?'session':'sessions'}</strong>
           {remainingPagination.items.map(session => {
             const client = view ? { name: session.clientName } : clients.find(item => item.id === session.clientId)
             const selectableReplacements = replacementOptions.get(session.id)
@@ -68,10 +66,10 @@ export default function TrainerDeactivationDialog({ saveDisabled = false, openin
               <div className="reassign-row" key={session.id}>
                 <div>
                   <strong>{client?.name ?? 'Client'}</strong>
-                  <span>{session.scheduleState === 'open' ? 'Open session' : `${formatDate(session.date)} • ${formatTime(session.from)}–${formatTime(session.to)}`}</span>
+                  <span>{session.scheduleState === 'open' ? 'Open session' : `${formatDate(session.date)} · ${session.from}–${session.to}`}</span>
                 </div>
                 <label>
-                  <span>Reassign to</span>
+
                   <SelectField
                     aria-label={`Reassign ${client?.name ?? session.id}`}
                     value={selectableReplacements.some(item => item.id === replacements[session.id]) ? replacements[session.id] : ''}
@@ -89,7 +87,7 @@ export default function TrainerDeactivationDialog({ saveDisabled = false, openin
                       }
                     }}
                   >
-                    <option value="">{selectableReplacements.length ? 'Choose available trainer' : 'No trainer available'}</option>
+                    <option value="">{selectableReplacements.length ? 'Select replacement' : 'No trainer available'}</option>
                     {selectableReplacements.map(item => (
                       <option key={item.id} value={item.id}>{item.name}</option>
                     ))}

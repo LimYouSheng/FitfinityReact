@@ -10,3 +10,8 @@ export function currentSessionSignoffs(session) {
   return Object.values(Object.fromEntries((session.signoffHistory ?? [])
     .filter(row => row.content === content).map(row => [row.kind, row])))
 }
+
+export function completionNotice(method, previousMethod) {
+  if (previousMethod === 'late_no_show') return 'Client signature saved.'
+  return method === 'late_no_show' ? 'No-show recorded.' : 'Session completed.'
+}

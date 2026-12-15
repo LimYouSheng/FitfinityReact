@@ -1,4 +1,3 @@
-import { changeExerciseSelection } from './exerciseSelection.js'
 import { render } from '../../test/renderWithNotifications.jsx'
 import { mockPolicy } from '../../data/mockPolicy.js'
 import { useState } from 'react'
@@ -16,6 +15,7 @@ function Harness({ detailId, onSave, onOutsideClick, apiRecovery, user = { id: '
   const [detail, setDetail] = useState(detailId), [exercises, setExercises] = useState(DEFAULT_EXERCISES)
   const { guardNavigation } = useEditGuard()
   return <AppShell user={user} users={[user]} userId={user.id} route="exercises" messages={[]}
+    canGoBack={Boolean(detail)} onBack={() => guardNavigation(() => setDetail(null))}
     onRoute={path => guardNavigation(() => setDetail(path.split('/')[1]))} onUserChange={vi.fn()} onReset={vi.fn()}>
     {onOutsideClick && <button type="button" onClick={onOutsideClick}>Outside action</button>}
     <ExerciseLibraryPage apiRecovery={apiRecovery} categories={mockPolicy.exerciseCategories} user={user} exercises={exercises} detailId={detail}
@@ -68,14 +68,18 @@ describe('exercise library form and summary', () => {
   })
   it('paginates the original catalog and combines category, search and status filters', () => {
     mount(); expect(screen.getAllByRole('row')).toHaveLength(11)
+    expect(screen.queryByRole('checkbox')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Deactivate selected exercises' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^(Select|Edit exercise selection)$/ })).toBeNull()
     click('Next'); expect(screen.getByText('Page 2 of 5')).toBeVisible()
+    click('List filters')
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Smith' } })
     expect(screen.queryByText('Page 2 of 5')).not.toBeInTheDocument()
     expect(screen.getByText('Smith chest press')).toBeVisible()
     fireEvent.change(screen.getByLabelText('Exercise category'), { target: { value: 'Cardio' } })
     expect(screen.getByText('No exercises match your filters.')).toBeVisible()
     fireEvent.change(screen.getByLabelText('Exercise status'), { target: { value: 'inactive' } })
-    expect(screen.getByText('0 exercises')).toBeVisible()
+    expect(document.querySelector('.list-count')).toHaveTextContent('0 exercises')
   })
   it('validates required fields and saves only after confirmation, then opens the editable summary', async () => {
     const save = mount({ detailId: 'new' })
@@ -100,12 +104,15 @@ describe('exercise library form and summary', () => {
     expect(await screen.findByRole('heading', { name: 'Band row' })).toBeVisible(); expect(save).toHaveBeenCalledTimes(2)
   })
   it('preserves the draft when navigation is cancelled and discards it only when confirmed', async () => {
-    const save = mount({ detailId: 'new' }); setName('Draft movement'); click('Back to Exercise Library')
-    const dialog = await screen.findByRole('dialog', { name: 'Leave this edit?' })
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel', exact: true }))
+    const save = mount({ detailId: 'new' })
+    expect(screen.queryByText('Back to Library')).toBeNull()
+    setName('Draft movement')
+    click('Back')
+    const dialog = await screen.findByRole('dialog', { name: 'Leave without saving?' })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Stay', exact: true }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(nameField()).toHaveValue('Draft movement')
-    click('Back to Exercise Library'); await confirm('Discard Changes')
+    click('Back'); await confirm('Leave')
     expect(await screen.findByRole('table')).toBeVisible(); expect(save).not.toHaveBeenCalled()
   })
   it('requires confirmation to deactivate and keeps the summary available for reactivation', async () => {
@@ -125,7 +132,7 @@ describe('exercise library form and summary', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Create Exercise?' })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel', exact: true }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    click('Cancel'); await confirm('Discard Changes')
+    click('Cancel'); await confirm('Leave')
     await screen.findByRole('table')
     click('Outside action'); expect(outside).toHaveBeenCalledOnce()
   })
@@ -133,41 +140,5 @@ describe('exercise library form and summary', () => {
     mount({ detailId: 'new', user: { id: 'u-trainer', name: 'Trainer', role: 'trainer' } })
     expect(screen.getByText('Exercise library management is available to the owner.')).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Create Exercise', exact: true })).not.toBeInTheDocument()
-  })
-})
-
-describe('page exercise changes', () => {
-  const summaries = ['One', 'Two', 'Three'].map((name, index) => ({
-    name, id: String(index), version: 2, status: 'active', category: 'Full Body', mediaType: 'image/png',
-  }))
-  const read = async ({ subject }) => ({ items: [{ ...summaries[Number(subject)], description: 'Retain ' + subject }] })
-
-  it('preserves descriptions and attachments and respects per-record approvals', async () => {
-    const save = vi.fn().mockResolvedValueOnce({}).mockRejectedValueOnce(Object.assign(new Error('Review'), { code: 'APPROVAL_PENDING' })).mockResolvedValueOnce({})
-    const result = await changeExerciseSelection(summaries, read, save, () => true)
-    expect(result).toEqual({ saved: 2, submitted: 1 })
-    expect(save.mock.calls.map(([input]) => input)).toEqual(summaries.map(({ id, name, category }) => ({
-      id, expectedVersion: 2, mediaFile: null, removeMedia: false, draft: { name, category, description: 'Retain ' + id, status: 'inactive' },
-    })))
-  })
-
-  it('rejects a stale last row before writing any earlier row', async () => {
-    const save = vi.fn()
-    const stale = [...summaries.slice(0, 2), { ...summaries[2], version: 1 }]
-    await expect(changeExerciseSelection(stale, read, save, () => true)).rejects.toThrow('selection changed')
-    expect(save).not.toHaveBeenCalled()
-  })
-
-  it('stops after an uncertain save and reports completed changes without replaying it', async () => {
-    const save = vi.fn().mockResolvedValueOnce({}).mockRejectedValueOnce(new Error('Lost response'))
-    await expect(changeExerciseSelection(summaries, read, save, () => true)).rejects.toThrow('1 saved, 0 submitted for approval. Stopped at Two. Lost response')
-    expect(save).toHaveBeenCalledTimes(2)
-  })
-
-  it('does not continue a previous session after a sign-out', async () => {
-    let current = true
-    const save = vi.fn(async () => { current = false })
-    await changeExerciseSelection(summaries, read, save, () => current)
-    expect(save).toHaveBeenCalledOnce()
   })
 })

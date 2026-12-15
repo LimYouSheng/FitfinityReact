@@ -10,7 +10,7 @@ import AssessmentPdfExchange from './AssessmentPdfExchange.jsx'
 
 export default function ClientAssessmentWorkspace({ client, viewer, services, generation, timeZone, disabled, saveDisabled = false, onEditChange, loading = false }) {
   useReadRetention(loading ? [] : [clientReadKey('assessments', client)])
-  const { runAction } = usePortalActions()
+  const { runAction, reload } = usePortalActions()
   const [result, setResult] = useState(null)
   const [attempt, setAttempt] = useState(0)
   const [activePerson, setActivePerson] = useState(0)
@@ -19,7 +19,7 @@ export default function ClientAssessmentWorkspace({ client, viewer, services, ge
   const source = JSON.stringify({ id: client.id, version: client.version, status: client.status, trainerId: client.trainerId,
     people: client.people.map(({ id, version, name, birthday }) => ({ id, version, name, birthday })) })
   const reviewedClient = useMemo(() => JSON.parse(source), [source])
-  const editable = client.status === 'active'
+  const editable = ['active', 'pending'].includes(client.status)
   useEffect(() => {
     if (loading) return
     let current = true
@@ -29,6 +29,10 @@ export default function ClientAssessmentWorkspace({ client, viewer, services, ge
     return () => { current = false }
   }, [reviewedClient, source, services, generation, attempt, loading])
   const retry = () => { setResult(null); setAttempt(value => value + 1) }
+  const afterSave = () => {
+    retry()
+    if (client.intakePending) void reload()
+  }
   const retained = !loading ? services.peekRead?.({ key: clientReadKey('assessments', client) }) : null
   const ready = result?.source === source && result.generation === generation ? result : retained ? { source, generation, value: retained.value } : null
   if (!ready || ready.error) return <>{ready?.error && <FailureFeedback error={ready.error} onRecover={retry} reading retained />}<ClientAssessments people={client.people} activePerson={activePerson} setActivePerson={setActivePerson} readOnly loading /></>
@@ -39,12 +43,12 @@ export default function ClientAssessmentWorkspace({ client, viewer, services, ge
   return <>
     {editable && viewer.role === 'owner' && services.exportAssessmentPdfs && <AssessmentPdfExchange
       key={exchangeKey} person={person}
-      services={services} disabled={disabled || saveDisabled || Boolean(data.pending)} onSaved={retry} onEditChange={onEditChange} />}
+      services={services} disabled={disabled || saveDisabled || Boolean(data.pending)} onSaved={afterSave} onEditChange={onEditChange} />}
     {editable && !data.people[activePerson]?.birthday && <p className="onboarding-hint">Add this client’s date of birth in General Information before starting or resuming an assessment.</p>}
     {data.pending && <div><FailureFeedback error="Save not confirmed. Check the original assessment save before making another change." />
       <button data-action-size="assessment" type="button" disabled={checking} onClick={async () => {
         setChecking(true)
-        try { await runAction(() => services.clientService.saveAssessment(data.pending), { message: 'Assessment save confirmed.' }); retry() }
+        try { await runAction(() => services.clientService.saveAssessment(data.pending), { message: 'Assessment save confirmed.' }); afterSave() }
         catch { /* The action banner preserves the error and the original pending command. */ }
         finally { setChecking(false) }
       }} aria-label={checking ? 'Checking Assessment' : 'Check Previous Assessment Save'} className="secondary-button">{checking ? <BusyLabel>Checking</BusyLabel> : "Check Save"}</button>
@@ -54,7 +58,7 @@ export default function ClientAssessmentWorkspace({ client, viewer, services, ge
       canOpenForm={(person, _definition, record) => Boolean(record) || (editable && Boolean(person.birthday))}
       renderForm={context => <AssessmentRecordDialog {...context} key={`${context.person.id}-${context.definition.id}`}
         businessDate={data.businessDate} viewer={viewer} timeZone={timeZone} services={services} editable={editable} saveDisabled={disabled || saveDisabled}
-        onEditChange={onEditChange} onSaved={retry} onSave={assessment => runAction(
+        onEditChange={onEditChange} onSaved={afterSave} onSave={assessment => runAction(
           () => services.clientService.saveAssessment({ id: client.id, assessment }),
           { message: assessment.event === 'draft' ? 'Assessment draft saved.' : 'Assessment saved.' },
         )} />} />

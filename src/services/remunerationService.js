@@ -26,22 +26,36 @@ export const remunerationService = {
     if (user.role === 'admin' || (user.role !== 'owner' && user.trainerId !== trainerId)) throw new Error('This remuneration belongs to another trainer.')
     return remunerationRecord(db, cycle, trainerId, now)
   },
+  async approveAll(cycle, reviews, actor) {
+    await delay(100)
+    const state = mockDb.mutate(db => {
+      const owner = ownerOnly(db, actor)
+      const records = cycleTrainers(db, cycle, owner)
+      const pending = records.filter(record => record.totalSessions && record.status !== 'Approved')
+      if (!pending.length || records.some(record => record.changed) || pending.length !== Object.keys(reviews).length) throw new Error('The pay cycle changed. Review it again.')
+      for (const record of pending) saveApproval(db, cycle, record.trainerId, reviews[record.trainerId]?.revision, owner)
+    })
+    return state.remunerationApprovals.filter(record => record.cycle.key === cycle && Object.hasOwn(reviews, record.trainerId))
+  },
   async approve(cycle, trainerId, revision, actor) {
     await delay(100)
     const state = mockDb.mutate(db => {
       const owner = ownerOnly(db, actor)
-      const draft = freshDraft(db, cycle, trainerId, revision)
-      if (!draft.closed) throw new Error('Approve this cycle after all cycle dates have passed.')
-      if (!draft.sessions || draft.reviewCount) throw new Error('Complete every session and correct any invalid session details or missing trainer rates before approval.')
-      const approvedAt = new Date().toISOString()
-      const record = { ...draft, status: 'Approved', approvedAt, approvedBy: owner.id }
-      db.remunerationApprovals = [...(db.remunerationApprovals ?? []), record]
-      const base = { trainerId, remunerationCycle: cycle, title: `Remuneration approved · ${draft.trainerName} · ${cycle}`,
-        body: `${draft.sessions} completed sessions approved at ${formatMoney(draft.amountCents, db.settings)} for ${draft.cycle.start} to ${draft.cycle.end}. Open the remuneration breakdown for the approved record.`,
-        kind: 'remuneration_approval', status: 'approved', createdAt: approvedAt, readBy: {} }
-      db.messages.push({ ...base, id: `remuneration-approved-${cycle}-${trainerId}-owner`, recipientRole: 'owner' },
-        { ...base, id: `remuneration-approved-${cycle}-${trainerId}-trainer`, recipientTrainerId: trainerId })
+      saveApproval(db, cycle, trainerId, revision, owner)
     })
     return state.remunerationApprovals.find(record => record.cycle.key === cycle && record.trainerId === trainerId)
   },
+}
+
+function saveApproval(db, cycle, trainerId, revision, owner) {
+  const draft = freshDraft(db, cycle, trainerId, revision)
+  if (!draft.sessions || draft.sessions !== draft.totalSessions || draft.reviewCount) throw new Error('Complete every session and correct any invalid session details or missing trainer rates before approval.')
+  const approvedAt = new Date().toISOString()
+  const record = { ...draft, status: 'Approved', approvedAt, approvedBy: owner.id }
+  db.remunerationApprovals = [...(db.remunerationApprovals ?? []), record]
+  const base = { trainerId, remunerationCycle: cycle, title: `Remuneration approved · ${draft.trainerName} · ${cycle}`,
+    body: `${draft.sessions} completed sessions approved at ${formatMoney(draft.amountCents, db.settings)} for ${draft.cycle.start} to ${draft.cycle.end}. Open the remuneration breakdown for the approved record.`,
+    kind: 'remuneration_approval', status: 'approved', createdAt: approvedAt, readBy: {} }
+  db.messages.push({ ...base, id: `remuneration-approved-${cycle}-${trainerId}-owner`, recipientRole: 'owner' },
+    { ...base, id: `remuneration-approved-${cycle}-${trainerId}-trainer`, recipientTrainerId: trainerId })
 }

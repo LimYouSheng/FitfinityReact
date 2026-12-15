@@ -23,6 +23,8 @@ it.each([
 it('includes legacy packages and respects manual deactivation over renewals', () => {
   const client = { package: finished, packageHistory: [current], additionalPackages: [queued] }
   expect(clientActivity(client, today).membership).toBe(true)
+  expect(clientActivity({ ...client, requiresIntake: true }, today)).toEqual({ active: false, pending: true, reason: '', membership: true })
+  expect(clientActivity({ package: queued, requiresIntake: true }, today).membership).toBe(false)
   expect(clientActivity({ ...client, status: 'inactive' }, today)).toEqual({ active: false, reason: 'Deactivated', membership: false })
 })
 it('uses the latest completed signed booking in Singapore, excluding other clients and no-shows', () => {

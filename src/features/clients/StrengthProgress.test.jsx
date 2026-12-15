@@ -1,11 +1,8 @@
 import { render } from '../../test/renderWithNotifications.jsx'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
-import StrengthProgress from './StrengthProgress.jsx'
-import { PageState } from '../../hooks/usePageState.js'
 import { PortalData } from '../../hooks/usePortalData.js'
-import { reportHistoryKey } from '../../services/apiPortalClientReads.js'
-import { useMemo, useState } from 'react'
+import StrengthProgress from './StrengthProgress.jsx'
 import { progressReportPdf } from './progressReportPdf.jsx'
 
 vi.mock('./progressReportPdf.jsx', () => ({ progressReportPdf: vi.fn() }))
@@ -48,37 +45,30 @@ it('opens one exercise chart at a time from compact rows and refreshes its value
 })
 
 it('exports every exercise through the unchanged PDF renderer even when all charts are collapsed', async () => {
-  vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:report')
-  vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
-  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  nativeShare()
   const data = { ...client, strengthProgress: [...client.strengthProgress,
     { id: 'row', name: 'Seated Row', points: [{ id: 'row-1', date: '2026-09-01', load: 30 }] }] }
   const save = vi.fn().mockResolvedValue({})
   render(<StrengthProgress client={data} user={owner} onRecordAction={save} timeZone="Asia/Singapore" />)
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Download Progress Report PDF' })).toBeEnabled())
-  fireEvent.click(screen.getByRole('button', { name: 'Download Progress Report PDF' }))
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Share Progress Report PDF' })).toBeEnabled())
+  fireEvent.click(screen.getByRole('button', { name: 'Share Progress Report PDF' }))
   await waitFor(() => expect(save).toHaveBeenCalledTimes(1))
   expect(progressReportPdf).toHaveBeenCalledExactlyOnceWith(data, { timeZone: 'Asia/Singapore' })
   expect(screen.queryByRole('img')).not.toBeInTheDocument()
 })
 
-it('retries failed export history without starting a second download', async () => {
-  vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:report')
-  vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+it('shows Share without an import-like download control and never starts a download', async () => {
+  const share = nativeShare()
   const download = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
-  const save = vi.fn().mockRejectedValueOnce(new Error('Offline')).mockResolvedValue({})
+  const save = vi.fn().mockResolvedValue({})
   render(<StrengthProgress client={client} user={owner} onRecordAction={save} />)
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Download Progress Report PDF' })).toBeEnabled())
-  fireEvent.click(screen.getByRole('button', { name: 'Download Progress Report PDF' }))
-  await screen.findByText('PDF export started, but its history could not be saved.')
-  expect(screen.getByRole('button', { name: 'Download Progress Report PDF' })).toBeEnabled()
-  fireEvent.click(screen.getByRole('button', { name: 'Download Progress Report PDF' }))
-  await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
-  expect(download).toHaveBeenCalledTimes(1)
-  expect(progressReportPdf).toHaveBeenCalledTimes(1)
-  expect(save.mock.calls[0][0].kind).toBe('pdf_export')
-  expect(save).toHaveBeenCalledTimes(2)
-  expect(save.mock.calls[1][0]).toEqual(save.mock.calls[0][0])
+  expect(screen.queryByRole('button', { name: /download|open pdf/i })).not.toBeInTheDocument()
+  fireEvent.click(await prepareShare())
+  await waitFor(() => expect(save).toHaveBeenCalledTimes(1))
+  expect(save.mock.calls[0][0].kind).toBe('pdf_share_opened')
+  expect(share).toHaveBeenCalledTimes(1)
+  expect(download).not.toHaveBeenCalled()
+  expect(screen.queryByRole('button', { name: /download|open pdf/i })).not.toBeInTheDocument()
 })
 
 it('shares the generated PDF file after an explicit click and does not log a cancelled share', async () => {
@@ -108,97 +98,38 @@ it('shares the generated PDF file after an explicit click and does not log a can
   expect(screen.queryByText(/sent|delivered/i)).not.toBeInTheDocument()
 })
 
-it('downloads the prepared PDF for manual attachment when native file sharing is unavailable', async () => {
+it('offers the PDF viewer if the device cannot check file sharing', async () => {
   const share = nativeShare(vi.fn(), vi.fn(() => { throw new Error('Unsupported') }))
   const objectUrl = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:report')
-  vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
-  const download = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
-  const save = vi.fn().mockResolvedValue({})
+  const open = vi.spyOn(window, 'open').mockReturnValue({ opener: null })
+  const save = vi.fn()
   render(<StrengthProgress client={client} user={owner} onRecordAction={save} />)
   fireEvent.click(await prepareShare())
-  const button = screen.getByRole('button', { name: 'Download Progress Report PDF' })
-  await screen.findByText('PDF sharing is unavailable in this browser. Use Download PDF to share the file manually.')
-  expect(screen.getByRole('button', { name: 'Open PDF' })).toBeEnabled()
-  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-  expect(save).not.toHaveBeenCalled()
-  fireEvent.click(button)
-  await waitFor(() => expect(save).toHaveBeenCalledTimes(1))
+  fireEvent.click(await screen.findByRole('button', { name: 'Open PDF' }))
+  expect(open).toHaveBeenCalledWith('blob:report', '_blank')
   expect(objectUrl.mock.calls[0][0]).toMatchObject({ name: 'amanda-lim-progress-report.pdf', type: 'application/pdf', size: 8 })
-  expect(download).toHaveBeenCalledTimes(1)
   expect(progressReportPdf).toHaveBeenCalledTimes(1)
-  expect(save.mock.calls[0][0].kind).toBe('pdf_export')
   expect(share).not.toHaveBeenCalled()
+  expect(save).not.toHaveBeenCalled()
 })
 
-it('rejects unsupported direct sharing without recording an event and keeps Download beside Share', async () => {
+it('rejects unsupported direct sharing without recording an event and offers the PDF viewer', async () => {
   const share = nativeShare(vi.fn(), vi.fn().mockReturnValue(false))
   const save = vi.fn()
   render(<StrengthProgress client={{ ...client, reportPackageId: 'purchase' }} user={owner} onRecordAction={save} />)
   const button = await prepareShare()
   for (let click = 0; click < 2; click += 1) {
     fireEvent.click(button)
-    await screen.findByText('PDF sharing is unavailable in this browser. Use Download PDF to share the file manually.')
+    await screen.findByText('PDF sharing is unavailable in this browser. Open the PDF to save a copy.')
     await waitFor(() => expect(button).toBeEnabled())
   }
-  expect(button.previousElementSibling).toBe(screen.getByRole('button', { name: 'Download Progress Report PDF' }))
+  expect(screen.getByRole('button', { name: 'Open PDF' })).toBeEnabled()
+  expect(screen.queryByRole('button', { name: /download/i })).not.toBeInTheDocument()
   expect(share).not.toHaveBeenCalled()
   expect(save).not.toHaveBeenCalled()
   expect(progressReportPdf).toHaveBeenCalledTimes(1)
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(screen.queryByText(/sent|delivered/i)).not.toBeInTheDocument()
-})
-
-it('restores a loaded history page and retains its rows during refresh without a pagination reload loop', async () => {
-  const entries = Array.from({ length: 12 }, (_, index) => ({ id: String(index), kind: 'pdf_export', at: '2026-09-02T04:00:00Z', by: { name: `Staff ${index}` } }))
-  let finish
-  const load = vi.fn().mockImplementation(() => new Promise(resolve => { finish = resolve }))
-  const cachedKey = reportHistoryKey({ id: client.id, packageId: 'purchase' })
-  const services = { peekRead: vi.fn(({ key }) => key === cachedKey ? { value: entries } : null) }
-  function View({ purchase = 'purchase', revision = 0 }) {
-    const readHistory = useMemo(() => () => load(revision), [revision])
-    const [values, setValues] = useState({ 'client.c1.reportHistoryOpen': true,
-      'client.c1.purchase.reportHistoryPage': { resetKey: 'c1.purchase', page: 2 } })
-    return <PortalData value={{ services }}><PageState.Provider value={{ values, setValue: (key, value) => setValues(previous => ({ ...previous, [key]: value })) }}>
-      <StrengthProgress client={{ ...client, reportPackageId: purchase }} user={owner} onLoadHistory={readHistory} />
-    </PageState.Provider></PortalData>
-  }
-  const view = render(<View />)
-  expect(screen.getByText('Staff 10')).toBeVisible()
-  expect(screen.queryByText('Loading report action…')).not.toBeInTheDocument()
-  await waitFor(() => expect(load).toHaveBeenCalledTimes(1))
-  await act(async () => finish(entries))
-  expect(screen.getByText('Staff 10')).toBeVisible()
-  expect(screen.getByLabelText('List pages')).toHaveTextContent('Page 2')
-  view.rerender(<View />)
-  expect(load).toHaveBeenCalledTimes(1)
-  await act(async () => window.dispatchEvent(new Event('focus')))
-  expect(load).toHaveBeenCalledTimes(1)
-  view.rerender(<View revision={1} />)
-  await waitFor(() => expect(load).toHaveBeenCalledTimes(2))
-  expect(screen.getByText('Staff 10')).toBeVisible()
-  expect(screen.queryByText('Loading report action…')).not.toBeInTheDocument()
-  await act(async () => finish(entries))
-  expect(screen.getByLabelText('List pages')).toHaveTextContent('Page 2')
-  expect(load).toHaveBeenCalledTimes(2)
-  view.rerender(<View revision={2} />)
-  await waitFor(() => expect(load).toHaveBeenCalledTimes(3))
-  await act(async () => finish([]))
-  expect(screen.getByText('No export or WhatsApp history yet.')).toBeVisible()
-  view.rerender(<View revision={3} />)
-  await waitFor(() => expect(load).toHaveBeenCalledTimes(4))
-  expect(screen.queryByText('Loading report action…')).not.toBeInTheDocument()
-  expect(screen.getByText('No export or WhatsApp history yet.')).toBeVisible()
-  await act(async () => finish([]))
-  view.rerender(<View purchase="another-purchase" />)
-  await waitFor(() => expect(load).toHaveBeenCalledTimes(5))
-  expect(screen.getByText('Loading report action…')).toBeInTheDocument()
-  expect(screen.queryByText('No export or WhatsApp history yet.')).not.toBeInTheDocument()
-  await act(async () => finish(entries.slice(0, 1)))
-  expect(screen.getByText('Staff 0')).toBeVisible()
-  load.mockRejectedValueOnce(Object.assign(new Error('History access withdrawn'), { status: 403 }))
-  view.rerender(<View purchase="another-purchase" revision={4} />)
-  await waitFor(() => expect(screen.queryByText('Staff 0')).not.toBeInTheDocument())
-  expect(screen.getByText('Loading report action…')).toBeInTheDocument()
 })
 
 it('retries a failed native share separately from its history without sharing or rendering twice', async () => {
@@ -207,12 +138,12 @@ it('retries a failed native share separately from its history without sharing or
   render(<StrengthProgress client={client} user={owner} onRecordAction={save} />)
   const button = await prepareShare()
   fireEvent.click(button)
-  await screen.findByText('Your browser blocked file sharing. Try Open PDF or Download PDF.')
+  await screen.findByText('Your browser blocked file sharing. Open the PDF to save a copy.')
   expect(save).not.toHaveBeenCalled()
   fireEvent.click(button)
   await screen.findByText('PDF share opened, but its history could not be saved.')
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-  fireEvent.click(screen.getByRole('button', { name: 'Download Progress Report PDF' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Share Progress Report PDF' }))
   await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
   expect(share).toHaveBeenCalledTimes(2)
   expect(progressReportPdf).toHaveBeenCalledTimes(1)
@@ -226,7 +157,7 @@ it('retries PDF preparation and ignores late renders after changing packages or 
   vi.mocked(progressReportPdf).mockRejectedValueOnce(new Error('Could not render chart.')).mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
   const view = render(<StrengthProgress client={client} user={owner} onRecordAction={save} />)
   await screen.findByText('Could not render chart.')
-  fireEvent.click(screen.getByRole('button', { name: 'Download Progress Report PDF' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Share Progress Report PDF' }))
   await waitFor(() => expect(progressReportPdf).toHaveBeenCalledTimes(2))
   const preparationStatus = screen.getByRole('status')
   expect(preparationStatus).toHaveTextContent('Preparing PDF')
@@ -249,50 +180,29 @@ it('retries PDF preparation and ignores late renders after changing packages or 
   expect(save).toHaveBeenCalledTimes(1)
 })
 
-it('lets only the owner view history, including when the client has no remaining progress points', async () => {
-  const load = vi.fn().mockResolvedValue([{ id: 'one', kind: 'csv_export', at: '2026-09-02T04:00:00Z', by: { name: 'Marcus Tan' } }])
-  const empty = { ...client, strengthProgress: [] }
-  const view = render(<StrengthProgress client={empty} user={{ role: 'trainer' }} onLoadHistory={load} />)
-  expect(screen.queryByRole('button', { name: 'View Export/WhatsApp History' })).not.toBeInTheDocument()
+it.each(['trainer', 'owner'])('keeps report history out of %s progress', role => {
+  const load = vi.fn()
+  const view = render(<StrengthProgress client={client} user={{ role }} onLoadHistory={load} />)
+  for (const strengthProgress of [client.strengthProgress, []]) {
+    view.rerender(<StrengthProgress client={{ ...client, strengthProgress }} user={{ role }} onLoadHistory={load} />)
+    expect(screen.queryByRole('button', { name: /history/i })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Export/WhatsApp history')).not.toBeInTheDocument()
+  }
   expect(load).not.toHaveBeenCalled()
-  view.rerender(<StrengthProgress client={empty} user={owner} timeZone="Asia/Singapore" onLoadHistory={load} />)
-  fireEvent.click(screen.getByRole('button', { name: 'View Export/WhatsApp History' }))
-  await screen.findByText('Marcus Tan')
-  expect(document.querySelector('.report-history-row time')).toHaveTextContent('12:00')
-})
-
-it('retries loading history and shows every entry through pagination', async () => {
-  const entries = Array.from({ length: 11 }, (_, index) => ({ id: String(index), kind: 'csv_export', at: '2026-09-02T04:00:00Z', by: { name: `Staff ${index}` } }))
-  const load = vi.fn().mockRejectedValueOnce(new Error('History unavailable')).mockResolvedValue(entries)
-  render(<StrengthProgress client={client} user={owner} onLoadHistory={load} />)
-  fireEvent.click(screen.getByRole('button', { name: 'View Export/WhatsApp History' }))
-  await screen.findByText('Loading report action…')
-  await act(async () => {})
-  expect(document.querySelectorAll('.report-history-row')).toHaveLength(1)
-  expect(within(document.querySelector('.report-history-row')).getAllByRole('status')).toHaveLength(3)
-  expect(screen.queryByText('Waiting for content…')).not.toBeInTheDocument()
-  expect(load).toHaveBeenCalledTimes(1)
-  window.dispatchEvent(new CustomEvent('fitfinity:navigation', { detail: { path: location.hash } }))
-  await screen.findByText('Staff 0')
-  expect(document.querySelectorAll('.report-history-row')).toHaveLength(10)
-  fireEvent.click(screen.getByRole('button', { name: 'Next' }))
-  expect(screen.getByText('Staff 10')).toBeVisible()
-  expect(document.querySelectorAll('.report-history-row')).toHaveLength(1)
 })
 
 it('does not log a failed PDF render and permits retrying the export', async () => {
+  nativeShare()
   vi.mocked(progressReportPdf).mockRejectedValueOnce(new Error('The progress chart could not be rendered.'))
-  vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:report')
-  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
   const save = vi.fn()
   render(<StrengthProgress client={client} user={owner} onRecordAction={save} />)
   await screen.findByText('The progress chart could not be rendered.')
   expect(save).not.toHaveBeenCalled()
-  expect(screen.getByRole('button', { name: 'Download Progress Report PDF' })).toBeEnabled()
+  expect(screen.getByRole('button', { name: 'Share Progress Report PDF' })).toBeEnabled()
   expect(screen.queryByRole('button', { name: /Retry/i })).not.toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Download Progress Report PDF' }))
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Download Progress Report PDF' })).toBeEnabled())
-  fireEvent.click(screen.getByRole('button', { name: 'Download Progress Report PDF' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Share Progress Report PDF' }))
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Share Progress Report PDF' })).toBeEnabled())
+  fireEvent.click(screen.getByRole('button', { name: 'Share Progress Report PDF' }))
   await waitFor(() => expect(save).toHaveBeenCalledTimes(1))
 })
 
@@ -318,31 +228,50 @@ it('opens the prepared PDF synchronously for the browser viewer and reports bloc
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })
 
-it('paginates exercises and report history independently while exporting every exercise from any page', async () => {
+it('paginates exercises while exporting every exercise from any page', async () => {
+  nativeShare()
   const data = { ...client, reportPackageId: 'purchase', strengthProgress: Array.from({ length: 12 }, (_, index) => ({
     id: `exercise-${index}`, name: `Exercise ${index}`, points: [{ id: `point-${index}`, date: '2026-09-01', load: index + 1, packageId: 'purchase' }],
   })) }
-  const entries = Array.from({ length: 12 }, (_, index) => ({ id: `entry-${index}`, kind: 'pdf_export', at: '2026-09-02T04:00:00Z', by: { name: `Staff ${index}` } }))
   const record = vi.fn().mockResolvedValue()
-  vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:report')
-  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
-  render(<StrengthProgress client={data} user={owner} onRecordAction={record} onLoadHistory={vi.fn().mockResolvedValue(entries)} />)
-  const exercises = screen.getByRole('heading', { name: 'Strength Progress' }).closest('section')
+  render(<StrengthProgress client={data} user={owner} onRecordAction={record} />)
+  const exercises = screen.getByLabelText('Strength progress')
   expect(exercises.querySelectorAll('.strength-progress-item')).toHaveLength(10)
   fireEvent.click(within(exercises).getByRole('button', { name: 'Next' }))
   expect(exercises.querySelectorAll('.strength-progress-item')).toHaveLength(2)
   fireEvent.click(screen.getByRole('button', { name: 'Show Exercise 11 progress chart' }))
-  fireEvent.click(screen.getByRole('button', { name: 'View Export/WhatsApp History' }))
-  await screen.findByText('Staff 0')
-  const history = screen.getByLabelText('Export/WhatsApp history')
-  expect(history.querySelectorAll('article')).toHaveLength(10)
-  fireEvent.click(within(history).getByRole('button', { name: 'Next' }))
-  expect(history.querySelectorAll('article')).toHaveLength(2)
   expect(screen.getByRole('button', { name: 'Hide Exercise 11 progress chart' })).toHaveAttribute('aria-expanded', 'true')
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Download Progress Report PDF' })).toBeEnabled())
-  fireEvent.click(screen.getByRole('button', { name: 'Download Progress Report PDF' }))
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Share Progress Report PDF' })).toBeEnabled())
+  fireEvent.click(screen.getByRole('button', { name: 'Share Progress Report PDF' }))
   await waitFor(() => expect(record).toHaveBeenCalledTimes(1))
   expect(progressReportPdf.mock.calls[0][0].strengthProgress).toEqual(data.strengthProgress)
   expect(within(exercises).getByLabelText('List pages')).toHaveTextContent('Page 2 of 2')
-  expect(within(history).getByLabelText('List pages')).toHaveTextContent('Page 2 of 2')
+})
+
+it('requires an explicit tap after approval and never offers the unapproved PDF as a fallback', async () => {
+  const share = nativeShare()
+  const save = vi.fn().mockResolvedValue()
+  const services = {
+    prepareReportSharing: vi.fn()
+      .mockRejectedValueOnce(Object.assign(new Error(), { code: 'APPROVAL_PENDING' }))
+      .mockResolvedValue({ inputs: { client, timeZone: 'Asia/Singapore' } }),
+    sendReportEmail: vi.fn(),
+  }
+  render(<PortalData.Provider value={{ services }}>
+    <StrengthProgress client={client} onRecordAction={save} timeZone="Asia/Singapore" />
+  </PortalData.Provider>)
+  const button = await prepareShare()
+  expect(screen.queryByRole('button', { name: /email/i })).not.toBeInTheDocument()
+  expect(button.closest('.strength-progress-actions').querySelectorAll('button')).toHaveLength(1)
+  fireEvent.click(button)
+  expect(await screen.findByText(/Waiting for Owner approval/)).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /Open PDF|Download/i })).toBeNull()
+  fireEvent.click(button)
+  expect(await screen.findByText(/Tap Share again/)).toBeInTheDocument()
+  expect(share).not.toHaveBeenCalled()
+  fireEvent.click(button)
+  expect(share).toHaveBeenCalledWith({ files: [expect.objectContaining({ type: 'application/pdf' })] })
+  await waitFor(() => expect(save).toHaveBeenCalledTimes(1))
+  expect(screen.queryByText(/Tap Share again/)).toBeNull()
+  expect(services.sendReportEmail).not.toHaveBeenCalled()
 })

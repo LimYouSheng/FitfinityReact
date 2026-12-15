@@ -126,13 +126,16 @@ it('shows package inactivity under Package Details and locks its sessions for th
   expect(screen.getByLabelText('Session package details')).toHaveTextContent('Package details unavailable')
 })
 
-it('derives outcome and generated summary duration from session times instead of a stored duration', () => {
+it('keeps duration in the client summary and only the saved text in Personal Notes', () => {
   renderDetails({ session: { ...session, from: '18:00', to: '19:45', outcome: { durationMinutes: 60, trainerComments: 'Preserved' } } })
-  expect(document.querySelector('.session-outcome-list')).toHaveTextContent('105 minutes')
+  const notes = document.querySelector('.session-outcome-panel')
+  expect(notes).toHaveTextContent('Preserved')
+  expect(notes).not.toHaveTextContent(/duration|minutes/i)
   expect(document.querySelector('.client-summary-copy')).toHaveTextContent('Session duration: 105 minutes')
   fireEvent.click(within(document.querySelector('.session-outcome-panel')).getByRole('button', { name: 'Edit' }))
-  expect(screen.getByLabelText('Duration (minutes)')).toHaveValue(105)
-  expect(screen.getByLabelText('Duration (minutes)')).toHaveAttribute('readonly')
+  expect(within(notes).getByRole('textbox', { name: 'Personal notes' })).toHaveValue('Preserved')
+  expect(notes.querySelectorAll('textarea, input')).toHaveLength(1)
+  expect(notes).not.toHaveTextContent(/duration|minutes/i)
 })
 
 describe('session detail confirmations', () => {
@@ -202,7 +205,7 @@ describe('session detail confirmations', () => {
 
   it('saves the client first and confirms trainer signature with completion without requiring duration or WhatsApp', async () => {
     const props = renderDetails({ session: { ...session, outcome: { durationMinutes: 0 }, whatsappOpenedAt: null } })
-    expect([...document.querySelectorAll('.panel h2')].map(heading => heading.textContent)).toEqual(['Session Overview', 'Exercise Plan', 'Session Outcome', 'Client-Facing Summary', 'Acknowledgement'])
+    expect([...document.querySelectorAll('.panel h2')].map(heading => heading.textContent)).toEqual(['Session Overview', 'Exercise Plan', 'Personal Notes', 'Client-Facing Summary', 'Acknowledgement'])
     fireEvent.click(screen.getByRole('button', { name: 'Client Sign' }))
     drawSignature(await screen.findByRole('img', { name: 'Draw client signature' }))
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save Signature' })))
@@ -248,26 +251,35 @@ describe('session detail confirmations', () => {
 
   it('shows preserved acknowledgement timestamps and a read-only signature while no-show can only be corrected to a signature', async () => {
     const noShow = { method: 'late_no_show', recordedAt: '2026-09-02T04:00:00.000Z', recordedBy: { id: 'u-marcus', name: 'Marcus Tan', role: 'trainer' }, note: 'Pressed no-show by mistake' }
-    renderDetails({ session: { ...session, status: 'completed', acknowledgement: noShow, acknowledgementHistory: [noShow] } })
-    fireEvent.click(screen.getByRole('button', { name: 'Client Sign' }))
+    const signoffHistory = [{ kind: 'trainer', signerName: 'Marcus Tan', signature: signatureFixture, recordedAt: noShow.recordedAt }]
+    const props = renderDetails({ session: { ...session, status: 'completed', acknowledgement: noShow, acknowledgementHistory: [noShow], signoffHistory } })
+    fireEvent.click(screen.getByRole('button', { name: 'Correct' }))
     const signing = within(await screen.findByRole('dialog', { name: 'Client signature' }))
     expect(signing.getByRole('button', { name: 'Save Signature' })).toBeDisabled()
     expect(signing.queryByRole('button', { name: 'Record late / no-show instead' })).not.toBeInTheDocument()
     expect(signing.queryByLabelText('Acknowledgement note')).not.toBeInTheDocument()
+    drawSignature(signing.getByRole('img', { name: 'Draw client signature' }))
+    fireEvent.click(signing.getByRole('button', { name: 'Save Signature' }))
+    await waitFor(() => expect(props.onAcknowledge).toHaveBeenCalledTimes(1))
+    expect(props.onAcknowledge.mock.calls[0][0]).toEqual({ method: 'signature', signerName: 'Amanda Lim', signature: expect.any(Array), note: '' })
     cleanup()
 
     const signed = { method: 'signature', signerName: 'Amanda Lim', signature: signatureFixture, recordedAt: '2026-09-02T04:10:00.000Z', recordedBy: noShow.recordedBy }
-    renderDetails({ session: { ...session, status: 'completed', acknowledgement: signed, acknowledgementHistory: [noShow, signed] } })
-    const history = screen.getByLabelText('Acknowledgement history')
-    expect(within(history).getAllByRole('listitem')).toHaveLength(2)
-    expect([...history.querySelectorAll('time')].map(time => time.dateTime)).toEqual([noShow.recordedAt, signed.recordedAt])
-    expect(history).toHaveTextContent('Pressed no-show by mistake')
-    expect(history).toHaveTextContent('Corrected to client signature')
-    expect(within(history).getAllByText('Recorded by Marcus Tan')).toHaveLength(2)
-    for (const name of ['Complete Session', 'Update Completion']) expect(screen.queryByRole('button', { name, exact: true })).not.toBeInTheDocument()
+    renderDetails({ session: { ...session, status: 'completed', acknowledgement: signed, acknowledgementHistory: [noShow, signed], signoffHistory } })
+    const panel = document.querySelector('.session-acknowledgement-panel')
+    expect([...panel.querySelectorAll('time')].map(time => time.dateTime)).toEqual([signed.recordedAt, noShow.recordedAt])
+    expect(panel.querySelectorAll('.exercise-video-saved-badge')).toHaveLength(2)
+    expect(panel.querySelector('.status-badge')).toBeNull()
+    expect(within(panel).getAllByRole('button')).toHaveLength(2)
+    fireEvent.click(screen.getByRole('button', { name: 'View Trainer Signature' }))
+    const original = screen.getByRole('dialog', { name: 'View Signature' })
+    expect(original).toHaveTextContent('Pressed no-show by mistake')
+    expect(original).toHaveTextContent('Original reasonNo-showCorrected')
+    expect(original.querySelector('time')).toHaveAttribute('datetime', noShow.recordedAt)
+    fireEvent.click(within(original).getByRole('button', { name: 'Close dialog' }))
     fireEvent.click(screen.getByRole('button', { name: 'View Client Signature' }))
-    const preview = screen.getByRole('dialog', { name: 'Client signature' })
-    expect(preview).toHaveTextContent('Signed on')
+    const preview = screen.getByRole('dialog', { name: 'View Signature' })
+    expect(preview).not.toHaveTextContent('No-show')
     expect(preview.querySelector('time')).toHaveAttribute('datetime', signed.recordedAt)
     expect(within(preview).getByRole('img')).toBeVisible()
     expect(within(preview).queryByRole('textbox')).not.toBeInTheDocument()
@@ -306,7 +318,8 @@ describe('session detail confirmations', () => {
     expect(await screen.findByRole('checkbox', { name: 'Include video for Romanian Deadlift' })).toBeChecked()
     expect(screen.getByRole('checkbox', { name: 'Include Client-Facing Summary' })).toBeChecked()
     const caption = within(dialog).getByText('Romanian Deadlift').closest('label')
-    expect(caption).toHaveTextContent('40 kg · 8 reps · 2 rounds · 1 minute rest interval')
+    expect(caption).toHaveTextContent('Romanian Deadlift')
+    expect(caption.querySelector('input')).toBeChecked()
     await shareButton()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Close dialog' }))
     expect(dialog).not.toBeInTheDocument()
@@ -316,7 +329,7 @@ describe('session detail confirmations', () => {
 
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks() })
 
-it('shows planning and acknowledgement before completion, then only Completed and optional WhatsApp status', () => {
+it('shows planning and acknowledgement before completion, then only Completed and an outstanding no-show', () => {
   for (const status of ['not_planned', 'planned']) {
     renderDetails({ session: { ...session, status } })
     expect(screen.getByLabelText('Session status summary')).toHaveTextContent('Not acknowledged')
@@ -327,7 +340,7 @@ it('shows planning and acknowledgement before completion, then only Completed an
     for (const whatsappOpenedAt of [null, '2026-09-02T04:30:00Z']) {
       renderDetails({ session: { ...session, status: 'completed', acknowledgement: { method, signerName: 'Amanda', signature: signatureFixture, recordedAt: '2026-09-02T04:00:00Z' }, whatsappOpenedAt } })
       const summary = screen.getByLabelText('Session status summary')
-      expect(summary).toHaveTextContent(`Session · CompletedWhatsApp · ${whatsappOpenedAt ? 'Opened' : 'Not opened'}`)
+      expect(summary.textContent).toBe(method === 'signature' ? 'Completed' : 'CompletedNo-show')
       expect(summary).not.toHaveTextContent(/Acknowledgement|Signed|Late|Planned/)
       cleanup()
     }
@@ -341,8 +354,9 @@ it('exports exactly the selected summary and captions, blocks an empty selection
   ] } })
   fireEvent.click(screen.getByRole('button', { name: 'Export Summary', exact: true }))
   const dialog = screen.getByRole('dialog', { name: 'Export Summary' })
-  expect((await within(dialog).findAllByRole('group')).map(group => group.querySelector('legend').textContent)).toEqual(['Video captions'])
-  expect(within(dialog).getByText('Client summary').closest('label')).toHaveTextContent('Private client-facing summary.')
+  expect((await within(dialog).findAllByRole('group')).map(group => group.querySelector('legend').textContent)).toEqual(['Video captions2 selected'])
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Preview client summary' }))
+  expect(within(dialog).getByText('Private client-facing summary.')).toBeVisible()
   expect(dialog.querySelector('.helper, .notice')).toBeNull()
   fireEvent.click(screen.getByRole('checkbox', { name: 'Include video for Omitted Row' }))
   fireEvent.click(await screen.findByRole('checkbox', { name: 'Include Client-Facing Summary' }))
@@ -401,12 +415,12 @@ it('previews the single postponed session and preserves the proposal on a retrya
   fireEvent.click(screen.getByRole('button', { name: 'Postpone', exact: true }))
   const dialog = within(await screen.findByRole('dialog', { name: 'Postpone this session?' }))
   expect(dialog.getByRole('table')).toHaveTextContent('02/09/2026')
-  expect(dialog.getByRole('table')).toHaveTextContent('Open session · Date/time not set')
-  await waitFor(() => expect(dialog.getByRole('button', { name: 'Confirm Postponement' })).toBeEnabled())
-  await act(async () => fireEvent.click(dialog.getByRole('button', { name: 'Confirm Postponement' })))
+  expect(dialog.getByRole('table')).toHaveTextContent('Open sessionDate/time not set')
+  await waitFor(() => expect(dialog.getByRole('button', { name: 'Confirm' })).toBeEnabled())
+  await act(async () => fireEvent.click(dialog.getByRole('button', { name: 'Confirm' })))
   expect(screen.getByRole('alert')).toHaveTextContent('Temporary save failure')
-  await waitFor(() => expect(dialog.getByRole('button', { name: 'Confirm Postponement' })).toBeEnabled())
-  await act(async () => fireEvent.click(dialog.getByRole('button', { name: 'Confirm Postponement' })))
+  await waitFor(() => expect(dialog.getByRole('button', { name: 'Confirm' })).toBeEnabled())
+  await act(async () => fireEvent.click(dialog.getByRole('button', { name: 'Confirm' })))
   expect(props.onPostpone.mock.calls[0]).toEqual(props.onPostpone.mock.calls[1])
   expect(props.onPostpone.mock.calls[0][0]).toBe(preview.expected)
   expect(screen.queryByRole('dialog', { name: 'Postpone this session?' })).not.toBeInTheDocument()
@@ -427,7 +441,7 @@ it('acknowledgement finality retains original signature evidence from a historic
   renderDetails({ session: { ...session, acknowledgement: null, acknowledgementHistory: [evidence],
     acknowledgementReversals: [{ operationId: 'reversal-1', at: '2026-09-02T12:00:00Z', acknowledgement: evidence }] } })
   fireEvent.click(screen.getByRole('button', { name: 'View recorded signature', exact: true }))
-  const dialog = screen.getByRole('dialog', { name: 'Client signature', exact: true })
+  const dialog = screen.getByRole('dialog', { name: 'View Signature', exact: true })
   expect(within(dialog).getByText('Original Signer')).toBeVisible()
   expect(dialog.querySelector('time')).toHaveAttribute('datetime', evidence.recordedAt)
   expect(within(dialog).getByRole('img')).toBeVisible()
@@ -440,11 +454,11 @@ it('postponement confirms an undated session without replacement-slot controls',
   const props = renderDetails({ onPreviewPostponement: vi.fn().mockResolvedValue(postponementPreview()), onPostpone: vi.fn().mockResolvedValue({ outcome: 'applied' }) })
   fireEvent.click(screen.getByRole('button', { name: 'Postpone', exact: true }))
   const dialog = within(await screen.findByRole('dialog', { name: 'Postpone this session?' }))
-  expect(dialog.getByRole('table')).toHaveTextContent('Open session · Date/time not set')
+  expect(dialog.getByRole('table')).toHaveTextContent('Open sessionDate/time not set')
   expect(dialog.queryByLabelText('Postponed session date')).not.toBeInTheDocument()
   expect(props.onPostpone).not.toHaveBeenCalled()
-  await waitFor(() => expect(dialog.getByRole('button', { name: 'Confirm Postponement' })).toBeEnabled())
-  await act(async () => fireEvent.click(dialog.getByRole('button', { name: 'Confirm Postponement' })))
+  await waitFor(() => expect(dialog.getByRole('button', { name: 'Confirm' })).toBeEnabled())
+  await act(async () => fireEvent.click(dialog.getByRole('button', { name: 'Confirm' })))
   expect(props.onPostpone).toHaveBeenCalledWith('reviewed-open', expect.any(String))
 })
 it('postponement retains the reviewed open-state proposal when commit rejects stale evidence', async () => {
@@ -453,10 +467,10 @@ it('postponement retains the reviewed open-state proposal when commit rejects st
     onPostpone: vi.fn().mockRejectedValue(new Error('The schedule changed. Review postponement again.')) })
   fireEvent.click(screen.getByRole('button', { name: 'Postpone', exact: true }))
   const dialog = within(await screen.findByRole('dialog', { name: 'Postpone this session?' }))
-  await waitFor(() => expect(dialog.getByRole('button', { name: 'Confirm Postponement' })).toBeEnabled())
-  await act(async () => fireEvent.click(dialog.getByRole('button', { name: 'Confirm Postponement' })))
+  await waitFor(() => expect(dialog.getByRole('button', { name: 'Confirm' })).toBeEnabled())
+  await act(async () => fireEvent.click(dialog.getByRole('button', { name: 'Confirm' })))
   expect(screen.getByRole('alert')).toHaveTextContent('The schedule changed')
-  expect(dialog.getByRole('table')).toHaveTextContent('Open session · Date/time not set')
+  expect(dialog.getByRole('table')).toHaveTextContent('Open sessionDate/time not set')
   expect(props.onPostpone).toHaveBeenCalledTimes(1)
 })
 it('postponement is disabled for sessions outside the current package', () => {

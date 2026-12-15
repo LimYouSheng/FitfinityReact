@@ -246,6 +246,8 @@ def notify(session, principal, trainer, request_id):
 
 def apply_availability(session, principal, trainer, after):
     """Apply an already validated change inside the caller-owned transaction."""
+    if after:
+        trainer.awaiting_availability = False
     session.execute(delete(TrainerAvailability).where(TrainerAvailability.trainer_id == trainer.id))
     for slot in after:
         session.add(

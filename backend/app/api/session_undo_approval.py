@@ -23,7 +23,7 @@ AREAS = {
         "sessionScheduling",
     ),
     **dict.fromkeys(
-        ["session.plan", "session.copy_plan", "session.outcome", "session.summary"],
+        ["session.outcome", "session.summary"],
         "sessionContent",
     ),
     "client.assignment": "trainerAssignment",

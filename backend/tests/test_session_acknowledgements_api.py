@@ -22,7 +22,7 @@ def review(api, identity):
     return response.json()
 
 
-def signed_review(api, domain_db, identity):
+def signed_review(api, domain_db, identity, *, attended=False):
     """Establish actual signature prerequisites before exercising completion-specific guards."""
     from app.api import session_acknowledgements, session_signoffs
     from app.authorization import Principal
@@ -34,7 +34,7 @@ def signed_review(api, domain_db, identity):
         staff = session.get(StaffUser, trainer.user_id)
         principal = Principal(staff.id, staff.name, staff.role, trainer.id)
         viewed = session_acknowledgements.review(session, principal, identity)
-        for kind in ("trainer", "client"):
+        for kind in ("trainer", "client") if attended else ("trainer",):
             if not any(row.kind == kind for row in viewed.signoffs):
                 session_signoffs.save(
                     session,
@@ -82,15 +82,48 @@ def test_no_show_correction_preserves_both_signatures_and_one_credit(api, domain
     )
     assert edited.status_code == 200, edited.text
     assert edited.json()["rows"] == outcome["rows"]
+    from app.models.session_signoffs import SessionSignoff
+
+    correction_review = review(api, identity)
+    assert correction_review["signoffs"] == []
+    correction_key = uuid4()
     corrected = save(
         api,
         identity,
-        signed_review(api, domain_db, identity),
+        correction_review,
+        correction_key,
         method="signature",
         signerName="Client",
         signature=STROKES,
     )
     assert corrected.status_code == 200, corrected.text
+    assert (
+        save(
+            api,
+            identity,
+            correction_review,
+            correction_key,
+            method="signature",
+            signerName="Client",
+            signature=STROKES,
+        ).json()
+        == corrected.json()
+    )
+    with domain_db.transaction() as session:
+        trainer_ids = session.scalars(
+            select(SessionSignoff.id).where(
+                SessionSignoff.session_id == identity, SessionSignoff.kind == "trainer"
+            )
+        )
+        assert [str(row) for row in trainer_ids] == [
+            row["id"] for row in viewed["signoffs"] if row["kind"] == "trainer"
+        ]
+        assert (
+            session.scalar(
+                select(SessionSignoff.kind).where(SessionSignoff.request_key == correction_key)
+            )
+            == "client"
+        )
     assert corrected.json()["sequence"] == 2 and corrected.json()["used"] == 1
     assert api.get(f"/api/sessions/{identity}/acknowledgement-review").status_code == 409
     with domain_db.transaction() as session:
@@ -110,7 +143,9 @@ def test_receipt_failure_rolls_back_completion_credit_and_signature(
     from app.api import session_acknowledgements
 
     identity = graph["session_id"]
-    viewed = signed_review(api, domain_db, identity)
+    earlier = review(api, identity)
+    viewed = signed_review(api, domain_db, identity, attended=True)
+    assert save(api, identity, earlier, method="late_no_show").status_code == 409
 
     def fail(**kwargs):
         raise RuntimeError("Interrupted before receipt")
@@ -208,7 +243,7 @@ def test_signature_preserves_explicit_empty_outcome_or_uses_numeric_plan(
     response = save(
         api,
         identity,
-        signed_review(api, domain_db, identity),
+        signed_review(api, domain_db, identity, attended=True),
         method="signature",
         signerName="Client",
         signature=STROKES,
@@ -402,7 +437,7 @@ def test_two_remaining_credits_notify_once_unless_already_renewed(api, domain_db
         save(
             api,
             identity,
-            signed_review(api, domain_db, identity),
+            review(api, identity),
             method="signature",
             signerName="Client",
             signature=STROKES,

@@ -105,6 +105,29 @@ def test_save_respects_current_controls_and_preserves_every_booking(
         assert len(proposed) == (0 if empty else 2)
 
 
+@pytest.mark.parametrize("supervised", [True, False])
+def test_first_slot_activates_only_on_application(trainer_api, domain_db, graph, supervised):
+    with domain_db.transaction() as session:
+        trainer = session.get(Trainer, graph["trainer_id"])
+        trainer.awaiting_availability = True
+        trainer.approve_availability = supervised
+        for slot in session.scalars(
+            select(TrainerAvailability).where(TrainerAvailability.trainer_id == trainer.id)
+        ):
+            session.delete(slot)
+        session.flush()
+        version = trainer.version
+    response = save(trainer_api, graph, version)
+    assert response.status_code == 200, response.text
+    assert response.json()["outcome"] == ("requested" if supervised else "applied")
+    rows = trainer_api.get("/api/directory").json()["trainers"]
+    row = next(t for t in rows if t["id"] == str(graph["trainer_id"]))
+    assert row["availability_pending_approval"] is supervised
+    with domain_db.transaction() as session:
+        assert session.get(Trainer, graph["trainer_id"]).awaiting_availability is supervised
+        assert windows(session, graph) == ([] if supervised else SLOTS)
+
+
 def test_receipt_replay_survives_later_changes_without_reapplying(trainer_api, domain_db, graph):
     version = direct(domain_db, graph)
     key = uuid4()

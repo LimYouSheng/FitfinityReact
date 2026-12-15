@@ -79,14 +79,30 @@ export function createPortalReadState(currentGeneration, { revision: currentRevi
       notify(name); prune()
       return true
     },
+    // A verified partial write can update a retained projection without making
+    // the rest of the page fresh or letting an older request reclaim it.
+    patch(expected, transform) {
+      if (expected !== currentGeneration()) return
+      scope(expected)
+      for (const [name, entry] of entries) {
+        if (!entry.value || !Number.isFinite(entry.validatedAt)) continue
+        const value = transform(name, entry.value)
+        if (value === entry.value) continue
+        changes++
+        entries.set(name, { value, validatedAt: entry.validatedAt, validatedAuthority: currentAuthority(), stale: true, usedAt: now(), bytes: JSON.stringify(value).length * 2 })
+        notify(name)
+      }
+      prune()
+    },
     remove(name, expected) { scope(expected); changes++; entries.delete(name); notify(name) },
     // Replace the entry identity so even a previously dispatched reply loses ownership.
-    invalidate(expected, matches = () => true) {
+    invalidate(expected, matches = () => true, { withhold = false } = {}) {
       scope(expected)
       changes++
       for (const [name, entry] of entries) if (matches(name)) {
-        entries.set(name, { value: entry.value, stale: true, validatedAt: entry.validatedAt, bytes: entry.bytes, usedAt: entry.usedAt })
-        notify(name, { invalidated: true })
+        if (withhold) entries.delete(name)
+        else entries.set(name, { value: entry.value, stale: true, validatedAt: entry.validatedAt, bytes: entry.bytes, usedAt: entry.usedAt })
+        notify(name, withhold ? { invalidated: true, withhold: true } : { invalidated: true })
       }
     },
     states(expected) {

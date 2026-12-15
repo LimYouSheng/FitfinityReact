@@ -1,3 +1,4 @@
+import RecordPanel from '../../components/RecordPanel.jsx'
 import RecordLink from '../../components/RecordLink.jsx'
 import LifecycleAction from '../../components/LifecycleAction.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
@@ -69,13 +70,12 @@ export default function PackagesPage({ readOnly = false, packages, policy, readP
 
   if (approvalSubmitted) return <Panel><p role="status">Submitted for Owner approval. No changes have been applied.</p><button data-action-size="creation" type="button" className="text-action" onClick={() => onNavigate('messages')}>View Requests</button><button data-action-size="creation" type="button" className="text-action" onClick={onBack}>Back to Packages</button></Panel>
   return <div className="package-setup">
-    <div className={selectedId ? 'page-head' : 'page-head directory-page-head'}><div><span className="eyebrow">Management</span><h1>{selectedId === 'new' ? 'New Package' : current?.name ?? 'Packages'}</h1></div>
-      {!readOnly && !selectedId && <LifecycleAction add label="Add Package" onClick={() => onNavigate('packages/new')} />}
-    </div>
+    {selectedId && <div className="page-head"><div><h1>{selectedId === 'new' ? 'New Package' : current?.name ?? 'Packages'}</h1></div></div>}
     {remote?.error && <FailureFeedback error={remote.error} onRecover={remote.retry} reading retained />}
     {selectedId && selectedId !== 'new' && !current ? <Panel>{remote?.pending
       ? <PackageDetails readOnly={readOnly} /> : <p>Package unavailable.</p>}</Panel>
-      : editing ? <Panel className="editing-section">
+      : editing ? <Panel className="editing-section create-card catalogue-add">
+        <div className="section-head onboarding-step-head"><h2><svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" stroke="currentColor" fill="none" strokeWidth="1.7" strokeLinejoin="round"><path d="M3 7l9-5 9 5v10l-9 5-9-5ZM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5"/></svg>Package Details</h2></div>
         <form autoComplete="off" className="package-form" onSubmit={event => { event.preventDefault(); void save() }} noValidate>
           <fieldset disabled={busy} className="package-fields">
             <label className="package-required"><span>Package name <span aria-hidden="true">*</span></span><input autoComplete="off" aria-label="Package name" required maxLength={80} value={draft.name} aria-invalid={Boolean(errors.name)} onChange={event => setDraft(value => ({ ...value, name: event.target.value }))} />{errors.name && <small>{errors.name}</small>}</label>
@@ -92,9 +92,12 @@ export default function PackagesPage({ readOnly = false, packages, policy, readP
           setEditing(true)
         }} onStatus={() => void save(current.status === 'active' ? 'inactive' : 'active')} />
         {errors.form && <FailureFeedback error={errors.form} />}
-      </Panel> : <Panel><div className="package-list" aria-label="Package list">{remote?.pending && <div className="package-row"><div><strong><LoadingIndicator label="Loading package name…" /></strong><span><LoadingIndicator label="Loading package terms…" /></span></div><StatusBadge><LoadingIndicator label="Loading package status…" /></StatusBadge><RecordLink disabled aria-label="View package" /></div>}{pagination.items.map(item => <RecordRow className="package-row" key={item.id} onOpen={() => onNavigate(`packages/${item.id}`)}>
+      </Panel> : <RecordPanel icon="packages" title="Packages" count={pagination.total} unit="package" pending={remote?.pending}
+        action={!readOnly && <LifecycleAction add label="Add Package" onClick={() => onNavigate('packages/new')} />}>
+        {!remote?.pending && !remote?.error && !records.length && <p className="empty">No packages yet.</p>}
+        <div className="package-list" aria-label="Package list">{remote?.pending && <div className="package-row"><div><strong><LoadingIndicator label="Loading package name…" /></strong><span><LoadingIndicator label="Loading package terms…" /></span></div><StatusBadge><LoadingIndicator label="Loading package status…" /></StatusBadge><RecordLink disabled aria-label="View package" /></div>}{pagination.items.map(item => <RecordRow className="package-row" key={item.id} onOpen={() => onNavigate(`packages/${item.id}`)}>
         <div><strong>{item.name}</strong><span>{item.total} sessions · {item.validityDays} days</span></div><StatusBadge tone={item.status === 'active' ? 'green' : 'amber'}>{item.status === 'active' ? 'Active' : 'Inactive'}</StatusBadge><RecordLink aria-label={`View package ${item.name}`} onClick={() => onNavigate(`packages/${item.id}`)} />
-      </RecordRow>)}</div><PaginationControls {...pagination} onPage={pagination.setPage} /></Panel>}
+      </RecordRow>)}</div><PaginationControls {...pagination} onPage={pagination.setPage} /></RecordPanel>}
   </div>
 }
 
@@ -103,7 +106,7 @@ function PackageDetails({ current, readOnly, busy, onEdit, onStatus }) {
   return <>
     <div className="section-head">
       <div className="heading-with-status"><h2>Package details</h2>
-        <StatusBadge tone={!current ? 'neutral' : inactive ? 'amber' : 'green'}>{current ? inactive ? 'Inactive' : 'Active' : <LoadingIndicator label="Loading package status…" />}</StatusBadge>
+        <StatusBadge tone={!current ? 'neutral' : inactive ? 'neutral' : 'green'}>{current ? inactive ? 'Inactive' : 'Active' : <LoadingIndicator label="Loading package status…" />}</StatusBadge>
       </div>
       {!readOnly && <button type="button" data-action-size="edit" className="text-action" aria-label="Edit Package" disabled={!current || busy} onClick={onEdit}>Edit</button>}
     </div>

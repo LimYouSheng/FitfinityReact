@@ -9,7 +9,7 @@ import { browserReportService, reportShareError } from '../../services/reportSer
 import useAssessmentArchive from './useAssessmentArchive.js'
 import { encodeFormFiles } from '../../utils/formPdfFiles.js'
 
-export default function AssessmentPdfExchange({ person, services, disabled, onSaved, onEditChange }) {
+export default function AssessmentPdfExchange({ person, definition, services, disabled, onSaved, onEditChange }) {
   const input = useRef(null)
   const [state, setState] = useState(null)
   const [action, setAction] = useState(null)
@@ -18,7 +18,7 @@ export default function AssessmentPdfExchange({ person, services, disabled, onSa
   const [error, setError] = useState('')
   const live = useRef(true)
   const [recovered, setRecovered] = useState(false)
-  const archive = useAssessmentArchive({ person, services, enabled: !disabled, idle: recovered && !locked })
+  const archive = useAssessmentArchive({ person, services, enabled: !disabled, idle: !definition && recovered && !locked })
   useEffect(() => {
     live.current = true
     services.recoverAssessmentPdfImport().then(value => {
@@ -29,7 +29,7 @@ export default function AssessmentPdfExchange({ person, services, disabled, onSa
     return () => { live.current = false }
   }, [person.id, services])
   if (disabled && state?.mode === 'export') setState(null)
-  useEffect(() => { onEditChange(Boolean(state)); return () => onEditChange(false) }, [state, onEditChange])
+  useEffect(() => { onEditChange?.(Boolean(state)); return () => onEditChange?.(false) }, [state, onEditChange])
   const perform = async (name, work) => {
     if (busy || disabled) return
     setAction(name)
@@ -40,13 +40,20 @@ export default function AssessmentPdfExchange({ person, services, disabled, onSa
   }
   const prepare = () => perform('export', async () => {
     const result = await archive.prepare()
+    if (definition && result) {
+      const file = result.files.find(item => item.name === definition.source)
+      if (!file) throw new Error('This form was missing from the returned PDFs.')
+      return browserReportService.download(file)
+    }
     if (live.current && result) setState({ mode: 'export', ...result })
   })
   const review = files => perform('import', async () => {
+    if (definition && (files.length !== 1 || files[0].name !== definition.source)) throw new Error('Choose the original PDF for this form.')
     const input = { personId: person.id, files: await encodeFormFiles(files) }
     if (!live.current) return
     recordReturnEvent('pdf-preview-request')
     const preview = await services.reviewAssessmentPdfs(input)
+    if (definition && preview.rows?.some(row => row.formId !== definition.id)) throw new Error('The returned PDF does not match this form.')
     if (live.current) setState({ mode: 'import', input: { ...input, expected: preview.expected }, preview })
   })
   const save = () => perform('save', async () => {
@@ -63,13 +70,13 @@ export default function AssessmentPdfExchange({ person, services, disabled, onSa
   try { canShare = Boolean(state?.files && navigator.share && navigator.canShare?.({ files: state.files })) } catch { /* Download remains available. */ }
   return <div className="assessment-pdf-exchange">
     <div ref={archive.toolbar} className="assessment-pdf-actions" role="group" aria-label="Assessment PDFs">
-      <PdfAction label="Share All 11 Forms" title="Export all 11 forms" disabled={locked} busy={action === 'export'} onClick={prepare} />
-      <PdfAction icon="import" label="Import Forms" disabled={locked} busy={action === 'import'} onClick={() => {
+      <PdfAction label={definition ? 'Export this form' : 'Share All 11 Forms'} title={definition ? 'Export this form' : 'Export all 11 forms'} disabled={locked} busy={action === 'export'} onClick={prepare} />
+      <PdfAction icon="import" label={definition ? 'Import this form' : 'Import Forms'} disabled={locked} busy={action === 'import'} onClick={() => {
         archive.discard()
         recordReturnEvent('pdf-picker-open')
         input.current?.click()
       }} />
-      <input ref={input} hidden autoComplete="off" type="file" multiple accept="application/pdf,.pdf" aria-label="Import returned assessment PDFs" disabled={locked}
+      <input ref={input} hidden autoComplete="off" type="file" multiple={!definition} accept="application/pdf,.pdf" aria-label="Import returned assessment PDFs" disabled={locked}
         onChange={event => {
           recordReturnEvent('pdf-picker-return')
           const files = Array.from(event.target.files ?? [])
@@ -83,7 +90,7 @@ export default function AssessmentPdfExchange({ person, services, disabled, onSa
       <div className="inline-actions">
         {canShare && <button data-action-size="assessment" type="button" className="primary-button" disabled={busy} onClick={() => perform('share', async () => {
           try { await navigator.share({ files: state.files }) }
-          catch (failure) { if (failure.name !== 'AbortError') throw new Error(reportShareError(failure), { cause: failure }) }
+          catch (failure) { if (failure.name !== 'AbortError') throw new Error(reportShareError(failure, 'assessment'), { cause: failure }) }
         })}>{action === 'share' ? <BusyLabel>Sharing</BusyLabel> : 'Share All 11 PDFs'}</button>}
         <button data-action-size="assessment" type="button" className="secondary-button" disabled={busy} onClick={() => browserReportService.download(state.archive)} aria-label="Download All as ZIP">Download ZIP</button>
       </div>

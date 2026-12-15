@@ -1,3 +1,4 @@
+import { openCamera } from './liveRecording.js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   MAX_EXERCISE_VIDEO_BYTES,
@@ -220,4 +221,100 @@ it('metadata timeout releases the video source and late events cannot settle it 
   expect(revokeObjectURL).toHaveBeenCalledTimes(1)
   expect(video.hasAttribute('src')).toBe(false)
   expect(video.onloadedmetadata).toBeNull()
+})
+
+it('uses only the saved name for an exercise without targets and includes only supplied details', () => {
+  const [walk, squat] = normalizeExercisePlan([
+    { name: 'Monster Walk', customDetails: [{ value: '  ' }] },
+    { name: 'Sumo Squat', weight: '8 kg' },
+  ])
+  expect(walk).toMatchObject({ weight: '', reps: '', rounds: '', rest: '', customDetails: [] })
+  expect(exerciseVideoCaptionLines(walk)).toEqual(['Monster Walk'])
+  expect(exerciseVideoCaption(walk)).toBe('Monster Walk')
+  expect(exerciseVideoCaption(squat)).toBe('Sumo Squat — 8 kg')
+})
+
+function captureHarness({ audio = false, delayed = false } = {}) {
+  vi.useFakeTimers()
+  const { video, canvas } = mediaHarness()
+  Object.defineProperty(video, 'readyState', { value: 4 })
+  const track = () => Object.assign(new EventTarget(), { stop: vi.fn() })
+  const camera = track(), microphone = track(), output = track()
+  const stream = { getTracks: () => audio ? [camera, microphone] : [camera],
+    getVideoTracks: () => [camera], getAudioTracks: () => audio ? [microphone] : [] }
+  const addTrack = vi.fn()
+  canvas.captureStream = () => ({ addTrack, getTracks: () => [output] })
+  let resolve
+  const getUserMedia = vi.fn(() => delayed ? new Promise(accept => { resolve = accept }) : Promise.resolve(stream))
+  vi.stubGlobal('navigator', { mediaDevices: { getUserMedia } })
+  vi.stubGlobal('requestAnimationFrame', vi.fn())
+  vi.stubGlobal('cancelAnimationFrame', vi.fn())
+  let encoder
+  vi.stubGlobal('MediaRecorder', class {
+    constructor() { encoder = this }
+    mimeType = 'video/mp4;codecs=avc1'
+    start() { this.state = 'recording' }
+    stop() {
+      this.state = 'inactive'
+      this.ondataavailable?.({ data: new Blob(['encoded']) })
+      this.onstop?.()
+    }
+  })
+  const complete = vi.fn(), failed = vi.fn(), status = vi.fn()
+  const action = openCamera({ video, canvas, includeAudio: audio, captionLines: ['Walk'], status, failed, complete })
+  return { ...action, ready: () => resolve(stream), getUserMedia, addTrack, camera, microphone,
+    encoder: () => encoder, output, video, status, complete, failed }
+}
+
+it('records silently by default, stops at a minute and releases capture before one automatic save', async () => {
+  const capture = captureHarness()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(capture.status).toHaveBeenCalledWith('ready')
+  expect(capture.getUserMedia).toHaveBeenCalledWith(expect.objectContaining({ audio: false,
+    video: expect.objectContaining({ facingMode: { ideal: 'environment' } }) }))
+  capture.start()
+  expect(capture.addTrack).not.toHaveBeenCalled()
+  await vi.advanceTimersByTimeAsync(59999)
+  expect(capture.complete).not.toHaveBeenCalled()
+  await vi.advanceTimersByTimeAsync(1)
+  capture.finish()
+  expect(capture.complete).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+    duration: 60, audioIncluded: false, processed: true, source: 'recorded', blob: expect.objectContaining({ type: 'video/mp4' }),
+  }))
+  expect(capture.camera.stop.mock.invocationCallOrder[0]).toBeLessThan(capture.complete.mock.invocationCallOrder[0])
+  expect(capture.output.stop).toHaveBeenCalledTimes(1)
+  expect(capture.video.srcObject).toBeNull()
+})
+
+it('includes a microphone only on request and never saves an interrupted recording', async () => {
+  const capture = captureHarness({ audio: true })
+  await vi.advanceTimersByTimeAsync(0)
+  capture.start()
+  expect(capture.addTrack).toHaveBeenCalledWith(capture.microphone)
+  window.dispatchEvent(new Event('pagehide'))
+  await vi.advanceTimersByTimeAsync(60000)
+  expect(capture.failed).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('interrupted'))
+  expect(capture.microphone.stop).toHaveBeenCalledTimes(1)
+  expect(capture.complete).not.toHaveBeenCalled()
+})
+
+it('releases a camera granted after Cancel without starting or saving', async () => {
+  const capture = captureHarness({ delayed: true })
+  capture.release()
+  capture.ready()
+  await vi.advanceTimersByTimeAsync(30000)
+  expect(capture.camera.stop).toHaveBeenCalledTimes(1)
+  expect(capture.status).not.toHaveBeenCalled()
+  expect(capture.failed).not.toHaveBeenCalled()
+  expect(capture.complete).not.toHaveBeenCalled()
+})
+
+it('discards oversized camera chunks before upload and reports the size limit', async () => {
+  const capture = captureHarness()
+  await vi.advanceTimersByTimeAsync(0)
+  capture.start()
+  capture.encoder().ondataavailable({ data: { size: 5 * 1024 * 1024 + 1 } })
+  expect(capture.failed).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('5 MB'))
+  expect(capture.complete).not.toHaveBeenCalled()
+  expect(capture.camera.stop).toHaveBeenCalledTimes(1)
 })

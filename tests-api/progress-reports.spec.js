@@ -1,7 +1,15 @@
-import { readFile } from 'node:fs/promises'
 import { apiRequest, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
 
 async function open(page, info, purpose, role = 'trainer') {
+  await page.addInitScript(() => {
+    window.reportFiles = []
+    Object.defineProperty(navigator, 'canShare', { configurable: true, value: ({ files }) => files?.length === 1 })
+    Object.defineProperty(navigator, 'share', { configurable: true, value: async ({ files }) => {
+      if (files.length !== 1) throw new Error('Expected one progress file')
+      const [file] = files
+      window.reportFiles.push({ name: file.name, type: file.type, header: await file.slice(0, 5).text(), size: file.size })
+    } })
+  })
   await signIn(page, role, role === 'trainer' ? `${info.project.name}-${purpose}@example.test` : account(purpose, role))
   const client = (await read(page, '/api/directory')).clients.find(c => c.name === `${info.project.name} ${purpose}`)
   expect(client).toBeTruthy()
@@ -10,24 +18,28 @@ async function open(page, info, purpose, role = 'trainer') {
   else expect(all.some(s => s.clientId !== client.id)).toBe(true)
   const session = all.find(s => s.clientId === client.id && s.sessionNumber === 1)
   await page.goto(`/#/clients/${client.id}/progress/${session.purchaseId}`)
-  await expect(page.getByRole('button', { name: 'Download Progress Report PDF', exact: true })).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'Share Progress Report PDF', exact: true })).toBeEnabled()
   return { client, session }
 }
-async function download(page) {
-  const event = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Download Progress Report PDF', exact: true }).click()
-  const file = await event
-  expect(file.suggestedFilename()).toMatch(/progress-report\.pdf$/)
-  expect(await file.failure()).toBeNull()
-  const bytes = await readFile(await file.path())
-  expect(bytes.subarray(0, 5).toString()).toBe('%PDF-')
-  expect(bytes.length).toBeGreaterThan(500)
+async function share(page) {
+  const button = page.getByRole('button', { name: 'Share Progress Report PDF', exact: true })
+  await expect(page.getByRole('button', { name: /Download Progress|Email Report/ })).toHaveCount(0)
+  await button.click()
+  await expect(page.getByRole('status').filter({ hasText: 'Report ready.' })).toBeVisible()
+  expect(await page.evaluate(() => window.reportFiles)).toEqual([])
+  await button.click()
+  await expect.poll(() => page.evaluate(() => window.reportFiles.length)).toBe(1)
+  const [file] = await page.evaluate(() => window.reportFiles)
+  expect(file.name).toMatch(/progress-report\.pdf$/)
+  expect(file.type).toBe('application/pdf')
+  expect(file.header).toBe('%PDF-')
+  expect(file.size).toBeGreaterThan(500)
 }
 for (const [purpose, role] of [['report', 'trainer'], ['reportadmin', 'admin']]) {
-  test(`${role} actual PDF download persists one scoped audit visible to fresh-login operations`, async ({ page, browser }, info) => {
+  test(`${role} actual PDF share persists one scoped audit visible to fresh-login operations`, async ({ page, browser }, info) => {
     const { client, session } = await open(page, info, purpose, role)
     const recorded = page.waitForResponse(r => r.url().endsWith(`/api/clients/${client.id}/report-actions`) && r.request().method() === 'POST')
-    await download(page)
+    await share(page)
     expect((await recorded).status()).toBe(200)
     await page.reload()
     if (role === 'trainer') {
@@ -38,11 +50,11 @@ for (const [purpose, role] of [['report', 'trainer'], ['reportadmin', 'admin']])
     await signIn(staff, 'owner', account(purpose))
     const rows = await read(staff, `/api/clients/${client.id}/report-history?purchase_id=${session.purchaseId}`)
     expect(rows).toHaveLength(1)
-    expect(rows[0]).toMatchObject({ clientId: client.id, packageId: session.purchaseId, kind: 'pdf_export' })
+    expect(rows[0]).toMatchObject({ clientId: client.id, packageId: session.purchaseId, kind: 'pdf_share_opened' })
     expect(rows[0].by.name).toBeTruthy()
     await staff.goto(`/#/clients/${client.id}/progress/${session.purchaseId}`)
-    await staff.getByRole('button', { name: 'View Export/WhatsApp History', exact: true }).click()
-    await expect(staff.getByLabel('Export/WhatsApp history', { exact: true })).toContainText('PDF export')
+    await expect(staff.getByRole('button', { name: 'Share Progress Report PDF', exact: true })).toBeEnabled()
+    await expect(staff.getByRole('button', { name: /Download Progress|Email Report|View Export/ })).toHaveCount(0)
     await context.close()
   })
 }
@@ -67,7 +79,7 @@ test('report actions reject foreign clients, forged actors, mismatched packages 
   await context.close()
 })
 
-for (const recovery of ['inline', 'refresh']) test(`lost audit response uses ${recovery} recovery without a second PDF download or audit write`, async ({ page, browser }, info) => {
+for (const recovery of ['inline', 'refresh']) test(`lost audit response uses ${recovery} recovery without a second PDF share or audit write`, async ({ page, browser }, info) => {
   await page.addInitScript(() => {
     const fetch = window.fetch.bind(window)
     window.reportWrites = 0
@@ -83,16 +95,17 @@ for (const recovery of ['inline', 'refresh']) test(`lost audit response uses ${r
   let downloads = 0
   page.on('download', () => { downloads++ })
   const { client } = await open(page, info, recovery === 'refresh' ? 'reportrefresh' : 'reportloss')
-  await download(page)
+  await share(page)
   await expect(page.getByRole('alert')).toContainText('history could not be saved')
-  await expect(page.getByRole('button', { name: 'Download Progress Report PDF', exact: true })).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'Share Progress Report PDF', exact: true })).toBeEnabled()
   if (recovery === 'refresh') {
     await page.evaluate(() => window.dispatchEvent(new Event('focus')))
     await page.getByRole('button', { name: 'Save original request', exact: true }).click()
     await expect(page.getByText('Original report history confirmed.', { exact: true })).toBeVisible()
-  } else await page.getByRole('button', { name: 'Download Progress Report PDF', exact: true }).click()
+  } else await page.getByRole('button', { name: 'Share Progress Report PDF', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Retry History Save', exact: true })).toHaveCount(0)
-  expect(downloads).toBe(1)
+  expect(downloads).toBe(0)
+  expect(await page.evaluate(() => window.reportFiles)).toHaveLength(1)
   expect(await page.evaluate(() => window.reportWrites)).toBe(1)
   const context = await freshContext(browser, page), staff = await context.newPage()
   await signIn(staff, 'owner', account(recovery === 'refresh' ? 'reportrefresh' : 'reportloss'))
@@ -100,23 +113,23 @@ for (const recovery of ['inline', 'refresh']) test(`lost audit response uses ${r
   await context.close()
 })
 
-test('explicit report email survives reload with one original durable receipt', async ({ page }, info) => {
+test('progress offers only Share while the existing report email API keeps its durable receipt', async ({ page }, info) => {
   const { client, session } = await open(page, info, 'report')
+  const selection = { kind: 'progress', targetId: client.id, purchaseId: session.purchaseId, includeSummary: true, videoIds: [] }
   const send = async () => {
-    await page.getByRole('button', { name: 'Email Report', exact: true }).click()
-    const dialog = page.getByRole('dialog', { name: 'Email progress report?' })
-    await expect(dialog).toContainText('client@example.test')
-    const response = page.waitForResponse(r => r.url().endsWith('/api/report-email') && r.request().method() === 'POST')
-    await dialog.getByRole('button', { name: 'Send Email', exact: true }).click()
-    const saved = await response
+    await expect(page.getByRole('button', { name: 'Email Report', exact: true })).toHaveCount(0)
+    const review = await post(page, '/api/report-email/review', selection)
+    expect(review.status()).toBe(200)
+    const { expected, recipients } = await review.json()
+    expect(recipients.map(row => row.email)).toEqual([`${info.project.name}-report-client@example.test`])
+    const saved = await post(page, '/api/report-email', { ...selection, expected })
     expect(saved.status()).toBe(200)
-    await expect(page.getByRole('status').filter({ hasText: 'Progress report email queued. Delivery is not yet confirmed.' })).toBeVisible()
     return saved.json()
   }
   const first = await send()
   expect(first.queued).toBe(1)
   await page.reload()
-  await expect(page.getByRole('button', { name: 'Email Report', exact: true })).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'Share Progress Report PDF', exact: true })).toBeEnabled()
   expect(await read(page, `/api/report-email/${first.requestId}`)).toEqual(first)
   expect(await send()).toEqual(first)
   expect(page.url()).toContain(`/clients/${client.id}/progress/${session.purchaseId}`)

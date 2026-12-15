@@ -1,5 +1,5 @@
 import { finishPreparation } from './mediaPreparation.js'
-import { apiRequest, fetchRoute, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
+import { apiRequest, fetchRoute, test, expect, signIn, read, post, account, freshContext, openApprovalMessage } from './fixtures.js'
 
 async function saveSummary(page, info, purpose) {
   await signIn(page, 'trainer', `${info.project.name}-${purpose}@example.test`, '/#/sessions')
@@ -134,7 +134,7 @@ async function undoLatest(page, client) {
   expect((await read(page, '/api/messages')).find(row => row.id === notices[0].id).undo.status).toBe('undone')
 }
 
-test('plan UI Undo retires the saved plan and restores the empty plan after reload', async ({ page }, info) => {
+test('plan UI preserves saved plan without offering Undo after reload', async ({ page }, info) => {
   const { client, sessions } = await openCohort(page, info, 'planundo')
   await page.getByRole('button', { name: 'Start Plan', exact: true }).click()
   await page.getByRole('combobox', { name: 'Exercise 1 name', exact: true }).click()
@@ -144,17 +144,18 @@ test('plan UI Undo retires the saved plan and restores the empty plan after relo
   await page.getByRole('dialog', { name: 'Save exercise plan?', exact: true }).getByRole('button', { name: 'Save Plan', exact: true }).click()
   await expect(page.getByText('Exercise plan saved.', { exact: true })).toBeVisible()
   expect((await read(page, `/api/sessions/${sessions[0].id}/details`)).exercisePlan).toHaveLength(1)
-  await undoLatest(page, client)
-  expect((await read(page, `/api/sessions/${sessions[0].id}/details`)).exercisePlan).toEqual([])
-  await page.goto(`/#/sessions/${sessions[0].id}`)
-  await expect(page.getByRole('button', { name: 'Start Plan', exact: true })).toBeEnabled()
+  await page.reload()
+  await expect(page.getByText('Undo custom squat', { exact: true }).first()).toBeVisible()
+  const notices = (await read(page, '/api/messages')).filter(row => row.clientId === client.id && row.sessionId === sessions[0].id)
+  expect(notices.filter(row => row.undo)).toEqual([])
+  expect((await read(page, `/api/sessions/${sessions[0].id}/details`)).exercisePlan[0].name).toBe('Undo custom squat')
 })
 
 for (const [purpose, role] of [['postponeundo', 'owner'], ['postponeundoproposal', 'trainer']]) {
   test(`${role} postponement Undo preserves bookings and proposal history after reload`, async ({ page }, info) => {
     const { client, sessions } = await openCohort(page, info, purpose, role)
     await page.getByRole('button', { name: 'Postpone', exact: true }).click()
-    await page.getByRole('dialog', { name: 'Postpone this session?', exact: true }).getByRole('button', { name: 'Confirm Postponement', exact: true }).click()
+    await page.getByRole('dialog', { name: 'Postpone this session?', exact: true }).getByRole('button', { name: 'Confirm', exact: true }).click()
     await expect(page.getByRole('dialog')).toHaveCount(0)
     const changed = (await read(page, '/api/session-calendar')).sessions.find(row => row.id === sessions[0].id)
     expect(changed.scheduleState).toBe(role === 'owner' ? 'open' : 'booked')
@@ -198,7 +199,7 @@ test('recording removal Undo restores original media identity and expiry with pl
   await expect(loader).toBeVisible()
   await expect(body.locator('.resource-loading')).toHaveCount(1)
   await expect(body.locator('.page-load-content, .section-loading-overlay, [inert]')).toHaveCount(0)
-  await expect(body.getByText('Video caption', { exact: true })).toBeVisible()
+  await expect(body.locator('.exercise-video-caption, .exercise-video-meta')).toHaveCount(0)
   await expect(remove).toBeEnabled()
   const previewBox = await body.locator('.exercise-video-preview').boundingBox(), loaderBox = await loader.boundingBox()
   expect(loaderBox.x).toBeGreaterThanOrEqual(previewBox.x)
@@ -229,10 +230,10 @@ test('recording removal Undo restores original media identity and expiry with pl
 test('Admin Undo waits for Owner approval and recovers a lost proposal without reversing twice', async ({ page, browser }, info) => {
   const scope = 'summaryundoapproval'
   const { session, before, notice } = await saveSummary(page, info, scope)
-  const ownerContext = await freshContext(browser, page)
-  const adminContext = await freshContext(browser, page)
+  // Contexts are independent. Keep sign-in and all writes in policy order.
+  const [ownerContext, adminContext] = await Promise.all([freshContext(browser, page), freshContext(browser, page)])
   try {
-    const owner = await ownerContext.newPage(), admin = await adminContext.newPage()
+    const [owner, admin] = await Promise.all([ownerContext.newPage(), adminContext.newPage()])
     await signIn(owner, 'owner', account(scope), '/#/messages/approvals')
     const actor = (await read(owner, '/api/staff/admins')).find(row => row.details.email === account(scope, 'admin'))
     expect(actor).toBeTruthy()
@@ -256,18 +257,21 @@ test('Admin Undo waits for Owner approval and recovers a lost proposal without r
     expect(writes).toBe(1)
     expect((await read(admin, `/api/sessions/${session.id}/details`)).clientSummary).toBe('Summary to reverse after review.')
     expect((await read(admin, '/api/admin-requests')).filter(row => row.operation === 'undo.sessionContent')).toHaveLength(1)
-    await owner.goto('/#/messages/approvals')
-    await owner.getByRole('button', { name: 'Refresh Requests', exact: true }).click()
-    const row = owner.locator('.info-row').filter({ hasText: 'summaryundoapproval admin' }).filter({ hasText: 'pending' })
-    await row.getByRole('button', { name: 'Review', exact: true }).click()
+    await openApprovalMessage(owner, 'summaryundoapproval admin')
     await expect(owner.getByRole('heading', { name: 'Undo session content change', exact: true })).toBeVisible()
     await owner.getByRole('button', { name: 'Approve', exact: true }).click()
     await owner.getByRole('dialog', { name: 'Approve?', exact: true }).getByRole('button', { name: 'Approve', exact: true }).click()
     await expect(owner.getByText('summaryundoapproval admin · approved', { exact: true })).toBeVisible()
     await admin.reload()
-    expect((await read(admin, `/api/session-undos/${key}`)).actionId).toBe(notice.undo.id)
-    retained(await read(admin, `/api/sessions/${session.id}/details`), before)
-    expect((await read(admin, '/api/messages')).find(row => row.id === notice.id).undo.status).toBe('undone')
-    expect((await apiRequest(owner, 'GET', `/api/session-undos/${key}`)).status()).toBe(404)
-  } finally { await adminContext.close(); await ownerContext.close() }
+    const [receipt, details, messages, foreignReceipt] = await Promise.all([
+      read(admin, `/api/session-undos/${key}`),
+      read(admin, `/api/sessions/${session.id}/details`),
+      read(admin, '/api/messages'),
+      apiRequest(owner, 'GET', `/api/session-undos/${key}`),
+    ])
+    expect(receipt.actionId).toBe(notice.undo.id)
+    retained(details, before)
+    expect(messages.find(row => row.id === notice.id).undo.status).toBe('undone')
+    expect(foreignReceipt.status()).toBe(404)
+  } finally { await Promise.all([adminContext.close(), ownerContext.close()]) }
 })

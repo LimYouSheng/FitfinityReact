@@ -14,14 +14,14 @@ export function sessionScheduleError(session) {
     ? null : 'Choose a valid date, start time and end time.'
 }
 const STATUS = {
-  not_planned: { label: 'Not Planned', tone: 'amber' },
+  not_planned: { label: 'Not planned', tone: 'amber' },
   planned: { label: 'Planned', tone: 'blue' },
   completed: { label: 'Completed', tone: 'green' },
-  cancelled: { label: 'Cancelled', tone: 'amber' },
+  cancelled: { label: 'Cancelled', tone: 'neutral' },
 }
 
 export function sessionStatus(status) {
-  return STATUS[status] ?? { label: 'Not Planned', tone: 'amber' }
+  return STATUS[status] ?? { label: 'Not planned', tone: 'amber' }
 }
 
 export function sessionDurationMinutes(session) {

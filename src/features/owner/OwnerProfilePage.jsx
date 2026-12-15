@@ -11,7 +11,7 @@ import { useEditGuard } from '../../components/EditGuardProvider.jsx'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 import { adminErrors, adminPayload } from '../../app/adminOnboarding.js'
 import { formatDate } from '../../utils/date.js'
-import OwnerEmailEditor from './OwnerEmailEditor.jsx'
+import PersonalEmailEditor from '../account/PersonalEmailEditor.jsx'
 
 export default function OwnerProfilePage({ user, services, today, emailAuth, canCorrectEmail, onSaved, cachedProfile, cachedEmailChange }) {
   useReadRetention(['ownProfile', 'ownEmail'])
@@ -62,9 +62,9 @@ export default function OwnerProfilePage({ user, services, today, emailAuth, can
   return <>
     <div className="page-head profile-identity-card">
       <div className="profile-identity-main"><ProfileAvatar name={record?.name ?? user.name} /><div><span className="eyebrow">Owner Profile</span><h1>{record?.name ?? user.name}</h1></div></div>
-      <div className="profile-card-statuses" aria-label="Account status"><StatusBadge tone={user.status === 'inactive' ? 'amber' : 'green'}>{user.status === 'inactive' ? 'Inactive' : 'Active'}</StatusBadge></div>
+      <div className="profile-card-statuses" aria-label="Account status"><StatusBadge tone={user.status === 'inactive' ? 'neutral' : 'green'}>{user.status === 'inactive' ? 'Inactive' : 'Active'}</StatusBadge></div>
     </div>
-    <Panel className={draft || activeEdit ? 'editing-section' : ''}>
+    <Panel className={draft || activeEdit ? 'detail-surface editing-section' : 'detail-surface'}>
       <div className="section-head"><h2>General Information</h2>{!draft && <button data-action-size="edit" type="button" className="text-action" disabled={!record || Boolean(activeEdit)} onClick={() => { setErrors({}); setError(''); setDraft({ ...record, phone: { countryCode: record?.phone_country_code, number: record?.phone_number } }) }}>Edit</button>}{draft && <div className="exercise-edit-actions"><button data-action-size="form" className="secondary-button" type="button" disabled={busy || Boolean(attempt)} onClick={() => { setError(''); setDraft(null) }}>Cancel</button><button data-action-size="form" className="primary-button" type="submit" form="owner-general-information" disabled={busy} aria-label={busy ? 'Saving' : attempt ? 'Check Original Save' : 'Save'}>{busy ? <SavingLabel /> : attempt ? "Check" : 'Save'}</button></div>}</div>
       {error && <FailureFeedback error={error} onRecover={() => { setError(''); setRevision(value => value + 1) }} reading={!record} retained />}
       {draft ? <form id="owner-general-information" autoComplete="off" onSubmit={save} noValidate><fieldset disabled={busy || Boolean(attempt)} className="onboarding-step-body"><div className="onboarding-grid"><StaffPersonalFields label="Owner" draft={draft} errors={errors} emailReadOnly onChange={patch => { setErrors({}); setError(''); setDraft(value => ({ ...value, ...patch })) }} /></div></fieldset>
@@ -74,7 +74,7 @@ export default function OwnerProfilePage({ user, services, today, emailAuth, can
         ].map(([label, value]) => label === 'Email' && emailAuth && record
           ? <section key={label} className="info-row profile-email-row" aria-label="Owner login email">
             <span>{label}</span>
-            <OwnerEmailEditor canCorrect={canCorrectEmail} cachedChange={cachedEmailChange} auth={emailAuth} version={record.version} currentEmail={value} onCompleted={onSaved} />
+            <PersonalEmailEditor role="Owner" canCorrect={canCorrectEmail} cachedChange={cachedEmailChange} auth={emailAuth} version={record.version} currentEmail={value} onCompleted={onSaved} />
           </section>
           : <div className="info-row" key={label}><span>{label}</span><strong>{!record && label !== 'Role' ? <LoadingIndicator label={`Loading ${label.toLowerCase()}…`} /> : value}</strong></div>)}</div>}
     </Panel>

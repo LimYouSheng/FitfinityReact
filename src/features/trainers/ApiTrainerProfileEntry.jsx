@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import usePortalData, { PortalData } from '../../hooks/usePortalData.js'
 import useResourcePage from '../../hooks/useResourcePage.js'
 import { directoryQuery, directoryPageKey } from '../../services/apiPortalDirectory.js'
@@ -17,7 +17,11 @@ export default function ApiTrainerProfileEntry({ subject, ownerMode, navigate, o
   const initial = snapshot.user.role === 'trainer' && snapshot.user.trainerId === subject && ownProfile?.scope?.authority === snapshot.user.selfProfileAuthority && ownProfile?.items?.[0]?.id === subject && Date.now() - ownProfile.validatedAt < portalResourcePolicy.ownProfile.freshFor ? ownProfile : null
   const revision = self ? `${snapshot.serverAt}/${snapshot.user.selfProfileAuthority ?? 'unproven'}` : snapshot.serverAt
   const remote = useResourcePage({ resource: 'trainers', subject }, subject, services.readDirectoryPage, revision, directoryQuery, directoryPageKey, 0, true, initial, 'pagination', Boolean(activeEdit))
-  const selected = remote.items[0]
+  const [receipt, setReceipt] = useState(null)
+  const record = remote.items[0]
+  const scopeKey = JSON.stringify([snapshot.sessionGeneration, snapshot.user.id, snapshot.user.role, subject, remote.scope?.authority])
+  const saved = receipt?.scopeKey === scopeKey && receipt.result.id === record?.id && receipt.result.version > record.version ? receipt.result : null
+  const selected = useMemo(() => saved ? { ...record, ...saved } : record, [record, saved])
   const empty = useMemo(() => ({ id: subject, rates: {}, approvalNeeded: {}, availability: {} }), [subject])
   const scope = remote.scope
   const context = useMemo(() => ({ ...portal, snapshot: {
@@ -32,6 +36,8 @@ export default function ApiTrainerProfileEntry({ subject, ownerMode, navigate, o
   if (remote.error?.resourceDenied || remote.error?.status === 403) return <p>This trainer is unavailable for your account.</p>
   return <PortalData value={context}>
     {remote.error && <FailureFeedback error={remote.error} onRecover={remote.retry} reading retained />}
-    <TrainerProfileRoute key={`${subject}/${scope?.authority ?? 'pending'}`} trainer={selected ?? empty} loading={!selected} authorityPending={remote.authorityPending} ownerMode={ownerMode} navigate={navigate} openClient={openClient} />
+    <TrainerProfileRoute key={`${subject}/${scope?.authority ?? 'pending'}`} trainer={selected ?? empty} loading={!selected}
+      onPermissionsSaved={result => setReceipt({ scopeKey, result })}
+      authorityPending={remote.authorityPending && !saved} ownerMode={ownerMode} navigate={navigate} openClient={openClient} />
   </PortalData>
 }

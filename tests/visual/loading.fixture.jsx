@@ -12,7 +12,7 @@ import AdminManagementPage from '../../src/features/staff/AdminManagementPage.js
 import ContentManagementPage from '../../src/features/content/ContentManagementPage.jsx'
 import FixedWeeklySchedule from '../../src/features/clients/FixedWeeklySchedule.jsx'
 import ClientProfileTabs from '../../src/features/clients/ClientProfileTabs.jsx'
-import { MessageInbox } from '../../src/features/messages/MessagesPage.jsx'
+import MessagesPage from '../../src/features/messages/MessagesPage.jsx'
 import { PortalData } from '../../src/hooks/usePortalData.js'
 import { seed } from '../../src/data/seed.js'
 const state = new URLSearchParams(location.search).get('state') || 'session'
@@ -26,7 +26,7 @@ function Contents() {
   if (state.startsWith('update')) {
     const value = state === 'update' ? 'ready' : state === 'update-progress' ? { completed: 24, total: 40 } : 'checking'
     return <UpdateStatus.Provider value={value}><AppShell user={user} userId={user.id} users={[user]} messages={[]} route="dashboard" canGoBack onBack={() => {}} onRoute={() => {}}>
-      <h1>Owner Dashboard</h1>
+      <div className="page-head dashboard-page-head"><h1>Welcome back, {user.name}</h1></div>
     </AppShell></UpdateStatus.Provider>
   }
   if (state === 'offline-entry') return <App services={disconnectedServices} />
@@ -39,7 +39,7 @@ function Contents() {
     {state === 'admin' && <AdminManagementPage selectedId="review" services={services} />}
     {state === 'content' && <ContentManagementPage loading entries={[]} />}
     {['history', 'upcoming'].includes(state) && <PortalData value={portal}><ClientProfileTabs tab={state} client={seed.clients[0]} clients={seed.clients} user={user} sessions={[]} trainers={seed.trainers} today="2026-09-02" timeZone="Asia/Singapore" /></PortalData>}
-    {state === 'messages' && <MessageInbox user={user} messages={[]} timeZone="Asia/Singapore" readPage={hold} />}
+    {state === 'messages' && <MessagesPage sharedUnread user={user} messages={[]} timeZone="Asia/Singapore" readPage={hold} />}
   </main>
 }
 createRoot(document.getElementById('root')).render(<NotificationProvider><ActionConfirmationProvider><EditGuardProvider><Contents /></EditGuardProvider></ActionConfirmationProvider></NotificationProvider>)

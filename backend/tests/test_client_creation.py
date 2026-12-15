@@ -143,7 +143,7 @@ def test_create_is_atomic_replayable_and_private(api, domain_db, graph, migrate)
     with pytest.raises(DBAPIError, match="immutable"):
         with domain_db.transaction() as session:
             session.execute(text("UPDATE client_create_receipts SET result = '{}'::jsonb"))
-    with pytest.raises(DBAPIError, match="populated email delivery downgrade refused"):
+    with pytest.raises(DBAPIError, match="pending client downgrade refused"):
         migrate("downgrade", "20261013_0014")
 
 
@@ -198,7 +198,7 @@ def test_rejections_leave_no_partial_client_or_purchase(api, domain_db, graph, k
     if kind == "trainer_version":
         payload["trainerVersion"] = 2
     if kind == "gender":
-        payload["genderPreference"] = "Female trainer preferred"
+        payload["genderPreference"] = "unknown"
     if kind == "people":
         payload["type"] = "Couple"
     if kind == "email":
@@ -300,3 +300,47 @@ def test_owner_enabled_trainer_creation_preserves_clinical_and_assignment_scope(
     with pytest.raises(AuthError) as denied, domain_db.transaction() as session:
         command(session, actor, uuid4(), CreateClient.model_validate(payload))
     assert denied.value.status == 403
+
+
+def test_pending_client_can_buy_first_package_after_creation(api, domain_db, graph):
+    declared_hours(domain_db, graph)
+    draft = body(graph)
+    draft["people"][0]["assessments"] = []
+    general = {k: draft.pop(k) for k in ("type", "remarks", "people")}
+    key = uuid4()
+    result = post(api, graph, general, key)
+    assert result.status_code == 200, result.text
+    client = result.json()
+    assert client["purchaseId"] is None and client["version"] == 1
+    assert post(api, graph, general, key).json() == client
+    uid = client["id"]
+    directory = api.get("/api/directory").json()
+    row = next(r for r in directory["clients"] if r["id"] == uid)
+    assert row["trainer_id"] is None and row["intake_pending"] and not row["purchases"]
+    assert row["intake_remaining"] == [11]
+    review = api.get(f"/api/clients/{uid}/renewal-review")
+    assert review.status_code == 200, review.text
+    assert review.json()["package"] is None
+    draft["expected"] = review.json()["expected"]
+    response = api.post(
+        f"/api/clients/{uid}/packages", json=draft, headers={"Idempotency-Key": str(uuid4())}
+    )
+    assert response.status_code == 200, response.text
+    row = next(r for r in api.get("/api/directory").json()["clients"] if r["id"] == uid)
+    assert row["trainer_id"] == draft["trainerId"] and row["intake_pending"]
+    assert row["intake_remaining"] == [11]
+    assert len(row["purchases"]) == 1 and row["purchases"][0]["stage"] == "current"
+
+
+def test_pending_client_without_a_trainer_can_be_deactivated(api, graph):
+    draft = body(graph)
+    draft["people"][0]["assessments"] = []
+    general = {k: draft[k] for k in ("type", "remarks", "people")}
+    uid = post(api, graph, general, uuid4()).json()["id"]
+    path = f"/api/clients/{uid}/deactivation"
+    review = api.get(path).json()
+    assert review["trainerId"] is None and not review["purchases"]
+    payload = {"expectedVersion": review["version"], "expectedTrainerId": None, "purchases": []}
+    response = api.post(path, json=payload, headers={"Idempotency-Key": str(uuid4())})
+    assert response.status_code == 200, response.text
+    assert response.json()["status"] == "inactive"

@@ -25,7 +25,7 @@ test('daily enrollment gates real API reads and persists only after a valid auth
     await page.getByLabel('Email', { exact: true }).fill('owner@example.test')
     await page.getByLabel('Password', { exact: true }).fill('browser-test-password-only')
     await page.getByRole('button', { name: 'Sign In', exact: true }).click()
-    await expect(page.getByRole('heading', { name: 'Verify your identity', exact: true })).toBeFocused()
+    await expect(page.getByRole('heading', { name: 'Multi-factor authentication', exact: true })).toBeFocused()
     await page.getByLabel('Authenticator code').fill('123456')
     await page.getByRole('button', { name: 'Verify', exact: true }).click()
     const dialog = page.getByRole('dialog', { name: 'Set up daily authenticator' })
@@ -57,7 +57,7 @@ test('daily enrollment gates real API reads and persists only after a valid auth
       await dialog.getByRole('button', { name: 'Verify', exact: true }).click()
       await preparation
       await expect(dialog.getByText('Lifting the weights...', { exact: true })).toBeVisible()
-      await expect(page.getByRole('heading', { name: /Dashboard/ })).toHaveCount(0)
+      await expect(page.getByRole('group', { name: / Dashboard$/ })).toHaveCount(0)
     } finally { release() }
     const response = await prepared
     expect(response.status()).toBe(200)

@@ -100,7 +100,7 @@ class MutationSession(Snapshot, Base):
 class MutationClient(Snapshot, Base):
     __tablename__ = "mutation_clients"
     __table_args__ = (choices("side", "before", "after"),)
-    trainer_id: Mapped[UUID] = mapped_column()
+    trainer_id: Mapped[UUID | None] = mapped_column()
     status: Mapped[str] = mapped_column(String(length=16))
     lifecycle_event_id: Mapped[UUID | None] = mapped_column()
 

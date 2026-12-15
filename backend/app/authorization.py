@@ -25,12 +25,21 @@ def unavailable():
     return AuthError("not_found", "The requested resource was not found.", 404)
 
 
+def intake_assignment(principal):
+    return (
+        Client.requires_intake
+        & (Client.trainer_id == principal.trainer_id)
+        & ~exists().where(PackagePurchase.client_id == Client.id)
+    )
+
+
 def client_profile_scope(principal):
     """Keep full-profile navigation separate from temporary or historical session access."""
     return (
         true()
         if principal.manages_operations
-        else exists().where(
+        else intake_assignment(principal)
+        | exists().where(
             PackagePurchase.client_id == Client.id,
             PackagePurchase.trainer_id == principal.trainer_id,
         )
@@ -289,7 +298,8 @@ def assigned_client(session, principal, identity, *, write=False):
         record.status != "active"
         or session.scalar(
             select(Client.id).where(
-                Client.id == identity, _assigned_purchase(principal, started=False)
+                Client.id == identity,
+                intake_assignment(principal) | _assigned_purchase(principal, started=False),
             )
         )
         is None
@@ -304,6 +314,8 @@ def client_write(session: Session, principal: Principal, identity: UUID, *, coac
         require_client_management(session, principal)
     record = client_record(session, principal, identity, write=True)
     scope = _assigned_purchase(principal, started=coaching)
+    if not coaching:
+        scope = scope | intake_assignment(principal)
     if session.scalar(select(Client.id).where(Client.id == identity, scope)) is None:
         raise unavailable()
     return record

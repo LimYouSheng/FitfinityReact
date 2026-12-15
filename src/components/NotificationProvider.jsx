@@ -8,6 +8,7 @@ export const PORTAL_ACTION_FAILED = 'fitfinity:action-failed'
 export const PORTAL_CONNECTION_RESTORED = 'fitfinity:connection-restored'
 
 const NotificationContext = createContext(null)
+const displayMs = 6000
 const tones = {
   success: { icon: '✓' },
   info: { icon: 'i' },
@@ -21,6 +22,7 @@ function NotificationBanner({ notification, onDismiss }) {
   const [focused, setFocused] = useState(false)
   const { tone, message } = notification
   const presentation = tones[tone]
+  const timed = tone !== 'error' && !hovered && !focused
 
   useLayoutEffect(() => {
     const element = bannerRef.current
@@ -32,12 +34,13 @@ function NotificationBanner({ notification, onDismiss }) {
   }, [])
 
   useEffect(() => {
-    if (hovered || focused || tone === 'error') return undefined
-    const timer = setTimeout(onDismiss, 6000)
+    if (!timed) return undefined
+    const timer = setTimeout(onDismiss, displayMs)
     return () => clearTimeout(timer)
-  }, [focused, hovered, onDismiss, tone])
+  }, [onDismiss, timed])
 
   return <div ref={bannerRef} className={`notification-banner notification-${tone}`} data-tone={tone}
+    data-timed={timed} style={{ '--notice-duration': displayMs + 'ms' }}
     onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}
     onFocus={() => setFocused(true)} onBlur={event => {
       if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false)
@@ -98,6 +101,11 @@ export function NotificationProvider({ children }) {
       <NotificationBanner key={notification.id} notification={notification} onDismiss={dismiss} />
     </div>, document.body)}
   </NotificationContext.Provider>
+}
+
+// A denial can immediately retire the dialog that would have shown its error.
+export function useAccessNotice() {
+  return useContext(NotificationContext)?.notify
 }
 
 export function useNotifications() {

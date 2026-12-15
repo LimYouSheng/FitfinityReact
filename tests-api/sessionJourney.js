@@ -1,7 +1,8 @@
+import { provideCamera } from './camera.js'
 import { drawSignature } from '../tests/drawSignature.js'
 import { finishPreparation } from './mediaPreparation.js'
 import { createHmac, randomUUID } from 'node:crypto'
-import { apiRequest, expect, read, post, confirm } from './fixtures.js'
+import { apiRequest, expect, read, post } from './fixtures.js'
 
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 const field = (page, name) => page.getByLabel(name, { exact: true })
@@ -45,7 +46,7 @@ async function inviteTrainer(page, name, email, weekday, allowAddClient) {
   await button(page, 'Continue to Review & Confirm').click()
   await button(page, 'Create Trainer').click()
   const created = page.waitForResponse(response => response.url().endsWith('/api/staff/trainers') && response.request().method() === 'POST')
-  await button(page.getByRole('dialog'), 'Create Trainer').click()
+  await button(page.getByRole('dialog', { name: `Create ${name}?`, exact: true }), 'Create Trainer').click()
   const response = await created
   expect(response.status()).toBe(200)
   const result = await response.json()
@@ -75,8 +76,8 @@ export async function onboardClient(page, name, email, trainerId, templateId, st
     ['Client birthday', '1990-01-02'], ['Client emergency contact name', 'Emergency Contact'],
     ['Client emergency contact phone number', '98765432']]) await field(page, label).fill(value)
   await field(page, 'Client gender').selectOption('Female')
-  if (!asTrainer) await button(page, 'Continue to Health & Assessments').click()
-  await button(page, 'Continue to Package & Preferences').click()
+  await page.getByRole('checkbox', { name: 'Add package now' }).check()
+  await button(page, 'Continue to Package Details').click()
   await field(page, 'PT Package').selectOption(templateId)
   const startField = field(page, 'Start date')
   await expect(startField).toHaveAttribute('min', start)
@@ -93,7 +94,8 @@ export async function onboardClient(page, name, email, trainerId, templateId, st
   await expect(field(page, 'Fixed Weekly Schedule')).toContainText(asTrainer ? '19:00–20:00' : '18:00–19:00')
   await button(page, 'Continue to Review & Confirm').click()
   const creation = page.waitForResponse(response => response.url().endsWith('/api/clients') && response.request().method() === 'POST')
-  await confirm(page, 'Create Client')
+  await button(page, 'Create Client').click()
+  await button(page.getByRole('dialog', { name: `Create ${name}?`, exact: true }), 'Create Client').click()
   const response = await creation
   expect(response.status()).toBe(200)
   const { id } = await response.json()
@@ -106,7 +108,7 @@ export async function onboardClient(page, name, email, trainerId, templateId, st
   return client
 }
 
-async function enterInvitedAccount(page, email) {
+async function enterInvitedAccount(page, email, name) {
   await page.goto('/#/account')
   await button(page, 'Sign Out').click()
   await field(page, 'Email').fill(email)
@@ -125,7 +127,7 @@ async function enterInvitedAccount(page, email) {
   await alternate.close()
   await field(page, 'Authenticator code').fill('123456')
   await button(page, 'Verify').click()
-  await expect(page.getByRole('heading', { name: 'Trainer Dashboard' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: `Welcome back, ${name}`, exact: true })).toBeVisible()
 }
 
 async function signAndComplete(page) {
@@ -136,6 +138,8 @@ async function signAndComplete(page) {
     if (action === 'Client Sign') await expect(page.getByRole('dialog')).toHaveCount(0)
   }
   await button(page.getByRole('dialog', { name: 'Complete this session?' }), 'Complete Session').click()
+  await expect(page.getByLabel('Session status summary')).toHaveText('Completed')
+  await expect(button(page, 'View Trainer Signature')).toBeVisible()
   await expect(button(page, 'View Client Signature')).toBeVisible()
 }
 
@@ -234,7 +238,7 @@ export async function runSessionJourney(page, browserName, testInfo, walkthrough
   expect(await rescheduled.json()).toMatchObject({ client: { id: client.id }, session: { id: booking.id, ...change } })
   expect((await read(page, `${sessionPath}/details`)).session).toMatchObject({ id: booking.id, ...change })
   if (walkthrough) await walkthrough.checkBooking(page, { bookings, booking, start, trainerId, review, sessionPath, change })
-  await enterInvitedAccount(page, trainerEmail)
+  await enterInvitedAccount(page, trainerEmail, trainer)
   if (walkthrough) await walkthrough.secondClient(page, { client, token, trainerId, template, start, weekday })
   await page.goto(`/#/sessions/${booking.id}`)
   if (walkthrough) await walkthrough.plan(page, exercise, planExercises)
@@ -242,14 +246,25 @@ export async function runSessionJourney(page, browserName, testInfo, walkthrough
   await button(page, `Manage video for ${exercise}`).click()
   await field(page, 'Include original audio (if present)').check()
   const camera = field(page, `Record new video for ${exercise}`)
-  await expect(camera).toHaveAttribute('capture', 'environment')
+  const supported = await provideCamera(page)
+  if (browserName === 'chromium') expect(supported).toBe(true)
+  await camera.click()
   const intent = page.waitForRequest(request => request.url().endsWith('/api/session-media/intents') && request.method() === 'POST')
-  await camera.setInputFiles('tests/fixtures/tone-one-second.webm')
-  await finishPreparation(page)
+  if (supported) {
+    await expect(page.getByText(/Microphone on/)).toBeVisible()
+    await button(page, 'Start').click()
+    await expect(page.getByRole('timer')).toHaveText(/Recording · 0:0[1-9]/)
+    await button(page, 'Stop').click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  } else {
+    await expect(page.getByRole('alert')).toContainText('cannot record in Fitfinity')
+    await field(page, `Attach video for ${exercise}`).setInputFiles('tests/fixtures/tone-one-second.webm')
+    await finishPreparation(page)
+  }
   const metadata = (await intent).postDataJSON()
   const converted = metadata.processingStatus === 'complete'
-  if (browserName === 'chromium') expect(converted).toBe(true)
-  expect(metadata).toMatchObject({ source: 'recorded', audioIncluded: converted ? true : null,
+  if (supported) expect(converted).toBe(true)
+  expect(metadata).toMatchObject({ source: supported ? 'recorded' : 'attached', audioIncluded: converted ? true : null,
     processingStatus: converted ? 'complete' : 'deferred', caption: `${exercise} — 8 reps · 3 rounds · 1 minute rest interval` })
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await page.reload()
@@ -271,18 +286,38 @@ export async function runSessionJourney(page, browserName, testInfo, walkthrough
   }
   await expect(button(page.getByRole('dialog'), 'Close')).toHaveCount(0)
   await button(page.getByRole('dialog'), 'Close dialog').click()
+  const trainerComments = 'Reviewed range of motion before signing.'
+  const clientSummary = 'Completed the warm-up and three rounds.'
+  for (const [selector, label, value, title, action] of [
+    ['.session-outcome-panel', 'Personal notes', trainerComments, 'Save personal notes?', 'Save Notes'],
+    ['.client-summary-panel', 'Client-facing summary', clientSummary, 'Save client-facing summary?', 'Save Summary'],
+  ]) {
+    const panel = page.locator(selector)
+    await button(panel, 'Edit').click()
+    await field(panel, label).fill(value)
+    await button(panel, 'Save').click()
+    await button(page.getByRole('dialog', { name: title, exact: true }), action).click()
+    await expect(panel.getByText(value, { exact: true })).toBeVisible()
+  }
   await signAndComplete(page)
   // Completion is confirmed above. Independently verify durable state, delivery and
   // a fresh UI read together, retaining the same account/database and all assertions.
   const [final, deliveries] = await Promise.all([
     read(page, `/api/sessions/${booking.id}/details`),
     dispatchMail(page, clientEmail),
-    page.reload().then(() => expect(button(page, 'View Client Signature')).toBeVisible()),
+    page.reload().then(async () => {
+      await expect(button(page, 'View Client Signature')).toBeVisible()
+      await expect(button(page, 'View Trainer Signature')).toBeVisible()
+      await expect(page.getByLabel('Session status summary')).toHaveText('Completed')
+    }),
   ])
   expect(final.session).toMatchObject({ id: booking.id, clientId: client.id, trainerId, status: 'completed' })
   expect(final.purchase.used).toBe(1)
+  expect(final.trainerComments).toBe(trainerComments)
+  expect(final.clientSummary).toBe(clientSummary)
   expect(final.exercisePlan.map(item => item.name)).toEqual(['Warm-up walk', exercise])
   expect(final.exercisePlan[1]).toMatchObject({ name: exercise, reps: '8', rounds: '3', videoAttached: true })
+  expect(final.signoffHistory.map(row => row.kind)).toEqual(['client', 'trainer'])
   expect(final.acknowledgementHistory.map(row => row.method)).toEqual(['signature'])
   expect(final.acknowledgementHistory[0].signature[0].length).toBeGreaterThan(2)
   expect(deliveries).toHaveLength(1)

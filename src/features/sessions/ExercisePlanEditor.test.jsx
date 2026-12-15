@@ -2,7 +2,6 @@ import { render } from '../../test/renderWithNotifications.jsx'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
-import { mockPolicy } from '../../data/mockPolicy.js'
 import { formatTimestamp } from '../../utils/date.js'
 import ExercisePlanEditor from './ExercisePlanEditor.jsx'
 
@@ -12,7 +11,7 @@ const exercise = {
 
 function show(overrides = {}) {
   const props = {
-    items: [exercise], defaults: mockPolicy.exerciseDefaults, catalog: [], sessionId: 'completed-session',
+    items: [exercise], catalog: [], sessionId: 'completed-session',
     canEdit: false, canViewVideo: true, editing: false,
     onBeginEdit: vi.fn(), onEndEdit: vi.fn(), onSave: vi.fn(),
     onLoadVideo: vi.fn().mockResolvedValue(new Blob(['saved video'], { type: 'video/webm' })),

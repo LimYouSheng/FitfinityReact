@@ -1,52 +1,39 @@
 import FailureFeedback from '../../components/FailureFeedback.jsx'
-import RecordRow from '../../components/RecordRow.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import AdminProposalReview, { reviewableOperation } from './AdminProposalReview.jsx'
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import Panel from '../../components/Panel.jsx'
-import PaginationControls from '../../components/PaginationControls.jsx'
-import usePagination from '../../hooks/usePagination.js'
-import usePageState from '../../hooks/usePageState.js'
+import { useEffect, useEffectEvent, useState } from 'react'
 import useReadRetention from '../../hooks/useReadRetention.js'
 import { approvalKey } from '../../services/apiPortalApprovals.js'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 import { contentErrors } from '../../app/content.js'
-import { ADMIN_APPROVAL_FIELDS } from '../../app/adminApprovals.js'
 
-export default function AdminApprovalInbox({ services, user }) {
-  const [page, setPage] = usePageState('messages.adminApprovalsPage', () => 1)
-  const retained = services.peekRead?.({ key: approvalKey({ page }) })
-  const recovery = services.peekRecovery?.({ resource: 'approvals' })
-  const [items, setItems] = useState(() => retained?.value.items ?? null)
-  const [pageInfo, setPageInfo] = useState(() => retained ? { ...retained.value, requestedPage: page } : null)
-  const forceRead = useRef(false)
-  useReadRetention([approvalKey({ page })])
-  const [selected, setSelected] = useState(null)
+export default function AdminApprovalInbox({ services, user, subject }) {
+  const key = approvalKey({ subject })
+  useReadRetention([key])
+  const [selected, setSelected] = useState(() => services.peekRead?.({ key })?.value.items.find(item => item.id === subject))
+  const [readFailed, setReadFailed] = useState(false)
   const [error, setError] = useState('')
   const [revision, setRevision] = useState(0)
   const [busy, setBusy] = useState(false)
-  const [attempt, setAttempt] = useState(() => recovery?.pending ?? null)
+  const [attempt, setAttempt] = useState(null)
   const confirm = useActionConfirmation()
-  const load = useEffectEvent(() => {
-    const force = forceRead.current
-    forceRead.current = false
-    return services.readAdminRequests({ page, force })
-  })
+  const load = useEffectEvent(() => services.readAdminRequests({ subject, force: revision > 0 }))
   useEffect(() => {
     let current = true
     load().then(value => {
       if (!current) return
-      setItems(value.items); setPageInfo({ ...value, requestedPage: page }); setAttempt(value.pending); setError('')
-      setSelected(previous => value.pending ? value.selected ?? value.items.find(item => item.id === value.pending.id) ?? null
-        : previous && value.items.some(item => item.id === previous.id && item.version === previous.version) ? previous : null)
-    }).catch(failure => { if (current) setError(failure.message) })
+      const row = value.items.find(item => item.id === subject)
+      if (!row) throw new Error('This request is unavailable.')
+      if (value.pending && value.pending.id !== subject) throw new Error('Check the previous decision before reviewing this request.')
+      setReadFailed(false)
+      setSelected(row)
+      setAttempt(value.pending)
+      setError('')
+    }).catch(failure => { if (current) { setSelected(null); setReadFailed(true); setError(failure.message) } })
     return () => { current = false }
-  }, [revision, page])
-  const visiblePage = pageInfo?.requestedPage === page ? pageInfo : retained ? { ...retained.value, requestedPage: page } : pageInfo
-  const visibleItems = pageInfo?.requestedPage === page ? items : retained?.value.items ?? null
-  const pagination = usePagination(visibleItems ?? [], user.id, 'messages.adminApprovalsLocalPage', visiblePage?.pageCount ? { ...visiblePage, items: visiblePage.requestedPage === page ? visibleItems ?? [] : [], pending: visiblePage.requestedPage !== page, requestedPage: page, setPage } : null)
+  }, [revision, subject])
   const accept = result => {
-    setItems(rows => (rows ?? []).map(row => row.id === result.id ? result : row))
+    if (result.id !== subject) throw new Error('This decision refers to a different request.')
     setSelected(result); setAttempt(null); setError('')
   }
   const decide = async decision => {
@@ -81,17 +68,9 @@ export default function AdminApprovalInbox({ services, user }) {
     draft.name.trim().length > 0 && draft.name.length <= 80 && Number.isInteger(draft.total) && draft.total >= 1 && draft.total <= 365 && ['active', 'inactive'].includes(draft.status)
   const domainReview = reviewableOperation(selected)
   const reviewable = contentReview || packageReview || domainReview
-  return <Panel>
-    <div className="section-heading"><h2>Approval decisions</h2><button data-action-size="message" type="button" className="text-action" disabled={busy || Boolean(attempt)} onClick={() => { forceRead.current = true; setRevision(value => value + 1) }} aria-label="Refresh Requests">Refresh</button></div>
-    {error && <FailureFeedback error={error} />}
-    {!visibleItems && <div className="info-list"><div className="info-row"><span><LoadingIndicator label="Loading requesting staff, area and status…" /></span><button data-action-size="message" className="text-action" disabled>Review</button></div></div>}
-    {visibleItems?.length === 0 && <p className="empty">No Admin requests.</p>}
-    {!selected && <>
-      <div className="info-list">{pagination.items.map(item => <RecordRow className="info-row" key={item.id} onOpen={() => setSelected(item)}>
-        <span>{item.actorName} · {ADMIN_APPROVAL_FIELDS.find(([area]) => area === item.area)?.[1]} · {item.status}</span>
-        <button data-action-size="message" type="button" className="text-action" onClick={() => setSelected(item)}>Review</button>
-      </RecordRow>)}</div><PaginationControls {...pagination} onPage={pagination.setPage} />
-    </>}
+  return <>
+    {error && <FailureFeedback error={error} onRecover={() => setRevision(value => value + 1)} reading={readFailed} />}
+    {!selected && !error && <LoadingIndicator label="Loading request…" />}
     {selected && <div className="stack-gap">
       <p>{selected.actorName} · {selected.status}</p>
       {(contentReview || packageReview) && <p>{selected.body.body.id ? `Update record ${selected.body.body.id} · reviewed version ${selected.body.body.expectedVersion}` : 'Create a new record'}</p>}
@@ -106,7 +85,6 @@ export default function AdminApprovalInbox({ services, user }) {
         {user.role === 'owner' && <><button data-action-size="message" type="button" className="primary-button" disabled={busy || !reviewable} onClick={() => decide('approved')}>Approve</button><button data-action-size="message" type="button" className="secondary-button" disabled={busy} onClick={() => decide('rejected')}>Reject</button></>}
         {user.role === 'admin' && selected.actorId === user.id && <button data-action-size="message" type="button" disabled={busy} onClick={() => decide('cancelled')} className="secondary-button">Cancel Request</button>}
       </div>)}
-      <button data-action-size="message" type="button" className="text-action" disabled={busy || Boolean(attempt)} onClick={() => setSelected(null)} aria-label="Back to Requests">Back</button>
     </div>}
-  </Panel>
+  </>
 }

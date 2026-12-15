@@ -49,6 +49,12 @@ export const mockPortalAdapter = {
         ...(original.cancelledAt ? { cancelledAt: original.cancelledAt, cancelledBy: structuredClone(original.cancelledBy) } : {}) }
     }).map(message => ({ ...messageForUser(message, user), ...(message.kind === 'renewal' ? { renewalStatus: renewalStatus(message, db.clients.find(client => client.id === message.clientId)) } : {}), ...(messageVisibleTo(user, message) && message.mutationId ? { undo: mutationForMessage(db, message, user) } : {}) }))
     delete db.sessionMutations
+    const pendingAvailability = new Set(db.messages.filter(message => message.status === 'pending' &&
+      message.request?.type === 'trainer_availability' && Object.values(message.request.newAvailability ?? {}).some(slots => slots.length))
+      .map(message => message.request.trainerId))
+    for (const trainer of db.trainers) {
+      if (trainer.awaitingAvailability) trainer.availabilityPendingApproval = pendingAvailability.has(trainer.id)
+    }
     const data = { ...db, ...(user.role === 'admin' ? {} : { remunerationViews: remunerationService.list(user).map(view => ({ ...view, cycle: payCycle(view.key, policy.remuneration) })) }), contentEntries: managesOperations(user) ? db.contentEntries ?? [] : [], exerciseLibrary: exerciseLibraryService.getAll(user) }
     return { user, capabilities: { demoControls: true }, policy, accounts, demoPassword: mockAccountPassword, data: user.role === 'admin' ? adminProjection(data) : data }
   },

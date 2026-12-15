@@ -40,9 +40,18 @@ def subject_scope(session, principal, resource, value, *, coaching=None):
         t.id == principal.trainer_id and t.status == "active" and t.can_add_client
         for t in value.trainers
     )
-    assigned = granted and any(
-        p.trainer_id == principal.trainer_id and p.status == "active" and p.used < p.total_sessions
-        for p in record.purchases
+    assigned = granted and (
+        (
+            record.intake_pending
+            and not record.purchases
+            and record.trainer_id == principal.trainer_id
+        )
+        or any(
+            p.trainer_id == principal.trainer_id
+            and p.status == "active"
+            and p.used < p.total_sessions
+            for p in record.purchases
+        )
     )
     personal = record.status == "active" and (principal.manages_operations or assigned)
     facts = [
@@ -83,7 +92,7 @@ class DirectoryPage(Contract):
     pageCount: Annotated[int, Field(ge=1)]
     total: Annotated[int, Field(ge=0)]
     query: str
-    status: Literal["all", "active", "inactive"]
+    status: Literal["all", "active", "inactive", "pending"]
     kind: str
     gender: str
     trainer: UUID | None

@@ -55,7 +55,6 @@ function ReportPage({ exercise, clientLines, nameLines, chartTop, tableTop, offs
         <line x1="48" x2="952" y1={y + 12} y2={y + 12} stroke="#2b2e37" />
       </g>
     })}
-    <text x="48" y="1370" fill="#747d8d" fontSize="13">Completed exercise loads over time</text>
     <text x="952" y="1370" textAnchor="end" fill="#747d8d" fontSize="13">{pageNumber} / {pageCount}</text>
   </svg>
 }

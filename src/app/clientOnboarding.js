@@ -4,7 +4,7 @@ import { DAYS, DEFAULT_SESSION_MINUTES, availabilityBlockError, firstFreeSession
 import { GENDERS, COUNTRY_CODES, RELATIONSHIPS, phoneDraft, validPhoneNumber } from './contact.js'
 import { sessionBookingConflict, sessionOccupiesTime } from './bookingAvailability.js'
 export { DAYS } from './availability.js'
-export { COUNTRY_CODES, RELATIONSHIPS, GENDER_PREFERENCES } from './contact.js'
+export { COUNTRY_CODES, RELATIONSHIPS } from './contact.js'
 
 const DAY_INDEX = {
   Sunday: 0, Monday: 1, Tuesday: 2, Wednesday: 3,
@@ -44,20 +44,13 @@ export function scheduleFitsWindows(trainer, preferences, schedule, frequency) {
       preferences.some(block => preferenceContains(block, slot)))
 }
 
-function genderMatches(trainer, preference) {
-  if (preference === 'Female trainer preferred') return trainer.gender === 'Female'
-  if (preference === 'Male trainer preferred') return trainer.gender === 'Male'
-  return true
-}
-
-export function matchTrainers(trainers, blocks, genderPreference = 'No gender preference', calendar) {
+export function matchTrainers(trainers, blocks, calendar) {
   const preferences = blocks ?? []
   const duration = calendar?.sessionMinutes ?? DEFAULT_SESSION_MINUTES
   if (!validSessionMinutes(duration)) return []
 
   return (trainers ?? [])
     .filter(trainer => (trainer.status ?? 'active') === 'active')
-    .filter(trainer => genderMatches(trainer, genderPreference))
     .map(trainer => {
       const matches = preferences.reduce((count, block) => {
         const covered = (block.days ?? []).some(day => sharedWindows(trainer, block, day, duration).length > 0) ||
@@ -163,7 +156,7 @@ export function nextClientId(clients) {
 export const CLIENT_ONBOARDING_STEPS = [
   { key: 'general', title: 'General Information' },
   { key: 'assessments', title: 'Health & Assessments' },
-  { key: 'package', title: 'Package & Preferences' },
+  { key: 'package', title: 'Package Details' },
   { key: 'availability', title: 'Client Availability' },
   { key: 'matching', title: 'Trainer Matching' },
 ]
@@ -243,6 +236,7 @@ export function clientStepErrors(draft, step, { requireComplete = true } = {}) {
 }
 
 export function validateClientDraft(draft) {
+  if (draft.pendingOnly) return Object.values(clientStepErrors(draft, 'general'))
   return CLIENT_ONBOARDING_STEPS.flatMap(step => Object.values(clientStepErrors(draft, step.key)))
 }
 
@@ -297,11 +291,11 @@ export function buildClientRecord(draft, id, definition, policy) {
   return {
     id,
     status: 'active',
+    requiresIntake: true,
     type: isCouple ? 'Couple' : 'Individual',
     ...clientPersonalDetails(draft, policy),
     startDate: draft.startDate,
     trainerId: draft.trainerId,
-    genderPreference: draft.genderPreference || 'No gender preference',
     remarks: draft.remarks?.trim() ?? '',
     clientPreferences: clone(draft.clientPreferences ?? []),
     fixedWeeklySchedule: (draft.fixedWeeklySchedule ?? []).map((slot, index) => ({

@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
-import { assertLayout } from './assert-layout.js'
+import { assertLayout, assertProgressReady } from './assert-layout.js'
 import { mockPhysicalOrientation } from '../fixtures.js'
+import { drawSignature } from '../drawSignature.js'
 import { seed } from '../../src/data/seed.js'
 
 const routes = ['dashboard', 'clients', 'clients/new', 'clients/c1', 'trainers', 'trainers/new', 'trainers/t1', 'sessions', 'exercises', 'messages', 'remuneration', 'remuneration/2026-09', 'packages', 'packages/new', 'content', 'admins', 'owner-profile', 'account', 'change-password']
@@ -15,13 +16,14 @@ test.beforeEach(async ({ page }) => {
       id: 'preview-admin', role: 'admin', name: 'Jamie Tan', email: 'office@example.test', status: 'active',
     })
     localStorage.setItem('fitfinity-m2-demo-db-v4', JSON.stringify(data))
-    localStorage.setItem('fitfinity-demo-session-v1', JSON.stringify({ userId: 'u-owner', expiresAt: Date.now() + 86400000 }))
+    localStorage.setItem('fitfinity-demo-session-v1', JSON.stringify({ userId: location.search === '?signing' ? 'u-marcus' : location.search === '?trainer' ? 'u-daniel' : 'u-owner', expiresAt: Date.now() + 86400000 }))
   }, data)
 })
 
 async function open(page, route) {
   await page.goto('/#/' + route)
   await expect(page.locator('.portal-shell')).toHaveAttribute('aria-busy', 'false')
+  await expect(page.locator('.sidebar')).toHaveCSS('box-shadow', 'none')
   await page.evaluate(() => document.fonts.ready)
   await expect(page.locator('.portrait-orientation')).toHaveCount(0)
 }
@@ -34,6 +36,46 @@ async function screenshot(page, name, fullPage = true) {
 for (const route of routes) test(`page ${route}`, async ({ page }) => {
   await open(page, route)
   await screenshot(page, route.replaceAll('/', '-'))
+  if (route === 'clients/new') {
+    const checkbox = await page.getByRole('checkbox', { name: 'Add package now' }).boundingBox()
+    const submit = await page.getByRole('button', { name: 'Create Client', exact: true }).boundingBox()
+    expect(checkbox.x + checkbox.width).toBeLessThan(submit.x)
+    expect(Math.abs(checkbox.y + checkbox.height / 2 - submit.y - submit.height / 2)).toBeLessThan(2)
+  }
+  if (route === 'remuneration/2026-09') {
+    const group = page.getByRole('button', { name: /^Not ready/ })
+    await expect(group).toHaveAttribute('aria-expanded', 'false')
+    await group.click()
+    const badge = page.locator('.remuneration-trainer-row .remuneration-status').first()
+    await expect(badge).toHaveText('Not ready')
+    const size = await badge.boundingBox()
+    expect(size.height).toBeLessThanOrEqual(28)
+    expect(size.width).toBeLessThan(100)
+  }
+  if (route === 'dashboard') {
+    await page.getByRole('button', { name: 'Show sessions for 2026-09-02' }).click()
+    const day = page.getByRole('dialog', { name: 'Calendar sessions' })
+    await expect(day.locator('.calendar-trainer-group').first()).toBeVisible()
+    await screenshot(page, 'dashboard-day', false)
+    await day.getByRole('button', { name: 'Close calendar sessions' }).click()
+    await expect(day).toHaveCount(0)
+    await page.getByRole('button', { name: 'Calendar filters' }).click()
+    await page.getByRole('button', { name: 'Monthly', exact: true }).click()
+    await expect(page.locator('.calendar-month .session-count-icon').first()).toBeVisible()
+    await screenshot(page, 'dashboard-month')
+    await page.goto('/?trainer#/dashboard')
+    await expect(page.locator('.portal-shell')).toHaveAttribute('aria-busy', 'false')
+  await expect(page.locator('.sidebar')).toHaveCSS('box-shadow', 'none')
+    await page.evaluate(() => document.fonts.ready)
+    await page.getByRole('button', { name: 'Calendar filters' }).click()
+    await expect(page.locator('.trainer-agenda .calendar-event').first()).toBeVisible()
+    await expect(page.locator('.calendar-grid, .calendar-summary')).toHaveCount(0)
+    await screenshot(page, 'dashboard-trainer-week')
+    await page.getByRole('button', { name: 'Monthly', exact: true }).click()
+    await expect(page.locator('.trainer-agenda')).toHaveCount(0)
+    await expect(page.locator('.calendar-month .session-count-icon').first()).toBeVisible()
+    await screenshot(page, 'dashboard-trainer-month')
+  }
   if (route === 'messages') {
     await page.evaluate(() => {
       const key = 'fitfinity-m2-demo-db-v4'
@@ -55,24 +97,10 @@ for (const route of routes) test(`page ${route}`, async ({ page }) => {
     await expect(dialog).toHaveScreenshot('message-time-change.png')
   }
   if (route === 'exercises') {
-    await page.getByRole('checkbox', { name: 'Select Dumbbell renegade row', exact: true }).check()
-    const second = page.getByRole('checkbox', { name: 'Select Cable wood chop', exact: true })
-    await second.check()
-    await expect(second).toBeChecked()
-    // Full-page capture can move the emulated pointer when the phone viewport expands.
-    if (test.info().project.name === 'phone') {
-      await page.mouse.move(0, 0)
-      await expect(second.and(page.locator(':hover'))).toHaveCount(0)
-    } else {
-      await second.hover()
-      await expect(second.and(page.locator(':hover'))).toBeVisible()
-    }
-    await screenshot(page, 'exercise-selection')
-    await page.getByRole('button', { name: 'Deactivate selected exercises' }).click()
-    await expect(page.getByRole('dialog', { name: 'Deactivate 2 exercises?' })).toBeVisible()
-    await screenshot(page, 'exercise-bulk-confirm')
-    await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
-    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(page.locator('.exercise-library-page input[type="checkbox"]')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Select', exact: true })).toHaveCount(0)
+    await page.getByRole('button', { name: 'List filters' }).click()
+    await expect(page.getByRole('searchbox', { name: 'Search exercises' })).toBeVisible()
     await open(page, 'exercises/library-001')
     await expect(page.getByRole('heading', { name: 'Dumbbell renegade row' })).toBeVisible()
     await screenshot(page, 'exercise-view')
@@ -87,7 +115,8 @@ for (const route of routes) test(`page ${route}`, async ({ page }) => {
     const toggle = page.locator('.profile-menu summary')
     if (await toggle.isVisible()) await toggle.click()
     const action = page.getByRole('button', { name: 'Deactivate Admin', exact: true })
-    await expect(action.locator('svg')).toBeVisible()
+    if (page.viewportSize().width <= 600) await expect(action.locator('svg')).toBeHidden()
+    else await expect(action.locator('svg')).toBeVisible()
     await screenshot(page, 'admin-profile-menu')
     await action.click()
     await expect(page.getByRole('dialog', { name: 'Deactivate Jamie Tan?' })).toBeVisible()
@@ -125,6 +154,17 @@ for (const [route, tabs] of [['clients/c1', ['Package', 'Session History', 'Upco
     const toggle = page.locator('.profile-menu summary')
     if (await toggle.isVisible()) await toggle.click()
     await page.locator('.profile-tabs').getByRole('button', { name: tab, exact: true }).click()
+    if (tab === 'Progress') await assertProgressReady(page)
+    if (tab === 'Session History' || tab === 'Upcoming Sessions') {
+      const row = page.locator('.client-session-list .client-record-row').first()
+      const layout = await row.evaluate(element => getComputedStyle(element).gridTemplateColumns)
+      if (test.info().project.name === 'phone') expect(layout).toBe('none')
+      else {
+        const widths = layout.split(' ').map(value => Number.parseFloat(value))
+        expect(widths).toHaveLength(3)
+        expect(Math.max(...widths) - Math.min(...widths)).toBeLessThan(1)
+      }
+    }
     await screenshot(page, route.replace('/', '-') + '-' + tab.replaceAll(' ', '-'))
   })
 }
@@ -189,15 +229,54 @@ test('session detail and signing controls', async ({ page }) => {
   await page.getByRole('button', { name: 'Export Summary' }).click()
   const dialog = page.getByRole('dialog', { name: 'Export Summary' })
   await expect(dialog.getByRole('button', { name: 'Download PDF' })).toBeEnabled()
+  await expect(dialog.getByRole('checkbox')).toHaveCount(0)
+  await expect(dialog.getByRole('button', { name: 'Share PDF' }).locator('svg')).toHaveCount(1)
   await screenshot(page, 'session-export')
   await dialog.getByRole('button', { name: 'Close dialog' }).click()
   await page.getByRole('button', { name: 'Client Sign', exact: true }).click()
   await expect(page.getByRole('img', { name: 'Draw client signature' })).toBeVisible()
   await screenshot(page, 'session-client-signature')
+  await page.getByRole('button', { name: 'Close dialog' }).click()
+  await page.goto('/?signing#/sessions/s1')
+  const panel = page.locator('.session-acknowledgement-panel')
+  const button = name => page.getByRole('button', { name, exact: true })
+  await button('Trainer Sign').click()
+  await drawSignature(page, 'Draw trainer signature')
+  await page.getByRole('checkbox', { name: 'Record late / no-show instead' }).check()
+  await button('Confirm').click()
+  await button('Complete Session').click()
+  await expect(page.getByLabel('Session status summary')).toHaveText('CompletedNo-show')
+  await button('Dismiss notification').click()
+  await expect(panel).toHaveScreenshot('signing-no-show.png')
+  await page.clock.setFixedTime(new Date('2026-09-02T10:15:00Z'))
+  await button('Correct').click()
+  await drawSignature(page)
+  await button('Save Signature').click()
+  await expect(page.getByLabel('Session status summary')).toHaveText('Completed')
+  await button('Dismiss notification').click()
+  await expect(panel.locator('.exercise-video-saved-badge')).toHaveCount(2)
+  await expect(panel.locator('.status-badge')).toHaveCount(0)
+  await expect(panel).toHaveScreenshot('signing-corrected.png')
+  await button('View Trainer Signature').click()
+  const evidence = page.getByRole('dialog', { name: 'View Signature' })
+  await expect(evidence).toContainText('Original reason')
+  await expect(evidence).toContainText('Corrected')
+  await expect(evidence).toHaveScreenshot('signing-evidence.png')
+  await button('Close dialog').click()
+  await button('Open profile menu').click()
+  await page.getByRole('menuitem', { name: 'Switch to Light Mode' }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+  await button('View Trainer Signature').click()
+  await expect(evidence).toHaveScreenshot('signing-evidence-light.png')
+  await button('Close dialog').click()
+  await expect(panel).toHaveScreenshot('signing-corrected-light.png')
 })
 
 for (let index = 0; index < 11; index += 1) test(`health form ${index + 1}`, async ({ page }) => {
   await open(page, 'clients/c1')
+  const toggle = page.locator('.profile-menu summary')
+  if (await toggle.isVisible()) await toggle.click()
+  await page.locator('.profile-tabs').getByRole('button', { name: 'Health & Assessments', exact: true }).click()
   await page.locator('.assessment-card').nth(index).click()
   const dialog = page.locator('.assessment-dialog')
   await expect(dialog).toBeVisible()

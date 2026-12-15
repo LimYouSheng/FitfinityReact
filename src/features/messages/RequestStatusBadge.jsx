@@ -16,5 +16,5 @@ export default function RequestStatusBadge({ message }) {
   const isRequest = message.request || message.requestId || message.kind?.endsWith('_request') || message.kind === 'request_decision' || message.kind === 'remuneration_approval'
   const state = STATES[EMAIL_STATES[message.kind] ?? (isRequest ? message.status : undefined)]
   if (!state) return null
-  return <StatusBadge tone={state.tone} className="request-status"><span className="request-status-dot" aria-hidden="true" />{state.label}</StatusBadge>
+  return <StatusBadge tone={state.tone} className="request-status">{state.label}</StatusBadge>
 }

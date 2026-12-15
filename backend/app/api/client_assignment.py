@@ -153,7 +153,7 @@ def inspect(session, principal, identity, *, write=False, purchase_id=None):
         if b.schedule_state == "booked"
     }
     availability = {
-        t.id: availability_error(purchases, slots, required, t, hours[t.id])
+        t.id: availability_error(slots, required, hours[t.id])
         for t in trainers
         if t.status == "active" and t.id != selected.trainer_id
     }
@@ -276,11 +276,7 @@ def competing_trainers(session, eligible, candidates):
     return set(session.scalars(conflicts))
 
 
-def availability_error(purchases, slots, required, trainer, hours):
-    for preference in [p.gender_preference for p in purchases]:
-        gender = {"female": "Female", "male": "Male"}.get(preference)
-        if gender and trainer.gender != gender:
-            return "The selected trainer does not match the saved trainer preference."
+def availability_error(slots, required, hours):
     if any(not covered(WeeklySlot(s.weekday, s.starts_at, s.ends_at), hours) for s in slots):
         return "The selected trainer is unavailable for a saved weekly schedule."
     if any(not covered(slot, hours) for slot in required):

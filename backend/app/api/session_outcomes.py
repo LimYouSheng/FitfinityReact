@@ -83,6 +83,20 @@ def duration(booking):
     )
 
 
+def content_digest(booking, client, purchase, plan, results):
+    return hashlib.sha256(
+        json.dumps(
+            [
+                [str(booking.id), booking.version, str(booking.trainer_id)],
+                [str(client.id), client.version],
+                [str(purchase.id), purchase.version],
+                [[str(p.id), p.version] for p in sorted(plan, key=lambda item: item.id)],
+                [[str(r.id), r.version] for r in sorted(results, key=lambda item: item.id)],
+            ]
+        ).encode()
+    ).hexdigest()
+
+
 def inspect(session, principal, identity):
     """Allow audited outcome corrections without changing signature, credit or schedule evidence."""
     booking, client, purchase = session_aggregate(
@@ -104,17 +118,7 @@ def inspect(session, principal, identity):
             .with_for_update()
         )
     )
-    digest = hashlib.sha256(
-        json.dumps(
-            [
-                [str(booking.id), booking.version, str(booking.trainer_id)],
-                [str(client.id), client.version],
-                [str(purchase.id), purchase.version],
-                [[str(p.id), p.version] for p in plan],
-                [[str(r.id), r.version] for r in results],
-            ]
-        ).encode()
-    ).hexdigest()
+    digest = content_digest(booking, client, purchase, plan, results)
     projected = measurement_rows(plan, results)
     drafts = [r.model_copy() for r in projected]
     recorded = (

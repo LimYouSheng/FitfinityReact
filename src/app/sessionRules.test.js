@@ -32,7 +32,7 @@ describe('session rules', () => {
   })
 
   it('uses the approved three-state status labels', () => {
-    expect(sessionStatus('not_planned').label).toBe('Not Planned')
+    expect(sessionStatus('not_planned').label).toBe('Not planned')
     expect(sessionStatus('planned').label).toBe('Planned')
     expect(sessionStatus('completed').label).toBe('Completed')
   })

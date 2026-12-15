@@ -1,3 +1,4 @@
+import { expandFilters } from './expand-filters.js'
 import { test, expect, drawClientSignature, saveClientAndReviewCompletion, selectDemoIdentity, mockPhysicalOrientation } from './fixtures.js'
 import { seed } from '../src/data/seed.js'
 
@@ -16,6 +17,7 @@ async function start(page, route = 'messages', firstRenewalTitle = 'Renewal 0') 
 }
 
 async function selectCategory(page, label) {
+  await expandFilters(page, 'Message filters')
   const filter = page.getByLabel('Message category', { exact: true })
   await filter.click()
   await page.getByRole('listbox', { name: 'Message category' }).getByRole('option', { name: label, exact: true }).click()
@@ -26,12 +28,12 @@ async function selectCategory(page, label) {
 test('M4 shared profile navigation filters Messages by category with dates, search and pagination reset', async ({ page }) => {
   await start(page)
   const title = page.getByRole('heading', { name: 'Messages', exact: true })
-  const badge = title.locator('..').locator('.status-badge')
+  const badge = title.locator('..').locator('.list-count')
   await expect(badge).toHaveText('13 new')
   const [a, b] = await Promise.all([title.boundingBox(), badge.boundingBox()])
   expect(a.x + a.width).toBeLessThanOrEqual(b.x)
   expect(Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y)).toBeGreaterThan(0)
-  const categories = page.getByRole('group', { name: 'Message categories' })
+  const categories = page.locator('#inbox-filters')
   await selectCategory(page, 'Renewals')
   await expect(categories.getByLabel('Message category').locator('option')).toHaveCount(7)
   await expect(page.getByLabel('Message list').locator('article')).toHaveCount(10)
@@ -62,7 +64,9 @@ test('M4 dashboard renewal preview opens shared details and keeps read state in 
     await expect(row.getByRole('button')).toHaveCount(1)
     await expect(row.getByRole('button', { name: /^Remove / })).toHaveCount(0)
   }
-  await expect(preview.locator('time, .message-approval-status, .message-title-head')).toHaveCount(0)
+  await expect(preview.locator('.message-approval-status, .message-title-head')).toHaveCount(0)
+  await expect(preview.locator('.reminder-date time')).toHaveCount(3)
+  await expect(preview.locator('time').first()).toHaveAttribute('datetime', '2026-09-02T10:00:00Z')
   const originalViewport = page.viewportSize()
   for (const width of [320, originalViewport.width]) {
     await page.setViewportSize({ width, height: originalViewport.height })
@@ -92,7 +96,18 @@ test('M4 dashboard renewal preview opens shared details and keeps read state in 
   }
   const total = page.getByRole('status', { name: 'Total renewal follow-ups' }).locator('.renewal-count')
   await expect(total).toHaveText('12')
-  expect(await total.evaluate(element => parseFloat(getComputedStyle(element).fontSize))).toBeCloseTo(36 * 0.65 + 2, 1)
+  const badges = await page.locator('.dashboard-sections .list-count').evaluateAll(nodes => nodes.map(node => {
+    const { x, width, height } = node.getBoundingClientRect()
+    return { x, width, height, size: getComputedStyle(node.querySelector('strong')).fontSize }
+  }))
+  expect(badges).toHaveLength(2)
+  expect(badges[0].size).toBe(badges[1].size)
+  expect(badges[0].height).toBe(badges[1].height)
+  for (const badge of badges) {
+    expect(badge.x).toBeGreaterThan(originalViewport.width / 2)
+    expect(badge.x + badge.width).toBeLessThanOrEqual(originalViewport.width)
+  }
+  expect(badges[0].size).toBe(originalViewport.width <= 600 ? '15px' : '16px')
   await expect(preview.getByText('Morning session')).toHaveCount(0)
   const openRenewal = preview.getByRole('button', { name: `Open ${title}`, exact: true })
   await expect(openRenewal).toHaveAttribute('title', title)
@@ -113,6 +128,8 @@ test('M4 dashboard renewal preview opens shared details and keeps read state in 
   await page.getByRole('button', { name: 'View All Renewals' }).click()
   await expect(page).toHaveURL(/#\/messages\/renewals$/)
   await page.reload()
+  await expect(page.getByRole('button', { name: 'Message filters' })).toContainText('Renewals')
+  await expandFilters(page, 'Message filters')
   await expect(page.getByLabel('Message category').locator('option:checked')).toHaveText('Renewals')
   await page.getByLabel('Search messages').fill('Renewal 0')
   await expect(page.getByRole('button', { name: `Open ${title}`, exact: true }).locator('xpath=ancestor::article[contains(concat(" ", normalize-space(@class), " "), " read ")]')).toBeVisible()
@@ -198,10 +215,14 @@ test('M4 completing the tenth session creates one renewal reminder with independ
   await page.reload()
   await expect(preview.getByRole('button', { name: `Open ${title}`, exact: true }).locator('xpath=ancestor::article[contains(concat(" ", normalize-space(@class), " "), " unread ")]')).toBeVisible()
   await preview.getByRole('button', { name: `Open ${title}`, exact: true }).click()
-  await expect(dialog.getByRole('button', { name: 'Mark as Unread', exact: true })).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Mark as Read', exact: true })).toBeVisible()
+  expect((await reminders())[0].readBy).toEqual(readReminder.readBy)
+  await dialog.getByRole('button', { name: 'Close message', exact: true }).click()
+  await expect(dialog).toHaveCount(0)
   await expect.poll(async () => (await reminders())[0].readBy).toEqual({
     'u-owner': readReminder.readBy['u-owner'], 'u-marcus': { readAt: expect.any(String) },
   })
+  await preview.getByRole('button', { name: `Open ${title}`, exact: true }).click()
   await dialog.getByRole('button', { name: 'Mark as Unread', exact: true }).click()
   await expect(dialog).toHaveCount(0)
   await expect(preview.getByRole('button', { name: `Open ${title}`, exact: true }).locator('xpath=ancestor::article[contains(concat(" ", normalize-space(@class), " "), " unread ")]')).toBeVisible()
@@ -226,37 +247,25 @@ test('message category rows share aligned columns and keep Delete inside the pop
     title: `${category} message with a deliberately long title to verify responsive wrapping`, body: 'Details stay available in the popup.' }))
   await page.addInitScript(({ key, data }) => localStorage.setItem(key, JSON.stringify(data)), { key: database, data })
   await page.goto('/#/messages')
-  for (const label of ['All', ...categories.map(([, label]) => label)]) {
+  for (const label of ['All categories', ...categories.map(([, label]) => label)]) {
     await selectCategory(page, label)
     const list = page.getByLabel('Message list', { exact: true })
-    await expect(list.locator('article')).toHaveCount(label === 'All' ? 6 : 1)
-    const geometry = await list.evaluate(element => {
-      const heading = element.querySelector('.message-title-head')
-      const headerVisible = getComputedStyle(heading).display !== 'none'
-      const headers = [...heading.children].map(node => node.getBoundingClientRect())
-      return [...element.querySelectorAll('article')].map(row => {
-        const cells = [...row.children].map(node => node.getBoundingClientRect())
-        const box = row.getBoundingClientRect(), style = getComputedStyle(row)
-        const text = row.querySelector('.message-title-button strong')
-        const action = row.querySelector('.renewal-remove-action button')
-        return { headerVisible, fits: row.scrollWidth <= row.clientWidth, textFits: text.scrollWidth <= text.clientWidth, centers: cells.map(cell => cell.y + cell.height / 2),
-          aligned: cells.map((cell, i) => Math.abs(cell.x - headers[i].x)),
-          dateCenterDelta: Math.abs(cells[2].x + cells[2].width / 2 - headers[2].x - headers[2].width / 2),
-          statusBottomDelta: Math.abs(cells[3].bottom - box.bottom + parseFloat(style.paddingBottom) + parseFloat(style.borderBottomWidth)),
-          textHeight: text.getBoundingClientRect().height, lineHeight: parseFloat(getComputedStyle(text).lineHeight),
-          deleteCenter: action ? action.getBoundingClientRect().y + action.getBoundingClientRect().height / 2 : null }
-      })
-    })
-    for (const row of geometry) {
-      if (row.headerVisible) {
-        for (const delta of row.aligned) expect(delta).toBeLessThanOrEqual(1)
-        expect(row.dateCenterDelta).toBeLessThanOrEqual(1)
-        for (const center of row.centers.slice(0, 3)) expect(Math.abs(center - row.centers[0])).toBeLessThanOrEqual(1)
-        expect(row.statusBottomDelta).toBeLessThanOrEqual(1)
-      }
+    await expect(list.locator('article')).toHaveCount(label === 'All categories' ? 6 : 1)
+    await expect(list.locator('.renewal-remove-action button')).toHaveCount(0)
+    const rows = await list.locator('article').evaluateAll(elements => elements.map(row => {
+      const date = row.querySelector('.message-title-time').getBoundingClientRect()
+      const title = row.querySelector('.message-title-content').getBoundingClientRect()
+      const flag = row.querySelector('.flag-action').getBoundingClientRect()
+      const bounds = row.getBoundingClientRect()
+      return { date: date.x, flag: flag.x, title: title.x, center: Math.abs(flag.y + flag.height / 2 - bounds.y - bounds.height / 2),
+        fits: row.scrollWidth <= row.clientWidth && Math.max(title.right, date.right) <= flag.x && flag.right <= bounds.right,
+        overlap: title.right > date.x && title.bottom > date.y }
+    }))
+    for (const row of rows) {
       expect(row.fits).toBe(true)
-      expect(row.textFits).toBe(true)
-      expect(row.deleteCenter).toBeNull()
+      expect(row.overlap).toBe(false)
+      expect(row.center).toBeLessThanOrEqual(1)
+      for (const key of ['date', 'title', 'flag']) expect(Math.abs(rows[0][key] - row[key])).toBeLessThanOrEqual(1)
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
   }

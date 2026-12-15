@@ -69,3 +69,7 @@ class PaySaved(Contract):
     cycle: str
     revision: str
     approvedAt: datetime
+
+
+class ApproveBatch(Contract):
+    reviews: dict[UUID, ApprovePay] = Field(min_length=1, max_length=2000)

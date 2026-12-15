@@ -1,4 +1,5 @@
-import { clientActivity, lastAttendance } from '../../app/clientActivity.js'
+import { ClientPendingGuidance } from '../../components/PendingGuidance.jsx'
+import { clientActivity, lastAttendance, pendingIntake } from '../../app/clientActivity.js'
 import { DeactivateMenuItem } from '../../components/LifecycleAction.jsx'
 import ApiFixedWeeklySchedule from './ApiFixedWeeklySchedule.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
@@ -20,7 +21,7 @@ import ProfileNavigation from '../../components/ProfileNavigation.jsx'
 import { useEditGuard } from '../../components/EditGuardProvider.jsx'
 import FixedWeeklySchedule from './FixedWeeklySchedule.jsx'
 import ClientProfileTabs from './ClientProfileTabs.jsx'
-import { managesOperations, canEditClientCoachingNotes, canEditClientGeneral } from '../../app/permissions.js'
+import { managesOperations, canManageClientPackage, canEditClientCoachingNotes, canEditClientGeneral } from '../../app/permissions.js'
 
 export default function ClientProfilePage({
   user,
@@ -61,7 +62,6 @@ export default function ClientProfilePage({
   onSaveAssessment,
   timeZone,
   onRecordProgressReport,
-  onLoadProgressReportHistory,
   onSaveFixedWeeklySchedule,
   onReassignTrainer,
   assignmentWorkflow,
@@ -79,7 +79,7 @@ export default function ClientProfilePage({
   const { guardNavigation, setActiveEdit } = useEditGuard()
   const [savedTab, setTab] = usePageState(`client.${client.id}.tab`, 'overview')
   const requestedTab = progressRoute ? 'progress' : savedTab
-  const tab = (!sessionViewsAvailable && !['overview', 'package'].includes(requestedTab) && !(requestedTab === 'progress' && progressViewsAvailable)) || (!progressViewsAvailable && requestedTab === 'progress') ? 'overview' : requestedTab
+  const tab = (!sessionViewsAvailable && !['overview', 'package','assessments'].includes(requestedTab) && !(requestedTab === 'progress' && progressViewsAvailable)) || (!progressViewsAvailable && requestedTab === 'progress') ? 'overview' : requestedTab
   const [activeEditor, setActiveEditor] = useState(null)
   const onAssessmentEditChange = useCallback(editing => setActiveEditor(current => editing ? 'assessment' : current === 'assessment' ? null : current), [])
   const [assessmentPerson, setAssessmentPerson] = useState(0)
@@ -94,6 +94,12 @@ export default function ClientProfilePage({
     return () => setActiveEdit(null)
   }, [activeEditor, setActiveEdit])
 
+  const selectTab = key => guardNavigation(() => {
+    setActiveEditor(null)
+    setTab(key)
+    onSelectProfileTab?.(key)
+  })
+  const canAccessAssessments = assessmentsAvailable && (managesOperations(user) || canEditClientGeneral(user, client, trainers))
   const activity = clientActivity(client, today)
   const ownerEditable = !readOnly && managesOperations(user) && client.status !== 'inactive'
   const personalEditable = !personalReadOnly && canEditClientGeneral(user, client, trainers)
@@ -124,8 +130,8 @@ export default function ClientProfilePage({
         </div>
 
         <div className="profile-card-statuses" aria-label="Client status">
-          <StatusBadge tone={loading ? 'neutral' : activity.active ? 'green' : 'amber'}>
-            {loading ? <LoadingIndicator label="Loading client status…" /> : activity.active ? 'Active' : 'Inactive'}
+          <StatusBadge tone={loading ? 'neutral' : activity.pending ? 'amber' : activity.active ? 'green' : 'neutral'}>
+            {loading ? <LoadingIndicator label="Loading client status…" /> : activity.pending ? 'Pending' : activity.active ? 'Active' : 'Inactive'}
           </StatusBadge>
           {!loading && activity.reason && <span className="client-status-reason">{activity.reason}</span>}
         </div>
@@ -133,26 +139,26 @@ export default function ClientProfilePage({
           <span>Last session</span>
           <strong>{loading ? <LoadingIndicator label="Loading last session…" /> : lastAttendance(client, sessions)}</strong>
         </div>
+        {!loading && activity.pending && <ClientPendingGuidance intake={pendingIntake(client)} couple={client.people?.length > 1}
+          canCompleteForms={canAccessAssessments} canAddPackage={!renewalReadOnly && canManageClientPackage(user, client, trainers)}
+          tab={tab} onSelect={selectTab} />}
       </div>
 
       <ProfileNavigation
         items={[
             ['overview', 'Overview'],
+            ...(canAccessAssessments ? [['assessments','Health & Assessments']] : []),
             ['package', 'Package'],
             ...(sessionViewsAvailable ? [['history', 'Session History'], ['upcoming', 'Upcoming Sessions']] : []),
             ...(progressViewsAvailable ? [['progress', 'Progress']] : []),
         ]}
         activeKey={tab}
-        onSelect={key => guardNavigation(() => {
-          setActiveEditor(null)
-          setTab(key)
-          onSelectProfileTab?.(key)
-        })}
+        onSelect={selectTab}
       >
 
           {reactivationWorkflow && managesOperations(user) && client.status === 'inactive' && <ApiClientReactivationButton clientName={client.name} saveDisabled={loading || authorityPending} recordId={client.id} disabled={loading || Boolean(activeEditor)} workflow={reactivationWorkflow} onEditing={editing => { setActiveEditor(editing ? 'reactivation' : null); setActiveEdit(editing ? 'Client reactivation' : null) }} />}
           {onReviewDeactivation && managesOperations(user) && client.status !== 'inactive' && <ClientDeactivationButton recordId={client.id} clientName={client.name} disabled={loading || Boolean(activeEditor)} saveDisabled={authorityPending} onReview={onReviewDeactivation} onDeactivate={onDeactivate} />}
-          {!readOnly && managesOperations(user) && client.status !== 'inactive' && (
+          {!onReviewDeactivation && !readOnly && managesOperations(user) && client.status !== 'inactive' && (
             <DeactivateMenuItem label="Deactivate Client" disabled={loading || authorityPending || Boolean(activeEditor)} onClick={() => setDeactivateOpen(true)} />
           )}
 
@@ -178,7 +184,7 @@ export default function ClientProfilePage({
           loading={loading} saveDisabled={authorityPending}
           ownerEditable={ownerEditable} personalEditable={personalEditable} contactOnly={user.role === 'trainer'} activeEditor={activeEditor} setActiveEditor={setActiveEditor} onUpdate={onUpdateGeneral ?? onUpdate} onSaved={onGeneralSaved} />
 
-        {weeklyScheduleWorkflow ? <ApiFixedWeeklySchedule client={client} workflow={weeklyScheduleWorkflow} loading={loading} saveDisabled={authorityPending}
+        {(client.package || loading) && (weeklyScheduleWorkflow ? <ApiFixedWeeklySchedule client={client} workflow={weeklyScheduleWorkflow} loading={loading} saveDisabled={authorityPending}
           editable={client.status !== 'inactive' && (managesOperations(user) || assignedTrainerEditable)}
           editing={activeEditor === 'schedule'} disabled={loading || Boolean(activeEditor)}
           onEditing={editing => setActiveEditor(editing ? 'schedule' : null)} /> : <FixedWeeklySchedule
@@ -190,24 +196,10 @@ export default function ClientProfilePage({
           onBeginEdit={() => setActiveEditor('schedule')}
           onEndEdit={() => setActiveEditor(null)}
           onSave={onSaveFixedWeeklySchedule}
-        />}
+        />)}
       </div>
 
       <div className="stack-gap">
-        {assessmentsAvailable && (managesOperations(user) || canEditClientGeneral(user, client, trainers)) && <Panel>
-          <div className="section-head"><h2>Health & Assessments</h2></div>
-          {assessmentApi ? <ClientAssessmentWorkspace client={client} viewer={user} services={assessmentApi.services}
-            loading={loading}
-            generation={assessmentApi.generation} timeZone={timeZone} onEditChange={onAssessmentEditChange}
-            saveDisabled={authorityPending} disabled={Boolean(activeEditor) && activeEditor !== 'assessment'} /> : <ClientAssessments loading={loading} people={clientProfileDraft(client, policy).people} activePerson={assessmentPerson}
-            setActivePerson={setAssessmentPerson} readOnly fillUnfilled={(ownerEditable || personalEditable) && Boolean(onSaveAssessment)}
-            disabled={Boolean(activeEditor) && activeEditor !== 'assessment'} assessor={user.name} timeZone={timeZone}
-            onEditChange={onAssessmentEditChange}
-            onSaveForm={(personIndex, formId, record) => {
-              const person = clientProfileDraft(client, policy).people[personIndex]
-              return onSaveAssessment({ personIndex, formId, record, expectedPerson: { name: person.name, birthday: person.birthday } })
-            }} />}
-        </Panel>}
         {(client.healthNotes || client.notesAvailable || notesPending) && <ClientEditableText
           title="Health / Limitation Notes"
           loading={notesPending}
@@ -244,7 +236,23 @@ export default function ClientProfilePage({
       </div>
       </>}
 
-      {tab !== 'overview' && (
+      {tab === 'assessments' && <>
+        {canAccessAssessments && <Panel className="detail-surface health-assessments">
+          <div className="section-head"><h2>Health & Assessments</h2></div>
+          {assessmentApi ? <ClientAssessmentWorkspace client={client} viewer={user} services={assessmentApi.services}
+            loading={loading}
+            generation={assessmentApi.generation} timeZone={timeZone} onEditChange={onAssessmentEditChange}
+            saveDisabled={authorityPending} disabled={Boolean(activeEditor) && activeEditor !== 'assessment'} /> : <ClientAssessments loading={loading} people={clientProfileDraft(client, policy).people} activePerson={assessmentPerson}
+            setActivePerson={setAssessmentPerson} readOnly fillUnfilled={(ownerEditable || personalEditable) && Boolean(onSaveAssessment)}
+            disabled={Boolean(activeEditor) && activeEditor !== 'assessment'} assessor={user.name} timeZone={timeZone}
+            onEditChange={onAssessmentEditChange}
+            onSaveForm={(personIndex, formId, record) => {
+              const person = clientProfileDraft(client, policy).people[personIndex]
+              return onSaveAssessment({ personIndex, formId, record, expectedPerson: { name: person.name, birthday: person.birthday } })
+            }} />}
+        </Panel>}
+      </>}
+      {tab !== 'overview' && tab !== 'assessments' && (
         <ClientProfileTabs
           recordLoading={loading}
           authorityPending={authorityPending}
@@ -272,7 +280,6 @@ export default function ClientProfilePage({
           user={user}
           timeZone={timeZone}
           onRecordProgressReport={onRecordProgressReport}
-          onLoadProgressReportHistory={onLoadProgressReportHistory}
           client={client}
           sessions={sessions}
           today={today}

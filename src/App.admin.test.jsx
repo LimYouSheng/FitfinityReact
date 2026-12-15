@@ -30,14 +30,14 @@ async function openAdminCreationFromSystem() {
   fireEvent.click(navigation.getByRole('button', { name: 'Admin', exact: true }))
   await screen.findByRole('heading', { name: 'Admin', exact: true })
   fireEvent.click(screen.getByRole('button', { name: 'Create Admin', exact: true }))
-  await screen.findByRole('dialog', { name: 'Create Admin' })
+  await screen.findByRole('dialog', { name: /^Add Admin/ })
 }
 it('opens Admin creation from System and returns to its directory through Back', async () => {
   vi.spyOn(await import('./services/mockDb.js'), 'delay').mockResolvedValue()
   await act(async () => { show() })
-  await screen.findByRole('heading', { name: 'Owner Dashboard' })
+  await screen.findByRole('heading', { name: 'Welcome back, Chau' })
   await openAdminCreationFromSystem()
-  const dialog = screen.getByRole('dialog', { name: 'Create Admin' })
+  const dialog = screen.getByRole('dialog', { name: /^Add Admin/ })
   expect(within(dialog).getByLabelText('Staff name')).toBeVisible()
   await act(async () => { history.back() })
   await waitFor(() => {
@@ -48,23 +48,23 @@ it('opens Admin creation from System and returns to its directory through Back',
 })
 it('guards a dirty Admin form through native Back and Cancel without losing its draft or history entry', async () => {
   show()
-  await screen.findByRole('heading', { name: 'Owner Dashboard' })
+  await screen.findByRole('heading', { name: 'Welcome back, Chau' })
   await openAdminCreationFromSystem()
-  await screen.findByRole('dialog', { name: 'Create Admin' })
+  await screen.findByRole('dialog', { name: /^Add Admin/ })
   fireEvent.change(screen.getByLabelText('Staff name'), { target: { value: 'Unsaved staff' } })
   await act(async () => { history.back() })
-  const nativeLeave = await screen.findByRole('dialog', { name: 'Leave this edit?' })
+  const nativeLeave = await screen.findByRole('dialog', { name: 'Leave without saving?' })
   expect(location.hash).toBe('#/admins/new')
   expect(history.state.fitfinityDepth).toBe(2)
-  await act(async () => { fireEvent.click(within(nativeLeave).getByRole('button', { name: 'Cancel' })) })
+  await act(async () => { fireEvent.click(within(nativeLeave).getByRole('button', { name: 'Stay' })) })
   expect(screen.getByLabelText('Staff name')).toHaveValue('Unsaved staff')
-  fireEvent.click(screen.getByRole('button', { name: 'Cancel', exact: true }))
-  const leave = await screen.findByRole('dialog', { name: 'Leave this edit?' })
-  await act(async () => { fireEvent.click(within(leave).getByRole('button', { name: 'Cancel' })) })
+  fireEvent.click(screen.getByRole('button', { name: 'Close dialog', exact: true }))
+  const leave = await screen.findByRole('dialog', { name: 'Leave without saving?' })
+  await act(async () => { fireEvent.click(within(leave).getByRole('button', { name: 'Stay' })) })
   expect(screen.getByLabelText('Staff name')).toHaveValue('Unsaved staff')
   await act(async () => { history.back() })
-  const confirmedLeave = await screen.findByRole('dialog', { name: 'Leave this edit?' })
-  await act(async () => { fireEvent.click(within(confirmedLeave).getByRole('button', { name: 'Discard Changes' })) })
+  const confirmedLeave = await screen.findByRole('dialog', { name: 'Leave without saving?' })
+  await act(async () => { fireEvent.click(within(confirmedLeave).getByRole('button', { name: 'Leave' })) })
   await waitFor(() => {
     expect(location.hash).toBe('#/admins')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -92,8 +92,7 @@ it('lets Admin finish Add Trainer without a rate step, rate review or rate input
   vi.spyOn(await import('./services/mockDb.js'), 'delay').mockResolvedValue()
   HTMLElement.prototype.scrollIntoView = vi.fn()
   await act(async () => { show('trainers/new', { admin: true }) })
-  const content = within(document.querySelector('main.content'))
-  await content.findByRole('heading', { name: 'Add Trainer' })
+  const content = within(await screen.findByRole('dialog', { name: 'Add Trainer' }))
   const form = within(content.getByRole('form', { name: 'Trainer creation' }))
   for (const [label, value] of [['Trainer name', 'Admin Created Coach'], ['Trainer email', 'admin-coach@example.test'], ['Trainer phone number', '91234567'], ['Trainer birthday', '1990-01-02'], ['Trainer gender', 'Female'], ['Trainer type', 'Personal']]) {
     fireEvent.change(form.getByLabelText(label, { exact: true }), { target: { value } })
@@ -111,7 +110,7 @@ it('lets Admin finish Add Trainer without a rate step, rate review or rate input
   fireEvent.click(form.getByRole('button', { name: 'Create Trainer', exact: true }))
   const dialog = await screen.findByRole('dialog', { name: 'Create Admin Created Coach?' })
   await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'Create Trainer' })) })
-  await content.findByRole('heading', { name: 'Admin Created Coach', exact: true })
+  await screen.findByRole('heading', { name: 'Admin Created Coach', exact: true })
   expect(screen.queryByRole('heading', { name: 'Training & Rates' })).not.toBeInTheDocument()
   const state = mockDb.read()
   expect(state.trainers.find(row => row.email === 'admin-coach@example.test').rates).toEqual(state.settings.trainerRates)
@@ -193,20 +192,23 @@ function fillRecoveryAdmin() {
 }
 const createdAdminResponse = () => jsonResponse({ id: directoryId(88), role: 'admin', name: 'Recovery Staff', email: 'recovery@example.test', invitation: 'sent' })
 async function outage(state, event = 'focus') {
+  const beforeOutage = screen.getByLabelText('Staff name').value
   state.unavailable = true
   await act(async () => { (event === 'visibilitychange' ? document : window).dispatchEvent(new Event(event)) })
-  expect(screen.getByRole('dialog', { name: 'Create Admin' })).toBeVisible()
-  expect(screen.getByLabelText('Staff name')).toBeVisible()
+  expect(screen.getByRole('dialog', { name: /^Add Admin/ })).toBeVisible()
+  const form = screen.getByRole('form', { name: 'Admin creation' })
+  expect(form).toBeVisible()
+  expect(screen.getByLabelText('Staff name')).toHaveValue(beforeOutage)
   expect(document.querySelector('.portal-load-error')).toBeNull()
 }
 async function recover(state) {
   state.unavailable = false
   await act(async () => { window.dispatchEvent(new CustomEvent(PORTAL_NAVIGATION, { detail: { path: location.hash } })) })
-  await screen.findByRole('dialog', { name: 'Create Admin' })
+  await screen.findByRole('dialog', { name: /^Add Admin/ })
 }
 it.each(['focus', 'visibilitychange'])('recovers an unsaved Admin draft after a %s refresh outage and re-verifies its Owner', async event => {
   const state = recoveryApp()
-  await screen.findByRole('dialog', { name: 'Create Admin' })
+  await screen.findByRole('dialog', { name: /^Add Admin/ })
   fireEvent.change(screen.getByLabelText('Staff name'), { target: { value: 'Unsaved Admin' } })
   let release
   state.directoryRead = () => new Promise(resolve => { release = resolve })
@@ -241,8 +243,8 @@ it.each(['focus', 'visibilitychange'])('recovers an unsaved Admin draft after a 
 })
 it('reconciles an ambiguous Admin POST with its original frozen payload and key after a directory outage', async () => {
   const state = recoveryApp()
-  await screen.findByRole('dialog', { name: 'Create Admin' }); fillRecoveryAdmin()
-  fireEvent.click(screen.getByRole('button', { name: 'Create Admin & Send Invitation' }))
+  await screen.findByRole('dialog', { name: /^Add Admin/ }); fillRecoveryAdmin()
+  submitAdmin()
   await screen.findByText('The response was interrupted. Check the current state before trying again.')
   await outage(state); await recover(state)
   expect(screen.getByLabelText('Staff email')).toBeDisabled()
@@ -259,9 +261,9 @@ it('retains the original unresolved invitation key after a long installed PWA ab
   let now = Date.now()
   vi.spyOn(Date, 'now').mockImplementation(() => now)
   const state = recoveryApp()
-  await screen.findByRole('dialog', { name: 'Create Admin' })
+  await screen.findByRole('dialog', { name: /^Add Admin/ })
   fillRecoveryAdmin()
-  fireEvent.click(screen.getByRole('button', { name: 'Create Admin & Send Invitation' }))
+  submitAdmin()
   await screen.findByText('The response was interrupted. Check the current state before trying again.')
   await act(async () => window.dispatchEvent(new Event('pagehide')))
   now += 1800001
@@ -280,8 +282,8 @@ it('retains the original unresolved invitation key after a long installed PWA ab
 it('recovers a confirmed Admin result after its follow-up directory read fails without another POST', async () => {
   const state = recoveryApp()
   state.post = async () => { state.unavailable = true; return createdAdminResponse() }
-  await screen.findByRole('dialog', { name: 'Create Admin' }); fillRecoveryAdmin()
-  fireEvent.click(screen.getByRole('button', { name: 'Create Admin & Send Invitation' }))
+  await screen.findByRole('dialog', { name: /^Add Admin/ }); fillRecoveryAdmin()
+  submitAdmin()
   await screen.findByText(/has been created as an Admin/)
   await recover(state)
   await screen.findByText(/has been created as an Admin/)
@@ -291,11 +293,11 @@ it('recovers a confirmed Admin result after its follow-up directory read fails w
 it('keeps an in-flight Admin request busy across an outage and accepts its later success once', async () => {
   const state = recoveryApp(); let finish
   state.post = () => new Promise(resolve => { finish = resolve })
-  await screen.findByRole('dialog', { name: 'Create Admin' }); fillRecoveryAdmin()
-  fireEvent.click(screen.getByRole('button', { name: 'Create Admin & Send Invitation' }))
+  await screen.findByRole('dialog', { name: /^Add Admin/ }); fillRecoveryAdmin()
+  submitAdmin()
   await waitFor(() => expect(state.posts).toHaveLength(1))
   await outage(state); await recover(state)
-  expect(screen.getByRole('button', { name: 'Creating' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Creating…' })).toBeDisabled()
   fireEvent.submit(screen.getByLabelText('Staff name').closest('form'))
   await act(async () => { finish(createdAdminResponse()) })
   await screen.findByText(/has been created as an Admin/)
@@ -303,7 +305,7 @@ it('keeps an in-flight Admin request busy across an outage and accepts its later
 })
 it.each(['different Owner', 'lost Owner role', 'expired session'])('discards Admin recovery on %s and never restores it when the old Owner returns', async transition => {
   const state = recoveryApp(), original = state.user
-  await screen.findByRole('dialog', { name: 'Create Admin' }); fillRecoveryAdmin()
+  await screen.findByRole('dialog', { name: /^Add Admin/ }); fillRecoveryAdmin()
   await outage(state)
   state.user = transition === 'different Owner' ? { ...original, id: directoryId(99) } : transition === 'lost Owner role' ? { ...original, role: 'admin' } : null
   state.unavailable = false
@@ -317,7 +319,7 @@ it.each(['different Owner', 'lost Owner role', 'expired session'])('discards Adm
   await act(async () => { window.dispatchEvent(new Event('focus')) })
   await waitFor(() => {
     expect(document.querySelector('.portal-shell')).toHaveAttribute('data-user-id', original.id)
-    expect(document.querySelector('.role-chip')).toHaveTextContent(/Owner/i)
+    expect(document.querySelector('#portal-sidebar button[aria-label="Admin"]')).toBeEnabled()
   })
   await act(async () => { location.hash = 'owner-profile/create-admin' })
   await waitFor(() => expect(screen.getByLabelText('Staff name')).toHaveValue(''))
@@ -325,8 +327,8 @@ it.each(['different Owner', 'lost Owner role', 'expired session'])('discards Adm
 it('invalidates a forbidden creation attempt and requires a fresh verified Owner workflow', async () => {
   const state = recoveryApp()
   state.post = async () => failure('forbidden', 403)
-  await screen.findByRole('dialog', { name: 'Create Admin' }); fillRecoveryAdmin()
-  fireEvent.click(screen.getByRole('button', { name: 'Create Admin & Send Invitation' }))
+  await screen.findByRole('dialog', { name: /^Add Admin/ }); fillRecoveryAdmin()
+  submitAdmin()
   await screen.findByText('Waiting for content…')
   expect(screen.queryByLabelText('Staff name')).not.toBeInTheDocument()
   await recover(state)
@@ -336,20 +338,20 @@ it('invalidates a forbidden creation attempt and requires a fresh verified Owner
 it('ignores a late Admin response after sign-out and cannot revive it for a later sign-in', async () => {
   const state = recoveryApp(), original = state.user; let finish
   state.post = () => new Promise(resolve => { finish = resolve })
-  await screen.findByRole('dialog', { name: 'Create Admin' }); fillRecoveryAdmin()
-  fireEvent.click(screen.getByRole('button', { name: 'Create Admin & Send Invitation' }))
+  await screen.findByRole('dialog', { name: /^Add Admin/ }); fillRecoveryAdmin()
+  submitAdmin()
   await waitFor(() => expect(state.posts).toHaveLength(1))
   fireEvent.click(screen.getByRole('button', { name: 'Open profile menu' }))
   fireEvent.click(screen.getByRole('menuitem', { name: 'Sign Out' }))
-  const leave = await screen.findByRole('dialog', { name: 'Leave this edit?' })
-  await act(async () => { fireEvent.click(within(leave).getByRole('button', { name: 'Discard Changes' })) })
+  const leave = await screen.findByRole('dialog', { name: 'Leave without saving?' })
+  await act(async () => { fireEvent.click(within(leave).getByRole('button', { name: 'Leave' })) })
   await act(async () => { finish(createdAdminResponse()) })
   expect(screen.queryByText(/has been created as an Admin/)).not.toBeInTheDocument()
   state.user = original
   await act(async () => { window.dispatchEvent(new Event('focus')) })
   await waitFor(() => {
     expect(document.querySelector('.portal-shell')).toHaveAttribute('data-user-id', original.id)
-    expect(document.querySelector('.role-chip')).toHaveTextContent(/Owner/i)
+    expect(document.querySelector('#portal-sidebar button[aria-label="Admin"]')).toBeEnabled()
   })
   await act(async () => { location.hash = 'owner-profile/create-admin' })
   expect(await screen.findByLabelText('Staff name')).toHaveValue('')
@@ -371,7 +373,7 @@ it('blocks invalid optional client contacts before the normal Save confirmation 
 
 it.each(['different Owner', 'lost Owner role'])('retires Admin recovery on %s even while the directory remains unavailable', async transition => {
   const state = recoveryApp(), original = state.user
-  await screen.findByRole('dialog', { name: 'Create Admin' }); fillRecoveryAdmin()
+  await screen.findByRole('dialog', { name: /^Add Admin/ }); fillRecoveryAdmin()
   await outage(state)
   state.user = transition === 'different Owner' ? { ...original, id: directoryId(99) } : { ...original, role: 'admin' }
   await act(async () => { window.dispatchEvent(new Event('focus')) })
@@ -384,22 +386,22 @@ it.each(['different Owner', 'lost Owner role'])('retires Admin recovery on %s ev
 async function openRecoveryAdmin() {
   await screen.findByRole('heading', { name: 'Your account' })
   await openAdminCreationFromSystem()
-  await screen.findByRole('dialog', { name: 'Create Admin' })
+  await screen.findByRole('dialog', { name: /^Add Admin/ })
 }
 it.each(['draft', 'uncertain POST'])('guards native Back during an outage and preserves the %s after Cancel and Retry', async stage => {
   const state = recoveryApp('dashboard'); await openRecoveryAdmin(); fillRecoveryAdmin()
   if (stage === 'uncertain POST') {
-    fireEvent.click(screen.getByRole('button', { name: 'Create Admin & Send Invitation' }))
+    submitAdmin()
     await screen.findByText('The response was interrupted. Check the current state before trying again.')
   }
   await outage(state)
   await act(async () => { history.back() })
-  const leave = await screen.findByRole('dialog', { name: 'Leave this edit?' })
+  const leave = await screen.findByRole('dialog', { name: 'Leave without saving?' })
   expect(location.hash).toBe('#/admins/new')
   expect(history.state.fitfinityDepth).toBe(2)
   // Recovery while the prompt is open must retain the same history transaction.
   await recover(state)
-  await act(async () => { fireEvent.click(within(leave).getByRole('button', { name: 'Cancel' })) })
+  await act(async () => { fireEvent.click(within(leave).getByRole('button', { name: 'Stay' })) })
   expect(screen.getByLabelText('Staff name')).toHaveValue('Recovery Staff')
   if (stage === 'uncertain POST') {
     state.post = async () => createdAdminResponse()
@@ -413,29 +415,29 @@ it.each(['draft', 'uncertain POST'])('guards native Back during an outage and pr
 it('explicitly discards an outage draft through Back, preserves Forward, and guards Forward and direct hash edits', async () => {
   const state = recoveryApp('dashboard'); await openRecoveryAdmin(); fillRecoveryAdmin()
   // Add a real forward destination, then return to the empty form before editing again.
-  fireEvent.click(screen.getByRole('button', { name: 'Cancel', exact: true }))
-  let leave = await screen.findByRole('dialog', { name: 'Leave this edit?' })
-  await act(async () => { fireEvent.click(within(leave).getByRole('button', { name: 'Discard Changes' })) })
+  fireEvent.click(screen.getByRole('button', { name: 'Close dialog', exact: true }))
+  let leave = await screen.findByRole('dialog', { name: 'Leave without saving?' })
+  await act(async () => { fireEvent.click(within(leave).getByRole('button', { name: 'Leave' })) })
   await waitFor(() => {
     expect(location.hash).toBe('#/admins')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
   await act(async () => { history.forward() })
-  await screen.findByRole('dialog', { name: 'Create Admin' })
+  await screen.findByRole('dialog', { name: /^Add Admin/ })
   await act(async () => { location.hash = 'account' })
   await screen.findByRole('heading', { name: 'Your account', exact: true })
   await act(async () => { history.back() })
-  await screen.findByRole('dialog', { name: 'Create Admin' }); fillRecoveryAdmin()
+  await screen.findByRole('dialog', { name: /^Add Admin/ }); fillRecoveryAdmin()
   await outage(state)
   for (const traverse of [() => history.forward(), () => { location.hash = 'clients' }]) {
     await act(async () => { traverse() })
-    leave = await screen.findByRole('dialog', { name: 'Leave this edit?' })
-    await act(async () => { fireEvent.click(within(leave).getByRole('button', { name: 'Cancel' })) })
+    leave = await screen.findByRole('dialog', { name: 'Leave without saving?' })
+    await act(async () => { fireEvent.click(within(leave).getByRole('button', { name: 'Stay' })) })
     expect(location.hash).toBe('#/admins/new')
   }
   await act(async () => { history.back() })
-  leave = await screen.findByRole('dialog', { name: 'Leave this edit?' })
-  await act(async () => { fireEvent.click(within(leave).getByRole('button', { name: 'Discard Changes' })) })
+  leave = await screen.findByRole('dialog', { name: 'Leave without saving?' })
+  await act(async () => { fireEvent.click(within(leave).getByRole('button', { name: 'Leave' })) })
   await waitFor(() => expect(location.hash).toBe('#/admins'))
   expect(screen.queryByText(/Your Admin setup progress is retained/)).not.toBeInTheDocument()
   await act(async () => { history.forward() })
@@ -446,8 +448,8 @@ it('explicitly discards an outage draft through Back, preserves Forward, and gua
 it.each(['same Owner', 'different Admin'])('keeps a newer verified %s login when an old Admin request expires', async mode => {
   const state = recoveryApp(); let finish
   state.post = () => new Promise(resolve => { finish = resolve })
-  await screen.findByRole('dialog', { name: 'Create Admin' }); fillRecoveryAdmin()
-  fireEvent.click(screen.getByRole('button', { name: 'Create Admin & Send Invitation' }))
+  await screen.findByRole('dialog', { name: /^Add Admin/ }); fillRecoveryAdmin()
+  submitAdmin()
   await waitFor(() => expect(state.posts).toHaveLength(1))
   state.token = 'b'.repeat(64)
   if (mode === 'different Admin') state.user = { ...state.user, id: directoryId(91), role: 'admin', name: 'New Admin' }
@@ -466,8 +468,8 @@ it.each(['same Owner', 'different Admin'])('keeps a newer verified %s login when
 it('still ends the current login on a genuine terminal Admin request expiry', async () => {
   const state = recoveryApp()
   state.post = async () => { state.user = null; return failure('SESSION_EXPIRED') }
-  await screen.findByRole('dialog', { name: 'Create Admin' }); fillRecoveryAdmin()
-  fireEvent.click(screen.getByRole('button', { name: 'Create Admin & Send Invitation' }))
+  await screen.findByRole('dialog', { name: /^Add Admin/ }); fillRecoveryAdmin()
+  submitAdmin()
   await waitFor(() => expect(document.querySelector('.portal-shell')).toBeNull())
   expect(screen.queryByText(/Your Admin setup progress is retained/)).not.toBeInTheDocument()
   expect(screen.queryByLabelText('Staff name')).not.toBeInTheDocument()
@@ -476,11 +478,11 @@ it('still ends the current login on a genuine terminal Admin request expiry', as
 it.each(['before submit', 'during preflight', 'directory pending', 'directory failed', 'role changed'])('does not submit an old Admin draft when the session changes %s', async timing => {
   const state = recoveryApp()
   state.post = createdAdminResponse
-  await screen.findByRole('dialog', { name: 'Create Admin' }); fillRecoveryAdmin()
+  await screen.findByRole('dialog', { name: /^Add Admin/ }); fillRecoveryAdmin()
   let release, entered = false
   if (timing === 'during preflight') {
     state.session = () => { entered = true; state.session = null; return new Promise(resolve => { release = resolve }) }
-    fireEvent.click(screen.getByRole('button', { name: 'Create Admin & Send Invitation' }))
+    submitAdmin()
     await waitFor(() => expect(entered).toBe(true))
   }
   state.token = 'b'.repeat(64)
@@ -493,14 +495,14 @@ it.each(['before submit', 'during preflight', 'directory pending', 'directory fa
   if (timing === 'during preflight') {
     await act(async () => { release(jsonResponse({ ...sessionInfo(), csrfToken: state.token })) })
   } else {
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Create Admin & Send Invitation' })) })
+    submitAdmin()
   }
   if (timing.startsWith('directory')) {
     state.directoryRead = null
     await act(async () => { release(timing === 'directory failed' ? failure('service_unavailable', 503) : jsonResponse(directoryData())) })
   }
   if (timing === 'directory failed') {
-    await screen.findByText('Waiting for content…')
+    await waitFor(() => expect(screen.queryByDisplayValue('Recovery Staff')).toBeNull())
     expect(screen.queryByText(/Your Admin setup progress is retained/)).not.toBeInTheDocument()
     fireEvent.focus(window)
   }
@@ -513,9 +515,16 @@ it.each(['before submit', 'during preflight', 'directory pending', 'directory fa
   expect(state.posts).toHaveLength(0)
   if (timing === 'before submit') {
     fillRecoveryAdmin()
-    fireEvent.click(screen.getByRole('button', { name: 'Create Admin & Send Invitation' }))
+    submitAdmin()
     await screen.findByText(/has been created as an Admin/)
     expect(state.posts).toHaveLength(1)
     expect(state.posts[0].headers['X-CSRF-Token']).toBe(state.token)
   }
 })
+
+function submitAdmin() {
+  const next = screen.queryByRole('button', { name: 'Continue' })
+  if (next) fireEvent.click(next)
+  const invite = screen.queryByRole('button', { name: 'Create & Invite' })
+  if (invite) fireEvent.click(invite)
+}

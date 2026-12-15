@@ -11,7 +11,7 @@ import StaffEmailVerification, { EmailPencil } from './StaffEmailVerification.js
 /** Managers and account holders review the same address pair. The server owns send and approval. */
 export default function ProfileEmailEditor({
   trainer, auth, onRequest, onCompleted, onEdit, onClose, editing, disabled, recordLoading = false, saveDisabled = false,
-  owner = false, self = false, canCorrect = false, cachedChange, requiresApproval = false, managed = true,
+  accountRole, self = false, canCorrect = false, cachedChange, requiresApproval = false, managed = true,
 }) {
   const beginReview = useReviewLifetime(saveDisabled || recordLoading, trainer.id)
   const peek = useContext(PortalData)?.services?.peekRead
@@ -101,11 +101,10 @@ export default function ProfileEmailEditor({
     {error && <FailureFeedback error={error} />}
   </>
   return <>
-    {cancelButton}
     <form autoComplete="off" className="email-change-form" onSubmit={event => { event.preventDefault(); if (uncertain) submit(); else setConfirming(true) }}>
       <div><span>Current email</span><strong>{trainer.email}</strong></div>
-      <div><span>New email</span><EmailChangeFields label={owner ? 'New Owner login email' : 'New trainer login email'} email={email} disabled={busy || uncertain} onChange={event => setEmail(event.target.value)} action={
-        <button className="primary-button email-verify-arrow" aria-label={uncertain ? 'Check Original Request' : 'Request email verification'} disabled={busy || saveDisabled || recordLoading} type="submit">{busy ? <BusyLabel /> : '→'}</button>
+      <div><div className="mail-label"><span>New email</span>{cancelButton}</div><EmailChangeFields label={accountRole ? `New ${accountRole} login email` : 'New trainer login email'} email={email} disabled={busy || uncertain} onChange={event => setEmail(event.target.value)} action={
+        <button className="secondary-button email-verify-arrow" aria-label={uncertain ? 'Check Original Request' : requiresApproval ? 'Request approval' : 'Send code'} disabled={busy || saveDisabled || recordLoading} type="submit">{busy ? <BusyLabel /> : <svg width="21" height="21" strokeWidth="1.8" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>}</button>
       } /></div>
       {error && <FailureFeedback error={error} />}
     </form>

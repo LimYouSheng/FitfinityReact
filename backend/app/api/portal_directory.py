@@ -8,6 +8,7 @@ from sqlalchemy import exists, func, select
 
 from app.api import directory
 from app.api.dependencies import authorized_transaction
+from app.api.intake import client_pending
 from app.api.portal_directory_models import DirectoryChoice, subject_revision, subject_scope
 from app.api.portal_roster import (
     DirectoryResponse,
@@ -37,7 +38,7 @@ def read_page(
     subject: UUID | None = None,
     revision: Annotated[str | None, Query(pattern=r"^[0-9a-f]{64}$")] = None,
     query: Annotated[str, Query(max_length=100)] = "",
-    status: Literal["all", "active", "inactive"] = "all",
+    status: Literal["all", "active", "inactive", "pending"] = "all",
     kind: Annotated[str, Query(max_length=100)] = "",
     gender: Annotated[str, Query(max_length=100)] = "",
     trainer: UUID | None = None,
@@ -343,7 +344,16 @@ def select_page(
         entity = Trainer
     active = client_active() if resource == "clients" else entity.status == "active"
     if status != "all":
-        statement = statement.where(active if status == "active" else ~active)
+        pending = (
+            client_pending()
+            if resource == "clients"
+            else ((Trainer.status == "active") & Trainer.awaiting_availability)
+        )
+        statement = statement.where(
+            pending
+            if status == "pending"
+            else (active if status == "active" else ~active) & ~pending
+        )
     if subject:
         statement = statement.where(entity.id == subject)
     count_source = statement.with_only_columns(entity.id)

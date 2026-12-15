@@ -95,7 +95,10 @@ def active_renewal_scope():
 def mutation_projections(session, principal, message_ids):
     """Only operations or the original Trainer receive a permitted-change Undo entry."""
     rows = session.scalars(
-        select(SessionMutation).where(SessionMutation.message_id.in_(message_ids))
+        select(SessionMutation).where(
+            SessionMutation.message_id.in_(message_ids),
+            SessionMutation.operation.not_in(("session.plan", "session.copy_plan")),
+        )
     ).all()
     mutations = {
         row.id: row

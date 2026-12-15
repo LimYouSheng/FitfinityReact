@@ -10,11 +10,20 @@ async function begin(page, couple = false) {
     await page.getByLabel(`${prefix} name`, { exact: true }).fill(`Assessment Person ${i + 1}`)
     await fillClientRequiredFields(page, prefix)
   }
-  await page.getByRole('button', { name: 'Continue to Health & Assessments', exact: true }).click()
+  await expect(page.getByRole('checkbox', { name: 'Add package now' })).not.toBeChecked()
+  await page.getByRole('button', { name: 'Create Client', exact: true }).click()
+  await openForms(page)
+}
+
+async function openForms(page) {
+  const menu = page.locator('details.profile-menu')
+  await menu.waitFor()
+  if (await menu.locator('summary').isVisible() && await menu.getAttribute('open') === null) await menu.locator('summary').click()
+  await menu.getByRole('button', { name: 'Health & Assessments', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Health & Assessments', exact: true })).toBeVisible()
 }
 
-test('assessment grid saves every form directly, reopens answers and keeps new-client records unwritten', async ({ page }) => {
+test('assessment grid saves every form directly, reopens answers and persists the pending client’s forms without adding a package', async ({ page }) => {
   await begin(page)
   const before = await page.evaluate(() => localStorage.getItem('fitfinity-m2-demo-db-v4'))
   const cards = page.locator('.assessment-card')
@@ -41,7 +50,7 @@ test('assessment grid saves every form directly, reopens answers and keeps new-c
     const metadata = dialog.getByRole('group', { name: 'Form details', exact: true })
     // These independent reads share one stable dialog; finish all before editing it.
     await Promise.all([
-      expect(dialog.getByRole('link', { name: /Open original PDF/ })).toHaveAttribute('href', /assessment-forms\/.+\.pdf$/),
+      expect(dialog.getByRole('link', { name: /Open original PDF/ })).toHaveCount(0),
       expect(metadata).toContainText('Assessment Person 1'),
       expect(metadata.locator('input, textarea, select, [contenteditable]')).toHaveCount(0),
       expect(dialog.getByLabel('Additional observations / items not assessed', { exact: true })).toHaveCount(0),
@@ -50,7 +59,7 @@ test('assessment grid saves every form directly, reopens answers and keeps new-c
     const answer = dialog.getByLabel(label, { exact: true })
     if (value === 'checkbox') await answer.check()
     else await answer.fill(value)
-    await dialog.getByRole('button', { name: 'Save', exact: true }).click()
+    await dialog.getByRole('button', { name: 'Complete', exact: true }).click()
     const saved = page.getByRole('button', { name: `${name} — Filled`, exact: true })
     await Promise.all([
       expect(dialog).toHaveCount(0),
@@ -58,14 +67,17 @@ test('assessment grid saves every form directly, reopens answers and keeps new-c
       expect(saved).toBeFocused(),
     ])
     await saved.click()
-    if (value === 'checkbox') await expect(answer).toBeChecked()
-    else await expect(answer).toHaveValue(value)
-    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await expect(dialog.getByText('Completed', { exact: true })).toBeVisible()
+    await expect(answer).toHaveText(value === 'checkbox' ? 'Yes' : value)
+    await dialog.getByRole('button', { name: 'Close', exact: true }).click()
   }
   await expect(page.getByText('11 of 11 filled', { exact: true })).toBeVisible()
-  expect(await page.evaluate(() => localStorage.getItem('fitfinity-m2-demo-db-v4'))).toBe(before)
-  await page.getByRole('button', { name: 'Continue to Package & Preferences', exact: true }).click()
-  await page.getByRole('button', { name: 'Back to Health & Assessments', exact: true }).click()
+  const after = JSON.parse(await page.evaluate(() => localStorage.getItem('fitfinity-m2-demo-db-v4')))
+  const original = JSON.parse(before)
+  expect(after.sessions).toEqual(original.sessions)
+  expect(after.clients).toHaveLength(original.clients.length)
+  await page.reload()
+  await waitForPortal(page)
   await expect(page.locator('.assessment-card.is-filled')).toHaveCount(11)
 })
 
@@ -73,7 +85,7 @@ test('blank saves and cancelled popup edits never make a form green', async ({ p
   await begin(page)
   await page.getByRole('button', { name: 'Static Balance — Not filled', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Static Balance', exact: true })
-  await dialog.getByRole('button', { name: 'Save', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Complete', exact: true }).click()
   await expect(dialog.getByRole('alert')).toContainText('at least one answer')
   await dialog.getByLabel('Eyes open — trial 1 (seconds)', { exact: true }).fill('0')
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
@@ -88,20 +100,20 @@ test('blank saves and cancelled popup edits never make a form green', async ({ p
 
 test('couple assessment statuses and answers belong to the selected person', async ({ page }) => {
   await begin(page, true)
-  await page.getByRole('button', { name: 'Client 1', exact: true }).click()
+  await page.getByRole('button', { name: 'Assessment Person 1', exact: true }).click()
   await page.getByRole('button', { name: 'Single-Leg Assessment — Not filled', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Single-Leg Assessment', exact: true })
   await expect(dialog.getByRole('group', { name: 'Form details', exact: true })).toContainText('Assessment Person 1')
   await dialog.getByLabel('Front view: feet — compensation observed', { exact: true }).fill('First person observation')
-  await dialog.getByRole('button', { name: 'Save', exact: true }).click()
-  await page.getByRole('button', { name: 'Client 2', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Complete', exact: true }).click()
+  await page.getByRole('button', { name: 'Assessment Person 2', exact: true }).click()
   await expect(page.locator('.assessment-card.is-filled')).toHaveCount(0)
   await page.getByRole('button', { name: 'Single-Leg Assessment — Not filled', exact: true }).click()
   await expect(dialog.getByLabel('Front view: feet — compensation observed', { exact: true })).toHaveValue('')
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
-  await page.getByRole('button', { name: 'Client 1', exact: true }).click()
+  await page.getByRole('button', { name: 'Assessment Person 1', exact: true }).click()
   await page.getByRole('button', { name: 'Single-Leg Assessment — Filled', exact: true }).click()
-  await expect(dialog.getByLabel('Front view: feet — compensation observed', { exact: true })).toHaveValue('First person observation')
+  await expect(dialog.getByLabel('Front view: feet — compensation observed', { exact: true })).toHaveText('First person observation')
 })
 
 test('long health popup scrolls independently, keeps actions reachable and contains keyboard focus', async ({ page }) => {
@@ -112,7 +124,7 @@ test('long health popup scrolls independently, keeps actions reachable and conta
   await expect(page.locator('body')).toHaveCSS('position', 'fixed')
   expect((await dialog.boundingBox()).width).toBeLessThanOrEqual(page.viewportSize().width)
   await expect(dialog.locator('.assessment-paper-page')).toHaveCount(0)
-  await expect(dialog.getByRole('link', { name: /Open original PDF/ })).toHaveAttribute('href', /\.pdf$/)
+  await expect(dialog.getByRole('link', { name: /Open original PDF/ })).toHaveCount(0)
   for (const section of await dialog.locator('.assessment-answer-section').all()) {
     await section.scrollIntoViewIfNeeded()
     expect(await section.evaluate(element => element.scrollWidth - element.clientWidth)).toBe(0)
@@ -125,8 +137,12 @@ test('long health popup scrolls independently, keeps actions reachable and conta
   expect(await dialog.evaluate(element => ({ left: element.scrollLeft, overflow: element.scrollWidth - element.clientWidth })))
     .toEqual({ left: 0, overflow: 0 })
   await expect(dialog.getByRole('button', { name: 'Close dialog', exact: true })).toBeInViewport()
-  await expect(dialog.getByRole('button', { name: 'Save', exact: true })).toBeInViewport()
-  await dialog.getByRole('button', { name: 'Save', exact: true }).focus()
+  await expect(dialog.getByRole('button', { name: 'Complete', exact: true })).toBeInViewport()
+  await dialog.getByRole('button', { name: 'Complete', exact: true }).focus()
+  // The creation banner participates in the shared modal focus boundary.
+  const dismiss = page.locator('.notification-region button')
+  if (await dismiss.count()) await dismiss.first().click()
+  await dialog.getByRole('button', { name: 'Complete', exact: true }).focus()
   await page.keyboard.press('Tab')
   await expect(dialog.getByRole('button', { name: 'Close dialog', exact: true })).toBeFocused()
   await page.keyboard.press('Escape')
@@ -138,6 +154,7 @@ test('long health popup scrolls independently, keeps actions reachable and conta
 test('owner fills an unfilled form from View Client and saved answers survive reload as read-only', async ({ page }) => {
   await page.goto('/#/clients/c1')
   await waitForPortal(page)
+  await openForms(page)
   const empty = page.getByRole('button', { name: 'Static Balance — Not filled', exact: true })
   await expect(empty).toBeEnabled()
   await empty.click()
@@ -149,7 +166,7 @@ test('owner fills an unfilled form from View Client and saved answers survive re
   await empty.click()
   await expect(dialog.getByLabel('Eyes open — trial 1 (seconds)', { exact: true })).toHaveValue('')
   await dialog.getByLabel('Eyes open — trial 1 (seconds)', { exact: true }).fill('0')
-  await dialog.getByRole('button', { name: 'Save', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Complete', exact: true }).click()
   await expect(dialog).toHaveCount(0)
   const filled = page.getByRole('button', { name: 'Static Balance — Filled', exact: true })
   await expect(filled).toHaveClass(/is-filled/)
@@ -159,7 +176,7 @@ test('owner fills an unfilled form from View Client and saved answers survive re
   await filled.click()
   await expect(dialog.getByLabel('Eyes open — trial 1 (seconds)', { exact: true })).toHaveText('0')
   await expect(dialog.locator('input, textarea, select')).toHaveCount(0)
-  await expect(dialog.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0)
+  await expect(dialog.getByRole('button', { name: 'Complete', exact: true })).toHaveCount(0)
   await dialog.getByRole('button', { name: 'Close', exact: true }).click()
   await expect(filled).toBeFocused()
 })

@@ -5,7 +5,7 @@ import { useRef, useState } from 'react'
 import ConfirmDialog from '../../components/ConfirmDialog.jsx'
 
 /** Keep the preview and original intent visible until confirmation or reconciliation finishes. */
-export default function PreviousPlanDialog({ available, onPreview, onCopy, onBegin, onEnd }) {
+export default function PreviousPlanDialog({ available, onPreview, onCopy, onBegin, onEnd, onCopied }) {
   const opening = useOpeningReview()
   const [preview, setPreview] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -13,27 +13,27 @@ export default function PreviousPlanDialog({ available, onPreview, onCopy, onBeg
   const locked = useRef(false)
   const open = async () => {
     if (locked.current) return
-    locked.current = true; setBusy(true); setError(''); onBegin()
-    try { const value = await opening.read(() => onPreview()); if (value) setPreview(value); else onEnd() }
-    catch (failure) { setError(failure.message); onEnd() }
+    locked.current = true; setBusy(true); setError(''); onBegin?.()
+    try { const value = await opening.read(() => onPreview()); if (value) setPreview(value); else onEnd?.() }
+    catch (failure) { setError(failure.message); onEnd?.() }
     finally { locked.current = false; setBusy(false) }
   }
   const close = () => {
     if (opening.pending) return opening.cancel()
     if (locked.current || preview?.uncertain) return
-    setPreview(null); setError(''); onEnd()
+    setPreview(null); setError(''); onEnd?.()
   }
   const copy = async () => {
     if (locked.current) return
     locked.current = true; setBusy(true); setError('')
-    try { await onCopy(preview); setPreview(null); onEnd() }
+    try { await onCopy(preview); onCopied?.(); setPreview(null); onEnd?.() }
     catch (failure) {
       setError(failure.message)
       setPreview(current => ({ ...current, uncertain: !(failure.status >= 400 && failure.status < 500), rejected: failure.status >= 400 && failure.status < 500 }))
     } finally { locked.current = false; setBusy(false) }
   }
   return <>
-    {available && <button data-action-size="plan" type="button" className="text-action" disabled={busy} onClick={open}>Previous Plan</button>}
+    {available && <button data-action-size="plan" type="button" className="text-action" disabled={busy} aria-label="Previous Plan" onClick={open}>Previous</button>}
     {!preview && error && <FailureFeedback error={error} />}
     <ConfirmDialog open={opening.pending || Boolean(preview)} title="Previous exercise plan" onCancel={close} onConfirm={copy}
       cancelDisabled={busy && !opening.pending || preview?.uncertain} hideConfirm={!opening.pending && !preview?.source} confirmDisabled={busy || preview?.rejected}

@@ -1,3 +1,5 @@
+import { shiftCalendarDate } from '../app/calendar.js'
+import { directoryPageKey } from './apiPortalDirectory.js'
 import { portalContextData } from '../test/directory.js'
 import { expect, it, vi } from 'vitest'
 import { createApiPortalAdapter } from './apiPortalAdapter.js'
@@ -113,4 +115,75 @@ it('starts Trainer profile and email at login and reuses the exact profile on fi
   expect(fetch.mock.calls.filter(([raw]) => new URL(raw).pathname === '/api/portal/directory')).toHaveLength(1)
   expect(fetch.mock.calls.filter(([raw]) => new URL(raw).pathname === '/auth/email-change')).toHaveLength(1)
   expect(fetch.mock.calls.filter(([raw]) => new URL(raw).pathname === '/me')).toHaveLength(1)
+})
+
+// Assemble a Trainer's login response with an unopened client and the two prepared session tabs.
+function initialTrainerRead(profile) {
+  const { identity, value, subject, scope } = profile
+  const context = portalContextData(identity, value)
+  const page = { identity, page: 1, pageCount: 1, total: 0, query: '', items: [] }
+  const calendar = { viewerId: identity.user.id, sessions: [], clients: [], trainers: [], purchases: [] }
+  const sessions = { ...page, period: 'upcoming', status: '', start: null, end: null, businessDate: value.businessDate, value: calendar, details: [] }
+  const weeks = Array.from({ length: 4 }, (_, week) => {
+    const start = shiftCalendarDate(value.businessDate, week * 7)
+    return { identity, view: 'calendar', subject: null, start, end: shiftCalendarDate(start, 6), scope: null, unchanged: false, revision: profile.revision, value: calendar }
+  })
+  const own = { ...profile, resource: 'trainers', subject: identity.user.trainerId, value: { ...value, clients: [] }, scope: { ...scope, ownAvailability: true } }
+  return {
+    context, weeks, sessions, email: { change: null }, exerciseDetails: [], contentDetails: [],
+    summary: { identity, unread: 0, renewalCount: 0, approvalCount: 0, renewals: [] },
+    clients: { ...profile, subject: null, prepared: [{ profile, sessions: ['history', 'upcoming'].map(period => ({ ...sessions, client: subject, period })) }] },
+    trainers: { ...own, subject: null, prepared: [{ profile: own }] },
+    packages: { ...page, resource: 'packages', subject: null, status: '', category: '', categories: [] },
+  }
+}
+
+it.each([
+  [true, false, 'revisit'], [false, true, 'revisit'], [true, false, 'pending'], [true, false, 'prepared'],
+])('rechecks client scope on Trainer access change %s to %s for %s', async (before, after, mode) => {
+  const pending = mode === 'pending', prepared = mode === 'prepared'
+  let grant = before, release, started
+  const dispatched = new Promise(resolve => { started = resolve })
+  const query = { resource: 'clients', subject: directoryId(7) }
+  const fetch = vi.fn(async raw => {
+    const authority = (grant ? 'a' : 'b').repeat(64)
+    const identity = { ...sessionInfo(), readCaching: true, user: { ...sessionInfo().user, role: 'trainer', trainerId: directoryId(1), selfProfileAuthority: authority } }
+    const value = directoryData()
+    value.trainers[0].can_add_client = grant
+    value.packages = []
+    const path = new URL(raw).pathname
+    if (path === '/auth/policy') return jsonResponse({ ...authPolicy, initialRead: prepared })
+    if (path === '/me') return jsonResponse(identity)
+    if (path === '/api/portal/context') return jsonResponse(portalContextData(identity, value))
+    if (path === '/api/portal/summary') return jsonResponse({ identity, unread: 0, renewalCount: 0, approvalCount: 0, renewals: [] })
+    if (path === '/api/portal/directory' || path === '/api/portal/initial') {
+      const envelope = { identity, ...query, query: '', kind: '', gender: '', page: 1, total: 1, pageCount: 1, status: 'all', trainer: null, trainerChoices: [], typeChoices: [], unchanged: false, revision: authority, scope: { authority, coachingNotes: false, personalWrite: grant, personalNameWrite: false, rates: false, ownAvailability: false }, value }
+      if (path === '/api/portal/initial') return jsonResponse(initialTrainerRead(envelope))
+      if (pending && grant === before) { started(); await new Promise(resolve => { release = resolve }) }
+      return jsonResponse(envelope)
+    }
+    throw new Error('Unexpected ' + path)
+  })
+  const adapter = createApiPortalAdapter({ baseUrl: 'https://api.example', fetchImpl: fetch })
+  const load = () => adapter.load({ resources: ['directory'], passive: true, fresh: true })
+  let first
+  if (prepared) {
+    await adapter.load({ prepareInitial: true, path: 'clients', calendar: { mode: 'week', date: directoryData().businessDate }, resources: ['directory'] })
+    expect(adapter.peekRead({ key: directoryPageKey(query) })?.value.scope.personalWrite).toBe(before)
+    expect(fetch.mock.calls.map(([raw]) => new URL(raw).pathname)).toContain('/api/portal/initial')
+  } else {
+    await load()
+    first = adapter.readDirectoryPage(query).catch(error => error.code)
+    if (pending) await dispatched
+    else expect((await first).scope.personalWrite).toBe(before)
+  }
+  grant = after
+  await load()
+  if (pending) { release(); expect(await first).toBe('READ_SUPERSEDED') }
+  const latest = await adapter.readDirectoryPage(query)
+  expect(latest.scope.personalWrite).toBe(after)
+  expect(latest.directory.data.trainers[0].approvalNeeded.addClient).toBe(after)
+  const calls = fetch.mock.calls.length
+  expect(await adapter.readDirectoryPage(query)).toBe(latest)
+  expect(fetch).toHaveBeenCalledTimes(calls)
 })

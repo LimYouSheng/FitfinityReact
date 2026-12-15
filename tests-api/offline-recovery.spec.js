@@ -1,9 +1,10 @@
-import { fetchRoute, test, expect, signIn, read, account, freshContext } from './fixtures.js'
+import { fetchRoute, profileAction, test, expect, preparedDashboard, signIn, read, account, freshContext } from './fixtures.js'
 
-/** Wait for assessment cards above Remarks before choosing click coordinates. */
+/** The overview owns Remarks. Wait for the active client’s notes before editing. */
 async function openNotesEditor(page, panel) {
-  await expect(page.getByRole('button', { name: /Lifestyle & Health History/ })).toBeVisible()
+  await expect(panel.getByRole('button', { name: 'Edit', exact: true })).toBeEnabled()
   await panel.getByRole('button', { name: 'Edit', exact: true }).click()
+  await expect(page.getByRole('textbox', { name: 'Remarks', exact: true })).toBeEditable()
 }
 
 /** Real notes workflow, with connectivity loss rather than substituted API responses. */
@@ -75,7 +76,7 @@ test('an outage draft cannot cross a verified account change', async ({ page, co
   await signIn(another, 'admin')
   await another.close()
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('fitfinity:navigation', { detail: { path: location.hash } })))
-  await expect(page.getByRole('heading', { name: 'Admin Dashboard', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Welcome back, Browser Admin', exact: true })).toBeVisible()
   await page.goto(`/#/clients/${client.id}`)
   await openNotesEditor(page, panel)
   await expect(page.getByRole('textbox', { name: 'Remarks', exact: true })).not.toHaveValue('Must not appear for Admin')
@@ -128,7 +129,8 @@ test('notes navigation refreshes stale directory authority after another device 
     })
     await page.goto(`/#/clients/${client.id}`)
     await page.reload()
-    for (const title of ['General Information', 'Health & Assessments', 'Health / Limitation Notes', 'Remarks']) {
+    await expect(page.locator('.profile-tabs').getByRole('button', { name: 'Health & Assessments', exact: true, includeHidden: true })).toHaveCount(1)
+    for (const title of ['General Information', 'Health / Limitation Notes', 'Remarks']) {
       await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible()
     }
     // The real profile remains mounted. Only unavailable note values shimmer;
@@ -258,6 +260,7 @@ for (const editor of ['general information', 'assessment']) test(`${editor} draf
     field = page.getByLabel('Client email', { exact: true })
     await field.fill('preserve-unsaved@example.test')
   } else {
+    await profileAction(page, 'Health & Assessments')
     await page.getByRole('button', { name: 'Static Balance — Not filled', exact: true }).click()
     field = page.getByRole('dialog', { name: 'Static Balance', exact: true }).getByRole('spinbutton', { name: 'Eyes open — trial 1 (seconds)', exact: true })
     await field.fill('17')
@@ -277,4 +280,27 @@ for (const editor of ['general information', 'assessment']) test(`${editor} draf
     await expect(field).toHaveValue(editor === 'assessment' ? '17' : 'preserve-unsaved@example.test')
     expect((await read(page, `/api/clients/${client.id}/notes`)).version).toBe(client.version + 1)
   } finally { await another.close() }
+})
+
+test('a dropped startup read recovers the prepared Dashboard on reconnect without another reload', async ({ page, context }) => {
+  await signIn(page)
+  const writes = [], navigations = []
+  page.on('request', request => {
+    if (request.method() === 'POST') writes.push(new URL(request.url()).pathname)
+    if (request.isNavigationRequest()) navigations.push(request.url())
+  })
+  // Lose connectivity after the shell and identity loaded, before private views arrive.
+  await page.route('**/api/portal/initial', async route => {
+    await context.setOffline(true)
+    await route.abort('internetdisconnected')
+  }, { times: 1 })
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await expect(page.locator('.loading-caption')).toHaveText('Checking your connection…')
+  await expect(page.locator('.portal-shell')).toHaveCount(0)
+  const prepared = page.waitForResponse(r => r.url().endsWith('/api/portal/initial') && r.ok())
+  await context.setOffline(false)
+  await prepared
+  await preparedDashboard(page)
+  expect(writes).toEqual([])
+  expect(navigations).toHaveLength(1)
 })

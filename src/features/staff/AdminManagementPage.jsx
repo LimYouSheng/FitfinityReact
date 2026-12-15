@@ -86,16 +86,16 @@ function AdminProfile({ loading = false, record, today, onSave, onSaved }) {
       message: operation === 'deactivate' ? 'Existing sign-ins will end. The account and history will be retained.' : operation === 'reactivate' ? 'This Admin must sign in afresh. Existing approval requirements are retained.' : 'Save the reviewed Admin information?', confirmLabel: operation === 'deactivate' ? 'Deactivate Admin' : operation === 'reactivate' ? 'Reactivate Admin' : 'Confirm', danger: operation === 'deactivate' }, commit)
   }
   const supervised = Object.values(record.approvalNeeded).filter(Boolean).length
-  const heading = (label, kind) => <div className="section-head"><h2>{label}</h2><div className="exercise-edit-actions">
-    {editor === kind ? <><button data-action-size="form" type="button" className="secondary-button" disabled={busy || Boolean(attempt)} onClick={() => { setEditor(null); setAttempt(null); setErrors({}) }}>Cancel</button>
-      <button data-action-size="form" type="button" className="primary-button" disabled={busy} onClick={() => save(kind)} aria-label={busy ? 'Saving' : 'Save'}>{busy ? <SavingLabel /> : 'Save'}</button></>
+  const heading = (label, kind) => <div className="section-head"><h2>{label}</h2>
+    {editor === kind ? <div className="exercise-edit-actions"><button data-action-size="form" type="button" className="secondary-button" disabled={busy || Boolean(attempt)} onClick={() => { setEditor(null); setAttempt(null); setErrors({}) }}>Cancel</button>
+      <button data-action-size="form" type="button" className="primary-button" disabled={busy} onClick={() => save(kind)} aria-label={busy ? 'Saving' : 'Save'}>{busy ? <SavingLabel /> : 'Save'}</button></div>
       : (loading || record.status === 'active') && <button data-action-size="edit" type="button" className="text-action" disabled={loading || Boolean(editor) || busy || Boolean(attempt)} onClick={() => begin(kind)}>Edit</button>}
-  </div></div>
+  </div>
   return <>
     <div className="page-head profile-identity-card"><div className="profile-identity-main"><ProfileAvatar name={record.details.name} /><div><span className="eyebrow">Admin</span><h1>{loading ? <LoadingIndicator label="Loading admin name…" /> : record.details.name}</h1></div></div>
-      <div className="profile-card-statuses" aria-label="Admin status"><StatusBadge className="profile-autonomy-badge" tone={loading ? 'neutral' : supervised ? 'amber' : 'green'}>{loading ? <LoadingIndicator label="Loading approval controls…" /> : supervised ? `${supervised} approval controls` : 'Fully autonomous'}</StatusBadge><StatusBadge tone={loading ? 'neutral' : record.status === 'active' ? 'green' : 'amber'}>{loading ? <LoadingIndicator label="Loading admin status…" /> : record.status === 'active' ? 'Active' : 'Inactive'}</StatusBadge></div>
+      <div className="profile-card-statuses" aria-label="Admin status"><StatusBadge className="profile-autonomy-badge" tone={loading ? 'neutral' : supervised ? 'amber' : 'green'}>{loading ? <LoadingIndicator label="Loading need approval…" /> : supervised ? `${supervised} need approval` : 'Fully autonomous'}</StatusBadge><StatusBadge tone={loading ? 'neutral' : record.status === 'active' ? 'green' : 'neutral'}>{loading ? <LoadingIndicator label="Loading admin status…" /> : record.status === 'active' ? 'Active' : 'Inactive'}</StatusBadge></div>
     </div>
-      <ProfileNavigation items={[['general', 'Overview'], ['approvals', 'Approval Requirements']]} activeKey={tab}
+      <ProfileNavigation items={[['general', 'Overview'], ['approvals', 'Permissions']]} activeKey={tab}
         onSelect={key => { if (!busy && !attempt) guardNavigation(() => { setEditor(null); setErrors({}); setTab(key) }) }}>
         {!loading && (record.status === 'active'
           ? <DeactivateMenuItem label={attempt?.operation === 'deactivate' ? 'Check Deactivation' : 'Deactivate Admin'}
@@ -105,17 +105,17 @@ function AdminProfile({ loading = false, record, today, onSave, onSaved }) {
             </button>)}
       </ProfileNavigation>
       <div className="stack-gap">
-        {tab === 'general' && <Panel className={editor === 'details' ? 'editing-section' : ''}>
+        {tab === 'general' && <Panel className={editor === 'details' ? 'detail-surface editing-section' : 'detail-surface'}>
           {heading('General Information', 'details')}
           {editor === 'details' ? <fieldset className="onboarding-step-body" disabled={busy || Boolean(attempt)}><div className="onboarding-grid">
             <StaffPersonalFields label="Admin" draft={draft} errors={errors} emailReadOnly onChange={patch => setDraft(value => ({ ...value, ...patch }))} />
           </div><p className="helper">Login email cannot be changed through general details.</p></fieldset>
             : <div className="info-list profile-info-grid">{[['Admin name', record.details.name], ['Mobile Number', `${record.details.phone_country_code} ${record.details.phone_number}`], ['Email', record.details.email], ['Birthday', formatDate(record.details.birthday)], ['Gender', record.details.gender]].map(([label, value]) => <div className="info-row" key={label}><span>{label}</span><strong>{loading ? <LoadingIndicator label={`Loading ${label.toLowerCase()}…`} /> : value}</strong></div>)}</div>}
         </Panel>}
-        {tab === 'approvals' && <Panel className={editor === 'approvals' ? 'editing-section' : ''}>
-          {heading('Approval Requirements', 'approvals')}
+        {tab === 'approvals' && <Panel className={editor === 'approvals' ? 'detail-surface editing-section' : 'detail-surface'}>
+          {heading('Permissions', 'approvals')}
           <div className="stack-gap">{ADMIN_APPROVAL_GROUPS.map(([group, fields]) => <section key={group} className="approval-group" aria-label={group}>
-            <h3>{group}</h3><div className="approval-grid">{fields.map(([key, label]) => <ApprovalSetting loading={loading} key={key} label={label} checked={editor === 'approvals' ? requirements[key] : record.approvalNeeded[key]} disabled={editor !== 'approvals' || busy || Boolean(attempt)} onChange={checked => setRequirements(value => ({ ...value, [key]: checked }))} />)}</div>
+            <h3>{group}</h3><div className="approval-grid">{fields.map(([key, label]) => <ApprovalSetting loading={loading} key={key} label={label} checked={(editor === 'approvals' ? requirements[key] : record.approvalNeeded[key]) === false} disabled={editor !== 'approvals' || busy || Boolean(attempt)} onChange={checked => setRequirements(value => ({ ...value, [key]: !checked }))} />)}</div>
           </section>)}</div>
         </Panel>}
         {errors.save && <FailureFeedback error={errors.save} />}

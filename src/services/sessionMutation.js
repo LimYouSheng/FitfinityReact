@@ -39,6 +39,7 @@ const envelope = value => value === undefined ? [] : [value]
 const requestState = message => ({ status: message.status, request: message.request, decidedAt: message.decidedAt, cancelledAt: message.cancelledAt })
 const sessionRequest = message => message.request && ['session_time', 'session_trainer', 'session_postpone', 'fixed_weekly_schedule'].includes(message.request.type)
 // Purchases and package status use their own lifecycle actions, not session Undo.
+const planActions = new Set(['session.saveExercisePlan', 'session.copyPreviousPlan'])
 const packageActions = new Set(['client.renewPackage', 'client.deactivatePackage', 'client.reactivatePackage'])
 // Older releases journalled completion. Retain that evidence, but never offer
 // or execute its inverse, including a no-show-to-signature correction.
@@ -58,7 +59,7 @@ export function mutateSessionRecords(actor, operation, mutator) {
       return previous && session.packageId && ['date', 'from', 'to', 'scheduleState'].some(key => (key === 'scheduleState' ? (previous[key] ?? 'scheduled') !== (session[key] ?? 'scheduled') : previous[key] !== session[key]))
     })
     for (const session of affected) renumberPackageSessions(db.sessions, session.clientId, session.packageId)
-    if (['session.acknowledge', 'session.signoff'].includes(operation) || packageActions.has(operation)) return
+    if (['session.acknowledge', 'session.signoff'].includes(operation) || planActions.has(operation) || packageActions.has(operation)) return
     const sessions = [...new Set([...before.sessions, ...db.sessions].map(item => item.id))].flatMap(sessionId => {
       const previous = before.sessions.find(item => item.id === sessionId), next = db.sessions.find(item => item.id === sessionId)
       return same(previous, next) ? [] : [{ id: sessionId, position: before.sessions.findIndex(item => item.id === sessionId), before: previous ?? null, after: next ? clone(next) : null }]
@@ -127,6 +128,7 @@ export function requireUndoReady(db, entry, actor, now = new Date()) {
   if (!entry) throw new Error('This message has no recoverable session change.')
   requireUndoAuthority(db, entry, actor)
   if (changesAcknowledgement(entry)) throw new Error('Acknowledgements cannot be undone.')
+  if (planActions.has(entry.operation)) throw new Error('Exercise plans cannot be undone.')
   if (packageActions.has(entry.operation)) throw new Error('Package actions cannot be undone.')
   if (entry.status === 'undone') return
   if (Date.parse(entry.expiresAt) <= +now) throw new Error('Undo expired. Changes can only be undone within 24 hours.')
@@ -158,7 +160,7 @@ export function requireUndoReady(db, entry, actor, now = new Date()) {
 
 export function mutationForMessage(db, message, actor, now = new Date()) {
   const entry = db.sessionMutations?.find(item => item.id === message.mutationId)
-  if (!entry || changesAcknowledgement(entry) || packageActions.has(entry.operation)) return null
+  if (!entry || changesAcknowledgement(entry) || planActions.has(entry.operation) || packageActions.has(entry.operation)) return null
   const result = { id: entry.id, expiresAt: entry.expiresAt, status: entry.status, count: entry.sessions.length,
     ...(entry.operation === 'session.markWhatsAppOpened' ? { notice: 'Undo only corrects this record. It cannot recall a WhatsApp message.' } : {}) }
   if (entry.status === 'undone') return { ...result, undoneAt: entry.undoneAt }

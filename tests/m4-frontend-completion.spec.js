@@ -1,3 +1,4 @@
+import { expandFilters } from './expand-filters.js'
 import { mockPhysicalOrientation, test, expect, drawClientSignature, saveClientAndReviewCompletion, selectDemoIdentity, mockPdfSharing } from './fixtures.js'
 import { seed } from '../src/data/seed.js'
 import { withBusyCalendar } from '../src/test/fixtures/calendar.js'
@@ -9,13 +10,19 @@ async function expectCalendarDates(page, dates) {
   await expect(page.locator('.calendar-day')).toHaveCount(dates.length)
   expect(await page.locator('.calendar-day').evaluateAll(days => days.map(day => day.dataset.date))).toEqual(dates)
 }
+async function showCalendarFilters(page) {
+  const toggle = page.getByRole('button', { name: 'Calendar filters' })
+  await expect(toggle).toBeVisible()
+  if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+}
 async function expectCalendarHeaderLayout(page) {
   await Promise.all([
     expect(page.getByLabel('Calendar date')).toHaveCount(0),
     expect(page.locator('.calendar-header input[type="date"]')).toHaveCount(0),
   ])
   // One settled DOM read avoids a protocol call for every header/control rectangle.
-  const { modes, title, header, previous, next, heading, buttons } = await page.locator('.calendar-header').evaluate(element => {
+  const { modes, title, header, previous, next, heading, buttons, range, chevron } = await page.locator('.calendar-header').evaluate(element => {
     const rect = target => {
       const bounds = target.getBoundingClientRect()
       if (!bounds.width || !bounds.height || getComputedStyle(target).visibility !== 'visible') throw new Error('Calendar header measurement requires a visible control.')
@@ -23,45 +30,85 @@ async function expectCalendarHeaderLayout(page) {
     }
     const toolbar = element.nextElementSibling
     return {
-      modes: rect(element.querySelector('[aria-label="Calendar view"]')),
+      range: rect(toolbar.querySelector('.select-field-chevron')),
+      chevron: rect(toolbar.querySelector('.select-field-chevron svg')),
+      modes: rect(toolbar.querySelector('[aria-label="Calendar view"]')),
       title: rect(element.querySelector('h2')), header: rect(element),
       previous: rect(toolbar.querySelector('[aria-label="Previous calendar period"]')),
       next: rect(toolbar.querySelector('[aria-label="Next calendar period"]')),
       heading: rect(toolbar.querySelector('.calendar-range')),
-      buttons: [...element.querySelectorAll('[aria-label="Calendar view"] button')].map(rect),
+      buttons: [...toolbar.querySelectorAll('[aria-label="Calendar view"] button')].map(rect),
     }
   })
-  const sameRow = Math.abs(modes.y + modes.height / 2 - title.y - title.height / 2) <= 1
-  expect(sameRow || modes.y >= title.y + title.height).toBe(true)
-  expect(modes.x).toBeGreaterThanOrEqual(header.x)
-  expect(Math.abs(modes.x + modes.width - header.x - header.width)).toBeLessThanOrEqual(1)
+  const center = rect => rect.y + rect.height / 2
+  expect(title.bottom).toBeLessThanOrEqual(header.bottom)
+  expect(previous.y).toBeGreaterThanOrEqual(header.bottom)
+  expect(previous.x).toBeGreaterThanOrEqual(header.x)
+  expect(modes.right).toBeLessThanOrEqual(header.right)
+  expect(Math.abs(header.right - modes.right - (previous.x - header.x))).toBeLessThanOrEqual(1)
   for (const button of buttons) expect(button.height).toBe(32)
-  expect(heading.x).toBeGreaterThanOrEqual(previous.x + previous.width)
-  expect(heading.x + heading.width).toBeLessThanOrEqual(next.x)
-  expect(previous.y).toBeGreaterThanOrEqual(modes.y + modes.height)
-  expect(next.y).toBeGreaterThanOrEqual(modes.y + modes.height)
+  expect(heading.left).toBeGreaterThanOrEqual(previous.right)
+  expect(heading.right).toBeLessThanOrEqual(next.left)
+  expect(next.right).toBeLessThanOrEqual(modes.left)
+  expect(range.left).toBeGreaterThanOrEqual(heading.left)
+  expect(range.right).toBeLessThanOrEqual(heading.right)
+  expect(Math.abs(range.left - previous.right - (next.left - range.right))).toBeLessThanOrEqual(1)
+  for (const control of [previous, next, heading, range, chevron]) expect(Math.abs(center(control) - center(modes))).toBeLessThanOrEqual(1)
 }
+
+test('M4 calendar displays a single period when collapsed and clears it on reset', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-09-02T04:00:00Z'))
+  await page.goto('/#/dashboard')
+  const filters = page.getByRole('button', { name: 'Calendar filters' })
+  await expect(filters).toHaveText('')
+  await expect(filters.locator('svg')).toBeVisible()
+  await filters.click()
+  const choose = async label => {
+    await page.locator('.calendar-range').click()
+    await page.getByRole('option', { name: label, exact: true }).filter({ visible: true }).click()
+  }
+  await expect(page.getByLabel('Calendar week')).toHaveValue('2026-09-02')
+  await choose('08/09/2026 – 14/09/2026')
+  await filters.click()
+  await expect(filters).toHaveText('8–14 Sept 2026')
+  await filters.click()
+  await page.getByRole('button', { name: 'Monthly', exact: true }).click()
+  await expect(filters).toHaveText('Sept 2026')
+  await choose('Oct 2026')
+  await filters.click()
+  await expect(filters).toHaveText('Oct 2026')
+  await filters.click()
+  await choose('Reset to today')
+  await expect(page.getByLabel('Calendar week')).toHaveValue('2026-09-02')
+  await filters.click()
+  await expect(filters).toHaveText('')
+  await expect(page.locator('.calendar-day')).toHaveCount(7)
+})
 
 test('M4 weekly and monthly calendars support periods, session navigation and retained Back state',async({page})=>{
   await page.clock.setFixedTime(new Date('2026-12-30T04:00:00Z'))
   await page.addInitScript(data => { const key = 'fitfinity-m2-demo-db-v4'; if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(data)) }, seed)
   await page.goto('/#/dashboard')
+  await showCalendarFilters(page)
   await expect(page.getByRole('button', { name: 'Weekly', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByLabel('Calendar date')).toHaveCount(0)
   const initialWeek = ['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03', '2027-01-04', '2027-01-05']
   await expectCalendarDates(page, initialWeek)
-  await expect(page.locator('.calendar-day-head > span')).toHaveText(['Today', 'Thu', 'Fri', 'Sat', 'Sun', 'Mon', 'Tue'])
+  await expect(page.locator('.calendar-day-head .date-short')).toHaveText(['Wed 30 Dec', 'Thu 31 Dec', 'Fri 1 Jan', 'Sat 2 Jan', 'Sun 3 Jan', 'Mon 4 Jan', 'Tue 5 Jan'])
+  await expect(calendarDay(page, '2026-12-30').locator('.today-label')).toHaveText('Today')
   await expect(page.locator('.calendar-range option:checked')).toHaveText('30/12/2026 – 05/01/2027')
   await expect(page.getByRole('button', { name: 'Next calendar period' })).toBeDisabled()
   await expect(page.getByLabel('Calendar week').locator('option:not([hidden])')).toHaveCount(5)
   await page.getByLabel('Calendar week').selectOption('2026-12-22')
   await expectCalendarDates(page, ['2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27', '2026-12-28'])
   await page.reload()
+  await showCalendarFilters(page)
   await expect(page.getByLabel('Calendar week')).toHaveValue('2026-12-22')
+  await showCalendarFilters(page)
   await page.getByRole('button',{name:'Monthly',exact:true}).click()
   await expect(page.getByLabel('Calendar date')).toHaveCount(0)
   await expectCalendarDates(page, Array.from({ length: 31 }, (_, index) => `2026-12-${String(index + 1).padStart(2, '0')}`))
-  await expect(page.getByLabel('Calendar month').locator('option')).toHaveCount(12)
+  await expect(page.getByLabel('Calendar month').locator('option:not([value=""])')).toHaveCount(12)
   await page.getByLabel('Calendar month').selectOption('2026-01-01')
   await expect(page.getByRole('button', { name: 'Previous calendar period' })).toBeDisabled()
   await page.getByLabel('Calendar month').selectOption('2026-09-01')
@@ -77,6 +124,7 @@ test('M4 weekly and monthly calendars support periods, session navigation and re
   await day.getByRole('button').filter({hasText:'Amanda Lim'}).first().click()
   await expect(page.getByRole('button',{name:'Client Sign',exact:true})).toBeVisible()
   await page.goBack()
+  await showCalendarFilters(page)
   await expect(page.getByRole('button',{name:'Monthly',exact:true})).toHaveAttribute('aria-pressed','true')
   await expectCalendarDates(page, Array.from({ length: 30 }, (_, index) => `2026-09-${String(index + 1).padStart(2, '0')}`))
   await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -99,22 +147,24 @@ test('M4 client signing requires ink, clears, confirms once and reopens after re
   const review=page.getByRole('dialog',{name:'Complete this session?'})
   await expect(review.getByRole('img')).toBeVisible()
   await review.getByRole('button',{name:'Complete Session'}).click()
+  await expect(page.getByLabel('Session status summary')).toHaveText('Completed')
+  await expect(page.getByRole('button', { name: 'View Trainer Signature' })).toBeVisible()
   await expect(page.getByRole('button',{name:'View Client Signature'})).toBeVisible()
   const saved = (await stored(page)).sessions.find(item => item.id === 's1')
   await page.reload()
   await page.getByRole('button',{name:'View Client Signature'}).click()
-  const preview = page.getByRole('dialog',{name:'Client signature'})
+  const preview = page.getByRole('dialog',{name:'View Signature'})
   await expect(preview.getByRole('img')).toBeVisible()
-  await expect(preview).toContainText('Signed on')
-  await expect(preview.locator('time')).toHaveAttribute('datetime', saved.acknowledgement.recordedAt)
+  await expect(preview).toContainText(saved.acknowledgement.signerName)
+  await expect(preview.locator('time')).toHaveAttribute('datetime', saved.signoffHistory[0].recordedAt)
   await expect(preview.getByRole('textbox')).toHaveCount(0)
   await expect(preview.getByRole('button', { name: 'Clear Signature' })).toHaveCount(0)
   await expect(preview.getByRole('button', { name: 'Save Signature' })).toHaveCount(0)
-  await preview.getByRole('button', { name: 'Close', exact: true }).click()
+  await preview.getByRole('button', { name: 'Close dialog', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Update Completion' })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Client Sign', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Client Sign', exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Complete Session', exact: true })).toHaveCount(0)
-  await expect(page.getByLabel('Acknowledgement history').locator('time')).toHaveAttribute('datetime', saved.acknowledgement.recordedAt)
+  await expect(page.locator('.signoff-row time').first()).toHaveAttribute('datetime', saved.signoffHistory[0].recordedAt)
   expect((await stored(page)).sessions.find(item => item.id === 's1')).toEqual(saved)
   expect((await stored(page)).packageCreditTransactions.filter(item=>item.sessionId==='s1')).toHaveLength(1)
 })
@@ -135,6 +185,7 @@ test('M4 content preview, save, filtering, edit and archive persist',async({page
   await page.getByRole('dialog',{name:'Save content?'}).getByRole('button',{name:'Save Content'}).click()
   await expect(page.getByRole('button',{name:'Back to Content'})).toBeVisible()
   await page.getByRole('button',{name:'Back to Content'}).click()
+  await expandFilters(page)
   await page.getByLabel('Search content').fill('introduction')
   await page.getByLabel('Filter content status').selectOption('archived')
   await expect(page.getByRole('button',{name:'Edit Studio introduction'})).toBeVisible()
@@ -142,7 +193,7 @@ test('M4 content preview, save, filtering, edit and archive persist',async({page
 test('M4 signed-in trainers cannot resolve another client or session through a direct URL',async({page})=>{
   await page.goto('/#/dashboard')
   await selectDemoIdentity(page, 'u-marcus')
-  await expect(page.getByRole('heading',{name:'Trainer Dashboard'})).toBeVisible()
+  await expect(page.getByRole('heading',{name:'Welcome back, Marcus Tan'})).toBeVisible()
   await changeRoute(page,'clients/c2')
   await expect(page.getByText('This client is unavailable for your account.')).toBeVisible()
   await changeRoute(page,'content')
@@ -220,7 +271,7 @@ async function openBusyCalendar(page, isMobile) {
   await page.clock.setFixedTime(new Date('2026-09-02T15:59:00Z'))
   const data = withBusyCalendar(seed)
   for (const session of data.sessions) session.status = ['not_planned', 'planned', 'completed'][(Number(session.from.slice(0, 2)) - 8) % 3]
-  const statusLabels = ['Not Planned', 'Planned', 'Completed', 'Not Planned', 'Planned', 'Completed', 'Not Planned', 'Planned']
+  const statusLabels = ['Not planned', 'Planned', 'Completed', 'Not planned', 'Planned', 'Completed', 'Not planned', 'Planned']
   data.sessions.push({ ...data.sessions[0], id: 'single-session', date: '2026-09-05', trainerId: 't1' })
   await page.addInitScript(({ key, data }) => {
     if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(data))
@@ -230,12 +281,23 @@ async function openBusyCalendar(page, isMobile) {
   return statusLabels
 }
 
+async function expectTrainerWeek(page) {
+  await Promise.all([
+    expect(page.locator('.calendar-range option:checked')).toHaveText('02/09/2026 – 08/09/2026'),
+    expect(page.locator('.trainer-agenda .calendar-event')).toHaveCount(14),
+    expect(page.locator('.calendar-agenda-date time')).toHaveText([/^Wed, 2 Sept?$/, /^Today, 3 Sept?$/, /^Sat, 5 Sept?$/]),
+    expect(page.locator('.calendar-grid, .calendar-summary, .calendar-agenda-date > span')).toHaveCount(0),
+  ])
+  expect(await page.locator('[data-agenda-date]').evaluateAll(days => days.map(day => day.dataset.agendaDate))).toEqual(['2026-09-02', '2026-09-03', '2026-09-05'])
+}
+
 // Keep each role's midnight, weekly, monthly, popup and Back checks together.
 // Switch from the populated owner calendar so a stale count or row leak fails.
 for (const [identity, total] of [['u-owner', 14], ['u-marcus', 8]]) {
   test(`M4 Oracle calendars keep all weekly and monthly rows and grouped day popups for ${identity}`, async ({ page, isMobile }) => {
     const statusLabels = await openBusyCalendar(page, isMobile)
     if (identity === 'u-marcus') {
+      await showCalendarFilters(page)
       await page.getByRole('button', { name: 'Monthly', exact: true }).click()
       const day = page.getByRole('button', { name: 'Show sessions for 2026-09-02', exact: true })
       await expect(day.locator('strong')).toHaveText('14')
@@ -246,39 +308,46 @@ for (const [identity, total] of [['u-owner', 14], ['u-marcus', 8]]) {
       await page.reload()
       await selectDemoIdentity(page, identity)
     }
+    await showCalendarFilters(page)
     await page.getByRole('button', { name: 'Next calendar period' }).click()
     await page.getByRole('button', { name: 'Previous calendar period' }).click()
     // Cross Singapore midnight after navigation has retained the selected week.
     await page.clock.setFixedTime(new Date('2026-09-02T16:01:00Z'))
     await page.reload()
-    await expectCalendarDates(page, ['2026-09-02', '2026-09-03', '2026-09-04', '2026-09-05', '2026-09-06', '2026-09-07', '2026-09-08'])
+    const trainerAgenda = identity === 'u-marcus'
+    const week = ['2026-09-02', '2026-09-03', '2026-09-04', '2026-09-05', '2026-09-06', '2026-09-07', '2026-09-08']
+    if (trainerAgenda) await expectTrainerWeek(page)
+    else await expectCalendarDates(page, week)
+    await showCalendarFilters(page)
     for (const mode of ['Weekly', 'Monthly']) {
       await page.getByRole('button', { name: mode, exact: true }).click()
       await expect(page.getByLabel('Calendar date')).toHaveCount(0)
-      if (mode === 'Weekly') {
-        await expectCalendarDates(page, ['2026-09-02', '2026-09-03', '2026-09-04', '2026-09-05', '2026-09-06', '2026-09-07', '2026-09-08'])
-        if (identity === 'u-owner') await expect(page.locator('.calendar-day-head > span')).toHaveText(['Wed', 'Today', 'Fri', 'Sat', 'Sun', 'Mon', 'Tue'])
-        else {
-          await expect(calendarDay(page, '2026-09-02').locator('.calendar-agenda-date')).toContainText('Wednesday, 02/09/2026')
-          await expect(calendarDay(page, '2026-09-08').locator('.calendar-agenda-date')).toContainText('Tuesday, 08/09/2026')
-        }
-      } else await expectCalendarDates(page, Array.from({ length: 30 }, (_, index) => `2026-09-${String(index + 1).padStart(2, '0')}`))
+      const trainerWeek = trainerAgenda && mode === 'Weekly'
+      if (trainerWeek) await expectTrainerWeek(page)
+      else if (mode === 'Weekly') {
+        await expectCalendarDates(page, week)
+        await expect(calendarDay(page, '2026-09-03').locator('.today-label')).toHaveText('Today')
+      } else {
+        await expectCalendarDates(page, Array.from({ length: 30 }, (_, index) => `2026-09-${String(index + 1).padStart(2, '0')}`))
+        await expect(page.locator('.month-weekday')).toHaveText(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'])
+      }
       const date = page.getByRole('button', { name: 'Show sessions for 2026-09-02', exact: true })
-      const busy = page.locator('.calendar-day').filter({ has: date })
-      const trainerWeek = identity === 'u-marcus' && mode === 'Weekly'
+      const busy = trainerWeek ? page.locator('[data-agenda-date="2026-09-02"]') : calendarDay(page, '2026-09-02')
+      const focusDate = date
       await Promise.all([
         expect(date).toHaveAttribute('aria-haspopup', 'dialog'),
-        expect(date.locator('.calendar-date-action')).toBeVisible(),
-        expect(date.locator('.calendar-date-action')).toContainText('View day'),
+        expect(date.locator('time')).toHaveAttribute('datetime', '2026-09-02'),
         expect(page.locator('.calendar-more')).toHaveCount(0),
       ])
       expect((await date.boundingBox()).height).toBeGreaterThanOrEqual(44)
       if (trainerWeek) {
+        const agenda = page.locator('[data-agenda-date="2026-09-02"]')
+        await expect(page.locator('.trainer-agenda .calendar-event')).toHaveCount(14)
         await Promise.all([
-          expect(busy.locator('.calendar-event strong')).toHaveText(['08:00–09:00', '09:00–10:00', '10:00–11:00', '11:00–12:00', '12:00–13:00', '13:00–14:00', '14:00–15:00', '15:00–16:00']),
-          expect(busy.locator('.calendar-event-status')).toHaveText(statusLabels),
+          expect(agenda.locator('.calendar-event strong')).toHaveText(['08:00–09:00', '09:00–10:00', '10:00–11:00', '11:00–12:00', '12:00–13:00', '13:00–14:00', '14:00–15:00', '15:00–16:00']),
+          expect(agenda.locator('.calendar-event-status')).toHaveText(statusLabels),
         ])
-        const rows = busy.locator('.calendar-event')
+        const rows = agenda.locator('.calendar-event')
         const measurements = await rows.evaluateAll(elements => elements.map(element => {
           const status = element.querySelector('.calendar-event-status')
           const rect = selector => {
@@ -306,12 +375,16 @@ for (const [identity, total] of [['u-owner', 14], ['u-marcus', 8]]) {
         await expect(page).toHaveURL(/#\/sessions\/busy-7$/)
         await expect(page.getByRole('button', { name: 'Client Sign', exact: true })).toBeVisible()
         await page.goBack()
-        await expect(page.getByRole('button', { name: 'Weekly', exact: true })).toHaveAttribute('aria-pressed', 'true')
-        await expectCalendarDates(page, ['2026-09-02', '2026-09-03', '2026-09-04', '2026-09-05', '2026-09-06', '2026-09-07', '2026-09-08'])
+        await showCalendarFilters(page)
+        await expect(page.getByRole('button', { name: mode, exact: true })).toHaveAttribute('aria-pressed', 'true')
+        if (trainerWeek) await expectTrainerWeek(page)
       } else {
         const single = page.getByRole('button', { name: 'Show sessions for 2026-09-05', exact: true })
         await Promise.all([
           expect(date.locator('strong')).toHaveText(String(total)),
+          expect(date).toHaveAttribute('aria-description', `${total} sessions`),
+          expect(date.locator('.session-count-icon')).toHaveCount(mode === 'Monthly' ? 1 : 0),
+          expect(page.locator('.calendar-header .list-count strong')).toHaveText(trainerAgenda ? '14' : '20'),
           expect(date.locator('.calendar-count-label')).toHaveText('sessions'),
           expect(single.locator('.calendar-count-label')).toHaveText('session'),
           expect(page.locator('.calendar-grid .calendar-event')).toHaveCount(0),
@@ -324,52 +397,48 @@ for (const [identity, total] of [['u-owner', 14], ['u-marcus', 8]]) {
         if (mode === 'Monthly') {
           expect(Math.max(...layout.top.slice(0, 6)) - Math.min(...layout.top.slice(0, 6))).toBeLessThanOrEqual(1)
           expect(layout.top[6]).toBeGreaterThan(layout.top[0])
-          expect(Math.abs(layout.left[0] - layout.gridLeft - layout.cellWidth - 1)).toBeLessThanOrEqual(1)
-          expect(Math.abs(layout.left[6] - layout.gridLeft - 1)).toBeLessThanOrEqual(1)
-        } else expect(Math.max(...layout.top) - Math.min(...layout.top)).toBeLessThanOrEqual(1)
+          expect(Math.abs(layout.left[0] - layout.gridLeft - layout.cellWidth)).toBeLessThanOrEqual(1)
+          expect(Math.abs(layout.left[6] - layout.gridLeft)).toBeLessThanOrEqual(1)
+        } else {
+          expect(Math.max(...layout.left) - Math.min(...layout.left)).toBeLessThanOrEqual(1)
+          for (const [i, top] of layout.top.slice(1).entries()) expect(top - layout.top[i]).toBeGreaterThanOrEqual(44)
+        }
         expect(Math.min(...layout.left)).toBeGreaterThanOrEqual(0)
         expect(layout.right).toBeLessThanOrEqual(layout.width)
       }
-      const emptyDate = page.getByRole('button', { name: 'Show sessions for 2026-09-04', exact: true })
-      const emptyDay = calendarDay(page, '2026-09-04')
-      await Promise.all([
-        expect(emptyDate).toHaveCount(0),
-        expect(emptyDay.locator('button, [tabindex], .calendar-date-action, .calendar-count-label')).toHaveCount(0),
-        expect(emptyDay).not.toContainText('View day'),
-      ])
+      const today = trainerWeek ? page.locator('[data-agenda-date="2026-09-03"]') : calendarDay(page, '2026-09-03')
+      await expect(page.getByRole('button', { name: 'Show sessions for 2026-09-04', exact: true })).toHaveCount(0)
+      await expect(today).toHaveAttribute('aria-current', 'date')
+      await expect(date).toBeEnabled()
+      await expect(today).toHaveCSS('opacity', '1')
+      if (trainerAgenda) await expect(page.locator('[data-agenda-date="2026-09-04"]')).toHaveCount(0)
       if (trainerWeek) {
-        await Promise.all([
-          expect(emptyDay.locator('.calendar-agenda-date')).toContainText('Friday, 04/09/2026'),
-          expect(emptyDay.locator('.calendar-agenda-date')).not.toHaveAttribute('aria-haspopup'),
-          expect(emptyDay).toContainText('No sessions'),
-        ])
+        await expect(today.locator('time')).toContainText('Today')
+        await expect(today.locator('.calendar-event')).toHaveCount(5)
       } else {
+        const emptyDay = calendarDay(page, '2026-09-04')
         await Promise.all([
-          expect(emptyDay.locator('.calendar-day-head time')).toHaveText('4'),
+          expect(emptyDay.locator('button, [tabindex], .calendar-quantity')).toHaveCount(0),
+          expect(emptyDay.locator('time')).toHaveAttribute('datetime', '2026-09-04'),
           expect(emptyDay).not.toContainText('No sessions'),
+          expect(emptyDay).not.toHaveClass(/calendar-past/),
+          expect(emptyDay).toHaveCSS('opacity', '1'),
+          expect(busy).toHaveClass(/calendar-past/),
+          expect(today).not.toHaveClass(/calendar-past/),
+          expect(today).toHaveClass(/calendar-today/),
         ])
-        if (mode === 'Monthly') expect((await emptyDay.boundingBox()).height).toBeGreaterThanOrEqual(76)
+        if (mode === 'Monthly') {
+          await expect(emptyDay.locator('time')).toHaveText('4')
+          expect((await emptyDay.boundingBox()).height).toBeGreaterThanOrEqual(76)
+          expect(await today.evaluate(day => getComputedStyle(day).boxShadow)).not.toBe('none')
+        } else await expect(today.locator('.today-label')).toBeVisible()
+        await expect(page.locator('.calendar-summary, .trainer-agenda, .calendar-columns')).toHaveCount(0)
+        await page.getByRole('button', { name: mode, exact: true }).focus()
+        await page.mouse.move(0, 0)
+        const pastOpacity = await busy.evaluate(day => Number(getComputedStyle(day).opacity))
+        expect(pastOpacity).toBeGreaterThan(0)
+        expect(pastOpacity).toBeLessThan(1)
       }
-      // Restore neutral focus/hover after session Back before measuring past-day dimming.
-      await page.getByRole('button', { name: mode, exact: true }).focus()
-      await page.mouse.move(0, 0)
-      const today = calendarDay(page, '2026-09-03')
-      const future = emptyDay
-      await Promise.all([
-        expect(busy).toHaveClass(/calendar-past/),
-        expect(date).toBeEnabled(),
-        expect(today).not.toHaveClass(/calendar-past/),
-        expect(today).toHaveClass(/calendar-today/),
-        expect(today).toHaveAttribute('aria-current', 'date'),
-        expect(today.getByText('Today', { exact: true })).toBeVisible(),
-        expect(future).not.toHaveClass(/calendar-past/),
-        expect(today).toHaveCSS('opacity', '1'),
-        expect(future).toHaveCSS('opacity', '1'),
-      ])
-      expect(await today.evaluate(day => getComputedStyle(day).boxShadow)).not.toBe('none')
-      const pastOpacity = await busy.evaluate(day => Number(getComputedStyle(day).opacity))
-      expect(pastOpacity).toBeGreaterThan(0)
-      expect(pastOpacity).toBeLessThan(1)
       for (const surface of [busy, today]) {
         const ratios = await surface.evaluate(day => {
           const rgba = value => value.match(/[\d.]+/g).map(Number)
@@ -391,15 +460,16 @@ for (const [identity, total] of [['u-owner', 14], ['u-marcus', 8]]) {
           const opacity = Number(getComputedStyle(day).opacity)
           const behind = background(day.parentElement)
           const dim = rgb => rgb.slice(0, 3).map((value, index) => value * opacity + behind[index] * (1 - opacity))
-          return [...day.querySelectorAll('.calendar-date strong, .calendar-count-label, .calendar-date-action, .calendar-day-head, .calendar-today-label, .calendar-agenda-date, .calendar-event strong, .calendar-event-client, .calendar-event-status')].map(element => {
+          return [...day.querySelectorAll('.calendar-date strong, .calendar-count-label, .calendar-day-head time, .today-label, .calendar-agenda-date, .calendar-event strong, .calendar-event-client, .calendar-event-status')].map(element => {
             const foreground = luminance(dim(rgba(getComputedStyle(element).color)))
             const surface = luminance(dim(background(element)))
             return (Math.max(foreground, surface) + 0.05) / (Math.min(foreground, surface) + 0.05)
           })
         })
+        expect(ratios.length).toBeGreaterThan(0)
         expect(Math.min(...ratios)).toBeGreaterThanOrEqual(4.5)
       }
-      await date.focus()
+      await focusDate.focus()
       await expect(busy).toHaveCSS('opacity', '1')
       await date.click()
       const dialog = page.getByRole('dialog', { name: 'Calendar sessions' })
@@ -448,6 +518,7 @@ async function restoreTrainerMonth(page) {
   await expect(page).toHaveURL(/#\/sessions\/busy-7$/)
   await expect(page.getByRole('button', { name: 'Client Sign', exact: true })).toBeVisible()
   await page.goBack()
+  await showCalendarFilters(page)
   await expect(page.getByRole('button', { name: 'Monthly', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await expectCalendarDates(page, Array.from({ length: 30 }, (_, index) => `2026-09-${String(index + 1).padStart(2, '0')}`))
 }
@@ -457,46 +528,43 @@ async function restoreTrainerMonth(page) {
 test('M4 restored trainer calendar keeps all weekly and monthly rows across viewport changes', async ({ page, isMobile }) => {
   const statusLabels = await openBusyCalendar(page, isMobile)
   await selectDemoIdentity(page, 'u-marcus')
+  await showCalendarFilters(page)
   await page.getByRole('button', { name: 'Next calendar period' }).click()
   await page.getByRole('button', { name: 'Previous calendar period' }).click()
   await page.clock.setFixedTime(new Date('2026-09-02T16:01:00Z'))
   await page.reload()
+  await showCalendarFilters(page)
   await page.getByRole('button', { name: 'Monthly', exact: true }).click()
   await restoreTrainerMonth(page)
   const original = page.viewportSize()
   for (const width of [320, 900, original.width]) {
     await page.setViewportSize({ ...original, width })
     const todayHead = page.locator('.calendar-today .calendar-day-head')
-    const count = page.getByRole('button', { name: 'Show sessions for 2026-09-02', exact: true })
+    const dayButton = calendarDay(page, '2026-09-02').locator('.calendar-date')
     const emptyMonthDay = calendarDay(page, '2026-09-04')
     await Promise.all([
-      expect(todayHead.getByText('Today', { exact: true })).toBeVisible(),
+      expect(todayHead.locator('time')).toHaveText('3'),
       expectCalendarHeaderLayout(page),
-      expect(count.locator('strong')).toHaveText('8'),
-      expect(count.locator('.calendar-count-label')).toBeVisible(),
-      expect(count.locator('.calendar-date-action')).toBeVisible(),
-      expect(page.locator('.calendar-grid .calendar-event')).toHaveCount(0),
-      expect(emptyMonthDay.locator('button, [tabindex], .calendar-date-action, .calendar-count-label')).toHaveCount(0),
+      expect(dayButton).toHaveAccessibleName('Show sessions for 2026-09-02'),
+      expect(dayButton.locator('strong')).toHaveText('8'),
+      expect(dayButton.locator('.session-count-icon')).toBeVisible(),
+      expect(page.locator('.trainer-agenda')).toHaveCount(0),
+      expect(emptyMonthDay.locator('button, [tabindex]')).toHaveCount(0),
       expect(emptyMonthDay.locator('time')).toHaveText('4'),
     ])
     expect(await todayHead.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0)
-    const countBox = await count.boundingBox()
-    const labelBox = await count.locator('.calendar-count-label').boundingBox()
-    expect(labelBox.x).toBeGreaterThanOrEqual(countBox.x)
-    expect(labelBox.x + labelBox.width).toBeLessThanOrEqual(countBox.x + countBox.width)
-    expect(labelBox.height).toBeLessThanOrEqual(await count.locator('.calendar-count-label').evaluate(element => parseFloat(getComputedStyle(element).lineHeight)) + 1)
-    expect(await count.locator('.calendar-count-label').evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0)
+    expect((await dayButton.boundingBox()).height).toBeGreaterThanOrEqual(44)
+    expect(await dayButton.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0)
+    await showCalendarFilters(page)
     await page.getByRole('button', { name: 'Weekly', exact: true }).click()
-    await expectCalendarDates(page, ['2026-09-02', '2026-09-03', '2026-09-04', '2026-09-05', '2026-09-06', '2026-09-07', '2026-09-08'])
-    const busy = page.locator('.calendar-day').filter({ has: page.getByRole('button', { name: 'Show sessions for 2026-09-02', exact: true }) })
-    const emptyWeekDay = calendarDay(page, '2026-09-04')
+    await expectTrainerWeek(page)
+    const busy = page.locator('[data-agenda-date="2026-09-02"]')
     await Promise.all([
       expectCalendarHeaderLayout(page),
       expect(busy.locator('.calendar-event')).toHaveCount(8),
       expect(busy.locator('.calendar-event-status')).toHaveText(statusLabels),
       expect(busy.locator('.calendar-event').last()).toBeVisible(),
-      expect(emptyWeekDay.locator('button, [tabindex], .calendar-date-action')).toHaveCount(0),
-      expect(emptyWeekDay).toContainText('No sessions'),
+      expect(page.locator('[data-agenda-date="2026-09-04"]')).toHaveCount(0),
     ])
     const statuses = busy.locator('.calendar-event-status')
     const overflows = await statuses.evaluateAll(elements => elements.map(element => element.scrollWidth - element.clientWidth))
@@ -506,6 +574,7 @@ test('M4 restored trainer calendar keeps all weekly and monthly rows across view
       expect(overflow).toBeLessThanOrEqual(0)
     }))
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+    await showCalendarFilters(page)
     await page.getByRole('button', { name: 'Monthly', exact: true }).click()
   }
 })
@@ -514,6 +583,7 @@ test('M4 calendar date popup closes with browser Back and reopens an empty day w
   await page.clock.setFixedTime(new Date('2032-02-29T04:00:00Z'))
   await page.addInitScript(data => { const key = 'fitfinity-m2-demo-db-v4'; if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(data)) }, seed)
   await page.goto('/#/dashboard')
+  await showCalendarFilters(page)
   await page.getByRole('button', { name: 'Monthly', exact: true }).click()
   await expect(page.getByLabel('Calendar date')).toHaveCount(0)
   await expectCalendarDates(page, Array.from({ length: 29 }, (_, index) => `2032-02-${String(index + 1).padStart(2, '0')}`))
@@ -522,11 +592,12 @@ test('M4 calendar date popup closes with browser Back and reopens an empty day w
   await expect(emptyToday.getByText('Today', { exact: true })).toBeVisible()
   await expect(emptyToday.locator('time')).toHaveText('29')
   await expect(page.getByLabel('Monthly calendar').locator('button, [tabindex], .calendar-date-action, .calendar-count-label')).toHaveCount(0)
+  await showCalendarFilters(page)
   await page.getByRole('button', { name: 'Weekly', exact: true }).click()
   await expectCalendarDates(page, ['2032-02-29', '2032-03-01', '2032-03-02', '2032-03-03', '2032-03-04', '2032-03-05', '2032-03-06'])
   await expect(page.getByLabel('Calendar date')).toHaveCount(0)
   await expect(page.getByLabel('Weekly calendar').locator('button, [tabindex], .calendar-date-action, .calendar-count-label')).toHaveCount(0)
-  await expect(emptyToday.locator('.calendar-day-head time')).toHaveText('29')
+  await expect(emptyToday.locator('.calendar-day-head time')).toHaveAttribute('datetime', '2032-02-29')
   await expect(emptyToday).not.toContainText('View day')
   // A saved day URL still opens an informative dialog when that day has no records.
   await changeRoute(page, 'dashboard/day/2032-02-29')
@@ -534,6 +605,7 @@ test('M4 calendar date popup closes with browser Back and reopens an empty day w
   await page.goBack()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expectCalendarDates(page, ['2032-02-29', '2032-03-01', '2032-03-02', '2032-03-03', '2032-03-04', '2032-03-05', '2032-03-06'])
+  await showCalendarFilters(page)
   await expect(page.getByRole('button', { name: 'Weekly', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await page.goForward()
   await expect(page.getByRole('dialog', { name: 'Calendar sessions' })).toBeVisible()

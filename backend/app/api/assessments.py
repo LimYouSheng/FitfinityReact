@@ -203,8 +203,11 @@ def save(session, principal, assessment_id, key, body):
         raise conflict()
     if body.expectedClientId is not None and person.client_id != body.expectedClientId:
         raise conflict()
-    current = session.scalar(
-        select(ClientAssessmentRevision).where(
+    # Stamp completion with the business date. Draft saves and voids retain the original date.
+    day = session.scalar(
+        text("SELECT (clock_timestamp() AT TIME ZONE 'Asia/Singapore')::date")
+        if body.event in {"completed", "correction"}
+        else select(ClientAssessmentRevision.assessment_date).where(
             ClientAssessmentRevision.assessment_id == record.id,
             ClientAssessmentRevision.revision == record.version,
         )
@@ -214,7 +217,7 @@ def save(session, principal, assessment_id, key, body):
         record.id,
         body.expectedVersion,
         principal.user_id,
-        current.assessment_date,
+        day,
         body.answers,
         event=body.event,
         reason=body.reason,

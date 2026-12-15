@@ -4,6 +4,7 @@ import hashlib
 import json
 import re
 from datetime import date, timedelta
+from uuid import UUID
 
 from sqlalchemy import or_, select, text
 
@@ -234,7 +235,7 @@ def approved_record(session, approval, current):
         minutes=approval.total_minutes,
         amountCents=approval.amount_cents,
         reviewCount=0,
-        closed=True,
+        closed=current.closed,
         status="Approved",
         revision=approval.source_sha256,
         approvedAt=approval.created_at,
@@ -343,11 +344,15 @@ def reconcile(session, principal, key):
     return saved(previous)
 
 
-def approve(session, principal, key, identity, request_key, body):
+def approve(session, principal, key, identity, request_key, body, *, batch_id=None):
     """Serialize session decisions and lock rate evidence before final approval."""
     previous = receipt(session, principal, request_key)
     if previous:
-        if (previous.cycle_key, previous.trainer_id, previous.source_sha256) != (
+        if previous.batch_id != batch_id or (
+            previous.cycle_key,
+            previous.trainer_id,
+            previous.source_sha256,
+        ) != (
             key,
             identity,
             body.revision,
@@ -393,7 +398,8 @@ def approve(session, principal, key, identity, request_key, body):
     viewed, evidence = draft(session, key, trainer, today(session))
     if (
         viewed.revision != body.revision
-        or not viewed.closed
+        or key > cycle_for(today(session))
+        or viewed.sessions != viewed.totalSessions
         or not viewed.sessions
         or viewed.reviewCount
     ):
@@ -406,6 +412,7 @@ def approve(session, principal, key, identity, request_key, body):
         raise conflict()
     approval = RemunerationApproval(
         id=request_key,
+        batch_id=batch_id,
         trainer_id=identity,
         trainer_name=trainer.name,
         cycle_key=key,
@@ -468,3 +475,47 @@ def approve(session, principal, key, identity, request_key, body):
     ):
         session.add(MessageReceipt(message_id=notice.id, user_id=user_id))
     return saved(approval)
+
+
+def batch_receipt(session, principal, request_key):
+    """Only the submitting Owner can recover this exact set of approvals."""
+    principal.owner()
+    session.execute(text("SELECT pg_advisory_xact_lock(:lock)"), {"lock": DECISION_LOCK})
+    return [
+        saved(row)
+        for row in session.scalars(
+            select(RemunerationApproval)
+            .where(
+                RemunerationApproval.actor_id == principal.user_id,
+                RemunerationApproval.batch_id == request_key,
+            )
+            .order_by(RemunerationApproval.trainer_id)
+        )
+    ]
+
+
+def approve_batch(session, principal, key, request_key, body):
+    """Recheck the entire cycle inside the decision barrier. Any conflict rolls back all writes."""
+    from uuid import uuid4
+
+    from app.api.portal_pay import overview
+
+    previous = batch_receipt(session, principal, request_key)
+    if previous:
+        if any(row.cycle != key for row in previous) or {
+            row.trainerId: row.revision for row in previous
+        } != {identity: review.revision for identity, review in body.reviews.items()}:
+            raise AuthError("idempotency_conflict", "Review this approval before retrying.", 409)
+        return previous
+    trainers = overview(session, principal, key, 1, today(session), complete=True)["trainers"]
+    pending = {
+        UUID(row.trainerId) for row in trainers if row.totalSessions and row.status != "Approved"
+    }
+    if pending != body.reviews.keys() or any(row.changed or row.reviewCount for row in trainers):
+        raise conflict()
+    return [
+        approve(
+            session, principal, key, identity, uuid4(), body.reviews[identity], batch_id=request_key
+        )
+        for identity in sorted(pending)
+    ]

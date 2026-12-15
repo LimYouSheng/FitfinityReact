@@ -5,6 +5,20 @@ for (const state of ['login', 'verify', 'password', 'enroll', 'unlock']) test(`a
   await page.clock.setFixedTime(new Date('2026-09-02T10:00:00Z'))
   await page.goto('/tests/visual/auth.fixture.html?state=' + state)
   await expect(page.locator('.auth-card')).toBeVisible()
+  if (['verify', 'unlock'].includes(state)) {
+    await expect(page.getByRole('heading', { name: 'Multi-factor authentication' })).toBeVisible()
+    const code = page.getByLabel('Authenticator code', { exact: true })
+    await expect(code).toHaveCSS('text-align', 'center')
+    await expect(code).toHaveAttribute('placeholder', '6-digit code')
+    await expect(code).toHaveAccessibleDescription('Enter the 6-digit code from your authenticator app.')
+    await expect(page.getByText('Can’t get a code? Contact your administrator.')).toBeVisible()
+    const corner = page.getByRole('button', { name: state === 'verify' ? 'Back to sign in' : 'Sign out', exact: true })
+    await expect(corner).toHaveCSS('border-top-width', '0px')
+    await expect(corner).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+    const card = await page.locator('.auth-card').boundingBox(), target = await corner.boundingBox()
+    expect([target.x - card.x, target.y - card.y, target.width, target.height]).toEqual([9, 9, 44, 44])
+    expect((await code.boundingBox()).width).toBe((await page.getByRole('button', { name: 'Verify', exact: true }).boundingBox()).width)
+  }
   if (state === 'unlock') {
     await expect(page.getByRole('heading', { name: 'Welcome Back, Alex Lee' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible()
@@ -24,8 +38,8 @@ for (const state of ['login', 'verify', 'password', 'enroll', 'unlock']) test(`a
     const card = await page.locator('.auth-card').boundingBox(), button = await back.boundingBox()
     expect(button.x - card.x).toBeLessThan(20)
     expect(button.y - card.y).toBeLessThan(20)
-    expect(button.width).toBe(32)
-    expect(button.height).toBe(32)
+    expect(button.width).toBe(state === 'verify' ? 44 : 32)
+    expect(button.height).toBe(state === 'verify' ? 44 : 32)
   }
   await assertLayout(page)
   await expect(page).toHaveScreenshot('auth-' + state + '.png', { fullPage: true })
@@ -114,16 +128,21 @@ for (const state of ['buttons', 'fields', 'owner-email-view', 'trainer-email-vie
   }
   if (state === 'resource-loading') {
     await expect(page.getByRole('heading', { name: 'Sessions', exact: true })).toBeVisible()
+    await expect(page.getByRole('textbox', { name: 'Search sessions' })).toBeHidden()
+    await page.getByRole('button', { name: 'List filters' }).click()
     await expect(page.getByRole('textbox', { name: 'Search sessions' })).toBeVisible()
     await expect(page.getByLabel('Filter sessions by period')).toBeVisible()
-    await expect(page.locator('.resource-loading')).toHaveCount(4)
-    await expect(page.locator('.resource-loading-bar')).toHaveCount(4)
+    await expect(page.locator('.resource-loading')).toHaveCount(5)
+    await expect(page.locator('.resource-loading-bar')).toHaveCount(5)
     await expect(page.getByText('No matching sessions.')).toHaveCount(0)
     await expect(page.locator('.loading-indicator')).toHaveCount(0)
   }
   if (state.startsWith('banner-') || ['write-failure'].includes(state)) {
     const banner = page.locator('.notification-banner')
     await expect(banner).toBeVisible()
+    await expect(banner.locator('p')).toHaveCSS('font-weight', '400')
+    await expect(banner.locator('p')).toHaveCSS('font-size', '14px')
+    await expect(banner).toHaveCSS('animation-name', 'none')
     await expect(banner.getByRole('button', { name: 'Dismiss notification' })).toHaveCSS('width', '32px')
     await expect(banner.getByRole('button', { name: 'Dismiss notification' })).toHaveCSS('height', '32px')
     const bounds = await banner.boundingBox()
@@ -215,12 +234,12 @@ for (const state of ['buttons', 'fields', 'owner-email-view', 'trainer-email-vie
   }
   if (state.endsWith('email-view')) {
     await page.getByRole('button', { name: 'Change Login Email', exact: true }).click()
-    await expect(page.getByRole('button', { name: 'Request email verification', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Send code', exact: true })).toBeVisible()
     const field = page.getByPlaceholder('Enter new email address')
     await field.fill('alex.lee@example.test')
     const [fieldBox, arrow, cancel] = await Promise.all([
       field.boundingBox(),
-      page.getByRole('button', { name: 'Request email verification' }).boundingBox(),
+      page.getByRole('button', { name: 'Send code' }).boundingBox(),
       page.getByRole('button', { name: 'Cancel', exact: true }).boundingBox(),
     ])
     expect(arrow.height).toBe(44)
@@ -232,7 +251,7 @@ for (const state of ['buttons', 'fields', 'owner-email-view', 'trainer-email-vie
     expect(cancel.x + cancel.width).toBe(arrow.x + arrow.width)
     await assertLayout(page)
     await expect(page).toHaveScreenshot('control-' + state + '-editing.png', { fullPage: true })
-    await page.getByRole('button', { name: 'Request email verification' }).click()
+    await page.getByRole('button', { name: 'Send code' }).click()
     const confirm = page.getByRole('dialog', { name: 'Change login email?' })
     await expect(confirm).toBeVisible()
     await assertLayout(page)

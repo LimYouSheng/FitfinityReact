@@ -1,3 +1,4 @@
+import { expandFilters } from './expand-filters.js'
 import { expect, test, selectDemoIdentity, waitForPortal } from './fixtures.js'
 import { seed } from '../src/data/seed.js'
 
@@ -42,13 +43,17 @@ async function start(page, type = 'session_time') {
   await selectDemoIdentity(page, identities.trainer)
   await page.goto('/#/messages/approvals')
   await waitForPortal(page)
+  await expandFilters(page, 'Message filters')
   await page.getByLabel('Search messages', { exact: true }).fill('Cancellation test')
   await page.getByRole('button', { name: 'Open Cancellation test 1', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Cancellation test 1', exact: true })
-  // Opening is immediate. Freeze the baseline only after the independent read receipt.
+  // Read state is saved when the dialog closes or the recipient explicitly marks it read.
   await expect(dialog).toBeVisible()
+  await dialog.getByRole('button', { name: 'Mark as Read', exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect.poll(async () => (await current(page)).messages.find(row => row.id === 'cancel-receipt-1').readBy[identities.trainer]).toBeTruthy()
+  await page.getByRole('button', { name: 'Open Cancellation test 1', exact: true }).click()
   await expect(dialog.getByRole('button', { name: 'Mark as Unread', exact: true })).toBeEnabled()
-  expect((await current(page)).messages.find(row => row.id === 'cancel-receipt-1').readBy[identities.trainer]).toBeTruthy()
   return { identities, dialog }
 }
 
@@ -95,7 +100,8 @@ for (const type of ['session_time', 'session_trainer', 'fixed_weekly_schedule', 
     await expect(page.getByRole('button', { name: 'Open Cancellation test 1', exact: true })).toHaveCount(0)
     await selectDemoIdentity(page, 'u-owner')
     await page.goto('/#/messages/approvals')
-    await page.getByLabel('Search messages', { exact: true }).fill('Review cancellation test 1')
+    await expandFilters(page, 'Message filters')
+  await page.getByLabel('Search messages', { exact: true }).fill('Review cancellation test 1')
     await page.getByRole('button', { name: 'Open Review cancellation test 1', exact: true }).click()
     const ownerDialog = page.getByRole('dialog', { name: 'Review cancellation test 1', exact: true })
     await expect(ownerDialog.getByText('Cancelled', { exact: true })).toBeVisible()

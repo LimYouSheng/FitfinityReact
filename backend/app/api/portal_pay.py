@@ -142,7 +142,8 @@ def aggregate_columns(business_date):
     )
 
 
-def overview(session, principal, key, page, business_date):
+def overview(session, principal, key, page, business_date, *, complete=False):
+    page_size = 2000 if complete else PAGE_SIZE
     pay.allowed(principal)
     period = pay.cycle(key)
     if key > pay.cycle_for(business_date):
@@ -236,15 +237,15 @@ def overview(session, principal, key, page, business_date):
         .select_from(base)
         .cte("pay_totals")
     )
-    last_offset = ((totals.c.row_count - 1) // PAGE_SIZE) * PAGE_SIZE
+    last_offset = ((totals.c.row_count - 1) // page_size) * page_size
     offset = select(
-        func.greatest(0, func.least((page - 1) * PAGE_SIZE, last_offset))
+        func.greatest(0, func.least((page - 1) * page_size, last_offset))
     ).scalar_subquery()
     selected = (
         select(base)
         .order_by(base.c.ordering_name, base.c.id)
         .offset(offset)
-        .limit(PAGE_SIZE)
+        .limit(page_size)
         .subquery()
     )
     result = (
@@ -258,13 +259,14 @@ def overview(session, principal, key, page, business_date):
     )
     aggregate = result[0]
     if (
-        aggregate.max_current > 2000
+        (complete and aggregate.row_count > page_size)
+        or aggregate.max_current > 2000
         or aggregate.max_lines > 2000
         or aggregate.overall_amount > MAX_SAFE
         or aggregate.max_current_amount > MAX_SAFE
     ):
         raise AuthError("pay_capacity", "Remuneration could not be loaded completely.", 503)
-    page_count = max(1, ceil(aggregate.row_count / PAGE_SIZE))
+    page_count = max(1, ceil(aggregate.row_count / page_size))
     page = min(page, page_count)
     rows = [row for row in result if row["id"] is not None]
     approved_ids = [row["id"] for row in rows if row["approval"]]
@@ -344,19 +346,29 @@ def overview(session, principal, key, page, business_date):
 @router.get("/remuneration", response_model=PayOverview, operation_id="readPortalPayOverview")
 @consistent_read
 def read_overview(
-    request: Request, cycle: str | None = None, page: Annotated[int, Query(ge=1, le=100000)] = 1
+    request: Request,
+    cycle: str | None = None,
+    page: Annotated[int, Query(ge=1, le=100000)] = 1,
+    complete: bool = False,
 ):
     with authorized_transaction(
         request, include_identity=True, require_binding=True, consistent_read=True
     ) as (session, principal, identity):
-        return scoped_read_overview(session, principal, identity, cycle, page)
+        return scoped_read_overview(session, principal, identity, cycle, page, complete=complete)
 
 
-def scoped_read_overview(session, principal, identity, cycle=None, page=1):
+def scoped_read_overview(session, principal, identity, cycle=None, page=1, *, complete=False):
     pay.allowed(principal)
     business_date = pay.today(session)
     return PayOverview(
         identity=identity,
         businessDate=business_date,
-        **overview(session, principal, cycle or pay.cycle_for(business_date), page, business_date),
+        **overview(
+            session,
+            principal,
+            cycle or pay.cycle_for(business_date),
+            page,
+            business_date,
+            complete=complete,
+        ),
     )

@@ -4,7 +4,7 @@ import { clientService } from './clientService.js'
 import { mockPortalAdapter } from './mockPortalAdapter.js'
 import { MOCK_SESSION_KEY } from './authService.js'
 import { businessClock } from '../app/clock.js'
-import { trainerReassignmentSnapshot } from '../app/trainerReassignment.js'
+import { trainerReassignmentAvailabilityError, trainerReassignmentSnapshot } from '../app/trainerReassignment.js'
 import { visibleClientsForUser } from '../app/status.js'
 import { DAYS } from '../app/availability.js'
 
@@ -67,10 +67,10 @@ it('requires the authenticated owner and rejects inactive clients, inactive trai
   await expect(reassign()).rejects.toThrow('Client inactive')
 })
 
-it('checks saved preferences, weekly availability and actual rescheduled session times', async () => {
+it('ignores legacy gender preference and checks weekly availability and actual rescheduled session times', async () => {
   mockDb.mutate(db => { db.clients[0].additionalPackages[0].genderPreference = 'Male trainer preferred'; db.trainers.find(item => item.id === 't2').gender = 'Female' })
-  await expect(reassign(request({ purchaseId: 'queued' }))).rejects.toThrow('preference')
-  mockDb.mutate(db => { db.clients[0].additionalPackages[0].genderPreference = 'No gender preference'; db.trainers.find(item => item.id === 't2').availability.Monday = [] })
+  expect(trainerReassignmentAvailabilityError(target(), mockDb.read().trainers.find(t => t.id === 't2'), [], 'queued')).toBeFalsy()
+  mockDb.mutate(db => { db.trainers.find(item => item.id === 't2').availability.Monday = [] })
   await expect(reassign(request({ purchaseId: 'queued' }))).rejects.toThrow('weekly schedule')
   mockDb.mutate(db => { db.trainers.find(item => item.id === 't2').availability.Monday = [['06:00', '23:00']]; db.sessions.find(item => item.id === 'queued-session').from = '05:00' })
   const before = mockDb.read()

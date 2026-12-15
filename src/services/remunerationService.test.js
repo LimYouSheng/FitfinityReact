@@ -58,7 +58,7 @@ it('rejects stale preset rates and invalid current rates atomically', async () =
   expect(await finish(remunerationService.approve('2026-09', 't1', revision(), owner).catch(error => error))).toBeInstanceOf(Error)
   expect(mockDb.read()).toEqual(before)
 })
-it('blocks approval until the cycle closes and every session is completed', async () => {
+it('blocks incomplete cycles and allows early approval after the last completion', async () => {
   mockDb.mutate(db => { db.sessions[0].status = 'planned' })
   expect(remunerationService.detail('2026-09', 't1', owner)).toMatchObject({ sessions: 0, amountCents: 0, status: 'Pending review' })
   expect(await finish(remunerationService.approve('2026-09', 't1', revision(), owner).catch(error => error))).toBeInstanceOf(Error)
@@ -70,8 +70,9 @@ it('blocks approval until the cycle closes and every session is completed', asyn
   expect(mockDb.read()).toEqual(missingEvidence)
   mockDb.write(payFixture())
   vi.setSystemTime(new Date('2026-09-15T15:59:00Z'))
-  expect(await finish(remunerationService.approve('2026-09', 't1', revision(), owner).catch(error => error))).toBeInstanceOf(Error)
-  expect(mockDb.read().remunerationApprovals).toBeUndefined()
+  await finish(remunerationService.approve('2026-09', 't1', revision(), owner))
+  expect(mockDb.read().remunerationApprovals).toHaveLength(1)
+  expect(remunerationService.detail('2026-09', 't1', owner)).toMatchObject({ status: 'Approved', closed: false })
 })
 it('approves once, stores the reviewed breakdown and sends separate owner and trainer notifications', async () => {
   mockDb.write(payFixture())

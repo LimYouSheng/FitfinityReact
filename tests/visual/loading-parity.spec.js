@@ -12,8 +12,8 @@ for (const state of ['client', 'trainer', 'clients', 'trainers', 'session', 'mes
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
       if (phase === 'loading') {
         if (state === 'package-form') {
-          await expect(page.locator('.pending-field .resource-loading-bar')).toHaveCount(4)
-          await expect(page.locator('.select-field-chevron:visible')).toHaveCount(3)
+          await expect(page.locator('.pending-field .resource-loading-bar')).toHaveCount(3)
+          await expect(page.locator('.select-field-chevron:visible')).toHaveCount(2)
           pendingFieldSizes = await page.locator('.onboarding-field').evaluateAll(fields => fields.map(field => ({ width: field.getBoundingClientRect().width, height: field.getBoundingClientRect().height })))
           for (const control of await page.locator('.pending-field :is(input,select)').all()) await expect(control).toBeDisabled()
         }
@@ -26,11 +26,14 @@ for (const state of ['client', 'trainer', 'clients', 'trainers', 'session', 'mes
           if (page.viewportSize().width <= 600) {
             const title = await row.locator('.message-title-content').boundingBox(), time = await row.locator('.message-title-time').boundingBox(), status = await row.locator('.message-approval-status').boundingBox()
             expect(time.y).toBeGreaterThanOrEqual(title.y + title.height)
-            expect(status.y).toBeGreaterThanOrEqual(time.y + time.height)
-            expect(Math.abs(status.x + status.width - title.x - title.width)).toBeLessThan(1)
+            expect(status.x).toBeGreaterThanOrEqual(Math.max(title.x + title.width, time.x + time.width))
+            expect(Math.abs(status.y + status.height / 2 - (title.y + time.y + time.height) / 2)).toBeLessThan(1)
           }
         }
-        if (state === 'renewals') await expect(page.locator('.message-title-time')).toHaveCount(0)
+        if (state === 'renewals') {
+          await expect(page.locator('.reminder-date .resource-loading-bar')).toHaveCount(1)
+          await expect(page.locator('.reminder-date svg')).toBeVisible()
+        }
         if (state === 'packages') await expect(page.getByRole('button', { name: 'View package', exact: true })).toBeDisabled()
         if (state === 'strength') {
           await expect(page.locator('button.strength-progress-row')).toBeDisabled()

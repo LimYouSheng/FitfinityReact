@@ -1,3 +1,4 @@
+import { expandFilters } from '../tests/expand-filters.js'
 import { apiRequest, test, expect, preparedDashboard, signIn, read, account, freshContext, fetchRoute } from './fixtures.js'
 
 async function password(page, email, value = 'browser-test-password-only') {
@@ -7,7 +8,7 @@ async function password(page, email, value = 'browser-test-password-only') {
   await page.getByRole('button', { name: 'Sign In', exact: true }).click()
 }
 async function mfa(page) {
-  await expect(page.getByRole('heading', { name: 'Verify your identity', exact: true })).toBeFocused()
+  await expect(page.getByRole('heading', { name: 'Multi-factor authentication', exact: true })).toBeFocused()
   await page.getByLabel('Authenticator code').fill('123456')
   await page.getByRole('button', { name: 'Verify', exact: true }).click()
   await preparedDashboard(page)
@@ -129,7 +130,7 @@ test('real directory pagination and Back survive reload but do not cross account
     try {
       await password(page, account('authnav'))
       const code = page.getByLabel('Authenticator code')
-      await expect(page.getByRole('heading', { name: 'Verify your identity' })).toBeFocused()
+      await expect(page.getByRole('heading', { name: 'Multi-factor authentication' })).toBeFocused()
       await expect(code).toBeVisible()
       expect(await page.evaluate(() => matchMedia('(display-mode: standalone)').matches)).toBe(true)
       const original = await code.elementHandle()
@@ -154,6 +155,7 @@ test('real directory pagination and Back survive reload but do not cross account
   const all = (await read(page, '/api/directory')).clients
   expect(all.filter(client => client.name.startsWith(info.project.name)).length).toBeGreaterThan(20)
   await page.goto('/#/clients')
+  await expandFilters(page)
   await page.getByLabel('Search client', { exact: true }).fill(info.project.name)
   await page.getByRole('button', { name: 'Next', exact: true }).click()
   await expect(page.getByLabel('List pages')).toContainText('Page 2 of')

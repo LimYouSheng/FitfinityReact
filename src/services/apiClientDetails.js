@@ -22,7 +22,7 @@ export function clientDetailCommands(http, actionSession) {
       phone: person.phone, emergencyContact: person.emergencyContact,
       ...(reviewed.notesEnabled ? { healthNotes: person.healthNotes ?? '' } : {}),
     }))
-    return save({ id, expectedVersion: reviewed.expectedVersion, people, remarks: patch.remarks, genderPreference: patch.genderPreference }, generation)
+    return save({ id, expectedVersion: reviewed.expectedVersion, people, remarks: patch.remarks, genderPreference: 'No gender preference' }, generation)
   }
   command.recovery = save
   return command

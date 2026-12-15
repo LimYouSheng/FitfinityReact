@@ -1818,3 +1818,34 @@ def original_assessment_pdf(identity: UUID, request: Request):
     """Owner retrieves one retained original after current clinical access and integrity checks."""
     with authorized_transaction(request) as (session, principal):
         return assessment_pdf_exchange.original(session, principal, identity)
+
+
+@router.post(
+    "/remuneration/{cycle_key}/approval", response_model=list[remuneration_schemas.PaySaved]
+)
+def approve_all_remuneration(
+    cycle_key: str, body: remuneration_schemas.ApproveBatch, request: Request, key: RequestKey
+):
+    """Approve every remaining reviewed trainer in a single Owner transaction."""
+    with authorized_transaction(request, advisory_lock=remuneration.DECISION_LOCK) as (
+        session,
+        principal,
+    ):
+        return remuneration.approve_batch(session, principal, cycle_key, key, body)
+
+
+@router.get(
+    "/remuneration-batches/{request_key}", response_model=list[remuneration_schemas.PaySaved]
+)
+def remuneration_batch_receipt(request_key: UUID, request: Request):
+    """Recover an Owner's completed approval batch without repeating a write."""
+    with authorized_transaction(request, advisory_lock=remuneration.DECISION_LOCK) as (
+        session,
+        principal,
+    ):
+        result = remuneration.batch_receipt(session, principal, request_key)
+        if not result:
+            from app.authorization import unavailable
+
+            raise unavailable()
+        return result

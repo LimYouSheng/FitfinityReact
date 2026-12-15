@@ -56,7 +56,7 @@ for (const group of ['own profile', 'Overview', 'Package', 'Progress', 'Session 
     await expect(page.getByRole('region', { name: 'Owner login email' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeEnabled()
     await page.getByRole('button', { name: 'Home', exact: true }).click()
-    await expect(page.getByRole('heading', { name: 'Owner Dashboard', exact: true })).toBeVisible()
+    await expect(page.getByRole('group', { name: 'Owner Dashboard', exact: true }).getByRole('heading', { name: /^Welcome back, .+/ })).toBeVisible()
   }
   expect(firstPages.clients.length).toBeGreaterThan(0)
   expect(firstPages.trainers.length).toBeGreaterThan(0)
@@ -154,7 +154,7 @@ test('Trainer update reload prepares the first views before returning from Accou
   })
   const initial = page.waitForResponse(response => new URL(response.url()).pathname === '/api/portal/initial')
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'Trainer Dashboard', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Welcome back, Browser Trainer', exact: true })).toBeVisible()
   expect(reads).toEqual(['/me', '/api/portal/initial'])
   const prepared = await (await initial).json()
   expect(prepared.context.identity.user.role).toBe('trainer')

@@ -1,6 +1,7 @@
+import { expandFilters } from '../tests/expand-filters.js'
 import { readFileSync } from 'node:fs'
 import { activeMarkup, assertInert, proveActiveControl, settleMedia, appendWebmVoid } from './mediaSecurity.js'
-import { apiRequest, fetchRoute, test, expect, signIn, read, post, account, freshContext, confirm } from './fixtures.js'
+import { apiRequest, fetchRoute, test, expect, signIn, read, post, account, freshContext, confirm, openApprovalMessage } from './fixtures.js'
 import { createHash } from 'node:crypto'
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGMwaPj/HwAFQgKv8Qz/1QAAAABJRU5ErkJggg==', 'base64')
@@ -35,7 +36,8 @@ for (const role of ['owner', 'admin']) test(`${role} library UI stores real medi
   // Hold a new filtered inbox read only after the authenticated library entry.
   holdInbox = true
   await page.goto('/#/messages')
-  await page.getByPlaceholder('Search message content').fill('library background read')
+  await expandFilters(page, 'Message filters')
+  await page.getByRole('textbox', { name: 'Search messages', exact: true }).fill('library background read')
   const filename = '"><img src=x onerror=globalThis.mediaInjected=true>.png'
   let saved
   try {
@@ -207,10 +209,7 @@ test('Admin library upload waits for reviewed publication and recovers a lost Ow
     const proposals = (await read(staff, '/api/admin-requests')).filter(item => item.operation === 'library.publish' && item.body.review.proposed.name === name)
     expect(proposals).toHaveLength(1)
     const proposal = proposals[0]
-    await page.goto('/#/messages/approvals')
-    await page.getByRole('button', { name: 'Refresh Requests', exact: true }).click()
-    const row = page.locator('.info-row').filter({ hasText: proposal.actorName }).filter({ hasText: 'Manage the Exercise Library' }).filter({ hasText: 'pending' })
-    await row.getByRole('button', { name: 'Review', exact: true }).click()
+    await openApprovalMessage(page, proposal.actorName)
     await expect(page.getByRole('heading', { name: 'Save Exercise Library entry', exact: true })).toBeVisible()
     await expect(page.getByAltText('Exercise reference')).toBeVisible()
     expect(await page.getByAltText('Exercise reference').evaluate(image => image.naturalWidth)).toBe(1)
@@ -287,7 +286,7 @@ for (const [type, extension] of [['image/png', 'png'], ['video/webm', 'webm']]) 
   } finally { await context.close() }
 })
 
-test('Owner changes a selected page of exercise statuses and retains descriptions through reload', async ({ page }, info) => {
+test('Owner deactivates one exercise without changing the neighboring entry or either description', async ({ page }, info) => {
   await signIn(page, 'owner', account('libraryforeign'), '/#/exercises')
   const prefix = `${info.project.name} selected pair`
   const names = [`${prefix} A`, `${prefix} B`]
@@ -297,18 +296,18 @@ test('Owner changes a selected page of exercise statuses and retains description
     expect((await post(page, '/api/exercise-library/save-intents', input, key)).status()).toBe(200)
     expect((await post(page, `/api/exercise-library/save-intents/${key}/commit`, {}, key)).status()).toBe(200)
   }
-  await page.getByRole('searchbox', { name: 'Search exercises' }).fill(prefix)
-  await expect(page.locator('.library-row')).toHaveCount(2)
-  await page.getByRole('checkbox', { name: 'Select all active exercises on this page' }).check()
-  await page.getByRole('button', { name: 'Deactivate selected exercises' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Deactivate 2 exercises?' })
-  for (const name of names) await expect(dialog.getByText(name, { exact: true })).toBeVisible()
-  await dialog.getByRole('button', { name: 'Deactivate', exact: true }).click()
-  await expect(page.locator('.library-row')).toHaveCount(0)
   await page.reload()
-  await page.getByLabel('Exercise status').selectOption('inactive')
+  await page.getByRole('button', { name: 'List filters' }).click()
   await page.getByRole('searchbox', { name: 'Search exercises' }).fill(prefix)
   await expect(page.locator('.library-row')).toHaveCount(2)
+  await expect(page.locator('.exercise-library-page input[type="checkbox"]')).toHaveCount(0)
+  await page.getByRole('button', { name: `View exercise ${names[0]}`, exact: true }).click()
+  await expect(page.getByRole('heading', { name: names[0], exact: true })).toBeVisible()
+  await confirm(page, 'Deactivate Exercise')
+  await expect(page.getByRole('button', { name: 'Reactivate Exercise' })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Reactivate Exercise' })).toBeVisible()
   const retained = (await catalogue(page)).items
-  for (const name of names) expect(retained.find(item => item.name === name)).toMatchObject({ description: `Keep ${name}`, version: 2, status: 'inactive' })
+  expect(retained.find(item => item.name === names[0])).toMatchObject({ description: `Keep ${names[0]}`, version: 2, status: 'inactive' })
+  expect(retained.find(item => item.name === names[1])).toMatchObject({ description: `Keep ${names[1]}`, version: 1, status: 'active' })
 })

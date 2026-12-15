@@ -99,7 +99,7 @@ it.each(['not_planned', 'planned', 'completed', 'completed-inactive'])('client c
   const before = mockDb.read()
   await expect(api.clientService.create({ draft: proposed })).rejects.toThrow('conflicts')
   unchanged(before)
-  const matches = matchTrainers(before.trainers, proposed.clientPreferences, proposed.genderPreference,
+  const matches = matchTrainers(before.trainers, proposed.clientPreferences,
     { ...proposed, definition: before.packages[0], clients: before.clients, sessions: before.sessions })
   expect(matches.some(result => result.trainer.id === 't1')).toBe(false)
 })

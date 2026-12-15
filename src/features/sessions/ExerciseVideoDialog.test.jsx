@@ -40,7 +40,7 @@ describe('session video audio selection', () => {
     expect(screen.getByRole('button', { name: 'Close dialog' })).toBeEnabled()
     expect(screen.getByRole('checkbox')).not.toBeChecked()
     await choose()
-    expect(screen.getByRole('checkbox')).toBeDisabled()
+    expect(screen.queryByRole('checkbox')).toBeNull()
     await waitFor(() => expect(saved).toHaveBeenCalledExactlyOnceWith(expect.any(Blob), expect.objectContaining({ audioIncluded: false, processingStatus: 'complete' })))
   })
   it('preserves the opted-in setting through conversion and save', async () => {
@@ -49,7 +49,8 @@ describe('session video audio selection', () => {
     const source = new File([new Uint8Array(12 * 1024 * 1024)], 'camera.mp4', { type: 'video/mp4' })
     await choose(source)
     expect(prepareExerciseVideo).toHaveBeenCalledWith(source, expect.any(Array), expect.any(Function), expect.objectContaining({ includeAudio: true }))
-    expect(screen.getByText('Original audio included (if present)')).toBeVisible()
+    expect(screen.getByText('0:01 attached')).toBeVisible()
+    expect(document.querySelector('.exercise-video-meta')).toBeNull()
     await waitFor(() => expect(saved).toHaveBeenCalledExactlyOnceWith(expect.any(Blob), expect.objectContaining({ audioIncluded: true, processingStatus: 'complete' })))
   })
   it('labels conversion failure honestly and never claims the option was applied', async () => {
@@ -138,62 +139,38 @@ it.each(['missing', 'failed'])('keeps removal and navigation recovery available 
   expect(onSaved).not.toHaveBeenCalled()
 })
 
-it.each(['loaded', 'missing', 'failed'])('keeps replacement bytes and preview after a late %s saved-video load', async outcome => {
-  vi.stubGlobal('MediaRecorder', undefined)
-  const replacement = new File(['replacement'], 'replacement.webm', { type: 'video/webm' })
-  const create = vi.fn(blob => blob === replacement ? 'blob:replacement' : 'blob:stored')
-  vi.stubGlobal('URL', { createObjectURL: create, revokeObjectURL: vi.fn() })
+it.each(['loaded', 'missing', 'failed'])('blocks replacement until removal after a late %s saved-video load', async outcome => {
+  vi.stubGlobal('URL', { createObjectURL: vi.fn(() => 'blob:stored'), revokeObjectURL: vi.fn() })
   let finish
   const onLoad = vi.fn(() => new Promise((resolve, reject) => { finish = outcome === 'failed' ? reject : resolve }))
-  const onSaved = vi.fn().mockResolvedValue(undefined)
+  const onSaved = vi.fn(), onRemoved = vi.fn()
   render(<ExerciseVideoDialog open sessionId="session" exercise={{ id: 'exercise', name: 'Squat', videoAttached: true }}
-    onLoad={onLoad} onSaved={onSaved} onRemoved={vi.fn()} onCancel={vi.fn()} />)
+    onLoad={onLoad} onSaved={onSaved} onRemoved={onRemoved} onCancel={vi.fn()} />)
   expect(screen.getByText(/Loading saved video/)).toBeVisible()
-  await choose(replacement)
-  expect(document.querySelector('video')).toHaveAttribute('src', 'blob:replacement')
+  expect(screen.queryByLabelText('Attach video for Squat')).toBeNull()
   await act(async () => { finish(outcome === 'failed' ? new Error('Late saved download failed') : outcome === 'missing' ? null : new Blob(['stored'])) })
-  expect(document.querySelector('video')).toHaveAttribute('src', 'blob:replacement')
-  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-  expect(create).toHaveBeenCalledTimes(1)
-  expect(URL.revokeObjectURL).not.toHaveBeenCalledWith('blob:replacement')
-  fireEvent.click(screen.getByRole('button', { name: 'Save Video' }))
-  await waitFor(() => expect(onSaved).toHaveBeenCalledWith(replacement, expect.objectContaining({ processingStatus: 'deferred' })))
+  if (outcome === 'loaded') expect(document.querySelector('video')).toHaveAttribute('src', 'blob:stored')
+  else expect(screen.getByText('Waiting for content…')).toBeVisible()
+  expect(screen.queryByLabelText('Attach video for Squat')).toBeNull()
+  expect(screen.queryByRole('checkbox')).toBeNull()
+  expect(screen.getByRole('button', { name: 'Remove saved video' })).toBeEnabled()
+  expect(onSaved).not.toHaveBeenCalled()
+  expect(onRemoved).not.toHaveBeenCalled()
 })
 
-it('retains the pending saved preview when a replacement fails duration validation', async () => {
-  vi.stubGlobal('MediaRecorder', class {})
-  vi.stubGlobal('HTMLCanvasElement', { prototype: { captureStream: vi.fn() } })
+it.each(['cancel', 'failure'])('preserves the saved clip when removal ends in %s', async outcome => {
   vi.stubGlobal('URL', { createObjectURL: vi.fn(() => 'blob:stored'), revokeObjectURL: vi.fn() })
-  readVideoDuration.mockResolvedValue(1000)
-  let finish
-  const onLoad = vi.fn(() => new Promise(resolve => { finish = resolve }))
+  const onRemoved = vi.fn().mockRejectedValue(new Error('Removal failed.'))
   render(<ExerciseVideoDialog open sessionId="session" exercise={{ id: 'exercise', name: 'Squat', videoAttached: true }}
-    onLoad={onLoad} onSaved={vi.fn()} onRemoved={vi.fn()} onCancel={vi.fn()} />)
-  fireEvent.change(screen.getByLabelText('Attach video for Squat'), { target: { files: [new File(['long'], 'long.webm', { type: 'video/webm' })] } })
-  expect(await screen.findByRole('alert')).toHaveTextContent('1 minute')
-  await act(async () => { finish(new Blob(['stored'])) })
+    onLoad={vi.fn().mockResolvedValue(new Blob(['stored']))} onSaved={vi.fn()} onRemoved={onRemoved} onCancel={vi.fn()} />)
+  await screen.findByRole('button', { name: 'Play video' })
+  fireEvent.click(screen.getByRole('button', { name: 'Remove saved video' }))
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: outcome === 'cancel' ? 'Cancel' : 'Remove Video', exact: true })))
+  if (outcome === 'failure') expect(await screen.findByRole('alert')).toHaveTextContent('Removal failed.')
+  expect(onRemoved).toHaveBeenCalledTimes(outcome === 'failure' ? 1 : 0)
+  expect(screen.queryByLabelText('Attach video for Squat')).toBeNull()
   expect(document.querySelector('video')).toHaveAttribute('src', 'blob:stored')
-  expect(screen.queryByRole('button', { name: 'Save Video' })).not.toBeInTheDocument()
 })
-
-it('clears obsolete stored-preview errors when prepared replacement bytes become ready', async () => {
-  vi.stubGlobal('MediaRecorder', class {})
-  vi.stubGlobal('HTMLCanvasElement', { prototype: { captureStream: vi.fn() } })
-  vi.stubGlobal('URL', { createObjectURL: vi.fn(() => 'blob:prepared'), revokeObjectURL: vi.fn() })
-  readVideoDuration.mockResolvedValue(1)
-  let finish, failStored
-  prepareExerciseVideo.mockImplementation(() => new Promise(resolve => { finish = resolve }))
-  render(<ExerciseVideoDialog open sessionId="session" exercise={{ id: 'exercise', name: 'Squat', videoAttached: true }}
-    onLoad={() => new Promise((_resolve, reject) => { failStored = reject })} onSaved={vi.fn()} onRemoved={vi.fn()} onCancel={vi.fn()} />)
-  fireEvent.change(screen.getByLabelText('Attach video for Squat'), { target: { files: [new File(['new'], 'new.webm', { type: 'video/webm' })] } })
-  await waitFor(() => expect(finish).toBeTypeOf('function'))
-  await act(async () => { failStored(new Error('Old download failed')) })
-  await act(async () => { finish({ blob: new Blob(['prepared']), duration: 1, audioIncluded: false }) })
-  expect(document.querySelector('video')).toHaveAttribute('src', 'blob:prepared')
-  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Save Video' })).toBeEnabled()
-})
-
 
 it('retains a file selected as the dialog opens before passive effects flush', async () => {
   setup()
@@ -213,21 +190,21 @@ it('retains a file selected as the dialog opens before passive effects flush', a
   await waitFor(() => expect(saved).toHaveBeenCalledWith(file, expect.objectContaining({ name: 'immediate.webm', processingStatus: 'deferred', audioIncluded: null })))
 })
 
-it('reports when the native camera returns without a file and accepts the next recording', async () => {
+it('explains unsupported in-app recording and still accepts an attachment', async () => {
   const saved = setup()
-  const camera = screen.getByLabelText('Record new video for Squat')
-  fireEvent(camera, new Event('cancel', { bubbles: true }))
-  expect(screen.getByText(/No recording was returned/)).toBeVisible()
+  vi.stubGlobal('MediaRecorder', undefined)
+  fireEvent.click(screen.getByLabelText('Record new video for Squat'))
+  expect(screen.getByText(/cannot record in Fitfinity/)).toBeVisible()
   expect(screen.queryByRole('button', { name: 'Save Video' })).not.toBeInTheDocument()
   expect(saved).not.toHaveBeenCalled()
   const file = new File(['camera-original'], 'camera.mp4', { type: 'video/mp4' })
   prepareExerciseVideo.mockRejectedValue(new Error('Encoder unavailable'))
-  fireEvent.change(camera, { target: { files: [file] } })
-  expect(await screen.findByText('Camera recording')).toBeVisible()
-  expect(screen.queryByText(/No recording was returned/)).not.toBeInTheDocument()
+  fireEvent.change(screen.getByLabelText('Attach video for Squat'), { target: { files: [file] } })
+  expect(await screen.findByText('0:01 attached')).toBeVisible()
+  expect(screen.queryByText(/cannot record in Fitfinity/)).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Save Video' }))
   await waitFor(() => expect(saved).toHaveBeenCalledExactlyOnceWith(file, expect.objectContaining({
-    processingStatus: 'deferred', audioIncluded: null, source: 'recorded',
+    processingStatus: 'deferred', audioIncluded: null, source: 'attached',
   })))
 })
 
@@ -235,16 +212,16 @@ it.each([[0, 'positive duration'], [61, '1 minute']])('rejects a recording of %i
   const saved = setup()
   vi.stubGlobal('MediaRecorder', undefined)
   readVideoDuration.mockResolvedValueOnce(seconds).mockResolvedValueOnce(60)
-  const camera = screen.getByLabelText('Record new video for Squat')
+  const camera = screen.getByLabelText('Attach video for Squat')
   await act(async () => fireEvent.change(camera, { target: { files: [new File(['long'], 'long.mp4', { type: 'video/mp4' })] } }))
   expect(await screen.findByRole('alert')).toHaveTextContent(message)
   expect(screen.queryByRole('button', { name: 'Save Video' })).not.toBeInTheDocument()
   expect(saved).not.toHaveBeenCalled()
   const original = new File(['valid'], 'valid.mp4', { type: 'video/mp4' })
-  fireEvent.change(screen.getByLabelText('Record new video for Squat'), { target: { files: [original] } })
+  fireEvent.change(screen.getByLabelText('Attach video for Squat'), { target: { files: [original] } })
   fireEvent.click(await screen.findByRole('button', { name: 'Save Video' }))
   await waitFor(() => expect(saved).toHaveBeenCalledExactlyOnceWith(original, expect.objectContaining({
-    duration: 60, audioIncluded: null, processingStatus: 'deferred', source: 'recorded',
+    duration: 60, audioIncluded: null, processingStatus: 'deferred', source: 'attached',
   })))
 })
 
@@ -272,7 +249,7 @@ it('retains slow metadata past the old cutoff and retries the same recording aft
   const before = prepareExerciseVideo.mock.calls.length
   const file = new File([new Uint8Array(11 * 1024 * 1024)], 'private-camera.mp4', { type: 'video/mp4' })
   await act(async () => {
-    fireEvent.change(screen.getByLabelText('Record new video for Squat'), { target: { files: [file] } })
+    fireEvent.change(screen.getByLabelText('Attach video for Squat'), { target: { files: [file] } })
     await vi.advanceTimersByTimeAsync(1501)
   })
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
@@ -286,7 +263,7 @@ it('retains slow metadata past the old cutoff and retries the same recording aft
   expect(prepareExerciseVideo).toHaveBeenLastCalledWith(file, expect.any(Array), expect.any(Function), expect.any(Object))
   expect(screen.getByRole('button', { name: 'Save Video' })).toBeEnabled()
   expect(saved).toHaveBeenCalledTimes(1)
-  expect(saved.mock.calls[0][1]).toMatchObject({ processingStatus: 'complete', source: 'recorded' })
+  expect(saved.mock.calls[0][1]).toMatchObject({ processingStatus: 'complete', source: 'attached' })
 })
 
 

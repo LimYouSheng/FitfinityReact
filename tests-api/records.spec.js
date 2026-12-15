@@ -1,5 +1,7 @@
+import { removeAvailability } from '../tests/availability-controls.js'
+import { expandFilters } from '../tests/expand-filters.js'
 import { randomUUID } from 'node:crypto'
-import { fetchRoute, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
+import { profileAction, fetchRoute, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
 
 /** Open a real seeded client dedicated to this browser project and workflow. */
 async function clientPage(page, info, purpose) {
@@ -10,14 +12,6 @@ async function clientPage(page, info, purpose) {
   await page.goto(`/#/clients/${client.id}`)
   await expect(page.getByRole('heading', { name: client.name, exact: true })).toBeVisible()
   return client
-}
-
-/** Open the shared responsive profile menu without forcing hidden controls. */
-async function profileAction(page, name) {
-  const menu = page.locator('details.profile-menu')
-  await expect(menu).toBeVisible()
-  if (await menu.locator('summary').isVisible() && await menu.getAttribute('open') === null) await menu.locator('summary').click()
-  await menu.getByRole('button', { name, exact: true }).click()
 }
 
 test('client contact UI writes survive reload and cannot overwrite initial assessments', async ({ page }, info) => {
@@ -44,6 +38,7 @@ test('assessment UI drafts and completion persist as real PostgreSQL revisions',
     if (request.url().endsWith('/assessment-pdfs/export') && request.method() === 'POST') exports.push(request.url())
   })
   const client = await clientPage(page, info, 'assessments')
+  await profileAction(page, 'Health & Assessments')
   // Exercise the configured service wrapper. Direct adapter tests missed a missing forwarding path.
   const toolbar = page.getByRole('group', { name: 'Assessment PDFs' })
   await expect(toolbar.getByRole('button')).toHaveCount(2)
@@ -83,18 +78,18 @@ test('assessment UI drafts and completion persist as real PostgreSQL revisions',
   // A blank returned form must not create answers or mark this assessment complete.
   const dialog = page.getByRole('dialog', { name: 'Static Balance', exact: true })
   await page.getByRole('button', { name: 'Static Balance — Not filled', exact: true }).click()
-  await dialog.getByRole('button', { name: 'Save Draft', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Save as Draft', exact: true }).click()
   await expect(dialog).toHaveCount(0)
   await page.reload()
   await page.getByRole('button', { name: 'Static Balance — Draft', exact: true }).click()
   await dialog.getByRole('button', { name: 'Resume Draft', exact: true }).click()
   await dialog.getByRole('spinbutton', { name: 'Eyes open — trial 1 (seconds)', exact: true }).fill('0')
-  await dialog.getByRole('button', { name: 'Complete Assessment', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Complete', exact: true }).click()
   await expect(dialog).toHaveCount(0)
   await page.reload()
   await page.getByRole('button', { name: 'Static Balance — Filled', exact: true }).click()
   await expect(dialog.getByLabel('Eyes open — trial 1 (seconds)', { exact: true })).toHaveText('0')
-  await expect(dialog.getByRole('button', { name: 'Complete Assessment', exact: true })).toHaveCount(0)
+  await expect(dialog.getByRole('button', { name: 'Complete', exact: true })).toHaveCount(0)
   expect((await read(page, `/api/people/${client.people[0].id}/assessments`)).items.length).toBeGreaterThan(0)
 })
 
@@ -200,7 +195,7 @@ test('single-purchase reactivation UI restores only its real retained purchase',
   await expect(page.getByRole('dialog', { name: 'Reactivate Package?', exact: true })).toHaveCount(0)
   await expect(deletion).toBeVisible()
   await deletion.getByRole('button', { name: 'Cancel', exact: true }).click()
-  await page.getByRole('dialog', { name: 'Leave this edit?', exact: true }).getByRole('button', { name: 'Discard Changes', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Leave without saving?', exact: true }).getByRole('button', { name: 'Leave', exact: true }).click()
   await expect(deletion).toHaveCount(0)
   await page.getByRole('button', { name: 'Reactivate Package', exact: true }).click()
   await page.getByRole('dialog', { name: 'Reactivate Package?', exact: true }).getByRole('button', { name: 'Reactivate Package', exact: true }).click()
@@ -216,18 +211,30 @@ test('personal read/unread and renewal removal persist without changing client c
   const client = await clientPage(page, info, 'messages')
   const title = `${info.project.name} messages renewal`
   await page.goto('/#/messages')
+  await expandFilters(page, 'Message filters')
   await page.getByRole('textbox', { name: 'Search messages', exact: true }).fill(title)
   const receipt = page.waitForResponse(response => response.request().method() === 'POST' &&
     /^\/api\/messages\/[^/]+\/read-state$/.test(new URL(response.url()).pathname))
   await page.getByRole('button', { name: `Open ${title}`, exact: true }).click()
   const dialog = page.getByRole('dialog', { name: title, exact: true })
   await expect(dialog).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Mark as Read', exact: true })).toBeEnabled()
+  expect((await read(page, '/api/messages')).find(row => row.title === title).read).toBe(false)
+  await dialog.getByRole('button', { name: 'Close message' }).click()
+  await expect(dialog).toHaveCount(0)
   expect((await receipt).status()).toBe(200)
   let saved = (await read(page, '/api/messages')).find(row => row.title === title)
   expect(saved.read).toBe(true)
+  await page.getByRole('button', { name: `Open ${title}`, exact: true }).click()
+  const unreadReceipt = page.waitForResponse(response => response.request().method() === 'POST' &&
+    new URL(response.url()).pathname === `/api/messages/${saved.id}/read-state`)
   await dialog.getByRole('button', { name: 'Mark as Unread', exact: true }).click()
+  expect((await unreadReceipt).status()).toBe(200)
   await expect(dialog).toHaveCount(0)
+  await expect.poll(() => page.evaluate(() => history.state?.fitfinityOverlay)).not.toBe('message')
+  expect((await read(page, '/api/messages')).find(row => row.id === saved.id).read).toBe(false)
   await page.reload()
+  await expandFilters(page, 'Message filters')
   await page.getByRole('textbox', { name: 'Search messages', exact: true }).fill(title)
   await expect(page.getByRole('button', { name: `Open ${title}`, exact: true }).locator('xpath=ancestor::article[contains(concat(" ", normalize-space(@class), " "), " unread ")]')).toBeVisible()
   await page.goto('/#/messages/renewals')
@@ -320,12 +327,14 @@ test('Trainer approval controls and deactivate/reactivate UI retain durable sess
   if (await menu.locator('summary').isVisible() && await menu.getAttribute('open') !== null) await menu.locator('summary').click()
   const general = page.locator('.panel').filter({ has: page.getByRole('heading', { name: 'General Information', exact: true }) })
   await general.getByRole('button', { name: 'Edit', exact: true }).click()
-  await page.getByLabel('Trainer qualifications', { exact: true }).fill('Retained qualification draft')
+  if (!await page.getByLabel('Qualification 1', { exact: true }).count()) await page.getByRole('button', { name: 'Add qualification' }).click()
+  await page.getByLabel('Qualification 1', { exact: true }).fill('Retained qualification draft')
   held.release()
   await expect(page.getByRole('button', { name: 'Checking Trainer', exact: true })).toHaveCount(0)
   await expect(page.getByRole('dialog', { name: `Deactivate ${trainer.name}?`, exact: true })).toHaveCount(0)
-  await expect(page.getByLabel('Trainer qualifications', { exact: true })).toHaveValue('Retained qualification draft')
+  await expect(page.getByLabel('Qualification 1', { exact: true })).toHaveValue('Retained qualification draft')
   await general.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await profileAction(page, 'Permissions')
   const panel = page.locator('.panel').filter({ has: page.getByRole('heading', { name: 'Permissions', exact: true }) })
   await panel.getByRole('button', { name: 'Edit', exact: true }).click()
   await panel.getByRole('checkbox', { name: 'Availability changes' }).check()
@@ -362,7 +371,7 @@ test('Trainer availability proposal and cancellation persist without applying un
   await page.goto('/#/my-profile')
   await profileAction(page, 'Availability')
   await page.getByRole('button', { name: 'Request Change', exact: true }).click()
-  await page.getByRole('button', { name: 'Reset Availability', exact: true }).click()
+  await removeAvailability(page)
   await page.getByRole('button', { name: 'Send Request', exact: true }).click()
   await page.getByRole('dialog', { name: 'Request availability change?', exact: true }).getByRole('button', { name: 'Send Request', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Approved Availability', exact: true })).toBeVisible()
@@ -392,9 +401,9 @@ test('Add Package UI persists a queued purchase without replacing the current pu
   await page.getByRole('button', { name: 'Continue to Trainer Matching', exact: true }).click()
   await expect(page.getByLabel('Matched trainer', { exact: true })).toHaveValue(client.trainer_id)
   await page.getByRole('button', { name: 'Continue to Review & Confirm', exact: true }).click()
-  await page.getByRole('dialog', { name: 'Add Package', exact: true }).getByRole('button', { name: 'Add Package', exact: true }).click()
+  await page.getByRole('dialog', { name: `Add Package · ${client.name}`, exact: true }).getByRole('button', { name: 'Add Package', exact: true }).click()
   await page.getByRole('dialog', { name: `Add package for ${client.name}?`, exact: true }).getByRole('button', { name: 'Add Package', exact: true }).click()
-  await expect(page.getByRole('dialog', { name: 'Add Package', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('dialog', { name: `Add Package · ${client.name}`, exact: true })).toHaveCount(0)
   await page.reload()
   const saved = (await read(page, '/api/directory')).clients.find(row => row.id === client.id)
   expect(saved.purchases).toHaveLength(2)
@@ -465,8 +474,8 @@ test('client onboarding UI writes one durable client, purchase and complete sess
   await page.getByLabel('Client emergency contact phone number', { exact: true }).fill('98765432')
   await expect(emergencyName).toHaveValue('Emergency Contact')
   await expect(page.getByLabel('Client emergency contact phone number', { exact: true })).toHaveValue('98765432')
-  await page.getByRole('button', { name: 'Continue to Health & Assessments', exact: true }).click()
-  await page.getByRole('button', { name: 'Continue to Package & Preferences', exact: true }).click()
+  await page.getByRole('checkbox', { name: 'Add package now' }).check()
+  await page.getByRole('button', { name: 'Continue to Package Details', exact: true }).click()
   await page.getByLabel('PT Package', { exact: true }).selectOption(template.id)
   await page.getByLabel('Start date', { exact: true }).fill(start)
   await page.getByLabel('Weekly frequency', { exact: true }).selectOption('1')

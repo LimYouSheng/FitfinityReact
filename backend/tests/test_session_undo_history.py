@@ -48,20 +48,16 @@ def test_outcome_undo_keeps_measurement_identity_and_every_revision(api, graph, 
         assert session.get(TrainingSession, identity).trainer_comments == "Measured today"
 
 
-def test_copy_undo_restores_source_pointer_without_erasing_copied_plan_history(
-    api, graph, domain_db
-):
+def test_copy_persists_source_pointer_and_history_without_undo(api, graph, domain_db):
     source, target, original = copy_plan.prepare(api, graph)
     result = copy_plan.confirm(api, target, copy_plan.preview(api, target))
     assert result.status_code == 200, result.text
-    mutation = latest(domain_db)
-    response = undo(api, mutation, undo_review(api, mutation))
-    assert response.status_code == 200, response.text
+    assert latest(domain_db) is None
     assert copy_plan.review(api, source)["items"] == original["items"]
-    assert copy_plan.review(api, target)["items"] == []
+    assert copy_plan.review(api, target)["items"] == result.json()["items"]
     with domain_db.transaction() as session:
-        assert session.get(TrainingSession, target).copied_from_session_id is None
-        assert session.get(ExercisePlanItem, result.json()["items"][0]["id"]).retired_at is not None
+        assert session.get(TrainingSession, target).copied_from_session_id == source
+        assert session.get(ExercisePlanItem, result.json()["items"][0]["id"]).retired_at is None
         assert session.scalar(select(func.count()).select_from(SessionPlanReceipt)) == 2
 
 
@@ -110,18 +106,16 @@ def test_approved_request_undo_restores_schedule_but_keeps_original_decision(
         assert [row.status for row in decisions] == ["pending", "approved"]
 
 
-def test_later_plan_must_be_reversed_before_earlier_summary_can_be_undone(api, graph, domain_db):
+def test_later_plan_blocks_stale_summary_undo_without_a_plan_undo(api, graph, domain_db):
     from tests.test_session_undo_api import change_summary, plan_save
 
     identity, earlier, _ = change_summary(api, graph, domain_db)
     viewed = undo_review(api, earlier)
     plan_save(api, identity, "Later added exercise", [])
     assert undo(api, earlier, viewed).status_code == 409
-    later = latest(domain_db)
-    assert undo(api, later, undo_review(api, later)).status_code == 200
-    assert undo(api, earlier, undo_review(api, earlier)).status_code == 200
+    assert latest(domain_db) == earlier
     with domain_db.transaction() as session:
-        assert session.get(TrainingSession, identity).client_summary == ""
+        assert session.get(TrainingSession, identity).client_summary
         assert session.scalar(select(func.count()).select_from(ExercisePlanItem)) == 1
 
 

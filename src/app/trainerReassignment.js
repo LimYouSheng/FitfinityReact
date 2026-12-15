@@ -27,9 +27,6 @@ export function trainerReassignmentSnapshot(client, sessions, transactions, cloc
 export function trainerReassignmentAvailabilityError(client, trainer, sessions, purchaseId = client.package?.id) {
   const purchases = activePurchases(client, purchaseId)
   if (!purchases.length || !trainer || trainer.status !== 'active' || trainer.id === (purchases[0].trainerId ?? client.trainerId)) return 'Choose a different active trainer.'
-  for (const preference of purchases.map(item => item.genderPreference ?? client.genderPreference)) {
-    if ((preference === 'Female trainer preferred' && trainer.gender !== 'Female') || (preference === 'Male trainer preferred' && trainer.gender !== 'Male')) return 'The selected trainer does not match the saved trainer preference.'
-  }
   const slots = purchases.flatMap(item => item.fixedWeeklySchedule ?? client.fixedWeeklySchedule ?? [])
   const unavailable = slots.find(slot => !trainerCoversBlock(trainer, slot.day, slot.from, slot.to))
   if (unavailable) return `The selected trainer is unavailable for a saved weekly schedule: ${unavailable.day}, ${unavailable.from}–${unavailable.to}.`

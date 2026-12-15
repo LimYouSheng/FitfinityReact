@@ -53,7 +53,7 @@ export default function ClientEditableText({ title, value, editable, loading = f
   }
 
   return (
-    <Panel className={editing ? 'editing-section' : ''}>
+    <Panel className={editing ? 'detail-surface editing-section' : 'detail-surface'}>
       <div className="section-head">
         <h2>{title}</h2>
 

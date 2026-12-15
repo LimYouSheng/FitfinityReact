@@ -1,3 +1,5 @@
+import StaffAccountPage from '../../src/features/account/StaffAccountPage.jsx'
+import OwnerProfilePage from '../../src/features/owner/OwnerProfilePage.jsx'
 import AssessmentPdfExchange from '../../src/features/clients/AssessmentPdfExchange.jsx'
 import MessagesPage from '../../src/features/messages/MessagesPage.jsx'
 import SavingLabel from '../../src/components/SavingLabel.jsx'
@@ -7,7 +9,7 @@ import {NotificationProvider,useNotifications} from '../../src/components/Notifi
 import {ActionConfirmationProvider} from '../../src/components/ActionConfirmationProvider.jsx'
 import {EditGuardProvider} from '../../src/components/EditGuardProvider.jsx'
 import ConfirmDialog from '../../src/components/ConfirmDialog.jsx'
-import OwnerEmailEditor from '../../src/features/owner/OwnerEmailEditor.jsx'
+import PersonalEmailEditor from '../../src/features/account/PersonalEmailEditor.jsx'
 import ProfileEmailEditor from '../../src/features/account/ProfileEmailEditor.jsx'
 import EmailChangeFields from '../../src/components/EmailChangeFields.jsx'
 import ConnectionIndicator from '../../src/components/ConnectionIndicator.jsx'
@@ -38,13 +40,23 @@ if(state==='verification-message'){
   const notice={id:'verification',kind:'trainer_email_verification',title:'Email change requested',body:'Your current email stays active until the new address is verified.',recipientUserId:user.id,createdAt:'2026-09-02T09:00:00Z',read:false}
   return <main><MessagesPage user={user} messages={[notice]} timeZone="Asia/Singapore" onMarkRead={noop}/></main>
 }
+if (state === 'owner-profile' || state === 'admin-profile') {
+  const admin = state === 'admin-profile'
+  const user = { id: 'profile', name: admin ? 'Jamie Tan' : 'Chau', role: admin ? 'admin' : 'owner', adminEmailVersion: 1,
+    email: admin ? 'jamie@example.test' : 'owner@example.test', version: 1, gender: 'Female', birthday: '1991-03-26',
+    phone: { countryCode: '+65', number: '81234567' }, status: 'active' }
+  return <AppShell user={user} route={admin ? 'my-profile' : 'owner-profile'} messages={[]} canGoBack onBack={noop} onRoute={noop}>
+    {admin ? <StaffAccountPage profile user={user} emailAuth={auth} canCorrectEmail onSaved={noop} /> :
+      <OwnerProfilePage user={user} cachedProfile={user} today="2026-09-02" emailAuth={auth} canCorrectEmail onSaved={noop} />}
+  </AppShell>
+}
 if(state==='connection'&&new URLSearchParams(location.search).has('shell'))return <AppShell user={{id:'owner',role:'owner',name:'Review Owner'}} route="dashboard" messages={[]} noConnection={offline} canGoBack onBack={noop} onRoute={noop}><h1>Connection review</h1><button className="secondary-button" onClick={()=>setOffline(false)}>Restore</button></AppShell>
 return <main style={{maxWidth:960,margin:(state.startsWith('banner-')||state==='write-failure')?'calc(var(--header-height) + var(--notification-height) + 16px) auto 32px':'32px auto',padding:16}}><section className="card"><h2>Component state review</h2><p className="helper">Synthetic review fixture • {state}</p>
 {state.startsWith('banner-')&&<><h3>General Information</h3><p>Existing content stays visible beneath the notification.</p><button className="text-action">Edit</button></>}
 {state.startsWith('buttons')&&<div className="stack-gap">{['primary-button','secondary-button','danger-button','text-action'].map((cl,i)=><div className="inline-actions" key={cl}><button data-action-size={cl === 'text-action' ? 'edit' : 'form'} className={cl}>{['Save','Cancel','Deactivate','Edit'][i]}</button><button data-action-size={cl === 'text-action' ? 'edit' : 'form'} className={cl} disabled>{['Save','Cancel','Deactivate','Edit'][i]}</button><button data-action-size={cl === 'text-action' ? 'edit' : 'form'} className={cl} disabled><SavingLabel /></button></div>)}<div className="inline-actions"><button className="pencil-button" aria-label="Edit value"><ControlIcon name="pencil"/></button><button className="icon-button" aria-label="Close"><ControlIcon name="close"/></button></div></div>}
 {state==='buttons'&&<AssessmentPdfExchange person={{ id:'synthetic', name:'Synthetic Client', version:1 }} services={pdfServices} onEditChange={noop} />}
 {state==='fields'&&<div className="stack-gap"><Field label="Client name" required><input value="" onChange={noop}/></Field><Field label="Email" required error="Enter a valid email address."><input value="invalid" onChange={noop}/></Field><Field label="Read-only email"><input value="review@example.test" readOnly/></Field><Field label="Disabled email"><input value="review@example.test" disabled/></Field><Field label="Notes"><textarea placeholder="Enter notes"/></Field></div>}
-{state.startsWith('owner-email')&&<div className="info-row profile-email-row"><span>EMAIL</span><OwnerEmailEditor canCorrect auth={auth} currentEmail="owner@example.test" version={1} onCompleted={noop}/></div>}
+{state.startsWith('owner-email')&&<div className="info-row profile-email-row"><span>EMAIL</span><PersonalEmailEditor role="Owner" canCorrect auth={auth} currentEmail="owner@example.test" version={1} onCompleted={noop}/></div>}
 {state.startsWith('trainer-email')&&<div className="info-row profile-email-row"><span>EMAIL</span><ProfileEmailEditor trainer={{id:'t-review',email:'trainer@example.test',version:1}} auth={auth} onRequest={requestEmail} canCorrect editing={editing} onEdit={()=>setEditing(true)} onClose={()=>setEditing(false)}/></div>}
 {state==='email-verified'&&<EmailChangeFields currentEmail="old@example.test" email="verified@example.test" label="Verified email" verified/>}
 {state==='connection'&&<><div className="inline-actions"><button className="icon-button" aria-label="Home"><ControlIcon name="home"/></button><ConnectionIndicator offline={offline}/></div><button className="secondary-button" onClick={()=>setOffline(false)} aria-label="Simulate restored connection">Restore</button></>}

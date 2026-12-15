@@ -17,8 +17,8 @@ export function emailCommands(http, actionSession, readSession = actionSession) 
       return state
     },
   })
-  const requestOwnerEmailChange = reconciledCommand(http, actionSession, {
-    label: 'Owner email', roles: ['owner'], path: () => '/api/owner-profile/email-change', receiptPath: '/api/owner-email-requests',
+  const personalEmail = (role, label) => reconciledCommand(http, actionSession, {
+    label, roles: [role], path: () => `/api/${role}-profile/email-change`, receiptPath: `/api/${role}-email-requests`,
     validate(value, input) {
       const state = emailChangeState(value)
       if (state.email !== input.email.trim().toLowerCase()) throw new ApiError('API_RESPONSE', 'The pending email does not match this request.')
@@ -48,7 +48,8 @@ export function emailCommands(http, actionSession, readSession = actionSession) 
     })
   }
   return {
-    requestOwnerEmailChange,
+    requestOwnerEmailChange: personalEmail('owner', 'Owner email'),
+    requestAdminEmailChange: personalEmail('admin', 'Admin email'),
     request({ id, patch, expectedVersion }, generation) {
       if (!patch || !Object.keys(patch).every(key => ['email', 'supersedes'].includes(key)) || typeof patch.email !== 'string' || !Number.isSafeInteger(expectedVersion) || expectedVersion < 1) throw new ApiError('INVALID_REQUEST', 'Review the new email and reload the trainer before saving.')
       const email = patch.email.trim().toLowerCase()

@@ -18,7 +18,7 @@ export function clientPackageTrainers(client, trainers = []) {
 /** Derive presentation status without changing stored lifecycle or action authority. */
 export function packageDisplayStatus(purchased, today) {
   if (purchased.status === 'inactive') return 'Inactive'
-  if (purchased.used >= purchased.total) return 'Fully Used'
+  if (purchased.used >= purchased.total) return 'Fully used'
   if (purchased.endDate < today) return 'Expired'
   if (purchased.startDate > today) return 'Upcoming'
   return 'Active'
@@ -30,6 +30,16 @@ export function isPastPurchase(purchased, today, transactions = []) {
   const completedAt = purchased.fullyUsedAt ?? transactions.filter(row => row.packageId === purchased.id && row.amount === -1)
     .map(row => row.createdAt).filter(Boolean).sort().at(-1)
   return Boolean(completedAt && Number.isFinite(Date.parse(completedAt)) && businessClock(new Date(completedAt), 'Asia/Singapore').date < today)
+}
+
+export function groupPurchases(purchases, today, transactions) {
+  const current = []
+  const past = []
+  for (const purchase of purchases) {
+    if (isPastPurchase(purchase, today, transactions)) past.push(purchase)
+    else current.push(purchase)
+  }
+  return { current, past }
 }
 
 export function packageForRecord(client, record) {

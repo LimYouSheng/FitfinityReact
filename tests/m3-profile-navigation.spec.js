@@ -1,3 +1,4 @@
+import { expandFilters } from './expand-filters.js'
 import { expect, test, selectDemoIdentity } from './fixtures.js'
 
 async function selectSection(page, label) {
@@ -27,10 +28,10 @@ test('M3 client profile menu names the active section and respects cancelled edi
   await information.getByRole('button', { name: 'Edit', exact: true }).click()
   const summary = page.locator('.profile-menu summary')
   await page.getByRole('button', { name: 'Back', exact: true }).click()
-  const dialog = page.getByRole('dialog', { name: 'Leave this edit?', exact: true })
+  const dialog = page.getByRole('dialog', { name: 'Leave without saving?', exact: true })
   await expect(dialog).toBeVisible()
   await expect(summary).toHaveText('Overview')
-  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Stay', exact: true }).click()
   await expect(information.getByRole('button', { name: 'Save', exact: true })).toBeVisible()
   await expect(summary).toHaveText('Overview')
   await information.getByRole('button', { name: 'Cancel', exact: true }).click()
@@ -48,13 +49,14 @@ test('M3 owner trainer menu reflects each selection and retains Assigned Clients
 test('M3 trainer uses Clients and the profile menu reflects the remaining sections', async ({ page }) => {
   await page.goto('/#/dashboard')
   await selectDemoIdentity(page, 'u-marcus')
-  await expect(page.getByRole('heading', { name: 'Trainer Dashboard', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Welcome back, Marcus Tan', exact: true })).toBeVisible()
   await page.evaluate(() => { location.hash = '#/my-profile' })
   await expect(page.getByRole('heading', { name: 'Marcus Tan', exact: true })).toBeVisible()
   await expect(page.locator('.profile-menu button').filter({ hasText: 'Assigned Clients' })).toHaveCount(0)
   for (const label of ['Availability', 'Monthly Activity', 'Overview']) await selectSection(page, label)
   await page.evaluate(() => { location.hash = '#/clients' })
   await expect(page.getByRole('heading', { name: 'Clients', exact: true })).toBeVisible()
+  await expandFilters(page)
   await page.getByLabel('Search client', { exact: true }).fill('Amanda Lim')
   await expect(page.getByLabel('Client list').getByText('Amanda Lim', { exact: true })).toBeVisible()
   await page.getByLabel('Filter clients by type').selectOption('Individual')

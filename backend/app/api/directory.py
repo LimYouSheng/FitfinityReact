@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select
 
+from app.api.intake import client_pending, completed_form_count
 from app.api.remuneration import cycle_for
 from app.api.schemas import (
     DirectoryPackage,
@@ -17,6 +18,7 @@ from app.api.schemas import (
 )
 from app.auth.errors import AuthError
 from app.authorization import client_profile_scope, coaching_scope, session_scope
+from app.models.communications import ChangeRequest, RequestSlot
 from app.models.people import Client, ClientPerson, Trainer, TrainerAvailability
 from app.models.training import (
     Acknowledgement,
@@ -126,6 +128,13 @@ def snapshot(
         )
     )
     clients = list(attended)
+
+    intake_ids = [c.id for c in clients if c.requires_intake]
+    pending = (
+        set(session.scalars(select(Client.id).where(Client.id.in_(intake_ids), client_pending())))
+        if intake_ids
+        else set()
+    )
     if client_ids is not None:
         # Preserve Trainer scope even when a historical purchase names another Trainer.
         if clients:
@@ -291,6 +300,49 @@ def snapshot(
     def project(model, value):
         return model.model_validate({key: value[key] for key in model.model_fields})
 
+    # Only disclose counts to viewers who can manage these people's forms.
+    own_trainer = next((t for t in trainers if t.id == principal.trainer_id), None)
+    intake_visible = set()
+    if principal.manages_operations:
+        intake_visible = pending
+    elif own_trainer and own_trainer.status == "active" and own_trainer.can_add_client:
+        for client in clients:
+            if client.id not in pending:
+                continue
+            rows = by_client[client.id]
+            if (not rows and client.trainer_id == own_trainer.id) or any(
+                p["trainer_id"] == own_trainer.id
+                and p["status"] == "active"
+                and p["used"] < p["total_sessions"]
+                for p in rows
+            ):
+                intake_visible.add(client.id)
+
+    remaining = {}
+    if intake_visible:
+        completed = select(ClientPerson.id, completed_form_count()).where(
+            ClientPerson.client_id.in_(intake_visible)
+        )
+        remaining = {key: max(0, 11 - count) for key, count in session.execute(completed)}
+
+    waiting = [t.id for t in trainers if t.awaiting_availability and t.status == "active"]
+    awaiting_review = set()
+    if waiting:
+        proposals = (
+            select(ChangeRequest.trainer_id)
+            .join(Trainer, Trainer.id == ChangeRequest.trainer_id)
+            .join(RequestSlot, RequestSlot.request_id == ChangeRequest.id)
+            .where(
+                ChangeRequest.trainer_id.in_(waiting),
+                ChangeRequest.kind == "trainer_availability",
+                ChangeRequest.status == "pending",
+                ChangeRequest.expected_version == Trainer.version,
+                RequestSlot.side == "new",
+            )
+            .distinct()
+        )
+        awaiting_review = set(session.scalars(proposals))
+
     projected_clients = []
     for client in clients:
         client_people = [project(DirectoryPerson, p) for p in people[client.id]]
@@ -308,6 +360,10 @@ def snapshot(
                 DirectoryClient,
                 {
                     **fields(client),
+                    "intake_pending": client.id in pending,
+                    "intake_remaining": [remaining[p.id] for p in client_people]
+                    if client.id in intake_visible
+                    else None,
                     "last_attended_at": attended[client].replace(tzinfo=ZoneInfo("Asia/Singapore"))
                     if attended[client] is not None
                     else None,
@@ -326,7 +382,11 @@ def snapshot(
     projected_trainers = [
         project(
             OperationalTrainer if principal.role == "admin" else DirectoryTrainer,
-            {**fields(t), "availability": [project(DirectorySlot, s) for s in availability[t.id]]},
+            {
+                **fields(t),
+                "availability_pending_approval": t.id in awaiting_review,
+                "availability": [project(DirectorySlot, s) for s in availability[t.id]],
+            },
         )
         for t in trainers
     ]

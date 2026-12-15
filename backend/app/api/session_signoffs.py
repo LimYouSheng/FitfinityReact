@@ -105,9 +105,11 @@ def save(session, principal, identity, key, body, *, inspected=None):
             raise AuthError("idempotency_conflict", "Check the original signature.", 409)
         return project(previous)
     # Completion already holds this exact review and content lock.
-    viewed, booking, outcome, _, _ = inspected or inspect(
+    viewed, booking, outcome, _, current_signatures = inspected or inspect(
         session, principal, identity, signing=True
     )
+    if body.kind == "client" and "client" in current_signatures:
+        raise conflict()
     if viewed.expected != body.expected:
         raise conflict()
     if body.kind == "trainer" and (

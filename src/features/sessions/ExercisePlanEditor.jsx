@@ -1,3 +1,4 @@
+import LifecycleAction from '../../components/LifecycleAction.jsx'
 import useOpeningReview from '../../hooks/useOpeningReview.js'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import SavingLabel from '../../components/SavingLabel.jsx'
@@ -17,21 +18,24 @@ const FIELDS = [
   ['rest', 'Rest', 'e.g. 60 sec'],
 ]
 
-const blankExercise = defaults => ({
+const blankExercise = () => ({
   id: `draft-${Date.now()}`,
   exerciseChoice: CUSTOM_EXERCISE,
   name: '',
   weight: '',
   customDetails: [],
-  ...defaults,
+  reps: '',
+  rounds: '',
+  rest: '',
   videoAttached: false,
 })
 
-const editableItems = (items, catalog, defaults) => items.map(item => ({
+const editableItems = (items, catalog) => items.map(item => ({
   ...item,
-  reps: item.reps || defaults.reps,
-  rounds: item.rounds || defaults.rounds,
-  rest: item.rest || defaults.rest,
+  weight: item.weight ?? '',
+  reps: item.reps ?? '',
+  rounds: item.rounds ?? '',
+  rest: item.rest ?? '',
   exerciseChoice: item.exerciseChoice ?? exerciseChoiceFor(item.name, catalog),
   customDetails: (item.customDetails ?? []).map((detail, index) => ({
     id: detail.id ?? `detail-${item.id}-${index + 1}`,
@@ -52,7 +56,6 @@ export default function ExercisePlanEditor({
   items,
   loading = false,
   previousPlan,
-  defaults,
   catalog,
   sessionId,
   timeZone,
@@ -75,7 +78,7 @@ export default function ExercisePlanEditor({
   onRemoveVideo,
 }) {
   const confirmAction = useActionConfirmation()
-  const [draft, setDraft] = useState(() => editableItems(items, catalog, defaults))
+  const [draft, setDraft] = useState(() => editableItems(items, catalog))
   const [pendingId, setPendingId] = useState(null)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -99,13 +102,13 @@ export default function ExercisePlanEditor({
   const hasBlankName = draft.some(item => !item.name.trim())
 
   useEffect(() => {
-    if (!editing) setDraft(editableItems(items, catalog, defaults))
-  }, [catalog, defaults, editing, items])
+    if (!editing) setDraft(editableItems(items, catalog))
+  }, [catalog, editing, items])
 
   const begin = start => {
     if (saving) return
-    const first = start && !items.length ? blankExercise(defaults) : null
-    const initial = first ? [first] : editableItems(items, catalog, defaults)
+    const first = start && !items.length ? blankExercise() : null
+    const initial = first ? [first] : editableItems(items, catalog)
     setDraft(initial)
     setPendingId(first?.id ?? null)
     setError('')
@@ -115,7 +118,7 @@ export default function ExercisePlanEditor({
   const editPlan = () => begin(false)
 
   const addExercise = () => {
-    const next = blankExercise(defaults)
+    const next = blankExercise()
     setDraft(current => [next, ...current])
     setPendingId(next.id)
     setError('')
@@ -169,7 +172,7 @@ export default function ExercisePlanEditor({
   }
 
   const cancelEditing = () => {
-    setDraft(editableItems(items, catalog, defaults))
+    setDraft(editableItems(items, catalog))
     setPendingId(null)
     setError('')
     onEndEdit()
@@ -206,7 +209,7 @@ export default function ExercisePlanEditor({
 
   const headerActions = loading ? <button data-action-size="edit" type="button" className="text-action" disabled>Edit</button> : editing ? (
     <>
-      <button data-action-size="plan" type="button" className="secondary-button" aria-label="Add Exercise" disabled={saving || uncertain || hasBlankName} onClick={addExercise}>+ Exercise</button>
+      <button data-action-size="plan" type="button" className="secondary-button" aria-label="Add Exercise" disabled={saving || uncertain || hasBlankName} onClick={addExercise} title="Add Exercise"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path d="M4 12h16M12 4v16"/></svg></button>
       <button data-action-size="form" type="button" className="secondary-button" disabled={saving || uncertain} onClick={cancelEditing}>Cancel</button>
       <button data-action-size="form" type="button" className="primary-button" disabled={saving || !draft.length || hasBlankName} onClick={save} aria-label={saving && uncertain ? 'Saving' : uncertain ? 'Check original save' : 'Save'}>{saving && uncertain ? <SavingLabel /> : uncertain ? "Check" : 'Save'}</button>
     </>
@@ -231,7 +234,7 @@ export default function ExercisePlanEditor({
               ? `${items.length} exercise${items.length === 1 ? '' : 's'}`
               : 'No exercise plan yet.'}</p>}
         </div>
-        <div className="exercise-edit-actions">{previousPlan}{headerActions}</div>
+        {previousPlan}<div className="exercise-edit-actions">{headerActions}</div>
       </div>
 
       {!loading && !editing && !items.length && (
@@ -293,9 +296,9 @@ export default function ExercisePlanEditor({
             {draft.map((item, index) => (
                 <article className={`exercise-editor-row ${pendingId === item.id ? 'pending' : ''}`} key={item.id}>
                   <div className="exercise-editor-head">
-                    <button data-action-size="plan" type="button" className="muted-action text-action" onClick={() => remove(item.id)}>
-                      {pendingId === item.id ? 'Cancel' : 'Remove'}
-                    </button>
+                    {pendingId === item.id
+                      ? <button data-action-size="plan" type="button" className="muted-action text-action" onClick={() => remove(item.id)}>Cancel</button>
+                      : <LifecycleAction label={`Remove exercise ${index + 1} from plan`} onClick={() => remove(item.id)} />}
                   </div>
 
                   <ExerciseNamePicker

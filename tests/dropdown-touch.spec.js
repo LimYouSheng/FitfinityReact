@@ -1,3 +1,4 @@
+import { expandFilters } from './expand-filters.js'
 import { test, expect, waitForPortal, mockPhysicalOrientation, fillClientRequiredFields } from './fixtures.js'
 import { seed } from '../src/data/seed.js'
 import { DEFAULT_EXERCISES } from '../src/data/mockExercises.js'
@@ -109,6 +110,7 @@ const filters = [
 for (const [route, labels] of filters) {
   test(`dropdown touch: ${route} filters select and reopen after a cancelled press`, async ({ page, hasTouch }) => {
     await start(page, route)
+    await expandFilters(page)
     for (const label of labels) await selectValue(page, page.getByRole('combobox', { name: label, exact: true }), hasTouch)
     if (route === 'sessions') {
       await dateValue(page, 'Sessions from date', hasTouch)
@@ -125,7 +127,7 @@ for (const [route, labels] of filters) {
   })
 }
 
-test('dropdown touch: client personal and nested date menus', async ({ page, hasTouch }) => {
+test('dropdown touch: client type, personal and emergency contact menus', async ({ page, hasTouch }) => {
   await start(page, 'clients/new')
   await selectValue(page, page.getByRole('combobox', { name: 'Client type', exact: true }), hasTouch, 'Couple')
   await expect(page.getByLabel('Client 1 gender', { exact: true })).toBeVisible()
@@ -135,19 +137,31 @@ test('dropdown touch: client personal and nested date menus', async ({ page, has
     ['Client emergency contact relationship', undefined], ['Client emergency contact country code', '+65']]) {
     await selectValue(page, page.getByRole('combobox', { name: label, exact: true }), hasTouch, value)
   }
-  await dateValue(page, 'Client birthday', hasTouch)
   expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).clients.some(client => client.name === 'Local Dropdown Client'), KEY)).toBe(false)
 })
+
+for (const [person, collection] of [['Client', 'clients'], ['Trainer', 'trainers']]) {
+  test(`dropdown touch: ${person} birthday year and month menus preserve the draft`, async ({ page, hasTouch }) => {
+    await start(page, `${collection}/new`)
+    const name = page.getByLabel(`${person} name`, { exact: true })
+    const draft = `Local Dropdown ${person}`
+    await name.fill(draft)
+    await dateValue(page, `${person} birthday`, hasTouch)
+    await expect(name).toHaveValue(draft)
+    const saved = await page.evaluate(({ key, collection, draft }) =>
+      JSON.parse(localStorage.getItem(key))[collection].some(record => record.name === draft), { key: KEY, collection, draft })
+    expect(saved).toBe(false)
+  })
+}
 
 test('dropdown touch: client package and preference menus', async ({ page, hasTouch }) => {
   await start(page, 'clients/new')
   await page.getByLabel('Client name', { exact: true }).fill('Local Dropdown Client')
   await fillClientRequiredFields(page)
-  await activate(page.getByRole('button', { name: 'Continue to Health & Assessments', exact: true }), hasTouch)
-  await expect(page.getByRole('heading', { name: 'Health & Assessments', exact: true })).toBeVisible()
-  await activate(page.getByRole('button', { name: 'Continue to Package & Preferences', exact: true }), hasTouch)
-  await expect(page.getByRole('heading', { name: 'Package & Preferences', exact: true })).toBeVisible()
-  for (const label of ['PT Package', 'Weekly frequency', 'Trainer preference']) {
+  await page.getByRole('checkbox', { name: 'Add package now' }).check()
+  await activate(page.getByRole('button', { name: 'Continue to Package Details', exact: true }), hasTouch)
+  await expect(page.getByRole('heading', { name: 'Package Details', exact: true })).toBeVisible()
+  for (const label of ['PT Package', 'Weekly frequency']) {
     await selectValue(page, page.getByRole('combobox', { name: label, exact: true }), hasTouch)
   }
   const date = page.getByLabel('Start date', { exact: true })
@@ -163,7 +177,6 @@ test('dropdown touch: trainer fields and editable suggestions select on release'
   for (const label of ['Trainer phone country code', 'Trainer gender', 'Trainer public profile']) {
     await selectValue(page, page.getByRole('combobox', { name: label, exact: true }), hasTouch)
   }
-  await dateValue(page, 'Trainer birthday', hasTouch)
   const input = page.getByLabel('Trainer type', { exact: true })
   await cancelledPress(input, () => expect(input).toHaveAttribute('aria-expanded', 'false'))
   await activate(input, hasTouch)
@@ -182,6 +195,7 @@ test('dropdown touch: trainer fields and editable suggestions select on release'
 for (const [route, kind, query, title] of [['clients', 'client', 'Amanda', 'Client'], ['trainers', 'trainer', 'Marcus', 'Trainer']]) {
   test(`dropdown touch: ${kind} search suggestions select and reopen`, async ({ page, hasTouch }) => {
     await start(page, route)
+    await expandFilters(page)
     const input = page.getByLabel(`Search ${kind}`, { exact: true })
     const menu = page.getByRole('listbox', { name: `${title} search suggestions`, exact: true })
     await cancelledPress(input, () => expect(menu).toHaveCount(0))
@@ -200,9 +214,18 @@ for (const [route, kind, query, title] of [['clients', 'client', 'Amanda', 'Clie
 
 test('dropdown touch: calendar periods and demo identity', async ({ page, hasTouch }) => {
   await start(page, 'dashboard')
+  await expandFilters(page, 'Calendar filters')
   await selectValue(page, page.getByRole('combobox', { name: 'Calendar week', exact: true }), hasTouch)
   await activate(page.getByRole('button', { name: 'Monthly', exact: true }), hasTouch)
-  await selectValue(page, page.getByRole('combobox', { name: 'Calendar month', exact: true }), hasTouch)
+  const month = page.getByRole('combobox', { name: 'Calendar month', exact: true })
+  const otherMonth = await month.evaluate(control => Array.from(control.options).find(option =>
+    !option.disabled && !option.hidden && option.value && option.value !== control.value)?.value)
+  expect(otherMonth).toBeTruthy()
+  await selectValue(page, month, hasTouch, otherMonth)
+  await activate(month, hasTouch)
+  await activate(page.getByRole('listbox', { name: 'Calendar month' }).getByRole('option', { name: 'Reset to today', exact: true }), hasTouch)
+  await expect(page.getByRole('button', { name: 'Weekly', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('combobox', { name: 'Calendar week', exact: true })).toBeVisible()
   const openSidebar = async () => {
     await waitForPortal(page)
     const drawer = page.getByRole('button', { name: 'Open navigation', exact: true })
@@ -271,13 +294,14 @@ test('dropdown touch: profile action menu and responsive profile navigation', as
     await expect(menu).toHaveAttribute('open', '')
   }
   await activate(menu.getByRole('button', { name: 'Assigned Clients', exact: true }), hasTouch)
+  await expandFilters(page)
   const assigned = page.getByRole('combobox', { name: 'Filter assigned clients by type', exact: true })
   await expect(assigned).toBeVisible()
   await selectValue(page, assigned, hasTouch)
   await selectValue(page, page.getByRole('combobox', { name: 'Filter assigned clients by frequency', exact: true }), hasTouch)
   for (const [route, tabs] of [
     ['clients/c1', ['Overview', 'Package', 'Session History', 'Upcoming Sessions', 'Progress']],
-    ['trainers/t1', ['Overview', 'Availability', 'Assigned Clients', 'Monthly Activity']],
+    ['trainers/t1', ['Overview', 'Permissions', 'Availability', 'Assigned Clients']],
   ]) {
     await start(page, route)
     for (const tab of tabs) {
@@ -297,14 +321,17 @@ test('dropdown touch: profile action menu and responsive profile navigation', as
           const check = (key, actual, expected) => {
             if (actual !== expected) errors.push([node.outerHTML.slice(0, 100), key, actual, expected])
           }
-          if (node.matches('main h2')) check('font-size', style.fontSize, '20px')
+          if (node.matches('main h2')) {
+            const size = node.closest('.list-heading') ? (innerWidth <= 600 ? '16px' : '17px') : '20px'
+            check('font-size', style.fontSize, size)
+          }
           if (node.matches('.panel .empty')) {
             check('font-size', style.fontSize, '16px')
             check('font-weight', style.fontWeight, '400')
           }
           if (!node.matches('.text-action,.primary-button,.secondary-button,.danger-button,.onboarding-button')) continue
           check('font-size', style.fontSize, '13px')
-          check('font-weight', style.fontWeight, '400')
+          check('font-weight', style.fontWeight, node.matches('.onboarding-button:not(.primary-button)') ? '400' : '500')
           check('border-radius', style.borderRadius, '6px')
           const { width, height } = node.getBoundingClientRect()
           check('height', height, 32)

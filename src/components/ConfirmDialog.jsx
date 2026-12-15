@@ -33,10 +33,11 @@ function DialogContents({
   title,
   children,
   confirmLabel = 'Confirm',
+  confirmIcon = null,
   busyLabel,
   preparingLabel,
   cancelLabel = 'Cancel',
-  secondaryAction,
+  secondaryAction, formStatus, headerActions, progress, draftAction,
   danger = false,
   confirmDisabled = false,
   cancelDisabled = false,
@@ -56,14 +57,15 @@ function DialogContents({
       }}>
         <section className={`modal-card${className ? ` ${className}` : ''}`} role="dialog" aria-modal="true" aria-label={title} onKeyDown={onKeyDown}>
           <div className="modal-head">
-            <h2>{title}</h2>
+            {formStatus ? <div className="assessment-heading"><h2>{title}</h2>{formStatus}</div> : <h2>{title}</h2>}{headerActions}
             <button type="button" className="icon-button" aria-label="Close dialog" disabled={cancelDisabled || Boolean(busyLabel)} onClick={onCancel}><ControlIcon name="close" /></button>
           </div>
-          <div className="modal-body">{children}</div>
+          {progress}<div className="modal-body">{children}</div>
           {(cancelLabel || !hideConfirm) && (
             <div className="modal-actions"><div className="modal-action-group">
               {secondaryAction}
               {cancelLabel && <button data-action-size="confirmation" type="button" className="secondary-button" disabled={cancelDisabled || Boolean(busyLabel)} onClick={onCancel}>{cancelLabel}</button>}
+              {draftAction}
               {!hideConfirm && (
                 <button data-action-size="confirmation"
                   type={confirmForm ? 'submit' : 'button'}
@@ -73,7 +75,7 @@ function DialogContents({
                   onClick={onConfirm}
                   aria-label={busyLabel || preparingLabel || confirmLabel}
                 >
-                  {busyLabel || preparingLabel ? <BusyLabel>{busyLabel || preparingLabel}</BusyLabel> : compactLabels[confirmLabel] ?? confirmLabel}
+                  {busyLabel || preparingLabel ? <BusyLabel>{busyLabel || preparingLabel}</BusyLabel> : <>{confirmIcon}{compactLabels[confirmLabel] ?? confirmLabel}</>}
                 </button>
               )}
             </div></div>

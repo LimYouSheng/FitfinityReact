@@ -80,6 +80,7 @@ export const requestService = {
         if (trainer?.status !== 'active') throw new Error('The trainer is no longer active.')
         if (!sameAvailability(trainer.availability, request.oldAvailability)) throw new Error('Availability changed after this request. Reject it and submit a new request.')
         trainer.availability = validateAvailability(availabilityBlocks(request.newAvailability))
+        if (Object.values(trainer.availability).some(slots => slots.length)) trainer.awaitingAvailability = false
       } else if (decision === 'approved') {
         const requester = db.trainers.find(item => item.id === request.trainerId)
         const client = db.clients.find(item => item.id === session?.clientId)

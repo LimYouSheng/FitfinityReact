@@ -1,3 +1,4 @@
+import { expandFilters } from './expand-filters.js'
 import { seed } from '../src/data/seed.js'
 import { test, expect, drawClientSignature, saveClientAndReviewCompletion, openSessionCompletion, selectDemoIdentity, expandSidebarSection } from './fixtures.js'
 
@@ -94,6 +95,7 @@ async function openSession(page, {
   client = 'Amanda Lim',
   status = '',
 } = {}) {
+  await expandFilters(page)
   await page.getByLabel('Search sessions').fill(client)
   await page.getByLabel('Filter sessions by status').selectOption(status)
   const firstMatch = page.getByLabel('Session list').locator('.session-list-row').first()
@@ -146,8 +148,9 @@ test('dashboard places renewal Messages above the calendar without statistics', 
 
 test('client filters are one compact row', async ({ page }) => {
   await clickNav(page, 'Clients')
-  await expect(page.locator('.page-head .eyebrow')).toHaveText('Operations')
+  await expect(page.locator('.record-panel .list-count')).toHaveText(/^\d+ clients$/)
 
+  await expandFilters(page)
   await expectSameHeight([
     page.getByLabel('Search client'),
     page.getByLabel('Filter clients by status'),
@@ -155,17 +158,20 @@ test('client filters are one compact row', async ({ page }) => {
     page.getByLabel('Filter clients by trainer'),
   ])
 
-  await expectSameRow([
-    page.getByLabel('Filter clients by status'),
-    page.getByLabel('Filter clients by type'),
-    page.getByLabel('Filter clients by trainer'),
-  ])
+  const status = page.getByLabel('Filter clients by status')
+  const last = page.getByLabel('Filter clients by trainer')
+  await expectSameRow([status, page.getByLabel('Filter clients by type')])
+  if ((await page.locator('.list-controls').boundingBox()).width <= 760) {
+    expect((await last.boundingBox()).y).toBeGreaterThan((await status.boundingBox()).y)
+    expect((await last.boundingBox()).width).toBeGreaterThan((await status.boundingBox()).width)
+  } else await expectSameRow([status, last])
 })
 
 test('trainer filters are one compact row', async ({ page }) => {
   await clickNav(page, 'Trainers')
-  await expect(page.locator('.page-head .eyebrow')).toHaveText('Operations')
+  await expect(page.locator('.record-panel .list-count')).toHaveText(/^\d+ trainers$/)
 
+  await expandFilters(page)
   await expectSameHeight([
     page.getByLabel('Search trainer'),
     page.getByLabel('Filter trainers by status'),
@@ -173,16 +179,18 @@ test('trainer filters are one compact row', async ({ page }) => {
     page.getByLabel('Filter trainers by gender'),
   ])
 
-  await expectSameRow([
-    page.getByLabel('Filter trainers by status'),
-    page.getByLabel('Filter trainers by type'),
-    page.getByLabel('Filter trainers by gender'),
-  ])
+  const status = page.getByLabel('Filter trainers by status')
+  const last = page.getByLabel('Filter trainers by gender')
+  await expectSameRow([status, page.getByLabel('Filter trainers by type')])
+  if ((await page.locator('.list-controls').boundingBox()).width <= 760) {
+    expect((await last.boundingBox()).y).toBeGreaterThan((await status.boundingBox()).y)
+    expect((await last.boundingBox()).width).toBeGreaterThan((await status.boundingBox()).width)
+  } else await expectSameRow([status, last])
 })
 
 test('trainer client filters keep same layout', async ({ page }) => {
   await selectDemoIdentity(page, 'u-marcus')
-  await expect(page.getByRole('heading', { name: 'Trainer Dashboard' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Welcome back, Marcus Tan' })).toBeVisible()
   await clickNav(page, 'Clients')
 
   const status = page.getByLabel('Filter clients by status')
@@ -237,8 +245,9 @@ test('client deactivation retains read-only client and session access for the tr
 
   await expect(page.getByRole('heading', { name: 'Clients', exact: true })).toBeVisible()
   await selectDemoIdentity(page, 'u-marcus')
-  await expect(page.getByRole('heading', { name: 'Trainer Dashboard' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Welcome back, Marcus Tan' })).toBeVisible()
   await clickNav(page, 'Clients')
+  await expandFilters(page)
   await page.getByLabel('Filter clients by status').selectOption('inactive')
   await page.getByRole('button', { name: 'View Amanda Lim' }).click()
   await expect(page.getByLabel('Client status')).toContainText('Inactive')
@@ -268,17 +277,15 @@ test('trainer profile keeps status in the name card and account status leaves ra
   const approvalPanel = page.locator('.panel').filter({
     has: page.getByRole('heading', { name: 'Permissions' }),
   })
-  await expect(approvalPanel).toBeVisible()
+  await expect(approvalPanel).toHaveCount(0)
   await expect(page.locator('.profile-tabs').getByRole('button', { name: 'Autonomy & Approvals' })).toHaveCount(0)
   await expect(page.getByText(/Uncheck and save/)).toHaveCount(0)
 
-  const [generalBox, ratesBox, approvalBox] = await Promise.all([
+  const [generalBox, ratesBox] = await Promise.all([
     generalPanel.boundingBox(),
     ratesPanel.boundingBox(),
-    approvalPanel.boundingBox(),
   ])
   expect(ratesBox.y).toBeGreaterThanOrEqual(generalBox.y + generalBox.height - 2)
-  expect(approvalBox.y).toBeGreaterThanOrEqual(ratesBox.y + ratesBox.height - 2)
 
   if (page.viewportSize().width >= 700) {
     const rowTops = await generalPanel.locator('.profile-info-grid .info-row').evaluateAll(elements =>
@@ -287,24 +294,27 @@ test('trainer profile keeps status in the name card and account status leaves ra
     expect(Math.abs(rowTops[0] - rowTops[1])).toBeLessThanOrEqual(2)
   }
 
+  await clickProfileTab(page, 'Permissions')
+  await expect(approvalPanel).toBeVisible()
+  await expect(generalPanel).toHaveCount(0)
   const menu = page.locator('.profile-menu')
   await expect(menu).toBeVisible()
   if (await menu.locator('summary').isVisible()) await menu.locator('summary').click()
-  await expect(menu.locator('.profile-tabs button').last()).toHaveText('Deactivate Trainer')
+  await expect(menu.getByRole('button', { name: 'Deactivate Trainer' })).toBeVisible()
   await menu.getByRole('button', { name: 'Availability', exact: true }).click()
   await expect(page.getByText(/Owner view is read-only by design/)).toHaveCount(0)
 
   await clickProfileTab(page, 'Monthly Activity')
-  const month = page.locator('.trainer-activity-month')
+  const month = page.locator('.trainer-monthly-activity .period-text')
   const stats = page.locator('.trainer-monthly-activity .stats-grid')
-  await expect(month).toContainText('September 2026')
+  await expect(month).toHaveText('Sept 2026')
   const [monthBox, statsBox] = await Promise.all([month.boundingBox(), stats.boundingBox()])
   expect(monthBox.y + monthBox.height).toBeLessThanOrEqual(statsBox.y)
 })
 
 test('trainer sidebar exposes Messages and Profile under System', async ({ page }) => {
   await selectDemoIdentity(page, 'u-marcus')
-  await expect(page.getByRole('heading', { name: 'Trainer Dashboard' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Welcome back, Marcus Tan' })).toBeVisible()
   await openNavIfNeeded(page)
 
   const sidebar = page.locator('.sidebar')
@@ -343,7 +353,7 @@ test('client status is visible at the card edge and lifecycle action is last', a
 
 test('assigned supervised trainer can edit fixed weekly schedule and submits request', async ({ page }) => {
   await selectDemoIdentity(page, 'u-marcus')
-  await expect(page.getByRole('heading', { name: 'Trainer Dashboard' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Welcome back, Marcus Tan' })).toBeVisible()
 
   await clickNav(page, 'Clients')
   await page.getByRole('button', { name: 'View Amanda Lim' }).click()
@@ -369,28 +379,30 @@ test('assigned supervised trainer can edit fixed weekly schedule and submits req
   await expect(schedule.getByRole('button', { name: 'Edit', exact: true })).toBeVisible()
 
   await selectDemoIdentity(page, 'u-owner')
-  await expect(page.getByRole('heading', { name: 'Owner Dashboard' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Welcome back, Chau' })).toBeVisible()
 
   await clickMessages(page)
   await expect(page.getByText('Fixed weekly schedule change: Amanda Lim')).toBeVisible()
 })
 
-test('message becomes read and loses blue border after opening', async ({ page }) => {
+test('message becomes read on close and retains consistent row styling', async ({ page }) => {
   // Keep the read action later than every seeded message, on the same business day.
   await page.clock.setFixedTime(new Date('2026-09-02T15:00:00Z'))
   await clickMessages(page)
 
-  const messageFilters = page.getByLabel('Message filters')
+  await expandFilters(page, 'Message filters')
+  const messageFilters = page.locator('#inbox-filters')
   const messageDateControls = messageFilters.locator('.date-filter-control')
   const messageRows = page.getByLabel('Message list').locator('.message-title-row')
   await expect(messageRows).toHaveCount(10)
   await expect(messageRows.locator('.message-title-time')).toHaveCount(10)
   await expect(messageRows.locator('.message-title-time').first()).toHaveAttribute('datetime', /\d{4}-\d{2}-\d{2}T/)
   if (page.viewportSize().width > 620) {
-    await expect(page.locator('.message-title-head')).toContainText('Date & time')
+    await expect(page.locator('.message-title-head')).toHaveCount(0)
+    await expect(page.getByRole('tab', { name: 'All', exact: true })).toHaveAttribute('aria-selected', 'true')
   }
-  await expect(messageFilters.getByText('Select start date', { exact: true })).toBeVisible()
-  await expect(messageFilters.getByText('Select end date', { exact: true })).toBeVisible()
+  await expect(messageFilters.getByText('Start date', { exact: true })).toBeVisible()
+  await expect(messageFilters.getByText('End date', { exact: true })).toBeVisible()
 
   await expectSameHeight([
     page.getByLabel('Search messages'),
@@ -432,20 +444,10 @@ test('message becomes read and loses blue border after opening', async ({ page }
   await expect(
     page.getByRole('button', { name: 'Open Renewal follow-up: Nadia Koh' }).locator('xpath=ancestor::article[contains(concat(" ", normalize-space(@class), " "), " read ")]')
   ).toBeVisible()
-  await expect(
-    page.getByLabel('Message list').locator('.message-title-row.read').first()
-  ).toContainText('Renewal follow-up: Nadia Koh')
-
-  await expect.poll(async () =>
-    row.evaluate(element => getComputedStyle(element).borderTopColor)
-  ).toBe('rgba(0, 0, 0, 0)')
-
-  const selection = page.getByLabel('Selected message actions')
-  const filtersBox = await messageFilters.boundingBox()
-  const selectionBox = await selection.boundingBox()
-  expect(selectionBox.y).toBeGreaterThanOrEqual(filtersBox.y + filtersBox.height)
-  await expect(selection.getByText('Select page', { exact: true })).toHaveCount(0)
-  await expect(selection.getByText('0 selected', { exact: true })).toBeVisible()
+  await expect(row).toHaveCSS('border-top-color', beforeBorder)
+  await expect(page.getByLabel('Selected message actions')).toHaveCount(0)
+  await expect(row.getByRole('button', { name: 'Pin Renewal follow-up: Nadia Koh' })).toBeVisible()
+  await expect(row.getByRole('button', { name: 'Mark as Unread' })).toHaveCount(0)
 
   const search = page.getByLabel('Search messages')
   await search.fill('approaching package renewal')
@@ -455,8 +457,8 @@ test('message becomes read and loses blue border after opening', async ({ page }
   await search.fill('')
   await page.getByLabel('Messages from date').fill('2026-09-02')
   await page.getByLabel('Messages to date').fill('2026-09-02')
-  await expect(messageFilters.getByText('Select start date', { exact: true })).toHaveCount(0)
-  await expect(messageFilters.getByText('Select end date', { exact: true })).toHaveCount(0)
+  await expect(messageFilters.getByText('Start date', { exact: true })).toHaveCount(0)
+  await expect(messageFilters.getByText('End date', { exact: true })).toHaveCount(0)
   await expect(page.getByText('Renewal follow-up: Nadia Koh', { exact: true })).toBeVisible()
   await expect(page.getByText('Messages foundation ready', { exact: true })).toHaveCount(0)
 
@@ -466,7 +468,12 @@ test('message becomes read and loses blue border after opening', async ({ page }
   const reopenedDialog = page.getByRole('dialog', { name: 'Renewal follow-up: Nadia Koh' })
   const footerButtons = reopenedDialog.locator('.message-popup-actions button')
   const sizes = await footerButtons.evaluateAll(buttons => buttons.map(button => ({ width: button.getBoundingClientRect().width, height: button.getBoundingClientRect().height })))
-  expect(sizes).toEqual([{ width: 115, height: 32 }, { width: 115, height: 32 }])
+  expect(sizes).toHaveLength(2)
+  await expect(reopenedDialog.getByRole('button', { name: 'Mark as Unread' })).toBeVisible()
+  for (const size of sizes) {
+    expect(size.height).toBeGreaterThanOrEqual(32)
+    expect(size.width).toBeGreaterThanOrEqual(44)
+  }
   const records = reopenedDialog.getByRole('navigation', { name: 'Related records' })
   const cards = records.getByRole('button')
   await expect(cards).toHaveCount(2)
@@ -731,11 +738,18 @@ test('sidebar Messages remains available when every message is read', async ({ p
   await clickMessages(page)
   const unreadRows = page.getByLabel('Message list').locator('.message-title-row.unread')
 
+  const unreadCount = page.locator('.message-panel .list-count')
+  await expect(unreadCount).toHaveText(/^[1-9]\d* new$/)
+  let remaining = Number.parseInt(await unreadCount.innerText(), 10)
   while (true) {
     if (await unreadRows.count()) {
       await unreadRows.first().locator('.message-title-button').click()
       await expect(page.getByRole('dialog', { name: 'Open and mark as read?' })).toHaveCount(0)
       await page.getByRole('button', { name: 'Close message' }).click()
+      // Closing a message can finish before its read receipt updates the list.
+      await expect(page.locator('.message-detail-modal')).toHaveCount(0)
+      remaining -= 1
+      await expect(unreadCount).toHaveText(`${remaining} new`)
       continue
     }
 
@@ -744,6 +758,7 @@ test('sidebar Messages remains available when every message is read', async ({ p
     await next.click()
   }
 
+  expect(remaining).toBe(0)
   await openNavIfNeeded(page)
   const messagesButton = page.locator('.sidebar nav').getByRole('button', { name: 'Messages', exact: true })
   await expect(messagesButton).toBeVisible()
@@ -795,24 +810,26 @@ test('owner opens session details with client trainer weekday and status', async
   await expect(page.getByText(/Wednesday,/).first()).toBeVisible()
   await expect(page.getByText('Amanda Lim', { exact: true }).first()).toBeVisible()
   await expect(page.getByText('Marcus Tan', { exact: true }).first()).toBeVisible()
-  await expect(page.getByText('Session · Planned', { exact: true })).toBeVisible()
+  await expect(page.getByText('Planned', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'View Client' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'View Trainer' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Client Sign' })).toBeVisible()
 })
 
-test('client trainer and trainer type columns share the shifted-left compact layout', async ({ page }) => {
+test('client and trainer lists share equal desktop columns and compact mobile spacing', async ({ page }) => {
   await clickNav(page, 'Clients')
   const clientColumns = await page.locator('.client-compact-grid').first().evaluate(element =>
     getComputedStyle(element).gridTemplateColumns.split(' ').map(parseFloat)
   )
-  expect(clientColumns[0]).toBeLessThan(clientColumns[1])
+  if (page.viewportSize().width < 768) expect(clientColumns[0]).toBeGreaterThan(clientColumns[1])
+  else expect(clientColumns[0]).toBeCloseTo(clientColumns[1], 0)
 
   await clickNav(page, 'Trainers')
   const trainerColumns = await page.locator('.trainer-compact-grid').first().evaluate(element =>
     getComputedStyle(element).gridTemplateColumns.split(' ').map(parseFloat)
   )
-  expect(trainerColumns[0]).toBeLessThan(trainerColumns[1])
+  if (page.viewportSize().width < 768) expect(trainerColumns[0]).toBeGreaterThan(trainerColumns[1])
+  else expect(trainerColumns[0]).toBeCloseTo(trainerColumns[1], 0)
 })
 
 test('trainer session list includes only that trainer sessions', async ({ page }) => {
@@ -913,7 +930,8 @@ test('video attaches after planning and remains available for read-only playback
   const videoDialog = page.getByRole('dialog', { name: exerciseName, exact: true })
   const recordInput = videoDialog.getByLabel(/Record new video for/)
   const attachInput = videoDialog.getByLabel(/Attach video for/)
-  await expect(recordInput).toHaveAttribute('capture', 'environment')
+  await expect(recordInput).toHaveRole('button')
+  await expect(videoDialog.locator('input[capture]')).toHaveCount(0)
   await expect(attachInput).toBeAttached()
   await expect(videoDialog.locator('.modal-actions')).toHaveCount(0)
   await videoDialog.getByRole('button', { name: 'Close dialog' }).click()
@@ -942,7 +960,7 @@ test('video attaches after planning and remains available for read-only playback
   await drawClientSignature(page)
   await saveClientAndReviewCompletion(page)
   await confirmAction(page, 'Complete this session?', 'Complete Session')
-  await expect(page.getByText('Session · Completed', { exact: true })).toBeVisible()
+  await expect(page.getByLabel('Session status summary')).toHaveText('Completed')
   await page.reload()
   await expect(page.locator('.portal-shell')).toHaveAttribute('aria-busy', 'false')
   await plan.getByRole('button', { name: /View video for/i }).first().click()
@@ -992,15 +1010,15 @@ test('only one section edits at a time and navigation warns before discarding it
   await expect(generalPanel.getByRole('button', { name: 'Edit' })).toBeDisabled()
 
   await clickNav(page, 'Clients')
-  await confirmAction(page, 'Leave this edit?', 'Cancel')
+  await confirmAction(page, 'Leave without saving?', 'Stay')
   await expect(ratesPanel.getByLabel('Peak rate', { exact: true })).toBeVisible()
 
   await page.locator('.sidebar nav button').evaluateAll(buttons => {
     buttons.find(button => button.textContent.trim() === 'Clients').click()
     buttons.find(button => button.textContent.trim() === 'Sessions').click()
   })
-  await expect(page.getByRole('dialog', { name: 'Leave this edit?' })).toHaveCount(1)
-  await confirmAction(page, 'Leave this edit?', 'Discard Changes')
+  await expect(page.getByRole('dialog', { name: 'Leave without saving?' })).toHaveCount(1)
+  await confirmAction(page, 'Leave without saving?', 'Leave')
   await expect(page.getByRole('heading', { name: 'Clients' })).toBeVisible()
   await expect(page.locator('.sidebar nav button.active')).toHaveCount(1)
   await expect(page.locator('.content')).not.toHaveClass(/edit-active/)
@@ -1058,9 +1076,9 @@ test('owner can edit session details and add a locked blank exercise at the top'
   const rows = plan.locator('.exercise-editor-row')
   await expect(rows.first()).toHaveClass(/pending/)
   await expect(rows.first().getByLabel('Exercise 1 name')).toContainText('Select exercise')
-  await expect(rows.first().getByLabel('Exercise 1 reps')).toHaveValue('8')
-  await expect(rows.first().getByLabel('Exercise 1 rounds')).toHaveValue('2')
-  await expect(rows.first().getByLabel('Exercise 1 rest')).toHaveValue('60 sec')
+  for (const field of ['weight', 'reps', 'rounds', 'rest']) {
+    await expect(rows.first().getByLabel(`Exercise 1 ${field}`)).toHaveValue('')
+  }
   await expect(plan.getByRole('button', { name: 'Add Exercise' })).toBeDisabled()
   await expect(plan.getByRole('button', { name: 'Save', exact: true })).toBeDisabled()
 
@@ -1141,19 +1159,18 @@ test('normal acknowledgement completes session and records one debit state', asy
   await saveClientAndReviewCompletion(page, 'Session completed as planned.')
   await confirmAction(page, 'Complete this session?', 'Complete Session')
 
-  await expect(page.getByText('Session · Completed', { exact: true })).toBeVisible()
-  await expect(page.getByText('WhatsApp · Not opened', { exact: true })).toBeVisible()
+  await expect(page.getByLabel('Session status summary')).toHaveText('Completed')
   await expect(page.getByRole('button', { name: 'Update Completion' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Complete Session', exact: true })).toHaveCount(0)
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('fitfinity-m2-demo-db-v4')))
   const session = saved.sessions.find(item => item.id === 's1')
   expect(session.whatsappOpenedAt).toBeFalsy()
   expect(session.acknowledgementHistory).toEqual([session.acknowledgement])
-  await expect(page.getByLabel('Acknowledgement history').locator('time')).toHaveAttribute('datetime', session.acknowledgement.recordedAt)
+  await expect(page.locator('.signoff-row time').first()).toHaveAttribute('datetime', session.signoffHistory[0].recordedAt)
   expect(saved.packageCreditTransactions.filter(item => item.sessionId === 's1')).toHaveLength(1)
 })
 
-test('trainer no-show completes without signature and correction preserves its timestamped history and single debit', async ({ page }) => {
+test('trainer no-show completes without client signature and correction preserves its timestamped history and single debit', async ({ page }) => {
   await selectDemoIdentity(page, 'u-marcus')
   await clickNav(page, 'Sessions')
 
@@ -1170,37 +1187,36 @@ test('trainer no-show completes without signature and correction preserves its t
   await conversion.getByRole('button', { name: 'Confirm', exact: true }).click()
   await confirmAction(page, 'Complete this session?', 'Complete Session')
 
-  await expect(page.getByText('Session · Completed', { exact: true })).toBeVisible()
-  await expect(page.getByText('WhatsApp · Not opened', { exact: true })).toBeVisible()
+  await expect(page.getByLabel('Session status summary')).toHaveText('CompletedNo-show')
   const noShow = await page.evaluate(() => JSON.parse(localStorage.getItem('fitfinity-m2-demo-db-v4')).sessions.find(item => item.id === 's1').acknowledgement)
   await page.clock.setFixedTime(new Date('2026-09-02T10:10:00Z'))
   await page.reload()
-  await page.getByRole('button', { name: 'Client Sign' }).click()
+  await page.getByRole('button', { name: 'Correct' }).click()
   const signing = page.getByRole('dialog', { name: 'Client signature' })
   await expect(signing.getByRole('button', { name: 'Save Signature' })).toBeDisabled()
   await expect(signing.getByRole('checkbox', { name: 'Record late / no-show instead' })).toHaveCount(0)
   await expect(signing.getByLabel('Acknowledgement note')).toHaveCount(0)
   await drawClientSignature(page)
-  await saveClientAndReviewCompletion(page)
-  await confirmAction(page, 'Complete this session?', 'Complete Session')
+  await signing.getByRole('button', { name: 'Save Signature' }).click()
   // No-show is already Completed. Wait for the saved correction before reload.
   await expect(page.getByRole('button', { name: 'View Client Signature', exact: true })).toBeVisible()
-  await expect(page.getByLabel('Acknowledgement history').getByRole('listitem')).toHaveCount(2)
-  await expect(page.getByLabel('Acknowledgement history').locator('time').nth(1)).toHaveAttribute('datetime', '2026-09-02T10:10:00.000Z')
-  await expect(page.getByText('Session · Completed', { exact: true })).toBeVisible()
-  await expect(page.getByText('WhatsApp · Not opened', { exact: true })).toBeVisible()
+  await expect(page.locator('.signoff-row time')).toHaveCount(2)
+  await expect(page.locator('.signoff-row time').first()).toHaveAttribute('datetime', '2026-09-02T10:10:00.000Z')
+  await expect(page.getByLabel('Session status summary')).toHaveText('Completed')
   await page.reload()
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('fitfinity-m2-demo-db-v4')))
   const session = saved.sessions.find(item => item.id === 's1')
   expect(session.acknowledgementHistory).toEqual([noShow, session.acknowledgement])
   expect(session.acknowledgement.recordedAt).toBe('2026-09-02T10:10:00.000Z')
   expect(session.acknowledgement.recordedBy).toEqual({ id: 'u-marcus', name: 'Marcus Tan', role: 'trainer' })
-  const history = page.getByLabel('Acknowledgement history')
-  await expect(history.getByRole('listitem')).toHaveCount(2)
+  await page.getByRole('button', { name: 'View Trainer Signature' }).click()
+  const history = page.getByRole('dialog', { name: 'View Signature' })
   await expect(history).toContainText('No-show selected by mistake')
-  await expect(history).toContainText('Corrected to client signature')
-  await expect(history.locator('time').nth(0)).toHaveAttribute('datetime', noShow.recordedAt)
-  await expect(history.locator('time').nth(1)).toHaveAttribute('datetime', session.acknowledgement.recordedAt)
+  await expect(history).toContainText('Original reason')
+  await expect(history).toContainText('Corrected')
+  await expect(history.locator('time').first()).toHaveAttribute('datetime', noShow.recordedAt)
+  await expect(history.locator('time').last()).toHaveAttribute('datetime', session.acknowledgement.recordedAt)
+  await history.getByRole('button', { name: 'Close dialog' }).click()
   await expect(page.getByRole('button', { name: 'Update Completion' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Complete Session' })).toHaveCount(0)
   expect(saved.packageCreditTransactions.filter(item => item.sessionId === 's1')).toHaveLength(1)
@@ -1210,6 +1226,7 @@ test('Sessions defaults to Upcoming and All stays newest-first after detail Back
   for (const user of ['u-owner', 'u-marcus']) {
     if (user === 'u-marcus') await selectDemoIdentity(page, user)
     await clickNav(page, 'Sessions')
+    await expandFilters(page)
     const period = page.getByLabel('Filter sessions by period')
     const search = page.getByLabel('Search sessions')
     const rows = page.getByLabel('Session list').locator('.session-list-row')
@@ -1303,21 +1320,21 @@ test('client profile navigation tabs contain package session and progress data',
   await expect(page.getByLabel('Upcoming Sessions', { exact: true })).toContainText('Session 12 / 12')
 
   await clickProfileTab(page, 'Progress')
-  await page.getByLabel('Progress packages', { exact: true }).locator('article').first().getByRole('button', { name: 'View', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Strength Progress' })).toBeVisible()
-  const downloadPromise = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Download Progress Report PDF' }).click()
-  const download = await downloadPromise
-  expect(download.suggestedFilename()).toBe('amanda-lim-progress-report.pdf')
-  const reportStream = await download.createReadStream()
-  const reportChunks = []
-  for await (const chunk of reportStream) reportChunks.push(chunk)
-  const reportPdf = Buffer.concat(reportChunks).toString('latin1')
-  expect(reportPdf).toMatch(/^%PDF-1\.4\n/)
-  expect(reportPdf).toContain('/Count 6 /Kids')
-  expect(reportPdf.match(/\/Subtype \/Image/g)).toHaveLength(6)
-  expect(reportPdf).toMatch(/%%EOF\n$/)
-  await expect(page.getByRole('button', { name: 'Share Progress Report PDF' })).toBeEnabled()
+  await expect(page.getByRole('heading', { name: 'Past Progress', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Download Progress/i })).toHaveCount(0)
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => true })
+    Object.defineProperty(navigator, 'share', { configurable: true, value: async ({ files }) => { window.__report = files[0] } })
+  })
+  const share = page.getByRole('button', { name: 'Share Progress Report PDF' })
+  await share.click()
+  await expect(share).toBeEnabled()
+  const report = await page.evaluate(async () => ({ name: window.__report.name, content: new TextDecoder('latin1').decode(await window.__report.arrayBuffer()) }))
+  expect(report.name).toBe('amanda-lim-progress-report.pdf')
+  expect(report.content).toMatch(/^%PDF-1\.4\n/)
+  expect(report.content).toContain('/Count 6 /Kids')
+  expect(report.content.match(/\/Subtype \/Image/g)).toHaveLength(6)
+  expect(report.content).toMatch(/%%EOF\n$/)
   // Every completed session has the same six exercises; future plans add no report points.
   await expect(page.locator('.strength-progress-name')).toHaveText([
     'Goblet Squat', 'Seated Cable Row', 'DB Chest Press', 'Romanian Deadlift', 'Lat Pulldown', 'Walking Lunge',
@@ -1348,9 +1365,9 @@ test('client profile navigation tabs contain package session and progress data',
   await expect(page.getByRole('heading', { name: 'Completed Sessions' })).toHaveCount(0)
 
   if (page.viewportSize().width <= 620) {
-    const exportBox = await page.getByRole('button', { name: 'Download Progress Report PDF' }).boundingBox()
-    const titleBox = await page.getByRole('heading', { name: 'Strength Progress' }).boundingBox()
-    expect(exportBox.width).toBe(132)
+    const exportBox = await share.boundingBox()
+    const titleBox = await page.getByRole('heading', { name: 'Progress', exact: true }).boundingBox()
+    expect(exportBox.width).toBe(32)
     expect(exportBox.height).toBe(32)
     expect(exportBox.y).toBeGreaterThan(titleBox.y)
   }
@@ -1371,7 +1388,7 @@ test('client profile navigation tabs contain package session and progress data',
   await openNavIfNeeded(page)
   await page.getByRole('button', { name: 'Reset Demo Data', exact: true }).click()
   await confirmAction(page, 'Reset all demo data?', 'Reset Demo Data')
-  await expect(page.getByRole('heading', { name: 'Owner Dashboard', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Welcome back, Chau', exact: true })).toBeVisible()
   const fresh = await page.evaluate(() => JSON.parse(localStorage.getItem('fitfinity-m2-demo-db-v4')))
   expect(fresh.demoReferenceDate).toBe('2026-09-10')
   for (const client of fresh.clients) {
@@ -1395,18 +1412,15 @@ test('client profile navigation tabs contain package session and progress data',
   await expect(page.getByLabel('Session History', { exact: true }).locator('article')).toHaveCount(3)
   await expect(page.getByLabel('Session History summary', { exact: true })).toHaveCount(0)
   await clickProfileTab(page, 'Progress')
-  await page.getByLabel('Progress packages', { exact: true }).locator('article').first().getByRole('button', { name: 'View', exact: true }).click()
-  await expect(page.getByLabel('Package progress summary', { exact: true })).toHaveCount(0)
+  const progressTitle = page.locator('.package-purchase-toggle').first()
+  await expect(progressTitle).toHaveAttribute('aria-expanded', 'true')
+  await expect(progressTitle.locator('strong')).toHaveText('12 Sessions')
+  await expect(progressTitle.locator('.package-purchase-dates')).toHaveText('24/08/2026 – 21/11/2026')
   await expect(page.locator('.strength-progress-row > span:nth-child(4)')).toHaveText(['3', '3', '3', '3', '3', '3'])
-  const progressTitle = page.locator('.package-progress-title')
-  await expect(progressTitle.getByRole('heading')).toHaveText('Current · 12 Sessions')
-  await expect(progressTitle.getByLabel('Package progress dates')).toHaveText('24/08/2026 – 21/11/2026')
-  if (page.viewportSize().width >= 700) {
-    const heading = await progressTitle.getByRole('heading').boundingBox()
-    const dates = await progressTitle.getByLabel('Package progress dates').boundingBox()
-    expect(dates.x).toBeGreaterThanOrEqual(heading.x + heading.width)
-    expect(dates.y).toBeLessThan(heading.y + heading.height)
-  }
+  const titleBox = await progressTitle.locator('strong').boundingBox()
+  const datesBox = await progressTitle.locator('.package-purchase-dates').boundingBox()
+  expect(datesBox.y).toBeGreaterThanOrEqual(titleBox.y + titleBox.height)
+  expect(Math.abs(datesBox.x - titleBox.x)).toBeLessThanOrEqual(1)
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false)
   await page.clock.setFixedTime(new Date('2026-09-11T04:00:00Z'))
   await page.reload()
@@ -1431,13 +1445,12 @@ test('client contact editing uses structured phone and emergency fields', async 
     const rowTops = await general.locator('.profile-info-grid .info-row').evaluateAll(elements =>
       elements.map(element => Math.round(element.getBoundingClientRect().top))
     )
-    expect(rowTops).toHaveLength(10)
-    for (let index = 0; index + 1 < rowTops.length; index += 2) {
-      expect(Math.abs(rowTops[index] - rowTops[index + 1])).toBeLessThanOrEqual(2)
+    expect(rowTops).toHaveLength(9)
+    for (let index = 0; index < rowTops.length; index += 3) {
+      const row = rowTops.slice(index, index + 3)
+      expect(Math.max(...row) - Math.min(...row)).toBeLessThanOrEqual(2)
+      if (index > 0) expect(row[0]).toBeGreaterThan(rowTops[index - 1])
     }
-    expect(rowTops[2]).toBeGreaterThan(rowTops[0])
-    expect(rowTops[4]).toBeGreaterThan(rowTops[2])
-    expect(rowTops[6]).toBeGreaterThan(rowTops[4])
 
     const gridBox = await general.locator('.profile-info-grid').boundingBox()
     const emergencyBox = await general.locator('.emergency-contact-row').boundingBox()
@@ -1454,18 +1467,17 @@ test('client contact editing uses structured phone and emergency fields', async 
     general.getByLabel('Client emergency contact phone number'),
   ])
   const genderPreference = general.getByLabel('Gender preference')
-  await expect(genderPreference).toBeVisible()
+  await expect(genderPreference).toHaveCount(0)
   const labelStyles = await general.locator('.onboarding-label').evaluateAll(labels => labels.map(label => {
     const style = getComputedStyle(label)
     return [style.fontSize, style.fontWeight, style.color]
   }))
   expect(new Set(labelStyles.map(style => JSON.stringify(style))).size).toBe(1)
   expect(labelStyles[0][0]).toBe('13px')
-  await expect(genderPreference.locator('xpath=ancestor::*[contains(concat(" ", normalize-space(@class), " "), " onboarding-field ")][1]').locator('.onboarding-label')).toHaveText('Gender preference')
-  await genderPreference.selectOption('Female trainer preferred')
+  await general.getByLabel('Remarks').fill('Contact details updated')
   await general.getByRole('button', { name: 'Save', exact: true }).click()
   await confirmAction(page, 'Save client information?', 'Save Changes')
-  await expect(general.getByText('Female trainer preferred', { exact: true })).toBeVisible()
+  await expect(general.getByText('Contact details updated', { exact: true })).toBeVisible()
 })
 
 test('trainer assigned clients provide search and package filters', async ({ page }) => {
@@ -1473,6 +1485,7 @@ test('trainer assigned clients provide search and package filters', async ({ pag
   await page.getByRole('button', { name: 'View Marcus Tan' }).click()
   await clickProfileTab(page, 'Assigned Clients')
 
+  await expandFilters(page)
   const search = page.getByLabel('Search assigned clients')
   await expect(search).toBeVisible()
   await expect(page.getByLabel('Filter assigned clients by type')).toBeVisible()
@@ -1507,12 +1520,13 @@ test('substantial demo lists enforce ten items per page', async ({ page }) => {
 
 test('Sessions reuses the compact Client-list structure', async ({ page }) => {
   await clickNav(page, 'Sessions')
+  await expandFilters(page)
   const sessionFilters = page.locator('.session-controls')
   await expect(page.locator('.session-compact-list.compact-list')).toBeVisible()
   await expect(page.getByLabel('Session list').locator('.compact-list-row').first()).toBeVisible()
   await expect(page.getByLabel('Search sessions')).toBeVisible()
-  await expect(sessionFilters.getByText('Select start date', { exact: true })).toBeVisible()
-  await expect(sessionFilters.getByText('Select end date', { exact: true })).toBeVisible()
+  await expect(sessionFilters.getByText('Start date', { exact: true })).toBeVisible()
+  await expect(sessionFilters.getByText('End date', { exact: true })).toBeVisible()
   await expectSameHeight([
     page.getByLabel('Search sessions'),
     page.getByLabel('Filter sessions by period'),
@@ -1545,8 +1559,8 @@ test('Sessions reuses the compact Client-list structure', async ({ page }) => {
 
   await page.getByLabel('Sessions from date').fill('2026-09-02')
   await page.getByLabel('Sessions to date').fill('2026-09-02')
-  await expect(sessionFilters.getByText('Select start date', { exact: true })).toHaveCount(0)
-  await expect(sessionFilters.getByText('Select end date', { exact: true })).toHaveCount(0)
+  await expect(sessionFilters.getByText('Start date', { exact: true })).toHaveCount(0)
+  await expect(sessionFilters.getByText('End date', { exact: true })).toHaveCount(0)
   const rows = page.getByLabel('Session list').locator('.session-list-row')
   await expect(rows).toHaveCount(7)
   for (const row of await rows.all()) await expect(row).toContainText('02/09/2026')
@@ -1575,9 +1589,9 @@ test('Session Details follows the approved internal section order', async ({ pag
   await expect(page.getByRole('button', { name: 'View Client' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'View Trainer' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Exercise Plan' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Session Outcome' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Personal Notes' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Client-Facing Summary' })).toBeVisible()
-  await expect(page.locator('.panel h2')).toHaveText(['Session Overview', 'Exercise Plan', 'Session Outcome', 'Client-Facing Summary', 'Acknowledgement'])
+  await expect(page.locator('.panel h2')).toHaveText(['Session Overview', 'Exercise Plan', 'Personal Notes', 'Client-Facing Summary', 'Acknowledgement'])
   const exportSummary = page.getByRole('button', { name: 'Export Summary' })
   await expect(exportSummary).toBeVisible()
   await exportSummary.click()
@@ -1585,7 +1599,12 @@ test('Session Details follows the approved internal section order', async ({ pag
   await expect(exportDialog.getByRole('button', { name: 'Share PDF' })).toBeVisible()
   await expect(exportDialog.getByRole('group', { name: 'Selected Videos' })).toHaveCount(0)
   await expect(exportDialog.getByRole('group', { name: 'Selected Videos' }).getByRole('checkbox')).toHaveCount(0)
-  await expect(exportDialog.getByRole('checkbox', { name: 'Include Client-Facing Summary' })).toBeChecked()
+  await expect(exportDialog.getByRole('checkbox')).toHaveCount(0)
+  const preview = exportDialog.getByRole('button', { name: 'Preview client summary' })
+  await expect(preview).toHaveAttribute('aria-expanded', 'false')
+  await preview.click()
+  await expect(preview).toHaveAttribute('aria-expanded', 'true')
+  await expect(exportDialog.locator('.review-preview')).not.toBeEmpty()
   await expect(exportDialog.getByRole('button', { name: 'Download PDF' })).toBeEnabled()
   await expect(exportDialog.locator('.helper, .notice')).toHaveCount(0)
   await exportDialog.getByRole('button', { name: 'Close dialog' }).click()

@@ -45,25 +45,68 @@ function tab(label) {
   menu?.setAttribute('open', '')
   fireEvent.click(within(menu).getByRole('button', { name: label, exact: true }))
 }
-it.each([true, false])('uses the ripple connection entry after a cold-open network failure (browser online: %s)', async online => {
-  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(online)
+it.each([true, false])('recovers the cold-open connection loader without navigation (browser online: %s)', async online => {
+  const network = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(online)
+  vi.useFakeTimers()
   const state = show('clients', directoryData(), { networkDown: true })
-  await waitFor(() => expect(document.querySelector('.loading-caption')).toHaveTextContent('Checking your connection…'))
-  await act(async () => {})
+  await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+  expect(document.querySelector('.loading-caption')).toHaveTextContent('Checking your connection…')
   expect(document.querySelector('.loading-indicator svg')).toBeInTheDocument()
   expect(document.querySelector('.resource-loading')).toBeNull()
   expect(screen.queryByText('Lifting the weights...')).not.toBeInTheDocument()
   const calls = state.fetch.mock.calls.length
-  await act(async () => { window.dispatchEvent(new Event('focus')); window.dispatchEvent(new Event('online')); document.dispatchEvent(new Event('visibilitychange')) })
+  await act(async () => { window.dispatchEvent(new Event('focus')) })
   expect(state.fetch).toHaveBeenCalledTimes(calls)
   state.networkDown = false
-  await act(async () => { window.dispatchEvent(new CustomEvent(PORTAL_NAVIGATION, { detail: { path: 'clients' } })) })
-  await screen.findByRole('textbox', { name: /search client/i })
+  if (online) {
+    // Wi-Fi can remain connected throughout a loss of Internet access.
+    await act(async () => { await vi.advanceTimersByTimeAsync(2000) })
+  } else {
+    await act(async () => { await vi.advanceTimersByTimeAsync(60000) })
+    expect(state.fetch).toHaveBeenCalledTimes(calls)
+    network.mockReturnValue(true)
+    await act(async () => {
+      window.dispatchEvent(new Event('online'))
+      window.dispatchEvent(new Event('online'))
+    })
+  }
+  fireEvent.click(screen.getByRole('button', { name: 'List filters' }))
+  expect(screen.getByRole('textbox', { name: /search client/i })).toBeVisible()
   expect(document.querySelector('.account-loading')).toBeNull()
+  expect(state.fetch.mock.calls.filter(([url]) => url.endsWith('/me'))).toHaveLength(1)
+  expect(state.fetch.mock.calls.some(([, init]) => init.method === 'POST')).toBe(false)
+})
+
+it('waits while hidden, retries an early online signal and stops after reaching sign in', async () => {
+  vi.useFakeTimers()
+  const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+  const state = show('clients', directoryData(), { networkDown: true, signedIn: false })
+  await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+  const calls = state.fetch.mock.calls.length
+  hidden.mockReturnValue(true)
+  await act(async () => {
+    document.dispatchEvent(new Event('visibilitychange'))
+    window.dispatchEvent(new Event('online'))
+    await vi.advanceTimersByTimeAsync(60000)
+  })
+  expect(state.fetch).toHaveBeenCalledTimes(calls)
+  hidden.mockReturnValue(false)
+  await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+  expect(state.fetch).toHaveBeenCalledTimes(calls + 1)
+  state.networkDown = false
+  await act(async () => { await vi.advanceTimersByTimeAsync(5000) })
+  expect(screen.getByRole('button', { name: 'Sign In', exact: true })).toBeEnabled()
+  const recovered = state.fetch.mock.calls.length
+  await act(async () => {
+    window.dispatchEvent(new Event('online'))
+    await vi.advanceTimersByTimeAsync(60000)
+  })
+  expect(state.fetch).toHaveBeenCalledTimes(recovered)
 })
 
 it('does not replace an already-open page with the connection entry loader', async () => {
   show('clients')
+  fireEvent.click(await screen.findByRole('button', { name: 'List filters' }))
   const search = await screen.findByRole('textbox', { name: /search client/i })
   fireEvent.change(search, { target: { value: 'Amanda' } })
   vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
@@ -80,6 +123,7 @@ it('locks the mounted page on daily MFA and resumes the same search without repl
   vi.stubGlobal('navigator', { serviceWorker: workers, onLine: true, userAgent: navigator.userAgent })
   const state = show('clients', directoryData(), { updates: true })
   let releaseCheck
+  fireEvent.click(await screen.findByRole('button', { name: 'List filters' }))
   const search = await screen.findByRole('textbox', { name: /search client/i })
   fireEvent.change(search, { target: { value: 'Amanda' } })
   expect(reg.update).toHaveBeenCalledOnce()
@@ -124,7 +168,10 @@ it.each(['ready', 'locked'])('preserves a persistent %s session when returning f
   })
   const label = mode === 'locked' ? 'Unlock your account' : null
   if (label) await screen.findByRole('dialog', { name: label })
-  else await screen.findByRole('textbox', { name: /search client/i })
+  else {
+    fireEvent.click(await screen.findByRole('button', { name: 'List filters' }))
+    await screen.findByRole('textbox', { name: /search client/i })
+  }
   const prompt = label ? screen.getByLabelText('Authenticator code') : null
   if (prompt) fireEvent.change(prompt, { target: { value: '123' } })
   const before = state.fetch.mock.calls.length
@@ -152,6 +199,7 @@ it('locks on the server-relative daily deadline without a refresh or losing the 
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'Date'] })
   const state = show('clients', directoryData(), { dailyMfa: { state: 'ready', serverTime: '2026-01-01T00:00:00Z', nextCheckAt: '2026-01-01T00:00:05Z' } })
   await act(async () => {})
+  fireEvent.click(screen.getByRole('button', { name: 'List filters' }))
   const search = screen.getByRole('textbox', { name: /search client/i })
   state.fetch.mockClear()
   await act(async () => { await vi.advanceTimersByTimeAsync(4999) })
@@ -168,6 +216,7 @@ it('does not immediately expire a session beyond the browser timer maximum', asy
   await act(async () => {})
   state.fetch.mockClear()
   await act(async () => { await vi.advanceTimersByTimeAsync(60000) })
+  fireEvent.click(screen.getByRole('button', { name: 'List filters' }))
   expect(screen.getByRole('textbox', { name: /search client/i })).toBeVisible()
   expect(state.fetch).not.toHaveBeenCalled()
   expect(screen.queryByText('Your session has ended. Sign in again.')).not.toBeInTheDocument()
@@ -197,7 +246,7 @@ it('shows real trainer availability and template details without enabling mutati
   expect(screen.getByText('$80 / session')).toBeVisible()
   expect(screen.queryByRole('button', { name: 'Edit', exact: true })).not.toBeInTheDocument()
   tab('Availability')
-  expect(screen.getByText('10:00am–11:00am')).toBeVisible()
+  expect(screen.getByText('10:00 – 11:00')).toBeVisible()
   await act(async () => { window.location.hash = `packages/${directoryId(5)}` })
   await screen.findByRole('heading', { name: 'Current Template' })
   expect(screen.getByText('180 days')).toBeVisible()
@@ -239,7 +288,7 @@ it.each([[true, 'Visible'], [false, 'Hidden']])('renders API public_profile=%s u
 it('allows persisted progress routes only with outcome capability and keeps exports unavailable', async () => {
   const data = directoryData(); data.sessionOutcomeWrites = true
   show(`clients/${directoryId(7)}/progress`, data)
-  expect(await screen.findByRole('heading', { name: 'Progress Packages' })).toBeVisible()
+  expect(await screen.findByRole('heading', { name: 'Progress' })).toBeVisible()
   expect(screen.queryByRole('button', { name: 'Download Progress Report PDF' })).toBeNull()
   cleanup()
   show(`clients/${directoryId(7)}/progress`)
@@ -305,6 +354,7 @@ it.each(['success', 'expired', 'required'])('awaits only required page reads and
 
 it('does not reload a healthy page when its current navigation item is selected again', async () => {
   const state = show('clients')
+  fireEvent.click(await screen.findByRole('button', { name: 'List filters' }))
   const search = await screen.findByRole('textbox', { name: /search client/i })
   fireEvent.change(search, { target: { value: 'Amanda' } })
   state.fetch.mockClear()
@@ -399,13 +449,17 @@ it('quietly polls only visible Home data and stops ordinary polling when hidden 
 
 it.each([false, true])('rechecks a changed cookie once without looping or replaying writes (continued rejection: %s)', async keepRejecting => {
   const state = show('clients')
+  fireEvent.click(await screen.findByRole('button', { name: 'List filters' }))
   await screen.findByRole('textbox', { name: /search client/i })
   const before = state.fetch.mock.calls.length
   state.changeBinding = true
   state.keepRejecting = keepRejecting
   await act(async () => window.dispatchEvent(new Event('focus')))
   await waitFor(() => expect(state.fetch.mock.calls.slice(before).filter(([url]) => new URL(url).pathname === '/api/directory')).toHaveLength(2))
-  if (!keepRejecting) await screen.findByRole('textbox', { name: /search client/i })
+  if (!keepRejecting) {
+    fireEvent.click(await screen.findByRole('button', { name: 'List filters' }))
+    await screen.findByRole('textbox', { name: /search client/i })
+  }
   else expect(screen.queryByRole('textbox', { name: /search client/i })).toBeNull()
   const calls = state.fetch.mock.calls.slice(before)
   expect(calls.map(([url]) => new URL(url).pathname)).toEqual(['/me', '/api/directory', '/me', '/api/directory'])

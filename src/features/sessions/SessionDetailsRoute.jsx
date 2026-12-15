@@ -1,4 +1,4 @@
-import { currentSessionSignoffs } from '../../app/sessionSignoffs.js'
+import { completionNotice, currentSessionSignoffs } from '../../app/sessionSignoffs.js'
 import usePortalData from '../../hooks/usePortalData.js'
 import usePortalActions from '../../hooks/usePortalActions.js'
 import SessionDetailsPage from './SessionDetailsPage.jsx'
@@ -35,22 +35,32 @@ export default function SessionDetailsRoute({ selectedSession, navigate, openCli
       }}
       onSaveVideo={async (exerciseId, blob, metadata) => { const result = await runAction(() => sessionService.saveVideo({ sessionId: selectedSession.id, exerciseId, file: blob, metadata }), { message: 'Exercise video saved.' }); await reload(); return result }}
       onRemoveVideo={async exerciseId => { await runAction(() => sessionService.removeVideo({ sessionId: selectedSession.id, exerciseId }), { tone: 'warning', message: 'Exercise video removed.' }); await reload() }}
+      onPreviewPreviousPlan={async () => {
+        const items = await sessionService.previousPlanFor({ sessionId: selectedSession.id })
+        return { source: items.length ? { items } : null }
+      }}
+      onCopyPreviousPlan={async preview => {
+        await runAction(() => sessionService.copyPreviousPlan({
+          sessionId: selectedSession.id, copySource: preview.source,
+        }), planNotification(selectedSession.exercisePlan ?? [], preview.source.items))
+        await reload()
+      }}
       onSavePlan={async items => {
         await runAction(() => sessionService.saveExercisePlan({ sessionId: selectedSession.id, items }), planNotification(selectedSession.exercisePlan ?? [], items))
         await reload()
       }}
       onBeginAcknowledgement={async () => ({ signoffs: currentSessionSignoffs(selectedSession) })}
       onSaveSignoff={async signoff => {
-        const result = await runAction(() => sessionService.signoff({ sessionId: selectedSession.id, signoff }), { message: 'Session signature saved.' })
+        const result = await runAction(() => sessionService.signoff({ sessionId: selectedSession.id, signoff }), { message: 'Client signature saved.' })
         await reload()
         return result
       }}
       onAcknowledge={async acknowledgement => {
-        await runAction(() => sessionService.acknowledge({ sessionId: selectedSession.id, acknowledgement }), { message: 'Session acknowledgement saved.' })
+        await runAction(() => sessionService.acknowledge({ sessionId: selectedSession.id, acknowledgement }), { message: completionNotice(acknowledgement.method, selectedSession.acknowledgement?.method) })
         await reload()
       }}
       onSaveOutcome={async outcome => {
-        await runAction(() => sessionService.saveOutcome({ sessionId: selectedSession.id, outcome }), { message: 'Session outcome saved.' })
+        await runAction(() => sessionService.saveOutcome({ sessionId: selectedSession.id, outcome }), { message: 'Personal notes saved.' })
         await reload()
       }}
       onSaveClientSummary={async summary => {

@@ -39,7 +39,7 @@ describe('trainer onboarding', () => {
   })
   it('requires non-overlapping availability and allows adjacent blocks', () => {
     const draft = validDraft()
-    expect(trainerStepErrors({ ...draft, availabilityBlocks: [] }, 'availability').availability).toBeTruthy()
+    expect(trainerStepErrors({ ...draft, availabilityBlocks: [] }, 'availability')).toEqual({})
     draft.availabilityBlocks.push({ days: ['Monday'], from: '18:30', to: '19:30' })
     expect(trainerStepErrors(draft, 'availability').availability).toContain('overlaps')
     draft.availabilityBlocks[1] = { days: ['Monday'], from: '19:00', to: '20:00' }
@@ -68,6 +68,6 @@ describe('trainer onboarding', () => {
   it('revalidates every named step before creating any record', () => {
     expect(TRAINER_ONBOARDING_STEPS.map(item => item.title)).toEqual(['General Information', 'Training & Rates', 'Trainer Availability', 'Permissions'])
     expect(validateTrainerDraft(validDraft())).toEqual([])
-    expect(validateTrainerDraft({ ...validDraft(), email: '', availabilityBlocks: [] })).toEqual(['Email is required.', 'Add at least one availability block.'])
+    expect(validateTrainerDraft({ ...validDraft(), email: '', availabilityBlocks: [] })).toEqual(['Email is required.'])
   })
 })

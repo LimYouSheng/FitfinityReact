@@ -65,6 +65,7 @@ def test_only_assigned_trainer_can_sign_and_both_signatures_precede_credit(
     assert signed.status_code == 200, signed.text
     assert sign(api, identity, viewed, "client", client_key).json() == signed.json()
     assert api.get(f"/api/session-sign-offs/{client_key}").json() == signed.json()
+    assert sign(api, identity, viewed, "client", uuid4(), signerName="Other").status_code == 409
     assert sign(api, identity, viewed, "client", client_key, signerName="Other").status_code == 409
     assert (
         complete(
@@ -156,6 +157,7 @@ def test_content_change_requires_fresh_signatures_without_erasing_originals(
     assert sign(api, identity, viewed, "trainer").status_code == 409
     current = review(api, identity)
     assert current["signoffs"] == []
+    assert api.get(f"/api/sessions/{identity}/details").json()["signoffHistory"] == []
     assert complete(api, identity, current).status_code == 409
     with domain_db.transaction() as session:
         assert session.scalar(select(func.count()).select_from(SessionSignoff)) == 2

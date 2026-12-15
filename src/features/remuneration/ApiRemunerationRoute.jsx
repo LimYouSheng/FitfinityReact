@@ -31,7 +31,12 @@ function useWarmedPaySummary(cycleKey) {
 
 function CycleOverview({ cycleKey, onNavigate, onOpenSession }) {
   const { snapshot, services } = usePortalData()
-  const page = useResourcePage(cycleKey ? { cycle: cycleKey } : { history: true }, cycleKey ?? 'history', services.readPayPage, snapshot.serverAt, payPageQuery, payPageKey)
+  const { runAction, reload } = usePortalActions()
+  const initial = useResourcePage(cycleKey ? { cycle: cycleKey } : { history: true }, cycleKey ?? 'history', services.readPayPage, snapshot.serverAt, payPageQuery, payPageKey)
+  // A warmed first page cannot stand in for a whole-cycle approval.
+  const partial = cycleKey && initial.pageCount > 1
+  const complete = useResourcePage({ cycle: cycleKey, complete: true }, cycleKey, partial ? services.readPayPage : null, snapshot.serverAt, payPageQuery, payPageKey, 0, false, null, 'payComplete')
+  const page = partial ? complete : initial
   // The current month is prepared. The user's historical months are still read on demand.
   const month = snapshot.currentPayCycle
   const prepared = !cycleKey && month && page.pending && !page.error && page.requestedPage === 1
@@ -46,7 +51,12 @@ function CycleOverview({ cycleKey, onNavigate, onOpenSession }) {
   const loading = remote.pending || Boolean(remote.error && !retained && !unavailable)
   return <>
     {remote.error && <FailureFeedback error={remote.error} onRecover={remote.retry} reading retained />}
-    <RemunerationPage user={snapshot.user} views={views} policy={{ ...snapshot.policy, currency: 'SGD', locale: 'en-SG' }} cycleKey={cycleKey} onNavigate={onNavigate} onOpenSession={onOpenSession} loading={loading} remote={remote} />
+    <RemunerationPage user={snapshot.user} views={views} policy={{ ...snapshot.policy, currency: 'SGD', locale: 'en-SG' }} cycleKey={cycleKey} onNavigate={onNavigate} onOpenSession={onOpenSession} loading={loading} remote={remote}
+      readDetail={services.remunerationService?.detail} onApproveAll={async intent => {
+        try { await runAction(() => services.remunerationService.approveAll(intent), { message: 'Remuneration approved.' }) }
+        finally { remote.retry() }
+        await reload()
+      }} />
   </>
 }
 
@@ -99,7 +109,11 @@ function PayRecords({ cycleKey, trainerId, onNavigate, onOpenSession }) {
   const current = state?.scope === scope ? state : null
   return <>
     {current?.error && <FailureFeedback error={current.error} onRecover={() => setAttempt(value => value + 1)} reading retained />}
-    <RemunerationPage loading={!current?.views} user={user} views={current?.views ?? []} policy={{ ...policy, currency: 'SGD', locale: 'en-SG' }} cycleKey={cycleKey} trainerId={trainerId} onNavigate={onNavigate} onOpenSession={onOpenSession} apiApprovalRecovery onApprove={async (cycle, trainer, revision) => {
+    <RemunerationPage loading={!current?.views} user={user} views={current?.views ?? []} policy={{ ...policy, currency: 'SGD', locale: 'en-SG' }} cycleKey={cycleKey} trainerId={trainerId} onNavigate={onNavigate} onOpenSession={onOpenSession} apiApprovalRecovery readDetail={services.remunerationService.detail} onApproveAll={async intent => {
+    try { await runAction(() => services.remunerationService.approveAll(intent), { message: 'Remuneration approved.' }) }
+    finally { setAttempt(value => value + 1) }
+    await reload()
+  }} onApprove={async (cycle, trainer, revision) => {
     await runAction(() => services.remunerationService.approve({ cycle, trainerId: trainer, revision }), { message: 'Remuneration approved.' })
     setAttempt(value => value + 1)
     await reload()

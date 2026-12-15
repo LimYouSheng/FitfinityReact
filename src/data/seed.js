@@ -208,7 +208,8 @@ export function createDemoSeed(referenceDate) {
       const total = index ? 12 : client.package.total
       const validityDays = packageValidityDays(total, mockPolicy)
       nextStartDate = addDays(endDate, 1 - validityDays)
-      return { id: `${client.id}-package-${index ? '2025-2' : '2026-1'}`, total, used: total, trainerId: client.trainerId, startDate: nextStartDate, endDate, validityDays }
+      return { id: `${client.id}-package-${index ? '2025-2' : '2026-1'}`, total, used: total, trainerId: client.trainerId, startDate: nextStartDate, endDate, validityDays,
+        fullyUsedAt: `${endDate}T18:00:00+08:00` }
     })
     client.startDate = client.packageHistory.at(-1)?.startDate ?? client.package.startDate
     return client

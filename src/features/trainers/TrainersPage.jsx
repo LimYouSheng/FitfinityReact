@@ -6,7 +6,7 @@ import RecordRow from '../../components/RecordRow.jsx'
 import SelectField from '../../components/SelectField.jsx'
 import usePageState from '../../hooks/usePageState.js'
 import { useMemo, useState } from 'react'
-import Panel from '../../components/Panel.jsx'
+import RecordPanel from '../../components/RecordPanel.jsx'
 import PaginationControls from '../../components/PaginationControls.jsx'
 import { isActive, visibleTrainersForOwner } from '../../app/status.js'
 import usePagination from '../../hooks/usePagination.js'
@@ -52,7 +52,8 @@ export default function TrainersPage({ trainers, onOpen, onAdd, readPage, revisi
         !trainer.trainerType.toLowerCase().includes(value)
       ) return false
 
-      if (statusFilter === 'active' && !isActive(trainer)) return false
+      if (statusFilter === 'pending' && (!trainer.awaitingAvailability || !isActive(trainer))) return false
+      if (statusFilter === 'active' && (!isActive(trainer) || trainer.awaitingAvailability)) return false
       if (statusFilter === 'inactive' && isActive(trainer)) return false
       if (typeFilter && trainer.trainerType !== typeFilter) return false
       if (genderFilter && trainer.gender !== genderFilter) return false
@@ -69,15 +70,8 @@ export default function TrainersPage({ trainers, onOpen, onAdd, readPage, revisi
   return (
     <>
       {remote?.error && <FailureFeedback error={remote.error} onRecover={remote.retry} reading retained />}
-      <div className="page-head directory-page-head">
-        <div>
-          <span className="eyebrow">Operations</span>
-          <h1>Trainers</h1>
-        </div>
-        {onAdd && <button data-action-size="creation" type="button" className="onboarding-button primary" onClick={onAdd}>Add Trainer</button>}
-      </div>
-
-      <Panel>
+      <RecordPanel icon="trainers" title="Trainers" count={pagination.total} unit="trainer" pending={remote?.pending}
+        action={onAdd && <button data-action-size="creation" type="button" className="onboarding-button primary" onClick={onAdd} aria-label="Add Trainer"><span className="new-object">Trainer<svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M3 10H17M10 3V17"/></svg></span></button>}>
         <div className="list-controls trainer-controls">
           <div className="search-suggest-wrap">
             <input autoComplete="off"
@@ -90,7 +84,7 @@ export default function TrainersPage({ trainers, onOpen, onAdd, readPage, revisi
                 setQuery(event.target.value)
                 setSearchOpen(true)
               }}
-              placeholder="Search trainer or type"
+              placeholder="Search trainers" title="Search trainer or type"
             />
 
             {searchOpen && query.trim() && suggestions.length > 0 && (
@@ -119,7 +113,7 @@ export default function TrainersPage({ trainers, onOpen, onAdd, readPage, revisi
             value={statusFilter}
             onChange={event => setStatusFilter(event.target.value)}
           >
-            <option value="all">All status</option>
+            <option value="all">All status</option><option value="pending">Pending</option>
             <option value="active">Active</option>
             <option value="inactive">Inactive</option>
           </SelectField>
@@ -162,6 +156,7 @@ export default function TrainersPage({ trainers, onOpen, onAdd, readPage, revisi
             >
               <div className="compact-name-wrap">
                 <strong className="compact-primary">{trainer.name}</strong>
+                {trainer.awaitingAvailability && isActive(trainer) && <span className="inline-inactive">Pending</span>}
                 {!isActive(trainer) && <span className="inline-inactive">Inactive</span>}
               </div>
 
@@ -178,7 +173,7 @@ export default function TrainersPage({ trainers, onOpen, onAdd, readPage, revisi
         </div>
 
         <PaginationControls {...pagination} onPage={pagination.setPage} />
-      </Panel>
+      </RecordPanel>
     </>
   )
 }

@@ -33,8 +33,8 @@ describe('edit navigation guard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Clients' }))
     fireEvent.click(screen.getByRole('button', { name: 'Sessions' }))
 
-    expect(screen.getAllByRole('dialog', { name: 'Leave this edit?' })).toHaveLength(1)
-    fireEvent.click(screen.getByRole('button', { name: 'Discard Changes' }))
+    expect(screen.getAllByRole('dialog', { name: 'Leave without saving?' })).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Leave' }))
     await waitFor(() => expect(destinations).toEqual(['clients']))
   })
 })
@@ -47,14 +47,14 @@ it.each([null, 'Replacement record'])('cancels the old navigation decision when 
   const app = active => <ActionConfirmationProvider><EditGuardProvider><NavigationHarness destinations={destinations} edit={active} /></EditGuardProvider></ActionConfirmationProvider>
   const view = render(app('Original record'))
   fireEvent.click(screen.getByRole('button', { name: 'Clients', exact: true }))
-  expect(screen.getByRole('dialog', { name: 'Leave this edit?' })).toBeVisible()
+  expect(screen.getByRole('dialog', { name: 'Leave without saving?' })).toBeVisible()
   view.rerender(app(edit))
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   expect(destinations).toEqual([])
   fireEvent.click(screen.getByRole('button', { name: 'Sessions', exact: true }))
   if (edit) {
-    expect(screen.getByRole('dialog')).toHaveTextContent('Replacement record')
-    fireEvent.click(screen.getByRole('button', { name: 'Discard Changes', exact: true }))
+    expect(screen.getByRole('dialog')).toHaveTextContent('Your changes will be lost.')
+    fireEvent.click(screen.getByRole('button', { name: 'Leave', exact: true }))
   }
   await waitFor(() => expect(destinations).toEqual(['sessions']))
 })

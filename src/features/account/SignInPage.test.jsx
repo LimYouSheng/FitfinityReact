@@ -15,16 +15,20 @@ const credentials = () => { fill('Email', 'owner@example.test'); fill('Password'
 const props = overrides => ({ policy: authPolicy.password, onSignIn: vi.fn().mockResolvedValue(challenge()), onChallenge: vi.fn().mockResolvedValue(sessionInfo()), onAuthenticated: vi.fn(), ...overrides })
 
 it('requires the authenticator before loading the account and clears the password from the form', async () => {
-  const actions = props()
+  let prepared
+  const actions = props({ onAuthenticated: vi.fn(() => new Promise(resolve => { prepared = resolve })) })
   render(<SignInPage {...actions} />)
   credentials(); fireEvent.click(screen.getByRole('button', { name: 'Sign In', exact: true }))
-  await screen.findByRole('heading', { name: 'Verify your identity' })
+  await screen.findByRole('heading', { name: 'Multi-factor authentication' })
   expect(actions.onAuthenticated).not.toHaveBeenCalled()
   expect(screen.queryByLabelText('Password')).not.toBeInTheDocument()
   expect(screen.queryByText('Demo password:')).not.toBeInTheDocument()
   fill('Authenticator code', '123456'); fireEvent.click(screen.getByRole('button', { name: 'Verify' }))
   await waitFor(() => expect(actions.onAuthenticated).toHaveBeenCalledTimes(1))
   expect(actions.onChallenge).toHaveBeenCalledWith({ code: '123456' })
+  expect(screen.getByText('Lifting the weights...')).toBeVisible()
+  expect(document.querySelector('.auth-card')).toBeNull()
+  await act(async () => prepared())
 })
 it('handles temporary password, strict policy and TOTP enrollment using the existing screen', async () => {
   const actions = props({ onSignIn: vi.fn().mockResolvedValue(challenge('NEW_PASSWORD_REQUIRED')), onChallenge: vi.fn().mockResolvedValueOnce(challenge('MFA_SETUP')).mockResolvedValueOnce(sessionInfo()) })
@@ -161,23 +165,26 @@ it.each(['sign-out', 'change-password'])('preserves a replacement login and its 
 })
 
 
-it('replaces the MFA card with one full-screen status and restores correction after failure', async () => {
+it('keeps verification inline and restores correction after failure', async () => {
   let reject
   const actions = props({ onChallenge: vi.fn(() => new Promise((resolve, fail) => { reject = fail })) })
   render(<SignInPage {...actions} />)
   credentials(); fireEvent.click(screen.getByRole('button', { name: 'Sign In', exact: true }))
   const code = await screen.findByLabelText('Authenticator code')
-  expect(code).toHaveAttribute('placeholder', '6-digit code from authenticator app')
+  expect(code).toHaveAttribute('placeholder', '6-digit code')
   fill('Authenticator code', '123456')
   fireEvent.click(screen.getByRole('button', { name: 'Verify' }))
-  expect(document.querySelector('.auth-card')).toBeNull()
-  expect(screen.getAllByRole('status')).toHaveLength(1)
-  expect(screen.getByText('Lifting the weights...')).toBeVisible()
-  expect(document.querySelector('.account-loading')).not.toBeNull()
+  const verifying = screen.getByRole('button', { name: 'Verifying' })
+  expect(verifying).toBeDisabled()
+  expect(verifying.querySelector('.saving-spinner')).toBeVisible()
+  expect(code).toBeDisabled()
+  expect(code).toHaveAccessibleDescription('Enter the 6-digit code from your authenticator app.')
+  expect(screen.getByRole('button', { name: 'Back to sign in' })).toBeDisabled()
+  expect(document.querySelector('.account-loading')).toBeNull()
   await act(async () => reject(new Error('Invalid code.')))
   expect(await screen.findByRole('alert')).toHaveTextContent('Invalid code.')
   expect(screen.getByLabelText('Authenticator code')).toHaveValue('123456')
-  expect(screen.getByRole('heading', { name: 'Verify your identity' })).toHaveFocus()
+  expect(screen.getByRole('heading', { name: 'Multi-factor authentication' })).toHaveFocus()
   expect(actions.onChallenge).toHaveBeenCalledTimes(1)
   expect(actions.onAuthenticated).not.toHaveBeenCalled()
 })

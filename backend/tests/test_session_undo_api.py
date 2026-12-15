@@ -124,28 +124,25 @@ def plan_save(api, identity, name, details):
     return response.json()
 
 
-def test_plan_undo_restores_retired_identity_and_retains_new_plan_history(api, graph, domain_db):
+def test_plan_replacement_retains_history_without_undo(api, graph, domain_db):
     identity = graph["session_id"]
     first = plan_save(api, identity, "Original squat", [{"id": "tempo", "value": "Slow descent"}])
     second = plan_save(api, identity, "Replacement press", [])
-    mutation = latest(domain_db)
-    result = undo(api, mutation, undo_review(api, mutation))
-    assert result.status_code == 200, result.text
-    restored = api.get(f"/api/sessions/{identity}/details").json()["exercisePlan"]
-    assert [r["id"] for r in restored] == [first["items"][0]["id"]]
-    assert restored[0]["name"] == "Original squat"
-    assert restored[0]["customDetails"] == [{"id": "tempo", "value": "Slow descent"}]
+    assert latest(domain_db) is None
+    current = api.get(f"/api/sessions/{identity}/details").json()["exercisePlan"]
+    assert [r["id"] for r in current] == [second["items"][0]["id"]]
+    assert current[0]["name"] == "Replacement press"
     with domain_db.transaction() as session:
-        assert session.get(ExercisePlanItem, second["items"][0]["id"]).retired_at is not None
-        assert session.scalar(select(func.count()).select_from(SessionMutation)) == 2
+        assert session.get(ExercisePlanItem, first["items"][0]["id"]).retired_at is not None
+        assert session.scalar(select(func.count()).select_from(SessionMutation)) == 0
 
 
-def test_plan_detail_deletion_undo_restores_original_id_with_higher_version(api, graph, domain_db):
+def test_plan_detail_deletion_has_no_undo(api, graph, domain_db):
     identity = graph["session_id"]
     first = plan_save(api, identity, "Squat", [{"id": "tempo", "value": "Slow descent"}])
     with domain_db.transaction() as session:
         detail = session.scalar(select(ExercisePlanDetail))
-        detail_id, version = detail.id, detail.version
+        detail_id = detail.id
     viewed = api.get(f"/api/sessions/{identity}/plan-review").json()
     item = {k: first["items"][0][k] for k in ["id", "name", "weight", "reps", "rounds", "rest"]}
     response = api.post(
@@ -154,12 +151,9 @@ def test_plan_detail_deletion_undo_restores_original_id_with_higher_version(api,
         headers={"Idempotency-Key": str(uuid4())},
     )
     assert response.status_code == 200, response.text
-    mutation = latest(domain_db)
-    result = undo(api, mutation, undo_review(api, mutation))
-    assert result.status_code == 200, result.text
+    assert latest(domain_db) is None
     with domain_db.transaction() as session:
-        detail = session.get(ExercisePlanDetail, detail_id)
-        assert detail.value == "Slow descent" and detail.version > version
+        assert session.get(ExercisePlanDetail, detail_id) is None
 
 
 def test_recording_removal_undo_checks_and_restores_actual_original_bytes(

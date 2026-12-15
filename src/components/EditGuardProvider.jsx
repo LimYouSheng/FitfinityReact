@@ -35,9 +35,10 @@ export function EditGuardProvider({ children }) {
 
     try {
       const confirmed = await confirmAction({
-        title: 'Leave this edit?',
-        message: `${activeEdit} is currently being edited. Leaving now will discard the unsaved changes.`,
-        confirmLabel: 'Discard Changes',
+        title: 'Leave without saving?',
+        message: 'Your changes will be lost.',
+        cancelLabel: 'Stay',
+        confirmLabel: 'Leave',
         danger: true,
         signal: pending.controller.signal,
       })

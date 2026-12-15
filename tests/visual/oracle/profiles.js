@@ -1,0 +1,208 @@
+import { expect } from '@playwright/test'
+import { assertProgressReady } from '../assert-layout.js'
+
+export async function account({ id, page, fixture, button, click, field, open }) {
+  if (id <= 5 || id === 12 || id === 13) {
+    await fixture('auth', ({ 3: 'verify', 4: 'unlock', 5: 'enroll' })[id] ?? 'login')
+    await expect(page.locator('.auth-card')).toBeVisible()
+    if (id === 5) await expect(field('Authenticator code')).toBeVisible()
+    if (id >= 12) {
+      await click('Forgot password?')
+      await field('Email').fill('review@example.test')
+      if (id === 13) {
+        await click('Send recovery code')
+        await expect(field('Recovery code')).toBeVisible()
+      }
+    }
+    return
+  }
+  if (id === 8) return open('change-password')
+  await fixture('controls', id >= 223 ? 'admin-profile' : 'owner-profile')
+  await expect(button('Change Login Email')).toBeVisible()
+  if (id === 6) {
+    await click('Open profile menu')
+    await expect(page.getByRole('menuitem', { name: 'App diagnostics' })).toBeVisible()
+  }
+  if ([9, 10, 11, 224].includes(id)) {
+    await click('Change Login Email')
+    await page.getByPlaceholder('Enter new email address').fill('alex.lee@example.test')
+    if (id === 10 || id === 11) {
+      await click('Send code')
+      await expect(page.getByRole('dialog', { name: 'Change login email?' })).toBeVisible()
+      if (id === 11) {
+        await click('Confirm')
+        await expect(field('Email verification code')).toBeVisible()
+      }
+    }
+  }
+}
+
+async function calendar({ id, page, open, click }) {
+  const trainer = [18, 19, 107].includes(id)
+  await open('dashboard', trainer ? 'u-daniel' : 'u-owner')
+  if (id === 14) return
+  await click('Calendar filters')
+  await page.locator('.calendar-range').click()
+  await page.getByRole('option', { name: '08/09/2026 – 14/09/2026', exact: true }).filter({ visible: true }).first().click()
+  if (id === 15) return
+  if (id !== 18) await click('Monthly')
+  if (id !== 19) await click('Calendar filters')
+  if (id === 17 || id === 107) {
+    await click('Show sessions for 2026-09-02')
+    await expect(page.locator('.calendar-day-dialog')).toBeVisible()
+  }
+}
+
+async function client({ id, page, open, tab, click, field }) {
+  if (id === 34) return open('packages')
+  const intake = id >= 25 && id <= 29 || id === 50 || id === 51
+  await open(intake ? 'clients/ava' : 'clients/c1')
+  if (id === 24 || id === 50) return
+  if (id === 51) return click('Add a package')
+  if (intake) {
+    await click('Complete 11 health forms')
+    const card = page.locator('.assessment-card').first()
+    await expect(card).toBeVisible()
+    if (id === 25) return
+    await card.click()
+    const dialog = page.locator('.assessment-dialog')
+    await expect(dialog).toBeVisible()
+    if (id === 26) await expect(dialog.getByRole('button', { name: 'Save as Draft' })).toBeVisible()
+    if (id === 27) {
+      await dialog.getByRole('button', { name: 'Resume Draft' }).click()
+      await expect(field('Health details')).toHaveValue('No current injuries. Regular strength training.')
+      await expect(dialog.getByRole('button', { name: 'Save as Draft' })).toBeVisible()
+    }
+    if (id === 28) await expect(dialog.getByText('Completed', { exact: true })).toBeVisible()
+    if (id === 29) {
+      await dialog.getByRole('button', { name: 'Edit', exact: true }).click()
+      await expect(field('Health details')).toHaveValue('No current injuries. Regular strength training.')
+      await expect(dialog.getByRole('button', { name: 'Save as Draft' })).toHaveCount(0)
+    }
+    return
+  }
+  await tab(({ 30: 'Session History', 31: 'Upcoming Sessions', 33: 'Progress' })[id] ?? 'Package')
+  if (id === 33) await assertProgressReady(page)
+  if (id === 35) {
+    await click('Add Package')
+    await field('Start date').fill('2026-11-23')
+    await click('Close dialog')
+    await expect(page.getByRole('dialog', { name: 'Leave without saving?' })).toBeVisible()
+  }
+}
+
+async function availability({ id, page, open, data, tab, click, field }) {
+  data.trainers[0].approvalNeeded.availability = id >= 44
+  await open('my-profile', 'u-marcus')
+  await tab('Availability')
+  await expect(page.locator('.week-detail').first()).toBeVisible()
+  if (id === 42) return
+  await click(id === 43 ? 'Edit' : 'Request Change')
+  await expect(page.locator('.availability-editor-fields')).toBeVisible()
+  if (id !== 45) return
+  await click('Remove Friday 18:00–20:00')
+  await click('Friday')
+  await field('Availability from').fill('17:00')
+  await field('Availability to').fill('21:00')
+  await click('Add Time')
+  await click('Send Request')
+  await expect(page.getByRole('dialog', { name: 'Request availability change?' })).toBeVisible()
+}
+
+export async function directory(ui) {
+  const { id, data, page, click, field, open, tab } = ui
+  if (id === 108) {
+    await page.goto('/tests/visual/oracle/portal.html?state=108')
+    await expect(page.locator('.status-badge')).toHaveCount(40)
+    return
+  }
+  if (id <= 19 || id === 107) return calendar(ui)
+  if (id >= 24 && id <= 35) return client(ui)
+  if (id >= 42 && id <= 45) return availability(ui)
+  if ([109, 110, 138].includes(id)) {
+    const trainer = data.trainers[0]
+    trainer.awaitingAvailability = true
+    trainer.approvalNeeded.availability = true
+    trainer.availability = Object.fromEntries(Object.keys(trainer.availability).map(day => [day, []]))
+    if (id === 110) data.messages.push({ id: 'await-review', kind: 'availability_request', recipientRole: 'owner',
+      status: 'pending', createdAt: '2026-09-02T14:25:00+08:00', title: 'Availability request', body: '',
+      request: { type: 'trainer_availability', trainerId: trainer.id, newAvailability: { Monday: [['17:00', '19:00']] } } })
+    if (id !== 138) {
+      await open('my-profile', 'u-marcus')
+      await expect(page.locator('.pending-guidance')).toBeVisible()
+      if (id === 110) await expect(page.getByText('Availability is awaiting owner approval')).toBeVisible()
+      return
+    }
+  }
+  const routes = { 20: 'clients', 21: 'clients', 22: 'trainers', 23: 'sessions', 36: 'trainers/t1', 37: 'trainers/t1',
+    38: 'trainers/t1', 39: 'admins/jamie', 40: 'admins/jamie', 41: 'trainers/t1', 95: 'exercises', 96: 'exercises',
+    97: 'exercises', 98: 'exercises', 103: 'admins', 104: 'admins', 105: 'content', 106: 'content',
+    137: 'clients', 138: 'trainers' }
+  if (!routes[id]) throw new Error('Unhandled directory screen ' + id)
+  await open(routes[id])
+  if ([21, 96, 104, 106, 137].includes(id)) await click('List filters')
+  if (id === 137) {
+    await field('Filter clients by status').selectOption('pending')
+    await click('List filters')
+  }
+  if (id === 137 || id === 138) await expect(page.locator('main .inline-inactive').filter({ hasText: 'Pending' }).first()).toBeVisible()
+  if (id === 37) await page.locator('.profile-email-pencil').first().click()
+  if ([38, 40, 41].includes(id)) await tab('Permissions')
+  if (id === 38 || id === 40) await click('Edit')
+  if (id === 41 && await page.locator('.profile-menu summary').isVisible()) await page.locator('.profile-menu summary').click()
+  if (id === 97) await click('Add Exercise')
+  if (id === 98) await page.locator('.library-row').nth(1).click()
+}
+
+export async function onboarding(ui) {
+  const { id, open, field, click, page, button, tab } = ui
+  if (id === 50 || id === 51) return client(ui)
+  if (id < 50) {
+    await open('clients/new')
+    await expect(field('Client name')).toBeVisible()
+    if (id === 46) return
+    const values = { name: 'Grace Tan', 'phone number': '91234567', email: 'grace@example.test', birthday: '1990-01-02',
+      'emergency contact name': 'Olivia Lim', 'emergency contact phone number': '98765432' }
+    for (const [label, value] of Object.entries(values)) await field('Client ' + label).fill(value)
+    await field('Client gender').selectOption('Female')
+    if (id >= 48) await field('Add package now').check()
+    if (id === 49) await click('Continue to Package Details')
+    return
+  }
+  if (id <= 57) {
+    await open('trainers/new')
+    await expect(field('Trainer name')).toBeVisible()
+    if (id === 52) return
+    const values = { name: 'Evelyn Tan', email: 'evelyn@example.test', 'phone number': '81234567', birthday: '1994-03-26', type: 'Strength & Conditioning' }
+    for (const [label, value] of Object.entries(values)) await field('Trainer ' + label).fill(value)
+    await field('Trainer gender').selectOption('Female')
+    for (const [index, value] of ['ACE Certified Personal Trainer', 'CPR and AED', 'First aid'].entries()) {
+      await click('Add qualification')
+      await field('Qualification ' + (index + 1)).fill(value)
+    }
+    for (const title of ['Training & Rates', 'Trainer Availability', 'Permissions', 'Review & Confirm'].slice(0, id - 53)) {
+      await click('Continue to ' + title)
+      await expect(page.getByRole('heading', { name: title, exact: true }).first()).toBeVisible()
+      if (title === 'Trainer Availability') {
+        await click('Tuesday')
+        await click('Thursday')
+        await click('Add Time')
+      }
+    }
+    return
+  }
+  await open('clients/c1')
+  await tab('Package')
+  await click('Add Package')
+  await field('Start date').fill('2026-11-23')
+  if (id === 58) return
+  await click('Continue to Client Availability')
+  await field('Availability from').fill('18:00')
+  await field('Availability to').fill('20:00')
+  await click('Monday')
+  await click('Add Time')
+  if (id === 59) return
+  await click('Continue to Trainer Matching')
+  await expect(button('Continue to Review & Confirm')).toBeEnabled()
+  if (id === 61) await click('Continue to Review & Confirm')
+}

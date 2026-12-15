@@ -8,6 +8,7 @@ from sqlalchemy import func, select
 
 from app.api.directory import MAX_RECORDS, bounded
 from app.api.renewal_policy import packages_exhausted
+from app.api.session_outcomes import content_digest
 from app.api.session_read_schemas import (
     CalendarSession,
     SessionAcknowledgementRead,
@@ -238,6 +239,34 @@ def project_details(session, principal, records, *, usage=None):
         SessionSignoff,
         select(SessionSignoff).order_by(SessionSignoff.created_at, SessionSignoff.id),
     )
+    # Only unfinished sessions with evidence need historical versions. Retired
+    # rows do not consume the active directory limit or expose retired values.
+    pending = {key for key in ids if signoffs[key] and not acknowledgements[key]}
+    if pending:
+
+        def versions(model, active_rows):
+            rows = {key: list(active_rows[key]) for key in pending}
+            for entry in session.execute(
+                select(model.session_id, model.id, model.version).where(
+                    model.session_id.in_(pending), model.retired_at.is_not(None)
+                )
+            ):
+                rows[entry.session_id].append(entry)
+            return rows
+
+        plan_versions = versions(ExercisePlanItem, plans)
+        result_versions = versions(ExerciseResult, results)
+        for booking, client, _, purchase in records:
+            key = booking.id
+            if key in pending:
+                digest = content_digest(
+                    booking, client, purchase, plan_versions[key], result_versions[key]
+                )
+                signoffs[key] = [
+                    entry
+                    for entry in signoffs[key]
+                    if entry.content_sha256 == digest and entry.trainer_id == booking.trainer_id
+                ]
     videos = attached_videos(session, ids, active)
     if usage is None:
         used = (

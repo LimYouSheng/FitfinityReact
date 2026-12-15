@@ -21,6 +21,7 @@ from app.email_events import session_completed
 from app.models.api import SessionAcknowledgementReceipt
 from app.models.communications import Message, MessageReceipt, SessionEvent
 from app.models.people import Client, StaffUser, Trainer
+from app.models.session_signoffs import SessionSignoff
 from app.models.training import Acknowledgement, CreditDebit, ExerciseResult, PackagePurchase
 from app.persistence import acknowledge, signature_evidence
 
@@ -228,9 +229,45 @@ def save(session, principal, identity, key, body):
     viewed, booking, outcome, results, signatures = inspected
     if viewed.expected != body.expected:
         raise conflict()
-    if viewed.previousMethod and body.method != "signature":
+    if body.method == "late_no_show" and (viewed.previousMethod or "client" in signatures):
         raise conflict()
-    if body.trainerSignature is not None:
+    if viewed.previousMethod == "late_no_show":
+        # Completion advanced the content versions. Keep the original trainer evidence
+        # and write only the correcting client signature under this same transaction.
+        if body.trainerSignature is not None:
+            raise conflict()
+        original = session.scalar(
+            select(SessionSignoff)
+            .join(Acknowledgement, Acknowledgement.session_id == SessionSignoff.session_id)
+            .where(
+                SessionSignoff.session_id == identity,
+                SessionSignoff.trainer_id == booking.trainer_id,
+                SessionSignoff.kind == "trainer",
+                Acknowledgement.method == "late_no_show",
+                SessionSignoff.created_at <= Acknowledgement.created_at,
+            )
+            .order_by(SessionSignoff.created_at.desc(), SessionSignoff.id.desc())
+            .limit(1)
+        )
+        if original is None:
+            raise AuthError("signatures_required", "Original trainer signature unavailable.", 409)
+        session_signoffs.project(original)
+        session_signoffs.save(
+            session,
+            principal,
+            identity,
+            key,
+            session_signoffs.SaveSignoff(
+                expected=body.expected,
+                kind="client",
+                signerName=body.signerName,
+                signature=body.signature,
+            ),
+            inspected=inspected,
+        )
+        signatures = session_signoffs.current(session, booking, outcome.expected)
+        signatures["trainer"] = original
+    elif body.trainerSignature is not None:
         if body.method == "signature" and "client" not in signatures:
             raise AuthError("signatures_required", "Save the client signature first.", 409)
         session_signoffs.save(

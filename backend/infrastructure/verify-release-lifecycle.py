@@ -19,12 +19,13 @@ from release_artifacts import collect
 from release_evidence import file_hash
 from release_observation import digest
 from release_plan import prepare
+from release_readiness import migration_chain
 from release_stage_results import validate as validate_stage
 from schema_upgrade_plan import prepare as prepare_upgrade
 
 BACKEND = Path(__file__).resolve().parents[1]
 START = "20260924_0006"
-HEAD = "20261214_0063"
+HEAD = "20261215_0065"
 
 
 def stamped(seconds):
@@ -663,15 +664,16 @@ class LifecycleTests(unittest.TestCase):
         self.pause("f" * 40, "1" * 32, snapshot=False)
         # Model a rebuild from an old source tree that would require a database downgrade.
         migrations = rollback.root / "backend/migrations/versions"
-        for path in migrations.glob("*.py"):
-            if HEAD in path.name:
-                del rollback.image["source_files"]["backend/migrations/versions/" + path.name]
-                del rollback.source["files"]["backend/migrations/versions/" + path.name]
-                path.unlink()
+        latest = migration_chain(migrations)[-1]
+        self.assertEqual(latest["revision"], HEAD)
+        migration_file = "backend/migrations/versions/" + latest["file"]
+        del rollback.image["source_files"][migration_file]
+        del rollback.source["files"][migration_file]
+        (rollback.root / migration_file).unlink()
         grants_file = "backend/app/runtime-grants.json"
         path = rollback.root / grants_file
         previous_grants = json.loads(path.read_text())
-        previous_grants["schema_revision"] = "20261213_0062"
+        previous_grants["schema_revision"] = latest["down_revision"]
         path.write_text(json.dumps(previous_grants))
         rollback.image["source_files"][grants_file] = file_hash(path)
         with self.assertRaisesRegex(RuntimeError, "Fresh target schema observation required"):

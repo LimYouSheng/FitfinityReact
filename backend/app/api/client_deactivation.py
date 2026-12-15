@@ -36,17 +36,19 @@ class DeactivationReview(Contract):
     id: UUID
     version: StrictInt = Field(ge=1)
     name: str
-    trainerId: UUID
+    trainerId: UUID | None
     purchases: list[PurchaseLabel] = Field(max_length=2000)
 
 
 class DeactivateClient(Contract):
     expectedVersion: StrictInt = Field(ge=1)
-    expectedTrainerId: UUID
+    expectedTrainerId: UUID | None
     purchases: list[PurchaseReview] = Field(max_length=2000)
 
     @model_validator(mode="after")
     def distinct_purchases(self):
+        if self.expectedTrainerId is None and self.purchases:
+            raise ValueError("Purchased packages require a trainer")
         if len({p.id for p in self.purchases}) != len(self.purchases):
             raise ValueError("Review each purchase once")
         return self
@@ -233,6 +235,8 @@ def notify(session, principal, client):
             [uid for uid, is_owner, _ in users if is_owner],
         ),
     ]:
+        if not recipients:
+            continue
         notice = Message(
             kind="client_status",
             title=f"{client.name} deactivated",

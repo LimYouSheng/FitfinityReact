@@ -1,6 +1,8 @@
 # In-app notification audit
 
-Reviewed 12 December 2026 Singapore against main `883129dc` and the Trainer email change on this branch. The table maps the server paths that write durable Messages. Each source name below is relative to [backend/app/api](../../backend/app/api/) unless indicated. A row describes the implemented delivery path. Only the targeted tests in [Journey](../journey.md) were run specifically for this change.
+Reviewed on 14 December 2026 against `f3b2bb19` and reconciled with `e1266746`. See the [complete operation inventory and proposed event list](notification-review.md) for evidence and pending decisions. Each source name below is relative to [backend/app/api](../../backend/app/api/) unless indicated.
+
+See [channels by recipient](notification-roles.md#channels-by-recipient) for the Client, Admin, Trainer and Owner email paths, current Messages and proposed device alerts.
 
 ## Delivery and privacy
 
@@ -21,14 +23,14 @@ Reviewed 12 December 2026 Singapore against main `883129dc` and the Trainer emai
 | Availability change or proposal | Operations and submitting Trainer | Direct update or a reviewed request. Trainer may cancel a pending request. | trainer_availability.py |
 | Trainer deactivation, replacement or return | Operations for status, replacement Trainers for reassigned work | Review affected assignments. Reactivation is a separate status change. | trainer_deactivation_save.py, trainer_reactivation.py |
 | Client created or assigned | Operations and affected Trainers | Review client and current assignments. | client_creation.py, client_assignment_save.py |
-| Client contact or personal detail edit | Operations and assigned Trainer | View permitted profile fields. | client_details.py |
+| Client contact, personal detail or coaching note edit | Operations and assigned Trainer | Coaching notes use a generic notice without the note text. | client_details.py, client_notes.py |
 | Client deactivated | Operations and assigned active Trainer | Separate retention and assignment notices. | client_deactivation.py |
-| Client reactivated | Assigned active Trainer | Review restored client. No separate Owner copy at this writer. | client_reactivation_save.py |
-| Purchase renewal or reactivation | Operations and purchase Trainer | Review purchase and eligibility. | client_renewal_save.py, package_reactivation_save.py, package_notice.py |
+| Client reactivated | Assigned active Trainer and an Undo entry for the Owner in the tested restoration | Review restored client. | client_reactivation_save.py, session_mutation_journal.py |
+| Purchase renewal or reactivation | Operations and the client's Trainer for operations purchases, purchase Trainer for self-service or restoration | Review purchase and eligibility. | client_renewal_save.py, package_reactivation_save.py, package_notice.py |
 | Package deactivation or upcoming session deletion | Operations and affected staff | Eligible deletion has a bounded Undo. Closed actions remain historical. | package_action_save.py, package_action_undo.py, package_notice.py |
 | Low remaining credit | Operations and relevant Trainer | View renewals, dismiss when permitted, or renew. Reminder history remains. | session_acknowledgements.py, client_creation.py, renewal_dismissal.py |
 | Weekly schedule | Operations and assigned Trainer | Review a proposal or see the committed change. | client_weekly_schedule_save.py |
-| Booking, change or postponement | Operations and affected staff | View session, review or cancel a pending request, or use eligible Undo. | session_booking_save.py, session_changes.py, session_postponement.py |
+| Booking, change or postponement | Operations and affected staff | Direct Owner replacement omits the outgoing Trainer. Replacements see approved changes only. | session_booking_save.py, session_changes.py, session_postponement.py |
 | Decision or cancellation | Operations and concerned staff | Read final decision. No repeat resolution of a closed request. | request_resolution.py, request_cancellation.py |
 | Session edits and handoffs | Operations, actor and affected Trainers as scoped by writer | View affected session and use eligible Undo. A reversal cannot recall external delivery. | session_mutation_journal.py, session_reports.py |
 | Session video change | Operations, actor and relevant Trainer | View session. No media bytes or private playback links in the notice. | session_media.py |
@@ -40,4 +42,4 @@ Reviewed 12 December 2026 Singapore against main `883129dc` and the Trainer emai
 
 Each server-generated reservation ID also identifies its private message. A retry cannot duplicate the notice. Missing receipts for older pending requests are restored at successful Trainer sign-in. Reading a notice never retrieves the pending address, sends a code or changes login. Superseded and completed states retire the unread reminder. Owner self-service stays in Owner Profile.
 
-Client notes are audited separately. Owner self-service, authentication and outbound report delivery have their own verification or receipt flows. They do not automatically become shared inbox entries. The asymmetry in client reactivation notices and the absence of a live cross-page badge guarantee are review findings. Only the affected Trainer receives the new message. Device push and background polling remain disabled.
+Owner self-service, authentication and outgoing delivery receipts have separate paths. Report queueing does not confirm delivery. Completion email and a conditional renewal reminder are distinct from a routine staff completion message. Device push and background polling remain disabled.

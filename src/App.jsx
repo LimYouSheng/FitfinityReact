@@ -1,3 +1,4 @@
+import CreationDialog from './components/ConfirmDialog.jsx'
 import ResourceReadiness from './app/ResourceReadiness.js'
 import { PORTAL_NAVIGATION } from './hooks/usePortalData.js'
 import FailureFeedback from './components/FailureFeedback.jsx'
@@ -40,7 +41,6 @@ import ApiClientProfileEntry from './features/clients/ApiClientProfileEntry.jsx'
 import TrainersPage from './features/trainers/TrainersPage.jsx'
 import AddTrainerPage from './features/trainers/AddTrainerPage.jsx'
 import TrainerProfileRoute from './features/trainers/TrainerProfileRoute.jsx'
-import { changeExerciseSelection } from './features/exercises/exerciseSelection.js'
 import ExerciseLibraryPage from './features/exercises/ExerciseLibraryPage.jsx'
 import MessagesPage, { MessageInbox } from './features/messages/MessagesPage.jsx'
 import { MESSAGE_CATEGORIES } from './features/messages/messageFilters.js'
@@ -152,7 +152,8 @@ function StaffPortal({ navigation }) {
     previousPath.current = path
     window.dispatchEvent(new CustomEvent(PORTAL_NAVIGATION, { detail: { path } }))
   }, [path])
-  const calendarState = pageState.values.calendar ?? { mode: 'week', date: today }
+  // An unselected week follows today's business date, even across midnight.
+  const calendarState = pageState.values.calendar ?? { mode: 'week' }
   const setCalendarState = next => {
     pageState.setValue('calendar', next, calendarState)
     if (snapshot.capabilities?.readCaching) window.dispatchEvent(new CustomEvent(PORTAL_NAVIGATION, { detail: { path: 'dashboard', calendar: next, reselect: next.mode === calendarState.mode && next.date === calendarState.date } }))
@@ -224,9 +225,16 @@ function StaffPortal({ navigation }) {
     surface: creatingAdmin ? '.create-admin-dialog' : calendarDay ? '.calendar-day-dialog' : '.portal-main' })
 
   const openClient = id => navigate(`clients/${id}`)
-  const openAddClient = () => navigate('clients/new')
+  const [creationName, setCreationName] = useState('')
+  const [creationOrigin, setCreationOrigin] = useState(null)
+  const beginCreation = path => {
+    setCreationOrigin(route)
+    setCreationName('')
+    navigate(path)
+  }
+  const openAddClient = () => beginCreation('clients/new')
   const openTrainer = id => navigate(`trainers/${id}`)
-  const openAddTrainer = () => navigate('trainers/new')
+  const openAddTrainer = () => beginCreation('trainers/new')
   const openSession = id => navigate(`sessions/${id}`)
 
   const messageInboxProps = {
@@ -284,11 +292,19 @@ function StaffPortal({ navigation }) {
 
   let page
 
+  const dashboard = <DashboardPage
+      renewals={<MessageInbox {...messageInboxProps} readPage={snapshot.capabilities?.readCaching ? services.readInboxPage : undefined} revision={snapshot.serverAt} {...(snapshot.homeSummary ? { messages: snapshot.homeSummary.renewals, totalCount: snapshot.homeSummary.renewalCount } : {})} embedded category="renewals" onViewAll={() => navigate('messages/renewals')} />}
+      state={calendarState} onState={setCalendarState} user={user}
+      sessions={visibleSessionsForUser(user, sessions)} clients={sessionClients} trainers={sessionTrainers}
+      selectedDay={calendarDay} onOpenDay={day => navigate(`dashboard/day/${day}`, { preserveView: true })} onCloseDay={() => goBack('dashboard')}
+      today={today} onOpenSession={id => navigate(`sessions/${id}`, { replace: Boolean(calendarDay) })}
+      onAddClient={openAddClient} onAddTrainer={openAddTrainer}
+    />
   if (apiMode && (!enabledRoutes.includes(route) || (creatingClient && !clientCreationEnabled) || (creatingTrainer && !trainerCreationEnabled) || (route === 'packages' && detailId === 'new' && packageReadOnly) || (route === 'clients' && parts[2] && !(snapshot.capabilities?.sessionOutcomeWrites && parts[2] === 'progress' && parts.length <= 4)))) {
     page = <UnavailablePage message="This workflow is not available yet." />
   } else if (creatingClient && (apiMode ? clientCreationEnabled : canAddClient(user, trainers))) {
     page = (
-      <AddClientPage
+      <AddClientPage onName={setCreationName}
         today={today}
         user={user}
         clients={clients}
@@ -347,7 +363,7 @@ function StaffPortal({ navigation }) {
     )
   } else if (creatingTrainer && managesOperations(user)) {
     page = (
-      <AddTrainerPage
+      <AddTrainerPage onName={setCreationName}
         recovery={apiMode ? trainerCreation : undefined}
         realAuthentication={snapshot.capabilities?.realAuthentication === true}
         viewer={user}
@@ -423,6 +439,10 @@ function StaffPortal({ navigation }) {
       trainerId={parts[2]}
       onNavigate={(next, options) => navigate(next, { ...options, preserveView: true })}
       onOpenSession={openSession}
+      onApproveAll={async intent => {
+        await runAction(() => remunerationService.approveAll(intent), { message: 'Remuneration approved.' })
+        await reload()
+      }}
       onApprove={async (cycle, trainer, revision) => {
         await runAction(() => remunerationService.approve({ cycle, trainerId: trainer, revision }), { message: 'Remuneration approved.' })
         await reload()
@@ -433,16 +453,6 @@ function StaffPortal({ navigation }) {
   } else if (route === 'exercises') {
     page = <ExerciseLibraryPage readPage={snapshot.capabilities?.readCaching ? services.readCataloguePage : undefined} revision={snapshot.serverAt} apiRecovery={apiMode} categories={policy.exerciseCategories ?? []} key={user.id} user={user} exercises={libraryExercises} detailId={detailId}
       onNavigate={navigate} onBack={() => goBack('exercises')} onLoadMedia={id => exerciseLibraryService.loadMedia({ id })}
-      onChangeStatus={async (rows, current) => {
-        try {
-          await runAction(() => changeExerciseSelection(rows, snapshot.capabilities?.readCaching ? services.readCataloguePage : null,
-            input => exerciseLibraryService.save(input), current), outcome => ({
-            tone: outcome?.submitted ? 'info' : 'success',
-            message: outcome ? `${outcome.saved} saved, ${outcome.submitted} submitted for approval.` : 'Exercise selection stopped. Review the library.',
-          }))
-        } catch { /* runAction reports the failed record. Reconcile any preceding saves below. */ }
-        if (current()) await reload()
-      }}
       onSave={async options => {
         const saved = await runAction(() => exerciseLibraryService.save(options), saved => exerciseNotification(libraryExercises.find(item => item.id === options.id), saved))
         await reload()
@@ -469,18 +479,30 @@ function StaffPortal({ navigation }) {
   } else if (route === 'content' && managesOperations(user)) {
     page = apiMode ? <ApiContentWorkspace key={`${user.id}/${snapshot.sessionGeneration}`} services={services} readPage={snapshot.capabilities?.readCaching ? services.readContentPage : undefined} revision={snapshot.serverAt} generation={snapshot.sessionGeneration} detailId={detailId} onNavigate={navigate} onBack={() => goBack('content')} /> : <ContentManagementPage entries={db.contentEntries} detailId={detailId} onNavigate={navigate} onBack={() => goBack('content')} onSave={async options => { const result = await runAction(() => services.contentService.save(options), { message: 'Content saved.' }); await reload(); return result }} />
   } else if (route === 'account' || (apiMode && !snapshot.capabilities?.sessionReads && route === 'dashboard')) {
-    page = <StaffAccountPage key={`${user.id}/${snapshot.sessionGeneration ?? 'demo'}`} user={user} profile={route === 'account'} onNavigate={navigate} onSignOut={signOut} busy={accountBusy} />
+    page = <StaffAccountPage key={`${user.id}/${snapshot.sessionGeneration ?? 'demo'}`} user={user} profile={route === 'account'}
+      emailAuth={apiMode ? services.auth : undefined} cachedEmailChange={snapshot.accountReads?.emailChange}
+      canCorrectEmail={snapshot.capabilities?.trainerEmailCorrections} onSaved={reload} onNavigate={navigate} onSignOut={signOut} busy={accountBusy} />
   } else if (route === 'dashboard') {
-    page = <DashboardPage
-      renewals={<MessageInbox {...messageInboxProps} readPage={snapshot.capabilities?.readCaching ? services.readInboxPage : undefined} revision={snapshot.serverAt} {...(snapshot.homeSummary ? { messages: snapshot.homeSummary.renewals, totalCount: snapshot.homeSummary.renewalCount } : {})} embedded category="renewals" onViewAll={() => navigate('messages/renewals')} />}
-      state={calendarState} onState={setCalendarState} user={user}
-      sessions={visibleSessionsForUser(user, sessions)} clients={sessionClients} trainers={sessionTrainers}
-      selectedDay={calendarDay} onOpenDay={day => navigate(`dashboard/day/${day}`, { preserveView: true })} onCloseDay={() => goBack('dashboard')}
-      today={today} onOpenSession={id => navigate(`sessions/${id}`, { replace: Boolean(calendarDay) })}
-      onAddClient={openAddClient} onAddTrainer={openAddTrainer}
-    />
+    page = dashboard
   } else {
     page = <UnavailablePage />
+  }
+
+  if (page?.type === AddClientPage || page?.type === AddTrainerPage) {
+    const kind = creatingClient ? 'Client' : 'Trainer'
+    const close = () => goBack(creatingClient ? 'clients' : 'trainers')
+    const readPage = snapshot.capabilities?.readCaching ? services.readDirectoryPage : undefined
+    const background = creationOrigin === 'dashboard' ? dashboard : creatingClient
+      ? <ClientsPage readPage={readPage} revision={snapshot.serverAt} sessions={sessions} user={user} clients={clients} trainers={trainers} onOpen={openClient} onAdd={openAddClient} />
+      : <TrainersPage readPage={readPage} revision={snapshot.serverAt} trainers={trainers} user={user} onAdd={openAddTrainer} />
+    page = <>
+      <div inert>{background}</div>
+      <CreationDialog open title={`Add ${kind}${creationName ? ' · ' + creationName : ''}`} className="add-purchase new-person"
+        hideConfirm cancelLabel={null} onCancel={close}
+        onKeyDown={event => { if (event.key === 'Escape' && !event.defaultPrevented) { event.stopPropagation(); close() } }}>
+        {page}
+      </CreationDialog>
+    </>
   }
 
   return (

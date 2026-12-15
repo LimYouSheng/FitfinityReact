@@ -83,11 +83,13 @@ export const PORTAL_CONTRACTS = Object.freeze({
   remunerationService: Object.freeze({
     list: contract({}, 'remuneration', 'RemunerationCycle[]', true),
     detail: contract({ 'cycle': 'string', 'trainerId': 'string' }, 'remuneration', 'RemunerationRecord', true),
+    approveAll: contract({ cycle: 'string', reviews: 'object' }, 'approveRemuneration', 'RemunerationApproval[]', true),
     approve: contract({ 'cycle': 'string', 'trainerId': 'string', 'revision': 'string' }, 'approveRemuneration', 'RemunerationApproval', true),
   }),
 })
 
 export const AUTH_CONTRACTS = Object.freeze({
+  requestAdminEmailChange: Object.freeze({ fields: Object.freeze({ email: 'string', expectedVersion: 'number', 'supersedes?': 'string' }), result: 'EmailChange', adapter: 'api' }),
   requestOwnerEmailChange: Object.freeze({ fields: Object.freeze({ email: 'string', expectedVersion: 'number', 'supersedes?': 'string' }), result: 'EmailChange', adapter: 'api' }),
   pendingEmailChange: Object.freeze({ fields: Object.freeze({ 'fresh?': 'boolean' }), result: 'EmailChange | null', adapter: 'api' }),
   pendingTrainerEmailChange: Object.freeze({ fields: Object.freeze({ id: 'string', 'fresh?': 'boolean' }), result: 'EmailChange | null', adapter: 'api' }),

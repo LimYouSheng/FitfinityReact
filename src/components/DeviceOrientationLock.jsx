@@ -9,17 +9,27 @@ export default function DeviceOrientationLock() {
     const tablet = /iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 0)
     const required = tablet ? 'landscape' : 'portrait'
     const orientation = window.screen.orientation
-    const installed = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true
+    const standalone = window.matchMedia('(display-mode: standalone)')
     const requestLock = () => {
+      const installed = standalone.matches || navigator.standalone === true
       if (!installed || typeof orientation?.lock !== 'function' || document.hidden) return
       try { Promise.resolve(orientation.lock(required)).catch(() => {}) }
       catch { /* Native locking is not available on every browser, including iPad Safari. */ }
     }
     requestLock()
-    orientation?.addEventListener?.('change', requestLock)
+    const changed = () => {
+      if (!orientation?.type?.startsWith(required)) requestLock()
+    }
+    orientation?.addEventListener?.('change', changed)
+    standalone.addEventListener?.('change', requestLock)
+    window.addEventListener('pageshow', requestLock)
+    window.addEventListener('focus', requestLock)
     document.addEventListener('visibilitychange', requestLock)
     return () => {
-      orientation?.removeEventListener?.('change', requestLock)
+      orientation?.removeEventListener?.('change', changed)
+      standalone.removeEventListener?.('change', requestLock)
+      window.removeEventListener('pageshow', requestLock)
+      window.removeEventListener('focus', requestLock)
       document.removeEventListener('visibilitychange', requestLock)
     }
   }, [])

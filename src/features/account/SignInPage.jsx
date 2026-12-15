@@ -1,3 +1,4 @@
+import { VerificationCode, VerificationHeading, VerificationHelp } from './Verification.jsx'
 import BusyLabel from '../../components/BusyLabel.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { readPendingMfa, rememberPendingMfa } from '../../app/pendingMfa.js'
@@ -82,12 +83,14 @@ export default function SignInPage({ accounts = [], demoPassword, policy, authNo
       }
     } finally { pending.current = false; if (active.current) setBusy(false) }
   }
-  const title = stage === 'authenticated' ? 'Loading your account' : stage === 'forgot' ? 'Reset password' : stage === 'reset' ? 'Enter recovery code' : needsNewPassword ? 'Choose a new password' : challenge?.challenge === 'MFA_SETUP' ? 'Set up your authenticator' : stage === 'challenge' ? 'Verify your identity' : 'Sign in'
+  const verifying = stage === 'challenge' && challenge?.challenge === 'SOFTWARE_TOKEN_MFA'
+  const title = stage === 'authenticated' ? 'Loading your account' : stage === 'forgot' ? 'Reset password' : stage === 'reset' ? 'Enter recovery code' : needsNewPassword ? 'Choose a new password' : challenge?.challenge === 'MFA_SETUP' ? 'Set up your authenticator' : 'Sign in'
   const button = stage === 'authenticated' ? 'Continue' : stage === 'forgot' ? 'Send recovery code' : stage === 'reset' ? 'Reset Password' : stage === 'challenge' ? needsNewPassword ? 'Continue' : 'Verify' : 'Sign In'
-  if (busy && (stage === 'authenticated' || stage === 'challenge' && !needsNewPassword)) return <main className="account-loading"><LoadingIndicator variant="page" label="Verifying your account…" /></main>
-  return <main className="account-entry"><Panel className={`auth-card${real && stage !== 'password' ? ' auth-card-with-back' : ''}`}>
+  if (busy && (stage === 'authenticated' || stage === 'challenge' && !needsNewPassword && !verifying)) return <main className="account-loading"><LoadingIndicator variant="page" label="Verifying your account…" /></main>
+  return <main className="account-entry"><Panel className={`auth-card${verifying ? ' verification-card' : ''}${real && stage !== 'password' ? ' auth-card-with-back' : ''}`}>
     {real && stage !== 'password' && <button type="button" className="auth-back" aria-label="Back to sign in" title="Back to sign in" disabled={busy} onClick={reset}><ControlIcon name="back" /></button>}
-    <BrandLogo className="auth-logo" /><h1 ref={heading} tabIndex={-1}>{title}</h1>
+    <BrandLogo className="auth-logo" />
+    {verifying ? <VerificationHeading headingRef={heading} /> : <h1 ref={heading} tabIndex={-1}>{title}</h1>}
     {demoPassword && <p className="helper">Demo password: <strong>{demoPassword}</strong></p>}
     {notice && <p role="status" className="helper">{notice}</p>}
     {challenge?.challenge === 'MFA_SETUP' && !challenge.secretCode && <p className="helper">Enter the code from the account you added to your authenticator. If you still need the setup key, go back to sign in.</p>}
@@ -97,11 +100,13 @@ export default function SignInPage({ accounts = [], demoPassword, policy, authNo
         {['password', 'forgot'].includes(stage) && <label>{real ? 'Email' : 'Account'}{accounts.length ? <SelectField aria-label="Account" required value={identifier} onChange={event => setIdentifier(event.target.value)}><option value="">Choose account</option>{accounts.map(account => <option key={account.id} value={account.id}>{account.name}</option>)}</SelectField> : <input autoComplete="off" aria-label={real ? 'Email' : 'Account'} type={real ? 'email' : 'text'} placeholder={real ? 'Enter your email' : 'Enter your account'} autoCapitalize="none" spellCheck={false} required value={identifier} onChange={event => setIdentifier(event.target.value)} />}</label>}
         {stage === 'password' && <label>Password<input autoComplete="off" aria-label="Password" placeholder="Enter your password" type="password" required value={password} onChange={event => setPassword(event.target.value)} /></label>}
         {needsNewPassword && <><p className="helper">{passwordHelp}</p><label>New password<input autoComplete="off" type="password" required value={newPassword} onChange={event => setNewPassword(event.target.value)} /></label><label>Confirm new password<input autoComplete="off" type="password" required value={confirmation} onChange={event => setConfirmation(event.target.value)} /></label></>}
-        {(stage === 'reset' || (stage === 'challenge' && !needsNewPassword)) && <label>{stage === 'reset' ? 'Recovery code' : 'Authentication code'}<input autoComplete="off" aria-label={stage === 'reset' ? 'Recovery code' : 'Authenticator code'} placeholder={stage === 'reset' ? 'Recovery code from email' : '6-digit code from authenticator app'} inputMode="numeric" required pattern={stage === 'reset' ? undefined : '[0-9]{6}'} maxLength={stage === 'reset' ? 64 : 6} value={code} onChange={event => setCode(event.target.value)} /></label>}
+        {verifying && <VerificationCode code={code} onChange={setCode} />}
+        {(stage === 'reset' || challenge?.challenge === 'MFA_SETUP') && <label>{stage === 'reset' ? 'Recovery code' : 'Authentication code'}<input autoComplete="off" aria-label={stage === 'reset' ? 'Recovery code' : 'Authenticator code'} placeholder={stage === 'reset' ? 'Recovery code from email' : '6-digit code from authenticator app'} inputMode="numeric" required pattern={stage === 'reset' ? undefined : '[0-9]{6}'} maxLength={stage === 'reset' ? 64 : 6} value={code} onChange={event => setCode(event.target.value)} /></label>}
       </fieldset>
       {error && <FailureFeedback error={error} />}
-      <button data-action-size="auth" type="submit" className="primary-button auth-submit" disabled={busy}>{busy ? <BusyLabel>Please wait</BusyLabel> : button}</button>
+      <button data-action-size="auth" type="submit" className="primary-button auth-submit" disabled={busy}>{busy ? <BusyLabel>{verifying ? 'Verifying' : 'Please wait'}</BusyLabel> : button}</button>
       {real && stage === 'password' && <button data-action-size="auth" type="button" className="text-action auth-forgot" disabled={busy} onClick={() => { reset(); setStage('forgot') }}>Forgot password?</button>}
     </form>
+    {verifying && <VerificationHelp />}
   </Panel></main>
 }

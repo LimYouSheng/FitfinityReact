@@ -23,7 +23,7 @@ export function openReport(file) {
   let opened
   try {
     opened = window.open(url, '_blank')
-    if (!opened) throw new Error('The PDF window was blocked. Allow pop-ups or use Download PDF.')
+    if (!opened) throw new Error('The PDF window was blocked. Allow pop-ups and try again.')
     opened.opener = null
   } finally {
     window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
@@ -31,14 +31,15 @@ export function openReport(file) {
 }
 
 export function reportShareError(error, kind = 'progress') {
-  if (kind === 'session') {
+  if (kind === 'session' || kind === 'progress') {
     const messages = {
       NotAllowedError: 'Your browser blocked file sharing.',
       DataError: 'The browser could not transfer the PDF.',
       InvalidStateError: 'Close the other share menu and try again.',
       TypeError: 'This browser cannot share this PDF.',
     }
-    return messages[error.name] ?? error.message ?? 'The PDF could not be shared.'
+    const message = messages[error.name] ?? error.message ?? 'The PDF could not be shared.'
+    return kind === 'progress' ? message + ' Open the PDF to save a copy.' : message
   }
   if (kind === 'files') {
     const failures = {
@@ -80,7 +81,7 @@ export const browserReportService = {
     return navigator.share({ files })
   },
   share(file) {
-    if (!canShareReport(file)) throw new Error('PDF sharing is unavailable in this browser. Use Download PDF to share the file manually.')
+    if (!canShareReport(file)) throw new Error('PDF sharing is unavailable in this browser.')
     return navigator.share({ files: [file] })
   },
   download: downloadReport,

@@ -99,13 +99,21 @@ def test_matches_real_occupied_dates_and_touching_intervals_without_writing(api,
         assert session.scalar(select(func.count()).select_from(TrainingSession)) == 2
 
 
-def test_missing_hours_and_gender_mismatch_never_match(api, domain_db, graph):
-    assert preview(api, graph).json() == {"matches": []}
+def test_missing_hours_prevent_matches_but_legacy_gender_preference_does_not(api, domain_db, graph):
+    # The existing booking occupies 10:00–11:00. Use the adjacent free interval
+    # to separate availability and gender preference from booking conflicts.
+    window = {**request_body(graph)["clientPreferences"][0], "from": "11:00", "to": "12:00"}
+    assert preview(api, graph, clientPreferences=[window]).json() == {"matches": []}
     declared_hours(domain_db, graph)
     with domain_db.transaction() as session:
         trainer = session.get(Trainer, graph["trainer_id"])
         trainer.gender = "Female"
-    assert preview(api, graph, genderPreference="Male trainer preferred").json() == {"matches": []}
+    unfiltered = preview(api, graph, clientPreferences=[window]).json()["matches"]
+    response = preview(
+        api, graph, clientPreferences=[window], genderPreference="Male trainer preferred"
+    )
+    assert response.status_code == 200, response.text
+    assert unfiltered and response.json()["matches"] == unfiltered
 
 
 @pytest.mark.parametrize(

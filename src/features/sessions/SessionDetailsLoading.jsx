@@ -1,4 +1,4 @@
-import LoadingIndicator from '../../components/LoadingIndicator.jsx'
+import SessionAcknowledgement from './SessionAcknowledgement.jsx'
 import Panel from '../../components/Panel.jsx'
 import { SessionShareButton } from './SessionSummaryExport.jsx'
 import SessionOverview from './SessionOverview.jsx'
@@ -15,15 +15,8 @@ export default function SessionDetailsLoading({ label = 'Loading session…' }) 
       pendingChanges={ITEMS} isOwner saving schedule={EMPTY}>
       <SessionShareButton disabled />
     </SessionOverview>
-    <Panel className="top-gap exercise-plan-panel"><ExercisePlanEditor loading previousPlan={<button data-action-size="plan" type="button" className="text-action" disabled>Previous Plan</button>} items={ITEMS} catalog={ITEMS} defaults={EMPTY} /></Panel>
+    <Panel className="top-gap exercise-plan-panel"><ExercisePlanEditor loading items={ITEMS} catalog={ITEMS} /></Panel>
     <SessionNotes loading session={EMPTY} outcome={EMPTY} displayedSummary="" canEditNotes saving />
-    <Panel className="top-gap session-acknowledgement-panel">
-      <div className="section-head"><h2>Acknowledgement</h2></div>
-      <div className="empty"><LoadingIndicator label="Loading acknowledgement…" /></div>
-      <div className="session-primary-actions">
-        <button type="button" className="session-action-button session-acknowledge-button" disabled>Client Sign</button>
-        <button type="button" className="session-action-button session-acknowledge-button" disabled>Trainer Sign</button>
-      </div>
-    </Panel>
+    <SessionAcknowledgement loading session={EMPTY} />
   </div>
 }
