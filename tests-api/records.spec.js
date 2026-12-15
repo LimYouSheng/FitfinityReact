@@ -226,8 +226,13 @@ test('personal read/unread and renewal removal persist without changing client c
   let saved = (await read(page, '/api/messages')).find(row => row.title === title)
   expect(saved.read).toBe(true)
   await page.getByRole('button', { name: `Open ${title}`, exact: true }).click()
+  const unreadReceipt = page.waitForResponse(response => response.request().method() === 'POST' &&
+    new URL(response.url()).pathname === `/api/messages/${saved.id}/read-state`)
   await dialog.getByRole('button', { name: 'Mark as Unread', exact: true }).click()
+  expect((await unreadReceipt).status()).toBe(200)
   await expect(dialog).toHaveCount(0)
+  await expect.poll(() => page.evaluate(() => history.state?.fitfinityOverlay)).not.toBe('message')
+  expect((await read(page, '/api/messages')).find(row => row.id === saved.id).read).toBe(false)
   await page.reload()
   await expandFilters(page, 'Message filters')
   await page.getByRole('textbox', { name: 'Search messages', exact: true }).fill(title)

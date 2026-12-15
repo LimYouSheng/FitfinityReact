@@ -1,5 +1,11 @@
 # Fitfinity current progress and handover
 
+## 15 December 2026 Singapore — Preserve explicit Mark as Unread
+
+The [phone API job](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49552123180/job/152569458647) on `be5e42ef` failed after marking a message unread and reloading. A refresh that delivered the unread row before the popup finished closing could cause the browser Back event to mark it read again. The component test reproduced the second write. The popup now uses the same guarded close path as other message actions and checks the original popup identity. The API test verifies the saved unread state before reload and the rendered row afterward.
+
+Local verification passed 26 Messages unit tests, three real API browser cases, 15 simulator cases, lint and code health. The previous run's queued phone and tablet simulator jobs were cancelled. Review the full GitHub checks on the latest [draft PR 230](https://github.com/LimYouSheng/FitfinityReact/pull/230) commit. The Owner, Admin and Trainer worksheets now include an immediate refresh after Mark as Unread.
+
 ## 15 December 2026 Singapore — Browser verification follow-up
 
 [PR 230](https://github.com/LimYouSheng/FitfinityReact/pull/230) remains in draft. On `241192f6`, [all three visual suites](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49541298805), CodeQL, backend, API browser, unit and master checks passed. [Simulator verification](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49541298785) failed in eight cases across four scenarios.

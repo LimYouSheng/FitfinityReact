@@ -230,7 +230,7 @@ Use the designated developer accounts and receiving inboxes. Lost-authenticator 
 
 - [ ] Dashboard is directly available above collapsed navigation groups.
 - [ ] In the profile-initial popup, switch Light/Dark Mode; refresh and confirm the choice remains. Check forms, menus, tables and dialogs for readable text and focus.
-- [ ] Message selection appears below filters: checkbox and selected count left, read/unread actions right; completed actions clear selection.
+- [ ] Flag an unread message and check that it stays unread. Open and close it, then find it under Read. Choose Mark as Unread in the popup, refresh immediately and verify the message stays under Unread. Check that the list has no bulk read controls.
 - [ ] Message footer buttons have matching heights and equal widths within each group; Client/Trainer labels omit View, and related links still open the correct record.
 
 ## Authentication and loading presentation

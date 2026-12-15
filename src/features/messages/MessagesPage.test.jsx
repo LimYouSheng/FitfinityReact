@@ -75,16 +75,24 @@ it('marks the selected message unread once and closes the popup after persistenc
   history.replaceState({fitfinityOverlay:'message',messageId:message.id}, '', '/')
   let finish
   const markUnread = vi.fn(() => new Promise(resolve => { finish = resolve }))
-  const back = vi.spyOn(history, 'back').mockImplementation(() => {})
-  render(<MessagesPage user={{id:'owner',role:'owner'}} messages={[{...message,read:true}]} onMarkUnread={markUnread} />)
+  const markRead = vi.fn()
+  const back = vi.spyOn(history, 'back').mockImplementation(() => {
+    history.replaceState({}, '', '/')
+    queueMicrotask(() => window.dispatchEvent(new PopStateEvent('popstate')))
+  })
+  const inbox = read => <MessagesPage user={{id:'owner',role:'owner'}} messages={[{...message, read}]} onMarkUnread={markUnread} onMarkRead={markRead} />
+  const { rerender } = render(inbox(true))
   fireEvent.click(screen.getByRole('button', {name:'Mark as Unread',exact:true}))
   fireEvent.click(screen.getByRole('button', {name:'Mark as Unread',exact:true}))
   expect(markUnread).toHaveBeenCalledExactlyOnceWith(message.id)
   expect(screen.getByRole('dialog')).toBeVisible()
+  // The refreshed inbox can arrive before the original save handler finishes.
+  rerender(inbox(false))
   await act(async () => finish())
-  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(back).toHaveBeenCalledTimes(1)
   back.mockRestore()
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(markRead).not.toHaveBeenCalled()
 })
 it('keeps the popup open with a retryable error when marking unread fails', async () => {
   history.replaceState({fitfinityOverlay:'message',messageId:message.id}, '', '/')

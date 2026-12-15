@@ -247,13 +247,16 @@ export function MessageInbox({
   const markSelectedUnread = async () => {
     if (!selected || markingUnread.current) return
     const messageId = selected.id
+    const overlayId = history.state?.fitfinityOverlayId
     markingUnread.current = true
     setUnreadBusy(true)
     setMessageError('')
     try {
       await onMarkUnread(messageId, ...(readPage ? [selected] : []))
-      setSelectedId(current => current === messageId ? null : current)
-      if (history.state?.fitfinityOverlay === 'message' && history.state.messageId === messageId) history.back()
+      // Suppress automatic read on popstate even if the refreshed unread row
+      // has rendered before the history traversal. Leave newer popups alone.
+      if (mounted.current && history.state?.fitfinityOverlay === 'message' &&
+          history.state.messageId === messageId && history.state.fitfinityOverlayId === overlayId) closeMessage()
     } catch (error) {
       setMessageError(error.message || 'Could not mark the message unread. Try again.')
     } finally {
