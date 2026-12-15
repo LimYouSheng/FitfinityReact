@@ -263,6 +263,7 @@ def test_actual_directory_projection_and_response_serialization_preserve_rate_bo
         version=1,
         name="Coach",
         status="active",
+        awaiting_availability=False,
         email="coach@example.test",
         phone_country_code="+65",
         phone_number="91234567",
@@ -293,6 +294,7 @@ def test_actual_directory_projection_and_response_serialization_preserve_rate_bo
     principal = Principal(uuid4(), "Viewer", role, trainer.id if role == "trainer" else None)
     value = directory.snapshot(session, principal).model_dump(mode="json")
     assert value["trainers"][0]["name"] == "Coach"
+    assert value["trainers"][0]["awaiting_availability"] is False
     assert value["trainers"][0]["can_manage_packages"] is False
     if role == "admin":
         assert "peak_rate_cents" not in value["trainers"][0]

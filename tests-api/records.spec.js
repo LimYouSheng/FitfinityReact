@@ -1,7 +1,7 @@
 import { removeAvailability } from '../tests/availability-controls.js'
 import { expandFilters } from '../tests/expand-filters.js'
 import { randomUUID } from 'node:crypto'
-import { fetchRoute, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
+import { profileAction, fetchRoute, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
 
 /** Open a real seeded client dedicated to this browser project and workflow. */
 async function clientPage(page, info, purpose) {
@@ -12,14 +12,6 @@ async function clientPage(page, info, purpose) {
   await page.goto(`/#/clients/${client.id}`)
   await expect(page.getByRole('heading', { name: client.name, exact: true })).toBeVisible()
   return client
-}
-
-/** Open the shared responsive profile menu without forcing hidden controls. */
-async function profileAction(page, name) {
-  const menu = page.locator('details.profile-menu')
-  await expect(menu).toBeVisible()
-  if (await menu.locator('summary').isVisible() && await menu.getAttribute('open') === null) await menu.locator('summary').click()
-  await menu.getByRole('button', { name, exact: true }).click()
 }
 
 test('client contact UI writes survive reload and cannot overwrite initial assessments', async ({ page }, info) => {

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { fetchRoute, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
+import { profileAction, fetchRoute, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
 
 const workflows = [
   { kind: 'client', label: 'Client Information', heading: 'General Information', confirm: 'Save Changes' },
@@ -33,6 +33,7 @@ for (const workflow of workflows) for (const committed of [true, false]) test(`$
     await page.goto(`/#/${kind === 'client' ? 'clients' : 'trainers'}/${record.id}`)
     // Email status resolves above the other trainer panels and changes their position.
     if (kind !== 'client') await expect(page.getByRole('button', { name: 'Change Login Email', exact: true })).toBeVisible()
+    if (kind === 'approvals') await profileAction(page, 'Permissions')
     panel = page.locator('.panel').filter({ has: page.getByRole('heading', { name: heading, exact: true }) })
     await panel.getByRole('button', { name: 'Edit', exact: true }).click()
     if (kind === 'client') {

@@ -12,6 +12,8 @@ Local preflight, the complete frontend unit suite, the affected PostgreSQL tests
 
 ### Local follow-up on fix/permission-refresh
 
+- [PR #230](https://github.com/LimYouSheng/FitfinityReact/pull/230) remains in draft. The [rollback and directory fixture corrections](docs/journey.md#15-december-2026-singapore--oracle-and-workflow-review-on-pr-230) passed all 1,219 offline infrastructure checks and 40 Admin security tests locally. Verify the new head in CI before review.
+
 - [UI Oracle, Revision 10](https://drive.google.com/file/d/1PjjdFg5Sa3-AKHDUEZr5iBFMVElKXd6_/view) is the approved screen reference with corrections for review. The 214-page Drive PDF matches the local copy (MD5 `4cbc004f5f2068fade2bd5533184a6b2`). The light index starts on page 118. The account menu and Owner profile with email changes enabled are on 123–124. The client and trainer directories on 137–138 show only Pending. Open the profile for remaining requirements.
 - Check signature clearing on 176, video saving on 183, PDF sharing on 187 and the Messages tabs on 188. Each reference has phone, iPad and desktop captures with synthetic records. Preserve the agreed screens and update only approved changes.
 - The [Owner walkthrough](docs/uat/owner.md) passed locally across all three automated browser projects with a disposable API and database. Check the new [approval and intake rules](docs/business-rules.md#br-044) with migrations 0064 and 0065. Hosted sign-in, email delivery, physical camera, device sharing, staging and CI still need separate evidence for the new head.

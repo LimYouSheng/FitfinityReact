@@ -96,6 +96,14 @@ export async function read(page, path) {
   return response.json()
 }
 
+/** Open the shared responsive profile menu without forcing hidden controls. */
+export async function profileAction(page, name) {
+  const menu = page.locator('details.profile-menu')
+  await expect(menu).toBeVisible()
+  if (await menu.locator('summary').isVisible() && await menu.getAttribute('open') === null) await menu.locator('summary').click()
+  await menu.getByRole('button', { name, exact: true }).click()
+}
+
 export async function confirm(page, action) {
   await page.getByRole('button', { name: action, exact: true }).click()
   await page.getByRole('dialog').getByRole('button', { name: action, exact: true }).click()

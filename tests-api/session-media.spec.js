@@ -119,7 +119,8 @@ test('camera cancellation or unavailable notice, MP4 attachment, playback and re
   await camera.click()
   if (supported) {
     await expect(dialog.getByRole('button', { name: 'Start' })).toBeEnabled()
-    await expect(dialog.getByText(/Microphone off/)).toBeVisible()
+    await expect(dialog.getByText('1 minute maximum', { exact: true })).toBeVisible()
+    expect(await dialog.locator('.camera-preview video').evaluate(video => video.srcObject.getAudioTracks().length)).toBe(0)
     await dialog.getByRole('button', { name: 'Cancel' }).click()
   } else {
     await expect(page.getByRole('alert')).toContainText('cannot record in Fitfinity')
