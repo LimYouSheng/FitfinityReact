@@ -17,6 +17,7 @@ export function editsClientDetails(patch) {
 }
 
 function assignedPurchase(user, client, startedBy) {
+  if (!startedBy && (client.intakePending || client.requiresIntake) && !client.package && client.trainerId === user.trainerId) return true
   return [client.package, ...(client.additionalPackages ?? []), ...(client.packageHistory ?? [])].some(purchase =>
     purchase && purchase.trainerId === user.trainerId && (purchase.status ?? 'active') === 'active' &&
     purchase.used < purchase.total && (!startedBy || purchase.startDate <= startedBy))

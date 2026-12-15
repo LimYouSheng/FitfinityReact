@@ -46,12 +46,12 @@ for (const [purpose, role] of [['outcome', 'trainer'], ['outcomeadmin', 'admin']
     if (role === 'admin') {
       await expect(chart).toBeVisible()
       await expect(chart).toHaveText(/12 kg/)
-      await expect(next.getByRole('button', { name: 'Download Progress Report PDF', exact: true })).toBeVisible()
+      await expect(next.getByRole('button', { name: 'Share Progress Report PDF', exact: true })).toBeVisible()
     } else {
       await expect(chart).toHaveCount(0)
       await expect(next.getByText('No completed exercise loads yet.', { exact: true })).toBeVisible()
     }
-    await expect(next.getByRole('button', { name: 'View Export/WhatsApp History', exact: true })).toHaveCount(role === 'admin' ? 1 : 0)
+    await expect(next.getByRole('button', { name: /View Export|Download Progress|Email Report/ })).toHaveCount(0)
     await context.close()
   })
 }

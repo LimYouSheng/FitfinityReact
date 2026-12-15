@@ -24,6 +24,8 @@ it('loads and caches exact pages while keeping controls and value rows mounted',
   const open = vi.fn()
   render(<ClientsPage user={staff} clients={[]} trainers={[]} onOpen={open} readPage={readPage} />)
   expect(screen.getByRole('heading', { name: 'Clients' })).toBeVisible()
+  expect(screen.getByLabelText('Search client')).not.toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: 'List filters' }))
   expect(screen.getByLabelText('Search client')).toBeVisible()
   expect(screen.getByRole('button', { name: 'Next', exact: true })).toBeDisabled()
   await screen.findByText('Paged Client 1')

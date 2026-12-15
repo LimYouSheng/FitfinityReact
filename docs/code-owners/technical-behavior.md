@@ -382,6 +382,12 @@ Deployment diagnostic ownership: `operator_checks.OperatorCheckError` identifies
 [MessagesPage](../../src/features/messages/MessagesPage.jsx) owns the category dropdown and checked-row bulk read/unread actions. It clears successful selections, stops on a failed row and retains the remaining selection. The opened-message snapshot is bound to actor, role and session generation, with Trainer revision withholding; off-page list refresh cannot unmount an active Undo while the direct detail loads. A denied direct read takes precedence over the snapshot and retires its confirmation. Approval decisions remain under Approvals. Related records sit beside the footer action. [LoadingIndicator](../../src/components/LoadingIndicator.jsx) provides local resource shimmer, a separate authentication ripple, accessible status and reduced-motion alternatives. Package validity is supplied explicitly in days; existing purchased terms remain snapshots.
 
 
+### Where the additional controls appear
+
+- [PT Package](../../src/features/clients/ClientPackageFields.jsx) displays the package search inside its open dropdown in Package & Preferences during client creation or Add Package. [Package choices](../../src/features/clients/usePackageChoices.js) enables it for a paged API catalogue and retains the chosen template across searches. Page controls appear for multiple pages.
+- [Approval decisions](../../src/features/messages/AdminApprovalInbox.jsx) sits below the message results when the selected category is Approvals and the API provides approval services. The Owner can decide supported pending requests. An Admin can cancel their own pending request. Trainers have no decision panel.
+- [Share History](../../src/features/clients/StrengthProgress.jsx) expands inline above the exercise list for Owner and Admin after selecting a package in Client Progress. It is scoped to that client and purchase. The email action depends on the report delivery service.
+
 ### Browser appearance and message controls
 
 `src/app/theme.js` reads, applies and stores only the light/dark preference; blocked storage falls back to dark while current-tab switching still works. `main.jsx` applies it before React mounts. `AppShell.jsx` owns the profile-popup switch and shared standalone/grouped navigation button renderer; `app/constants.js` leaves Dashboard ungrouped for all roles. `styles.css` pairs light/dark surface, text and border colors at their existing owners, retaining original dark values and branded action contrast. `MessagesPage.jsx` owns selection below filters, left checkbox/count, right bulk actions, and separate related-record/action footer groups. Related labels preserve full accessible text while omitting the redundant View prefix.
@@ -420,6 +426,8 @@ AppShell owns the device-local `fitfinity.sidebar-collapsed` preference. Desktop
 
 MessagesPage owns a responsive Message / Date & Time / Status list, with independent selection checkboxes, full-row opening and read/unread styling. MessageUndo owns both the dialog action and status-only expiry/Undone display; the list cannot invoke compensation. Existing confirmation, deadline and server-authority rules remain unchanged. Long title/status content wraps rather than forcing a fixed-width scroll region.
 
+
+[RecordPanel](../../src/components/RecordPanel.jsx) places a supplied creation action above its panel. [ListHeading](../../src/components/ListHeading.jsx) keeps counts outside the heading text. [Pagination](../../src/hooks/usePagination.js) uses the filtered item count locally and the response total for remote lists. Omit a missing remote total and keep a placeholder while loading. Messages and renewals supply their own counts. Presentation does not expand access.
 
 [RecordRow](../../src/components/RecordRow.jsx) extends pointer activation to client, trainer and session rows (including assigned clients and client upcoming/history sessions), AdminDirectory, ExerciseLibraryPage, PackagesPage, ContentManagementPage, PackageProgress, RemunerationPage cycle/trainer/session rows, AdminApprovalInbox and AssessmentHistoryDialog. Existing View buttons remain the keyboard owners. Embedded interactive controls, labels and prevented events do not trigger row navigation; each feature retains its existing destination/permission filtering.
 

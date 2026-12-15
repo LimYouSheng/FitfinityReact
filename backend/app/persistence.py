@@ -192,6 +192,16 @@ def add_purchase(
     for booking in bookings:
         booking.purchase_id = purchase.id
         session.add(booking)
+    if (
+        client.requires_intake
+        and purchase.stage == "current"
+        and not session.scalar(
+            select(PackagePurchase.id)
+            .where(PackagePurchase.client_id == client.id, PackagePurchase.id != purchase.id)
+            .limit(1)
+        )
+    ):
+        client.trainer_id = purchase.trainer_id
     # Touch the aggregate even when only child rows changed, invalidating other review screens.
     client.version += 1
     session.flush()

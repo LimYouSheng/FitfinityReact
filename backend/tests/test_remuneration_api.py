@@ -539,3 +539,29 @@ def test_bounded_trainer_pay_excludes_foreign_earnings_and_foreign_only_cycles(
         == canonical["amountCents"]
     )
     assert api.get("/api/portal/remuneration", params={"cycle": "2010-02"}).status_code == 404
+
+
+@pytest.mark.parametrize("graph", ["current_cycle"], indirect=True)
+def test_current_cycle_batch_is_atomic_and_recoverable(api, domain_db, graph):
+    key = complete(domain_db, graph, both=False)
+    viewed = detail(api, graph, key)
+    assert not viewed["closed"]
+    request_key = uuid4()
+    headers = {"Idempotency-Key": str(request_key)}
+    path = f"/api/remuneration/{key}/approval"
+    receipt = f"/api/remuneration-batches/{request_key}"
+    body = {"reviews": {str(graph["trainer_id"]): {"revision": viewed["revision"]}}}
+    wrong = {"reviews": {str(graph["trainer_id"]): {"revision": "0" * 64}}}
+    assert api.post(path, json=wrong, headers=headers).status_code == 409
+    assert api.get(receipt).status_code == 404
+    result = api.post(path, json=body, headers=headers)
+    assert result.status_code == 200, result.text
+    assert len(result.json()) == 1
+    assert api.get(receipt).json() == result.json()
+    assert api.post(path, json=body, headers=headers).json() == result.json()
+    assert api.post(path, json=wrong, headers=headers).status_code == 409
+    approved = detail(api, graph, key)
+    assert approved["status"] == "Approved" and not approved["closed"]
+    with domain_db.transaction() as session:
+        assert session.scalar(select(func.count()).select_from(RemunerationApproval)) == 1
+        assert session.scalar(select(func.count()).select_from(RemunerationLine)) == 1

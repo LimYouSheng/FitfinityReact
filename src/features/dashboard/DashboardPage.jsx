@@ -1,8 +1,10 @@
-import { clientIsActive } from '../../app/clientActivity.js'
+import { useState } from 'react'
+import ListHeading, { ListCount } from '../../components/ListHeading.jsx'
+import { clientIsActive, clientPending } from '../../app/clientActivity.js'
 import usePendingResource from '../../hooks/usePendingResource.js'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import ControlIcon from '../../components/ControlIcon.jsx'
-import { managesOperations } from '../../app/permissions.js'
+import { managesOperations, staffRoleLabel } from '../../app/permissions.js'
 import SelectField from '../../components/SelectField.jsx'
 import Panel from '../../components/Panel.jsx'
 import ModalPortal from '../../components/ModalPortal.jsx'
@@ -17,6 +19,19 @@ const shortDate = day => shortFormat.format(parseDateOnly(day))
 const summary = count => count + (count === 1 ? ' session' : ' sessions')
 const countLabel = count => count === 1 ? 'session' : 'sessions'
 
+function compactWeek(start, end) {
+  const sameMonth = start.slice(0, 7) === end.slice(0, 7)
+  const from = sameMonth ? Number(start.slice(8)) : shortDate(start)
+  return `${from}–${shortDate(end)}`
+}
+
+function WeekRange({ start, end, label }) {
+  return <>
+    <span className="period-full">{label}</span>
+    <span className="period-compact">{compactWeek(start, end)}{start.slice(0, 7) === end.slice(0, 7) && <span className="period-year"> {end.slice(0, 4)}</span>}</span>
+  </>
+}
+
 function SessionIcon() {
   return <svg className="session-count-icon" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor">
     <rect x="0" y="10" width="24" height="4" rx="1" />
@@ -27,13 +42,7 @@ function SessionIcon() {
   </svg>
 }
 
-function jumpToDay(day) {
-  const target = document.getElementById(`agenda-${day}`)
-  target?.focus({ preventScroll: true })
-  target?.scrollIntoView({ block: 'start' })
-}
-
-function CalendarDay({ day, today, count, month, trainer, pending, onOpenDay, column }) {
+function CalendarDay({ day, today, count, month, pending, onOpenDay, column }) {
   const current = day === today ? 'date' : undefined
   const date = <span className="calendar-day-head">
     <time dateTime={day}>{month ? Number(day.slice(-2)) : <>
@@ -44,11 +53,7 @@ function CalendarDay({ day, today, count, month, trainer, pending, onOpenDay, co
   </span>
   return <section data-date={day} aria-current={current} style={column ? { gridColumnStart: column } : undefined}
     className={`calendar-day${day < today ? ' calendar-past' : ''}${current ? ' calendar-today' : ''}`}>
-    {count && trainer ? <>
-      {date}
-      <button type="button" className="agenda-jump" aria-label={`Jump to ${day}, ${summary(count)}`}
-        aria-controls={`agenda-${day}`} onClick={() => jumpToDay(day)}><span /></button>
-    </> : count ? <button type="button" className="calendar-date" aria-label={`Show sessions for ${day}`}
+    {count ? <button type="button" className="calendar-date" aria-label={`Show sessions for ${day}`}
       aria-description={summary(count)} aria-haspopup="dialog" aria-current={current} onClick={() => onOpenDay(day)}>
       {date}
       <span className="calendar-quantity">
@@ -65,7 +70,9 @@ function CalendarDay({ day, today, count, month, trainer, pending, onOpenDay, co
 }
 
 export default function DashboardPage({ user, sessions, clients, trainers, today, state, onState, onOpenSession, onAddClient, onAddTrainer, renewals, selectedDay, onOpenDay, onCloseDay }) {
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const pending = usePendingResource('calendar')
+  const displayName = user.name?.trim()
   const { mode, date } = calendarSelection(state, today)
   const trainer = user.role === 'trainer'
   const month = mode === 'month'
@@ -76,7 +83,14 @@ export default function DashboardPage({ user, sessions, clients, trainers, today
   const periods = calendarPeriods(date, mode, today)
   const periodValue = mode === 'month' ? `${date.slice(0, 7)}-01` : date
   const rangeLabel = mode === 'month' ? formatMonth(periodValue) : `${formatDate(dates[0])} – ${formatDate(dates.at(-1))}`
-  const change = patch => onState({ ...state, date, ...patch })
+  const selectedWeek = state?.date === date ? `${compactWeek(dates[0], dates.at(-1))} ${dates.at(-1).slice(0, 4)}` : ''
+  const filterLabel = month ? rangeLabel : selectedWeek
+  const change = patch => onState({ mode, date, ...patch })
+  const selectPeriod = event => {
+    const value = event.target.value
+    if (value) change({ date: value })
+    else onState({ mode: 'week' })
+  }
   const shifted = amount => shiftCalendarDate(date, mode === 'month' ? amount : amount * 7, mode === 'month' ? 'month' : 'day')
   const allowed = value => value.slice(0, 4) === today.slice(0, 4)
   const move = amount => {
@@ -100,68 +114,62 @@ export default function DashboardPage({ user, sessions, clients, trainers, today
     const status = sessionStatus(session.status)
     return <button type="button" className="calendar-event" key={session.id} aria-label={`${session.from}–${session.to}, ${client}, ${status.label}`} onClick={() => onOpenSession(session.id)}>
       <strong>{session.from}–{session.to}</strong>
-      <span className="calendar-event-client">{client}{clientRecord && !clientIsActive(clientRecord) && <small className="inline-inactive">Client inactive</small>}</span>
+      <span className="calendar-event-client">{client}{clientRecord && !clientIsActive(clientRecord) && <small className="inline-inactive">{clientPending(clientRecord) ? 'Client pending' : 'Client inactive'}</small>}</span>
       <StatusBadge tone={status.tone} className="calendar-event-status">{status.label}</StatusBadge>
       <ControlIcon name="next" />
     </button>
   }
   return (
     <>
-      <div className="page-head dashboard-page-head">
-        <div>
-          <span className="eyebrow">Operations</span>
-          <h1>{user.role === 'owner' ? 'Owner Dashboard' : user.role === 'admin' ? 'Admin Dashboard' : 'Trainer Dashboard'}</h1>
-        </div>
+      <div className="page-head dashboard-page-head" role="group" aria-label={`${staffRoleLabel(user)} Dashboard`}>
+        <h1>Welcome back{displayName && <>, <span className="welcome-name">{displayName}</span></>}</h1>
         {managesOperations(user) && (
           <div className="dashboard-quick-actions">
-            <button data-action-size="creation" type="button" className="onboarding-button primary" onClick={onAddClient}>Add Client</button>
-            <button data-action-size="creation" type="button" className="onboarding-button primary" onClick={onAddTrainer}>Add Trainer</button>
+            <button data-action-size="creation" type="button" className="onboarding-button primary" onClick={onAddClient} aria-label="Add Client"><span className="new-object">Client<svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M3 10H17M10 3V17"/></svg></span></button>
+            <button data-action-size="creation" type="button" className="onboarding-button primary" onClick={onAddTrainer} aria-label="Add Trainer"><span className="new-object">Trainer<svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M3 10H17M10 3V17"/></svg></span></button>
           </div>
         )}
       </div>
 
       <div className="dashboard-sections">
         {renewals}
-        <Panel className={trainer ? 'trainer-calendar' : 'staff-calendar'}>
-          <div className="calendar-controls">
-            <div className="section-head calendar-header">
-              <h2>Calendar</h2>
-              <div className="calendar-modes" aria-label="Calendar view">
-                <button data-action-size="form" type="button" aria-pressed={mode === 'week'} onClick={() => change({ mode: 'week' })} className="secondary-button">Weekly</button>
-                <button data-action-size="form" type="button" aria-pressed={mode === 'month'} onClick={() => change({ mode: 'month' })} className="secondary-button">Monthly</button>
-              </div>
-            </div>
-
+        <Panel className={`list-panel ${trainer ? 'trainer-calendar' : 'staff-calendar'}`}>
+          <ListHeading className="calendar-header" title="Calendar" icon="calendar">
+            <ListCount count={records.length} unit="session" label={`Sessions this ${mode}`} pending={pending && !records.length} />
+            <button type="button" className="filter-toggle" aria-label="Calendar filters" aria-description={filterLabel || undefined}
+              aria-expanded={filtersOpen} aria-controls="calendar-controls" onClick={() => setFiltersOpen(open => !open)}>
+              {filterLabel && <span>{filterLabel}</span>}
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d="M2 7h4m5 0h11M2 17h11m5 0h4"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>
+            </button>
+          </ListHeading>
+          <div id="calendar-controls" hidden={!filtersOpen} className="calendar-controls">
             <div className="calendar-toolbar">
               <button data-action-size="form" type="button" className="secondary-button action-icon" aria-label="Previous calendar period" disabled={!allowed(shifted(-1))} onClick={() => move(-1)}><ControlIcon name="back" /></button>
-              <SelectField className="calendar-range" aria-label={mode === 'month' ? 'Calendar month' : 'Calendar week'} value={periodValue} onChange={event => change({ date: event.target.value })}>
+              <SelectField className="calendar-range" displayValue={month ? rangeLabel : <WeekRange start={dates[0]} end={dates.at(-1)} label={rangeLabel} />} aria-label={mode === 'month' ? 'Calendar month' : 'Calendar week'} value={periodValue} onChange={selectPeriod}>
+                {filterLabel && <option value="">Reset to today</option>}
                 {!periods.some(period => period.value === periodValue) && <option hidden value={periodValue}>{rangeLabel}</option>}
                 {periods.map(period => <option key={period.value} value={period.value}>{period.label}</option>)}
               </SelectField>
               <button data-action-size="form" type="button" className="secondary-button action-icon" aria-label="Next calendar period" disabled={!allowed(shifted(1))} onClick={() => move(1)}><ControlIcon name="next" /></button>
             </div>
+            <div className="calendar-modes" aria-label="Calendar view">
+              <button data-action-size="form" type="button" aria-pressed={mode === 'week'} onClick={() => month && change({ mode: 'week' })} className="secondary-button">Weekly</button>
+              <button data-action-size="form" type="button" aria-pressed={mode === 'month'} onClick={() => !month && change({ mode: 'month' })} className="secondary-button">Monthly</button>
+            </div>
           </div>
-          {(!trainer || month) && <div className="calendar-summary">
-            {pending && !records.length ? <LoadingIndicator label="Loading session total…" />
-              : <span><strong>{records.length}</strong> {countLabel(records.length)} this {mode}</span>}
-            {trainer ? <span className="today-label">Today, {shortDate(today)}</span>
-              : month && <span className="calendar-key"><SessionIcon /> Sessions</span>}
-          </div>}
           {(!trainer || month) && <div className={`calendar-grid calendar-${mode}`} aria-label={month ? 'Monthly calendar' : 'Weekly calendar'}>
-            {month ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(label =>
-              <span key={label} className="month-weekday">{label}</span>)
-              : <div className="calendar-columns" aria-hidden="true"><span>Date</span><span>Sessions</span></div>}
-            {dates.map((day, index) => <CalendarDay key={day} day={day} today={today} month={month} trainer={trainer}
+            {month && ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(label =>
+              <span key={label} className="month-weekday">{label}</span>)}
+            {dates.map((day, index) => <CalendarDay key={day} day={day} today={today} month={month}
               column={index === 0 ? monthStartColumn : undefined} count={byDate.get(day)?.length ?? 0} pending={pending} onOpenDay={onOpenDay} />)}
           </div>}
-          {trainer && <div className="trainer-agenda" aria-label={month ? 'Monthly appointments' : 'Weekly calendar'}>
+          {trainer && !month && <div className="trainer-agenda" aria-label="Weekly calendar">
             {Array.from(byDate, ([day, sessions]) => <section key={day} data-agenda-date={day} aria-current={day === today ? 'date' : undefined}>
               <button type="button" className="calendar-agenda-date" id={`agenda-${day}`} aria-current={day === today ? 'date' : undefined} aria-label={`Show sessions for ${day}`}
                 aria-haspopup="dialog" onClick={() => onOpenDay(day)}>
                 <time dateTime={day} className={day === today ? 'today-label' : undefined}>
                   {day === today ? 'Today' : weekday(day).slice(0, 3)}, {shortDate(day)}
                 </time>
-                {month && <span>{summary(sessions.length)}</span>}
               </button>
               {sessions.map(event)}
             </section>)}

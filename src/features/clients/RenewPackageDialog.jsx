@@ -23,7 +23,7 @@ export default function RenewPackageDialog({ saveDisabled = false, client, clien
         if (!grouped.has(key)) grouped.set(key, { id: `saved-preference-${grouped.size + 1}`, days: [], from: block.from, to: block.to })
         for (const day of block.days) if (!grouped.get(key).days.includes(day)) grouped.get(key).days.push(day)
       }
-      const saved = { ...source.client, name: reviewed.name, trainerId: reviewed.trainerId, genderPreference: reviewed.genderPreference,
+      const saved = { ...source.client, name: reviewed.name, trainerId: reviewed.trainerId,
         package: { ...source.client.package, ...reviewed.package }, fixedWeeklySchedule: reviewed.fixedWeeklySchedule, clientPreferences: [...grouped.values()] }
       const draft = packageDraftForClient(saved, source.sessions, source.packages, today, reviewed.minimumStartDate)
       if (current) { setInitial({ ...draft, minimumStartDate: reviewed.minimumStartDate, renewalExpected: reviewed.expected, expectedVersion: reviewed.version }); setError('') }
@@ -32,7 +32,7 @@ export default function RenewPackageDialog({ saveDisabled = false, client, clien
   }, [readReview, attempt, source, today])
   const [saving, setSaving] = useState(false)
   const cancel = () => { if (!saving) guardNavigation(onClose) }
-  return <ConfirmDialog open title="Add Package" hideConfirm onCancel={cancel}>
+  return <ConfirmDialog open className="add-purchase" title={`Add Package · ${client.name}`} hideConfirm cancelLabel="" onCancel={cancel}>
     {!initial && error && <FailureFeedback error={error} onRecover={() => { setError(''); setAttempt(value => value + 1) }} reading retained />}
     {<ClientOnboardingForm saveDisabled={saveDisabled} key={initial ? 'reviewed' : 'loading'} loading={!initial} today={today} packageDraft={initial ?? packageDraftForClient(client, sessions, packages, today)} previewMatches={renewalWorkflow?.preview} matchBody={renewalWorkflow ? renewalMatchBody : undefined} packages={packages} policy={policy} trainers={trainers} sessions={sessions} clients={clients}
       onCancel={cancel} onCreated={() => { onClose(); void renewalWorkflow?.saved() }} onCreate={async draft => {

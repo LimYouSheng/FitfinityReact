@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import { test, expect, account, confirm, signIn, read, post } from './fixtures.js'
@@ -43,7 +44,16 @@ async function createPackage(page, token) {
   return pack
 }
 
+async function openHealth(page) {
+  const menu = page.locator('details.profile-menu')
+  await menu.waitFor()
+  if (await page.getByRole('heading', { name: 'Health & Assessments', exact: true }).isVisible()) return
+  if (await menu.locator('summary').isVisible() && await menu.getAttribute('open') === null) await menu.locator('summary').click()
+  await button(menu, 'Health & Assessments').click()
+}
+
 async function forms(page, client) {
+  await openHealth(page)
   const container = process.env.FITFINITY_MASTER_CONTAINER
   if (!/^[a-f0-9]{64}$/.test(container)) throw new Error('Expected the isolated Compose test container')
   await button(page, 'Share All 11 Forms').click()
@@ -60,6 +70,7 @@ async function forms(page, client) {
   await button(page, 'Save Drafts and Retain PDFs').click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await page.reload()
+  await openHealth(page)
   await button(page, 'Static Balance — Draft').click()
   await button(page, 'Resume Draft').click()
   await expect(field(page, 'Eyes open — trial 1 (seconds)')).toHaveValue('12')
@@ -99,12 +110,14 @@ async function secondClient(page, { client, token, trainerId, template, start, w
   const updated = (await read(page, '/api/directory')).clients.find(row => row.id === second.id)
   expect(updated.people[0].phone_number).toBe('91234568')
   expect(updated.purchases).toEqual(second.purchases)
+  await openHealth(page)
   await expect(button(page, 'Share All 11 Forms')).toHaveCount(0)
   await button(page, 'Static Balance — Not filled').click()
   await field(page, 'Eyes open — trial 1 (seconds)').fill('12')
-  await button(page, 'Save Draft').click()
+  await button(page, 'Save as Draft').click()
   await expect(button(page, 'Static Balance — Draft')).toBeVisible()
   const menu = page.locator('details.profile-menu')
+  await menu.waitFor()
   if (await menu.locator('summary').isVisible() && await menu.getAttribute('open') === null) await menu.locator('summary').click()
   await button(menu, 'Package').click()
   await expect(button(page, 'Add Package')).toBeEnabled()
@@ -159,8 +172,17 @@ async function exportSession(page, { exercise, savedClip, booking }) {
   await button(page, 'Export Summary').click()
   await expect(field(page, 'Include video for ' + exercise)).toBeChecked()
   const download = page.waitForEvent('download')
-  await button(page, 'Download PDF').click()
-  const bytes = await readFile(await (await download).path())
+  await button(page, 'Download ZIP').click()
+  const archive = await readFile(await (await download).path())
+  const bytes = execFileSync('python3', ['-c', `
+import io, sys, zipfile
+with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as bundle:
+    pdf, = [name for name in bundle.namelist() if name.lower().endswith('.pdf')]
+    clip, = [name for name in bundle.namelist() if name != pdf]
+    import hashlib
+    assert hashlib.sha256(bundle.read(clip)).hexdigest() == sys.argv[1]
+    sys.stdout.buffer.write(bundle.read(pdf))
+`, createHash('sha256').update(Buffer.from(savedClip.bytes)).digest('hex')], { input: archive })
   expect(bytes.subarray(0, 5).toString()).toBe('%PDF-')
   expect(bytes.subarray(-16).toString()).toContain('%%EOF')
   const share = button(page, 'Share files')

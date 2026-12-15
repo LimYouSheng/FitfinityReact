@@ -49,12 +49,12 @@ export function clientReviewSections(draft, trainer, policy) {
           : row(form.title, 'Not filled')
       }),
     })) },
-    { key: 'package', title: 'Package & Preferences', groups: [group([
+    { key: 'package', title: 'Package Details', groups: [group([
       row('PT Package', `${pack.total} sessions`), row('Validity', `${pack.validityDays} days`),
       ...(draft.packageName ? [row('Package name', draft.packageName)] : []),
       row('Start date', formatDate(draft.startDate)), row('Expiry date', formatDate(pack.endDate)),
       row('Weekly frequency', weeklyFrequencyLabel(draft.sessionsPerWeek)),
-      row('Total sessions', pack.total), row('Trainer preference', draft.genderPreference),
+      row('Total sessions', pack.total),
     ])] },
     { key: 'availability', title: 'Client Availability', groups: [group(blockRows(draft.clientPreferences))] },
     { key: 'matching', title: 'Trainer Matching', groups: [group([

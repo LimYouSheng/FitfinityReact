@@ -71,12 +71,14 @@ it('reuses earlier pages and submits only the selected visible reviewed message'
   expect(await screen.findByRole('button', { name: 'Open Notice 1', exact: true })).toBeVisible()
   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Next', exact: true })))
   expect(await screen.findByRole('button', { name: 'Open Notice 11', exact: true })).toBeVisible()
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Select all messages on this page' }))
-  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Mark selected as read' })))
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Open Notice 11' })))
+  expect(markRead).not.toHaveBeenCalled()
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Mark as Read' })))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   expect(markRead).toHaveBeenCalledExactlyOnceWith(rows[10].id, expect.objectContaining({ version: 11 }))
   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Previous', exact: true })))
   expect(await screen.findByRole('button', { name: 'Open Notice 1', exact: true })).toBeVisible()
-  expect(fetch).toHaveBeenCalledTimes(2)
+  expect(fetch.mock.calls.map(([url]) => new URL(url).searchParams.get('subject'))).toEqual([null, null, rows[10].id])
 })
 
 it('reopens a history message outside the first page through a separately authorized read', async () => {

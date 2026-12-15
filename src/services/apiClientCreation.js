@@ -10,7 +10,7 @@ const interval = s => s && days.includes(s.day) && /^([01]\d|2[0-3]):[0-5]\d$/.t
 
 export function purchaseTermsBody(draft) {
   return { packageId: draft.packageId, packageVersion: draft.packageVersion, startDate: draft.startDate,
-    sessionsPerWeek: Number(draft.sessionsPerWeek), genderPreference: draft.genderPreference,
+    sessionsPerWeek: Number(draft.sessionsPerWeek), genderPreference: 'No gender preference',
     clientPreferences: draft.clientPreferences.map(({ days, from, to }) => ({ days, from, to })) }
 }
 
@@ -46,7 +46,7 @@ export function clientCreationCommands(http, actionSession) {
   const save = reconciledCommand(http, actionSession, {
     label: 'Client creation', roles: ['owner', 'admin', 'trainer'], path: () => '/api/clients', receiptPath: '/api/client-creations',
     validate(value) {
-      if (!uuid(value?.id) || !uuid(value.purchaseId) || value.version !== 2 || Object.keys(value).some(key => !['id', 'version', 'purchaseId'].includes(key))) throw new ApiError('API_RESPONSE', 'Client creation could not be verified. Check the same creation again.')
+      if (!uuid(value?.id) || !((value.purchaseId === null && value.version === 1) || (uuid(value.purchaseId) && value.version === 2)) || Object.keys(value).some(key => !['id', 'version', 'purchaseId'].includes(key))) throw new ApiError('API_RESPONSE', 'Client creation could not be verified. Check the same creation again.')
       return value
     },
   })
@@ -65,6 +65,7 @@ export function clientCreationCommands(http, actionSession) {
         return { name, email, birthday, gender, phone, emergencyContact, healthNotes,
           assessments: Object.values(normaliseAssessments(person.assessments)).map(record => ({ formId: record.formId, formVersion: record.version, assessmentDate: record.date, answers: record.answers })) }
       })
+      if (draft.pendingOnly) return save({ type: draft.type, people, remarks: draft.remarks }, generation)
       return save({ ...purchaseTermsBody(draft), type: draft.type, people, trainerId: draft.trainerId,
         trainerVersion: draft.trainerVersion, fixedWeeklySchedule: draft.fixedWeeklySchedule.map(({ day, from, to }) => ({ day, from, to })), remarks: draft.remarks }, generation)
     },

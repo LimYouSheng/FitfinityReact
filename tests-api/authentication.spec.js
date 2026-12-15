@@ -1,3 +1,4 @@
+import { expandFilters } from '../tests/expand-filters.js'
 import { apiRequest, test, expect, preparedDashboard, signIn, read, account, freshContext, fetchRoute } from './fixtures.js'
 
 async function password(page, email, value = 'browser-test-password-only') {
@@ -154,6 +155,7 @@ test('real directory pagination and Back survive reload but do not cross account
   const all = (await read(page, '/api/directory')).clients
   expect(all.filter(client => client.name.startsWith(info.project.name)).length).toBeGreaterThan(20)
   await page.goto('/#/clients')
+  await expandFilters(page)
   await page.getByLabel('Search client', { exact: true }).fill(info.project.name)
   await page.getByRole('button', { name: 'Next', exact: true }).click()
   await expect(page.getByLabel('List pages')).toContainText('Page 2 of')

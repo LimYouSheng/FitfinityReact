@@ -184,10 +184,6 @@ export default function AppShell({
           <BrandLogo />
         </button>
 
-        <div className="role-chip">
-          {user.role === 'owner' ? 'OWNER' : user.role === 'admin' ? 'ADMIN' : 'PERSONAL TRAINER'}
-        </div>
-
         <nav aria-label="Portal navigation">
           {nav.filter(item => !item.group).map(renderNavItem)}
           {groups.map(group => {

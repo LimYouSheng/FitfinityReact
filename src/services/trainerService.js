@@ -82,6 +82,7 @@ export const trainerService = {
           kind: 'availability_request', status: 'pending', readBy: {}, createdAt })
       } else {
         trainer.availability = nextAvailability
+        if (Object.values(trainer.availability).some(slots => slots.length)) trainer.awaitingAvailability = false
         appendSavedEditMessage(db, { trainerId: id, title: `Availability updated: ${trainer.name}`,
           body: 'Approved availability was updated. Existing booked sessions retain their scheduled times.', kind: 'availability_update' })
       }

@@ -1,3 +1,4 @@
+import { expandFilters } from './expand-filters.js'
 import { test, expect, waitForPortal, mockPhysicalOrientation, fillClientRequiredFields } from './fixtures.js'
 import { seed } from '../src/data/seed.js'
 import { DEFAULT_EXERCISES } from '../src/data/mockExercises.js'
@@ -109,6 +110,7 @@ const filters = [
 for (const [route, labels] of filters) {
   test(`dropdown touch: ${route} filters select and reopen after a cancelled press`, async ({ page, hasTouch }) => {
     await start(page, route)
+    await expandFilters(page)
     for (const label of labels) await selectValue(page, page.getByRole('combobox', { name: label, exact: true }), hasTouch)
     if (route === 'sessions') {
       await dateValue(page, 'Sessions from date', hasTouch)
@@ -143,11 +145,10 @@ test('dropdown touch: client package and preference menus', async ({ page, hasTo
   await start(page, 'clients/new')
   await page.getByLabel('Client name', { exact: true }).fill('Local Dropdown Client')
   await fillClientRequiredFields(page)
-  await activate(page.getByRole('button', { name: 'Continue to Health & Assessments', exact: true }), hasTouch)
-  await expect(page.getByRole('heading', { name: 'Health & Assessments', exact: true })).toBeVisible()
-  await activate(page.getByRole('button', { name: 'Continue to Package & Preferences', exact: true }), hasTouch)
-  await expect(page.getByRole('heading', { name: 'Package & Preferences', exact: true })).toBeVisible()
-  for (const label of ['PT Package', 'Weekly frequency', 'Trainer preference']) {
+  await page.getByRole('checkbox', { name: 'Add package now' }).check()
+  await activate(page.getByRole('button', { name: 'Continue to Package Details', exact: true }), hasTouch)
+  await expect(page.getByRole('heading', { name: 'Package Details', exact: true })).toBeVisible()
+  for (const label of ['PT Package', 'Weekly frequency']) {
     await selectValue(page, page.getByRole('combobox', { name: label, exact: true }), hasTouch)
   }
   const date = page.getByLabel('Start date', { exact: true })

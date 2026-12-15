@@ -26,11 +26,11 @@ export default function ExerciseCamera({ includeAudio, captionLines, onComplete,
     </div>
     <div role="status" className="camera-status">
       {recording ? <strong role="timer">Recording · 0:{String(seconds).padStart(2, '0')} / 1:00</strong>
-        : phase === 'ready' ? (includeAudio ? 'Microphone on' : 'Microphone off') + ' · 1 minute maximum'
+        : phase === 'ready' ? includeAudio ? 'Microphone on · 1 minute maximum' : '1 minute maximum'
           : phase === 'opening' ? 'Opening camera' : 'Finishing recording'}
     </div>
     <div className="exercise-video-choices">
-      <button data-action-size="video" className="secondary-button" type="button" onClick={() => onCancel()}>Cancel</button>
+      <button data-action-size="video" className="secondary-button" type="button" disabled={phase === 'finishing'} onClick={() => onCancel()}>Cancel</button>
       <button data-action-size="video" className={recording ? 'danger-button' : 'primary-button'} type="button"
         disabled={!recording && phase !== 'ready'} onClick={() => recording ? camera.current?.finish() : camera.current?.start()}>
         {recording ? 'Stop' : phase === 'ready' ? 'Start' : <BusyLabel>{phase === 'opening' ? 'Opening' : 'Finishing'}</BusyLabel>}

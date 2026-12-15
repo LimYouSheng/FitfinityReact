@@ -12,7 +12,11 @@ Local preflight, the complete frontend unit suite, the affected PostgreSQL tests
 
 ### Local follow-up on fix/permission-refresh
 
-- [Calendar](docs/business-rules.md#br-051) shows Owner and Admin totals, seven weekly rows and a monthly grid with centered dates above dumbbell counts. Trainer Weekly lists appointments by date without duplicate counts. Trainer Monthly links dates to those rows.
+- [UI Oracle, Revision 10](https://drive.google.com/file/d/1PjjdFg5Sa3-AKHDUEZr5iBFMVElKXd6_/view) is the approved screen reference with corrections for review. The 214-page Drive PDF matches the local copy (MD5 `4cbc004f5f2068fade2bd5533184a6b2`). The light index starts on page 118. The account menu and Owner profile with email changes enabled are on 123–124. The client and trainer directories on 137–138 show only Pending. Open the profile for remaining requirements.
+- Check signature clearing on 176, video saving on 183, PDF sharing on 187 and the Messages tabs on 188. Each reference has phone, iPad and desktop captures with synthetic records. Preserve the agreed screens and update only approved changes.
+- The [Owner walkthrough](docs/uat/owner.md) passed locally across all three automated browser projects with a disposable API and database. Check the new [approval and intake rules](docs/business-rules.md#br-044) with migrations 0064 and 0065. Hosted sign-in, email delivery, physical camera, device sharing, staging and CI still need separate evidence for the new head.
+
+- [Calendar](docs/business-rules.md#br-051) shows Owner and Admin totals, seven weekly rows and a monthly grid with centered dates above dumbbell counts. The default week follows today. Reset to today in the picker clears the date label. Trainer Weekly lists appointments by date without duplicate counts. Trainer Monthly uses the same count grid and opens a day popup with the trainer’s sessions.
 - In-app banners appear below the header. Success, info and warning notices show a six-second timer while idle. Errors stay until dismissed or resolved. Reduced motion disables the entrance and countdown animations.
 - The returning MFA screen identifies the account, centers the six digits and provides a top-left exit. First login keeps Back. Section corners are square and controls stay rounded.
 - Record stays inside Fitfinity on supported phones, tablets and computers. Stop or the one-minute limit saves the captioned clip automatically. Attach remains available independently. Real Samsung and iPad capture still require device acceptance.
@@ -21,9 +25,9 @@ Local preflight, the complete frontend unit suite, the affected PostgreSQL tests
 - [Trainer permission changes](docs/interaction-audit.md#permission-repair) update the affected account and retained pages. The Owner sees a verified checkbox change immediately.
 - [Exercise planning](docs/business-rules.md#exercise-planning) requires only a name. A saved name-only plan can take a recording. Reopening the session keeps missing targets empty regardless of the filename.
 - Personal Notes displays one staff-only field. The client summary still includes duration.
-- [Notification review](docs/code-owners/notification-review.md) covers the 79 POST operations and links to current role coverage. Branch 4 owns changes to email and push delivery. [Role and channel decisions](docs/code-owners/notification-roles.md) are still pending. No delivery or backfill is enabled by this review.
+- [Notification review](docs/code-owners/notification-review.md) covers the 80 POST operations and links to current role coverage. Branch 4 owns changes to email and push delivery. [Role and channel decisions](docs/code-owners/notification-roles.md) are still pending. No delivery or backfill is enabled by this review.
 - [API Contracts](docs/api-contracts.md#query-structure-and-local-timings) now contains the query design and historical local measurements. The separate performance reports have been retired.
-- [Branch 3 verification](docs/journey.md#14-december-2026-singapore--branch-3-calendar-and-local-verification) passed preflight, 414 screenshot cases, 227 quality checks, 2,001 unit tests and 45 focused browser checks. All three stateful master walkthroughs passed before the final dashboard and banner edits. The branch remains local.
+- [Branch 3 verification](docs/journey.md#14-december-2026-singapore--branch-3-calendar-and-local-verification) passed preflight, 414 screenshot cases, 227 quality checks, 2,001 unit tests and 45 focused browser checks. All three stateful master walkthroughs passed before the final dashboard and banner edits. That check covered the earlier revision.
 
 ## Earlier update order, trainer permissions and session editing, 14 December 2026 Singapore
 

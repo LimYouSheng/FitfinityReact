@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { PortalData } from '../../hooks/usePortalData.js'
 import { ApiError } from '../../services/apiClient.js'
-import ReportEmailButton from './ReportEmailButton.jsx'
+import ReportEmailButton from '../../test/fixtures/ReportEmailButton.jsx'
 
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
 

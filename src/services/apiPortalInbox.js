@@ -3,7 +3,7 @@ import { personalMessage } from './apiMessages.js'
 import { LIST_PAGE_SIZE } from '../app/pagination.js'
 import { portalResourcePolicy } from './portalResourcePolicy.js'
 
-export const inboxQuery = input => input.subject ? { subject: input.subject } : { page: input.page ?? 1, category: input.category ?? 'all', query: input.query ?? '', ...(input.start ? { start: input.start } : {}), ...(input.end ? { end: input.end } : {}) }
+export const inboxQuery = input => input.subject ? { subject: input.subject } : { page: input.page ?? 1, category: input.category ?? 'all', query: input.query ?? '', ...(typeof input.read === 'boolean' ? { read: input.read } : {}), ...(input.pinned ? { pinned: input.pinned } : {}), ...(input.start ? { start: input.start } : {}), ...(input.end ? { end: input.end } : {}) }
 export const inboxPageKey = input => `${input.subject ? 'details/message' : 'inbox'}/${new URLSearchParams(Object.entries(inboxQuery(input)).sort(([a], [b]) => a.localeCompare(b)))}`
 
 /** A page owns only its reviewed visible IDs; unread count is separately authoritative. */

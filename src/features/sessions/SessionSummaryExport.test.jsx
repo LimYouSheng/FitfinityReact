@@ -40,8 +40,9 @@ it.each(['owner', 'trainer'])('prepares the reviewed PDF and three recordings on
   expect(service.sessionFile).toHaveBeenCalledWith({ summary: 'Reviewed', videos: ['Row', 'Squat', 'Curl'] })
   expect(loadRecording).toHaveBeenCalledTimes(3)
   expect(share).not.toHaveBeenCalled()
-  fireEvent.click(button('Download PDF'))
-  expect(service.download).toHaveBeenCalledWith(pdf)
+  fireEvent.click(button('Download ZIP'))
+  await waitFor(() => expect(service.download).toHaveBeenCalledWith(expect.objectContaining({ name: 'summary.zip', type: 'application/zip' })))
+  expect(await contents(service.download.mock.calls[0][0])).toContain('%PDF-')
   fireEvent.click(button('Share files'))
   expect(share).toHaveBeenCalledTimes(1)
   const { files } = share.mock.calls[0][0]

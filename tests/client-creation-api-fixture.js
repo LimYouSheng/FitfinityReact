@@ -9,7 +9,7 @@ export function fixtureMatches(directory, body) {
     days: [DAYS[slot.weekday]], from: slot.starts_at.slice(0, 5), to: slot.ends_at.slice(0, 5),
   }))) }))
   const calendar = { ...body, definition: { total: template.total_sessions, validityDays: template.validity_days } }
-  return matchTrainers(trainers, body.clientPreferences, body.genderPreference, calendar).map(({ trainer, matches, total, schedule }) => ({
+  return matchTrainers(trainers, body.clientPreferences, calendar).map(({ trainer, matches, total, schedule }) => ({
     trainerId: trainer.id, trainerVersion: trainer.version, matches, total, schedule: schedule.map(({ day, from, to }) => ({ day, from, to })),
   }))
 }

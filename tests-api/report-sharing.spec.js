@@ -1,4 +1,4 @@
-import { apiRequest, fetchRoute, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
+import { apiRequest, fetchRoute, test, expect, signIn, read, post, account, freshContext, openApprovalMessage } from './fixtures.js'
 
 for (const kind of ['progress', 'session']) test(`${kind} sharing waits for exact Owner approval and lost-response recovery never launches sharing`, async ({ page, browser }, info) => {
   const purpose = `reportshare${kind}`
@@ -30,9 +30,14 @@ for (const kind of ['progress', 'session']) test(`${kind} sharing waits for exac
     }
     const share = () => staff.getByRole('button', { name: kind === 'progress' ? 'Share Progress Report PDF' : 'Share PDF', exact: true })
     await open()
-    const download = staff.waitForEvent('download')
-    await staff.getByRole('button', { name: kind === 'progress' ? 'Download Progress Report PDF' : 'Download PDF', exact: true }).click()
-    expect(await (await download).failure()).toBeNull()
+    if (kind === 'session') {
+      const download = staff.waitForEvent('download')
+      await staff.getByRole('button', { name: 'Download PDF', exact: true }).click()
+      expect(await (await download).failure()).toBeNull()
+    } else {
+      await expect(share()).toBeEnabled()
+      await expect(staff.getByRole('button', { name: /Download Progress|Email Report/ })).toHaveCount(0)
+    }
     expect(await read(staff, '/api/admin-requests')).toHaveLength(0)
     let writes = 0
     await staff.route('**/api/report-sharing', async route => {
@@ -52,9 +57,7 @@ for (const kind of ['progress', 'session']) test(`${kind} sharing waits for exac
     expect(requests).toHaveLength(1)
     expect(requests[0].operation).toBe(`report.${kind}`)
     expect((await apiRequest(page, 'GET', `/api/report-sharing/requests/${requests[0].id}`)).status()).toBe(404)
-    await page.goto('/#/messages/approvals')
-    await page.getByRole('button', { name: 'Refresh Requests', exact: true }).click()
-    await page.locator('.info-row').filter({ hasText: `${purpose} admin` }).getByRole('button', { name: 'Review', exact: true }).click()
+    await openApprovalMessage(page, `${purpose} admin`)
     await expect(page.getByRole('button', { name: 'Download Reviewed PDF', exact: true })).toBeEnabled()
     await page.getByRole('button', { name: 'Approve', exact: true }).click()
     await page.getByRole('dialog', { name: 'Approve?', exact: true }).getByRole('button', { name: 'Approve', exact: true }).click()

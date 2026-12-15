@@ -23,7 +23,7 @@ const client = () => mockDb.read().clients.find(item => item.id === 'c1')
 const draft = (patch = {}) => ({ ...packageDraftForClient(client(), mockDb.read().sessions, mockDb.read().packages, '2027-01-04'), requestId: 'renew-test', expectedPackageId: client().package.id,
   expectedTrainerId: client().trainerId, expectedSchedule: client().fixedWeeklySchedule,
   packageId: 'package-12', packageVersion: 1, startDate: '2027-01-04', sessionsPerWeek: 1,
-  genderPreference: 'No gender preference', ...patch })
+  ...patch })
 const renew = request => clientService.renewPackage('c1', request ?? draft(), owner())
 // Historical assertions buy before the start date, then observe the same purchase later.
 async function buyJanuaryPackageAndAdvanceToMay(request) {
@@ -89,11 +89,11 @@ it('preserves all data if renewal persistence fails and permits a safe retry', a
   expect(client().additionalPackages).toHaveLength(1)
 })
 
-it('validates package version, calendar date, cadence, trainer preference and schedule conflicts before writing', async () => {
+it('validates package version, calendar date, cadence and schedule conflicts before writing', async () => {
   vi.setSystemTime(new Date('2027-01-03T04:00:00Z'))
   const before = mockDb.read()
   for (const change of [{ packageVersion: 0 }, { startDate: '2027-02-30' }, { sessionsPerWeek: 2.5 },
-    { sessionsPerWeek: 2 }, { genderPreference: 'Female trainer preferred' }, { startDate: '2026-08-01' },
+    { sessionsPerWeek: 2 }, { startDate: '2026-08-01' },
     { expectedTrainerId: 't2' }, { expectedSchedule: [] }]) {
     await expect(renew(draft(change))).rejects.toThrow()
     expect(mockDb.read()).toEqual(before)
@@ -458,7 +458,8 @@ it('automatically freezes every package with the client and allows owner-only ti
 it('prefills current settings and applies a reviewed new trainer and schedule only to the added purchase', async () => {
   const initial = draft(), before = mockDb.read()
   expect(initial).toMatchObject({ trainerId: client().trainerId, fixedWeeklySchedule: client().fixedWeeklySchedule,
-    sessionsPerWeek: client().package.sessionsPerWeek, genderPreference: client().genderPreference })
+    sessionsPerWeek: client().package.sessionsPerWeek })
+  expect(initial).not.toHaveProperty('genderPreference')
   const trainer = before.trainers.find(item => item.id !== client().trainerId && item.status === 'active' && item.availability.Monday?.length)
   const [from, to] = trainer.availability.Monday[0]
   const schedule = [{ id: 'replacement-slot', day: 'Monday', from, to }]

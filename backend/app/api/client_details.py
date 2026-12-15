@@ -190,11 +190,6 @@ def save(session, principal, client_id, key, body):
         raise AuthError("invalid_request", "The combined client name is too long.", 422)
     if principal.manages_operations:
         client.remarks = body.remarks
-    client.gender_preference = {
-        "No gender preference": "any",
-        "Female trainer preferred": "female",
-        "Male trainer preferred": "male",
-    }[body.genderPreference]
     client.version += 1
     session.flush()
     result = ClientDetailState(
@@ -216,9 +211,9 @@ def save(session, principal, client_id, key, body):
         session,
         principal,
         client,
-        "Updated personal information, remarks and gender preference."
+        "Updated personal information and remarks."
         if principal.manages_operations
-        else "Updated personal information and gender preference.",
+        else "Updated personal information.",
     )
     return result
 

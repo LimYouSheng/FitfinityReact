@@ -83,6 +83,7 @@ export const PORTAL_CONTRACTS = Object.freeze({
   remunerationService: Object.freeze({
     list: contract({}, 'remuneration', 'RemunerationCycle[]', true),
     detail: contract({ 'cycle': 'string', 'trainerId': 'string' }, 'remuneration', 'RemunerationRecord', true),
+    approveAll: contract({ cycle: 'string', reviews: 'object' }, 'approveRemuneration', 'RemunerationApproval[]', true),
     approve: contract({ 'cycle': 'string', 'trainerId': 'string', 'revision': 'string' }, 'approveRemuneration', 'RemunerationApproval', true),
   }),
 })

@@ -40,7 +40,7 @@ export function reconciledCommand(http, actionSession, { path, receiptPath, vali
   }
   const readReceipt = async (attempt, generation) => {
     try {
-      const value = validate(await http.get(`${receiptPath}/${attempt.key}`, { expectedGeneration: generation , readPriority: 'recovery' }), attempt.body)
+      const value = validate(await http.get(`${typeof receiptPath === 'function' ? receiptPath(attempt.body) : receiptPath}/${attempt.key}`, { expectedGeneration: generation , readPriority: 'recovery' }), attempt.body)
       return complete(value) ? { found: true, result: accept(attempt, value, true) } : { found: false }
     }
     catch (error) {

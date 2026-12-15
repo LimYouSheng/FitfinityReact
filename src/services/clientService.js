@@ -79,6 +79,14 @@ export const clientService = {
     const state = mutateSessionRecords(actor, 'client.create', db => {
       if (!canAddClient(requireActiveActor(db, actor), db.trainers)) throw new Error('Client creation is not enabled for your account.')
       if (actor.role === 'trainer' && (draft.trainerId !== actor.trainerId || draft.people.some(person => person.healthNotes?.trim() || Object.keys(person.assessments ?? {}).length))) throw new Error('Create clients for your own assignment without health records.')
+      if (draft.pendingOnly) {
+        createdId = nextClientId(db.clients)
+        db.clients.push({ ...clientPersonalDetails(draft, db.settings), id: createdId, status: 'active',
+          type: draft.type, requiresIntake: true, trainerId: actor.role === 'trainer' ? actor.trainerId : null,
+          remarks: draft.remarks?.trim() ?? '', clientPreferences: [], fixedWeeklySchedule: [], package: null,
+          additionalPackages: [], packageHistory: [] })
+        return
+      }
       const trainer = db.trainers.find(item =>
         item.id === draft.trainerId && (item.status ?? 'active') === 'active'
       )
@@ -142,10 +150,16 @@ export const clientService = {
         if (existing.renewalRequest !== request) throw new Error('This renewal request ID has already been used.')
         return
       }
-      if (client.package.id !== draft.expectedPackageId || client.trainerId !== draft.expectedTrainerId || !sameSlots(client.fixedWeeklySchedule, draft.expectedSchedule)) throw new Error('The client package, trainer or schedule changed. Reopen Add Package to review it.')
+      if (client.package?.id !== draft.expectedPackageId || client.trainerId !== draft.expectedTrainerId || !sameSlots(client.fixedWeeklySchedule, draft.expectedSchedule)) throw new Error('The client package, trainer or schedule changed. Reopen Add Package to review it.')
       const { purchasedPackage, sessions } = buildPackageRenewal(db, client, draft, packageId)
-      ensureClientPackageReferences(db, client)
-      client.additionalPackages = [...(client.additionalPackages ?? []), { ...purchasedPackage, renewalRequest: request, createdAt: new Date().toISOString() }]
+      if (!client.package) {
+        client.package = { ...purchasedPackage, renewalRequest: request }
+        client.trainerId = purchasedPackage.trainerId
+        client.fixedWeeklySchedule = purchasedPackage.fixedWeeklySchedule
+        client.clientPreferences = purchasedPackage.clientPreferences
+        client.startDate = purchasedPackage.startDate
+      } else ensureClientPackageReferences(db, client)
+      if (client.package.id !== packageId) client.additionalPackages = [...(client.additionalPackages ?? []), { ...purchasedPackage, renewalRequest: request, createdAt: new Date().toISOString() }]
         .sort((a, b) => a.startDate.localeCompare(b.startDate))
       db.sessions.push(...sessions)
       appendSavedEditMessage(db, { clientId: id, trainerId: client.trainerId,
@@ -237,7 +251,7 @@ export const clientService = {
         if (!canEditClientGeneral(staff, client, db.trainers)) throw new Error('The owner must allow contact edits for assigned clients.')
         if (patch.remarks || 'healthNotes' in patch || 'notes' in patch) throw new Error('Use the separate coaching notes editor.')
       } else if (!managesOperations(staff) && (!canEditClientCoachingNotes(staff, client) || !db.trainers.some(item => item.id === staff.trainerId && item.status === 'active'))) throw new Error('This client is unavailable for your account.')
-      const fields = ['name', 'phone', 'email', 'birthday', 'gender', 'emergencyContact', 'genderPreference', 'healthNotes', 'remarks', 'notes', 'people']
+      const fields = ['name', 'phone', 'email', 'birthday', 'gender', 'emergencyContact', 'healthNotes', 'remarks', 'notes', 'people']
       if (!patch || Object.keys(patch).some(key => !fields.includes(key))) throw new Error('Use the dedicated package, schedule or client status action for these changes.')
       const personalFields = ['name', 'phone', 'email', 'birthday', 'gender', 'emergencyContact']
       if (client.type === 'Couple' && !Object.hasOwn(patch, 'people') && personalFields.some(key => Object.hasOwn(patch, key))) throw new Error('Edit each couple client’s personal details separately.')

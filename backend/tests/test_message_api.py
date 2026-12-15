@@ -81,13 +81,20 @@ def test_portal_inbox_pages_filter_receipts_before_limit_and_allow_direct_item(
     assert first.json()["unread"] == 11
     assert first.json()["pageCount"] == 2
     combined = first.json()["items"] + second.json()["items"]
-    assert [row["id"] for row in combined] == [str(value) for value in sorted(ids[1:])] + [
-        str(ids[0])
-    ]
-    assert combined[-1]["read"] is True
+    assert [row["id"] for row in combined] == [str(value) for value in sorted(ids)]
+    read = api.get("/api/portal/inbox", params={**params, "read": True}).json()
+    assert read["total"] == 1 and read["unread"] == 11
+    assert read["items"][0]["read"] is True
+    assert read["items"][0]["id"] == str(ids[0])
+    pinned = max(ids[1:])
+    unread = api.get(
+        "/api/portal/inbox", params={**params, "read": False, "pinned": f"{pinned},{foreign}"}
+    ).json()
+    assert unread["total"] == 11 and unread["items"][0]["id"] == str(pinned)
+    assert all(not item["read"] and item["id"] != str(foreign) for item in unread["items"])
     direct = api.get("/api/portal/inbox", params={"subject": str(ids[0])})
     assert direct.status_code == 200, direct.text
-    assert direct.json()["items"] == [combined[-1]]
+    assert direct.json()["items"] == read["items"]
     assert api.get("/api/portal/inbox", params={"subject": str(foreign)}).status_code == 404
     assert api.get("/api/portal/inbox", params={"query": "%"}).json()["items"] == []
     assert api.get("/api/portal/inbox", headers={"X-CSRF-Token": "f" * 64}).status_code == 403

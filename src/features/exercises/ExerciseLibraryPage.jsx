@@ -1,3 +1,4 @@
+import RecordPanel from '../../components/RecordPanel.jsx'
 import useResourcePage from '../../hooks/useResourcePage.js'
 import { catalogueQuery, catalogueKey } from '../../services/apiPortalCatalogue.js'
 import usePendingResource from '../../hooks/usePendingResource.js'
@@ -89,7 +90,7 @@ function ExerciseDetail({ exercise, exercises, categories, creating, cataloguePe
     finally { pending.current = false; setBusy(false) }
   }
 
-  if (approvalSubmitted) return <Panel><h2>Exercise submitted for approval</h2><p role="status">The Owner will review the entry and attachment. The published library has not changed.</p><button data-action-size="creation" type="button" onClick={onBack} className="secondary-button">Back to Library</button></Panel>
+  if (approvalSubmitted) return <Panel><h2>Exercise submitted for approval</h2><p role="status">The Owner will review the entry and attachment. The published library has not changed.</p></Panel>
   if (!editing && !creating) return <Panel>
     <div className="section-head exercise-summary-head">
       <ExerciseHeading name={exercise?.name ?? created?.name} inactive={exercise?.status === 'inactive'} />
@@ -134,8 +135,7 @@ function ExerciseDetail({ exercise, exercises, categories, creating, cataloguePe
   </Panel>
 }
 
-function OwnerExerciseLibrary({ exercises, categories, detailId, readPage, revision, onNavigate, onBack, onLoadMedia, onSave, onChangeStatus, apiRecovery }) {
-  const [busy, setBusy] = useState(false)
+function OwnerExerciseLibrary({ exercises, categories, detailId, readPage, revision, onNavigate, onBack, onLoadMedia, onSave, apiRecovery }) {
   const legacyPending = usePendingResource('library')
   const { activeEdit } = useEditGuard()
   const [query, setQuery] = usePageState('ExerciseLibraryPage.query', ''), [category, setCategory] = usePageState('ExerciseLibraryPage.category', ''), [status, setStatus] = usePageState('ExerciseLibraryPage.status', 'active')
@@ -147,19 +147,17 @@ function OwnerExerciseLibrary({ exercises, categories, detailId, readPage, revis
   const creating = detailId === 'new'
   const selected = (remote ? remote.items : exercises).find(item => item.id === detailId)
   return <div className={`exercise-library-page${activeEdit === EXERCISE_EDIT_LABEL ? ' editing-section' : ''}`}>
-    <div className={detailId ? 'page-head' : 'page-head directory-page-head'}><div><span className="eyebrow">Management</span><h1>{creating ? 'Add Exercise' : 'Exercise Library'}</h1></div>{detailId
-      ? <button data-action-size="creation" type="button" className="secondary-button" onClick={onBack} aria-label="Back to Exercise Library">Back to Library</button>
-      : <button data-action-size="creation" type="button" className="onboarding-button primary" disabled={busy} onClick={() => onNavigate('exercises/new')}>Add Exercise</button>}</div>
+    {detailId && <div className="page-head"><div><span className="eyebrow">Management</span><h1>{creating ? 'Add Exercise' : 'Exercise Library'}</h1></div></div>}
     {remote?.error && <FailureFeedback error={remote.error} onRecover={remote.retry} reading retained />}
     {detailId ? creating || selected ? <ExerciseDetail apiRecovery={apiRecovery} key={detailId} exercise={selected} exercises={exercises} categories={categories} creating={creating} cataloguePending={pending} onLoadMedia={onLoadMedia} onSave={onSave} onNavigate={onNavigate} onBack={onBack} /> : <Panel>{pending ? <><div className="section-head exercise-summary-head"><div className="heading-with-status"><h2><LoadingIndicator label="Loading exercise name…" /></h2><StatusBadge><LoadingIndicator label="Loading exercise status…" /></StatusBadge></div><button data-action-size="edit" className="text-action" disabled>Edit</button></div><dl className="library-summary">{['Category', 'Description', 'Photo / video'].map(label => <div key={label}><dt>{label}</dt><dd><LoadingIndicator label={`Loading ${label.toLowerCase()}…`} /></dd></div>)}</dl></> : <p>Exercise not found.</p>}</Panel>
-      : <Panel>
-        <div className="library-filters"><input autoComplete="off" type="search" disabled={busy} aria-label="Search exercises" placeholder="Search exercises" value={query} onChange={event => setQuery(event.target.value)} /><SelectField disabled={busy} aria-label="Exercise category" value={category} onChange={event => setCategory(event.target.value)}><option value="">All categories</option>{categories.map(item => <option key={item}>{item}</option>)}</SelectField><SelectField disabled={busy} aria-label="Exercise status" value={status} onChange={event => setStatus(event.target.value)}><option value="active">Active</option><option value="inactive">Inactive</option><option value="">All statuses</option></SelectField></div>
-        <p className="library-count">{pending ? <LoadingIndicator label="Loading exercise count…" /> : `${remote?.total ?? visible.length} exercises`}</p>
-        <ExerciseTable key={JSON.stringify([query, category, status, pagination.currentPage])} items={pagination.items}
-          status={status} pending={pending} busy={busy} setBusy={setBusy} onNavigate={onNavigate} onChangeStatus={onChangeStatus} />
+      : <RecordPanel filters={[query && 'Search', category, status !== 'active' && (status ? 'Inactive' : 'All statuses')].filter(Boolean)} icon="exercises"  title="Exercise Library" count={pagination.total} unit="exercise" pending={pending}
+        action={<button data-action-size="creation" type="button" className="onboarding-button primary" onClick={() => onNavigate('exercises/new')} aria-label="Add Exercise"><span className="new-object">Exercise<svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M3 10H17M10 3V17"/></svg></span></button>}>
+        <div className="library-filters"><input autoComplete="off" type="search" aria-label="Search exercises" placeholder="Search exercises" value={query} onChange={event => setQuery(event.target.value)} /><SelectField aria-label="Exercise category" value={category} onChange={event => setCategory(event.target.value)}><option value="">All categories</option>{categories.map(item => <option key={item}>{item}</option>)}</SelectField><SelectField aria-label="Exercise status" value={status} onChange={event => setStatus(event.target.value)}><option value="active">Active</option><option value="inactive">Inactive</option><option value="">All statuses</option></SelectField>
+        </div>
+        <ExerciseTable items={pagination.items} pending={pending} onNavigate={onNavigate} />
         {!pending && !remote?.error && !visible.length && <p className="empty">No exercises match your filters.</p>}
-        <PaginationControls {...pagination} onPage={page => { if (!busy) pagination.setPage(page) }} />
-      </Panel>}
+        <PaginationControls {...pagination} onPage={pagination.setPage} />
+      </RecordPanel>}
   </div>
 }
 export default function ExerciseLibraryPage(props) {

@@ -1,3 +1,4 @@
+import { expandFilters } from './expand-filters.js'
 import { recoverPortalOnReturn, expectBackgroundReadFailure } from './fixtures.js'
 import { directoryData, directoryId } from '../src/test/directory.js'
 import { expect, passwordSignIn, test, verifyAuthenticator } from './auth-api-fixture.js'
@@ -34,12 +35,8 @@ async function beginApiClient(page, staffApi, { admin = false, minutes = 45 } = 
   await page.getByRole('button', { name: 'Add Client', exact: true }).click()
   await page.getByLabel('Client name', { exact: true }).fill('Created API Client')
   await fillClientRequiredFields(page)
-  await page.getByRole('button', { name: 'Continue to Health & Assessments', exact: true }).click()
-  await page.getByRole('button', { name: /^Static Balance — / }).click()
-  const assessment = page.getByRole('dialog', { name: 'Static Balance', exact: true })
-  await assessment.getByLabel('Eyes open — trial 1 (seconds)', { exact: true }).fill('10')
-  await assessment.getByRole('button', { name: 'Save', exact: true }).click()
-  await page.getByRole('button', { name: 'Continue to Package & Preferences', exact: true }).click()
+  await page.getByRole('checkbox', { name: 'Add package now' }).check()
+  await page.getByRole('button', { name: 'Continue to Package Details', exact: true }).click()
   await page.getByLabel('Start date', { exact: true }).fill('2027-06-07')
   await page.getByRole('button', { name: 'Continue to Client Availability', exact: true }).click()
   await page.getByLabel('Session length (minutes)', { exact: true }).fill(String(minutes))
@@ -78,8 +75,7 @@ test('API client creation retries matching and recovers the original save throug
   expect(staffApi.state.clientCreationBody.fixedWeeklySchedule).toEqual([{ day: 'Monday', from: '10:00', to: '10:45' }])
   expect(staffApi.state.directory.clients.find(client => client.name === 'Created API Client').purchases[0].schedule)
     .toEqual([{ id: directoryId(104), weekday: 0, starts_at: '10:00:00', ends_at: '10:45:00' }])
-  expect(staffApi.state.clientCreationBody.people[0].assessments[0].answers).toEqual({ eyes_open_1: 10 })
-  expect(staffApi.state.clientCreationBody.people[0].assessments[0]).not.toHaveProperty('assessor')
+  expect(staffApi.state.clientCreationBody.people[0].assessments).toEqual([])
 })
 
 test('API Admin client creation remains successful when the follow-up directory read fails', async ({ page, staffApi }) => {
@@ -138,7 +134,8 @@ test('API trainer profile saves preserve verified email and cleared optional con
   await expect(page.getByLabel('Trainer phone number', { exact: true })).toHaveValue('')
   await expect(page.getByLabel('Trainer birthday', { exact: true })).toHaveValue('')
   await expect(page.getByLabel('Trainer email', { exact: true })).toHaveValue('trainer@fixture.test')
-  await page.getByLabel('Trainer qualifications', { exact: true }).fill('Revised credentials')
+  if (!await page.getByLabel('Qualification 1', { exact: true }).count()) await page.getByRole('button', { name: 'Add qualification' }).click()
+  await page.getByLabel('Qualification 1', { exact: true }).fill('Revised credentials')
   staffApi.state.trainerDetailRefreshFailure = true
   await save()
   await expectBackgroundReadFailure(page)
@@ -257,6 +254,7 @@ test('API directory searches clients and opens purchased terms with working Back
   await page.getByRole('button', { name: 'View Clients', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Clients', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Add Client' })).toHaveCount(0)
+  await expandFilters(page)
   await page.getByLabel('Search client', { exact: true }).fill('API Client')
   await page.getByRole('button', { name: 'View API Client', exact: true }).click()
   await expect(page.getByText('client@fixture.test', { exact: true })).toBeVisible()

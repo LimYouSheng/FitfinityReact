@@ -29,8 +29,15 @@ async function openMessage(page, title) {
   await page.getByRole('button',{name:`Open ${title}`,exact:true}).click()
   return page.getByRole('dialog',{name:title,exact:true})
 }
+async function expandGroup(page, label) {
+  const group = page.getByRole('button', { name: new RegExp('^' + label + ' [0-9]+ / [0-9]+$') })
+  await expect(group).toHaveAttribute('aria-expanded', 'false')
+  await group.click()
+  await expect(group).toHaveAttribute('aria-expanded', 'true')
+}
 async function showBreakdown(page) {
   await start(page,'remuneration/2020-09/t1')
+  await expandGroup(page, 'Completed')
   await page.getByRole('button',{name:'Show remuneration amounts',exact:true}).click()
 }
 
@@ -69,11 +76,16 @@ test('M3 a newly created Test client never attaches itself to unrelated messages
 })
 test('M3 popup Mark as Unread closes, persists across refresh and preserves the approval badge', async ({page}) => {
   await start(page)
+  const first = await openMessage(page,'Linked session update')
+  await first.getByRole('button',{name:'Close message'}).click()
+  await expect(first).toHaveCount(0)
+  await page.getByRole('tab', { name: 'Read', exact: true }).click()
   const dialog = await openMessage(page,'Linked session update')
   await expect(dialog.locator('.request-status')).toHaveText('Approved')
   await dialog.getByRole('button',{name:'Mark as Unread',exact:true}).click()
   await expect(dialog).toHaveCount(0)
   await expect(page.locator('.notification-info').getByRole('status')).toHaveText('Message marked as unread.')
+  await page.getByRole('tab', { name: 'Unread', exact: true }).click()
   await expect(page.getByRole('button',{name:'Open Linked session update',exact:true}).locator('xpath=ancestor::article[contains(concat(" ", normalize-space(@class), " "), " unread ")]')).toBeVisible()
   const message = (await readDb(page)).messages.find(item => item.id === 'linked')
   expect(message.readBy).toEqual({})
@@ -88,8 +100,9 @@ test('M3 popup Mark as Unread closes, persists across refresh and preserves the 
 test('M3 remuneration cycle list has compact ordered columns and a money toggle without page overflow', async ({page}) => {
   await start(page,'remuneration/2020-09')
   await expect(page.getByRole('heading',{name:'Remuneration',exact:true})).toBeVisible()
+  await expandGroup(page, 'Ready')
   const table = page.getByRole('table',{name:'Trainer remuneration'})
-  expect(await table.locator('[role="columnheader"]').allTextContents()).toEqual(['Name','Sessions','Remuneration','Status','View'])
+  expect(await table.locator('[role="columnheader"]').allTextContents()).toEqual(['Trainer','Completed','Remuneration','Status','View'])
   await expect(page.getByRole('button',{name:'Show remuneration amounts'})).toBeVisible()
   await page.getByRole('button',{name:'Show remuneration amounts'}).click()
   await expect(page.getByRole('button',{name:'Hide remuneration amounts'})).toBeVisible()
@@ -104,13 +117,17 @@ test('M3 remuneration cycle list has compact ordered columns and a money toggle 
     expect(action.top).toBeGreaterThanOrEqual(values[0].top)
     expect(action.bottom).toBeLessThanOrEqual(values.at(-1).bottom)
     const labels = table.locator('.remuneration-trainer-row').first().locator('[data-label]')
-    expect(await labels.evaluateAll(elements => elements.map(el => getComputedStyle(el, '::before').content))).toEqual(['"Sessions"', '"Remuneration"', '"Status"'])
+    const starts = await labels.locator('.pay-value').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().left))
+    expect(starts).toHaveLength(3)
+    expect(Math.max(...starts) - Math.min(...starts)).toBeLessThan(1)
+    expect(await labels.evaluateAll(elements => elements.map(el => getComputedStyle(el, '::before').content))).toEqual(['"Completed"', '"Remuneration"', '"Status"'])
   } else {
     for (let index = 1; index < trainerCells.length; index++) expect(trainerCells[index - 1].right).toBeLessThanOrEqual(trainerCells[index].left)
     expect(Math.max(...trainerCells.map(cell => cell.top))).toBeLessThan(Math.min(...trainerCells.map(cell => cell.bottom)))
   }
   await page.getByRole('button',{name:'View remuneration for Marcus Tan',exact:true}).click()
   await expect(page.getByRole('heading',{name:'Marcus Tan',exact:true})).toBeVisible()
+  await expandGroup(page, 'Completed')
   await expect(page.locator('.remuneration-session')).toHaveCount(2)
   await expect(page.getByRole('combobox',{name:'Pay cycle',exact:true})).toHaveCount(0)
   await expect(page.locator('.remuneration-cycle-caption')).toHaveText('16/08/2020 – 15/09/2020')
@@ -122,6 +139,11 @@ test('M3 remuneration cycle list has compact ordered columns and a money toggle 
     const rect = cell.getBoundingClientRect()
     return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom }
   }))
+  if (page.viewportSize().width <= 720) {
+    expect(dimensions[0].bottom).toBeLessThanOrEqual(dimensions[1].top)
+    expect(Math.max(dimensions[0].right, dimensions[1].right)).toBeLessThanOrEqual(dimensions[2].left)
+    dimensions.splice(0, 2)
+  }
   for (let index = 1; index < dimensions.length; index++) expect(dimensions[index - 1].right).toBeLessThanOrEqual(dimensions[index].left)
   expect(Math.max(...dimensions.map(cell => cell.top))).toBeLessThan(Math.min(...dimensions.map(cell => cell.bottom)))
   expect((await row.boundingBox()).height).toBeLessThanOrEqual(80)
@@ -154,13 +176,34 @@ test('M4 owner and trainer open the current remuneration cycle and every total l
     expect(placement.overlap).toBeGreaterThan(0)
     await expect(cycles.locator('[data-cycle-key="2020-11"]')).toHaveCount(0)
     await page.getByRole('button', { name: 'Show remuneration amounts', exact: true }).click()
+    const rowLayout = await cycles.locator('article').first().evaluate(row => {
+      const bounds = selector => row.querySelector(selector).getBoundingClientRect()
+      const amount = bounds('[data-label="Remuneration"]')
+      const arrow = bounds('button')
+      const badge = bounds('.status-badge')
+      const count = bounds('[data-label="Completed"]')
+      return {
+        gap: arrow.left - amount.right,
+        centered: Math.abs(amount.top + amount.height / 2 - arrow.top - arrow.height / 2),
+        badgeGap: badge.left - count.right,
+        labelAlignment: Math.abs(count.top + count.height / 2 - badge.top - badge.height / 2),
+      }
+    })
+    expect(rowLayout.gap).toBeGreaterThanOrEqual(0)
+    expect(rowLayout.centered).toBeLessThanOrEqual(1)
+    if (page.viewportSize().width <= 720) {
+      expect(rowLayout.badgeGap).toBeGreaterThanOrEqual(0)
+      expect(rowLayout.labelAlignment).toBeLessThanOrEqual(1)
+    }
     await page.getByRole('button', { name: 'View pay cycle 2020-09', exact: true }).click()
     if (id === 'u-owner') {
+      await expandGroup(page, 'Ready')
       const row = page.locator('.remuneration-trainer-row').filter({ hasText: 'Marcus Tan' })
-      await expect(row.locator('[data-label="Sessions"]')).toHaveText('2')
+      await expect(row.locator('[data-label="Completed"]')).toHaveText('2 / 2')
       await expect(row.locator('[data-label="Remuneration"]')).toContainText('135.00')
       await row.getByRole('button', { name: 'View remuneration for Marcus Tan', exact: true }).click()
     } else await expect(page.getByRole('table', { name: 'Trainer remuneration' })).toHaveCount(0)
+    await expandGroup(page, 'Completed')
     await expect(page.locator('.remuneration-session')).toHaveCount(2)
     await expect(page.locator('[data-session-id="pay-peak"] .remuneration-session-rate')).toContainText('80.00')
     await expect(page.locator('[data-session-id="pay-off"] .remuneration-session-rate')).toContainText('55.00')
@@ -209,12 +252,14 @@ test('M3 owner approves automatic session totals once with routed unread notific
   await expect(dialog.locator('.request-status')).toHaveText('Approved')
   await dialog.getByRole('button',{name:'Remuneration · 2020-09',exact:true}).click()
   await expect(page.getByRole('heading',{name:'Marcus Tan',exact:true})).toBeVisible()
+  await expandGroup(page, 'Completed')
   await expect(page.locator('.remuneration-section-head .status-badge')).toHaveText('Approved')
 })
 test('M3 trainer remuneration is read-only and an arbitrary other-trainer URL reveals no breakdown', async ({page}) => {
   await start(page,'dashboard')
   await selectDemoIdentity(page, 'u-marcus')
   await page.evaluate(()=>{location.hash='#/remuneration/2020-09'})
+  await expandGroup(page, 'Completed')
   await expect(page.getByLabel('Cycle session breakdown', { exact: true })).toBeVisible()
   await expect(page.getByRole('table', { name: 'Trainer remuneration' })).toHaveCount(0)
   await expect(page.getByRole('button',{name:'View remuneration for Rachel Ong',exact:true})).toHaveCount(0)
@@ -248,27 +293,31 @@ test('M3 automatic peak rates respect weekday boundaries and both weekend days',
   ]
   await start(page,'remuneration/2020-09/t1',cases.map(([id,date,from])=>({id,date,from})))
   await page.getByRole('button',{name:'Show remuneration amounts',exact:true}).click()
+  await expandGroup(page, 'Completed')
   for (const [id,,,amount] of cases) await expect(page.locator(`[data-session-id="${id}"] .remuneration-session-rate`)).toContainText(amount)
   await expect(page.locator('.remuneration-toolbar select, .remuneration-session select')).toHaveCount(0)
   await page.getByRole('button',{name:'Hide remuneration amounts',exact:true}).click()
   for (const [id] of cases) await expect(page.locator(`[data-session-id="${id}"] .remuneration-session-rate`)).toHaveText('••••')
   expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1)
 })
-test('M4 remuneration moves from In progress to Pending review and becomes approvable with acknowledgement alone', async ({page}) => {
+test('M4 remuneration stays Not ready across the cutoff and becomes Ready after completion', async ({page}) => {
   await page.clock.install({ time: new Date('2020-09-15T15:59:30Z') })
   await start(page, 'remuneration/2020-09/t1', [{ id: 'pay-missing', status: 'planned', acknowledgement: null }])
-  await expect(page.locator('.remuneration-section-head .status-badge')).toHaveText('In progress')
+  await expect(page.locator('.remuneration-section-head .status-badge')).toHaveText('Not ready')
   await expect(page.getByText(/Approval opens after/)).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Approve Remuneration', exact: true })).toBeDisabled()
+  await expandGroup(page, 'Not completed')
+  await expandGroup(page, 'Completed')
   await expect(page.locator('.remuneration-session')).toHaveCount(3)
   await page.clock.fastForward(31000)
   await page.reload()
-  await expect(page.locator('.remuneration-section-head .status-badge')).toHaveText('Pending review')
+  await expect(page.locator('.remuneration-section-head .status-badge')).toHaveText('Not ready')
   await expect(page.getByRole('button', { name: 'Approve Remuneration', exact: true })).toBeDisabled()
   await selectDemoIdentity(page, 'u-marcus')
   await page.evaluate(() => { location.hash = '#/remuneration/2020-09/t1' })
-  await expect(page.locator('.remuneration-section-head .status-badge')).toHaveText('Pending review')
+  await expect(page.locator('.remuneration-section-head .status-badge')).toHaveText('Not ready')
   await expect(page.getByRole('button', { name: 'Approve Remuneration', exact: true })).toHaveCount(0)
+  await expandGroup(page, 'Not completed')
   await page.locator('[data-session-id="pay-missing"]').getByRole('button', { name: /View Session/ }).click()
   await page.getByRole('button', { name: 'Client Sign', exact: true }).click()
   await drawClientSignature(page)
@@ -279,10 +328,10 @@ test('M4 remuneration moves from In progress to Pending review and becomes appro
   expect(completed).toMatchObject({ status: 'completed', outcome: null, whatsappOpenedAt: null })
   expect(completed.acknowledgement.signature.length).toBeGreaterThan(0)
   await page.goBack()
-  await expect(page.locator('.remuneration-section-head .status-badge')).toHaveText('Pending approval')
+  await expect(page.locator('.remuneration-section-head .status-badge')).toHaveText('Ready')
   await selectDemoIdentity(page, 'u-owner')
   await page.evaluate(() => { location.hash = '#/remuneration/2020-09/t1' })
-  await expect(page.locator('.remuneration-section-head .status-badge')).toHaveText('Pending approval')
+  await expect(page.locator('.remuneration-section-head .status-badge')).toHaveText('Ready')
   const pendingPill = await page.locator('.remuneration-section-head .status-badge').boundingBox()
   await page.getByRole('button', { name: 'Show remuneration amounts', exact: true }).click()
   await page.getByRole('button', { name: 'Approve Remuneration', exact: true }).click()
@@ -291,7 +340,7 @@ test('M4 remuneration moves from In progress to Pending review and becomes appro
   await confirmation.getByRole('button', { name: 'Approve Remuneration', exact: true }).click()
   await expect(page.locator('.remuneration-section-head .status-badge')).toHaveText('Approved')
   const approvedPill = await page.locator('.remuneration-section-head .status-badge').boundingBox()
-  expect(Math.abs(approvedPill.width - pendingPill.width)).toBeLessThanOrEqual(1)
+  expect(Math.abs((approvedPill.x + approvedPill.width) - (pendingPill.x + pendingPill.width))).toBeLessThanOrEqual(1)
   expect(Math.abs(approvedPill.height - pendingPill.height)).toBeLessThanOrEqual(1)
   await expect(page.locator('.remuneration-section-head .status-badge')).toHaveCSS('justify-content', 'center')
   expect((await readDb(page)).remunerationApprovals[0]).toMatchObject({ sessions: 3, amountCents: 21500 })

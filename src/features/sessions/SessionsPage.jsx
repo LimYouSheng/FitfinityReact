@@ -1,4 +1,4 @@
-import { clientIsActive } from '../../app/clientActivity.js'
+import { clientIsActive, clientPending } from '../../app/clientActivity.js'
 import RecordLink from '../../components/RecordLink.jsx'
 import { portalResourcePolicy } from '../../services/portalResourcePolicy.js'
 import useResourcePage from '../../hooks/useResourcePage.js'
@@ -11,7 +11,7 @@ import { managesOperations } from '../../app/permissions.js'
 import SelectField from '../../components/SelectField.jsx'
 import usePageState from '../../hooks/usePageState.js'
 import { useCallback, useMemo } from 'react'
-import Panel from '../../components/Panel.jsx'
+import RecordPanel from '../../components/RecordPanel.jsx'
 import PaginationControls from '../../components/PaginationControls.jsx'
 import { isOpenSession, sessionSequence, isSessionHistory, sortSessions, visibleSessionsForUser } from '../../app/sessionRules.js'
 import { formatDate, weekday } from '../../utils/date.js'
@@ -64,14 +64,7 @@ export default function SessionsPage({ user, sessions, clients, trainers, today,
 
   return (
     <>
-      <div className="page-head compact-page-head">
-        <div>
-          <span className="eyebrow">Operations</span>
-          <h1>Sessions</h1>
-        </div>
-      </div>
-
-      <Panel>
+      <RecordPanel icon="calendar" title="Sessions" count={pagination.total} unit="session" pending={pending}>
         <div className="list-controls session-controls">
           <label className="filter-field session-search-field">
             <span className="filter-label">Search</span>
@@ -104,7 +97,7 @@ export default function SessionsPage({ user, sessions, clients, trainers, today,
               onChange={event => setStatusFilter(event.target.value)}
             >
               <option value="">All status</option>
-              <option value="not_planned">Not Planned</option>
+              <option value="not_planned">Not planned</option>
               <option value="planned">Planned</option>
               <option value="completed">Completed</option>
             </SelectField>
@@ -112,7 +105,7 @@ export default function SessionsPage({ user, sessions, clients, trainers, today,
 
           <DateFilterField
             label="From"
-            hint="Select start date"
+            hint="Start date"
             ariaLabel="Sessions from date"
             value={fromDate}
             max={toDate}
@@ -121,7 +114,7 @@ export default function SessionsPage({ user, sessions, clients, trainers, today,
 
           <DateFilterField
             label="To"
-            hint="Select end date"
+            hint="End date"
             ariaLabel="Sessions to date"
             value={toDate}
             min={fromDate}
@@ -142,15 +135,15 @@ export default function SessionsPage({ user, sessions, clients, trainers, today,
               <RecordRow as="article" className={`compact-list-row session-compact-grid session-list-row ${isOpenSession(session) ? 'open-session-row' : ''}`} key={session.id} onOpen={() => onOpen(session.id)}>
                 <div className="session-date-cell">
                   <strong className="compact-primary">{isOpenSession(session) ? 'Date/time not set' : formatDate(session.date)}</strong>
-                  <span className="compact-secondary">{isOpenSession(session) ? 'Schedule this open session' : `${weekday(session.date)} · ${session.from}–${session.to}`}</span>
+                  <span className="compact-secondary">{isOpenSession(session) ? 'Schedule this open session' : <>{weekday(session.date)}<span className="session-time">{session.from}–{session.to}</span></>}</span>
                 </div>
 
                 <div className="session-client-cell">
                   <strong className="compact-primary">{clientName(session.clientId)}</strong>
-                  {pageClients.some(client => client.id === session.clientId && !clientIsActive(client)) && <span className="inline-inactive">Client inactive</span>}
+                  {pageClients.some(client => client.id === session.clientId && !clientIsActive(client)) && <span className="inline-inactive">{clientPending(pageClients.find(client => client.id === session.clientId)) ? 'Client pending' : 'Client inactive'}</span>}
                   <span className="compact-secondary">
-                    {managesOperations(user) ? `Trainer: ${trainerName(session.trainerId)} · ` : ''}
-                    {sessionSequence(session)} / {session.packageTotal}
+                    {managesOperations(user) ? `Trainer: ${trainerName(session.trainerId)}` : ''}
+                    <span className="session-number">{sessionSequence(session)} / {session.packageTotal}</span>
                   </span>
                 </div>
 
@@ -167,7 +160,7 @@ export default function SessionsPage({ user, sessions, clients, trainers, today,
         </div>
 
         <PaginationControls {...pagination} onPage={pagination.setPage} />
-      </Panel>
+      </RecordPanel>
     </>
   )
 }

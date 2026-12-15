@@ -18,5 +18,5 @@ export default function usePagination(items, resetKey = '', stateKey = 'paginati
     if (!result.pending && page !== result.currentPage) setPage(result.currentPage)
   }, [page, result.currentPage, result.pending, setPage])
 
-  return { ...result, setPage }
+  return { ...result, total: remote ? remote.total : items.length, setPage }
 }

@@ -1,3 +1,4 @@
+import { TrainerPendingGuidance } from '../../components/PendingGuidance.jsx'
 import { isTrainerGrant } from '../../app/constants.js'
 import { DeactivateMenuItem } from '../../components/LifecycleAction.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
@@ -63,6 +64,10 @@ export default function TrainerProfilePage({
   const [savedTab, setTab] = usePageState(`trainer.${trainer.id}.${viewer.role}.tab`, 'overview')
   const tab = !activityAvailable && savedTab === 'activity' ? 'overview' : savedTab
   const [activeEditor, setActiveEditor] = useState(null)
+  const selectTab = key => guardNavigation(() => {
+    setActiveEditor(null)
+    setTab(key)
+  })
   const [generalDraft, setGeneralDraft] = useState(() => trainerProfileDraft(trainer, policy))
   const [generalErrors, setGeneralErrors] = useState({})
   const generalFields = useRef(null)
@@ -199,32 +204,31 @@ export default function TrainerProfilePage({
         </div>
 
         <div className="profile-card-statuses" aria-label="Trainer status">
-          <StatusBadge className="profile-autonomy-badge" tone={loading ? 'neutral' : trainer.status === 'inactive' ? 'amber' : supervised ? 'amber' : 'green'}>
+          <StatusBadge className="profile-autonomy-badge" tone={loading || trainer.status === 'inactive' ? 'neutral' : supervised ? 'amber' : 'green'}>
             {loading ? <LoadingIndicator label="Loading approval controls…" /> : trainer.status === 'inactive'
               ? 'Inactive'
               : supervised
-                ? `${supervised} approval controls`
+                ? `${supervised} need approval`
                 : 'Fully autonomous'}
           </StatusBadge>
 
-          <StatusBadge tone={loading ? 'neutral' : trainer.status === 'inactive' ? 'amber' : 'green'}>
-            {loading ? <LoadingIndicator label="Loading trainer status…" /> : trainer.status === 'inactive' ? 'Inactive' : 'Active'}
+          <StatusBadge tone={loading || trainer.status === 'inactive' ? 'neutral' : trainer.awaitingAvailability ? 'amber' : 'green'}>
+            {loading ? <LoadingIndicator label="Loading trainer status…" /> : trainer.status === 'inactive' ? 'Inactive' : trainer.awaitingAvailability ? 'Pending' : 'Active'}
           </StatusBadge>
         </div>
+        {!loading && <TrainerPendingGuidance trainer={trainer} self={viewer.role === 'trainer' && viewer.trainerId === trainer.id}
+          tab={tab} onSelect={selectTab} />}
       </div>
 
       <ProfileNavigation
         items={[
-          ['overview', 'Overview'],
+          ['overview', 'Overview'],['permissions','Permissions'],
           ['availability', 'Availability'],
           ...(isManager ? [['clients', 'Assigned Clients']] : []),
           ...(activityAvailable ? [['activity', 'Monthly Activity']] : []),
         ]}
         activeKey={tab}
-        onSelect={key => guardNavigation(() => {
-          setActiveEditor(null)
-          setTab(key)
-        })}
+        onSelect={selectTab}
       >
 
           {deactivationWorkflow && isManager && trainer.status !== 'inactive' && <ApiTrainerDeactivationButton trainer={trainer} workflow={deactivationWorkflow} saveDisabled={authorityPending} disabled={loading || Boolean(activeEditor)} onEditing={editing => setActiveEditor(editing ? 'deactivation' : null)} />}
@@ -239,10 +243,10 @@ export default function TrainerProfilePage({
 
       {tab === 'overview' && (
         <div className="profile-overview-stack">
-          <Panel className={['general', 'email'].includes(activeEditor) ? 'editing-section' : ''}>
+          <Panel className={['general', 'email'].includes(activeEditor) ? 'detail-surface editing-section' : 'detail-surface'}>
             <div className="section-head">
-              <div><h2>General Information</h2></div>
-              {!generalReadOnly && isManager && (activeEditor !== 'general' ? (
+              <div><h2><svg width="19" height="19" fill="none" stroke="currentColor" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 21v-2a6 6 0 0 1 6-6h6a6 6 0 0 1 6 6v2M16 6a4 4 0 1 1-8 0a4 4 0 1 1 8 0"/></svg>General Information</h2></div>
+              {!generalReadOnly && isManager && activeEditor !== 'email' && (activeEditor !== 'general' ? (
                 <button data-action-size="edit" type="button" className="text-action" disabled={loading || Boolean(activeEditor)} onClick={() => { generalVersion.current = trainer.version; setGeneralErrors({}); setActiveEditor('general') }}>Edit</button>
               ) : (
                 <div className="exercise-edit-actions">
@@ -272,10 +276,11 @@ export default function TrainerProfilePage({
                 : <div className="info-row" key={key}><span>{label}</span>
                 <strong>{loading ? <LoadingIndicator label={`Loading ${label.toLowerCase()}…`} /> : key === 'birthday' ? formatDate(trainer[key]) : key === 'phone' ? phoneText(phoneDraft(trainer.phone, policy.defaultCountryCode)) : trainer[key]}</strong>
               </div>)}
+              <div className="info-row"><span>Role</span><strong>Trainer</strong></div>
             </div>
           </Panel>
 
-          {canViewTrainerRates(viewer) && <Panel className={activeEditor === 'rates' ? 'editing-section' : ''}>
+          {canViewTrainerRates(viewer) && <Panel className={activeEditor === 'rates' ? 'detail-surface editing-section' : 'detail-surface'}>
             <div className="section-head">
               <h2>Training & Rates</h2>
 
@@ -299,7 +304,7 @@ export default function TrainerProfilePage({
               ))}
             </div>
 
-            <div className="info-list">
+            <div className="info-list profile-info-grid">
               <div className="info-row">
                 <span>Peak rate</span>
                 {activeEditor === 'rates'
@@ -345,11 +350,13 @@ export default function TrainerProfilePage({
             {activeEditor === 'rates' && Object.values(ratesErrors).map(error => <p role="alert" key={error}>{error}</p>)}
           </Panel>}
 
-          <Panel className={activeEditor === 'autonomy' ? 'editing-section' : ''}>
+
+        </div>
+      )}
+
+      {tab === 'permissions' && (          <Panel className={activeEditor === 'autonomy' ? 'detail-surface editing-section' : 'detail-surface'}>
             <div className="section-head">
-              <div>
-                <h2>Permissions</h2>
-              </div>
+              <h2>Permissions</h2>
 
               {!autonomyReadOnly && isManager && (activeEditor !== 'autonomy' ? (
                 <button data-action-size="edit" type="button" className="text-action" disabled={loading || Boolean(activeEditor)} onClick={() => { reviewedVersion.current = trainer.version; setActiveEditor('autonomy') }}>Edit</button>
@@ -386,12 +393,9 @@ export default function TrainerProfilePage({
               value={activeEditor === 'autonomy' ? autonomyDraft : trainer.approvalNeeded}
               disabled={autonomyReadOnly || !isManager || activeEditor !== 'autonomy' || autonomyBusy}
               onChange={(field, checked) => setAutonomyDraft(current => ({ ...current, [field]: checked }))} />
-          </Panel>
-        </div>
-      )}
-
+          </Panel>)}
       {tab === 'availability' && (
-        <Panel className={activeEditor === 'availability' ? 'editing-section' : ''}>
+        <Panel className={activeEditor === 'availability' ? 'detail-surface editing-section' : 'detail-surface'}>
           {activeEditor === 'availability' ? (
             <TrainerAvailabilityEditor policy={policy} availability={trainer.availability} approvalNeeded={trainer.approvalNeeded?.availability !== false} saveDisabled={authorityPending}
               onCancel={() => setActiveEditor(null)}
@@ -416,17 +420,17 @@ export default function TrainerProfilePage({
 
       {tab === 'activity' && (
         <Panel className="trainer-monthly-activity">
-          <div className="section-head"><h2>Monthly Activity</h2></div>
-          <div className="trainer-activity-month">
-            <span>Reporting month</span>
-            <strong>{trainer.monthlyActivity.month ?? 'September 2026'}</strong>
-          </div>
+          <div className="section-head"><h2>Monthly Activity</h2><span className="period-text">{trainer.monthlyActivity.month}</span></div>
           <div className="stats-grid four">
             <Panel><span>Completed Sessions</span><strong>{trainer.monthlyActivity.sessions}</strong></Panel>
             <Panel><span>Training Hours</span><strong>{trainer.monthlyActivity.hours}</strong></Panel>
             <Panel><span>Peak Sessions</span><strong>{trainer.monthlyActivity.peak}</strong></Panel>
             <Panel><span>Off-Peak Sessions</span><strong>{trainer.monthlyActivity.offPeak}</strong></Panel>
           </div>
+          {trainer.monthlyActivity.sessions>0 && <div className="split-breakdown">
+            <div className="split-line"><i style={{width:(trainer.monthlyActivity.peak/trainer.monthlyActivity.sessions*100)+'%'}} /></div>
+            <div className="split-key"><span>Peak {Math.round(trainer.monthlyActivity.peak/trainer.monthlyActivity.sessions*100)}%</span><span>Off-peak {100-Math.round(trainer.monthlyActivity.peak/trainer.monthlyActivity.sessions*100)}%</span></div>
+          </div>}
         </Panel>
       )}
 

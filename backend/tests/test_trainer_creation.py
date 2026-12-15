@@ -152,7 +152,7 @@ def test_admin_cannot_supply_even_null_financial_input(
         {"role": "owner"},
         {"actor_id": str(uuid4())},
         {"trainerType": " "},
-        {"slots": []},
+        {"slots": None},
         {"rates": {"peak": "90", "offPeak": 6000}},
         {"approvalNeeded": {"availability": False}},
         {"birthday": ""},
@@ -347,3 +347,11 @@ def test_sign_out_during_provider_check_blocks_creation(
     assert create(api).status_code == 401
     assert counts(domain_db) == before
     assert invitations.calls == []
+
+
+def test_trainer_created_without_hours_is_pending(api, domain_db, graph, invitations):
+    response = create(api, {**BODY, "slots": []})
+    assert response.status_code == 200, response.text
+    trainer_id = response.json()["id"]
+    row = next(t for t in api.get("/api/directory").json()["trainers"] if t["id"] == trainer_id)
+    assert row["awaiting_availability"] and not row["availability"]

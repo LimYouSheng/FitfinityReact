@@ -13,26 +13,34 @@ function decodeBase64(content) {
   return bytes
 }
 
+const crcTable = Uint32Array.from({ length: 256 }, (_, byte) => {
+  let crc = byte
+  for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0)
+  return crc
+})
+
 export async function formArchive(files) {
   const local = [], central = []
   let offset = 0, centralSize = 0
   for (const file of files) {
-    const data = new Uint8Array(await file.arrayBuffer())
     const name = new TextEncoder().encode(file.name)
+    if (offset + file.size + name.length + 30 >= 0xffffffff) throw new Error('The ZIP is too large. Select fewer videos.')
     let crc = 0xffffffff
-    for (const byte of data) {
-      crc ^= byte
-      for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0)
+    // Avoid holding a second copy of an entire recording in memory on phones.
+    for (let start = 0; start < file.size; start += 512 * 1024) {
+      const chunk = new Uint8Array(await file.slice(start, start + 512 * 1024).arrayBuffer())
+      for (const byte of chunk) crc = crcTable[(crc ^ byte) & 255] ^ (crc >>> 8)
     }
     crc = (crc ^ 0xffffffff) >>> 0
     const header = new Uint8Array(30 + name.length)
     const view = new DataView(header.buffer)
     view.setUint32(0, 0x04034b50, true)
     view.setUint16(4, 20, true)
+    view.setUint16(6, 0x800, true)
     view.setUint16(12, 0x21, true)
     view.setUint32(14, crc, true)
-    view.setUint32(18, data.length, true)
-    view.setUint32(22, data.length, true)
+    view.setUint32(18, file.size, true)
+    view.setUint32(22, file.size, true)
     view.setUint16(26, name.length, true)
     header.set(name, 30)
     local.push(header, file)
@@ -41,16 +49,17 @@ export async function formArchive(files) {
     index.setUint32(0, 0x02014b50, true)
     index.setUint16(4, 20, true)
     index.setUint16(6, 20, true)
+    index.setUint16(8, 0x800, true)
     index.setUint16(14, 0x21, true)
     index.setUint32(16, crc, true)
-    index.setUint32(20, data.length, true)
-    index.setUint32(24, data.length, true)
+    index.setUint32(20, file.size, true)
+    index.setUint32(24, file.size, true)
     index.setUint16(28, name.length, true)
     index.setUint32(42, offset, true)
     entry.set(name, 46)
     central.push(entry)
     centralSize += entry.length
-    offset += header.length + data.length
+    offset += header.length + file.size
   }
   const end = new Uint8Array(22), view = new DataView(end.buffer)
   view.setUint32(0, 0x06054b50, true)

@@ -157,7 +157,7 @@ class ClientSummary(Contract):
     name: str
     kind: Literal["individual", "couple"]
     status: Literal["active", "inactive"]
-    trainer_id: UUID
+    trainer_id: UUID | None
 
 
 class PersonSummary(Contract):
@@ -320,6 +320,8 @@ class DirectoryPurchase(Contract):
 
 
 class DirectoryClient(ClientSummary):
+    intake_pending: bool = False
+    intake_remaining: list[int] | None = None
     last_attended_at: datetime | None = None
     start_date: date | None = None
     gender_preference: str
@@ -329,6 +331,8 @@ class DirectoryClient(ClientSummary):
 
 
 class OperationalTrainer(TrainerSummary):
+    awaiting_availability: bool = False
+    availability_pending_approval: bool = False
     email: str
     phone_country_code: str
     phone_number: str

@@ -76,7 +76,7 @@ def authority(session, principal, mutation):
 def inspect(session, principal, identity):
     """Bind one current review, including original media leases for the subsequent IO phase."""
     mutation = session.get(SessionMutation, identity)
-    if mutation is None:
+    if mutation is None or mutation.operation in {"session.plan", "session.copy_plan"}:
         raise unavailable()
     messages.visible_message(session, principal, mutation.message_id)
     authority(session, principal, mutation)

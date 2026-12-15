@@ -164,3 +164,16 @@ it('retains the latest attended Singapore booking and rejects malformed times', 
     expect(() => directorySnapshot(raw, staff)).toThrow('could not be verified')
   }
 })
+
+it('maps missing forms per person and pending availability approval from the directory', () => {
+  const raw = directoryData()
+  Object.assign(raw.clients[0], { intake_pending: true, intake_remaining: [3] })
+  Object.assign(raw.trainers[0], { awaiting_availability: true, availability_pending_approval: true })
+  const result = directorySnapshot(raw, staff).data
+  expect(result.clients[0]).toMatchObject({ intakePending: true, intakeRemaining: [3] })
+  expect(result.trainers[0]).toMatchObject({ awaitingAvailability: true, availabilityPendingApproval: true })
+  for (const counts of [[12], [-1], [1.5], [1, 2], []]) {
+    raw.clients[0].intake_remaining = counts
+    expect(() => directorySnapshot(raw, staff)).toThrow(expect.objectContaining({ code: 'API_RESPONSE' }))
+  }
+})

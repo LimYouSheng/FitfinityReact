@@ -15,7 +15,7 @@ export default function StaffAccountPage({ user, profile = false, onNavigate, on
         <div><span className="eyebrow">Admin</span><h1>{user.name}</h1></div>
       </div>
       <div className="profile-card-statuses" aria-label="Admin status">
-        <StatusBadge tone={user.status === 'inactive' ? 'amber' : 'green'}>
+        <StatusBadge tone={user.status === 'inactive' ? 'neutral' : 'green'}>
           {user.status === 'inactive' ? 'Inactive' : 'Active'}
         </StatusBadge>
       </div>

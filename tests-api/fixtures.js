@@ -2,6 +2,26 @@ import { test as base, expect } from '@playwright/test'
 import { API_BROWSER_PROJECTS } from '../scripts/verify-api-shards.mjs'
 export { expect }
 
+// A proposal is now reviewed inside its own message. Reopen the inbox after
+// the other actor submits it, so a cached empty category cannot mask delivery.
+export async function openApprovalMessage(page, actor, status = 'pending') {
+  await page.goto('/#/messages')
+  await page.reload()
+  const inbox = page.getByLabel('Message list', { exact: true })
+  const title = status === 'pending' ? 'Admin change awaiting review' : 'Admin change approved'
+  const messages = inbox.getByRole('button', { name: `Open ${title}`, exact: true })
+  await expect(messages.first()).toBeVisible()
+  const dialog = page.getByRole('dialog', { name: title, exact: true })
+  for (let i = 0; i < await messages.count(); i++) {
+    await messages.nth(i).click()
+    await expect(dialog.getByText(/ · (pending|approved|rejected|cancelled)$/)).toBeVisible()
+    if (await dialog.getByText(`${actor} · ${status}`, { exact: true }).isVisible()) return
+    await dialog.getByRole('button', { name: 'Close message' }).click()
+    await expect(dialog).toHaveCount(0)
+  }
+  throw new Error(`No ${status} proposal found for ${actor}`)
+}
+
 /** Keep worker databases distinct when device partitions use separate Playwright processes. */
 export function browserWorkerId(info) {
   const project = API_BROWSER_PROJECTS.indexOf(info.project.name)
@@ -57,7 +77,8 @@ export async function signIn(page, role = 'owner', email = `${role}@example.test
 
 /** Initial preparation completes within the scenario's unchanged overall deadline. */
 export async function preparedDashboard(page, role = 'owner') {
-  const heading = page.getByRole('heading', { name: `${role[0].toUpperCase()}${role.slice(1)} Dashboard`, exact: true })
+  const dashboard = page.getByRole('group', { name: `${role[0].toUpperCase()}${role.slice(1)} Dashboard`, exact: true })
+  const heading = dashboard.getByRole('heading', { level: 1, name: /^Welcome back, .+/ })
   await heading.waitFor({ state: 'visible' })
   await expect(heading).toBeVisible()
   await expect(page.locator('.account-loading')).toHaveCount(0)

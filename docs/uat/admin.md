@@ -56,9 +56,9 @@ Trainer A requires approval for schedule changes; Trainer B has the permitted ap
 | Case | What to do | What should happen | Result | Remarks |
 | --- | --- | --- | --- | --- |
 | UAT-022 | Open the initial assessment forms for both people in the test couple. Save different answers. | Each person has their own 11 forms and separate answers. | | |
-| UAT-024 | Save an empty assessment draft. Add answers, save, leave and return. Complete the form and open its history. | Saved drafts can be resumed. History records explicit saves, not every keystroke. Completed answers, person and assessor remain correct. | | |
+| UAT-024 | Save a partially answered form as a draft. Reopen it, finish it and select Complete. | Its progress bar reflects only this form. The draft does not count. The completed record shows Completed and clears the corresponding outstanding requirement when it is the last form. |
 | UAT-025 | Try zero, checked/unchecked choices, invalid answers and overlong text. Try completing an empty form and the prepared all-unchecked hurdle checklist. | Zero is retained. Unchecked answers stay unchecked. Invalid answers are rejected. Empty completion is rejected except the specifically saved hurdle checklist. | | |
-| UAT-026 | Correct a completed assessment with a reason. Start a new assessment occasion. Void a test record with a reason. | Original answers remain in history. A new assessment is separate. A voided record cannot be changed again. | | |
+| UAT-026 | Open a completed assessment, choose Edit and change an answer. Cancel once. Repeat and choose Complete. | Cancel keeps the earlier values. Completing updates the answer and assessment date together. There is no draft, history or reassessment action on a completed record. |
 | UAT-027 | Try editing an inactive client’s forms/notes. Inspect the organiser’s older assessment record. | Inactive records are read-only. Older answers are retained without invented questions or automatic replacement. | | |
 
 ## Sessions, schedules and approvals
@@ -121,9 +121,9 @@ Trainer A requires approval for schedule changes; Trainer B has the permitted ap
 | Case | What to do | What should happen | Result | Remarks |
 | --- | --- | --- | --- | --- |
 | UAT-067 | View progress for two purchases. Change exercise, filter and page; go Back. Expand a second chart. | Purchases do not mix. View choices are retained; only one chart is expanded. Unclear older results are not assigned to a purchase by guesswork. | | |
-| UAT-068 | Prepare/download a report. Refresh without changes, then choose another purchase or change its content. | Download needs no approval. When progress-report sharing requires approval, request it, wait for the Owner, then check and explicitly tap Share PDF; approval alone sends nothing. Each action is explicitly initiated by you. All recorded exercises are included. The PDF stays matched to the current purchase/content; an older preparation cannot replace it. | | |
-| UAT-069 | On the developer website, prepare and share the PDF to your own designated test destination. Cancel another share. With assistance, test unsupported file sharing and PDF preparation failure. | Cancelled sharing records no share. Unsupported sharing offers Download/Open; preparation failure offers Retry PDF. The app does not claim a message was delivered. | | |
-| UAT-070 | Open report history for different clients/purchases and pages. With assistance, recover a save whose confirmation was lost. | History is correctly ordered and grouped, with ten rows per page. Trainer cannot read it. Recovery does not share/download again or duplicate the entry. | | |
+| UAT-068 | Expand a purchase in Progress and then in Past Progress. Verify that Share is the only report action. Refresh, then choose another purchase or change its content. | When approval is required, request it, wait for the Owner, then check and tap Share again. Approval alone sends nothing. Each action is explicitly initiated by you. All recorded exercises are included. The PDF stays matched to the current purchase/content; an older preparation cannot replace it. | | |
+| UAT-069 | Use Share to open a mail app or save the PDF to your own test destination if the device offers it. Cancel another share. With assistance, test unsupported file sharing and PDF preparation failure. | Progress has no Email or Download button. Cancellation records no share. Unsupported sharing offers Open PDF. If preparation fails, retry with Share. The app does not claim a message was delivered. | | |
+| UAT-070 | Inspect Progress and Past Progress. With assistance, recover a share audit whose confirmation was lost. | Neither section displays sharing history. Verify the audit records the correct purchase and staff member once. Recovery never reopens the share sheet. | | |
 | UAT-071 | Browse Exercise Library. As manager add/edit an exercise; try duplicate/reserved name, name over 180 characters and description over 2,000. | Invalid entries are rejected. Trainers see active exercises but cannot edit the catalogue. Existing session plans retain their saved names. | | |
 | UAT-072 | Attach an allowed image/video. Try empty, unsupported and over-50-MiB files. Save, refresh and open the attachment. Reopen from a fresh sign-in or second permitted device on the developer website. | Allowed JPEG/PNG/WebP/MP4/WebM/MOV within the limit works. Invalid files are rejected, not shown as successfully saved. | | |
 | UAT-073 | With assistance: Replace/remove a library attachment. Try opening the old attachment and try as someone without access. Interrupt an upload. Check from a second browser using the developer website; do not manually remove stored files. | Removed or private attachments cannot be newly opened. Interrupted saving can be checked without creating duplicate attachments. | | |
@@ -174,7 +174,7 @@ These cases require the UI refinement release; results remain blank until tested
 
 | Case | What to do | What should happen | Result | Remarks |
 | --- | --- | --- | --- | --- |
-| UI-MSG-01 | Choose a message category with the dropdown. Select two rows, mark them read, then mark a selected read row unread. Change page and category. | Only selected messages change. Successful selections clear; newly displayed unread messages are unchecked. Related records appear in the detail footer, leaving the message body clear. | | |
+| UI-MSG-01 | Flag a row. Switch among All, Unread and Read. Open an unread message and close it. Open it again and choose Mark as Unread. | The flag pins the message without changing its read state. Closing moves it to Read. The explicit choice returns it to Unread. Only the popup has read actions. |
 | UI-LOAD-01 | Open a page that loads remotely, then enable the device’s reduced-motion setting and repeat. | The real page headings, controls and sections remain visible; only unavailable values shimmer. Background reads preserve loaded values. Reduced motion stops the shimmer; assistive technology still announces local loading. | | |
 
 | UI-PKG-01 | Create or propose a package with 47 validity days, then edit the catalogue validity after a test purchase. | Confirmation includes 47 days; approval requirements remain enforced. The existing purchase retains its purchased terms. | | |
@@ -200,8 +200,6 @@ These cases require the UI refinement release; results remain blank until tested
 | Check | Expected result | Result | Remarks |
 | --- | --- | --- | --- |
 | Create a first-time client with a package; repeat for a couple | One combined welcome/trainer/package/validity email per person, with no extra initial-package email and no client app login. A later purchase gets its own package email. | | |
-| Review and cancel a progress email | Current recipients are shown; cancel sends nothing. | | |
-| Confirm and reload the same progress email | Queued banner, durable original receipt, no duplicate message for unchanged content. | | |
 | Receive a session/package update in a designated test inbox | Correct credits and validity; no private notes, videos or other client's email address. | | |
 
 Live SES and physical-device acceptance remain unexecuted. Admin policy must require Owner approval where configured; approval alone sends nothing.

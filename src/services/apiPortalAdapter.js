@@ -829,6 +829,7 @@ export function createApiPortalAdapter(options = {}) {
       if (service === 'sessionService' && operation === 'markWhatsAppOpened') return sessionHandoffs.mark(input, expectedGeneration)
       if (service === 'remunerationService' && operation === 'list') return remuneration.list(expectedGeneration)
       if (service === 'remunerationService' && operation === 'detail') return (await readPayDetail(input, expectedGeneration)).items[0]
+      if (service === 'remunerationService' && operation === 'approveAll') return remuneration.approveAll(input, expectedGeneration)
       if (service === 'remunerationService' && operation === 'approve') return remuneration.approve(input, expectedGeneration)
       if (service === 'clientService' && operation === 'recordProgressReportAction') return progressReports.record(input, expectedGeneration)
       if (service === 'clientService' && operation === 'progressReportHistory') return clientReads.reportHistory(input, expectedGeneration)

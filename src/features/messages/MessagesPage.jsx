@@ -1,4 +1,6 @@
-import BusyLabel from '../../components/BusyLabel.jsx'
+import AdminApprovalInbox from './AdminApprovalInbox.jsx'
+import ListHeading, { ListCount } from '../../components/ListHeading.jsx'
+import { businessClock } from '../../app/clock.js'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import useResourcePage from '../../hooks/useResourcePage.js'
 import { inboxQuery, inboxPageKey } from '../../services/apiPortalInbox.js'
@@ -7,7 +9,6 @@ import { PortalData } from '../../hooks/usePortalData.js'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import ControlIcon from '../../components/ControlIcon.jsx'
 import { messageVisibleTo } from '../../app/messageInbox.js'
-import AdminApprovalInbox from './AdminApprovalInbox.jsx'
 import { canViewRemuneration } from '../../app/permissions.js'
 import { managesOperations } from '../../app/permissions.js'
 import usePageState from '../../hooks/usePageState.js'
@@ -17,7 +18,7 @@ import RenewalDismissal from './RenewalDismissal.jsx'
 import { canDismissRenewal } from '../../app/renewals.js'
 import MessageUndo from './MessageUndo.jsx'
 import { requestTypes } from '../../app/requestTypes.js'
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import StatusBadge from '../../components/StatusBadge.jsx'
 import Panel from '../../components/Panel.jsx'
 import useSwipeBack from '../../hooks/useSwipeBack.js'
@@ -31,23 +32,38 @@ import { orderMessages } from './messageOrdering.js'
 import { relatedMessageLinks } from './messageLinks.js'
 import { formatTimestamp } from '../../utils/date.js'
 
+function ReminderDate({ value, timeZone = 'Asia/Singapore' }) {
+  const date = new Date(value)
+  if (!value || !Number.isFinite(date.getTime())) return null
+  const day = businessClock(date, timeZone).date
+  const today = businessClock(new Date(), timeZone).date
+  const age = Date.parse(today) - Date.parse(day)
+  const label = age === 0 ? 'Today' : age === 86400000 ? 'Yesterday'
+    : new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone }).format(date)
+  return <time dateTime={value} title={formatTimestamp(value, timeZone)}>{label}</time>
+}
+
 export default function MessagesPage({ category, onCategoryChange, sharedUnread = false, ...props }) {
   const pending = usePendingResource('inbox')
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const [localCategory, setLocalCategory] = useState('all')
   const [pageCount, setPageCount] = useState(null)
   const { readPage, revision } = props
   const onUnreadCount = useCallback(count => setPageCount({ readPage, revision, count }), [readPage, revision])
   const unread = sharedUnread ? props.unreadCount : (pageCount?.readPage === readPage && pageCount?.revision === revision ? pageCount?.count : undefined) ?? props.unreadCount ?? props.messages.filter(message => messageVisibleTo(props.user, message) && !message.read).length
   return <>
-    <div className="page-head">
-      <div><span className="eyebrow">Updates</span><div className="heading-with-status"><h1>Messages</h1>{(sharedUnread ? unread === undefined : pending) ? <LoadingIndicator label="Loading unread count…" /> : <StatusBadge tone="blue">{unread} new</StatusBadge>}</div></div>
-    </div>
-    <MessageInbox {...props} onUnreadCount={onUnreadCount} category={category ?? localCategory} onCategoryChange={onCategoryChange ?? setLocalCategory} />
-    {(category ?? localCategory) === 'approvals' && props.adminApprovalServices && managesOperations(props.user) && <AdminApprovalInbox services={props.adminApprovalServices} user={props.user} />}
+    <MessageInbox {...props} filtersOpen={filtersOpen} heading={(label) => <ListHeading icon="messages" as="h1" title="Messages">
+      <button type="button" aria-expanded={filtersOpen} aria-controls="inbox-filters" className="filter-toggle" aria-label="Message filters" onClick={() => setFiltersOpen(!filtersOpen)}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d="M2 7h4m5 0h11M2 17h11m5 0h4"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>
+        {!filtersOpen && label && <span>{label}</span>}
+      </button>
+      <ListCount count={unread} unit="new" plural="new" pending={sharedUnread ? unread === undefined : pending} label="Unread messages" />
+    </ListHeading>} onUnreadCount={onUnreadCount} category={category ?? localCategory} onCategoryChange={onCategoryChange ?? setLocalCategory} />
   </>
 }
 
 export function MessageInbox({
+  heading, filtersOpen, adminApprovalServices,
   embedded = false,
   category = 'all',
   onCategoryChange,
@@ -93,9 +109,28 @@ export function MessageInbox({
   const [query, setQuery] = usePageState('MessagesPage.query', '')
   const [fromDate, setFromDate] = usePageState('MessagesPage.fromDate', '')
   const [toDate, setToDate] = usePageState('MessagesPage.toDate', '')
+  const filters = [category !== 'all' && MESSAGE_CATEGORIES.find(item => item.key === category)?.label,query && 'Search', (fromDate || toDate) && 'Dates'].filter(Boolean)
+  const filterSummary = filters.length > 1 ? filters.length + ' filters' : filters[0]
   const direct = useResourcePage({ subject: selectedId }, `message/${selectedId ?? ''}`, selectedId ? readPage : undefined, revision, inboxQuery, inboxPageKey)
-  const resetKey = `${user.id}|${category}|${query}|${fromDate}|${toDate}`
-  const remote = useResourcePage({ category, query, start: fromDate, end: toDate }, resetKey, embedded ? undefined : readPage, revision, inboxQuery, inboxPageKey, 120000)
+  const [readTab, showRead] = usePageState('messages.readTab', null)
+  const pinKey = 'fitfinity.messageFlags.' + user.id
+  const [flags, setFlags] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(pinKey))
+      if (Array.isArray(saved) && saved.every(id => typeof id === 'string')) return { pinKey, ids: saved }
+    } catch { /* Private browsing can disable storage. */ }
+    return { pinKey, ids: [] }
+  })
+  const pins = flags.pinKey === pinKey ? flags.ids : []
+  const togglePin = id => {
+    const ids = pins.includes(id) ? pins.filter(value => value !== id) : [id, ...pins]
+    setFlags({ pinKey, ids })
+    try { localStorage.setItem(pinKey, JSON.stringify(ids)) }
+    catch { setMessageError('Pinned messages will only be retained in this view.') }
+  }
+  const pinned = pins.filter(id => /^[a-f0-9-]{36}$/i.test(id)).join(',')
+  const resetKey = `${readTab}|${pinned}|${user.id}|${category}|${query}|${fromDate}|${toDate}`
+  const remote = useResourcePage({ category, query, start: fromDate, end: toDate, read: readTab, pinned }, resetKey, embedded ? undefined : readPage, revision, inboxQuery, inboxPageKey, 120000)
   const messages = remote ? remote.items : initialMessages
   const pending = remote ? remote.pending : legacyPending
   useEffect(() => { if (remote?.error?.resourceDenied) onUnreadCount?.(undefined); else if (remote?.unread !== undefined) onUnreadCount?.(remote.unread) }, [remote?.unread, remote?.error?.resourceDenied, onUnreadCount])
@@ -114,46 +149,18 @@ export function MessageInbox({
   // Keep the opened control mounted, but never retain it across an access denial.
   const opened = openedMessage?.scope === scope && openedMessage.message.id === selectedId && (user.role !== 'trainer' || openedMessage.revision === revision) ? openedMessage.message : null
   const selected = useMemo(() => readPage && selectedId ? selectedDetail?.value ?? (selectedDetail?.error?.resourceDenied ? null : userMessages.find(message => message.id === selectedId) ?? opened) ?? { id: selectedId, loading: !selectedDetail?.error, unavailable: Boolean(selectedDetail?.error), title: 'Message unavailable', body: '' } : userMessages.find(message => message.id === selectedId) ?? null, [readPage, selectedId, selectedDetail, userMessages, opened])
+  const proposalId = adminApprovalServices && managesOperations(user) && ['admin_operation_request', 'admin_operation_decision'].includes(selected?.kind)
+    ? /^Request ([a-f0-9-]{36})\./i.exec(selected.body)?.[1] : null
   const relatedLinks = useMemo(
     () => relatedMessageLinks(selected, { user, clients, trainers, sessions, exercises, packages, contentEntries }),
     [clients, contentEntries, exercises, packages, selected, sessions, trainers, user],
   )
-  const pagination = usePagination(visible, resetKey, 'pagination', remote)
-  const [selection, setSelection] = useState({ scope: '', ids: [] })
-  const [bulkBusy, setBulkBusy] = useState(false)
-  const bulkPending = useRef(false)
-  const selectionScope = `${user.id}|${category}|${query}|${fromDate}|${toDate}|${pagination.currentPage}`
-  const checkedIds = selection.scope === selectionScope ? selection.ids : []
-  const pageIds = pagination.items.map(message => message.id)
-  const toggleSelection = (id, checked) => setSelection({ scope: selectionScope,
-    ids: checked ? [...new Set([...checkedIds, id])] : checkedIds.filter(value => value !== id) })
-  const markSelected = async read => {
-    if (bulkPending.current || receipts.current.size) return
-    const targets = pagination.items.filter(message => checkedIds.includes(message.id) && message.read !== read)
-    bulkPending.current = true
-    setBulkBusy(true)
-    setMessageError('')
-    let completed = 0
-    try {
-      for (const message of targets) {
-        await (read ? onMarkRead : onMarkUnread)(message.id, ...(readPage ? [message] : []))
-        completed += 1
-        if (!mounted.current) return
-        setSelection(value => ({ ...value, ids: value.ids.filter(id => id !== message.id) }))
-      }
-      setSelection({ scope: selectionScope, ids: [] })
-    } catch (error) {
-      if (mounted.current) setMessageError(`${completed} of ${targets.length} messages updated. ${error.message}`)
-    } finally {
-      bulkPending.current = false
-      if (mounted.current) setBulkBusy(false)
-    }
-  }
-
-
+  const inTab=visible.filter(m=>embedded||readTab===null||Boolean(m.read)===readTab).sort((a,b)=>Number(pins.includes(b.id))-Number(pins.includes(a.id))||Date.parse(b.createdAt)-Date.parse(a.createdAt))
+  const pagination = usePagination(inTab, resetKey, 'pagination', remote)
   useEffect(() => {
     mounted.current = true
     const syncOverlay = () => {
+      handleBack()
       closingMessage.current = false
       if (history.state?.fitfinityOverlay === 'message') {
         setSelectedId(history.state.messageId ?? null)
@@ -167,7 +174,7 @@ export function MessageInbox({
   }, [])
 
   const openMessage = message => {
-    if (history.state?.fitfinityOverlay === 'message' || bulkPending.current) return
+    if (history.state?.fitfinityOverlay === 'message') return
     const overlayId = crypto.randomUUID()
     setMessageError('')
     history.pushState({
@@ -180,7 +187,10 @@ export function MessageInbox({
     }, '', location.href)
     setOpenedMessage({ scope, revision, message })
     setSelectedId(message.id)
-    if (message.read) return
+  }
+
+  const markOnClose = useCallback((message, overlayId) => {
+    if (!message || message.read || message.loading || message.unavailable || markingUnread.current) return
 
     // Present cached content now. Serialize receipt writes, including rapid close/reopen.
     const pending = receipts.current
@@ -199,13 +209,17 @@ export function MessageInbox({
       setReading([...pending.keys()])
     }
     receipt.catch(error => {
-      if (mounted.current && history.state?.fitfinityOverlayId === overlayId) {
+      if (mounted.current && (!history.state?.fitfinityOverlayId || history.state.fitfinityOverlayId === overlayId)) {
         setMessageError(error.message || 'Could not mark the message as read.')
       }
     })
-  }
+  }, [onMarkRead, readPage])
 
+  const handleBack = useEffectEvent(() => {
+    if (!closingMessage.current) markOnClose(selected)
+  })
   const closeMessage = useCallback(() => {
+    if (!closingMessage.current) markOnClose(selected, history.state?.fitfinityOverlayId)
     if (history.state?.fitfinityOverlay === 'message') {
       if (closingMessage.current) return
       closingMessage.current = true
@@ -213,7 +227,7 @@ export function MessageInbox({
     } else {
       setSelectedId(null)
     }
-  }, [])
+  }, [selected, markOnClose])
 
   const dismissRenewal = async (id, reviewed) => {
     const result = await onDismissRenewal(id, ...(readPage ? [reviewed] : []))
@@ -246,6 +260,7 @@ export function MessageInbox({
 
   const openRelated = link => {
     setSelectedId(null)
+    markOnClose(selected)
     onOpenRelated(link)
   }
 
@@ -258,34 +273,32 @@ export function MessageInbox({
 
   return (
     <>
-      <Panel className={embedded ? 'dashboard-renewals' : ''}>
-        {embedded ? <div className="section-head renewal-heading">
-          <div className="renewal-total" role="status" aria-label="Total renewal follow-ups" aria-atomic="true">
-            <strong className="renewal-count">{pending ? <LoadingIndicator label="Loading renewal count…" /> : totalCount ?? visible.length}</strong>
-            <div><h2>Renewals</h2><span>Total follow-ups</span></div>
-          </div>
-          <button data-action-size="message" type="button" className="secondary-button small" onClick={onViewAll} aria-label="View All Renewals">All Renewals</button>
-        </div> : <div role="group" aria-label="Message categories">
-          <SelectField aria-label="Message category" value={category} onChange={event => onCategoryChange(event.target.value)}>
-            {MESSAGE_CATEGORIES.filter(item => item.key !== 'remuneration' || canViewRemuneration(user)).map(item => <option key={item.key} value={item.key}>{item.label}</option>)}
-          </SelectField>
-        </div>}
+      <Panel className={embedded ? 'list-panel dashboard-renewals' : 'list-panel record-panel message-panel'}>
+        {heading?.(filterSummary)}
+        {embedded ? <ListHeading icon="renewals" title="Renewals">
+          <ListCount count={totalCount ?? visible.length} unit="follow-up" pending={pending} label="Total renewal follow-ups" className="renewal-count" />
+        </ListHeading> : null}
         {!selected && messageError && <FailureFeedback error={messageError} />}
         {remote?.error && <FailureFeedback error={remote.error} onRecover={remote.retry} reading retained />}
-        {!embedded && <div className="message-search-controls" aria-label="Message filters">
+        {!embedded && <div role="tablist" className="inbox-sections" aria-label="Read status">{[null,false,true].map(item=><button type="button" role="tab" key={String(item)} aria-selected={readTab===item} onClick={()=>showRead(item)}>{item===null?'All':item?'Read':'Unread'}</button>)}</div>}
+        {!embedded && filtersOpen && <div id="inbox-filters" className="message-search-controls" aria-label="Message filters">
+          <label><span className="filter-label">Category</span>
+          <SelectField aria-label="Message category" value={category} onChange={event => onCategoryChange(event.target.value)}>
+            {MESSAGE_CATEGORIES.filter(item => item.key !== 'remuneration' || canViewRemuneration(user)).map(item => <option key={item.key} value={item.key}>{item.key==='all'?'All categories':item.label}</option>)}
+          </SelectField></label>
           <label>
             <span className="filter-label">Search</span>
             <input autoComplete="off"
               aria-label="Search messages"
               value={query}
               onChange={event => setQuery(event.target.value)}
-              placeholder="Search message content"
+              placeholder="Search messages"
             />
           </label>
 
           <DateFilterField
             label="From"
-            hint="Select start date"
+            hint="Start date"
             ariaLabel="Messages from date"
             value={fromDate}
             max={toDate}
@@ -294,7 +307,7 @@ export function MessageInbox({
 
           <DateFilterField
             label="To"
-            hint="Select end date"
+            hint="End date"
             ariaLabel="Messages to date"
             value={toDate}
             min={fromDate}
@@ -302,28 +315,11 @@ export function MessageInbox({
           />
         </div>}
 
-        {!embedded && <div className="message-bulk-actions" aria-label="Selected message actions">
-          <div className="message-page-selection">
-            <input autoComplete="off" type="checkbox" aria-label="Select all messages on this page" disabled={bulkBusy || !pageIds.length} checked={pageIds.length > 0 && pageIds.every(id => checkedIds.includes(id))} onChange={event => setSelection({ scope: selectionScope, ids: event.target.checked ? pageIds : [] })} />
-            <span aria-live="polite">{checkedIds.length} selected</span>
-          </div>
-          <div className="message-selection-buttons">
-            <button data-action-size="message" type="button" className="secondary-button small" disabled={bulkBusy || reading.length > 0 || !checkedIds.length} onClick={() => markSelected(true)} aria-label="Mark selected as read">Mark Read</button>
-            <button data-action-size="message" type="button" className="secondary-button small" disabled={bulkBusy || reading.length > 0 || !checkedIds.length} onClick={() => markSelected(false)} aria-label="Mark selected as unread">Mark Unread</button>
-          </div>
-        </div>}
-
         <div className="message-title-list" aria-label={embedded ? 'Renewal messages' : 'Message list'}>
-          {!embedded && <div className="message-title-head message-title-grid">
-            <span aria-hidden="true" />
-            <span>Message</span>
-            <span>Date &amp; time</span>
-            <span>Status</span>
-          </div>}
-
           {pending && !visible.length && <article aria-busy="true" className={`message-title-row message-title-grid ${embedded ? 'message-title-preview' : ''}`}>
-            {!embedded && <input type="checkbox" disabled aria-label="Select message" />}
+
             <div className="message-title-content"><button type="button" className="message-title-button" disabled aria-label="Loading message"><strong><LoadingIndicator label="Loading message…" /></strong></button></div>
+            {embedded && <span className="reminder-date"><LoadingIndicator label="Loading reminder date…" /><ControlIcon name="next" /></span>}
             {!embedded && <span className="message-title-time"><LoadingIndicator label="Loading message date and time…" /></span>}
             {!embedded && <span className="message-approval-status"><StatusBadge><LoadingIndicator label="Loading message status…" /></StatusBadge></span>}
           </article>}
@@ -333,7 +329,7 @@ export function MessageInbox({
               className={`message-title-row message-title-grid ${embedded ? 'message-title-preview ' : ''}${message.read ? 'read' : 'unread'}`}
               onClick={() => openMessage(message)}
             >
-              {!embedded && <input autoComplete="off" type="checkbox" aria-label={`Select ${message.title}`} disabled={bulkBusy} checked={checkedIds.includes(message.id)} onClick={event => event.stopPropagation()} onChange={event => toggleSelection(message.id, event.target.checked)} />}
+              {!embedded && <button type="button" className="flag-action" aria-pressed={pins.includes(message.id)} title={pins.includes(message.id)?'Unpin message':'Pin message'} aria-label={(pins.includes(message.id)?'Unpin ':'Pin ')+message.title} onClick={event=>{event.stopPropagation();togglePin(message.id)}}><svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" fill={pins.includes(message.id)?'currentColor':'none'}><path d="M5 21V4m0 0c5-4 9 4 15 0v10c-6 4-10-4-15 0z"/></svg></button>}
               <div className="message-title-content">
               <button
                 type="button"
@@ -341,10 +337,11 @@ export function MessageInbox({
                 aria-label={`Open ${message.title}`}
                 title={embedded ? message.title : undefined}
               >
-                <strong>{message.title}</strong>
+                <strong>{embedded ? message.title.replace(/^Renewal follow-up:\s*/i, '') || message.title : message.title}</strong>
               </button>
               </div>
 
+              {embedded && <span className="reminder-date"><ReminderDate value={message.createdAt} timeZone={timeZone} /><ControlIcon name="next" /></span>}
               {!embedded && <time className="message-title-time" dateTime={message.createdAt}>
                 {formatTimestamp(message.createdAt, timeZone)}
               </time>}
@@ -360,14 +357,16 @@ export function MessageInbox({
             </article>
           ))}
 
-          {!pending && !visible.length && (
+          {!pending && !inTab.length && (
             <div className="empty">
               {embedded ? 'No renewal messages.' : query || fromDate || toDate || category !== 'all' ? 'No messages match these filters.' : 'No messages.'}
             </div>
           )}
         </div>
 
-        {!embedded && <PaginationControls {...pagination} onPage={pagination.setPage} />}
+        {embedded ? <button type="button" className="renewal-view-all" onClick={onViewAll} aria-label="View All Renewals">
+          View all renewals <ControlIcon name="next" />
+        </button> : <PaginationControls {...pagination} onPage={pagination.setPage} />}
       </Panel>
 
       {selected && (
@@ -410,7 +409,7 @@ export function MessageInbox({
 
                 {selectedDetail?.error && <FailureFeedback error={selectedDetail.error} onRecover={direct?.retry} reading retained />}
                 {selected.loading ? <LoadingIndicator label="Loading message content…" /> :
-                  selected.body && !(selected.request && ['Please review this change.', 'The booking stays unchanged until approval.'].includes(selected.body)) && <p>{selected.body}</p>}
+                  proposalId ? <AdminApprovalInbox key={proposalId} subject={proposalId} services={adminApprovalServices} user={user} /> : selected.body && !(selected.request && ['Please review this change.', 'The booking stays unchanged until approval.'].includes(selected.body)) && <p>{selected.body}</p>}
                 {selected.cancelledAt && selected.cancelledBy && <p>
                   Cancelled by {selected.cancelledBy.name} · <time dateTime={selected.cancelledAt}>{formatTimestamp(selected.cancelledAt, timeZone)}</time>
                 </p>}
@@ -442,8 +441,8 @@ export function MessageInbox({
                 <div className="message-popup-buttons">
                   {removeAction(selected)}
                   {selected.renewalStatus && selected.renewalStatus !== 'active' && <StatusBadge className="renewal-closed-status">{selected.renewalStatus === 'renewed' ? 'Renewed' : 'Removed from renewals'}</StatusBadge>}
-                  <button data-action-size="message" type="button" className="secondary-button" disabled={unreadBusy || reading.includes(selected.id) || selected.loading || selected.unavailable} onClick={markSelectedUnread}>
-                    {unreadBusy ? <BusyLabel>Marking</BusyLabel> : 'Mark as Unread'}
+                  <button data-action-size="message" type="button" className="secondary-button" disabled={unreadBusy || reading.includes(selected.id) || selected.loading || selected.unavailable} title={selected.read?'Mark as Unread':'Mark as Read'} aria-label={selected.read?'Mark as Unread':'Mark as Read'} onClick={()=>{if(selected.read)markSelectedUnread();else {closeMessage()}}}>
+                    {selected.read?'Mark as Unread':'Mark as Read'}
                   </button>
                 </div>
               </div>

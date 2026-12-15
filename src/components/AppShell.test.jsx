@@ -30,6 +30,18 @@ function shell(overrides = {}) {
   ><h1>Current page</h1></AppShell></EditGuardProvider></ActionConfirmationProvider>
 }
 
+it.each([['owner', 'Owner'], ['admin', 'Admin'], ['trainer', 'Personal Trainer']])('keeps the %s role in the account menu and out of persistent navigation', async (role, label) => {
+  const user = userEvent.setup()
+  media.matches = true
+  const account = { id: 'staff', name: 'Jamie', role }
+  render(shell({ user: account, userId: account.id, demoControls: false }))
+  const sidebar = within(document.getElementById('sidebar-content'))
+  expect(sidebar.getByRole('navigation', { name: 'Portal navigation' })).toBeVisible()
+  expect(sidebar.queryByText(label.toUpperCase())).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Open profile menu' }))
+  expect(within(screen.getByRole('menu', { name: 'Profile menu' })).getByText(label)).toBeVisible()
+})
+
 it('starts collapsed and opens only one section by keyboard without exposing hidden links', async () => {
   const user = userEvent.setup()
   const onRoute = vi.fn()

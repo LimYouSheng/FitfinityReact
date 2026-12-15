@@ -6,7 +6,7 @@ import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import { useEffect, useState } from 'react'
 import ConfirmDialog from '../../components/ConfirmDialog.jsx'
 import { formatDate, formatTimestamp } from '../../utils/date.js'
-import { AssessmentDialog } from './ClientAssessments.jsx'
+import { AssessmentDialog } from '../../features/clients/ClientAssessments.jsx'
 
 export default function AssessmentHistoryDialog({ definition, person, services, onClose, timeZone }) {
   const [assessmentId, setAssessmentId] = useState(null)

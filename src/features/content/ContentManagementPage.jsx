@@ -1,3 +1,4 @@
+import RecordPanel from '../../components/RecordPanel.jsx'
 import useResourcePage from '../../hooks/useResourcePage.js'
 import { contentPageQuery, contentPageKey } from '../../services/apiPortalContent.js'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
@@ -95,12 +96,13 @@ export default function ContentManagementPage({ loading = false, entries, detail
   const visible = remote ? remote.items : entries.filter(entry => (!status || entry.status === status) && `${entry.title} ${entry.key} ${entry.body}`.toLowerCase().includes(query.trim().toLowerCase()))
   const pagination = usePagination(visible, `${query}|${status}`, undefined, remote)
   const entry = entries.find(item => item.id === detailId)
-  return <><div className="page-head"><h1>Content Management</h1>{!detailId && <button data-action-size="creation" type="button" className="primary-button" onClick={() => onNavigate('content/new')}>Add Content</button>}</div>
-    {loading && detailId ? <ContentEditor key="loading" loading onBack={onBack} onNavigate={onNavigate} /> : detailId ? detailId === 'new' || entry ? <ContentEditor key={detailId} entry={entry} onSave={onSave} onNavigate={onNavigate} onBack={onBack} guardUncertain={guardUncertain} /> : <Panel><p>This content entry is unavailable.</p><button data-action-size="form" type="button" onClick={onBack} className="secondary-button" aria-label="Back to Content">Back</button></Panel> : <Panel>
+  return <>{detailId && <div className="page-head"><h1>Content Management</h1></div>}
+    {loading && detailId ? <ContentEditor key="loading" loading onBack={onBack} onNavigate={onNavigate} /> : detailId ? detailId === 'new' || entry ? <ContentEditor key={detailId} entry={entry} onSave={onSave} onNavigate={onNavigate} onBack={onBack} guardUncertain={guardUncertain} /> : <Panel><p>This content entry is unavailable.</p><button data-action-size="form" type="button" onClick={onBack} className="secondary-button" aria-label="Back to Content">Back</button></Panel> : <RecordPanel icon="content" title="Content Management" count={pagination.total} unit="item" pending={loading}
+        action={<button data-action-size="creation" type="button" className="primary-button" onClick={() => onNavigate('content/new')} aria-label="Add Content"><span className="new-object">Content<svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M3 10H17M10 3V17"/></svg></span></button>}>
       <div className="content-filters"><input autoComplete="off" type="search" aria-label="Search content" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search content" /><SelectField aria-label="Filter content status" value={status} onChange={event => setStatus(event.target.value)}><option value="">All statuses</option>{Object.entries(statuses).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</SelectField></div>
       {remote?.error && <FailureFeedback error={remote.error} onRecover={remote.retry} reading retained />}
       <div className="content-list">{pagination.items.map(item => <RecordRow as="article" key={item.id} onOpen={() => onNavigate(`content/${item.id}`)}><div><strong>{item.title}</strong><small>{item.key} · {statuses[item.status]}</small></div><button data-action-size="edit" type="button" className="secondary-button" aria-label={`Edit ${item.title}`} onClick={() => onNavigate(`content/${item.id}`)}>Edit</button></RecordRow>)}{loading && <article className="record-row"><div><strong><LoadingIndicator label="Loading content title…" /></strong><small><LoadingIndicator label="Loading content key and status…" /></small></div><button data-action-size="edit" className="secondary-button" disabled>Edit</button></article>}{!loading && !remote?.error && !visible.length && <p className="empty">No matching content.</p>}</div>
       <PaginationControls {...pagination} onPage={pagination.setPage} />
-    </Panel>}
+    </RecordPanel>}
   </>
 }

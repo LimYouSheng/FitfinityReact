@@ -109,6 +109,7 @@ def graph(domain_db, request):
         client = add_client(
             session, Client(kind="individual", name="Client One", trainer_id=trainer.id), [person()]
         )
+        current = getattr(request, "param", None) == "current_cycle"
         template = PackageTemplate()
         session.add(template)
         session.flush()
@@ -117,7 +118,7 @@ def graph(domain_db, request):
                 template_id=template.id,
                 revision=1,
                 name="Two sessions",
-                total_sessions=2,
+                total_sessions=1 if current else 2,
                 validity_days=90,
                 actor_id=owner.id,
                 actor_name=owner.name,
@@ -134,6 +135,12 @@ def graph(domain_db, request):
             if getattr(request, "param", None) == "future"
             else (today.replace(day=1) - timedelta(days=45)).replace(day=16)
         )
+        if current:
+            start = (
+                today.replace(day=16)
+                if today.day >= 16
+                else (today.replace(day=1) - timedelta(days=1)).replace(day=16)
+            )
         values = {
             "owner_id": owner.id,
             "user_id": user.id,
@@ -144,11 +151,14 @@ def graph(domain_db, request):
             "end_date": start + timedelta(days=89),
         }
         purchase, slots, preferences, bookings = purchase_parts(values, start, stage="current")
+        if current:
+            purchase.total_sessions = 1
+            bookings = bookings[:1]
         add_purchase(session, purchase, slots, preferences, bookings, expected_client_version=1)
         values.update(
             purchase_id=purchase.id,
             session_id=bookings[0].id,
-            second_session_id=bookings[1].id,
+            second_session_id=bookings[1].id if len(bookings) > 1 else None,
             client_version=client.version,
         )
         return values

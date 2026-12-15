@@ -186,7 +186,6 @@ it('rechecks changed calendar when a postponement is approved', async () => {
 it.each([
   ['saveClientSummary', { summary: 'Changed summary' }],
   ['saveOutcome', { outcome: { trainerComments: 'Changed comments', exerciseResults: [{ id: 'row', name: 'Row', loadKg: 30, reps: 10, sets: 3 }] } }],
-  ['saveExercisePlan', { items: [{ id: 'new', name: 'Squat', weight: '25 kg' }] }],
   ['updateDetails', { patch: { date: '2026-10-06', from: '11:00', to: '12:00', trainerId: 't2' } }],
   ['requestTimeChange', { patch: { date: '2026-10-06', from: '11:00', to: '12:00' } }],
 ])('reverses %s through its Message', async (operation, input) => {
@@ -403,10 +402,19 @@ it('rechecks expiry after asynchronous media recovery and commits nothing late',
   vi.setSystemTime(baseTime + day); const before = mockDb.read(); waiting.release(new Blob(['original']))
   await expect(pending).rejects.toThrow('expired'); expect(mockDb.read()).toEqual(before)
 })
-it('reverses copied plans and trainer changes, with current-assignment authority', async () => {
+it('saves exercise plans without creating Undo entries', async () => {
+  const before = mockDb.read().sessionMutations
+  await api.sessionService.saveExercisePlan({ sessionId: 's1', items: [{ id: 'new', name: 'Squat', weight: '25 kg' }] })
+  expect(session().exercisePlan[0].name).toBe('Squat')
+  expect(mockDb.read().sessionMutations).toEqual(before)
+})
+it('keeps copied plans while reversing trainer changes with current-assignment authority', async () => {
   mockDb.mutate(db => { db.sessions.push({ ...db.sessions[0], id: 'prior', date: '2026-09-28', exercisePlan: [{ id: 'prior-row', name: 'Prior exercise' }] }) })
+  const before = mockDb.read().sessionMutations
+  await api.sessionService.copyPreviousPlan({ sessionId: 's1' })
   const original = session()
-  await api.sessionService.copyPreviousPlan({ sessionId: 's1' }); await undo(); expect(session()).toEqual(original)
+  expect(original.exercisePlan[0].name).toBe('Prior exercise')
+  expect(mockDb.read().sessionMutations).toEqual(before)
   login('u-marcus'); await api.sessionService.requestTrainerChange({ sessionId: 's1', replacementTrainerId: 't2' }); const message = latestMessage()
   await expect(undo(message)).rejects.toThrow('assigned')
   login(); await undo(message); expect(session()).toEqual(original)

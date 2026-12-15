@@ -25,25 +25,27 @@ afterEach(cleanup)
 it('uses the bounded cycle page and global totals without loading historical breakdowns', async () => {
   const data = payFixture()
   const records = cycleTrainers(data, '2026-09', owner)
-  const readPayPage = vi.fn().mockResolvedValue({
+  const readPayPage = vi.fn().mockImplementation(async query => ({
     cycle: payCycle('2026-09', data.settings.remuneration), isCurrent: false,
-    items: records.slice(0, 1), currentPage: 1, pageCount: 2,
+    items: query.complete ? records : records.slice(0, 1), currentPage: 1, pageCount: query.complete ? 1 : 2,
     totals: { sessions: 42, minutes: 2520, amountCents: 123400, anyReview: false },
-  })
+  }))
   const list = vi.fn()
   const services = { readPayPage, remunerationService: { list } }
-  render(<PortalData value={{ snapshot: { user: owner, policy: data.settings, sessionGeneration: 0, capabilities: { readCaching: true } }, services }}><ApiRemunerationRoute cycleKey="2026-09" onNavigate={vi.fn()} onOpenSession={vi.fn()} /></PortalData>)
-  expect(await screen.findByRole('table', { name: 'Trainer remuneration' })).toBeVisible()
-  expect(readPayPage).toHaveBeenCalledExactlyOnceWith({ cycle: '2026-09', page: 1 })
+  render(<ActionConfirmationProvider><PortalData value={{ snapshot: { user: owner, policy: data.settings, sessionGeneration: 0, capabilities: { readCaching: true } }, services }}><ApiRemunerationRoute cycleKey="2026-09" onNavigate={vi.fn()} onOpenSession={vi.fn()} /></PortalData></ActionConfirmationProvider>)
+  await userEvent.click(await screen.findByRole('button', { name: 'Ready 1 / 1' }))
+  expect(screen.getByRole('table', { name: 'Trainer remuneration' })).toBeVisible()
+  expect(readPayPage).toHaveBeenNthCalledWith(1, { cycle: '2026-09', page: 1 })
+  expect(readPayPage).toHaveBeenNthCalledWith(2, { cycle: '2026-09', page: 1, complete: true })
   expect(list).not.toHaveBeenCalled()
   expect(document.querySelector('.remuneration-totals')).toHaveTextContent('42')
-  expect(screen.getByText('Page 1 of 2')).toBeVisible()
+  expect(screen.queryByText(/Page 1 of/)).not.toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Show remuneration amounts' }))
   expect(document.querySelector('.remuneration-totals')).toHaveTextContent('1,234.00')
   vi.useFakeTimers()
   try {
     await act(async () => { await vi.advanceTimersByTimeAsync(11 * 60 * 1000) })
-    expect(readPayPage).toHaveBeenCalledTimes(1)
+    expect(readPayPage).toHaveBeenCalledTimes(2)
   } finally { vi.useRealTimers() }
 })
 it.each([undefined, '2026-09'])('keeps the financial scaffold on a cold operational read failure (%s)', async cycleKey => {
@@ -62,6 +64,7 @@ it('hides amounts until requested and scopes trainer rows and deep links to the 
   expect(screen.queryByText('No pay cycles available.')).not.toBeInTheDocument()
   initial.rerender(pageFor({user:{id:'trainer',role:'trainer',trainerId:'t1'}}))
   expect(screen.queryByRole('button',{name:'View remuneration for Marcus'})).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Completed 1 / 1' }))
   expect(screen.getByLabelText('Cycle session breakdown')).toHaveTextContent('Amanda')
   expect(screen.queryByRole('table',{name:'Trainer remuneration'})).not.toBeInTheDocument()
   expect(document.querySelector('.page-head p')).toBeNull()
@@ -121,6 +124,7 @@ it('opens the paginated pay-cycle list before the owner trainer list and fixed t
   expect(navigate).toHaveBeenCalledExactlyOnceWith('remuneration/2026-09')
   cleanup()
   show({ onNavigate: navigate })
+  await userEvent.click(screen.getByRole('button', { name: 'Ready 1 / 1' }))
   expect(screen.getByRole('table', { name: 'Trainer remuneration' })).toBeVisible()
   await userEvent.click(screen.getByRole('button', { name: 'View remuneration for Marcus' }))
   expect(navigate).toHaveBeenLastCalledWith('remuneration/2026-09/t1')
@@ -152,7 +156,8 @@ it('lists the current cycle first, paginates history and excludes future booking
     expect(navigate).toHaveBeenCalledExactlyOnceWith(`remuneration/${keys[10]}`)
     cleanup()
     show({ views, user, cycleKey: '2026-09' })
-    expect(document.querySelector('.remuneration-totals')).toHaveTextContent('Completed sessions1')
+    expect(document.querySelector('.remuneration-totals')).toHaveTextContent('Completed1 / 1Hours1.0')
+    await userEvent.click(screen.getByRole('button', { name: user.role === 'trainer' ? 'Completed 1 / 1' : 'Ready 1 / 1' }))
     expect(Boolean(document.querySelector('.remuneration-session'))).toBe(user.role === 'trainer')
     cleanup()
     show({ views, user, cycleKey: '2027-01' })
@@ -160,10 +165,12 @@ it('lists the current cycle first, paginates history and excludes future booking
     cleanup()
   }
 })
-it('shows only the client, date, amount and View Session in each compact row and opens that session', async () => {
+it('shows the client, date, completion, amount and View Session in each compact row and opens that session', async () => {
   const open = vi.fn()
   const {container} = show({trainerId:'t1',onOpenSession:open})
+  await userEvent.click(screen.getByRole('button', { name: 'Completed 1 / 1' }))
   const row = container.querySelector('.remuneration-session')
+  expect(row).toHaveTextContent('Completed')
   expect(row).toHaveTextContent('Amanda')
   expect(row.querySelector('time')).toHaveTextContent('20/08/2026')
   expect(row.querySelector('dl')).toBeNull()
@@ -175,19 +182,22 @@ it('shows only the client, date, amount and View Session in each compact row and
   await userEvent.click(within(row).getByRole('button',{name:/View Session/}))
   expect(open).toHaveBeenCalledExactlyOnceWith('pay1')
 })
-it('shows In progress before cycle close and Pending review until every session is acknowledged', () => {
+it('keeps unfinished sessions first and enables immediate approval on completion', async () => {
   const db = payFixture()
   db.sessions.push({ ...db.sessions[0], id: 'missed-session', status: 'planned', acknowledgement: null })
   for (const user of [owner, { id: 'trainer', role: 'trainer', trainerId: 't1' }]) {
     show({ data: db, user, trainerId: 't1', now: new Date('2026-09-15T15:59:59Z') })
-    expect(document.querySelector('.remuneration-section-head')).toHaveTextContent('In progress')
+    expect(document.querySelector('.remuneration-section-head')).toHaveTextContent('Not ready')
     expect(screen.queryByText(/Approval opens after/)).not.toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-    expect(document.querySelectorAll('.remuneration-session')).toHaveLength(2)
+    expect(document.querySelectorAll('.remuneration-session')).toHaveLength(0)
+    await userEvent.click(screen.getByRole('button', { name: 'Not completed 1 / 2' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Completed 1 / 2' }))
+    expect([...document.querySelectorAll('.remuneration-session')].map(row => row.dataset.sessionId)).toEqual(['missed-session', 'pay1'])
     if (user.role === 'owner') expect(screen.getByRole('button', { name: 'Approve Remuneration', exact: true })).toBeDisabled()
     cleanup()
     show({ data: db, user, trainerId: 't1', now: new Date('2026-09-15T16:00:00Z') })
-    expect(document.querySelector('.remuneration-section-head')).toHaveTextContent('Pending review')
+    expect(document.querySelector('.remuneration-section-head')).toHaveTextContent('Not ready')
     expect(screen.getByRole('alert')).toHaveTextContent('1 session(s) need attention')
     if (user.role === 'owner') expect(screen.getByRole('button', { name: 'Approve Remuneration', exact: true })).toBeDisabled()
     else expect(screen.queryByRole('button', { name: 'Approve Remuneration', exact: true })).not.toBeInTheDocument()
@@ -196,8 +206,8 @@ it('shows In progress before cycle close and Pending review until every session 
   Object.assign(db.sessions[1], { status: 'completed', acknowledgement: { method: 'late_no_show', recordedAt: '2026-09-15T15:59:59Z' } })
   delete db.sessions[0].outcome
   delete db.sessions[1].outcome
-  show({ data: db, trainerId: 't1', now: new Date('2026-09-15T16:00:00Z') })
-  expect(document.querySelector('.remuneration-section-head')).toHaveTextContent('Pending approval')
+  show({ data: db, trainerId: 't1', now: new Date('2026-09-15T15:59:59Z') })
+  expect(document.querySelector('.remuneration-section-head')).toHaveTextContent('Ready')
   expect(document.querySelector('.remuneration-section-head .status-badge')).toHaveClass('remuneration-status')
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Approve Remuneration', exact: true })).toBeEnabled()
@@ -271,7 +281,41 @@ it('uses a warmed self summary for actual totals while its independently authori
   render(<PortalData value={{ snapshot: { user: { id: 'self', role: 'trainer', trainerId }, policy: data.settings, sessionGeneration: 0, capabilities: { readCaching: true } }, services }}><ApiRemunerationRoute cycleKey="2026-09" onNavigate={vi.fn()} onOpenSession={vi.fn()} /></PortalData>)
   expect(await screen.findByText('17.0')).toBeVisible()
   expect(document.querySelector('.remuneration-totals')).toHaveTextContent('17')
-  expect(screen.getByText('Loading client…')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Completed …' })).toBeDisabled()
   expect(readPayDetail).toHaveBeenCalledTimes(1)
   expect(readPayPage).not.toHaveBeenCalled()
+})
+
+it('reviews every ready trainer once and sends one confirmed batch with both revisions', async () => {
+  const data = payFixture()
+  data.sessions.push({ ...data.sessions[0], trainerId: 't2', id: 'pay2' })
+  const onApproveAll = vi.fn().mockResolvedValue([])
+  show({ data, onApproveAll, now: new Date('2026-09-10T00:00:00Z') })
+  expect(screen.getByRole('button', { name: 'Ready 2 / 2' })).toHaveAttribute('aria-expanded', 'false')
+  expect(screen.getByRole('button', { name: 'Not ready 0 / 2' })).toHaveAttribute('aria-expanded', 'false')
+  await userEvent.click(screen.getByRole('button', { name: 'Show remuneration amounts' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Approve All' }))
+  const dialog = screen.getByRole('dialog')
+  expect(dialog).toHaveTextContent('Marcus')
+  expect(dialog).toHaveTextContent('Rachel')
+  expect(dialog).toHaveTextContent('160.00')
+  expect(onApproveAll).not.toHaveBeenCalled()
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Approve All' }))
+  expect(onApproveAll).toHaveBeenCalledExactlyOnceWith({ cycle: '2026-09', reviews: { t1: { revision: expect.any(String) }, t2: { revision: expect.any(String) } } })
+})
+
+it('separates changed sessions from approved evidence without allowing a second approval', async () => {
+  const data = payFixture()
+  const [record] = cycleTrainers(data, '2026-09', owner, new Date('2026-09-16'))
+  const current = { ...record, rows: [{ ...record.rows[0], clientName: 'Revised name' }] }
+  const approved = { ...record, current, changed: true, status: 'Approved' }
+  show({ trainerId: 't1', views: [{ key: record.cycle.key, cycle: record.cycle, trainers: [approved] }] })
+  expect(screen.getByRole('alert')).toHaveTextContent('approved total stays fixed')
+  const groups = screen.getAllByRole('button', { name: 'Completed 1 / 1' })
+  await userEvent.click(groups[0])
+  expect(screen.getByLabelText('Cycle session breakdown')).toHaveTextContent('Amanda')
+  expect(screen.queryByText('Revised name')).toBeNull()
+  await userEvent.click(groups[1])
+  expect(screen.getByLabelText('Current session breakdown')).toHaveTextContent('Revised name')
+  expect(screen.queryByRole('button', { name: 'Approve Remuneration' })).toBeNull()
 })

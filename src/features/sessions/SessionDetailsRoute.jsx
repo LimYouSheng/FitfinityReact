@@ -35,6 +35,16 @@ export default function SessionDetailsRoute({ selectedSession, navigate, openCli
       }}
       onSaveVideo={async (exerciseId, blob, metadata) => { const result = await runAction(() => sessionService.saveVideo({ sessionId: selectedSession.id, exerciseId, file: blob, metadata }), { message: 'Exercise video saved.' }); await reload(); return result }}
       onRemoveVideo={async exerciseId => { await runAction(() => sessionService.removeVideo({ sessionId: selectedSession.id, exerciseId }), { tone: 'warning', message: 'Exercise video removed.' }); await reload() }}
+      onPreviewPreviousPlan={async () => {
+        const items = await sessionService.previousPlanFor({ sessionId: selectedSession.id })
+        return { source: items.length ? { items } : null }
+      }}
+      onCopyPreviousPlan={async preview => {
+        await runAction(() => sessionService.copyPreviousPlan({
+          sessionId: selectedSession.id, copySource: preview.source,
+        }), planNotification(selectedSession.exercisePlan ?? [], preview.source.items))
+        await reload()
+      }}
       onSavePlan={async items => {
         await runAction(() => sessionService.saveExercisePlan({ sessionId: selectedSession.id, items }), planNotification(selectedSession.exercisePlan ?? [], items))
         await reload()

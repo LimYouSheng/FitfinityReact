@@ -1,6 +1,5 @@
 import { businessClock } from './clock.js'
 import { addDays, buildClientSessions, clientStepErrors, packageFor, scheduleFitsWindows } from './clientOnboarding.js'
-import { GENDER_PREFERENCES } from './contact.js'
 import { requireActiveClient } from './clientPackages.js'
 import { sessionBookingConflict } from './bookingAvailability.js'
 import { selectedPackage } from './packages.js'
@@ -8,6 +7,11 @@ import { selectedPackage } from './packages.js'
 /** The saved weekly schedule remains authoritative when opening a new purchase. */
 export function packageDraftForClient(client, sessions, packages, today, reviewedMinimumStartDate) {
   const minimumStartDate = reviewedMinimumStartDate ?? addDays(today, 1)
+  if (!client.package?.id) return {
+    clientId: client.id, clientName: client.name, packageId: '', startDate: minimumStartDate, minimumStartDate,
+    sessionsPerWeek: 1, clientPreferences: [], trainerId: client.trainerId ?? '', expectedTrainerId: client.trainerId,
+    expectedSchedule: [], requestId: crypto.randomUUID(),
+  }
   const firstScheduled = buildClientSessions({ ...client, package: { ...client.package, startDate: minimumStartDate, total: 1, validityDays: 7 } })[0]
   const clientPreferences = structuredClone(client.clientPreferences ?? [])
   for (const slot of client.fixedWeeklySchedule ?? []) {
@@ -27,7 +31,6 @@ export function packageDraftForClient(client, sessions, packages, today, reviewe
     startDate: firstScheduled?.date ?? minimumStartDate,
     minimumStartDate,
     sessionsPerWeek: client.package.sessionsPerWeek,
-    genderPreference: client.genderPreference,
     clientPreferences,
     trainerId: client.trainerId,
     fixedWeeklySchedule: structuredClone(client.fixedWeeklySchedule),
@@ -47,9 +50,6 @@ export function buildPackageRenewal(db, client, draft, id) {
   }
   const trainer = db.trainers.find(item => item.id === draft.trainerId && item.status === 'active')
   if (!trainer) throw new Error('Choose an active trainer.')
-  if (!GENDER_PREFERENCES.includes(draft.genderPreference)) throw new Error('Choose a trainer preference.')
-  if ((draft.genderPreference === 'Female trainer preferred' && trainer.gender !== 'Female') ||
-      (draft.genderPreference === 'Male trainer preferred' && trainer.gender !== 'Male')) throw new Error('The selected trainer does not match this preference.')
   const definition = selectedPackage(db, draft)
   const schedule = structuredClone(draft.fixedWeeklySchedule)
   if (!scheduleFitsWindows(trainer, draft.clientPreferences, schedule, draft.sessionsPerWeek) ||
@@ -57,7 +57,7 @@ export function buildPackageRenewal(db, client, draft, id) {
     throw new Error('Review the fixed weekly schedule against the selected trainer and client availability.')
   }
   const purchasedPackage = { id, templateId: definition.id, templateVersion: definition.version, name: definition.name,
-    trainerId: trainer.id, genderPreference: draft.genderPreference, fixedWeeklySchedule: structuredClone(schedule), clientPreferences: structuredClone(draft.clientPreferences),
+    trainerId: trainer.id, fixedWeeklySchedule: structuredClone(schedule), clientPreferences: structuredClone(draft.clientPreferences),
     ...packageFor(draft.startDate, draft.sessionsPerWeek, definition, db.settings.freeGymMinimumFrequency) }
   const sessions = buildClientSessions({ ...client, trainerId: trainer.id, package: purchasedPackage, fixedWeeklySchedule: schedule })
   if (sessions.length !== purchasedPackage.total) throw new Error('Every session must fit within package validity. Choose another frequency or package.')

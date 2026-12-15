@@ -20,11 +20,8 @@ export default function ClientProfileRoute({ selectedClient, parts, navigate, op
   const { clientService } = services
   const { activeEdit } = useEditGuard()
   const notes = useClientNotes(selectedClient, Boolean(!loading && snapshot.capabilities?.clientNoteWrites && canReadClientCoachingNotes(user, selectedClient)), clientService, snapshot.sessionGeneration, services.readClientNotes, Boolean(activeEdit))
-  const progressClientId = selectedClient.id
   const previewRenewal = useCallback(draft => services.previewClientRenewalMatches({ id: selectedClient.id, draft }), [services, selectedClient.id])
   const reviewRenewal = useCallback(() => runAction(() => services.reviewClientRenewal({ id: selectedClient.id, expectedVersion: selectedClient.version })), [services, selectedClient.id, selectedClient.version, runAction])
-  const loadProgressReportHistory = useCallback(packageId =>
-    clientService.progressReportHistory({ id: progressClientId, packageId }), [clientService, progressClientId])
   return (<>
     {notes.error && <FailureFeedback error={notes.error} onRecover={notes.retry} reading retained />}
     <ClientProfilePage
@@ -78,7 +75,10 @@ export default function ClientProfileRoute({ selectedClient, parts, navigate, op
       sessionViewsAvailable={!apiMode || Boolean(snapshot.capabilities?.sessionReads)}
       progressRoute={parts[2] === 'progress'}
       progressPackageId={parts[2] === 'progress' ? parts[3] : undefined}
-      onOpenProgressPackage={id => navigate(`clients/${selectedClient.id}/progress/${id}`, { preserveView: true })}
+      onOpenProgressPackage={id => {
+        const path = `clients/${selectedClient.id}/progress`
+        navigate(id ? `${path}/${id}` : path, { preserveView: true })
+      }}
       onSelectProfileTab={tab => {
         if (parts[2] === 'progress') navigate(`clients/${selectedClient.id}${tab === 'progress' ? '/progress' : ''}`, { replace: true, preserveView: true })
       }}
@@ -137,7 +137,6 @@ export default function ClientProfileRoute({ selectedClient, parts, navigate, op
         await reload()
         return saved
       }}
-      onLoadProgressReportHistory={loadProgressReportHistory}
       onReassignTrainer={async draft => {
         const result = await runAction(() => clientService.reassignTrainer({ id: selectedClient.id, draft }), { message: 'Package Trainer permanently reassigned.' })
         await reload()

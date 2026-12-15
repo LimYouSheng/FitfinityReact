@@ -79,7 +79,7 @@ def test_open_sessions_are_eligible_without_an_invented_date(api, domain_db, gra
 
 
 @pytest.mark.parametrize("selected", [True, False])
-def test_only_selected_purchase_preference_constrains_replacement(
+def test_legacy_gender_preference_does_not_constrain_replacement(
     api, domain_db, graph, replacement, selected
 ):
     with domain_db.transaction() as session:
@@ -102,10 +102,7 @@ def test_only_selected_purchase_preference_constrains_replacement(
     response = api.get(path, params={"purchaseId": str(purchase_id)} if selected else {})
     assert response.status_code == 200, response.text
     error = response.json()["choices"][0]["error"]
-    if selected:
-        assert "preference" in error
-    else:
-        assert error is None
+    assert error is None
     assert snapshot(domain_db) == before
 
 

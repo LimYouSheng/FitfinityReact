@@ -34,7 +34,7 @@ class NewTrainer(NewAdmin):
     qualifications: StrictStr = Field(max_length=10000)
     publicProfile: Literal["Visible", "Hidden"]
     rates: RateValues | None = None
-    slots: list[AvailabilityWindow] = Field(min_length=1, max_length=10080)
+    slots: list[AvailabilityWindow] = Field(max_length=10080)
     approvalNeeded: ApprovalControls
 
     @field_validator("trainerType")
@@ -135,6 +135,7 @@ def reserve(session, principal, key, body):
         session.flush()
         rates = body.rates.model_dump() if principal.role == "owner" else DEFAULT_RATES
         trainer = Trainer(
+            awaiting_availability=not body.slots,
             user_id=user.id,
             name=body.name,
             email=body.email,

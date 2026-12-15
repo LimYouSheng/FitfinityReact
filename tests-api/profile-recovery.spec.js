@@ -46,7 +46,8 @@ for (const workflow of workflows) for (const committed of [true, false]) test(`$
       })
       await page.getByLabel('Client email', { exact: true }).fill(`recovered-${committed}@example.test`)
     }
-    if (kind === 'trainer') await page.getByLabel('Trainer qualifications', { exact: true }).fill(`Recovered qualification ${committed}`)
+    if (kind === 'trainer' && !await page.getByLabel('Qualification 1', { exact: true }).count()) await page.getByRole('button', { name: 'Add qualification' }).click()
+    if (kind === 'trainer') await page.getByLabel('Qualification 1', { exact: true }).fill(`Recovered qualification ${committed}`)
     if (kind === 'rates') await page.getByLabel('Peak rate', { exact: true }).fill(committed ? '65.43' : '66.54')
     if (kind === 'approvals') await panel.getByRole('checkbox', { name: 'Availability changes' }).setChecked(record.approve_availability)
     path = `/api/${kind === 'client' ? 'clients' : 'trainers'}/${record.id}/${kind === 'rates' ? 'rates' : kind === 'approvals' ? 'approvals' : 'personal-details'}`

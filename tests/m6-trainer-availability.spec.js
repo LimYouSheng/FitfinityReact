@@ -1,3 +1,4 @@
+import { removeAvailability } from './availability-controls.js'
 import { recoverPortalOnReturn, expectBackgroundReadFailure } from './fixtures.js'
 import { directoryData, directoryId, onboardingPolicy } from '../src/test/directory.js'
 import { expect, passwordSignIn, test, verifyAuthenticator } from './auth-api-fixture.js'
@@ -18,7 +19,7 @@ async function openAvailability(page, staffApi, supervised = true) {
   await menu.getByRole('button', { name: 'Availability', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Approved Availability', exact: true })).toBeVisible()
   await page.getByRole('button', { name: supervised ? 'Request Change' : 'Edit', exact: true }).click()
-  await page.getByRole('button', { name: 'Reset Availability', exact: true }).click()
+  await removeAvailability(page)
 }
 async function submit(page, supervised = true) {
   await page.getByRole('button', { name: supervised ? 'Send Request' : 'Save', exact: true }).click()

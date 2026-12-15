@@ -107,8 +107,8 @@ Trainer A requires approval for schedule changes; Trainer B has the permitted ap
 | Case | What to do | What should happen | Result | Remarks |
 | --- | --- | --- | --- | --- |
 | UAT-067 | View progress for two purchases. Change exercise, filter and page; go Back. Expand a second chart. | Purchases do not mix. View choices are retained; only one chart is expanded. Unclear older results are not assigned to a purchase by guesswork. | | |
-| UAT-068 | Prepare/download a report. Refresh without changes, then choose another purchase or change its content. | All recorded exercises are included. The PDF stays matched to the current purchase/content; an older preparation cannot replace it. | | |
-| UAT-069 | On the developer website, prepare and share the PDF to your own designated test destination. Cancel another share. With assistance, test unsupported file sharing and PDF preparation failure. | Cancelled sharing records no share. Unsupported sharing offers Download/Open; preparation failure offers Retry PDF. The app does not claim a message was delivered. | | |
+| UAT-068 | Expand a purchase in Progress and then in Past Progress. Verify that Share is the only report action. Refresh, then choose another purchase or change its content. | All recorded exercises are included. The PDF stays matched to the current purchase/content; an older preparation cannot replace it. | | |
+| UAT-069 | Use Share to open a mail app or save the PDF to your own test destination if the device offers it. Cancel another share. With assistance, test unsupported file sharing and PDF preparation failure. | Progress has no Email or Download button. Cancellation records no share. Unsupported sharing offers Open PDF. If preparation fails, retry with Share. The app does not claim a message was delivered. | | |
 | UAT-070 | Try report history for your assigned client and another client using supplied developer-site test links. | Report history is unavailable to Trainers; no history entries are disclosed. Permitted report viewing/sharing remains separate. | | |
 | UAT-071 | Browse Exercise Library. Try adding/editing an exercise and opening an inactive catalogue entry. | Active permitted exercises are visible. Catalogue editing is unavailable or denied; inactive entries are not offered. | | |
 | UAT-073 | With assistance: Ask a manager to replace/remove a library attachment. Try the old attachment and a supplied restricted link. Check from a second browser using the developer website; do not manually remove stored files. | Removed/restricted media cannot be newly opened. You cannot replace or remove library attachments. | | |
@@ -156,7 +156,7 @@ These cases require the UI refinement release; results remain blank until tested
 
 | Case | What to do | What should happen | Result | Remarks |
 | --- | --- | --- | --- | --- |
-| UI-MSG-01 | Choose a message category with the dropdown. Select two rows, mark them read, then mark a selected read row unread. Change page and category. | Only selected messages change. Successful selections clear; newly displayed unread messages are unchecked. Related records appear in the detail footer, leaving the message body clear. | | |
+| UI-MSG-01 | Flag a row. Switch among All, Unread and Read. Open an unread message and close it. Open it again and choose Mark as Unread. | The flag pins the message without changing its read state. Closing moves it to Read. The explicit choice returns it to Unread. Only the popup has read actions. |
 | UI-LOAD-01 | Open a page that loads remotely, then enable the device’s reduced-motion setting and repeat. | The real page headings, controls and sections remain visible; only unavailable values shimmer. Background reads preserve loaded values. Reduced motion stops the shimmer; assistive technology still announces local loading. | | |
 
 
@@ -179,8 +179,6 @@ These cases require the UI refinement release; results remain blank until tested
 | Check | Expected result | Result | Remarks |
 | --- | --- | --- | --- |
 | Create a first-time client with a package; repeat for a couple | One combined welcome/trainer/package/validity email per person, with no extra initial-package email and no client app login. A later purchase gets its own package email. | | |
-| Review and cancel a progress email | Current recipients are shown; cancel sends nothing. | | |
-| Confirm and reload the same progress email | Queued banner, durable original receipt, no duplicate message for unchanged content. | | |
 | Receive a session/package update in a designated test inbox | Correct credits and validity; no private notes, videos or other client's email address. | | |
 
 Live SES and physical-device acceptance remain unexecuted. Admin policy must require Owner approval where configured; approval alone sends nothing.

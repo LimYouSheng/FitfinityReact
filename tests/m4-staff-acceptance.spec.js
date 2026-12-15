@@ -32,7 +32,7 @@ test('M4 content is available, unknown routes are explicit and owner profile is 
   await page.evaluate(() => { location.hash = '#/unknown-page' })
   await expect(page.getByRole('heading', { name: 'Page unavailable', exact: true })).toBeVisible()
   await selectDemoIdentity(page, 'u-marcus')
-  await expect(page.getByRole('heading', { name: 'Trainer Dashboard', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Welcome back, Marcus Tan', exact: true })).toBeVisible()
   await page.evaluate(() => { location.hash = '#/owner-profile' })
   await expect(page.getByText('This profile is available to the owner.')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'General Information' })).toHaveCount(0)

@@ -87,7 +87,7 @@ export function remunerationRecord(db, key, trainerId, now = new Date()) {
   // Only changes to session evidence flag the approved record for review.
   const evidence = rows => rows.map(row => [row.sessionId, row.source]).sort(([a], [b]) => a.localeCompare(b))
   const changed = JSON.stringify(evidence(current.rows)) !== JSON.stringify(evidence(approved.rows))
-  return { ...approved, status: 'Approved', reviewCount: 0, changed, current, closed: true }
+  return { ...approved, status: 'Approved', reviewCount: 0, changed, current, closed: current.closed }
 }
 
 export function remunerationCycles(db, user, now = new Date()) {
@@ -109,4 +109,9 @@ export function cycleTrainers(db, key, user, now = new Date()) {
     .map(trainer => remunerationRecord(db, key, trainer.id, now))
     .filter(record => record.rows.length || (db.trainers.find(trainer => trainer.id === record.trainerId)?.status ?? 'active') === 'active')
     .sort((a, b) => a.trainerName.localeCompare(b.trainerName))
+}
+
+/** Closure is a calendar fact. Readiness depends on the reviewed sessions. */
+export function payReady(record) {
+  return record.totalSessions > 0 && record.sessions === record.totalSessions && record.reviewCount === 0 && !record.changed
 }

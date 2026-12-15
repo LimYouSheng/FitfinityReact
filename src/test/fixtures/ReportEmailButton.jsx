@@ -1,7 +1,7 @@
 import { useContext, useRef, useState } from 'react'
 import { PortalData } from '../../hooks/usePortalData.js'
 import { useNotifications } from '../../components/NotificationProvider.jsx'
-import BusyLabel from '../../components/BusyLabel.jsx'
+import PdfAction from '../../components/PdfAction.jsx'
 import ConfirmDialog from '../../components/ConfirmDialog.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import useOpeningReview from '../../hooks/useOpeningReview.js'
@@ -71,10 +71,7 @@ function ReportEmailAction({ services, clientId, purchaseId, disabled }) {
   }
   const label = 'Email Report'
   return <>
-    <button data-action-size="report" type="button" className="secondary-button strength-progress-share" aria-label={label} title={label} disabled={opening.pending || busy || disabled || Boolean(draft)} onClick={open}>
-      {opening.pending || busy ? <BusyLabel>Preparing</BusyLabel> : <><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 5l9 7 9-7" /></svg>
-      <span>{recovery ? 'Check Request' : label}</span></>}
-    </button>
+    <PdfAction icon={recovery ? 'refresh' : 'email'} label={label} disabled={disabled || Boolean(draft)} busy={opening.pending || busy} onClick={open}/>
     <ConfirmDialog open={opening.pending || Boolean(draft)} title={draft?.approval ? 'Request Owner approval?' : 'Email progress report?'}
       confirmLabel={draft?.approval ? 'Send Request' : 'Send Email'} busyLabel={busy && (draft?.approval ? 'Submitting' : 'Sending')}
       confirmDisabled={!draft || disabled} onCancel={() => { opening.cancel(); setDraft(null) }} onConfirm={submit}>

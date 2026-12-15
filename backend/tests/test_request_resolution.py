@@ -387,8 +387,11 @@ def replacement(domain_db, graph):
 
 
 def test_availability_decision_domain_transaction(domain_db, graph):
+    with domain_db.transaction() as session:
+        session.get(Trainer, graph["trainer_id"]).awaiting_availability = True
     identity = seed(domain_db, graph, "trainer_availability")
     with domain_db.transaction() as session:
+        assert session.get(Trainer, graph["trainer_id"]).awaiting_availability
         result = command.save(
             session,
             Principal(graph["owner_id"], "Owner", "owner", None),
@@ -397,6 +400,8 @@ def test_availability_decision_domain_transaction(domain_db, graph):
             command.ResolveRequest(expectedVersion=1, decision="approved"),
         )
         assert result.status == "approved"
+    with domain_db.transaction() as session:
+        assert not session.get(Trainer, graph["trainer_id"]).awaiting_availability
 
 
 @pytest.mark.parametrize("other", ["rejected", "cancelled"])

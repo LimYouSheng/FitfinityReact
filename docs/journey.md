@@ -1,5 +1,19 @@
 # Fitfinity complete journey
 
+## 15 December 2026 Singapore — Oracle and workflow review on PR #230
+
+[Revision 10](https://drive.google.com/file/d/1PjjdFg5Sa3-AKHDUEZr5iBFMVElKXd6_/view) pairs the approved dark screens with light-mode examples. The Owner profile fixture enables the verified email flow. The avatar menu, directory badges and outstanding requirements now have separate references. An offscreen drawer was casting a shadow over the light phone layout. Only the open drawer needs that shadow.
+
+The [Owner and Trainer walkthrough](uat/owner.md) passed locally in desktop Chromium, phone WebKit and tablet WebKit. It exercised invitation and sign-in, intake, scheduling, assessment exchange, an exercise plan, recording, signatures, pay evidence and export. The device inputs and external services were simulated. Verify delivery and file handling on physical devices before accepting the release.
+
+The UAT review found a database check that still required the cycle to close, and a mutation journal that required a trainer before intake. Migrations 0064 and 0065 align these constraints with [the business rules](business-rules.md#br-044). PostgreSQL tests cover early approval and the unassigned client lifecycle. Save recovery preserves the original request, and later evidence remains separate from approved remuneration.
+
+Local preflight passed with 414 strict visual cases and 227 quality checks. All 2,019 frontend unit tests passed. The focused backend run passed 455 of 457 tests. After the API contract and trainer matching corrections, both affected files passed all 42 tests. The final cancellation layout passed 15 follow-up visual cases, the desktop and tablet request checks, lint and code health. The final walkthrough also verified the second client’s package and scheduled times after saving a draft. Hosted suites remain separate.
+
+## 14 December 2026 Singapore — List review on PR #230
+
+The local revision moved creation controls above record panels and added the [page selection rules](business-rules.md#br-048). A cropped demo obscured where [package search, approval decisions and share history](code-owners/technical-behavior.md#where-the-additional-controls-appear) appear. Full-window checks with an isolated API and sample records covered those three flows on desktop and phone. A tablet Progress test reached its 30-second deadline on reload during concurrent visual work. It passed alone in 20.7 seconds with the same assertions and deadline. These checks do not establish physical device or deployment status.
+
 ## 14 December 2026 Singapore — Branch 3 calendar and local verification
 
 The [calendar](business-rules.md#br-051) now separates Owner and Admin counts from Trainer appointments. [Browser checks](../tests/m4-frontend-completion.spec.js) cover a busy day, the Singapore midnight boundary, a leap day, empty dates, role changes, monthly jumps and Back. The [geometry test](../tests/m4-client-packages.spec.js) checks weekly alignment and centered month numbers. A separate local layout check found no header collisions or overflowing day controls across 14 widths from 320 to 1440 pixels for both roles and views. The [acceptance worksheet](uat/owner.md#calendar-and-in-app-banners) records the remaining device checks.

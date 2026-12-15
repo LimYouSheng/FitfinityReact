@@ -1,10 +1,12 @@
 # Database schema
 
-The source map covers **113 application PostgreSQL tables** through the 63 Alembic revisions ending at `20261214_0063` on 14 December 2026 (Singapore). It excludes migration bookkeeping (`alembic_version`), PostgreSQL system tables and test-only fixtures. The original inventory was reviewed against `68b2eb2`.
+The source map covers **113 application PostgreSQL tables** through the 65 Alembic revisions ending at `20261215_0065` on 15 December 2026 (Singapore). It excludes migration bookkeeping (`alembic_version`), PostgreSQL system tables and test-only fixtures. The original inventory was reviewed against `68b2eb2`.
 
 **Deployment distinction:** this is a source-derived schema map verified in disposable local PostgreSQL 17.11. It is not an inspection of deployed RDS or customer records; the deployed migration head remains separately verified during release. Table presence does not certify provider, device or production acceptance.
 
 The schema owners are [SQLAlchemy models](../../backend/app/models), [Alembic migrations](../../backend/migrations/versions) and [database configuration](../../backend/app/database.py). [Business rules](../business-rules.md) own domain requirements; [Data lifecycle](../data-lifecycle.md) owns retention/deletion; [Runbook](../runbook.md) owns migration and restore operations. This document owns table structure and relationships.
+
+[Revision 0064](../../backend/migrations/versions/20261215_0064_pending_clients.py) adds `clients.requires_intake` and `trainers.awaiting_availability`. Only intake clients may lack an assigned trainer. The mutation journal also accepts that missing assignment. [Revision 0065](../../backend/migrations/versions/20261215_0065_approval_batch.py) adds the indexed `remuneration_approvals.batch_id` and permits approvals in a started cycle. The deferred totals check still reconciles every line, minute and cent.
 
 ## Overview
 

@@ -42,6 +42,7 @@ it('approval edits retain the reviewed version across refresh and close before p
   const { rerender } = render(<TrainerProfilePage {...props} />, { wrapper: Wrapper })
   const section = () => within(screen.getByRole('heading', { name: 'Permissions' }).closest('.panel'))
   expect(general().queryByRole('button', { name: 'Edit', exact: true })).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Permissions' }))
   fireEvent.click(section().getByRole('button', { name: 'Edit', exact: true }))
   fireEvent.click(section().getByRole('checkbox', { name: 'Availability changes' }))
   rerender(<TrainerProfilePage {...props} trainer={{ ...props.trainer, version: 9 }} />)
@@ -72,12 +73,12 @@ it('preserves an active trainer draft across refresh and updates ordinary read-o
   const props = { trainer: seed.trainers[0], viewer: owner, trainers: seed.trainers, clients: seed.clients, sessions: seed.sessions, policy: seed.settings }
   const { rerender } = render(<TrainerProfilePage {...props} />, { wrapper: Wrapper })
   fireEvent.click(general().getByRole('button', { name: 'Edit', exact: true }))
-  fireEvent.change(screen.getByLabelText('Trainer qualifications'), { target: { value: 'Unsaved qualifications' } })
+  fireEvent.change(screen.getByLabelText('Qualification 1'), { target: { value: 'Unsaved qualifications' } })
   rerender(<TrainerProfilePage {...props} trainer={{ ...props.trainer, qualifications: 'Refreshed qualifications' }} policy={{ ...seed.settings }} />)
-  expect(screen.getByLabelText('Trainer qualifications')).toHaveValue('Unsaved qualifications')
+  expect(screen.getByLabelText('Qualification 1')).toHaveValue('Unsaved qualifications')
   fireEvent.click(general().getByRole('button', { name: 'Cancel' }))
   fireEvent.click(general().getByRole('button', { name: 'Edit', exact: true }))
-  expect(screen.getByLabelText('Trainer qualifications')).toHaveValue('Refreshed qualifications')
+  expect(screen.getByLabelText('Qualification 1')).toHaveValue('Refreshed qualifications')
 })
 
 it('preserves session comments while editing and uses refreshed outcome data after Cancel', () => {

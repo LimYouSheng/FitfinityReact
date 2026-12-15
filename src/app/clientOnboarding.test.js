@@ -57,11 +57,11 @@ describe('M3 client onboarding domain', () => {
     expect(packageFor('2026-09-07', 2, DEFAULT_PACKAGES[1], mockPolicy.freeGymMinimumFrequency)).toMatchObject({ total: 24, validityDays: 180, durationWeeks: 12, freeGym: true })
   })
 
-  it('matches active trainers only and respects trainer gender preference', () => {
+  it('matches active trainers of any gender', () => {
     expect(matchTrainers(trainers, preferences).map(result => result.trainer.id)).toEqual(['t1', 't2'])
     expect(
-      matchTrainers(trainers, preferences, 'Female trainer preferred').map(result => result.trainer.id)
-    ).toEqual(['t2'])
+      matchTrainers(trainers.map(trainer => ({ ...trainer, gender: 'Other' })), preferences).map(result => result.trainer.id)
+    ).toEqual(['t1', 't2'])
   })
 
   it('builds fixed weekly slots only where the trainer covers the full range', () => {
@@ -117,7 +117,7 @@ describe('M3 sequential client validation', () => {
 
   it('uses the five named sections in the correct order', () => {
     expect(CLIENT_ONBOARDING_STEPS.map(step => step.title)).toEqual([
-      'General Information', 'Health & Assessments', 'Package & Preferences', 'Client Availability', 'Trainer Matching',
+      'General Information', 'Health & Assessments', 'Package Details', 'Client Availability', 'Trainer Matching',
     ])
   })
 
@@ -198,7 +198,7 @@ describe('dated booking-aware trainer matching', () => {
   const calendar = overrides => ({ startDate: '2027-06-07', sessionsPerWeek: 1,
     definition: { total: 2, validityDays: 90 }, clients: [], sessions: [], ...overrides })
   const booking = overrides => ({ id: 'booked', clientId: 'other', trainerId: 't1', date: '2027-06-07', from: '18:00', to: '19:00', status: 'planned', ...overrides })
-  const matches = (blocks, value) => matchTrainers(trainers, blocks, 'No gender preference', calendar(value))
+  const matches = (blocks, value) => matchTrainers(trainers, blocks, calendar(value))
 
   it('excludes a trainer occupied on any generated date without changing declared hours', () => {
     const before = structuredClone(trainers)

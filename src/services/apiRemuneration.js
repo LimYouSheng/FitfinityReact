@@ -24,7 +24,7 @@ function record(value, user, current = false) {
   }
   if (value.totalSessions !== value.rows.length || value.sessions !== value.rows.filter(row => row.billable).length || value.minutes !== value.rows.reduce((sum, row) => sum + row.durationMinutes, 0) || value.amountCents !== value.rows.reduce((sum, row) => sum + (row.amountCents ?? 0), 0) || value.reviewCount !== value.rows.filter(row => row.issues.length).length) fail()
   if (value.status === 'Approved') {
-    if (current || !value.closed || !uuid(value.approvedBy) || !timestamp(value.approvedAt) || !value.current) fail()
+    if (current || !uuid(value.approvedBy) || !timestamp(value.approvedAt) || !value.current) fail()
     record(value.current, user, true)
     if (value.current.trainerId !== value.trainerId || value.current.cycle.key !== value.cycle.key) fail()
   } else if (value.current !== null || value.approvedBy !== null || value.approvedAt !== null || value.changed) fail()
@@ -40,9 +40,18 @@ export function remunerationCommands(http, actionSession, reconciled = () => {})
   }
   const approve = reconciledCommand(http, actionSession, {
     reconciled: (saved, input, generation) => reconciled({ result: saved, input }, generation),
-    label: 'Remuneration approval', roles: ['owner'], path: input => `/api/remuneration/${input.cycle}/${input.trainerId}/approval`, receiptPath: '/api/remuneration-approvals',
-    bodyFor: input => ({ revision: input.revision }),
+    label: 'Remuneration approval', roles: ['owner'], path: input => input.reviews ? `/api/remuneration/${input.cycle}/approval` : `/api/remuneration/${input.cycle}/${input.trainerId}/approval`,
+    receiptPath: input => input.reviews ? '/api/remuneration-batches' : '/api/remuneration-approvals',
+    bodyFor: input => input.reviews ? { reviews: input.reviews } : { revision: input.revision },
     validate(value, input) {
+      if (input.reviews) {
+        const count = Object.keys(input.reviews).length
+        if (!Array.isArray(value) || value.length !== count || new Set(value.map(item => item?.trainerId)).size !== count || new Set(value.map(item => item?.id)).size !== count) fail()
+        for (const item of value) {
+          if (!uuid(item?.id) || !uuid(item.trainerId) || !input.reviews[item.trainerId] || item.cycle !== input.cycle || item.revision !== input.reviews[item.trainerId].revision || !timestamp(item.approvedAt)) fail()
+        }
+        return value
+      }
       if (!uuid(value?.id) || value.trainerId !== input.trainerId || value.cycle !== input.cycle || value.revision !== input.revision || !timestamp(value.approvedAt)) fail()
       return value
     },
@@ -66,6 +75,11 @@ export function remunerationCommands(http, actionSession, reconciled = () => {})
       const result = record(await http.get(`/api/remuneration/${input.cycle}/${input.trainerId}`, { expectedGeneration: sessionGeneration }), user)
       if (result.trainerId !== input.trainerId || result.cycle.key !== input.cycle) fail()
       return result
+    },
+    async approveAll(input, generation) {
+      const reviews = Object.entries(input?.reviews ?? {})
+      if (!month(input?.cycle) || !reviews.length || reviews.length > 2000 || !reviews.every(([id, row]) => uuid(id) && hash(row?.revision))) invalid()
+      return approve({ cycle: input.cycle, reviews: input.reviews }, generation)
     },
     async approve(input, generation) {
       if (!month(input?.cycle) || !uuid(input.trainerId) || !hash(input.revision)) invalid()

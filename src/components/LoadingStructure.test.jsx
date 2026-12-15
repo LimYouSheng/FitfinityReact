@@ -7,7 +7,7 @@ import { EditGuardProvider } from './EditGuardProvider.jsx'
 import OwnerProfilePage from '../features/owner/OwnerProfilePage.jsx'
 import SessionDetailsLoading from '../features/sessions/SessionDetailsLoading.jsx'
 import ClientAssessments from '../features/clients/ClientAssessments.jsx'
-import AssessmentHistoryDialog from '../features/clients/AssessmentHistoryDialog.jsx'
+import AssessmentHistoryDialog from '../test/fixtures/AssessmentHistoryDialog.jsx'
 import { assessmentHistoryKey } from '../services/apiPortalClientReads.js'
 import { ASSESSMENT_FORMS } from '../app/assessmentForms.js'
 

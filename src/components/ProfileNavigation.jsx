@@ -48,7 +48,7 @@ export default function ProfileNavigation({ items, activeKey, onSelect, children
         {items.map(([key, label, className = '']) => (
           <button
             key={key}
-            className={[activeKey === key ? 'active' : '', className].filter(Boolean).join(' ')}
+            className={['profile-link',activeKey === key ? 'active' : '', className].filter(Boolean).join(' ')}
             aria-current={activeKey === key ? 'true' : undefined}
             type="button"
             onClick={() => onSelect(key)}

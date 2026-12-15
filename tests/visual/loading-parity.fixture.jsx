@@ -1,10 +1,11 @@
+import ResourceReadiness from '../../src/app/ResourceReadiness.js'
 import ClientProfileTabs from '../../src/features/clients/ClientProfileTabs.jsx'
 import ClientPackageFields from '../../src/features/clients/ClientPackageFields.jsx'
 import PackagesPage from '../../src/features/setup/PackagesPage.jsx'
 import PackageProgress from '../../src/features/clients/PackageProgress.jsx'
 import StrengthProgress from '../../src/features/clients/StrengthProgress.jsx'
 import RemunerationPage from '../../src/features/remuneration/RemunerationPage.jsx'
-import AssessmentHistoryDialog from '../../src/features/clients/AssessmentHistoryDialog.jsx'
+import AssessmentHistoryDialog from '../../src/test/fixtures/AssessmentHistoryDialog.jsx'
 import AdminApprovalInbox from '../../src/features/messages/AdminApprovalInbox.jsx'
 import { ASSESSMENT_FORMS } from '../../src/app/assessmentForms.js'
 import { payFixture } from '../../src/test/fixtures/remuneration.js'
@@ -21,7 +22,7 @@ import ClientsPage from '../../src/features/clients/ClientsPage.jsx'
 import TrainersPage from '../../src/features/trainers/TrainersPage.jsx'
 import SessionDetailsLoading from '../../src/features/sessions/SessionDetailsLoading.jsx'
 import SessionDetailsPage from '../../src/features/sessions/SessionDetailsPage.jsx'
-import { MessageInbox } from '../../src/features/messages/MessagesPage.jsx'
+import MessagesPage, { MessageInbox } from '../../src/features/messages/MessagesPage.jsx'
 import { PortalData } from '../../src/hooks/usePortalData.js'
 import { seed } from '../../src/data/seed.js'
 import { mockPolicy } from '../../src/data/mockPolicy.js'
@@ -48,7 +49,7 @@ function View() {
   if (state === 'client-packages') return <ClientProfileTabs tab="package" readOnly={query.has('api')} renewalReadOnly={false} packageActionWorkflow={query.has('api') ? () => ({}) : undefined} recordLoading={loading} user={user} client={loading ? { id: client.id, people: [] } : client} clients={seed.clients} sessions={seed.sessions} trainers={seed.trainers} today="2026-09-02" packages={seed.packages} policy={mockPolicy} timeZone="Asia/Singapore" />
   if (state.startsWith('pay-')) return <RemunerationPage user={user} views={loading ? [] : payViews} policy={mockPolicy} loading={loading} cycleKey={state === 'pay-cycles' ? undefined : '2026-09'} trainerId={state === 'pay-sessions' ? 't1' : undefined} onNavigate={noop} onOpenSession={noop} />
   if (state === 'history') return <AssessmentHistoryDialog definition={ASSESSMENT_FORMS[0]} person={{ id: 'review-person', name: client.name }} services={{ readAssessmentHistory: loading ? hold : async () => history }} onClose={noop} timeZone="Asia/Singapore" />
-  if (state === 'approvals') return <AdminApprovalInbox user={user} services={{ readAdminRequests: loading ? hold : async () => approvals }} />
+  if (state === 'approvals') return <AdminApprovalInbox subject={approvals.items[0].id} user={user} services={{ readAdminRequests: loading ? hold : async () => approvals }} />
   if (state === 'packages' || state === 'package-detail') return <PackagesPage packages={seed.packages} policy={mockPolicy} readPage={loading ? hold : undefined} selectedId={state === 'package-detail' ? seed.packages[0].id : undefined} onNavigate={noop} onBack={noop} />
   if (state === 'progress-packages') return <PackageProgress loading={loading} client={loading ? { id: client.id } : client} sessions={seed.sessions} user={user} onOpenPackage={noop} timeZone="Asia/Singapore" />
   if (state === 'strength') return <StrengthProgress loading={loading} client={{ ...client, strengthProgress: loading ? [] : [{ id: 'review-exercise', name: 'Dumbbell Row', points: [{ date: '2026-09-01', load: 10 }, { date: '2026-09-02', load: 12 }] }] }} user={user} timeZone="Asia/Singapore" reportsAvailable={false} />
@@ -59,6 +60,9 @@ function View() {
   if (state === 'clients') return <ClientsPage user={user} clients={[client]} trainers={seed.trainers} readPage={loading ? hold : undefined} onOpen={noop} onAdd={noop} />
   if (state === 'trainers') return <TrainersPage user={user} trainers={[trainer]} readPage={loading ? hold : undefined} onOpen={noop} onAdd={noop} />
   if (state === 'session') return loading ? <SessionDetailsLoading /> : <SessionDetailsPage user={user} session={session} client={client} trainer={trainer} trainers={seed.trainers} policy={mockPolicy} today="2026-09-02" readOnly />
-  if (state === 'messages' || state === 'renewals') return <><div className="page-head"><h1>Messages</h1></div><MessageInbox embedded={state === 'renewals'} user={user} messages={[message]} timeZone="Asia/Singapore" readPage={loading ? hold : undefined} onMarkRead={noop} onMarkUnread={noop} /></>
+  if (state === 'messages') return <MessagesPage sharedUnread unreadCount={loading ? undefined : 1} user={user} messages={[message]} timeZone="Asia/Singapore" readPage={loading ? hold : undefined} onMarkRead={noop} onMarkUnread={noop} />
+  if (state === 'renewals') return <ResourceReadiness.Provider value={{ inbox: { ready: !loading } }}>
+    <MessageInbox embedded user={user} messages={loading ? [] : [message]} timeZone="Asia/Singapore" onMarkRead={noop} onMarkUnread={noop} />
+  </ResourceReadiness.Provider>
 }
 createRoot(document.getElementById('root')).render(<NotificationProvider><ActionConfirmationProvider><EditGuardProvider><PortalData value={portal}><AppShell user={user} route={state === 'client' ? 'clients' : state === 'trainer' ? 'trainers' : state === 'session' ? 'sessions' : state} messages={[]} onRoute={noop} onSignOut={noop}><View /></AppShell></PortalData></EditGuardProvider></ActionConfirmationProvider></NotificationProvider>)

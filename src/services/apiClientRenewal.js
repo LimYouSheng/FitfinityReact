@@ -15,13 +15,14 @@ const slots = draft => draft.fixedWeeklySchedule?.map(({ day, from, to }) => ({ 
 function validRenewalReview(v) {
   const p = v?.package
   return keys(v, ['id', 'version', 'name', 'trainerId', 'genderPreference', 'expected', 'minimumStartDate', 'package', 'fixedWeeklySchedule', 'clientPreferences'])
-    && uuid(v.id) && version(v.version) && typeof v.name === 'string' && v.name.trim() && uuid(v.trainerId) && digest(v.expected) && date(v.minimumStartDate)
+    && uuid(v.id) && version(v.version) && typeof v.name === 'string' && v.name.trim() && (uuid(v.trainerId) || (v.trainerId === null && p === null)) && digest(v.expected) && date(v.minimumStartDate)
     && ['No gender preference', 'Female trainer preferred', 'Male trainer preferred'].includes(v.genderPreference)
-    && keys(p, ['id', 'version', 'templateId', 'total', 'validityDays', 'sessionsPerWeek', 'startDate', 'endDate']) && uuid(p.id) && uuid(p.templateId) && version(p.version)
+    && (p === null ? v.fixedWeeklySchedule?.length === 0 && v.clientPreferences?.length === 0 : (
+      keys(p, ['id', 'version', 'templateId', 'total', 'validityDays', 'sessionsPerWeek', 'startDate', 'endDate']) && uuid(p.id) && uuid(p.templateId) && version(p.version)
     && version(p.total) && p.total <= 365 && version(p.validityDays) && version(p.sessionsPerWeek) && p.sessionsPerWeek <= 7 && date(p.startDate) && date(p.endDate) && p.startDate <= p.endDate
     && Array.isArray(v.fixedWeeklySchedule) && v.fixedWeeklySchedule.length === p.sessionsPerWeek && new Set(v.fixedWeeklySchedule.map(s => s?.id)).size === p.sessionsPerWeek && new Set(v.fixedWeeklySchedule.map(s => s?.day)).size === p.sessionsPerWeek
     && v.fixedWeeklySchedule.every(s => keys(s, ['id', 'day', 'from', 'to']) && uuid(s.id) && days.includes(s.day) && interval(s))
-    && Array.isArray(v.clientPreferences) && v.clientPreferences.length <= 2000 && v.clientPreferences.every(b => keys(b, ['days', 'from', 'to']) && interval(b) && Array.isArray(b.days) && b.days.length > 0 && b.days.every(d => days.includes(d)) && new Set(b.days).size === b.days.length)
+    && Array.isArray(v.clientPreferences) && v.clientPreferences.length <= 2000 && v.clientPreferences.every(b => keys(b, ['days', 'from', 'to']) && interval(b) && Array.isArray(b.days) && b.days.length > 0 && b.days.every(d => days.includes(d)) && new Set(b.days).size === b.days.length)))
 }
 
 export function renewalMatchBody(draft) {

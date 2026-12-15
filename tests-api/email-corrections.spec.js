@@ -1,4 +1,4 @@
-import { apiRequest, fetchRoute, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
+import { apiRequest, fetchRoute, test, expect, signIn, read, post, account, freshContext, openApprovalMessage } from './fixtures.js'
 
 async function openTrainer(page, info, scope, role = 'owner') {
   await signIn(page, role, account(scope, role), '/#/trainers')
@@ -185,10 +185,7 @@ test('supervised request recovers before Owner approval, Admin verification and 
     expect((await read(manager, '/api/directory')).trainers.find(item => item.id === trainer.id).email).toBe(trainer.email)
     const requests = (await read(manager, '/api/admin-requests')).filter(item => item.operation === 'trainer.email')
     expect(requests).toHaveLength(1)
-    await page.goto('/#/messages/approvals')
-    await page.getByRole('button', { name: 'Refresh Requests', exact: true }).click()
-    const row = page.locator('.info-row').filter({ hasText: 'emailapproval admin' }).filter({ hasText: 'pending' })
-    await row.getByRole('button', { name: 'Review', exact: true }).click()
+    await openApprovalMessage(page, 'emailapproval admin')
     await expect(page.getByRole('heading', { name: 'Request verified Trainer email change', exact: true })).toBeVisible()
     await expect(page.getByText(address, { exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Approve', exact: true }).click()

@@ -1,3 +1,4 @@
+import { expandFilters } from './expand-filters.js'
 import { expect, test, waitForPortal, mockPhysicalOrientation } from './fixtures.js'
 
 const KEY = 'fitfinity-m2-demo-db-v4'
@@ -147,6 +148,7 @@ test('trainer deactivation offers free replacements only and saves the chosen as
   await expect(dialog).toHaveCount(0)
   await expect(page).toHaveURL(/#\/trainers$/)
   await waitForPortal(page)
+  await expandFilters(page)
   await page.getByLabel('Search trainer', { exact: true }).fill('Marcus Tan')
   await page.getByLabel('Search trainer', { exact: true }).press('Tab')
   const row = page.getByLabel('Trainer list', { exact: true }).locator('.compact-list-row')

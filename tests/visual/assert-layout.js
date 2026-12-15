@@ -21,7 +21,7 @@ async function assertRecordLinks(page) {
 }
 
 async function assertSquareSections(page) {
-  const rounded = await page.locator('.panel,.profile-identity-card,.session-overview-grid,.assessment-card,.assessment-answer-section,.exercise-display-list,.message-title-row,.calendar-grid,.schedule-row').evaluateAll(nodes =>
+  const rounded = await page.locator('.modal-card,.profile-popover,.field-popover,.search-suggestions,.profile-menu .profile-tabs,.panel,.profile-identity-card,.session-overview-grid,.assessment-card,.assessment-answer-section,.exercise-display-list,.message-title-row,.calendar-grid,.schedule-row').evaluateAll(nodes =>
     nodes.filter(node => getComputedStyle(node).borderRadius !== '0px').map(node => node.className))
   expect(rounded, 'Section containers have square corners').toEqual([])
 }
@@ -45,12 +45,54 @@ export async function assertLayout(page) {
     return failures
   }))
   expect(overflow, 'Button text must fit horizontally and vertically before capture').toEqual([])
-  const wrongHeight = await page.locator('[data-action-size]:visible').evaluateAll(nodes => nodes.filter(node => Math.abs(node.getBoundingClientRect().height - (node.matches('.verification-card .primary-button') ? 44 : 32)) > .1).map(node => ({ label: node.textContent, height: node.getBoundingClientRect().height })))
-  expect(wrongHeight, 'Verification uses 44px and other actions use 32px').toEqual([])
+  const wrongHeight = await page.locator('[data-action-size]:visible').evaluateAll(nodes => nodes.flatMap(node => {
+    const mobile = innerWidth <= 699
+    const expected = node.matches('.verification-card .primary-button') ? 44
+      : node.closest('.exercise-video-choices, .session-export .modal-action-group') ? 38
+      : node.closest('.assessment-dialog .modal-action-group') ? (innerWidth <= 520 ? 40 : 38)
+      : node.closest('.create-card .onboarding-step-actions,.create-card .package-form>.inline-actions') ? (mobile ? 42 : 40)
+      : node.closest('.detail-surface>.section-head .exercise-edit-actions') ? 34
+      : node.querySelector('.new-object') || node.closest('.remuneration-actions') ? 36
+      : mobile && node.closest('.modal-card:has(.danger-button) .modal-action-group') ? 40 : 32
+    const height = node.getBoundingClientRect().height
+    return Math.abs(height - expected) > .1 ? [{ label: node.textContent, height, expected }] : []
+  }))
+  expect(wrongHeight, 'Actions retain their approved height for the current layout').toEqual([])
   const expectedWidths = { form: 80, section: 84, creation: 127, package: 152, schedule: 121, plan: 103, video: 116, assessment: 140, report: 132, message: 115, remuneration: 109, recovery: 116, pagination: 73 }
   const wrongWidths = await page.locator('[data-action-size]:visible').evaluateAll((nodes, widths) => nodes.flatMap(node => {
     if (node.matches('.action-icon,.compact-view') || node.closest('.exercise-video-choices')) return []
     const group = node.parentElement
+    const width = node.getBoundingClientRect().width
+    if (node.matches('.exercise-plan-head [aria-label="Add Exercise"]')) {
+      const save = group.querySelector('button:last-child').getBoundingClientRect()
+      const add = node.getBoundingClientRect()
+      return Math.abs(add.right - save.right) < .1 && add.top >= save.bottom && width >= 32 ? [] : [{ label: 'Add Exercise', width }]
+    }
+    if (innerWidth <= 430 && node.matches('.session-overview-panel.editing-section .inline-actions>button')) {
+      return width === 64 ? [] : [{ label: node.textContent, width, expected: 64 }]
+    }
+    if (innerWidth <= 460 && node.matches('.exercise-plan-head .exercise-edit-actions [data-action-size=form]')) {
+      const expected = innerWidth <= 383 ? Math.max(46, Math.min(55, innerWidth * .145)) : 56
+      return Math.abs(width - expected) < .1 ? [] : [{ label: node.textContent, width, expected }]
+    }
+    const min = node.querySelector('.new-object') ? 116
+      : node.matches('.exercise-plan-head>[aria-label="Previous Plan"]') ? 64
+      : node.closest('.detail-surface>.section-head .exercise-edit-actions') ? (innerWidth <= 420 ? 54 : 64)
+      : node.closest('.create-card .onboarding-step-actions,.create-card .package-form>.inline-actions') ? 108
+      : node.closest('.assessment-dialog .modal-action-group') ? 88 : 0
+    if (min) return width >= min && width <= group.clientWidth + .1 ? [] : [{ label: node.textContent, min, width }]
+    if (node.matches('.remuneration-money-toggle')) return width === 32 ? [] : [{ label: 'Amounts', width }]
+    if (node.closest('.session-export .modal-action-group') || (innerWidth <= 699 && node.closest('.modal-card:has(.danger-button) .modal-action-group'))) {
+      const expected = (group.clientWidth - parseFloat(getComputedStyle(group).columnGap)) / 2
+      return Math.abs(width - expected) <= .1 ? [] : [{ label: node.textContent, expected, width }]
+    }
+    if (group.matches('.calendar-modes')) {
+      // A single segmented control shares one row with the period selector.
+      const width = group.closest('.calendar-controls').getBoundingClientRect().width
+      const expected = width <= 320 ? 54 : width <= 495 ? 63 : 80
+      const actual = node.getBoundingClientRect().width
+      return Math.abs(actual - expected) > .1 ? [{ label: node.textContent, expected, actual }] : []
+    }
     const expected = node.dataset.actionSize === 'email'
       ? (group.childElementCount === 1 || group.clientWidth <= 245 ? group.clientWidth : (group.clientWidth - 8) / 2)
       : widths[node.dataset.actionSize]
@@ -64,7 +106,7 @@ export async function assertLayout(page) {
       const rect = group.getBoundingClientRect(), style = getComputedStyle(group)
       const controls = [...group.children].map(node => node.getBoundingClientRect().toJSON())
       const body = group.closest('.modal-body').getBoundingClientRect()
-      return { width:rect.width, gap:parseFloat(style.columnGap), controls, bodyBottom:body.bottom }
+      return { width:rect.width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight), gap:parseFloat(style.columnGap), controls, bodyBottom:body.bottom }
     })
     expect(layout.controls).toHaveLength(2)
     for (const control of layout.controls) {

@@ -38,11 +38,11 @@ class RenewalReview(Contract):
     id: UUID
     version: int
     name: str
-    trainerId: UUID
+    trainerId: UUID | None
     genderPreference: str
     expected: str = Field(pattern=r"^[0-9a-f]{64}$")
     minimumStartDate: date
-    package: RenewalPurchase
+    package: RenewalPurchase | None
     fixedWeeklySchedule: list[RenewalSlot]
     clientPreferences: list[Preference]
 
@@ -81,20 +81,30 @@ def review(session, principal, identity, *, write=False):
             p for p in purchases if p.trainer_id == principal.trainer_id and p.status == "active"
         ]
         current = max(own, key=lambda p: (p.start_date, p.id), default=None)
-    if current is None:
+    if current is None and (purchases or not client.requires_intake):
         raise AuthError("directory_incomplete", "Current package details are unavailable.", 503)
-    slots = bounded(
-        session,
-        select(PurchaseScheduleSlot)
-        .where(PurchaseScheduleSlot.purchase_id == current.id)
-        .order_by(PurchaseScheduleSlot.weekday, PurchaseScheduleSlot.id)
-        .with_for_update(read=not write),
+    slots = (
+        []
+        if current is None
+        else bounded(
+            session,
+            select(PurchaseScheduleSlot)
+            .where(PurchaseScheduleSlot.purchase_id == current.id)
+            .order_by(PurchaseScheduleSlot.weekday, PurchaseScheduleSlot.id)
+            .with_for_update(read=not write),
+        )
     )
-    preferences = bounded(
-        session,
-        select(PurchasePreference)
-        .where(PurchasePreference.purchase_id == current.id)
-        .order_by(PurchasePreference.weekday, PurchasePreference.starts_at, PurchasePreference.id),
+    preferences = (
+        []
+        if current is None
+        else bounded(
+            session,
+            select(PurchasePreference)
+            .where(PurchasePreference.purchase_id == current.id)
+            .order_by(
+                PurchasePreference.weekday, PurchasePreference.starts_at, PurchasePreference.id
+            ),
+        )
     )
     evidence = {
         "client": [
@@ -134,7 +144,9 @@ def review(session, principal, identity, *, write=False):
         }[client.gender_preference],
         expected=expected,
         minimumStartDate=minimum,
-        package=RenewalPurchase(
+        package=None
+        if current is None
+        else RenewalPurchase(
             id=current.id,
             version=current.version,
             templateId=current.template_id,

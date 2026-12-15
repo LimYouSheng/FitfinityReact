@@ -1,0 +1,25 @@
+import { expect } from '@playwright/test'
+
+export async function removeAvailability(scope) {
+  const rows = scope.locator('.onboarding-preference-row')
+  await expect(rows.first()).toBeVisible()
+  for (let count = await rows.count(); count > 0; count--) {
+    await rows.first().getByRole('button', { name: /^Remove / }).click()
+    await expect(rows).toHaveCount(count - 1)
+  }
+  await expect(scope.getByRole('button', { name: 'Reset Availability' })).toHaveCount(0)
+}
+
+export async function checkTimeRow(page) {
+  const add = page.getByRole('button', { name: 'Add Time', exact: true })
+  await expect(add.locator('svg')).toBeVisible()
+  const plus = await add.boundingBox()
+  expect([plus.width, plus.height]).toEqual([36, 36])
+  for (const label of ['Availability from', 'Availability to']) {
+    const field = await page.getByLabel(label, { exact: true }).boundingBox()
+    expect(field.height).toBe(44)
+    expect(field.width).toBeGreaterThan(plus.width)
+    expect(Math.abs(field.y + field.height / 2 - plus.y - plus.height / 2)).toBeLessThanOrEqual(1)
+  }
+  await expect(page.getByRole('button', { name: 'Reset Availability' })).toHaveCount(0)
+}

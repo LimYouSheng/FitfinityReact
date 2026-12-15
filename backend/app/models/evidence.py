@@ -40,6 +40,7 @@ class RemunerationApproval(ActorEvidence, Record, Base):
         ),
     )
     trainer_id: Mapped[UUID] = mapped_column(ForeignKey("trainers.id"), index=True)
+    batch_id: Mapped[UUID | None] = mapped_column(index=True)
     trainer_name: Mapped[str] = mapped_column(String(200))
     cycle_key: Mapped[str] = mapped_column(String(7))
     cycle_start: Mapped[date] = mapped_column(Date)

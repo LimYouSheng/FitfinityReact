@@ -22,6 +22,7 @@ test.beforeEach(async ({ page }) => {
 async function open(page, route) {
   await page.goto('/#/' + route)
   await expect(page.locator('.portal-shell')).toHaveAttribute('aria-busy', 'false')
+  await expect(page.locator('.sidebar')).toHaveCSS('box-shadow', 'none')
   await page.evaluate(() => document.fonts.ready)
   await expect(page.locator('.portrait-orientation')).toHaveCount(0)
 }
@@ -34,6 +35,16 @@ async function screenshot(page, name, fullPage = true) {
 for (const route of routes) test(`page ${route}`, async ({ page }) => {
   await open(page, route)
   await screenshot(page, route.replaceAll('/', '-'))
+  if (route === 'remuneration/2026-09') {
+    const group = page.getByRole('button', { name: /^Not ready/ })
+    await expect(group).toHaveAttribute('aria-expanded', 'false')
+    await group.click()
+    const badge = page.locator('.remuneration-trainer-row .remuneration-status').first()
+    await expect(badge).toHaveText('Not ready')
+    const size = await badge.boundingBox()
+    expect(size.height).toBeLessThanOrEqual(28)
+    expect(size.width).toBeLessThan(100)
+  }
   if (route === 'dashboard') {
     await page.getByRole('button', { name: 'Show sessions for 2026-09-02' }).click()
     const day = page.getByRole('dialog', { name: 'Calendar sessions' })
@@ -41,18 +52,21 @@ for (const route of routes) test(`page ${route}`, async ({ page }) => {
     await screenshot(page, 'dashboard-day', false)
     await day.getByRole('button', { name: 'Close calendar sessions' }).click()
     await expect(day).toHaveCount(0)
+    await page.getByRole('button', { name: 'Calendar filters' }).click()
     await page.getByRole('button', { name: 'Monthly', exact: true }).click()
     await expect(page.locator('.calendar-month .session-count-icon').first()).toBeVisible()
     await screenshot(page, 'dashboard-month')
     await page.goto('/?trainer#/dashboard')
     await expect(page.locator('.portal-shell')).toHaveAttribute('aria-busy', 'false')
+  await expect(page.locator('.sidebar')).toHaveCSS('box-shadow', 'none')
     await page.evaluate(() => document.fonts.ready)
-    await page.getByRole('button', { name: 'Weekly', exact: true }).click()
+    await page.getByRole('button', { name: 'Calendar filters' }).click()
     await expect(page.locator('.trainer-agenda .calendar-event').first()).toBeVisible()
     await expect(page.locator('.calendar-grid, .calendar-summary')).toHaveCount(0)
     await screenshot(page, 'dashboard-trainer-week')
     await page.getByRole('button', { name: 'Monthly', exact: true }).click()
-    await expect(page.locator('.agenda-jump').first()).toBeVisible()
+    await expect(page.locator('.trainer-agenda')).toHaveCount(0)
+    await expect(page.locator('.calendar-month .session-count-icon').first()).toBeVisible()
     await screenshot(page, 'dashboard-trainer-month')
   }
   if (route === 'messages') {
@@ -76,24 +90,10 @@ for (const route of routes) test(`page ${route}`, async ({ page }) => {
     await expect(dialog).toHaveScreenshot('message-time-change.png')
   }
   if (route === 'exercises') {
-    await page.getByRole('checkbox', { name: 'Select Dumbbell renegade row', exact: true }).check()
-    const second = page.getByRole('checkbox', { name: 'Select Cable wood chop', exact: true })
-    await second.check()
-    await expect(second).toBeChecked()
-    // Full-page capture can move the emulated pointer when the phone viewport expands.
-    if (test.info().project.name === 'phone') {
-      await page.mouse.move(0, 0)
-      await expect(second.and(page.locator(':hover'))).toHaveCount(0)
-    } else {
-      await second.hover()
-      await expect(second.and(page.locator(':hover'))).toBeVisible()
-    }
-    await screenshot(page, 'exercise-selection')
-    await page.getByRole('button', { name: 'Deactivate selected exercises' }).click()
-    await expect(page.getByRole('dialog', { name: 'Deactivate 2 exercises?' })).toBeVisible()
-    await screenshot(page, 'exercise-bulk-confirm')
-    await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
-    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(page.locator('.exercise-library-page input[type="checkbox"]')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Select', exact: true })).toHaveCount(0)
+    await page.getByRole('button', { name: 'List filters' }).click()
+    await expect(page.getByRole('searchbox', { name: 'Search exercises' })).toBeVisible()
     await open(page, 'exercises/library-001')
     await expect(page.getByRole('heading', { name: 'Dumbbell renegade row' })).toBeVisible()
     await screenshot(page, 'exercise-view')
@@ -108,7 +108,8 @@ for (const route of routes) test(`page ${route}`, async ({ page }) => {
     const toggle = page.locator('.profile-menu summary')
     if (await toggle.isVisible()) await toggle.click()
     const action = page.getByRole('button', { name: 'Deactivate Admin', exact: true })
-    await expect(action.locator('svg')).toBeVisible()
+    if (page.viewportSize().width <= 600) await expect(action.locator('svg')).toBeHidden()
+    else await expect(action.locator('svg')).toBeVisible()
     await screenshot(page, 'admin-profile-menu')
     await action.click()
     await expect(page.getByRole('dialog', { name: 'Deactivate Jamie Tan?' })).toBeVisible()
@@ -210,6 +211,8 @@ test('session detail and signing controls', async ({ page }) => {
   await page.getByRole('button', { name: 'Export Summary' }).click()
   const dialog = page.getByRole('dialog', { name: 'Export Summary' })
   await expect(dialog.getByRole('button', { name: 'Download PDF' })).toBeEnabled()
+  await expect(dialog.getByRole('checkbox')).toHaveCount(0)
+  await expect(dialog.getByRole('button', { name: 'Share PDF' }).locator('svg')).toHaveCount(1)
   await screenshot(page, 'session-export')
   await dialog.getByRole('button', { name: 'Close dialog' }).click()
   await page.getByRole('button', { name: 'Client Sign', exact: true }).click()
@@ -219,6 +222,9 @@ test('session detail and signing controls', async ({ page }) => {
 
 for (let index = 0; index < 11; index += 1) test(`health form ${index + 1}`, async ({ page }) => {
   await open(page, 'clients/c1')
+  const toggle = page.locator('.profile-menu summary')
+  if (await toggle.isVisible()) await toggle.click()
+  await page.locator('.profile-tabs').getByRole('button', { name: 'Health & Assessments', exact: true }).click()
   await page.locator('.assessment-card').nth(index).click()
   const dialog = page.locator('.assessment-dialog')
   await expect(dialog).toBeVisible()

@@ -255,9 +255,9 @@ export default function SessionDetailsPage({
       <Panel className={`top-gap exercise-plan-panel ${activeEditor === 'exercise' ? 'editing-section' : ''}`}>
         <ExercisePlanEditor
           previousPlan={onPreviewPreviousPlan && (
-            <PreviousPlanDialog available={canEditPlan && !activeEditor}
+            <PreviousPlanDialog available={canEditPlan && activeEditor === 'exercise'}
               onPreview={onPreviewPreviousPlan} onCopy={onCopyPreviousPlan}
-              onBegin={() => setActiveEditor('previous')} onEnd={() => setActiveEditor(null)} />
+              onCopied={() => setActiveEditor(null)} />
           )}
           catalog={exerciseCatalog ?? READ_CATALOG}
           items={session.exercisePlan ?? []}

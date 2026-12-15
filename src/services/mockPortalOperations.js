@@ -66,7 +66,7 @@ export const mockPortalOperations = {
     requestTrainerChange: ({ sessionId, replacementTrainerId }, { actor }) => sessionService.requestTrainerChange(sessionId, actor, replacementTrainerId),
     saveExercisePlan: ({ sessionId, items }, { actor }) => sessionService.saveExercisePlan(sessionId, items, actor),
     previousPlanFor: ({ sessionId }, { actor }) => sessionService.previousPlanFor(sessionId, actor),
-    copyPreviousPlan: ({ sessionId }, { actor }) => sessionService.copyPreviousPlan(sessionId, actor),
+    copyPreviousPlan: ({ sessionId, copySource }, { actor }) => sessionService.copyPreviousPlan(sessionId, actor, copySource),
     saveOutcome: ({ sessionId, outcome }, { actor }) => sessionService.saveOutcome(sessionId, outcome, actor),
     saveClientSummary: ({ sessionId, summary }, { actor }) => sessionService.saveClientSummary(sessionId, summary, actor),
     markWhatsAppOpened: ({ sessionId }, { actor }) => sessionService.markWhatsAppOpened(sessionId, actor),
@@ -94,6 +94,7 @@ export const mockPortalOperations = {
   remunerationService: {
     list: (_input, { actor }) => remunerationService.list(actor),
     detail: ({ cycle, trainerId }, { actor }) => remunerationService.detail(cycle, trainerId, actor),
+    approveAll: ({ cycle, reviews }, { actor }) => remunerationService.approveAll(cycle, reviews, actor),
     approve: ({ cycle, trainerId, revision }, { actor }) => remunerationService.approve(cycle, trainerId, revision, actor),
   },
 }

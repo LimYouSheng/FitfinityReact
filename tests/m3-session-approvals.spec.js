@@ -7,7 +7,7 @@ async function request(page, type = 'session_time') {
   data.sessions.find(item => item.id === 's1').date = '2026-09-02'
   await page.addInitScript(({key, data}) => { if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(data)) }, {key:KEY, data})
   await page.goto('/#/dashboard')
-  await expect(page.getByRole('heading', { name:'Owner Dashboard' })).toBeVisible()
+  await expect(page.getByRole('heading', { name:'Welcome back, Chau' })).toBeVisible()
   await page.evaluate(({key,type}) => {
     const db = JSON.parse(localStorage.getItem(key))
     const session = db.sessions.find(item => item.id === 's1')
@@ -25,7 +25,7 @@ test('M3 dashboard Add Trainer opens the canonical form and browser Back returns
   await page.getByRole('button',{name:'Add Trainer',exact:true}).click()
   await expect(page.getByLabel('Trainer name',{exact:true})).toBeVisible()
   await page.goBack()
-  await expect(page.getByRole('heading',{name:'Owner Dashboard'})).toBeVisible()
+  await expect(page.getByRole('heading',{name:'Welcome back, Chau'})).toBeVisible()
   expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(0)
 })
 test('M3 owner reviews time, cancels confirmation, then approves once', async ({page}) => {

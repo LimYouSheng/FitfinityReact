@@ -1,6 +1,6 @@
 import { mockPolicy } from '../data/mockPolicy.js'
 import { useEffect, useState } from 'react'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import ProfileNavigation from './ProfileNavigation.jsx'
@@ -91,13 +91,23 @@ it('keeps the current label when leaving an edit is cancelled and changes it aft
   fireEvent.click(summary)
   fireEvent.click(screen.getByRole('button', { name: 'Session History' }))
   expect(summary).toHaveTextContent('Overview')
-  fireEvent.click(screen.getByRole('button', { name: 'Cancel', exact: true }))
+  fireEvent.click(screen.getByRole('button', { name: 'Stay', exact: true }))
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   expect(summary).toHaveTextContent('Overview')
   fireEvent.click(summary)
   fireEvent.click(screen.getByRole('button', { name: 'Session History' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Discard Changes' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Leave' }))
   await waitFor(() => expect(summary).toHaveTextContent('Session History'))
+})
+
+it.each(['owner', 'admin', 'trainer'])('shows the read-only Trainer role in General Information for the %s account', role => {
+  const trainer = seed.trainers.find(item => item.id === 't1')
+  const viewer = { id: 'staff', role, trainerId: role === 'trainer' ? trainer.id : undefined }
+  render(<Providers><TrainerProfilePage policy={mockPolicy} trainer={trainer} trainers={seed.trainers} clients={seed.clients} sessions={seed.sessions} viewer={viewer} /></Providers>)
+  const general = within(screen.getByRole('heading', { name: 'General Information' }).closest('section'))
+  expect(general.getByText('Role').parentElement).toHaveTextContent(/^RoleTrainer$/)
+  expect(general.queryByLabelText('Role')).toBeNull()
+  expect(general.getByText('Trainer type').parentElement).toHaveTextContent(trainer.trainerType)
 })
 
 it('keeps Assigned Clients for owners and removes both its control and content for a trainer', () => {

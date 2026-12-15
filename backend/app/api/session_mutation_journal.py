@@ -39,8 +39,6 @@ LABELS = {
     "session.time": "Session time change",
     "session.trainer": "Session Trainer change",
     "session.postpone": "Session postponement",
-    "session.plan": "Exercise plan saved",
-    "session.copy_plan": "Previous exercise plan copied",
     "session.outcome": "Session outcome saved",
     "session.summary": "Client summary saved",
     "session.handoff": "Session opening recorded",

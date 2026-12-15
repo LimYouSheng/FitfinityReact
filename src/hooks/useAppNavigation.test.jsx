@@ -15,7 +15,7 @@ function Harness() {
     <button onClick={() => goBack('clients')}>App Back</button></>
 }
 const output = () => screen.getByRole('status')
-const dialog = () => screen.getByRole('dialog', { name: 'Leave this edit?' })
+const dialog = () => screen.getByRole('dialog', { name: 'Leave without saving?' })
 const traverse = async direction => { await act(async () => { history.go(direction) }) }
 const decide = async name => {
   fireEvent.click(within(dialog()).getByRole('button', { name, exact: true }))
@@ -28,7 +28,7 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
 
-it('restores the current entry before native Back confirmation, retains the draft on Cancel, then leaves once', async () => {
+it('restores the current entry before native Back confirmation, retains the draft on Stay, then leaves once', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Client one' }))
   fireEvent.change(screen.getByLabelText('Draft'), { target: { value: 'unsaved' } })
   const accepted = vi.fn()
@@ -45,11 +45,11 @@ it('restores the current entry before native Back confirmation, retains the draf
   expect(location.hash).toBe('#/clients/c1')
   expect(history.state.fitfinityDepth).toBe(1)
   expect(output()).toHaveTextContent('clients/c1')
-  await decide('Cancel')
+  await decide('Stay')
   expect(screen.getByLabelText('Draft')).toHaveValue('unsaved')
   await traverse(-1)
   await waitFor(() => expect(dialog()).toBeInTheDocument())
-  await decide('Discard Changes')
+  await decide('Leave')
   await waitFor(() => expect(location.hash).toBe('#/clients'))
   expect(output()).toHaveTextContent(/^clients$/)
   expect(history.state.fitfinityDepth).toBe(0)
@@ -64,10 +64,10 @@ it('guards native Forward and preserves the Forward entry after cancellation', a
   await traverse(1)
   await waitFor(() => expect(dialog()).toBeInTheDocument())
   expect(location.hash).toBe('#/clients/c1')
-  await decide('Cancel')
+  await decide('Stay')
   await traverse(1)
   await waitFor(() => expect(dialog()).toBeInTheDocument())
-  await decide('Discard Changes')
+  await decide('Leave')
   await waitFor(() => expect(location.hash).toBe('#/clients/c2'))
   expect(output()).toHaveTextContent('clients/c2')
 })
@@ -79,7 +79,7 @@ it('guards direct hash navigation and handles the duplicate hashchange event onc
   await waitFor(() => expect(dialog()).toBeInTheDocument())
   expect(screen.getAllByRole('dialog')).toHaveLength(1)
   expect(location.hash).toBe('#/clients/c1')
-  await decide('Cancel')
+  await decide('Stay')
   expect(output()).toHaveTextContent('clients/c1')
   expect(screen.getByLabelText('Draft')).toHaveValue('keep')
 })
@@ -88,7 +88,7 @@ it('does not prompt twice for App Back and supports repeating the same clean Bac
   fireEvent.click(screen.getByRole('button', { name: 'Client one' }))
   fireEvent.change(screen.getByLabelText('Draft'), { target: { value: 'edit' } })
   fireEvent.click(screen.getByRole('button', { name: 'App Back' }))
-  await decide('Discard Changes')
+  await decide('Leave')
   await waitFor(() => expect(location.hash).toBe('#/clients'))
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   fireEvent.change(screen.getByLabelText('Draft'), { target: { value: '' } })

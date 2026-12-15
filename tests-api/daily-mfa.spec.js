@@ -57,7 +57,7 @@ test('daily enrollment gates real API reads and persists only after a valid auth
       await dialog.getByRole('button', { name: 'Verify', exact: true }).click()
       await preparation
       await expect(dialog.getByText('Lifting the weights...', { exact: true })).toBeVisible()
-      await expect(page.getByRole('heading', { name: /Dashboard/ })).toHaveCount(0)
+      await expect(page.getByRole('group', { name: / Dashboard$/ })).toHaveCount(0)
     } finally { release() }
     const response = await prepared
     expect(response.status()).toBe(200)

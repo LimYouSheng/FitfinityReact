@@ -57,7 +57,7 @@ export function trainerStepErrors(draft, step, { requireComplete = true } = {}) 
   }
   if (step === 'availability') {
     const blocks = draft.availabilityBlocks
-    if (!Array.isArray(blocks) || !blocks.length) errors.availability = 'Add at least one availability block.'
+    if (!Array.isArray(blocks)) errors.availability = 'Review the availability slots.'
     else {
       for (let index = 0; index < blocks.length; index += 1) {
         const error = availabilityBlockError(blocks[index], blocks.slice(0, index), true)
@@ -95,7 +95,7 @@ export function buildTrainerRecord(draft, id) {
     birthday: draft.birthday || '', gender: draft.gender, trainerType: text(draft.trainerType),
     qualifications: text(draft.qualifications), publicProfile: draft.publicProfile,
     rates: { peak: Number(draft.rates.peak), offPeak: Number(draft.rates.offPeak) },
-    availability: availabilityByDay(draft.availabilityBlocks),
+    awaitingAvailability: !draft.availabilityBlocks.length, availability: availabilityByDay(draft.availabilityBlocks),
     approvalNeeded: Object.fromEntries(APPROVAL_FIELDS.map(([field]) => [field, draft.approvalNeeded[field]])),
     monthlyActivity: { sessions: 0, hours: 0, peak: 0, offPeak: 0 },
   }

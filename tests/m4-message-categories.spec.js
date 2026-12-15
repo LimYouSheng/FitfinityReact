@@ -1,3 +1,4 @@
+import { expandFilters } from './expand-filters.js'
 import { test, expect, drawClientSignature, saveClientAndReviewCompletion, selectDemoIdentity, mockPhysicalOrientation } from './fixtures.js'
 import { seed } from '../src/data/seed.js'
 
@@ -16,6 +17,7 @@ async function start(page, route = 'messages', firstRenewalTitle = 'Renewal 0') 
 }
 
 async function selectCategory(page, label) {
+  await expandFilters(page, 'Message filters')
   const filter = page.getByLabel('Message category', { exact: true })
   await filter.click()
   await page.getByRole('listbox', { name: 'Message category' }).getByRole('option', { name: label, exact: true }).click()
@@ -26,7 +28,7 @@ async function selectCategory(page, label) {
 test('M4 shared profile navigation filters Messages by category with dates, search and pagination reset', async ({ page }) => {
   await start(page)
   const title = page.getByRole('heading', { name: 'Messages', exact: true })
-  const badge = title.locator('..').locator('.status-badge')
+  const badge = title.locator('..').locator('.list-count')
   await expect(badge).toHaveText('13 new')
   const [a, b] = await Promise.all([title.boundingBox(), badge.boundingBox()])
   expect(a.x + a.width).toBeLessThanOrEqual(b.x)
@@ -62,7 +64,9 @@ test('M4 dashboard renewal preview opens shared details and keeps read state in 
     await expect(row.getByRole('button')).toHaveCount(1)
     await expect(row.getByRole('button', { name: /^Remove / })).toHaveCount(0)
   }
-  await expect(preview.locator('time, .message-approval-status, .message-title-head')).toHaveCount(0)
+  await expect(preview.locator('.message-approval-status, .message-title-head')).toHaveCount(0)
+  await expect(preview.locator('.reminder-date time')).toHaveCount(3)
+  await expect(preview.locator('time').first()).toHaveAttribute('datetime', '2026-09-02T10:00:00Z')
   const originalViewport = page.viewportSize()
   for (const width of [320, originalViewport.width]) {
     await page.setViewportSize({ width, height: originalViewport.height })
@@ -92,7 +96,13 @@ test('M4 dashboard renewal preview opens shared details and keeps read state in 
   }
   const total = page.getByRole('status', { name: 'Total renewal follow-ups' }).locator('.renewal-count')
   await expect(total).toHaveText('12')
-  expect(await total.evaluate(element => parseFloat(getComputedStyle(element).fontSize))).toBeCloseTo(36 * 0.65 + 2, 1)
+  const badges = await page.locator('.dashboard-sections .list-count').evaluateAll(nodes => nodes.map(node => {
+    const { x, width, height } = node.getBoundingClientRect()
+    return { x, width, height, size: getComputedStyle(node.querySelector('strong')).fontSize }
+  }))
+  expect(badges).toHaveLength(2)
+  expect(badges[0]).toEqual(badges[1])
+  expect(badges[0].size).toBe(originalViewport.width <= 600 ? '15px' : '16px')
   await expect(preview.getByText('Morning session')).toHaveCount(0)
   const openRenewal = preview.getByRole('button', { name: `Open ${title}`, exact: true })
   await expect(openRenewal).toHaveAttribute('title', title)

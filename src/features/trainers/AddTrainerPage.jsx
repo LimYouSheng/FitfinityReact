@@ -15,7 +15,7 @@ import TrainerGeneralFields from './TrainerGeneralFields.jsx'
 import { DAYS, availabilityBlockError } from '../../app/availability.js'
 import { TRAINER_ONBOARDING_STEPS, createTrainerDraft, trainerStepErrors } from '../../app/trainerOnboarding.js'
 
-export default function AddTrainerPage({ viewer, policy, trainers, onCancel, onCreate, onCreated, recovery, realAuthentication = false }) {
+export default function AddTrainerPage({ onName, viewer, policy, trainers, onCancel, onCreate, onCreated, recovery, realAuthentication = false }) {
   const includeRates = canEditTrainerRates(viewer)
   const creationSteps = TRAINER_ONBOARDING_STEPS.filter(step => step.key !== 'rates' || includeRates)
   const formSteps = [...creationSteps, ONBOARDING_REVIEW_STEP]
@@ -27,6 +27,7 @@ export default function AddTrainerPage({ viewer, policy, trainers, onCancel, onC
       from: policy.availability.from, to: policy.availability.to, errors: {}, saving: false, created: null, submitted: null, approvalSubmitted: false }
   })
   const { initialDraft, draft, stepIndex, returningToReview, selectedDays, from, to, errors, saving, created, submitted, approvalSubmitted } = creation
+  useEffect(()=>onName?.(draft.name.trim()),[onName,draft.name])
   const setDraft = setter('draft'), setStepIndex = setter('stepIndex'), setReturningToReview = setter('returningToReview')
   const setSelectedDays = setter('selectedDays'), setFrom = setter('from'), setTo = setter('to'), setErrors = setter('errors')
   const submissionPending = useRef(false)
@@ -146,15 +147,24 @@ export default function AddTrainerPage({ viewer, policy, trainers, onCancel, onC
   return (
     <div className={`trainer-onboarding${dirty ? ' editing-section' : ''}`}>
       <div className="page-head compact-page-head">
-        <div><span className="eyebrow">Operations</span><h1>Add Trainer</h1>{stepIndex > 0 && <p className="onboarding-client-name">{draft.name}</p>}</div>
-        <button data-action-size="creation" type="button" className="onboarding-button" disabled={saving} onClick={onCancel}>Cancel</button>
+        <div><h1>Add Trainer</h1>{stepIndex > 0 && <p className="onboarding-client-name">{draft.name}</p>}</div>
+
       </div>
       <form autoComplete="off" ref={formRef} noValidate onSubmit={submit} aria-label="Trainer creation">
-        <Panel>
+        <Panel className={'create-card create-'+step.key}>
           <div className="section-head onboarding-step-head">
-            <h2 ref={headingRef} tabIndex={-1}>{step.title}</h2>
+            <h2 ref={headingRef} tabIndex={-1}><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={({
+                general:'M3 21v-2a6 6 0 0 1 6-6h6a6 6 0 0 1 6 6v2M16 6a4 4 0 1 1-8 0a4 4 0 1 1 8 0',
+                rates:'M3 7h17a1 1 0 0 1 1 1v12H3V6l14-3v4M21 12h-6v4h6',
+                package:'M3 7l9-5 9 5v10l-9 5-9-5ZM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5',
+                availability:'M4 5h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1M7 3v4M17 3v4M3 10h18M8 14h.1M12 14h.1M16 14h.1M8 17h.1M12 17h.1',
+                matching:'M3 19v-1a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v1M13 6a3.5 3.5 0 1 1-7 0a3.5 3.5 0 1 1 7 0M16 10l2 2 4-5',
+                autonomy:'M12 2 4 5v7q0 6 8 10 8-4 8-10V5zM9 12l2 2 4-5',
+                assessments:'M2 12h5l3-8 4 16 3-8h5',
+              })[step.key]??'M4 3h16v18H4zM8 12l3 3 5-6'} /></svg>{step.title}</h2>
             <span className="onboarding-step-count" aria-label="Creation progress">Step {stepIndex + 1} of {formSteps.length}</span>
           </div>
+          <div className="step-track" aria-hidden="true">{formSteps.map((item,n)=><i key={item.key} className={n<=stepIndex?'done':''}/>)}</div>
           <fieldset className="onboarding-step-body" disabled={saving || Boolean(submitted)}>
             <legend className="visually-hidden">{step.title}</legend>
             {step.key === 'general' && (

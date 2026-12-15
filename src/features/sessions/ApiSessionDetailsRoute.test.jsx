@@ -355,7 +355,7 @@ it('keeps saved session controls guarded until fresh details arrive and retries 
   // A rejected read can settle before React installs the recovery listener.
   const reported = vi.fn()
   window.addEventListener(PORTAL_FAILURE_REPORTED, reported, { once: true })
-  fireEvent.click(await screen.findByRole('button', { name: 'Confirm Postponement', exact: true }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Confirm', exact: true }))
   await waitFor(() => expect(reported).toHaveBeenCalledOnce())
   expect(reported.mock.calls[0][0].detail.message).toContain('Saved. The latest details could not be loaded.')
   expect(read).toHaveBeenCalledTimes(2)
@@ -497,7 +497,7 @@ it('keeps committed-save refresh recovery reachable after the calendar changes s
   const view = show(services, { selectedSession: value.session, capabilities: { sessionPostponementWrites: true } }, onChangeSaved)
   await waitFor(() => expect(screen.getByRole('button', { name: 'Postpone', exact: true })).toBeEnabled())
   fireEvent.click(screen.getByRole('button', { name: 'Postpone', exact: true }))
-  fireEvent.click(await screen.findByRole('button', { name: 'Confirm Postponement', exact: true }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Confirm', exact: true }))
   await vi.waitFor(() => expect(services.refresh).toHaveBeenCalledTimes(1))
   expect(onChangeSaved).toHaveBeenCalledExactlyOnceWith('Session postponed.')
   await act(async () => { view.select(changed.session); finishRefresh() })

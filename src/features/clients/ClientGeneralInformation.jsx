@@ -17,7 +17,7 @@ function displayPhone(phone) {
 function displayEmergency(contact) {
   if (!contact) return '—'
   if (typeof contact === 'string') return contact
-  return [contact.name, contact.relationship, displayPhone(contact)].filter(Boolean).join(' · ')
+  return <>{[contact.name, contact.relationship].filter(Boolean).join(' · ')} <span className="emergency-phone">{displayPhone(contact)}</span></>
 }
 
 export default function ClientGeneralInformation({ client, membership, trainer, trainers = [], policy, ownerEditable, personalEditable = ownerEditable, contactOnly = false, activeEditor, setActiveEditor, onUpdate, onSaved, loading = false, saveDisabled = false }) {
@@ -66,7 +66,6 @@ export default function ClientGeneralInformation({ client, membership, trainer, 
         await onUpdate({
           people: contactOnly ? draft.people.map(person => ({ ...person, healthNotes: '' })) : draft.people,
           remarks: contactOnly ? '' : draft.remarks,
-          genderPreference: draft.genderPreference,
         }, reviewed.current)
         setActiveEditor(null)
         setSaved(true)
@@ -82,7 +81,7 @@ export default function ClientGeneralInformation({ client, membership, trainer, 
   const assignedTrainers = clientPackageTrainers(client, trainer ? [...trainers, trainer] : trainers)
 
   return (
-    <Panel className={activeEditor === 'general' ? 'editing-section' : ''}>
+    <Panel className={activeEditor === 'general' ? 'detail-surface editing-section' : 'detail-surface'}>
       <div className="section-head">
         <h2>General Information</h2>
 
@@ -126,11 +125,10 @@ export default function ClientGeneralInformation({ client, membership, trainer, 
           <div className="info-row" key={key}><span>{label}</span><strong>{value(label, key === 'birthday' ? formatDate(client[key]) : client[key])}</strong></div>
         ))}
         <div className="info-row emergency-contact-row"><span>Emergency contact</span><strong>{value('Emergency contact', displayEmergency(client.emergencyContact))}</strong></div>
-        <div className="info-row"><span>Gender preference</span><strong>{value('Gender preference', client.genderPreference)}</strong></div>
 
         <div className="info-row">
           <span>Start date</span>
-          <strong>{value('Start date', formatDate(client.startDate))}</strong>
+          <strong>{value('Start date', client.startDate ? formatDate(client.startDate) : '—')}</strong>
         </div>
 
         <div className="info-row client-trainer-row">

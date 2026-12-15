@@ -1,10 +1,10 @@
 # Notification coverage and decisions
 
-Reviewed on 14 December 2026 against `f3b2bb19` from PR #228 and reconciled with `e1266746` and the local permission changes. All 79 POST paths still match the contract. The change to client activity across packages adds no new notification writer. No push category has been approved. The [audience guide](notifications.md) describes the current app.
+Reviewed on 14 December 2026 against `f3b2bb19` from PR #228 and reconciled with `e1266746` and the local permission changes. The 15 December 2026 batch approval adds one POST path and a private GET receipt. The change to client activity across packages adds no new notification writer. No push category has been approved. The [audience guide](notifications.md) describes the current app.
 
 ## Scope and evidence
 
-The [API contract](../../backend/contracts/openapi.json) has 79 POST and 126 GET operations. Every POST is listed once below. The count includes previews, auth, transfer preparation and read receipts. A route may have more than one outcome. GETs cover reads, reviews, recovery, downloads, authentication and health. Opening a page, checking a receipt or replaying a command should never create another business alert. A recovered private verification notice concerns the existing request.
+The [API contract](../../backend/contracts/openapi.json) has 80 POST and 127 GET operations. Every POST is listed once below. The count includes previews, auth, transfer preparation and read receipts. A route may have more than one outcome. GETs cover reads, reviews, recovery, downloads, authentication and health. Opening a page, checking a receipt or replaying a command should never create another business alert. A recovered private verification notice concerns the existing request.
 
 I traced message writers, the [Admin supervision path](../../backend/app/api/admin_supervision.py), [Undo journal](../../backend/app/api/session_mutation_journal.py), [inbox scope](../../backend/app/api/messages.py), [email events](../../backend/app/email_events.py), [dispatcher](../../backend/app/email_delivery.py), [staff invitation state](../../backend/app/api/staff_provisioning.py) and [service worker](../../public/sw.js). The inventory describes successful applied changes unless a row says otherwise. A supervised Admin action can create a review request before its domain write. Rejection, cancellation and conflict do not authorize the proposed changes.
 
@@ -98,6 +98,7 @@ Operations means eligible Owners and ordinary Admin visibility. Private and fina
 | `/api/people/{person_id}/assessment-pdfs/import` | Export or import assessment PDFs | No dedicated notice | None | No health content in notices | [assessment_pdf_exchange](../../backend/app/api/assessment_pdf_exchange.py) |
 | `/api/people/{person_id}/assessment-pdfs/review` | Review assessment import | Preview only | None | No push | [assessment_pdf_exchange](../../backend/app/api/assessment_pdf_exchange.py) |
 | `/api/people/{person_id}/assessments` | Assessment creation or revision | No dedicated notice | None | Keep draft and answers private | [assessments](../../backend/app/api/assessments.py) |
+| `/api/remuneration/{cycle_key}/approval` | Approve all outstanding ready trainers together | Owner and each relevant Trainer for their own record | None | Same audience as individual approval | [remuneration](../../backend/app/api/remuneration.py) |
 | `/api/remuneration/{cycle_key}/{trainer_id}/approval` | Approve pay | Owner and relevant Trainer only | None | Optional private alert without amount | [remuneration](../../backend/app/api/remuneration.py) |
 | `/api/report-email` | Queue report email | No delivery result message | Explicit email queue | Flag final failure or unknown to sender | [report_email](../../backend/app/api/report_email.py), [email_delivery](../../backend/app/email_delivery.py) |
 | `/api/report-email/review` | Review report email | Preview only | None | No push | [report_email](../../backend/app/api/report_email.py) |

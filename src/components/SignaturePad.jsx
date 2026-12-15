@@ -1,3 +1,4 @@
+import ControlIcon from './ControlIcon.jsx'
 import { useRef } from 'react'
 import { SIGNATURE_WIDTH, SIGNATURE_HEIGHT, signaturePath } from '../app/signature.js'
 
@@ -19,6 +20,7 @@ export default function SignaturePad({ strokes, onChange, disabled = false, titl
   }
   return <div className="signature-field" data-no-swipe>
     <span>{title}</span>
+    <div className="signature-input">
     <svg className="signature-pad" viewBox={`0 0 ${SIGNATURE_WIDTH} ${SIGNATURE_HEIGHT}`} role="img" aria-label={label} aria-disabled={disabled}
       onPointerDown={event => {
         if (disabled || !event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0) || strokes.length >= 100) return
@@ -38,6 +40,7 @@ export default function SignaturePad({ strokes, onChange, disabled = false, titl
       }} onPointerUp={finish} onPointerCancel={finish} onLostPointerCapture={() => { current.current = null }}>
       {strokes.map((stroke, index) => <path key={index} d={signaturePath(stroke)} />)}
     </svg>
-    <div className="inline-actions"><button data-action-size="form" type="button" className="secondary-button" disabled={disabled || !strokes.length} onClick={() => { current.current = null; onChange([]) }} aria-label="Clear Signature">Clear</button></div>
+    <button type="button" className="signature-erase" title="Clear signature" disabled={disabled || !strokes.length} onClick={() => { current.current = null; onChange([]) }} aria-label="Clear Signature"><ControlIcon name="erase" /></button>
+    </div>
   </div>
 }

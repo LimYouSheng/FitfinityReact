@@ -40,7 +40,7 @@ function requireSessionActor(db, session, actor, operationsOnly = false) {
   const staff = requireMutationActor(db, actor)
   if (operationsOnly && !managesOperations(staff)) throw new Error('Only the owner or Admin can edit session details.')
   if (!managesOperations(staff)) {
-    if (staff.role !== 'trainer' || requireMutationActor(db, actor).trainerId !== session.trainerId) throw new Error('This session is unavailable for your account.')
+    if (staff.role !== 'trainer' || staff.trainerId !== session.trainerId) throw new Error('This session is unavailable for your account.')
     if (!db.trainers.some(item => item.id === staff.trainerId && item.status === 'active')) throw new Error('Assigned trainer is not active.')
   }
   return { id: staff.id, name: staff.name, role: staff.role }
@@ -69,9 +69,11 @@ function requireAcknowledgementRevision(session, acknowledgement) {
   if (reversal && acknowledgement.reversalId !== reversal.operationId) throw new Error('The session was reopened. Refresh and record a new acknowledgement.')
 }
 
-function previousPlan(db, session) {
+function previousPlan(db, session, actor) {
+  const staff = requireMutationActor(db, actor)
   return db.sessions
     .filter(candidate =>
+      (managesOperations(staff) || candidate.trainerId === staff.trainerId) &&
       candidate.id !== session.id &&
       candidate.clientId === session.clientId &&
       !isOpenSession(candidate) && !isOpenSession(session) && candidate.date < session.date &&
@@ -421,20 +423,25 @@ export const sessionService = {
     const db = mockDb.read()
     const session = requireSession(db, sessionId)
     requireSessionActor(db, session, actor)
-    return clone(previousPlan(db, session)?.exercisePlan ?? [])
+    return clone(previousPlan(db, session, actor)?.exercisePlan ?? [])
   },
 
-  async copyPreviousPlan(sessionId, actor) {
+  async copyPreviousPlan(sessionId, actor, reviewed) {
     await delay()
 
     const state = mutateSessionRecords(actor, 'session.copyPreviousPlan', db => {
       const session = requireEditableSession(db, sessionId)
       requireSessionActor(db, session, actor)
-      const source = previousPlan(db, session)
+      const source = previousPlan(db, session, actor)
       if (!source) throw new Error('No previous exercise plan is available.')
 
+      if (reviewed && JSON.stringify(reviewed.items) !== JSON.stringify(source.exercisePlan)) {
+        throw Object.assign(new Error('The previous plan changed. Review it again.'), { status: 409 })
+      }
       session.exercisePlan = clone(source.exercisePlan).map((item, index) => ({
         ...item,
+        videoAttached: false,
+        video: null,
         id: `exercise-${session.id}-copy-${index + 1}`,
       }))
       if (session.status !== 'completed') session.status = 'planned'
@@ -504,7 +511,7 @@ export const sessionService = {
       const staff = requireSessionActor(db, session, actor)
       requireSigningTime(db, session)
       if (session.status === 'cancelled') throw new Error('This session cannot be signed again.')
-      if (signoff.kind === 'trainer' && (staff.role !== 'trainer' || requireMutationActor(db, actor).trainerId !== session.trainerId)) throw new Error('Only the assigned trainer can sign off this session.')
+      if (signoff.kind === 'trainer' && staff.role !== 'trainer') throw new Error('Only the assigned trainer can sign off this session.')
       const signerName = signoff.kind === 'trainer' ? staff.name : signoff.signerName.trim()
       const previous = currentSessionSignoffs(session).find(row => row.kind === signoff.kind)
       if (previous?.signerName === signerName && JSON.stringify(previous.signature) === JSON.stringify(signoff.signature)) { result = previous; return }
@@ -546,7 +553,7 @@ export const sessionService = {
       requireAcknowledgementTransition(session.acknowledgement, input)
       requireAcknowledgementRevision(session, acknowledgement)
       if (acknowledgement.trainerSignature !== undefined) {
-        if (recordedBy.role !== 'trainer' || requireMutationActor(db, actor).trainerId !== session.trainerId) throw new Error('Only the assigned trainer can sign off this session.')
+        if (recordedBy.role !== 'trainer') throw new Error('Only the assigned trainer can sign off this session.')
         if (!validSignature(acknowledgement.trainerSignature)) throw new Error('Draw the trainer signature before completing the session.')
         session.signoffHistory = [...(session.signoffHistory ?? []), {
           id: messageId('signature'), kind: 'trainer', signerName: recordedBy.name,

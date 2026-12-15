@@ -21,8 +21,8 @@ def test_generated_openapi_matches_reviewed_snapshot_without_network(monkeypatch
     monkeypatch.setattr(socket, "create_connection", blocked)
     schema = generate_contract()
     check_contract(schema)
-    assert len(schema["paths"]) == 190
-    assert sum(len(methods) for methods in schema["paths"].values()) == 205
+    assert len(schema["paths"]) == 192
+    assert sum(len(methods) for methods in schema["paths"].values()) == 207
     assert schema["paths"]["/auth/session"]["get"]["security"] == [{"StaffSession": []}]
     for path, methods in schema["paths"].items():
         for method, operation in methods.items():
@@ -42,6 +42,13 @@ def test_generated_openapi_matches_reviewed_snapshot_without_network(monkeypatch
         == "__Host-fitfinity-session"
     )
     assert "HTTPValidationError" not in schema["components"]["schemas"]
+    for path, method in [
+        ("/api/remuneration/{cycle_key}/approval", "post"),
+        ("/api/remuneration-batches/{request_key}", "get"),
+    ]:
+        data = schema["paths"][path][method]["responses"]["200"]["content"]["application/json"]
+        assert data["schema"]["type"] == "array"
+        assert data["schema"]["items"] == {"$ref": "#/components/schemas/PaySaved"}
     for path, method in [
         ("/api/report-sharing", "post"),
         ("/api/report-sharing/{key}", "get"),

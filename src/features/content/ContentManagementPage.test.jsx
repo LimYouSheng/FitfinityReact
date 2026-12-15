@@ -102,6 +102,7 @@ it('keeps server body-search matches when paged summaries omit bodies', async ()
   const { body: _body, ...summary } = saved
   const readPage = vi.fn().mockResolvedValue({ items: [summary], currentPage: 1, pageCount: 1, total: 1 })
   show({ detailId: undefined, entries: [], readPage })
+  fireEvent.click(screen.getByRole('button', { name: 'List filters' }))
   fireEvent.change(screen.getByRole('searchbox', { name: 'Search content' }), { target: { value: 'only in body' } })
   await waitFor(() => expect(readPage).toHaveBeenCalledWith({ page: 1, query: 'only in body', status: '' }))
   expect(await screen.findByText(saved.title)).toBeInTheDocument()

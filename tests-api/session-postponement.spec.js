@@ -15,12 +15,12 @@ async function open(page, info, purpose, role = 'owner') {
 async function preview(page) {
   await page.getByRole('button', { name: 'Postpone', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Postpone this session?', exact: true })
-  await expect(dialog.getByRole('table')).toContainText('Open session · Date/time not set')
+  await expect(dialog.getByRole('table')).toContainText(/Open session\s*Date\/time not set/)
   return dialog
 }
 async function confirm(page, dialog) {
-  await expect(dialog.getByRole('table')).toContainText('Open session · Date/time not set')
-  await dialog.getByRole('button', { name: 'Confirm Postponement', exact: true }).click()
+  await expect(dialog.getByRole('table')).toContainText(/Open session\s*Date\/time not set/)
+  await dialog.getByRole('button', { name: 'Confirm', exact: true }).click()
   await expect(dialog).toHaveCount(0)
 }
 async function assertOpen(page, client, sessions) {
@@ -42,7 +42,7 @@ test('Owner postponement UI preserves IDs, other bookings, purchased validity an
   const changed = await post(page, `/api/sessions/${sessions[0].id}/booking`, { expected: review.expected, date: review.session.date, startsAt: review.session.startsAt, endsAt: '11:30', trainerId: review.session.trainerId })
   expect(changed.status()).toBe(200)
   const rejected = page.waitForResponse(response => response.request().method() === 'POST' && response.url().endsWith(`/api/sessions/${sessions[0].id}/postponement`))
-  await stale.getByRole('button', { name: 'Confirm Postponement', exact: true }).click()
+  await stale.getByRole('button', { name: 'Confirm', exact: true }).click()
   expect((await rejected).status()).toBe(409)
   await expect(page.getByRole('alert')).toBeVisible()
   expect((await read(page, `/api/sessions/${sessions[0].id}/booking-review`)).session).toMatchObject({ scheduleState: 'booked', endsAt: '11:30' })
@@ -78,6 +78,11 @@ test('supervised Trainer postponement persists a proposal and cancellation never
   await page.getByRole('button', { name: 'Cancel Request', exact: true }).click()
   await page.getByRole('dialog', { name: 'Cancel this request?', exact: true }).getByRole('button', { name: 'Cancel Request', exact: true }).click()
   await expect(page.getByText(/Cancelled by/)).toBeVisible()
+  const paragraphs = page.locator('.message-detail-body > p')
+  await expect(paragraphs).toHaveCount(2)
+  const [body, cancellation] = await paragraphs.evaluateAll(items => items.map(item => item.getBoundingClientRect().toJSON()))
+  expect(body.bottom).toBeLessThanOrEqual(cancellation.top)
+  expect(cancellation.height).toBeGreaterThan(0)
   await page.reload()
   saved = (await read(page, '/api/session-calendar')).sessions.filter(s => s.clientId === client.id).sort((a, b) => a.sessionNumber - b.sessionNumber)
   expect(saved).toEqual(sessions)
@@ -99,7 +104,7 @@ test('reopening an interrupted postponement reconciles its original key without 
   })
   const { client, sessions } = await open(page, info, 'postponeloss')
   let dialog = await preview(page)
-  await dialog.getByRole('button', { name: 'Confirm Postponement', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Confirm', exact: true }).click()
   await expect(page.getByRole('alert')).toBeVisible()
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
   dialog = await preview(page)

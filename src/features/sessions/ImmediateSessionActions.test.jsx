@@ -76,6 +76,10 @@ for (const role of ['owner', 'trainer']) {
     const capabilities = { sessionMediaWorkflows: true, sessionAcknowledgementWrites: true, sessionPostponementWrites: true, sessionPlanWrites: true }
     show(services, user, capabilities, <ApiSessionDetailsRoute selectedSession={{ id: data.session.id, version: 1 }} />)
     await screen.findByText('Stored instruction')
+    if (name === 'Previous Plan') {
+      expect(screen.queryByRole('button', { name })).toBeNull()
+      fireEvent.click(document.querySelector('.exercise-plan-panel [data-action-size="edit"]'))
+    }
     fireEvent.click(screen.getByRole('button', { name, exact: true }))
     expect(screen.getByRole('dialog')).toBeVisible()
     expect(read).toHaveBeenCalledTimes(1)

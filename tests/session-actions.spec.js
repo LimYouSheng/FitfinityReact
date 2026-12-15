@@ -1,3 +1,4 @@
+import { expandFilters } from './expand-filters.js'
 import { test, expect, waitForPortal, selectDemoIdentity, drawClientSignature, saveClientAndReviewCompletion, openSessionCompletion } from './fixtures.js'
 import { signatureFixture } from '../src/test/fixtures/signature.js'
 import { createDemoSeed } from '../src/data/seed.js'
@@ -35,7 +36,7 @@ async function postpone(page, isMobile) {
   await activate(page.getByRole('button', { name: 'Postpone', exact: true }), isMobile)
   const dialog = page.getByRole('dialog', { name: 'Postpone this session?', exact: true })
   await expect(dialog).toBeVisible()
-  await activate(dialog.getByRole('button', { name: 'Confirm Postponement', exact: true }), isMobile)
+  await activate(dialog.getByRole('button', { name: 'Confirm', exact: true }), isMobile)
   await expect(dialog).toHaveCount(0); await waitForPortal(page)
 }
 async function messages(page) {
@@ -63,11 +64,16 @@ for (const twice of [false, true]) test(`session actions: ${twice ? 'twice' : 'o
   await activate(page.getByRole('button', { name: 'Postpone', exact: true }), isMobile)
   const preview = page.getByRole('dialog', { name: 'Postpone this session?', exact: true })
   await expect(preview.locator('tbody tr')).toHaveCount(1)
-  await expect(preview).toContainText('package credits and validity stay unchanged')
+  await expect(preview).toContainText('This session will become open. Set a new date and time in Upcoming Sessions.')
+  await expect(preview.getByRole('columnheader')).toHaveText(['Old session', 'New session'])
+  await expect(preview.getByRole('cell')).toHaveText([/05\/10\/2026\s*10:00–11:00/, /Open session\s*Date\/time not set/])
   await activate(preview.getByRole('button', { name: 'Cancel', exact: true }), isMobile)
   expect((await read(page)).sessions).toEqual(before.sessions)
   await postpone(page, isMobile)
-  expect((await read(page)).sessions.map(item => item.date)).toEqual(twice ? [null, '2026-10-08', '2026-10-12', '2026-10-15'] : [null, '2026-10-12', '2026-10-19'])
+  const postponed = await read(page)
+  expect(postponed.clients.find(item => item.id === 'c1').package).toEqual(before.clients.find(item => item.id === 'c1').package)
+  expect(postponed.packageCreditTransactions).toEqual(before.packageCreditTransactions)
+  expect(postponed.sessions.map(item => item.date)).toEqual(twice ? [null, '2026-10-08', '2026-10-12', '2026-10-15'] : [null, '2026-10-12', '2026-10-19'])
   expect((await read(page)).sessions.slice(1).map(({ sessionNumber, ...rest }) => rest)).toEqual(before.sessions.slice(1).map(({ sessionNumber, ...rest }) => rest))
   await messages(page)
   const row = postponedRow(page); await expect(row.getByRole('button', { name: /^Undo / })).toHaveCount(0)
@@ -360,6 +366,7 @@ for (const actor of ['u-owner', 'u-marcus']) for (const entry of ['upcoming', 'a
   const open = await read(page)
   if (entry === 'all') {
     await page.goto('/#/sessions'); await waitForPortal(page)
+    await expandFilters(page)
     await page.getByLabel('Filter sessions by period').selectOption('all')
   } else {
     await page.goto('/#/clients/c1'); await waitForPortal(page)

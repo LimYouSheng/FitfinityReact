@@ -35,15 +35,7 @@ def prepare_purchase(session, body):
     require_future_start(session, body.startDate)
     terms = package_terms(session, body)
     trainer = session.scalar(select(Trainer).where(Trainer.id == body.trainerId).with_for_update())
-    expected_gender = {"Female trainer preferred": "Female", "Male trainer preferred": "Male"}.get(
-        body.genderPreference
-    )
-    if (
-        trainer is None
-        or trainer.status != "active"
-        or trainer.version != body.trainerVersion
-        or (expected_gender and trainer.gender != expected_gender)
-    ):
+    if trainer is None or trainer.status != "active" or trainer.version != body.trainerVersion:
         raise conflict()
     hours = [
         WeeklySlot(s.weekday, s.starts_at, s.ends_at)
@@ -64,12 +56,7 @@ def prepare_purchase(session, body):
         dates = generated_dates(body.startDate, terms.total_sessions, terms.validity_days, slots)
     except ValueError:
         raise AuthError("invalid_request", "Review the complete package schedule.", 422) from None
-    gender_preference = {
-        "No gender preference": "any",
-        "Female trainer preferred": "female",
-        "Male trainer preferred": "male",
-    }[body.genderPreference]
-    return PreparedPurchase(terms, trainer, preferences, slots, dates, gender_preference)
+    return PreparedPurchase(terms, trainer, preferences, slots, dates, "any")
 
 
 def persist_purchase(session, client, body, prepared, *, stage):

@@ -12,7 +12,7 @@ const optionRows = (children, disabled = false) => Children.toArray(children).fl
 })
 
 /** Preserve native form semantics while all pointer/keyboard opening uses the app's compact menu. */
-export default function SelectField({ children, onChange, menuControls, onOpen, ...props }) {
+export default function SelectField({ children, onChange, menuControls, onOpen, displayValue, ...props }) {
   const ref = useRef(null)
   const id = useId()
   const keyboardOpened = useRef(false)
@@ -73,7 +73,7 @@ export default function SelectField({ children, onChange, menuControls, onOpen, 
       {...activation} onKeyDown={keyboard}>
       {children}
     </select>
-    <span className="select-field-chevron" aria-hidden="true"><ControlIcon name="chevron" /></span>
+    <span className="select-field-chevron" aria-hidden="true">{displayValue}<ControlIcon name="chevron" /></span>
     {open && <FieldPopover anchorRef={ref} onClose={() => setOpen(false)} role={menuControls ? 'dialog' : 'listbox'} id={menuControls ? undefined : id} activeOptionId={highlighted >= 0 ? `${id}-${highlighted}` : undefined} aria-label={props['aria-label'] ?? 'Choose an option'}
       onBlur={event => { if (menuControls && !event.currentTarget.contains(event.relatedTarget) && event.relatedTarget !== ref.current) setOpen(false) }}
       onKeyDown={event => {

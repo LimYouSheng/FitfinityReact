@@ -51,9 +51,10 @@ export function assessmentApiFixture({ state, path, request, body, json, error }
     store.histories.set(draft.assessment_id, result === draft ? [draft] : [result, draft])
     store.people.set(personId, [...store.people.get(personId) ?? [], result])
   } else {
-    if (!current || current.status !== 'draft' || current.revision !== body.expectedVersion) { error('state_conflict', 409); return true }
+    const correcting = current?.status === 'completed' && body.event === 'correction' && body.reason?.trim()
+    if (!current || (!correcting && current.status !== 'draft') || current.revision !== body.expectedVersion) { error('state_conflict', 409); return true }
     result = { ...current, id: identity(), revision: current.revision + 1, previous_revision: current.revision,
-      status: body.event, event: body.event, answers: structuredClone(body.answers),
+      status: correcting ? 'completed' : body.event, event: body.event, reason: body.reason ?? null, answers: structuredClone(body.answers),
       client_name: person.name, client_birthday: person.birthday, assessor_id: state.user.id, assessor_name: state.user.name, actor_id: state.user.id, actor_name: state.user.name }
     store.histories.set(current.assessment_id, [result, ...store.histories.get(current.assessment_id)])
     store.people.set(personId, store.people.get(personId).map(row => row.assessment_id === current.assessment_id ? result : row))

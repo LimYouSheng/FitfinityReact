@@ -55,7 +55,7 @@ const test = base.extend({
 
 async function controlled(page, release) {
   await page.goto(`${release.url}#/dashboard`)
-  await expect(page.getByRole('heading', { name: 'Owner Dashboard', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Welcome back, Chau', exact: true })).toBeVisible()
   await page.evaluate(async () => { await navigator.serviceWorker.ready })
   await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true)
 }
@@ -206,7 +206,7 @@ for (const mountBase of ['/', '/FitfinityReact/']) {
       await page.evaluate(async () => { await (await navigator.serviceWorker.ready).update() })
       await expect(page.getByRole('button', { name: 'Update ready. Reload Fitfinity' })).toBeVisible()
       await page.reload({ waitUntil: 'commit' })
-      await expect(page.getByRole('heading', { name: 'Owner Dashboard', exact: true })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Welcome back, Chau', exact: true })).toBeVisible()
       await expect.poll(() => page.evaluate(() => caches.keys())).not.toContain(release.cache)
       expect(await page.evaluate(() => caches.keys())).toContain(release.nextCache)
       await expect(page.locator('.app-reload,.update-progress')).toHaveCount(0)
@@ -215,7 +215,7 @@ for (const mountBase of ['/', '/FitfinityReact/']) {
       // This time the new worker is discovered by startup itself, without a prior download.
       release.state.version = 3
       await page.reload({ waitUntil: 'commit' })
-      await expect(page.getByRole('heading', { name: 'Owner Dashboard', exact: true })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Welcome back, Chau', exact: true })).toBeVisible()
       expect(await page.evaluate(() => caches.keys())).toContain(release.latestCache)
       expect(await page.evaluate(() => caches.keys())).not.toContain(release.nextCache)
       await expect(page.locator('.app-reload,.update-progress')).toHaveCount(0)
@@ -245,7 +245,7 @@ for (const mountBase of ['/', '/FitfinityReact/']) {
       const navigation = await page.reload()
       expect(navigation).not.toBeNull()
       expect(navigation.ok()).toBe(true)
-      await expect(page.getByRole('heading', { name: 'Owner Dashboard', exact: true })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Welcome back, Chau', exact: true })).toBeVisible()
       expect(await page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true)
       expect(await networkUnavailable(page, release)).toBe(true)
       await expect(page.locator('.topbar')).toHaveCSS('position', 'sticky')
@@ -270,7 +270,7 @@ for (const mountBase of ['/', '/FitfinityReact/']) {
       // Hash-route restoration also emits framenavigated; count document requests only.
       page.on('request', request => { if (request.isNavigationRequest() && request.frame() === page.mainFrame()) reloads++ })
       await Promise.all([page.waitForEvent('domcontentloaded'), page.getByRole('button', { name: 'Update ready. Reload Fitfinity', exact: true }).click()])
-      await expect(page.getByRole('heading', { name: 'Owner Dashboard', exact: true })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Welcome back, Chau', exact: true })).toBeVisible()
       expect(reloads).toBe(1)
       expect(await page.evaluate(async () => Boolean((await navigator.serviceWorker.getRegistration()).waiting))).toBe(false)
       expect(await page.evaluate(() => caches.keys())).not.toContain(release.cache)

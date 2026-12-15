@@ -100,6 +100,7 @@ class Trainer(Versioned, Base):
     approve_session_trainer: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
     approve_weekly_schedule: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
     can_manage_packages: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    awaiting_availability: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     can_add_client: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
 
 
@@ -118,6 +119,7 @@ class TrainerAvailability(Versioned, Base):
 class Client(Versioned, Base):
     __tablename__ = "clients"
     __table_args__ = (
+        CheckConstraint("trainer_id IS NOT NULL OR requires_intake", name="assigned_or_intake"),
         choices("kind", "individual", "couple"),
         choices("status", "active", "inactive"),
         choices("gender_preference", "any", "female", "male"),
@@ -126,7 +128,8 @@ class Client(Versioned, Base):
     kind: Mapped[str] = mapped_column(String(16))
     name: Mapped[str] = mapped_column(String(400), index=True)
     status: Mapped[str] = mapped_column(String(16), server_default="active")
-    trainer_id: Mapped[UUID] = mapped_column(ForeignKey("trainers.id"), index=True)
+    requires_intake: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    trainer_id: Mapped[UUID | None] = mapped_column(ForeignKey("trainers.id"), index=True)
     gender_preference: Mapped[str] = mapped_column(String(16), server_default="any")
     remarks: Mapped[str] = mapped_column(Text, server_default="")
     health_notes: Mapped[str | None] = mapped_column(Text)

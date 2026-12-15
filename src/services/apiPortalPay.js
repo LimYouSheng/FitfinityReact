@@ -5,7 +5,7 @@ import { portalResourcePolicy } from './portalResourcePolicy.js'
 import { validSessionDate } from '../app/sessionRules.js'
 import { cycleForDate } from '../app/remuneration.js'
 
-export const payPageQuery = input => ({ ...(input.history ? { history: true } : input.cycle ? { cycle: input.cycle } : {}), page: input.page ?? 1 })
+export const payPageQuery = input => ({ ...(input.history ? { history: true } : input.cycle ? { cycle: input.cycle } : {}), ...(input.complete ? { complete: true } : {}), page: input.page ?? 1 })
 export const payPageKey = input => `remuneration/${new URLSearchParams(Object.entries(payPageQuery(input)).sort(([a], [b]) => a.localeCompare(b)))}`
 export const payDetailQuery = input => ({ cycle: input.cycle, trainerId: input.trainerId })
 export const payDetailKey = input => `details/remuneration/${new URLSearchParams(Object.entries(payDetailQuery(input)).sort(([a], [b]) => a.localeCompare(b)))}`
@@ -65,11 +65,13 @@ export function normalizePay(http, value, query) {
     }
     return { items: value.items, total: value.total, currentPage: value.page, pageCount: value.pageCount, businessDate: value.businessDate }
   }
+  const pageSize = query.complete ? 2000 : LIST_PAGE_SIZE
+  if (query.complete && value.totalTrainers > pageSize) fail()
   payPeriod(value.cycle)
-  if (!['owner', 'trainer'].includes(identity.user.role) || (query.cycle && value.cycle.key !== query.cycle) || typeof value.isCurrent !== 'boolean' || !integer(value.totalTrainers) || value.pageCount !== Math.max(1, Math.ceil(value.totalTrainers / LIST_PAGE_SIZE)) || value.page !== Math.min(query.page, value.pageCount) || !Array.isArray(value.trainers)) fail()
+  if (!['owner', 'trainer'].includes(identity.user.role) || (query.cycle && value.cycle.key !== query.cycle) || typeof value.isCurrent !== 'boolean' || !integer(value.totalTrainers) || value.pageCount !== Math.max(1, Math.ceil(value.totalTrainers / pageSize)) || value.page !== Math.min(query.page, value.pageCount) || !Array.isArray(value.trainers)) fail()
   if (identity.user.role === 'trainer' && value.totalTrainers > 1) fail()
   if (!value.totals || ![value.totals.sessions, value.totals.minutes, value.totals.amountCents].every(integer) || typeof value.totals.anyReview !== 'boolean') fail()
-  if (value.trainers.length !== Math.min(LIST_PAGE_SIZE, value.totalTrainers - (value.page - 1) * LIST_PAGE_SIZE) || new Set(value.trainers.map(row => row.trainerId)).size !== value.trainers.length) fail()
+  if (value.trainers.length !== Math.min(pageSize, value.totalTrainers - (value.page - 1) * pageSize) || new Set(value.trainers.map(row => row.trainerId)).size !== value.trainers.length) fail()
   for (const row of value.trainers) {
     if (!uuid(row.trainerId) || typeof row.trainerName !== 'string' || !row.trainerName.trim() || ![row.sessions, row.totalSessions, row.minutes, row.amountCents, row.reviewCount].every(integer) || row.sessions > row.totalSessions || row.reviewCount > row.totalSessions || !statuses.includes(row.status) || typeof row.changed !== 'boolean' || (row.changed && row.status !== 'Approved') || (identity.user.role === 'trainer' && row.trainerId !== identity.user.trainerId)) fail()
   }

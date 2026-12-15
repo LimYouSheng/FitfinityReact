@@ -1,3 +1,4 @@
+import ControlIcon from '../../components/ControlIcon.jsx'
 import ExerciseCamera from './ExerciseCamera.jsx'
 import ExerciseVideoPreview from './ExerciseVideoPreview.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
@@ -15,8 +16,11 @@ import {
   readVideoDuration,
 } from './exerciseVideo.js'
 
-const formatDuration = seconds => `${Math.max(0, Math.ceil(seconds))} sec`
-const formatSize = bytes => `${(bytes / (1024 * 1024)).toFixed(2)} MB`
+function formatDuration(seconds) {
+  const duration = Math.max(1, Math.floor(seconds))
+  return `${Math.floor(duration / 60)}:${String(duration % 60).padStart(2, '0')}`
+}
+
 const browserCanProcessVideo = () => Boolean(
   globalThis.MediaRecorder && globalThis.HTMLCanvasElement?.prototype?.captureStream,
 )
@@ -81,7 +85,7 @@ export default function ExerciseVideoDialog({ open, loading = false, sessionId, 
   }, [previewUrl])
 
   if (!open || !exercise) return null
-  if (loading) return <ConfirmDialog open title={exercise.name} hideConfirm cancelLabel={null} onCancel={onCancel}>
+  if (loading) return <ConfirmDialog open className="review-clip" title={exercise.name} hideConfirm cancelLabel={null} onCancel={onCancel}>
     <div className="exercise-video-dialog">
       <div className="exercise-video-preview exercise-video-placeholder"><LoadingIndicator label="Loading video details…" /></div>
       {editable && <div className="exercise-video-choices">
@@ -275,12 +279,12 @@ export default function ExerciseVideoDialog({ open, loading = false, sessionId, 
       : error ? ''
         : ['metadata', 'compressing'].includes(mode) ? ''
           : candidate ? 'This video has not been saved yet.'
-            : exercise.videoAttached ? 'Video saved.' : ''
+            : ''
 
   return (
     <ConfirmDialog
       open
-      title={exercise.name}
+      className="review-clip" title={exercise.name}
       cancelLabel={candidate || removing || ['metadata', 'compressing'].includes(mode) ? 'Cancel' : null}
       cancelDisabled={saving}
       busyLabel={saving ? (uncertain ? 'Checking' : removing ? 'Removing' : 'Saving') : null}
@@ -288,10 +292,10 @@ export default function ExerciseVideoDialog({ open, loading = false, sessionId, 
       confirmDisabled={saving || (!uncertain && !removing && !candidate && mode !== 'preparation-error')}
       hideConfirm={!editable || (!uncertain && !candidate && !removing && mode !== 'preparation-error')}
       danger={removing}
-      onCancel={() => { if (!committing.current) { processing.current?.abort(); onCancel() } }}
+      onCancel={() => { if (committing.current) return; if (removing) { setMode('choose'); return }; processing.current?.abort(); onCancel() }}
       onConfirm={uncertain ? () => recover(false) : removing ? removeVideo : saveVideo}
     >
-      {visibleState && <p className="exercise-video-state" role="status" aria-live="polite">{visibleState}</p>}
+      {visibleState && <p className="exercise-video-state visually-hidden" role="status" aria-live="polite">{visibleState}</p>}
       {(error || uncertain) && <FailureFeedback error={error || 'Save not confirmed. Check the original request before making another change.'} reading={readFailure && !uncertain} retained onRecover={() => setPreviewRevision(value => value + 1)} />}
       {uncertain && resumable && <button data-action-size="video" type="button" className="secondary-button" disabled={saving} onClick={() => recover(true)} aria-label="Resume Original Upload">Resume Upload</button>}
       {recording ? <ExerciseCamera includeAudio={includeAudio} captionLines={captionLines} onComplete={acceptCandidate}
@@ -299,11 +303,6 @@ export default function ExerciseVideoDialog({ open, loading = false, sessionId, 
         <p>Remove the saved video from <strong>{exercise.name}</strong>? The planned exercise details remain unchanged.</p>
       ) : (
         <div className="exercise-video-dialog">
-          {(candidate || exercise.videoAttached) && <div className="exercise-video-caption">
-            <span>Video caption</span>
-            <strong>{caption}</strong>
-          </div>}
-
           {mode === 'metadata' ? (
             <p role="status">Reading video details… Your recording is retained.</p>
           ) : mode === 'compressing' ? (
@@ -313,7 +312,7 @@ export default function ExerciseVideoDialog({ open, loading = false, sessionId, 
               <p>Keep this popup open. Processing takes approximately the length of the clip.</p>
             </div>
           ) : previewUrl ? (
-            <ExerciseVideoPreview key={previewUrl} url={previewUrl}
+            <ExerciseVideoPreview key={previewUrl} url={previewUrl} saving={saving}
               onFailure={() => setError('This browser could not play the video preview. The recording has not been discarded.')} />
           ) : exercise.videoAttached ? (
             <div className="exercise-video-preview exercise-video-placeholder"><LoadingIndicator label={previewUnavailable ? 'Waiting for content…' : 'Loading saved video…'} /></div>
@@ -324,18 +323,16 @@ export default function ExerciseVideoDialog({ open, loading = false, sessionId, 
             </div>
           ) : null}
 
-          {editable && !uncertain && (
+          {editable && !exercise.videoAttached && !uncertain && !candidate && (
             <label className="exercise-video-audio">
               <input autoComplete="off" type="checkbox" checked={includeAudio}
-                disabled={['metadata', 'compressing'].includes(mode) || Boolean(candidate) || saving}
+                disabled={['metadata', 'compressing'].includes(mode) || saving}
                 onChange={event => setIncludeAudio(event.target.checked)} />
               Include original audio (if present)
             </label>
           )}
-          {editable && !uncertain && !['metadata', 'compressing'].includes(mode) && !candidate && (
+          {editable && !exercise.videoAttached && !uncertain && !['metadata', 'compressing'].includes(mode) && !candidate && (
             <div className="exercise-video-choices">
-              <button type="button" data-action-size="video" className="primary-button" onClick={openCamera}
-                aria-label={`Record new video for ${exercise.name}`}>Record</button>
               <label data-action-size="video" className="secondary-button exercise-video-file-action">
                 Attach
                 <input autoComplete="off"
@@ -345,28 +342,22 @@ export default function ExerciseVideoDialog({ open, loading = false, sessionId, 
                   onChange={chooseVideoFile}
                 />
               </label>
+              <button type="button" data-action-size="video" className="primary-button" onClick={openCamera}
+                aria-label={`Record new video for ${exercise.name}`}>Record</button>
             </div>
           )}
 
-          {candidate && (
-            <dl className="exercise-video-meta">
-              <div><dt>Source</dt><dd>{candidate.source === 'recorded' ? 'Camera recording' : candidate.name}</dd></div>
-              <div><dt>Duration</dt><dd>{Number.isFinite(candidate.duration) ? formatDuration(candidate.duration) : 'Pending'}</dd></div>
-              <div><dt>Size</dt><dd>{formatSize(candidate.blob.size)}</dd></div>
-              <div><dt>Audio</dt><dd>{candidate.processed ? (candidate.audioIncluded ? 'Original audio included (if present)' : 'Removed') : 'Original audio unchanged; not verified'}</dd></div>
-            </dl>
-          )}
+          {Number.isFinite(candidate?.duration) && <span className="video-duration">
+            {formatDuration(candidate.duration)} {candidate.source === 'recorded' ? 'recorded' : 'attached'}
+          </span>}
 
           {candidate && !candidate.processed && <p role="status">{candidate.preparationIssue} This is the original file: captions and your audio option have not been applied. Save Video uploads this original unchanged; it will not be converted later. Use Prepare Video to apply captions and your audio option, or cancel to choose another clip.</p>}
           {candidate && !candidate.processed && originalSelection.current && editable && !uncertain && <button data-action-size="video" type="button" className="secondary-button" disabled={saving} onClick={() => prepareSelection(originalSelection.current.file, originalSelection.current.source)}>Prepare Video</button>}
 
-          {!candidate && exercise.video?.expiresAt && (
-            <p>Available until <time dateTime={exercise.video.expiresAt}>{formatTimestamp(exercise.video.expiresAt, timeZone)}</time></p>
-          )}
-
-          {editable && !uncertain && exercise.videoAttached && !candidate && (
-            <button data-action-size="video" type="button" className="text-action exercise-video-remove" onClick={() => setMode('remove')} aria-label="Remove saved video">Remove Video</button>
-          )}
+          {!candidate && exercise.videoAttached && <div className="until">
+            {exercise.video?.expiresAt && <span>Available until <time dateTime={exercise.video.expiresAt}>{formatTimestamp(exercise.video.expiresAt, timeZone)}</time></span>}
+            {editable && !uncertain && <button type="button" className="secondary-button exercise-video-remove" onClick={() => setMode('remove')} aria-label="Remove saved video"><ControlIcon name="bin" /></button>}
+          </div>}
         </div>
       )}
     </ConfirmDialog>

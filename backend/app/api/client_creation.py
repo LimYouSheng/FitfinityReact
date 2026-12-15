@@ -13,7 +13,7 @@ from sqlalchemy import select, text
 from app.api.admin_supervision import supervised, supervised_recovery
 from app.api.assessments import audit, safe_answers
 from app.api.client_details import Emergency, Phone
-from app.api.client_matching import MatchedSlot, PurchaseRequest
+from app.api.client_matching import MatchedSlot, Preference, PurchaseRequest
 from app.api.purchase_creation import persist_purchase, prepare_purchase
 from app.api.schemas import Contract
 from app.assessment_persistence import create_assessment, save_assessment
@@ -75,16 +75,47 @@ class NewPerson(Contract):
 class CreateClient(PurchaseRequest):
     type: Literal["Individual", "Couple"]
     people: list[NewPerson] = Field(min_length=1, max_length=2)
-    trainerId: UUID
-    trainerVersion: StrictInt = Field(ge=1)
-    fixedWeeklySchedule: list[MatchedSlot] = Field(min_length=1, max_length=7)
+    packageId: UUID | None = None
+    packageVersion: StrictInt | None = Field(default=None, ge=1)
+    startDate: date | None = None
+    sessionsPerWeek: StrictInt | None = Field(default=None, ge=1, le=7)
+    genderPreference: Literal["No gender preference"] = "No gender preference"
+    clientPreferences: list[Preference] = Field(default_factory=list, max_length=100)
+    trainerId: UUID | None = None
+    trainerVersion: StrictInt | None = Field(default=None, ge=1)
+    fixedWeeklySchedule: list[MatchedSlot] = Field(default_factory=list, max_length=7)
+
+    @field_validator("startDate", mode="before")
+    @classmethod
+    def calendar_date(cls, value):
+        return None if value is None else PurchaseRequest.calendar_date(value)
+
     remarks: StrictStr = Field(max_length=10000)
 
     @model_validator(mode="after")
     def people_and_cadence(self):
         if len(self.people) != (2 if self.type == "Couple" else 1):
             raise ValueError("Review every person's details")
-        if len(self.fixedWeeklySchedule) != self.sessionsPerWeek:
+        terms = (
+            self.packageVersion,
+            self.startDate,
+            self.sessionsPerWeek,
+            self.trainerId,
+            self.trainerVersion,
+        )
+        if self.packageId is None:
+            if (
+                any(v is not None for v in terms)
+                or self.clientPreferences
+                or self.fixedWeeklySchedule
+            ):
+                raise ValueError("Review the complete package or leave it out")
+            return self
+        if (
+            None in terms
+            or not self.clientPreferences
+            or len(self.fixedWeeklySchedule) != self.sessionsPerWeek
+        ):
             raise ValueError("Review the complete weekly cadence")
         return self
 
@@ -92,7 +123,7 @@ class CreateClient(PurchaseRequest):
 class CreatedClient(Contract):
     id: UUID
     version: int
-    purchaseId: UUID
+    purchaseId: UUID | None
 
 
 def receipt(session, principal, key):
@@ -128,14 +159,14 @@ def create(session, principal, key, body):
             raise AuthError("idempotency_conflict", "Review this request before retrying.", 409)
         return CreatedClient.model_validate(previous.result)
     if principal.role == "trainer" and (
-        body.trainerId != principal.trainer_id
+        (body.packageId is not None and body.trainerId != principal.trainer_id)
         or any(person.healthNotes.strip() or person.assessments for person in body.people)
     ):
         raise AuthError(
             "forbidden", "Create clients for your own assignment without health records.", 403
         )
-    prepared = prepare_purchase(session, body)
-    trainer, gender_preference = prepared.trainer, prepared.gender_preference
+    prepared = prepare_purchase(session, body) if body.packageId is not None else None
+    trainer = prepared.trainer if prepared else None
     people = [
         ClientPerson(
             name=p.name,
@@ -157,13 +188,16 @@ def create(session, principal, key, body):
         Client(
             kind="couple" if body.type == "Couple" else "individual",
             name=" & ".join(p.name for p in people),
-            trainer_id=trainer.id,
-            gender_preference=gender_preference,
+            trainer_id=trainer.id if trainer else principal.trainer_id,
+            requires_intake=True,
+            gender_preference=prepared.gender_preference if prepared else "any",
             remarks=body.remarks.strip(),
         ),
         people,
     )
-    purchase = persist_purchase(session, client, body, prepared, stage="current")
+    purchase = (
+        persist_purchase(session, client, body, prepared, stage="current") if prepared else None
+    )
     for person, draft in zip(people, body.people, strict=True):
         for assessment in draft.assessments:
             revision = create_assessment(
@@ -185,9 +219,12 @@ def create(session, principal, key, body):
                 event="completed",
             )
             audit(session, principal, person.id, "create", revision.assessment_id)
-    client_welcome(session, client, trainer, purchase)
-    notify_created(session, principal, client, trainer, purchase)
-    result = CreatedClient(id=client.id, version=client.version, purchaseId=purchase.id)
+    if purchase:
+        client_welcome(session, client, trainer, purchase)
+        notify_created(session, principal, client, trainer, purchase)
+    result = CreatedClient(
+        id=client.id, version=client.version, purchaseId=purchase.id if purchase else None
+    )
     session.add(
         ClientCreateReceipt(
             request_key=key,

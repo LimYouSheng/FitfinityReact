@@ -1,4 +1,4 @@
-import { clientIsActive } from '../../app/clientActivity.js'
+import { clientIsActive, clientPending } from '../../app/clientActivity.js'
 import RecordLink from '../../components/RecordLink.jsx'
 import useDirectoryPage from '../../hooks/useDirectoryPage.js'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
@@ -9,7 +9,7 @@ import { canAddClient, managesOperations } from '../../app/permissions.js'
 import SelectField from '../../components/SelectField.jsx'
 import usePageState from '../../hooks/usePageState.js'
 import { useCallback, useMemo, useState } from 'react'
-import Panel from '../../components/Panel.jsx'
+import RecordPanel from '../../components/RecordPanel.jsx'
 import PaginationControls from '../../components/PaginationControls.jsx'
 import { visibleClientsForUser } from '../../app/status.js'
 import usePagination from '../../hooks/usePagination.js'
@@ -64,7 +64,8 @@ export default function ClientsPage({ user, clients, trainers, sessions = [], on
       ) return false
 
       if (effectiveStatus === 'active' && !clientIsActive(client)) return false
-      if (effectiveStatus === 'inactive' && clientIsActive(client)) return false
+      if (effectiveStatus === 'pending' && !clientPending(client)) return false
+      if (effectiveStatus === 'inactive' && (clientIsActive(client) || clientPending(client))) return false
       if (typeFilter && client.type !== typeFilter) return false
       if (effectiveTrainer && !assignedTrainers(client).some(trainer => trainer.id === effectiveTrainer)) return false
 
@@ -80,20 +81,8 @@ export default function ClientsPage({ user, clients, trainers, sessions = [], on
   return (
     <>
       {remote?.error && <FailureFeedback error={remote.error} onRecover={remote.retry} reading retained />}
-      <div className="page-head directory-page-head">
-        <div>
-          <span className="eyebrow">Operations</span>
-          <h1>Clients</h1>
-        </div>
-
-        {(creationAllowed ?? canAddClient(user, trainers)) && onAdd && (
-          <button data-action-size="creation" type="button" className="onboarding-button primary" onClick={onAdd}>
-            Add Client
-          </button>
-        )}
-      </div>
-
-      <Panel>
+      <RecordPanel filters={[query && 'Search', statusFilter !== 'all' && (statusFilter==='active'?'Active':statusFilter==='pending'?'Pending':'Inactive'),typeFilter,trainerFilter && trainerOptions.find(t=>t.id===trainerFilter)?.name].filter(Boolean)} icon="clients"  title="Clients" count={pagination.total} unit="client" pending={remote?.pending}
+        action={(creationAllowed ?? canAddClient(user, trainers)) && onAdd && <button data-action-size="creation" type="button" className="onboarding-button primary" onClick={onAdd} aria-label="Add Client"><span className="new-object">Client<svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M3 10H17M10 3V17"/></svg></span></button>}>
         <div className={`list-controls client-controls ${user.role === 'trainer' ? 'trainer-client-controls' : ''}`.trim()}>
           <div className="search-suggest-wrap">
             <input autoComplete="off"
@@ -106,7 +95,7 @@ export default function ClientsPage({ user, clients, trainers, sessions = [], on
                 setQuery(event.target.value)
                 setSearchOpen(true)
               }}
-              placeholder="Search client or trainer"
+              placeholder="Search clients" title="Search client or trainer"
             />
 
             {searchOpen && query.trim() && suggestions.length > 0 && (
@@ -123,7 +112,7 @@ export default function ClientsPage({ user, clients, trainers, sessions = [], on
                     }}
                   >
                     <strong>{client.name}</strong>
-                    <span>{trainerName(client)}{!clientIsActive(client) ? ' • Inactive' : ''}</span>
+                    <span>{trainerName(client)}{clientPending(client) ? ' • Pending' : !clientIsActive(client) ? ' • Inactive' : ''}</span>
                   </button>
                 ))}
               </div>
@@ -135,7 +124,7 @@ export default function ClientsPage({ user, clients, trainers, sessions = [], on
             value={statusFilter}
             onChange={event => setStatusFilter(event.target.value)}
           >
-            <option value="all">All status</option>
+            <option value="all">All status</option><option value="pending">Pending</option>
             <option value="active">Active</option>
             <option value="inactive">Inactive</option>
           </SelectField>
@@ -172,13 +161,13 @@ export default function ClientsPage({ user, clients, trainers, sessions = [], on
           {remote?.pending && <div className="compact-list-row client-compact-grid"><div className="compact-name-wrap"><strong className="compact-primary"><LoadingIndicator label="Loading client name…" /></strong></div><span className="compact-secondary"><LoadingIndicator label="Loading trainer name…" /></span><RecordLink disabled className="compact-view" aria-label="View client" /></div>}
           {pagination.items.map(client => (
             <RecordRow
-              className={`compact-list-row client-compact-grid ${clientIsActive(client) ? '' : 'inactive-row'}`.trim()}
+              className={`compact-list-row client-compact-grid ${clientIsActive(client) || clientPending(client) ? '' : 'inactive-row'}`.trim()}
               key={client.id}
               onOpen={() => onOpen(client.id)}
             >
               <div className="compact-name-wrap">
                 <strong className="compact-primary">{client.name}</strong>
-                {!clientIsActive(client) && <span className="inline-inactive">Inactive</span>}
+                {!clientIsActive(client) && <span className="inline-inactive">{clientPending(client) ? 'Pending' : 'Inactive'}</span>}
               </div>
 
               <span className="compact-secondary">{trainerName(client)}</span>
@@ -194,7 +183,7 @@ export default function ClientsPage({ user, clients, trainers, sessions = [], on
         </div>
 
         <PaginationControls {...pagination} onPage={pagination.setPage} />
-      </Panel>
+      </RecordPanel>
     </>
   )
 }

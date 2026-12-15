@@ -1,4 +1,4 @@
-import { clientIsActive } from '../../app/clientActivity.js'
+import { clientIsActive, clientPending } from '../../app/clientActivity.js'
 import RecordLink from '../../components/RecordLink.jsx'
 import usePendingResource from '../../hooks/usePendingResource.js'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
@@ -12,7 +12,7 @@ import usePageState from '../../hooks/usePageState.js'
 import usePagination from '../../hooks/usePagination.js'
 import PaginationControls from '../../components/PaginationControls.jsx'
 import SelectField from '../../components/SelectField.jsx'
-import Panel from '../../components/Panel.jsx'
+import RecordPanel from '../../components/RecordPanel.jsx'
 import { clientAssignedToTrainer } from '../../app/clientPackages.js'
 
 export default function TrainerAssignedClients({ trainer, clients, sessions, onOpenClient, loading: recordLoading = false }) {
@@ -43,10 +43,7 @@ export default function TrainerAssignedClients({ trainer, clients, sessions, onO
   const assignedClientPagination = usePagination(filteredAssignedClients, `${trainer.id}|${assignedQuery}|${assignedType}|${assignedFrequency}`, 'trainer.assignedPage', remote)
 
   return (
-    <Panel>
-      <div className="section-head">
-        <div><h2>Assigned Clients</h2></div>
-      </div>
+    <RecordPanel as="h2" icon="clients" title="Assigned Clients" filters={[assignedQuery.trim()?'Search':'',assignedType,assignedFrequency?(assignedFrequency==='1'?'Once weekly':'Twice weekly'):''].filter(Boolean)} count={assignedClientPagination.total} unit="client" pending={loading}>
 
       {remote?.error && <FailureFeedback error={remote.error} onRecover={remote.retry} reading retained />}
       <div className="list-controls assigned-client-controls">
@@ -71,9 +68,9 @@ export default function TrainerAssignedClients({ trainer, clients, sessions, onO
       <div className="compact-list" aria-label="Assigned client list">
         <div className="compact-list-head client-compact-grid"><span>Client</span><span>Package</span><span>View</span></div>
         {assignedClientPagination.items.map(client => (
-          <RecordRow className={`compact-list-row client-compact-grid ${!clientIsActive(client) ? 'inactive-row' : ''}`} key={client.id} onOpen={() => onOpenClient(client.id)}>
-            <div className="compact-name-wrap"><strong className="compact-primary">{client.name}</strong>{!clientIsActive(client) && <span className="inline-inactive">Client inactive</span>}</div>
-            <span className="compact-secondary">{client.package ? `${client.type} · ${client.package.total} sessions · ${client.package.sessionsPerWeek === 2 ? 'Twice' : 'Once'} weekly` : 'No current package'}</span>
+          <RecordRow className={`compact-list-row client-compact-grid ${!clientPending(client) && !clientIsActive(client) ? 'inactive-row' : ''}`} key={client.id} onOpen={() => onOpenClient(client.id)}>
+            <div className="compact-name-wrap"><strong className="compact-primary">{client.name}</strong>{!clientIsActive(client) && <span className="inline-inactive">{clientPending(client) ? 'Client pending' : 'Client inactive'}</span>}</div>
+            <span className="compact-secondary assigned-breakdown">{client.package ? <><span>{client.type} · {client.package.total} sessions</span><span>{client.package.sessionsPerWeek === 2 ? 'Twice' : 'Once'} weekly</span></> : 'No current package'}</span>
             <RecordLink className="compact-view" aria-label={`View ${client.name}`} onClick={() => onOpenClient(client.id)} />
           </RecordRow>
         ))}
@@ -81,6 +78,6 @@ export default function TrainerAssignedClients({ trainer, clients, sessions, onO
         {!loading && !remote?.error && !assignedClientPagination.items.length && <div className="empty">No matching assigned clients.</div>}
       </div>
       <PaginationControls {...assignedClientPagination} onPage={assignedClientPagination.setPage} />
-    </Panel>
+    </RecordPanel>
   )
 }

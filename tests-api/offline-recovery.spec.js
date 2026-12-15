@@ -75,7 +75,7 @@ test('an outage draft cannot cross a verified account change', async ({ page, co
   await signIn(another, 'admin')
   await another.close()
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('fitfinity:navigation', { detail: { path: location.hash } })))
-  await expect(page.getByRole('heading', { name: 'Admin Dashboard', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Welcome back, Browser Admin', exact: true })).toBeVisible()
   await page.goto(`/#/clients/${client.id}`)
   await openNotesEditor(page, panel)
   await expect(page.getByRole('textbox', { name: 'Remarks', exact: true })).not.toHaveValue('Must not appear for Admin')

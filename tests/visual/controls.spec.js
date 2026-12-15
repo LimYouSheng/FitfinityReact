@@ -128,10 +128,12 @@ for (const state of ['buttons', 'fields', 'owner-email-view', 'trainer-email-vie
   }
   if (state === 'resource-loading') {
     await expect(page.getByRole('heading', { name: 'Sessions', exact: true })).toBeVisible()
+    await expect(page.getByRole('textbox', { name: 'Search sessions' })).toBeHidden()
+    await page.getByRole('button', { name: 'List filters' }).click()
     await expect(page.getByRole('textbox', { name: 'Search sessions' })).toBeVisible()
     await expect(page.getByLabel('Filter sessions by period')).toBeVisible()
-    await expect(page.locator('.resource-loading')).toHaveCount(4)
-    await expect(page.locator('.resource-loading-bar')).toHaveCount(4)
+    await expect(page.locator('.resource-loading')).toHaveCount(5)
+    await expect(page.locator('.resource-loading-bar')).toHaveCount(5)
     await expect(page.getByText('No matching sessions.')).toHaveCount(0)
     await expect(page.locator('.loading-indicator')).toHaveCount(0)
   }
@@ -232,12 +234,12 @@ for (const state of ['buttons', 'fields', 'owner-email-view', 'trainer-email-vie
   }
   if (state.endsWith('email-view')) {
     await page.getByRole('button', { name: 'Change Login Email', exact: true }).click()
-    await expect(page.getByRole('button', { name: 'Request email verification', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Send code', exact: true })).toBeVisible()
     const field = page.getByPlaceholder('Enter new email address')
     await field.fill('alex.lee@example.test')
     const [fieldBox, arrow, cancel] = await Promise.all([
       field.boundingBox(),
-      page.getByRole('button', { name: 'Request email verification' }).boundingBox(),
+      page.getByRole('button', { name: 'Send code' }).boundingBox(),
       page.getByRole('button', { name: 'Cancel', exact: true }).boundingBox(),
     ])
     expect(arrow.height).toBe(44)
@@ -249,7 +251,7 @@ for (const state of ['buttons', 'fields', 'owner-email-view', 'trainer-email-vie
     expect(cancel.x + cancel.width).toBe(arrow.x + arrow.width)
     await assertLayout(page)
     await expect(page).toHaveScreenshot('control-' + state + '-editing.png', { fullPage: true })
-    await page.getByRole('button', { name: 'Request email verification' }).click()
+    await page.getByRole('button', { name: 'Send code' }).click()
     const confirm = page.getByRole('dialog', { name: 'Change login email?' })
     await expect(confirm).toBeVisible()
     await assertLayout(page)

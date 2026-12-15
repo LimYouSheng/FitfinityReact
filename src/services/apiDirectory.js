@@ -34,10 +34,13 @@ function client(row) {
   const people = unique(list(row.people).map(person)), purchases = unique(list(row.purchases).map(purchase))
   const type = choice(row.kind, ['individual', 'couple']) === 'couple' ? 'Couple' : 'Individual'
   if (people.length !== (type === 'Couple' ? 2 : 1) || purchases.filter(p => p.stage === 'current').length > 1) fail()
+  const intakeRemaining = row.intake_remaining == null ? null : list(row.intake_remaining).map(number)
+  if (intakeRemaining && (intakeRemaining.length !== people.length || intakeRemaining.some(count => count > 11))) fail()
   const at = row.last_attended_at
   if (at != null && (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:00\+08:00$/.test(text(at)) || !date(at.slice(0, 10)) || !clockTime(at.slice(11, 16)))) fail()
   const current = purchases.find(p => p.stage === 'current') ?? null
-  return { ...people[0], ...base(row), type, people, lastAttendedAt: at ?? null, trainerId: identity(row.trainer_id), remarks: text(row.remarks),
+  return { ...people[0], ...base(row), type, people, lastAttendedAt: at ?? null, intakePending: row.intake_pending === true, intakeRemaining,
+    trainerId: row.trainer_id === null && !purchases.length ? null : identity(row.trainer_id), remarks: text(row.remarks),
     genderPreference: ({ any: 'No gender preference', female: 'Female trainer preferred', male: 'Male trainer preferred' })[choice(row.gender_preference, ['any', 'female', 'male'])],
     package: current, additionalPackages: purchases.filter(p => p.stage === 'queued'), packageHistory: purchases.filter(p => p.stage === 'archived'),
     startDate: row.start_date == null ? current?.startDate ?? null : date(row.start_date), fixedWeeklySchedule: current?.fixedWeeklySchedule ?? [] }
@@ -47,7 +50,8 @@ function trainer(row, user) {
   const availability = Object.fromEntries(days.map(day => [day, []]))
   for (const block of list(row.availability).map(slot)) availability[block.day].push([block.from, block.to])
   return { ...base(row), email: text(row.email), phone: `${text(row.phone_country_code)} ${text(row.phone_number)}`, birthday: row.birthday === null ? '' : date(row.birthday), gender: text(row.gender),
-    trainerType: text(row.trainer_type), qualifications: text(row.qualifications), publicProfile: flag(row.public_profile) ? 'Visible' : 'Hidden', availability,
+    availabilityPendingApproval: row.availability_pending_approval === true,
+    awaitingAvailability: row.awaiting_availability === true, trainerType: text(row.trainer_type), qualifications: text(row.qualifications), publicProfile: flag(row.public_profile) ? 'Visible' : 'Hidden', availability,
     ...(user.role === 'admin' ? {} : { rates: { peak: number(row.peak_rate_cents) / 100, offPeak: number(row.off_peak_rate_cents) / 100 } }),
     approvalNeeded: { availability: flag(row.approve_availability), sessionTime: flag(row.approve_session_time), trainerReassignment: flag(row.approve_session_trainer), fixedWeeklySchedule: flag(row.approve_weekly_schedule), addClient: row.can_add_client === true, managePackages: row.can_manage_packages === true } }
 }
@@ -64,8 +68,8 @@ export function directorySnapshot(value, user) {
     if (user.role === 'trainer') {
       date(value.businessDate)
       if (trainers.some(row => row.id !== user.trainerId) || (packages.length && !trainers.some(row => row.id === user.trainerId && row.status === 'active' && (row.approvalNeeded.addClient || row.approvalNeeded.managePackages))) || clients.some(row =>
-        !clientPackages(row).some(purchased => purchased.trainerId === user.trainerId))) fail()
-    } else if (clients.some(row => !trainers.some(t => t.id === row.trainerId))) fail()
+        !((row.intakePending || row.status === 'inactive') && !clientPackages(row).length && row.trainerId === user.trainerId) && !clientPackages(row).some(purchased => purchased.trainerId === user.trainerId))) fail()
+    } else if (clients.some(row => row.trainerId != null && !trainers.some(t => t.id === row.trainerId))) fail()
     return { ...directoryCapabilities(value, user), data: { clients, trainers, packages }, serverAt: value.serverAt, businessDate: date(value.businessDate) }
   } catch (error) { if (error instanceof ApiError) throw error; fail() }
 }

@@ -306,6 +306,7 @@ it.each(['client', 'trainer'])('reopens %s search suggestions on click or typing
   render(kind === 'client' ? <ClientsPage user={owner} clients={seed.clients} trainers={seed.trainers} />
     : <TrainersPage trainers={seed.trainers} />)
   const user = userEvent.setup()
+  fireEvent.click(screen.getByRole('button', { name: 'List filters' }))
   const search = screen.getByLabelText(`Search ${kind}`)
   await user.type(search, kind === 'client' ? 'Amanda' : 'Marcus')
   const menu = screen.getByRole('listbox')

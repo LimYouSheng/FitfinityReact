@@ -6,15 +6,28 @@ import { withBusyCalendar } from '../../test/fixtures/calendar.js'
 
 afterEach(cleanup)
 
+it.each(['Owner', 'Admin', 'Trainer'])('greets the signed-in %s by display name without a category label', role => {
+  const props = { sessions: [], clients: [], trainers: [], today: '2026-09-03', state: { mode: 'week', date: '2026-09-02' } }
+  const dashboard = name => <DashboardPage {...props} user={{ role: role.toLowerCase(), name }} />
+  const view = render(dashboard('Lim You Sheng'))
+  const header = within(screen.getByRole('group', { name: `${role} Dashboard` }))
+  expect(header.getByRole('heading', { level: 1, name: 'Welcome back, Lim You Sheng' })).toBeVisible()
+  expect(header.queryByText('Operations')).toBeNull()
+  view.rerender(dashboard('  Mei Lin  '))
+  expect(header.getByRole('heading', { level: 1 })).toHaveTextContent(/^Welcome back, Mei Lin$/)
+  view.rerender(dashboard('  '))
+  expect(header.getByRole('heading', { level: 1 })).toHaveTextContent(/^Welcome back$/)
+})
+
 it.each(['owner', 'trainer'])('%s calendar shows counts or every weekly session, and day popups preserve all scoped records', role => {
   const data = withBusyCalendar(seed)
   for (const session of data.sessions) session.status = ['not_planned', 'planned', 'completed'][(Number(session.from.slice(0, 2)) - 8) % 3]
-  const statusLabels = ['Not Planned', 'Planned', 'Completed', 'Not Planned', 'Planned', 'Completed', 'Not Planned', 'Planned']
+  const statusLabels = ['Not planned', 'Planned', 'Completed', 'Not planned', 'Planned', 'Completed', 'Not planned', 'Planned']
   const expectStatuses = (surface, labels) => {
     const badges = [...surface.querySelectorAll('.calendar-event-status')]
     expect(badges.map(badge => badge.textContent)).toEqual(labels)
     for (const [index, badge] of badges.entries()) {
-      expect(badge).toHaveClass('status-badge', { 'Not Planned': 'amber', Planned: 'blue', Completed: 'green' }[labels[index]])
+      expect(badge).toHaveClass('status-badge', { 'Not planned': 'amber', Planned: 'blue', Completed: 'green' }[labels[index]])
       expect(badge.closest('button')).toHaveAccessibleName(new RegExp(`, ${labels[index]}$`))
     }
   }
@@ -31,12 +44,15 @@ it.each(['owner', 'trainer'])('%s calendar shows counts or every weekly session,
   for (const mode of ['week', 'month']) {
     props.state = { ...props.state, mode }
     view.rerender(<DashboardPage {...props} />)
-    const trainerAgenda = role === 'trainer'
-    const trainerWeek = trainerAgenda && mode === 'week'
+    const trainerWeek = role === 'trainer' && mode === 'week'
     const agenda = value => document.querySelector(`[data-agenda-date="${value}"]`)
     const busy = trainerWeek ? agenda('2026-09-02') : day('2026-09-02')
     const empty = day('2026-09-04')
     expect(screen.queryByLabelText('Calendar date')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Calendar filters' })).toHaveTextContent(mode === 'week' ? '2–8 Sept 2026' : 'Sept 2026')
+    expect(document.querySelector('.calendar-header .list-count strong')).toHaveTextContent(String(sessions.length))
+    expect(document.querySelector('.calendar-columns, .calendar-caption, .calendar-summary, .agenda-jump')).toBeNull()
+    if (mode === 'month') expect(document.querySelector('.trainer-agenda')).toBeNull()
     if (trainerWeek) {
       expect(document.querySelector('.calendar-grid, .calendar-summary, .calendar-agenda-date > span')).toBeNull()
       expect([...document.querySelectorAll('[data-agenda-date]')].map(item => item.dataset.agendaDate)).toEqual(['2026-09-02', '2026-09-03', '2026-09-05'])
@@ -48,12 +64,10 @@ it.each(['owner', 'trainer'])('%s calendar shows counts or every weekly session,
       expect(day('2026-09-03')).not.toHaveClass('calendar-past')
       expect(day('2026-09-03')).toHaveClass('calendar-today')
       expect(day('2026-09-03')).toHaveAttribute('aria-current', 'date')
-      expect(document.querySelector('.calendar-summary strong')).toHaveTextContent(String(sessions.length))
     }
-    if (trainerAgenda) {
+    if (trainerWeek) {
       const agendaDay = agenda('2026-09-02')
       expect(document.querySelectorAll('.trainer-agenda .calendar-event')).toHaveLength(sessions.length)
-      if (!trainerWeek) expect(busy.querySelector('.agenda-jump')).toHaveAttribute('aria-controls', 'agenda-2026-09-02')
       expect(agendaDay.querySelectorAll('.calendar-event')).toHaveLength(8)
       expect([...agendaDay.querySelectorAll('.calendar-event strong')].map(item => item.textContent)).toEqual(['08:00–09:00', '09:00–10:00', '10:00–11:00', '11:00–12:00', '12:00–13:00', '13:00–14:00', '14:00–15:00', '15:00–16:00'])
       expectStatuses(agendaDay, statusLabels)
@@ -75,7 +89,7 @@ it.each(['owner', 'trainer'])('%s calendar shows counts or every weekly session,
     const date = screen.getByRole('button', { name: 'Show sessions for 2026-09-02', exact: true })
     expect(date).not.toHaveAttribute('aria-current')
     expect(date).toBeEnabled()
-    if (trainerAgenda) expect(agenda('2026-09-03')).toHaveTextContent('Today')
+    if (trainerWeek) expect(agenda('2026-09-03')).toHaveTextContent('Today')
     else expect(within(day('2026-09-03')).getByText('Today', { exact: true })).toBeVisible()
     expect(screen.getByRole('button', { name: 'Show sessions for 2026-09-03', exact: true })).toHaveAttribute('aria-current', 'date')
     if (trainerWeek) {
@@ -94,10 +108,10 @@ it.each(['owner', 'trainer'])('%s calendar shows counts or every weekly session,
       expect(day('2026-10-01')).toBeNull()
       expect(day('2026-09-01').style.gridColumnStart).toBe('2')
     }
-    if (!trainerAgenda) {
-      expect(date).toHaveAttribute('aria-description', '14 sessions')
+    if (!trainerWeek) {
+      expect(date).toHaveAttribute('aria-description', `${count} sessions`)
       expect(date.querySelectorAll('.session-count-icon')).toHaveLength(mode === 'month' ? 1 : 0)
-    } else if (!trainerWeek) expect(date).toHaveTextContent('8 sessions')
+    }
     fireEvent.click(date)
     expect(props.onOpenDay).toHaveBeenLastCalledWith('2026-09-02')
     view.rerender(<DashboardPage {...props} selectedDay="2026-09-02" />)
@@ -129,8 +143,7 @@ it.each(['owner', 'trainer'])('%s calendar shows counts or every weekly session,
   expect(day('2026-09-04')).not.toHaveClass('calendar-past')
   expect(day('2026-09-04')).toHaveClass('calendar-today')
   expect(day('2026-09-04')).toHaveAttribute('aria-current', 'date')
-  if (role === 'trainer') expect(document.querySelector('.calendar-summary')).toHaveTextContent('Today, 4 Sep')
-  else expect(within(day('2026-09-04')).getByText('Today', { exact: true })).toBeVisible()
+  expect(within(day('2026-09-04')).getByText('Today', { exact: true })).toBeVisible()
   expect(day('2026-09-04').querySelector('.calendar-date strong')).toBeNull()
   expect(within(day('2026-09-04')).queryByRole('button')).toBeNull()
   props.today = '2027-01-01'
@@ -143,7 +156,10 @@ it.each(['owner', 'trainer'])('%s calendar shows counts or every weekly session,
   expect(document.querySelectorAll('.calendar-day')).toHaveLength(31)
   expect(day('2027-02-01')).toBeNull()
   expect(props.onState).not.toHaveBeenCalled()
-  expect(screen.getByLabelText('Calendar month').querySelectorAll('option')).toHaveLength(12)
+  const toggle = screen.getByRole('button', { name: 'Calendar filters' })
+  expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  fireEvent.click(toggle)
+  expect(screen.getByLabelText('Calendar month').querySelectorAll('option:not([value=""])')).toHaveLength(12)
   expect(screen.getByRole('button', { name: 'Previous calendar period' })).toBeDisabled()
   fireEvent.change(screen.getByLabelText('Calendar month'), { target: { value: '2027-12-01' } })
   expect(props.onState).toHaveBeenLastCalledWith({ mode: 'month', date: '2027-12-01' })
@@ -154,10 +170,49 @@ it.each(['owner', 'trainer'])('%s calendar shows counts or every weekly session,
     props.state = { mode: 'week', date }; props.today = date
     view.rerender(<DashboardPage {...props} />)
     const select = screen.getByLabelText('Calendar week')
-    expect(select.querySelectorAll('option:not([hidden])')).toHaveLength(weeks)
+    expect(select.querySelectorAll('option:not([hidden]):not([value=""])')).toHaveLength(weeks)
     const last = select.options[select.options.length - 1].value
     fireEvent.change(select, { target: { value: last } })
     expect(props.onState).toHaveBeenLastCalledWith({ mode: 'week', date: last })
   }
   expect(screen.queryByLabelText('Calendar date')).toBeNull()
+})
+
+it.each(['owner', 'admin', 'trainer'])('shows one selected calendar period and resets to the rolling week for %s', role => {
+  const onState = vi.fn()
+  const calendar = (state, today = '2026-09-02') => <DashboardPage user={{ role }} clients={[]} sessions={[]} trainers={[]}
+    state={state} today={today} onState={onState} />
+  const view = render(calendar({ mode: 'week' }))
+  const toggle = screen.getByRole('button', { name: 'Calendar filters' })
+  expect(toggle.textContent).toBe('')
+  expect(toggle.querySelector('svg')).toBeVisible()
+  fireEvent.click(toggle)
+  expect(screen.getByLabelText('Calendar week')).toHaveValue('2026-09-02')
+  expect(screen.getByRole('button', { name: 'Weekly' })).toHaveAttribute('aria-pressed', 'true')
+  expect(toggle.textContent).toBe('')
+  const apply = state => {
+    expect(onState).toHaveBeenLastCalledWith(state)
+    view.rerender(calendar(state))
+  }
+  fireEvent.change(screen.getByLabelText('Calendar week'), { target: { value: '2026-09-08' } })
+  apply({ mode: 'week', date: '2026-09-08' })
+  expect(toggle).toHaveTextContent(/^8–14 Sept 2026$/)
+  fireEvent.click(screen.getByRole('button', { name: 'Monthly' }))
+  apply({ mode: 'month', date: '2026-09-08' })
+  expect(toggle).toHaveTextContent(/^Sept 2026$/)
+  fireEvent.click(toggle)
+  expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  expect(toggle).toHaveTextContent(/^Sept 2026$/)
+  fireEvent.click(toggle)
+  fireEvent.change(screen.getByLabelText('Calendar month'), { target: { value: '2026-10-01' } })
+  apply({ mode: 'month', date: '2026-10-01' })
+  expect(toggle).toHaveTextContent(/^Oct 2026$/)
+  fireEvent.change(screen.getByLabelText('Calendar month'), { target: { value: '' } })
+  apply({ mode: 'week' })
+  expect(toggle.textContent).toBe('')
+  view.rerender(calendar({ mode: 'week' }, '2026-09-03'))
+  expect(screen.getByLabelText('Calendar week')).toHaveValue('2026-09-03')
+  expect(toggle.textContent).toBe('')
+  view.rerender(calendar({ mode: 'week', date: '2026-09-29' }))
+  expect(toggle).toHaveTextContent(/^29 Sept–5 Oct 2026$/)
 })

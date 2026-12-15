@@ -2,7 +2,7 @@ import { provideCamera } from './camera.js'
 import { drawSignature } from '../tests/drawSignature.js'
 import { finishPreparation } from './mediaPreparation.js'
 import { createHmac, randomUUID } from 'node:crypto'
-import { apiRequest, expect, read, post, confirm } from './fixtures.js'
+import { apiRequest, expect, read, post } from './fixtures.js'
 
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 const field = (page, name) => page.getByLabel(name, { exact: true })
@@ -46,7 +46,7 @@ async function inviteTrainer(page, name, email, weekday, allowAddClient) {
   await button(page, 'Continue to Review & Confirm').click()
   await button(page, 'Create Trainer').click()
   const created = page.waitForResponse(response => response.url().endsWith('/api/staff/trainers') && response.request().method() === 'POST')
-  await button(page.getByRole('dialog'), 'Create Trainer').click()
+  await button(page.getByRole('dialog', { name: `Create ${name}?`, exact: true }), 'Create Trainer').click()
   const response = await created
   expect(response.status()).toBe(200)
   const result = await response.json()
@@ -76,8 +76,8 @@ export async function onboardClient(page, name, email, trainerId, templateId, st
     ['Client birthday', '1990-01-02'], ['Client emergency contact name', 'Emergency Contact'],
     ['Client emergency contact phone number', '98765432']]) await field(page, label).fill(value)
   await field(page, 'Client gender').selectOption('Female')
-  if (!asTrainer) await button(page, 'Continue to Health & Assessments').click()
-  await button(page, 'Continue to Package & Preferences').click()
+  await page.getByRole('checkbox', { name: 'Add package now' }).check()
+  await button(page, 'Continue to Package Details').click()
   await field(page, 'PT Package').selectOption(templateId)
   const startField = field(page, 'Start date')
   await expect(startField).toHaveAttribute('min', start)
@@ -94,7 +94,8 @@ export async function onboardClient(page, name, email, trainerId, templateId, st
   await expect(field(page, 'Fixed Weekly Schedule')).toContainText(asTrainer ? '19:00–20:00' : '18:00–19:00')
   await button(page, 'Continue to Review & Confirm').click()
   const creation = page.waitForResponse(response => response.url().endsWith('/api/clients') && response.request().method() === 'POST')
-  await confirm(page, 'Create Client')
+  await button(page, 'Create Client').click()
+  await button(page.getByRole('dialog', { name: `Create ${name}?`, exact: true }), 'Create Client').click()
   const response = await creation
   expect(response.status()).toBe(200)
   const { id } = await response.json()
@@ -107,7 +108,7 @@ export async function onboardClient(page, name, email, trainerId, templateId, st
   return client
 }
 
-async function enterInvitedAccount(page, email) {
+async function enterInvitedAccount(page, email, name) {
   await page.goto('/#/account')
   await button(page, 'Sign Out').click()
   await field(page, 'Email').fill(email)
@@ -126,7 +127,7 @@ async function enterInvitedAccount(page, email) {
   await alternate.close()
   await field(page, 'Authenticator code').fill('123456')
   await button(page, 'Verify').click()
-  await expect(page.getByRole('heading', { name: 'Trainer Dashboard' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: `Welcome back, ${name}`, exact: true })).toBeVisible()
 }
 
 async function signAndComplete(page) {
@@ -235,7 +236,7 @@ export async function runSessionJourney(page, browserName, testInfo, walkthrough
   expect(await rescheduled.json()).toMatchObject({ client: { id: client.id }, session: { id: booking.id, ...change } })
   expect((await read(page, `${sessionPath}/details`)).session).toMatchObject({ id: booking.id, ...change })
   if (walkthrough) await walkthrough.checkBooking(page, { bookings, booking, start, trainerId, review, sessionPath, change })
-  await enterInvitedAccount(page, trainerEmail)
+  await enterInvitedAccount(page, trainerEmail, trainer)
   if (walkthrough) await walkthrough.secondClient(page, { client, token, trainerId, template, start, weekday })
   await page.goto(`/#/sessions/${booking.id}`)
   if (walkthrough) await walkthrough.plan(page, exercise, planExercises)
