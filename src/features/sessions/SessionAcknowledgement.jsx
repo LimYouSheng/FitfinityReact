@@ -5,15 +5,14 @@ import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import Panel from '../../components/Panel.jsx'
 import { SignaturePreview } from '../../components/SignaturePad.jsx'
 import StatusBadge from '../../components/StatusBadge.jsx'
-import { formatTimestamp } from '../../utils/date.js'
+import { formatDayMonth, formatTimestamp } from '../../utils/date.js'
 
 function signingHint(session, error) {
   if (!session.date || !session.from || session.scheduleState === 'open') return error
-  const date = new Date(session.date + 'T' + session.from)
-  if (!Number.isFinite(date.getTime())) return error
-  const day = date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
-  const time = date.toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true })
-  return 'Signing opens ' + day + ' at ' + time.replace(/^0/, '')
+  const day = formatDayMonth(session.date)
+  if (day === '—' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(session.from)) return error
+  const [hour, minute] = session.from.split(':')
+  return `Signing opens ${day} at ${Number(hour) % 12 || 12}:${minute} ${Number(hour) < 12 ? 'am' : 'pm'}`
 }
 
 function timestamp(entry, zone) {

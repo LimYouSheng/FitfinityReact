@@ -16,9 +16,17 @@ export function formatDate(value) {
   return Number.isFinite(date.getTime()) ? DATE_FORMAT.formatToParts(date).filter(part => ['day', 'month', 'year'].includes(part.type)).map(part => part.value).join('/') : '—'
 }
 
+// Short English month names differ across browser locale data, especially September.
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec']
+
 export function formatMonth(value) {
   const date = parseDateOnly(value)
-  return Number.isFinite(date.getTime()) ? new Intl.DateTimeFormat('en-SG', { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(date) : '—'
+  return Number.isFinite(date.getTime()) ? `${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}` : '—'
+}
+
+export function formatDayMonth(value) {
+  const date = parseDateOnly(value)
+  return Number.isFinite(date.getTime()) ? `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]}` : '—'
 }
 
 export function formatTimestamp(value, timeZone) {

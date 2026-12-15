@@ -1,5 +1,11 @@
 # Fitfinity current progress and handover
 
+## 15 December 2026 Singapore — Browser verification follow-up
+
+[PR 230](https://github.com/LimYouSheng/FitfinityReact/pull/230) remains in draft. On `241192f6`, [all three visual suites](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49541298805), CodeQL, backend, API browser, unit and master checks passed. [Simulator verification](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49541298785) failed in eight cases across four scenarios.
+
+Calendar ranges, trainer activity, reminder dates and the signing hint now use the same short month names, including Sept. The signing hint uses the scheduled gym time. The Undo test waits for the read receipt after closing the message and uses that saved state for each expiry and reversal check. The 12 focused browser cases and 62 related unit tests passed locally, along with lint and code health. Check GitHub Actions on the follow-up commit for full verification. Physical-device acceptance remains open.
+
 ## 15 December 2026 Singapore — Revision 14 verification for draft PR 230
 
 The UI workflow on `fix/permission-refresh` splits regression, dark and light into parallel jobs. The inventory maps 246 Oracle entries to 138 states. Both themes exercise every state on phone, iPad and desktop, including 30 states originally illustrated in only one theme. The 828 theme screenshots use local fixtures. Together with 414 existing regression screenshots they give 1,242 visual checks.
@@ -8,7 +14,7 @@ Current membership remains visible when a qualifying package has started and hea
 
 Preflight passed all 1,242 screenshot comparisons and 227 quality checks. The local backend suite passed 1,670 tests with isolated PostgreSQL and the prepared dependency image. In the full API browser run, 497 of 498 passed. The phone Admin Undo case hit the 30-second deadline at the final Owner confirmation. The same case passed on desktop and tablet. On a fresh isolated phone run it passed in 19.1 seconds with the same deadline and verified the single reversal.
 
-The remaining full runs moved to GitHub Actions at the user's request. Check the exact head of [draft PR 230](https://github.com/LimYouSheng/FitfinityReact/pull/230), including all API shards, simulator profiles, units, the three master journeys and both Oracle themes. Physical camera and native sharing still need device verification.
+The remaining full runs moved to GitHub Actions at the user’s request. Physical camera and native sharing still need device verification.
 
 ## 15 December 2026 Singapore — Local profile and session updates
 

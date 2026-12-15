@@ -254,6 +254,13 @@ test('message rows: opening preserves data and Undo actions stay inside the deta
   await activate(confirm.getByRole('button', { name: 'Cancel', exact: true }), isMobile)
   await expect(confirm).toHaveCount(0)
   await activate(dialog.getByRole('button', { name: 'Close message' }), isMobile)
+  await expect(dialog).toHaveCount(0)
+  // Seed each state from the committed read receipt. Restoring the unread copy
+  // would trigger another close-time write over the next case's expiry.
+  await expect(row).toHaveClass(/\bread\b/)
+  const afterClose = await read(page)
+  expect(afterClose.sessions).toEqual(saved.sessions)
+  expect(afterClose.sessionMutations).toEqual(saved.sessionMutations)
   for (const state of ['blocked', 'expired', 'undone']) {
     await page.evaluate(({ key, saved, state }) => {
       const data = structuredClone(saved), entry = data.sessionMutations.find(item => item.operation === 'session.postpone')
@@ -261,7 +268,7 @@ test('message rows: opening preserves data and Undo actions stay inside the deta
       if (state === 'undone') { entry.status = 'undone'; entry.undoneAt = '2026-10-03T01:00:00Z' }
       if (state === 'blocked') data.sessions.find(item => item.id === entry.sessions[0].id).clientSummary = 'Later change'
       localStorage.setItem(key, JSON.stringify(data))
-    }, { key: KEY, saved, state })
+    }, { key: KEY, saved: afterClose, state })
     await page.reload(); await waitForPortal(page)
     const text = state === 'expired' ? row.getByText('Undo expired', { exact: true }) : state === 'undone' ? row.getByText('Undone', { exact: true }) : row.getByRole('button', { name: /^Open / })
     await expect(text).toBeVisible()

@@ -30,7 +30,7 @@ import usePagination from '../../hooks/usePagination.js'
 import { filterMessages, messageCategory, MESSAGE_CATEGORIES } from './messageFilters.js'
 import { orderMessages } from './messageOrdering.js'
 import { relatedMessageLinks } from './messageLinks.js'
-import { formatTimestamp } from '../../utils/date.js'
+import { formatDayMonth, formatTimestamp } from '../../utils/date.js'
 
 function ReminderDate({ value, timeZone = 'Asia/Singapore' }) {
   const date = new Date(value)
@@ -39,7 +39,7 @@ function ReminderDate({ value, timeZone = 'Asia/Singapore' }) {
   const today = businessClock(new Date(), timeZone).date
   const age = Date.parse(today) - Date.parse(day)
   const label = age === 0 ? 'Today' : age === 86400000 ? 'Yesterday'
-    : new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone }).format(date)
+    : formatDayMonth(day)
   return <time dateTime={value} title={formatTimestamp(value, timeZone)}>{label}</time>
 }
 

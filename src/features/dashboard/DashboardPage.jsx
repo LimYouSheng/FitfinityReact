@@ -11,11 +11,9 @@ import ModalPortal from '../../components/ModalPortal.jsx'
 import StatusBadge from '../../components/StatusBadge.jsx'
 import { calendarSelection, calendarDays, calendarPeriods, calendarSessions, shiftCalendarDate } from '../../app/calendar.js'
 import { sessionStatus } from '../../app/sessionRules.js'
-import { formatDate, formatMonth, parseDateOnly, weekday } from '../../utils/date.js'
+import { formatDate, formatDayMonth as shortDate, formatMonth, parseDateOnly, weekday } from '../../utils/date.js'
 
-const shortFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
 const longFormat = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
-const shortDate = day => shortFormat.format(parseDateOnly(day))
 const summary = count => count + (count === 1 ? ' session' : ' sessions')
 const countLabel = count => count === 1 ? 'session' : 'sessions'
 
