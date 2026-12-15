@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
-import { assertLayout } from './assert-layout.js'
+import { assertLayout, assertProgressReady } from './assert-layout.js'
 import { mockPhysicalOrientation } from '../fixtures.js'
+import { drawSignature } from '../drawSignature.js'
 import { seed } from '../../src/data/seed.js'
 
 const routes = ['dashboard', 'clients', 'clients/new', 'clients/c1', 'trainers', 'trainers/new', 'trainers/t1', 'sessions', 'exercises', 'messages', 'remuneration', 'remuneration/2026-09', 'packages', 'packages/new', 'content', 'admins', 'owner-profile', 'account', 'change-password']
@@ -15,7 +16,7 @@ test.beforeEach(async ({ page }) => {
       id: 'preview-admin', role: 'admin', name: 'Jamie Tan', email: 'office@example.test', status: 'active',
     })
     localStorage.setItem('fitfinity-m2-demo-db-v4', JSON.stringify(data))
-    localStorage.setItem('fitfinity-demo-session-v1', JSON.stringify({ userId: location.search === '?trainer' ? 'u-daniel' : 'u-owner', expiresAt: Date.now() + 86400000 }))
+    localStorage.setItem('fitfinity-demo-session-v1', JSON.stringify({ userId: location.search === '?signing' ? 'u-marcus' : location.search === '?trainer' ? 'u-daniel' : 'u-owner', expiresAt: Date.now() + 86400000 }))
   }, data)
 })
 
@@ -35,6 +36,12 @@ async function screenshot(page, name, fullPage = true) {
 for (const route of routes) test(`page ${route}`, async ({ page }) => {
   await open(page, route)
   await screenshot(page, route.replaceAll('/', '-'))
+  if (route === 'clients/new') {
+    const checkbox = await page.getByRole('checkbox', { name: 'Add package now' }).boundingBox()
+    const submit = await page.getByRole('button', { name: 'Create Client', exact: true }).boundingBox()
+    expect(checkbox.x + checkbox.width).toBeLessThan(submit.x)
+    expect(Math.abs(checkbox.y + checkbox.height / 2 - submit.y - submit.height / 2)).toBeLessThan(2)
+  }
   if (route === 'remuneration/2026-09') {
     const group = page.getByRole('button', { name: /^Not ready/ })
     await expect(group).toHaveAttribute('aria-expanded', 'false')
@@ -147,6 +154,17 @@ for (const [route, tabs] of [['clients/c1', ['Package', 'Session History', 'Upco
     const toggle = page.locator('.profile-menu summary')
     if (await toggle.isVisible()) await toggle.click()
     await page.locator('.profile-tabs').getByRole('button', { name: tab, exact: true }).click()
+    if (tab === 'Progress') await assertProgressReady(page)
+    if (tab === 'Session History' || tab === 'Upcoming Sessions') {
+      const row = page.locator('.client-session-list .client-record-row').first()
+      const layout = await row.evaluate(element => getComputedStyle(element).gridTemplateColumns)
+      if (test.info().project.name === 'phone') expect(layout).toBe('none')
+      else {
+        const widths = layout.split(' ').map(value => Number.parseFloat(value))
+        expect(widths).toHaveLength(3)
+        expect(Math.max(...widths) - Math.min(...widths)).toBeLessThan(1)
+      }
+    }
     await screenshot(page, route.replace('/', '-') + '-' + tab.replaceAll(' ', '-'))
   })
 }
@@ -218,6 +236,40 @@ test('session detail and signing controls', async ({ page }) => {
   await page.getByRole('button', { name: 'Client Sign', exact: true }).click()
   await expect(page.getByRole('img', { name: 'Draw client signature' })).toBeVisible()
   await screenshot(page, 'session-client-signature')
+  await page.getByRole('button', { name: 'Close dialog' }).click()
+  await page.goto('/?signing#/sessions/s1')
+  const panel = page.locator('.session-acknowledgement-panel')
+  const button = name => page.getByRole('button', { name, exact: true })
+  await button('Trainer Sign').click()
+  await drawSignature(page, 'Draw trainer signature')
+  await page.getByRole('checkbox', { name: 'Record late / no-show instead' }).check()
+  await button('Confirm').click()
+  await button('Complete Session').click()
+  await expect(page.getByLabel('Session status summary')).toHaveText('CompletedNo-show')
+  await button('Dismiss notification').click()
+  await expect(panel).toHaveScreenshot('signing-no-show.png')
+  await page.clock.setFixedTime(new Date('2026-09-02T10:15:00Z'))
+  await button('Correct').click()
+  await drawSignature(page)
+  await button('Save Signature').click()
+  await expect(page.getByLabel('Session status summary')).toHaveText('Completed')
+  await button('Dismiss notification').click()
+  await expect(panel.locator('.exercise-video-saved-badge')).toHaveCount(2)
+  await expect(panel.locator('.status-badge')).toHaveCount(0)
+  await expect(panel).toHaveScreenshot('signing-corrected.png')
+  await button('View Trainer Signature').click()
+  const evidence = page.getByRole('dialog', { name: 'View Signature' })
+  await expect(evidence).toContainText('Original reason')
+  await expect(evidence).toContainText('Corrected')
+  await expect(evidence).toHaveScreenshot('signing-evidence.png')
+  await button('Close dialog').click()
+  await button('Open profile menu').click()
+  await page.getByRole('menuitem', { name: 'Switch to Light Mode' }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+  await button('View Trainer Signature').click()
+  await expect(evidence).toHaveScreenshot('signing-evidence-light.png')
+  await button('Close dialog').click()
+  await expect(panel).toHaveScreenshot('signing-corrected-light.png')
 })
 
 for (let index = 0; index < 11; index += 1) test(`health form ${index + 1}`, async ({ page }) => {

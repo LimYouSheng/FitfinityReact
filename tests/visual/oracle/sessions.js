@@ -1,0 +1,141 @@
+import { expect } from '@playwright/test'
+import { drawSignature } from '../../drawSignature.js'
+
+export async function session({ id, page, time, open, click, button, session }) {
+  if (id < 70) {
+    await time('17:00')
+    session.exercisePlan = session.exercisePlan.slice(0, 1)
+  }
+  if (id === 77) {
+    attachVideo(session)
+    await page.goto('/tests/visual/oracle/portal.html?state=108')
+    const recording = session.exercisePlan[0]
+    recording.video.id = await page.evaluate(async ({ exerciseId, expiresAt }) => {
+      const { saveExerciseVideoBlob } = await import('/src/services/exerciseVideoStore.js')
+      const clip = await (await fetch('/tests/fixtures/silent-one-second.webm')).blob()
+      return saveExerciseVideoBlob('s1', exerciseId, clip, { expiresAt })
+    }, { exerciseId: recording.id, expiresAt: recording.video.expiresAt })
+  }
+  await open('sessions/s1')
+  if (id === 62) return
+  if (id === 63) {
+    await click('Postpone')
+    await expect(page.getByRole('dialog', { name: 'Postpone this session?' })).toBeVisible()
+    return
+  }
+  if (id === 77 || id === 78) {
+    await click('Export Summary')
+    await expect(button(id === 77 ? 'Download ZIP' : 'Download PDF')).toBeEnabled()
+    return
+  }
+  const target = ({ 64: '.session-overview-panel', 65: '.session-outcome-panel', 66: '.client-summary-panel' })[id] ?? '.exercise-plan-panel'
+  await page.locator(target).locator('button[data-action-size=edit]').first().click()
+  if (id === 68) {
+    await click('Add Exercise')
+    await page.locator('.exercise-picker-trigger').last().click()
+    await expect(page.locator('.exercise-picker-menu')).toBeVisible()
+  }
+  if (id === 69) {
+    await click('Previous Plan')
+    await expect(page.locator('.modal-card ol')).toBeVisible()
+  }
+}
+
+function attachVideo(session) {
+  Object.assign(session.exercisePlan[0], { videoAttached: true, video: { expiresAt: '2026-09-09T11:30:00Z' } })
+}
+
+export async function video(ui) {
+  const { id, page, fixture, open, field, button, click } = ui
+  if (id === 77) return session(ui)
+  if (id === 70) {
+    attachVideo(ui.session)
+    await open('sessions/s1')
+    await expect(page.locator('.exercise-video-saved-badge').first()).toBeVisible()
+    return
+  }
+  const state = ({ 74: 'saving', 75: 'saved', 76: 'remove', 186: 'save-error' })[id] ?? 'empty'
+  await fixture('video', state)
+  await expect(page.getByRole('dialog')).toBeVisible()
+  if (id === 72 || id === 73) {
+    await page.evaluate(() => {
+      navigator.mediaDevices.getUserMedia = async () => {
+        const canvas = document.createElement('canvas')
+        canvas.width = 360
+        canvas.height = 720
+        const stream = canvas.captureStream(24)
+        const context = canvas.getContext('2d')
+        const paint = () => {
+          if (!stream.active) return
+          context.fillStyle = '#28738c'
+          context.fillRect(0, 0, canvas.width, canvas.height)
+          requestAnimationFrame(paint)
+        }
+        paint()
+        return stream
+      }
+    })
+    await page.getByRole('button', { name: /Record new video/ }).click()
+    await expect(button('Start')).toBeEnabled()
+    if (id === 73) {
+      await page.clock.pauseAt(new Date('2026-09-02T18:00:00+08:00'))
+      await click('Start')
+      await expect(page.getByRole('timer')).toHaveText('Recording · 0:00 / 1:00')
+      await expect(button('Stop')).toBeEnabled()
+    }
+  }
+  if (id === 74 || id === 186) {
+    await field('Attach video for Dumbbell Row').setInputFiles('tests/fixtures/silent-one-second.webm')
+    await expect(page.getByText(id === 74 ? /Saving video/ : /Save not done/).first()).toBeVisible()
+  }
+  if (id === 75 || id === 76) await expect(button('Play video')).toBeVisible()
+  if (id >= 72) await expect.poll(() => page.locator('video').first().evaluate(media => media.readyState)).toBeGreaterThanOrEqual(2)
+  if (id === 76) await click('Remove saved video')
+}
+
+export async function signing({ id, page, session, open, click, button, field, time }) {
+  const absent = [219, 222, 236, 237, 238, 243, 244, 245].includes(id)
+  session.exercisePlan = absent ? [] : session.exercisePlan.slice(0, 1)
+  if (id === 215) await time('17:59')
+  await open('sessions/s1', 'u-marcus')
+  const panel = page.locator('.session-acknowledgement-panel')
+  await expect(panel).toBeVisible()
+  if (id === 215) return expect(button('Client Sign')).toBeDisabled()
+  if (id === 216) return expect(button('Trainer Sign')).toBeEnabled()
+  if (!absent) {
+    await time('19:01')
+    await click('Client Sign')
+    if (id === 213) return expect(page.getByRole('img', { name: 'Draw client signature' })).toBeVisible()
+    await drawSignature(page)
+    await click('Save Signature')
+    await expect(button('View Client Signature')).toBeVisible()
+    if (id === 217) return
+    await click('Dismiss notification')
+  }
+  await time('19:02')
+  await click('Trainer Sign')
+  await drawSignature(page, 'Draw trainer signature')
+  if (absent) await field('Record late / no-show instead').check()
+  await click('Confirm')
+  await click('Complete Session')
+  const status = field('Session status summary')
+  await expect(status).toHaveText(absent ? 'CompletedNo-show' : 'Completed')
+  if (id === 218 || id === 219) return
+  await click('Dismiss notification')
+  if ([237, 238, 243, 244, 245].includes(id)) {
+    await time('19:15')
+    await click('Correct')
+    if (id === 237) return expect(button('Save Signature')).toBeDisabled()
+    await drawSignature(page)
+    if (id === 243) return expect(button('Save Signature')).toBeEnabled()
+    await click('Save Signature')
+    await expect(status).toHaveText('Completed')
+    await click('Dismiss notification')
+  }
+  if ([220, 221, 222, 244, 245].includes(id)) {
+    await click([220, 245].includes(id) ? 'View Client Signature' : 'View Trainer Signature')
+    const dialog = page.getByRole('dialog', { name: 'View Signature' })
+    await expect(dialog).toBeVisible()
+    if (id === 244) await expect(dialog).toContainText('Corrected')
+  }
+}

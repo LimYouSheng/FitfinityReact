@@ -305,3 +305,62 @@ def test_expired_sending_lease_is_unknown_not_sent_again(api, invitations, domai
         row.lease_until = datetime.now(UTC) - timedelta(seconds=1)
     assert create_admin(api, key).json()["invitation"] == "unknown"
     assert invitations.calls.count("send") == 1
+
+
+def test_admin_changes_only_own_login_after_verification(
+    api, invitations, domain_db, graph, auth_service, auth_settings, fake_cognito, monkeypatch
+):
+    identity = create_admin(api).json()["id"]
+    target = "/api/admin-profile/email-change"
+    key = uuid4()
+    headers = {"Idempotency-Key": str(key)}
+    address = "verified-admin@example.test"
+    body = {"email": address, "expectedVersion": 1}
+    assert api.post(target, json=body, headers=headers).status_code == 404
+    login_admin(api, auth_service, auth_settings, fake_cognito, identity)
+    holder = api.get("/me").json()["user"]
+    assert holder["id"] == identity
+    body["expectedVersion"] = holder["adminEmailVersion"]
+    assert (
+        api.post("/api/owner-profile/email-change", json=body, headers=headers).status_code == 403
+    )
+    assert api.post(target, json={**body, "user_id": identity}, headers=headers).status_code == 422
+    assert (
+        api.post(
+            target, json={**body, "expectedVersion": body["expectedVersion"] + 1}, headers=headers
+        ).status_code
+        == 409
+    )
+
+    sent = []
+    attrs = fake_cognito.user_changes["UserAttributes"]
+    attrs.append({"Name": "email", "Value": holder["email"]})
+    monkeypatch.setattr(
+        fake_cognito,
+        "request_email_change",
+        lambda access, email: sent.append(email),
+        raising=False,
+    )
+
+    def verify(access, code):
+        if code != "123456":
+            raise AuthError("INVALID_CODE", "Invalid code", 400)
+        attrs[-1]["Value"] = address
+
+    monkeypatch.setattr(fake_cognito, "verify_email_change", verify, raising=False)
+    request = api.post(target, json=body, headers=headers)
+    assert request.status_code == 200, request.text
+    change = request.json()
+    assert change["state"] == "pending"
+    assert api.get(f"/api/admin-email-requests/{key}").json() == change
+    assert api.post(target, json=body, headers=headers).json() == change
+    assert sent == [address]
+    path = f"/auth/email-change/{change['id']}/verify"
+    assert api.post(path, json={"code": "654321"}).status_code == 400
+    assert api.get("/me").json()["user"]["email"] == holder["email"]
+    assert api.post(path, json={"code": "123456"}).json()["signedOut"]
+    assert api.get("/me").status_code == 401
+    with domain_db.transaction() as session:
+        admin = session.get(StaffUser, UUID(identity))
+        assert admin.email == address and admin.role == "admin"
+        assert session.get(StaffUser, graph["owner_id"]).email != address

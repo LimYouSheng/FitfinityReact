@@ -251,26 +251,35 @@ describe('session detail confirmations', () => {
 
   it('shows preserved acknowledgement timestamps and a read-only signature while no-show can only be corrected to a signature', async () => {
     const noShow = { method: 'late_no_show', recordedAt: '2026-09-02T04:00:00.000Z', recordedBy: { id: 'u-marcus', name: 'Marcus Tan', role: 'trainer' }, note: 'Pressed no-show by mistake' }
-    renderDetails({ session: { ...session, status: 'completed', acknowledgement: noShow, acknowledgementHistory: [noShow] } })
-    fireEvent.click(screen.getByRole('button', { name: 'Client Sign' }))
+    const signoffHistory = [{ kind: 'trainer', signerName: 'Marcus Tan', signature: signatureFixture, recordedAt: noShow.recordedAt }]
+    const props = renderDetails({ session: { ...session, status: 'completed', acknowledgement: noShow, acknowledgementHistory: [noShow], signoffHistory } })
+    fireEvent.click(screen.getByRole('button', { name: 'Correct' }))
     const signing = within(await screen.findByRole('dialog', { name: 'Client signature' }))
     expect(signing.getByRole('button', { name: 'Save Signature' })).toBeDisabled()
     expect(signing.queryByRole('button', { name: 'Record late / no-show instead' })).not.toBeInTheDocument()
     expect(signing.queryByLabelText('Acknowledgement note')).not.toBeInTheDocument()
+    drawSignature(signing.getByRole('img', { name: 'Draw client signature' }))
+    fireEvent.click(signing.getByRole('button', { name: 'Save Signature' }))
+    await waitFor(() => expect(props.onAcknowledge).toHaveBeenCalledTimes(1))
+    expect(props.onAcknowledge.mock.calls[0][0]).toEqual({ method: 'signature', signerName: 'Amanda Lim', signature: expect.any(Array), note: '' })
     cleanup()
 
     const signed = { method: 'signature', signerName: 'Amanda Lim', signature: signatureFixture, recordedAt: '2026-09-02T04:10:00.000Z', recordedBy: noShow.recordedBy }
-    renderDetails({ session: { ...session, status: 'completed', acknowledgement: signed, acknowledgementHistory: [noShow, signed] } })
-    const history = screen.getByLabelText('Acknowledgement history')
-    expect(within(history).getAllByRole('listitem')).toHaveLength(2)
-    expect([...history.querySelectorAll('time')].map(time => time.dateTime)).toEqual([noShow.recordedAt, signed.recordedAt])
-    expect(history).toHaveTextContent('Pressed no-show by mistake')
-    expect(history).toHaveTextContent('Corrected to client signature')
-    expect(within(history).getAllByText('Recorded by Marcus Tan')).toHaveLength(2)
-    for (const name of ['Complete Session', 'Update Completion']) expect(screen.queryByRole('button', { name, exact: true })).not.toBeInTheDocument()
+    renderDetails({ session: { ...session, status: 'completed', acknowledgement: signed, acknowledgementHistory: [noShow, signed], signoffHistory } })
+    const panel = document.querySelector('.session-acknowledgement-panel')
+    expect([...panel.querySelectorAll('time')].map(time => time.dateTime)).toEqual([signed.recordedAt, noShow.recordedAt])
+    expect(panel.querySelectorAll('.exercise-video-saved-badge')).toHaveLength(2)
+    expect(panel.querySelector('.status-badge')).toBeNull()
+    expect(within(panel).getAllByRole('button')).toHaveLength(2)
+    fireEvent.click(screen.getByRole('button', { name: 'View Trainer Signature' }))
+    const original = screen.getByRole('dialog', { name: 'View Signature' })
+    expect(original).toHaveTextContent('Pressed no-show by mistake')
+    expect(original).toHaveTextContent('Original reasonNo-showCorrected')
+    expect(original.querySelector('time')).toHaveAttribute('datetime', noShow.recordedAt)
+    fireEvent.click(within(original).getByRole('button', { name: 'Close dialog' }))
     fireEvent.click(screen.getByRole('button', { name: 'View Client Signature' }))
-    const preview = screen.getByRole('dialog', { name: 'Client signature' })
-    expect(preview).toHaveTextContent('Signed on')
+    const preview = screen.getByRole('dialog', { name: 'View Signature' })
+    expect(preview).not.toHaveTextContent('No-show')
     expect(preview.querySelector('time')).toHaveAttribute('datetime', signed.recordedAt)
     expect(within(preview).getByRole('img')).toBeVisible()
     expect(within(preview).queryByRole('textbox')).not.toBeInTheDocument()
@@ -320,7 +329,7 @@ describe('session detail confirmations', () => {
 
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks() })
 
-it('shows planning and acknowledgement before completion, then only Completed and optional WhatsApp status', () => {
+it('shows planning and acknowledgement before completion, then only Completed and an outstanding no-show', () => {
   for (const status of ['not_planned', 'planned']) {
     renderDetails({ session: { ...session, status } })
     expect(screen.getByLabelText('Session status summary')).toHaveTextContent('Not acknowledged')
@@ -331,7 +340,7 @@ it('shows planning and acknowledgement before completion, then only Completed an
     for (const whatsappOpenedAt of [null, '2026-09-02T04:30:00Z']) {
       renderDetails({ session: { ...session, status: 'completed', acknowledgement: { method, signerName: 'Amanda', signature: signatureFixture, recordedAt: '2026-09-02T04:00:00Z' }, whatsappOpenedAt } })
       const summary = screen.getByLabelText('Session status summary')
-      expect(summary).toHaveTextContent(`CompletedWhatsApp · ${whatsappOpenedAt ? 'Opened' : 'Not opened'}`)
+      expect(summary.textContent).toBe(method === 'signature' ? 'Completed' : 'CompletedNo-show')
       expect(summary).not.toHaveTextContent(/Acknowledgement|Signed|Late|Planned/)
       cleanup()
     }
@@ -432,7 +441,7 @@ it('acknowledgement finality retains original signature evidence from a historic
   renderDetails({ session: { ...session, acknowledgement: null, acknowledgementHistory: [evidence],
     acknowledgementReversals: [{ operationId: 'reversal-1', at: '2026-09-02T12:00:00Z', acknowledgement: evidence }] } })
   fireEvent.click(screen.getByRole('button', { name: 'View recorded signature', exact: true }))
-  const dialog = screen.getByRole('dialog', { name: 'Client signature', exact: true })
+  const dialog = screen.getByRole('dialog', { name: 'View Signature', exact: true })
   expect(within(dialog).getByText('Original Signer')).toBeVisible()
   expect(dialog.querySelector('time')).toHaveAttribute('datetime', evidence.recordedAt)
   expect(within(dialog).getByRole('img')).toBeVisible()

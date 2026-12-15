@@ -32,7 +32,7 @@ export default function SessionOverview({ loading = false, children, session, cl
             <div className="session-overview-statuses" aria-label="Session status summary">
               <StatusBadge tone={loading ? 'neutral' : status.tone}>{loading ? <LoadingIndicator label="Loading session status…" /> : status.label}</StatusBadge>
               {loading ? <StatusBadge><LoadingIndicator label="Loading acknowledgement status…" /></StatusBadge> : session.status === 'completed'
-                ? <StatusBadge tone={session.whatsappOpenedAt ? 'green' : 'amber'}>WhatsApp · {session.whatsappOpenedAt ? 'Opened' : 'Not opened'}</StatusBadge>
+                ? (session.acknowledgement?.method === 'late_no_show' && <StatusBadge tone="amber">No-show</StatusBadge>)
                 : <StatusBadge tone={hasSessionAcknowledgement(session) ? 'green' : 'amber'}>{hasSessionAcknowledgement(session) ? 'Acknowledged' : 'Not acknowledged'}</StatusBadge>}
             </div>
             {pendingChanges.length > 0 && <div className="session-pending-statuses" aria-label="Pending session approvals">

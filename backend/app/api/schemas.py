@@ -63,6 +63,9 @@ class Staff(Contract):
     email: str
     role: Literal["owner", "admin", "trainer"]
     trainerId: UUID | None
+    adminEmailVersion: int | None = Field(
+        default=None, ge=1, exclude_if=lambda value: value is None
+    )
     selfProfileAuthority: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")] | None = Field(
         default=None, exclude_if=lambda value: value is None
     )

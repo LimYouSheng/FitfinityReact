@@ -1,3 +1,4 @@
+import { expandFilters } from './expand-filters.js'
 import { test, expect, drawClientSignature, saveClientAndReviewCompletion, selectDemoIdentity, mockPdfSharing } from './fixtures.js'
 import { seed } from '../src/data/seed.js'
 
@@ -55,7 +56,8 @@ test('M4 nested trainer to client navigation restores Assigned Clients and its f
   await fixture(page)
   await page.goto('/#/trainers/t1')
   await tab(page, 'Assigned Clients')
-  await page.getByLabel('Search assigned clients').fill('Amanda')
+  await expandFilters(page)
+    await page.getByLabel('Search assigned clients').fill('Amanda')
   await page.getByLabel('Assigned client list').getByRole('button', { name: 'View Amanda Lim', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Amanda Lim', exact: true })).toBeVisible()
   await tab(page, 'Session History')
@@ -65,7 +67,8 @@ test('M4 nested trainer to client navigation restores Assigned Clients and its f
   await expect(page.getByRole('heading', { name: 'Session History', exact: true })).toBeVisible()
   await back(page)
   await expect(page.getByRole('heading', { name: 'Assigned Clients', exact: true })).toBeVisible()
-  await expect(page.getByLabel('Search assigned clients')).toHaveValue('Amanda')
+  await expandFilters(page)
+    await expect(page.getByLabel('Search assigned clients')).toHaveValue('Amanda')
 })
 
 for (const [route, search, query, open, ready] of [
@@ -78,6 +81,7 @@ for (const [route, search, query, open, ready] of [
   test(`M4 ${route} retains its search after detail Back`, async ({ page }) => {
     await fixture(page)
     await page.goto(`/#/${route}`)
+    await expandFilters(page)
     await page.getByLabel(search, { exact: true }).fill(query)
     await page.getByRole('button', { name: open, exact: typeof open === 'string' }).first().click()
     if (route === 'exercises') await expect(page.locator('.library-summary')).toBeVisible()
@@ -88,6 +92,7 @@ for (const [route, search, query, open, ready] of [
     else await expect(page.getByRole('heading', { name: ready, exact: true })).toBeVisible()
     await back(page)
     if (route === 'content') await page.getByRole('dialog', { name: 'Leave without saving?' }).getByRole('button', { name: 'Leave', exact: true }).click()
+    await expandFilters(page)
     await expect(page.getByLabel(search, { exact: true })).toHaveValue(query)
   })
 }
@@ -101,19 +106,19 @@ test('M4 export opens on the gym date and signing opens at the scheduled start f
     await page.evaluate(() => window.dispatchEvent(new Event('focus')))
     await page.goto('/#/sessions/s1')
     await expect(page.getByRole('button', { name: 'Client Sign', exact: true })).toBeDisabled()
-    const actions = page.locator('.session-primary-actions')
+    const actions = page.locator('.session-acknowledgement-panel')
     const client = await actions.getByRole('button', { name: 'Client Sign', exact: true }).boundingBox()
     const trainer = await actions.getByRole('button', { name: 'Trainer Sign', exact: true }).boundingBox()
-    const row = await actions.boundingBox()
-    const helper = page.getByText('Available from the start date.', { exact: true })
+    const row = await actions.locator('.signoff-row').first().boundingBox()
+    const helper = page.getByText('Signing opens 2 Sept at 6:00 pm', { exact: true })
     await expect(helper).toBeVisible()
     const note = await helper.boundingBox()
     expect(Math.abs(client.width - trainer.width)).toBeLessThan(1)
-    expect(Math.abs(client.x - row.x)).toBeLessThan(1)
+    expect(Math.abs(client.x - trainer.x)).toBeLessThan(1)
     expect(Math.abs(trainer.x + trainer.width - row.x - row.width)).toBeLessThan(1)
-    expect(client.y).toBe(trainer.y)
-    expect(note.y + note.height).toBeLessThanOrEqual(row.y)
-    await expect(helper).toHaveCSS('text-align', 'right')
+    expect(client.y + client.height).toBeLessThan(trainer.y)
+    expect(note.y).toBeGreaterThanOrEqual(trainer.y + trainer.height)
+    await expect(actions.locator('.signoff-row')).toHaveCount(2)
     await expect(page.getByRole('button', { name: 'Export Summary', exact: true })).toBeDisabled()
     await page.clock.setFixedTime(new Date('2026-09-01T16:00:00Z'))
     await page.evaluate(() => window.dispatchEvent(new Event('focus')))
@@ -167,6 +172,7 @@ test('M4 package setup accepts a custom integer and blocks fractional and out-of
   await expect(dialog).toContainText('18 sessions · 135 days')
   await dialog.getByRole('button', { name: 'Create Package', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Package details' })).toBeVisible()
+  await expect(page).toHaveURL(/#\/packages\/(?!new$)[^/]+$/)
   await page.reload()
   await expect(page.locator('.package-details')).toContainText('18')
   await expect(page.locator('.package-details')).toContainText('135 days')

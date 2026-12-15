@@ -4,7 +4,7 @@ Reviewed on 14 December 2026 against `f3b2bb19` from PR #228 and reconciled with
 
 ## Scope and evidence
 
-The [API contract](../../backend/contracts/openapi.json) has 80 POST and 127 GET operations. Every POST is listed once below. The count includes previews, auth, transfer preparation and read receipts. A route may have more than one outcome. GETs cover reads, reviews, recovery, downloads, authentication and health. Opening a page, checking a receipt or replaying a command should never create another business alert. A recovered private verification notice concerns the existing request.
+The [API contract](../../backend/contracts/openapi.json) has 81 POST and 128 GET operations. Every POST is listed once below. The count includes previews, auth, transfer preparation and read receipts. A route may have more than one outcome. GETs cover reads, reviews, recovery, downloads, authentication and health. Opening a page, checking a receipt or replaying a command should never create another business alert. A recovered private verification notice concerns the existing request.
 
 I traced message writers, the [Admin supervision path](../../backend/app/api/admin_supervision.py), [Undo journal](../../backend/app/api/session_mutation_journal.py), [inbox scope](../../backend/app/api/messages.py), [email events](../../backend/app/email_events.py), [dispatcher](../../backend/app/email_delivery.py), [staff invitation state](../../backend/app/api/staff_provisioning.py) and [service worker](../../public/sw.js). The inventory describes successful applied changes unless a row says otherwise. A supervised Admin action can create a review request before its domain write. Rejection, cancellation and conflict do not authorize the proposed changes.
 
@@ -66,6 +66,7 @@ Operations means eligible Owners and ordinary Admin visibility. Private and fina
 
 | POST route | Event | Current staff inbox | Current email | Recommendation for review | Source |
 | --- | --- | --- | --- | --- | --- |
+| `/api/admin-profile/email-change` | Start Admin email change | Private profile flow | Private verification flow | Review security alert to prior contact separately | [email_changes](../../backend/app/api/email_changes.py) |
 | `/api/admin-requests/{identity}/decision` | Admin decision | Originating Admin and Owners | None | Decision to requester | [admin_requests](../../backend/app/api/admin_requests.py), [admin_supervision](../../backend/app/api/admin_supervision.py) |
 | `/api/assessments/{assessment_id}/revisions` | Assessment creation or revision | No dedicated notice | None | Keep draft and answers private | [assessments](../../backend/app/api/assessments.py) |
 | `/api/client-onboarding/matches` | Match trainers | Preview only | None | No push | [client_matching](../../backend/app/api/client_matching.py) |

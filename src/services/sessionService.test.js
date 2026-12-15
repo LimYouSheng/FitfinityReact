@@ -93,17 +93,17 @@ describe('session service', () => {
     expect(persist).not.toHaveBeenCalled()
     expect(mockDb.read()).toEqual(saved)
     const correction = { method: 'signature', signerName: 'Amanda Lim', signature: signatureFixture, note: 'Recorded no-show by mistake' }
-    await prepareSessionSignatures('s2', correction)
     const beforeCorrection = mockDb.read()
     persist.mockImplementationOnce(() => { throw new Error('Storage full') })
     await expect(sessionService.acknowledge('s2', correction, actor)).rejects.toThrow('Storage full')
     expect(mockDb.reload()).toEqual(beforeCorrection)
-    await prepareSessionSignatures('s2', correction);
     const corrected = await sessionService.acknowledge('s2', correction, actor)
     expect(corrected.session.acknowledgementHistory).toEqual([original, corrected.session.acknowledgement])
     expect(corrected.session.acknowledgement).toMatchObject({
       method: 'signature', recordedAt: '2026-09-09T04:10:00.000Z', recordedBy: original.recordedBy,
     })
+    expect(corrected.session.signoffHistory.map(row => row.kind)).toEqual(['trainer', 'client'])
+    expect(corrected.session.signoffHistory[0]).toEqual(result.session.signoffHistory[0])
     expect(corrected.transactions).toEqual(result.transactions)
     expect(mockDb.read().clients.find(client => client.id === 'c1').package.used).toBe(4)
     expect(mockDb.read().messages.length).toBe(saved.messages.length + 1)

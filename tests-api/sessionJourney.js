@@ -138,6 +138,8 @@ async function signAndComplete(page) {
     if (action === 'Client Sign') await expect(page.getByRole('dialog')).toHaveCount(0)
   }
   await button(page.getByRole('dialog', { name: 'Complete this session?' }), 'Complete Session').click()
+  await expect(page.getByLabel('Session status summary')).toHaveText('Completed')
+  await expect(button(page, 'View Trainer Signature')).toBeVisible()
   await expect(button(page, 'View Client Signature')).toBeVisible()
 }
 
@@ -284,18 +286,38 @@ export async function runSessionJourney(page, browserName, testInfo, walkthrough
   }
   await expect(button(page.getByRole('dialog'), 'Close')).toHaveCount(0)
   await button(page.getByRole('dialog'), 'Close dialog').click()
+  const trainerComments = 'Reviewed range of motion before signing.'
+  const clientSummary = 'Completed the warm-up and three rounds.'
+  for (const [selector, label, value, title, action] of [
+    ['.session-outcome-panel', 'Personal notes', trainerComments, 'Save personal notes?', 'Save Notes'],
+    ['.client-summary-panel', 'Client-facing summary', clientSummary, 'Save client-facing summary?', 'Save Summary'],
+  ]) {
+    const panel = page.locator(selector)
+    await button(panel, 'Edit').click()
+    await field(panel, label).fill(value)
+    await button(panel, 'Save').click()
+    await button(page.getByRole('dialog', { name: title, exact: true }), action).click()
+    await expect(panel.getByText(value, { exact: true })).toBeVisible()
+  }
   await signAndComplete(page)
   // Completion is confirmed above. Independently verify durable state, delivery and
   // a fresh UI read together, retaining the same account/database and all assertions.
   const [final, deliveries] = await Promise.all([
     read(page, `/api/sessions/${booking.id}/details`),
     dispatchMail(page, clientEmail),
-    page.reload().then(() => expect(button(page, 'View Client Signature')).toBeVisible()),
+    page.reload().then(async () => {
+      await expect(button(page, 'View Client Signature')).toBeVisible()
+      await expect(button(page, 'View Trainer Signature')).toBeVisible()
+      await expect(page.getByLabel('Session status summary')).toHaveText('Completed')
+    }),
   ])
   expect(final.session).toMatchObject({ id: booking.id, clientId: client.id, trainerId, status: 'completed' })
   expect(final.purchase.used).toBe(1)
+  expect(final.trainerComments).toBe(trainerComments)
+  expect(final.clientSummary).toBe(clientSummary)
   expect(final.exercisePlan.map(item => item.name)).toEqual(['Warm-up walk', exercise])
   expect(final.exercisePlan[1]).toMatchObject({ name: exercise, reps: '8', rounds: '3', videoAttached: true })
+  expect(final.signoffHistory.map(row => row.kind)).toEqual(['client', 'trainer'])
   expect(final.acknowledgementHistory.map(row => row.method)).toEqual(['signature'])
   expect(final.acknowledgementHistory[0].signature[0].length).toBeGreaterThan(2)
   expect(deliveries).toHaveLength(1)

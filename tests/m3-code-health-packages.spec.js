@@ -1,3 +1,4 @@
+import { expandFilters } from './expand-filters.js'
 import { fillClientRequiredFields, waitForPortal, expect, test, selectDemoIdentity, expandSidebarSection } from './fixtures.js'
 import { seed } from '../src/data/seed.js'
 
@@ -141,8 +142,7 @@ async function expectCenteredMoneyToggle(button) {
   const offset = await button.evaluate(element => {
     const box = element.getBoundingClientRect()
     const icon = element.querySelector('svg').getBoundingClientRect()
-    const label = element.querySelector('span').getBoundingClientRect()
-    return Math.abs((icon.left + label.right - box.left - box.right) / 2)
+    return Math.max(Math.abs(icon.left + icon.right - box.left - box.right), Math.abs(icon.top + icon.bottom - box.top - box.bottom)) / 2
   })
   expect(offset).toBeLessThanOrEqual(1)
 }
@@ -162,7 +162,7 @@ test('M3 owner package management is reachable from the menu and both roles have
       await expect(button).toBeVisible()
       actionStyles.push(await button.evaluate(element => {
         const style = getComputedStyle(element)
-        return [element.getBoundingClientRect().height, style.padding, style.fontSize, style.fontWeight, style.backgroundColor, style.borderRadius]
+        return [element.getBoundingClientRect().height, style.padding, style.fontSize, style.fontWeight, style.backgroundImage, style.backgroundColor, style.borderRadius]
       }))
     }
   }
@@ -179,12 +179,14 @@ test('M3 owner package management is reachable from the menu and both roles have
     const size = await eye.boundingBox()
     const mobile = page.viewportSize().width <= 720
     expect(size.height).toBe(32)
-    expect(size.width).toBe(109)
+    expect(size.width).toBe(32)
+    await expect(eye.locator('span')).toBeHidden()
     expect(await eye.locator('svg').evaluate(element => getComputedStyle(element).width)).toBe(mobile ? '15px' : '17px')
     if (mobile) {
-      const header = await page.locator('.remuneration-page .remuneration-toolbar').boundingBox()
-      expect(Math.abs(size.y - header.y)).toBeLessThanOrEqual(1)
-      expect(Math.abs(size.x + size.width - header.x - header.width)).toBeLessThanOrEqual(1)
+      const header = await page.locator('.remuneration-page .list-heading').boundingBox()
+      expect(Math.abs(size.y + size.height / 2 - header.y - header.height / 2)).toBeLessThanOrEqual(1)
+      expect(size.x + size.width).toBeLessThanOrEqual(header.x + header.width)
+      expect(size.x).toBeGreaterThan(header.x + header.width * .75)
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
     }
     expect(await eye.evaluate(element => getComputedStyle(element).borderTopWidth)).toBe('1px')
@@ -235,6 +237,7 @@ test('M3 client and trainer filters stay inside their panels across the former t
   await start(page, 'clients')
   for (const route of ['clients', 'trainers']) {
     await routeTo(page, route)
+    await expandFilters(page)
     for (const width of [780, 781, 810, 834, 884, 885, 900, 901]) {
       await page.setViewportSize({ width, height: 1024 })
       const controls = page.locator('.list-controls')

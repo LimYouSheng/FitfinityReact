@@ -5,7 +5,7 @@ import ConnectionIndicator from '../../src/components/ConnectionIndicator.jsx'
 import {NotificationProvider} from '../../src/components/NotificationProvider.jsx'
 import {rememberPendingMfa} from '../../src/app/pendingMfa.js'
 const mode=new URLSearchParams(location.search).get('state')||'login'
-document.documentElement.dataset.theme='light'
+document.documentElement.dataset.theme=new URLSearchParams(location.search).get('theme') || 'light'
 const expiry=new Date(Date.now()+3600000).toISOString()
 const challenge={challenge:mode==='password'?'NEW_PASSWORD_REQUIRED':'SOFTWARE_TOKEN_MFA',session:'synthetic-review-only',username:'review@example.test',expiresAt:expiry}
 rememberPendingMfa(mode==='verify'||mode==='password'?challenge:null)

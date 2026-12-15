@@ -1,3 +1,4 @@
+import { expandFilters } from '../tests/expand-filters.js'
 import { readFileSync } from 'node:fs'
 import { activeMarkup, assertInert, proveActiveControl, settleMedia, appendWebmVoid } from './mediaSecurity.js'
 import { apiRequest, fetchRoute, test, expect, signIn, read, post, account, freshContext, confirm, openApprovalMessage } from './fixtures.js'
@@ -35,7 +36,8 @@ for (const role of ['owner', 'admin']) test(`${role} library UI stores real medi
   // Hold a new filtered inbox read only after the authenticated library entry.
   holdInbox = true
   await page.goto('/#/messages')
-  await page.getByPlaceholder('Search message content').fill('library background read')
+  await expandFilters(page, 'Message filters')
+  await page.getByRole('textbox', { name: 'Search messages', exact: true }).fill('library background read')
   const filename = '"><img src=x onerror=globalThis.mediaInjected=true>.png'
   let saved
   try {
@@ -300,7 +302,7 @@ test('Owner deactivates one exercise without changing the neighboring entry or e
   await expect(page.locator('.library-row')).toHaveCount(2)
   await expect(page.locator('.exercise-library-page input[type="checkbox"]')).toHaveCount(0)
   await page.getByRole('button', { name: `View exercise ${names[0]}`, exact: true }).click()
-  await page.getByRole('button', { name: 'Deactivate Exercise', exact: true }).click()
+  await expect(page.getByRole('heading', { name: names[0], exact: true })).toBeVisible()
   await confirm(page, 'Deactivate Exercise')
   await expect(page.getByRole('button', { name: 'Reactivate Exercise' })).toBeVisible()
   await page.reload()

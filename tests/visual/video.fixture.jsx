@@ -3,7 +3,7 @@ import {createRoot} from 'react-dom/client'
 import {NotificationProvider} from '../../src/components/NotificationProvider.jsx'
 import ExerciseVideoDialog from '../../src/features/sessions/ExerciseVideoDialog.jsx'
 const state = new URLSearchParams(location.search).get('state') || 'empty'
-document.documentElement.dataset.theme = 'dark'
+document.documentElement.dataset.theme = new URLSearchParams(location.search).get('theme') || 'dark'
 const hold = () => new Promise(() => {})
 const stored = ['saved','readonly','loading','unavailable','remove','removing','remove-error','playback-error'].includes(state)
 const exercise = {id:'review', name:'Dumbbell Row', weight:'10 kg', reps:8, rounds:4, rest:10, customDetails:[], videoAttached:stored, video: stored ? {expiresAt:'2026-12-17T10:00:00Z'} : null}

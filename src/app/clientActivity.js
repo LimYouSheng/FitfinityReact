@@ -29,12 +29,13 @@ export function pendingIntake(client) {
 }
 
 export function clientActivity(client, today) {
-  if (clientPending(client)) return { active: false, pending: true, reason: '', membership: false }
   if (client.status === 'inactive') return { active: false, reason: 'Deactivated', membership: false }
   const all = clientPackages(client)
   const enabled = all.filter(p => p.status !== 'inactive')
   const remaining = enabled.filter(p => !(p.used >= p.total))
   const current = remaining.filter(p => !(p.startDate > today || p.endDate < today))
+  const membership = current.some(p => p.sessionsPerWeek >= 2)
+  if (clientPending(client)) return { active: false, pending: true, reason: '', membership }
   let reason = ''
   if (all.length && !enabled.length) reason = all.length === 1 ? 'Package inactive' : 'Packages inactive'
   else if (enabled.length && !remaining.length) reason = 'Package finished'
@@ -42,8 +43,7 @@ export function clientActivity(client, today) {
     if (remaining.some(p => p.startDate > today)) reason = all.length > 1 ? 'Renewal booked' : ''
     else reason = 'Credits left'
   }
-  return { active: !all.length || remaining.length > 0, reason,
-    membership: current.some(p => p.sessionsPerWeek >= 2) }
+  return { active: !all.length || remaining.length > 0, reason, membership }
 }
 
 export function clientIsActive(client) {

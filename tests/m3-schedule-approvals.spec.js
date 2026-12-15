@@ -45,15 +45,10 @@ test('M3 request status is coloured in the list and remains the same after openi
     const timeBox=await row.locator('.message-title-time').boundingBox()
     const statusBox=await row.locator('.request-status').boundingBox()
     expect(timeBox).not.toBeNull();expect(statusBox).not.toBeNull()
-    const edges = await row.evaluate(node => {
-      const box = node.getBoundingClientRect(), style = getComputedStyle(node)
-      return { right: box.right - parseFloat(style.paddingRight) - parseFloat(style.borderRightWidth),
-        bottom: box.bottom - parseFloat(style.paddingBottom) - parseFloat(style.borderBottomWidth) }
-    })
-    expect(Math.abs(statusBox.x+statusBox.width-edges.right)).toBeLessThanOrEqual(1)
-    expect(Math.abs(statusBox.y+statusBox.height-edges.bottom)).toBeLessThanOrEqual(1)
-    if (page.viewportSize().width > 600) expect(statusBox.x).toBeGreaterThanOrEqual(timeBox.x+timeBox.width)
-    else expect(statusBox.y).toBeGreaterThanOrEqual(timeBox.y+timeBox.height)
+    const flagBox = await row.locator('.flag-action').boundingBox()
+    expect(statusBox.x + statusBox.width).toBeLessThanOrEqual(flagBox.x)
+    expect(Math.abs(statusBox.y + statusBox.height / 2 - flagBox.y - flagBox.height / 2)).toBeLessThanOrEqual(1)
+    expect(statusBox.x).toBeGreaterThanOrEqual(timeBox.x + timeBox.width)
     await expect(row.locator('.message-state-button')).toHaveCount(0)
     expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(0)
     const colour=await row.locator('.request-status').evaluate(el=>getComputedStyle(el).color);colours.push(colour)

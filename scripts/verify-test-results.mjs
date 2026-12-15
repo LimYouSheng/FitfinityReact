@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-export const BROWSER_CASES = 1182
+export const BROWSER_CASES = 1188
 
 const fail = message => { throw new Error(message) }
 

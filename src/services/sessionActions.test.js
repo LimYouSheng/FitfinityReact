@@ -217,7 +217,6 @@ it('acknowledgement finality permits no-show-to-signature correction without ano
   await prepareSessionSignatures('s1', { method: 'late_no_show' });
   await api.sessionService.acknowledge({ sessionId: 's1', acknowledgement: { method: 'late_no_show' } })
   const before = mockDb.read()
-  await prepareSessionSignatures('s1', signed);
   await api.sessionService.acknowledge({ sessionId: 's1', acknowledgement: signed })
   const message = acknowledgementMessage()
   expect((await api.load()).data.messages.find(item => item.id === message.id).undo).toBeUndefined()

@@ -479,7 +479,9 @@ function StaffPortal({ navigation }) {
   } else if (route === 'content' && managesOperations(user)) {
     page = apiMode ? <ApiContentWorkspace key={`${user.id}/${snapshot.sessionGeneration}`} services={services} readPage={snapshot.capabilities?.readCaching ? services.readContentPage : undefined} revision={snapshot.serverAt} generation={snapshot.sessionGeneration} detailId={detailId} onNavigate={navigate} onBack={() => goBack('content')} /> : <ContentManagementPage entries={db.contentEntries} detailId={detailId} onNavigate={navigate} onBack={() => goBack('content')} onSave={async options => { const result = await runAction(() => services.contentService.save(options), { message: 'Content saved.' }); await reload(); return result }} />
   } else if (route === 'account' || (apiMode && !snapshot.capabilities?.sessionReads && route === 'dashboard')) {
-    page = <StaffAccountPage key={`${user.id}/${snapshot.sessionGeneration ?? 'demo'}`} user={user} profile={route === 'account'} onNavigate={navigate} onSignOut={signOut} busy={accountBusy} />
+    page = <StaffAccountPage key={`${user.id}/${snapshot.sessionGeneration ?? 'demo'}`} user={user} profile={route === 'account'}
+      emailAuth={apiMode ? services.auth : undefined} cachedEmailChange={snapshot.accountReads?.emailChange}
+      canCorrectEmail={snapshot.capabilities?.trainerEmailCorrections} onSaved={reload} onNavigate={navigate} onSignOut={signOut} busy={accountBusy} />
   } else if (route === 'dashboard') {
     page = dashboard
   } else {

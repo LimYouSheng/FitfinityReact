@@ -44,7 +44,7 @@ for (const role of ['owner', 'admin']) test(`API ${role} dashboard opens real ca
   expect(sizes.values).toHaveLength(4)
   expect(sizes.values.every(size => size === '16px')).toBe(true)
   await expect(page.locator('.client-summary-copy')).toHaveCSS('font-size', '16px')
-  await expect(page.getByText('Pending acknowledgement', { exact: true })).toHaveCSS('font-size', '16px')
+  await expect(page.locator('.signoff-person strong').first()).toHaveCSS('font-size', '16px')
 
   await expect(page.getByRole('button', { name: 'Postpone', exact: true })).toBeDisabled()
   await expect(page.getByRole('button', { name: 'Export Summary', exact: true })).toBeDisabled()
@@ -77,7 +77,11 @@ test('API active cover opens limited client names without exposing a full profil
 test('API completed cover retains acknowledgement history but ends temporary client access', async ({ page, staffApi }) => {
   await open(page, staffApi, 'trainer', true, true)
   await page.goto(`${staffApi.origin}/#/sessions/${directoryId(30)}`)
-  await expect(page.getByText('Recorded acknowledgement', { exact: true })).toBeVisible()
+  await expect(page.getByText('Completed', { exact: true })).toBeVisible()
+  await expect(page.getByText('No-show', { exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Acknowledgement' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Correct', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /View .*signature/i })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'View Client', exact: true })).toBeDisabled()
   await expect(page.getByRole('button', { name: 'Client Sign', exact: true })).toHaveCount(0)
 })

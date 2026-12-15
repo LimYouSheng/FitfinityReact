@@ -3,6 +3,7 @@ import { defineConfig, devices } from '@playwright/test'
 // A single Linux container renderer owns these pixels; Safari behavior remains in the normal suite.
 export default defineConfig({
   testDir: './tests/visual',
+  testIgnore: '**/oracle/**',
   outputDir: './work/visual-results',
   snapshotPathTemplate: '{testDir}/snapshots/{projectName}/{arg}{ext}',
   updateSnapshots: 'none',

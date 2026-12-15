@@ -55,15 +55,24 @@ test('retirement requires a genuinely mandatory archived input without a default
 
 test('visual renderer is scoped before installation and scope failure cannot hide screenshots', () => {
   const workflow = parse(fs.readFileSync(new URL('../../.github/workflows/ui-visual.yml', import.meta.url), 'utf8'))
-  const { scope, screenshots } = workflow.jobs
-  assert.equal(screenshots.needs, 'scope')
+  const { scope, compare, screenshots } = workflow.jobs
+  assert.equal(compare.needs, 'scope')
+  assert.deepEqual(compare.strategy.matrix.suite, ['dark', 'light', 'regression'])
+  assert.equal(compare.strategy['fail-fast'], false)
+  assert.equal(compare['continue-on-error'], undefined)
+  assert.ok(compare.steps.some(step => step.env?.SUITE === '${{ matrix.suite }}' &&
+    step.run.includes('node scripts/verify-visual.mjs "$SUITE"')))
+  assert.deepEqual(screenshots.needs, ['scope', 'compare'])
+  assert.equal(screenshots.if, 'always()')
+  assert.equal(screenshots.steps[0].env.RESULT, '${{ needs.compare.result }}')
+  assert.match(screenshots.steps[0].run, /test "\$RESULT" = success/)
   assert.equal(scope.outputs.required, '${{ steps.scope.outputs.required }}')
   const classify = scope.steps.find(step => step.id === 'scope')
   assert.match(classify.run, /python3 backend\/infrastructure\/visual_scope\.py/)
   assert.equal(classify['continue-on-error'], undefined)
   assert.equal(scope.steps[0].with['fetch-depth'], 0)
-  assert.match(screenshots.if, /needs\.scope\.result != 'success'/)
-  assert.match(screenshots.if, /needs\.scope\.outputs\.required == 'true'/)
+  assert.match(compare.if, /needs\.scope\.result != 'success'/)
+  assert.match(compare.if, /needs\.scope\.outputs\.required == 'true'/)
   assert.equal(scope.steps.some(step => step.run?.includes('npm ci')), false)
 })
 

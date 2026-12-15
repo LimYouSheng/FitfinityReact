@@ -115,7 +115,8 @@ for (const [route, heading, add] of [['clients', 'Clients', 'Add Client'], ['tra
     const addBox = await button.boundingBox()
     expect(addBox.y + addBox.height).toBeLessThan(panel.y)
     expect(Math.abs(addBox.x + addBox.width - panel.x - panel.width)).toBeLessThan(1)
-    expect([addBox.width, addBox.height]).toEqual([127, 32])
+    expect([addBox.width, addBox.height]).toEqual([116, 36])
+    await expandFilters(page)
     const filters = await page.locator('.list-controls').boundingBox()
     if (filters.width <= 760) {
       const search = await page.locator('.list-controls input').boundingBox()
@@ -287,8 +288,9 @@ test('M4 client session date ranges and trainer assigned-client pagination survi
   for (const [title, month] of [['Session History', '08'], ['Upcoming Sessions', '10']]) {
     await tab(page, title)
     const list = page.getByLabel(title, { exact: true })
-    await expect(page.getByText('Select start date', { exact: true })).toBeVisible()
-    await expect(page.getByText('Select end date', { exact: true })).toBeVisible()
+    await expandFilters(page)
+    await expect(page.getByText('Start date', { exact: true })).toBeVisible()
+    await expect(page.getByText('End date', { exact: true })).toBeVisible()
     const controls = page.getByLabel(`${title} date filters`, { exact: true }).locator('.date-filter-control')
     await expect(controls).toHaveCount(2)
     for (const control of await controls.all()) {
@@ -302,17 +304,18 @@ test('M4 client session date ranges and trainer assigned-client pagination survi
     }
     await expect(list.locator('article')).toHaveCount(10)
     await expect(list.locator('.status-badge').filter({ hasText: title === 'Session History' ? /^Completed$/ : /^Planned$/ })).toHaveCount(5)
-    await expect(list.locator('.status-badge').filter({ hasText: title === 'Session History' ? /^Not completed$/ : /^Not Planned$/ })).toHaveCount(5)
+    await expect(list.locator('.status-badge').filter({ hasText: title === 'Session History' ? /^Not completed$/ : /^Not planned$/ })).toHaveCount(5)
     await expect(list).not.toContainText('Package started')
-    for (const row of await list.locator('article').all()) {
-      const layout = await row.evaluate(node => {
+    const layouts = await list.locator('article').evaluateAll(rows => rows.map(node => {
         const status = node.querySelector('.status-badge'), view = node.querySelector('button')
         const a = status.getBoundingClientRect(), b = view.getBoundingClientRect(), style = getComputedStyle(view)
         return { adjacent: status.nextElementSibling === view, statusRight: a.right, viewLeft: b.left,
           overlap: Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top),
           background: style.backgroundColor, border: style.borderTopWidth, color: style.color,
           width: b.width, height: b.height, chevron: view.querySelector('svg path')?.getAttribute('d') }
-      })
+    }))
+    expect(layouts).toHaveLength(10)
+    for (const layout of layouts) {
       expect(layout.adjacent).toBe(true)
       expect(layout.statusRight).toBeLessThanOrEqual(layout.viewLeft)
       expect(layout.overlap).toBeGreaterThan(0)
@@ -338,6 +341,7 @@ test('M4 client session date ranges and trainer assigned-client pagination survi
     await page.getByRole('button', { name: 'Back', exact: true }).click()
     await expect(list.locator('article')).toHaveCount(2)
     await page.reload()
+    await expandFilters(page)
     await expect(page.getByLabel(`${title} from`, { exact: true })).toHaveValue(`05/${month}/2026`)
     await expect(page.getByLabel(`${title} to`, { exact: true })).toHaveValue(`16/${month}/2026`)
     await expect(list.locator('article')).toHaveCount(2)
@@ -359,6 +363,7 @@ test('M4 client session date ranges and trainer assigned-client pagination survi
   await expect(assigned.locator('.compact-list-row')).toHaveCount(3)
   await page.reload()
   await expect(assigned.locator('.compact-list-row')).toHaveCount(3)
+  await expandFilters(page)
   await page.getByLabel('Search assigned clients', { exact: true }).fill('Amanda')
   await expect(assigned.locator('.compact-list-row')).toHaveCount(1)
   await expect(assigned).toContainText('Amanda Lim')
@@ -573,7 +578,7 @@ test('M4 Add Package prefills a legacy 24-session choice instead of the first te
   await page.goto('/#/clients/c2')
   await tab(page, 'Package')
   await page.getByRole('button', { name: 'Add Package', exact: true }).click()
-  const dialog = page.getByRole('dialog', { name: 'Add Package · Amanda Lim', exact: true })
+  const dialog = page.getByRole('dialog', { name: 'Add Package · Daniel & Mei Wong', exact: true })
   await expect(dialog.getByLabel('PT Package', { exact: true })).toHaveValue('package-24')
   await expect(dialog.getByLabel('Weekly frequency', { exact: true })).toHaveValue('2')
   await dialog.getByRole('button', { name: 'Continue to Client Availability' }).click()

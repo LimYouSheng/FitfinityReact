@@ -130,6 +130,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .sidebar-content[hidden]{display:none}
 .sidebar-toggle{position:fixed;left:calc(var(--sidebar) - 44px);top:calc(50dvh - 22px);width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:0;background:transparent;color:var(--white);z-index:51}
 .sidebar-toggle svg{animation:sidebar-chevron-nudge 2.8s ease-in-out infinite}
+/* Avoid repainting a blurred backdrop for a navigation control behind a dialog. */
+[inert] .sidebar-toggle svg{animation-play-state:paused}
 @keyframes sidebar-chevron-nudge{0%,100%{translate:-2px 0}50%{translate:2px 0}}
 @media(prefers-reduced-motion:reduce){.sidebar-toggle svg{animation:none}}
 .portal-shell.sidebar-collapsed{--sidebar:var(--sidebar-rail)}
@@ -593,13 +595,6 @@ body:has(.portal-shell.sidebar-collapsed:not([hidden], [hidden] *)) .notificatio
   background:light-dark(#e9eafb,#12162a);
   box-shadow:inset 0 0 0 1px rgba(89,104,231,.2),0 0 0 2px rgba(89,104,231,.08);
 }
-.session-primary-actions.editing-section{
-  border:1px solid #5968e7;
-  border-radius:0;
-  background:light-dark(#e9eafb,#12162a);
-  padding:8px;
-  box-shadow:0 0 0 2px rgba(89,104,231,.08);
-}
 .panel h2,.section-head>h2{margin:0;color:light-dark(#10208e,#cfd5ff);font-size:var(--size-section)}
 .section-head{
   display:flex;
@@ -919,6 +914,8 @@ body .signature-input .signature-erase:disabled{color:#757f90;opacity:1}
 .verification-card .auth-logo{margin-bottom:28px;width:118px}
 .verification-card .auth-back{top:8px;left:8px;width:44px;height:44px}
 .verification-card .control-icon{width:21px;height:21px}
+/* Keep the small sign-out SVG on one layer when the centred card crosses a raster tile. */
+.daily-mfa-card .auth-back{transform:translateZ(0)}
 .verification-card .welcome-back{margin:0 0 6px;overflow-wrap:anywhere;font-size:15px;font-weight:500;line-height:1.4;color:var(--grey)}
 .verification-card h1{text-align:left;font-size:21px;font-weight:650;line-height:1.3;margin:0 0 24px;letter-spacing:-.45px}
 .verification-card fieldset{margin:0}
@@ -1372,40 +1369,30 @@ body .signature-input .signature-erase:disabled{color:#757f90;opacity:1}
   white-space:pre-wrap;
 }
 
-.session-acknowledgement-panel>.empty{padding:16px 0;margin:0;text-align:left}
-.session-acknowledgement-panel>.helper{margin:12px 0 0;text-align:right}
-.session-primary-actions{
-  display:grid;
-  grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:10px;
-  margin-top:14px;
-}
 
+.signoff-ack .section-head{margin-bottom:12px}
+.signoff-row,.signoff-identity{display:flex;align-items:center;gap:12px}
+.signoff-row{padding:12px 0;border-top:1px solid light-dark(#d2d7e5,#2d2d3d);min-height:64px}
+.signoff-row:last-child{padding-bottom:0}
+.signoff-person{display:grid;min-width:0;overflow-wrap:anywhere;gap:3px;margin-right:auto}
+.signoff-person span,.signoff-identity time,.signoff-hint,.signoff-reason{font-size:13px;color:light-dark(#515d73,#b1b4ca);line-height:1.45}
+.signoff-person strong{font-size:16px;line-height:1.36;color:light-dark(#181d33,#f3f3f7)}
+.signoff-row time{white-space:nowrap;font-size:14px}
+.signoff-hint,.signoff-reason{display:flex;align-items:center;gap:8px}
+.signoff-hint{border-top:1px solid light-dark(#d2d7e5,#2d2d3d);padding-top:12px}
+body main .signoff-row button.secondary-button{width:82px;min-width:82px;height:36px;min-height:36px;display:grid;place-items:center;padding:0;border:1px solid light-dark(#bfc2cb,#494953);color:light-dark(#24262d,#eee);background:light-dark(#f7f7f7,#25252a);border-radius:6px;font-size:14px}
+body main .signoff-row button.secondary-button:disabled{background:light-dark(#eeeef1,#202024);color:light-dark(#888b97,#838390);border-color:transparent;opacity:1}
+body main .signoff-ack .signoff-row button.signoff-eye{filter:none!important;position:relative;overflow:visible;width:38px;min-width:38px}
+.signoff-identity time{text-align:right}
+.signoff-facts{display:grid;grid-template-columns:max-content 1fr;gap:12px 14px;align-items:center;border-top:1px solid light-dark(#d2d7e5,#2d2d3d);padding-top:14px;font-size:13px}
+.signoff-facts>span:nth-child(odd){color:light-dark(#515d73,#b1b4ca)}
+.signoff-facts>time,.signoff-facts>.status-badge{justify-self:end;text-align:right}
+.signoff-view .modal-body{display:grid;gap:16px}
+.signoff-view .signature-preview{width:100%;height:auto;display:block;border:1px solid light-dark(#c1c7de,#474758);border-radius:6px;background:light-dark(#fff,#11111a)}
+.signoff-view .signature-preview path{stroke:light-dark(#16171c,#fff);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;fill:none}
 
-.session-primary-actions>*{
-  width:100%;
-  min-width:0;
-  height:var(--action-height);
-  min-height:var(--action-height);
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  border-radius:6px;
-  padding:6px 10px;
-  font-size:var(--size-compact);
-  font-weight:var(--weight-regular);
-  text-decoration:none;
-}
-
-.session-action-button{
-  border:1px solid #5968e7;
-  color:#fff;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.08);
-}
-.session-acknowledge-button{background:linear-gradient(135deg,#3444bd,#5868ec)}
 .session-share-postpone:not([hidden]){display:flex;align-items:center;gap:6px}
 .pdf-action{display:inline-grid;place-items:center;width:var(--action-height);min-width:var(--action-height);height:var(--action-height);min-height:var(--action-height);padding:0}
-.session-action-button:hover:not(:disabled){filter:brightness(1.1)}
 
 .export-summary-section{min-width:0;margin:0;padding:0;border:0}
 .session-export .modal-body{display:grid;gap:16px}
@@ -1657,6 +1644,17 @@ button.onboarding-review-form:focus-visible{outline:2px solid #a4b0ff;outline-of
 .client-record-row strong{font-size:var(--size-text);line-height:1.35;overflow-wrap:anywhere}
 .client-record-row span{color:light-dark(#202838,#969eac);font-size:var(--size-label);line-height:1.35}
 .client-record-row>.client-session-actions{display:flex;align-items:center;gap:7px;flex:0 0 auto}
+@container (min-width:480px){
+  .client-session-list .client-record-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));row-gap:4px}
+  .client-session-list .client-record-row>div:first-child{display:contents}
+  .client-session-list .client-record-row>div:first-child>span{text-align:center;overflow-wrap:anywhere}
+  .client-session-list .client-session-actions{justify-content:flex-end;grid-column:3;grid-row:1}
+  .client-session-list .session-attendance{grid-column:3;grid-row:2;justify-self:end;margin-right:31px}
+}
+@container (min-width:480px) and (max-width:830px){
+  .client-session-list .session-time{display:block}
+  .client-session-list .session-time::before{content:none}
+}
 .report-history{margin-top:16px}
 .report-history-head,.report-history-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,1fr);gap:12px;align-items:center}
 .report-history-head{padding:8px 0;color:var(--grey);font-size:var(--size-label)}
@@ -2877,12 +2875,12 @@ body:has(.notification-region) .modal-backdrop{--modal-notice-offset:calc(var(--
   font-size:var(--size-caption);
 }
 
-.message-related{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:8px}
-.message-related-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-content:center;text-align:left;padding:10px 14px;border:1px solid light-dark(#bac3d1,#343d4e);border-radius:0;background:light-dark(#f7f9fc,#161a22);color:inherit;cursor:pointer;min-width:0}
+.message-related{display:grid;grid-template-columns:minmax(0,1fr);gap:0}
+.message-related-item{display:grid;grid-template-columns:74px minmax(0,1fr) 16px;gap:10px;align-items:center;text-align:left;padding:10px 0;border:0;border-bottom:1px solid var(--msg-edge);border-radius:0;background:light-dark(#f7f9fc,#161a22);color:inherit;cursor:pointer;min-width:0}
 .message-related-item:hover,.message-related-item:focus-visible{border-color:light-dark(#394bbb,#9baaff)}
 .message-related-item>span{color:light-dark(#505d72,#adb6c8);font-size:var(--size-caption)}
-.message-related-item>strong{grid-column:1;overflow-wrap:anywhere;font-size:var(--size-text);font-weight:var(--weight-semibold)}
-.message-related-item>.control-icon{grid-column:2;grid-row:1/3;align-self:center}
+.message-related-item>strong{grid-column:2;overflow-wrap:anywhere;font-size:var(--size-text);font-weight:var(--weight-semibold)}
+.message-related-item>.control-icon{grid-column:3;grid-row:1;align-self:center}
 .message-detail-body{align-content:start;grid-auto-rows:max-content;grid-template-columns:minmax(0,1fr)}
 .message-detail-meta .request-status{margin-left:auto}
 .session-comparison .request-comparison{gap:8px}
@@ -3102,7 +3100,6 @@ body:has(.notification-region) .modal-backdrop{--modal-notice-offset:calc(var(--
   .availability-grid{grid-template-columns:1fr 1fr}
   .topbar-user{gap:7px}
   .exercise-field-grid{grid-template-columns:1fr}
-  .session-primary-actions{gap:7px}
 
   .pagination-controls{justify-content:flex-end}
 }
@@ -3376,7 +3373,7 @@ body :where(main, [role=dialog], .modal-card) button[data-action-size="creation"
 @supports (background-clip:text){
  .dashboard-page-head .welcome-name{background:linear-gradient(100deg,light-dark(#b41460,#ff528f) 0%,light-dark(#982891,#e670d5) 47%,light-dark(#6a3bbd,#ad90ff) 100%);background-clip:text;color:transparent}
 }
-body main button:is(.onboarding-button,.primary-button)[data-action-size=creation]:has(.new-object):enabled{
+body main button:is(.onboarding-button.primary,.primary-button)[data-action-size=creation]:has(.new-object):enabled{
   background:linear-gradient(180deg,#5364e6,#4051d2);
   border:1px solid #6978f3;border-radius:7px;color:#fff;
   height:36px;min-height:36px;width:auto;min-width:116px;padding:0 13px;
@@ -4176,7 +4173,7 @@ body .review-clip .exercise-video-choices > button {order:1}
 body .assessment-dialog .modal-head .assessment-pdf-exchange {margin-left:auto}
 body .assessment-dialog .modal-head .assessment-pdf-actions {display:flex;gap:5px}
 
-.include-package{display:flex;justify-content:flex-start;align-items:center;gap:8px;font-size:14px;min-height:40px}
+.include-package{margin-right:auto;display:flex;justify-content:flex-start;align-items:center;gap:8px;font-size:14px;min-height:40px}
 .include-package input[type=checkbox]{width:18px;height:18px;margin:0;accent-color:light-dark(#333,#ddd)}
 body .modal-card.new-person .modal-head h2{overflow-wrap:anywhere}
 body main .profile-menu .profile-tabs button.profile-link{filter:none}
@@ -4297,3 +4294,20 @@ body main .remuneration-page .remuneration-session-grid {
   body main .remuneration-page .remuneration-session-grid {grid-template-columns:minmax(0,1fr) 104px minmax(52px,auto) 19px;column-gap:3px}
   .remuneration-session-grid .compact-view {width:19px}
 }
+
+/* Keep the decision and the proposed change together on narrow screens. */
+.message-detail-modal.message-review .modal-head h2{flex:1;min-width:0}
+.message-detail-modal.message-review .modal-head .request-status{margin-left:auto;flex-shrink:0}
+.message-detail-modal.message-review .message-detail-meta{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.message-detail-modal.message-review .message-detail-meta button{width:auto;min-width:0;padding-inline:10px;white-space:nowrap}
+.message-review .request-review{gap:10px;padding-top:12px}
+.message-review .request-comparison{position:relative;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;text-align:center}
+.message-review .request-comparison::after{content:'→';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:light-dark(#485675,#a0aabb)}
+.message-review .request-comparison section{padding:0;border:0;background:transparent}
+.message-review .request-comparison h4{font-size:13px;font-weight:400;text-transform:none;letter-spacing:normal;margin-bottom:6px}
+.message-review .request-comparison dd{font-size:14px;line-height:1.5;font-weight:400;overflow-wrap:anywhere;margin:0 0 6px}
+.message-review .request-effect,.message-review .request-session-context{margin:0}
+.message-review .request-decision-actions{display:flex;flex-wrap:nowrap;gap:10px;padding-top:12px;border-color:var(--msg-edge)}
+.message-review .request-decision-actions button[data-action-size]{flex:1;min-width:0;min-height:40px}
+.message-review .request-decision-actions .request-reject{color:light-dark(#252638,#e6e7ee);background:light-dark(#f6f7fb,#242630);border-color:var(--msg-edge)}
+.message-review .request-decision-actions .request-approve{color:light-dark(white,#151521);background:light-dark(#4e08c5,#eeeef3);border-color:transparent}

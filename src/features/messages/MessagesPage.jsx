@@ -152,7 +152,11 @@ export function MessageInbox({
   const proposalId = adminApprovalServices && managesOperations(user) && ['admin_operation_request', 'admin_operation_decision'].includes(selected?.kind)
     ? /^Request ([a-f0-9-]{36})\./i.exec(selected.body)?.[1] : null
   const relatedLinks = useMemo(
-    () => relatedMessageLinks(selected, { user, clients, trainers, sessions, exercises, packages, contentEntries }),
+    () => {
+      const links = relatedMessageLinks(selected, { user, clients, trainers, sessions, exercises, packages, contentEntries })
+      if (!selected?.request) return links
+      return [...links].sort((left, right) => Number(left.type === 'session') - Number(right.type === 'session'))
+    },
     [clients, contentEntries, exercises, packages, selected, sessions, trainers, user],
   )
   const inTab=visible.filter(m=>embedded||readTab===null||Boolean(m.read)===readTab).sort((a,b)=>Number(pins.includes(b.id))-Number(pins.includes(a.id))||Date.parse(b.createdAt)-Date.parse(a.createdAt))
@@ -271,6 +275,16 @@ export function MessageInbox({
     surface: '.message-detail-modal',
   })
 
+  const reviewing = selected && requestTypes.includes(selected.request?.type) &&
+    (managesOperations(user) || selected.request.trainerId === user.trainerId)
+  const readAction = selected && (
+    <button data-action-size="message" type="button" className="secondary-button"
+      disabled={unreadBusy || reading.includes(selected.id) || selected.loading || selected.unavailable}
+      onClick={selected.read ? markSelectedUnread : closeMessage}>
+      {selected.read ? 'Mark as Unread' : 'Mark as Read'}
+    </button>
+  )
+
   return (
     <>
       <Panel className={embedded ? 'list-panel dashboard-renewals' : 'list-panel record-panel message-panel'}>
@@ -377,7 +391,7 @@ export function MessageInbox({
             onClick={closeMessage}
           >
             <section
-              className="modal-card message-detail-modal"
+              className={`modal-card message-detail-modal${reviewing ? ' message-review' : ''}`}
               role="dialog"
               onClick={event => event.stopPropagation()}
               aria-modal="true"
@@ -385,6 +399,7 @@ export function MessageInbox({
             >
               <div className="modal-head">
                 <h2>{selected.loading ? <LoadingIndicator label="Loading message title…" /> : selected.title}</h2>
+                {reviewing && <RequestStatusBadge message={selected} />}
 
                 <button
                   type="button"
@@ -404,7 +419,7 @@ export function MessageInbox({
                     <StatusBadge tone="amber">Renewal</StatusBadge>
                   )}
 
-                  <RequestStatusBadge message={selected} />
+                  {reviewing ? readAction : <RequestStatusBadge message={selected} />}
                 </div>
 
                 {selectedDetail?.error && <FailureFeedback error={selectedDetail.error} onRecover={direct?.retry} reading retained />}
@@ -413,11 +428,6 @@ export function MessageInbox({
                 {selected.cancelledAt && selected.cancelledBy && <p>
                   Cancelled by {selected.cancelledBy.name} · <time dateTime={selected.cancelledAt}>{formatTimestamp(selected.cancelledAt, timeZone)}</time>
                 </p>}
-                {requestTypes.includes(selected.request?.type) && (managesOperations(user) || selected.request.trainerId === user.trainerId) && (
-                  <RequestReview key={selected.id} message={selected} trainers={trainers} sessions={sessions}
-                    onResolve={managesOperations(user) && onResolveRequest ? (id, decision, version) => onResolveRequest(id, decision, version, ...(readPage ? [selected] : [])) : undefined}
-                    onCancel={onCancelRequest && user.role === 'trainer' && selected.request.trainerId === user.trainerId ? id => onCancelRequest(id, ...(readPage ? [selected] : [])) : undefined} />
-                )}
                 {relatedLinks.length > 0 && (
                   <nav className="message-related" aria-label="Related records">
                     {relatedLinks.map(link => {
@@ -434,18 +444,22 @@ export function MessageInbox({
                     })}
                   </nav>
                 )}
+                {reviewing && (
+                  <RequestReview key={selected.id} message={selected} trainers={trainers} sessions={sessions}
+                    onResolve={managesOperations(user) && onResolveRequest ? (id, decision, version) => onResolveRequest(id, decision, version, ...(readPage ? [selected] : [])) : undefined}
+                    onCancel={onCancelRequest && user.role === 'trainer' && selected.request.trainerId === user.trainerId ? id => onCancelRequest(id, ...(readPage ? [selected] : [])) : undefined} />
+                )}
+                {reviewing && messageError && <FailureFeedback error={messageError} />}
                 {selected.undo && <MessageUndo key={`${user.id}:${selected.undo.id}`} message={selected} timeZone={timeZone} onUndo={onUndo} />}
               </div>
-              <div className="modal-actions message-popup-actions">
+              {!reviewing && <div className="modal-actions message-popup-actions">
                 {messageError && <FailureFeedback error={messageError} />}
                 <div className="message-popup-buttons">
                   {removeAction(selected)}
                   {selected.renewalStatus && selected.renewalStatus !== 'active' && <StatusBadge className="renewal-closed-status">{selected.renewalStatus === 'renewed' ? 'Renewed' : 'Removed from renewals'}</StatusBadge>}
-                  <button data-action-size="message" type="button" className="secondary-button" disabled={unreadBusy || reading.includes(selected.id) || selected.loading || selected.unavailable} title={selected.read?'Mark as Unread':'Mark as Read'} aria-label={selected.read?'Mark as Unread':'Mark as Read'} onClick={()=>{if(selected.read)markSelectedUnread();else {closeMessage()}}}>
-                    {selected.read?'Mark as Unread':'Mark as Read'}
-                  </button>
+                  {readAction}
                 </div>
-              </div>
+              </div>}
             </section>
           </div>
         </ModalPortal>

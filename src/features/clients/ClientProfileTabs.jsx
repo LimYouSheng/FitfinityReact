@@ -171,14 +171,14 @@ function SessionsTab({ title, history = false, client, sessions, trainers, empty
         <DateFilterField label="From" hint="Start date" ariaLabel={`${title} from`} value={fromDate} max={toDate} onChange={setFromDate} />
         <DateFilterField label="To" hint="End date" ariaLabel={`${title} to`} value={toDate} min={fromDate} onChange={setToDate} />
       </div>
-      <div className="client-record-list" aria-label={title}>
+      <div className="client-record-list client-session-list" aria-label={title}>
         {pagination.items.map(session => {
           const status = history && !['completed', 'cancelled'].includes(session.status) ? { label: 'Not completed', tone: 'amber' } : sessionStatus(session.status)
           return <RecordRow as="article" className={`client-record-row ${isOpenSession(session) ? 'open-session-row' : ''}`} key={session.id} onOpen={() => onOpenSession(session.id)}>
             <div>
               <strong>{isOpenSession(session) ? 'Date/time not set' : <>{weekday(session.date)}, {formatDate(session.date)}<span className="session-time">{session.from}–{session.to}</span></>}</strong>
               <span>{trainerName(session.trainerId)} · <span className="session-number">{sessionSequence(session)} / {packageForRecord(client, session)?.total ?? '—'}</span></span>
-              {session.acknowledgement?.method === 'late_no_show' && <span>Late/no-show</span>}
+              {session.acknowledgement?.method === 'late_no_show' && <span className="session-attendance">Late/no-show</span>}
             </div>
             <div className="client-session-actions">
               <StatusBadge tone={status.tone}>{status.label}</StatusBadge>

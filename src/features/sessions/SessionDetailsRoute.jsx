@@ -1,4 +1,4 @@
-import { currentSessionSignoffs } from '../../app/sessionSignoffs.js'
+import { completionNotice, currentSessionSignoffs } from '../../app/sessionSignoffs.js'
 import usePortalData from '../../hooks/usePortalData.js'
 import usePortalActions from '../../hooks/usePortalActions.js'
 import SessionDetailsPage from './SessionDetailsPage.jsx'
@@ -51,12 +51,12 @@ export default function SessionDetailsRoute({ selectedSession, navigate, openCli
       }}
       onBeginAcknowledgement={async () => ({ signoffs: currentSessionSignoffs(selectedSession) })}
       onSaveSignoff={async signoff => {
-        const result = await runAction(() => sessionService.signoff({ sessionId: selectedSession.id, signoff }), { message: 'Session signature saved.' })
+        const result = await runAction(() => sessionService.signoff({ sessionId: selectedSession.id, signoff }), { message: 'Client signature saved.' })
         await reload()
         return result
       }}
       onAcknowledge={async acknowledgement => {
-        await runAction(() => sessionService.acknowledge({ sessionId: selectedSession.id, acknowledgement }), { message: 'Session acknowledgement saved.' })
+        await runAction(() => sessionService.acknowledge({ sessionId: selectedSession.id, acknowledgement }), { message: completionNotice(acknowledgement.method, selectedSession.acknowledgement?.method) })
         await reload()
       }}
       onSaveOutcome={async outcome => {

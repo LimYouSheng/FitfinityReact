@@ -1,3 +1,4 @@
+import { expandFilters } from './expand-filters.js'
 import { waitForPortal, expect, test, selectDemoIdentity, expandSidebarSection } from './fixtures.js'
 import { seed } from '../src/data/seed.js'
 import { DEFAULT_EXERCISES } from '../src/data/mockExercises.js'
@@ -97,6 +98,7 @@ test('M3 owner exercise library retains 49 exercises, six categories, compact pa
   await page.getByLabel('Exercise category').selectOption('Cardio')
   await expect(page.getByText('No exercises match your filters.')).toBeVisible()
   await page.getByRole('searchbox').fill(''); await page.getByLabel('Exercise category').selectOption('')
+  await expandFilters(page)
   await page.getByLabel('Exercise status').selectOption('inactive')
   await expect(page.locator('.list-count')).toHaveText('0 exercises')
   await page.getByLabel('Exercise status').selectOption('active')
@@ -153,6 +155,7 @@ test('M3 exercise rename and deactivation preserve saved session names and allow
   await expect(page.locator('.content')).not.toHaveClass(/edit-active/)
   await go(page, 'exercises')
   await expect(page.getByRole('heading', { name: 'Exercise Library', exact: true })).toBeVisible()
+  await expandFilters(page)
   await page.getByLabel('Exercise status').selectOption('inactive')
   await button(page, 'View exercise M3 Renamed Movement').click()
   await save(page, 'Reactivate Exercise')

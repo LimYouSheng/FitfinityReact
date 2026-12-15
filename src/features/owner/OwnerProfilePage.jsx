@@ -11,7 +11,7 @@ import { useEditGuard } from '../../components/EditGuardProvider.jsx'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 import { adminErrors, adminPayload } from '../../app/adminOnboarding.js'
 import { formatDate } from '../../utils/date.js'
-import OwnerEmailEditor from './OwnerEmailEditor.jsx'
+import PersonalEmailEditor from '../account/PersonalEmailEditor.jsx'
 
 export default function OwnerProfilePage({ user, services, today, emailAuth, canCorrectEmail, onSaved, cachedProfile, cachedEmailChange }) {
   useReadRetention(['ownProfile', 'ownEmail'])
@@ -74,7 +74,7 @@ export default function OwnerProfilePage({ user, services, today, emailAuth, can
         ].map(([label, value]) => label === 'Email' && emailAuth && record
           ? <section key={label} className="info-row profile-email-row" aria-label="Owner login email">
             <span>{label}</span>
-            <OwnerEmailEditor canCorrect={canCorrectEmail} cachedChange={cachedEmailChange} auth={emailAuth} version={record.version} currentEmail={value} onCompleted={onSaved} />
+            <PersonalEmailEditor role="Owner" canCorrect={canCorrectEmail} cachedChange={cachedEmailChange} auth={emailAuth} version={record.version} currentEmail={value} onCompleted={onSaved} />
           </section>
           : <div className="info-row" key={label}><span>{label}</span><strong>{!record && label !== 'Role' ? <LoadingIndicator label={`Loading ${label.toLowerCase()}…`} /> : value}</strong></div>)}</div>}
     </Panel>

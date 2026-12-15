@@ -10,8 +10,8 @@ async function start(page, width) {
 test('M4 hamburger locks background scrolling, restores its position and releases on desktop resize', async ({ page, browserName }) => {
   await mockPhysicalOrientation(page)
   await page.setViewportSize({ width: 390, height: 480 })
-  await page.goto('/#/clients/new')
-  await expect(page.locator('.onboarding-step-body')).toBeVisible()
+  await page.goto('/#/clients/c1')
+  await expect(page.locator('.profile-identity-card')).toBeVisible()
   await page.evaluate(() => scrollTo(0, 120))
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0)
   const savedY = await page.evaluate(() => scrollY)
@@ -25,7 +25,7 @@ test('M4 hamburger locks background scrolling, restores its position and release
   await expect(page.locator('body')).toHaveCSS('position', 'fixed')
   await expect(page.locator('body')).toHaveCSS('top', `-${savedY}px`)
   await expect(page.locator('html')).toHaveCSS('overflow-y', 'hidden')
-  const backgroundTop = await page.locator('.onboarding-step-body').evaluate(element => element.getBoundingClientRect().top)
+  const backgroundTop = await page.locator('.profile-identity-card').evaluate(element => element.getBoundingClientRect().top)
   if (browserName === 'chromium') {
     const input = await page.context().newCDPSession(page)
     try {
@@ -40,7 +40,7 @@ test('M4 hamburger locks background scrolling, restores its position and release
     // independent sidebar scroll container here. Device gestures remain manual acceptance.
     await page.evaluate(() => scrollTo(0, 400))
   }
-  expect(await page.locator('.onboarding-step-body').evaluate(element => element.getBoundingClientRect().top)).toBe(backgroundTop)
+  expect(await page.locator('.profile-identity-card').evaluate(element => element.getBoundingClientRect().top)).toBe(backgroundTop)
   await sidebar.getByRole('button', { name: 'Operations section' }).click()
   await expect.poll(() => sidebar.evaluate(element => element.scrollHeight - element.clientHeight)).toBeGreaterThan(0)
   await sidebar.evaluate(element => { element.scrollTop = element.scrollHeight })

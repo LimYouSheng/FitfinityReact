@@ -37,7 +37,7 @@ async function openRenewal(page, staffApi, role = 'owner', reviewFailure = false
     await page.evaluate(() => window.renewalReadFailed)
     await expect(page.getByLabel('Start date', { exact: true })).toBeDisabled()
     await expect(page.getByLabel('Start date', { exact: true })).toHaveValue('')
-    await expect(page.getByRole('dialog', { name: 'Add Package', exact: true }).getByText('Waiting for content…', { exact: true })).toHaveCount(0)
+    await expect(page.getByRole('dialog', { name: 'Add Package · API Client', exact: true }).getByText('Waiting for content…', { exact: true })).toHaveCount(0)
     await expect(page.getByLabel('Start date', { exact: true }).locator('xpath=ancestor::div[contains(@class,"pending-field")]').locator('.resource-loading-bar')).toHaveCount(1)
     await page.evaluate(() => window.dispatchEvent(new CustomEvent('fitfinity:navigation', { detail: { path: location.hash } })))
   }
@@ -52,11 +52,11 @@ async function submit(page) {
   await expect(page.getByLabel('Matched trainer', { exact: true })).toHaveValue(directoryId(1))
   await expect(page.getByLabel('Fixed Weekly Schedule')).toContainText('10:00–11:00')
   await page.getByRole('button', { name: 'Continue to Review & Confirm', exact: true }).click()
-  await page.getByRole('dialog', { name: 'Add Package', exact: true }).getByRole('button', { name: 'Add Package', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Add Package · API Client', exact: true }).getByRole('button', { name: 'Add Package', exact: true }).click()
   await page.getByRole('dialog', { name: 'Add package for API Client?', exact: true }).getByRole('button', { name: 'Add Package', exact: true }).click()
 }
 async function added(page) {
-  await expect(page.getByRole('dialog', { name: 'Add Package', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('dialog', { name: 'Add Package · API Client', exact: true })).toHaveCount(0)
   await expect(page.locator('.package-purchase-toggle').filter({ hasText: 'Current Template' })).toBeVisible()
   await expect(page.locator('.package-purchase-toggle').filter({ hasText: 'Current Template' })).toContainText('Upcoming')
   await expect(page.locator('.package-purchase-toggle').first()).toContainText('Purchased Twelve')
@@ -110,14 +110,14 @@ test('API renewal trusts an empty server match result and a rejected save keeps 
   await openRenewal(page, staffApi)
   await expect(page.getByLabel('Matched trainer', { exact: true })).toBeDisabled()
   await page.getByRole('button', { name: 'Continue to Review & Confirm', exact: true }).click()
-  await expect(page.getByRole('dialog', { name: 'Add Package', exact: true }).getByRole('alert')).toContainText('Choose a matched trainer.')
+  await expect(page.getByRole('dialog', { name: 'Add Package · API Client', exact: true }).getByRole('alert')).toContainText('Choose a matched trainer.')
   expect(staffApi.state.packageRenewalAttempts ?? []).toHaveLength(0)
   staffApi.state.packageRenewalNoMatches = false
   await page.getByRole('button', { name: 'Back to Client Availability', exact: true }).click()
   await page.getByRole('button', { name: 'Continue to Trainer Matching', exact: true }).click()
   staffApi.state.packageRenewalConflict = true
   await submit(page)
-  await expect(page.getByRole('dialog', { name: 'Add Package', exact: true })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Add Package · API Client', exact: true })).toBeVisible()
   await expect(page.getByRole('alert')).toBeVisible()
   expect(staffApi.state.directory.clients[0].purchases).toHaveLength(1)
 })

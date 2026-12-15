@@ -1,3 +1,4 @@
+import { expandFilters } from './expand-filters.js'
 import { recoverPortalOnReturn } from './fixtures.js'
 import { expect, passwordSignIn, test, verifyAuthenticator } from './auth-api-fixture.js'
 
@@ -168,6 +169,7 @@ test('selecting an already-open healthy directory preserves its search without r
   const initialDirectory = page.waitForResponse(response => response.url().endsWith('/api/directory') && response.ok())
   await page.getByRole('button', { name: 'View Clients', exact: true }).click()
   await initialDirectory
+  await expandFilters(page)
   const search = page.getByRole('textbox', { name: /search client/i })
   await expect(search).toBeVisible()
   await search.fill('Retained search')

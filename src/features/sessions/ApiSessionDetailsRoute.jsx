@@ -1,3 +1,4 @@
+import { completionNotice } from '../../app/sessionSignoffs.js'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import useOpeningReview from '../../hooks/useOpeningReview.js'
 import useReviewLifetime from '../../hooks/useReviewLifetime.js'
@@ -112,6 +113,7 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
   const saveSignoff = async signoff => {
     try {
       const result = await services.sessionService.signoff({ sessionId: id, reviewed: acknowledgement.reviewed, signoff })
+      onChangeSaved?.('Client signature saved.')
       setSaved('signature')
       return result
     } catch (error) {
@@ -122,7 +124,7 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
   const saveAcknowledgement = async draft => {
     try {
       const result = await services.sessionService.acknowledge({ sessionId: id, reviewed: acknowledgement.reviewed, acknowledgement: draft })
-      onChangeSaved?.(acknowledgement?.uncertain ? 'Original session acknowledgement confirmed.' : 'Session acknowledgement saved.')
+      onChangeSaved?.(acknowledgement?.uncertain ? 'Original session acknowledgement confirmed.' : completionNotice(draft.method, acknowledgement.reviewed.previousMethod))
       setSaved('portal')
       return result
     } catch (error) {

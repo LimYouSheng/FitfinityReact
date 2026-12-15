@@ -28,6 +28,7 @@ def staff_view(user, trainer_id=None, *, trainer=None):
         "email": user.email,
         "role": user.role,
         "trainerId": str(trainer_id) if trainer_id else None,
+        **({"adminEmailVersion": user.version} if user.role == "admin" else {}),
         **(
             {
                 "selfProfileAuthority": trainer_scope(

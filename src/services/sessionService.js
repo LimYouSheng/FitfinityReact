@@ -515,6 +515,7 @@ export const sessionService = {
       const signerName = signoff.kind === 'trainer' ? staff.name : signoff.signerName.trim()
       const previous = currentSessionSignoffs(session).find(row => row.kind === signoff.kind)
       if (previous?.signerName === signerName && JSON.stringify(previous.signature) === JSON.stringify(signoff.signature)) { result = previous; return }
+      if (previous && signoff.kind === 'client') throw new Error('The client has already signed. Reload the session.')
       result = { id: messageId('signature'), kind: signoff.kind, signerName, signature: structuredClone(signoff.signature),
         content: sessionSigningContent(session), recordedAt: new Date().toISOString(), recordedBy: staff }
       session.signoffHistory = [...(session.signoffHistory ?? []), result]
@@ -552,7 +553,17 @@ export const sessionService = {
       const recordedBy = requireSessionActor(db, session, actor)
       requireAcknowledgementTransition(session.acknowledgement, input)
       requireAcknowledgementRevision(session, acknowledgement)
-      if (acknowledgement.trainerSignature !== undefined) {
+      const correcting = session.acknowledgement?.method === 'late_no_show'
+      if (correcting) {
+        const original = session.signoffHistory?.findLast(row => row.kind === 'trainer' &&
+          Date.parse(row.recordedAt) <= Date.parse(session.acknowledgement.recordedAt))
+        if (!original || acknowledgement.trainerSignature !== undefined) throw new Error('Keep the original trainer signature when correcting a no-show.')
+        session.signoffHistory.push({
+          id: messageId('signature'), kind: 'client', signerName: input.signerName,
+          signature: structuredClone(input.signature), content: sessionSigningContent(session),
+          recordedAt: new Date().toISOString(), recordedBy,
+        })
+      } else if (acknowledgement.trainerSignature !== undefined) {
         if (recordedBy.role !== 'trainer') throw new Error('Only the assigned trainer can sign off this session.')
         if (!validSignature(acknowledgement.trainerSignature)) throw new Error('Draw the trainer signature before completing the session.')
         session.signoffHistory = [...(session.signoffHistory ?? []), {
@@ -562,7 +573,8 @@ export const sessionService = {
         }]
       }
       const signatures = currentSessionSignoffs(session)
-      if (!signatures.some(row => row.kind === 'trainer')) throw new Error('The assigned trainer must sign before completion.')
+      if (input.method === 'late_no_show' && signatures.some(row => row.kind === 'client')) throw new Error('The client has signed. Review the session before completing it.')
+      if (!correcting && !signatures.some(row => row.kind === 'trainer')) throw new Error('The assigned trainer must sign before completion.')
       if (input.method === 'signature' && !signatures.some(row => row.kind === 'client' && row.signerName === input.signerName && JSON.stringify(row.signature) === JSON.stringify(input.signature))) throw new Error('Save the client signature for the current session before completion.')
       const client = db.clients.find(item => item.id === session.clientId)
       requireSigningTime(db, session)

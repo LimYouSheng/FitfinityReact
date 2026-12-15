@@ -1,5 +1,15 @@
 import { expect } from '@playwright/test'
 
+export async function assertProgressReady(page) {
+  await expect(page.getByRole('heading', { name: 'Past Progress', exact: true })).toBeVisible()
+  await expect(page.getByLabel('Exercise progress', { exact: true })).toContainText('Goblet Squat')
+  // A failed PDF also enables Share for another attempt. Verify preparation
+  // finished without an error before capturing the loaded report.
+  await expect(page.getByRole('button', { name: 'Share Progress Report PDF' })).toBeEnabled()
+  await expect(page.locator('.strength-progress .resource-loading')).toHaveCount(0)
+  await expect(page.locator('.notification-error')).toHaveCount(0)
+}
+
 async function assertSessionHeadings(page) {
   for (const grid of await page.locator('.session-overview-grid:visible').all()) {
     const tops = await grid.locator('.session-fact-label').evaluateAll(labels =>

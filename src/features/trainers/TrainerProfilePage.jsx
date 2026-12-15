@@ -23,7 +23,8 @@ import ProfileAvatar from '../../components/ProfileAvatar.jsx'
 import ProfileNavigation from '../../components/ProfileNavigation.jsx'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 import { useEditGuard } from '../../components/EditGuardProvider.jsx'
-import { formatDate } from '../../utils/date.js'
+import { formatDate, formatMonth } from '../../utils/date.js'
+import { today } from '../../app/clock.js'
 import ApiTrainerDeactivationButton from './ApiTrainerDeactivationButton.jsx'
 
 export default function TrainerProfilePage({
@@ -420,7 +421,7 @@ export default function TrainerProfilePage({
 
       {tab === 'activity' && (
         <Panel className="trainer-monthly-activity">
-          <div className="section-head"><h2>Monthly Activity</h2><span className="period-text">{trainer.monthlyActivity.month}</span></div>
+          <div className="section-head"><h2>Monthly Activity</h2><span className="period-text">{trainer.monthlyActivity.month ?? formatMonth(today())}</span></div>
           <div className="stats-grid four">
             <Panel><span>Completed Sessions</span><strong>{trainer.monthlyActivity.sessions}</strong></Panel>
             <Panel><span>Training Hours</span><strong>{trainer.monthlyActivity.hours}</strong></Panel>

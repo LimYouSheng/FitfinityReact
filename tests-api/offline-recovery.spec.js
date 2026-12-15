@@ -1,9 +1,10 @@
-import { fetchRoute, test, expect, preparedDashboard, signIn, read, account, freshContext } from './fixtures.js'
+import { fetchRoute, profileAction, test, expect, preparedDashboard, signIn, read, account, freshContext } from './fixtures.js'
 
-/** Wait for assessment cards above Remarks before choosing click coordinates. */
+/** The overview owns Remarks. Wait for the active client’s notes before editing. */
 async function openNotesEditor(page, panel) {
-  await expect(page.getByRole('button', { name: /Lifestyle & Health History/ })).toBeVisible()
+  await expect(panel.getByRole('button', { name: 'Edit', exact: true })).toBeEnabled()
   await panel.getByRole('button', { name: 'Edit', exact: true }).click()
+  await expect(page.getByRole('textbox', { name: 'Remarks', exact: true })).toBeEditable()
 }
 
 /** Real notes workflow, with connectivity loss rather than substituted API responses. */
@@ -128,7 +129,8 @@ test('notes navigation refreshes stale directory authority after another device 
     })
     await page.goto(`/#/clients/${client.id}`)
     await page.reload()
-    for (const title of ['General Information', 'Health & Assessments', 'Health / Limitation Notes', 'Remarks']) {
+    await expect(page.locator('.profile-tabs').getByRole('button', { name: 'Health & Assessments', exact: true, includeHidden: true })).toHaveCount(1)
+    for (const title of ['General Information', 'Health / Limitation Notes', 'Remarks']) {
       await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible()
     }
     // The real profile remains mounted. Only unavailable note values shimmer;
@@ -258,6 +260,7 @@ for (const editor of ['general information', 'assessment']) test(`${editor} draf
     field = page.getByLabel('Client email', { exact: true })
     await field.fill('preserve-unsaved@example.test')
   } else {
+    await profileAction(page, 'Health & Assessments')
     await page.getByRole('button', { name: 'Static Balance — Not filled', exact: true }).click()
     field = page.getByRole('dialog', { name: 'Static Balance', exact: true }).getByRole('spinbutton', { name: 'Eyes open — trial 1 (seconds)', exact: true })
     await field.fill('17')

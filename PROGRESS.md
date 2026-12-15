@@ -1,5 +1,21 @@
 # Fitfinity current progress and handover
 
+## 15 December 2026 Singapore — Revision 14 verification for draft PR 230
+
+The UI workflow on `fix/permission-refresh` splits regression, dark and light into parallel jobs. The inventory maps 246 Oracle entries to 138 states. Both themes exercise every state on phone, iPad and desktop, including 30 states originally illustrated in only one theme. The 828 theme screenshots use local fixtures. Together with 414 existing regression screenshots they give 1,242 visual checks.
+
+Current membership remains visible when a qualifying package has started and health forms are outstanding. A future package does not confer current membership. The master walkthrough retains its existing scope.
+
+Preflight passed all 1,242 screenshot comparisons and 227 quality checks. The local backend suite passed 1,670 tests with isolated PostgreSQL and the prepared dependency image. In the full API browser run, 497 of 498 passed. The phone Admin Undo case hit the 30-second deadline at the final Owner confirmation. The same case passed on desktop and tablet. On a fresh isolated phone run it passed in 19.1 seconds with the same deadline and verified the single reversal.
+
+The remaining full runs moved to GitHub Actions at the user's request. Check the exact head of [draft PR 230](https://github.com/LimYouSheng/FitfinityReact/pull/230), including all API shards, simulator profiles, units, the three master journeys and both Oracle themes. Physical camera and native sharing still need device verification.
+
+## 15 December 2026 Singapore — Local profile and session updates
+
+An Admin can verify a new login email from My Profile. Browser tests covered resuming verification, signing out and returning to the same account on desktop, phone and tablet with the test identity provider. Session History and Upcoming Sessions share three columns on larger screens. Add package now sits beside the primary action. The [Revision 14 Oracle](https://drive.google.com/file/d/1PjjdFg5Sa3-AKHDUEZr5iBFMVElKXd6_/view) gives each signer a row in Acknowledgement. The eye opens the saved evidence. Correct saves the client signature against the original no-show with no second trainer signature or debit. A legacy no-show without original trainer evidence displays a warning and cannot be corrected from the signing panel.
+
+All three local master journeys passed with Personal Notes and the client-facing summary saved before signing. The walkthrough waits for Completed and both saved signatures before reading the credit balance and checking both signatures after reload. The 30 strict session visual cases passed across three viewports. WebKit used the file attachment fallback. Physical camera, operating system share targets and delivery remain device checks.
+
 ## Client participation and membership, 14 December 2026 Singapore
 
 [PR #228](https://github.com/LimYouSheng/FitfinityReact/pull/228) merged as `31fbcc56`. The [PR checks](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49230933354) passed. [PR #229](https://github.com/LimYouSheng/FitfinityReact/pull/229) merged on top as `e1266746`. [Fresh main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49253607371) passed all 22 jobs after a targeted retry of the unallocated desktop runner. The [release coordinator](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49261883216) reached approval. Neither merge deployed the application.

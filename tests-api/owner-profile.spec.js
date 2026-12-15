@@ -9,7 +9,7 @@ test('Owner contact edits preserve login and only verified email changes switch 
   await email.getByRole('button', { name: 'Change Login Email' }).click()
   await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeDisabled()
   await email.getByLabel('New Owner login email').fill('candidate@example.test')
-  await email.getByRole('button', { name: 'Request email verification' }).click()
+  await email.getByRole('button', { name: 'Send code' }).click()
   await page.getByRole('dialog', { name: 'Change login email?' }).getByRole('button', { name: 'Cancel' }).click()
   await email.getByRole('button', { name: 'Cancel' }).click()
   await expect(email.getByText(before.email, { exact: true })).toBeVisible()
@@ -35,7 +35,7 @@ test('Owner contact edits preserve login and only verified email changes switch 
     const emailPanel = fresh.getByRole('region', { name: 'Owner login email' })
     await emailPanel.getByRole('button', { name: 'Change Login Email' }).click()
     await emailPanel.getByLabel('New Owner login email').fill('verified-owner@example.test')
-    await emailPanel.getByRole('button', { name: 'Request email verification' }).click()
+    await emailPanel.getByRole('button', { name: 'Send code' }).click()
     await fresh.getByRole('dialog', { name: 'Change login email?' }).getByRole('button', { name: 'Confirm', exact: true }).click()
     expect((await read(fresh, '/api/owner-profile')).email).toBe(before.email)
     await expect(emailPanel.getByRole('button', { name: 'Resend Code' })).toBeVisible()
@@ -51,4 +51,25 @@ test('Owner contact edits preserve login and only verified email changes switch 
     expect(await read(fresh, '/api/owner-profile')).toMatchObject({ id: before.id, email: 'verified-owner@example.test', name: saved.name })
 
   } finally { await context.close() }
+})
+
+test('Admin verifies a new personal login email and signs back into the same account', async ({ page }, info) => {
+  const address = `${info.project.name}-updated-admin@example.test`
+  await signIn(page, 'admin', account('ownerprofile', 'admin'), '/#/account')
+  const holder = (await read(page, '/me')).user
+  const email = page.getByRole('region', { name: 'Admin login email' })
+  await email.getByRole('button', { name: 'Change Login Email' }).click()
+  await email.getByLabel('New Admin login email').fill(address)
+  await email.getByRole('button', { name: 'Send code' }).click()
+  await page.getByRole('dialog', { name: 'Change login email?' }).getByRole('button', { name: 'Confirm', exact: true }).click()
+  await expect(email.getByLabel('Email verification code')).toBeVisible()
+  expect((await read(page, '/me')).user.email).toBe(holder.email)
+  await page.reload()
+  await email.getByRole('button', { name: 'Change Login Email' }).click()
+  await email.getByLabel('Email verification code').fill('100001')
+  await email.getByRole('button', { name: 'Verify Email', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Sign In', exact: true })).toBeVisible()
+  await signIn(page, 'admin', address, '/#/account')
+  await expect(email).toContainText(address)
+  expect((await read(page, '/me')).user).toMatchObject({ id: holder.id, role: 'admin', email: address })
 })
