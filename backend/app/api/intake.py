@@ -26,5 +26,5 @@ def completed_form_count():
 
 def client_pending():
     incomplete = exists().where(ClientPerson.client_id == Client.id, completed_form_count() < 11)
-    package = exists().where(PackagePurchase.client_id == Client.id)
+    package = exists().where(PackagePurchase.client_id == Client.id).correlate(Client)
     return Client.requires_intake & (Client.status == "active") & (incomplete | ~package)

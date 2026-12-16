@@ -1,5 +1,7 @@
 # System, test environment and verification diagrams
 
+*Documentation review · 16 December 2026, 13:05 SGT*
+
 [Deployment resource inventory](../deployment/infrastructure.md) distinguishes operator-verified bucket setup from pending live drift/resource counts.
 
 [Database schema](database-schema.md) maps PostgreSQL tables, keys and domain relationships.
@@ -118,7 +120,8 @@ flowchart TB
     Unit["Frontend units: components, services and business rules"]
     Simulator["Simulator browser: three concurrent macOS profiles; one worker each"]
     Database["Backend and PostgreSQL: three isolated domain groups"]
-    Browser["Real-API browser: two isolated shards, full identity gate, persistence and recovery"]
+    Browser["Real-API browser: four isolated shards, identity, persistence and recovery"]
+    Master["Stateful walkthrough: nine checkpoints on desktop, phone and tablet"]
     ObjectTests["Media tests: signed IO, exact bytes, CORS and interrupted cleanup on real local storage"]
     Recovery["HTTP crash/restart; operator MFA recovery drill with synthetic provider"]
     Infra["Offline infrastructure: templates, guards and artifact contracts"]
@@ -139,6 +142,7 @@ flowchart TB
   Live["Separate acceptance: real Cognito, deployed restart, devices and live environment"]
   CodeQLTests["CodeQL: JS/TS + Python scans; exact-head gates"]
   Change --> CodeQLTests --> Evidence
+  Change --> Visual["Visual checks: dark, light and regression in parallel when in scope"] --> Evidence
   Change --> Existing
   Build -->|"Same source artifact"| Simulator
   Existing -->|"All groups; exact case coverage"| Gates --> Evidence
@@ -151,13 +155,13 @@ Existing suites already cover selected permission, conflict and response-loss ca
 
 Independent verification jobs start together; only shared-build consumers and final evidence aggregates wait. Offline infrastructure and backend source checks run separately from database groups. Resource snapshots support future measured recycling decisions; no two-case restart policy is enabled. See [Development](../development.md#verification-commands) for group boundaries and budgets.
 
-## Transactional email candidate (disabled pending setup)
+## Transactional email
 
 ```mermaid
 flowchart LR
   Staff["Staff business action"] --> API["FastAPI transaction"]
   API --> DB["PostgreSQL business data + mail intent"]
-  Schedule["Disabled EventBridge schedule"] --> Worker["Signed dispatcher Lambda"]
+  Schedule["EventBridge schedule when enabled"] --> Worker["Signed dispatcher Lambda"]
   Worker --> API
   API --> SES["SES · configured sender"]
   SES --> Recipient["Individual recipient"]

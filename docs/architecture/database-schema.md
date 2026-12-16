@@ -1,12 +1,14 @@
 # Database schema
 
-The source map covers **113 application PostgreSQL tables** through the 65 Alembic revisions ending at `20261215_0065` on 15 December 2026 (Singapore). It excludes migration bookkeeping (`alembic_version`), PostgreSQL system tables and test-only fixtures. The original inventory was reviewed against `68b2eb2`.
+*Documentation review · 16 December 2026, 13:05 SGT*
+
+The source map covers **113 application PostgreSQL tables** through the 65 Alembic revisions ending at `20261215_0065`. It excludes migration bookkeeping (`alembic_version`), PostgreSQL system tables and test-only fixtures. The original inventory was reviewed against `68b2eb2`.
 
 **Deployment distinction:** this is a source-derived schema map verified in disposable local PostgreSQL 17.11. It is not an inspection of deployed RDS or customer records; the deployed migration head remains separately verified during release. Table presence does not certify provider, device or production acceptance.
 
 The schema owners are [SQLAlchemy models](../../backend/app/models), [Alembic migrations](../../backend/migrations/versions) and [database configuration](../../backend/app/database.py). [Business rules](../business-rules.md) own domain requirements; [Data lifecycle](../data-lifecycle.md) owns retention/deletion; [Runbook](../runbook.md) owns migration and restore operations. This document owns table structure and relationships.
 
-[Revision 0064](../../backend/migrations/versions/20261215_0064_pending_clients.py) adds `clients.requires_intake` and `trainers.awaiting_availability`. Only intake clients may lack an assigned trainer. The mutation journal also accepts that missing assignment. [Revision 0065](../../backend/migrations/versions/20261215_0065_approval_batch.py) adds the indexed `remuneration_approvals.batch_id` and permits approvals in a started cycle. The deferred totals check still reconciles every line, minute and cent.
+[Revision 0063](../../backend/migrations/versions/20261214_0063_trainer_packages.py) separates `trainers.can_manage_packages` from client access and defaults it to false. [Revision 0064](../../backend/migrations/versions/20261215_0064_pending_clients.py) adds `clients.requires_intake` and `trainers.awaiting_availability`. Only intake clients may lack an assigned trainer. The mutation journal also accepts that missing assignment. [Revision 0065](../../backend/migrations/versions/20261215_0065_approval_batch.py) adds the indexed `remuneration_approvals.batch_id` and permits approvals in a started cycle. The deferred totals check still reconciles every line, minute and cent.
 
 ## Overview
 
@@ -300,17 +302,17 @@ Database constraints protect structural invariants even if a writer bypasses the
 - UUIDs and JSONB fields may hold sensitive client/health or command data; generic names do not make them public. Acknowledgement and sign-off signatures and imported assessment PDFs are stored as PostgreSQL bytes.
 - Alembic owns migration order and SQL trigger installation. SQLAlchemy metadata alone does not describe every trigger or prove a populated upgrade is safe. Never rewrite applied migrations to match a diagram.
 - For schema changes, apply the complete migration chain to disposable PostgreSQL, inspect final tables/columns/PK/FK/unique indexes/checks/triggers, compare model table coverage and update the affected inventories/diagrams. Separately verify populated migration, concurrency, authorization and recovery behavior with the existing backend/API-browser suites.
-- Validation for this document applied all 52 revisions to an empty isolated PostgreSQL 17.11 container, reached `20261101_0052`, and inspected 104 application tables. The table-name set matched registered SQLAlchemy metadata. Diagram edges and cardinalities were derived from inspected foreign keys, nullability and uniqueness; inventory primary/unique keys came from that same schema. No production connection or customer rows were used. This does not replace full application CI, populated restore or deployed migration acceptance.
+
 
 `backend/app/runtime-grants.json` is the explicit runtime privilege inventory for the 113 application tables plus `alembic_version`; it does not grant access to future tables. The private populated-upgrade service applies missing reviewed grants in the same transaction as migrations and refuses excessive grants, unexpected tables/owners, column grants, runtime memberships or future-table defaults. An already-current schema is verified without silently repairing its permissions. Historical bootstrap contracts remain unchanged. Source/test preparation is separate from observed deployed grants.
 
-## Owner contact extension — local UI/profile candidate
+## Owner contacts
 
 `owner_profiles` has a one-to-one primary key `user_id` and composite `(user_id,user_role)` foreign key to `staff_users(id,role)`, constrained to Owner. It holds phone country code/number, birthday and gender; name/email/version remain in `staff_users`. `owner_profile_receipts` retains actor identity/name, unique actor/request key, request SHA-256 and committed profile JSON. Its immutable trigger rejects update/delete. Runtime grants allow profile SELECT/INSERT/UPDATE and receipt SELECT/INSERT only. Migration0053 permits downgrade only when both new tables are empty. The local metadata-parity and populated-downgrade tests passed; live deployment remains at the previously observed0052.
 
-## Transactional email candidate
+## Transactional email
 
-[`email_delivery.py`](../../backend/app/models/email_delivery.py) and migration0054 add `email_deliveries` (PK id, unique event_key/recipient, immutable content, mutable bounded attempt/lease/provider state) and `email_report_receipts` (PK id, FK actor_id→staff_users, unique actor/request_key and actor/request_sha256, immutable receipt). Runtime grants allow SELECT/INSERT/UPDATE on deliveries and SELECT/INSERT on receipts, without DELETE. These tables contain recipient addresses and message content; no automatic retention/deletion is implemented. Populated downgrade is rejected. SES acceptance does not establish inbox delivery.
+[`email_delivery.py`](../../backend/app/models/email_delivery.py) and migration 0054 add `email_deliveries` (PK id, unique event_key/recipient, immutable content, mutable bounded attempt/lease/provider state) and `email_report_receipts` (PK id, FK actor_id→staff_users, unique actor/request_key and actor/request_sha256, immutable receipt). Runtime grants allow SELECT/INSERT/UPDATE on deliveries and SELECT/INSERT on receipts, without DELETE. These tables contain recipient addresses and message content; no automatic retention/deletion is implemented. Populated downgrade is rejected. SES acceptance does not establish inbox delivery.
 
 ## Trainer permission, session signatures and assessment PDFs
 
@@ -320,9 +322,9 @@ Revision 0056 adds `session_signoffs` (PK id, unique actor/request key). Each ro
 
 Revision 0057 adds `assessment_pdf_exports` and `assessment_pdf_imports` (PK id, unique actor/request key on each). Each references a client person. The export retains the form manifest and the import retains the reviewed result. `assessment_pdf_originals` (PK id, unique import/filename) stores the uploaded bytes and digest, links them to the import and export, and optionally references the resulting assessment revision. All four new tables have immutable-row triggers and SELECT/INSERT runtime grants. [PDF models](../../backend/app/models/assessment_pdf.py)
 
-## Daily MFA storage — local preparation
+## Daily MFA storage
 
-Revision0058 adds auth_daily_factors and nullable daily_mfa_at/daily_mfa_request_id on auth_sessions without extending any existing expiry. Active credentials require an encrypted secret, credential ID and consumed step; pending enrollment is an all-or-none tuple tied to a session. Existing operator maintenance clears expired pending secrets/references before deleting old closed sessions, in separate transactions to preserve lock order. Runtime grants allow SELECT/INSERT/UPDATE, with no DELETE grant on factors. Populated downgrade refuses to discard factor or session MFA state. Source mapping is verified in isolated PostgreSQL; no AWS migration has run.
+Revision 0058 adds auth_daily_factors and nullable daily_mfa_at/daily_mfa_request_id on auth_sessions without extending any existing expiry. Active credentials require an encrypted secret, credential ID and consumed step; pending enrollment is an all-or-none tuple tied to a session. Existing operator maintenance clears expired pending secrets/references before deleting old closed sessions, in separate transactions to preserve lock order. Runtime grants allow SELECT/INSERT/UPDATE, with no DELETE grant on factors. Populated downgrade refuses to discard factor or session MFA state. Source mapping is verified in isolated PostgreSQL; no AWS migration has run.
 
 ### Withdrawing a pending email change
 

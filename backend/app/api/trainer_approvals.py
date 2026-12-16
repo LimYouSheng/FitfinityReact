@@ -114,8 +114,8 @@ def save(session, principal, trainer_id, key, body):
     )
     notice = Message(
         kind="saved_edit",
-        title=f"Autonomy and approvals saved: {trainer.name}",
-        body="The trainer approval settings were updated.",
+        title=f"Permissions saved: {trainer.name}",
+        body="The trainer permissions were updated.",
         trainer_id=trainer.id,
         actor_id=principal.user_id,
         actor_name=principal.name,

@@ -127,7 +127,7 @@ export const clientService = {
         clientId: client.id,
         trainerId: trainer.id,
         title: `New client assigned: ${client.name}`,
-        body: `${client.name} has been added to your active client list.`,
+        body: `${client.name} has been assigned to you. Open the client profile to check setup.`,
         kind: 'client_assignment',
         readBy: {},
       })

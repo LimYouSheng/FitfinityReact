@@ -1,6 +1,8 @@
 # Fitfinity versions
 
-Repository inputs unchanged; status reviewed **3 November 2026 Singapore**. PR120 merged as `1ba1573`, incorporating reviewed npm/Actions updates from PR119/118 and dependency-maintenance guards. Final-head [run41570031231](https://github.com/LimYouSheng/FitfinityReact/actions/runs/41570031231) and fresh-main [run41571995126](https://github.com/LimYouSheng/FitfinityReact/actions/runs/41571995126) passed; PR118/119 closed unmerged as superseded. No deployed patch acceptance is implied. This is a searchable inventory for manual vulnerability triage, not a clean scan certificate or a list of what is currently deployed. Manifests, lockfiles and workflow pins remain authoritative. Run `npm run versions:refresh` after reviewing input changes, inspect the resulting diff, then run `npm run verify:dependencies`. CI rejects stale generated tables/fingerprints; explanatory prose and deployment claims still require human review.
+*Documentation review · 16 December 2026, 13:05 SGT*
+
+Run `npm run versions:refresh` to rebuild the tables from the repository inputs, then `npm run verify:dependencies` to check them. Record deployed images and provider versions separately in [Journey](journey.md).
 
 [Runtime and images](#runtime-and-images) · [Direct npm](#direct-npm-dependencies) · [All npm](#all-locked-npm-dependencies) · [Python](#all-locked-python-dependencies) · [GitHub Actions](#github-actions) · [Browser engines](#browser-engines) · [Manual patching](#manual-patch-guide) · [Unknown versions](#versions-that-require-artifact-or-environment-inspection)
 
@@ -21,7 +23,7 @@ Repository inputs unchanged; status reviewed **3 November 2026 Singapore**. PR12
 | Isolated S3-compatible test storage | `ghcr.io/rustfs/rustfs:1.0.3@sha256:9ca9559533b537d10482fe923288b676ad08f92a7069d9a17327fbae3cab688b` | Compose; synthetic test media only, not production S3 |
 | Frontend CI host | `macos-15` | verify.yml; runner image/tool patches change outside this repository |
 | API browser CI host | `ubuntu-24.04` | verify.yml; explicit OS baseline, hosted image/package patches still change |
-| Other backend/release CI hosts | `ubuntu-latest` | Other workflow jobs retain the rolling alias; observed API failure before pinning used Ubuntu26.04.1 image20261101.64.1 on AWS |
+| Backend, visual and release CI hosts | `ubuntu-latest` | Check the job in [.github/workflows](../.github/workflows) for platform overrides and the run for the actual image. |
 | Browser system packages | Installed by Playwright through APT; exact versions not locked | [scripts/prepare-browser-apt.py](../scripts/prepare-browser-apt.py) selects official main archive; signing keys and suites retained |
 | Perl/OpenSSL build floors | `perl-base >=5.40.1-6+deb13u1`; `libssl3t64 >=3.5.7-1~deb13u2` | Dockerfile runs APT upgrade then checks these minimums; actual installed versions may be newer |
 
@@ -53,7 +55,7 @@ Resolved versions come from [package-lock.json](../package-lock.json), including
 | `vitest` | `^4.1.12` | `4.1.12` | development/build/test |
 | `yaml` | `2.9.1` | `2.9.1` | development/build/test |
 
-The `minimatch` override pins11.0.1 for ESLint and its config-array dependency to remediate [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249). Upstream ESLint10.14.0 still requests vulnerable10.x, so upgrading ESLint alone does not repair this advisory. PR117 introduced this override; PR120 also carries the independently reviewed direct dependency updates. The guard accepts later patched overrides only when every locked minimatch copy agrees; the existing quality regression checks actual ESLint consumer resolution and glob behavior. Remove the override only when upstream resolves a patched version and clean-install, audit, lint/quality and full-CI evidence agree. No advisory is suppressed.
+The [manifest override](../package.json) selects the locked `minimatch` release for ESLint and its config-array dependency. Check the [advisory](https://github.com/advisories/GHSA-g3hv-75wg-m249), resolved dependency tree, glob behavior and CI before removing it.
 
 ## All locked Python dependencies
 
@@ -158,6 +160,10 @@ Source: `playwright-core@1.64.1` package's `browsers.json`, checked against the 
 | User physical browsers and OS | Controlled by each device | Device OS/browser versions during physical acceptance and subsequent update review |
 
 This inventory is not a complete artifact SBOM. In particular, no unverified OS/library version is invented to fill a gap. The separately scanned Playwright container trial exposed GStreamer and bundled-npm findings; rejecting that image does not establish that the retained runner is clean. [Progress](../PROGRESS.md) owns that follow-up and future SBOM/provenance automation.
+
+## RDS certificate trust
+
+[The global RDS bundle](../backend/app/certificates/global-bundle.pem) is pinned by [managed secrets](../backend/app/managed_secrets.py) to SHA-256 `90a6f1a7978a1b1b096dca6c57511ca48d3b8cf052f8e704baf358f34ea2f21b`. Keep hostname verification enabled and rehearse against the selected endpoint.
 
 ## All locked npm dependencies
 
@@ -450,7 +456,7 @@ These SHA256 values identify the source inputs used above. The dependency guard 
 
 | Input | SHA256 |
 | --- | --- |
-| [package.json](../package.json) | `f0535986c4215af0b71b85054162d14d4716986ab4a4bab543f5712aa18a2ae5` |
+| [package.json](../package.json) | `b5c6565778143ac037661ac14fad59b80db255596197c66c99f61ad813be95dc` |
 | [package-lock.json](../package-lock.json) | `6002b13f224de7598ee66f2ec75fc4538ce7146a4fbd6da72de70feb6e53c21f` |
 | [.nvmrc](../.nvmrc) | `68ca3fba3b7e864770cb61aeb306d4bd4354b68ab4dd38450860c5d823e42a53` |
 | [.github/dependabot.yml](../.github/dependabot.yml) | `9d19275b4b5adc5b7c27af967b5c90299d983cd82799a04a638f1bf0e4024377` |
@@ -481,7 +487,4 @@ These SHA256 values identify the source inputs used above. The dependency guard 
 | [.github/workflows/ui-visual.yml](../.github/workflows/ui-visual.yml) | `482a4f04c54aafd0d7c2052d70e2af5bc334c3309ef4d7ffdf7bc6dcf58c1250` |
 | [.github/workflows/verify.yml](../.github/workflows/verify.yml) | `4dce0a1b27e60e8ea1c0ea557cdaee7f1fe4c8731a4262a93ffdfa9349ee4cea` |
 
-Browser-source helper fingerprint: `scripts/prepare-browser-apt.py` SHA-256 `baed4e39f99a47bb2d247a2d7f3a855fd3873abeb45d7b86ca9c24551417b76f`. PR117 replaces the unreachable US regional archive with the official main archive; package suites, signing keys, runner label and Playwright version are unchanged.
-
-
-The runtime RDS TLS trust file is [global-bundle.pem](../backend/app/certificates/global-bundle.pem), downloaded from the [AWS RDS global trust store](https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem) on15 November2026. SHA256: `90a6f1a7978a1b1b096dca6c57511ca48d3b8cf052f8e704baf358f34ea2f21b`;114 CA certificates, earliest expiry18 May2061. `app/managed_secrets.py` pins the bytes and retains hostname verification (`verify-full`). The global bundle replaces the Singapore-only runtime trust selection to permit configured commercial regions; this does not change Python/OS/browser requirements. Focused tests verify the bundle and altered-byte refusal; actual AWS endpoint TLS acceptance still requires the target rehearsal. The earlier regional file remains historical evidence, not the runtime trust selector.
+Run `npm run verify:dependencies` after updating workflow files, manifests, locks or image inputs. Review every changed fingerprint before publishing.

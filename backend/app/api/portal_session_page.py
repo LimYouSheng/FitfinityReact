@@ -101,7 +101,13 @@ def page_details(session, principal, identity, value, joined):
             item.session.id,
         )
         for item in project_details(
-            session, principal, records, usage={row[3].id: (row[4], row[5]) for row in joined}
+            session,
+            principal,
+            records,
+            usage={
+                purchase.id: (used, exhausted, pending)
+                for _, _, _, purchase, used, exhausted, pending in joined
+            },
         )
     ]
 

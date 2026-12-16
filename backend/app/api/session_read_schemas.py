@@ -26,6 +26,7 @@ class CalendarSession(Contract):
 
 
 class SessionClientLabel(Contract):
+    intakePending: bool = Field(default=False, exclude_if=lambda v: not v)
     inactiveFromPackages: bool = Field(default=False, exclude_if=lambda v: not v)
     id: UUID
     name: str

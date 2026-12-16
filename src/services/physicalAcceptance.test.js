@@ -141,6 +141,8 @@ it('accepts arbitrary whole session counts and keeps each created client package
       fixedWeeklySchedule: [{ day: 'Monday', from: '18:00', to: '19:00' }],
     }, mockDb.read().users.find(user => user.role === 'owner'))
     const sessions = mockDb.read().sessions.filter(item => item.clientId === created.id)
+    const notice = mockDb.read().messages.find(item => item.clientId === created.id && item.kind === 'client_assignment')
+    expect(notice?.body).toContain('Open the client profile to check setup.')
     expect(sessions).toHaveLength(total)
     expect(sessions.every(item => item.date <= created.package.endDate)).toBe(true)
   }

@@ -1,10 +1,12 @@
 # CloudShell master setup
 
-[Deployment index](../index.md) · [Saved entry point](prepare-review.sh) · [Reconciliation and remaining work](reconciliation.md)
+*Documentation review · 16 December 2026, 13:05 SGT*
+
+[Deployment index](../index.md) · [Saved entry point](prepare-review.sh) · [Reconciliation and remaining work](#reconciliation-and-remaining-work)
 
 Run the saved entry point from the repository root, or set `FITFINITY_REPO` to that checkout. It renders private review artifacts. The `email` phase performs read-only AWS discovery and prepares change-set request files; other phases are offline. See [email preparation](../email.md#prepare-the-existing-account-in-cloudshell). No phase executes a change set. The complete fresh-account installer remains a draft; journal/media setup and recovery-aware orchestration must still be joined and rehearsed. Historical successful account-specific scripts remain preserved in the local catalog; they are evidence, not client defaults.
 
-### First setup in a fresh AWS account
+## First setup in a fresh AWS account
 
 Set `REVIEW_DIR` to an existing private directory outside the checkout and save the inputs there. Start from the intended source revision. The exporter has two phases because AWS and the publisher assign identifiers that initial configuration cannot supply. Each new ZIP contains CloudFormation JSON files and a `receipt.json` with the target fingerprint, the two input file hashes and each template's byte hash. Exporting has no cloud side effects. [Onboarding command](../../../backend/infrastructure/portable_onboarding.py)
 
@@ -151,7 +153,7 @@ python3 backend/infrastructure/schema_probe_setup.py --purpose upgrade \
 
 For an authorized first Owner in a fresh target, use the designated verified identity in that client pool. Inside its private operator runtime with the target's authentication and database configuration, `python -m app.auth.admin check-config` validates the client settings and `python -m app.auth.admin bootstrap-owner --subject "$OWNER_SUBJECT" --owner-name "$OWNER_NAME"` links the first Owner. An existing Owner uses the existing identity. Keep the subject, name and any provider effects in the client's operational process. [Authentication administration](../../../backend/app/auth/admin.py)
 
-### Adopting an existing installation
+## Adopting an existing installation
 
 Start the existing developer release at the observed resources using a reviewed copy of the checked-in developer profile, reconciled with current GitHub OIDC metadata. Retain its database, Cognito pool and Owner, media/frontend buckets, edge ACL, deployed alias, secrets and their existing versions. Match the actual caller, account, region, stack ID and current template against the selected profile. If an existing client's names or ownership diverge, resolve that adoption with its owner before consuming the resources. The first-install templates describe new resources.
 
@@ -163,9 +165,9 @@ Observation reports distinguish `true`, `false`, `unset` (variable absent) and `
 
 AWS credential steps compare the Action's supported `aws-account-id` output to the reviewed target before subsequent operations. Missing or wrong accounts stop the job. The pinned Action does not support `allowed-account-ids`; do not reintroduce that ignored input. Operators retain their own account/role checks. No credential Action version or runtime requirement changes in this repair.
 
-#### Updating installed private-worker access
+### Updating installed private-worker access
 
-Before generating an update, read `gh api "repos/$TARGET_REPOSITORY/actions/oidc/customization/sub"` and compare its subject prefix with the exact installed role trust. On24 November2026, developer repository metadata reported `use_immutable_subject: true` and prefix `repo:LimYouSheng@141623519/FitfinityReact@1353173586`; its original verified probe template retained name-only trust. For the next reviewed developer configuration, add `github_owner_id: "141623519"` and `github_repository_id: "1353173586"` to the private target-profile copy and the matching `developer` entry in `FITFINITY_DEPLOYMENT_TARGETS_JSON`. Recheck those IDs before use. Keep the original checked-in profile and installation receipt as historical evidence; the revised profile has a new fingerprint, so obtain fresh receipts. Do not disable immutable subjects or add wildcard trust.
+Before generating an update, read `gh api "repos/$TARGET_REPOSITORY/actions/oidc/customization/sub"` and compare the subject prefix with installed role trust. For immutable subjects, verify the numeric organization and repository IDs. Bind `github_owner_id` and `github_repository_id` in the private target profile and the matching `FITFINITY_DEPLOYMENT_TARGETS_JSON` entry. Retain prior installation receipts and obtain fresh evidence for the revised fingerprint. Never disable immutable subjects or add wildcard trust.
 
 For an installed probe or upgrade role, use its original IAM stack and the existing authorized IAM-owner session. Retain the exact stack ARN, its Original template body as JSON, and the observed RDS subnet group's VPC ID. Cross-check the account, region, database and VPC against the selected target. The developer probe's verified original template has SHA256 `e8a2e59127edea9506ba27be52761106fe032ed3cf2de2257da6650b906a2ca8`. The original installation receipt remains evidence for that version.
 
@@ -182,3 +184,18 @@ python3 backend/infrastructure/schema_probe_setup.py --purpose probe \
 Review `review.json` and the proposed `template.json`. Both the operator inline policy and its boundary must grant regional `ec2:DescribeVpcs` and `ec2:GetSecurityGroupsForVpc` on that single VPC ARN. The existing subnet and security-group reads are scoped to the same region. Where the selected profile supplies immutable IDs, the reviewed update may also replace the exact name-only subject with the exact ID-bearing subject for the same repository and environment; audience, provider and all other trust conditions must remain identical. The upgrade operator additionally needs `lambda:ListTags` on the exact staff function to observe its pause and snapshot markers. The worker runtime boundary owns Lambda's runtime networking permissions. [Lambda VPC permissions](https://docs.aws.amazon.com/lambda/latest/dg/configuration-vpc.html) · [EC2 permission scopes](https://docs.aws.amazon.com/service-authorization/latest/reference/list_ec2.html) · [Lambda tag visibility](https://docs.aws.amazon.com/lambda/latest/dg/configuration-tags.html)
 
 After separate IAM-owner authorization, execute the generated `fitfinity-update-probe-iam.py` or `fitfinity-update-upgrade-iam.py` once. It matches the original stack ARN and template hash, the physical role and policies, and their effective IAM documents. Its CloudFormation UPDATE permits only in-place modifications to `OperatorRole` and `OperatorBoundary`. It compares the AWS change-set template to the reviewed candidate, checks the change set completed on the original stack, and reads the trust, inline policy and both policy versions back from IAM. Retain the journal with its operation and change-set IDs. If interrupted, inspect that change set, stack events and IAM readback before any further write. The developer's updated grants still need live verification. [IAM setup operator](../../../backend/infrastructure/schema_probe_setup_operator.py)
+
+## Reconciliation and remaining work
+
+Use [prepare-review.sh](prepare-review.sh) as the single entry point. Run `bash docs/deployment/master-script/prepare-review.sh` without arguments to see the accepted inputs. The script renders review files. It cannot authorize or execute a deployment.
+
+| Phase | What the script prepares | What the operator must verify |
+| --- | --- | --- |
+| `foundation` and `hosting` | Portable template ZIP and receipt | Match target, profile, input hashes and physical resources. Never substitute saved developer account identifiers. |
+| `hosting-access` | Hosting access proposal | Reconcile VPC and security group reads, Lambda alias permissions, WAF tags and boundaries with installed policies. |
+| `probe` and `upgrade` | Private worker access and adoption files | Reconcile stack identity, original template, migration secret, network and previous receipts before creating anything. |
+| `email` | Read-only discovery and change-set inputs | Confirm the real SES identity, sender authorization, runtime bindings, schedule state and durable delivery receipts. |
+
+Fresh-account automation still needs media bucket controls, journal encryption and versioning, role grants, backup and schema continuity, retirement of temporary workers and recovery after uncertain operations. Incomplete multipart cleanup does not remove completed videos. Rehearse offline with synthetic inputs, then obtain separate authorization for a target rehearsal.
+
+The [source comparison](source-reconciliation.json) and [earlier setup evidence](../../journey.md#master-setup-evidence-from-november-2026) describe historical inputs. Inspect the selected checkout and target before relying on them.

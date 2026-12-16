@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import func, select
 
 from app.api.directory import MAX_RECORDS, bounded
+from app.api.intake import client_pending
 from app.api.renewal_policy import packages_exhausted
 from app.api.session_outcomes import content_digest
 from app.api.session_read_schemas import (
@@ -111,7 +112,15 @@ def calendar_rows(session, principal, start, end, ids, capacity):
         .scalar_subquery()
     )
     result = session.execute(
-        select(TrainingSession, Client, Trainer, PackagePurchase, used_count, packages_exhausted())
+        select(
+            TrainingSession,
+            Client,
+            Trainer,
+            PackagePurchase,
+            used_count,
+            packages_exhausted(),
+            client_pending(),
+        )
         .join(Client, TrainingSession.client_id == Client.id)
         .join(Trainer, TrainingSession.trainer_id == Trainer.id)
         .join(PackagePurchase, TrainingSession.purchase_id == PackagePurchase.id)
@@ -136,12 +145,16 @@ def calendar_rows(session, principal, start, end, ids, capacity):
     return result
 
 
+def client_label(client, exhausted, pending):
+    return SessionClientLabel.model_validate(client).model_copy(
+        update={"inactiveFromPackages": exhausted, "intakePending": pending}
+    )
+
+
 def project_calendar(principal, result):
     clients, trainers, purchases, used = {}, {}, {}, {}
-    for _, client, trainer, purchase, count, exhausted in result:
-        clients[client.id] = SessionClientLabel.model_validate(client).model_copy(
-            update={"inactiveFromPackages": exhausted}
-        )
+    for _, client, trainer, purchase, count, exhausted, pending in result:
+        clients[client.id] = client_label(client, exhausted, pending)
         trainers[trainer.id], purchases[purchase.id] = trainer, purchase
         used[purchase.id] = count
     return SessionCalendar(
@@ -276,9 +289,9 @@ def project_details(session, principal, records, *, usage=None):
             .scalar_subquery()
         )
         usage = {
-            key: (count, exhausted)
-            for key, count, exhausted in session.execute(
-                select(PackagePurchase.id, used, packages_exhausted())
+            key: (count, exhausted, pending)
+            for key, count, exhausted, pending in session.execute(
+                select(PackagePurchase.id, used, packages_exhausted(), client_pending())
                 .join_from(PackagePurchase, Client, PackagePurchase.client_id == Client.id)
                 .where(PackagePurchase.id.in_({row[3].id for row in records}))
             )
@@ -299,6 +312,7 @@ def project_details(session, principal, records, *, usage=None):
             signoffs[booking.id],
             videos[booking.id],
             usage[purchase.id][1],
+            usage[purchase.id][2],
         )
         for booking, client, trainer, purchase in records
     ]
@@ -319,6 +333,7 @@ def project_detail(
     signoffs,
     videos,
     exhausted,
+    pending,
 ):
     history = []
     for entry in acknowledgements:
@@ -349,9 +364,7 @@ def project_detail(
         )
     return SessionDetailRead(
         session=row(booking, principal),
-        client=SessionClientLabel.model_validate(client).model_copy(
-            update={"inactiveFromPackages": exhausted}
-        ),
+        client=client_label(client, exhausted, pending),
         trainer=SessionTrainerLabel.model_validate(trainer),
         purchase=purchase_label(purchase, used),
         exercisePlan=project_plan(plan, detail_rows, videos),

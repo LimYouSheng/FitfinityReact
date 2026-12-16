@@ -66,6 +66,21 @@ def test_no_show_correction_preserves_both_signatures_and_one_credit(api, domain
     first = save(api, identity, viewed, key)
     assert first.status_code == 200, first.text
     assert first.json()["sequence"] == 1 and first.json()["used"] == 1
+    detail = api.get(f"/api/sessions/{identity}/details").json()
+    selection = {
+        "kind": "session",
+        "targetId": str(identity),
+        "purchaseId": detail["purchase"]["id"],
+    }
+
+    def exported_summary():
+        response = api.post(
+            "/api/report-sharing/review", json=selection, headers={"Idempotency-Key": str(uuid4())}
+        )
+        assert response.status_code == 200, response.text
+        return response.json()["inputs"]["summary"]
+
+    assert exported_summary() == "Late / no-show. No exercises recorded as completed."
     assert save(api, identity, viewed, key).json() == first.json()
     assert api.get(f"/api/session-acknowledgements/{key}").json() == first.json()
     assert save(api, identity, viewed, key, note="Other").status_code == 409
@@ -125,10 +140,16 @@ def test_no_show_correction_preserves_both_signatures_and_one_credit(api, domain
             == "client"
         )
     assert corrected.json()["sequence"] == 2 and corrected.json()["used"] == 1
+    assert "Late / no-show" not in exported_summary()
     assert api.get(f"/api/sessions/{identity}/acknowledgement-review").status_code == 409
     with domain_db.transaction() as session:
         mails = list(session.scalars(select(EmailDelivery)))
-        assert len(mails) == 2 and all(mail.kind == "session_complete" for mail in mails)
+        assert len(mails) == 2
+        by_kind = {mail.kind: mail for mail in mails}
+        assert set(by_kind) == {"session_complete", "session_correction"}
+        correction = by_kind["session_correction"]
+        assert "correction" in correction.subject.lower()
+        assert "No additional credit was deducted" in correction.body
         assert all("Sessions used: 1 of 2" in mail.body for mail in mails)
         assert session.scalar(select(func.count()).select_from(CreditDebit)) == 1
         assert session.scalar(select(func.count()).select_from(Acknowledgement)) == 2

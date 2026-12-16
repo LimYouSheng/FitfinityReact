@@ -12652,6 +12652,11 @@
             "title": "Inactivefrompackages",
             "type": "boolean"
           },
+          "intakePending": {
+            "default": false,
+            "title": "Intakepending",
+            "type": "boolean"
+          },
           "kind": {
             "enum": [
               "individual",

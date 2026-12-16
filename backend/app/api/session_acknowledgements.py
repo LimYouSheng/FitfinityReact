@@ -321,7 +321,9 @@ def save(session, principal, identity, key, body):
         note=body.note,
     )
     used = viewed.used + (0 if viewed.previousMethod else 1)
-    session_completed(session, booking, key, used)
+    session_completed(
+        session, booking, key, used, correction=viewed.previousMethod == "late_no_show"
+    )
     notify_renewal(session, principal, booking, used)
     session.add(
         SessionEvent(

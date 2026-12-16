@@ -1,8 +1,10 @@
 # Fitfinity false-positive assessments
 
+*Documentation review · 16 December 2026, 13:05 SGT*
+
 This document owns source-specific CodeQL assessments, supporting probes and limits. [Security infrastructure](security-infrastructure.md) owns the protection layers. Passing tests do not prove the absence of all vulnerabilities; changed data sources, sinks or trust boundaries require reassessment.
 
-The complete main-branch scan of `00bcda0` in [run41946923319](https://github.com/LimYouSheng/FitfinityReact/actions/runs/41946923319) reports **nine findings**: four Python and five JavaScript. Earlier PR SARIF receipts did not establish this full baseline. A successful analysis job is not a clean security result; inspect both language reports and GitHub's main-branch alert list before claiming closure. The available integration returns403 for alert management; no alerts have been dismissed by this review.
+The [historical probes](../journey.md#security-probes-and-historical-alert-dispositions) identify the exact revisions, findings and reassessment decisions. Check the current scan before applying a prior disposition.
 
 | Finding / source | Reviewed trust boundary and disposition |
 | --- | --- |
@@ -11,8 +13,6 @@ The complete main-branch scan of `00bcda0` in [run41946923319](https://github.co
 | Five `js/xss-through-dom` results: library image/video previews, session preview, duration reader and caption conversion (including alert9) | Every traced URL is returned by `URL.createObjectURL(File/Blob)`, never file content/name interpreted as HTML. Sinks are image/video `src`; captions use canvas `fillText` and React text. They are not `innerHTML`, frames or document navigation. Targeted probes cover hostile filenames, active SVG bytes disguised as supported media, and valid media carrying embedded SVG markup. Raw mismatched content must be rejected by the backend before publication; valid media must remain inert and readable after fresh login. Direct duration/conversion tests check the exact blob URL and canvas text sink. Assessed false positives for the traced DOM-to-HTML paths; using these blobs in a document/iframe or introducing HTML rendering requires a new review. |
 
 The eight false-positive assessments above are source-specific, not query exclusions or blanket approvals of dynamic execution, logs or arbitrary uploads. No CodeQL rule/path suppression or weakened test guard is added. GitHub alert state and deployed acceptance remain separate from this source review; the complete dated evidence is in [Journey](../journey.md).
-
-Merged-main verification on5 November2026: PR123 is merged as `e0ecc3a`. [CodeQL run41957060518](https://github.com/LimYouSheng/FitfinityReact/actions/runs/41957060518) contains three Python and five JavaScript results, exactly the assessed paths above. The repaired Ubuntu URI finding is absent from these SARIF results. This does not establish GitHub alert dismissal or deployed remediation.
 
 ## Targeted assertions and falsification probes
 
@@ -30,26 +30,15 @@ These probes establish behavior for the reviewed source, synthetic payloads and 
 
 The Ubuntu URI-validation issue is a confirmed adjacent weakness, not part of these eight false-positive assessments. Its repair and original failing evidence remain in [Journey](../journey.md); the setup control belongs to [Security infrastructure](security-infrastructure.md). GitHub alert dismissal remains unperformed because the integration's alert-management API returns403. Current validation/CI status is in [Progress](../../PROGRESS.md), with immutable receipts in Journey.
 
-Validation on5 November2026: all six new Chromium/WebKit profile cases and30 adjacent real-API media cases passed using isolated Docker PostgreSQL/object storage;1517 unit tests,637 offline infrastructure tests and133 quality checks passed. All five scoped unsafe mutations were detected. Full final-head CI and GitHub alert state remain separate acceptance steps.
-
 Library preview follow-up: a decoder can expose active SVG as a zero-duration image track without an error event. The component now reports unusable video metadata as unavailable; the browser probe explicitly requests metadata and retains all inertness, backend422 and valid-byte persistence assertions. This UI correction does not replace backend content validation or broaden the assessed HTML-sink claims. The component regression fails when its metadata guard is absent.
 
-15 November 2026 reassessment: PR131 head338ae65 produces exactly two library-preview `js/xss-through-dom` findings ([alert5](https://github.com/LimYouSheng/FitfinityReact/security/code-scanning/5) and [alert6](https://github.com/LimYouSheng/FitfinityReact/security/code-scanning/6)) at `ExerciseLibraryMedia.jsx:35` (image columns44–47; video91–94). Retrieved [CodeQL run43723092499](https://github.com/LimYouSheng/FitfinityReact/actions/runs/43723092499) artifact14165695921 through the GitHub connector; `javascript.sarif` SHA256 is `4e32fe30e3597b55146eb86dd391f20db6350e7be40e9b0bd722572dbfcb299c`. Each result has three paths from `ExerciseLibraryPage.jsx:97` file selection through the preview closure/state; explicit paths include `URL.createObjectURL(blob)` at line17. Neither sink parses HTML or uses a caller-supplied URL. Existing library active-control, raw-content rejection, valid-media decode and fresh-login byte-preservation cases remain applicable; full application CI43723092494 passed on338ae65 with these source/test files unchanged. Recommended disposition for these two exact findings: **false positive**, with rationale “Browser-generated object URL from File/Blob is assigned only to image/video src, never HTML/document sinks. Active-payload real-API browser probes verify inert preview, backend rejection of invalid content and preserved inert valid bytes after fresh login.” This is a reviewed recommendation, not a completed GitHub dismissal. Direct alert administration still returns403; no query exclusion, suppression or code obfuscation was introduced.
-
-PR131 follow-up at7d1c678: the library component, its component test, real-API library suite and active-payload helper are byte-identical to the reviewed338ae65 versions. Current review threads still identify alerts5/6 at the same image/video sinks. CodeQL analysis completed successfully; that does not dismiss the findings. No rule exclusion or replacement sink was introduced to hide the reports; owner disposition remains pending because alert administration is unavailable to the integration.
-
-24 November2026 status reconciliation: the user reported completing alert disposition, and the separate CodeQL result on PR131 head935e84d is now successful. Earlier403 and pending-disposition statements above describe historical inspections. Direct alert administration remains unavailable; no broader clean-security or deployed acceptance claim follows. New source requires fresh scanning.
-
-
-### PR131 onboarding rejection fixtures — 24 November 2026
+### Onboarding rejection fixtures
 
 Alert11 (`py/clear-text-storage-sensitive-data`) identifies the test helper in `backend/infrastructure/verify-portable-onboarding.py` writing rejection inputs. Those inputs use the fixed literal `synthetic-confidential-marker` in password/client-secret fields; they are not obtained from environment variables, AWS or users. The finding is a synthetic-test-data case, not evidence of a real credential disclosure. It must be reassessed if the input source changes.
 
 The test now supplies invalid input bytes in memory through the file-read boundary and still invokes the real CLI validation and archive-export path. It asserts rejection, no archive, no marker in diagnostics or any temporary output file, and no invalid-input file on disk. Valid onboarding cases still use real input files and inspect actual archives and hashes. All three focused cases and Ruff passed; no scanner suppression or alert dismissal was applied. The next exact-head CodeQL scan must confirm the new result before claiming scanner closure.
 
-### Alerts1,2 and7 — 24 November 2026 reassessment
-
-Rechecked on PR132 base `c43a869` and dependency head `4220b11`. Recommended GitHub disposition for each is **false positive**, limited to the following paths; no query suppression or implementation change is needed to conceal the report. Alert administration returned403 on24 November, so these are assessments, not completed dismissals.
+### Alerts 1, 2 and 7
 
 | Alert | Current evidence and dismissal rationale | Reassessment trigger |
 | --- | --- | --- |
@@ -57,16 +46,4 @@ Rechecked on PR132 base `c43a869` and dependency head `4220b11`. Recommended Git
 | [2](https://github.com/LimYouSheng/FitfinityReact/security/code-scanning/2), template storage | The traced secret identifiers are resource names. Actual provisioning serializes generated CloudFormation templates, including GenerateSecretString instructions, not credential values. Canary fields in provider responses are absent from persisted templates, logs and receipts. | Template generation accepts actual secret values or provider responses are serialized wholesale. |
 | [7](https://github.com/LimYouSheng/FitfinityReact/security/code-scanning/7), session preview | Both saved and newly selected previews obtain their URL from URL.createObjectURL(Blob/File). Only a video src receives the URL. The newer cancellation handling preserves this boundary. Active-payload browser coverage checks rejection of invalid bytes and inert, byte-identical valid media after fresh login, with an active control proving payload execution can be detected. | URL comes from file contents/name, or a document/HTML sink replaces video src. |
 
-All888 canonical offline infrastructure cases passed on24 November, including the loader and provisioning probes;15 focused video unit/component cases passed. The standalone loader invocation initially hit the historical expiry boundary because it omitted the verifier's fixture clock; the canonical verifier supplies that clock and blocks network/subprocess operations. Its positive preflight and negative rejection cases both passed. This is not a change to the live expiry guard. Local infrastructure execution used the cached Python3.12.14 image; it is not Python3.12.16 compatibility evidence. PR132's original run45322995503 passed both real-API browser shards and all three simulator browser profiles on4220b11, including the unchanged session-media active-payload case. Its failed quality gate was the stale version inventory. Fresh final-head CI remains required after the documentation repair.
-
-
-### PR182 — 1 December 2026 current SARIF review
-
-CodeQL run46618021817 on00c646469514e39e5f765253b257c9bf0483ffb7 completed language analysis successfully, but result check142540954819 reports one new high-severity `js/xss-through-dom` finding at `ExerciseVideoDialog.jsx:326`. JavaScript SARIF artifact15471911742 traces `event.target.files` through retained original/prepared Blob state, `URL.createObjectURL(prepared.blob)` and `previewUrl` into `<video src>`. The saved preview likewise uses a generated object URL. Neither path interprets file text as HTML or uses a caller-supplied URL as the source.
-
-Recommended disposition remains **false positive for this specific source/sink path**, consistent with the prior alert7 assessment. The unchanged active-payload real-API scenario passed on desktop Chromium and emulated phone/tablet WebKit in the15-case repair run: invalid media is rejected; valid media carrying inert active bytes preserves bytes through failed preparation, upload and fresh-login preview; an active control proves the execution detector works. This is bounded evidence, not a guarantee against all media/browser vulnerabilities. Reassess if the source becomes arbitrary URL/text or the sink becomes a document/HTML renderer.
-
-Alert administration returned403 (`Resource not accessible by integration`); current alert identity/disposition could not be administered. No suppression, query exclusion, severity reduction or GitHub dismissal was made. The result check remains unresolved until authorized repository security disposition; language-job success alone is not a cleared security gate.
-
-
-3 December 2026 — PR190 preview extraction reassessment: result check144134638490 on head`dcb4e4f931499171a648b74f8da5cbea788a1832` reports one `js/xss-through-dom` finding at `ExerciseVideoPreview.jsx:12`. SARIF artifact15702286384 (SHA256`f1e3926b888532436606f8ade3c6c703edbe8b722e60006b66df069f58237f39`) follows selected File → retained/prepared Blob → `URL.createObjectURL` → video `src`. Moving the preview into its component did not introduce HTML parsing. The hostile-file API regression passed Chromium, phone WebKit and tablet WebKit in job144134267652, with a positive HTML-execution control. Recommended disposition remains **false positive for this specific path**. Alert administration returned403; this recommendation is not a dismissal. Reassess arbitrary URL inputs, document/iframe rendering or HTML sinks. The subsequent presentation/readiness follow-up does not change this source/sink path; new-head CodeQL remains required.
+Evaluate each source and sink independently. A changed data path, permission or decoder requires a fresh review. A recommendation here does not establish the alert’s current GitHub status.

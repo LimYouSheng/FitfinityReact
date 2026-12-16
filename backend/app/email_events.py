@@ -53,10 +53,14 @@ def package_notice(session, purchase, event_key, *, kind="package_added", used=N
         )
 
 
-def session_completed(session, booking, key, used):
+def session_completed(session, booking, key, used, *, correction):
     if not session.info.get("transactional_email_enabled", False):
         return
     purchase = session.get(PackagePurchase, booking.purchase_id)
     package_notice(
-        session, purchase, f"session.acknowledged:{key}", kind="session_complete", used=used
+        session,
+        purchase,
+        f"session.acknowledged:{key}",
+        kind="session_correction" if correction else "session_complete",
+        used=used,
     )

@@ -25,6 +25,13 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.resetAllMocks() })
 
+it('shows the count and only one empty message for a read-only plan', () => {
+  show({ items: [] })
+  expect(screen.getByText('0 exercises')).toBeVisible()
+  expect(screen.getAllByText(/No exercise plan yet/)).toHaveLength(1)
+  expect(screen.queryByRole('button', { name: 'Start Plan' })).not.toBeInTheDocument()
+})
+
 it('confirms clearing the last saved exercise and allows cancelling before saving', async () => {
   const { props } = show({ canEdit: true, editing: true, items: [{ ...exercise, videoAttached: false }] })
   fireEvent.click(screen.getByRole('button', { name: 'Remove exercise 1 from plan' }))

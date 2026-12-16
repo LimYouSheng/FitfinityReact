@@ -4,6 +4,15 @@ import { render } from '../../test/renderWithNotifications.jsx'
 import { PortalData } from '../../hooks/usePortalData.js'
 import { browserReportService } from '../../services/reportService.js'
 import SessionSummaryExport from './SessionSummaryExport.jsx'
+import { automaticClientSummary } from './sessionSummary.js'
+
+it('keeps planned exercises out of a no-show summary and restores the attended summary on correction', () => {
+  const session = { acknowledgement: { method: 'late_no_show' }, exercisePlan: [{ name: 'Squat', reps: '8' }] }
+  const outcome = { durationMinutes: 60 }
+  expect(automaticClientSummary(session, outcome)).toBe('Late / no-show. No exercises recorded as completed.')
+  session.acknowledgement.method = 'signature'
+  expect(automaticClientSummary(session, outcome)).toContain('Squat')
+})
 
 const pdf = new File(['%PDF-'], 'summary.pdf', { type: 'application/pdf' })
 const clip = (text, type = 'video/mp4', expires = Date.now() + 60000) =>

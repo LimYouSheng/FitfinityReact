@@ -1,5 +1,7 @@
 # Campaign operating guide
 
+*Documentation review · 16 December 2026, 13:05 SGT*
+
 Use this file as a reusable, skill-like procedure for sustained engineering work. It defines how to scope a campaign, run a bounded Ralph loop, manage budgets and hand over evidence. It is a Markdown instruction source, not an installed skill, background agent, scheduler or executable loop. Read it through [AGENTS.md](AGENTS.md), which remains the authority for engineering rules and permissions. Explicit user instructions take precedence.
 
 ## 1. Activate and establish the checkpoint

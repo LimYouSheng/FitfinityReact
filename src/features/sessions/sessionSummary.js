@@ -1,4 +1,7 @@
 export function automaticClientSummary(session, outcome) {
+  if (session.acknowledgement?.method === 'late_no_show') {
+    return 'Late / no-show. No exercises recorded as completed.'
+  }
   const items = session.exercisePlan ?? []
   const lines = [
     `Session duration: ${outcome.durationMinutes} minutes`,

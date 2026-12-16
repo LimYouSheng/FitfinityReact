@@ -259,13 +259,17 @@ def notify(session, principal, trainer):
     for title, body, recipients in [
         (
             f"New trainer created: {trainer.name}",
-            "Trainer profile, session rates, approved availability "
-            "and approval controls were saved.",
+            "Trainer profile, rates and permissions saved. Availability is pending."
+            if trainer.awaiting_availability
+            else "Trainer profile, rates, availability and permissions saved.",
             owners,
         ),
         (
             f"Trainer profile created: {trainer.name}",
-            "Your profile and approved availability are ready for client assignment.",
+            "Your availability is pending. Open Availability in your profile "
+            "to add your first time slot."
+            if trainer.awaiting_availability
+            else "Your profile and availability are ready for client assignment.",
             [trainer.user_id],
         ),
     ]:
