@@ -122,6 +122,28 @@ async function availability({ id, page, open, data, tab, click, field }) {
 
 export async function directory(ui) {
   const { id, data, page, click, field, open, tab } = ui
+  if (id === 249) {
+    data.clients.find(client => client.id === 'c1').fixedWeeklySchedule.push({ id: 'second', day: 'Thursday', from: '09:00', to: '10:00' })
+    await open('clients/c1')
+    const schedule = page.locator('.schedule-panel')
+    await schedule.getByRole('button', { name: 'Edit' }).click()
+    await field('Training day 1').selectOption('Wednesday')
+    await expect(field('Wednesday from')).toHaveValue('18:00')
+    const cancel = await schedule.getByRole('button', { name: 'Cancel' }).boundingBox()
+    const save = await schedule.getByRole('button', { name: 'Save' }).boundingBox()
+    const panel = await schedule.boundingBox()
+    expect(cancel.y).toBe(save.y)
+    expect(cancel.x + cancel.width).toBeLessThan(save.x)
+    expect(panel.x + panel.width - save.x - save.width).toBeLessThan(24)
+    return
+  }
+  if (id === 251) {
+    await open('sessions', 'u-marcus')
+    await expect(page.locator('.session-compact-list .compact-list-head span').nth(1)).toHaveText('Client')
+    await expect(page.locator('.session-client-cell').first()).toBeVisible()
+    await expect(page.locator('.session-client-cell .compact-secondary')).toHaveCount(0)
+    return
+  }
   if (id === 108) {
     await page.goto('/tests/visual/oracle/portal.html?state=108')
     await expect(page.locator('.status-badge')).toHaveCount(40)

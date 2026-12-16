@@ -355,7 +355,7 @@ export const clientService = {
       const nextSlots = copySlots(slots)
       const previousSlots = copySlots(client.fixedWeeklySchedule)
       weeklyScheduleChanges(db, client, nextSlots)
-      if (sameSlots(previousSlots, nextSlots)) throw new Error('Change a weekly time before saving.')
+      if (sameSlots(previousSlots, nextSlots)) throw new Error('Change a weekly day or time before saving.')
 
       if (managesOperations(actor)) {
         applyWeeklySchedule(db, client, nextSlots)

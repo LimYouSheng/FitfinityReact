@@ -1006,7 +1006,7 @@ test('video attaches after planning and remains available for read-only playback
   await page.getByRole('button', { name: 'Client Sign' }).click()
   await drawClientSignature(page)
   await saveClientAndReviewCompletion(page)
-  await confirmAction(page, 'Complete this session?', 'Complete Session')
+  await page.getByRole('dialog', { name: 'Trainer signature' }).getByRole('button', { name: 'Complete Session' }).click()
   await expect(page.getByLabel('Session status summary')).toHaveText('Completed')
   await page.reload()
   await expect(page.locator('.portal-shell')).toHaveAttribute('aria-busy', 'false')
@@ -1204,7 +1204,7 @@ test('normal acknowledgement completes session and records one debit state', asy
   await page.getByRole('button', { name: 'Client Sign' }).click()
   await drawClientSignature(page)
   await saveClientAndReviewCompletion(page, 'Session completed as planned.')
-  await confirmAction(page, 'Complete this session?', 'Complete Session')
+  await page.getByRole('dialog', { name: 'Trainer signature' }).getByRole('button', { name: 'Complete Session' }).click()
 
   await expect(page.getByLabel('Session status summary')).toHaveText('Completed')
   await expect(page.getByRole('button', { name: 'Update Completion' })).toHaveCount(0)
@@ -1231,8 +1231,7 @@ test('trainer no-show completes without client signature and correction preserve
   const conversion = page.getByRole('dialog', { name: 'Trainer signature' })
   await expect(conversion.getByLabel('Client name')).toHaveCount(0)
   await conversion.getByLabel('Acknowledgement note').fill('No-show selected by mistake')
-  await conversion.getByRole('button', { name: 'Confirm', exact: true }).click()
-  await confirmAction(page, 'Complete this session?', 'Complete Session')
+  await page.getByRole('dialog', { name: 'Trainer signature' }).getByRole('button', { name: 'Complete Session' }).click()
 
   await expect(page.getByLabel('Session status summary')).toHaveText('CompletedNo-show')
   const noShow = await page.evaluate(() => JSON.parse(localStorage.getItem('fitfinity-m2-demo-db-v4')).sessions.find(item => item.id === 's1').acknowledgement)

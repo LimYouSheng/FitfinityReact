@@ -1,6 +1,6 @@
 # Security infrastructure
 
-*Documentation review · 16 December 2026, 13:05 SGT*
+*Documentation review · 17 December 2026, 00:13 SGT*
 
 The owner-journey candidate retains the configured server session lifetime, revocation, role and CSRF checks. A cryptographically valid expired access token is distinguished from an invalid token so the browser can refresh a still-valid session. A busy refresh permits a later attempt; uncertain refresh failures retain the existing block. The single-job release uses the existing dedicated OIDC roles, not a merged broad role, and still requires protected-environment approval and exact-source CI/CodeQL. No new IAM, Cognito, clinical storage or email activation is included.
 
@@ -69,7 +69,7 @@ flowchart TB
 
 **Implemented** means code exists; **prepared** means infrastructure configuration or an operator workflow exists; **planned** means further work. Solid arrows show responsibilities and trust boundaries, not proof that the current source is deployed. Dashed arrows identify additional layers. Historical AWS receipts do not establish the present account posture or authorize new actions.
 
-This document owns the security overview and control/evidence map. [Business rules](../business-rules.md) owns requirements, [API contracts](../api-contracts.md) owns request schemas, [ADR](../architecture/adr.md) owns architecture rationale, [Runbook](../runbook.md) owns operational procedures, [Progress](../../PROGRESS.md) owns current tasks and the H1–H7 backlog, and [Journey](../journey.md) retains milestones and history. This is not a penetration-test report or compliance certification.
+This document owns the security overview and control/evidence map. [Business rules](../business-rules.md) owns requirements, [API contracts](../api-contract/index.md) owns request schemas, [ADR](../architecture/adr.md) owns architecture rationale, [Runbook](../runbook.md) owns operational procedures, [Progress](../../PROGRESS.md) owns current tasks and the H1–H7 backlog, and [Journey](../journey.md) retains milestones and history. This is not a penetration-test report or compliance certification.
 
 ## Tools and services by status
 
@@ -213,7 +213,7 @@ These are proposed or incomplete acceptance items, not newly enabled capabilitie
 | Control family | Repository evidence owners | Separate acceptance still needed |
 | --- | --- | --- |
 | Identity, cookies, CSRF and revocation | [Auth security](../../backend/tests/test_auth_security.py), [session tests](../../backend/tests/test_auth_sessions.py), [browser authentication](../../tests-api/authentication.spec.js), [MFA drill](../../backend/tests/test_mfa_recovery_drill.py) | Real Cognito, exact deployed origin/cookies and authorized operator recovery. |
-| Record permissions and financial integrity | [Backend tests](../../backend/tests), [operation evidence matrix](../api-contracts.md#domain-operation-inventory), [real-API scenarios](../../tests-api) | Current deployed revision, populated data and physical role UAT. |
+| Record permissions and financial integrity | [Backend tests](../../backend/tests), [operation evidence matrix](../api-contract/index.md#domain-operation-inventory), [real-API scenarios](../../tests-api) | Current deployed revision, populated data and physical role UAT. |
 | Media scope, immutable bytes and cleanup | [Storage tests](../../backend/tests/test_media_storage.py), [library tests](../../backend/tests/test_exercise_library_api.py), [recording tests](../../backend/tests/test_session_media_api.py) | Actual S3 IAM/CORS, bucket policy, scheduling and processing/retention acceptance. |
 | Restart, transactions and migrations | [Process-restart drill](../../backend/tests/test_process_restart.py), [migrations](../../backend/migrations), [infrastructure verifiers](../../backend/infrastructure) | Populated deployed recovery, grants, backups and measured RPO/RTO. |
 | Hosting and release guardrails | [Hosting verifier](../../backend/infrastructure/verify-hosting.py), [private-runtime verifier](../../backend/infrastructure/verify-private-runtime.py), [workflows](../../.github/workflows) | Actual account settings, deployed image/digest, TLS/WAF and operator access. |

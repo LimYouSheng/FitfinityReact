@@ -2,7 +2,7 @@
 
 import hashlib
 import json
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 from typing import Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -220,53 +220,67 @@ def inspect(session, principal, identity, *, write=False):
         sessions=typed_sessions,
         expected=hashlib.sha256(json.dumps(evidence, sort_keys=True).encode()).hexdigest(),
     )
-    return viewed, client, purchase, trainer, slots, eligible, now
+    return viewed, client, purchase, trainer, slots, bookings, now
 
 
 def changes(session, viewed, slots, bookings, now, body):
-    if body.expected != viewed.expected or {(s.id, s.weekday) for s in body.slots} != {
-        (s.id, s.weekday) for s in slots
-    }:
+    if body.expected != viewed.expected or {s.id for s in body.slots} != {s.id for s in slots}:
         raise conflict()
     after = {s.id: s for s in body.slots}
     if all(
-        after[s.id].startsAt == s.starts_at.strftime("%H:%M")
+        after[s.id].weekday == s.weekday
+        and after[s.id].startsAt == s.starts_at.strftime("%H:%M")
         and after[s.id].endsAt == s.ends_at.strftime("%H:%M")
         for s in slots
     ):
-        raise AuthError("SCHEDULE_UNCHANGED", "Change a weekly time before saving.", 422)
+        raise AuthError("SCHEDULE_UNCHANGED", "Change a weekly day or time before saving.", 422)
+    eligible = {row.id for row in viewed.sessions}
+    upcoming = sorted(
+        (b for b in bookings if b.id in eligible),
+        key=lambda b: (b.training_date, b.starts_at, b.id),
+    )
     changed = []
-    for booking in bookings:
+    last_date = {}
+    for booking in upcoming:
+        # Match against the old schedule, including when two weekdays swap.
         selected = after.get(booking.schedule_slot_id)
         if selected is None:
-            selected = next(
-                (s for s in body.slots if s.weekday == booking.training_date.weekday()), None
+            previous = next(
+                (s for s in slots if s.weekday == booking.training_date.weekday()), None
             )
-        if selected is None and len(slots) == 1:
-            selected = body.slots[0]
-        if selected is None:
-            matching = [
-                s
-                for s in slots
-                if s.starts_at == booking.starts_at and s.ends_at == booking.ends_at
-            ]
-            if len(matching) == 1:
-                selected = after[matching[0].id]
-        if selected is None:
-            raise AuthError(
-                "SCHEDULE_UNMAPPED",
-                "Review the unmatched booking date before changing weekly times.",
-                409,
-            )
+            if previous is None:
+                matching = [
+                    s
+                    for s in slots
+                    if s.starts_at == booking.starts_at and s.ends_at == booking.ends_at
+                ]
+                if len(slots) == 1:
+                    previous = slots[0]
+                elif len(matching) == 1:
+                    previous = matching[0]
+            if previous is None:
+                raise AuthError(
+                    "SCHEDULE_UNMAPPED",
+                    "Review the unmatched booking before changing the weekly schedule.",
+                    409,
+                )
+            selected = after[previous.id]
         start, end = time.fromisoformat(selected.startsAt), time.fromisoformat(selected.endsAt)
-        if start == booking.starts_at and end == booking.ends_at:
-            continue
-        if datetime.combine(booking.training_date, start) <= now:
+        day = booking.training_date + timedelta(
+            days=selected.weekday - booking.training_date.weekday()
+        )
+        # Keep the calendar week where possible. A weekday that has passed
+        # rolls forward, preserving distinct occurrences of the same slot.
+        if day < now.date():
+            day += timedelta(days=7)
+        if selected.id in last_date:
+            day = max(day, last_date[selected.id] + timedelta(days=7))
+        last_date[selected.id] = day
+        if datetime.combine(day, start) <= now:
             raise conflict()
-        changed.append((booking, start, end))
-    proposed = sorted(
-        (b.training_date, start, end, b.id, b.trainer_id) for b, start, end in changed
-    )
+        if (day, start, end) != (booking.training_date, booking.starts_at, booking.ends_at):
+            changed.append((booking, day, start, end))
+    proposed = sorted((day, start, end, b.id, b.trainer_id) for b, day, start, end in changed)
     conflicts, occupied = calendar_conflicts(viewed.id, proposed, moving=True)
     if conflicts or (occupied is not None and session.scalar(occupied.limit(1)) is not None):
         raise AuthError(

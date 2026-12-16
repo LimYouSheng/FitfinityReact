@@ -6,13 +6,14 @@ from datetime import time
 from typing import Literal
 from uuid import UUID
 
-from sqlalchemy import Time, select
+from sqlalchemy import Date, Time, select
 
 from app.api.admin_supervision import supervised, supervised_recovery
 from app.api.client_weekly_schedule import SaveClientWeeklySchedule, changes, inspect
 from app.api.locked_updates import apply_columns
 from app.api.pending_slots import pending_slots
 from app.api.schemas import Contract
+from app.api.session_booking_save import renumber_bookings
 from app.api.session_mutation_journal import journal, remember_locked
 from app.api.transaction_locks import transaction_lock
 from app.auth.errors import AuthError
@@ -159,7 +160,7 @@ def save(session, principal, identity, key, body):
     if viewed.outcome == "requested":
         request_id = proposal(session, principal, client, purchase, trainer, slots, body)
     else:
-        apply_weekly(session, principal, client, purchase, trainer, slots, planned, body)
+        apply_weekly(session, principal, client, purchase, trainer, slots, bookings, planned, body)
     session.flush()
     result = ClientWeeklyState(
         outcome=viewed.outcome,
@@ -197,9 +198,9 @@ def notify(session, principal, client, trainer, request_id, count):
         notice = Message(
             kind="schedule_request" if request_id else "schedule_update",
             title=f"Fixed weekly schedule {'change' if request_id else 'saved'}: {client.name}",
-            body="Review the current and proposed weekly times. Approved times remain unchanged."
+            body="Review the current and proposed weekly schedule. Approved times remain unchanged."
             if request_id
-            else f"Weekly times saved; {count} eligible upcoming sessions updated.",
+            else f"Weekly schedule saved; {count} eligible upcoming sessions updated.",
             request_id=request_id,
             client_id=client.id,
             trainer_id=trainer.id,
@@ -214,7 +215,7 @@ def notify(session, principal, client, trainer, request_id, count):
             session.add(MessageReceipt(message_id=notice.id, user_id=user_id))
 
 
-def apply_weekly(session, principal, client, purchase, trainer, slots, planned, body):
+def apply_weekly(session, principal, client, purchase, trainer, slots, bookings, planned, body):
     """Apply an already validated change inside the caller-owned transaction."""
     remember_locked(session, [client, purchase, *slots])
     after = {s.id: s for s in body.slots}
@@ -223,17 +224,19 @@ def apply_weekly(session, principal, client, purchase, trainer, slots, planned, 
             time.fromisoformat(after[slot.id].startsAt),
             time.fromisoformat(after[slot.id].endsAt),
         )
-        if (slot.starts_at, slot.ends_at) != (start, end):
+        weekday = after[slot.id].weekday
+        if (slot.weekday, slot.starts_at, slot.ends_at) != (weekday, start, end):
+            slot.weekday = weekday
             slot.starts_at, slot.ends_at, slot.version = start, end, slot.version + 1
-    for booking, start, end in planned:
+    for booking, day, start, end in planned:
         session.add(
             SessionEvent(
                 session_id=booking.id,
                 session_version=booking.version,
                 kind="fixed_weekly_schedule",
-                note="Current purchase weekly times changed.",
+                note="Current purchase weekly schedule changed.",
                 old_date=booking.training_date,
-                new_date=booking.training_date,
+                new_date=day,
                 old_start=booking.starts_at,
                 old_end=booking.ends_at,
                 new_start=start,
@@ -245,9 +248,15 @@ def apply_weekly(session, principal, client, purchase, trainer, slots, planned, 
     apply_columns(
         session,
         TrainingSession,
-        {b: (start, end) for b, start, end in planned},
-        [(TrainingSession.starts_at, Time), (TrainingSession.ends_at, Time)],
+        {b: (day, start, end) for b, day, start, end in planned},
+        [
+            (TrainingSession.training_date, Date),
+            (TrainingSession.starts_at, Time),
+            (TrainingSession.ends_at, Time),
+        ],
     )
+    if planned:
+        renumber_bookings(session, bookings)
     purchase.version += 1
     client.version += 1
     notify(session, principal, client, trainer, None, len(planned))

@@ -32,10 +32,13 @@ function useWarmedPaySummary(cycleKey) {
 function CycleOverview({ cycleKey, onNavigate, onOpenSession }) {
   const { snapshot, services } = usePortalData()
   const { runAction, reload } = usePortalActions()
-  const initial = useResourcePage(cycleKey ? { cycle: cycleKey } : { history: true }, cycleKey ?? 'history', services.readPayPage, snapshot.serverAt, payPageQuery, payPageKey)
+  // Keep this login's mounted rows while a foreground identity check advances
+  // serverAt. Resource denial, invalidation with withholding and scope changes
+  // still retire the data in useResourcePage.
+  const initial = useResourcePage(cycleKey ? { cycle: cycleKey } : { history: true }, cycleKey ?? 'history', services.readPayPage, snapshot.serverAt, payPageQuery, payPageKey, 0, true)
   // A warmed first page cannot stand in for a whole-cycle approval.
   const partial = cycleKey && initial.pageCount > 1
-  const complete = useResourcePage({ cycle: cycleKey, complete: true }, cycleKey, partial ? services.readPayPage : null, snapshot.serverAt, payPageQuery, payPageKey, 0, false, null, 'payComplete')
+  const complete = useResourcePage({ cycle: cycleKey, complete: true }, cycleKey, partial ? services.readPayPage : null, snapshot.serverAt, payPageQuery, payPageKey, 0, true, null, 'payComplete')
   const page = partial ? complete : initial
   // The current month is prepared. The user's historical months are still read on demand.
   const month = snapshot.currentPayCycle
@@ -64,7 +67,7 @@ function CachedPayRecord({ cycleKey, trainerId, onNavigate, onOpenSession }) {
   const { snapshot, services } = usePortalData()
   const { runAction, reload } = usePortalActions()
   const selected = snapshot.user.role === 'owner' ? trainerId : snapshot.user.trainerId
-  const remote = useResourcePage({ cycle: cycleKey, trainerId: selected }, `${cycleKey}/${selected}`, services.readPayDetail, snapshot.serverAt, payDetailQuery, payDetailKey)
+  const remote = useResourcePage({ cycle: cycleKey, trainerId: selected }, `${cycleKey}/${selected}`, services.readPayDetail, snapshot.serverAt, payDetailQuery, payDetailKey, 0, true)
   const record = remote.items[0]
   const denied = remote.error?.resourceDenied || remote.error?.status === 403
   const warmTotals = useWarmedPaySummary(cycleKey)

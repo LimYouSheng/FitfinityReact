@@ -33,7 +33,7 @@ async function open(page, browser, info, purpose, role = 'trainer') {
       const pad = page.getByRole('img', { name: 'Draw trainer signature' })
       await expect(pad).toHaveAttribute('aria-disabled', 'true')
       await expect(pad.locator('path')).toHaveCount(0)
-      await expect(page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true })).toBeDisabled()
+      await expect(page.getByRole('dialog').getByRole('button', { name: 'Complete Session', exact: true })).toBeDisabled()
     } finally { resolve() }
   } else await page.getByRole('button', { name: 'Trainer Sign', exact: true }).click()
   await draw(page, 'Draw trainer signature')
@@ -42,8 +42,7 @@ async function open(page, browser, info, purpose, role = 'trainer') {
   return { client, session }
 }
 async function submit(page) {
-  await page.getByRole('dialog', { name: 'Trainer signature', exact: true }).getByRole('button', { name: 'Confirm', exact: true }).click()
-  await page.getByRole('dialog', { name: 'Complete this session?' }).getByRole('button', { name: 'Complete Session', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Trainer signature', exact: true }).getByRole('button', { name: 'Complete Session', exact: true }).click()
 }
 async function switchToTrainer(page, info, purpose) {
   await page.goto('/#/account')
@@ -202,9 +201,7 @@ test('another-tab logout retires the private signature confirmation without comp
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await page.getByRole('button', { name: 'Trainer Sign', exact: true }).click()
   await draw(page, 'Draw trainer signature')
-  await page.getByRole('dialog', { name: 'Trainer signature', exact: true }).getByRole('button', { name: 'Confirm', exact: true }).click()
-  await expect(page.getByRole('dialog', { name: 'Complete this session?', exact: true })).toBeVisible()
-  await expect(page.getByRole('img', { name: 'Review client signature' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Complete Session', exact: true })).toBeEnabled()
   const otherTab = await page.context().newPage()
   await otherTab.goto('/#/account')
   await otherTab.getByRole('button', { name: 'Open profile menu', exact: true }).click()
@@ -212,8 +209,8 @@ test('another-tab logout retires the private signature confirmation without comp
   await expect(otherTab.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible()
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
   await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible()
-  await expect(page.getByRole('dialog', { name: 'Complete this session?', exact: true })).toHaveCount(0)
-  await expect(page.getByRole('img', { name: 'Review client signature' })).toHaveCount(0)
+  await expect(page.getByRole('dialog', { name: 'Trainer signature', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('img', { name: 'Draw trainer signature' })).toHaveCount(0)
   expect((await apiRequest(page, 'GET', `/api/sessions/${session.id}/details`)).status()).toBe(401)
   expect(writes).toEqual([])
   await otherTab.close()

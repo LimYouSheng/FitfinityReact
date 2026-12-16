@@ -1,6 +1,6 @@
 # Notifications
 
-*Documentation review · 16 December 2026, 13:14 SGT*
+*Documentation review · 17 December 2026, 00:13 SGT*
 
 [Staff and client channels](#channels-by-recipient) · [Messages](#current-messages-audience) · [Banners](#what-the-person-using-the-app-sees) · [POST inventory](#operation-inventory) · [Proposed device alerts](#proposed-device-alerts-for-review)
 
@@ -138,7 +138,7 @@ Personal profile changes, authentication and outgoing delivery receipts have sep
 
 ## Operation inventory
 
-The [API inventory](../api-contracts.md) covers every HTTP operation. Every POST is listed once below. The count includes previews, auth, transfer preparation and read receipts. A route may have more than one outcome. GETs cover reads, reviews, recovery, downloads, authentication and health. Opening a page, checking a receipt or replaying a command should never create another business alert. A recovered private verification notice concerns the existing request.
+The [API inventory](../api-contract/index.md) covers every HTTP operation. Every POST is listed once below. The count includes previews, auth, transfer preparation and read receipts. A route may have more than one outcome. GETs cover reads, reviews, recovery, downloads, authentication and health. Opening a page, checking a receipt or replaying a command should never create another business alert. A recovered private verification notice concerns the existing request.
 
 Operations means eligible Owners and ordinary Admin visibility. Private and financial exceptions apply. Email entries describe conditional routes with configuration, recipient and authorization requirements. “None” means no direct outbound email found on that path. The final recommendation column contains proposals only.
 

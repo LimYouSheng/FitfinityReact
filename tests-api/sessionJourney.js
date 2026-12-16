@@ -134,10 +134,9 @@ async function signAndComplete(page) {
   for (const [action, label] of [['Client Sign', 'Draw client signature'], ['Trainer Sign', 'Draw trainer signature']]) {
     await button(page, action).click()
     await drawSignature(page, label)
-    await button(page.getByRole('dialog'), action === 'Client Sign' ? 'Save Signature' : 'Confirm').click()
+    await button(page.getByRole('dialog'), action === 'Client Sign' ? 'Save Signature' : 'Complete Session').click()
     if (action === 'Client Sign') await expect(page.getByRole('dialog')).toHaveCount(0)
   }
-  await button(page.getByRole('dialog', { name: 'Complete this session?' }), 'Complete Session').click()
   await expect(page.getByLabel('Session status summary')).toHaveText('Completed')
   await expect(button(page, 'View Trainer Signature')).toBeVisible()
   await expect(button(page, 'View Client Signature')).toBeVisible()

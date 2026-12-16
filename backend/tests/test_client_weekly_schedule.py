@@ -37,9 +37,13 @@ def future(domain_db, graph):
         today = session.scalar(
             text("SELECT (clock_timestamp() AT TIME ZONE 'Asia/Singapore')::date")
         )
-        session.get(TrainingSession, graph["second_session_id"]).training_date = today + timedelta(
-            days=1
+        booking = session.get(TrainingSession, graph["second_session_id"])
+        slot = session.scalar(
+            select(PurchaseScheduleSlot).where(
+                PurchaseScheduleSlot.purchase_id == booking.purchase_id
+            )
         )
+        booking.training_date = today + timedelta(days=(slot.weekday - today.weekday()) % 7 or 7)
 
 
 def read(api, graph):
@@ -274,7 +278,10 @@ def test_new_time_cannot_move_today_session_into_elapsed_time(api, domain_db, gr
         assert [row["id"] for row in viewed["sessions"]] == [str(graph["second_session_id"])]
         body = {
             "expected": viewed["expected"],
-            "slots": [{**s, "startsAt": "00:00", "endsAt": "00:01"} for s in viewed["slots"]],
+            "slots": [
+                {**s, "weekday": today.weekday(), "startsAt": "00:00", "endsAt": "00:01"}
+                for s in viewed["slots"]
+            ],
         }
         response = save(api, graph, body)
         assert response.status_code == 409, response.text
@@ -285,14 +292,12 @@ def test_new_time_cannot_move_today_session_into_elapsed_time(api, domain_db, gr
             assert session.scalar(select(ClientWeeklyScheduleReceipt)) is None
 
 
-@pytest.mark.parametrize("invalid", ["unchanged", "day", "foreign", "duplicate"])
-def test_weekly_days_and_slot_identity_cannot_change(api, graph, future, invalid):
+@pytest.mark.parametrize("invalid", ["unchanged", "foreign", "duplicate"])
+def test_weekly_edit_requires_changed_values_and_original_slot_ids(api, graph, future, invalid):
     viewed = read(api, graph)
     body = payload(api, graph)
     if invalid == "unchanged":
         body["slots"] = viewed["slots"]
-    if invalid == "day":
-        body["slots"][0]["weekday"] = (body["slots"][0]["weekday"] + 1) % 7
     if invalid == "foreign":
         body["slots"][0]["id"] = str(uuid4())
     if invalid == "duplicate":
@@ -533,3 +538,44 @@ def test_scheduling_loses_authority_on_signout_during_provider_check(
     assert snapshot(domain_db) == before
     with domain_db.transaction() as session:
         assert session.scalar(select(func.count()).select_from(ChangeRequest)) == 0
+
+
+def test_weekday_only_edit_includes_a_manually_moved_booking_and_can_be_undone(
+    api, domain_db, graph, future
+):
+    from tests.test_session_undo_api import latest, undo, undo_review
+
+    with domain_db.transaction() as session:
+        booking = session.get(TrainingSession, graph["second_session_id"])
+        old_day = booking.training_date.weekday()
+        new_day = (old_day + 1) % 7
+        manual = booking.training_date + timedelta(days=10)
+        booking.training_date = manual
+        booking.starts_at, booking.ends_at = time(15), time(16)
+    view = read(api, graph)
+    body = {"expected": view["expected"], "slots": [{**view["slots"][0], "weekday": new_day}]}
+    preview = api.post(
+        f"/api/clients/{graph['client_id']}/weekly-schedule-review",
+        json=body,
+        headers={"Idempotency-Key": str(uuid4())},
+    )
+    assert preview.json()["updatedSessions"] == 1
+    assert save(api, graph, body).json()["updatedSessions"] == 1
+    with domain_db.transaction() as session:
+        booking = session.get(TrainingSession, graph["second_session_id"])
+        assert booking.training_date == manual + timedelta(days=new_day - manual.weekday())
+        assert (booking.starts_at, booking.ends_at) == (time(10), time(11))
+        slot = session.get(PurchaseScheduleSlot, booking.schedule_slot_id)
+        assert (slot.weekday, slot.purchased_weekday) == (new_day, old_day)
+        event = session.scalar(select(SessionEvent))
+        assert (event.old_date, event.new_date) == (manual, booking.training_date)
+    mutation = latest(domain_db)
+    assert undo(api, mutation, undo_review(api, mutation)).status_code == 200
+    with domain_db.transaction() as session:
+        booking = session.get(TrainingSession, graph["second_session_id"])
+        assert (booking.training_date, booking.starts_at, booking.ends_at) == (
+            manual,
+            time(15),
+            time(16),
+        )
+        assert session.get(PurchaseScheduleSlot, booking.schedule_slot_id).weekday == old_day

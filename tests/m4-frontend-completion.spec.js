@@ -144,7 +144,7 @@ test('M4 client signing requires ink, clears, confirms once and reopens after re
   await expect(page.getByRole('button',{name:'Save Signature'})).toBeDisabled()
   await drawClientSignature(page)
   await saveClientAndReviewCompletion(page)
-  const review=page.getByRole('dialog',{name:'Complete this session?'})
+  const review=page.getByRole('dialog',{name:'Trainer signature'})
   await expect(review.getByRole('img')).toBeVisible()
   await review.getByRole('button',{name:'Complete Session'}).click()
   await expect(page.getByLabel('Session status summary')).toHaveText('Completed')

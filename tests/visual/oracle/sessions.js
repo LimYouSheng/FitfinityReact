@@ -94,7 +94,7 @@ export async function video(ui) {
 }
 
 export async function signing({ id, page, session, open, click, button, field, time }) {
-  const absent = [219, 222, 236, 237, 238, 243, 244, 245].includes(id)
+  const absent = [219, 222, 236, 237, 238, 243, 244, 245, 255].includes(id)
   const followUp = 'Check in with Amanda about her next booking.'
   if (absent) session.outcome.trainerComments = followUp
   session.exercisePlan = absent ? [] : session.exercisePlan.slice(0, 1)
@@ -118,7 +118,7 @@ export async function signing({ id, page, session, open, click, button, field, t
   await click('Trainer Sign')
   await drawSignature(page, 'Draw trainer signature')
   if (absent) await field('Record late / no-show instead').check()
-  await click('Confirm')
+  if (id === 253 || id === 255) return expect(button('Complete Session')).toBeEnabled()
   await click('Complete Session')
   const status = field('Session status summary')
   await expect(status).toHaveText(absent ? 'CompletedNo-show' : 'Completed')

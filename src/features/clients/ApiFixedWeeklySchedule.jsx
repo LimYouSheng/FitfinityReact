@@ -34,7 +34,9 @@ export default function ApiFixedWeeklySchedule({ client, workflow, editable, edi
       }
       baseline.current.reviewed = current.reviewed
       const preview = await workflow.preview({ reviewed: current.reviewed, slots })
-      return preview.outcome === 'requested' ? `Send these weekly times for owner approval. ${preview.updatedSessions} eligible upcoming sessions would change after approval; approved times remain unchanged now.` : `Update these weekly times and ${preview.updatedSessions} eligible upcoming sessions. Dates and purchased terms stay unchanged.`
+      const count = preview.updatedSessions
+      const affected = `${count} eligible upcoming session${count === 1 ? '' : 's'}, including manual changes`
+      return preview.outcome === 'requested' ? `Send the new weekly schedule for owner approval to update ${affected}?` : `Apply the new weekly schedule to ${affected}?`
     }} onSave={async slots => {
       try {
         const result = await workflow.save({ reviewed: baseline.current.reviewed, slots })

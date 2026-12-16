@@ -129,10 +129,9 @@ for (const method of ['signature', 'late_no_show']) test(`session actions: ${met
   } else {
     await openSessionCompletion(page)
     await activate(page.getByRole('checkbox', { name: 'Record late / no-show instead', exact: true }), isMobile)
-    await activate(page.getByRole('dialog', { name: 'Trainer signature' }).getByRole('button', { name: 'Confirm', exact: true }), isMobile)
   }
-  const confirmation = page.getByRole('dialog', { name: 'Complete this session?', exact: true })
-  await expect(confirmation).toContainText('It cannot be undone')
+  const confirmation = page.getByRole('dialog', { name: 'Trainer signature', exact: true })
+  await expect(confirmation).toContainText('one package credit')
   await activate(confirmation.getByRole('button', { name: 'Complete Session', exact: true }), isMobile)
   await expect.poll(async () => (await read(page)).sessions[0].status).toBe('completed')
   const completed = await read(page)
@@ -275,7 +274,7 @@ test('message rows: opening preserves data and Undo actions stay inside the deta
     const before = await read(page)
     await activate(text, isMobile)
     await expect(dialog).toBeVisible()
-    if (state === 'blocked') await expect(dialog.getByText(/The session changed again/)).toBeVisible()
+    if (state === 'blocked') await expect(dialog.getByRole('button', { name: /^Undo / })).toHaveCount(0)
     expect((await read(page)).sessions).toEqual(before.sessions)
     expect((await read(page)).sessionMutations).toEqual(before.sessionMutations)
     await activate(dialog.getByRole('button', { name: 'Close message', exact: true }), isMobile)

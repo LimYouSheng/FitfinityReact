@@ -102,13 +102,13 @@ export default function SessionOverview({ loading = false, children, session, cl
               <label>To<input autoComplete="off" aria-label={isOwner ? 'Session end time' : 'Requested end time'} type="time" disabled={timeDisabled}
                 value={detailsDraft.to} onChange={updateField('to')} /></label>
             </div>
-          ) : <strong>{loading ? <LoadingIndicator label="Loading date and time…" /> : isOpenSession(session) ? 'Date/time not set' : `${weekday(session.date)}, ${formatDate(session.date)} · ${session.from}–${session.to}`}</strong>}
+          ) : <strong>{loading ? <LoadingIndicator label="Loading date and time…" /> : isOpenSession(session) ? 'Date/time not set' : <>{weekday(session.date)}, {formatDate(session.date)} <span className="session-value-unit">· {session.from}–{session.to}</span></>}</strong>}
         </div>
 
         <div className="session-overview-item" aria-label="Session package details">
           <span className="session-fact-label">Package details</span>
           {loading ? <div className="session-package-summary"><strong><LoadingIndicator label="Loading package…" /></strong><span><LoadingIndicator label="Loading package dates…" /></span></div> : purchased ? <div className="session-package-summary">
-            <strong>{purchased.name ?? `${purchased.total} Sessions`} · {sessionSequence(session)} / {purchased.total}</strong>
+            <strong>{purchased.name ?? `${purchased.total} Sessions`} <span className="session-value-unit">· {sessionSequence(session)} / {purchased.total}</span></strong>
             <span><time dateTime={purchased.startDate}>{formatDate(purchased.startDate)}</time> – <time dateTime={purchased.endDate}>{formatDate(purchased.endDate)}</time></span>
           </div> : <strong>Package details unavailable</strong>}
           {packageInactive && <StatusBadge tone="neutral">Package inactive</StatusBadge>}

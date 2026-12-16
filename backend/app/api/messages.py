@@ -18,6 +18,7 @@ from app.api.message_schemas import (
     RequestResolutionActor,
 )
 from app.api.renewal_policy import usable_purchase
+from app.api.session_mutation_journal import FIELDS
 from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
 from app.email_notices import notice_states, projected_kind
@@ -42,7 +43,7 @@ from app.models.session_mutations import (
     SessionMutation,
     SessionMutationUndo,
 )
-from app.models.training import PackagePurchase
+from app.models.training import PackagePurchase, TrainingSession
 
 
 def scope(principal):
@@ -115,20 +116,35 @@ def mutation_projections(session, principal, message_ids):
             )
         ).all()
     )
-    counts = dict(
-        session.execute(
-            select(MutationSession.mutation_id, func.count())
+    # Match the post-change session state in one query for the entire inbox page.
+    # Version alone would incorrectly hide Undo after a later change is reversed.
+    changed = or_(
+        TrainingSession.id.is_(None),
+        *(
+            getattr(TrainingSession, field).is_distinct_from(getattr(MutationSession, field))
+            for field in FIELDS[TrainingSession]
+            if field != "version"
+        ),
+    )
+    summaries = {
+        identity: (count, stale)
+        for identity, count, stale in session.execute(
+            select(MutationSession.mutation_id, func.count(), func.bool_or(changed))
+            .outerjoin(TrainingSession, TrainingSession.id == MutationSession.entity_id)
             .where(MutationSession.mutation_id.in_(mutations), MutationSession.side == "after")
             .group_by(MutationSession.mutation_id)
-        ).all()
-    )
+        )
+    }
     now = session.scalar(select(func.clock_timestamp()))
     result = {}
     for row in mutations.values():
+        count, stale = summaries.get(row.id, (0, False))
+        if stale and row.id not in undone and row.expires_at > now:
+            continue
         result[row.message_id] = {
             "id": row.id,
             "kind": "session_change",
-            "count": counts.get(row.id, 0),
+            "count": count,
             "expiresAt": row.expires_at,
             "status": "undone"
             if row.id in undone

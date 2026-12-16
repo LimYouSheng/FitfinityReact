@@ -322,7 +322,7 @@ test('M4 remuneration stays Not ready across the cutoff and becomes Ready after 
   await page.getByRole('button', { name: 'Client Sign', exact: true }).click()
   await drawClientSignature(page)
   await saveClientAndReviewCompletion(page)
-  await page.getByRole('dialog', { name: 'Complete this session?' }).getByRole('button', { name: 'Complete Session', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Trainer signature' }).getByRole('button', { name: 'Complete Session', exact: true }).click()
   await expect(page.getByLabel('Session status summary')).toHaveText('Completed')
   await expect(page.getByRole('button', { name: 'View Trainer Signature' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'View Client Signature' })).toBeVisible()

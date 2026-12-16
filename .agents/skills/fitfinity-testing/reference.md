@@ -15,7 +15,7 @@ For implementation changes, apply the [code-writing skill](../fitfinity-code-wri
 ## 1. Map the whole change to existing tests
 
 1. Inspect the full PR diff against its actual base, exact source head, working tree and relevant CI receipts. Identify inherited changes in a stacked PR separately. Preserve unknown edits and original failures.
-2. Identify each changed behavior/guard/contract using docs/business-rules.md, docs/api-contracts.md and docs/code-owners/index.md plus technical-behavior.md. Trace callers, UI state, adapters, API schemas, models/migrations, configuration and storage/provider boundaries; filename matching alone is insufficient.
+2. Identify each changed behavior/guard/contract using docs/business-rules.md, docs/api-contract/index.md and docs/code-owners/index.md plus technical-behavior.md. Trace callers, UI state, adapters, API schemas, models/migrations, configuration and storage/provider boundaries; filename matching alone is insufficient.
 3. Search existing tests by operation, function, route, state, error and business-rule meaning. Read assertions, fixtures and setup. A matching test title or endpoint count is not coverage evidence.
 4. Assign every affected behavior a disposition: **add**, **update**, **retain with evidence**, or **remove with replacement/retirement justification**. Identify concrete test paths/titles and independent expected outcomes. Close missing coverage or record it as a readiness blocker.
 5. Inspect the following owners and extend existing suites rather than creating duplicate harnesses.

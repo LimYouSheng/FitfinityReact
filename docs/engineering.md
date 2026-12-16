@@ -1,6 +1,6 @@
 # Engineering reference
 
-*Documentation review · 16 December 2026, 13:05 SGT*
+*Documentation review · 17 December 2026, 00:13 SGT*
 
 [AGENTS](../AGENTS.md) owns the short operating instructions. Use this directory to locate detailed guidance. Keep the conventional root filenames and lowercase documentation paths. Superseded root guides and the removed README stay retired.
 
@@ -29,7 +29,7 @@
 | [Architecture diagram](architecture/diagram.md) | Component topology and connections |
 | [Database schema](architecture/database-schema.md) | Source-derived PostgreSQL tables, keys, relationships and database/application constraint ownership |
 | [Business rules](business-rules.md) | Current BR requirements, product decisions and cross-cutting acceptance criteria |
-| [API contracts](api-contracts.md) | Service inventory, shared rules and schemas for [staff](api-contracts/identity-and-staff.md), [clients](api-contracts/clients-and-packages.md), [sessions](api-contracts/sessions-and-media.md) and [reporting](api-contracts/reporting-and-operations.md) |
+| [API contracts](api-contract/index.md) | Service inventory, shared rules and schemas for [staff](api-contract/identity-and-staff.md), [clients](api-contract/clients-and-packages.md), [sessions](api-contract/sessions-and-media.md) and [reporting](api-contract/reporting-and-operations.md) |
 | [Journey](journey.md) | Dated decisions, implementation, failures, repairs and acceptance history |
 
 Use this structure as a guide for other projects, but re-establish their runtime, test commands, data boundaries, browser permissions and merge/deployment authority. Fitfinity's permissions and technology choices do not transfer automatically. Keep reusable engineering practice here and project business rules in Business Rules; do not create parallel rulebooks.
@@ -40,7 +40,7 @@ Start every task with this file, [North Star](../NORTH_STAR.md) and the current 
 
 | Use case | Read next, in order | Work owner / required result |
 | --- | --- | --- |
-| Feature development or behavior change | [Business rules](business-rules.md#current-business-rules) → [API contracts](api-contracts.md) → [Code Owners](code-owners/index.md) → relevant source → [Development commands](development.md#verification-commands) | Change the existing feature/domain owner; trace persistence, authority and recovery. Update applicable BR mapping and role UAT; retain meaningful acceptance evidence. |
+| Feature development or behavior change | [Business rules](business-rules.md#current-business-rules) → [API contracts](api-contract/index.md) → [Code Owners](code-owners/index.md) → relevant source → [Development commands](development.md#verification-commands) | Change the existing feature/domain owner; trace persistence, authority and recovery. Update applicable BR mapping and role UAT; retain meaningful acceptance evidence. |
 | Bug investigation / incorrect data | Relevant BR → [Code Owners](code-owners/index.md#11-business-rule-to-owner-index) → [Runbook incidents](runbook.md#5-incident-response-and-recovery) → failing source/tests | Reproduce and distinguish app, fixture, environment and provider failure. Preserve original evidence and verify the focused repair before full gates. |
 | Slow or unresponsive UI/API | [Runbook monitoring](runbook.md#4-monitoring-and-observability) → relevant code owner → [Progress H2/H5](../PROGRESS.md#m10-work-packages--planned) | Measure device/network/first-repeat/server behavior; record perceived delays. Do not invent budgets or claim planned Grafana is active. |
 | Dependency/security maintenance | [Dependency review skill](../.agents/skills/fitfinity-dependencies/SKILL.md) → [Security](security/security-infrastructure.md) → [Versions](versions.md) → [Runbook policy](runbook.md#dependency-maintenance) → [Runbook update procedure](runbook.md#3-dependency-maintenance-and-dependabot) | Patch exact owning manifests/locks/images/Action pins, refresh inventory and verify complete CI; distinguish repository alerts from deployed remediation. |

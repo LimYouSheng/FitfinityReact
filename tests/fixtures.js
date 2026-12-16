@@ -172,5 +172,5 @@ export async function saveClientAndReviewCompletion(page, note) {
   await waitForPortal(page)
   await openSessionCompletion(page)
   if (note !== undefined) await page.getByLabel('Acknowledgement note').fill(note)
-  await page.getByRole('dialog', { name: 'Trainer signature', exact: true }).getByRole('button', { name: 'Confirm', exact: true }).click()
+  await expect(page.getByRole('dialog', { name: 'Trainer signature' }).getByRole('button', { name: 'Complete Session' })).toBeEnabled()
 }

@@ -1,14 +1,16 @@
 # Fitfinity current progress and handover
 
-*Documentation review · 16 December 2026, 18:14 SGT*
+*Documentation review · 17 December 2026, 00:13 SGT*
 
 ## Current work
 
-[PR 232](https://github.com/LimYouSheng/FitfinityReact/pull/232) merged at `13ee828b`. [Main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49752860935) passed. The [standalone image](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49765906461) was published and held at scan acceptance. The owner approved the [developer exception](backend/infrastructure/developer-scan-waiver.json) for this image through 17 December 2026 at 23:59:59 SGT. [Journey](docs/journey.md) records the review.
+The branch `fix/walkthrough-schedule-undo-pay` starts from `de92db43` and covers weekly schedule changes, Undo eligibility, Trainer completion, Remuneration on return, role-specific session lists, profile dividers and the [API workflow menu](docs/api-contract/index.md). Review the two themes and the three [acceptance worksheets](docs/uat/owner.md) against the next candidate. The notification audit remains separate.
+
+Focused checks passed on Linux. The full GitHub suite and installed-device walkthrough remain pending. Compare a quick tab return with a browser restart when checking Remuneration. A restarted app must verify the login and read the pay history again.
 
 ## Developer deployment
 
-After the waiver merges and fresh main checks pass, follow the [standalone handoff](docs/deployment/workflows/index.md#reuse-a-standalone-published-image-after-a-scan-hold) with `image_run=49765906461`. Leave both recovery inputs blank and the automatic coordinator unapproved. The retained scan reaches 24 hours on 17 December at 17:52:18 SGT. Verify the current scan before release, then check backup, schema through [0065](docs/architecture/database-schema.md), rollout, health and cleanup. Physical walkthrough and provider evidence remain open.
+[PR 233](https://github.com/LimYouSheng/FitfinityReact/pull/233) merged at `de92db43`. The [developer deployment](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49774146304) succeeded. Its image exception applies only to that release. These walkthrough edits require separate release review.
 
 ## Remaining work
 
@@ -68,7 +70,7 @@ Use the blank [Owner](docs/uat/owner.md), [Admin](docs/uat/admin.md) and [Traine
 
 ### M6 exit evidence — source accepted, external acceptance open
 
-Source exit, attribution, actual HTTP-process restart and synthetic identity/recovery evidence are retained in [Journey](docs/journey.md#complete-journey) and the [operation matrix](docs/api-contracts.md#domain-operation-inventory). Remaining acceptance: current-source Lambda/database rollout, real Cognito enrollment/recovery, desktop/Samsung/iPad role UAT and populated recovery. Legacy attribution without original evidence remains unresolved; no customer backfill is implied. Bind source, artifact, environment and applicable authorization before execution.
+Source exit, attribution, actual HTTP-process restart and synthetic identity/recovery evidence are retained in [Journey](docs/journey.md#complete-journey) and the [operation matrix](docs/api-contract/index.md#domain-operation-inventory). Remaining acceptance: current-source Lambda/database rollout, real Cognito enrollment/recovery, desktop/Samsung/iPad role UAT and populated recovery. Legacy attribution without original evidence remains unresolved; no customer backfill is implied. Bind source, artifact, environment and applicable authorization before execution.
 
 ### M10 work packages — planned
 

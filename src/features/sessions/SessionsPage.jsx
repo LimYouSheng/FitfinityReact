@@ -19,6 +19,7 @@ import usePagination from '../../hooks/usePagination.js'
 import DateFilterField from '../../components/DateFilterField.jsx'
 
 export default function SessionsPage({ user, sessions, clients, trainers, today, onOpen, readPage, revision }) {
+  const showTrainer = managesOperations(user)
   const calendarPending = usePendingResource('calendar')
   const [query, setQuery] = usePageState('SessionsPage.query', '')
   const [period, setPeriod] = usePageState('SessionsPage.period', 'upcoming')
@@ -72,7 +73,7 @@ export default function SessionsPage({ user, sessions, clients, trainers, today,
               aria-label="Search sessions"
               value={query}
               onChange={event => setQuery(event.target.value)}
-              placeholder="Search client or trainer"
+              placeholder={showTrainer ? 'Search client or trainer' : 'Search clients'}
             />
           </label>
 
@@ -126,11 +127,11 @@ export default function SessionsPage({ user, sessions, clients, trainers, today,
         <div className="compact-list session-compact-list" aria-label="Session list">
           <div className="compact-list-head session-compact-grid">
             <span>Date & time</span>
-            <span>Client / Trainer</span>
+            <span>{showTrainer ? 'Client / Trainer' : 'Client'}</span>
             <span>View</span>
           </div>
 
-          {pending && !pagination.items.length && <article className="compact-list-row session-compact-grid session-list-row"><div className="session-date-cell"><strong className="compact-primary"><LoadingIndicator label="Loading session date…" /></strong><span className="compact-secondary"><LoadingIndicator label="Loading session time…" /></span></div><div className="session-client-cell"><strong className="compact-primary"><LoadingIndicator label="Loading session client…" /></strong><span className="compact-secondary"><LoadingIndicator label="Loading session trainer…" /></span></div><div className="session-action-cell"><RecordLink className="compact-view session-view-button" disabled aria-label="View session" /></div></article>}
+          {pending && !pagination.items.length && <article className="compact-list-row session-compact-grid session-list-row"><div className="session-date-cell"><strong className="compact-primary"><LoadingIndicator label="Loading session date…" /></strong><span className="compact-secondary"><LoadingIndicator label="Loading session time…" /></span></div><div className="session-client-cell"><strong className="compact-primary"><LoadingIndicator label="Loading session client…" /></strong>{showTrainer && <span className="compact-secondary"><LoadingIndicator label="Loading session trainer…" /></span>}</div><div className="session-action-cell"><RecordLink className="compact-view session-view-button" disabled aria-label="View session" /></div></article>}
           {pagination.items.map(session => (
               <RecordRow as="article" className={`compact-list-row session-compact-grid session-list-row ${isOpenSession(session) ? 'open-session-row' : ''}`} key={session.id} onOpen={() => onOpen(session.id)}>
                 <div className="session-date-cell">
@@ -144,7 +145,7 @@ export default function SessionsPage({ user, sessions, clients, trainers, today,
                 <div className="session-client-cell">
                   <strong className="compact-primary">{clientName(session.clientId)}</strong>
                   {pageClients.some(client => client.id === session.clientId && !clientIsActive(client)) && <span className="inline-inactive">{clientPending(pageClients.find(client => client.id === session.clientId)) ? 'Client pending' : 'Client inactive'}</span>}
-                  {managesOperations(user) && <span className="compact-secondary">Trainer: {trainerName(session.trainerId)}</span>}
+                  {showTrainer && <span className="compact-secondary">Trainer: {trainerName(session.trainerId)}</span>}
                 </div>
 
                 <div className="session-action-cell">

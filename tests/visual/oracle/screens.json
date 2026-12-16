@@ -136,5 +136,9 @@
   {"state":238,"title":"Client signature saved after a no-show","dark":{"page":238,"code":"ACK-012"},"light":{"page":242,"code":"L-110"}},
   {"state":243,"title":"Save the client signature","dark":{"page":243,"code":"ACK-013"},"light":{"page":246,"code":"L-111"}},
   {"state":244,"title":"Trainer signature after correction","dark":{"page":244,"code":"ACK-014"},"light":{"page":247,"code":"L-112"}},
-  {"state":245,"title":"Client signature after correction","dark":{"page":245,"code":"ACK-015"},"light":{"page":248,"code":"L-113"}}
+  {"state":245,"title":"Client signature after correction","dark":{"page":245,"code":"ACK-015"},"light":{"page":248,"code":"L-113"}},
+  {"state":249,"title":"Edit Fixed Weekly Schedule","dark":{"page":249,"code":"SCH-001"},"light":{"page":250,"code":"L-114"}},
+  {"state":251,"title":"Trainer • Sessions","dark":{"page":251,"code":"SES-010"},"light":{"page":252,"code":"L-115"}},
+  {"state":253,"title":"Complete Session • attended","dark":{"page":253,"code":"ACK-016"},"light":{"page":254,"code":"L-116"}},
+  {"state":255,"title":"Complete Session • no-show","dark":{"page":255,"code":"ACK-017"},"light":{"page":256,"code":"L-117"}}
 ]
