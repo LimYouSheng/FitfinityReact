@@ -21,7 +21,7 @@ class DeveloperWaiverChecks(unittest.TestCase):
     def setUp(self):
         self.policy = json.loads(scan_waiver.POLICY.read_text())
         self.now = datetime.fromisoformat(self.policy["approved_at"]) + timedelta(seconds=1)
-        self.digest = "sha256:3814b61a5701d5b59477114216706a9518ecefabd3e8c09bc7ecd65ebc33932c"
+        self.digest = "sha256:3ea1b24ee47fcaa7137cd6af0c4f992212de3618ea6e95d002098a7e947b9c9b"
         self.files = json.loads(
             Path(__file__).with_name("scan-waiver-source-fixture.json").read_text()
         )
@@ -61,7 +61,7 @@ class DeveloperWaiverChecks(unittest.TestCase):
             kwargs.get("files", self.files),
         )
 
-    def test_reviewed_seven_findings_record_explicit_acceptance(self):
+    def test_reviewed_thirteen_findings_record_explicit_acceptance(self):
         decision = {}
         counts = scan_policy(
             [self.page()],
@@ -71,13 +71,14 @@ class DeveloperWaiverChecks(unittest.TestCase):
             decision=decision,
             profile=DEVELOPER,
         )
-        self.assertEqual(counts, {"HIGH": 5, "MEDIUM": 2})
+        self.assertEqual(counts, {"HIGH": 5, "MEDIUM": 2, "UNDEFINED": 6})
+        self.assertEqual(self.policy["evidence_run"], 49765906461)
         self.assertEqual(decision["kind"], "developer_exception")
         self.assertEqual(decision["image_digest"], self.digest)
         self.assertEqual(decision["expires_at"], "2026-12-17T23:59:59+08:00")
         self.assertEqual(
             decision["runtime_sha256"],
-            "8310b9ce190b1f44d272d049783b7163104bde3ee146b17bd598fdde91a1d403",
+            "a242011d618993fd379fbfd2be4f4ccd3ae49735310c7c35a83539f8f0f77f39",
         )
 
     def test_expiry_and_future_approval_block(self):
@@ -119,6 +120,12 @@ class DeveloperWaiverChecks(unittest.TestCase):
                 self.findings[0]["attributes"][0 if kind == "package" else 1]["value"] = "changed"
             with self.subTest(kind=kind), self.assertRaisesRegex(RuntimeError, "finding set"):
                 self.accept()
+
+        self.findings = original
+        unscored = next(row for row in self.findings if row["severity"] == "UNDEFINED")
+        unscored["severity"] = "HIGH"
+        with self.assertRaisesRegex(RuntimeError, "finding set"):
+            self.accept()
 
     def test_added_removed_duplicate_findings_block(self):
         original = copy.deepcopy(self.findings)
@@ -170,7 +177,7 @@ class DeveloperWaiverChecks(unittest.TestCase):
         del receipt["scan_acceptance"]
         with self.assertRaisesRegex(RuntimeError, "receipt differs"):
             validate_scan_acceptance(receipt, [self.page()], self.now, profile=DEVELOPER)
-        self.now = datetime(2026, 12, 4, tzinfo=UTC)
+        self.now = datetime.fromisoformat(self.policy["expires_at"])
         with self.assertRaisesRegex(RuntimeError, "expired"):
             validate_scan_acceptance(receipt, [self.page()], self.now, profile=DEVELOPER)
 

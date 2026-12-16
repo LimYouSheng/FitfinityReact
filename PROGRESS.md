@@ -1,14 +1,14 @@
 # Fitfinity current progress and handover
 
-*Documentation review · 16 December 2026, 16:00 SGT*
+*Documentation review · 16 December 2026, 18:14 SGT*
 
 ## Current work
 
-The walkthrough follow-up starts from merged PR [231](https://github.com/LimYouSheng/FitfinityReact/pull/231) at `37228123`. Focused checks passed for Pending labels and messages, the no-show summary, attendance correction receipt and permissions feedback. [PR 232](https://github.com/LimYouSheng/FitfinityReact/pull/232) also aligns demo and API health forms, replaces selected answers on confirmed PDF import, standardizes session lists and headers, and gives modal dialogs one close-button position. Its follow-up aligns Messages across sidebar widths, removes the demo-only Monthly Activity tab and tests client intake on the regular profile route. Verify the latest head in GitHub CI and the shared demo before physical acceptance. [Journey](docs/journey.md) holds run evidence and historical handovers.
+[PR 232](https://github.com/LimYouSheng/FitfinityReact/pull/232) merged at `13ee828b`. [Main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49752860935) passed. The [standalone image](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49765906461) was published and held at scan acceptance. The owner approved the [developer exception](backend/infrastructure/developer-scan-waiver.json) for this image through 17 December 2026 at 23:59:59 SGT. [Journey](docs/journey.md) records the review.
 
-## Deployment hold
+## Developer deployment
 
-Keep release preparation separate from rollout. Verify the selected source, release queue, deployed version, backup and migration path through [0065](docs/architecture/database-schema.md). Do not approve a superseded run or reuse authorization from a previous release. Physical walkthrough and provider evidence remain open.
+After the waiver merges and fresh main checks pass, follow the [standalone handoff](docs/deployment/workflows/index.md#reuse-a-standalone-published-image-after-a-scan-hold) with `image_run=49765906461`. Leave both recovery inputs blank and the automatic coordinator unapproved. The retained scan reaches 24 hours on 17 December at 17:52:18 SGT. Verify the current scan before release, then check backup, schema through [0065](docs/architecture/database-schema.md), rollout, health and cleanup. Physical walkthrough and provider evidence remain open.
 
 ## Remaining work
 

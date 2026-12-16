@@ -40,5 +40,41 @@
     "package": "dpkg",
     "version": "1.22.22",
     "severity": "MEDIUM"
+  },
+  {
+    "cve": "CVE-2026-139841",
+    "package": "perl",
+    "version": "5.40.1-6+deb13u1",
+    "severity": "UNDEFINED"
+  },
+  {
+    "cve": "CVE-2026-139842",
+    "package": "perl",
+    "version": "5.40.1-6+deb13u1",
+    "severity": "UNDEFINED"
+  },
+  {
+    "cve": "CVE-2026-139843",
+    "package": "perl",
+    "version": "5.40.1-6+deb13u1",
+    "severity": "UNDEFINED"
+  },
+  {
+    "cve": "CVE-2026-139845",
+    "package": "perl",
+    "version": "5.40.1-6+deb13u1",
+    "severity": "UNDEFINED"
+  },
+  {
+    "cve": "CVE-2026-151128",
+    "package": "perl",
+    "version": "5.40.1-6+deb13u1",
+    "severity": "UNDEFINED"
+  },
+  {
+    "cve": "CVE-2026-151129",
+    "package": "perl",
+    "version": "5.40.1-6+deb13u1",
+    "severity": "UNDEFINED"
   }
 ]
