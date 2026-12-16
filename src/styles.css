@@ -1992,6 +1992,7 @@ body:has(.notification-region) .modal-backdrop{--modal-notice-offset:calc(var(--
   width:var(--close-size);height:var(--close-size);margin:0;
   display:grid;place-items:center;background:transparent;border:0;color:inherit;
 }
+.modal-head > button.icon-button:focus-visible{outline-offset:-2px}
 .modal-head .icon-button:is(:hover,:active){background:light-dark(#d7def2,#303a60)}
 @media(max-width:600px){
   .modal-head{min-height:56px;padding-left:14px}

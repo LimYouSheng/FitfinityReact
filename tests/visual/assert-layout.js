@@ -45,6 +45,11 @@ export async function assertPopupHeader(page) {
     if (close.top - box.top !== 2 || box.right - close.right !== 2 || close.width !== 40 || close.height !== 40) {
       errors.push('Misplaced close button')
     }
+    if (button.matches(':focus-visible')) {
+      const style = getComputedStyle(button)
+      const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset)
+      if (ring > Math.min(close.top - box.top, box.right - close.right)) errors.push('Clipped keyboard focus')
+    }
     for (const item of header.children) {
       if (item !== button && item.getBoundingClientRect().right > close.left) errors.push('Header overlaps close button')
     }
