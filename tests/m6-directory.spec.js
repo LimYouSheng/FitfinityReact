@@ -310,7 +310,7 @@ test('API empty purchase and interrupted refresh never become fabricated or cach
   await expect(page.getByRole('heading', { name: 'API Client' })).toBeVisible()
   const saved = await page.evaluate(() => JSON.stringify({ local: localStorage, session: sessionStorage }))
   expect(saved).not.toContain('client@fixture.test')
-  expect(saved).not.toContain('91234568')
+  expect(saved.replace(/\s/g, '')).not.toContain('91234568')
   await page.getByRole('button', { name: 'Home', exact: true }).click()
   await page.getByRole('button', { name: 'Sign Out', exact: true }).click()
   await page.goBack()

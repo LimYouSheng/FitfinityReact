@@ -1,5 +1,11 @@
 # Fitfinity complete journey
 
+## 16 December 2026 Singapore — PR 231 walkthrough and package screenshots
+
+The first [walkthrough run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49701698855) stopped on all three devices when the saved number appeared as `+65 9123 4568`. The test now checks the exact Mobile Number value before and after reload and still requires `91234568` in the API. The browser storage check covers both forms. The local Chromium edit and storage cases passed serially.
+
+The [visual comparison](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49701698653) exposed the old phone profile behind all four Add Package steps in both themes. Each dialog matched its prior reference pixel for pixel. The eight reviewed phone references now include the standardized header behind the overlay. All eight passed serially in local Playwright with the existing threshold and coverage.
+
 ## 16 December 2026 Singapore — Expired package with unused sessions
 
 The existing client status journey in `tests/smoke.spec.js` now reloads Amanda’s profile after her package expires. It requires Active alone in the status area, checks for the unwanted text on Overview and Package, and confirms the expired purchase still records 3 of 12 sessions completed. A local build with the previous `clientActivity` from `4b378b6e` failed on “Credits left”. The current build passed on desktop Chromium and phone and tablet WebKit with a single worker. The user requested GitHub Actions for the full suites because of local resource contention.

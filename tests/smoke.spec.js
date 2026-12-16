@@ -1496,10 +1496,15 @@ test('client contact editing uses structured phone and emergency fields', async 
   }))
   expect(new Set(labelStyles.map(style => JSON.stringify(style))).size).toBe(1)
   expect(labelStyles[0][0]).toBe('13px')
+  await phoneNumber.fill('91234568')
   await general.getByLabel('Remarks').fill('Contact details updated')
   await general.getByRole('button', { name: 'Save', exact: true }).click()
   await confirmAction(page, 'Save client information?', 'Save Changes')
   await expect(general.getByText('Contact details updated', { exact: true })).toBeVisible()
+  const mobile = general.locator('.info-row').filter({ has: page.getByText('Mobile Number', { exact: true }) }).locator('strong')
+  await expect(mobile).toHaveText('+65 9123 4568')
+  await page.reload()
+  await expect(mobile).toHaveText('+65 9123 4568')
 })
 
 test('trainer assigned clients provide search and package filters', async ({ page }) => {

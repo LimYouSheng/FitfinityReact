@@ -4,7 +4,7 @@
 
 The `fix/clear-exercise-plan` branch combines Oracle revision 16, the profile changes, timed notifications and clearing a saved plan. The profile test now advances beyond the expiry date of a package with unused sessions. It reproduced “Credits left” with the old status logic and passed on desktop, phone and tablet with the fix.
 
-The user chose focused checks locally and full verification in GitHub Actions for this branch. Check the PR head for the complete application, visual and security results before merge. Staging and physical device verification remain separate. Earlier local-only checkpoints below are historical.
+The user chose focused checks locally and full verification in GitHub Actions for this branch. Track [PR 231](https://github.com/LimYouSheng/FitfinityReact/pull/231) for the complete application, visual and security results before merge. The first run exposed a stale phone display assertion and eight Add Package phone references that still showed the previous profile behind the dialog. Staging and physical device verification remain separate. Earlier local-only checkpoints below are historical.
 
 ## 16 December 2026 Singapore — Personal and managed profiles
 
