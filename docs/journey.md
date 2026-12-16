@@ -1,6 +1,14 @@
 # Fitfinity complete journey
 
-*Last updated · 16 December 2026, 16:00 SGT*
+*Last updated · 16 December 2026, 18:14 SGT*
+
+## 16 December 2026 Singapore — Developer image review
+
+[PR 232](https://github.com/LimYouSheng/FitfinityReact/pull/232) merged at `13ee828b302655f3fbaf0abed46f6c0bee6ea7c1`. [Main verification](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49752860935) and [CodeQL](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49752860820) passed. Coordinator 49761679434 was cancelled before the protected job started. [Standalone run 49765906461](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49765906461) published image `sha256:3ea1b24ee47fcaa7137cd6af0c4f992212de3618ea6e95d002098a7e947b9c9b` on attempt 1. The previous waiver rejected the changed runtime. The [candidate archive](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49765906461/artifacts/16983976948) has SHA-256 `863bdbaa706b43315fe97383e1bed5f38b8593a5c9d1bb86fbfa3af87686b0c1`.
+
+The scan retained five High and two Medium findings. Six new Perl findings were unscored. The verified Python base image contains File::Path but lacks Module::Load. The application and migrations showed no direct Perl calls. [Debian’s Perl tracker](https://security-tracker.debian.org/tracker/source-package/perl) still listed the installed version as affected. The review covered the base layers, application source and build evidence. It did not inspect the complete published filesystem.
+
+LimYouSheng approved the exact 13 findings for this developer image through 17 December 2026 at 23:59:59 SGT. The [policy](../backend/infrastructure/developer-scan-waiver.json) preserves the target, runtime, digest and expiry checks. A severity change requires another review. The retained scan passed the updated policy offline. Deployment requires fresh live evidence and protected approval.
 
 ## 16 December 2026 Singapore — Profile navigation and assessment coverage
 
