@@ -1,3 +1,4 @@
+import { expectProfileTabs } from '../tests/profile-tabs.js'
 import { removeAvailability } from '../tests/availability-controls.js'
 import { expandFilters } from '../tests/expand-filters.js'
 import { randomUUID } from 'node:crypto'
@@ -39,6 +40,7 @@ test('assessment UI drafts and completion persist as real PostgreSQL revisions',
   })
   const client = await clientPage(page, info, 'assessments')
   await profileAction(page, 'Health & Assessments')
+  await expectProfileTabs(page, 'ownerViewingClient')
   // Exercise the configured service wrapper. Direct adapter tests missed a missing forwarding path.
   const toolbar = page.getByRole('group', { name: 'Assessment PDFs' })
   await expect(toolbar.getByRole('button')).toHaveCount(2)
@@ -337,6 +339,7 @@ test('Trainer approval controls and deactivate/reactivate UI retain durable sess
   await expect(page.getByLabel('Qualification 1', { exact: true })).toHaveValue('Retained qualification draft')
   await general.getByRole('button', { name: 'Cancel', exact: true }).click()
   await profileAction(page, 'Permissions')
+  await expectProfileTabs(page, 'managerViewingTrainer')
   const panel = page.locator('.panel').filter({ has: page.getByRole('heading', { name: 'Permissions', exact: true }) })
   await panel.getByRole('button', { name: 'Edit', exact: true }).click()
   await panel.getByRole('checkbox', { name: 'Availability changes' }).check()
@@ -372,6 +375,7 @@ test('Trainer availability proposal and cancellation persist without applying un
   expect(before.clients.map(row => row.name)).toEqual([`${info.project.name} availability`])
   await page.goto('/#/my-profile')
   await profileAction(page, 'Availability')
+  await expectProfileTabs(page, 'trainerSelf')
   await page.getByRole('button', { name: 'Request Change', exact: true }).click()
   await removeAvailability(page)
   await page.getByRole('button', { name: 'Send Request', exact: true }).click()

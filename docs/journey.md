@@ -1,6 +1,14 @@
 # Fitfinity complete journey
 
-*Last updated · 16 December 2026, 13:14 SGT*
+*Last updated · 16 December 2026, 16:00 SGT*
+
+## 16 December 2026 Singapore — Profile navigation and assessment coverage
+
+[CI for 060a57b3](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49736072294) caught a Messages title shrinking when the sidebar collapsed. The [visual run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49736072243) caught three changes in a test-only assessment history dialog. The Session History route was unaffected. Both Oracle suites passed with an incomplete profile setup that hid three client tabs. An independent assessment response also let a completed form coexist with 11 outstanding forms.
+
+The follow-up uses the regular demo record for intake, checks tab names in demo, Oracle and API scenarios, and covers the current form during a delayed read. Trainer Permissions replaces the demo-only Monthly Activity scenario. Restoring an obsolete selection opens Overview. Messages tests compare title, timestamp, status and flag positions with the sidebar open and closed.
+
+The local run passed 48 unit cases and 21 browser cases across the focused suites. The four navigation and profile cases passed again on desktop after sharing their expected menus with the API suite. With baseline changes disabled, the focused visual rerun passed 18 regression cases and 15 cases in each theme. Full-suite verification remains with [PR 232](https://github.com/LimYouSheng/FitfinityReact/pull/232). Deployment remains on hold.
 
 ## 16 December 2026 Singapore — Walkthrough follow-up and reference consolidation
 

@@ -1,6 +1,6 @@
 # Fitfinity business rules
 
-*Documentation review · 16 December 2026, 14:07 SGT*
+*Documentation review · 16 December 2026, 16:00 SGT*
 
 Account offers opt-in local app-return diagnostics without changing authentication/cache decisions or uploading evidence. Package Deactivate shares Add New's section sizing. The existing weightlifting ripple begins grey and reveals brand colour left to right as an indeterminate animation; reduced-motion uses a static colour mark.
 
@@ -392,6 +392,8 @@ Compact Edit and pencil controls are distinct from full-height form actions. For
 
 Sign In and Verify actions fill the auth-form width. Client and Trainer each have a signing row with a start-time hint below the rows. Each saved signature shows its time and an eye with a green tick. The login-email pencil remains beside the value for Owner, Admin and Trainer when permitted; general profile editing keeps email read-only. Password rules open from a circled information control inside the new-password field, not a separate text button.
 
+
+The Owner sees Overview, Health & Assessments, Package, Session History, Upcoming Sessions and Progress on an active or pending client profile. Pending status alone never removes tabs. Staff access remains subject to assignment and permissions. Trainer profiles show Overview, Permissions and Availability. Owner and Admin also see Assigned Clients. Admin profiles show Overview and Permissions. A saved trainer tab that is no longer available opens Overview. Phone menus and larger screens use the same tab order.
 
 ### Editing and confirmation
 

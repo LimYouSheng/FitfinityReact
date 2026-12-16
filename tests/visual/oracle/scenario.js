@@ -1,4 +1,5 @@
 import { expect } from '@playwright/test'
+import { saveAssessment } from '../../../src/app/assessmentForms.js'
 import { seed } from '../../../src/data/seed.js'
 import { defaultAdminApprovals } from '../../../src/app/adminApprovals.js'
 
@@ -26,6 +27,11 @@ export async function scenario(page, theme, id) {
     gender: 'Female', birthday: '1991-03-26', phone: { countryCode: '+65', number: '81234567' },
     approvalNeeded: defaultAdminApprovals(), status: 'active', adminEmailVersion: 1 })
   if ([25, 26, 27, 28, 29, 50, 51, 137].includes(id)) data.clients.unshift(pendingClient(data.clients[0]))
+  if ([27, 28, 29].includes(id)) {
+    data.clients[0].people[0].assessments.health_history = saveAssessment('health_history', {
+      date: '2026-09-02', assessor: 'Chau', answers: { health: 'Healthy', health_details: 'No current injuries. Regular strength training.' },
+    }, '2026-09-02T09:30:00Z', { completed: id !== 27 })
+  }
   async function open(path, userId = 'u-owner') {
     await page.addInitScript(({ data, userId }) => {
       if (location.protocol === 'about:') return

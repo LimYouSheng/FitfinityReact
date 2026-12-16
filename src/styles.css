@@ -1751,9 +1751,6 @@ button.onboarding-review-form:focus-visible{outline:2px solid #a4b0ff;outline-of
 .strength-chart-summary dt{color:light-dark(#202838,#7f8796);font-size:var(--size-label);font-weight:var(--weight-bold);text-transform:uppercase}
 .strength-chart-summary dd{margin:0;font-size:var(--size-text);font-weight:var(--weight-bold)}
 .strength-chart{display:block;width:100%;height:auto}
-.trainer-monthly-activity{display:grid;gap:10px}
-.trainer-monthly-activity .stats-grid strong{font-size:var(--size-text)}
-.trainer-monthly-activity .stats-grid span{font-size:var(--size-label)}
 .trainer-activity-month{
   display:flex;
   align-items:baseline;
@@ -1763,7 +1760,6 @@ button.onboarding-review-form:focus-visible{outline:2px solid #a4b0ff;outline-of
 }
 .trainer-activity-month span{color:light-dark(#202838,#8e97a7);font-size:var(--size-label);font-weight:var(--weight-bold);text-transform:uppercase;letter-spacing:.4px}
 .trainer-activity-month strong{font-size:var(--size-text)}
-.trainer-monthly-activity .stats-grid{margin-bottom:0}
 .info-list{display:grid}
 .profile-info-grid{
   grid-template-columns:repeat(2,minmax(0,1fr));
@@ -4044,8 +4040,10 @@ body .message-panel .message-title-row.message-title-grid .flag-action{grid-area
 body .message-panel .message-title-row.message-title-grid .flag-action[aria-pressed=true]{color:light-dark(#283652,#f3f3f5)}
 body .message-panel .message-title-row :is(strong,.message-title-button){text-align:left;white-space:normal;line-height:1.35}
 body .message-detail-modal .message-detail-meta button.unreadButton{display:grid!important;place-items:center!important;width:34px!important;min-width:34px!important;padding:0!important;height:34px!important;background:#222!important;border-color:#484848}
-@container (min-width:650px){
-body .message-panel .message-title-row.message-title-grid{grid-template-columns:calc(var(--middle-column) - 7px) minmax(0,1fr) 104px 44px!important;grid-template-rows:auto!important}
+/* Keep the date in its column as the sidebar opens. Give wrapped timestamps
+   room by letting the status track narrow on smaller tablets. */
+@container (min-width:480px){
+body .message-panel .message-title-row.message-title-grid{grid-template-columns:calc(var(--middle-column) - 7px) minmax(0,1fr) min(16%,104px) 44px!important;grid-template-rows:auto!important}
 body .message-panel .message-title-row.message-title-grid .message-title-time{grid-area:1/2!important;align-self:center}
 body .message-panel .message-title-row.message-title-grid .message-approval-status{grid-area:1/3!important}
 body .message-panel .message-title-row.message-title-grid .flag-action{grid-area:1/4!important}

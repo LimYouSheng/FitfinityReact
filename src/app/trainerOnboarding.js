@@ -97,6 +97,5 @@ export function buildTrainerRecord(draft, id) {
     rates: { peak: Number(draft.rates.peak), offPeak: Number(draft.rates.offPeak) },
     awaitingAvailability: !draft.availabilityBlocks.length, availability: availabilityByDay(draft.availabilityBlocks),
     approvalNeeded: Object.fromEntries(APPROVAL_FIELDS.map(([field]) => [field, draft.approvalNeeded[field]])),
-    monthlyActivity: { sessions: 0, hours: 0, peak: 0, offPeak: 0 },
   }
 }

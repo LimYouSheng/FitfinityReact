@@ -1,11 +1,33 @@
 import { test, expect } from '@playwright/test'
-import { assertLoadingLayout } from './assert-layout.js'
+import { assertLoadingLayout, assertPopupHeader } from './assert-layout.js'
+import { directory } from './oracle/profiles.js'
+import { scenario } from './oracle/scenario.js'
+import { mockPhysicalOrientation } from '../fixtures.js'
 
-for (const state of ['client', 'trainer', 'clients', 'trainers', 'session', 'messages', 'schedule', 'renewals', 'packages', 'package-detail', 'package-form', 'progress-packages', 'client-packages', 'strength', 'pay-cycles', 'pay-trainers', 'pay-sessions', 'history', 'approvals']) {
+for (const state of ['client', 'trainer', 'clients', 'trainers', 'session', 'messages', 'schedule', 'renewals', 'packages', 'package-detail', 'package-form', 'progress-packages', 'client-packages', 'strength', 'pay-cycles', 'pay-trainers', 'pay-sessions', 'assessments', 'approvals']) {
   test(`loading and loaded parity ${state}`, async ({ page }) => {
     let pendingFieldSizes
+    // Exercise the same Health & Assessments route as the Oracle, holding only the read.
+    const assessmentRead = state === 'assessments' && Promise.withResolvers()
+    if (assessmentRead) {
+      await mockPhysicalOrientation(page)
+      await page.exposeFunction('waitForAssessmentRead', () => assessmentRead.promise)
+      await directory(await scenario(page, 'dark', 25))
+    }
     for (const phase of ['loading', 'loaded']) {
-      await page.goto(`/tests/visual/loading-parity.fixture.html?state=${state}&phase=${phase}&long`)
+      if (assessmentRead) {
+        const grid = page.locator('.assessment-grid')
+        if (phase === 'loading') {
+          await expect(grid.locator('button:disabled .resource-loading-bar')).toHaveCount(11)
+          await expect(grid.getByRole('button', { name: /— Not filled$/ })).toHaveCount(0)
+        } else {
+          assessmentRead.resolve()
+          await expect(grid.getByRole('button', { name: /— Not filled$/ })).toHaveCount(11)
+          await expect(page.getByRole('button', { name: 'Share All 11 Forms' })).toBeEnabled()
+          await expect(page.getByRole('button', { name: 'Import Forms' })).toBeEnabled()
+        }
+        await expect(page.getByRole('dialog')).toHaveCount(0)
+      } else await page.goto(`/tests/visual/loading-parity.fixture.html?state=${state}&phase=${phase}&long`)
       await expect(page.locator('.content')).toBeVisible()
       await page.evaluate(() => document.fonts.ready)
       await assertLoadingLayout(page)
@@ -56,6 +78,16 @@ for (const state of ['client', 'trainer', 'clients', 'trainers', 'session', 'mes
         if (state === 'package-form') expect(await page.locator('.onboarding-field').evaluateAll(fields => fields.map(field => ({ width: field.getBoundingClientRect().width, height: field.getBoundingClientRect().height })))).toEqual(pendingFieldSizes)
       }
       await expect(page).toHaveScreenshot(`${state}-${phase}.png`, { fullPage: true })
+    }
+    if (assessmentRead) {
+      await page.getByRole('button', { name: 'Lifestyle & Health History — Not filled', exact: true }).click()
+      const form = page.getByRole('dialog', { name: 'Lifestyle & Health History', exact: true })
+      await expect(form).toBeVisible()
+      await assertPopupHeader(page)
+      for (const name of ['Import this form', 'Export this form']) await expect(form.getByRole('button', { name })).toBeEnabled()
+      await expect(form.getByRole('button', { name: /View History|View Revisions|Reassessment/ })).toHaveCount(0)
+      await form.getByRole('button', { name: 'Close dialog' }).click()
+      await expect(form).toHaveCount(0)
     }
     if (state === 'client-packages') {
       await page.goto('/tests/visual/loading-parity.fixture.html?state=client-packages&phase=loaded&api')

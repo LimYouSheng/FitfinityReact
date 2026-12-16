@@ -304,12 +304,8 @@ test('trainer profile keeps status in the name card and account status leaves ra
   await menu.getByRole('button', { name: 'Availability', exact: true }).click()
   await expect(page.getByText(/Owner view is read-only by design/)).toHaveCount(0)
 
-  await clickProfileTab(page, 'Monthly Activity')
-  const month = page.locator('.trainer-monthly-activity .period-text')
-  const stats = page.locator('.trainer-monthly-activity .stats-grid')
-  await expect(month).toHaveText('Sept 2026')
-  const [monthBox, statsBox] = await Promise.all([month.boundingBox(), stats.boundingBox()])
-  expect(monthBox.y + monthBox.height).toBeLessThanOrEqual(statsBox.y)
+  await expect(menu.locator('.profile-link[aria-current=true]')).toHaveText('Availability')
+  await expect(page.getByRole('heading', { name: 'Approved Availability' })).toBeVisible()
 })
 
 test('trainer sidebar exposes Messages and Profile under System', async ({ page }) => {
@@ -857,6 +853,12 @@ test('client, trainer and session lists share row metrics and middle column posi
   expect(await rows.first().evaluate(metrics)).toEqual(expected)
   const middle = await page.locator('.session-compact-grid.compact-list-head span').nth(1).boundingBox()
   expect(middle.x).toEqual(expected[1])
+  if (page.viewportSize().width > 780) {
+    await clickNav(page, 'Messages')
+    const timestamp = page.getByLabel('Message list').locator('time.message-title-time').first()
+    await expect(timestamp).toBeVisible()
+    expect((await timestamp.boundingBox()).x).toEqual(expected[1])
+  }
 })
 
 test('trainer session list includes only that trainer sessions', async ({ page }) => {

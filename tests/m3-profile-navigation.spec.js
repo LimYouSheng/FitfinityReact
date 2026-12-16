@@ -1,3 +1,4 @@
+import { expectProfileTabs } from './profile-tabs.js'
 import { expandFilters } from './expand-filters.js'
 import { expect, test, selectDemoIdentity } from './fixtures.js'
 
@@ -21,7 +22,8 @@ async function selectSection(page, label) {
 test('M3 client profile menu names the active section and respects cancelled edits', async ({ page }) => {
   await page.goto('/#/clients/c1')
   await expect(page.locator('.profile-menu summary')).toHaveText('Overview')
-  for (const label of ['Package', 'Session History', 'Upcoming Sessions', 'Progress', 'Overview']) {
+  await expectProfileTabs(page, 'ownerViewingClient')
+  for (const label of ['Health & Assessments', 'Package', 'Session History', 'Upcoming Sessions', 'Progress', 'Overview']) {
     await selectSection(page, label)
   }
   const information = page.locator('.panel').filter({ has: page.getByRole('heading', { name: 'General Information', exact: true }) })
@@ -40,7 +42,8 @@ test('M3 client profile menu names the active section and respects cancelled edi
 
 test('M3 owner trainer menu reflects each selection and retains Assigned Clients', async ({ page }) => {
   await page.goto('/#/trainers/t1')
-  for (const label of ['Availability', 'Assigned Clients', 'Monthly Activity', 'Overview']) {
+  await expectProfileTabs(page, 'managerViewingTrainer')
+  for (const label of ['Permissions', 'Availability', 'Assigned Clients', 'Overview']) {
     await selectSection(page, label)
     if (label === 'Assigned Clients') await expect(page.getByLabel('Assigned client list')).toContainText('Amanda Lim')
   }
@@ -53,7 +56,8 @@ test('M3 trainer uses Clients and the profile menu reflects the remaining sectio
   await page.evaluate(() => { location.hash = '#/my-profile' })
   await expect(page.getByRole('heading', { name: 'Marcus Tan', exact: true })).toBeVisible()
   await expect(page.locator('.profile-menu button').filter({ hasText: 'Assigned Clients' })).toHaveCount(0)
-  for (const label of ['Availability', 'Monthly Activity', 'Overview']) await selectSection(page, label)
+  await expectProfileTabs(page, 'trainerSelf')
+  for (const label of ['Permissions', 'Availability', 'Overview']) await selectSection(page, label)
   await page.evaluate(() => { location.hash = '#/clients' })
   await expect(page.getByRole('heading', { name: 'Clients', exact: true })).toBeVisible()
   await expandFilters(page)
