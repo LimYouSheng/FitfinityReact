@@ -19,6 +19,10 @@ it('uses shared contact fields and saves the reviewed version while keeping emai
   let resolveStatus
   const onSaved = show(save, { pendingEmailChange: vi.fn(() => new Promise(resolve => { resolveStatus = resolve })) })
   const emailRow = within(await screen.findByRole('region', { name: 'Owner login email' }))
+  expect(document.querySelector('.profile-identity-card .eyebrow')).toHaveTextContent(/^Profile$/)
+  expect([...document.querySelectorAll('.profile-fields > .info-row > span:first-child')].map(el => el.textContent))
+    .toEqual(['Name', 'Mobile Number', 'Email', 'Birthday', 'Gender', 'Role'])
+  expect(screen.getByText('+65 9123 4567')).toBeVisible()
   expect(emailRow.getByText('Email', { exact: true })).toBeVisible()
   expect(emailRow.getByText(record.email)).toBeVisible()
   const pencil = await emailRow.findByRole('button', { name: 'Change Login Email' })

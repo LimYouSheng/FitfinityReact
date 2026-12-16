@@ -20,9 +20,11 @@ function NotificationBanner({ notification, onDismiss }) {
   const bannerRef = useRef(null)
   const [hovered, setHovered] = useState(false)
   const [focused, setFocused] = useState(false)
+  const [pressed, setPressed] = useState(null)
+  const remaining = useRef(displayMs)
   const { tone, message } = notification
   const presentation = tones[tone]
-  const timed = tone !== 'error' && !hovered && !focused
+  const timed = tone !== 'error' && !hovered && !focused && pressed === null
 
   useLayoutEffect(() => {
     const element = bannerRef.current
@@ -33,15 +35,32 @@ function NotificationBanner({ notification, onDismiss }) {
     return () => { observer.disconnect(); document.documentElement.style.removeProperty('--notification-height') }
   }, [])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!timed) return undefined
-    const timer = setTimeout(onDismiss, displayMs)
-    return () => clearTimeout(timer)
+    const start = performance.now()
+    const timer = setTimeout(onDismiss, remaining.current)
+    return () => {
+      clearTimeout(timer)
+      remaining.current = Math.max(0, remaining.current - (performance.now() - start))
+    }
   }, [onDismiss, timed])
+
+  function press(event) {
+    if (!event.isPrimary || event.button !== 0 || event.target.closest('button')) return
+    // A click takes over from hover until release, even outside the banner.
+    event.currentTarget.setPointerCapture(event.pointerId)
+    setHovered(false)
+    setPressed(event.pointerId)
+  }
+  function release(event) {
+    if (pressed === event.pointerId) setPressed(null)
+  }
 
   return <div ref={bannerRef} className={`notification-banner notification-${tone}`} data-tone={tone}
     data-timed={timed} style={{ '--notice-duration': displayMs + 'ms' }}
-    onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}
+    onPointerDown={press} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}
+    onPointerEnter={event => { if (event.pointerType === 'mouse') setHovered(true) }}
+    onPointerLeave={event => { if (event.pointerType === 'mouse') setHovered(false) }}
     onFocus={() => setFocused(true)} onBlur={event => {
       if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false)
     }}>

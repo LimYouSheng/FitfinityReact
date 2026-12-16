@@ -11,7 +11,7 @@ it.each([
   [current, [], true, '', true],
   [off, [current], true, '', true],
   [finished, [queued], true, 'Renewal booked', false],
-  [expired, [], true, 'Credits left', false],
+  [expired, [], true, '', false],
   [finished, [off], false, 'Package finished', false],
   [off, [off], false, 'Packages inactive', false],
   [off, [], false, 'Package inactive', false],

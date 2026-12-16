@@ -18,6 +18,8 @@ it.each([true, false])('renders actual Client fields before the selected record 
   render(<PortalData value={{ snapshot, services: { readDirectoryPage, readClientProgress, clientService: {} }, refresh: vi.fn() }}><ActionConfirmationProvider><EditGuardProvider><ApiClientProfileEntry subject={client.id} parts={['clients', client.id]} navigate={vi.fn()} openSession={vi.fn()} /></EditGuardProvider></ActionConfirmationProvider></PortalData>)
   expect(screen.getByRole('heading', { name: 'General Information' })).toBeVisible()
   expect(document.querySelectorAll('.profile-info-grid .info-row')).toHaveLength(9)
+  expect([...document.querySelectorAll('.profile-fields > .info-row > span:first-child')].map(el => el.textContent))
+    .toEqual(['Name', 'Mobile Number', 'Email', 'Birthday', 'Gender', 'Gym membership', 'Start date', 'Emergency contact', 'Trainers'])
   expect(document.querySelectorAll('.profile-info-grid .resource-loading-bar')).toHaveLength(9)
   expect(document.querySelectorAll('.profile-card-statuses .green,.profile-card-statuses .amber')).toHaveLength(0)
   for (const button of screen.getAllByRole('button', { name: 'Edit', exact: true })) expect(button).toBeDisabled()

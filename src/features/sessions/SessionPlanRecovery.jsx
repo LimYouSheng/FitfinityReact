@@ -8,7 +8,9 @@ export default function SessionPlanRecovery({ pending, services }) {
   const locked = useRef(false)
   const [busy, setBusy] = useState(false)
   return <SaveRecoveryPanel title="Exercise plan">
-    <ol>{pending.items.map(item => <li key={item.id}>{item.name}</li>)}</ol>
+    {pending.items.length
+      ? <ol>{pending.items.map(item => <li key={item.id}>{item.name}</li>)}</ol>
+      : <p>Remove all exercises from this session.</p>}
     <button data-action-size="recovery" disabled={busy} onClick={async () => {
       if (locked.current) return
       locked.current = true; setBusy(true)

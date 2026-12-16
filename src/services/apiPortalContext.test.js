@@ -32,5 +32,13 @@ it('rejects finance authority in Admin bootstrap responses', () => {
   const user = { ...staff, role: 'admin' }
   const raw = { ...context(), identity: { ...sessionInfo(), user }, remunerationWorkflows: false }
   expect(portalContext(raw, user).remunerationWorkflows).toBe(false)
+  const adminContact = { id: user.id, phone_country_code: '+65', phone_number: '91234567', birthday: '1990-01-02', gender: 'Female' }
+  expect(portalContext({ ...raw, adminContact }, user).adminContact).toEqual({
+    phone: { countryCode: '+65', number: '91234567' }, birthday: '1990-01-02', gender: 'Female',
+  })
+  for (const patch of [{ id: 'foreign' }, { birthday: 'invalid' }, { phone_number: null }]) {
+    expect(() => portalContext({ ...raw, adminContact: { ...adminContact, ...patch } }, user)).toThrow(expect.objectContaining({ code: 'API_RESPONSE' }))
+  }
+  expect(() => portalContext({ ...context(), adminContact }, staff)).toThrow(expect.objectContaining({ code: 'API_RESPONSE' }))
   expect(() => portalContext({ ...raw, remunerationWorkflows: true }, user)).toThrow(expect.objectContaining({ code: 'API_RESPONSE' }))
 })

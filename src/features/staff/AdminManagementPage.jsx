@@ -14,7 +14,8 @@ import { useEditGuard } from '../../components/EditGuardProvider.jsx'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 import { ADMIN_APPROVAL_GROUPS } from '../../app/adminApprovals.js'
 import { adminErrors, adminPayload } from '../../app/adminOnboarding.js'
-import { formatDate } from '../../utils/date.js'
+import { phoneDraft, staffProfilePhone } from '../../app/contact.js'
+import ProfileInformation from '../../components/ProfileInformation.jsx'
 
 export default function AdminManagementPage({ services, selectedId, readPage, readRevision, today, onNavigate, onCreate, creating = false }) {
   const [loaded, setLoaded] = useState(null)
@@ -41,7 +42,7 @@ export default function AdminManagementPage({ services, selectedId, readPage, re
 
 function personalDraft(record) {
   const details = record.details
-  return { ...details, phone: { countryCode: details.phone_country_code, number: details.phone_number } }
+  return { ...details, phone: phoneDraft(staffProfilePhone(details), details.phone_country_code) }
 }
 
 function AdminProfile({ loading = false, record, today, onSave, onSaved }) {
@@ -110,7 +111,7 @@ function AdminProfile({ loading = false, record, today, onSave, onSaved }) {
           {editor === 'details' ? <fieldset className="onboarding-step-body" disabled={busy || Boolean(attempt)}><div className="onboarding-grid">
             <StaffPersonalFields label="Admin" draft={draft} errors={errors} emailReadOnly onChange={patch => setDraft(value => ({ ...value, ...patch }))} />
           </div><p className="helper">Login email cannot be changed through general details.</p></fieldset>
-            : <div className="info-list profile-info-grid">{[['Admin name', record.details.name], ['Mobile Number', `${record.details.phone_country_code} ${record.details.phone_number}`], ['Email', record.details.email], ['Birthday', formatDate(record.details.birthday)], ['Gender', record.details.gender]].map(([label, value]) => <div className="info-row" key={label}><span>{label}</span><strong>{loading ? <LoadingIndicator label={`Loading ${label.toLowerCase()}…`} /> : value}</strong></div>)}</div>}
+            : <ProfileInformation role="Admin" record={record.details} loading={loading} />}
         </Panel>}
         {tab === 'approvals' && <Panel className={editor === 'approvals' ? 'detail-surface editing-section' : 'detail-surface'}>
           {heading('Permissions', 'approvals')}

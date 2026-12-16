@@ -349,6 +349,20 @@ test('client status is visible at the card edge and lifecycle action is last', a
   await expect(menu).toBeVisible()
   if (await menu.locator('summary').isVisible()) await menu.locator('summary').click()
   await expect(menu.locator('.profile-tabs button').last()).toHaveText('Deactivate Client')
+
+  // Amanda's package expires on 14 November with nine sessions unused.
+  await page.clock.setFixedTime(new Date('2026-11-15T04:00:00Z'))
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Amanda Lim', exact: true })).toBeVisible()
+  const header = page.locator('.client-identity')
+  await expect(header.getByText('Active', { exact: true })).toBeVisible()
+  await expect(header).not.toContainText(/credits left/i)
+  await expect(page.getByLabel('Client status')).toHaveText('Active')
+  await clickProfileTab(page, 'Package')
+  const purchase = page.locator('[data-package-id="client-package-c1"]')
+  await expect(purchase.getByText('Expired', { exact: true })).toBeVisible()
+  await expect(purchase.getByRole('progressbar', { name: 'Sessions completed' })).toHaveText('3 / 12 sessions completed')
+  await expect(header).not.toContainText(/credits left/i)
 })
 
 test('assigned supervised trainer can edit fixed weekly schedule and submits request', async ({ page }) => {
@@ -892,6 +906,14 @@ test('exercise plan saves to display rows and overall Edit returns to editor', a
   await expect(page.getByLabel('Exercise plan', { exact: true })).toHaveCSS('border-top-style', 'solid')
   await page.locator('.exercise-plan-panel').getByRole('button', { name: 'Edit exercise plan', exact: true }).click()
   await expect(page.getByLabel('Exercise 1 name')).toContainText('Romanian Deadlift')
+  const plan = page.locator('.exercise-plan-panel')
+  await plan.getByRole('button', { name: 'Remove exercise 1 from plan' }).click()
+  await plan.getByRole('button', { name: 'Save', exact: true }).click()
+  await confirmAction(page, 'Save exercise plan?', 'Save Plan')
+  await expect(plan.getByRole('button', { name: 'Start Plan' })).toBeVisible()
+  await page.reload()
+  await expect(plan.getByRole('button', { name: 'Start Plan' })).toBeVisible()
+  await expect(page.getByText('Not planned', { exact: true }).first()).toBeVisible()
 })
 
 test('exercise dropdown starts with Custom Exercise, keeps Oracle categories and supports search', async ({ page }) => {
@@ -1474,10 +1496,15 @@ test('client contact editing uses structured phone and emergency fields', async 
   }))
   expect(new Set(labelStyles.map(style => JSON.stringify(style))).size).toBe(1)
   expect(labelStyles[0][0]).toBe('13px')
+  await phoneNumber.fill('91234568')
   await general.getByLabel('Remarks').fill('Contact details updated')
   await general.getByRole('button', { name: 'Save', exact: true }).click()
   await confirmAction(page, 'Save client information?', 'Save Changes')
   await expect(general.getByText('Contact details updated', { exact: true })).toBeVisible()
+  const mobile = general.locator('.info-row').filter({ has: page.getByText('Mobile Number', { exact: true }) }).locator('strong')
+  await expect(mobile).toHaveText('+65 9123 4568')
+  await page.reload()
+  await expect(mobile).toHaveText('+65 9123 4568')
 })
 
 test('trainer assigned clients provide search and package filters', async ({ page }) => {

@@ -60,7 +60,7 @@ class PlanItem(Contract):
 
 class SavePlan(Contract):
     expected: StrictStr = Field(pattern=r"^[0-9a-f]{64}$")
-    items: list[PlanItem] = Field(min_length=1, max_length=2000)
+    items: list[PlanItem] = Field(min_length=0, max_length=2000)
 
     @model_validator(mode="after")
     def distinct_items(self):
@@ -207,6 +207,8 @@ def save(session, principal, identity, key, body):
     viewed, booking, rows, details = inspect(session, principal, identity)
     if viewed.expected != body.expected:
         raise conflict()
+    if not body.items and not rows:
+        raise AuthError("empty_plan", "Add at least one exercise before saving.", 422)
     return apply_plan(
         session, principal, identity, key, digest, body, viewed, booking, rows, details
     )
@@ -290,7 +292,9 @@ def apply_plan(
     )
     if source is not None:
         booking.copied_from_session_id = source.sessionId
-    booking.status = "planned"
+    elif not body.items:
+        booking.copied_from_session_id = None
+    booking.status = "planned" if body.items else "scheduled"
     booking.version += 1
     session.add(
         SessionEvent(

@@ -1,5 +1,45 @@
 # Fitfinity complete journey
 
+## 16 December 2026 Singapore — PR 231 walkthrough and package screenshots
+
+The first [walkthrough run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49701698855) stopped on all three devices when the saved number appeared as `+65 9123 4568`. The test now checks the exact Mobile Number value before and after reload and still requires `91234568` in the API. The browser storage check covers both forms. The local Chromium edit and storage cases passed serially.
+
+The [visual comparison](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49701698653) exposed the old phone profile behind all four Add Package steps in both themes. Each dialog matched its prior reference pixel for pixel. The eight reviewed phone references now include the standardized header behind the overlay. All eight passed serially in local Playwright with the existing threshold and coverage.
+
+## 16 December 2026 Singapore — Expired package with unused sessions
+
+The existing client status journey in `tests/smoke.spec.js` now reloads Amanda’s profile after her package expires. It requires Active alone in the status area, checks for the unwanted text on Overview and Package, and confirms the expired purchase still records 3 of 12 sessions completed. A local build with the previous `clientActivity` from `4b378b6e` failed on “Credits left”. The current build passed on desktop Chromium and phone and tablet WebKit with a single worker. The user requested GitHub Actions for the full suites because of local resource contention.
+
+## 16 December 2026 Singapore — Personal and managed profiles
+
+[UI Oracle revision 16](https://drive.google.com/file/d/1PjjdFg5Sa3-AKHDUEZr5iBFMVElKXd6_/view) refreshes 133 images on 57 pages in the same private PDF. My Profile uses the same General Information layout as profiles opened from the directory. The first five fields match across roles. Clients keep their membership, start date, emergency contact and assigned trainers. Staff keep Role and trainers keep their professional details. Profile section fills and row dividers follow the same rules in both themes.
+
+Local browser checks covered all three personal profiles, Owner viewing Admin, Admin viewing Trainer, and both Owner and Admin viewing Client at five widths per theme. The width checks used fixtures. The database-backed browser tests separately verified the Owner’s Admin edits after reload and the Admin’s own contact details and verified email change. The portal context now returns only the signed-in Admin’s contact record alongside the existing approval lookup. Deployment and physical device verification are still pending.
+
+The existing personal profile showed dashes for saved Admin contact fields because the account identity carried no contact record. The new optional contact projection is bound to the signed-in account. The frontend rejects wrong IDs and roles. The Owner directory still controls Admin contact edits. The Owner phone display and editor accept both stored phone formats.
+
+Twelve strict Oracle comparisons passed across dark phone and light iPad. The separate snapshot refresh covered profiles, edit states, loading, phone tabs and health form backdrops. Three checks that timed out under concurrent load passed with a single browser worker. The Owner component test passed separately. The initial API worker hit its database setup deadline. After initialization, the Owner walkthrough reached its time limit while reading back permissions. The trace showed 34 individual checkbox waits, so the test now verifies all 17 controls together before and after Cancel. It passed in 28.5 seconds under the original 30-second limit. No full-suite result or deployment is claimed.
+
+## 16 December 2026 Singapore — Client and Trainer section headings and timed notifications
+
+[UI Oracle revision 15](https://drive.google.com/file/d/1PjjdFg5Sa3-AKHDUEZr5iBFMVElKXd6_/view) replaces 90 screenshots on 30 pages in the same private file. Client and Trainer sections share the Upcoming Sessions heading fill and divider across themes. Editing keeps the heading band and its actions. Holding a touch or mouse press pauses a timed notification. Release resumes the remaining time, even when the cursor stays on the message.
+
+The Trainer overview, rates, Permissions, Availability and Monthly Activity used separate panels. Assigned Clients already used the shared list heading. The Health & Assessments band spans the heading and the optional PDF toolbar. No access rules changed. The iPad availability dialog now has a deterministic background in visual tests. The test scrolls to the top before opening the dialog, since removing Friday can leave the page at different scroll offsets.
+
+The original touch reproduction produced a compatibility mouse event that paused the success banner after release. Pointer capture now covers release outside the message and pointer cancellation. The timer records elapsed time on pause. The existing progress animation pauses in place. All seven notification unit cases and the three success-banner visual cases passed. A separate Chromium check verified touch hold, cancelled touch, release outside, mouse click, explicit dismissal and persistent errors.
+
+All 108 profile comparisons passed at the existing Playwright threshold in local Chromium. These used the bundled visual fixtures and the Oracle scenario helpers across both themes and three viewports. The PDF check preserved 248 pages, 567 links and 294 bookmarks. A 75-case reference refresh updated 169 non-Oracle images, including health form segments with the changed backdrop. Twelve representative profile cases passed a separate comparison with updates disabled. Lint, code health and whitespace checks passed. No full preflight, physical-device walkthrough or deployment was performed.
+
+## 16 December 2026 Singapore — Clearing an exercise plan and client profile status
+
+[PR 230](https://github.com/LimYouSheng/FitfinityReact/pull/230) merged as `4b378b6e`. Local follow-up on `fix/clear-exercise-plan` lets staff remove the last exercise from an existing plan, confirm and reopen the session with Start Plan. Clearing does not change the appointment or consume credit. Previous Plan skips cleared plans. The client profile no longer displays “Credits left” when unused credits keep a client active after expiry.
+
+The original editor disabled Save and both the demo and API refused an empty replacement. Regression tests reproduced all three failures, including HTTP 422. The API accepts an explicit empty list only for an existing plan and retains its version, permission and receipt checks. A new check verifies retirement in PostgreSQL because the session response only lists retired IDs still referenced by recorded results.
+
+Focused frontend checks passed in two runs of 35 and 15 tests, with the editor tests in both. The 33 plan and previous-plan PostgreSQL cases passed across runs after correcting the retirement assertion and rerunning the concurrent save case with the unchanged lock deadline. The OpenAPI check and backend inventory checks passed. The two simulator scenarios passed on desktop, phone and tablet after a serial rerun with more time. A local Pages build reproduced Amanda’s September dates in December and showed Active without the caption in both phone themes.
+
+The first API browser attempt timed out creating isolated worker databases before login. The desktop Trainer and Admin flows both passed once the worker was ready. The phone and tablet API browser cases remain unverified. The prior frontend inventory plus this change totals 2,022 cases in 200 files. Full frontend discovery was stopped during the slow local run. No full preflight, hosted CI, deployment or physical device result is claimed for this follow-up.
+
 ## 15 December 2026 Singapore — Preserve explicit Mark as Unread
 
 The [phone API job](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49552123180/job/152569458647) on `be5e42ef` failed after marking a message unread and reloading. A refresh that delivered the unread row before the popup finished closing could cause the browser Back event to mark it read again. The component test reproduced the second write. The popup now uses the same guarded close path as other message actions and checks the original popup identity. The API test verifies the saved unread state before reload and the rendered row afterward.

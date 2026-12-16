@@ -1,5 +1,29 @@
 # Fitfinity current progress and handover
 
+## 16 December 2026 Singapore — Profile and session follow-up
+
+The `fix/clear-exercise-plan` branch combines Oracle revision 16, the profile changes, timed notifications and clearing a saved plan. The profile test now advances beyond the expiry date of a package with unused sessions. It reproduced “Credits left” with the old status logic and passed on desktop, phone and tablet with the fix.
+
+The user chose focused checks locally and full verification in GitHub Actions for this branch. Track [PR 231](https://github.com/LimYouSheng/FitfinityReact/pull/231) for the complete application, visual and security results before merge. The first run exposed a stale phone display assertion and eight Add Package phone references that still showed the previous profile behind the dialog. Staging and physical device verification remain separate. Earlier local-only checkpoints below are historical.
+
+## 16 December 2026 Singapore — Personal and managed profiles
+
+[UI Oracle revision 16](https://drive.google.com/file/d/1PjjdFg5Sa3-AKHDUEZr5iBFMVElKXd6_/view) refreshes 133 images on 57 pages in the same private PDF. My Profile uses the same General Information layout as profiles opened from the directory. The first five fields match across roles. Clients keep their membership, start date, emergency contact and assigned trainers. Staff keep Role and trainers keep their professional details. Profile section fills and row dividers follow the same rules in both themes.
+
+Local browser checks covered all three personal profiles, Owner viewing Admin, Admin viewing Trainer, and both Owner and Admin viewing Client at five widths per theme. The width checks used fixtures. The database-backed browser tests separately verified the Owner’s Admin edits after reload and the Admin’s own contact details and verified email change. The portal context now returns only the signed-in Admin’s contact record alongside the existing approval lookup. Deployment and physical device verification are still pending.
+
+## 16 December 2026 Singapore — Client and Trainer section headings and timed notifications
+
+[UI Oracle revision 15](https://drive.google.com/file/d/1PjjdFg5Sa3-AKHDUEZr5iBFMVElKXd6_/view) replaces 90 screenshots on 30 pages in the same private file. Client and Trainer sections share the Upcoming Sessions heading fill and divider across themes. Editing keeps the heading band and its actions. Holding a touch or mouse press pauses a timed notification. Release resumes the remaining time, even when the cursor stays on the message.
+
+The app changes are local on `fix/clear-exercise-plan`. The assessment PDF actions remain Owner-only in the API workflow. The local demo still lacks that workflow. See [Journey](docs/journey.md) for the checks and remaining release work.
+
+## 16 December 2026 Singapore — Clearing an exercise plan and client profile status
+
+[PR 230](https://github.com/LimYouSheng/FitfinityReact/pull/230) merged as `4b378b6e`. Local follow-up on `fix/clear-exercise-plan` lets staff remove the last exercise from an existing plan, confirm and reopen the session with Start Plan. Clearing does not change the appointment or consume credit. Previous Plan skips cleared plans. The client profile no longer displays “Credits left” when unused credits keep a client active after expiry.
+
+See [Journey](docs/journey.md) for verification and limitations. Run full preflight before publishing. The demo health-form PDF controls remain a separate finding. The later checkpoint above covers touch notifications. Earlier draft PR 230 checkpoints below are historical.
+
 ## 15 December 2026 Singapore — Preserve explicit Mark as Unread
 
 The [phone API job](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49552123180/job/152569458647) on `be5e42ef` failed after marking a message unread and reloading. A refresh that delivered the unread row before the popup finished closing could cause the browser Back event to mark it read again. The component test reproduced the second write. The popup now uses the same guarded close path as other message actions and checks the original popup identity. The API test verifies the saved unread state before reload and the rendered row afterward.

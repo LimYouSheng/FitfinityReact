@@ -96,7 +96,11 @@ for (const state of ['login', 'verify', 'password', 'enroll', 'unlock']) test(`a
 })
 
 for (const state of ['buttons', 'fields', 'owner-email-view', 'trainer-email-view', 'email-verified', 'connection', 'resource-loading', 'read-failure', 'write-failure', 'empty', 'confirm-normal', 'confirm-danger', 'confirm-busy', 'banner-info', 'banner-success', 'banner-warning', 'banner-error', 'time-change', 'trainer-change', 'reassign-package']) test(`control ${state}`, async ({ page }) => {
-  await page.clock.setFixedTime(new Date('2026-09-02T10:00:00Z'))
+  const checkPress = state === 'banner-success'
+  if (checkPress) {
+    await page.clock.install({ time: new Date('2026-09-02T09:59:00Z') })
+    await page.clock.pauseAt(new Date('2026-09-02T10:00:00Z'))
+  } else await page.clock.setFixedTime(new Date('2026-09-02T10:00:00Z'))
   await page.goto('/tests/visual/controls.fixture.html?state=' + state)
   await expect(page.getByRole('heading', { name: 'Component state review', exact: true })).toBeVisible()
   if (state === 'time-change' || state === 'trainer-change') {
@@ -151,6 +155,21 @@ for (const state of ['buttons', 'fields', 'owner-email-view', 'trainer-email-vie
   }
   await assertLayout(page)
   await expect(page).toHaveScreenshot('control-' + state + '.png', { fullPage: true })
+  if (checkPress) {
+    await page.clock.fastForward(3000)
+    const banner = page.locator('.notification-banner')
+    if (test.info().project.use.hasTouch) await banner.locator('p').tap()
+    else {
+      await banner.locator('p').hover()
+      await page.mouse.down()
+      await page.clock.fastForward(8000)
+      await expect(banner).toHaveAttribute('data-timed', 'false')
+      await page.mouse.up()
+    }
+    await expect(banner).toHaveAttribute('data-timed', 'true')
+    await page.clock.fastForward(3001)
+    await expect(banner).toHaveCount(0)
+  }
   if (state === 'banner-error') {
     // Daily MFA retains the prior workspace under a hidden ancestor. That rail
     // must not reserve banner space on the visible unlock screen.

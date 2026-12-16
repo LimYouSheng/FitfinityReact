@@ -77,7 +77,7 @@ export default function FixedWeeklySchedule({
   const visibleSlots = recordLoading && draft.length === 0 ? [{ id: 'loading', day: 'Day' }] : draft
 
   return (
-    <section className={`panel schedule-panel ${editing ? 'editing-section' : ''}`}>
+    <section className={`panel profile-section schedule-panel ${editing ? 'editing-section' : ''}`}>
       <div className="section-head">
         <h2>Fixed Weekly Schedule</h2>
 

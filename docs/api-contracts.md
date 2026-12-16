@@ -64,7 +64,7 @@ Each connected server row names actual PostgreSQL/HTTP and real-API browser evid
 | `sessionService.updateDetails` | Connected | operationsSession | [backend](../backend/tests/test_session_booking_api.py); [browser](../tests-api/session-booking.spec.js); see Progress |
 | `sessionService.requestTimeChange` | Connected | Current assigned active Trainer; server approval policy | [backend](../backend/tests/test_session_changes_api.py); [browser](../tests-api/session-changes.spec.js); see Progress |
 | `sessionService.requestTrainerChange` | Connected | Current assigned active Trainer; active replacement and server approval policy | [backend](../backend/tests/test_session_changes_api.py); [browser](../tests-api/session-changes.spec.js); see Progress |
-| `sessionService.saveExercisePlan` | Connected | Owner/Admin or current assigned active Trainer; active editable session | [backend](../backend/tests/test_session_plans_api.py); [browser](../tests-api/session-plans.spec.js); PR67 accepted |
+| `sessionService.saveExercisePlan` | Connected | Owner/Admin or current assigned active Trainer; active editable session. Send an explicit empty `items` array to clear an existing plan | [backend](../backend/tests/test_session_plans_api.py); [browser](../tests-api/session-plans.spec.js); PR67 accepted |
 | `sessionService.previousPlanFor` | Connected | Current assigned Trainer or operations; reviewed source/target scope | [backend](../backend/tests/test_previous_session_plan_api.py); [browser](../tests-api/previous-plan.spec.js); PR70 accepted |
 | `sessionService.copyPreviousPlan` | Connected | Current assigned Trainer or operations; reviewed source/target scope | [backend](../backend/tests/test_previous_session_plan_api.py); [browser](../tests-api/previous-plan.spec.js); PR70 accepted |
 | `sessionService.saveOutcome` | Connected | Owner/Admin or currently assigned active Trainer; terminal ad-hoc cover stays read-only | [backend](../backend/tests/test_session_outcomes_api.py); [browser](../tests-api/session-outcomes.spec.js); PR70 accepted |
@@ -152,6 +152,8 @@ The portal context exposes optional `trainerEmailApproval` and `trainerEmailVeri
 
 Owner profile GET/POST and actor-private save receipts use `/api/owner-profile`. Contact saves bind `expectedVersion` and `details`; email must match the current account. `/api/owner-profile/email-change` reserves an address and initiates a Cognito code for the current Owner, with receipts at `/api/owner-email-requests/{key}`. Shared `/auth/email-change` send/verify/reconcile operations retain the existing Cognito identity, switch locally only after verified provider readback, and revoke sessions on completion. Package draft `validityDays` is an explicit integer1–3650 for the new form; omission retains the legacy-client calculation for compatibility. Existing purchase snapshots remain immutable.
 
+The portal context includes `adminContact` only for the signed-in Admin with a contact record. It provides the current account ID, mobile number, birthday and gender for My Profile. The browser verifies the ID and role before using these fields. The Owner-only management and approval settings stay separate.
+
 An Admin starts a login email change from My Profile using the signed-in user’s `adminEmailVersion` as `expectedVersion`. The server binds the request and recovery receipt to that Admin. The request accepts no target user ID. The existing address stays active until verification succeeds.
 
 Parameters mark required fields with `*`. See linked schemas for exact validation. Domain authorization applies in addition to transport security.
@@ -160,215 +162,215 @@ The last column links to [query structure and local timings](#query-structure-an
 
 | Method / path / operation ID | Parameters | Body | Success response | Transport security | Local ms or status |
 | --- | --- | --- | --- | --- | --- |
-| [`GET /api/admin-email-requests/{key}`](../backend/contracts/openapi.json#L14467) · `adminEmailRequestReceipt` | path: `key`* | — | 200: [EmailState](../backend/contracts/openapi.json#L4710) | StaffSession | Retain |
-| [`POST /api/admin-profile/email-change`](../backend/contracts/openapi.json#L14923) · `requestAdminEmailChange` | header: `Idempotency-Key`*, header: `Origin`* | [EmailRequest](../backend/contracts/openapi.json#L4654) | 200: [EmailState](../backend/contracts/openapi.json#L4710) | SessionCSRF + StaffSession | Unmeasured |
-| [`GET /api/admin-requests`](../backend/contracts/openapi.json#L15402) · `list_requests_api_admin_requests_get` | — | — | 200: array of [AdminRequestView](../backend/contracts/openapi.json#L286) | StaffSession | Review |
-| [`GET /api/admin-requests/decisions/{key}`](../backend/contracts/openapi.json#L15850) · `recover_decision_api_admin_requests_decisions__key__get` | path: `key`* | — | 200: [AdminRequestView](../backend/contracts/openapi.json#L286) | StaffSession | Retain |
-| [`GET /api/admin-requests/{identity}/attachment`](../backend/contracts/openapi.json#L16306) · `attachment_api_admin_requests__identity__attachment_get` | path: `identity`* | — | 200: [ReadLease](../backend/contracts/openapi.json#L10173) | StaffSession | Review |
-| [`GET /api/admin-requests/{identity}/attachment/check`](../backend/contracts/openapi.json#L16762) · `check_attachment_api_admin_requests__identity__attachment_check_get` | path: `identity`*, query: `version`* | — | 200: [MediaReadCheck](../backend/contracts/openapi.json#L5733) | StaffSession | Retain |
-| [`POST /api/admin-requests/{identity}/decision`](../backend/contracts/openapi.json#L17227) · `decide_request_api_admin_requests__identity__decision_post` | path: `identity`*, header: `Idempotency-Key`*, header: `Origin`* | [AdminDecision](../backend/contracts/openapi.json#L155) | 200: [AdminRequestView](../backend/contracts/openapi.json#L286) | SessionCSRF + StaffSession | [22.8 / 53.0](#approval-decisions) |
-| [`GET /api/assessment-forms`](../backend/contracts/openapi.json#L17716) · `listAssessmentForms` | query: `limit`, query: `offset` | — | 200: [Page_FormDefinition_](../backend/contracts/openapi.json#L7420) | StaffSession | Retain |
-| [`GET /api/assessment-pdf-imports/{key}`](../backend/contracts/openapi.json#L18187) · `recoverAssessmentPdfImport` | path: `key`* | — | 200: [PdfImportResult](../backend/contracts/openapi.json#L8142) | StaffSession | Retain |
-| [`GET /api/assessment-pdf-originals/{identity}`](../backend/contracts/openapi.json#L18644) · `readOriginalAssessmentPdf` | path: `identity`* | — | 200: [PdfFile](../backend/contracts/openapi.json#L8093) | StaffSession | Review |
-| [`GET /api/assessment-saves/{request_key}`](../backend/contracts/openapi.json#L19101) · `reconcileAssessmentSave` | path: `request_key`* | — | 200: [AssessmentRevision](../backend/contracts/openapi.json#L606); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | StaffSession | Review |
-| [`GET /api/assessments/{assessment_id}`](../backend/contracts/openapi.json#L19582) · `getAssessment` | path: `assessment_id`* | — | 200: [AssessmentRevision](../backend/contracts/openapi.json#L606) | StaffSession | Review |
-| [`GET /api/assessments/{assessment_id}/revisions`](../backend/contracts/openapi.json#L20039) · `listAssessmentHistory` | path: `assessment_id`*, query: `limit`, query: `offset` | — | 200: [Page_AssessmentRevision_](../backend/contracts/openapi.json#L7356) | StaffSession | Retain |
-| [`POST /api/assessments/{assessment_id}/revisions`](../backend/contracts/openapi.json#L20039) · `saveAssessmentRevision` | path: `assessment_id`*, header: `Idempotency-Key`*, header: `Origin`* | [SaveAssessment](../backend/contracts/openapi.json#L11420) | 200: [AssessmentRevision](../backend/contracts/openapi.json#L606); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | SessionCSRF + StaffSession | Review |
-| [`GET /api/client-creations/{request_key}`](../backend/contracts/openapi.json#L21032) · `reconcileClientCreation` | path: `request_key`* | — | 200: [CreatedClient](../backend/contracts/openapi.json#L2905); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | StaffSession | Retain |
-| [`GET /api/client-deactivations/{request_key}`](../backend/contracts/openapi.json#L21512) · `reconcileClientDeactivation` | path: `request_key`* | — | 200: [DeactivationState](../backend/contracts/openapi.json#L3196); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | StaffSession | Retain |
-| [`GET /api/client-detail-saves/{request_key}`](../backend/contracts/openapi.json#L21992) · `reconcileClientPersonalDetails` | path: `request_key`* | — | 200: [ClientDetailState](../backend/contracts/openapi.json#L1972); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | StaffSession | Retain |
-| [`GET /api/client-note-saves/{request_key}`](../backend/contracts/openapi.json#L22472) · `reconcileClientNotes` | path: `request_key`* | — | 200: [NoteState](../backend/contracts/openapi.json#L6510); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | StaffSession | Retain |
-| [`POST /api/client-onboarding/matches`](../backend/contracts/openapi.json#L22952) · `previewClientTrainerMatches` | query: `include_trainer_names`, header: `Idempotency-Key`*, header: `Origin`* | [MatchRequest](../backend/contracts/openapi.json#L5576) | 200: [MatchResult](../backend/contracts/openapi.json#L5637) | SessionCSRF + StaffSession | Review |
-| [`GET /api/client-reactivations/{request_key}`](../backend/contracts/openapi.json#L23441) · `reconcileClientReactivation` | path: `request_key`* | — | 200: [ClientReactivationState](../backend/contracts/openapi.json#L2172); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | StaffSession | Retain |
-| [`GET /api/client-renewals/{request_key}`](../backend/contracts/openapi.json#L23921) · `reconcileClientRenewal` | path: `request_key`* | — | 200: [ClientRenewalState](../backend/contracts/openapi.json#L2199); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | StaffSession | Retain |
-| [`GET /api/client-trainer-assignments/{request_key}`](../backend/contracts/openapi.json#L24401) · `reconcileClientTrainerAssignment` | path: `request_key`* | — | 200: [AssignmentState](../backend/contracts/openapi.json#L1062); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | StaffSession | Retain |
-| [`GET /api/client-weekly-schedules/{request_key}`](../backend/contracts/openapi.json#L24881) · `reconcileClientWeeklySchedule` | path: `request_key`* | — | 200: [ClientWeeklyState](../backend/contracts/openapi.json#L2477); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | StaffSession | Retain |
-| [`GET /api/clients`](../backend/contracts/openapi.json#L25361) · `listClients` | query: `limit`, query: `offset` | — | 200: [Page_ClientSummary_](../backend/contracts/openapi.json#L7388) | StaffSession | Retain |
-| [`POST /api/clients`](../backend/contracts/openapi.json#L25361) · `createClient` | header: `Idempotency-Key`*, header: `Origin`* | [CreateClient](../backend/contracts/openapi.json#L2776) | 200: [CreatedClient](../backend/contracts/openapi.json#L2905); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | SessionCSRF + StaffSession | Review |
-| [`GET /api/clients/{client_id}`](../backend/contracts/openapi.json#L26332) · `getClient` | path: `client_id`* | — | 200: [ClientDetail](../backend/contracts/openapi.json#L1908) | StaffSession | Retain |
-| [`GET /api/clients/{client_id}/assessment-records`](../backend/contracts/openapi.json#L26788) · `getClientAssessmentRecords` | path: `client_id`* | — | 200: [ClientAssessmentRecords](../backend/contracts/openapi.json#L1874) | StaffSession | Retain |
-| [`GET /api/clients/{client_id}/deactivation`](../backend/contracts/openapi.json#L27245) · `reviewClientDeactivation` | path: `client_id`* | — | 200: [DeactivationReview](../backend/contracts/openapi.json#L3148) | StaffSession | Retain |
-| [`POST /api/clients/{client_id}/deactivation`](../backend/contracts/openapi.json#L27245) · `deactivateClient` | path: `client_id`*, header: `Idempotency-Key`*, header: `Origin`* | [DeactivateClient](../backend/contracts/openapi.json#L3111) | 200: [DeactivationState](../backend/contracts/openapi.json#L3196); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | SessionCSRF + StaffSession | [34.2](#client-assignment) |
-| [`GET /api/clients/{client_id}/notes`](../backend/contracts/openapi.json#L28212) · `getClientNotes` | path: `client_id`* | — | 200: [NoteView](../backend/contracts/openapi.json#L6530) | StaffSession | Retain |
-| [`POST /api/clients/{client_id}/notes`](../backend/contracts/openapi.json#L28212) · `saveClientNotes` | path: `client_id`*, header: `Idempotency-Key`*, header: `Origin`* | [SaveNotes](../backend/contracts/openapi.json#L11764) | 200: [NoteState](../backend/contracts/openapi.json#L6510); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | SessionCSRF + StaffSession | Review |
-| [`POST /api/clients/{client_id}/packages`](../backend/contracts/openapi.json#L29179) · `renewClientPackage` | path: `client_id`*, header: `Idempotency-Key`*, header: `Origin`* | [RenewPackage](../backend/contracts/openapi.json#L10530) | 200: [ClientRenewalState](../backend/contracts/openapi.json#L2199); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | SessionCSRF + StaffSession | Review |
-| [`POST /api/clients/{client_id}/packages/{purchase_id}/reactivation`](../backend/contracts/openapi.json#L29692) · `reactivatePackage` | path: `client_id`*, path: `purchase_id`*, header: `Idempotency-Key`*, header: `Origin`* | [ReactivationDates](../backend/contracts/openapi.json#L10071) | 200: [PackageReactivationState](../backend/contracts/openapi.json#L7244); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | SessionCSRF + StaffSession | [37.2](#reactivation) |
-| [`GET /api/clients/{client_id}/packages/{purchase_id}/reactivation-review`](../backend/contracts/openapi.json#L30215) · `reviewPackageReactivation` | path: `client_id`*, path: `purchase_id`* | — | 200: [PackageReactivationReview](../backend/contracts/openapi.json#L7179) | StaffSession | Review |
-| [`POST /api/clients/{client_id}/packages/{purchase_id}/reactivation-review`](../backend/contracts/openapi.json#L30215) · `previewPackageReactivationDates` | path: `client_id`*, path: `purchase_id`*, header: `Idempotency-Key`*, header: `Origin`* | [ReactivationDates](../backend/contracts/openapi.json#L10071) | 200: [PackageReactivationReview](../backend/contracts/openapi.json#L7179) | SessionCSRF + StaffSession | [17.2](#reactivation) |
-| [`POST /api/clients/{client_id}/personal-details`](../backend/contracts/openapi.json#L31178) · `saveClientPersonalDetails` | path: `client_id`*, header: `Idempotency-Key`*, header: `Origin`* | [SaveClientDetails](../backend/contracts/openapi.json#L11558) | 200: [ClientDetailState](../backend/contracts/openapi.json#L1972); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | SessionCSRF + StaffSession | Review |
-| [`GET /api/clients/{client_id}/progress`](../backend/contracts/openapi.json#L31691) · `read_client_progress_api_clients__client_id__progress_get` | path: `client_id`*, query: `include_counts` | — | 200: [ClientProgress](../backend/contracts/openapi.json#L2073) | StaffSession | Retain |
-| [`GET /api/clients/{client_id}/purchases/{purchase_id}/action-review`](../backend/contracts/openapi.json#L32157) · `reviewPackageAction` | path: `client_id`*, path: `purchase_id`*, query: `operation`* | — | 200: [PackageActionReview](../backend/contracts/openapi.json#L6960) | StaffSession | Review |
-| [`POST /api/clients/{client_id}/purchases/{purchase_id}/actions`](../backend/contracts/openapi.json#L32636) · `savePackageAction` | path: `client_id`*, path: `purchase_id`*, header: `Idempotency-Key`*, header: `Origin`* | [SavePackageAction](../backend/contracts/openapi.json#L11850) | 200: [PackageActionState](../backend/contracts/openapi.json#L7027); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | SessionCSRF + StaffSession | [27.3 / 42.7](#package-changes-and-undo) |
-| [`POST /api/clients/{client_id}/reactivation`](../backend/contracts/openapi.json#L33159) · `reactivateClient` | path: `client_id`*, header: `Idempotency-Key`*, header: `Origin`* | [ReactivationDates](../backend/contracts/openapi.json#L10071) | 200: [ClientReactivationState](../backend/contracts/openapi.json#L2172); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | SessionCSRF + StaffSession | [48.3](#reactivation) |
-| [`GET /api/clients/{client_id}/reactivation-review`](../backend/contracts/openapi.json#L33672) · `reviewClientReactivation` | path: `client_id`* | — | 200: [ClientReactivationReview](../backend/contracts/openapi.json#L2113) | StaffSession | Review |
-| [`POST /api/clients/{client_id}/reactivation-review`](../backend/contracts/openapi.json#L33672) · `previewClientReactivationDates` | path: `client_id`*, header: `Idempotency-Key`*, header: `Origin`* | [ReactivationDates](../backend/contracts/openapi.json#L10071) | 200: [ClientReactivationReview](../backend/contracts/openapi.json#L2113) | SessionCSRF + StaffSession | [13.2](#client-assignment) |
-| [`POST /api/clients/{client_id}/renewal-matches`](../backend/contracts/openapi.json#L34615) · `previewClientRenewalMatches` | path: `client_id`*, query: `include_trainer_names`, header: `Idempotency-Key`*, header: `Origin`* | [RenewalMatchRequest](../backend/contracts/openapi.json#L10612) | 200: [MatchResult](../backend/contracts/openapi.json#L5637) | SessionCSRF + StaffSession | Review |
-| [`GET /api/clients/{client_id}/renewal-review`](../backend/contracts/openapi.json#L35114) · `reviewClientPackageRenewal` | path: `client_id`* | — | 200: [RenewalReview](../backend/contracts/openapi.json#L10760) | StaffSession | Review |
-| [`POST /api/clients/{client_id}/report-actions`](../backend/contracts/openapi.json#L35570) · `record_progress_report_api_clients__client_id__report_actions_post` | path: `client_id`*, header: `Idempotency-Key`*, header: `Origin`* | [ReportAction](../backend/contracts/openapi.json#L10918) | 200: [ReportEvent](../backend/contracts/openapi.json#L10963) | SessionCSRF + StaffSession | Review |
-| [`GET /api/clients/{client_id}/report-history`](../backend/contracts/openapi.json#L36059) · `read_progress_report_history_api_clients__client_id__report_history_get` | path: `client_id`*, query: `purchase_id` | — | 200: array of [ReportEvent](../backend/contracts/openapi.json#L10963) | StaffSession | Retain |
-| [`POST /api/clients/{client_id}/trainer-assignment`](../backend/contracts/openapi.json#L36536) · `saveClientTrainerAssignment` | path: `client_id`*, header: `Idempotency-Key`*, header: `Origin`* | [SaveAssignment](../backend/contracts/openapi.json#L11501) | 200: [AssignmentState](../backend/contracts/openapi.json#L1062); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | SessionCSRF + StaffSession | [73.0](#client-assignment) |
-| [`GET /api/clients/{client_id}/trainer-assignment-review`](../backend/contracts/openapi.json#L37049) · `reviewClientTrainerAssignment` | path: `client_id`*, query: `purchaseId` | — | 200: [AssignmentReview](../backend/contracts/openapi.json#L917) | StaffSession | Review |
-| [`POST /api/clients/{client_id}/weekly-schedule`](../backend/contracts/openapi.json#L37522) · `saveClientWeeklySchedule` | path: `client_id`*, header: `Idempotency-Key`*, header: `Origin`* | [SaveClientWeeklySchedule](../backend/contracts/openapi.json#L11599) | 200: [ClientWeeklyState](../backend/contracts/openapi.json#L2477); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | SessionCSRF + StaffSession | [71.5 / 37.1 / 20.0](#weekly-schedules) |
-| [`GET /api/clients/{client_id}/weekly-schedule-review`](../backend/contracts/openapi.json#L38035) · `reviewClientWeeklySchedule` | path: `client_id`* | — | 200: [ClientWeeklyReview](../backend/contracts/openapi.json#L2310) | StaffSession | Review |
-| [`POST /api/clients/{client_id}/weekly-schedule-review`](../backend/contracts/openapi.json#L38035) · `previewClientWeeklySchedule` | path: `client_id`*, header: `Idempotency-Key`*, header: `Origin`* | [SaveClientWeeklySchedule](../backend/contracts/openapi.json#L11599) | 200: [ClientWeeklyPreview](../backend/contracts/openapi.json#L2282) | SessionCSRF + StaffSession | [11.86](#weekly-schedules) |
-| [`GET /api/clock`](../backend/contracts/openapi.json#L38978) · `staffClock` | — | — | 200: [ServerClock](../backend/contracts/openapi.json#L12130) | StaffSession | Retain |
-| [`GET /api/content`](../backend/contracts/openapi.json#L39422) · `staffContent` | — | — | 200: array of [ContentState](../backend/contracts/openapi.json#L2632) | StaffSession | Review |
-| [`POST /api/content`](../backend/contracts/openapi.json#L39422) · `saveContent` | header: `Idempotency-Key`*, header: `Origin`* | [SaveContent](../backend/contracts/openapi.json#L11624) | 200: [ContentState](../backend/contracts/openapi.json#L2632); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | SessionCSRF + StaffSession | Review |
-| [`GET /api/content-saves/{request_key}`](../backend/contracts/openapi.json#L40371) · `reconcileContent` | path: `request_key`* | — | 200: [ContentState](../backend/contracts/openapi.json#L2632); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | StaffSession | Retain |
-| [`GET /api/directory`](../backend/contracts/openapi.json#L40851) · `staffDirectory` | — | — | 200: [DirectorySnapshot](../backend/contracts/openapi.json#L4037) | StaffSession | Review |
-| [`GET /api/exercise-library`](../backend/contracts/openapi.json#L41295) · `catalogue_api_exercise_library_get` | — | — | 200: [Catalogue](../backend/contracts/openapi.json#L1630) | StaffSession | Review |
-| [`GET /api/exercise-library/media/{identity}`](../backend/contracts/openapi.json#L41739) · `read_api_exercise_library_media__identity__get` | path: `identity`* | — | 200: [ReadLease](../backend/contracts/openapi.json#L10173) | StaffSession | Review |
-| [`GET /api/exercise-library/media/{identity}/check`](../backend/contracts/openapi.json#L42195) · `recheck_api_exercise_library_media__identity__check_get` | path: `identity`*, query: `version`* | — | 200: [MediaReadCheck](../backend/contracts/openapi.json#L5733) | StaffSession | Retain |
-| [`POST /api/exercise-library/save-intents`](../backend/contracts/openapi.json#L42660) · `reserve_api_exercise_library_save_intents_post` | header: `Idempotency-Key`*, header: `Origin`* | [SaveLibrary](../backend/contracts/openapi.json#L11661) | 200: [LibraryIntentView](../backend/contracts/openapi.json#L5453) | SessionCSRF + StaffSession | [11.35](#exercise-library-and-sharing) |
-| [`GET /api/exercise-library/save-intents/{key}`](../backend/contracts/openapi.json#L43137) · `recover_api_exercise_library_save_intents__key__get` | path: `key`* | — | 200: [LibraryIntentView](../backend/contracts/openapi.json#L5453); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | StaffSession | Retain |
-| [`POST /api/exercise-library/save-intents/{key}/commit`](../backend/contracts/openapi.json#L43617) · `commit_api_exercise_library_save_intents__key__commit_post` | path: `key`*, header: `Idempotency-Key`*, header: `Origin`* | [OriginalLibraryAction](../backend/contracts/openapi.json#L6717) | 200: [LibraryExercise](../backend/contracts/openapi.json#L5386); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | SessionCSRF + StaffSession | [15.7](#exercise-library-and-sharing) |
-| [`POST /api/exercise-library/save-intents/{key}/upload`](../backend/contracts/openapi.json#L44128) · `upload_api_exercise_library_save_intents__key__upload_post` | path: `key`*, header: `Idempotency-Key`*, header: `Origin`* | [OriginalLibraryAction](../backend/contracts/openapi.json#L6717) | 200: [UploadLease](../backend/contracts/openapi.json#L14264) | SessionCSRF + StaffSession | Retain |
-| [`GET /api/message-read-saves/{request_key}`](../backend/contracts/openapi.json#L44615) · `reconcileMessageReadState` | path: `request_key`* | — | 200: [MessageReadState](../backend/contracts/openapi.json#L5815) | StaffSession | Retain |
-| [`GET /api/messages`](../backend/contracts/openapi.json#L45071) · `personalMessages` | — | — | 200: array of [PersonalMessage](../backend/contracts/openapi.json#L8540) | StaffSession | Review |
-| [`POST /api/messages/{message_id}/dismiss-renewal`](../backend/contracts/openapi.json#L45519) · `dismissRenewal` | path: `message_id`*, header: `Idempotency-Key`*, header: `Origin`* | [DismissRenewal](../backend/contracts/openapi.json#L4512) | 200: [RenewalState](../backend/contracts/openapi.json#L10883) | SessionCSRF + StaffSession | Review |
-| [`POST /api/messages/{message_id}/read-state`](../backend/contracts/openapi.json#L46008) · `saveMessageReadState` | path: `message_id`*, header: `Idempotency-Key`*, header: `Origin`* | [SaveMessageRead](../backend/contracts/openapi.json#L11744) | 200: [MessageReadState](../backend/contracts/openapi.json#L5815) | SessionCSRF + StaffSession | Review |
-| [`GET /api/owner-email-requests/{key}`](../backend/contracts/openapi.json#L46497) · `ownerEmailRequestReceipt` | path: `key`* | — | 200: [EmailState](../backend/contracts/openapi.json#L4710) | StaffSession | Retain |
-| [`GET /api/owner-profile`](../backend/contracts/openapi.json#L46953) · `ownerProfile` | — | — | 200: [ProfileView](../backend/contracts/openapi.json#L9795) | StaffSession | Retain |
-| [`POST /api/owner-profile`](../backend/contracts/openapi.json#L46953) · `saveOwnerProfile` | header: `Idempotency-Key`*, header: `Origin`* | [ProfileSave](../backend/contracts/openapi.json#L9776) | 200: [ProfileView](../backend/contracts/openapi.json#L9795) | SessionCSRF + StaffSession | Review |
-| [`POST /api/owner-profile/email-change`](../backend/contracts/openapi.json#L47874) · `requestOwnerEmailChange` | header: `Idempotency-Key`*, header: `Origin`* | [EmailRequest](../backend/contracts/openapi.json#L4654) | 200: [EmailState](../backend/contracts/openapi.json#L4710) | SessionCSRF + StaffSession | [134.0](#staff-onboarding) |
-| [`GET /api/owner-profile/saves/{key}`](../backend/contracts/openapi.json#L48353) · `ownerProfileReceipt` | path: `key`* | — | 200: [ProfileView](../backend/contracts/openapi.json#L9795) | StaffSession | Retain |
-| [`POST /api/package-actions/{identity}/undo`](../backend/contracts/openapi.json#L48809) · `undo_api_package_actions__identity__undo_post` | path: `identity`*, header: `Idempotency-Key`*, header: `Origin`* | [UndoPackageDeletion](../backend/contracts/openapi.json#L14137) | 200: [PackageUndoState](../backend/contracts/openapi.json#L7329); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | SessionCSRF + StaffSession | [36.4](#package-changes-and-undo) |
-| [`GET /api/package-actions/{identity}/undo-review`](../backend/contracts/openapi.json#L49322) · `undo_review_api_package_actions__identity__undo_review_get` | path: `identity`* | — | 200: [PackageUndoReview](../backend/contracts/openapi.json#L7277) | StaffSession | [14.9](#package-changes-and-undo) |
-| [`GET /api/package-actions/{key}`](../backend/contracts/openapi.json#L49778) · `reconcilePackageAction` | path: `key`* | — | 200: [PackageActionState](../backend/contracts/openapi.json#L7027); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | StaffSession | Review |
-| [`GET /api/package-reactivations/{request_key}`](../backend/contracts/openapi.json#L50258) · `reconcilePackageReactivation` | path: `request_key`* | — | 200: [PackageReactivationState](../backend/contracts/openapi.json#L7244); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | StaffSession | Retain |
-| [`GET /api/package-undos/{key}`](../backend/contracts/openapi.json#L50738) · `undo_reconcile_api_package_undos__key__get` | path: `key`* | — | 200: [PackageUndoState](../backend/contracts/openapi.json#L7329); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | StaffSession | Retain |
-| [`POST /api/packages`](../backend/contracts/openapi.json#L51218) · `savePackage` | header: `Idempotency-Key`*, header: `Origin`* | [SavePackage](../backend/contracts/openapi.json#L11813) | 200: [DirectoryPackage](../backend/contracts/openapi.json#L3368); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | SessionCSRF + StaffSession | Review |
-| [`GET /api/packages/saves/{request_key}`](../backend/contracts/openapi.json#L51721) · `reconcilePackageSave` | path: `request_key`* | — | 200: [DirectoryPackage](../backend/contracts/openapi.json#L3368); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | StaffSession | Retain |
-| [`POST /api/people/{person_id}/assessment-pdfs/export`](../backend/contracts/openapi.json#L52201) · `exportAssessmentPdfs` | path: `person_id`*, header: `Idempotency-Key`*, header: `Origin`* | [PdfExportBody](../backend/contracts/openapi.json#L8055) | 200: [PdfExportResult](../backend/contracts/openapi.json#L8070) | SessionCSRF + StaffSession | [629.7](#assessment-pdfs) |
-| [`POST /api/people/{person_id}/assessment-pdfs/import`](../backend/contracts/openapi.json#L52691) · `importAssessmentPdfs` | path: `person_id`*, header: `Idempotency-Key`*, header: `Origin`* | [PdfImportBody](../backend/contracts/openapi.json#L8117) | 200: [PdfImportResult](../backend/contracts/openapi.json#L8142) | SessionCSRF + StaffSession | [480.1](#assessment-pdfs) |
-| [`GET /api/people/{person_id}/assessment-pdfs/originals`](../backend/contracts/openapi.json#L53181) · `listOriginalAssessmentPdfs` | path: `person_id`*, query: `offset` | — | 200: [PdfOriginalPage](../backend/contracts/openapi.json#L8173) | StaffSession | Retain |
-| [`POST /api/people/{person_id}/assessment-pdfs/review`](../backend/contracts/openapi.json#L53649) · `reviewAssessmentPdfs` | path: `person_id`*, header: `Origin`* | [PdfReviewBody](../backend/contracts/openapi.json#L8226) | 200: [PdfReviewResult](../backend/contracts/openapi.json#L8245) | SessionCSRF + StaffSession | [430.7](#assessment-pdfs) |
-| [`GET /api/people/{person_id}/assessments`](../backend/contracts/openapi.json#L54127) · `listPersonAssessments` | path: `person_id`*, query: `limit`, query: `offset`, query: `formId` | — | 200: [Page_AssessmentRevision_](../backend/contracts/openapi.json#L7356) | StaffSession | Retain |
-| [`POST /api/people/{person_id}/assessments`](../backend/contracts/openapi.json#L54127) · `createPersonAssessment` | path: `person_id`*, header: `Idempotency-Key`*, header: `Origin`* | [NewAssessment](../backend/contracts/openapi.json#L6227) | 200: [AssessmentRevision](../backend/contracts/openapi.json#L606); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | SessionCSRF + StaffSession | Review |
-| [`GET /api/portal/admins`](../backend/contracts/openapi.json#L55138) · `readPortalAdminPage` | query: `page`, query: `query`, query: `status`, query: `gender` | — | 200: [AdminPage](../backend/contracts/openapi.json#L227) | SessionCSRF + StaffSession | Review |
-| [`GET /api/portal/approvals`](../backend/contracts/openapi.json#L55634) · `readPortalApprovalPage` | query: `page`, query: `subject` | — | 200: [ApprovalPage](../backend/contracts/openapi.json#L465) | SessionCSRF + StaffSession | Review |
-| [`GET /api/portal/catalogue/{resource}`](../backend/contracts/openapi.json#L56110) · `readPortalCataloguePage` | path: `resource`*, query: `page`, query: `subject`, query: `query`, query: `status`, query: `category`, query: `selection` | — | 200: [CataloguePage](../backend/contracts/openapi.json#L1654) | SessionCSRF + StaffSession | Retain |
-| [`GET /api/portal/content`](../backend/contracts/openapi.json#L56646) · `readPortalContentPage` | query: `page`, query: `subject`, query: `query`, query: `status` | — | 200: [ContentPage](../backend/contracts/openapi.json#L2557) | SessionCSRF + StaffSession | Retain |
-| [`GET /api/portal/context`](../backend/contracts/openapi.json#L57149) · `readPortalContext` | — | — | 200: [PortalContext](../backend/contracts/openapi.json#L9031) | SessionCSRF + StaffSession | Retain |
-| [`GET /api/portal/directory`](../backend/contracts/openapi.json#L57594) · `readPortalDirectoryPage` | query: `resource`*, query: `page`, query: `subject`, query: `revision`, query: `query`, query: `status`, query: `kind`, query: `gender`, query: `trainer`, query: `assigned`, query: `frequency`, query: `prepare` | — | 200: [DirectoryResponse](../backend/contracts/openapi.json#L3790) | SessionCSRF + StaffSession | Review |
-| [`GET /api/portal/inbox`](../backend/contracts/openapi.json#L58201) · `readPortalInbox` | query: `page`, query: `subject`, query: `category`, query: `query`, query: `start`, query: `end` | — | 200: [InboxPage](../backend/contracts/openapi.json#L5076) | SessionCSRF + StaffSession | Review |
-| [`GET /api/portal/initial`](../backend/contracts/openapi.json#L58768) · `readPortalInitial` | — | — | 200: [InitialRead](../backend/contracts/openapi.json#L5228) | SessionCSRF + StaffSession | [Owner GET 254.5](#login-preparation) |
-| [`GET /api/portal/remuneration`](../backend/contracts/openapi.json#L59213) · `readPortalPayOverview` | query: `cycle`, query: `page` | — | 200: [PayOverview](../backend/contracts/openapi.json#L7629) | SessionCSRF + StaffSession | Retain |
-| [`GET /api/portal/remuneration-cycles`](../backend/contracts/openapi.json#L59698) · `readPortalPayCycles` | query: `page` | — | 200: [CyclePage](../backend/contracts/openapi.json#L2938) | SessionCSRF + StaffSession | Review |
-| [`GET /api/portal/sessions`](../backend/contracts/openapi.json#L60157) · `readPortalSessionPage` | query: `page`, query: `query`, query: `period`, query: `status`, query: `start`, query: `end`, query: `client`, query: `prepare` | — | 200: [PreparedSessionPage](../backend/contracts/openapi.json#L9569) | SessionCSRF + StaffSession | Review |
-| [`GET /api/portal/summary`](../backend/contracts/openapi.json#L60719) · `readPortalSummary` | — | — | 200: [HomeSummary](../backend/contracts/openapi.json#L5030) | SessionCSRF + StaffSession | Review |
-| [`GET /api/portal/view`](../backend/contracts/openapi.json#L61164) · `readPortalView` | query: `view`*, query: `subject`, query: `start`, query: `end`, query: `revision` | — | 200: [ViewRead](../backend/contracts/openapi.json#L14286) | SessionCSRF + StaffSession | Review |
-| [`GET /api/remuneration`](../backend/contracts/openapi.json#L61692) · `list_remuneration_api_remuneration_get` | — | — | 200: array of [PayView](../backend/contracts/openapi.json#L8024) | StaffSession | Review |
-| [`GET /api/remuneration-approvals/{request_key}`](../backend/contracts/openapi.json#L62140) · `remuneration_approval_receipt_api_remuneration_approvals__request_key__get` | path: `request_key`* | — | 200: [PaySaved](../backend/contracts/openapi.json#L7904) | StaffSession | Retain |
-| [`GET /api/remuneration-batches/{request_key}`](../backend/contracts/openapi.json#L62596) · `remuneration_batch_receipt_api_remuneration_batches__request_key__get` | path: `request_key`* | — | 200: array of [PaySaved](../backend/contracts/openapi.json#L7904) | StaffSession | Review |
-| [`POST /api/remuneration/{cycle_key}/approval`](../backend/contracts/openapi.json#L63056) · `approve_all_remuneration_api_remuneration__cycle_key__approval_post` | path: `cycle_key`*, header: `Idempotency-Key`*, header: `Origin`* | [ApproveBatch](../backend/contracts/openapi.json#L569) | 200: array of [PaySaved](../backend/contracts/openapi.json#L7904) | SessionCSRF + StaffSession | Review |
-| [`GET /api/remuneration/{cycle_key}/{trainer_id}`](../backend/contracts/openapi.json#L63548) · `remuneration_detail_api_remuneration__cycle_key___trainer_id__get` | path: `cycle_key`*, path: `trainer_id`* | — | 200: [PayRecord](../backend/contracts/openapi.json#L7686) | StaffSession | Review |
-| [`POST /api/remuneration/{cycle_key}/{trainer_id}/approval`](../backend/contracts/openapi.json#L64013) · `approve_remuneration_api_remuneration__cycle_key___trainer_id__approval_post` | path: `cycle_key`*, path: `trainer_id`*, header: `Idempotency-Key`*, header: `Origin`* | [ApprovePay](../backend/contracts/openapi.json#L591) | 200: [PaySaved](../backend/contracts/openapi.json#L7904) | SessionCSRF + StaffSession | Review |
-| [`GET /api/renewal-dismissal-saves/{request_key}`](../backend/contracts/openapi.json#L64511) · `reconcileRenewalDismissal` | path: `request_key`* | — | 200: [RenewalState](../backend/contracts/openapi.json#L10883) | StaffSession | Review |
-| [`GET /api/report-actions/{request_key}`](../backend/contracts/openapi.json#L64967) · `recover_progress_report_api_report_actions__request_key__get` | path: `request_key`* | — | 200: [ReportEvent](../backend/contracts/openapi.json#L10963) | StaffSession | Retain |
-| [`POST /api/report-email`](../backend/contracts/openapi.json#L65423) · `queue_email_api_report_email_post` | header: `Idempotency-Key`*, header: `Origin`* | [EmailReport](../backend/contracts/openapi.json#L4604) | 200: [EmailQueued](../backend/contracts/openapi.json#L4584) | SessionCSRF + StaffSession | [15.3](#report-delivery) |
-| [`POST /api/report-email/review`](../backend/contracts/openapi.json#L65902) · `review_email_api_report_email_review_post` | header: `Idempotency-Key`*, header: `Origin`* | [ReportSelection](../backend/contracts/openapi.json#L11047) | 200: [EmailReview](../backend/contracts/openapi.json#L4688) | SessionCSRF + StaffSession | [11.1](#report-delivery) |
-| [`GET /api/report-email/{key}`](../backend/contracts/openapi.json#L66381) · `recover_email_api_report_email__key__get` | path: `key`* | — | 200: [EmailQueued](../backend/contracts/openapi.json#L4584) | StaffSession | Retain |
-| [`POST /api/report-sharing`](../backend/contracts/openapi.json#L66837) · `authorize_share_api_report_sharing_post` | header: `Idempotency-Key`*, header: `Origin`* | [ShareReport](../backend/contracts/openapi.json#L13237) | 200: [ReportReview](../backend/contracts/openapi.json#L11018); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | SessionCSRF + StaffSession | [9.6 / 15.4](#exercise-library-and-sharing) |
-| [`GET /api/report-sharing/requests/{identity}`](../backend/contracts/openapi.json#L67340) · `recover_report_request_api_report_sharing_requests__identity__get` | path: `identity`* | — | 200: [ReportReview](../backend/contracts/openapi.json#L11018); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | StaffSession | Review |
-| [`POST /api/report-sharing/review`](../backend/contracts/openapi.json#L67820) · `review_report_api_report_sharing_review_post` | header: `Idempotency-Key`*, header: `Origin`* | [ReportSelection](../backend/contracts/openapi.json#L11047) | 200: [ReportReview](../backend/contracts/openapi.json#L11018) | SessionCSRF + StaffSession | [16.6 / 22.4](#report-delivery) |
-| [`GET /api/report-sharing/{key}`](../backend/contracts/openapi.json#L68299) · `recover_share_api_report_sharing__key__get` | path: `key`* | — | 200: [ReportReview](../backend/contracts/openapi.json#L11018); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | StaffSession | Review |
-| [`GET /api/request-cancellations/{request_key}`](../backend/contracts/openapi.json#L68779) · `reconcileRequestCancellation` | path: `request_key`* | — | 200: [CancellationState](../backend/contracts/openapi.json#L1593) | StaffSession | Retain |
-| [`GET /api/request-resolutions/{request_key}`](../backend/contracts/openapi.json#L69235) · `reconcileRequestResolution` | path: `request_key`* | — | 200: [ResolutionState](../backend/contracts/openapi.json#L11158); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | StaffSession | Retain |
-| [`POST /api/requests/{request_id}/cancel`](../backend/contracts/openapi.json#L69715) · `cancelOwnedRequest` | path: `request_id`*, header: `Idempotency-Key`*, header: `Origin`* | [CancelRequest](../backend/contracts/openapi.json#L1578) | 200: [CancellationState](../backend/contracts/openapi.json#L1593) | SessionCSRF + StaffSession | Review |
-| [`POST /api/requests/{request_id}/resolve`](../backend/contracts/openapi.json#L70204) · `resolveStaffRequest` | path: `request_id`*, header: `Idempotency-Key`*, header: `Origin`* | [ResolveRequest](../backend/contracts/openapi.json#L11198) | 200: [ResolutionState](../backend/contracts/openapi.json#L11158); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | SessionCSRF + StaffSession | [61.4](#approval-decisions) |
-| [`GET /api/session-acknowledgements/{request_key}`](../backend/contracts/openapi.json#L70717) · `reconcile_session_acknowledgement_api_session_acknowledgements__request_key__get` | path: `request_key`* | — | 200: [AcknowledgementSaved](../backend/contracts/openapi.json#L62); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | StaffSession | Retain |
-| [`GET /api/session-booking-saves/{request_key}`](../backend/contracts/openapi.json#L71197) · `reconcileSessionBooking` | path: `request_key`* | — | 200: [SessionBookingState](../backend/contracts/openapi.json#L12310); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | StaffSession | Retain |
-| [`GET /api/session-calendar`](../backend/contracts/openapi.json#L71677) · `readSessionCalendar` | — | — | 200: [SessionCalendar](../backend/contracts/openapi.json#L12372) | StaffSession | Review |
-| [`POST /api/session-changes/{identity}/undo`](../backend/contracts/openapi.json#L72121) · `undo_api_session_changes__identity__undo_post` | path: `identity`*, header: `Idempotency-Key`*, header: `Origin`* | [UndoChange](../backend/contracts/openapi.json#L14122) | 200: [UndoSaved](../backend/contracts/openapi.json#L14189); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | SessionCSRF + StaffSession | [59.3 / 30.4](#session-undo) |
-| [`GET /api/session-changes/{identity}/undo-review`](../backend/contracts/openapi.json#L72634) · `review_api_session_changes__identity__undo_review_get` | path: `identity`* | — | 200: [UndoReview](../backend/contracts/openapi.json#L14152) | StaffSession | [255.8 / 15.4](#session-undo) |
-| [`GET /api/session-changes/{request_key}`](../backend/contracts/openapi.json#L73090) · `reconcileTrainerSessionChange` | path: `request_key`* | — | 200: [SessionChangeState](../backend/contracts/openapi.json#L12496) | StaffSession | Retain |
-| [`GET /api/session-handoffs/{request_key}`](../backend/contracts/openapi.json#L73546) · `recover_session_handoff_api_session_handoffs__request_key__get` | path: `request_key`* | — | 200: [HandoffSaved](../backend/contracts/openapi.json#L4999) | StaffSession | Retain |
-| [`POST /api/session-media/intents`](../backend/contracts/openapi.json#L74002) · `reserve_api_session_media_intents_post` | header: `Idempotency-Key`*, header: `Origin`* | [SaveRecording](../backend/contracts/openapi.json#L11923) | 200: [RecordingIntent](../backend/contracts/openapi.json#L10241) | SessionCSRF + StaffSession | [30.1](#recording-upload) |
-| [`GET /api/session-media/intents/{key}`](../backend/contracts/openapi.json#L74481) · `recover_api_session_media_intents__key__get` | path: `key`* | — | 200: [RecordingIntent](../backend/contracts/openapi.json#L10241) | StaffSession | Retain |
-| [`POST /api/session-media/intents/{key}/commit`](../backend/contracts/openapi.json#L74937) · `commit_api_session_media_intents__key__commit_post` | path: `key`*, header: `Idempotency-Key`*, header: `Origin`* | [OriginalLibraryAction](../backend/contracts/openapi.json#L6717) | 200: [RecordingSaved](../backend/contracts/openapi.json#L10407) | SessionCSRF + StaffSession | [74.9](#recording-upload) |
-| [`POST /api/session-media/intents/{key}/upload`](../backend/contracts/openapi.json#L75426) · `upload_api_session_media_intents__key__upload_post` | path: `key`*, header: `Idempotency-Key`*, header: `Origin`* | [OriginalLibraryAction](../backend/contracts/openapi.json#L6717) | 200: [UploadLease](../backend/contracts/openapi.json#L14264) | SessionCSRF + StaffSession | [16.1](#recording-upload) |
-| [`GET /api/session-outcomes/{request_key}`](../backend/contracts/openapi.json#L75915) · `reconcile_session_outcome_api_session_outcomes__request_key__get` | path: `request_key`* | — | 200: [OutcomeSaved](../backend/contracts/openapi.json#L6857); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | StaffSession | Retain |
-| [`GET /api/session-plans/{request_key}`](../backend/contracts/openapi.json#L76395) · `reconcile_session_plan_api_session_plans__request_key__get` | path: `request_key`* | — | 200: [PlanCopied](../backend/contracts/openapi.json#L8826) or [PlanSaved](../backend/contracts/openapi.json#L8997); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | StaffSession | Retain |
-| [`GET /api/session-postponements/{request_key}`](../backend/contracts/openapi.json#L76883) · `reconcileSessionPostponement` | path: `request_key`* | — | 200: [PostponementState](../backend/contracts/openapi.json#L9406); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | StaffSession | Retain |
-| [`GET /api/session-sign-offs/{request_key}`](../backend/contracts/openapi.json#L77363) · `reconcileSessionSignoff` | path: `request_key`* | — | 200: [SignoffRead](../backend/contracts/openapi.json#L13369) | StaffSession | Retain |
-| [`GET /api/session-summaries/{request_key}`](../backend/contracts/openapi.json#L77819) · `reconcile_session_summary_api_session_summaries__request_key__get` | path: `request_key`* | — | 200: [SummarySaved](../backend/contracts/openapi.json#L13523); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | StaffSession | Retain |
-| [`GET /api/session-undos/{key}`](../backend/contracts/openapi.json#L78299) · `reconcile_api_session_undos__key__get` | path: `key`* | — | 200: [UndoSaved](../backend/contracts/openapi.json#L14189); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | StaffSession | Retain |
-| [`GET /api/sessions`](../backend/contracts/openapi.json#L78779) · `listSessions` | query: `limit`, query: `offset` | — | 200: [Page_SessionSummary_](../backend/contracts/openapi.json#L7452) | StaffSession | Retain |
-| [`GET /api/sessions/{identity}/exercises/{item_id}/video`](../backend/contracts/openapi.json#L79249) · `read_api_sessions__identity__exercises__item_id__video_get` | path: `identity`*, path: `item_id`* | — | 200: [RecordingReadLease](../backend/contracts/openapi.json#L10325) or null | StaffSession | [25.3](#recording-playback) |
-| [`GET /api/sessions/{identity}/exercises/{item_id}/video/check`](../backend/contracts/openapi.json#L79723) · `recheck_api_sessions__identity__exercises__item_id__video_check_get` | path: `identity`*, path: `item_id`*, query: `version`*, query: `assetId`* | — | 200: [MediaReadCheck](../backend/contracts/openapi.json#L5733) | StaffSession | [12.8](#recording-playback) |
-| [`GET /api/sessions/{identity}/exercises/{item_id}/video/review`](../backend/contracts/openapi.json#L80208) · `review_api_sessions__identity__exercises__item_id__video_review_get` | path: `identity`*, path: `item_id`* | — | 200: [RecordingReview](../backend/contracts/openapi.json#L10365) | StaffSession | [16.5](#recording-playback) |
-| [`GET /api/sessions/{session_id}`](../backend/contracts/openapi.json#L80674) · `getSession` | path: `session_id`* | — | 200: [SessionSummary](../backend/contracts/openapi.json#L13111) | StaffSession | Retain |
-| [`POST /api/sessions/{session_id}/acknowledgement`](../backend/contracts/openapi.json#L81130) · `save_session_acknowledgement_api_sessions__session_id__acknowledgement_post` | path: `session_id`*, header: `Idempotency-Key`*, header: `Origin`* | [SaveAcknowledgement](../backend/contracts/openapi.json#L11335) | 200: [AcknowledgementSaved](../backend/contracts/openapi.json#L62); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | SessionCSRF + StaffSession | [29.1](#signing-and-completion) |
-| [`GET /api/sessions/{session_id}/acknowledgement-review`](../backend/contracts/openapi.json#L81643) · `review_session_acknowledgement_api_sessions__session_id__acknowledgement_review_get` | path: `session_id`*, query: `signing` | — | 200: [AcknowledgementReview](../backend/contracts/openapi.json#L4) | StaffSession | [14.3 / 13.0](#signing-and-completion) |
-| [`GET /api/sessions/{session_id}/attribution`](../backend/contracts/openapi.json#L82109) · `readSessionAttribution` | path: `session_id`* | — | 200: [AttributionRead](../backend/contracts/openapi.json#L1114) | StaffSession | Review |
-| [`POST /api/sessions/{session_id}/booking`](../backend/contracts/openapi.json#L82565) · `saveSessionBooking` | path: `session_id`*, header: `Idempotency-Key`*, header: `Origin`* | [SaveSessionBooking](../backend/contracts/openapi.json#L12013) | 200: [SessionBookingState](../backend/contracts/openapi.json#L12310); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | SessionCSRF + StaffSession | Review |
-| [`GET /api/sessions/{session_id}/booking-review`](../backend/contracts/openapi.json#L83078) · `reviewSessionBooking` | path: `session_id`* | — | 200: [SessionBookingReview](../backend/contracts/openapi.json#L12251) | StaffSession | Review |
-| [`GET /api/sessions/{session_id}/change-review`](../backend/contracts/openapi.json#L83534) · `reviewTrainerSessionChange` | path: `session_id`*, query: `kind`* | — | 200: [SessionChangeReview](../backend/contracts/openapi.json#L12419) | StaffSession | Review |
-| [`GET /api/sessions/{session_id}/client`](../backend/contracts/openapi.json#L84003) · `getSessionClient` | path: `session_id`* | — | 200: [SessionClient](../backend/contracts/openapi.json#L12553) | StaffSession | Review |
-| [`POST /api/sessions/{session_id}/copy-plan`](../backend/contracts/openapi.json#L84459) · `copy_session_plan_api_sessions__session_id__copy_plan_post` | path: `session_id`*, header: `Idempotency-Key`*, header: `Origin`* | [CopyPlan](../backend/contracts/openapi.json#L2749) | 200: [PlanCopied](../backend/contracts/openapi.json#L8826); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | SessionCSRF + StaffSession | [52.7](#plan-review-and-copy) |
-| [`GET /api/sessions/{session_id}/details`](../backend/contracts/openapi.json#L84972) · `readSessionDetails` | path: `session_id`* | — | 200: [SessionDetailRead](../backend/contracts/openapi.json#L12639) | StaffSession | Review |
-| [`POST /api/sessions/{session_id}/handoff`](../backend/contracts/openapi.json#L85428) · `mark_session_handoff_api_sessions__session_id__handoff_post` | path: `session_id`*, header: `Idempotency-Key`*, header: `Origin`* | [MarkHandoff](../backend/contracts/openapi.json#L5561) | 200: [HandoffSaved](../backend/contracts/openapi.json#L4999) | SessionCSRF + StaffSession | [26.5](#session-undo) |
-| [`GET /api/sessions/{session_id}/handoff-review`](../backend/contracts/openapi.json#L85917) · `review_session_handoff_api_sessions__session_id__handoff_review_get` | path: `session_id`* | — | 200: [HandoffReview](../backend/contracts/openapi.json#L4956) | StaffSession | Review |
-| [`POST /api/sessions/{session_id}/outcome`](../backend/contracts/openapi.json#L86373) · `save_session_outcome_api_sessions__session_id__outcome_post` | path: `session_id`*, header: `Idempotency-Key`*, header: `Origin`* | [SaveOutcome](../backend/contracts/openapi.json#L11783) | 200: [OutcomeSaved](../backend/contracts/openapi.json#L6857); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | SessionCSRF + StaffSession | [40.1 / 37.5](#plan-and-notes) |
-| [`GET /api/sessions/{session_id}/outcome-review`](../backend/contracts/openapi.json#L86886) · `review_session_outcome_api_sessions__session_id__outcome_review_get` | path: `session_id`* | — | 200: [OutcomeReview](../backend/contracts/openapi.json#L6724) | StaffSession | Review |
-| [`POST /api/sessions/{session_id}/plan`](../backend/contracts/openapi.json#L87342) · `save_session_plan_api_sessions__session_id__plan_post` | path: `session_id`*, header: `Idempotency-Key`*, header: `Origin`* | [SavePlan](../backend/contracts/openapi.json#L11879) | 200: [PlanSaved](../backend/contracts/openapi.json#L8997); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | SessionCSRF + StaffSession | [64.1](#plan-and-notes) |
-| [`GET /api/sessions/{session_id}/plan-review`](../backend/contracts/openapi.json#L87855) · `review_session_plan_api_sessions__session_id__plan_review_get` | path: `session_id`*, query: `include_catalogue` | — | 200: [PlanReview](../backend/contracts/openapi.json#L8945) | StaffSession | [17.0](#plan-review-and-copy) |
-| [`POST /api/sessions/{session_id}/postponement`](../backend/contracts/openapi.json#L88321) · `postponeSession` | path: `session_id`*, header: `Idempotency-Key`*, header: `Origin`* | [PostponeSession](../backend/contracts/openapi.json#L9353) | 200: [PostponementState](../backend/contracts/openapi.json#L9406); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | SessionCSRF + StaffSession | [67.6 / 26.7](#booking-changes) |
-| [`GET /api/sessions/{session_id}/postponement-review`](../backend/contracts/openapi.json#L88834) · `reviewSessionPostponement` | path: `session_id`* | — | 200: [PostponementReview](../backend/contracts/openapi.json#L9368) | StaffSession | Review |
-| [`GET /api/sessions/{session_id}/previous-plan`](../backend/contracts/openapi.json#L89290) · `previous_session_plan_api_sessions__session_id__previous_plan_get` | path: `session_id`* | — | 200: [PreviousPlan](../backend/contracts/openapi.json#L9688) | StaffSession | [20.6](#plan-review-and-copy) |
-| [`POST /api/sessions/{session_id}/sign-offs`](../backend/contracts/openapi.json#L89746) · `saveSessionSignoff` | path: `session_id`*, header: `Idempotency-Key`*, header: `Origin`* | [SaveSignoff](../backend/contracts/openapi.json#L12052) | 200: [SignoffRead](../backend/contracts/openapi.json#L13369) | SessionCSRF + StaffSession | [17.3 / 15.3](#signing-and-completion) |
-| [`POST /api/sessions/{session_id}/summary`](../backend/contracts/openapi.json#L90235) · `save_session_summary_api_sessions__session_id__summary_post` | path: `session_id`*, header: `Idempotency-Key`*, header: `Origin`* | [SaveSummary](../backend/contracts/openapi.json#L12089) | 200: [SummarySaved](../backend/contracts/openapi.json#L13523); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | SessionCSRF + StaffSession | [25.6](#plan-and-notes) |
-| [`GET /api/sessions/{session_id}/summary-review`](../backend/contracts/openapi.json#L90748) · `review_session_summary_api_sessions__session_id__summary_review_get` | path: `session_id`* | — | 200: [SummaryReview](../backend/contracts/openapi.json#L13493) | StaffSession | Review |
-| [`POST /api/sessions/{session_id}/time-change`](../backend/contracts/openapi.json#L91204) · `requestSessionTimeChange` | path: `session_id`*, header: `Idempotency-Key`*, header: `Origin`* | [ChangeTime](../backend/contracts/openapi.json#L1820) | 200: [SessionChangeState](../backend/contracts/openapi.json#L12496) | SessionCSRF + StaffSession | [36.4 / 27.2](#booking-changes) |
-| [`POST /api/sessions/{session_id}/trainer-change`](../backend/contracts/openapi.json#L91693) · `requestSessionTrainerChange` | path: `session_id`*, header: `Idempotency-Key`*, header: `Origin`* | [ChangeTrainer](../backend/contracts/openapi.json#L1853) | 200: [SessionChangeState](../backend/contracts/openapi.json#L12496) | SessionCSRF + StaffSession | [30.5 / 26.9](#booking-changes) |
-| [`GET /api/staff/admins`](../backend/contracts/openapi.json#L92182) · `list_admins_api_staff_admins_get` | — | — | 200: array of [AdminDetails](../backend/contracts/openapi.json#L180) | StaffSession | Retain |
-| [`POST /api/staff/admins`](../backend/contracts/openapi.json#L92182) · `createAdmin` | header: `Idempotency-Key`*, header: `Origin`* | [NewAdmin](../backend/contracts/openapi.json#L6174) | 200: [AdminCreated](../backend/contracts/openapi.json#L113) | SessionCSRF + StaffSession | [25.6](#approval-decisions) |
-| [`GET /api/staff/admins/changes/{key}`](../backend/contracts/openapi.json#L93107) · `recover_admin_api_staff_admins_changes__key__get` | path: `key`* | — | 200: [AdminDetails](../backend/contracts/openapi.json#L180) | StaffSession | Retain |
-| [`GET /api/staff/admins/{identity}`](../backend/contracts/openapi.json#L93563) · `get_admin_api_staff_admins__identity__get` | path: `identity`* | — | 200: [AdminDetails](../backend/contracts/openapi.json#L180) | StaffSession | Retain |
-| [`POST /api/staff/admins/{identity}`](../backend/contracts/openapi.json#L93563) · `update_admin_api_staff_admins__identity__post` | path: `identity`*, header: `Idempotency-Key`*, header: `Origin`* | [AdminUpdate](../backend/contracts/openapi.json#L376) | 200: [AdminDetails](../backend/contracts/openapi.json#L180) | SessionCSRF + StaffSession | Retain |
-| [`GET /api/staff/trainer-creations/{request_key}`](../backend/contracts/openapi.json#L94506) · `reconcileTrainerCreation` | path: `request_key`* | — | 200: [TrainerCreated](../backend/contracts/openapi.json#L13597); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | StaffSession | Retain |
-| [`POST /api/staff/trainers`](../backend/contracts/openapi.json#L94986) · `createTrainer` | header: `Idempotency-Key`*, header: `Origin`* | [NewTrainer](../backend/contracts/openapi.json#L6381) | 200: [TrainerCreated](../backend/contracts/openapi.json#L13597); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | SessionCSRF + StaffSession | [44.5](#staff-onboarding) |
-| [`GET /api/trainer-approval-saves/{request_key}`](../backend/contracts/openapi.json#L95489) · `reconcileTrainerApprovals` | path: `request_key`* | — | 200: [ApprovalState](../backend/contracts/openapi.json#L544); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | StaffSession | Retain |
-| [`GET /api/trainer-availability-saves/{request_key}`](../backend/contracts/openapi.json#L95969) · `reconcileTrainerAvailability` | path: `request_key`* | — | 200: [AvailabilityState](../backend/contracts/openapi.json#L1236) | StaffSession | Retain |
-| [`GET /api/trainer-deactivations/{request_key}`](../backend/contracts/openapi.json#L96425) · `reconcileTrainerDeactivation` | path: `request_key`* | — | 200: [TrainerDeactivationState](../backend/contracts/openapi.json#L13849); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | StaffSession | Retain |
-| [`GET /api/trainer-detail-saves/{request_key}`](../backend/contracts/openapi.json#L96905) · `reconcileTrainerDetails` | path: `request_key`* | — | 200: [RateState](../backend/contracts/openapi.json#L9986); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | StaffSession | Retain |
-| [`GET /api/trainer-email-requests/{key}`](../backend/contracts/openapi.json#L97385) · `reconcileTrainerEmailRequest` | path: `key`* | — | 200: [EmailState](../backend/contracts/openapi.json#L4710); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | StaffSession | Retain |
-| [`GET /api/trainer-rate-saves/{request_key}`](../backend/contracts/openapi.json#L97865) · `reconcileTrainerRates` | path: `request_key`* | — | 200: [RateState](../backend/contracts/openapi.json#L9986) | StaffSession | Retain |
-| [`GET /api/trainer-reactivations/{request_key}`](../backend/contracts/openapi.json#L98321) · `reconcileTrainerReactivation` | path: `request_key`* | — | 200: [ReactivationState](../backend/contracts/openapi.json#L10146); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | StaffSession | Retain |
-| [`GET /api/trainers`](../backend/contracts/openapi.json#L98801) · `listTrainers` | query: `limit`, query: `offset` | — | 200: [Page_TrainerSummary_](../backend/contracts/openapi.json#L7484) | StaffSession | Retain |
-| [`GET /api/trainers/{trainer_id}`](../backend/contracts/openapi.json#L99271) · `getTrainer` | path: `trainer_id`* | — | 200: [TrainerSummary](../backend/contracts/openapi.json#L14088) | StaffSession | Retain |
-| [`POST /api/trainers/{trainer_id}/approvals`](../backend/contracts/openapi.json#L99727) · `saveTrainerApprovals` | path: `trainer_id`*, header: `Idempotency-Key`*, header: `Origin`* | [SaveApprovals](../backend/contracts/openapi.json#L11401) | 200: [ApprovalState](../backend/contracts/openapi.json#L544); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | SessionCSRF + StaffSession | Review |
-| [`POST /api/trainers/{trainer_id}/availability`](../backend/contracts/openapi.json#L100240) · `saveTrainerAvailability` | path: `trainer_id`*, header: `Idempotency-Key`*, header: `Origin`* | [SaveAvailability](../backend/contracts/openapi.json#L11534) | 200: [AvailabilityState](../backend/contracts/openapi.json#L1236) | SessionCSRF + StaffSession | [27.1 / 10.7 / 16.8](#weekly-schedules) |
-| [`POST /api/trainers/{trainer_id}/deactivation`](../backend/contracts/openapi.json#L100729) · `saveTrainerDeactivation` | path: `trainer_id`*, header: `Idempotency-Key`*, header: `Origin`* | [TrainerDeactivationSelection](../backend/contracts/openapi.json#L13724) | 200: [TrainerDeactivationState](../backend/contracts/openapi.json#L13849); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | SessionCSRF + StaffSession | [79.2](#trainer-deactivation) |
-| [`GET /api/trainers/{trainer_id}/deactivation-review`](../backend/contracts/openapi.json#L101242) · `reviewTrainerDeactivation` | path: `trainer_id`* | — | 200: [TrainerDeactivationReview](../backend/contracts/openapi.json#L13660) | StaffSession | [358.3 / 14.8](#trainer-deactivation) |
-| [`POST /api/trainers/{trainer_id}/deactivation-review`](../backend/contracts/openapi.json#L101242) · `previewTrainerDeactivation` | path: `trainer_id`*, header: `Idempotency-Key`*, header: `Origin`* | [TrainerDeactivationSelection](../backend/contracts/openapi.json#L13724) | 200: [TrainerDeactivationReview](../backend/contracts/openapi.json#L13660) | SessionCSRF + StaffSession | [14.0](#trainer-deactivation) |
-| [`GET /api/trainers/{trainer_id}/email-change`](../backend/contracts/openapi.json#L102185) · `pendingTrainerEmailChange` | path: `trainer_id`* | — | 200: [PendingEmail](../backend/contracts/openapi.json#L8325) | StaffSession | Review |
-| [`POST /api/trainers/{trainer_id}/email-change`](../backend/contracts/openapi.json#L102185) · `requestTrainerEmailChange` | path: `trainer_id`*, header: `Idempotency-Key`*, header: `Origin`* | [EmailRequest](../backend/contracts/openapi.json#L4654) | 200: [EmailState](../backend/contracts/openapi.json#L4710); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | SessionCSRF + StaffSession | [31.3](#staff-onboarding) |
-| [`POST /api/trainers/{trainer_id}/personal-details`](../backend/contracts/openapi.json#L103152) · `saveTrainerDetails` | path: `trainer_id`*, header: `Idempotency-Key`*, header: `Origin`* | [SaveTrainerDetails](../backend/contracts/openapi.json#L12111) | 200: [RateState](../backend/contracts/openapi.json#L9986); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | SessionCSRF + StaffSession | Review |
-| [`POST /api/trainers/{trainer_id}/rates`](../backend/contracts/openapi.json#L103665) · `saveTrainerRates` | path: `trainer_id`*, header: `Idempotency-Key`*, header: `Origin`* | [SaveRates](../backend/contracts/openapi.json#L11904) | 200: [RateState](../backend/contracts/openapi.json#L9986) | SessionCSRF + StaffSession | Review |
-| [`GET /api/trainers/{trainer_id}/reactivation`](../backend/contracts/openapi.json#L104154) · `reviewTrainerReactivation` | path: `trainer_id`* | — | 200: [ReactivationReview](../backend/contracts/openapi.json#L10099) | StaffSession | Retain |
-| [`POST /api/trainers/{trainer_id}/reactivation`](../backend/contracts/openapi.json#L104154) · `reactivateTrainer` | path: `trainer_id`*, header: `Idempotency-Key`*, header: `Origin`* | [ReactivateTrainer](../backend/contracts/openapi.json#L10030) | 200: [ReactivationState](../backend/contracts/openapi.json#L10146); 202: [ApprovalPending](../backend/contracts/openapi.json#L517) | SessionCSRF + StaffSession | Review |
-| [`POST /auth/challenge`](../backend/contracts/openapi.json#L105121) · `staffChallenge` | header: `Origin`* | [Challenge](../backend/contracts/openapi.json#L1758) | 200: [AuthChallenge](../backend/contracts/openapi.json#L1172) or [SignedIn](../backend/contracts/openapi.json#L13330) | StaffFlow | Retain |
-| [`POST /auth/change-password`](../backend/contracts/openapi.json#L105595) · `staffChangePassword` | header: `Origin`* | [ChangePassword](../backend/contracts/openapi.json#L1793) | 200: [PasswordChanged](../backend/contracts/openapi.json#L7516) | SessionCSRF + StaffSession | Retain |
-| [`POST /auth/daily-mfa/confirm`](../backend/contracts/openapi.json#L106062) · `staffDailyMfaConfirm` | header: `Origin`* | [DailyMfaCode](../backend/contracts/openapi.json#L3009) | 200: [DailyMfaVerified](../backend/contracts/openapi.json#L3096) | SessionCSRF + StaffSession | Retain |
-| [`POST /auth/daily-mfa/enroll`](../backend/contracts/openapi.json#L106529) · `staffDailyMfaEnroll` | header: `Origin`* | [Input](../backend/contracts/openapi.json#L5380) | 200: [DailyMfaEnrollment](../backend/contracts/openapi.json#L3033) | SessionCSRF + StaffSession | Retain |
-| [`POST /auth/daily-mfa/verify`](../backend/contracts/openapi.json#L106996) · `staffDailyMfaVerify` | header: `Origin`* | [DailyMfaCode](../backend/contracts/openapi.json#L3009) | 200: [DailyMfaVerified](../backend/contracts/openapi.json#L3096) | SessionCSRF + StaffSession | Retain |
-| [`GET /auth/email-change`](../backend/contracts/openapi.json#L107463) · `pendingStaffEmailChange` | — | — | 200: [PendingEmail](../backend/contracts/openapi.json#L8325) | StaffSession | Review |
-| [`POST /auth/email-change/{change_id}/cancel`](../backend/contracts/openapi.json#L107907) · `cancelStaffEmailChange` | path: `change_id`*, header: `Origin`* | — | 200: [EmailState](../backend/contracts/openapi.json#L4710) | SessionCSRF + StaffSession | New |
-| [`POST /auth/email-change/{change_id}/reconcile`](../backend/contracts/openapi.json#L108374) · `reconcileStaffEmailChange` | path: `change_id`*, header: `Origin`* | — | 200: [EmailState](../backend/contracts/openapi.json#L4710) | SessionCSRF + StaffSession | [18.3](#email-verification) |
-| [`POST /auth/email-change/{change_id}/send`](../backend/contracts/openapi.json#L108841) · `sendStaffEmailCode` | path: `change_id`*, header: `Origin`* | — | 200: [EmailState](../backend/contracts/openapi.json#L4710) | SessionCSRF + StaffSession | [21.5](#email-verification) |
-| [`POST /auth/email-change/{change_id}/verify`](../backend/contracts/openapi.json#L109308) · `verifyStaffEmailChange` | path: `change_id`*, header: `Origin`* | [EmailCode](../backend/contracts/openapi.json#L4566) | 200: [EmailState](../backend/contracts/openapi.json#L4710) | SessionCSRF + StaffSession | [19.8](#email-verification) |
-| [`POST /auth/forgot-password`](../backend/contracts/openapi.json#L109785) · `staffForgotPassword` | header: `Origin`* | [ForgotPassword](../backend/contracts/openapi.json#L4890) | 200: [RecoveryStarted](../backend/contracts/openapi.json#L10489) | No declared staff security | Retain |
-| [`GET /auth/policy`](../backend/contracts/openapi.json#L110246) · `staffAuthPolicy` | — | — | 200: [AuthPolicy](../backend/contracts/openapi.json#L1208) | No declared staff security | Retain |
-| [`POST /auth/refresh`](../backend/contracts/openapi.json#L110685) · `staffRefresh` | header: `Origin`* | [Input](../backend/contracts/openapi.json#L5380) | 200: [Refreshed](../backend/contracts/openapi.json#L10503) | SessionCSRF + StaffSession | Retain |
-| [`POST /auth/reset-password`](../backend/contracts/openapi.json#L111152) · `staffResetPassword` | header: `Origin`* | [ResetPassword](../backend/contracts/openapi.json#L11131) | 200: [PasswordReset](../backend/contracts/openapi.json#L7576) | StaffFlow | Retain |
-| [`GET /auth/session`](../backend/contracts/openapi.json#L111618) · `staffSessionBootstrap` | — | — | 200: [SessionBootstrap](../backend/contracts/openapi.json#L12352) | StaffSession | Retain |
-| [`POST /auth/sign-in`](../backend/contracts/openapi.json#L112062) · `staffSignIn` | header: `Origin`* | [SignIn](../backend/contracts/openapi.json#L13293) | 200: [AuthChallenge](../backend/contracts/openapi.json#L1172) | No declared staff security | Review |
-| [`POST /auth/sign-out`](../backend/contracts/openapi.json#L112523) · `staffSignOut` | header: `Origin`* | [SignOut](../backend/contracts/openapi.json#L13318) | 200: [SignedOut](../backend/contracts/openapi.json#L13354) | SessionCSRF + StaffSession | Retain |
-| [`GET /health/live`](../backend/contracts/openapi.json#L112990) · `healthLive` | — | — | 200: [Live](../backend/contracts/openapi.json#L5525) | No declared staff security | Retain |
-| [`GET /health/ready`](../backend/contracts/openapi.json#L113429) · `healthReady` | — | — | 200: [Ready](../backend/contracts/openapi.json#L10207) | No declared staff security | Retain |
-| [`GET /me`](../backend/contracts/openapi.json#L113868) · `staffMe` | — | — | 200: [SessionInfo](../backend/contracts/openapi.json#L12733) | StaffSession | Retain |
+| [`GET /api/admin-email-requests/{key}`](../backend/contracts/openapi.json#L14513) · `adminEmailRequestReceipt` | path: `key`* | — | 200: [EmailState](../backend/contracts/openapi.json#L4746) | StaffSession | Retain |
+| [`POST /api/admin-profile/email-change`](../backend/contracts/openapi.json#L14969) · `requestAdminEmailChange` | header: `Idempotency-Key`*, header: `Origin`* | [EmailRequest](../backend/contracts/openapi.json#L4690) | 200: [EmailState](../backend/contracts/openapi.json#L4746) | SessionCSRF + StaffSession | Unmeasured |
+| [`GET /api/admin-requests`](../backend/contracts/openapi.json#L15448) · `list_requests_api_admin_requests_get` | — | — | 200: array of [AdminRequestView](../backend/contracts/openapi.json#L322) | StaffSession | Review |
+| [`GET /api/admin-requests/decisions/{key}`](../backend/contracts/openapi.json#L15896) · `recover_decision_api_admin_requests_decisions__key__get` | path: `key`* | — | 200: [AdminRequestView](../backend/contracts/openapi.json#L322) | StaffSession | Retain |
+| [`GET /api/admin-requests/{identity}/attachment`](../backend/contracts/openapi.json#L16352) · `attachment_api_admin_requests__identity__attachment_get` | path: `identity`* | — | 200: [ReadLease](../backend/contracts/openapi.json#L10219) | StaffSession | Review |
+| [`GET /api/admin-requests/{identity}/attachment/check`](../backend/contracts/openapi.json#L16808) · `check_attachment_api_admin_requests__identity__attachment_check_get` | path: `identity`*, query: `version`* | — | 200: [MediaReadCheck](../backend/contracts/openapi.json#L5769) | StaffSession | Retain |
+| [`POST /api/admin-requests/{identity}/decision`](../backend/contracts/openapi.json#L17273) · `decide_request_api_admin_requests__identity__decision_post` | path: `identity`*, header: `Idempotency-Key`*, header: `Origin`* | [AdminDecision](../backend/contracts/openapi.json#L191) | 200: [AdminRequestView](../backend/contracts/openapi.json#L322) | SessionCSRF + StaffSession | [22.8 / 53.0](#approval-decisions) |
+| [`GET /api/assessment-forms`](../backend/contracts/openapi.json#L17762) · `listAssessmentForms` | query: `limit`, query: `offset` | — | 200: [Page_FormDefinition_](../backend/contracts/openapi.json#L7456) | StaffSession | Retain |
+| [`GET /api/assessment-pdf-imports/{key}`](../backend/contracts/openapi.json#L18233) · `recoverAssessmentPdfImport` | path: `key`* | — | 200: [PdfImportResult](../backend/contracts/openapi.json#L8178) | StaffSession | Retain |
+| [`GET /api/assessment-pdf-originals/{identity}`](../backend/contracts/openapi.json#L18690) · `readOriginalAssessmentPdf` | path: `identity`* | — | 200: [PdfFile](../backend/contracts/openapi.json#L8129) | StaffSession | Review |
+| [`GET /api/assessment-saves/{request_key}`](../backend/contracts/openapi.json#L19147) · `reconcileAssessmentSave` | path: `request_key`* | — | 200: [AssessmentRevision](../backend/contracts/openapi.json#L642); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | StaffSession | Review |
+| [`GET /api/assessments/{assessment_id}`](../backend/contracts/openapi.json#L19628) · `getAssessment` | path: `assessment_id`* | — | 200: [AssessmentRevision](../backend/contracts/openapi.json#L642) | StaffSession | Review |
+| [`GET /api/assessments/{assessment_id}/revisions`](../backend/contracts/openapi.json#L20085) · `listAssessmentHistory` | path: `assessment_id`*, query: `limit`, query: `offset` | — | 200: [Page_AssessmentRevision_](../backend/contracts/openapi.json#L7392) | StaffSession | Retain |
+| [`POST /api/assessments/{assessment_id}/revisions`](../backend/contracts/openapi.json#L20085) · `saveAssessmentRevision` | path: `assessment_id`*, header: `Idempotency-Key`*, header: `Origin`* | [SaveAssessment](../backend/contracts/openapi.json#L11466) | 200: [AssessmentRevision](../backend/contracts/openapi.json#L642); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | SessionCSRF + StaffSession | Review |
+| [`GET /api/client-creations/{request_key}`](../backend/contracts/openapi.json#L21078) · `reconcileClientCreation` | path: `request_key`* | — | 200: [CreatedClient](../backend/contracts/openapi.json#L2941); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | StaffSession | Retain |
+| [`GET /api/client-deactivations/{request_key}`](../backend/contracts/openapi.json#L21558) · `reconcileClientDeactivation` | path: `request_key`* | — | 200: [DeactivationState](../backend/contracts/openapi.json#L3232); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | StaffSession | Retain |
+| [`GET /api/client-detail-saves/{request_key}`](../backend/contracts/openapi.json#L22038) · `reconcileClientPersonalDetails` | path: `request_key`* | — | 200: [ClientDetailState](../backend/contracts/openapi.json#L2008); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | StaffSession | Retain |
+| [`GET /api/client-note-saves/{request_key}`](../backend/contracts/openapi.json#L22518) · `reconcileClientNotes` | path: `request_key`* | — | 200: [NoteState](../backend/contracts/openapi.json#L6546); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | StaffSession | Retain |
+| [`POST /api/client-onboarding/matches`](../backend/contracts/openapi.json#L22998) · `previewClientTrainerMatches` | query: `include_trainer_names`, header: `Idempotency-Key`*, header: `Origin`* | [MatchRequest](../backend/contracts/openapi.json#L5612) | 200: [MatchResult](../backend/contracts/openapi.json#L5673) | SessionCSRF + StaffSession | Review |
+| [`GET /api/client-reactivations/{request_key}`](../backend/contracts/openapi.json#L23487) · `reconcileClientReactivation` | path: `request_key`* | — | 200: [ClientReactivationState](../backend/contracts/openapi.json#L2208); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | StaffSession | Retain |
+| [`GET /api/client-renewals/{request_key}`](../backend/contracts/openapi.json#L23967) · `reconcileClientRenewal` | path: `request_key`* | — | 200: [ClientRenewalState](../backend/contracts/openapi.json#L2235); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | StaffSession | Retain |
+| [`GET /api/client-trainer-assignments/{request_key}`](../backend/contracts/openapi.json#L24447) · `reconcileClientTrainerAssignment` | path: `request_key`* | — | 200: [AssignmentState](../backend/contracts/openapi.json#L1098); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | StaffSession | Retain |
+| [`GET /api/client-weekly-schedules/{request_key}`](../backend/contracts/openapi.json#L24927) · `reconcileClientWeeklySchedule` | path: `request_key`* | — | 200: [ClientWeeklyState](../backend/contracts/openapi.json#L2513); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | StaffSession | Retain |
+| [`GET /api/clients`](../backend/contracts/openapi.json#L25407) · `listClients` | query: `limit`, query: `offset` | — | 200: [Page_ClientSummary_](../backend/contracts/openapi.json#L7424) | StaffSession | Retain |
+| [`POST /api/clients`](../backend/contracts/openapi.json#L25407) · `createClient` | header: `Idempotency-Key`*, header: `Origin`* | [CreateClient](../backend/contracts/openapi.json#L2812) | 200: [CreatedClient](../backend/contracts/openapi.json#L2941); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | SessionCSRF + StaffSession | Review |
+| [`GET /api/clients/{client_id}`](../backend/contracts/openapi.json#L26378) · `getClient` | path: `client_id`* | — | 200: [ClientDetail](../backend/contracts/openapi.json#L1944) | StaffSession | Retain |
+| [`GET /api/clients/{client_id}/assessment-records`](../backend/contracts/openapi.json#L26834) · `getClientAssessmentRecords` | path: `client_id`* | — | 200: [ClientAssessmentRecords](../backend/contracts/openapi.json#L1910) | StaffSession | Retain |
+| [`GET /api/clients/{client_id}/deactivation`](../backend/contracts/openapi.json#L27291) · `reviewClientDeactivation` | path: `client_id`* | — | 200: [DeactivationReview](../backend/contracts/openapi.json#L3184) | StaffSession | Retain |
+| [`POST /api/clients/{client_id}/deactivation`](../backend/contracts/openapi.json#L27291) · `deactivateClient` | path: `client_id`*, header: `Idempotency-Key`*, header: `Origin`* | [DeactivateClient](../backend/contracts/openapi.json#L3147) | 200: [DeactivationState](../backend/contracts/openapi.json#L3232); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | SessionCSRF + StaffSession | [34.2](#client-assignment) |
+| [`GET /api/clients/{client_id}/notes`](../backend/contracts/openapi.json#L28258) · `getClientNotes` | path: `client_id`* | — | 200: [NoteView](../backend/contracts/openapi.json#L6566) | StaffSession | Retain |
+| [`POST /api/clients/{client_id}/notes`](../backend/contracts/openapi.json#L28258) · `saveClientNotes` | path: `client_id`*, header: `Idempotency-Key`*, header: `Origin`* | [SaveNotes](../backend/contracts/openapi.json#L11810) | 200: [NoteState](../backend/contracts/openapi.json#L6546); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | SessionCSRF + StaffSession | Review |
+| [`POST /api/clients/{client_id}/packages`](../backend/contracts/openapi.json#L29225) · `renewClientPackage` | path: `client_id`*, header: `Idempotency-Key`*, header: `Origin`* | [RenewPackage](../backend/contracts/openapi.json#L10576) | 200: [ClientRenewalState](../backend/contracts/openapi.json#L2235); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | SessionCSRF + StaffSession | Review |
+| [`POST /api/clients/{client_id}/packages/{purchase_id}/reactivation`](../backend/contracts/openapi.json#L29738) · `reactivatePackage` | path: `client_id`*, path: `purchase_id`*, header: `Idempotency-Key`*, header: `Origin`* | [ReactivationDates](../backend/contracts/openapi.json#L10117) | 200: [PackageReactivationState](../backend/contracts/openapi.json#L7280); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | SessionCSRF + StaffSession | [37.2](#reactivation) |
+| [`GET /api/clients/{client_id}/packages/{purchase_id}/reactivation-review`](../backend/contracts/openapi.json#L30261) · `reviewPackageReactivation` | path: `client_id`*, path: `purchase_id`* | — | 200: [PackageReactivationReview](../backend/contracts/openapi.json#L7215) | StaffSession | Review |
+| [`POST /api/clients/{client_id}/packages/{purchase_id}/reactivation-review`](../backend/contracts/openapi.json#L30261) · `previewPackageReactivationDates` | path: `client_id`*, path: `purchase_id`*, header: `Idempotency-Key`*, header: `Origin`* | [ReactivationDates](../backend/contracts/openapi.json#L10117) | 200: [PackageReactivationReview](../backend/contracts/openapi.json#L7215) | SessionCSRF + StaffSession | [17.2](#reactivation) |
+| [`POST /api/clients/{client_id}/personal-details`](../backend/contracts/openapi.json#L31224) · `saveClientPersonalDetails` | path: `client_id`*, header: `Idempotency-Key`*, header: `Origin`* | [SaveClientDetails](../backend/contracts/openapi.json#L11604) | 200: [ClientDetailState](../backend/contracts/openapi.json#L2008); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | SessionCSRF + StaffSession | Review |
+| [`GET /api/clients/{client_id}/progress`](../backend/contracts/openapi.json#L31737) · `read_client_progress_api_clients__client_id__progress_get` | path: `client_id`*, query: `include_counts` | — | 200: [ClientProgress](../backend/contracts/openapi.json#L2109) | StaffSession | Retain |
+| [`GET /api/clients/{client_id}/purchases/{purchase_id}/action-review`](../backend/contracts/openapi.json#L32203) · `reviewPackageAction` | path: `client_id`*, path: `purchase_id`*, query: `operation`* | — | 200: [PackageActionReview](../backend/contracts/openapi.json#L6996) | StaffSession | Review |
+| [`POST /api/clients/{client_id}/purchases/{purchase_id}/actions`](../backend/contracts/openapi.json#L32682) · `savePackageAction` | path: `client_id`*, path: `purchase_id`*, header: `Idempotency-Key`*, header: `Origin`* | [SavePackageAction](../backend/contracts/openapi.json#L11896) | 200: [PackageActionState](../backend/contracts/openapi.json#L7063); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | SessionCSRF + StaffSession | [27.3 / 42.7](#package-changes-and-undo) |
+| [`POST /api/clients/{client_id}/reactivation`](../backend/contracts/openapi.json#L33205) · `reactivateClient` | path: `client_id`*, header: `Idempotency-Key`*, header: `Origin`* | [ReactivationDates](../backend/contracts/openapi.json#L10117) | 200: [ClientReactivationState](../backend/contracts/openapi.json#L2208); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | SessionCSRF + StaffSession | [48.3](#reactivation) |
+| [`GET /api/clients/{client_id}/reactivation-review`](../backend/contracts/openapi.json#L33718) · `reviewClientReactivation` | path: `client_id`* | — | 200: [ClientReactivationReview](../backend/contracts/openapi.json#L2149) | StaffSession | Review |
+| [`POST /api/clients/{client_id}/reactivation-review`](../backend/contracts/openapi.json#L33718) · `previewClientReactivationDates` | path: `client_id`*, header: `Idempotency-Key`*, header: `Origin`* | [ReactivationDates](../backend/contracts/openapi.json#L10117) | 200: [ClientReactivationReview](../backend/contracts/openapi.json#L2149) | SessionCSRF + StaffSession | [13.2](#client-assignment) |
+| [`POST /api/clients/{client_id}/renewal-matches`](../backend/contracts/openapi.json#L34661) · `previewClientRenewalMatches` | path: `client_id`*, query: `include_trainer_names`, header: `Idempotency-Key`*, header: `Origin`* | [RenewalMatchRequest](../backend/contracts/openapi.json#L10658) | 200: [MatchResult](../backend/contracts/openapi.json#L5673) | SessionCSRF + StaffSession | Review |
+| [`GET /api/clients/{client_id}/renewal-review`](../backend/contracts/openapi.json#L35160) · `reviewClientPackageRenewal` | path: `client_id`* | — | 200: [RenewalReview](../backend/contracts/openapi.json#L10806) | StaffSession | Review |
+| [`POST /api/clients/{client_id}/report-actions`](../backend/contracts/openapi.json#L35616) · `record_progress_report_api_clients__client_id__report_actions_post` | path: `client_id`*, header: `Idempotency-Key`*, header: `Origin`* | [ReportAction](../backend/contracts/openapi.json#L10964) | 200: [ReportEvent](../backend/contracts/openapi.json#L11009) | SessionCSRF + StaffSession | Review |
+| [`GET /api/clients/{client_id}/report-history`](../backend/contracts/openapi.json#L36105) · `read_progress_report_history_api_clients__client_id__report_history_get` | path: `client_id`*, query: `purchase_id` | — | 200: array of [ReportEvent](../backend/contracts/openapi.json#L11009) | StaffSession | Retain |
+| [`POST /api/clients/{client_id}/trainer-assignment`](../backend/contracts/openapi.json#L36582) · `saveClientTrainerAssignment` | path: `client_id`*, header: `Idempotency-Key`*, header: `Origin`* | [SaveAssignment](../backend/contracts/openapi.json#L11547) | 200: [AssignmentState](../backend/contracts/openapi.json#L1098); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | SessionCSRF + StaffSession | [73.0](#client-assignment) |
+| [`GET /api/clients/{client_id}/trainer-assignment-review`](../backend/contracts/openapi.json#L37095) · `reviewClientTrainerAssignment` | path: `client_id`*, query: `purchaseId` | — | 200: [AssignmentReview](../backend/contracts/openapi.json#L953) | StaffSession | Review |
+| [`POST /api/clients/{client_id}/weekly-schedule`](../backend/contracts/openapi.json#L37568) · `saveClientWeeklySchedule` | path: `client_id`*, header: `Idempotency-Key`*, header: `Origin`* | [SaveClientWeeklySchedule](../backend/contracts/openapi.json#L11645) | 200: [ClientWeeklyState](../backend/contracts/openapi.json#L2513); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | SessionCSRF + StaffSession | [71.5 / 37.1 / 20.0](#weekly-schedules) |
+| [`GET /api/clients/{client_id}/weekly-schedule-review`](../backend/contracts/openapi.json#L38081) · `reviewClientWeeklySchedule` | path: `client_id`* | — | 200: [ClientWeeklyReview](../backend/contracts/openapi.json#L2346) | StaffSession | Review |
+| [`POST /api/clients/{client_id}/weekly-schedule-review`](../backend/contracts/openapi.json#L38081) · `previewClientWeeklySchedule` | path: `client_id`*, header: `Idempotency-Key`*, header: `Origin`* | [SaveClientWeeklySchedule](../backend/contracts/openapi.json#L11645) | 200: [ClientWeeklyPreview](../backend/contracts/openapi.json#L2318) | SessionCSRF + StaffSession | [11.86](#weekly-schedules) |
+| [`GET /api/clock`](../backend/contracts/openapi.json#L39024) · `staffClock` | — | — | 200: [ServerClock](../backend/contracts/openapi.json#L12176) | StaffSession | Retain |
+| [`GET /api/content`](../backend/contracts/openapi.json#L39468) · `staffContent` | — | — | 200: array of [ContentState](../backend/contracts/openapi.json#L2668) | StaffSession | Review |
+| [`POST /api/content`](../backend/contracts/openapi.json#L39468) · `saveContent` | header: `Idempotency-Key`*, header: `Origin`* | [SaveContent](../backend/contracts/openapi.json#L11670) | 200: [ContentState](../backend/contracts/openapi.json#L2668); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | SessionCSRF + StaffSession | Review |
+| [`GET /api/content-saves/{request_key}`](../backend/contracts/openapi.json#L40417) · `reconcileContent` | path: `request_key`* | — | 200: [ContentState](../backend/contracts/openapi.json#L2668); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | StaffSession | Retain |
+| [`GET /api/directory`](../backend/contracts/openapi.json#L40897) · `staffDirectory` | — | — | 200: [DirectorySnapshot](../backend/contracts/openapi.json#L4073) | StaffSession | Review |
+| [`GET /api/exercise-library`](../backend/contracts/openapi.json#L41341) · `catalogue_api_exercise_library_get` | — | — | 200: [Catalogue](../backend/contracts/openapi.json#L1666) | StaffSession | Review |
+| [`GET /api/exercise-library/media/{identity}`](../backend/contracts/openapi.json#L41785) · `read_api_exercise_library_media__identity__get` | path: `identity`* | — | 200: [ReadLease](../backend/contracts/openapi.json#L10219) | StaffSession | Review |
+| [`GET /api/exercise-library/media/{identity}/check`](../backend/contracts/openapi.json#L42241) · `recheck_api_exercise_library_media__identity__check_get` | path: `identity`*, query: `version`* | — | 200: [MediaReadCheck](../backend/contracts/openapi.json#L5769) | StaffSession | Retain |
+| [`POST /api/exercise-library/save-intents`](../backend/contracts/openapi.json#L42706) · `reserve_api_exercise_library_save_intents_post` | header: `Idempotency-Key`*, header: `Origin`* | [SaveLibrary](../backend/contracts/openapi.json#L11707) | 200: [LibraryIntentView](../backend/contracts/openapi.json#L5489) | SessionCSRF + StaffSession | [11.35](#exercise-library-and-sharing) |
+| [`GET /api/exercise-library/save-intents/{key}`](../backend/contracts/openapi.json#L43183) · `recover_api_exercise_library_save_intents__key__get` | path: `key`* | — | 200: [LibraryIntentView](../backend/contracts/openapi.json#L5489); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | StaffSession | Retain |
+| [`POST /api/exercise-library/save-intents/{key}/commit`](../backend/contracts/openapi.json#L43663) · `commit_api_exercise_library_save_intents__key__commit_post` | path: `key`*, header: `Idempotency-Key`*, header: `Origin`* | [OriginalLibraryAction](../backend/contracts/openapi.json#L6753) | 200: [LibraryExercise](../backend/contracts/openapi.json#L5422); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | SessionCSRF + StaffSession | [15.7](#exercise-library-and-sharing) |
+| [`POST /api/exercise-library/save-intents/{key}/upload`](../backend/contracts/openapi.json#L44174) · `upload_api_exercise_library_save_intents__key__upload_post` | path: `key`*, header: `Idempotency-Key`*, header: `Origin`* | [OriginalLibraryAction](../backend/contracts/openapi.json#L6753) | 200: [UploadLease](../backend/contracts/openapi.json#L14310) | SessionCSRF + StaffSession | Retain |
+| [`GET /api/message-read-saves/{request_key}`](../backend/contracts/openapi.json#L44661) · `reconcileMessageReadState` | path: `request_key`* | — | 200: [MessageReadState](../backend/contracts/openapi.json#L5851) | StaffSession | Retain |
+| [`GET /api/messages`](../backend/contracts/openapi.json#L45117) · `personalMessages` | — | — | 200: array of [PersonalMessage](../backend/contracts/openapi.json#L8576) | StaffSession | Review |
+| [`POST /api/messages/{message_id}/dismiss-renewal`](../backend/contracts/openapi.json#L45565) · `dismissRenewal` | path: `message_id`*, header: `Idempotency-Key`*, header: `Origin`* | [DismissRenewal](../backend/contracts/openapi.json#L4548) | 200: [RenewalState](../backend/contracts/openapi.json#L10929) | SessionCSRF + StaffSession | Review |
+| [`POST /api/messages/{message_id}/read-state`](../backend/contracts/openapi.json#L46054) · `saveMessageReadState` | path: `message_id`*, header: `Idempotency-Key`*, header: `Origin`* | [SaveMessageRead](../backend/contracts/openapi.json#L11790) | 200: [MessageReadState](../backend/contracts/openapi.json#L5851) | SessionCSRF + StaffSession | Review |
+| [`GET /api/owner-email-requests/{key}`](../backend/contracts/openapi.json#L46543) · `ownerEmailRequestReceipt` | path: `key`* | — | 200: [EmailState](../backend/contracts/openapi.json#L4746) | StaffSession | Retain |
+| [`GET /api/owner-profile`](../backend/contracts/openapi.json#L46999) · `ownerProfile` | — | — | 200: [ProfileView](../backend/contracts/openapi.json#L9841) | StaffSession | Retain |
+| [`POST /api/owner-profile`](../backend/contracts/openapi.json#L46999) · `saveOwnerProfile` | header: `Idempotency-Key`*, header: `Origin`* | [ProfileSave](../backend/contracts/openapi.json#L9822) | 200: [ProfileView](../backend/contracts/openapi.json#L9841) | SessionCSRF + StaffSession | Review |
+| [`POST /api/owner-profile/email-change`](../backend/contracts/openapi.json#L47920) · `requestOwnerEmailChange` | header: `Idempotency-Key`*, header: `Origin`* | [EmailRequest](../backend/contracts/openapi.json#L4690) | 200: [EmailState](../backend/contracts/openapi.json#L4746) | SessionCSRF + StaffSession | [134.0](#staff-onboarding) |
+| [`GET /api/owner-profile/saves/{key}`](../backend/contracts/openapi.json#L48399) · `ownerProfileReceipt` | path: `key`* | — | 200: [ProfileView](../backend/contracts/openapi.json#L9841) | StaffSession | Retain |
+| [`POST /api/package-actions/{identity}/undo`](../backend/contracts/openapi.json#L48855) · `undo_api_package_actions__identity__undo_post` | path: `identity`*, header: `Idempotency-Key`*, header: `Origin`* | [UndoPackageDeletion](../backend/contracts/openapi.json#L14183) | 200: [PackageUndoState](../backend/contracts/openapi.json#L7365); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | SessionCSRF + StaffSession | [36.4](#package-changes-and-undo) |
+| [`GET /api/package-actions/{identity}/undo-review`](../backend/contracts/openapi.json#L49368) · `undo_review_api_package_actions__identity__undo_review_get` | path: `identity`* | — | 200: [PackageUndoReview](../backend/contracts/openapi.json#L7313) | StaffSession | [14.9](#package-changes-and-undo) |
+| [`GET /api/package-actions/{key}`](../backend/contracts/openapi.json#L49824) · `reconcilePackageAction` | path: `key`* | — | 200: [PackageActionState](../backend/contracts/openapi.json#L7063); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | StaffSession | Review |
+| [`GET /api/package-reactivations/{request_key}`](../backend/contracts/openapi.json#L50304) · `reconcilePackageReactivation` | path: `request_key`* | — | 200: [PackageReactivationState](../backend/contracts/openapi.json#L7280); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | StaffSession | Retain |
+| [`GET /api/package-undos/{key}`](../backend/contracts/openapi.json#L50784) · `undo_reconcile_api_package_undos__key__get` | path: `key`* | — | 200: [PackageUndoState](../backend/contracts/openapi.json#L7365); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | StaffSession | Retain |
+| [`POST /api/packages`](../backend/contracts/openapi.json#L51264) · `savePackage` | header: `Idempotency-Key`*, header: `Origin`* | [SavePackage](../backend/contracts/openapi.json#L11859) | 200: [DirectoryPackage](../backend/contracts/openapi.json#L3404); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | SessionCSRF + StaffSession | Review |
+| [`GET /api/packages/saves/{request_key}`](../backend/contracts/openapi.json#L51767) · `reconcilePackageSave` | path: `request_key`* | — | 200: [DirectoryPackage](../backend/contracts/openapi.json#L3404); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | StaffSession | Retain |
+| [`POST /api/people/{person_id}/assessment-pdfs/export`](../backend/contracts/openapi.json#L52247) · `exportAssessmentPdfs` | path: `person_id`*, header: `Idempotency-Key`*, header: `Origin`* | [PdfExportBody](../backend/contracts/openapi.json#L8091) | 200: [PdfExportResult](../backend/contracts/openapi.json#L8106) | SessionCSRF + StaffSession | [629.7](#assessment-pdfs) |
+| [`POST /api/people/{person_id}/assessment-pdfs/import`](../backend/contracts/openapi.json#L52737) · `importAssessmentPdfs` | path: `person_id`*, header: `Idempotency-Key`*, header: `Origin`* | [PdfImportBody](../backend/contracts/openapi.json#L8153) | 200: [PdfImportResult](../backend/contracts/openapi.json#L8178) | SessionCSRF + StaffSession | [480.1](#assessment-pdfs) |
+| [`GET /api/people/{person_id}/assessment-pdfs/originals`](../backend/contracts/openapi.json#L53227) · `listOriginalAssessmentPdfs` | path: `person_id`*, query: `offset` | — | 200: [PdfOriginalPage](../backend/contracts/openapi.json#L8209) | StaffSession | Retain |
+| [`POST /api/people/{person_id}/assessment-pdfs/review`](../backend/contracts/openapi.json#L53695) · `reviewAssessmentPdfs` | path: `person_id`*, header: `Origin`* | [PdfReviewBody](../backend/contracts/openapi.json#L8262) | 200: [PdfReviewResult](../backend/contracts/openapi.json#L8281) | SessionCSRF + StaffSession | [430.7](#assessment-pdfs) |
+| [`GET /api/people/{person_id}/assessments`](../backend/contracts/openapi.json#L54173) · `listPersonAssessments` | path: `person_id`*, query: `limit`, query: `offset`, query: `formId` | — | 200: [Page_AssessmentRevision_](../backend/contracts/openapi.json#L7392) | StaffSession | Retain |
+| [`POST /api/people/{person_id}/assessments`](../backend/contracts/openapi.json#L54173) · `createPersonAssessment` | path: `person_id`*, header: `Idempotency-Key`*, header: `Origin`* | [NewAssessment](../backend/contracts/openapi.json#L6263) | 200: [AssessmentRevision](../backend/contracts/openapi.json#L642); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | SessionCSRF + StaffSession | Review |
+| [`GET /api/portal/admins`](../backend/contracts/openapi.json#L55184) · `readPortalAdminPage` | query: `page`, query: `query`, query: `status`, query: `gender` | — | 200: [AdminPage](../backend/contracts/openapi.json#L263) | SessionCSRF + StaffSession | Review |
+| [`GET /api/portal/approvals`](../backend/contracts/openapi.json#L55680) · `readPortalApprovalPage` | query: `page`, query: `subject` | — | 200: [ApprovalPage](../backend/contracts/openapi.json#L501) | SessionCSRF + StaffSession | Review |
+| [`GET /api/portal/catalogue/{resource}`](../backend/contracts/openapi.json#L56156) · `readPortalCataloguePage` | path: `resource`*, query: `page`, query: `subject`, query: `query`, query: `status`, query: `category`, query: `selection` | — | 200: [CataloguePage](../backend/contracts/openapi.json#L1690) | SessionCSRF + StaffSession | Retain |
+| [`GET /api/portal/content`](../backend/contracts/openapi.json#L56692) · `readPortalContentPage` | query: `page`, query: `subject`, query: `query`, query: `status` | — | 200: [ContentPage](../backend/contracts/openapi.json#L2593) | SessionCSRF + StaffSession | Retain |
+| [`GET /api/portal/context`](../backend/contracts/openapi.json#L57195) · `readPortalContext` | — | — | 200: [PortalContext](../backend/contracts/openapi.json#L9067) | SessionCSRF + StaffSession | Retain |
+| [`GET /api/portal/directory`](../backend/contracts/openapi.json#L57640) · `readPortalDirectoryPage` | query: `resource`*, query: `page`, query: `subject`, query: `revision`, query: `query`, query: `status`, query: `kind`, query: `gender`, query: `trainer`, query: `assigned`, query: `frequency`, query: `prepare` | — | 200: [DirectoryResponse](../backend/contracts/openapi.json#L3826) | SessionCSRF + StaffSession | Review |
+| [`GET /api/portal/inbox`](../backend/contracts/openapi.json#L58247) · `readPortalInbox` | query: `page`, query: `subject`, query: `category`, query: `query`, query: `start`, query: `end` | — | 200: [InboxPage](../backend/contracts/openapi.json#L5112) | SessionCSRF + StaffSession | Review |
+| [`GET /api/portal/initial`](../backend/contracts/openapi.json#L58814) · `readPortalInitial` | — | — | 200: [InitialRead](../backend/contracts/openapi.json#L5264) | SessionCSRF + StaffSession | [Owner GET 254.5](#login-preparation) |
+| [`GET /api/portal/remuneration`](../backend/contracts/openapi.json#L59259) · `readPortalPayOverview` | query: `cycle`, query: `page` | — | 200: [PayOverview](../backend/contracts/openapi.json#L7665) | SessionCSRF + StaffSession | Retain |
+| [`GET /api/portal/remuneration-cycles`](../backend/contracts/openapi.json#L59744) · `readPortalPayCycles` | query: `page` | — | 200: [CyclePage](../backend/contracts/openapi.json#L2974) | SessionCSRF + StaffSession | Review |
+| [`GET /api/portal/sessions`](../backend/contracts/openapi.json#L60203) · `readPortalSessionPage` | query: `page`, query: `query`, query: `period`, query: `status`, query: `start`, query: `end`, query: `client`, query: `prepare` | — | 200: [PreparedSessionPage](../backend/contracts/openapi.json#L9615) | SessionCSRF + StaffSession | Review |
+| [`GET /api/portal/summary`](../backend/contracts/openapi.json#L60765) · `readPortalSummary` | — | — | 200: [HomeSummary](../backend/contracts/openapi.json#L5066) | SessionCSRF + StaffSession | Review |
+| [`GET /api/portal/view`](../backend/contracts/openapi.json#L61210) · `readPortalView` | query: `view`*, query: `subject`, query: `start`, query: `end`, query: `revision` | — | 200: [ViewRead](../backend/contracts/openapi.json#L14332) | SessionCSRF + StaffSession | Review |
+| [`GET /api/remuneration`](../backend/contracts/openapi.json#L61738) · `list_remuneration_api_remuneration_get` | — | — | 200: array of [PayView](../backend/contracts/openapi.json#L8060) | StaffSession | Review |
+| [`GET /api/remuneration-approvals/{request_key}`](../backend/contracts/openapi.json#L62186) · `remuneration_approval_receipt_api_remuneration_approvals__request_key__get` | path: `request_key`* | — | 200: [PaySaved](../backend/contracts/openapi.json#L7940) | StaffSession | Retain |
+| [`GET /api/remuneration-batches/{request_key}`](../backend/contracts/openapi.json#L62642) · `remuneration_batch_receipt_api_remuneration_batches__request_key__get` | path: `request_key`* | — | 200: array of [PaySaved](../backend/contracts/openapi.json#L7940) | StaffSession | Review |
+| [`POST /api/remuneration/{cycle_key}/approval`](../backend/contracts/openapi.json#L63102) · `approve_all_remuneration_api_remuneration__cycle_key__approval_post` | path: `cycle_key`*, header: `Idempotency-Key`*, header: `Origin`* | [ApproveBatch](../backend/contracts/openapi.json#L605) | 200: array of [PaySaved](../backend/contracts/openapi.json#L7940) | SessionCSRF + StaffSession | Review |
+| [`GET /api/remuneration/{cycle_key}/{trainer_id}`](../backend/contracts/openapi.json#L63594) · `remuneration_detail_api_remuneration__cycle_key___trainer_id__get` | path: `cycle_key`*, path: `trainer_id`* | — | 200: [PayRecord](../backend/contracts/openapi.json#L7722) | StaffSession | Review |
+| [`POST /api/remuneration/{cycle_key}/{trainer_id}/approval`](../backend/contracts/openapi.json#L64059) · `approve_remuneration_api_remuneration__cycle_key___trainer_id__approval_post` | path: `cycle_key`*, path: `trainer_id`*, header: `Idempotency-Key`*, header: `Origin`* | [ApprovePay](../backend/contracts/openapi.json#L627) | 200: [PaySaved](../backend/contracts/openapi.json#L7940) | SessionCSRF + StaffSession | Review |
+| [`GET /api/renewal-dismissal-saves/{request_key}`](../backend/contracts/openapi.json#L64557) · `reconcileRenewalDismissal` | path: `request_key`* | — | 200: [RenewalState](../backend/contracts/openapi.json#L10929) | StaffSession | Review |
+| [`GET /api/report-actions/{request_key}`](../backend/contracts/openapi.json#L65013) · `recover_progress_report_api_report_actions__request_key__get` | path: `request_key`* | — | 200: [ReportEvent](../backend/contracts/openapi.json#L11009) | StaffSession | Retain |
+| [`POST /api/report-email`](../backend/contracts/openapi.json#L65469) · `queue_email_api_report_email_post` | header: `Idempotency-Key`*, header: `Origin`* | [EmailReport](../backend/contracts/openapi.json#L4640) | 200: [EmailQueued](../backend/contracts/openapi.json#L4620) | SessionCSRF + StaffSession | [15.3](#report-delivery) |
+| [`POST /api/report-email/review`](../backend/contracts/openapi.json#L65948) · `review_email_api_report_email_review_post` | header: `Idempotency-Key`*, header: `Origin`* | [ReportSelection](../backend/contracts/openapi.json#L11093) | 200: [EmailReview](../backend/contracts/openapi.json#L4724) | SessionCSRF + StaffSession | [11.1](#report-delivery) |
+| [`GET /api/report-email/{key}`](../backend/contracts/openapi.json#L66427) · `recover_email_api_report_email__key__get` | path: `key`* | — | 200: [EmailQueued](../backend/contracts/openapi.json#L4620) | StaffSession | Retain |
+| [`POST /api/report-sharing`](../backend/contracts/openapi.json#L66883) · `authorize_share_api_report_sharing_post` | header: `Idempotency-Key`*, header: `Origin`* | [ShareReport](../backend/contracts/openapi.json#L13283) | 200: [ReportReview](../backend/contracts/openapi.json#L11064); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | SessionCSRF + StaffSession | [9.6 / 15.4](#exercise-library-and-sharing) |
+| [`GET /api/report-sharing/requests/{identity}`](../backend/contracts/openapi.json#L67386) · `recover_report_request_api_report_sharing_requests__identity__get` | path: `identity`* | — | 200: [ReportReview](../backend/contracts/openapi.json#L11064); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | StaffSession | Review |
+| [`POST /api/report-sharing/review`](../backend/contracts/openapi.json#L67866) · `review_report_api_report_sharing_review_post` | header: `Idempotency-Key`*, header: `Origin`* | [ReportSelection](../backend/contracts/openapi.json#L11093) | 200: [ReportReview](../backend/contracts/openapi.json#L11064) | SessionCSRF + StaffSession | [16.6 / 22.4](#report-delivery) |
+| [`GET /api/report-sharing/{key}`](../backend/contracts/openapi.json#L68345) · `recover_share_api_report_sharing__key__get` | path: `key`* | — | 200: [ReportReview](../backend/contracts/openapi.json#L11064); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | StaffSession | Review |
+| [`GET /api/request-cancellations/{request_key}`](../backend/contracts/openapi.json#L68825) · `reconcileRequestCancellation` | path: `request_key`* | — | 200: [CancellationState](../backend/contracts/openapi.json#L1629) | StaffSession | Retain |
+| [`GET /api/request-resolutions/{request_key}`](../backend/contracts/openapi.json#L69281) · `reconcileRequestResolution` | path: `request_key`* | — | 200: [ResolutionState](../backend/contracts/openapi.json#L11204); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | StaffSession | Retain |
+| [`POST /api/requests/{request_id}/cancel`](../backend/contracts/openapi.json#L69761) · `cancelOwnedRequest` | path: `request_id`*, header: `Idempotency-Key`*, header: `Origin`* | [CancelRequest](../backend/contracts/openapi.json#L1614) | 200: [CancellationState](../backend/contracts/openapi.json#L1629) | SessionCSRF + StaffSession | Review |
+| [`POST /api/requests/{request_id}/resolve`](../backend/contracts/openapi.json#L70250) · `resolveStaffRequest` | path: `request_id`*, header: `Idempotency-Key`*, header: `Origin`* | [ResolveRequest](../backend/contracts/openapi.json#L11244) | 200: [ResolutionState](../backend/contracts/openapi.json#L11204); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | SessionCSRF + StaffSession | [61.4](#approval-decisions) |
+| [`GET /api/session-acknowledgements/{request_key}`](../backend/contracts/openapi.json#L70763) · `reconcile_session_acknowledgement_api_session_acknowledgements__request_key__get` | path: `request_key`* | — | 200: [AcknowledgementSaved](../backend/contracts/openapi.json#L62); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | StaffSession | Retain |
+| [`GET /api/session-booking-saves/{request_key}`](../backend/contracts/openapi.json#L71243) · `reconcileSessionBooking` | path: `request_key`* | — | 200: [SessionBookingState](../backend/contracts/openapi.json#L12356); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | StaffSession | Retain |
+| [`GET /api/session-calendar`](../backend/contracts/openapi.json#L71723) · `readSessionCalendar` | — | — | 200: [SessionCalendar](../backend/contracts/openapi.json#L12418) | StaffSession | Review |
+| [`POST /api/session-changes/{identity}/undo`](../backend/contracts/openapi.json#L72167) · `undo_api_session_changes__identity__undo_post` | path: `identity`*, header: `Idempotency-Key`*, header: `Origin`* | [UndoChange](../backend/contracts/openapi.json#L14168) | 200: [UndoSaved](../backend/contracts/openapi.json#L14235); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | SessionCSRF + StaffSession | [59.3 / 30.4](#session-undo) |
+| [`GET /api/session-changes/{identity}/undo-review`](../backend/contracts/openapi.json#L72680) · `review_api_session_changes__identity__undo_review_get` | path: `identity`* | — | 200: [UndoReview](../backend/contracts/openapi.json#L14198) | StaffSession | [255.8 / 15.4](#session-undo) |
+| [`GET /api/session-changes/{request_key}`](../backend/contracts/openapi.json#L73136) · `reconcileTrainerSessionChange` | path: `request_key`* | — | 200: [SessionChangeState](../backend/contracts/openapi.json#L12542) | StaffSession | Retain |
+| [`GET /api/session-handoffs/{request_key}`](../backend/contracts/openapi.json#L73592) · `recover_session_handoff_api_session_handoffs__request_key__get` | path: `request_key`* | — | 200: [HandoffSaved](../backend/contracts/openapi.json#L5035) | StaffSession | Retain |
+| [`POST /api/session-media/intents`](../backend/contracts/openapi.json#L74048) · `reserve_api_session_media_intents_post` | header: `Idempotency-Key`*, header: `Origin`* | [SaveRecording](../backend/contracts/openapi.json#L11969) | 200: [RecordingIntent](../backend/contracts/openapi.json#L10287) | SessionCSRF + StaffSession | [30.1](#recording-upload) |
+| [`GET /api/session-media/intents/{key}`](../backend/contracts/openapi.json#L74527) · `recover_api_session_media_intents__key__get` | path: `key`* | — | 200: [RecordingIntent](../backend/contracts/openapi.json#L10287) | StaffSession | Retain |
+| [`POST /api/session-media/intents/{key}/commit`](../backend/contracts/openapi.json#L74983) · `commit_api_session_media_intents__key__commit_post` | path: `key`*, header: `Idempotency-Key`*, header: `Origin`* | [OriginalLibraryAction](../backend/contracts/openapi.json#L6753) | 200: [RecordingSaved](../backend/contracts/openapi.json#L10453) | SessionCSRF + StaffSession | [74.9](#recording-upload) |
+| [`POST /api/session-media/intents/{key}/upload`](../backend/contracts/openapi.json#L75472) · `upload_api_session_media_intents__key__upload_post` | path: `key`*, header: `Idempotency-Key`*, header: `Origin`* | [OriginalLibraryAction](../backend/contracts/openapi.json#L6753) | 200: [UploadLease](../backend/contracts/openapi.json#L14310) | SessionCSRF + StaffSession | [16.1](#recording-upload) |
+| [`GET /api/session-outcomes/{request_key}`](../backend/contracts/openapi.json#L75961) · `reconcile_session_outcome_api_session_outcomes__request_key__get` | path: `request_key`* | — | 200: [OutcomeSaved](../backend/contracts/openapi.json#L6893); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | StaffSession | Retain |
+| [`GET /api/session-plans/{request_key}`](../backend/contracts/openapi.json#L76441) · `reconcile_session_plan_api_session_plans__request_key__get` | path: `request_key`* | — | 200: [PlanCopied](../backend/contracts/openapi.json#L8862) or [PlanSaved](../backend/contracts/openapi.json#L9033); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | StaffSession | Retain |
+| [`GET /api/session-postponements/{request_key}`](../backend/contracts/openapi.json#L76929) · `reconcileSessionPostponement` | path: `request_key`* | — | 200: [PostponementState](../backend/contracts/openapi.json#L9452); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | StaffSession | Retain |
+| [`GET /api/session-sign-offs/{request_key}`](../backend/contracts/openapi.json#L77409) · `reconcileSessionSignoff` | path: `request_key`* | — | 200: [SignoffRead](../backend/contracts/openapi.json#L13415) | StaffSession | Retain |
+| [`GET /api/session-summaries/{request_key}`](../backend/contracts/openapi.json#L77865) · `reconcile_session_summary_api_session_summaries__request_key__get` | path: `request_key`* | — | 200: [SummarySaved](../backend/contracts/openapi.json#L13569); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | StaffSession | Retain |
+| [`GET /api/session-undos/{key}`](../backend/contracts/openapi.json#L78345) · `reconcile_api_session_undos__key__get` | path: `key`* | — | 200: [UndoSaved](../backend/contracts/openapi.json#L14235); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | StaffSession | Retain |
+| [`GET /api/sessions`](../backend/contracts/openapi.json#L78825) · `listSessions` | query: `limit`, query: `offset` | — | 200: [Page_SessionSummary_](../backend/contracts/openapi.json#L7488) | StaffSession | Retain |
+| [`GET /api/sessions/{identity}/exercises/{item_id}/video`](../backend/contracts/openapi.json#L79295) · `read_api_sessions__identity__exercises__item_id__video_get` | path: `identity`*, path: `item_id`* | — | 200: [RecordingReadLease](../backend/contracts/openapi.json#L10371) or null | StaffSession | [25.3](#recording-playback) |
+| [`GET /api/sessions/{identity}/exercises/{item_id}/video/check`](../backend/contracts/openapi.json#L79769) · `recheck_api_sessions__identity__exercises__item_id__video_check_get` | path: `identity`*, path: `item_id`*, query: `version`*, query: `assetId`* | — | 200: [MediaReadCheck](../backend/contracts/openapi.json#L5769) | StaffSession | [12.8](#recording-playback) |
+| [`GET /api/sessions/{identity}/exercises/{item_id}/video/review`](../backend/contracts/openapi.json#L80254) · `review_api_sessions__identity__exercises__item_id__video_review_get` | path: `identity`*, path: `item_id`* | — | 200: [RecordingReview](../backend/contracts/openapi.json#L10411) | StaffSession | [16.5](#recording-playback) |
+| [`GET /api/sessions/{session_id}`](../backend/contracts/openapi.json#L80720) · `getSession` | path: `session_id`* | — | 200: [SessionSummary](../backend/contracts/openapi.json#L13157) | StaffSession | Retain |
+| [`POST /api/sessions/{session_id}/acknowledgement`](../backend/contracts/openapi.json#L81176) · `save_session_acknowledgement_api_sessions__session_id__acknowledgement_post` | path: `session_id`*, header: `Idempotency-Key`*, header: `Origin`* | [SaveAcknowledgement](../backend/contracts/openapi.json#L11381) | 200: [AcknowledgementSaved](../backend/contracts/openapi.json#L62); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | SessionCSRF + StaffSession | [29.1](#signing-and-completion) |
+| [`GET /api/sessions/{session_id}/acknowledgement-review`](../backend/contracts/openapi.json#L81689) · `review_session_acknowledgement_api_sessions__session_id__acknowledgement_review_get` | path: `session_id`*, query: `signing` | — | 200: [AcknowledgementReview](../backend/contracts/openapi.json#L4) | StaffSession | [14.3 / 13.0](#signing-and-completion) |
+| [`GET /api/sessions/{session_id}/attribution`](../backend/contracts/openapi.json#L82155) · `readSessionAttribution` | path: `session_id`* | — | 200: [AttributionRead](../backend/contracts/openapi.json#L1150) | StaffSession | Review |
+| [`POST /api/sessions/{session_id}/booking`](../backend/contracts/openapi.json#L82611) · `saveSessionBooking` | path: `session_id`*, header: `Idempotency-Key`*, header: `Origin`* | [SaveSessionBooking](../backend/contracts/openapi.json#L12059) | 200: [SessionBookingState](../backend/contracts/openapi.json#L12356); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | SessionCSRF + StaffSession | Review |
+| [`GET /api/sessions/{session_id}/booking-review`](../backend/contracts/openapi.json#L83124) · `reviewSessionBooking` | path: `session_id`* | — | 200: [SessionBookingReview](../backend/contracts/openapi.json#L12297) | StaffSession | Review |
+| [`GET /api/sessions/{session_id}/change-review`](../backend/contracts/openapi.json#L83580) · `reviewTrainerSessionChange` | path: `session_id`*, query: `kind`* | — | 200: [SessionChangeReview](../backend/contracts/openapi.json#L12465) | StaffSession | Review |
+| [`GET /api/sessions/{session_id}/client`](../backend/contracts/openapi.json#L84049) · `getSessionClient` | path: `session_id`* | — | 200: [SessionClient](../backend/contracts/openapi.json#L12599) | StaffSession | Review |
+| [`POST /api/sessions/{session_id}/copy-plan`](../backend/contracts/openapi.json#L84505) · `copy_session_plan_api_sessions__session_id__copy_plan_post` | path: `session_id`*, header: `Idempotency-Key`*, header: `Origin`* | [CopyPlan](../backend/contracts/openapi.json#L2785) | 200: [PlanCopied](../backend/contracts/openapi.json#L8862); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | SessionCSRF + StaffSession | [52.7](#plan-review-and-copy) |
+| [`GET /api/sessions/{session_id}/details`](../backend/contracts/openapi.json#L85018) · `readSessionDetails` | path: `session_id`* | — | 200: [SessionDetailRead](../backend/contracts/openapi.json#L12685) | StaffSession | Review |
+| [`POST /api/sessions/{session_id}/handoff`](../backend/contracts/openapi.json#L85474) · `mark_session_handoff_api_sessions__session_id__handoff_post` | path: `session_id`*, header: `Idempotency-Key`*, header: `Origin`* | [MarkHandoff](../backend/contracts/openapi.json#L5597) | 200: [HandoffSaved](../backend/contracts/openapi.json#L5035) | SessionCSRF + StaffSession | [26.5](#session-undo) |
+| [`GET /api/sessions/{session_id}/handoff-review`](../backend/contracts/openapi.json#L85963) · `review_session_handoff_api_sessions__session_id__handoff_review_get` | path: `session_id`* | — | 200: [HandoffReview](../backend/contracts/openapi.json#L4992) | StaffSession | Review |
+| [`POST /api/sessions/{session_id}/outcome`](../backend/contracts/openapi.json#L86419) · `save_session_outcome_api_sessions__session_id__outcome_post` | path: `session_id`*, header: `Idempotency-Key`*, header: `Origin`* | [SaveOutcome](../backend/contracts/openapi.json#L11829) | 200: [OutcomeSaved](../backend/contracts/openapi.json#L6893); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | SessionCSRF + StaffSession | [40.1 / 37.5](#plan-and-notes) |
+| [`GET /api/sessions/{session_id}/outcome-review`](../backend/contracts/openapi.json#L86932) · `review_session_outcome_api_sessions__session_id__outcome_review_get` | path: `session_id`* | — | 200: [OutcomeReview](../backend/contracts/openapi.json#L6760) | StaffSession | Review |
+| [`POST /api/sessions/{session_id}/plan`](../backend/contracts/openapi.json#L87388) · `save_session_plan_api_sessions__session_id__plan_post` | path: `session_id`*, header: `Idempotency-Key`*, header: `Origin`* | [SavePlan](../backend/contracts/openapi.json#L11925) | 200: [PlanSaved](../backend/contracts/openapi.json#L9033); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | SessionCSRF + StaffSession | [64.1](#plan-and-notes) |
+| [`GET /api/sessions/{session_id}/plan-review`](../backend/contracts/openapi.json#L87901) · `review_session_plan_api_sessions__session_id__plan_review_get` | path: `session_id`*, query: `include_catalogue` | — | 200: [PlanReview](../backend/contracts/openapi.json#L8981) | StaffSession | [17.0](#plan-review-and-copy) |
+| [`POST /api/sessions/{session_id}/postponement`](../backend/contracts/openapi.json#L88367) · `postponeSession` | path: `session_id`*, header: `Idempotency-Key`*, header: `Origin`* | [PostponeSession](../backend/contracts/openapi.json#L9399) | 200: [PostponementState](../backend/contracts/openapi.json#L9452); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | SessionCSRF + StaffSession | [67.6 / 26.7](#booking-changes) |
+| [`GET /api/sessions/{session_id}/postponement-review`](../backend/contracts/openapi.json#L88880) · `reviewSessionPostponement` | path: `session_id`* | — | 200: [PostponementReview](../backend/contracts/openapi.json#L9414) | StaffSession | Review |
+| [`GET /api/sessions/{session_id}/previous-plan`](../backend/contracts/openapi.json#L89336) · `previous_session_plan_api_sessions__session_id__previous_plan_get` | path: `session_id`* | — | 200: [PreviousPlan](../backend/contracts/openapi.json#L9734) | StaffSession | [20.6](#plan-review-and-copy) |
+| [`POST /api/sessions/{session_id}/sign-offs`](../backend/contracts/openapi.json#L89792) · `saveSessionSignoff` | path: `session_id`*, header: `Idempotency-Key`*, header: `Origin`* | [SaveSignoff](../backend/contracts/openapi.json#L12098) | 200: [SignoffRead](../backend/contracts/openapi.json#L13415) | SessionCSRF + StaffSession | [17.3 / 15.3](#signing-and-completion) |
+| [`POST /api/sessions/{session_id}/summary`](../backend/contracts/openapi.json#L90281) · `save_session_summary_api_sessions__session_id__summary_post` | path: `session_id`*, header: `Idempotency-Key`*, header: `Origin`* | [SaveSummary](../backend/contracts/openapi.json#L12135) | 200: [SummarySaved](../backend/contracts/openapi.json#L13569); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | SessionCSRF + StaffSession | [25.6](#plan-and-notes) |
+| [`GET /api/sessions/{session_id}/summary-review`](../backend/contracts/openapi.json#L90794) · `review_session_summary_api_sessions__session_id__summary_review_get` | path: `session_id`* | — | 200: [SummaryReview](../backend/contracts/openapi.json#L13539) | StaffSession | Review |
+| [`POST /api/sessions/{session_id}/time-change`](../backend/contracts/openapi.json#L91250) · `requestSessionTimeChange` | path: `session_id`*, header: `Idempotency-Key`*, header: `Origin`* | [ChangeTime](../backend/contracts/openapi.json#L1856) | 200: [SessionChangeState](../backend/contracts/openapi.json#L12542) | SessionCSRF + StaffSession | [36.4 / 27.2](#booking-changes) |
+| [`POST /api/sessions/{session_id}/trainer-change`](../backend/contracts/openapi.json#L91739) · `requestSessionTrainerChange` | path: `session_id`*, header: `Idempotency-Key`*, header: `Origin`* | [ChangeTrainer](../backend/contracts/openapi.json#L1889) | 200: [SessionChangeState](../backend/contracts/openapi.json#L12542) | SessionCSRF + StaffSession | [30.5 / 26.9](#booking-changes) |
+| [`GET /api/staff/admins`](../backend/contracts/openapi.json#L92228) · `list_admins_api_staff_admins_get` | — | — | 200: array of [AdminDetails](../backend/contracts/openapi.json#L216) | StaffSession | Retain |
+| [`POST /api/staff/admins`](../backend/contracts/openapi.json#L92228) · `createAdmin` | header: `Idempotency-Key`*, header: `Origin`* | [NewAdmin](../backend/contracts/openapi.json#L6210) | 200: [AdminCreated](../backend/contracts/openapi.json#L149) | SessionCSRF + StaffSession | [25.6](#approval-decisions) |
+| [`GET /api/staff/admins/changes/{key}`](../backend/contracts/openapi.json#L93153) · `recover_admin_api_staff_admins_changes__key__get` | path: `key`* | — | 200: [AdminDetails](../backend/contracts/openapi.json#L216) | StaffSession | Retain |
+| [`GET /api/staff/admins/{identity}`](../backend/contracts/openapi.json#L93609) · `get_admin_api_staff_admins__identity__get` | path: `identity`* | — | 200: [AdminDetails](../backend/contracts/openapi.json#L216) | StaffSession | Retain |
+| [`POST /api/staff/admins/{identity}`](../backend/contracts/openapi.json#L93609) · `update_admin_api_staff_admins__identity__post` | path: `identity`*, header: `Idempotency-Key`*, header: `Origin`* | [AdminUpdate](../backend/contracts/openapi.json#L412) | 200: [AdminDetails](../backend/contracts/openapi.json#L216) | SessionCSRF + StaffSession | Retain |
+| [`GET /api/staff/trainer-creations/{request_key}`](../backend/contracts/openapi.json#L94552) · `reconcileTrainerCreation` | path: `request_key`* | — | 200: [TrainerCreated](../backend/contracts/openapi.json#L13643); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | StaffSession | Retain |
+| [`POST /api/staff/trainers`](../backend/contracts/openapi.json#L95032) · `createTrainer` | header: `Idempotency-Key`*, header: `Origin`* | [NewTrainer](../backend/contracts/openapi.json#L6417) | 200: [TrainerCreated](../backend/contracts/openapi.json#L13643); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | SessionCSRF + StaffSession | [44.5](#staff-onboarding) |
+| [`GET /api/trainer-approval-saves/{request_key}`](../backend/contracts/openapi.json#L95535) · `reconcileTrainerApprovals` | path: `request_key`* | — | 200: [ApprovalState](../backend/contracts/openapi.json#L580); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | StaffSession | Retain |
+| [`GET /api/trainer-availability-saves/{request_key}`](../backend/contracts/openapi.json#L96015) · `reconcileTrainerAvailability` | path: `request_key`* | — | 200: [AvailabilityState](../backend/contracts/openapi.json#L1272) | StaffSession | Retain |
+| [`GET /api/trainer-deactivations/{request_key}`](../backend/contracts/openapi.json#L96471) · `reconcileTrainerDeactivation` | path: `request_key`* | — | 200: [TrainerDeactivationState](../backend/contracts/openapi.json#L13895); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | StaffSession | Retain |
+| [`GET /api/trainer-detail-saves/{request_key}`](../backend/contracts/openapi.json#L96951) · `reconcileTrainerDetails` | path: `request_key`* | — | 200: [RateState](../backend/contracts/openapi.json#L10032); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | StaffSession | Retain |
+| [`GET /api/trainer-email-requests/{key}`](../backend/contracts/openapi.json#L97431) · `reconcileTrainerEmailRequest` | path: `key`* | — | 200: [EmailState](../backend/contracts/openapi.json#L4746); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | StaffSession | Retain |
+| [`GET /api/trainer-rate-saves/{request_key}`](../backend/contracts/openapi.json#L97911) · `reconcileTrainerRates` | path: `request_key`* | — | 200: [RateState](../backend/contracts/openapi.json#L10032) | StaffSession | Retain |
+| [`GET /api/trainer-reactivations/{request_key}`](../backend/contracts/openapi.json#L98367) · `reconcileTrainerReactivation` | path: `request_key`* | — | 200: [ReactivationState](../backend/contracts/openapi.json#L10192); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | StaffSession | Retain |
+| [`GET /api/trainers`](../backend/contracts/openapi.json#L98847) · `listTrainers` | query: `limit`, query: `offset` | — | 200: [Page_TrainerSummary_](../backend/contracts/openapi.json#L7520) | StaffSession | Retain |
+| [`GET /api/trainers/{trainer_id}`](../backend/contracts/openapi.json#L99317) · `getTrainer` | path: `trainer_id`* | — | 200: [TrainerSummary](../backend/contracts/openapi.json#L14134) | StaffSession | Retain |
+| [`POST /api/trainers/{trainer_id}/approvals`](../backend/contracts/openapi.json#L99773) · `saveTrainerApprovals` | path: `trainer_id`*, header: `Idempotency-Key`*, header: `Origin`* | [SaveApprovals](../backend/contracts/openapi.json#L11447) | 200: [ApprovalState](../backend/contracts/openapi.json#L580); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | SessionCSRF + StaffSession | Review |
+| [`POST /api/trainers/{trainer_id}/availability`](../backend/contracts/openapi.json#L100286) · `saveTrainerAvailability` | path: `trainer_id`*, header: `Idempotency-Key`*, header: `Origin`* | [SaveAvailability](../backend/contracts/openapi.json#L11580) | 200: [AvailabilityState](../backend/contracts/openapi.json#L1272) | SessionCSRF + StaffSession | [27.1 / 10.7 / 16.8](#weekly-schedules) |
+| [`POST /api/trainers/{trainer_id}/deactivation`](../backend/contracts/openapi.json#L100775) · `saveTrainerDeactivation` | path: `trainer_id`*, header: `Idempotency-Key`*, header: `Origin`* | [TrainerDeactivationSelection](../backend/contracts/openapi.json#L13770) | 200: [TrainerDeactivationState](../backend/contracts/openapi.json#L13895); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | SessionCSRF + StaffSession | [79.2](#trainer-deactivation) |
+| [`GET /api/trainers/{trainer_id}/deactivation-review`](../backend/contracts/openapi.json#L101288) · `reviewTrainerDeactivation` | path: `trainer_id`* | — | 200: [TrainerDeactivationReview](../backend/contracts/openapi.json#L13706) | StaffSession | [358.3 / 14.8](#trainer-deactivation) |
+| [`POST /api/trainers/{trainer_id}/deactivation-review`](../backend/contracts/openapi.json#L101288) · `previewTrainerDeactivation` | path: `trainer_id`*, header: `Idempotency-Key`*, header: `Origin`* | [TrainerDeactivationSelection](../backend/contracts/openapi.json#L13770) | 200: [TrainerDeactivationReview](../backend/contracts/openapi.json#L13706) | SessionCSRF + StaffSession | [14.0](#trainer-deactivation) |
+| [`GET /api/trainers/{trainer_id}/email-change`](../backend/contracts/openapi.json#L102231) · `pendingTrainerEmailChange` | path: `trainer_id`* | — | 200: [PendingEmail](../backend/contracts/openapi.json#L8361) | StaffSession | Review |
+| [`POST /api/trainers/{trainer_id}/email-change`](../backend/contracts/openapi.json#L102231) · `requestTrainerEmailChange` | path: `trainer_id`*, header: `Idempotency-Key`*, header: `Origin`* | [EmailRequest](../backend/contracts/openapi.json#L4690) | 200: [EmailState](../backend/contracts/openapi.json#L4746); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | SessionCSRF + StaffSession | [31.3](#staff-onboarding) |
+| [`POST /api/trainers/{trainer_id}/personal-details`](../backend/contracts/openapi.json#L103198) · `saveTrainerDetails` | path: `trainer_id`*, header: `Idempotency-Key`*, header: `Origin`* | [SaveTrainerDetails](../backend/contracts/openapi.json#L12157) | 200: [RateState](../backend/contracts/openapi.json#L10032); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | SessionCSRF + StaffSession | Review |
+| [`POST /api/trainers/{trainer_id}/rates`](../backend/contracts/openapi.json#L103711) · `saveTrainerRates` | path: `trainer_id`*, header: `Idempotency-Key`*, header: `Origin`* | [SaveRates](../backend/contracts/openapi.json#L11950) | 200: [RateState](../backend/contracts/openapi.json#L10032) | SessionCSRF + StaffSession | Review |
+| [`GET /api/trainers/{trainer_id}/reactivation`](../backend/contracts/openapi.json#L104200) · `reviewTrainerReactivation` | path: `trainer_id`* | — | 200: [ReactivationReview](../backend/contracts/openapi.json#L10145) | StaffSession | Retain |
+| [`POST /api/trainers/{trainer_id}/reactivation`](../backend/contracts/openapi.json#L104200) · `reactivateTrainer` | path: `trainer_id`*, header: `Idempotency-Key`*, header: `Origin`* | [ReactivateTrainer](../backend/contracts/openapi.json#L10076) | 200: [ReactivationState](../backend/contracts/openapi.json#L10192); 202: [ApprovalPending](../backend/contracts/openapi.json#L553) | SessionCSRF + StaffSession | Review |
+| [`POST /auth/challenge`](../backend/contracts/openapi.json#L105167) · `staffChallenge` | header: `Origin`* | [Challenge](../backend/contracts/openapi.json#L1794) | 200: [AuthChallenge](../backend/contracts/openapi.json#L1208) or [SignedIn](../backend/contracts/openapi.json#L13376) | StaffFlow | Retain |
+| [`POST /auth/change-password`](../backend/contracts/openapi.json#L105641) · `staffChangePassword` | header: `Origin`* | [ChangePassword](../backend/contracts/openapi.json#L1829) | 200: [PasswordChanged](../backend/contracts/openapi.json#L7552) | SessionCSRF + StaffSession | Retain |
+| [`POST /auth/daily-mfa/confirm`](../backend/contracts/openapi.json#L106108) · `staffDailyMfaConfirm` | header: `Origin`* | [DailyMfaCode](../backend/contracts/openapi.json#L3045) | 200: [DailyMfaVerified](../backend/contracts/openapi.json#L3132) | SessionCSRF + StaffSession | Retain |
+| [`POST /auth/daily-mfa/enroll`](../backend/contracts/openapi.json#L106575) · `staffDailyMfaEnroll` | header: `Origin`* | [Input](../backend/contracts/openapi.json#L5416) | 200: [DailyMfaEnrollment](../backend/contracts/openapi.json#L3069) | SessionCSRF + StaffSession | Retain |
+| [`POST /auth/daily-mfa/verify`](../backend/contracts/openapi.json#L107042) · `staffDailyMfaVerify` | header: `Origin`* | [DailyMfaCode](../backend/contracts/openapi.json#L3045) | 200: [DailyMfaVerified](../backend/contracts/openapi.json#L3132) | SessionCSRF + StaffSession | Retain |
+| [`GET /auth/email-change`](../backend/contracts/openapi.json#L107509) · `pendingStaffEmailChange` | — | — | 200: [PendingEmail](../backend/contracts/openapi.json#L8361) | StaffSession | Review |
+| [`POST /auth/email-change/{change_id}/cancel`](../backend/contracts/openapi.json#L107953) · `cancelStaffEmailChange` | path: `change_id`*, header: `Origin`* | — | 200: [EmailState](../backend/contracts/openapi.json#L4746) | SessionCSRF + StaffSession | New |
+| [`POST /auth/email-change/{change_id}/reconcile`](../backend/contracts/openapi.json#L108420) · `reconcileStaffEmailChange` | path: `change_id`*, header: `Origin`* | — | 200: [EmailState](../backend/contracts/openapi.json#L4746) | SessionCSRF + StaffSession | [18.3](#email-verification) |
+| [`POST /auth/email-change/{change_id}/send`](../backend/contracts/openapi.json#L108887) · `sendStaffEmailCode` | path: `change_id`*, header: `Origin`* | — | 200: [EmailState](../backend/contracts/openapi.json#L4746) | SessionCSRF + StaffSession | [21.5](#email-verification) |
+| [`POST /auth/email-change/{change_id}/verify`](../backend/contracts/openapi.json#L109354) · `verifyStaffEmailChange` | path: `change_id`*, header: `Origin`* | [EmailCode](../backend/contracts/openapi.json#L4602) | 200: [EmailState](../backend/contracts/openapi.json#L4746) | SessionCSRF + StaffSession | [19.8](#email-verification) |
+| [`POST /auth/forgot-password`](../backend/contracts/openapi.json#L109831) · `staffForgotPassword` | header: `Origin`* | [ForgotPassword](../backend/contracts/openapi.json#L4926) | 200: [RecoveryStarted](../backend/contracts/openapi.json#L10535) | No declared staff security | Retain |
+| [`GET /auth/policy`](../backend/contracts/openapi.json#L110292) · `staffAuthPolicy` | — | — | 200: [AuthPolicy](../backend/contracts/openapi.json#L1244) | No declared staff security | Retain |
+| [`POST /auth/refresh`](../backend/contracts/openapi.json#L110731) · `staffRefresh` | header: `Origin`* | [Input](../backend/contracts/openapi.json#L5416) | 200: [Refreshed](../backend/contracts/openapi.json#L10549) | SessionCSRF + StaffSession | Retain |
+| [`POST /auth/reset-password`](../backend/contracts/openapi.json#L111198) · `staffResetPassword` | header: `Origin`* | [ResetPassword](../backend/contracts/openapi.json#L11177) | 200: [PasswordReset](../backend/contracts/openapi.json#L7612) | StaffFlow | Retain |
+| [`GET /auth/session`](../backend/contracts/openapi.json#L111664) · `staffSessionBootstrap` | — | — | 200: [SessionBootstrap](../backend/contracts/openapi.json#L12398) | StaffSession | Retain |
+| [`POST /auth/sign-in`](../backend/contracts/openapi.json#L112108) · `staffSignIn` | header: `Origin`* | [SignIn](../backend/contracts/openapi.json#L13339) | 200: [AuthChallenge](../backend/contracts/openapi.json#L1208) | No declared staff security | Review |
+| [`POST /auth/sign-out`](../backend/contracts/openapi.json#L112569) · `staffSignOut` | header: `Origin`* | [SignOut](../backend/contracts/openapi.json#L13364) | 200: [SignedOut](../backend/contracts/openapi.json#L13400) | SessionCSRF + StaffSession | Retain |
+| [`GET /health/live`](../backend/contracts/openapi.json#L113036) · `healthLive` | — | — | 200: [Live](../backend/contracts/openapi.json#L5561) | No declared staff security | Retain |
+| [`GET /health/ready`](../backend/contracts/openapi.json#L113475) · `healthReady` | — | — | 200: [Ready](../backend/contracts/openapi.json#L10253) | No declared staff security | Retain |
+| [`GET /me`](../backend/contracts/openapi.json#L113914) · `staffMe` | — | — | 200: [SessionInfo](../backend/contracts/openapi.json#L12779) | StaffSession | Retain |
 
 ### Query structure and local timings
 
@@ -607,308 +609,309 @@ Source-derived schema navigation; required fields alone are not a complete paylo
 | --- | --- |
 | [AcknowledgementReview](../backend/contracts/openapi.json#L4) | `sessionId`, `version`, `expected`, `previousMethod`, `used`, `total` |
 | [AcknowledgementSaved](../backend/contracts/openapi.json#L62) | `sessionId`, `version`, `acknowledgementId`, `method`, `sequence`, `used`, `savedAt` |
-| [AdminCreated](../backend/contracts/openapi.json#L113) | `id`, `name`, `email`, `role`, `invitation` |
-| [AdminDecision](../backend/contracts/openapi.json#L155) | `expectedVersion`, `decision` |
-| [AdminDetails](../backend/contracts/openapi.json#L180) | `id`, `version`, `status`, `details`, `approvalNeeded` |
-| [AdminPage](../backend/contracts/openapi.json#L227) | `identity`, `page`, `pageCount`, `total`, `query`, `status`, `gender`, `items` |
-| [AdminRequestView](../backend/contracts/openapi.json#L286) | `id`, `version`, `actorId`, `actorName`, `operation`, `area`, `body`, `status`, `createdAt`, `resolvedAt`, `resolvedBy` |
-| [AdminUpdate](../backend/contracts/openapi.json#L376) | `expectedVersion`, `operation` |
-| [ApprovalControls](../backend/contracts/openapi.json#L426) | `addClient`, `availability`, `fixedWeeklySchedule`, `managePackages`, `sessionTime`, `trainerReassignment` |
-| [ApprovalPage](../backend/contracts/openapi.json#L465) | `identity`, `page`, `pageCount`, `total`, `subject`, `items` |
-| [ApprovalPending](../backend/contracts/openapi.json#L517) | `requestId` |
-| [ApprovalState](../backend/contracts/openapi.json#L544) | `id`, `version`, `approvalNeeded` |
-| [ApprovePay](../backend/contracts/openapi.json#L591) | `revision` |
-| [AssessmentRevision](../backend/contracts/openapi.json#L606) | `id`, `assessment_id`, `revision`, `previous_revision`, `form_id`, `form_version`, `status`, `event`, `assessment_date`, `assessor_id`, `assessor_name`, `client_name`, `client_birthday`, `answers`, `actor_id`, `actor_name`, `reason`, `created_at` |
-| [AssignmentChoice](../backend/contracts/openapi.json#L750) | `id`, `name`, `version`, `error` |
-| [AssignmentHistory](../backend/contracts/openapi.json#L787) | `id`, `at`, `actor`, `previous`, `replacement` |
-| [AssignmentPurchase](../backend/contracts/openapi.json#L820) | `id`, `version`, `trainerId`, `name` |
-| [AssignmentRead](../backend/contracts/openapi.json#L851) | `id`, `oldTrainerId`, `newTrainerId`, `recordedBy`, `recordedAt`, `reason`, `requestId`, `requestedBy` |
-| [AssignmentReview](../backend/contracts/openapi.json#L917) | `id`, `version`, `name`, `expected`, `current`, `purchases`, `sessions`, `choices`, `history` |
-| [AssignmentSession](../backend/contracts/openapi.json#L984) | `id`, `version`, `trainerId`, `purchaseId`, `scheduleState`, `date`, `startsAt`, `endsAt` |
-| [AssignmentState](../backend/contracts/openapi.json#L1062) | `id`, `version`, `trainerId`, `eventId` |
-| [AssignmentTrainer](../backend/contracts/openapi.json#L1094) | `id`, `name` |
-| [AttributionRead](../backend/contracts/openapi.json#L1114) | `sessionId`, `originalState`, `original`, `assigned`, `performedBy`, `history` |
-| [AuthChallenge](../backend/contracts/openapi.json#L1172) | `challenge`, `expiresAt` |
-| [AuthPolicy](../backend/contracts/openapi.json#L1208) | `password`, `mfa`, `recovery` |
-| [AvailabilityState](../backend/contracts/openapi.json#L1236) | `outcome`, `trainer`, `requestId` |
-| [AvailabilityTrainer](../backend/contracts/openapi.json#L1271) | `id`, `version` |
-| [AvailabilityWindow](../backend/contracts/openapi.json#L1292) | `weekday`, `startsAt`, `endsAt` |
-| [BookingPosition](../backend/contracts/openapi.json#L1320) | `id`, `version`, `sessionNumber`, `scheduleState`, `date`, `startsAt`, `endsAt`, `trainerId`, `slotId` |
-| [BookingSavedVersion](../backend/contracts/openapi.json#L1416) | `id`, `version` |
-| [BookingTrainer](../backend/contracts/openapi.json#L1436) | `id`, `version`, `name` |
-| [CalendarSession](../backend/contracts/openapi.json#L1461) | `readAccess`, `id`, `version`, `clientId`, `purchaseId`, `trainerId`, `scheduleState`, `sessionNumber`, `date`, `startsAt`, `endsAt`, `status` |
-| [CancelRequest](../backend/contracts/openapi.json#L1578) | `expectedVersion` |
-| [CancellationState](../backend/contracts/openapi.json#L1593) | `id`, `version`, `at`, `by` |
-| [Catalogue](../backend/contracts/openapi.json#L1630) | `items` |
-| [CataloguePage](../backend/contracts/openapi.json#L1654) | `identity`, `resource`, `subject`, `page`, `pageCount`, `total`, `query`, `status`, `category`, `categories`, `items` |
-| [Challenge](../backend/contracts/openapi.json#L1758) | object |
-| [ChangePassword](../backend/contracts/openapi.json#L1793) | `currentPassword`, `newPassword` |
-| [ChangeTime](../backend/contracts/openapi.json#L1820) | `expected`, `date`, `startsAt`, `endsAt` |
-| [ChangeTrainer](../backend/contracts/openapi.json#L1853) | `expected`, `trainerId` |
-| [ClientAssessmentRecords](../backend/contracts/openapi.json#L1874) | `id`, `version`, `businessDate`, `people` |
-| [ClientDetail](../backend/contracts/openapi.json#L1908) | `id`, `version`, `name`, `kind`, `status`, `trainer_id`, `people` |
-| [ClientDetailState](../backend/contracts/openapi.json#L1972) | `id`, `version`, `people` |
-| [ClientOnboardingPolicy](../backend/contracts/openapi.json#L2000) | object |
-| [ClientProgress](../backend/contracts/openapi.json#L2073) | `clientId`, `exercises` |
-| [ClientReactivationReview](../backend/contracts/openapi.json#L2113) | `id`, `version`, `name`, `expected`, `purchaseIds`, `rows`, `packageError` |
-| [ClientReactivationState](../backend/contracts/openapi.json#L2172) | `id`, `version` |
-| [ClientRenewalState](../backend/contracts/openapi.json#L2199) | `id`, `version`, `purchaseId` |
-| [ClientSummary](../backend/contracts/openapi.json#L2226) | `id`, `version`, `name`, `kind`, `status`, `trainer_id` |
-| [ClientWeeklyPreview](../backend/contracts/openapi.json#L2282) | `expected`, `outcome`, `updatedSessions` |
-| [ClientWeeklyReview](../backend/contracts/openapi.json#L2310) | `id`, `version`, `name`, `purchaseId`, `purchaseVersion`, `trainerId`, `trainerVersion`, `outcome`, `expected`, `slots`, `sessions` |
-| [ClientWeeklySession](../backend/contracts/openapi.json#L2388) | `id`, `version`, `trainerId`, `date`, `startsAt`, `endsAt`, `slotId` |
-| [ClientWeeklySlot](../backend/contracts/openapi.json#L2443) | `id`, `weekday`, `startsAt`, `endsAt` |
-| [ClientWeeklyState](../backend/contracts/openapi.json#L2477) | `outcome`, `client`, `requestId`, `updatedSessions` |
-| [ContentDraft](../backend/contracts/openapi.json#L2517) | `key`, `title`, `body`, `status` |
-| [ContentPage](../backend/contracts/openapi.json#L2557) | `identity`, `subject`, `page`, `pageCount`, `total`, `query`, `status`, `items` |
-| [ContentState](../backend/contracts/openapi.json#L2632) | `key`, `title`, `body`, `status`, `id`, `version`, `created_at`, `updated_at` |
-| [ContentSummary](../backend/contracts/openapi.json#L2696) | `id`, `version`, `key`, `title`, `status`, `created_at`, `updated_at` |
-| [CopyPlan](../backend/contracts/openapi.json#L2749) | `expected`, `sourceId`, `sourceExpected` |
-| [CreateClient](../backend/contracts/openapi.json#L2776) | `packageId`, `packageVersion`, `startDate`, `sessionsPerWeek`, `genderPreference`, `clientPreferences`, `type`, `people`, `trainerId`, `trainerVersion`, `fixedWeeklySchedule`, `remarks` |
-| [CreatedClient](../backend/contracts/openapi.json#L2905) | `id`, `version`, `purchaseId` |
-| [CyclePage](../backend/contracts/openapi.json#L2938) | `identity`, `businessDate`, `total`, `page`, `pageCount`, `items` |
-| [CycleSummary](../backend/contracts/openapi.json#L2982) | `key`, `cycle`, `isCurrent`, `totals` |
-| [DailyMfaCode](../backend/contracts/openapi.json#L3009) | `code`, `requestId` |
-| [DailyMfaEnrollment](../backend/contracts/openapi.json#L3033) | `secretCode`, `provisioningUri`, `expiresAt` |
-| [DailyMfaState](../backend/contracts/openapi.json#L3058) | `serverTime`, `state`, `nextCheckAt` |
-| [DailyMfaVerified](../backend/contracts/openapi.json#L3096) | `verifiedAt` |
-| [DeactivateClient](../backend/contracts/openapi.json#L3111) | `expectedVersion`, `expectedTrainerId`, `purchases` |
-| [DeactivationReview](../backend/contracts/openapi.json#L3148) | `id`, `version`, `name`, `trainerId`, `purchases` |
-| [DeactivationState](../backend/contracts/openapi.json#L3196) | `id`, `version` |
-| [DirectoryChoice](../backend/contracts/openapi.json#L3223) | `id`, `name` |
-| [DirectoryClient](../backend/contracts/openapi.json#L3243) | `id`, `version`, `name`, `kind`, `status`, `trainer_id`, `start_date`, `last_attended_at`, `gender_preference`, `remarks`, `people`, `purchases` |
-| [DirectoryPackage](../backend/contracts/openapi.json#L3368) | `id`, `version`, `revision`, `status`, `name`, `total_sessions`, `validity_days` |
-| [DirectoryPage](../backend/contracts/openapi.json#L3417) | `identity`, `resource`, `subject`, `page`, `pageCount`, `total`, `query`, `status`, `kind`, `gender`, `trainer`, `trainerChoices`, `typeChoices`, `value` |
-| [DirectoryPerson](../backend/contracts/openapi.json#L3578) | `id`, `version`, `position`, `name`, `birthday`, `email`, `phone_country_code`, `phone_number`, `gender`, `emergency_name`, `emergency_relationship`, `emergency_country_code`, `emergency_number` |
-| [DirectoryPurchase](../backend/contracts/openapi.json#L3661) | `id`, `version`, `template_id`, `template_revision`, `name`, `total_sessions`, `validity_days`, `sessions_per_week`, `free_gym`, `start_date`, `end_date`, `purchased_trainer_id`, `trainer_name`, `trainer_id`, `status`, `stage`, `used`, `schedule` |
-| [DirectoryResponse](../backend/contracts/openapi.json#L3790) | `identity`, `resource`, `subject`, `page`, `pageCount`, `total`, `query`, `status`, `kind`, `gender`, `trainer`, `trainerChoices`, `typeChoices`, `value` |
-| [DirectoryScope](../backend/contracts/openapi.json#L3965) | `coachingNotes`, `personalWrite`, `personalNameWrite`, `rates`, `ownAvailability`, `authority` |
-| [DirectorySlot](../backend/contracts/openapi.json#L4005) | `id`, `weekday`, `starts_at`, `ends_at` |
-| [DirectorySnapshot](../backend/contracts/openapi.json#L4037) | `serverAt`, `businessDate`, `timeZone`, `packagePolicy`, `trainerOnboardingPolicy`, `schemaVersion`, `viewerId`, `clients`, `trainers`, `packages` |
-| [DirectoryTrainer](../backend/contracts/openapi.json#L4372) | `approve_availability`, `approve_session_time`, `approve_session_trainer`, `approve_weekly_schedule`, `availability`, `birthday`, `can_add_client`, `can_manage_packages`, `email`, `gender`, `id`, `name`, `off_peak_rate_cents`, `peak_rate_cents`, `phone_country_code`, `phone_number`, `public_profile`, `qualifications`, `status`, `trainer_type`, `version` |
-| [DismissRenewal](../backend/contracts/openapi.json#L4512) | `expectedClientVersion` |
-| [DismissalActor](../backend/contracts/openapi.json#L4527) | `id`, `name` |
-| [DismissalEvidence](../backend/contracts/openapi.json#L4547) | `at`, `by` |
-| [EmailCode](../backend/contracts/openapi.json#L4566) | `code` |
-| [EmailQueued](../backend/contracts/openapi.json#L4584) | `requestId`, `queued` |
-| [EmailReport](../backend/contracts/openapi.json#L4604) | `kind`, `targetId`, `purchaseId`, `expected` |
-| [EmailRequest](../backend/contracts/openapi.json#L4654) | `expectedVersion`, `email` |
-| [EmailReview](../backend/contracts/openapi.json#L4688) | `expected`, `recipients` |
-| [EmailState](../backend/contracts/openapi.json#L4710) | `id`, `email`, `state` |
-| [Emergency](../backend/contracts/openapi.json#L4748) | `countryCode`, `number`, `name`, `relationship` |
-| [ErrorDetail](../backend/contracts/openapi.json#L4802) | `code`, `message`, `requestId` |
-| [ErrorEnvelope](../backend/contracts/openapi.json#L4826) | `error` |
-| [ExerciseSummary](../backend/contracts/openapi.json#L4839) | `id`, `name`, `category`, `status`, `version`, `mediaType` |
-| [ForgotPassword](../backend/contracts/openapi.json#L4890) | `email` |
-| [FormDefinition](../backend/contracts/openapi.json#L4906) | `form_id`, `version`, `title`, `source_filename`, `source_sha256`, `layout_release`, `layout_sha256`, `definition` |
-| [HandoffReview](../backend/contracts/openapi.json#L4956) | `sessionId`, `version`, `expected`, `whatsappOpenedAt`, `whatsappOpenCount` |
-| [HandoffSaved](../backend/contracts/openapi.json#L4999) | `sessionId`, `version`, `whatsappOpenedAt`, `whatsappOpenCount` |
-| [HomeSummary](../backend/contracts/openapi.json#L5030) | `identity`, `observedAt`, `unread`, `renewalCount`, `approvalCount`, `renewals` |
-| [InboxPage](../backend/contracts/openapi.json#L5076) | `identity`, `observedAt`, `subject`, `page`, `pageCount`, `total`, `unread`, `category`, `query`, `start`, `end`, `items`, `context` |
-| [InitialAssessment](../backend/contracts/openapi.json#L5196) | `formId`, `formVersion`, `assessmentDate`, `answers` |
-| [InitialRead](../backend/contracts/openapi.json#L5228) | `admins`, `approvals`, `clients`, `content`, `contentDetails`, `context`, `email`, `exerciseDetails`, `exercises`, `inbox`, `packages`, `pay`, `profile`, `sessions`, `summary`, `trainers`, `weeks` |
-| [Input](../backend/contracts/openapi.json#L5380) | object |
-| [LibraryExercise](../backend/contracts/openapi.json#L5386) | `id`, `name`, `category`, `description`, `status`, `version`, `createdAt`, `updatedAt`, `media` |
-| [LibraryIntentView](../backend/contracts/openapi.json#L5453) | `key`, `state`, `uploadUntil`, `result` |
-| [LibraryMedia](../backend/contracts/openapi.json#L5495) | `id`, `name`, `type`, `size` |
-| [Live](../backend/contracts/openapi.json#L5525) | `status` |
-| [MFAPolicy](../backend/contracts/openapi.json#L5540) | `required`, `method` |
-| [MarkHandoff](../backend/contracts/openapi.json#L5561) | `expected` |
-| [MatchRequest](../backend/contracts/openapi.json#L5576) | `packageId`, `packageVersion`, `startDate`, `sessionsPerWeek`, `genderPreference`, `clientPreferences` |
-| [MatchResult](../backend/contracts/openapi.json#L5637) | `matches` |
-| [MatchedSlot](../backend/contracts/openapi.json#L5654) | `day`, `from`, `to` |
-| [Measurement](../backend/contracts/openapi.json#L5689) | `id`, `loadKg`, `reps`, `sets` |
-| [MediaReadCheck](../backend/contracts/openapi.json#L5733) | `valid` |
-| [MessageContext](../backend/contracts/openapi.json#L5748) | `links`, `renewalClientVersion`, `canDismissRenewal` |
-| [MessageLink](../backend/contracts/openapi.json#L5782) | `type`, `id`, `label` |
-| [MessageReadState](../backend/contracts/openapi.json#L5815) | `id`, `version`, `read`, `readAt` |
-| [MessageRequest](../backend/contracts/openapi.json#L5854) | `id`, `version`, `kind`, `status`, `trainer_id`, `client_id`, `purchase_id`, `session_id`, `expected_version`, `replacement_trainer_id`, `old_date`, `old_start`, `old_end`, `new_date`, `new_start`, `new_end`, `resolved_at`, `resolution_note`, `slots` |
-| [MessageRequestSlot](../backend/contracts/openapi.json#L6075) | `side`, `slot_identity`, `weekday`, `starts_at`, `ends_at` |
-| [MessageUndoEvidence](../backend/contracts/openapi.json#L6118) | `id`, `count`, `expiresAt`, `status` |
-| [NewAdmin](../backend/contracts/openapi.json#L6174) | `name`, `email`, `phone_country_code`, `phone_number`, `birthday`, `gender` |
-| [NewAssessment](../backend/contracts/openapi.json#L6227) | `formId`, `formVersion`, `expectedPersonVersion`, `answers` |
-| [NewPerson](../backend/contracts/openapi.json#L6319) | `name`, `phone`, `birthday`, `gender`, `emergencyContact`, `healthNotes`, `assessments` |
-| [NewTrainer](../backend/contracts/openapi.json#L6381) | `name`, `email`, `phone_country_code`, `phone_number`, `birthday`, `gender`, `trainerType`, `qualifications`, `publicProfile`, `slots`, `approvalNeeded` |
-| [NotePatch](../backend/contracts/openapi.json#L6479) | object |
-| [NoteState](../backend/contracts/openapi.json#L6510) | `id`, `version` |
-| [NoteView](../backend/contracts/openapi.json#L6530) | `id`, `version`, `remarks`, `healthNotes`, `people` |
-| [OnboardingAvailability](../backend/contracts/openapi.json#L6568) | object |
-| [OperationalTrainer](../backend/contracts/openapi.json#L6587) | `approve_availability`, `approve_session_time`, `approve_session_trainer`, `approve_weekly_schedule`, `availability`, `birthday`, `can_add_client`, `can_manage_packages`, `email`, `gender`, `id`, `name`, `phone_country_code`, `phone_number`, `public_profile`, `qualifications`, `status`, `trainer_type`, `version` |
-| [OriginalLibraryAction](../backend/contracts/openapi.json#L6717) | object |
-| [OutcomeReview](../backend/contracts/openapi.json#L6724) | `sessionId`, `version`, `expected`, `durationMinutes`, `trainerComments`, `rows`, `draftRows` |
-| [OutcomeRow](../backend/contracts/openapi.json#L6775) | `id`, `resultId`, `planItemId`, `name`, `loadKg`, `reps`, `sets` |
-| [OutcomeSaved](../backend/contracts/openapi.json#L6857) | `sessionId`, `version`, `durationMinutes`, `trainerComments`, `rows`, `savedAt` |
-| [OwnerApprovalDefaults](../backend/contracts/openapi.json#L6901) | `addClient`, `availability`, `fixedWeeklySchedule`, `managePackages`, `sessionTime`, `trainerReassignment` |
-| [OwnerTrainerOnboardingPolicy](../backend/contracts/openapi.json#L6944) | `approvalDefaults`, `availability`, `trainerRates` |
-| [PackageActionReview](../backend/contracts/openapi.json#L6960) | `clientId`, `clientVersion`, `purchaseId`, `purchaseVersion`, `name`, `status`, `operation`, `expected`, `eligible` |
-| [PackageActionState](../backend/contracts/openapi.json#L7027) | `id`, `clientId`, `purchaseId`, `purchaseVersion`, `status`, `deletedSessionIds`, `messageId`, `undoUntil` |
-| [PackageDraft](../backend/contracts/openapi.json#L7103) | `name`, `total`, `status` |
-| [PackagePolicy](../backend/contracts/openapi.json#L7148) | object |
-| [PackageReactivationReview](../backend/contracts/openapi.json#L7179) | `id`, `version`, `name`, `expected`, `purchaseIds`, `rows`, `packageError`, `packageId` |
-| [PackageReactivationState](../backend/contracts/openapi.json#L7244) | `id`, `version`, `packageId` |
-| [PackageUndoReview](../backend/contracts/openapi.json#L7277) | `id`, `messageId`, `clientId`, `purchaseId`, `expected`, `expiresAt`, `sessions` |
-| [PackageUndoState](../backend/contracts/openapi.json#L7329) | `id`, `undoneAt` |
-| [Page_AssessmentRevision_](../backend/contracts/openapi.json#L7356) | `items`, `limit`, `offset`, `hasMore` |
-| [Page_ClientSummary_](../backend/contracts/openapi.json#L7388) | `items`, `limit`, `offset`, `hasMore` |
-| [Page_FormDefinition_](../backend/contracts/openapi.json#L7420) | `items`, `limit`, `offset`, `hasMore` |
-| [Page_SessionSummary_](../backend/contracts/openapi.json#L7452) | `items`, `limit`, `offset`, `hasMore` |
-| [Page_TrainerSummary_](../backend/contracts/openapi.json#L7484) | `items`, `limit`, `offset`, `hasMore` |
-| [PasswordChanged](../backend/contracts/openapi.json#L7516) | `passwordChanged`, `signedOut` |
-| [PasswordPolicy](../backend/contracts/openapi.json#L7537) | `minimumLength`, `maximumLength`, `spacesAllowed`, `requiresCharacterMix`, `scheduledRotation` |
-| [PasswordReset](../backend/contracts/openapi.json#L7576) | `passwordReset`, `signedOut` |
-| [PayCycle](../backend/contracts/openapi.json#L7597) | `key`, `start`, `end`, `payout` |
-| [PayOverview](../backend/contracts/openapi.json#L7629) | `identity`, `businessDate`, `cycle`, `isCurrent`, `totals`, `totalTrainers`, `page`, `pageCount`, `trainers` |
-| [PayRecord](../backend/contracts/openapi.json#L7686) | `cycle`, `trainerId`, `trainerName`, `rows`, `sessions`, `totalSessions`, `minutes`, `amountCents`, `reviewCount`, `closed`, `status`, `revision` |
-| [PayRow](../backend/contracts/openapi.json#L7804) | `sessionId`, `source`, `clientId`, `clientName`, `clientType`, `date`, `from`, `to`, `durationMinutes`, `status`, `billable`, `band`, `amountCents`, `issues` |
-| [PaySaved](../backend/contracts/openapi.json#L7904) | `id`, `trainerId`, `cycle`, `revision`, `approvedAt` |
-| [PaySummary](../backend/contracts/openapi.json#L7941) | `trainerId`, `trainerName`, `sessions`, `totalSessions`, `minutes`, `amountCents`, `reviewCount`, `status`, `changed` |
-| [PayTotals](../backend/contracts/openapi.json#L7995) | `sessions`, `minutes`, `amountCents`, `anyReview` |
-| [PayView](../backend/contracts/openapi.json#L8024) | `key`, `cycle`, `isCurrent`, `trainers` |
-| [PdfExportBody](../backend/contracts/openapi.json#L8055) | `expectedPersonVersion` |
-| [PdfExportResult](../backend/contracts/openapi.json#L8070) | `exportId`, `files` |
-| [PdfFile](../backend/contracts/openapi.json#L8093) | `filename`, `content` |
-| [PdfImportBody](../backend/contracts/openapi.json#L8117) | `files`, `expected` |
-| [PdfImportResult](../backend/contracts/openapi.json#L8142) | `importId`, `saved`, `retained` |
-| [PdfOriginalPage](../backend/contracts/openapi.json#L8173) | `items`, `offset`, `hasMore` |
-| [PdfOriginalSummary](../backend/contracts/openapi.json#L8200) | `id`, `filename`, `createdAt` |
-| [PdfReviewBody](../backend/contracts/openapi.json#L8226) | `files` |
-| [PdfReviewResult](../backend/contracts/openapi.json#L8245) | `expected`, `rows` |
-| [PdfReviewRow](../backend/contracts/openapi.json#L8268) | `filename`, `formId`, `title`, `status`, `changes`, `reason` |
-| [PendingEmail](../backend/contracts/openapi.json#L8325) | `change` |
-| [PersonAssessmentRecords](../backend/contracts/openapi.json#L8345) | `id`, `version`, `records` |
-| [PersonDetails](../backend/contracts/openapi.json#L8373) | `id`, `expectedVersion`, `name`, `email`, `birthday`, `gender`, `phone`, `emergencyContact` |
-| [PersonNote](../backend/contracts/openapi.json#L8452) | `id`, `version`, `healthNotes` |
-| [PersonSummary](../backend/contracts/openapi.json#L8477) | `id`, `version`, `position`, `name`, `birthday` |
-| [PersonVersion](../backend/contracts/openapi.json#L8520) | `id`, `version` |
-| [PersonalMessage](../backend/contracts/openapi.json#L8540) | `id`, `version`, `read`, `readAt`, `recipientUserId`, `kind`, `title`, `body`, `createdAt`, `actorId`, `actorName`, `clientId`, `purchaseId`, `sessionId`, `trainerId`, `requestId`, `exerciseId`, `packageId`, `contentId`, `remunerationCycle`, `request`, `renewalStatus`, `renewalDismissal` |
-| [Phone](../backend/contracts/openapi.json#L8794) | `countryCode`, `number` |
-| [PlanCopied](../backend/contracts/openapi.json#L8826) | `sessionId`, `version`, `items`, `savedAt`, `copiedFromSessionId` |
-| [PlanDetail](../backend/contracts/openapi.json#L8866) | `id`, `value` |
-| [PlanItem](../backend/contracts/openapi.json#L8889) | `id`, `name`, `weight`, `reps`, `rounds`, `rest`, `customDetails` |
-| [PlanReview](../backend/contracts/openapi.json#L8945) | `sessionId`, `version`, `expected`, `items` |
-| [PlanSaved](../backend/contracts/openapi.json#L8997) | `sessionId`, `version`, `items`, `savedAt` |
-| [PortalContext](../backend/contracts/openapi.json#L9031) | `businessDate`, `canAddClient`, `canManagePackages`, `clientAssessmentWorkflows`, `clientAssignmentWrites`, `clientCreation`, `clientDeactivationWrites`, `clientNoteWrites`, `clientOnboardingPolicy`, `clientPersonalWrites`, `clientReactivationWrites`, `clientRenewalWrites`, `clientWeeklyScheduleWrites`, `contentWorkflows`, `currentPayCycle`, `exerciseLibraryWorkflows`, `identity`, `packageActionWrites`, `packagePolicy`, `packageReactivationWrites`, `personalMessages`, `progressReportWrites`, `readCaching`, `remunerationWorkflows`, `renewalDismissalWrites`, `requestCancellationWrites`, `requestResolutionWrites`, `schemaVersion`, `serverAt`, `sessionAcknowledgementWrites`, `sessionBookingWrites`, `sessionChangeWrites`, `sessionMediaWorkflows`, `sessionOutcomeWrites`, `sessionPlanWrites`, `sessionPostponementWrites`, `sessionReads`, `sessionSummaryWrites`, `sessionUndoWrites`, `timeZone`, `trainerApprovalWrites`, `trainerAvailabilityWrites`, `trainerCreation`, `trainerDeactivationWrites`, `trainerEmailApproval`, `trainerEmailCorrections`, `trainerEmailVerification`, `trainerEmailWrites`, `trainerOnboardingPolicy`, `trainerPersonalWrites`, `trainerProfilePolicy`, `trainerRateWrites`, `trainerReactivationWrites` |
-| [PostponeSession](../backend/contracts/openapi.json#L9353) | `expected` |
-| [PostponementReview](../backend/contracts/openapi.json#L9368) | `id`, `version`, `expected`, `outcome`, `session` |
-| [PostponementState](../backend/contracts/openapi.json#L9406) | `outcome`, `session`, `requestId`, `messageId`, `changedPositions` |
-| [Preference](../backend/contracts/openapi.json#L9452) | `days`, `from`, `to` |
-| [PreparedRecord](../backend/contracts/openapi.json#L9492) | `profile` |
-| [PreparedSessionPage](../backend/contracts/openapi.json#L9569) | `identity`, `page`, `pageCount`, `total`, `query`, `period`, `status`, `start`, `end`, `businessDate`, `value` |
-| [PreviousPlan](../backend/contracts/openapi.json#L9688) | `target`, `source` |
-| [PreviousSource](../backend/contracts/openapi.json#L9712) | `sessionId`, `version`, `expected`, `items`, `date`, `startsAt` |
-| [ProfileSave](../backend/contracts/openapi.json#L9776) | `expectedVersion`, `details` |
-| [ProfileView](../backend/contracts/openapi.json#L9795) | `id`, `version`, `name`, `email`, `phone_country_code`, `phone_number`, `birthday`, `gender` |
-| [ProgressExercise](../backend/contracts/openapi.json#L9845) | `id`, `name`, `points` |
-| [ProgressPoint](../backend/contracts/openapi.json#L9873) | `id`, `sessionId`, `packageId`, `date`, `load`, `reps`, `sets` |
-| [PurchaseLabel](../backend/contracts/openapi.json#L9921) | `id`, `version`, `status`, `name` |
-| [PurchaseReview](../backend/contracts/openapi.json#L9956) | `id`, `version`, `status` |
-| [RateState](../backend/contracts/openapi.json#L9986) | `id`, `version` |
-| [RateValues](../backend/contracts/openapi.json#L10007) | `peak`, `offPeak` |
-| [ReactivateTrainer](../backend/contracts/openapi.json#L10030) | `expectedVersion`, `expectedAccountId`, `expectedAccountVersion` |
-| [ReactivationDates](../backend/contracts/openapi.json#L10071) | `expected`, `dates` |
-| [ReactivationReview](../backend/contracts/openapi.json#L10099) | `id`, `version`, `accountId`, `accountVersion` |
-| [ReactivationState](../backend/contracts/openapi.json#L10146) | `id`, `version` |
-| [ReadLease](../backend/contracts/openapi.json#L10173) | `url`, `sha256`, `size`, `type`, `version` |
-| [Ready](../backend/contracts/openapi.json#L10207) | `status` |
-| [Recipient](../backend/contracts/openapi.json#L10222) | `name`, `email` |
-| [RecordingIntent](../backend/contracts/openapi.json#L10241) | `key`, `state`, `uploadUntil`, `result` |
-| [RecordingMedia](../backend/contracts/openapi.json#L10283) | `id`, `name`, `type`, `size`, `attachedAt`, `expiresAt` |
-| [RecordingReadLease](../backend/contracts/openapi.json#L10325) | `url`, `sha256`, `size`, `type`, `version`, `assetId` |
-| [RecordingReview](../backend/contracts/openapi.json#L10365) | `sessionId`, `exerciseId`, `version`, `expected`, `media` |
-| [RecordingSaved](../backend/contracts/openapi.json#L10407) | `sessionId`, `exerciseId`, `version`, `savedAt`, `media` |
-| [RecordingUpload](../backend/contracts/openapi.json#L10450) | `name`, `type`, `size`, `sha256` |
-| [RecoveryStarted](../backend/contracts/openapi.json#L10489) | `message` |
-| [Refreshed](../backend/contracts/openapi.json#L10503) | `refreshed`, `accessExpiresAt`, `expiresAt` |
-| [RenewPackage](../backend/contracts/openapi.json#L10530) | `packageId`, `packageVersion`, `startDate`, `sessionsPerWeek`, `genderPreference`, `clientPreferences`, `expected`, `trainerId`, `trainerVersion`, `fixedWeeklySchedule` |
-| [RenewalMatchRequest](../backend/contracts/openapi.json#L10612) | `packageId`, `packageVersion`, `startDate`, `sessionsPerWeek`, `genderPreference`, `clientPreferences`, `expected` |
-| [RenewalPurchase](../backend/contracts/openapi.json#L10707) | `id`, `version`, `templateId`, `total`, `validityDays`, `sessionsPerWeek`, `startDate`, `endDate` |
-| [RenewalReview](../backend/contracts/openapi.json#L10760) | `id`, `version`, `name`, `trainerId`, `genderPreference`, `expected`, `minimumStartDate`, `package`, `fixedWeeklySchedule`, `clientPreferences` |
-| [RenewalSlot](../backend/contracts/openapi.json#L10842) | `day`, `from`, `to`, `id` |
-| [RenewalState](../backend/contracts/openapi.json#L10883) | `id`, `renewalStatus`, `renewalDismissal` |
-| [ReportAction](../backend/contracts/openapi.json#L10918) | `purchaseId`, `kind` |
-| [ReportActor](../backend/contracts/openapi.json#L10943) | `id`, `name` |
-| [ReportEvent](../backend/contracts/openapi.json#L10963) | `id`, `clientId`, `packageId`, `kind`, `at`, `by` |
-| [ReportReview](../backend/contracts/openapi.json#L11018) | `expected`, `kind`, `inputs` |
-| [ReportSelection](../backend/contracts/openapi.json#L11047) | `kind`, `targetId`, `purchaseId` |
-| [RequestActor](../backend/contracts/openapi.json#L11091) | `id`, `name` |
-| [RequestResolutionActor](../backend/contracts/openapi.json#L11111) | `id`, `name` |
-| [ResetPassword](../backend/contracts/openapi.json#L11131) | `code`, `newPassword` |
-| [ResolutionState](../backend/contracts/openapi.json#L11158) | `id`, `version`, `status`, `at`, `by` |
-| [ResolveRequest](../backend/contracts/openapi.json#L11198) | `expectedVersion`, `decision` |
-| [RetainedSession](../backend/contracts/openapi.json#L11222) | `id`, `version`, `purchaseId`, `trainerId`, `trainerName`, `scheduleState`, `originalDate`, `date`, `startsAt`, `endsAt`, `locked`, `error` |
-| [SaveAcknowledgement](../backend/contracts/openapi.json#L11335) | `expected`, `method` |
-| [SaveApprovals](../backend/contracts/openapi.json#L11401) | `expectedVersion`, `approvalNeeded` |
-| [SaveAssessment](../backend/contracts/openapi.json#L11420) | `expectedVersion`, `answers`, `event` |
-| [SaveAssignment](../backend/contracts/openapi.json#L11501) | `expected`, `trainerId` |
-| [SaveAvailability](../backend/contracts/openapi.json#L11534) | `expectedVersion`, `slots` |
-| [SaveClientDetails](../backend/contracts/openapi.json#L11558) | `expectedVersion`, `people`, `remarks`, `genderPreference` |
-| [SaveClientWeeklySchedule](../backend/contracts/openapi.json#L11599) | `expected`, `slots` |
-| [SaveContent](../backend/contracts/openapi.json#L11624) | `draft` |
-| [SaveLibrary](../backend/contracts/openapi.json#L11661) | `name`, `category`, `status` |
-| [SaveMessageRead](../backend/contracts/openapi.json#L11744) | `expectedVersion`, `read` |
-| [SaveNotes](../backend/contracts/openapi.json#L11764) | `expectedVersion`, `patch` |
-| [SaveOutcome](../backend/contracts/openapi.json#L11783) | `expected`, `trainerComments`, `measurements` |
-| [SavePackage](../backend/contracts/openapi.json#L11813) | `draft` |
-| [SavePackageAction](../backend/contracts/openapi.json#L11850) | `expected`, `operation` |
-| [SavePlan](../backend/contracts/openapi.json#L11879) | `expected`, `items` |
-| [SaveRates](../backend/contracts/openapi.json#L11904) | `expectedVersion`, `rates` |
-| [SaveRecording](../backend/contracts/openapi.json#L11923) | `sessionId`, `exerciseId`, `expected`, `remove` |
-| [SaveSessionBooking](../backend/contracts/openapi.json#L12013) | `expected`, `date`, `startsAt`, `endsAt`, `trainerId` |
-| [SaveSignoff](../backend/contracts/openapi.json#L12052) | `expected`, `kind`, `signerName`, `signature` |
-| [SaveSummary](../backend/contracts/openapi.json#L12089) | `expected`, `summary` |
-| [SaveTrainerDetails](../backend/contracts/openapi.json#L12111) | `expectedVersion`, `patch` |
-| [ServerClock](../backend/contracts/openapi.json#L12130) | `serverAt`, `businessDate`, `timeZone` |
-| [SessionAcknowledgementRead](../backend/contracts/openapi.json#L12157) | `id`, `sequence`, `method`, `signerName`, `signature`, `note`, `recordedAt`, `recordedBy` |
-| [SessionActorRead](../backend/contracts/openapi.json#L12231) | `id`, `name` |
-| [SessionBookingReview](../backend/contracts/openapi.json#L12251) | `id`, `version`, `clientId`, `clientVersion`, `purchaseId`, `purchaseVersion`, `expected`, `session`, `trainers` |
-| [SessionBookingState](../backend/contracts/openapi.json#L12310) | `session`, `client`, `purchase`, `positions`, `messageId` |
-| [SessionBootstrap](../backend/contracts/openapi.json#L12352) | `csrfToken`, `expiresAt` |
-| [SessionCalendar](../backend/contracts/openapi.json#L12372) | `viewerId`, `sessions`, `clients`, `trainers`, `purchases` |
-| [SessionChangeReview](../backend/contracts/openapi.json#L12419) | `id`, `version`, `clientId`, `clientVersion`, `purchaseId`, `purchaseVersion`, `expected`, `session`, `trainers`, `kind`, `outcome` |
-| [SessionChangeState](../backend/contracts/openapi.json#L12496) | `kind`, `outcome`, `session`, `requestId`, `messageId` |
-| [SessionClient](../backend/contracts/openapi.json#L12553) | `session_id`, `client_id`, `name`, `kind`, `person_names` |
-| [SessionClientLabel](../backend/contracts/openapi.json#L12596) | `id`, `name`, `kind`, `status`, `inactiveFromPackages` |
-| [SessionDetailRead](../backend/contracts/openapi.json#L12639) | `session`, `client`, `trainer`, `purchase`, `exercisePlan`, `retiredPlanItemIds`, `exerciseResults`, `acknowledgementHistory`, `signoffHistory`, `trainerComments`, `clientSummary`, `whatsappOpenedAt`, `whatsappOpenCount` |
-| [SessionInfo](../backend/contracts/openapi.json#L12733) | `user`, `csrfToken`, `expiresAt`, `accessExpiresAt` |
-| [SessionPage](../backend/contracts/openapi.json#L12779) | `identity`, `page`, `pageCount`, `total`, `query`, `period`, `status`, `start`, `end`, `businessDate`, `value` |
-| [SessionPlanDetailRead](../backend/contracts/openapi.json#L12884) | `id`, `value` |
-| [SessionPlanRead](../backend/contracts/openapi.json#L12903) | `id`, `version`, `name`, `weight`, `reps`, `rounds`, `rest`, `notes`, `customDetails`, `videoAttached` |
-| [SessionPurchaseLabel](../backend/contracts/openapi.json#L12966) | `id`, `clientId`, `trainerId`, `name`, `status`, `stage`, `total`, `used`, `validityDays`, `startDate`, `endDate` |
-| [SessionResultRead](../backend/contracts/openapi.json#L13044) | `id`, `planItemId`, `name`, `loadKg`, `reps`, `sets` |
-| [SessionSignaturePoint](../backend/contracts/openapi.json#L13092) | `x`, `y` |
-| [SessionSummary](../backend/contracts/openapi.json#L13111) | `id`, `version`, `client_id`, `purchase_id`, `trainer_id`, `schedule_state`, `training_date`, `starts_at`, `ends_at`, `status` |
-| [SessionTrainerLabel](../backend/contracts/openapi.json#L13208) | `id`, `name`, `status` |
-| [ShareReport](../backend/contracts/openapi.json#L13237) | `kind`, `targetId`, `purchaseId`, `expected`, `at` |
-| [SignIn](../backend/contracts/openapi.json#L13293) | `email`, `password` |
-| [SignOut](../backend/contracts/openapi.json#L13318) | object |
-| [SignedIn](../backend/contracts/openapi.json#L13330) | `user`, `csrfToken`, `expiresAt` |
-| [SignedOut](../backend/contracts/openapi.json#L13354) | `signedOut` |
-| [SignoffRead](../backend/contracts/openapi.json#L13369) | `id`, `kind`, `signerName`, `signature`, `contentSha256`, `recordedAt`, `recordedBy` |
-| [Staff](../backend/contracts/openapi.json#L13421) | `id`, `name`, `email`, `role`, `trainerId` |
-| [SummaryReview](../backend/contracts/openapi.json#L13493) | `sessionId`, `version`, `expected`, `summary` |
-| [SummarySaved](../backend/contracts/openapi.json#L13523) | `sessionId`, `version`, `summary`, `savedAt` |
-| [TrainerApprovalDefaults](../backend/contracts/openapi.json#L13554) | `addClient`, `availability`, `fixedWeeklySchedule`, `managePackages`, `sessionTime`, `trainerReassignment` |
-| [TrainerCreated](../backend/contracts/openapi.json#L13597) | `id`, `invitation` |
-| [TrainerDeactivationChoice](../backend/contracts/openapi.json#L13623) | `id`, `name`, `version`, `error` |
-| [TrainerDeactivationReview](../backend/contracts/openapi.json#L13660) | `id`, `version`, `name`, `accountId`, `accountVersion`, `expected`, `sessions` |
-| [TrainerDeactivationSelection](../backend/contracts/openapi.json#L13724) | `expected`, `replacements` |
-| [TrainerDeactivationSession](../backend/contracts/openapi.json#L13752) | `id`, `version`, `clientId`, `clientName`, `purchaseId`, `trainerId`, `scheduleState`, `date`, `startsAt`, `endsAt`, `choices` |
-| [TrainerDeactivationState](../backend/contracts/openapi.json#L13849) | `id`, `version` |
-| [TrainerDefaultRates](../backend/contracts/openapi.json#L13875) | object |
-| [TrainerMatch](../backend/contracts/openapi.json#L13894) | `trainerId`, `trainerVersion`, `matches`, `total`, `schedule` |
-| [TrainerOnboardingPolicy](../backend/contracts/openapi.json#L13943) | object |
-| [TrainerProfilePatch](../backend/contracts/openapi.json#L13956) | object |
-| [TrainerProfilePolicy](../backend/contracts/openapi.json#L14055) | object |
-| [TrainerSummary](../backend/contracts/openapi.json#L14088) | `id`, `version`, `name`, `status` |
-| [UndoChange](../backend/contracts/openapi.json#L14122) | `expected` |
-| [UndoPackageDeletion](../backend/contracts/openapi.json#L14137) | `expected` |
-| [UndoReview](../backend/contracts/openapi.json#L14152) | `id`, `messageId`, `expected`, `expiresAt`, `count` |
-| [UndoSaved](../backend/contracts/openapi.json#L14189) | `id`, `actionId`, `status`, `undoneAt` |
-| [UploadEvidence](../backend/contracts/openapi.json#L14222) | `name`, `type`, `size`, `sha256` |
-| [UploadLease](../backend/contracts/openapi.json#L14264) | `url`, `headers` |
-| [ViewRead](../backend/contracts/openapi.json#L14286) | `identity`, `view`, `subject`, `start`, `end`, `revision`, `unchanged`, `scope`, `value` |
-| [ViewScope](../backend/contracts/openapi.json#L14384) | `clientProfile`, `trainerProfile`, `limitedClient`, `outcomeCorrection`, `authority` |
-| [WeeklySavedClient](../backend/contracts/openapi.json#L14419) | `id`, `version` |
+| [AdminContact](../backend/contracts/openapi.json#L113) | `birthday`, `gender`, `id`, `phone_country_code`, `phone_number` |
+| [AdminCreated](../backend/contracts/openapi.json#L149) | `id`, `name`, `email`, `role`, `invitation` |
+| [AdminDecision](../backend/contracts/openapi.json#L191) | `expectedVersion`, `decision` |
+| [AdminDetails](../backend/contracts/openapi.json#L216) | `id`, `version`, `status`, `details`, `approvalNeeded` |
+| [AdminPage](../backend/contracts/openapi.json#L263) | `identity`, `page`, `pageCount`, `total`, `query`, `status`, `gender`, `items` |
+| [AdminRequestView](../backend/contracts/openapi.json#L322) | `id`, `version`, `actorId`, `actorName`, `operation`, `area`, `body`, `status`, `createdAt`, `resolvedAt`, `resolvedBy` |
+| [AdminUpdate](../backend/contracts/openapi.json#L412) | `expectedVersion`, `operation` |
+| [ApprovalControls](../backend/contracts/openapi.json#L462) | `addClient`, `availability`, `fixedWeeklySchedule`, `managePackages`, `sessionTime`, `trainerReassignment` |
+| [ApprovalPage](../backend/contracts/openapi.json#L501) | `identity`, `page`, `pageCount`, `total`, `subject`, `items` |
+| [ApprovalPending](../backend/contracts/openapi.json#L553) | `requestId` |
+| [ApprovalState](../backend/contracts/openapi.json#L580) | `id`, `version`, `approvalNeeded` |
+| [ApprovePay](../backend/contracts/openapi.json#L627) | `revision` |
+| [AssessmentRevision](../backend/contracts/openapi.json#L642) | `id`, `assessment_id`, `revision`, `previous_revision`, `form_id`, `form_version`, `status`, `event`, `assessment_date`, `assessor_id`, `assessor_name`, `client_name`, `client_birthday`, `answers`, `actor_id`, `actor_name`, `reason`, `created_at` |
+| [AssignmentChoice](../backend/contracts/openapi.json#L786) | `id`, `name`, `version`, `error` |
+| [AssignmentHistory](../backend/contracts/openapi.json#L823) | `id`, `at`, `actor`, `previous`, `replacement` |
+| [AssignmentPurchase](../backend/contracts/openapi.json#L856) | `id`, `version`, `trainerId`, `name` |
+| [AssignmentRead](../backend/contracts/openapi.json#L887) | `id`, `oldTrainerId`, `newTrainerId`, `recordedBy`, `recordedAt`, `reason`, `requestId`, `requestedBy` |
+| [AssignmentReview](../backend/contracts/openapi.json#L953) | `id`, `version`, `name`, `expected`, `current`, `purchases`, `sessions`, `choices`, `history` |
+| [AssignmentSession](../backend/contracts/openapi.json#L1020) | `id`, `version`, `trainerId`, `purchaseId`, `scheduleState`, `date`, `startsAt`, `endsAt` |
+| [AssignmentState](../backend/contracts/openapi.json#L1098) | `id`, `version`, `trainerId`, `eventId` |
+| [AssignmentTrainer](../backend/contracts/openapi.json#L1130) | `id`, `name` |
+| [AttributionRead](../backend/contracts/openapi.json#L1150) | `sessionId`, `originalState`, `original`, `assigned`, `performedBy`, `history` |
+| [AuthChallenge](../backend/contracts/openapi.json#L1208) | `challenge`, `expiresAt` |
+| [AuthPolicy](../backend/contracts/openapi.json#L1244) | `password`, `mfa`, `recovery` |
+| [AvailabilityState](../backend/contracts/openapi.json#L1272) | `outcome`, `trainer`, `requestId` |
+| [AvailabilityTrainer](../backend/contracts/openapi.json#L1307) | `id`, `version` |
+| [AvailabilityWindow](../backend/contracts/openapi.json#L1328) | `weekday`, `startsAt`, `endsAt` |
+| [BookingPosition](../backend/contracts/openapi.json#L1356) | `id`, `version`, `sessionNumber`, `scheduleState`, `date`, `startsAt`, `endsAt`, `trainerId`, `slotId` |
+| [BookingSavedVersion](../backend/contracts/openapi.json#L1452) | `id`, `version` |
+| [BookingTrainer](../backend/contracts/openapi.json#L1472) | `id`, `version`, `name` |
+| [CalendarSession](../backend/contracts/openapi.json#L1497) | `readAccess`, `id`, `version`, `clientId`, `purchaseId`, `trainerId`, `scheduleState`, `sessionNumber`, `date`, `startsAt`, `endsAt`, `status` |
+| [CancelRequest](../backend/contracts/openapi.json#L1614) | `expectedVersion` |
+| [CancellationState](../backend/contracts/openapi.json#L1629) | `id`, `version`, `at`, `by` |
+| [Catalogue](../backend/contracts/openapi.json#L1666) | `items` |
+| [CataloguePage](../backend/contracts/openapi.json#L1690) | `identity`, `resource`, `subject`, `page`, `pageCount`, `total`, `query`, `status`, `category`, `categories`, `items` |
+| [Challenge](../backend/contracts/openapi.json#L1794) | object |
+| [ChangePassword](../backend/contracts/openapi.json#L1829) | `currentPassword`, `newPassword` |
+| [ChangeTime](../backend/contracts/openapi.json#L1856) | `expected`, `date`, `startsAt`, `endsAt` |
+| [ChangeTrainer](../backend/contracts/openapi.json#L1889) | `expected`, `trainerId` |
+| [ClientAssessmentRecords](../backend/contracts/openapi.json#L1910) | `id`, `version`, `businessDate`, `people` |
+| [ClientDetail](../backend/contracts/openapi.json#L1944) | `id`, `version`, `name`, `kind`, `status`, `trainer_id`, `people` |
+| [ClientDetailState](../backend/contracts/openapi.json#L2008) | `id`, `version`, `people` |
+| [ClientOnboardingPolicy](../backend/contracts/openapi.json#L2036) | object |
+| [ClientProgress](../backend/contracts/openapi.json#L2109) | `clientId`, `exercises` |
+| [ClientReactivationReview](../backend/contracts/openapi.json#L2149) | `id`, `version`, `name`, `expected`, `purchaseIds`, `rows`, `packageError` |
+| [ClientReactivationState](../backend/contracts/openapi.json#L2208) | `id`, `version` |
+| [ClientRenewalState](../backend/contracts/openapi.json#L2235) | `id`, `version`, `purchaseId` |
+| [ClientSummary](../backend/contracts/openapi.json#L2262) | `id`, `version`, `name`, `kind`, `status`, `trainer_id` |
+| [ClientWeeklyPreview](../backend/contracts/openapi.json#L2318) | `expected`, `outcome`, `updatedSessions` |
+| [ClientWeeklyReview](../backend/contracts/openapi.json#L2346) | `id`, `version`, `name`, `purchaseId`, `purchaseVersion`, `trainerId`, `trainerVersion`, `outcome`, `expected`, `slots`, `sessions` |
+| [ClientWeeklySession](../backend/contracts/openapi.json#L2424) | `id`, `version`, `trainerId`, `date`, `startsAt`, `endsAt`, `slotId` |
+| [ClientWeeklySlot](../backend/contracts/openapi.json#L2479) | `id`, `weekday`, `startsAt`, `endsAt` |
+| [ClientWeeklyState](../backend/contracts/openapi.json#L2513) | `outcome`, `client`, `requestId`, `updatedSessions` |
+| [ContentDraft](../backend/contracts/openapi.json#L2553) | `key`, `title`, `body`, `status` |
+| [ContentPage](../backend/contracts/openapi.json#L2593) | `identity`, `subject`, `page`, `pageCount`, `total`, `query`, `status`, `items` |
+| [ContentState](../backend/contracts/openapi.json#L2668) | `key`, `title`, `body`, `status`, `id`, `version`, `created_at`, `updated_at` |
+| [ContentSummary](../backend/contracts/openapi.json#L2732) | `id`, `version`, `key`, `title`, `status`, `created_at`, `updated_at` |
+| [CopyPlan](../backend/contracts/openapi.json#L2785) | `expected`, `sourceId`, `sourceExpected` |
+| [CreateClient](../backend/contracts/openapi.json#L2812) | `packageId`, `packageVersion`, `startDate`, `sessionsPerWeek`, `genderPreference`, `clientPreferences`, `type`, `people`, `trainerId`, `trainerVersion`, `fixedWeeklySchedule`, `remarks` |
+| [CreatedClient](../backend/contracts/openapi.json#L2941) | `id`, `version`, `purchaseId` |
+| [CyclePage](../backend/contracts/openapi.json#L2974) | `identity`, `businessDate`, `total`, `page`, `pageCount`, `items` |
+| [CycleSummary](../backend/contracts/openapi.json#L3018) | `key`, `cycle`, `isCurrent`, `totals` |
+| [DailyMfaCode](../backend/contracts/openapi.json#L3045) | `code`, `requestId` |
+| [DailyMfaEnrollment](../backend/contracts/openapi.json#L3069) | `secretCode`, `provisioningUri`, `expiresAt` |
+| [DailyMfaState](../backend/contracts/openapi.json#L3094) | `serverTime`, `state`, `nextCheckAt` |
+| [DailyMfaVerified](../backend/contracts/openapi.json#L3132) | `verifiedAt` |
+| [DeactivateClient](../backend/contracts/openapi.json#L3147) | `expectedVersion`, `expectedTrainerId`, `purchases` |
+| [DeactivationReview](../backend/contracts/openapi.json#L3184) | `id`, `version`, `name`, `trainerId`, `purchases` |
+| [DeactivationState](../backend/contracts/openapi.json#L3232) | `id`, `version` |
+| [DirectoryChoice](../backend/contracts/openapi.json#L3259) | `id`, `name` |
+| [DirectoryClient](../backend/contracts/openapi.json#L3279) | `id`, `version`, `name`, `kind`, `status`, `trainer_id`, `start_date`, `last_attended_at`, `gender_preference`, `remarks`, `people`, `purchases` |
+| [DirectoryPackage](../backend/contracts/openapi.json#L3404) | `id`, `version`, `revision`, `status`, `name`, `total_sessions`, `validity_days` |
+| [DirectoryPage](../backend/contracts/openapi.json#L3453) | `identity`, `resource`, `subject`, `page`, `pageCount`, `total`, `query`, `status`, `kind`, `gender`, `trainer`, `trainerChoices`, `typeChoices`, `value` |
+| [DirectoryPerson](../backend/contracts/openapi.json#L3614) | `id`, `version`, `position`, `name`, `birthday`, `email`, `phone_country_code`, `phone_number`, `gender`, `emergency_name`, `emergency_relationship`, `emergency_country_code`, `emergency_number` |
+| [DirectoryPurchase](../backend/contracts/openapi.json#L3697) | `id`, `version`, `template_id`, `template_revision`, `name`, `total_sessions`, `validity_days`, `sessions_per_week`, `free_gym`, `start_date`, `end_date`, `purchased_trainer_id`, `trainer_name`, `trainer_id`, `status`, `stage`, `used`, `schedule` |
+| [DirectoryResponse](../backend/contracts/openapi.json#L3826) | `identity`, `resource`, `subject`, `page`, `pageCount`, `total`, `query`, `status`, `kind`, `gender`, `trainer`, `trainerChoices`, `typeChoices`, `value` |
+| [DirectoryScope](../backend/contracts/openapi.json#L4001) | `coachingNotes`, `personalWrite`, `personalNameWrite`, `rates`, `ownAvailability`, `authority` |
+| [DirectorySlot](../backend/contracts/openapi.json#L4041) | `id`, `weekday`, `starts_at`, `ends_at` |
+| [DirectorySnapshot](../backend/contracts/openapi.json#L4073) | `serverAt`, `businessDate`, `timeZone`, `packagePolicy`, `trainerOnboardingPolicy`, `schemaVersion`, `viewerId`, `clients`, `trainers`, `packages` |
+| [DirectoryTrainer](../backend/contracts/openapi.json#L4408) | `approve_availability`, `approve_session_time`, `approve_session_trainer`, `approve_weekly_schedule`, `availability`, `birthday`, `can_add_client`, `can_manage_packages`, `email`, `gender`, `id`, `name`, `off_peak_rate_cents`, `peak_rate_cents`, `phone_country_code`, `phone_number`, `public_profile`, `qualifications`, `status`, `trainer_type`, `version` |
+| [DismissRenewal](../backend/contracts/openapi.json#L4548) | `expectedClientVersion` |
+| [DismissalActor](../backend/contracts/openapi.json#L4563) | `id`, `name` |
+| [DismissalEvidence](../backend/contracts/openapi.json#L4583) | `at`, `by` |
+| [EmailCode](../backend/contracts/openapi.json#L4602) | `code` |
+| [EmailQueued](../backend/contracts/openapi.json#L4620) | `requestId`, `queued` |
+| [EmailReport](../backend/contracts/openapi.json#L4640) | `kind`, `targetId`, `purchaseId`, `expected` |
+| [EmailRequest](../backend/contracts/openapi.json#L4690) | `expectedVersion`, `email` |
+| [EmailReview](../backend/contracts/openapi.json#L4724) | `expected`, `recipients` |
+| [EmailState](../backend/contracts/openapi.json#L4746) | `id`, `email`, `state` |
+| [Emergency](../backend/contracts/openapi.json#L4784) | `countryCode`, `number`, `name`, `relationship` |
+| [ErrorDetail](../backend/contracts/openapi.json#L4838) | `code`, `message`, `requestId` |
+| [ErrorEnvelope](../backend/contracts/openapi.json#L4862) | `error` |
+| [ExerciseSummary](../backend/contracts/openapi.json#L4875) | `id`, `name`, `category`, `status`, `version`, `mediaType` |
+| [ForgotPassword](../backend/contracts/openapi.json#L4926) | `email` |
+| [FormDefinition](../backend/contracts/openapi.json#L4942) | `form_id`, `version`, `title`, `source_filename`, `source_sha256`, `layout_release`, `layout_sha256`, `definition` |
+| [HandoffReview](../backend/contracts/openapi.json#L4992) | `sessionId`, `version`, `expected`, `whatsappOpenedAt`, `whatsappOpenCount` |
+| [HandoffSaved](../backend/contracts/openapi.json#L5035) | `sessionId`, `version`, `whatsappOpenedAt`, `whatsappOpenCount` |
+| [HomeSummary](../backend/contracts/openapi.json#L5066) | `identity`, `observedAt`, `unread`, `renewalCount`, `approvalCount`, `renewals` |
+| [InboxPage](../backend/contracts/openapi.json#L5112) | `identity`, `observedAt`, `subject`, `page`, `pageCount`, `total`, `unread`, `category`, `query`, `start`, `end`, `items`, `context` |
+| [InitialAssessment](../backend/contracts/openapi.json#L5232) | `formId`, `formVersion`, `assessmentDate`, `answers` |
+| [InitialRead](../backend/contracts/openapi.json#L5264) | `admins`, `approvals`, `clients`, `content`, `contentDetails`, `context`, `email`, `exerciseDetails`, `exercises`, `inbox`, `packages`, `pay`, `profile`, `sessions`, `summary`, `trainers`, `weeks` |
+| [Input](../backend/contracts/openapi.json#L5416) | object |
+| [LibraryExercise](../backend/contracts/openapi.json#L5422) | `id`, `name`, `category`, `description`, `status`, `version`, `createdAt`, `updatedAt`, `media` |
+| [LibraryIntentView](../backend/contracts/openapi.json#L5489) | `key`, `state`, `uploadUntil`, `result` |
+| [LibraryMedia](../backend/contracts/openapi.json#L5531) | `id`, `name`, `type`, `size` |
+| [Live](../backend/contracts/openapi.json#L5561) | `status` |
+| [MFAPolicy](../backend/contracts/openapi.json#L5576) | `required`, `method` |
+| [MarkHandoff](../backend/contracts/openapi.json#L5597) | `expected` |
+| [MatchRequest](../backend/contracts/openapi.json#L5612) | `packageId`, `packageVersion`, `startDate`, `sessionsPerWeek`, `genderPreference`, `clientPreferences` |
+| [MatchResult](../backend/contracts/openapi.json#L5673) | `matches` |
+| [MatchedSlot](../backend/contracts/openapi.json#L5690) | `day`, `from`, `to` |
+| [Measurement](../backend/contracts/openapi.json#L5725) | `id`, `loadKg`, `reps`, `sets` |
+| [MediaReadCheck](../backend/contracts/openapi.json#L5769) | `valid` |
+| [MessageContext](../backend/contracts/openapi.json#L5784) | `links`, `renewalClientVersion`, `canDismissRenewal` |
+| [MessageLink](../backend/contracts/openapi.json#L5818) | `type`, `id`, `label` |
+| [MessageReadState](../backend/contracts/openapi.json#L5851) | `id`, `version`, `read`, `readAt` |
+| [MessageRequest](../backend/contracts/openapi.json#L5890) | `id`, `version`, `kind`, `status`, `trainer_id`, `client_id`, `purchase_id`, `session_id`, `expected_version`, `replacement_trainer_id`, `old_date`, `old_start`, `old_end`, `new_date`, `new_start`, `new_end`, `resolved_at`, `resolution_note`, `slots` |
+| [MessageRequestSlot](../backend/contracts/openapi.json#L6111) | `side`, `slot_identity`, `weekday`, `starts_at`, `ends_at` |
+| [MessageUndoEvidence](../backend/contracts/openapi.json#L6154) | `id`, `count`, `expiresAt`, `status` |
+| [NewAdmin](../backend/contracts/openapi.json#L6210) | `name`, `email`, `phone_country_code`, `phone_number`, `birthday`, `gender` |
+| [NewAssessment](../backend/contracts/openapi.json#L6263) | `formId`, `formVersion`, `expectedPersonVersion`, `answers` |
+| [NewPerson](../backend/contracts/openapi.json#L6355) | `name`, `phone`, `birthday`, `gender`, `emergencyContact`, `healthNotes`, `assessments` |
+| [NewTrainer](../backend/contracts/openapi.json#L6417) | `name`, `email`, `phone_country_code`, `phone_number`, `birthday`, `gender`, `trainerType`, `qualifications`, `publicProfile`, `slots`, `approvalNeeded` |
+| [NotePatch](../backend/contracts/openapi.json#L6515) | object |
+| [NoteState](../backend/contracts/openapi.json#L6546) | `id`, `version` |
+| [NoteView](../backend/contracts/openapi.json#L6566) | `id`, `version`, `remarks`, `healthNotes`, `people` |
+| [OnboardingAvailability](../backend/contracts/openapi.json#L6604) | object |
+| [OperationalTrainer](../backend/contracts/openapi.json#L6623) | `approve_availability`, `approve_session_time`, `approve_session_trainer`, `approve_weekly_schedule`, `availability`, `birthday`, `can_add_client`, `can_manage_packages`, `email`, `gender`, `id`, `name`, `phone_country_code`, `phone_number`, `public_profile`, `qualifications`, `status`, `trainer_type`, `version` |
+| [OriginalLibraryAction](../backend/contracts/openapi.json#L6753) | object |
+| [OutcomeReview](../backend/contracts/openapi.json#L6760) | `sessionId`, `version`, `expected`, `durationMinutes`, `trainerComments`, `rows`, `draftRows` |
+| [OutcomeRow](../backend/contracts/openapi.json#L6811) | `id`, `resultId`, `planItemId`, `name`, `loadKg`, `reps`, `sets` |
+| [OutcomeSaved](../backend/contracts/openapi.json#L6893) | `sessionId`, `version`, `durationMinutes`, `trainerComments`, `rows`, `savedAt` |
+| [OwnerApprovalDefaults](../backend/contracts/openapi.json#L6937) | `addClient`, `availability`, `fixedWeeklySchedule`, `managePackages`, `sessionTime`, `trainerReassignment` |
+| [OwnerTrainerOnboardingPolicy](../backend/contracts/openapi.json#L6980) | `approvalDefaults`, `availability`, `trainerRates` |
+| [PackageActionReview](../backend/contracts/openapi.json#L6996) | `clientId`, `clientVersion`, `purchaseId`, `purchaseVersion`, `name`, `status`, `operation`, `expected`, `eligible` |
+| [PackageActionState](../backend/contracts/openapi.json#L7063) | `id`, `clientId`, `purchaseId`, `purchaseVersion`, `status`, `deletedSessionIds`, `messageId`, `undoUntil` |
+| [PackageDraft](../backend/contracts/openapi.json#L7139) | `name`, `total`, `status` |
+| [PackagePolicy](../backend/contracts/openapi.json#L7184) | object |
+| [PackageReactivationReview](../backend/contracts/openapi.json#L7215) | `id`, `version`, `name`, `expected`, `purchaseIds`, `rows`, `packageError`, `packageId` |
+| [PackageReactivationState](../backend/contracts/openapi.json#L7280) | `id`, `version`, `packageId` |
+| [PackageUndoReview](../backend/contracts/openapi.json#L7313) | `id`, `messageId`, `clientId`, `purchaseId`, `expected`, `expiresAt`, `sessions` |
+| [PackageUndoState](../backend/contracts/openapi.json#L7365) | `id`, `undoneAt` |
+| [Page_AssessmentRevision_](../backend/contracts/openapi.json#L7392) | `items`, `limit`, `offset`, `hasMore` |
+| [Page_ClientSummary_](../backend/contracts/openapi.json#L7424) | `items`, `limit`, `offset`, `hasMore` |
+| [Page_FormDefinition_](../backend/contracts/openapi.json#L7456) | `items`, `limit`, `offset`, `hasMore` |
+| [Page_SessionSummary_](../backend/contracts/openapi.json#L7488) | `items`, `limit`, `offset`, `hasMore` |
+| [Page_TrainerSummary_](../backend/contracts/openapi.json#L7520) | `items`, `limit`, `offset`, `hasMore` |
+| [PasswordChanged](../backend/contracts/openapi.json#L7552) | `passwordChanged`, `signedOut` |
+| [PasswordPolicy](../backend/contracts/openapi.json#L7573) | `minimumLength`, `maximumLength`, `spacesAllowed`, `requiresCharacterMix`, `scheduledRotation` |
+| [PasswordReset](../backend/contracts/openapi.json#L7612) | `passwordReset`, `signedOut` |
+| [PayCycle](../backend/contracts/openapi.json#L7633) | `key`, `start`, `end`, `payout` |
+| [PayOverview](../backend/contracts/openapi.json#L7665) | `identity`, `businessDate`, `cycle`, `isCurrent`, `totals`, `totalTrainers`, `page`, `pageCount`, `trainers` |
+| [PayRecord](../backend/contracts/openapi.json#L7722) | `cycle`, `trainerId`, `trainerName`, `rows`, `sessions`, `totalSessions`, `minutes`, `amountCents`, `reviewCount`, `closed`, `status`, `revision` |
+| [PayRow](../backend/contracts/openapi.json#L7840) | `sessionId`, `source`, `clientId`, `clientName`, `clientType`, `date`, `from`, `to`, `durationMinutes`, `status`, `billable`, `band`, `amountCents`, `issues` |
+| [PaySaved](../backend/contracts/openapi.json#L7940) | `id`, `trainerId`, `cycle`, `revision`, `approvedAt` |
+| [PaySummary](../backend/contracts/openapi.json#L7977) | `trainerId`, `trainerName`, `sessions`, `totalSessions`, `minutes`, `amountCents`, `reviewCount`, `status`, `changed` |
+| [PayTotals](../backend/contracts/openapi.json#L8031) | `sessions`, `minutes`, `amountCents`, `anyReview` |
+| [PayView](../backend/contracts/openapi.json#L8060) | `key`, `cycle`, `isCurrent`, `trainers` |
+| [PdfExportBody](../backend/contracts/openapi.json#L8091) | `expectedPersonVersion` |
+| [PdfExportResult](../backend/contracts/openapi.json#L8106) | `exportId`, `files` |
+| [PdfFile](../backend/contracts/openapi.json#L8129) | `filename`, `content` |
+| [PdfImportBody](../backend/contracts/openapi.json#L8153) | `files`, `expected` |
+| [PdfImportResult](../backend/contracts/openapi.json#L8178) | `importId`, `saved`, `retained` |
+| [PdfOriginalPage](../backend/contracts/openapi.json#L8209) | `items`, `offset`, `hasMore` |
+| [PdfOriginalSummary](../backend/contracts/openapi.json#L8236) | `id`, `filename`, `createdAt` |
+| [PdfReviewBody](../backend/contracts/openapi.json#L8262) | `files` |
+| [PdfReviewResult](../backend/contracts/openapi.json#L8281) | `expected`, `rows` |
+| [PdfReviewRow](../backend/contracts/openapi.json#L8304) | `filename`, `formId`, `title`, `status`, `changes`, `reason` |
+| [PendingEmail](../backend/contracts/openapi.json#L8361) | `change` |
+| [PersonAssessmentRecords](../backend/contracts/openapi.json#L8381) | `id`, `version`, `records` |
+| [PersonDetails](../backend/contracts/openapi.json#L8409) | `id`, `expectedVersion`, `name`, `email`, `birthday`, `gender`, `phone`, `emergencyContact` |
+| [PersonNote](../backend/contracts/openapi.json#L8488) | `id`, `version`, `healthNotes` |
+| [PersonSummary](../backend/contracts/openapi.json#L8513) | `id`, `version`, `position`, `name`, `birthday` |
+| [PersonVersion](../backend/contracts/openapi.json#L8556) | `id`, `version` |
+| [PersonalMessage](../backend/contracts/openapi.json#L8576) | `id`, `version`, `read`, `readAt`, `recipientUserId`, `kind`, `title`, `body`, `createdAt`, `actorId`, `actorName`, `clientId`, `purchaseId`, `sessionId`, `trainerId`, `requestId`, `exerciseId`, `packageId`, `contentId`, `remunerationCycle`, `request`, `renewalStatus`, `renewalDismissal` |
+| [Phone](../backend/contracts/openapi.json#L8830) | `countryCode`, `number` |
+| [PlanCopied](../backend/contracts/openapi.json#L8862) | `sessionId`, `version`, `items`, `savedAt`, `copiedFromSessionId` |
+| [PlanDetail](../backend/contracts/openapi.json#L8902) | `id`, `value` |
+| [PlanItem](../backend/contracts/openapi.json#L8925) | `id`, `name`, `weight`, `reps`, `rounds`, `rest`, `customDetails` |
+| [PlanReview](../backend/contracts/openapi.json#L8981) | `sessionId`, `version`, `expected`, `items` |
+| [PlanSaved](../backend/contracts/openapi.json#L9033) | `sessionId`, `version`, `items`, `savedAt` |
+| [PortalContext](../backend/contracts/openapi.json#L9067) | `adminContact`, `businessDate`, `canAddClient`, `canManagePackages`, `clientAssessmentWorkflows`, `clientAssignmentWrites`, `clientCreation`, `clientDeactivationWrites`, `clientNoteWrites`, `clientOnboardingPolicy`, `clientPersonalWrites`, `clientReactivationWrites`, `clientRenewalWrites`, `clientWeeklyScheduleWrites`, `contentWorkflows`, `currentPayCycle`, `exerciseLibraryWorkflows`, `identity`, `packageActionWrites`, `packagePolicy`, `packageReactivationWrites`, `personalMessages`, `progressReportWrites`, `readCaching`, `remunerationWorkflows`, `renewalDismissalWrites`, `requestCancellationWrites`, `requestResolutionWrites`, `schemaVersion`, `serverAt`, `sessionAcknowledgementWrites`, `sessionBookingWrites`, `sessionChangeWrites`, `sessionMediaWorkflows`, `sessionOutcomeWrites`, `sessionPlanWrites`, `sessionPostponementWrites`, `sessionReads`, `sessionSummaryWrites`, `sessionUndoWrites`, `timeZone`, `trainerApprovalWrites`, `trainerAvailabilityWrites`, `trainerCreation`, `trainerDeactivationWrites`, `trainerEmailApproval`, `trainerEmailCorrections`, `trainerEmailVerification`, `trainerEmailWrites`, `trainerOnboardingPolicy`, `trainerPersonalWrites`, `trainerProfilePolicy`, `trainerRateWrites`, `trainerReactivationWrites` |
+| [PostponeSession](../backend/contracts/openapi.json#L9399) | `expected` |
+| [PostponementReview](../backend/contracts/openapi.json#L9414) | `id`, `version`, `expected`, `outcome`, `session` |
+| [PostponementState](../backend/contracts/openapi.json#L9452) | `outcome`, `session`, `requestId`, `messageId`, `changedPositions` |
+| [Preference](../backend/contracts/openapi.json#L9498) | `days`, `from`, `to` |
+| [PreparedRecord](../backend/contracts/openapi.json#L9538) | `profile` |
+| [PreparedSessionPage](../backend/contracts/openapi.json#L9615) | `identity`, `page`, `pageCount`, `total`, `query`, `period`, `status`, `start`, `end`, `businessDate`, `value` |
+| [PreviousPlan](../backend/contracts/openapi.json#L9734) | `target`, `source` |
+| [PreviousSource](../backend/contracts/openapi.json#L9758) | `sessionId`, `version`, `expected`, `items`, `date`, `startsAt` |
+| [ProfileSave](../backend/contracts/openapi.json#L9822) | `expectedVersion`, `details` |
+| [ProfileView](../backend/contracts/openapi.json#L9841) | `id`, `version`, `name`, `email`, `phone_country_code`, `phone_number`, `birthday`, `gender` |
+| [ProgressExercise](../backend/contracts/openapi.json#L9891) | `id`, `name`, `points` |
+| [ProgressPoint](../backend/contracts/openapi.json#L9919) | `id`, `sessionId`, `packageId`, `date`, `load`, `reps`, `sets` |
+| [PurchaseLabel](../backend/contracts/openapi.json#L9967) | `id`, `version`, `status`, `name` |
+| [PurchaseReview](../backend/contracts/openapi.json#L10002) | `id`, `version`, `status` |
+| [RateState](../backend/contracts/openapi.json#L10032) | `id`, `version` |
+| [RateValues](../backend/contracts/openapi.json#L10053) | `peak`, `offPeak` |
+| [ReactivateTrainer](../backend/contracts/openapi.json#L10076) | `expectedVersion`, `expectedAccountId`, `expectedAccountVersion` |
+| [ReactivationDates](../backend/contracts/openapi.json#L10117) | `expected`, `dates` |
+| [ReactivationReview](../backend/contracts/openapi.json#L10145) | `id`, `version`, `accountId`, `accountVersion` |
+| [ReactivationState](../backend/contracts/openapi.json#L10192) | `id`, `version` |
+| [ReadLease](../backend/contracts/openapi.json#L10219) | `url`, `sha256`, `size`, `type`, `version` |
+| [Ready](../backend/contracts/openapi.json#L10253) | `status` |
+| [Recipient](../backend/contracts/openapi.json#L10268) | `name`, `email` |
+| [RecordingIntent](../backend/contracts/openapi.json#L10287) | `key`, `state`, `uploadUntil`, `result` |
+| [RecordingMedia](../backend/contracts/openapi.json#L10329) | `id`, `name`, `type`, `size`, `attachedAt`, `expiresAt` |
+| [RecordingReadLease](../backend/contracts/openapi.json#L10371) | `url`, `sha256`, `size`, `type`, `version`, `assetId` |
+| [RecordingReview](../backend/contracts/openapi.json#L10411) | `sessionId`, `exerciseId`, `version`, `expected`, `media` |
+| [RecordingSaved](../backend/contracts/openapi.json#L10453) | `sessionId`, `exerciseId`, `version`, `savedAt`, `media` |
+| [RecordingUpload](../backend/contracts/openapi.json#L10496) | `name`, `type`, `size`, `sha256` |
+| [RecoveryStarted](../backend/contracts/openapi.json#L10535) | `message` |
+| [Refreshed](../backend/contracts/openapi.json#L10549) | `refreshed`, `accessExpiresAt`, `expiresAt` |
+| [RenewPackage](../backend/contracts/openapi.json#L10576) | `packageId`, `packageVersion`, `startDate`, `sessionsPerWeek`, `genderPreference`, `clientPreferences`, `expected`, `trainerId`, `trainerVersion`, `fixedWeeklySchedule` |
+| [RenewalMatchRequest](../backend/contracts/openapi.json#L10658) | `packageId`, `packageVersion`, `startDate`, `sessionsPerWeek`, `genderPreference`, `clientPreferences`, `expected` |
+| [RenewalPurchase](../backend/contracts/openapi.json#L10753) | `id`, `version`, `templateId`, `total`, `validityDays`, `sessionsPerWeek`, `startDate`, `endDate` |
+| [RenewalReview](../backend/contracts/openapi.json#L10806) | `id`, `version`, `name`, `trainerId`, `genderPreference`, `expected`, `minimumStartDate`, `package`, `fixedWeeklySchedule`, `clientPreferences` |
+| [RenewalSlot](../backend/contracts/openapi.json#L10888) | `day`, `from`, `to`, `id` |
+| [RenewalState](../backend/contracts/openapi.json#L10929) | `id`, `renewalStatus`, `renewalDismissal` |
+| [ReportAction](../backend/contracts/openapi.json#L10964) | `purchaseId`, `kind` |
+| [ReportActor](../backend/contracts/openapi.json#L10989) | `id`, `name` |
+| [ReportEvent](../backend/contracts/openapi.json#L11009) | `id`, `clientId`, `packageId`, `kind`, `at`, `by` |
+| [ReportReview](../backend/contracts/openapi.json#L11064) | `expected`, `kind`, `inputs` |
+| [ReportSelection](../backend/contracts/openapi.json#L11093) | `kind`, `targetId`, `purchaseId` |
+| [RequestActor](../backend/contracts/openapi.json#L11137) | `id`, `name` |
+| [RequestResolutionActor](../backend/contracts/openapi.json#L11157) | `id`, `name` |
+| [ResetPassword](../backend/contracts/openapi.json#L11177) | `code`, `newPassword` |
+| [ResolutionState](../backend/contracts/openapi.json#L11204) | `id`, `version`, `status`, `at`, `by` |
+| [ResolveRequest](../backend/contracts/openapi.json#L11244) | `expectedVersion`, `decision` |
+| [RetainedSession](../backend/contracts/openapi.json#L11268) | `id`, `version`, `purchaseId`, `trainerId`, `trainerName`, `scheduleState`, `originalDate`, `date`, `startsAt`, `endsAt`, `locked`, `error` |
+| [SaveAcknowledgement](../backend/contracts/openapi.json#L11381) | `expected`, `method` |
+| [SaveApprovals](../backend/contracts/openapi.json#L11447) | `expectedVersion`, `approvalNeeded` |
+| [SaveAssessment](../backend/contracts/openapi.json#L11466) | `expectedVersion`, `answers`, `event` |
+| [SaveAssignment](../backend/contracts/openapi.json#L11547) | `expected`, `trainerId` |
+| [SaveAvailability](../backend/contracts/openapi.json#L11580) | `expectedVersion`, `slots` |
+| [SaveClientDetails](../backend/contracts/openapi.json#L11604) | `expectedVersion`, `people`, `remarks`, `genderPreference` |
+| [SaveClientWeeklySchedule](../backend/contracts/openapi.json#L11645) | `expected`, `slots` |
+| [SaveContent](../backend/contracts/openapi.json#L11670) | `draft` |
+| [SaveLibrary](../backend/contracts/openapi.json#L11707) | `name`, `category`, `status` |
+| [SaveMessageRead](../backend/contracts/openapi.json#L11790) | `expectedVersion`, `read` |
+| [SaveNotes](../backend/contracts/openapi.json#L11810) | `expectedVersion`, `patch` |
+| [SaveOutcome](../backend/contracts/openapi.json#L11829) | `expected`, `trainerComments`, `measurements` |
+| [SavePackage](../backend/contracts/openapi.json#L11859) | `draft` |
+| [SavePackageAction](../backend/contracts/openapi.json#L11896) | `expected`, `operation` |
+| [SavePlan](../backend/contracts/openapi.json#L11925) | `expected`, `items` |
+| [SaveRates](../backend/contracts/openapi.json#L11950) | `expectedVersion`, `rates` |
+| [SaveRecording](../backend/contracts/openapi.json#L11969) | `sessionId`, `exerciseId`, `expected`, `remove` |
+| [SaveSessionBooking](../backend/contracts/openapi.json#L12059) | `expected`, `date`, `startsAt`, `endsAt`, `trainerId` |
+| [SaveSignoff](../backend/contracts/openapi.json#L12098) | `expected`, `kind`, `signerName`, `signature` |
+| [SaveSummary](../backend/contracts/openapi.json#L12135) | `expected`, `summary` |
+| [SaveTrainerDetails](../backend/contracts/openapi.json#L12157) | `expectedVersion`, `patch` |
+| [ServerClock](../backend/contracts/openapi.json#L12176) | `serverAt`, `businessDate`, `timeZone` |
+| [SessionAcknowledgementRead](../backend/contracts/openapi.json#L12203) | `id`, `sequence`, `method`, `signerName`, `signature`, `note`, `recordedAt`, `recordedBy` |
+| [SessionActorRead](../backend/contracts/openapi.json#L12277) | `id`, `name` |
+| [SessionBookingReview](../backend/contracts/openapi.json#L12297) | `id`, `version`, `clientId`, `clientVersion`, `purchaseId`, `purchaseVersion`, `expected`, `session`, `trainers` |
+| [SessionBookingState](../backend/contracts/openapi.json#L12356) | `session`, `client`, `purchase`, `positions`, `messageId` |
+| [SessionBootstrap](../backend/contracts/openapi.json#L12398) | `csrfToken`, `expiresAt` |
+| [SessionCalendar](../backend/contracts/openapi.json#L12418) | `viewerId`, `sessions`, `clients`, `trainers`, `purchases` |
+| [SessionChangeReview](../backend/contracts/openapi.json#L12465) | `id`, `version`, `clientId`, `clientVersion`, `purchaseId`, `purchaseVersion`, `expected`, `session`, `trainers`, `kind`, `outcome` |
+| [SessionChangeState](../backend/contracts/openapi.json#L12542) | `kind`, `outcome`, `session`, `requestId`, `messageId` |
+| [SessionClient](../backend/contracts/openapi.json#L12599) | `session_id`, `client_id`, `name`, `kind`, `person_names` |
+| [SessionClientLabel](../backend/contracts/openapi.json#L12642) | `id`, `name`, `kind`, `status`, `inactiveFromPackages` |
+| [SessionDetailRead](../backend/contracts/openapi.json#L12685) | `session`, `client`, `trainer`, `purchase`, `exercisePlan`, `retiredPlanItemIds`, `exerciseResults`, `acknowledgementHistory`, `signoffHistory`, `trainerComments`, `clientSummary`, `whatsappOpenedAt`, `whatsappOpenCount` |
+| [SessionInfo](../backend/contracts/openapi.json#L12779) | `user`, `csrfToken`, `expiresAt`, `accessExpiresAt` |
+| [SessionPage](../backend/contracts/openapi.json#L12825) | `identity`, `page`, `pageCount`, `total`, `query`, `period`, `status`, `start`, `end`, `businessDate`, `value` |
+| [SessionPlanDetailRead](../backend/contracts/openapi.json#L12930) | `id`, `value` |
+| [SessionPlanRead](../backend/contracts/openapi.json#L12949) | `id`, `version`, `name`, `weight`, `reps`, `rounds`, `rest`, `notes`, `customDetails`, `videoAttached` |
+| [SessionPurchaseLabel](../backend/contracts/openapi.json#L13012) | `id`, `clientId`, `trainerId`, `name`, `status`, `stage`, `total`, `used`, `validityDays`, `startDate`, `endDate` |
+| [SessionResultRead](../backend/contracts/openapi.json#L13090) | `id`, `planItemId`, `name`, `loadKg`, `reps`, `sets` |
+| [SessionSignaturePoint](../backend/contracts/openapi.json#L13138) | `x`, `y` |
+| [SessionSummary](../backend/contracts/openapi.json#L13157) | `id`, `version`, `client_id`, `purchase_id`, `trainer_id`, `schedule_state`, `training_date`, `starts_at`, `ends_at`, `status` |
+| [SessionTrainerLabel](../backend/contracts/openapi.json#L13254) | `id`, `name`, `status` |
+| [ShareReport](../backend/contracts/openapi.json#L13283) | `kind`, `targetId`, `purchaseId`, `expected`, `at` |
+| [SignIn](../backend/contracts/openapi.json#L13339) | `email`, `password` |
+| [SignOut](../backend/contracts/openapi.json#L13364) | object |
+| [SignedIn](../backend/contracts/openapi.json#L13376) | `user`, `csrfToken`, `expiresAt` |
+| [SignedOut](../backend/contracts/openapi.json#L13400) | `signedOut` |
+| [SignoffRead](../backend/contracts/openapi.json#L13415) | `id`, `kind`, `signerName`, `signature`, `contentSha256`, `recordedAt`, `recordedBy` |
+| [Staff](../backend/contracts/openapi.json#L13467) | `id`, `name`, `email`, `role`, `trainerId` |
+| [SummaryReview](../backend/contracts/openapi.json#L13539) | `sessionId`, `version`, `expected`, `summary` |
+| [SummarySaved](../backend/contracts/openapi.json#L13569) | `sessionId`, `version`, `summary`, `savedAt` |
+| [TrainerApprovalDefaults](../backend/contracts/openapi.json#L13600) | `addClient`, `availability`, `fixedWeeklySchedule`, `managePackages`, `sessionTime`, `trainerReassignment` |
+| [TrainerCreated](../backend/contracts/openapi.json#L13643) | `id`, `invitation` |
+| [TrainerDeactivationChoice](../backend/contracts/openapi.json#L13669) | `id`, `name`, `version`, `error` |
+| [TrainerDeactivationReview](../backend/contracts/openapi.json#L13706) | `id`, `version`, `name`, `accountId`, `accountVersion`, `expected`, `sessions` |
+| [TrainerDeactivationSelection](../backend/contracts/openapi.json#L13770) | `expected`, `replacements` |
+| [TrainerDeactivationSession](../backend/contracts/openapi.json#L13798) | `id`, `version`, `clientId`, `clientName`, `purchaseId`, `trainerId`, `scheduleState`, `date`, `startsAt`, `endsAt`, `choices` |
+| [TrainerDeactivationState](../backend/contracts/openapi.json#L13895) | `id`, `version` |
+| [TrainerDefaultRates](../backend/contracts/openapi.json#L13921) | object |
+| [TrainerMatch](../backend/contracts/openapi.json#L13940) | `trainerId`, `trainerVersion`, `matches`, `total`, `schedule` |
+| [TrainerOnboardingPolicy](../backend/contracts/openapi.json#L13989) | object |
+| [TrainerProfilePatch](../backend/contracts/openapi.json#L14002) | object |
+| [TrainerProfilePolicy](../backend/contracts/openapi.json#L14101) | object |
+| [TrainerSummary](../backend/contracts/openapi.json#L14134) | `id`, `version`, `name`, `status` |
+| [UndoChange](../backend/contracts/openapi.json#L14168) | `expected` |
+| [UndoPackageDeletion](../backend/contracts/openapi.json#L14183) | `expected` |
+| [UndoReview](../backend/contracts/openapi.json#L14198) | `id`, `messageId`, `expected`, `expiresAt`, `count` |
+| [UndoSaved](../backend/contracts/openapi.json#L14235) | `id`, `actionId`, `status`, `undoneAt` |
+| [UploadEvidence](../backend/contracts/openapi.json#L14268) | `name`, `type`, `size`, `sha256` |
+| [UploadLease](../backend/contracts/openapi.json#L14310) | `url`, `headers` |
+| [ViewRead](../backend/contracts/openapi.json#L14332) | `identity`, `view`, `subject`, `start`, `end`, `revision`, `unchanged`, `scope`, `value` |
+| [ViewScope](../backend/contracts/openapi.json#L14430) | `clientProfile`, `trainerProfile`, `limitedClient`, `outcomeCorrection`, `authority` |
+| [WeeklySavedClient](../backend/contracts/openapi.json#L14465) | `id`, `version` |
 
 ### Updating a contract
 

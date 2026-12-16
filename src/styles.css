@@ -26,6 +26,9 @@
   --sidebar-rail:44px;
   --header-height:68px;
   --notification-height:0px;
+  --heading-fill:light-dark(#edf1fb,#1a1f30);
+  --heading-divider:light-dark(#cbd3df,#303545);
+  --heading-height:60px;
   --filter-control-height:44px;
   --action-height:32px;
   --action-form-width:80px;
@@ -509,7 +512,7 @@ body:has(.portal-shell.sidebar-collapsed:not([hidden], [hidden] *)) .notificatio
 .notification-banner p{flex:1;min-width:0;margin:0;font-size:var(--size-label);line-height:1.45;font-weight:var(--weight-regular);overflow-wrap:anywhere}
 @media(prefers-reduced-motion:no-preference){
   .notification-banner{animation:notice-enter 280ms cubic-bezier(.2,.7,.2,1) both}
-  .notification-banner[data-timed="true"]::after{
+  .notification-banner:not(.notification-error)::after{
     content:"";
     position:absolute;
     inset:auto 0 0;
@@ -518,6 +521,7 @@ body:has(.portal-shell.sidebar-collapsed:not([hidden], [hidden] *)) .notificatio
     transform-origin:left;
     animation:notice-lifetime var(--notice-duration) linear forwards;
   }
+  .notification-banner[data-timed="false"]::after{animation-play-state:paused}
 }
 @keyframes notice-enter{
   from{transform:translateY(-13px);opacity:0}
@@ -582,13 +586,14 @@ body:has(.portal-shell.sidebar-collapsed:not([hidden], [hidden] *)) .notificatio
   text-transform:uppercase;
 }
 .panel{
+  --panel-inset:17px;
   min-width:0;
   font-size:var(--size-text);
   line-height:1.5;
   background:var(--panel);
   border:1px solid light-dark(#bac3d1,#30333c);
   border-radius:0;
-  padding:17px;
+  padding:var(--panel-inset);
 }
 .panel.editing-section{
   border-color:#5968e7;
@@ -677,7 +682,7 @@ body:has(.portal-shell.sidebar-collapsed:not([hidden], [hidden] *)) .notificatio
 /* Shared record list headings */
 .panel.list-panel{
   --list-inset:20px;
-  --list-line:light-dark(#cbd3df,#303545);
+  --list-line:var(--heading-divider);
   --list-divider:light-dark(#dce1ea,#282e3d);
   background:light-dark(#fff,#10121a);
   padding:0 var(--list-inset) 14px;
@@ -690,9 +695,9 @@ body:has(.portal-shell.sidebar-collapsed:not([hidden], [hidden] *)) .notificatio
   gap:10px;
   padding:10px var(--list-inset);
   margin-inline:calc(-1 * var(--list-inset));
-  min-height:60px;
+  min-height:var(--heading-height);
   color:light-dark(#202e79,#cfd5ff);
-  background:light-dark(#edf1fb,#1a1f30);
+  background:var(--heading-fill);
   border-bottom:1px solid var(--list-line);
 }
 .list-heading :is(h1,h2){
@@ -723,7 +728,8 @@ body:has(.portal-shell.sidebar-collapsed:not([hidden], [hidden] *)) .notificatio
 .list-count .resource-loading{width:72px}
 @media(max-width:600px){
   .panel.list-panel{--list-inset:12px}
-  .list-heading{min-height:56px;gap:7px}
+  :root{--heading-height:56px}
+  .list-heading{gap:7px}
   .list-heading :is(h1,h2){font-size:var(--size-text);gap:7px}
   .list-count{min-height:28px;font-size:var(--size-caption);gap:5px}
   .list-count strong{font-size:15px}
@@ -3033,7 +3039,7 @@ body:has(.notification-region) .modal-backdrop{--modal-notice-offset:calc(var(--
   .profile-card-statuses{margin-left:auto}
   .profile-autonomy-badge{display:none}
   .stats-grid,.stats-grid.four{grid-template-columns:1fr 1fr}
-  .panel{padding:13px}
+  .panel{--panel-inset:13px;padding:var(--panel-inset)}
 
   .session-controls{gap:5px}
   .session-search-field{grid-column:1 / -1}
@@ -3432,20 +3438,28 @@ body main details.profile-menu[open] .profile-tabs button.profile-menu-danger:be
 }
 @media(max-width:1100px){.nav-group-toggle{font-size:11px;letter-spacing:.8px;padding-inline:7px}}
 .detail-surface{--pad:18px;--rule:light-dark(#d5dbe6,#2b2f3b);--minor:light-dark(#4c566a,#a6afc0);--value:light-dark(#151b27,#eff1f6);padding:0 var(--pad) var(--pad);container-type:inline-size}
-.detail-surface>.section-head{min-height:54px;gap:10px;margin:0 calc(-1 * var(--pad)) 14px;padding:10px var(--pad);border-bottom:1px solid var(--rule);background:light-dark(#edf1fb,#1a1f30);align-items:center}
 .detail-surface>.section-head h2{font-size:16px;font-weight:600;letter-spacing:0;display:flex;align-items:center;gap:9px;line-height:1.28;margin:0}
 .detail-surface>.section-head h2>svg{width:19px;height:19px;flex-shrink:0;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .detail-surface>.section-head button[data-action-size=edit]{min-width:58px}
 .detail-surface>.info-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px;margin-top:-10px;margin-bottom:-10px}
 .detail-surface>.info-list[hidden]{display:none}
 .detail-surface>.profile-info-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
-.detail-surface .info-list>.info-row{display:flex;flex-flow:row wrap;align-items:center;align-content:center;justify-content:flex-start;gap:4px 8px;padding:13px 0;min-height:72px;border:0;border-bottom:1px solid var(--rule);min-width:0}
+.detail-surface .info-list>.info-row{display:flex;flex-flow:row wrap;align-items:center;align-content:center;justify-content:flex-start;gap:4px 8px;padding:13px 0;min-height:72px;border:0;min-width:0}
 .detail-surface .info-list>.info-row>span:first-child,.detail-surface .session-fact-label,.detail-surface .exercise-display-row dt,.detail-surface .schedule-row>span{flex:0 0 100%;font-weight:450;text-transform:none;color:var(--minor);letter-spacing:0;font-size:13px;line-height:18px}
 .detail-surface .info-list>.info-row strong,.detail-surface .client-trainer-assignment strong,.detail-surface .schedule-row>strong{font-size:15px;font-weight:550;line-height:1.4;color:var(--value);text-align:left;overflow-wrap:anywhere}
 .detail-surface .info-list>.info-row.profile-email-row:has(.profile-email-pencil){padding-block:8px;gap:1px 9px}
 .detail-surface .profile-email-pencil{height:28px;width:28px;min-height:28px;min-width:28px}
-.detail-surface .info-list:not(.profile-info-grid)>.info-row:nth-last-child(-n+2){border-bottom:none}
-.detail-surface .info-list.profile-info-grid>.info-row:nth-last-child(-n+3){border-bottom:none}
+/* Draw a divider between rendered rows. A full-width email or emergency
+   contact can change the last row without changing the field count. */
+.detail-surface>.profile-info-grid{overflow-y:clip}
+.detail-surface .profile-info-grid>.info-row{position:relative}
+.detail-surface .profile-info-grid>.info-row::after{
+  content:"";
+  position:absolute;
+  inset:100% 0 auto;
+  border-top:1px solid var(--rule);
+  pointer-events:none;
+}
 .detail-surface .approval-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px}
 .detail-surface .approval-setting{padding:10px 0;min-height:44px;gap:10px;border:none;background:none;border-bottom:1px solid var(--rule);font-size:14px;font-weight:450}
 .detail-surface .approval-setting input{width:16px;height:16px;margin:0;accent-color:light-dark(#222,#ddd)}
@@ -3483,14 +3497,13 @@ body main .detail-surface button.assessment-card{background:light-dark(#f9fafe,#
 @container(max-width:670px){
  .detail-surface>.profile-info-grid,.detail-surface .assessment-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
  .detail-surface .assessment-grid{gap:8px}
- .detail-surface .info-list.profile-info-grid>.info-row:nth-last-child(3){border-bottom:1px solid var(--rule)}
 }
 @media(max-width:699px){
  .detail-surface{--pad:13px}
  .detail-surface>.section-head h2{font-size:16px;gap:7px}
  .detail-surface>.section-head h2>svg{width:17px;height:17px}
  .detail-surface .info-list>.info-row strong,.detail-surface .client-trainer-assignment strong{font-size:14px}
- .detail-surface .info-row.profile-email-row,.detail-surface .profile-info-grid .info-row:has(strong:not(:empty)):nth-child(3):is(.detail-surface:has(.profile-email-row) .info-row),.detail-surface .emergency-contact-row{grid-column:1/-1}
+ .detail-surface .emergency-contact-row{grid-column:1/-1}
  .detail-surface .approval-grid{grid-template-columns:1fr}
  .week-row{grid-template-columns:96px 1fr;gap:4px;min-height:53px;padding:8px 0}
  .week-row .week-scale{grid-row:2;grid-column:1/-1;height:6px}
@@ -3504,7 +3517,6 @@ body main .detail-surface button.assessment-card{background:light-dark(#f9fafe,#
 .detail-surface:has(.email-change-form,.profile-verification) + .detail-surface .profile-info-grid,
 .detail-surface .profile-info-grid:has(.email-change-form,.profile-verification){grid-template-columns:repeat(2,minmax(0,1fr))}
 .detail-surface .info-list>.info-row.profile-email-row:has(.email-change-form,.profile-verification){display:grid;grid-column:1/-1;padding:12px 0;grid-template-columns:1fr auto}
-.detail-surface .profile-info-grid:has(.email-change-form,.profile-verification)>.info-row:nth-last-child(3){border-bottom:1px solid var(--rule)}
 .detail-surface .email-change-form>div>span{color:var(--minor);font-size:13px;font-weight:450;letter-spacing:normal;text-transform:none}
 .detail-surface .email-change-form{gap:0 24px}
 @media(max-width:699px){.detail-surface .email-change-form{gap:12px}}
@@ -3560,11 +3572,7 @@ body main .detail-surface .profile-info-grid .profile-email-row .email-change-fo
 .detail-surface .emergency-phone{white-space:nowrap;display:block}
 .detail-surface .info-list.profile-info-grid:has(.emergency-contact-row)>.info-row:nth-last-child(-n+3){align-content:start}
 @media(max-width:699px){.detail-surface .emergency-phone{display:inline-block}.detail-surface .emergency-phone:before{content:'· '}}
-.detail-surface .info-list.profile-info-grid:has(>.info-row:nth-child(5):last-child)>.info-row:nth-child(3){border-bottom:1px solid var(--rule)}
 body main .detail-surface .profile-info-grid .emergency-contact-row strong .emergency-phone{color:inherit;font:inherit;letter-spacing:inherit}
-@media(max-width:699px){
-.detail-surface .info-list.profile-info-grid:has(>.info-row:nth-child(5):last-child)>.info-row:nth-child(4){border-bottom:1px solid var(--rule)}
-}
 .record-panel .session-date-filters{max-width:none;gap:10px;width:100%}
 :is(.client-onboarding,.trainer-onboarding,.package-setup):has(.create-card)>.page-head{margin:0 0 14px;min-height:34px}
 :is(.client-onboarding,.trainer-onboarding,.package-setup):has(.create-card)>.page-head>div{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 16px}
@@ -3900,8 +3908,7 @@ body .modal-card[aria-label="Leave without saving?"] .modal-action-group button:
 .calendar-controls, .exercise-editor-row .text-action, .exercise-editor-row .secondary-button, .exercise-editor-row button{filter:grayscale(1)}
 .exercise-plan-head>[aria-label="Previous Plan"]{padding-inline:10px!important}
 
-body main .panel.detail-surface{padding-block:var(--pad)}
-body main .panel.detail-surface>.section-head{margin:0 0 12px;padding:0;border:none;background:none;align-items:flex-end;min-height:0;gap:8px}
+body main .panel.detail-surface>.section-head{margin-block:0 12px;gap:8px}
 body main .panel.detail-surface>.section-head h2{display:block;font-size:var(--size-section);font-weight:700;line-height:1.5;margin:0;color:light-dark(#10208e,#cfd5ff)}
 body main .panel.detail-surface>.section-head h2>svg{display:none}
 body main .panel.detail-surface>.section-head>button[data-action-size=edit]{min-width:0;width:44px;height:32px;min-height:32px;padding:0 7px}
@@ -4249,11 +4256,40 @@ body main .pending-guidance .pending-link{
 }
 body main .pending-guidance button.pending-link:hover{background:light-dark(#e7e8eb,#33343a)}
 @media(max-width:620px){.pending-guidance{flex-direction:column;gap:6px}}
+@media(max-width:699px){
+  .profile-identity-card:not(.client-identity) .profile-card-statuses{flex-direction:column-reverse;gap:5px;align-items:flex-end}
+  .profile-identity-card .profile-identity-main{flex:1}
+  .profile-identity-card h1{font-size:25px}
+  .detail-surface .profile-fields>:is(.profile-email-row,.client-trainer-row){grid-column:1/-1}
+}
+.detail-surface .profile-fields>.info-row{align-content:start}
+
+/* Profile sections share the list header fill, including read-only and edit states. */
+body main .panel:is(.detail-surface,.profile-section){padding-top:0}
+body main .panel:is(.detail-surface,.profile-section)>.section-head{
+  --inset:var(--pad,var(--panel-inset));
+  min-height:var(--heading-height);
+  align-items:center;
+  margin-inline:calc(-1 * var(--inset));
+  padding:10px var(--inset);
+  background:var(--heading-fill);
+  border-bottom:1px solid var(--heading-divider);
+}
+
+/* A single band spans the heading and the optional PDF toolbar. */
 body main .panel.health-assessments{
   display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px 6px;
 }
-body main .panel.health-assessments>.section-head{margin:0}
-.health-assessments>.assessment-pdf-exchange{margin:0}
+.health-assessments::before{
+  content:"";
+  grid-area:1/1/2/-1;
+  align-self:stretch;
+  margin-inline:calc(-1 * var(--pad));
+  background:var(--heading-fill);
+  border-bottom:1px solid var(--heading-divider);
+}
+body main .panel.health-assessments>.section-head{grid-area:1/1/2/2;margin:0;padding:10px 0;border:0;background:none}
+.health-assessments>.assessment-pdf-exchange{grid-area:1/2/2/3;margin:0}
 .health-assessments>:not(.section-head,.assessment-pdf-exchange){grid-column:1/-1;min-width:0}
 
 /* Pay-cycle groups share the list heading palette in both themes. */

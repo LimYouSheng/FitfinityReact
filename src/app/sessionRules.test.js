@@ -37,7 +37,9 @@ describe('session rules', () => {
     expect(sessionStatus('completed').label).toBe('Completed')
   })
 
-  it('blocks empty plans and blank exercise names', () => {
+  it('can clear a saved plan but rejects empty new plans and blank names', () => {
+    expect(validateExercisePlan([], [{ name: 'Squat' }])).toBeNull()
+    expect(validateExercisePlan([{ name: ' ' }], [{ name: 'Squat' }])).toMatch(/needs a name/i)
     expect(validateExercisePlan([])).toMatch(/at least one/i)
     expect(validateExercisePlan([{ name: '   ' }])).toMatch(/needs a name/i)
     expect(validateExercisePlan([{ name: 'Goblet Squat' }])).toBeNull()

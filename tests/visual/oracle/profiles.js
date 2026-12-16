@@ -105,6 +105,10 @@ async function availability({ id, page, open, data, tab, click, field }) {
   await field('Availability from').fill('17:00')
   await field('Availability to').fill('21:00')
   await click('Add Time')
+  // Removing the Friday row can leave the viewport scrolled by different
+  // amounts. Start from the top before the dialog locks the background.
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
   await click('Send Request')
   await expect(page.getByRole('dialog', { name: 'Request availability change?' })).toBeVisible()
 }

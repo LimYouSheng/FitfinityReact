@@ -16,6 +16,7 @@ it('serves the real trainer field structure before a cold direct profile resolve
   const snapshot = { user: { id: 'owner', role: 'owner' }, sessionGeneration: 0, policy: seed.settings,
     data: { trainers: [], clients: [], sessions: [] }, capabilities: { readCaching: true, apiBackedWorkflows: true, trainerPersonalWrites: true, trainerRateWrites: true, trainerApprovalWrites: true } }
   render(<PortalData value={{ snapshot, services: { readDirectoryPage, trainerService: {} }, refresh: vi.fn() }}><ActionConfirmationProvider><EditGuardProvider><ApiTrainerProfileEntry subject={trainer.id} ownerMode navigate={vi.fn()} openClient={vi.fn()} /></EditGuardProvider></ActionConfirmationProvider></PortalData>)
+  expect(document.querySelector('.profile-identity-card .eyebrow')).toHaveTextContent(/^Trainer$/)
   expect(screen.getByRole('heading', { name: 'General Information' })).toBeVisible()
   expect(document.querySelectorAll('.profile-info-grid .info-row')).toHaveLength(11)
   expect(screen.getByText('Role').parentElement).toHaveTextContent(/^RoleTrainer$/)
@@ -39,6 +40,9 @@ it.each([true, false])('seeds the first self-profile render only with current gr
     accountReads: { trainerProfile: { items: [trainer], validatedAt: Date.now(), scope: { authority, personalWrite: true, rates: true, ownAvailability: true } } } }
   render(<PortalData value={{ snapshot, services: { readDirectoryPage, trainerService: {} }, refresh: vi.fn() }}><ActionConfirmationProvider><EditGuardProvider><ApiTrainerProfileEntry subject={trainer.id} navigate={vi.fn()} openClient={vi.fn()} /></EditGuardProvider></ActionConfirmationProvider></PortalData>)
   expect(document.querySelectorAll('.profile-info-grid .resource-loading-bar')).toHaveLength(matches ? 0 : 10)
+  expect(document.querySelector('.profile-identity-card .eyebrow')).toHaveTextContent(/^Profile$/)
+  expect([...document.querySelectorAll('.profile-fields > .info-row > span:first-child')].map(el => el.textContent))
+    .toEqual(['Name', 'Mobile Number', 'Email', 'Birthday', 'Gender', 'Role', 'Trainer type', 'Qualifications', 'Public profile'])
   if (matches) expect(screen.getByRole('heading', { name: trainer.name })).toBeVisible()
 })
 

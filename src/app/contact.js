@@ -19,3 +19,13 @@ export function phoneText(phone) {
   const number = typeof phone?.number === 'string' ? phone.number.trim() : ''
   return number ? `${phone.countryCode} ${number}` : ''
 }
+
+export function staffProfilePhone(record) {
+  return record?.phone ?? { countryCode: record?.phone_country_code, number: record?.phone_number }
+}
+
+// Keep display spacing separate from form drafts and persisted phone numbers.
+export function profilePhone(phone) {
+  const text = typeof phone === 'string' ? phone.trim() : phoneText({ ...phone, countryCode: phone?.countryCode ?? '' }).trim()
+  return text.replace(/^\+65\s*(\d{4})\s*(\d{4})$/, '+65 $1 $2') || '—'
+}

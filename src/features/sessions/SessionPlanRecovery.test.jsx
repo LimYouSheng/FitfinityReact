@@ -16,3 +16,13 @@ it('copy recovery dispatches only its declared named input while retaining the d
   await waitFor(() => expect(reload).toHaveBeenCalledTimes(1))
   expect(copyPreviousPlan).toHaveBeenCalledWith({ sessionId: 'target', reviewed: {}, copySource: {} })
 })
+
+it('identifies a pending clear and resubmits the original empty replacement', async () => {
+  const pending = { sessionId: 'target', reviewed: { expected: 'original' }, items: [] }
+  const saveExercisePlan = vi.fn()
+  render(<SessionPlanRecovery pending={pending} services={{ sessionService: { saveExercisePlan } }} />)
+  expect(screen.getByText('Remove all exercises from this session.')).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: 'Save original request' }))
+  await waitFor(() => expect(reload).toHaveBeenCalledTimes(1))
+  expect(saveExercisePlan).toHaveBeenCalledWith(pending)
+})

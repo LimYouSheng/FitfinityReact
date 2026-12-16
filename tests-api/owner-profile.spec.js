@@ -57,6 +57,11 @@ test('Admin verifies a new personal login email and signs back into the same acc
   const address = `${info.project.name}-updated-admin@example.test`
   await signIn(page, 'admin', account('ownerprofile', 'admin'), '/#/account')
   const holder = (await read(page, '/me')).user
+  const fields = page.locator('.profile-fields')
+  await expect(fields.getByText('+65 9123 4567', { exact: true })).toBeVisible()
+  await expect(fields.getByText('01/01/1990', { exact: true })).toBeVisible()
+  await expect(fields.getByText('Other', { exact: true })).toBeVisible()
+  await expect(fields.getByText('Admin', { exact: true })).toBeVisible()
   const email = page.getByRole('region', { name: 'Admin login email' })
   await email.getByRole('button', { name: 'Change Login Email' }).click()
   await email.getByLabel('New Admin login email').fill(address)
