@@ -1,6 +1,6 @@
 # Code owners and feature map
 
-*Documentation review · 16 December 2026, 13:05 SGT*
+*Documentation review · 16 December 2026, 13:14 SGT*
 
 The [product requirements](../business-rules.md#product-requirements) are implemented in existing authentication, onboarding, date/dropdown, PWA and session-video owners. [Technical behavior](technical-behavior.md) records the recovery and source/final-video boundaries. The new [inline coordinator](../../backend/infrastructure/release_inline.py), [stage adapter](../../backend/infrastructure/release_inline_stages.py) and [credential owner](../../backend/infrastructure/release_credentials.py) sequence existing deployment operations in one protected job. The [Permissions control](../../src/features/trainers/TrainerPermissions.jsx) and [client access rules](../../src/app/permissions.js) use Add and Edit Clients for client creation, eligible contact edits and forms. Manage Client Packages is an independent Owner grant for the Trainer’s own packages. The [directory](../../backend/app/api/portal_directory_models.py) reports access. [Authorization](../../backend/app/authorization.py) and [client details](../../backend/app/api/client_details.py) enforce it on save and recovery.
 
@@ -298,7 +298,7 @@ Source owners: [resolve](../../backend/app/api/request_resolution.py), [apply](.
 ```mermaid
 flowchart TB
 Records["Client records and exercise library"]
-  Records --> Assess["ClientAssessmentWorkspace + AssessmentRecordDialog + AssessmentHistoryDialog<br/>Draft, fill and history UI"]
+  Records --> Assess["ClientAssessmentWorkspace + AssessmentRecordDialog + AssessmentPdfExchange<br/>Save draft, complete, correct and exchange PDFs"]
   Assess --> API["apiAssessments.js + apiAssessmentRecords.js<br/>Assessment contracts and transport"]
   API --> Server["api/assessments.py<br/>Assessment route operations"]
   Server --> Rules["assessment_validation.py + assessment_persistence.py<br/>Answer validation and durable revisions"]

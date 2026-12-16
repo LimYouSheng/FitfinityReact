@@ -1,6 +1,6 @@
 # Fitfinity complete journey
 
-*Last updated · 16 December 2026, 13:05 SGT*
+*Last updated · 16 December 2026, 13:14 SGT*
 
 ## 16 December 2026 Singapore — Walkthrough follow-up and reference consolidation
 
@@ -8,7 +8,7 @@ The [main verification](https://github.com/LimYouSheng/FitfinityReact/actions/ru
 
 The follow-up reproduces pending notices, missing session intake state and a misleading no-show summary. The same attendance correction retains both signatures and one debit. Receipt copy distinguishes the correction. Reference tables now follow the OpenAPI and portal sources.
 
-Focused verification on the follow-up branch covered 56 frontend and 131 backend cases. The no-show and correction review covered 48 captures across phone, iPad and desktop in both themes. Full comparisons run on GitHub. Physical devices, delivery to a live inbox and AWS rollout require separate evidence.
+Focused verification on the follow-up branch covered 56 frontend and 131 backend cases. The no-show and correction review covered 48 captures across phone, iPad and desktop in both themes. The assessment PDF review initially directed Owners to an unavailable reassessment action. After the correction, 20 exchange tests passed. The expanded regression also verified that a blocked batch stores no originals and a voided record receives separate guidance. Full comparisons run on GitHub. Physical devices, delivery to a live inbox and AWS rollout require separate evidence.
 
 ### Earlier planning notes retained from Progress
 

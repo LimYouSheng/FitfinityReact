@@ -1,6 +1,6 @@
 # Notifications
 
-*Documentation review · 16 December 2026, 13:05 SGT*
+*Documentation review · 16 December 2026, 13:14 SGT*
 
 [Staff and client channels](#channels-by-recipient) · [Messages](#current-messages-audience) · [Banners](#what-the-person-using-the-app-sees) · [POST inventory](#operation-inventory) · [Proposed device alerts](#proposed-device-alerts-for-review)
 
@@ -18,7 +18,7 @@ An [email](../deployment/email.md#events) goes to an address. A Message belongs 
 | Recipient | Email implemented in source | Messages today | Device push proposed |
 | --- | --- | --- | --- |
 | Client | Welcome with first package, later purchase, acknowledgement and explicitly requested progress report | None. A client has no staff login. | None. There is no client account to bind to a device. |
-| Admin | Invitation and password recovery | Ordinary shared operational notices and own supervised requests. No other Admin's private request, Trainer pay or rates. | Assigned reviews, own outcomes, eligible renewal follow-up, own active access changes and own sending problems |
+| Admin | Invitation, password recovery and verification at the proposed address | Ordinary shared operational notices and own supervised requests. No other Admin's private request, Trainer pay or rates. | Assigned reviews, own outcomes, eligible renewal follow-up, own active access changes and own sending problems |
 | Trainer | Invitation, password recovery, verification at the proposed address and account deactivation | Own requests, affected work, private email changes, pay and rate notices | Own outcomes and changes to work, active permissions, renewals, pay, rates and own sending problems |
 | Owner | Password recovery and verification at the proposed address | Operational receipts, review requests, outcomes and financial notices. No copy of private Trainer verification. | Eligible reviews, renewal follow-up and own sending problems |
 
@@ -28,15 +28,15 @@ An [email](../deployment/email.md#events) goes to an address. A Message belongs 
 | --- | --- | --- |
 | [Admin creation](../../backend/app/api/staff.py) or [Trainer creation](../../backend/app/api/trainer_creation.py) | Cognito setup invitation to the new staff account when invitations are enabled | A supervised request alone creates no invitation. Do not resend an uncertain invitation on retry. |
 | [Forgot password](../../backend/app/auth/routes.py) | Cognito recovery to the eligible account's verified address | Authenticator codes come from the authenticator app. Never put credentials in Messages or push. |
-| [Owner login address change](../../backend/app/api/email_changes.py) | Cognito verification to the proposed address | No Admin login-address change workflow. A reservation alone is not a delivery receipt. |
+| [Owner or Admin login address change](../../backend/app/api/email_changes.py) | Cognito verification to the proposed address from My Profile | Each role may change only its own login. The existing address stays active until verification. |
 | [Trainer login address change](../../backend/app/api/trainer_email_verification.py) | Direct SES code to the new address for managed verification on initial send or explicit resend | Actor and recipient can differ. Only the affected Trainer gets the private notice. Opening Messages, cancelling and checking status do not send codes. |
 | [Trainer deactivated](../../backend/app/api/trainer_deactivation_save.py) | Transactional SES email to the Trainer's contact address | No push to an inactive account. No matching automatic Admin termination email. |
-| [Client created](../../backend/app/api/client_creation.py) | One transactional welcome per person with an address, including Trainer and initial package terms | No second package email on creation. Couples receive separate mail. |
+| [Client created with a package](../../backend/app/api/client_creation.py) | One transactional welcome per person with an address, including Trainer and initial package terms | Creating a client without a package queues no welcome. Adding a package later uses the purchase notice. Couples receive separate mail. |
 | [New package on an existing client](../../backend/app/api/client_renewal_save.py) | Transactional purchase summary to each person with an address | The package update template alone does not send mail on deactivation, deletion, restoration or Undo. |
 | [Session acknowledgement](../../backend/app/api/session_acknowledgements.py) | Each person with an address receives a balance update for completion and a distinct receipt for an attendance correction. | A correction explains that no additional credit was deducted. No separate email for individual signatures. Same-key replay never queues a duplicate. |
-| [Email Report](../../backend/app/api/report_email.py) | Explicit confirmation queues the reviewed text progress report separately to each addressed person after any required approval | A preview, a PDF download and sharing videos do not send this email. No video, private notes or health form content. |
+| [Report email API](../../backend/app/api/report_email.py) | Explicit confirmation through the API queues the reviewed text progress report separately to each addressed person after any required approval | Progress uses device sharing. A preview, a PDF download and sharing videos do not send this email. No video, private notes or health form content. |
 
-The transactional paths depend on configuration, eligible addresses and a running dispatcher. A queued record or provider acceptance cannot establish inbox receipt. The [last developer readback](../deployment/email.md#developer-walkthrough-mail-preflight) reported the SES sandbox and a disabled schedule. Check current state before promising delivery. The existing email queue can contain older items. Never use it as a device push queue or enable it as a way to test push. No provider configuration changed in this audit.
+The transactional paths depend on configuration, eligible addresses and a running dispatcher. A queued record or provider acceptance cannot establish inbox receipt. Follow [mail preflight](../deployment/email.md#developer-walkthrough-mail-preflight) to check the current sandbox, schedule and backlog before promising delivery. The existing email queue can contain older items. Never use it as a device push queue or enable it as a way to test push.
 
 There is no automatic client email for a schedule edit, transfer, postponement, upcoming session reminder, two-credit threshold, health form, birthday, plan save or new recording. A new trigger needs a separate decision. Staff do not automatically get client email copies.
 
@@ -76,7 +76,7 @@ The [banner](../../src/components/NotificationProvider.jsx) displays one result 
 | Trainer reactivated | Shared status | — | Active Owners |
 | Trainer email change | No private copy | Affected Trainer only | No private copy |
 | Trainer rates or remuneration approved | Never | Affected Trainer | Active Owners |
-| Client created | Shared | Assigned Trainer, separate copy | Active Owners |
+| Client created with a package | Shared | Assigned Trainer, separate copy | Active Owners |
 | Client contact, details or coaching notes edited | Shared | Assigned Trainer | Active Owners |
 | Client moved between Trainers | Shared | Previous, incoming and affected purchase or booking Trainers | Active Owners |
 | Client deactivated | Shared | Assigned Trainer, separate copy | Active Owners |
@@ -114,7 +114,7 @@ An Admin approval request is separate from the final applied event. An acknowled
 | Trainer rates | Owners and affected Trainer | Review permitted rate details. | trainer_rates.py |
 | Availability change or proposal | Operations and submitting Trainer | Direct update or a reviewed request. Trainer may cancel a pending request. | trainer_availability.py |
 | Trainer deactivation, replacement or return | Operations for status, replacement Trainers for reassigned work | Review affected assignments. Reactivation is a separate status change. | trainer_deactivation_save.py, trainer_reactivation.py |
-| Client created or assigned | Operations and affected Trainers | Review setup on the profile. Assignment alone does not imply Active status. | client_creation.py, client_assignment_save.py |
+| Client created with a package or assigned | Operations and affected Trainers | Review setup on the profile. Assignment alone does not imply Active status. | client_creation.py, client_assignment_save.py |
 | Client contact, personal detail or coaching note edit | Operations and assigned Trainer | Coaching notes use a generic notice without the note text. | client_details.py, client_notes.py |
 | Client deactivated | Operations and assigned active Trainer | Separate retention and assignment notices. | client_deactivation.py |
 | Client reactivated | Assigned active Trainer and an Undo entry for the Owner in the tested restoration | Review restored client. | client_reactivation_save.py, session_mutation_journal.py |
@@ -132,9 +132,9 @@ An Admin approval request is separate from the final applied event. An acknowled
 
 ### Email reservations and delivery receipts
 
-Each server-generated reservation ID also identifies its private message. A retry cannot duplicate the notice. Missing receipts for older pending requests are restored at successful Trainer sign-in. Reading a notice never retrieves the pending address, sends a code or changes login. Superseded and completed states retire the unread reminder. Owner self-service stays in Owner Profile.
+Each managed Trainer email reservation ID also identifies its private message. A retry cannot duplicate the notice. Missing receipts for older pending requests are restored at successful Trainer sign-in. Reading a notice never retrieves the pending address, sends a code or changes login. Superseded and completed states retire the unread reminder. Owner and Admin address changes use My Profile without a Trainer inbox notice.
 
-Owner self-service, authentication and outgoing delivery receipts have separate paths. Report queueing does not confirm delivery. Completion email and a conditional renewal reminder are distinct from a routine staff completion message. Device push and background polling remain disabled.
+Personal profile changes, authentication and outgoing delivery receipts have separate paths. Report queueing does not confirm delivery. Completion email and a conditional renewal reminder are distinct from a routine staff completion message. Device push and background polling remain disabled.
 
 ## Operation inventory
 
@@ -148,7 +148,7 @@ Operations means eligible Owners and ordinary Admin visibility. Private and fina
 | `/api/admin-requests/{identity}/decision` | Admin decision | Originating Admin and Owners | None | Decision to requester | [admin_requests](../../backend/app/api/admin_requests.py), [admin_supervision](../../backend/app/api/admin_supervision.py) |
 | `/api/assessments/{assessment_id}/revisions` | Assessment creation or revision | No dedicated notice | None | Keep draft and answers private | [assessments](../../backend/app/api/assessments.py) |
 | `/api/client-onboarding/matches` | Match trainers | Preview only | None | No push | [client_matching](../../backend/app/api/client_matching.py) |
-| `/api/clients` | Create client | Operations and assigned Trainer, conditional renewal | Client welcome | Notify assigned Trainer of new work | [client_creation](../../backend/app/api/client_creation.py) |
+| `/api/clients` | Create client | With a package, operations and assigned Trainer, plus conditional renewal | Welcome only with an initial purchase | Notify assigned Trainer of new work | [client_creation](../../backend/app/api/client_creation.py) |
 | `/api/clients/{client_id}/deactivation` | Deactivate client | Operations and assigned Trainer | None | Assignment removed, no detail link after lost access | [client_deactivation](../../backend/app/api/client_deactivation.py) |
 | `/api/clients/{client_id}/notes` | Edit coaching notes | Operations and assigned Trainer get generic notice | None | No push and never include note text | [client_notes](../../backend/app/api/client_notes.py), [client_details](../../backend/app/api/client_details.py) |
 | `/api/clients/{client_id}/packages` | Add client package | Operations and client Trainer for staff purchase or purchase Trainer for self-service | Client package notice | Check assignment if different from purchasing Trainer | [client_renewal_save](../../backend/app/api/client_renewal_save.py) |

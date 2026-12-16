@@ -270,6 +270,16 @@ def reviewed_files(session, person, person_id, body):
         changes = {name: value for name, value in answers.items() if existing.get(name) != value}
         blocked = revision is not None and revision.status != "draft" and bool(changes)
         status = "blocked" if blocked else "draft" if changes else "blank"
+        if blocked:
+            reason = (
+                "This form is completed. Open it, choose Edit, then Complete to save changes."
+                if revision.status == "completed"
+                else "This form is void. Remove it from the import."
+            )
+        elif changes:
+            reason = "Blank fields preserve existing answers; imported answers remain a draft."
+        else:
+            reason = "No new answers. The original will be retained without changing the form."
         rows.append(
             {
                 "filename": file.filename,
@@ -277,11 +287,7 @@ def reviewed_files(session, person, person_id, body):
                 "title": form.title,
                 "status": status,
                 "changes": changes,
-                "reason": "Start a reassessment before importing changes to a completed form."
-                if blocked
-                else "Blank fields preserve existing answers; imported answers remain a draft."
-                if changes
-                else "No new answers. The original will be retained without changing the form.",
+                "reason": reason,
             }
         )
         sha256 = hashlib.sha256(raw).hexdigest()

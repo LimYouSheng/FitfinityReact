@@ -1,6 +1,6 @@
 # Trainer — Developer AWS acceptance worksheet
 
-*Documentation review · 16 December 2026, 13:05 SGT*
+*Documentation review · 16 December 2026, 13:14 SGT*
 
 | Test session | Fill in |
 | --- | --- |
@@ -213,7 +213,7 @@ Browser simulation and controlled HTTP receipts do not complete these phone/iPad
 
 | Check | Expected result | Result / remarks |
 | --- | --- | --- |
-| Birthday entry | Eight digits or separated DD MM YYYY entry displays DD MM YYYY; invalid dates are rejected by the form. | |
+| Birthday entry | Enter 26101990 and then 26 10 1990. Both display 26/10/1990. The form rejects invalid dates. | |
 | Open date or dropdown after typing | Previous keyboard closes; one app picker appears inside the available viewport. | |
 | Reopen month/year or a long option list | Selected option is in view; only the menu scrolls, with page position retained. | |
 | Phone/iPad keyboard, scrolling and rotation | Popup stays within the visual viewport; touch cancellation does not select or reopen it. | |

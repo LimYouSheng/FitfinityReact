@@ -1,6 +1,6 @@
 # Clients and packages
 
-*Documentation review · 16 December 2026, 13:05 SGT*
+*Documentation review · 16 December 2026, 13:14 SGT*
 
 [API contracts](../api-contracts.md) · [HTTP operations](#http-operations) · [Schema index](../api-contracts.md#request-and-response-schema-index)
 
@@ -12,7 +12,7 @@ For Pending clients, `intake_remaining` contains the number of incomplete forms 
 
 For trainers awaiting their first slot, `availability_pending_approval` is true when a pending availability request for the current trainer version contains a proposed slot. Only saved or approved availability clears `awaiting_availability`.
 
-Client creation accepts an omitted or empty `NewPerson.email` (default empty string); a supplied address still requires validation. Trainer/staff email remains mandatory. Blank-recipient welcome events are not queued, and adding an email later does not replay historical emails. Date display uses DD MM YYYY while API dates retain ISO YYYY-MM-DD. Expired but otherwise valid access tokens return `TOKEN_EXPIRED` for refresh; this does not extend the configured session expiry or accept revoked sessions.
+Client creation accepts an omitted or empty `NewPerson.email` (default empty string); a supplied address still requires validation. Trainer/staff email remains mandatory. Blank-recipient welcome events are not queued, and adding an email later does not replay historical emails. Date display uses DD/MM/YYYY while API dates retain ISO YYYY-MM-DD. Expired but otherwise valid access tokens return `TOKEN_EXPIRED` for refresh; this does not extend the configured session expiry or accept revoked sessions.
 
 Calendar and detail responses use the same intake rule as the directory. A session client label includes `intakePending` only when true. It carries no assessment answers or per-person counts. The stored lifecycle and package exhaustion indicators remain independent.
 
@@ -26,9 +26,9 @@ For active clients, `scope.personalWrite` also permits an active Trainer with th
 
 ## Assessment exchange
 
-The [configured portal](../../src/services/defaultPortalServices.js) forwards [assessment PDF operations](../../src/services/portalService.js) in API mode. The Owner walkthrough covers export, import and a reopened draft. The 11 December forwarding gap is historical.
+The [configured portal](../../src/services/defaultPortalServices.js) forwards [assessment PDF operations](../../src/services/portalService.js) in API mode. The Owner walkthrough covers export, import and a reopened draft.
 
-The Owner-only assessment PDF API exports all 11 original-layout templates with current answers, readonly autofill and embedded export/person/form/version identities. Review uses POST solely to carry bounded PDF bytes and performs no durable write; it retains session authentication and CSRF but requires no idempotency key. Export and import are durable writes and require keys. A visible Owner toolbar may prepare one export before a download is requested. An export receipt proves preparation only. The authorized manifest and audit commit before rendering. If rendering is interrupted, the same key, person and version recover the same snapshot after authorization. Preparing an archive leaves answers and original-file history unchanged. Confirmed imports atomically save reviewed drafts and retain original bytes; empty fields preserve existing answers, completed records require explicit reassessment, and stale review hashes are rejected. Filenames and embedded identities must both match. Uploaded PDFs are parsed in a bounded subprocess; active content, flattened forms and foreign field identities are rejected. Original downloads remain Owner-only and audited.
+The Owner-only assessment PDF API exports all 11 original-layout templates with current answers, readonly autofill and embedded export/person/form/version identities. Review uses POST solely to carry bounded PDF bytes and performs no durable write; it retains session authentication and CSRF but requires no idempotency key. Export and import are durable writes and require keys. A visible Owner toolbar may prepare one export before a download is requested. An export receipt proves preparation only. The authorized manifest and audit commit before rendering. If rendering is interrupted, the same key, person and version recover the same snapshot after authorization. Preparing an archive leaves answers and original-file history unchanged. Import Forms accepts 1–11 individual PDFs for a single person, one per form. Extract any ZIP before selecting files. Import inside an opened form accepts only its matching PDF. A changed completed or voided form blocks the entire batch. Correct completed answers in the portal using Edit and Complete. Confirmed imports save reviewed drafts and original bytes together. Empty fields preserve existing answers. The server rejects stale review hashes. Filenames and embedded identities must both match. Uploaded PDFs are parsed in a bounded subprocess; active content, flattened forms and foreign field identities are rejected. Original downloads remain Owner-only and audited.
 
 [Assessment operations](../../backend/app/api/assessments.py) recheck the current grant and eligible assignment for Trainer reads, drafts, completion and receipt recovery. Form PDF exchange remains Owner-only. [Renewal](../../backend/app/api/client_renewal.py) restricts the new Trainer purchase to self. [Package actions](../../backend/app/api/package_action_review.py) also check ownership of every remaining booking. Review and commit enforce the same scope.
 

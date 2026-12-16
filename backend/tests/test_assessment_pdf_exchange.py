@@ -267,17 +267,45 @@ def test_import_rejects_wrong_names_duplicates_flattened_stale_and_completed_cha
         == 422
     )
     assert api.get(prefix + "/originals").json()["items"] == []
-    assert create(api, person_id).status_code == 200
+    completion = create(api, person_id)
+    assert completion.status_code == 200
     result = api.post(
         prefix + "/import",
         json={"files": [changed], "expected": preview["expected"]},
         headers={"Idempotency-Key": str(uuid4())},
     )
     assert result.status_code == 409
-    assert (
-        api.post(prefix + "/review", json={"files": [changed]}).json()["rows"][0]["status"]
-        == "blocked"
+    batch = {"files": [changed, extra[0]]}
+    review = api.post(prefix + "/review", json=batch).json()
+    row, unchanged = review["rows"]
+    assert unchanged["status"] == "blank"
+    assert row["status"] == "blocked"
+    assert row["reason"] == (
+        "This form is completed. Open it, choose Edit, then Complete to save changes."
     )
+    refused = api.post(
+        prefix + "/import",
+        json={**batch, "expected": review["expected"]},
+        headers={"Idempotency-Key": str(uuid4())},
+    )
+    assert refused.status_code == 409
+    assert api.get(prefix + "/originals").json()["items"] == []
+
+    saved = completion.json()
+    void = api.post(
+        f"/api/assessments/{saved['assessment_id']}/revisions",
+        json={
+            "expectedVersion": saved["revision"],
+            "event": "voided",
+            "answers": saved["answers"],
+            "reason": "Wrong occasion",
+        },
+        headers={"Idempotency-Key": str(uuid4())},
+    )
+    assert void.status_code == 200
+    blocked = api.post(prefix + "/review", json=batch).json()["rows"][0]
+    assert blocked["status"] == "blocked"
+    assert blocked["reason"] == "This form is void. Remove it from the import."
 
 
 @pytest.mark.database

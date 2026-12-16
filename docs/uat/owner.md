@@ -1,6 +1,6 @@
 # Owner — Developer AWS acceptance worksheet
 
-*Documentation review · 16 December 2026, 13:05 SGT*
+*Documentation review · 16 December 2026, 13:14 SGT*
 
 | Test session | Fill in |
 | --- | --- |
@@ -43,7 +43,7 @@ Use the same designated Trainer, client, purchase and session throughout. Record
 | 1 | Open My Profile, edit a contact field and save. Reopen after sign-in. | Contact change persisted. Login and role stay the same. Test a new login address only with a designated account. |
 | 2 | Add a Trainer with availability and a rate. Check that all six permissions start checked as Owner. Keep Add and Edit Clients enabled. Complete the invitation and MFA on the Trainer account. | Confirm the correct Trainer and verify the new account can sign in. |
 | 3 | Create a package template, then add an individual client with a date of birth. Review the start date, weekday, session length, Trainer and end date before purchase. | Match all generated dates, counts, ownership and times against Calendar and the client’s upcoming sessions. No duplicate purchase. |
-| 4 | Open the client’s Health & Assessments as Owner. Check that only Export and Import appear in the PDF toolbar. Leave the toolbar visible, then select the export icon (Share All 11 Forms). Close and reopen it without creating a second export. Download the archive or share the PDFs. Fill a field digitally, preserve names and use Import Forms on the individual PDFs. Review, confirm and reopen the draft. Verify that the PDF toolbar still shows only the two icons. Test cancellation and a return from the file picker. Busy feedback stays inside the selected control. | Eleven fillable PDFs. Only the selected person’s answers appear. Correct person, field and original retained. Blank fields preserve prior answers. A file for a different person or a flattened scan must fail safely. |
+| 4 | Open the client’s Health & Assessments as Owner. Check that only Export and Import appear in the PDF toolbar. Leave the toolbar visible, then select the export icon (Share All 11 Forms). Close and reopen it without creating a second export. Download the archive or share the PDFs. Fill a field digitally, preserve names and use Import Forms on the individual PDFs. Review, confirm and reopen the draft. Verify that the PDF toolbar still shows only the two icons. Test cancellation and a return from the file picker. Busy feedback stays inside the selected control. | Eleven fillable PDFs. Only the selected person’s answers appear. Correct person, field and original retained. Blank fields preserve prior answers. A file for a different person or a flattened scan must fail safely. Select a changed completed PDF alongside a draft. The review must block the whole batch and direct the Owner to Edit and Complete. Verify that neither record changed. |
 | 5 | As the invited Trainer, create a second client. Return to the first client’s eligible session. Plan an exercise, record a short clip and wait for autosave. Reopen the session and play the clip. | The session still belongs to the first client. Check picture and requested audio after a fresh login. |
 | 6 | Enter Personal Notes and a separate client summary. Have the client sign, then Trainer Sign and Complete Session. Reopen the session. | Both signatures persist. Status is completed and the purchase consumes exactly one credit. |
 | 7 | Open Remuneration for that Trainer and pay cycle. Compare against the pre-session count and amount. | The session is counted once at the applicable rate. Completing a session does not approve payroll. |
@@ -269,7 +269,7 @@ These blank cases cover the [product requirements](../business-rules.md#product-
 | Authentication | Active use beyond5minutes, tab switching, background return and navigation recovery. Verify the PWA retains its screen for up to30minutes away and returns home after longer absence without invalidating login; daily MFA/180-day behavior only after implementation. | | |
 | Client creation | Optional-email warning/no historical backfill; persistent name after step1; Add and Edit Clients permission granted/denied cases. | | |
 | Forms | Export and import the 11 forms as Owner where authorized. Check prefill and layout; unchanged filenames and embedded identity; complete/partial/blank/duplicate/wrong-client/wrong-version imports; preview, no blank erasure and signed-record protection. | | |
-| iPad and dates | Native landscape request where supported, no blocking rotation overlay; custom date/month/year selectors; DD MM YYYY presentation. | | |
+| iPad and dates | Native landscape request where supported, no blocking rotation overlay; custom date/month/year selectors; DD/MM/YYYY presentation. | | |
 | Session | PT and client sign-off, missing-signature rejection and agreed amendment behavior. | | |
 
 Additional planned UI checks: buttons use non-bold text across states; monthly calendar top line renders consistently. Results remain blank until implemented and tested.
@@ -294,7 +294,7 @@ Browser simulation and controlled HTTP receipts do not complete these phone/iPad
 
 | Check | Expected result | Result / remarks |
 | --- | --- | --- |
-| Birthday entry | Eight digits or separated DD MM YYYY entry displays DD MM YYYY; invalid dates are rejected by the form. | |
+| Birthday entry | Enter 26101990 and then 26 10 1990. Both display 26/10/1990. The form rejects invalid dates. | |
 | Open date or dropdown after typing | Previous keyboard closes; one app picker appears inside the available viewport. | |
 | Reopen month/year or a long option list | Selected option is in view; only the menu scrolls, with page position retained. | |
 | Phone/iPad keyboard, scrolling and rotation | Popup stays within the visual viewport; touch cancellation does not select or reopen it. | |

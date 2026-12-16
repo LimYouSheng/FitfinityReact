@@ -1,6 +1,6 @@
 # Transactional email setup
 
-*Documentation review · 16 December 2026, 13:05 SGT*
+*Documentation review · 16 December 2026, 13:14 SGT*
 
 SES delivery defaults to disabled. Verify each target’s sender, sandbox or production status, worker configuration, schedule, queue and test inboxes independently. See [delivery evidence](../journey.md#email-evidence) for earlier observations.
 
@@ -12,16 +12,16 @@ SES sandbox is a restriction on the real AWS account in a region, not a simulate
 
 
 
-Actual bindings from that readback:
+Use these developer bindings as discovery hints. Check each resource in the selected target before acting.
 
 | Resource | Observed binding / owner |
 | --- | --- |
-| Runtime and role | `fitfinity-test-staff-api` and `fitfinity-test-hosting-api`; `fitfinity-test-login` owns `ApiFunction` and `ApiRole`. Runtime Active/Successful. |
+| Runtime and role | `fitfinity-test-staff-api` and `fitfinity-test-hosting-api`; `fitfinity-test-login` owns `ApiFunction` and `ApiRole`. Verify runtime status before invoking. |
 | Runtime boundary | `arn:aws:iam::418638389566:policy/fitfinity-test-hosting-api-boundary`; `fitfinity-test-github-hosting` owns `ApiBoundary`. |
 | Cognito pool | `ap-southeast-1_La0Y3MXCj`; `fitfinity-test-cognito` owns `StaffPool`, currently `COGNITO_DEFAULT`. |
-| Dispatch secret | Operator supplied `arn:aws:secretsmanager:ap-southeast-1:418638389566:secret:fitfinity/test/email-dispatch-Vh1QVX` after the create-secret step. Value was not shared. |
+| Dispatch secret | Verify the ARN `arn:aws:secretsmanager:ap-southeast-1:418638389566:secret:fitfinity/test/email-dispatch-Vh1QVX` against the developer target. Keep the value private. |
 
-Keep Cognito on `COGNITO_DEFAULT`, as explicitly selected by the user. The pool sender, invitations, password recovery and Owner verification remain unchanged. [Managed Trainer verification](workflows/index.md#managed-trainer-email-verification) separately opts into direct SES delivery and pool-scoped directory updates. It requires both a reviewed role and matching boundary. Confirm that the exact destination is eligible under current sandbox restrictions. A successful reservation alone is not delivery evidence. SES production access is needed for unrestricted application transactional email, not for the unchanged Cognito sender. The secret ARN alone does not establish runtime grants, valid key contents, an installed worker or delivery acceptance.
+Keep Cognito on `COGNITO_DEFAULT`, as explicitly selected by the user. Cognito handles staff invitations and password recovery. It also verifies a new login address when the signed-in Owner or Admin changes their own email. [Managed Trainer verification](workflows/index.md#managed-trainer-email-verification) separately opts into direct SES delivery and pool-scoped directory updates. It requires both a reviewed role and matching boundary. Confirm that the exact destination is eligible under current sandbox restrictions. A successful reservation alone is not delivery evidence. SES production access is needed for unrestricted application transactional email, not for the unchanged Cognito sender. The secret ARN alone does not establish runtime grants, valid key contents, an installed worker or delivery acceptance.
 
 The source invitation template includes optional iPhone Safari (Share → Add to Home Screen) and Android Chrome (menu → Install app / Add to Home screen) instructions. Changing this CloudFormation template does not update an existing pool until its reviewed stack update is applied. The 29 November operator receipt verified the live immutable string `custom:staff_id`, admin-only creation, portal link and username/password placeholders with the default sender retained; the later PWA copy is not yet deployed. A subsequent designated trainer attempt reached an enabled `FORCE_CHANGE_PASSWORD` account but reported unconfirmed invitation delivery. CloudTrail subsequently confirmed SUPPRESS succeeded and RESEND failed with InvalidParameterException (“Username should be an email.”): the adapter supplied the internal username. The source repair uses the validated email; it does not resend an existing unknown receipt. Delivery remains unaccepted until a separately controlled recovery, without recreating the account or changing the sender.
 
@@ -30,16 +30,16 @@ The source invitation template includes optional iPhone Safari (Share → Add to
 
 | Trigger | Recipient | Message |
 | --- | --- | --- |
-| Trainer invitation | Trainer | Existing Cognito account setup invitation; provider owns temporary credentials. |
+| Admin or Trainer invitation | New staff member | Cognito sends setup instructions and manages temporary credentials. |
 | Trainer deactivation | Trainer contact email | Account deactivation notice. |
 | Client creation with first package | Each client person | One combined welcome, assigned trainer, initial credits and inclusive validity dates; explicitly no app login. |
-| Later package purchase | Each client person | Purchased package, credits and inclusive validity dates. |
+| Package added to an existing client, including their first purchase | Each client person | Purchased package, credits and inclusive validity dates. |
 | Session acknowledgement | Each client person | Session/package update with current used and remaining credits and validity. |
-| Explicit Email Report confirmation | Each client person | Bare text progress report from persisted measurements; no private trainer comments or video files. |
+| Explicit confirmation via the report email API | Each client person | Bare text progress report from persisted measurements; no private trainer comments or video files. |
 
 Existing Cognito password-recovery and login-email verification messages also inherit the configured pool sender. Authenticator-app MFA continues to use authenticator codes, not emailed codes.
 
-Each person receives a separate message, including couples. Initial onboarding queues one combined message per person. Later package purchases remain separate events. No-show confirmation and its later signature correction each queue an acknowledgement update, both showing the same single used credit; retrying either original request does not queue another message. Report preparation and Owner approval never send mail. The recipient/content preview is rechecked at submission. Repeated identical report content for the same actor returns the original receipt, including after a fresh login. Approval and report-email recovery remain separate operations.
+Each person receives a separate message, including couples. Creating a client with a package queues one combined message per person with an email address. Creating a client without a package queues no welcome. A purchase added later sends a purchase notice. Progress in the portal uses the device share sheet and does not invoke the report email API. No-show confirmation and its later signature correction each queue an acknowledgement update, both showing the same single used credit; retrying either original request does not queue another message. Report preparation and Owner approval never send mail. The recipient/content preview is rechecked at submission. Repeated identical report content for the same actor returns the original receipt, including after a fresh login. Approval and report-email recovery remain separate operations.
 
 ## Configuration order
 
