@@ -404,14 +404,14 @@ export const sessionService = {
 
   async saveExercisePlan(sessionId, items, actor) {
     await delay()
-    const validation = validateExercisePlan(items)
-    if (validation) throw new Error(validation)
-
     const state = mutateSessionRecords(actor, 'session.saveExercisePlan', db => {
       const session = requireEditableSession(db, sessionId)
       requireSessionActor(db, session, actor)
+      const validation = validateExercisePlan(items, session.exercisePlan)
+      if (validation) throw new Error(validation)
       session.exercisePlan = normalizeExercisePlan(items)
-      if (session.status !== 'completed') session.status = 'planned'
+      session.status = items.length ? 'planned' : 'not_planned'
+      if (!items.length) delete session.copiedFromSessionId
       session.planUpdatedAt = new Date().toISOString()
       appendSessionEdit(db, session, 'Exercise plan saved', `${session.exercisePlan.length} exercise${session.exercisePlan.length === 1 ? '' : 's'} saved.`)
     })

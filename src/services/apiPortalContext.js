@@ -7,7 +7,16 @@ export function portalContext(value, user) {
     throw new ApiError('API_RESPONSE', 'The account permissions could not be verified.')
   }
   if (user.role === 'admin' && value.remunerationWorkflows !== false) throw new ApiError('API_RESPONSE', 'The account permissions could not be verified.')
-  return { ...directoryCapabilities(value, user), canAddClient: value.canAddClient, canManagePackages: value.canManagePackages === true, serverAt: value.serverAt, businessDate: value.businessDate }
+  const contact = value.adminContact
+  if (contact != null && (user.role !== 'admin' || contact.id !== user.id || !validSessionDate(contact.birthday) ||
+    ['phone_country_code', 'phone_number', 'gender'].some(key => typeof contact[key] !== 'string'))) {
+    throw new ApiError('API_RESPONSE', 'The Admin contact details could not be verified.')
+  }
+  const adminContact = contact && {
+    phone: { countryCode: contact.phone_country_code, number: contact.phone_number },
+    birthday: contact.birthday, gender: contact.gender,
+  }
+  return { ...directoryCapabilities(value, user), ...(adminContact && { adminContact }), canAddClient: value.canAddClient, canManagePackages: value.canManagePackages === true, serverAt: value.serverAt, businessDate: value.businessDate }
 }
 
 const fail = () => { throw new ApiError('API_RESPONSE', 'The staff directory could not be verified. Please reload.') }

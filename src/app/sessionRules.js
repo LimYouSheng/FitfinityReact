@@ -68,8 +68,8 @@ export function sortSessions(sessions, today = currentDate(), period = 'upcoming
   })
 }
 
-export function validateExercisePlan(items) {
-  if (!items.length) return 'Add at least one exercise before saving.'
+export function validateExercisePlan(items, savedItems = []) {
+  if (!items.length && !savedItems.length) return 'Add at least one exercise before saving.'
   if (items.some(item => !item.name?.trim())) return 'Every exercise needs a name.'
   return null
 }

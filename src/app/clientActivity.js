@@ -39,10 +39,7 @@ export function clientActivity(client, today) {
   let reason = ''
   if (all.length && !enabled.length) reason = all.length === 1 ? 'Package inactive' : 'Packages inactive'
   else if (enabled.length && !remaining.length) reason = 'Package finished'
-  else if (remaining.length && !current.length) {
-    if (remaining.some(p => p.startDate > today)) reason = all.length > 1 ? 'Renewal booked' : ''
-    else reason = 'Credits left'
-  }
+  else if (!current.length && all.length > 1 && remaining.some(p => p.startDate > today)) reason = 'Renewal booked'
   return { active: !all.length || remaining.length > 0, reason, membership }
 }
 

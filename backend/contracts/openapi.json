@@ -110,6 +110,42 @@
         "title": "AcknowledgementSaved",
         "type": "object"
       },
+      "AdminContact": {
+        "additionalProperties": false,
+        "properties": {
+          "birthday": {
+            "format": "date",
+            "title": "Birthday",
+            "type": "string"
+          },
+          "gender": {
+            "title": "Gender",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "phone_country_code": {
+            "title": "Phone Country Code",
+            "type": "string"
+          },
+          "phone_number": {
+            "title": "Phone Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "phone_country_code",
+          "phone_number",
+          "birthday",
+          "gender"
+        ],
+        "title": "AdminContact",
+        "type": "object"
+      },
       "AdminCreated": {
         "additionalProperties": false,
         "properties": {
@@ -9031,6 +9067,16 @@
       "PortalContext": {
         "additionalProperties": false,
         "properties": {
+          "adminContact": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdminContact"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "businessDate": {
             "format": "date",
             "title": "Businessdate",
@@ -11889,7 +11935,7 @@
               "$ref": "#/components/schemas/PlanItem"
             },
             "maxItems": 2000,
-            "minItems": 1,
+            "minItems": 0,
             "title": "Items",
             "type": "array"
           }

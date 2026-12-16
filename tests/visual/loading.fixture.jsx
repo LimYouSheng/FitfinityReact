@@ -34,7 +34,7 @@ function Contents() {
     {state === 'schedule' && <FixedWeeklySchedule slots={[]} recordLoading editable />}
     {state === 'session' && <SessionDetailsLoading />}
     {state === 'owner' && <OwnerProfilePage user={user} services={services} />}
-    {state === 'health' && <section className="panel"><h2>Health &amp; Assessments</h2><ClientAssessments people={[{name:'Review Client'}]} activePerson={0} readOnly loading /></section>}
+    {state === 'health' && <section className="panel detail-surface health-assessments"><div className="section-head"><h2>Health &amp; Assessments</h2></div><ClientAssessments people={[{name:'Review Client'}]} activePerson={0} readOnly loading /></section>}
     {state === 'admins' && <AdminManagementPage services={services} />}
     {state === 'admin' && <AdminManagementPage selectedId="review" services={services} />}
     {state === 'content' && <ContentManagementPage loading entries={[]} />}

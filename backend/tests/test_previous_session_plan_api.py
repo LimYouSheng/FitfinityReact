@@ -1,6 +1,6 @@
 """Confirmed copies use real PostgreSQL versions, identities and original receipts."""
 
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from sqlalchemy import func, select
@@ -39,6 +39,29 @@ def prepare(api, graph):
     result = save(api, source, {"expected": review(api, source)["expected"], "items": [item()]})
     assert result.status_code == 200, result.text
     return source, target, result.json()
+
+
+def test_clear_plan_retires_items_and_invalidates_previous_preview(api, graph, domain_db):
+    source, target, original = prepare(api, graph)
+    before = preview(api, target)
+    key = uuid4()
+    body = {"expected": before["source"]["expected"], "items": []}
+    cleared = save(api, source, body, key)
+    assert cleared.status_code == 200, cleared.text
+    assert cleared.json()["items"] == []
+    assert save(api, source, body, key).json() == cleared.json()
+    assert api.get(f"/api/session-plans/{key}").json() == cleared.json()
+    detail = api.get(f"/api/sessions/{source}/details").json()
+    assert detail["exercisePlan"] == []
+    with domain_db.transaction() as session:
+        retired = session.get(ExercisePlanItem, UUID(original["items"][0]["id"]))
+        assert retired.retired_at and retired.position is None
+    assert detail["session"]["status"] == "scheduled"
+    assert detail["purchase"]["used"] == 0
+    assert preview(api, target)["source"] is None
+    assert confirm(api, target, before).status_code == 409
+    assert review(api, target)["items"] == []
+    assert save(api, source, body).status_code == 409
 
 
 def test_preview_confirm_persists_new_ids_preserves_source_and_private_receipt(

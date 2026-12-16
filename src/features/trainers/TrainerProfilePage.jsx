@@ -23,7 +23,8 @@ import ProfileAvatar from '../../components/ProfileAvatar.jsx'
 import ProfileNavigation from '../../components/ProfileNavigation.jsx'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 import { useEditGuard } from '../../components/EditGuardProvider.jsx'
-import { formatDate, formatMonth } from '../../utils/date.js'
+import { formatMonth } from '../../utils/date.js'
+import ProfileInformation from '../../components/ProfileInformation.jsx'
 import { today } from '../../app/clock.js'
 import ApiTrainerDeactivationButton from './ApiTrainerDeactivationButton.jsx'
 
@@ -62,6 +63,7 @@ export default function TrainerProfilePage({
   const { guardNavigation, setActiveEdit } = useEditGuard()
   const canEditRates = canEditTrainerRates(viewer)
   const isManager = managesOperations(viewer)
+  const self = viewer.role === 'trainer' && viewer.trainerId === trainer.id
   const [savedTab, setTab] = usePageState(`trainer.${trainer.id}.${viewer.role}.tab`, 'overview')
   const tab = !activityAvailable && savedTab === 'activity' ? 'overview' : savedTab
   const [activeEditor, setActiveEditor] = useState(null)
@@ -199,7 +201,7 @@ export default function TrainerProfilePage({
           <ProfileAvatar name={trainer.name} />
 
           <div>
-            <span className="eyebrow">Trainer</span>
+            <span className="eyebrow">{self ? 'Profile' : 'Trainer'}</span>
             <h1>{loading ? <LoadingIndicator label="Loading trainer name…" /> : trainer.name}</h1>
           </div>
         </div>
@@ -217,7 +219,7 @@ export default function TrainerProfilePage({
             {loading ? <LoadingIndicator label="Loading trainer status…" /> : trainer.status === 'inactive' ? 'Inactive' : trainer.awaitingAvailability ? 'Pending' : 'Active'}
           </StatusBadge>
         </div>
-        {!loading && <TrainerPendingGuidance trainer={trainer} self={viewer.role === 'trainer' && viewer.trainerId === trainer.id}
+        {!loading && <TrainerPendingGuidance trainer={trainer} self={self}
           tab={tab} onSelect={selectTab} />}
       </div>
 
@@ -265,20 +267,13 @@ export default function TrainerProfilePage({
                 onChange={patch => { setGeneralDraft(current => ({ ...current, ...patch })); setGeneralErrors({}) }} />
               {generalErrors.save && <FailureFeedback error={generalErrors.save} />}
             </fieldset>}
-            <div className="info-list profile-info-grid" hidden={activeEditor === 'general'}>
-              {[
-                ['Trainer name', 'name'], ['Mobile Number', 'phone'], ['Email', 'email'], ['Birthday', 'birthday'],
-                ['Gender', 'gender'], ['Trainer type', 'trainerType'], ['Qualifications', 'qualifications'], ['Public profile', 'publicProfile'],
-              ].map(([label, key]) => key === 'email' && emailVerification && (isManager || emailVerification.self)
-                ? <section key={key} className="info-row profile-email-row" aria-label="Trainer login email">
-                  <span>{label}</span>
-                  <ProfileEmailEditor {...emailVerification} trainer={trainer} recordLoading={loading} saveDisabled={authorityPending} editing={activeEditor === 'email'} disabled={loading || authorityPending || Boolean(activeEditor)} onEdit={() => setActiveEditor('email')} onClose={() => setActiveEditor(null)} />
-                </section>
-                : <div className="info-row" key={key}><span>{label}</span>
-                <strong>{loading ? <LoadingIndicator label={`Loading ${label.toLowerCase()}…`} /> : key === 'birthday' ? formatDate(trainer[key]) : key === 'phone' ? phoneText(phoneDraft(trainer.phone, policy.defaultCountryCode)) : trainer[key]}</strong>
-              </div>)}
-              <div className="info-row"><span>Role</span><strong>Trainer</strong></div>
-            </div>
+            <ProfileInformation role="Trainer" record={trainer} loading={loading}
+              hidden={activeEditor === 'general'} phone={phoneDraft(trainer.phone, policy.defaultCountryCode)}
+              emailEditor={emailVerification && (isManager || emailVerification.self) &&
+                <ProfileEmailEditor {...emailVerification} trainer={trainer} recordLoading={loading} saveDisabled={authorityPending}
+                  editing={activeEditor === 'email'} disabled={loading || authorityPending || Boolean(activeEditor)}
+                  onEdit={() => setActiveEditor('email')} onClose={() => setActiveEditor(null)} />}
+            />
           </Panel>
 
           {canViewTrainerRates(viewer) && <Panel className={activeEditor === 'rates' ? 'detail-surface editing-section' : 'detail-surface'}>
@@ -420,7 +415,7 @@ export default function TrainerProfilePage({
       )}
 
       {tab === 'activity' && (
-        <Panel className="trainer-monthly-activity">
+        <Panel className="profile-section trainer-monthly-activity">
           <div className="section-head"><h2>Monthly Activity</h2><span className="period-text">{trainer.monthlyActivity.month ?? formatMonth(today())}</span></div>
           <div className="stats-grid four">
             <Panel><span>Completed Sessions</span><strong>{trainer.monthlyActivity.sessions}</strong></Panel>

@@ -29,6 +29,18 @@ describe('session service', () => {
     expect(session.exercisePlan[0].video).toMatchObject({ name: 'deadlift.webm', duration: 18, audioIncluded: false })
   })
 
+  it('clears the saved plan and skips that session when finding a previous plan', async () => {
+    const actor = acknowledgementActor()
+    mockDb.mutate(db => { db.sessions.find(item => item.id === 's0').date = '2026-08-31' })
+    await sessionService.saveExercisePlan('s1', [{ name: 'New squat' }], actor)
+    expect(sessionService.previousPlanFor('s2', actor)[0].name).toBe('New squat')
+    await sessionService.saveExercisePlan('s1', [], actor)
+    const sessions = mockDb.reload().sessions
+    expect(sessions.find(item => item.id === 's1')).toMatchObject({ status: 'not_planned', exercisePlan: [] })
+    expect(sessionService.previousPlanFor('s2', actor)).toEqual(sessions.find(item => item.id === 's0').exercisePlan)
+    await expect(sessionService.saveExercisePlan('s1', [], actor)).rejects.toThrow(/at least one/i)
+  })
+
   it('copies the most recent previous plan into a new owned plan', async () => {
     await sessionService.copyPreviousPlan('s1', mockDb.read().users.find(user => user.role === 'owner'))
     const session = mockDb.read().sessions.find(item => item.id === 's1')

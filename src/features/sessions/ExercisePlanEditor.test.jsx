@@ -25,6 +25,22 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.resetAllMocks() })
 
+it('confirms clearing the last saved exercise and allows cancelling before saving', async () => {
+  const { props } = show({ canEdit: true, editing: true, items: [{ ...exercise, videoAttached: false }] })
+  fireEvent.click(screen.getByRole('button', { name: 'Remove exercise 1 from plan' }))
+  const save = screen.getByRole('button', { name: 'Save' })
+  expect(save).toBeEnabled()
+  fireEvent.click(save)
+  const dialog = await screen.findByRole('dialog', { name: 'Save exercise plan?' })
+  expect(dialog).toHaveTextContent('Remove all exercises from this session?')
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+  expect(props.onSave).not.toHaveBeenCalled()
+  fireEvent.click(save)
+  fireEvent.click(await screen.findByRole('button', { name: 'Save Plan' }))
+  await waitFor(() => expect(props.onEndEdit).toHaveBeenCalledOnce())
+  expect(props.onSave).toHaveBeenCalledWith([])
+})
+
 it('opens a completed exercise video for playback without allowing edits and releases its preview when closed', async () => {
   const blob = new Blob(['retained recording'], { type: 'video/webm' })
   const expiresAt = '2026-09-16T10:15:00.000Z'

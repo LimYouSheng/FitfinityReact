@@ -127,7 +127,7 @@ test('API trainer profile saves preserve verified email and cleared optional con
   await expect(page.getByRole('alert')).toHaveText('Staff service unavailable. Please retry.')
   await save()
   await expect(page.getByRole('heading', { name: 'Updated Trainer', exact: true })).toBeVisible()
-  await expect(panel.locator('.info-row').filter({ hasText: 'Mobile Number' }).locator('strong')).toHaveText('')
+  await expect(panel.locator('.info-row').filter({ hasText: 'Mobile Number' }).locator('strong')).toHaveText('—')
   expect(staffApi.state.mutations.filter(m => m.path.endsWith('/personal-details'))).toHaveLength(1)
   await page.reload()
   await panel.getByRole('button', { name: 'Edit', exact: true }).click()

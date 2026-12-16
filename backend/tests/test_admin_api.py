@@ -200,6 +200,11 @@ def test_admin_signin_is_local_role_and_all_directory_responses_omit_rates(
     identity = create_admin(api).json()["id"]
     login_admin(api, auth_service, auth_settings, fake_cognito, identity)
     assert api.get("/me").json()["user"]["role"] == "admin"
+    contact = api.get("/api/portal/context").json()["adminContact"]
+    assert contact == {
+        "id": identity,
+        **{key: BODY[key] for key in ("phone_country_code", "phone_number", "birthday", "gender")},
+    }
     for path in [
         "/api/directory?role=owner",
         "/api/trainers",

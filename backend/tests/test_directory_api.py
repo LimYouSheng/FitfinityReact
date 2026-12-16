@@ -378,6 +378,7 @@ def test_portal_context_has_no_entity_collections_and_keeps_bound_owner_policy(a
     response = api.get("/api/portal/context")
     assert response.status_code == 200, response.text
     value = response.json()
+    assert "adminContact" not in value
     assert value["identity"]["user"]["id"] == str(graph["owner_id"])
     assert value["canAddClient"] is True
     assert value["remunerationWorkflows"] is True
@@ -397,6 +398,7 @@ def test_portal_context_uses_current_own_trainer_add_client_grant(
         session.get(Trainer, graph["trainer_id"]).can_add_client = True
     value = api.get("/api/portal/context").json()
     assert value["canAddClient"] is True
+    assert "adminContact" not in value
     assert value["identity"]["user"]["trainerId"] == str(graph["trainer_id"])
     assert "trainerRates" not in value["trainerOnboardingPolicy"]
 

@@ -1,3 +1,5 @@
+import ProfileInformation from '../../components/ProfileInformation.jsx'
+import { profilePhone } from '../../app/contact.js'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import useReviewLifetime from '../../hooks/useReviewLifetime.js'
@@ -9,15 +11,10 @@ import { clientProfileDraft, clientStepErrors } from '../../app/clientOnboarding
 import { clientPackageTrainers } from '../../app/clientPackages.js'
 import { formatDate } from '../../utils/date.js'
 
-function displayPhone(phone) {
-  if (!phone) return '—'
-  return typeof phone === 'string' ? phone : `${phone.countryCode} ${phone.number}`.trim()
-}
-
 function displayEmergency(contact) {
   if (!contact) return '—'
   if (typeof contact === 'string') return contact
-  return <>{[contact.name, contact.relationship].filter(Boolean).join(' · ')} <span className="emergency-phone">{displayPhone(contact)}</span></>
+  return <>{[contact.name, contact.relationship].filter(Boolean).join(' · ')} <span className="emergency-phone">{profilePhone(contact)}</span></>
 }
 
 export default function ClientGeneralInformation({ client, membership, trainer, trainers = [], policy, ownerEditable, personalEditable = ownerEditable, contactOnly = false, activeEditor, setActiveEditor, onUpdate, onSaved, loading = false, saveDisabled = false }) {
@@ -117,28 +114,17 @@ export default function ClientGeneralInformation({ client, membership, trainer, 
         <ClientGeneralFields editing contactOnly={contactOnly} draft={draft} errors={generalErrors} activePerson={activePerson} setActivePerson={setActivePerson}
           onChange={patch => { setDraft(current => ({ ...current, ...patch })); setGeneralErrors({}) }} />
         {generalErrors.save && <FailureFeedback error={generalErrors.save} />}
-      </div> : <div className="info-list profile-info-grid">
-        <div className="info-row"><span>Name</span><strong>{value('Name', client.name)}</strong></div>
+      </div> : <ProfileInformation record={client} loading={loading}>
         <div className="info-row"><span>Gym membership</span><strong>{value('Gym membership', membership ? 'Included' : 'Not included')}</strong></div>
-        <div className="info-row"><span>Phone</span><strong>{value('Phone', displayPhone(client.phone))}</strong></div>
-        {[['Email', 'email'], ['Birthday', 'birthday'], ['Gender', 'gender']].map(([label, key]) => (
-          <div className="info-row" key={key}><span>{label}</span><strong>{value(label, key === 'birthday' ? formatDate(client[key]) : client[key])}</strong></div>
-        ))}
+        <div className="info-row"><span>Start date</span><strong>{value('Start date', client.startDate ? formatDate(client.startDate) : '—')}</strong></div>
         <div className="info-row emergency-contact-row"><span>Emergency contact</span><strong>{value('Emergency contact', displayEmergency(client.emergencyContact))}</strong></div>
-
-        <div className="info-row">
-          <span>Start date</span>
-          <strong>{value('Start date', client.startDate ? formatDate(client.startDate) : '—')}</strong>
-        </div>
-
         <div className="info-row client-trainer-row">
           <span>Trainers</span>
           <div className="client-trainer-assignment" aria-label="Client Trainers">
             {loading ? <LoadingIndicator label="Loading trainers…" /> : assignedTrainers.length ? assignedTrainers.map(person => <strong key={person.id}>{person.name}</strong>) : <strong>—</strong>}
           </div>
         </div>
-
-      </div>}
+      </ProfileInformation>}
     </Panel>
 
   )

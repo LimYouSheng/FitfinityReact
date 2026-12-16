@@ -178,8 +178,8 @@ export default function ExercisePlanEditor({
     onEndEdit()
   }
 
+  const validation = validateExercisePlan(draft, items)
   const save = async () => {
-    const validation = validateExercisePlan(draft)
     if (validation) {
       setError(validation)
       return
@@ -188,7 +188,9 @@ export default function ExercisePlanEditor({
     if (uncertain) return saveDraft()
     await confirmAction({
       title: 'Save exercise plan?',
-      message: `This will save ${draft.length} exercise${draft.length === 1 ? '' : 's'} and replace the current plan for this session.${mediaEditable ? ' Videos can be filmed after the plan is saved.' : ''}`,
+      message: !draft.length
+        ? 'Remove all exercises from this session?'
+        : `This will save ${draft.length} exercise${draft.length === 1 ? '' : 's'} and replace the current plan for this session.${mediaEditable ? ' Videos can be filmed after the plan is saved.' : ''}`,
       confirmLabel: 'Save Plan',
     }, saveDraft)
   }
@@ -211,7 +213,7 @@ export default function ExercisePlanEditor({
     <>
       <button data-action-size="plan" type="button" className="secondary-button" aria-label="Add Exercise" disabled={saving || uncertain || hasBlankName} onClick={addExercise} title="Add Exercise"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path d="M4 12h16M12 4v16"/></svg></button>
       <button data-action-size="form" type="button" className="secondary-button" disabled={saving || uncertain} onClick={cancelEditing}>Cancel</button>
-      <button data-action-size="form" type="button" className="primary-button" disabled={saving || !draft.length || hasBlankName} onClick={save} aria-label={saving && uncertain ? 'Saving' : uncertain ? 'Check original save' : 'Save'}>{saving && uncertain ? <SavingLabel /> : uncertain ? "Check" : 'Save'}</button>
+      <button data-action-size="form" type="button" className="primary-button" disabled={saving || Boolean(validation)} onClick={save} aria-label={saving && uncertain ? 'Saving' : uncertain ? 'Check original save' : 'Save'}>{saving && uncertain ? <SavingLabel /> : uncertain ? "Check" : 'Save'}</button>
     </>
   ) : canEdit && items.length ? (
     <button data-action-size="edit"
