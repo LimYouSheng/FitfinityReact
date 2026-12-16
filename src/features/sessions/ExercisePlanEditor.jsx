@@ -230,12 +230,7 @@ export default function ExercisePlanEditor({
   return (
     <>
       <div className="section-head exercise-plan-head">
-        <div>
-          <h2>Exercise Plan</h2>
-          {!editing && <p>{loading ? <LoadingIndicator label="Loading exercise count…" /> : items.length || !canEdit
-              ? `${items.length} exercise${items.length === 1 ? '' : 's'}`
-              : 'No exercise plan yet.'}</p>}
-        </div>
+        <h2>Exercise Plan</h2>
         {previousPlan}<div className="exercise-edit-actions">{headerActions}</div>
       </div>
 

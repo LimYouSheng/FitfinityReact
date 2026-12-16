@@ -1,10 +1,10 @@
 # Fitfinity current progress and handover
 
-*Documentation review · 16 December 2026, 13:05 SGT*
+*Documentation review · 16 December 2026, 14:07 SGT*
 
 ## Current work
 
-The walkthrough follow-up starts from merged PR [231](https://github.com/LimYouSheng/FitfinityReact/pull/231) at `37228123`. Focused checks passed for Pending labels and messages, the no-show summary, attendance correction receipt and permissions feedback. Check the PR’s full GitHub test results and shared demo before physical acceptance. [Journey](docs/journey.md) holds run evidence and historical handovers.
+The walkthrough follow-up starts from merged PR [231](https://github.com/LimYouSheng/FitfinityReact/pull/231) at `37228123`. Focused checks passed for Pending labels and messages, the no-show summary, attendance correction receipt and permissions feedback. [PR 232](https://github.com/LimYouSheng/FitfinityReact/pull/232) also aligns demo and API health forms, replaces selected answers on confirmed PDF import, standardizes session lists and headers, and gives modal dialogs one close-button position. Verify the latest head in GitHub CI and the shared demo before physical acceptance. [Journey](docs/journey.md) holds run evidence and historical handovers.
 
 ## Deployment hold
 

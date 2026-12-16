@@ -16,9 +16,11 @@ from sqlalchemy import func, select
 
 from app.api.assessment_pdf_exchange import parse_files
 from app.api.assessment_pdf_schemas import PdfFile
+from app.api.intake import completed_form_count
 from app.assessment_pdf import ASSETS, create_pdf, field_map, read_pdf
 from app.models.assessment_pdf import AssessmentPdfExport, AssessmentPdfOriginal
 from app.models.assessments import ClientAssessmentRevision
+from app.models.people import ClientPerson
 from tests.request_budget import request_budget
 from tests.test_staff_api import api as api
 from tests.test_staff_api import create, trainer_login
@@ -162,7 +164,7 @@ def test_export_releases_connection_before_render_and_reuses_receipt_after_failu
 
 
 @pytest.mark.database
-def test_reviewed_import_retains_originals_preserves_blanks_and_replays_once(
+def test_reviewed_import_retains_originals_replaces_blanks_and_replays_once(
     api, person_id, domain_db, fake_cognito
 ):
     prefix = f"/api/people/{person_id}/assessment-pdfs"
@@ -196,7 +198,7 @@ def test_reviewed_import_retains_originals_preserves_blanks_and_replays_once(
     with request_budget(domain_db, fake_cognito, reads=1, statements=21):
         saved = api.post(prefix + "/import", json=data, headers=key)
     assert saved.status_code == 200, saved.text
-    assert saved.json()["saved"] == ["balance"]
+    assert saved.json()["saved"] == [row["formId"] for row in preview.json()["rows"]]
     with request_budget(domain_db, fake_cognito, reads=1, statements=7):
         assert api.post(prefix + "/import", json=data, headers=key).json() == saved.json()
     assert api.get(f"/api/assessment-pdf-imports/{key['Idempotency-Key']}").json() == saved.json()
@@ -208,7 +210,7 @@ def test_reviewed_import_retains_originals_preserves_blanks_and_replays_once(
         assert api.get(f"/api/assessment-pdf-originals/{key_id}").json() == file_data
     blank = {"files": [file]}
     preview = api.post(prefix + "/review", json=blank)
-    assert preview.json()["rows"][0]["status"] == "blank"
+    assert preview.json()["rows"][0]["status"] == "replace"
     blank["expected"] = preview.json()["expected"]
     assert (
         api.post(
@@ -219,13 +221,17 @@ def test_reviewed_import_retains_originals_preserves_blanks_and_replays_once(
     with domain_db.transaction() as session:
         assert session.scalar(select(func.count()).select_from(AssessmentPdfOriginal)) == 4
         revisions = session.scalars(select(ClientAssessmentRevision)).all()
-        assert len(revisions) == 1 and revisions[0].answers == {"eyes_open_1": 12}
-        assert revisions[0].status == "draft"
+        assert len(revisions) == 4
+        balance = sorted(
+            (row for row in revisions if row.form_id == "balance"), key=lambda row: row.revision
+        )
+        assert [row.answers for row in balance] == [{"eyes_open_1": 12}, {}]
+        assert all(row.status == "draft" for row in revisions)
 
 
 @pytest.mark.database
-def test_import_rejects_wrong_names_duplicates_flattened_stale_and_completed_changes(
-    api, person_id
+def test_import_rejects_invalid_and_stale_files_and_reopens_completed_forms(
+    api, person_id, domain_db
 ):
     prefix = f"/api/people/{person_id}/assessment-pdfs"
     exported = api.post(
@@ -277,21 +283,33 @@ def test_import_rejects_wrong_names_duplicates_flattened_stale_and_completed_cha
     assert result.status_code == 409
     batch = {"files": [changed, extra[0]]}
     review = api.post(prefix + "/review", json=batch).json()
-    row, unchanged = review["rows"]
-    assert unchanged["status"] == "blank"
-    assert row["status"] == "blocked"
-    assert row["reason"] == (
-        "This form is completed. Open it, choose Edit, then Complete to save changes."
+    assert [row["status"] for row in review["rows"]] == ["replace", "replace"]
+    count = (
+        select(completed_form_count()).select_from(ClientPerson).where(ClientPerson.id == person_id)
     )
-    refused = api.post(
+    with domain_db.transaction() as session:
+        assert session.scalar(count) == 1
+    imported = api.post(
         prefix + "/import",
         json={**batch, "expected": review["expected"]},
         headers={"Idempotency-Key": str(uuid4())},
     )
-    assert refused.status_code == 409
-    assert api.get(prefix + "/originals").json()["items"] == []
-
-    saved = completion.json()
+    assert imported.status_code == 200, imported.text
+    assert len(api.get(prefix + "/originals").json()["items"]) == 2
+    with domain_db.transaction() as session:
+        assert session.scalar(count) == 0
+        rows = session.scalars(
+            select(ClientAssessmentRevision).where(ClientAssessmentRevision.form_id == "balance")
+        ).all()
+        original = next(row for row in rows if row.status == "completed")
+        assert original.answers == {"eyes_open_1": 0}
+        current = next(row for row in rows if row.assessment_id != original.assessment_id)
+        assert current.status == "draft" and current.answers == {"eyes_open_1": 8}
+        saved = {
+            "assessment_id": current.assessment_id,
+            "revision": current.revision,
+            "answers": current.answers,
+        }
     void = api.post(
         f"/api/assessments/{saved['assessment_id']}/revisions",
         json={
@@ -306,6 +324,13 @@ def test_import_rejects_wrong_names_duplicates_flattened_stale_and_completed_cha
     blocked = api.post(prefix + "/review", json=batch).json()["rows"][0]
     assert blocked["status"] == "blocked"
     assert blocked["reason"] == "This form is void. Remove it from the import."
+    refused = api.post(
+        prefix + "/import",
+        json={**batch, "expected": api.post(prefix + "/review", json=batch).json()["expected"]},
+        headers={"Idempotency-Key": str(uuid4())},
+    )
+    assert refused.status_code == 409
+    assert len(api.get(prefix + "/originals").json()["items"]) == 2
 
 
 @pytest.mark.database

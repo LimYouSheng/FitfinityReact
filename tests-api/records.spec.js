@@ -56,7 +56,7 @@ test('assessment UI drafts and completion persist as real PostgreSQL revisions',
   const original = files.find(file => file.filename === '35_Static_Balance_Assessment_Form.pdf')
   const modal = page.getByRole('dialog')
   await expect(modal.getByRole('button', { name: 'Download All as ZIP' })).toBeVisible()
-  const close = () => modal.getByRole('button', { name: 'Close', exact: true }).click()
+  const close = () => modal.getByRole('button', { name: 'Close dialog', exact: true }).click()
   await close()
   await toolbar.getByRole('button', { name: 'Share All 11 Forms' }).click()
   await expect(modal.getByRole('button', { name: 'Download All as ZIP' })).toBeVisible()
@@ -65,7 +65,7 @@ test('assessment UI drafts and completion persist as real PostgreSQL revisions',
   const choice = page.waitForEvent('filechooser')
   await page.getByRole('button', { name: 'Import Forms', exact: true }).click()
   await (await choice).setFiles({ name: original.filename, mimeType: 'application/pdf', buffer: Buffer.from(original.content, 'base64') })
-  await modal.getByRole('button', { name: 'Save Drafts and Retain PDFs' }).click()
+  await modal.getByRole('button', { name: 'Import', exact: true }).click()
   await expect(modal).toHaveCount(0)
   // Retention remains required even though the history control has been removed.
   await expect(toolbar.getByRole('button')).toHaveCount(2)
@@ -77,7 +77,9 @@ test('assessment UI drafts and completion persist as real PostgreSQL revisions',
   expect(stored.content === original.content).toBe(true)
   // A blank returned form must not create answers or mark this assessment complete.
   const dialog = page.getByRole('dialog', { name: 'Static Balance', exact: true })
-  await page.getByRole('button', { name: 'Static Balance — Not filled', exact: true }).click()
+  await page.getByRole('button', { name: 'Static Balance — Draft', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Resume Draft', exact: true }).click()
+  await expect(dialog.getByRole('spinbutton', { name: 'Eyes open — trial 1 (seconds)' })).toHaveValue('')
   await dialog.getByRole('button', { name: 'Save as Draft', exact: true }).click()
   await expect(dialog).toHaveCount(0)
   await page.reload()

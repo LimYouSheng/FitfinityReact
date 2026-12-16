@@ -10,7 +10,7 @@ from sqlalchemy import func, select
 from app.api.dependencies import authorized_transaction
 from app.api.exercise_library import project, project_with_media
 from app.api.library_schemas import CATEGORIES, LibraryExercise
-from app.api.portal_snapshot import consistent_read, page_rows
+from app.api.portal_snapshot import PAGE_SIZE, consistent_read, page_rows
 from app.api.schemas import ERROR_RESPONSES, Contract, DirectoryPackage, SessionInfo
 from app.auth.errors import AuthError
 from app.models.media import MediaAsset
@@ -18,7 +18,6 @@ from app.models.people import Trainer
 from app.models.training import Exercise, PackageTemplate, PackageTemplateRevision
 
 router = APIRouter(prefix="/api/portal", tags=["Portal reads"], responses=ERROR_RESPONSES)
-PAGE_SIZE = 10
 
 
 class ExerciseSummary(Contract):

@@ -8335,8 +8335,7 @@
           },
           "status": {
             "enum": [
-              "blank",
-              "draft",
+              "replace",
               "blocked"
             ],
             "title": "Status",

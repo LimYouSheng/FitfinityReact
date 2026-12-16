@@ -1,6 +1,6 @@
 # Fitfinity versions
 
-*Documentation review · 16 December 2026, 13:05 SGT*
+*Documentation review · 16 December 2026, 14:07 SGT*
 
 Run `npm run versions:refresh` to rebuild the tables from the repository inputs, then `npm run verify:dependencies` to check them. Record deployed images and provider versions separately in [Journey](journey.md).
 
@@ -35,6 +35,7 @@ Resolved versions come from [package-lock.json](../package-lock.json), including
 
 | Package | Manifest constraint | Locked version | Scope |
 | --- | --- | --- | --- |
+| `@cantoo/pdf-lib` | `2.11.1` | `2.11.1` | application |
 | `react` | `19.3.1` | `19.3.1` | application |
 | `react-dom` | `19.3.1` | `19.3.1` | application |
 | `@eslint/js` | `10.0.1` | `10.0.1` | development/build/test |
@@ -167,7 +168,7 @@ This inventory is not a complete artifact SBOM. In particular, no unverified OS/
 
 ## All locked npm dependencies
 
-Every non-root `packages` entry in [package-lock.json](../package-lock.json) is represented below, including optional OS/architecture packages and nested duplicates. These are **278 locked entries**, not 278 packages guaranteed to be installed on every host or shipped to browsers. “Development” and “optional” are lockfile classifications. Paths disambiguate duplicate versions and can be searched directly in the lockfile.
+Every non-root `packages` entry in [package-lock.json](../package-lock.json) is represented below, including optional OS/architecture packages and nested duplicates. These are **283 locked entries**, not 283 packages guaranteed to be installed on every host or shipped to browsers. “Development” and “optional” are lockfile classifications. Paths disambiguate duplicate versions and can be searched directly in the lockfile.
 
 | Package | Locked version | Lock scope | Lock path |
 | --- | --- | --- | --- |
@@ -197,6 +198,7 @@ Every non-root `packages` entry in [package-lock.json](../package-lock.json) is 
 | `@bramus/specificity` | `2.4.2` | development | `node_modules/@bramus/specificity` |
 | `@cacheable/memory` | `2.2.0` | development | `node_modules/@cacheable/memory` |
 | `@cacheable/utils` | `2.5.0` | development | `node_modules/@cacheable/utils` |
+| `@cantoo/pdf-lib` | `2.11.1` | application | `node_modules/@cantoo/pdf-lib` |
 | `@csstools/color-helpers` | `6.1.2` | development | `node_modules/@csstools/color-helpers` |
 | `@csstools/css-calc` | `3.4.3` | development | `node_modules/@csstools/css-calc` |
 | `@csstools/css-color-parser` | `4.2.7` | development | `node_modules/@csstools/css-color-parser` |
@@ -289,6 +291,7 @@ Every non-root `packages` entry in [package-lock.json](../package-lock.json) is 
 | `cross-spawn` | `7.1.2` | development | `node_modules/cross-spawn` |
 | `css-tree` | `3.2.1` | development | `node_modules/css-tree` |
 | `css.escape` | `1.5.1` | development | `node_modules/css.escape` |
+| `culori` | `4.0.2` | application | `node_modules/culori` |
 | `data-urls` | `8.0.0` | development | `node_modules/data-urls` |
 | `debug` | `4.4.3` | development | `node_modules/debug` |
 | `decimal.js` | `10.6.0` | development | `node_modules/decimal.js` |
@@ -316,6 +319,7 @@ Every non-root `packages` entry in [package-lock.json](../package-lock.json) is 
 | `fast-json-stable-stringify` | `2.1.0` | development | `node_modules/fast-json-stable-stringify` |
 | `fast-levenshtein` | `2.0.6` | development | `node_modules/fast-levenshtein` |
 | `fdir` | `6.5.0` | development | `node_modules/fdir` |
+| `fflate` | `0.8.4` | application | `node_modules/fflate` |
 | `file-entry-cache` | `11.1.5` | development | `node_modules/file-entry-cache` |
 | `find-up` | `5.0.0` | development | `node_modules/find-up` |
 | `flat-cache` | `6.1.23` | development | `node_modules/flat-cache` |
@@ -328,6 +332,7 @@ Every non-root `packages` entry in [package-lock.json](../package-lock.json) is 
 | `hermes-parser` | `0.25.1` | development | `node_modules/hermes-parser` |
 | `hookified` | `1.15.1` | development | `node_modules/hookified` |
 | `html-encoding-sniffer` | `7.0.0` | development | `node_modules/html-encoding-sniffer` |
+| `html-entities` | `2.6.0` | application | `node_modules/html-entities` |
 | `ignore` | `5.3.2` | development | `node_modules/ignore` |
 | `imurmurhash` | `0.1.4` | development | `node_modules/imurmurhash` |
 | `indent-string` | `4.0.0` | development | `node_modules/indent-string` |
@@ -365,6 +370,7 @@ Every non-root `packages` entry in [package-lock.json](../package-lock.json) is 
 | `ms` | `2.1.3` | development | `node_modules/ms` |
 | `nanoid` | `3.3.20` | development | `node_modules/nanoid` |
 | `natural-compare` | `1.4.0` | development | `node_modules/natural-compare` |
+| `node-html-better-parser` | `1.5.9` | application | `node_modules/node-html-better-parser` |
 | `node-releases` | `2.0.57` | development | `node_modules/node-releases` |
 | `obug` | `2.1.4` | development | `node_modules/obug` |
 | `optionator` | `0.9.4` | development | `node_modules/optionator` |
@@ -409,7 +415,7 @@ Every non-root `packages` entry in [package-lock.json](../package-lock.json) is 
 | `tldts-core` | `7.4.11` | development | `node_modules/tldts-core` |
 | `tough-cookie` | `6.0.2` | development | `node_modules/tough-cookie` |
 | `tr46` | `7.0.0` | development | `node_modules/tr46` |
-| `tslib` | `2.9.1` | development, optional | `node_modules/tslib` |
+| `tslib` | `2.9.1` | application | `node_modules/tslib` |
 | `type-check` | `0.4.0` | development | `node_modules/type-check` |
 | `undici` | `8.12.3` | development | `node_modules/undici` |
 | `update-browserslist-db` | `1.3.3` | development | `node_modules/update-browserslist-db` |
@@ -456,8 +462,8 @@ These SHA256 values identify the source inputs used above. The dependency guard 
 
 | Input | SHA256 |
 | --- | --- |
-| [package.json](../package.json) | `b5c6565778143ac037661ac14fad59b80db255596197c66c99f61ad813be95dc` |
-| [package-lock.json](../package-lock.json) | `6002b13f224de7598ee66f2ec75fc4538ce7146a4fbd6da72de70feb6e53c21f` |
+| [package.json](../package.json) | `c1fb9e48daf64a960bd9204493cc2f005cba4ea41a0b14707da21d31aca1f84c` |
+| [package-lock.json](../package-lock.json) | `8364f8d3109e8429ab258a2db5980b179a0c71f527ac6d4931a00b6708e25ee9` |
 | [.nvmrc](../.nvmrc) | `68ca3fba3b7e864770cb61aeb306d4bd4354b68ab4dd38450860c5d823e42a53` |
 | [.github/dependabot.yml](../.github/dependabot.yml) | `9d19275b4b5adc5b7c27af967b5c90299d983cd82799a04a638f1bf0e4024377` |
 | [backend/app/main.py](../backend/app/main.py) | `1d53b8d56ab445e14b639781e54c3cd22b2160bc099297abdf3dcdfe4d234663` |

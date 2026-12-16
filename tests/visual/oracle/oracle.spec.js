@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { themeScreens } from './inventory.js'
 import { mockPhysicalOrientation } from '../../fixtures.js'
+import { assertPopupHeader } from '../assert-layout.js'
 import { scenario } from './scenario.js'
 import { account, directory, onboarding } from './profiles.js'
 import { session, signing, video } from './sessions.js'
@@ -38,6 +39,7 @@ for (const screen of themeScreens(theme)) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     const backdrop = page.locator('.modal-backdrop:visible').last()
     const modal = await backdrop.isVisible()
+    if (modal) await assertPopupHeader(page)
     if (modal) expect(await backdrop.boundingBox()).toEqual({ x: 0, y: 0, ...page.viewportSize() })
     const acknowledgement = state >= 215 && state <= 222
     if (acknowledgement && !modal) await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))

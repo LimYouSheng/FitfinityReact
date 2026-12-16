@@ -27,6 +27,7 @@
     "versions:refresh": "node scripts/dependency-maintenance.mjs --write"
   },
   "dependencies": {
+    "@cantoo/pdf-lib": "2.11.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

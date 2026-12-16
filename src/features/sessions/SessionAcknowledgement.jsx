@@ -44,7 +44,7 @@ export default function SessionAcknowledgement({ session, client, trainer, timeZ
   const correction = session.acknowledgement?.method === 'late_no_show'
   const [day, time] = view ? timestamp(view.entry, timeZone).split(', ') : []
   return <>
-    <Panel className="top-gap session-acknowledgement-panel signoff-ack">
+    <Panel className="top-gap session-section session-acknowledgement-panel signoff-ack">
       <div className="section-head"><h2>Acknowledgement</h2></div>
       {['client', 'trainer'].map(kind => {
         const entry = saved[kind]

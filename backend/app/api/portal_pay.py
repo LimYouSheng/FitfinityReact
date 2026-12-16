@@ -12,7 +12,7 @@ from sqlalchemy.orm import load_only
 
 from app.api import remuneration as pay
 from app.api.dependencies import authorized_transaction
-from app.api.portal_snapshot import consistent_read
+from app.api.portal_snapshot import PAGE_SIZE, consistent_read
 from app.api.remuneration_schemas import PayCycle
 from app.api.schemas import ERROR_RESPONSES, Contract, SessionInfo
 from app.auth.errors import AuthError
@@ -22,7 +22,6 @@ from app.models.people import Client, Trainer
 from app.models.training import Acknowledgement, PackagePurchase, TrainingSession
 
 router = APIRouter(prefix="/api/portal", tags=["Portal reads"], responses=ERROR_RESPONSES)
-PAGE_SIZE = 10
 MAX_SAFE = 9007199254740991
 
 

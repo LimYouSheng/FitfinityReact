@@ -5,7 +5,7 @@ import { applyTrainerReassignment } from '../app/trainerReassignment.js'
 import { clientAssignedToTrainer, clientPackages, deletablePackageSessions, ensureClientPackageReferences, requireActiveClient } from '../app/clientPackages.js'
 import { deactivatePurchase, restoreClientPurchases, restorePurchase } from '../app/packageLifecycle.js'
 import { businessClock } from '../app/clock.js'
-import { saveAssessment, assessmentForm } from '../app/assessmentForms.js'
+import { saveClientAssessment } from './mockAssessments.js'
 import { flushExerciseVideoDeletions, queueExerciseVideoDeletion } from './exerciseVideoRetention.js'
 import { buildPackageRenewal } from '../app/packageRenewal.js'
 import { PROGRESS_REPORT_ACTIONS } from '../app/progress.js'
@@ -303,34 +303,7 @@ export const clientService = {
     return state.clients.find(client => client.id === id)
   },
 
-  async saveAssessment(id, { personIndex, formId, record, expectedPerson }, actor) {
-    await delay(180)
-    const state = mutateSessionRecords(actor, 'client.saveAssessment', db => {
-      const staff = requireActiveActor(db, actor)
-      const client = requireActiveClient(db.clients.find(item => item.id === id))
-      if (!canEditClientGeneral(staff, client, db.trainers)) throw new Error('Ask the owner to enable Add and Edit Clients for your assigned clients.')
-      if (!Number.isInteger(personIndex) || personIndex < 0 || personIndex >= (client.type === 'Couple' ? 2 : 1)
-        || !assessmentForm(formId)) throw new Error('Choose a client and supported form.')
-      if (client.type === 'Couple' && client.people?.length !== 2) throw new Error('Complete both clients’ General Information first.')
-      const people = clientProfileDraft(client, db.settings).people
-      const person = people[personIndex]
-      if (!person.name || !person.birthday || person.name !== expectedPerson?.name || person.birthday !== expectedPerson?.birthday) {
-        throw new Error('Client details changed or are incomplete. Review General Information and reopen the form.')
-      }
-      const now = new Date()
-      const saved = saveAssessment(formId, { ...record, date: businessClock(now, db.settings.timeZone).date, assessor: staff.name }, now.toISOString())
-      const existing = person.assessments[formId]
-      if (existing) {
-        // A refresh failure after persistence may retry the same save; never overwrite a filled form.
-        if (existing.assessor === staff.name && existing.date === saved.date
-          && JSON.stringify(existing.answers) === JSON.stringify(saved.answers)) return
-        throw new Error('This form has already been filled. Reopen it to view the saved answers.')
-      }
-      person.assessments = { ...person.assessments, [formId]: saved }
-      client.people = people
-    })
-    return state.clients.find(client => client.id === id).people[personIndex].assessments[formId]
-  },
+  saveAssessment: saveClientAssessment,
 
   async recordProgressReportAction(id, { id: actionId, kind, packageId }, actor) {
     await delay(180)

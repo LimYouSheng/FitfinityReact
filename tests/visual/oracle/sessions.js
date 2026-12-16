@@ -124,7 +124,7 @@ export async function signing({ id, page, session, open, click, button, field, t
   await expect(status).toHaveText(absent ? 'CompletedNo-show' : 'Completed')
   const summary = page.locator('.client-summary-copy')
   if (absent) {
-    await expect(page.locator('.exercise-plan-head')).toContainText('0 exercises')
+    await expect(page.locator('.exercise-plan-head')).toHaveText('Exercise Plan')
     await expect(page.getByText(/No exercise plan yet/)).toHaveCount(1)
     await expect(summary).toHaveText('Late / no-show. No exercises recorded as completed.')
     await expect(page.getByText(followUp, { exact: true })).toBeVisible()

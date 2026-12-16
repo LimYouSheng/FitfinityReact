@@ -24,28 +24,26 @@ export default function SessionOverview({ loading = false, children, session, cl
   const postponementError = isOpenSession(session) ? 'This session is already open.' : !purchased || purchased.id !== client.package?.id ? 'Postpone is available only for the current package.' : timeChangeError
 
   return (
-    <Panel className={`session-overview-panel ${isOwner ? 'owner' : 'trainer'} ${activeEditor === 'details' || requestKind ? 'editing-section' : ''}`}>
+    <Panel className={`session-section session-overview-panel ${isOwner ? 'owner' : 'trainer'} ${activeEditor === 'details' || requestKind ? 'editing-section' : ''}`}>
       <div className="section-head">
-        <div className={`session-overview-heading ${pendingChanges.length ? 'has-pending-requests' : ''}`}>
-          <h2>Session Overview</h2>
-          <div className={`session-status-groups ${pendingChanges.length ? 'has-pending' : ''}`}>
-            <div className="session-overview-statuses" aria-label="Session status summary">
-              <StatusBadge tone={loading ? 'neutral' : status.tone}>{loading ? <LoadingIndicator label="Loading session status…" /> : status.label}</StatusBadge>
-              {loading ? <StatusBadge><LoadingIndicator label="Loading acknowledgement status…" /></StatusBadge> : session.status === 'completed'
-                ? (session.acknowledgement?.method === 'late_no_show' && <StatusBadge tone="amber">No-show</StatusBadge>)
-                : <StatusBadge tone={hasSessionAcknowledgement(session) ? 'green' : 'amber'}>{hasSessionAcknowledgement(session) ? 'Acknowledged' : 'Not acknowledged'}</StatusBadge>}
-            </div>
-            {pendingChanges.length > 0 && <div className="session-pending-statuses" aria-label="Pending session approvals">
-              {pendingChanges.map(change => <StatusBadge key={change.kind} tone="amber">{change.label}</StatusBadge>)}
-            </div>}
+        <h2>Session Overview</h2>
+        <div className={`session-status-groups ${pendingChanges.length ? 'has-pending' : ''}`}>
+          <div className="session-overview-statuses" aria-label="Session status summary">
+            <StatusBadge tone={loading ? 'neutral' : status.tone}>{loading ? <LoadingIndicator label="Loading session status…" /> : status.label}</StatusBadge>
+            {loading ? <StatusBadge><LoadingIndicator label="Loading acknowledgement status…" /></StatusBadge> : session.status === 'completed'
+              ? (session.acknowledgement?.method === 'late_no_show' && <StatusBadge tone="amber">No-show</StatusBadge>)
+              : <StatusBadge tone={hasSessionAcknowledgement(session) ? 'green' : 'amber'}>{hasSessionAcknowledgement(session) ? 'Acknowledged' : 'Not acknowledged'}</StatusBadge>}
           </div>
+          {pendingChanges.length > 0 && <div className="session-pending-statuses" aria-label="Pending session approvals">
+            {pendingChanges.map(change => <StatusBadge key={change.kind} tone="amber">{change.label}</StatusBadge>)}
+          </div>}
+        </div>
+        {/* Keep any pending share approval available if the booking edit is cancelled. */}
+        <div className="session-share-postpone" hidden={activeEditor === 'details'}>
+          {children}
+          <button data-action-size="section" type="button" className="secondary-button small session-postpone" title={postponementError || undefined} disabled={saving || !postponementEditable || Boolean(activeEditor) || Boolean(requestKind) || Boolean(postponementError) || pendingChanges.length > 0} onClick={schedule.openPostponement}>Postpone</button>
         </div>
         <div className="session-detail-actions">
-          {/* Keep any pending share approval available if the booking edit is cancelled. */}
-          <div className="session-share-postpone" hidden={activeEditor === 'details'}>
-            {children}
-            <button data-action-size="section" type="button" className="secondary-button small session-postpone" title={postponementError || undefined} disabled={saving || !postponementEditable || Boolean(activeEditor) || Boolean(requestKind) || Boolean(postponementError) || pendingChanges.length > 0} onClick={schedule.openPostponement}>Postpone</button>
-          </div>
           {activeEditor === 'details' ? (
             <div className="inline-actions">
               <button data-action-size="form" type="button" className="text-action muted-action" disabled={saving || uncertain || Boolean(requestKind)} onClick={() => {

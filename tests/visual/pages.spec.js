@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { assertLayout, assertProgressReady } from './assert-layout.js'
+import { assertLayout, assertPopupHeader, assertProgressReady } from './assert-layout.js'
 import { mockPhysicalOrientation } from '../fixtures.js'
 import { drawSignature } from '../drawSignature.js'
 import { seed } from '../../src/data/seed.js'
@@ -280,6 +280,7 @@ for (let index = 0; index < 11; index += 1) test(`health form ${index + 1}`, asy
   await page.locator('.assessment-card').nth(index).click()
   const dialog = page.locator('.assessment-dialog')
   await expect(dialog).toBeVisible()
+  await assertPopupHeader(page)
   const sections = dialog.locator('.assessment-answer-section')
   expect(await sections.count()).toBeGreaterThan(0)
   for (const section of await sections.all()) expect(await section.evaluate(element => element.scrollWidth - element.clientWidth)).toBe(0)

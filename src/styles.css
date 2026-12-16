@@ -992,19 +992,11 @@ body .signature-input .signature-erase:disabled{color:#757f90;opacity:1}
 .status-badge.red{border-color:#a14d60;color:light-dark(#8e1026,#ffafbd);background:light-dark(#f0f3f8,#341822)}
 
 /* Sessions */
-.session-compact-grid{
-  display:grid;
-  grid-template-columns:minmax(150px,.9fr) minmax(0,1.35fr) 58px;
-  align-items:center;
-  gap:12px;
-  width:100%;
-  min-width:0;
-}
-
+.record-panel .session-list-row{padding-block:4px}
 .session-date-cell,
 .session-client-cell{
   display:grid;
-  gap:3px;
+  gap:1px;
   min-width:0;
 }
 
@@ -1014,6 +1006,8 @@ body .signature-input .signature-erase:disabled{color:#757f90;opacity:1}
   overflow-wrap:anywhere;
 }
 
+.session-date-line{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 7px}
+.session-date-line .session-number{white-space:nowrap}
 .session-action-cell{
   display:flex;
   align-items:center;
@@ -1047,16 +1041,10 @@ body .signature-input .signature-erase:disabled{color:#757f90;opacity:1}
   overflow:hidden;
 }
 
-.session-overview-panel>.section-head{align-items:center}
-.session-overview-heading{display:flex;align-items:center;gap:8px;min-width:0;flex:1 1 auto;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
-.session-overview-heading::-webkit-scrollbar{display:none}
-.session-overview-heading h2{flex:0 0 auto}
-.session-overview-statuses{display:flex;align-items:center;gap:5px;flex:0 0 auto;flex-wrap:nowrap}
-.session-status-groups{display:contents}
-.session-status-groups.has-pending{display:flex;align-items:center;gap:8px;width:100%;min-width:0}
-.session-overview-heading.has-pending-requests{flex-wrap:wrap;overflow:visible}
-.session-overview-heading.has-pending-requests h2{flex-basis:100%}
-.session-status-groups.has-pending .session-overview-statuses{flex:1 1 auto;min-width:0;flex-wrap:wrap}
+.session-overview-panel>.section-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:8px}
+.session-overview-panel>.section-head h2{white-space:nowrap}
+.session-detail-actions{grid-column:4}
+.session-status-groups,.session-overview-statuses{display:flex;align-items:center;flex-wrap:wrap;gap:5px;min-width:0}
 .session-pending-statuses{display:flex;flex-direction:column;align-items:flex-start;gap:4px;flex:0 0 auto}
 .session-overview-item{
   min-width:0;
@@ -1135,10 +1123,6 @@ body .signature-input .signature-erase:disabled{color:#757f90;opacity:1}
   line-height:1;
 }
 
-.exercise-plan-head,
-.session-outcome-panel>.section-head,
-.client-summary-panel>.section-head{align-items:flex-end}
-.exercise-plan-head p{margin-bottom:0}
 .session-outcome-panel>.section-head>.inline-actions,
 .client-summary-panel>.section-head>.inline-actions{margin-left:auto}
 
@@ -1993,17 +1977,24 @@ body:has(.notification-region) .modal-backdrop{--modal-notice-offset:calc(var(--
   align-items:center;
   justify-content:space-between;
   gap:10px;
-  padding:10px 18px;
+  --close-size:40px;
+  --close-inset:2px;
+  --close-space:calc(var(--close-inset) + var(--close-size) + 6px);
+  padding:10px var(--close-space) 10px 18px;
   min-height:60px;
   border-bottom:1px solid light-dark(#cbd3df,#303545);
   color:light-dark(#202e79,#cfd5ff);
   background:light-dark(#edf1fb,#1a1f30);
 }
 .modal-head h2{margin:0;color:inherit;font-size:var(--size-subheading);font-weight:var(--weight-semibold);line-height:1.35;overflow-wrap:anywhere}
-.modal-head .icon-button{background:transparent;border:0;color:inherit}
+.modal-head > button.icon-button{
+  position:absolute;top:var(--close-inset);right:var(--close-inset);
+  width:var(--close-size);height:var(--close-size);margin:0;
+  display:grid;place-items:center;background:transparent;border:0;color:inherit;
+}
 .modal-head .icon-button:is(:hover,:active){background:light-dark(#d7def2,#303a60)}
 @media(max-width:600px){
-  .modal-head{min-height:56px;padding-inline:14px}
+  .modal-head{min-height:56px;padding-left:14px}
   .modal-head h2{font-size:var(--size-text)}
 }
 .control-icon{display:block;width:16px;height:16px;flex:none}
@@ -2123,7 +2114,8 @@ body:has(.notification-region) .modal-backdrop{--modal-notice-offset:calc(var(--
 }
 
 .client-compact-grid,
-.trainer-compact-grid{
+.trainer-compact-grid,
+.session-compact-grid{
   display:grid;
   grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr) 58px;
   align-items:center;
@@ -2901,7 +2893,6 @@ body:has(.notification-region) .modal-backdrop{--modal-notice-offset:calc(var(--
   .stats-grid.four{grid-template-columns:repeat(2,1fr)}
   .availability-grid{grid-template-columns:repeat(4,1fr)}
   .approval-grid{grid-template-columns:1fr}
-  .session-compact-grid{grid-template-columns:minmax(135px,.9fr) minmax(0,1.25fr) 58px;gap:8px}
   .exercise-display-row dl{grid-template-columns:repeat(2,minmax(0,1fr))}
   .time-fields{grid-template-columns:1fr}
 }
@@ -3047,22 +3038,7 @@ body:has(.notification-region) .modal-backdrop{--modal-notice-offset:calc(var(--
   .session-controls input{width:100%;min-width:0;font-size:var(--size-caption)}
   .assigned-client-controls{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
   .assigned-client-controls>input{grid-column:1 / -1}
-  .session-compact-grid{grid-template-columns:minmax(0,.92fr) minmax(0,1.18fr) 50px;gap:6px}
   .session-action-cell .session-view-button{width:var(--action-height)}
-  .session-overview-panel>.section-head{
-    display:grid;
-    grid-template-columns:minmax(0,1fr) auto auto;
-    grid-template-areas:"title title edit" "status actions actions";
-    gap:7px 8px;
-    align-items:end;
-  }
-  .session-overview-heading,.session-detail-actions{display:contents}
-  .session-overview-heading h2{grid-area:title;align-self:center}
-  .session-detail-actions>[data-action-size="edit"]{grid-area:edit;justify-self:end}
-  .session-status-groups{display:flex;grid-area:status;min-width:0}
-  .session-overview-statuses{flex-direction:column;align-items:flex-start}
-  .session-share-postpone,.session-detail-actions>.inline-actions{grid-area:actions;justify-self:end}
-  .session-overview-panel.editing-section h2{grid-column:1 / -1}
   .session-overview-item{min-height:44px;padding:9px}
   .exercise-display-row dl{grid-template-columns:repeat(2,minmax(0,1fr))}
   .exercise-field-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -3252,13 +3228,40 @@ body:has(.notification-region) .modal-backdrop{--modal-notice-offset:calc(var(--
 }
 .record-panel :is(.compact-list-head,.library-table-head)>span:last-child{visibility:hidden}
 .record-panel :is(.compact-list-row,.package-row,.message-title-row,.library-row,.content-list article):last-child{border-bottom:0}
-.record-panel .compact-list-row{min-height:46px}
+/* Shared paginated list metrics. Long names and badges can grow the row. */
+.record-panel{
+  --row-height:46px;
+  --row-primary:15px;
+  --row-secondary:13px;
+  --middle-column:calc(50% - var(--action-height) / 2);
+}
+.record-panel :is(.compact-list-row,.library-row,.package-row,.content-list article){min-height:var(--row-height)}
+.record-panel :is(.library-row,.package-row,.content-list article,.remuneration-cycle-grid.compact-list-row){
+  padding-block:4px;
+  line-height:1.25;
+  font-size:var(--row-secondary);
+}
+.record-panel :is(.package-row,.content-list article)>div{gap:1px}
+.record-panel :is(.message-title-button strong,.remuneration-cycle-grid>strong:first-child){font-size:var(--row-primary)}
+.record-panel :is(.compact-secondary,.library-row small,.package-row>div>span,.content-list small,.message-title-time){font-size:var(--row-secondary)}
+@container (min-width:650px){
+  .record-panel .library-grid{grid-template-columns:calc(var(--middle-column) - 12px) minmax(0,1fr) 56px 76px var(--action-height)}
+  .record-panel .remuneration-cycle-grid{grid-template-columns:calc(var(--middle-column) - 10px) minmax(0,.8fr) minmax(0,1fr) 120px}
+  .record-panel .package-row{display:grid;grid-template-columns:calc(var(--middle-column) - 12px) minmax(0,1fr) var(--action-height)}
+  .record-panel .package-row>.status-badge{justify-self:start}
+}
+@container (max-width:760px){
+  .record-panel>*{--middle-column:calc(50% + 4px)}
+}
+@container (max-width:550px){
+  .record-panel>*{--row-primary:14px;--row-secondary:12px}
+}
 .record-panel :is(.compact-primary,.package-row strong,.library-row strong,.content-list strong,.client-record-row strong){
-  font-size:15px;
+  font-size:var(--row-primary);
   font-weight:var(--weight-semibold);
 }
 .record-panel :is(.compact-secondary,.package-row>div>span,.message-title-time){color:light-dark(#48546a,#aab2c4)}
-.record-panel :is(.client-compact-grid,.trainer-compact-grid){grid-template-columns:repeat(2,minmax(0,1fr)) var(--action-height)}
+.record-panel :is(.client-compact-grid,.trainer-compact-grid,.session-compact-grid){grid-template-columns:repeat(2,minmax(0,1fr)) var(--action-height)}
 .record-panel .compact-view{justify-self:end}
 .record-panel .message-title-list{gap:0}
 .record-panel .message-title-row.read strong{font-weight:400}
@@ -3277,7 +3280,6 @@ body:has(.notification-region) .modal-backdrop{--modal-notice-offset:calc(var(--
 .session-time,.session-number{white-space:nowrap;display:inline-block}
 .session-time::before{content:" · ";white-space:pre}
 .client-record-row strong .session-time{font:inherit;color:inherit}
-.session-client-cell .session-number{display:block}
 @container (max-width:760px){
   .record-panel :is(.client-controls,.trainer-controls,.admin-controls,.library-filters,.assigned-client-controls){
     grid-template-columns:repeat(2,minmax(0,1fr));
@@ -3286,15 +3288,13 @@ body:has(.notification-region) .modal-backdrop{--modal-notice-offset:calc(var(--
   .record-panel :is(.client-controls,.trainer-controls,.admin-controls,.library-filters,.assigned-client-controls)>:first-child,
   .record-panel :is(.client-controls:not(.trainer-client-controls),.trainer-controls)>.select-field:last-of-type{grid-column:1/-1}
   .record-panel :is(.library-filters,.content-filters)>*{min-width:0}
-  .record-panel :is(.client-compact-grid,.trainer-compact-grid){grid-template-columns:calc(50% - 4px) minmax(0,1fr) var(--action-height);gap:8px}
+  .record-panel :is(.client-compact-grid,.trainer-compact-grid,.session-compact-grid){grid-template-columns:calc(50% - 4px) minmax(0,1fr) var(--action-height);gap:8px}
 }
 @container (max-width:550px){
   .record-panel :is(.list-controls,.library-filters,.content-filters) :is(input:not([type=checkbox]),select){padding-inline-start:10px}
   .record-panel>.list-heading{margin-bottom:12px}
-  .record-panel :is(.compact-primary,.package-row strong,.library-row strong,.content-list strong,.client-record-row strong){font-size:14px}
-  .record-panel .session-compact-grid{grid-template-columns:minmax(99px,.9fr) minmax(0,1.2fr) var(--action-height);gap:6px}
-  .session-time{display:block}
-  .session-time::before{content:none}
+  .client-record-row .session-time{display:block}
+  .client-record-row .session-time::before{content:none}
 }
 
 .record-panel .message-bulk-actions{display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center;margin:14px 0 8px; padding-bottom:12px;border-bottom:1px solid var(--list-divider)}
@@ -3650,9 +3650,8 @@ body .add-purchase .create-card .step-track{margin:0 0 16px}
 body .modal-backdrop:has(>.add-purchase){background:rgba(0,0,0,.60);backdrop-filter:blur(2px)}
 body .add-purchase{width:min(608px,100%);--pad:20px}
 body .add-purchase.new-person{width:min(680px,100%)}
-body .add-purchase .modal-head{min-height:54px;padding:9px var(--pad)}
+body .add-purchase .modal-head{min-height:54px;padding-block:9px;padding-left:var(--pad)}
 body .add-purchase .modal-head h2{font-size:17px}
-body .add-purchase .modal-head button{margin-right:-6px;width:36px;height:36px}
 body .add-purchase .modal-body{padding:0 var(--pad);background:light-dark(#fff,#101319)}
 body .new-person .page-head{display:none}
 body .add-purchase .create-card .onboarding-step-actions{background:light-dark(#fff,#101319);position:sticky;bottom:0;z-index:3;padding:14px 0;box-shadow:0 -1px 0 var(--form-rule)}
@@ -3804,7 +3803,6 @@ body .modal-card.add-purchase .create-card .onboarding-field:has(>.onboarding-em
 body .add-purchase .onboarding-review-values dd{white-space:pre-line}
 /* Creation header and assessment forms */
 body .modal-card.add-purchase .modal-head h2{min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.32}
-body .modal-card.add-purchase .modal-head .icon-button{flex:none}
 body .onboarding-preference-row .action-icon.lifecycle-action{width:36px;height:36px;min-height:36px;min-width:36px;display:grid;place-items:center;padding:0;border-radius:6px;box-sizing:border-box}
 body .onboarding-preference-row .lifecycle-action .control-icon{width:17px;height:17px}
 body .modal-card.add-purchase .onboarding-step-body:has(>.onboarding-availability){display:grid;gap:12px}
@@ -3832,37 +3830,20 @@ body .modal-card[aria-label="Leave without saving?"] .modal-action-group button:
 .exercise-display-camera{filter:grayscale(1)}
 @media (max-width: 430px){
  .session-overview-panel.editing-section .inline-actions>button{--action-width:64px;padding-inline:5px}
- .exercise-plan-head:has([data-action-size="edit"]){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 6px}
- .exercise-plan-head:has([data-action-size="edit"])>div:first-child{display:contents}
- .exercise-plan-head:has([data-action-size="edit"]) h2{grid-column:1 / -1}
- .exercise-plan-head p{margin:0}
  .exercise-edit-actions>button[data-action-size=form]{--action-width:70px}
  .session-outcome-panel>.section-head,.client-summary-panel>.section-head{flex-wrap:nowrap;gap:6px}
  .session-outcome-panel>.section-head>.inline-actions,.client-summary-panel>.section-head>.inline-actions{flex-wrap:nowrap;gap:5px}
  .session-outcome-panel>.section-head>.inline-actions>button,.client-summary-panel>.section-head>.inline-actions>button{--action-width:65px;padding-inline:4px}
 }
 
-/* One phone header for all roles. Keep the two action groups at the right edge. */
-@media (max-width:780px) {
- .session-overview-panel>.section-head{
-   grid-template-columns:minmax(0,1fr) auto;
-   grid-template-areas:"title actions" "status edit";
- }
- .session-share-postpone{align-self:start}
- .session-detail-actions>.inline-actions{grid-area:edit}
-}
 @media (max-width:360px){
  .session-overview-panel>.section-head{column-gap:4px}
- .session-overview-panel:not(.editing-section) .session-overview-heading h2{font-size:clamp(17px,5.32vw,20px)}
+ .session-overview-panel>.section-head h2{font-size:clamp(16px,5vw,18px)}
  .session-share-postpone:not([hidden]){gap:4px}
  .session-share-postpone .session-postpone{--action-width:74px;padding-inline:4px}
 }
-.exercise-plan-head>div:first-child{margin-right:auto}
+.exercise-plan-head>h2{margin-right:auto}
 .exercise-plan-head>.exercise-edit-actions{margin-left:0}
-
-@media(max-width:780px){
- .exercise-plan-head:has([data-action-size=edit])>.exercise-edit-actions{grid-column:2}
-}
 .exercise-plan-head:has([aria-label="Add Exercise"]){
  display:grid;
  grid-template-columns:minmax(0,1fr) 0 auto auto;
@@ -3884,7 +3865,7 @@ body .modal-card[aria-label="Leave without saving?"] .modal-action-group button:
  .exercise-plan-head:has([aria-label="Add Exercise"]) button{font-size:12px;padding-inline:3px}
  .exercise-plan-head .exercise-edit-actions button[data-action-size="form"]{width:clamp(46px,14.5vw,55px)}
 }
-.exercise-plan-head:has([aria-label="Add Exercise"])>div:first-child{grid-area:1 / 1}
+.exercise-plan-head:has([aria-label="Add Exercise"])>h2{grid-area:1 / 1}
 .exercise-plan-head>[aria-label="Previous Plan"]{grid-area:2 / 1;margin-left:0}
 .exercise-plan-head .exercise-edit-actions button[data-action-size="form"]{grid-column:3}
 .exercise-plan-head .exercise-edit-actions button[data-action-size="form"]:last-child{grid-column:4}
@@ -4028,7 +4009,7 @@ body .message-panel .message-title-row .message-title-button strong{white-space:
 body .message-detail-modal .message-detail-body>p{padding:0!important;overflow-wrap:anywhere}
 body .message-panel,body .message-detail-modal{--msg-bg:light-dark(#fff,#11131a);--msg-edge:light-dark(#dee2eb,#2c303b);--msg-press:light-dark(#e6e8ef,#272a34)}
 body .message-panel .message-title-row,body .message-detail-modal .message-related .message-related-item,body .message-detail-modal .message-detail-body,body .message-detail-modal .message-popup-actions,body .message-detail-body .timeCompare,body .message-detail-body .timesGrid{background:var(--msg-bg)!important;box-shadow:none!important;outline-offset:-2px;border-color:var(--msg-edge)!important}
-body .message-panel .message-title-row{min-height:68px!important;border-bottom:1px solid var(--msg-edge)!important;transition:background-color .12s}
+body .message-panel .message-title-row{min-height:var(--row-height)!important;border-bottom:1px solid var(--msg-edge)!important;transition:background-color .12s}
 body .message-panel .message-title-button,body .message-panel .message-title-content,body .message-panel .message-title-time,body .message-panel .message-approval-status,body .message-panel .message-title-button strong,body .message-detail-modal .message-related .message-related-item>*{background:transparent!important;box-shadow:none!important}
 body .message-panel .message-title-row:hover,body .message-detail-modal .message-related .message-related-item:hover{background:light-dark(#f3f4f7,#1b1e26)!important}
 body .message-panel .message-title-row:active,body .message-detail-modal .message-related .message-related-item:active{background:var(--msg-press)!important}
@@ -4054,7 +4035,7 @@ body .message-detail-modal .message-related .message-related-item>span{font-weig
 body .message-panel .inbox-sections{display:flex;margin:0 0 5px;border-bottom:1px solid light-dark(#d2d6e2,#353843)}
 body .message-panel .inbox-sections button{background:none!important;box-shadow:none!important;flex:1;border-radius:0;border:0;border-bottom:2px solid transparent;font-size:14px;min-height:45px;color:light-dark(#525d73,#aab3c6);filter:none!important}
 body .message-panel .inbox-sections button[aria-selected=true]{color:light-dark(#252b42,#f2f2f5);border-bottom-color:light-dark(#484b63,#dddde3);font-weight:600}
-body .message-panel .message-title-row.message-title-grid{display:grid!important;grid-template-columns:minmax(0,1fr) auto 40px!important;grid-template-rows:auto auto!important;grid-template-areas:none!important;gap:4px 7px!important;padding:13px 0!important;align-items:center;border-radius:0!important}
+body .message-panel .message-title-row.message-title-grid{display:grid!important;grid-template-columns:minmax(0,1fr) auto 40px!important;grid-template-rows:auto auto!important;grid-template-areas:none!important;gap:1px 7px!important;padding:1px 0!important;align-items:center;border-radius:0!important}
 body .message-panel .message-title-row.message-title-grid .message-title-content{grid-area:1/1/2/2!important;margin:0;padding:0}
 body .message-panel .message-title-row.message-title-grid .message-title-time{grid-area:2/1/3/2!important;justify-self:start;align-self:start;margin:0;padding:0;max-width:100%;min-width:0;white-space:normal}
 body .message-panel .message-title-row.message-title-grid .message-approval-status{grid-area:1/2/3/3!important;align-self:center;justify-self:end}
@@ -4062,8 +4043,8 @@ body .message-panel .message-title-row.message-title-grid .flag-action{grid-area
 body .message-panel .message-title-row.message-title-grid .flag-action[aria-pressed=true]{color:light-dark(#283652,#f3f3f5)}
 body .message-panel .message-title-row :is(strong,.message-title-button){text-align:left;white-space:normal;line-height:1.35}
 body .message-detail-modal .message-detail-meta button.unreadButton{display:grid!important;place-items:center!important;width:34px!important;min-width:34px!important;padding:0!important;height:34px!important;background:#222!important;border-color:#484848}
-@media(min-width:700px){
-body .message-panel .message-title-row.message-title-grid{grid-template-columns:minmax(0,1fr) 192px 110px 44px!important;grid-template-rows:auto!important;min-height:62px!important;padding:7px 0!important}
+@container (min-width:650px){
+body .message-panel .message-title-row.message-title-grid{grid-template-columns:calc(var(--middle-column) - 7px) minmax(0,1fr) 104px 44px!important;grid-template-rows:auto!important}
 body .message-panel .message-title-row.message-title-grid .message-title-time{grid-area:1/2!important;align-self:center}
 body .message-panel .message-title-row.message-title-grid .message-approval-status{grid-area:1/3!important}
 body .message-panel .message-title-row.message-title-grid .flag-action{grid-area:1/4!important}
@@ -4078,12 +4059,8 @@ body .detail-surface .approval-grid input[type=checkbox]{filter:grayscale(1);mar
  body main details.profile-menu[open] .profile-tabs button.profile-menu-danger .profile-action-name{display:block!important;border:0!important}
 }
 
-body .modal-card.assessment-dialog .modal-head{display:flex;flex-wrap:nowrap;gap:8px;padding:10px 16px;align-items:center}
+body .modal-card.assessment-dialog .modal-head{gap:8px;padding-block:16px 8px;padding-left:16px}
 body .modal-card.assessment-dialog .modal-head h2{min-width:0;flex:1 1 auto;line-height:1.3;text-wrap:balance}
-body .assessment-dialog .form-files{display:flex;flex:none;align-items:center;gap:7px}
-body .assessment-dialog .modal-head .form-files button.pdf-action,body .assessment-dialog .modal-head button.icon-button{display:grid;place-items:center;width:32px;height:32px;min-width:32px;min-height:32px;flex:none;padding:0;margin:0;filter:grayscale(1)}
-body .assessment-dialog .modal-head .form-files button.pdf-action svg{width:17px;height:17px}
-body .assessment-dialog .modal-head button.icon-button{margin-right:-6px}
 body .assessment-dialog .modal-actions{display:flex;justify-content:flex-end;align-items:center;padding:12px 16px}
 body .assessment-dialog .modal-actions .modal-action-group{width:auto;max-width:100%;display:flex;flex-wrap:nowrap;justify-content:flex-end;align-items:center;gap:8px}
 body .assessment-dialog .modal-action-group button[data-action-size]{width:auto;min-width:88px;height:38px;min-height:38px;white-space:nowrap;font-size:14px;font-weight:500;line-height:1.2;padding:0 15px;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;filter:grayscale(1);margin:0}
@@ -4095,7 +4072,7 @@ body .assessment-dialog .assessment-form>.inline-actions{justify-content:flex-en
 body .assessment-dialog .assessment-form>.inline-actions button{filter:grayscale(1)}
 body .client-assessments .assessment-grid button.is-draft .assessment-status{color:light-dark(#865408,#f5c778)}
 @media(max-width:520px){
-body .modal-card.assessment-dialog .modal-head{padding:10px 13px;gap:6px}
+body .modal-card.assessment-dialog .modal-head{padding-left:13px;gap:6px}
 body .modal-card.assessment-dialog .modal-head h2{font-size:16px}
 body .assessment-dialog .modal-actions{padding:10px 12px}
 body .assessment-dialog .modal-actions .modal-action-group{gap:7px}
@@ -4111,7 +4088,7 @@ body .modal-card.assessment-dialog .assessment-heading h2{flex:0 1 auto;text-wra
 body .modal-card.assessment-dialog .assessment-heading .status-badge{flex:none;white-space:nowrap;line-height:1.3;font-size:12px}
 @media (max-width:470px) {
  body .modal-card.assessment-dialog .modal-head:has(.assessment-heading){align-items:flex-start}
- body .modal-card.assessment-dialog .assessment-heading h2{width:100%;padding-top:3px}
+ body .modal-card.assessment-dialog .assessment-heading h2{width:100%}
 }
 
 body .assessment-dialog .form-progress{height:4px;flex:none;width:100%;background:light-dark(#dce1ea,#353c4d);overflow:hidden}
@@ -4120,9 +4097,8 @@ body .assessment-dialog .assessment-metadata{display:grid;grid-template-columns:
 body .assessment-dialog .assessment-metadata p:last-child{text-align:left}
 
 body .session-export{max-width:470px;border:1px solid var(--line);background:var(--panel);box-shadow:0 20px 60px #0006}
-body .session-export .modal-head{display:flex;align-items:center;padding:8px 6px 8px 16px;background:#1b1e32;border-color:var(--line)}
+body .session-export .modal-head{display:flex;align-items:center;padding-block:8px;padding-left:16px;background:#1b1e32;border-color:var(--line)}
 body .session-export .modal-head h2{margin:0 auto 0 0;font-size:16px;letter-spacing:-.1px;color:#d3d5fb}
-body .session-export .modal-head button{padding:0;width:40px;min-width:40px;height:40px;background:none!important;border:none!important;display:grid;place-items:center;color:light-dark(#434e61,#d8daea)}
 body .session-export .modal-body{padding:0 16px 6px;display:block}
 .review-client{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between;padding:17px 0;border-bottom:1px solid var(--line)}
 .review-client strong{font-weight:600;font-size:15px;color:#f1f2f7;overflow-wrap:anywhere}
@@ -4147,9 +4123,8 @@ body .session-export .modal-action-group button:last-child:enabled{background:li
 @media(max-width:360px){body .session-export .modal-action-group button{font-size:13px;gap:4px} .review-client span{font-size:12px}.review-client{column-gap:6px}}
 
 body .review-clip{max-width:470px;border:1px solid var(--line);background:var(--panel);box-shadow:0 20px 60px #0006}
-body .review-clip .modal-head{display:flex;align-items:center;padding:8px 6px 8px 16px;background:#1b1e32;border-color:var(--line)}
+body .review-clip .modal-head{display:flex;align-items:center;padding-block:8px;padding-left:16px;background:#1b1e32;border-color:var(--line)}
 body .review-clip .modal-head h2{margin:0 auto 0 0;font-size:16px;letter-spacing:-.1px;color:#d3d5fb}
-body .review-clip .modal-head button{padding:0;width:40px;min-width:40px;height:40px;background:none!important;border:none!important;display:grid;place-items:center;color:light-dark(#434e61,#d8daea)}
 body .review-clip .modal-body{padding:16px 16px 10px}
 body .review-clip .exercise-video-dialog{gap:10px}
 body .review-clip .exercise-video-placeholder{height:148px;min-height:0;aspect-ratio:auto;gap:6px;padding:12px;background:var(--near);border:1px solid var(--line);border-radius:0}
@@ -4177,7 +4152,7 @@ body .review-clip .exercise-video-choices {display:flex;gap:10px}
 body .review-clip .exercise-video-choices > * {flex:1;min-width:0}
 body .review-clip .exercise-video-file-action {order:0}
 body .review-clip .exercise-video-choices > button {order:1}
-body .assessment-dialog .modal-head .assessment-pdf-exchange {margin-left:auto}
+body .assessment-dialog .modal-head .assessment-pdf-exchange {margin:0 0 0 auto;flex:none}
 body .assessment-dialog .modal-head .assessment-pdf-actions {display:flex;gap:5px}
 
 .include-package{margin-right:auto;display:flex;justify-content:flex-start;align-items:center;gap:8px;font-size:14px;min-height:40px}
@@ -4264,9 +4239,9 @@ body main .pending-guidance button.pending-link:hover{background:light-dark(#e7e
 }
 .detail-surface .profile-fields>.info-row{align-content:start}
 
-/* Profile sections share the list header fill, including read-only and edit states. */
-body main .panel:is(.detail-surface,.profile-section){padding-top:0}
-body main .panel:is(.detail-surface,.profile-section)>.section-head{
+/* Profile and session sections share the list header fill in every state. */
+body main .panel:is(.detail-surface,.profile-section,.session-section){padding-top:0}
+body main .panel:is(.detail-surface,.profile-section,.session-section)>.section-head{
   --inset:var(--pad,var(--panel-inset));
   min-height:var(--heading-height);
   align-items:center;
@@ -4274,6 +4249,34 @@ body main .panel:is(.detail-surface,.profile-section)>.section-head{
   padding:10px var(--inset);
   background:var(--heading-fill);
   border-bottom:1px solid var(--heading-divider);
+}
+
+/* On phones only the title and Edit sit on the filled row. */
+@media (max-width:780px) {
+  body main .panel.session-overview-panel>.section-head{
+    grid-template-columns:minmax(0,1fr) auto;
+    grid-template-rows:var(--heading-height) auto;
+    gap:12px 6px;
+    background:none;
+    border:0;
+    padding-block:0;
+    isolation:isolate;
+  }
+  .session-overview-panel>.section-head::before{
+    content:"";
+    grid-area:1/1/2/-1;
+    z-index:-1;
+    align-self:stretch;
+    margin-inline:calc(-1 * var(--inset));
+    background:var(--heading-fill);
+    border-bottom:1px solid var(--heading-divider);
+  }
+  .session-overview-panel>.section-head h2{grid-area:1/1/2/-1;justify-self:start}
+  .session-detail-actions{grid-area:1/2;justify-self:end}
+  .session-status-groups{grid-area:2/1}
+  .session-share-postpone{grid-area:2/2;justify-self:end}
+  .session-overview-panel.editing-section .session-status-groups{grid-column:1/-1}
+  .session-overview-panel.editing-section>.section-head h2{white-space:normal;grid-column:1}
 }
 
 /* A single band spans the heading and the optional PDF toolbar. */
@@ -4347,3 +4350,5 @@ body main .remuneration-page .remuneration-session-grid {
 .message-review .request-decision-actions button[data-action-size]{flex:1;min-width:0;min-height:40px}
 .message-review .request-decision-actions .request-reject{color:light-dark(#252638,#e6e7ee);background:light-dark(#f6f7fb,#242630);border-color:var(--msg-edge)}
 .message-review .request-decision-actions .request-approve{color:light-dark(white,#151521);background:light-dark(#4e08c5,#eeeef3);border-color:transparent}
+
+.assessment-import-row { padding-block: 8px; border-top: 1px solid var(--heading-divider); }

@@ -96,28 +96,71 @@ def _record(
         and (previous is None or previous.status == "draft")
     ):
         raise PersistenceConflict("Review the client date of birth before saving the draft")
-    revision = ClientAssessmentRevision(
+    revision = _snapshot(assessment, person, actor, assessment_date, validated, event, reason)
+    session.add(revision)
+    session.flush()
+    session.refresh(revision)  # Return server-derived snapshots, including corrections.
+    return revision
+
+
+def _snapshot(assessment, person, actor, assessment_date, validated, event, reason):
+    return ClientAssessmentRevision(
         assessment_id=assessment.id,
         revision=assessment.version,
-        previous_revision=assessment.version - 1 if previous else None,
+        previous_revision=assessment.version - 1 if assessment.version > 1 else None,
         form_id=assessment.form_id,
         form_version=assessment.form_version,
         status="completed" if event in {"completed", "correction"} else event,
         event=event,
         assessment_date=assessment_date,
-        actor_id=actor_id,
+        actor_id=actor.id,
         actor_name=actor.name,
-        assessor_id=actor_id,
+        assessor_id=actor.id,
         assessor_name=actor.name,
         client_name=person.name,
         client_birthday=person.birthday,
         answers=validated,
         reason=reason,
     )
-    session.add(revision)
+
+
+def import_drafts(session, person, actor_id, day, selections):
+    """The import holds the client and person locks and has rechecked the review digest."""
+    require_transaction(session)
+    actor = session.get(StaffUser, actor_id, populate_existing=True)
+    if not actor or actor.status != "active" or not person.birthday:
+        raise PersistenceConflict("Review the client and staff account before importing")
+    batch = []
+    for form, record, prior, answers in selections:
+        if record is not None and (
+            record.client_person_id != person.id
+            or record.form_id != form.form_id
+            or record.form_version != form.version
+            or prior.assessment_id != record.id
+            or prior.revision != record.version
+            or prior.status not in {"draft", "completed"}
+        ):
+            raise PersistenceConflict("Review the latest assessment before importing")
+        if record is None or prior.status == "completed":
+            # Completed evidence is immutable. Start a new occasion for the replacement.
+            record = ClientAssessment(
+                client_person_id=person.id,
+                form_id=form.form_id,
+                form_version=form.version,
+                actor_id=actor.id,
+                actor_name=actor.name,
+            )
+            session.add(record)
+        else:
+            record.version += 1
+        batch.append((record, validate_answers(answers, form.definition, completed=False)))
     session.flush()
-    session.refresh(revision)  # Return server-derived snapshots, including corrections.
-    return revision
+    drafts = [
+        _snapshot(record, person, actor, day, answers, "draft", None) for record, answers in batch
+    ]
+    session.add_all(drafts)
+    session.flush()
+    return drafts
 
 
 def create_assessment(

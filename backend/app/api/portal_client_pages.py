@@ -4,7 +4,8 @@ from math import ceil
 
 from sqlalchemy import case, func, select
 
-from app.api.portal_session_page import PAGE_SIZE, SessionPage, historical_session
+from app.api.portal_session_page import SessionPage, historical_session
+from app.api.portal_snapshot import PAGE_SIZE
 from app.api.session_reads import calendar
 from app.authorization import client_profile_scope, session_scope, unavailable
 from app.models.people import Client

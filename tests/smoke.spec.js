@@ -830,7 +830,7 @@ test('owner opens session details with client trainer weekday and status', async
   await expect(page.getByRole('button', { name: 'Client Sign' })).toBeVisible()
 })
 
-test('client and trainer lists share equal desktop columns and compact mobile spacing', async ({ page }) => {
+test('client, trainer and session lists share row metrics and middle column position', async ({ page }) => {
   await clickNav(page, 'Clients')
   const clientColumns = await page.locator('.client-compact-grid').first().evaluate(element =>
     getComputedStyle(element).gridTemplateColumns.split(' ').map(parseFloat)
@@ -844,6 +844,19 @@ test('client and trainer lists share equal desktop columns and compact mobile sp
   )
   if (page.viewportSize().width < 768) expect(trainerColumns[0]).toBeGreaterThan(trainerColumns[1])
   else expect(trainerColumns[0]).toBeCloseTo(trainerColumns[1], 0)
+  expect(trainerColumns).toEqual(clientColumns)
+  const metrics = element => {
+    const style = selector => getComputedStyle(element.querySelector(selector))
+    return [getComputedStyle(element).gridTemplateColumns, element.children[1].getBoundingClientRect().left,
+      getComputedStyle(element).minHeight, style('.compact-primary').fontSize, style('.compact-secondary').fontSize]
+  }
+  const expected = await page.locator('.trainer-compact-grid.compact-list-row').first().evaluate(metrics)
+  await clickNav(page, 'Sessions')
+  const rows = page.locator('.session-list-row')
+  await expect(rows).toHaveCount(10)
+  expect(await rows.first().evaluate(metrics)).toEqual(expected)
+  const middle = await page.locator('.session-compact-grid.compact-list-head span').nth(1).boundingBox()
+  expect(middle.x).toEqual(expected[1])
 })
 
 test('trainer session list includes only that trainer sessions', async ({ page }) => {
@@ -902,7 +915,17 @@ test('exercise plan saves to display rows and overall Edit returns to editor', a
   await confirmAction(page, 'Save exercise plan?', 'Save Plan')
 
   await expect(page.getByLabel('Exercise plan', { exact: true }).getByText('Romanian Deadlift')).toBeVisible()
-  await expect(page.locator('.exercise-plan-head')).toHaveCSS('border-bottom-style', 'none')
+  const planHeader = page.locator('.exercise-plan-head')
+  await expect(planHeader).toHaveCSS('border-bottom-style', 'solid')
+  await expect(planHeader).not.toContainText(/\d+ exercises?/)
+  const aligned = await planHeader.evaluate(header => {
+    const middle = selector => {
+      const box = header.querySelector(selector).getBoundingClientRect()
+      return box.top + box.height / 2
+    }
+    return Math.abs(middle('h2') - middle('button[data-action-size="edit"]')) < 1
+  })
+  expect(aligned).toBe(true)
   await expect(page.getByLabel('Exercise plan', { exact: true })).toHaveCSS('border-top-style', 'solid')
   await page.locator('.exercise-plan-panel').getByRole('button', { name: 'Edit exercise plan', exact: true }).click()
   await expect(page.getByLabel('Exercise 1 name')).toContainText('Romanian Deadlift')

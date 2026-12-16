@@ -25,9 +25,9 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.resetAllMocks() })
 
-it('shows the count and only one empty message for a read-only plan', () => {
+it('keeps the read-only heading free of counts and shows one empty message', () => {
   show({ items: [] })
-  expect(screen.getByText('0 exercises')).toBeVisible()
+  expect(document.querySelector('.exercise-plan-head').textContent).toBe('Exercise Plan')
   expect(screen.getAllByText(/No exercise plan yet/)).toHaveLength(1)
   expect(screen.queryByRole('button', { name: 'Start Plan' })).not.toBeInTheDocument()
 })

@@ -11,6 +11,7 @@ import { exerciseLibraryService } from './exerciseLibraryService.js'
 import { remunerationService } from './remunerationService.js'
 import { pruneExpiredExerciseVideos } from './exerciseVideoRetention.js'
 
+import { mockAssessments } from './mockAssessments.js'
 import { mockPortalOperations } from './mockPortalOperations.js'
 import { portalRequest, authRequest } from './portalContracts.js'
 import { authorizePortalRequest } from './portalAuthorization.js'
@@ -24,6 +25,7 @@ const accountOperations = {
 }
 
 export const mockPortalAdapter = {
+  ...mockAssessments,
   async load() {
     await delay(20)
     mockDb.reload()
@@ -56,7 +58,7 @@ export const mockPortalAdapter = {
       if (trainer.awaitingAvailability) trainer.availabilityPendingApproval = pendingAvailability.has(trainer.id)
     }
     const data = { ...db, ...(user.role === 'admin' ? {} : { remunerationViews: remunerationService.list(user).map(view => ({ ...view, cycle: payCycle(view.key, policy.remuneration) })) }), contentEntries: managesOperations(user) ? db.contentEntries ?? [] : [], exerciseLibrary: exerciseLibraryService.getAll(user) }
-    return { user, capabilities: { demoControls: true }, policy, accounts, demoPassword: mockAccountPassword, data: user.role === 'admin' ? adminProjection(data) : data }
+    return { user, capabilities: { demoControls: true, clientAssessmentWorkflows: true }, policy, accounts, demoPassword: mockAccountPassword, data: user.role === 'admin' ? adminProjection(data) : data }
   },
   async session(request) {
     const { operation, input } = authRequest(request, 'mock')

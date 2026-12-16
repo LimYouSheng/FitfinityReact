@@ -6,10 +6,11 @@ import { MOCK_SESSION_KEY } from './authService.js'
 import { clientProfileDraft } from '../app/clientOnboarding.js'
 
 const owner = () => mockDb.read().users.find(item => item.role === 'owner')
-const request = () => {
+const request = (index = 0) => {
   const db = mockDb.read(), client = db.clients.find(item => item.id === 'c1')
-  const person = clientProfileDraft(client, db.settings).people[0]
-  return { personIndex: 0, formId: 'balance', expectedPerson: { name: person.name, birthday: person.birthday },
+  const person = clientProfileDraft(client, db.settings).people[index]
+  return { personId: 'c1:' + index, formId: 'balance', formVersion: 1, event: 'completed',
+    expectedPersonVersion: JSON.stringify([person.name, person.birthday]),
     record: { date: '2000-01-01', assessor: 'Spoofed name', answers: { eyes_open_1: 0 } } }
 }
 const save = options => clientService.saveAssessment('c1', options ?? request(), owner())
@@ -23,7 +24,10 @@ it('records one unfilled profile form with canonical metadata and preserves unre
   expect(after.clients.find(item => item.id === 'c1').people[0].assessments.balance).toEqual(saved)
   for (const key of ['sessions', 'messages', 'trainers', 'packageCreditTransactions']) expect(after[key]).toEqual(before[key])
   expect(await save()).toEqual(saved)
-  await expect(save({ ...request(), record: { answers: { eyes_open_1: 9 } } })).rejects.toThrow('already been filled')
+  await expect(save({ ...request(), record: { answers: { eyes_open_1: 9 } } })).rejects.toThrow('Client details changed')
+  const corrected = await save({ ...request(), assessmentId: saved.assessmentId, expectedVersion: saved.revision,
+    event: 'correction', reason: 'Correct value', record: { answers: { eyes_open_1: 9 } } })
+  expect(corrected).toMatchObject({ revision: 2, status: 'filled', answers: { eyes_open_1: 9 } })
 })
 
 it('preserves the unsaved snapshot on persistence failure and rejects stale people and inactive clients', async () => {
@@ -31,7 +35,7 @@ it('preserves the unsaved snapshot on persistence failure and rejects stale peop
   vi.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(() => { throw new Error('Storage full') })
   await expect(save()).rejects.toThrow('Storage full')
   expect(mockDb.read()).toEqual(before)
-  await expect(save({ ...request(), expectedPerson: { name: 'Someone else', birthday: '1990-01-01' } })).rejects.toThrow('Client details changed')
+  await expect(save({ ...request(), expectedPersonVersion: 'stale' })).rejects.toThrow('Client details changed')
   mockDb.mutate(db => { db.clients.find(item => item.id === 'c1').status = 'inactive' })
   await expect(save()).rejects.toThrow(/inactive/i)
 })
@@ -46,7 +50,9 @@ it('denies trainer actor spoofing at the adapter and keeps couple records indepe
     client.type = 'Couple'; client.people = [first, { ...first, name: 'Second Person', assessments: {} }]
   })
   const original = mockDb.read().clients.find(item => item.id === 'c1').people[0]
-  await save({ ...request(), personIndex: 1, expectedPerson: { name: 'Second Person', birthday: original.birthday } })
+  const draft = await save({ ...request(1), event: 'draft' })
+  expect(draft.status).toBe('draft')
+  await save({ ...request(1), assessmentId: draft.assessmentId, expectedVersion: draft.revision })
   const people = mockDb.reload().clients.find(item => item.id === 'c1').people
   expect(people[0]).toEqual(original)
   expect(people[1].assessments.balance.answers.eyes_open_1).toBe(0)

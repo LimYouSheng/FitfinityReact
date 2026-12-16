@@ -14,13 +14,12 @@ from app.api import messages
 from app.api.dependencies import authorized_transaction
 from app.api.message_schemas import PersonalMessage
 from app.api.portal_message_context import MessageContext, context
-from app.api.portal_snapshot import consistent_read, page_rows
+from app.api.portal_snapshot import PAGE_SIZE, consistent_read, page_rows
 from app.api.schemas import ERROR_RESPONSES, Contract, SessionInfo
 from app.auth.errors import AuthError
 from app.models.communications import Message, MessageReceipt
 
 router = APIRouter(prefix="/api/portal", tags=["Portal reads"], responses=ERROR_RESPONSES)
-PAGE_SIZE = 10
 Category = Literal["all", "renewals", "approvals", "sessions", "people", "remuneration", "updates"]
 
 

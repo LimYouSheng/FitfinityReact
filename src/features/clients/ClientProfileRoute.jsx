@@ -68,8 +68,8 @@ export default function ClientProfileRoute({ selectedClient, parts, navigate, op
       onUpdateGeneral={async (patch, reviewed) => runAction(() => clientService.update({
         id: selectedClient.id, patch, ...(apiMode ? { reviewed } : {}),
       }), { message: 'Client details saved.' })}
-      assessmentsAvailable={!apiMode || Boolean(snapshot.capabilities?.clientAssessmentWorkflows)}
-      assessmentApi={apiMode && snapshot.capabilities?.clientAssessmentWorkflows ? { services, generation: snapshot.sessionGeneration } : undefined}
+      assessmentsAvailable={Boolean(snapshot.capabilities?.clientAssessmentWorkflows)}
+      assessmentApi={{ services, generation: snapshot.sessionGeneration }}
       progressViewsAvailable={!apiMode || Boolean(snapshot.capabilities?.sessionOutcomeWrites && progressAuthorized)}
       progressReportsAvailable={!apiMode || Boolean(snapshot.capabilities?.progressReportWrites)}
       sessionViewsAvailable={!apiMode || Boolean(snapshot.capabilities?.sessionReads)}
@@ -125,11 +125,6 @@ export default function ClientProfileRoute({ selectedClient, parts, navigate, op
       onOpenSession={openSession}
       onUpdate={async (patch, reviewed) => {
         await runAction(() => clientService.update({ id: selectedClient.id, patch, ...(apiMode ? { reviewed } : {}) }), { message: 'Client details saved.' })
-      }}
-      onSaveAssessment={async options => {
-        const saved = await runAction(() => clientService.saveAssessment({ id: selectedClient.id, assessment: options }), { message: 'Assessment saved.' })
-        await reload()
-        return saved
       }}
       timeZone={policy.timeZone}
       onRecordProgressReport={async action => {

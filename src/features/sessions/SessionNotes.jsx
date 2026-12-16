@@ -72,7 +72,7 @@ export default function SessionNotes({ loading = false, outcome, displayedSummar
 
   return (
     <>
-          <Panel className={`top-gap session-outcome-panel ${activeEditor === 'outcome' ? 'editing-section' : ''}`}>
+          <Panel className={`top-gap session-section session-outcome-panel ${activeEditor === 'outcome' ? 'editing-section' : ''}`}>
             <div className="section-head">
               <h2>Personal Notes</h2>
               {activeEditor === 'outcome' ? (
@@ -95,7 +95,7 @@ export default function SessionNotes({ loading = false, outcome, displayedSummar
             )}
           </Panel>
 
-          <Panel className={`top-gap client-summary-panel ${activeEditor === 'summary' ? 'editing-section' : ''}`}>
+          <Panel className={`top-gap session-section client-summary-panel ${activeEditor === 'summary' ? 'editing-section' : ''}`}>
             <div className="section-head">
               <h2>Client-Facing Summary</h2>
               {activeEditor === 'summary' ? (

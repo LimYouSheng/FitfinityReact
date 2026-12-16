@@ -11,7 +11,7 @@ from sqlalchemy import case, func, select
 
 from app.api.dependencies import authorized_transaction
 from app.api.portal_reads import ViewRead, detail_scope, project_view
-from app.api.portal_snapshot import consistent_read, page_rows
+from app.api.portal_snapshot import PAGE_SIZE, consistent_read, page_rows
 from app.api.schemas import ERROR_RESPONSES, Contract, SessionInfo
 from app.api.session_read_schemas import SessionCalendar
 from app.api.session_reads import calendar_rows, project_calendar, project_details
@@ -21,7 +21,6 @@ from app.models.people import Client, Trainer
 from app.models.training import PackagePurchase, TrainingSession
 
 router = APIRouter(prefix="/api/portal", tags=["Portal reads"], responses=ERROR_RESPONSES)
-PAGE_SIZE = 10
 
 
 class SessionPage(Contract):

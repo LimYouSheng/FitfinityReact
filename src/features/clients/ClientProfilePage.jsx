@@ -6,10 +6,8 @@ import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import ApiClientReactivationButton from './ApiClientReactivationButton.jsx'
 import ClientDeactivationButton from './ClientDeactivationButton.jsx'
 import ClientAssessmentWorkspace from './ClientAssessmentWorkspace.jsx'
-import ClientAssessments from './ClientAssessments.jsx'
 import ClientGeneralInformation from './ClientGeneralInformation.jsx'
 import ClientEditableText from './ClientEditableText.jsx'
-import { clientProfileDraft } from '../../app/clientOnboarding.js'
 import ClientReactivationDialog from './ClientReactivationDialog.jsx'
 import usePageState from '../../hooks/usePageState.js'
 import { useCallback, useEffect, useState } from 'react'
@@ -59,7 +57,6 @@ export default function ClientProfilePage({
   onOpenProgressPackage,
   onSelectProfileTab,
   onUpdate,
-  onSaveAssessment,
   timeZone,
   onRecordProgressReport,
   onSaveFixedWeeklySchedule,
@@ -82,7 +79,6 @@ export default function ClientProfilePage({
   const tab = (!sessionViewsAvailable && !['overview', 'package','assessments'].includes(requestedTab) && !(requestedTab === 'progress' && progressViewsAvailable)) || (!progressViewsAvailable && requestedTab === 'progress') ? 'overview' : requestedTab
   const [activeEditor, setActiveEditor] = useState(null)
   const onAssessmentEditChange = useCallback(editing => setActiveEditor(current => editing ? 'assessment' : current === 'assessment' ? null : current), [])
-  const [assessmentPerson, setAssessmentPerson] = useState(0)
   const [deactivating, setDeactivating] = useState(false)
   const [deactivateOpen, setDeactivateOpen] = useState(false)
 
@@ -239,17 +235,10 @@ export default function ClientProfilePage({
       {tab === 'assessments' && <>
         {canAccessAssessments && <Panel className="detail-surface health-assessments">
           <div className="section-head"><h2>Health & Assessments</h2></div>
-          {assessmentApi ? <ClientAssessmentWorkspace client={client} viewer={user} services={assessmentApi.services}
+          <ClientAssessmentWorkspace client={client} viewer={user} services={assessmentApi.services}
             loading={loading}
             generation={assessmentApi.generation} timeZone={timeZone} onEditChange={onAssessmentEditChange}
-            saveDisabled={authorityPending} disabled={Boolean(activeEditor) && activeEditor !== 'assessment'} /> : <ClientAssessments loading={loading} people={clientProfileDraft(client, policy).people} activePerson={assessmentPerson}
-            setActivePerson={setAssessmentPerson} readOnly fillUnfilled={(ownerEditable || personalEditable) && Boolean(onSaveAssessment)}
-            disabled={Boolean(activeEditor) && activeEditor !== 'assessment'} assessor={user.name} timeZone={timeZone}
-            onEditChange={onAssessmentEditChange}
-            onSaveForm={(personIndex, formId, record) => {
-              const person = clientProfileDraft(client, policy).people[personIndex]
-              return onSaveAssessment({ personIndex, formId, record, expectedPerson: { name: person.name, birthday: person.birthday } })
-            }} />}
+            saveDisabled={authorityPending} disabled={Boolean(activeEditor) && activeEditor !== 'assessment'} />
         </Panel>}
       </>}
       {tab !== 'overview' && tab !== 'assessments' && (
