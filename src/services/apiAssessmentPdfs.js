@@ -79,7 +79,7 @@ export function assessmentPdfCommands(http, actionSession, readSession) {
         || !Array.isArray(value.rows) || value.rows.length !== files.length
         || value.rows.some((row, index) => row.filename !== files[index].filename
           || row.formId !== forms.get(row.filename)?.id || typeof row.title !== 'string'
-          || !['blank', 'draft', 'blocked'].includes(row.status) || typeof row.reason !== 'string'
+          || !['replace', 'blocked'].includes(row.status) || typeof row.reason !== 'string'
           || !changesValid(row))) fail()
       return value
     },

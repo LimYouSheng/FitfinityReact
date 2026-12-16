@@ -20,7 +20,7 @@ from app.api.assessment_pdf_schemas import (
     PdfReviewResult,
 )
 from app.assessment_pdf import MAX_PDF_BYTES, create_pdf
-from app.assessment_persistence import create_assessment, save_assessment
+from app.assessment_persistence import import_drafts
 from app.assessment_validation import validate_answers
 from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
@@ -266,22 +266,22 @@ def reviewed_files(session, person, person_id, body):
         except (ValueError, TypeError, KeyError, AttributeError):
             raise invalid() from None
         record, revision = records.get(form_id, (None, None))
-        existing = revision.answers if revision else {}
-        changes = {name: value for name, value in answers.items() if existing.get(name) != value}
-        blocked = revision is not None and revision.status != "draft" and bool(changes)
-        status = "blocked" if blocked else "draft" if changes else "blank"
+        blocked = revision is not None and revision.status == "voided"
+        # Old clients reject this new status instead of presenting their preserve-blanks prompt.
+        status = "blocked" if blocked else "replace"
+        reason = (
+            "This form is void. Remove it from the import."
+            if blocked
+            else "Replace all answers, including blanks, and save as a draft."
+        )
         rows.append(
             {
                 "filename": file.filename,
                 "formId": form_id,
                 "title": form.title,
                 "status": status,
-                "changes": changes,
-                "reason": "Start a reassessment before importing changes to a completed form."
-                if blocked
-                else "Blank fields preserve existing answers; imported answers remain a draft."
-                if changes
-                else "No new answers. The original will be retained without changing the form.",
+                "changes": answers,
+                "reason": reason,
             }
         )
         sha256 = hashlib.sha256(raw).hexdigest()
@@ -294,7 +294,7 @@ def reviewed_files(session, person, person_id, body):
             ]
         )
         prepared.append(
-            (file.filename, raw, sha256, export_record.id, form, record, revision, changes)
+            (file.filename, raw, sha256, export_record.id, form, record, revision, answers)
         )
     expected = digest(
         {"person": str(person_id), "version": person.version, "files": fingerprints, "rows": rows}
@@ -322,30 +322,24 @@ def save(session, principal, person_id, key, body):
     import_id, saved, retained = uuid4(), [], []
     day = session.scalar(text("SELECT (clock_timestamp() AT TIME ZONE 'Asia/Singapore')::date"))
     originals = []
-    for filename, raw, sha256, export_id, form, record, revision, changes in prepared:
-        if changes:
-            if record:
-                revision = save_assessment(
-                    session,
-                    record.id,
-                    record.version,
-                    principal.user_id,
-                    revision.assessment_date,
-                    {**revision.answers, **changes},
-                    event="draft",
-                )
-            else:
-                revision = create_assessment(
-                    session, person_id, form.form_id, form.version, principal.user_id, day, changes
-                )
-            saved.append(form.form_id)
-            assessments.audit(session, principal, person_id, "save", revision.assessment_id)
+    drafts = import_drafts(
+        session,
+        person,
+        principal.user_id,
+        day,
+        [(form, record, revision, answers) for *_, form, record, revision, answers in prepared],
+    )
+    for (filename, raw, sha256, export_id, form, *_), revision in zip(
+        prepared, drafts, strict=True
+    ):
+        saved.append(form.form_id)
+        assessments.audit(session, principal, person_id, "save", revision.assessment_id)
         retained.append(filename)
         originals.append(
             AssessmentPdfOriginal(
                 import_id=import_id,
                 export_id=export_id,
-                revision_id=revision.id if revision else None,
+                revision_id=revision.id,
                 filename=filename,
                 sha256=sha256,
                 content=raw,

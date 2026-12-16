@@ -38,6 +38,15 @@ describe('trainer creation service', () => {
     expect(messages.some(message => message.recipientRole === 'owner')).toBe(true)
     expect(messages.some(message => message.recipientTrainerId === result.id && !message.recipientRole)).toBe(true)
   })
+  it('keeps both recipients informed when the first availability is still pending', async () => {
+    const result = await trainerService.create({ ...draft(), availabilityBlocks: [] }, owner())
+    const notices = mockDb.read().messages.filter(message => message.trainerId === result.id)
+    expect(notices).toHaveLength(2)
+    for (const notice of notices) {
+      expect(notice.body).toMatch(/pending/i)
+      expect(notice.body).not.toMatch(/approved availability/)
+    }
+  })
   it('rolls back completely on invalid fields or overlapping availability', async () => {
     const before = mockDb.read()
     await expect(trainerService.create({ ...draft(), rates: { peak: '-1', offPeak: 55 } }, owner())).rejects.toThrow()

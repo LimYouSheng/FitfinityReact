@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { assertLayout, assertProgressReady } from './assert-layout.js'
+import { assertLayout, assertPopupHeader, assertProgressReady } from './assert-layout.js'
 import { mockPhysicalOrientation } from '../fixtures.js'
 import { drawSignature } from '../drawSignature.js'
 import { seed } from '../../src/data/seed.js'
@@ -148,12 +148,13 @@ for (const route of routes) test(`page ${route}`, async ({ page }) => {
   }
 })
 
-for (const [route, tabs] of [['clients/c1', ['Package', 'Session History', 'Upcoming Sessions', 'Progress']], ['trainers/t1', ['Availability', 'Assigned Clients', 'Monthly Activity']]]) {
+for (const [route, tabs] of [['clients/c1', ['Package', 'Session History', 'Upcoming Sessions', 'Progress']], ['trainers/t1', ['Permissions', 'Availability', 'Assigned Clients']]]) {
   for (const tab of tabs) test(`${route} ${tab}`, async ({ page }) => {
     await open(page, route)
     const toggle = page.locator('.profile-menu summary')
     if (await toggle.isVisible()) await toggle.click()
     await page.locator('.profile-tabs').getByRole('button', { name: tab, exact: true }).click()
+    if (tab === 'Permissions') await expect(page.getByRole('heading', { name: 'Permissions', exact: true })).toBeVisible()
     if (tab === 'Progress') await assertProgressReady(page)
     if (tab === 'Session History' || tab === 'Upcoming Sessions') {
       const row = page.locator('.client-session-list .client-record-row').first()
@@ -280,6 +281,7 @@ for (let index = 0; index < 11; index += 1) test(`health form ${index + 1}`, asy
   await page.locator('.assessment-card').nth(index).click()
   const dialog = page.locator('.assessment-dialog')
   await expect(dialog).toBeVisible()
+  await assertPopupHeader(page)
   const sections = dialog.locator('.assessment-answer-section')
   expect(await sections.count()).toBeGreaterThan(0)
   for (const section of await sections.all()) expect(await section.evaluate(element => element.scrollWidth - element.clientWidth)).toBe(0)

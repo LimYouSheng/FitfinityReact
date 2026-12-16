@@ -47,6 +47,7 @@ test('canonical health CLI passes the current source without revision hashes', (
 }))
 
 const invalidCases = [
+  ['missing worker', 'src/invalid.js', "import Parser from './missing.js?worker'\nexport { Parser }\n", /Missing relative import/],
   ['syntax', 'src/invalid.js', 'export const broken = ;\n', /parse error/],
   ['missing import', 'src/invalid.js', "import { value } from './missing.js'\nexport { value }\n", /Missing relative import/],
   ['missing dynamic import', 'src/invalid.js', "export const load = () => import('./missing.js')\n", /Missing dynamic import/],

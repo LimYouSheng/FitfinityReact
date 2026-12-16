@@ -134,17 +134,17 @@ export default function SessionsPage({ user, sessions, clients, trainers, today,
           {pagination.items.map(session => (
               <RecordRow as="article" className={`compact-list-row session-compact-grid session-list-row ${isOpenSession(session) ? 'open-session-row' : ''}`} key={session.id} onOpen={() => onOpen(session.id)}>
                 <div className="session-date-cell">
-                  <strong className="compact-primary">{isOpenSession(session) ? 'Date/time not set' : formatDate(session.date)}</strong>
+                  <div className="session-date-line">
+                    <strong className="compact-primary">{isOpenSession(session) ? 'Date/time not set' : formatDate(session.date)}</strong>
+                    <span className="compact-secondary session-number">{sessionSequence(session)} / {session.packageTotal}</span>
+                  </div>
                   <span className="compact-secondary">{isOpenSession(session) ? 'Schedule this open session' : <>{weekday(session.date)}<span className="session-time">{session.from}–{session.to}</span></>}</span>
                 </div>
 
                 <div className="session-client-cell">
                   <strong className="compact-primary">{clientName(session.clientId)}</strong>
                   {pageClients.some(client => client.id === session.clientId && !clientIsActive(client)) && <span className="inline-inactive">{clientPending(pageClients.find(client => client.id === session.clientId)) ? 'Client pending' : 'Client inactive'}</span>}
-                  <span className="compact-secondary">
-                    {managesOperations(user) ? `Trainer: ${trainerName(session.trainerId)}` : ''}
-                    <span className="session-number">{sessionSequence(session)} / {session.packageTotal}</span>
-                  </span>
+                  {managesOperations(user) && <span className="compact-secondary">Trainer: {trainerName(session.trainerId)}</span>}
                 </div>
 
                 <div className="session-action-cell">

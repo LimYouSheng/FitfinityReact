@@ -1,11 +1,14 @@
 # Engineering reference
 
+*Documentation review · 16 December 2026, 13:05 SGT*
+
 [AGENTS](../AGENTS.md) owns the short operating instructions. Use this directory to locate detailed guidance. Keep the conventional root filenames and lowercase documentation paths. Superseded root guides and the removed README stay retired.
 
 | File | Unique purpose |
 | --- | --- |
 | [Owner](uat/owner.md), [Admin](uat/admin.md), [Trainer](uat/trainer.md) worksheets | Role-specific developer AWS acceptance worksheets with blank results/remarks; not executed test receipts |
 | [Code owners](code-owners/index.md) | Hierarchical feature/module navigation, responsibility diagrams and the linked function-level technical-behavior/recovery map |
+| [Notifications](code-owners/notifications.md) | Banners, Messages, email recipients, operation coverage and proposed push controls |
 | [Development](development.md) | Local VS Code, Cloud Containers and ZIP workflows; setup, verification commands and PR/CI guidance |
 | [Runbook](runbook.md) | Routine operational checks, monitoring, incidents and dependency maintenance |
 | [Deployment](deployment/index.md) | CloudShell master setup, GitHub workflow explanations, deployment/recovery/configuration and infrastructure inventory |
@@ -26,8 +29,8 @@
 | [Architecture diagram](architecture/diagram.md) | Component topology and connections |
 | [Database schema](architecture/database-schema.md) | Source-derived PostgreSQL tables, keys, relationships and database/application constraint ownership |
 | [Business rules](business-rules.md) | Current BR requirements, product decisions and cross-cutting acceptance criteria |
-| [API contracts](api-contracts.md) | Canonical55-operation matrix, detailed HTTP/schema reference and evidence owners |
-| [Journey](journey.md) | Full milestone overview, followed by complete dated decisions, implementation, failures, repairs and acceptance history |
+| [API contracts](api-contracts.md) | Service inventory, shared rules and schemas for [staff](api-contracts/identity-and-staff.md), [clients](api-contracts/clients-and-packages.md), [sessions](api-contracts/sessions-and-media.md) and [reporting](api-contracts/reporting-and-operations.md) |
+| [Journey](journey.md) | Dated decisions, implementation, failures, repairs and acceptance history |
 
 Use this structure as a guide for other projects, but re-establish their runtime, test commands, data boundaries, browser permissions and merge/deployment authority. Fitfinity's permissions and technology choices do not transfer automatically. Keep reusable engineering practice here and project business rules in Business Rules; do not create parallel rulebooks.
 

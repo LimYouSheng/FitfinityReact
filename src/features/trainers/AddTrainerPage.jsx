@@ -120,7 +120,13 @@ export default function AddTrainerPage({ onName, viewer, policy, trainers, onCan
     try {
       await confirmAction({ busyLabel: 'Creating',
         title: `Create ${draft.name.trim()}?`,
-        message: realAuthentication ? 'Create this trainer account with the reviewed profile, approved availability and approval controls, and request a login invitation?' : includeRates ? 'Create the trainer profile with these rates, approved availability and approval controls? This is a mock account; no login invitation is sent.' : 'Create the trainer profile with approved availability and approval controls? Owner-configured default rates will apply. This is a mock account; no login invitation is sent.',
+        message: [
+          draft.availabilityBlocks.length
+            ? 'The reviewed availability and permissions will apply.'
+            : 'This trainer will be Pending until the first availability slot is saved or approved.',
+          !includeRates && 'Default rates will apply.',
+          realAuthentication ? 'Create the account and request a login invitation?' : 'This is a mock account. No login invitation will be sent.',
+        ].filter(Boolean).join(' '),
         confirmLabel: 'Create Trainer',
       }, async () => {
         await save(structuredClone(draft))

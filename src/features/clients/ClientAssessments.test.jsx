@@ -3,7 +3,8 @@ import { useState } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, screen, within, waitFor } from '@testing-library/react'
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
-import ClientAssessments from './ClientAssessments.jsx'
+import AssessmentRecordDialog from './AssessmentRecordDialog.jsx'
+import ClientAssessments, { AssessmentDialog } from './ClientAssessments.jsx'
 import { businessClock } from '../../app/clock.js'
 import { saveAssessment } from '../../app/assessmentForms.js'
 
@@ -14,7 +15,10 @@ function Harness({ readOnly = false, initial }) {
   ])
   const [activePerson, setActivePerson] = useState(0)
   return <ActionConfirmationProvider><ClientAssessments people={people} activePerson={activePerson} setActivePerson={setActivePerson}
-    onChange={setPeople} readOnly={readOnly} assessor="Signed-in Owner" timeZone="Asia/Singapore" /></ActionConfirmationProvider>
+    canOpenForm={(_person, _form, record) => !readOnly || Boolean(record)}
+    renderForm={props => <AssessmentDialog {...props} readOnly={readOnly} assessor="Signed-in Owner" timeZone="Asia/Singapore"
+      onSave={record => setPeople(people.map(person => person === props.person
+        ? { ...person, assessments: { ...person.assessments, [props.definition.id]: record } } : person))} />} /></ActionConfirmationProvider>
 }
 const card = name => within(document.querySelector('.assessment-grid')).getByRole('button', { name, exact: true })
 const actions = () => within(document.querySelector('.assessment-dialog .modal-actions'))
@@ -133,11 +137,12 @@ it('profile Save awaits persistence, retains a failed draft and opens completed 
   function Profile() {
     const [people, setPeople] = useState([{ name: 'Alpha', birthday: '1990-01-02', assessments: {} }])
     return <ActionConfirmationProvider><ClientAssessments people={people} activePerson={0} setActivePerson={() => {}}
-      readOnly fillUnfilled assessor="Owner" timeZone="Asia/Singapore" onEditChange={onEdit}
-      onSaveForm={async (index, formId, record) => {
-        await persist(index, formId, record)
-        setPeople([{ ...people[0], assessments: { [formId]: record } }])
-      }} /></ActionConfirmationProvider>
+      canOpenForm={() => true} renderForm={context => <AssessmentRecordDialog {...context}
+        businessDate="2026-09-01" viewer={{ name: 'Owner', role: 'owner' }} services={{}} editable
+        onEditChange={onEdit} onSaved={() => {}} onSave={async ({ formId, record }) => {
+          await persist(0, formId, record)
+          setPeople([{ ...people[0], assessments: { [formId]: { ...record, clientName: 'Alpha' } } }])
+        }} />} /></ActionConfirmationProvider>
   }
   render(<Profile />); open(); fill()
   expect(onEdit).toHaveBeenLastCalledWith(true)
@@ -146,7 +151,7 @@ it('profile Save awaits persistence, retains a failed draft and opens completed 
   expect(actions().getByRole('button', { name: 'Saving' })).toBeDisabled()
   fireEvent.click(actions().getByRole('button', { name: 'Cancel', exact: true }))
   expect(screen.getByRole('dialog', { name: 'Static Balance' })).toBeVisible()
-  reject(new Error('Storage unavailable'))
+  reject(Object.assign(new Error('Storage unavailable'), { status: 409 }))
   await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Storage unavailable'))
   expect(screen.getByLabelText('Eyes open — trial 1 (seconds)')).toHaveValue(0)
   fireEvent.click(actions().getByRole('button', { name: 'Complete', exact: true }))

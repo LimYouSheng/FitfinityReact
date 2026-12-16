@@ -1,8 +1,10 @@
 # AWS infrastructure inventory and policy
 
+*Documentation review · 16 December 2026, 13:05 SGT*
+
 [Deployment index](index.md)
 
-## Resource inventory — reconciled 28 November 2026 (SGT)
+## Resource inventory
 
 This is a source-and-receipt inventory, not a new live AWS stock count. Operator output in the conversation verifies the two named buckets below; retained deployment receipts and source define other responsibilities. A fresh account-wide count, configuration-drift check and cost inventory remain pending. Do not infer zero orphan resources from a successful rollout.
 
@@ -13,10 +15,10 @@ This is a source-and-receipt inventory, not a new live AWS stock count. Operator
 | `fitfinity-test-journal-418638389566-ap-southeast-1` | Durable release claims, stage intents, receipts and history. `fitfinity-test-deployment-journal` owns retained bucket/policy plus coordinator IAM. | User reported CREATE_COMPLETE and verified trust, role policy/boundary, encryption, versioning and bucket policy. Four child-role journal grants subsequently verified. Source uses private AES256 storage, versioning, seven-day incomplete-upload cleanup, TLS enforcement and conditional-write protections. Current object/claim state must be read before resumption/retirement. |
 | Journal IAM | `fitfinity-test-github-journal` coordinates journal state; maintenance, schema-probe, schema-upgrade and hosting roles append their own receipts. | Both identity policy and permission boundary were checked in the reported grant updates. Journal authority does not itself grant application deployment or database access. |
 | Temporary private worker storage and Lambda | Probe/upgrade helpers and their code/result storage are operation-owned, distinct from media and the durable journal. | Earlier CREATE_COMPLETE worker receipts exist; cleanup after the latest manual release is not verified. Inventory by operation/stack ownership before deleting anything; never delete a possibly running migration by age alone. |
-| ECR + application Lambda + API Gateway | Reviewed image digest, API runtime/version/alias and HTTPS API routing. | Manual source6fc9410 reached successful resume run46109484195. The final receipt should be inspected for exact bindings; later UI source is not deployed merely because CI passes. |
+| ECR + application Lambda + API Gateway | Reviewed image digest, API runtime/version/alias and HTTPS API routing. | Verify the runtime alias and image digest from the [release receipts](../journey.md). The final receipt should be inspected for exact bindings; later UI source is not deployed merely because CI passes. |
 | RDS PostgreSQL + snapshots | Private encrypted application database, protected pre-upgrade backup and schema/grants. | Operator reported available/private/encrypted DB and an available operation-bound snapshot; schema0053 upgrade subsequently completed. No new restore drill or current snapshot stock count is claimed. |
 | Cognito, WAF, Secrets Manager, VPC, IAM and logs | Identity/MFA, filtering, runtime secrets, private networking, least-privilege roles and finite-retention logs. | Existing hosting/foundation receipts and source owners remain authoritative. Past IAM corrections include VPC reads, Lambda alias and WAF read/tag actions. Fresh trust/network/log-retention drift inspection is pending. |
-| SES | Planned transactional email transport using selected sender `sheng@app404.ai`. | Sender choice is a product decision, not verified identity, production access or delivery evidence. Setup and feature wiring follow PR163. |
+| SES | Transactional client mail and separately configured staff invitations. | Check verified identity, sending restrictions, worker status, delivery limits and queue with the [mail preflight](email.md#developer-walkthrough-mail-preflight). |
 
 Source owners: [journal storage](../../backend/infrastructure/deployment_journal.py), [journal IAM](../../backend/infrastructure/journal_setup.py), [hosting operator](../../backend/infrastructure/hosting_operator.py), [portable onboarding](../../backend/infrastructure/portable_onboarding.py), [storage lifecycle](../data-lifecycle.md). Separate frontend, media, journal and worker storage so access and retention follow their purpose. This inventory adds no blanket permission or general bucket deletion rule.
 
@@ -30,7 +32,7 @@ For certificate/routing incidents, distinguish DNS validation/CAA, certificate c
 
 ### AWS resource and retention policy
 
-Approved on24 November2026 for **developer AWS**. The user prioritises the first automated developer deployment, then implementation and verification of the remaining controls below. These are agreed policies, not claims of deployed enforcement or permission to delete resources now. Client-production capacity and release-retention policy require separate review; the earlier client14-day backup decision remains conditional on account eligibility/migration.
+For **developer AWS**, The user prioritises the first automated developer deployment, then implementation and verification of the remaining controls below. These are agreed policies, not claims of deployed enforcement or permission to delete resources now. Client-production capacity and release-retention policy require separate review; the earlier client14-day backup decision remains conditional on account eligibility/migration.
 
 Routine releases reuse verified existing resources. Fresh-account provisioning is a separate operation. Preserve target/account/profile binding, resource ownership, encryption/private access, exact change-set review and uncertain-operation recovery. Do not recreate the database, network, bucket or identity pool on each release. No automatic paid capacity expansion, replacement or destructive cleanup is implied by deployment authority.
 
@@ -53,17 +55,13 @@ After first deployment: inventory actual resources/settings; implement the agree
 
 The user reports an existingUS$100 budget; do not create a duplicate. Billing alerts are supplementary, not spending caps. Baseline RDS/network/WAF costs, requests, egress and log ingestion remain chargeable even with finite storage retention. No AWS query or mutation was performed for the24 November source audit.
 
-### Email candidate resources (not installed)
+### Email resources and activation
 
-The local email candidate adds an SES sender identity/configuration, dedicated Secrets Manager dispatch secret, Lambda dispatcher, CloudWatch log group, dispatcher IAM role/boundary, disabled EventBridge schedule and Lambda invocation permission. The existing application role/boundary gains exact sender/secret grants; the existing Cognito pool remains on COGNITO_DEFAULT. The coordinator role/boundary gains only GetTemplate read access to the existing hosting-access stack. It adds two PostgreSQL tables through migration0054. These are proposed resources, not a current AWS stock count. [Email setup](email.md) owns sequencing and live acceptance; no new S3 bucket is required by plain-text mail.
+[Email setup](email.md) requires an SES sender identity/configuration, dedicated Secrets Manager dispatch secret, Lambda dispatcher, CloudWatch log group, dispatcher IAM role/boundary, disabled EventBridge schedule and Lambda invocation permission. The existing application role/boundary gains exact sender/secret grants; the existing Cognito pool remains on COGNITO_DEFAULT. The coordinator role/boundary gains only GetTemplate read access to the existing hosting-access stack. It adds two PostgreSQL tables through migration0054. These are proposed resources, not a current AWS stock count. [Email setup](email.md) owns sequencing and live acceptance; no new S3 bucket is required by plain-text mail.
 
-### SES sender setup evidence — 28 November 2026
 
-The operator requested creation/verification of SES address identity `sheng@app404.ai` in account418638389566, ap-southeast-1, then reported verification completion. The supplied pre-verification readback shows sending enabled, production access false,200 messages/day and1/second. Post-click verified status remains to be read back; no domain identity, dispatch secret/worker, runtime SES grant or activated schedule is established by this evidence. SES sandbox is a real regional service restriction. [Email setup](email.md#real-aws-resources-and-ses-sandbox) owns configuration and actual-resource binding requirements.
-
-Subsequent operator readback confirms SES sender verified, production access false, runtime Active/Successful and transactional email disabled. ApiFunction/ApiRole belong to fitfinity-test-login; ApiBoundary belongs to fitfinity-test-github-hosting; StaffPool ap-southeast-1_La0Y3MXCj belongs to fitfinity-test-cognito and retains COGNITO_DEFAULT. The operator then supplied signing-secret ARN `arn:aws:secretsmanager:ap-southeast-1:418638389566:secret:fitfinity/test/email-dispatch-Vh1QVX` following secret creation. No secret value, runtime grant installation, worker installation or activation is evidenced. [Email setup](email.md#real-aws-resources-and-ses-sandbox) retains the configuration bindings and the decision to keep Cognito unchanged.
 
 
 ### Capacity: template defaults versus live state
 
-The foundation source `hosting_design.py` declares512MiB memory and reserved concurrency2. Historical successful resumption evidence includes concurrency10; `release_stage_inputs.py` restores the concurrency authenticated in the release observation. Inspect `get-function-concurrency` and the invoked alias/version's provisioned-concurrency settings before asserting current capacity. Historical account quota increases do not prove today's available unreserved capacity. No increase, provisioned environment or warming schedule is approved or installed by this note. Measurement and decision procedure: [Runbook](../runbook.md#performance-diagnosis-before-capacity-changes).
+The foundation source `hosting_design.py` declares 512 MiB memory and reserved concurrency 2. Historical successful resumption evidence includes concurrency 10; `release_stage_inputs.py` restores the concurrency authenticated in the release observation. Inspect `get-function-concurrency` and the invoked alias/version's provisioned-concurrency settings before asserting current capacity. Historical account quota increases do not prove today's available unreserved capacity. No increase, provisioned environment or warming schedule is approved or installed by this note. Measurement and decision procedure: [Runbook](../runbook.md#performance-diagnosis-before-capacity-changes).

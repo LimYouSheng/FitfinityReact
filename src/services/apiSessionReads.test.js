@@ -17,6 +17,16 @@ it('loads persisted calendars and configured session details without a write or 
   expect(details.session.whatsappOpenedAt).toBeNull()
   expect(fetch.mock.calls.every(([, o]) => o.method === 'GET')).toBe(true)
 })
+it('carries pending intake through calendar and detail labels without exposing assessment counts', () => {
+  const calendar = calendarData(), detail = sessionDetailData()
+  calendar.clients[0].intakePending = detail.client.intakePending = true
+  expect(sessionCalendar(calendar, staff).sessionClients[0].intakePending).toBe(true)
+  expect(sessionDetail(detail, detail.session.id, staff).client.intakePending).toBe(true)
+  detail.client.intakePending = 'false'
+  expect(() => sessionDetail(detail, detail.session.id, staff)).toThrow()
+  calendar.clients[0].intakeRemaining = [3]
+  expect(() => sessionCalendar(calendar, staff)).toThrow()
+})
 it('retains Open sessions with no invented date or position', () => {
   const data = calendarData(); Object.assign(data.sessions[0], { scheduleState: 'open', date: null, startsAt: null, endsAt: null, sessionNumber: null })
   expect(sessionCalendar(data, staff).sessions[0]).toMatchObject({ scheduleState: 'open', date: null, from: null, to: null, sessionNumber: null })

@@ -15,7 +15,7 @@
     "test:e2e": "npm run build && npm run build:pages-test && npm run build:api-test && npm run verify:pwa -- dist / && npm run verify:pwa -- dist-pages /FitfinityReact/ && npm run verify:pwa -- dist-api-test / && playwright test",
     "test:master": "npm run build:api-test && node scripts/verify-master.mjs",
     "test:api-browser": "npm run build:api-test && node scripts/verify-api-browser.mjs",
-    "verify:health": "node scripts/verify-code-health.mjs",
+    "verify:health": "node scripts/verify-code-health.mjs && node scripts/api-reference.mjs",
     "verify:health-checker": "node --test --test-reporter=spec scripts/verify-code-health.test.mjs",
     "verify:backend": "node scripts/verify-backend.mjs",
     "verify:assessments": "node scripts/verify-assessment-forms.mjs",
@@ -27,6 +27,7 @@
     "versions:refresh": "node scripts/dependency-maintenance.mjs --write"
   },
   "dependencies": {
+    "@cantoo/pdf-lib": "2.11.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

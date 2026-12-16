@@ -17,7 +17,7 @@ from app.api.portal_roster import (
     prepare_roster,
     subset,
 )
-from app.api.portal_snapshot import consistent_read, page_rows
+from app.api.portal_snapshot import PAGE_SIZE, consistent_read, page_rows
 from app.api.renewal_policy import client_active, usable_purchase
 from app.api.schemas import ERROR_RESPONSES
 from app.auth.errors import AuthError
@@ -26,7 +26,6 @@ from app.models.people import Client, ClientPerson, Trainer
 from app.models.training import AssignmentEvent, PackagePurchase, TrainingSession
 
 router = APIRouter(prefix="/api/portal", tags=["Portal reads"], responses=ERROR_RESPONSES)
-PAGE_SIZE = 10
 
 
 @router.get("/directory", response_model=DirectoryResponse, operation_id="readPortalDirectoryPage")

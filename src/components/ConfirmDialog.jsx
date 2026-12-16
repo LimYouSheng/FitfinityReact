@@ -8,7 +8,6 @@ import ModalPortal from './ModalPortal.jsx'
 const compactLabels = {
   'Request Verification': 'Send Request',
   'Create Admin & Send Invitation': 'Create & Invite',
-  'Save Drafts and Retain PDFs': 'Save Imports',
   'Check Original Import': 'Check Import',
   'Check Original Request': 'Check Request',
   'Check original acknowledgement': 'Check Sign-off',

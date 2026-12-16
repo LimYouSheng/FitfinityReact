@@ -8335,8 +8335,7 @@
           },
           "status": {
             "enum": [
-              "blank",
-              "draft",
+              "replace",
               "blocked"
             ],
             "title": "Status",
@@ -12650,6 +12649,11 @@
           "inactiveFromPackages": {
             "default": false,
             "title": "Inactivefrompackages",
+            "type": "boolean"
+          },
+          "intakePending": {
+            "default": false,
+            "title": "Intakepending",
             "type": "boolean"
           },
           "kind": {

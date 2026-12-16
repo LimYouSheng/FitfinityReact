@@ -92,7 +92,20 @@ def test_create_is_atomic_replayable_and_private(api, domain_db, graph, migrate)
     client = next(c for c in directory["clients"] if c["id"] == result["id"])
     assert client["name"] == "New Client" and client["people"][0]["email"] == "new@example.test"
     assert "answers" not in str(client) and "health_notes" not in str(client)
+    assert client["intake_pending"]
+    calendar = api.get("/api/session-calendar").json()
+    label = next(c for c in calendar["clients"] if c["id"] == result["id"])
+    assert label["intakePending"] is True and "intake_remaining" not in label
+    booking = next(s for s in calendar["sessions"] if s["clientId"] == result["id"])
+    detail = api.get(f"/api/sessions/{booking['id']}/details").json()
+    assert detail["client"] == label
     with domain_db.transaction() as session:
+        notice = session.scalar(
+            select(Message).where(
+                Message.client_id == UUID(result["id"]), Message.kind == "client_assignment"
+            )
+        )
+        assert notice and "active client list" not in notice.body
         purchase = session.get(PackagePurchase, UUID(result["purchaseId"]))
         assert (
             purchase.total_sessions == 2 and purchase.validity_days == 90 and not purchase.free_gym

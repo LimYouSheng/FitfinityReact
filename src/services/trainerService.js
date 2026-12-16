@@ -45,12 +45,16 @@ export const trainerService = {
       db.messages.push({
         id: messageId('trainer-created-owner'), createdAt, recipientRole: 'owner', trainerId: trainer.id,
         title: `New trainer created: ${trainer.name}`,
-        body: 'Trainer profile, session rates, approved availability and approval controls were saved.',
+        body: trainer.awaitingAvailability
+          ? 'Trainer profile, rates and permissions saved. Availability is pending.'
+          : 'Trainer profile, rates, availability and permissions saved.',
         kind: 'trainer_created', readBy: {},
       }, {
         id: messageId('trainer-created-self'), createdAt, recipientTrainerId: trainer.id, trainerId: trainer.id,
         title: `Trainer profile created: ${trainer.name}`,
-        body: 'Your profile and approved availability are ready for client assignment.',
+        body: trainer.awaitingAvailability
+          ? 'Your availability is pending. Open Availability in your profile to add your first time slot.'
+          : 'Your profile and availability are ready for client assignment.',
         kind: 'trainer_created', readBy: {},
       })
     })
@@ -167,8 +171,8 @@ export const trainerService = {
       trainer.approvalNeeded = { ...approvalNeeded }
       appendSavedEditMessage(db, {
         trainerId: trainer.id,
-        title: `Autonomy and approvals saved: ${trainer.name}`,
-        body: 'The trainer approval settings were updated.',
+        title: `Permissions saved: ${trainer.name}`,
+        body: 'The trainer permissions were updated.',
       })
     })
     return state.trainers.find(trainer => trainer.id === id)

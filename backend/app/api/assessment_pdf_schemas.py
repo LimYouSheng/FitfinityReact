@@ -31,7 +31,7 @@ class PdfReviewRow(Contract):
     filename: str
     formId: str
     title: str
-    status: Literal["blank", "draft", "blocked"]
+    status: Literal["replace", "blocked"]
     changes: dict[str, str | int | float]
     reason: str
 

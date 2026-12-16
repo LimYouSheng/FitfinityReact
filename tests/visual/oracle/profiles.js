@@ -1,3 +1,4 @@
+import { expectProfileTabs } from '../../profile-tabs.js'
 import { expect } from '@playwright/test'
 import { assertProgressReady } from '../assert-layout.js'
 
@@ -57,10 +58,11 @@ async function client({ id, page, open, tab, click, field }) {
   if (id === 34) return open('packages')
   const intake = id >= 25 && id <= 29 || id === 50 || id === 51
   await open(intake ? 'clients/ava' : 'clients/c1')
+  await expectProfileTabs(page, 'ownerViewingClient')
   if (id === 24 || id === 50) return
   if (id === 51) return click('Add a package')
   if (intake) {
-    await click('Complete 11 health forms')
+    await click(id === 28 || id === 29 ? 'Complete 10 health forms' : 'Complete 11 health forms')
     const card = page.locator('.assessment-card').first()
     await expect(card).toBeVisible()
     if (id === 25) return
@@ -91,9 +93,14 @@ async function client({ id, page, open, tab, click, field }) {
   }
 }
 
+async function openTrainerProfile(open, page) {
+  await open('my-profile', 'u-marcus')
+  await expectProfileTabs(page, 'trainerSelf')
+}
+
 async function availability({ id, page, open, data, tab, click, field }) {
   data.trainers[0].approvalNeeded.availability = id >= 44
-  await open('my-profile', 'u-marcus')
+  await openTrainerProfile(open, page)
   await tab('Availability')
   await expect(page.locator('.week-detail').first()).toBeVisible()
   if (id === 42) return
@@ -132,7 +139,7 @@ export async function directory(ui) {
       status: 'pending', createdAt: '2026-09-02T14:25:00+08:00', title: 'Availability request', body: '',
       request: { type: 'trainer_availability', trainerId: trainer.id, newAvailability: { Monday: [['17:00', '19:00']] } } })
     if (id !== 138) {
-      await open('my-profile', 'u-marcus')
+      await openTrainerProfile(open, page)
       await expect(page.locator('.pending-guidance')).toBeVisible()
       if (id === 110) await expect(page.getByText('Availability is awaiting owner approval')).toBeVisible()
       return
@@ -150,6 +157,10 @@ export async function directory(ui) {
     await click('List filters')
   }
   if (id === 137 || id === 138) await expect(page.locator('main .inline-inactive').filter({ hasText: 'Pending' }).first()).toBeVisible()
+  if ([36, 37, 38, 41].includes(id)) {
+    await expectProfileTabs(page, 'managerViewingTrainer')
+  }
+  if ([39, 40].includes(id)) await expectProfileTabs(page, 'ownerViewingAdmin')
   if (id === 37) await page.locator('.profile-email-pencil').first().click()
   if ([38, 40, 41].includes(id)) await tab('Permissions')
   if (id === 38 || id === 40) await click('Edit')

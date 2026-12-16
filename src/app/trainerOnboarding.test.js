@@ -57,7 +57,8 @@ describe('trainer onboarding', () => {
     const draft = validDraft()
     draft.phone = { countryCode: '+60', number: '123456789' }
     const record = buildTrainerRecord(draft, 't99')
-    expect(record).toMatchObject({ id: 't99', status: 'active', name: 'New Trainer', email: 'new@example.com', phone: '+60 123456789', birthday: '1990-01-02', rates: { peak: 80, offPeak: 55 }, monthlyActivity: { sessions: 0, hours: 0, peak: 0, offPeak: 0 } })
+    expect(record).toMatchObject({ id: 't99', status: 'active', name: 'New Trainer', email: 'new@example.com', phone: '+60 123456789', birthday: '1990-01-02', rates: { peak: 80, offPeak: 55 } })
+    expect(record).not.toHaveProperty('monthlyActivity')
     expect(record.availability.Wednesday).toEqual([['18:00', '19:00']])
     draft.availabilityBlocks[0].from = '17:00'
     expect(record.availability.Monday).toEqual([['18:00', '19:00']])

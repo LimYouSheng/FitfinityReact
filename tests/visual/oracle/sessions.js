@@ -95,6 +95,8 @@ export async function video(ui) {
 
 export async function signing({ id, page, session, open, click, button, field, time }) {
   const absent = [219, 222, 236, 237, 238, 243, 244, 245].includes(id)
+  const followUp = 'Check in with Amanda about her next booking.'
+  if (absent) session.outcome.trainerComments = followUp
   session.exercisePlan = absent ? [] : session.exercisePlan.slice(0, 1)
   if (id === 215) await time('17:59')
   await open('sessions/s1', 'u-marcus')
@@ -120,6 +122,13 @@ export async function signing({ id, page, session, open, click, button, field, t
   await click('Complete Session')
   const status = field('Session status summary')
   await expect(status).toHaveText(absent ? 'CompletedNo-show' : 'Completed')
+  const summary = page.locator('.client-summary-copy')
+  if (absent) {
+    await expect(page.locator('.exercise-plan-head')).toHaveText('Exercise Plan')
+    await expect(page.getByText(/No exercise plan yet/)).toHaveCount(1)
+    await expect(summary).toHaveText('Late / no-show. No exercises recorded as completed.')
+    await expect(page.getByText(followUp, { exact: true })).toBeVisible()
+  }
   if (id === 218 || id === 219) return
   await click('Dismiss notification')
   if ([237, 238, 243, 244, 245].includes(id)) {
@@ -130,6 +139,8 @@ export async function signing({ id, page, session, open, click, button, field, t
     if (id === 243) return expect(button('Save Signature')).toBeEnabled()
     await click('Save Signature')
     await expect(status).toHaveText('Completed')
+    await expect(summary).toContainText('Session duration: 60 minutes')
+    await expect(page.getByText(followUp, { exact: true })).toBeVisible()
     await click('Dismiss notification')
   }
   if ([220, 221, 222, 244, 245].includes(id)) {

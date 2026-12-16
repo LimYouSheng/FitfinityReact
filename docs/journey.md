@@ -1,5 +1,869 @@
 # Fitfinity complete journey
 
+*Last updated · 16 December 2026, 16:00 SGT*
+
+## 16 December 2026 Singapore — Profile navigation and assessment coverage
+
+[CI for 060a57b3](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49736072294) caught a Messages title shrinking when the sidebar collapsed. The [visual run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49736072243) caught three changes in a test-only assessment history dialog. The Session History route was unaffected. Both Oracle suites passed with an incomplete profile setup that hid three client tabs. An independent assessment response also let a completed form coexist with 11 outstanding forms.
+
+The follow-up uses the regular demo record for intake, checks tab names in demo, Oracle and API scenarios, and covers the current form during a delayed read. Trainer Permissions replaces the demo-only Monthly Activity scenario. Restoring an obsolete selection opens Overview. Messages tests compare title, timestamp, status and flag positions with the sidebar open and closed.
+
+The local run passed 48 unit cases and 21 browser cases across the focused suites. The four navigation and profile cases passed again on desktop after sharing their expected menus with the API suite. With baseline changes disabled, the focused visual rerun passed 18 regression cases and 15 cases in each theme. Full-suite verification remains with [PR 232](https://github.com/LimYouSheng/FitfinityReact/pull/232). Deployment remains on hold.
+
+## 16 December 2026 Singapore — Walkthrough follow-up and reference consolidation
+
+The [main verification](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49708075699) for PR 231 covered the three master walkthrough projects. A local rerun encountered cold database setup and phone time limits. The targeted desktop rerun passed. This evidence belongs to the merged baseline. Release and physical acceptance remain separate.
+
+The follow-up reproduces pending notices, missing session intake state and a misleading no-show summary. The same attendance correction retains both signatures and one debit. Receipt copy distinguishes the correction. Reference tables now follow the OpenAPI and portal sources.
+
+Focused verification on the follow-up branch covered 56 frontend and 131 backend cases. The no-show and correction review covered 48 captures across phone, iPad and desktop in both themes. The assessment PDF review initially directed Owners to an unavailable reassessment action. After the correction, 20 exchange tests passed. The expanded regression also verified that a blocked batch stores no originals and a voided record receives separate guidance. Full comparisons run on GitHub. Physical devices, delivery to a live inbox and AWS rollout require separate evidence.
+
+### Earlier planning notes retained from Progress
+
+These estimates, task scopes and receipts predate the current handover. They do not describe current query budgets or live resources.
+
+**Post-deployment API audit queue — one finding per PR.** Explain the cause and set a lower endpoint-specific SQL budget before implementing each optimization. Baselines29/20/36 for directory/calendar/empty inbox must be reduced substantially where avoidable work exists; retain each remaining query only with a justified purpose. Enforce budgets in regression checks and compare query plans, payloads, contention and latency using representative isolated data. Never weaken authorization, revocation, idempotency or uncertain-write recovery to meet a query target.
+
+One-click discovery requirement (26 November 2026): automatically collect both AWS configuration/state (runtime, hosting, image, IAM/access, network and required feature settings) and private database schema/runtime grants. Bind both to the reviewed target and selected release, refresh expired observations, persist producer/operation identities and pass authenticated results downstream without manual copying of IDs. Stop on missing authority or conflicting evidence; do not infer successful deployment from metadata. Existing workflows and approvals remain. This is required future orchestration behavior, not an installed capability.
+
+CodeQL workflow merged in PR122; main scan after PR123 has eight assessed findings; URI validation repair merged and its finding absent from the new SARIF; severity merge enforcement pending. Secret scanning and permission regression; rate limits, dependency failures, interrupted-write recovery
+
+User instruction (2026-12-01): document this work for later; do not expand the current PR182 cleanup into an app-wide audit. Review every mutating action for double-click/concurrent-submission protection, stable original command identity, frozen reviewed values, server-enforced duplicate-effect prevention, and receipt reconciliation after a lost response. A disabled button alone is not proof of idempotency. Distinguish confirmed rejection/no submission from an unknown commit outcome; retry wording must not imply that nothing changed when a response was lost. Navigation may retry reads, never replay writes automatically.
+
+Acceptance: meaningful regressions for double clicks, lost responses after commit, repeated confirmation, navigation/remount, and competing requests; prove the intended effect occurs exactly once and that changed values cannot replace an uncertain original attempt. Review API transaction/receipt enforcement alongside the UI, using isolated synthetic data. The original sequencing prerequisite was PR182; that historical prerequisite does not mean PR182 is still open. The broader audit remains deferred. Current work must preserve existing recovery safeguards; this entry does not claim the broader audit has been performed.
+
+8. **Global typography increase — source accepted in PR122; physical acceptance pending.** All249 existing CSS text sizes increase by2px, body text is18px and shared chart labels increase by2px. Admin group hierarchy, narrow/tablet calendars and saved-video preview layout were repaired with retained regressions. Final-head full CI passed before merge as00bcda0; developer AWS and actual-device readability/zoom acceptance remain separate. Approval-vetting redesign remains deferred.
+
+Remaining: verify alert27 identity/closure and repository settings when access permits (last direct read denied); implement reviewed Python custom-lock/Compose update automation and broader vulnerability coverage; assess SBOM/provenance and runner OS/browser dependencies. An old zero-audit receipt does not establish today's alert count or deployed remediation. The unadopted browser-image trial does not describe the current runner. Backend router extraction and further feature extraction remain deferred, not active open PRs; preserve stashed work and do not repeat accepted PR91/92 changes.
+
+### Email evidence
+
+Local candidate, 28 November 2026: SES delivery is disabled by default. Source and synthetic tests are not proof that a sender is verified, the account has production access, a schedule is enabled, or a message reached an inbox. Initial developer sender: `sheng@app404.ai`, region `ap-southeast-1`. Client deployments supply their own sender and target bindings.
+
+Developer operator evidence, 28 November 2026: account `418638389566`, region `ap-southeast-1`, sending enabled, production access false, quota200 emails per24hours and1 per second. Both address/domain identities were initially absent; the operator successfully requested verification for `sheng@app404.ai`, then reported completion. The subsequent operator readback confirms `sender_verified=true`, production access false and runtime email disabled. No application email, IAM change, database migration or scheduler activation is established by this sender-verification step.
+
+The operator readback on 12 December 2026 in Singapore showed SES sending enabled, sandbox access, a verified sender, 200 messages per 24 hours, one per second and zero sent in the preceding 24 hours. The dispatcher's target alias reported transactional mail and staff invitations enabled. The one-minute EventBridge rule was **disabled**. The SES send count does not reveal the backlog. Recheck current settings before acting.
+
+On 29 November 2026 the operator verified installation of the corrected `fitfinity-test-email-dispatch` worker. The receipt records `schedule=DISABLED`, `email_invoked=false` and `application_deployment_changed=false`. The application alias was serving version 9. The operator subsequently invoked the corrected worker once. It completed, and the intended recipient reported no inbox delivery. At 07:48:21 UTC the queue showed welcome delivery `6b53b8cc-341a-4d39-a3bc-df3e5d184fc9` failed on attempt 1 with `ses_rejected`, no provider ID and no active lease. There were no pending deliveries. Both test addresses were verified, the sandbox account was enabled and the version 9 role simulation allowed sending from the configured identity. The deployed adapter discarded the original SES rejection code. A separate single-send test using the same API role returned HTTP 403 `AccessDeniedException` for `ses:SendEmail` on the recipient identity `arn:aws:ses:ap-southeast-1:418638389566:identity/ask@app404.ai`. The temporary helper was removed. The source policy correction grants that action on this account and region’s `identity/*`, with the exact `ses:FromAddress` condition retained in both the role and its boundary. [Diagnostic and installation history](journey.md#29-november-2026--developer-email-dispatcher-correction)
+
+### Security probes and historical alert dispositions
+
+The complete main-branch scan of `00bcda0` in [run41946923319](https://github.com/LimYouSheng/FitfinityReact/actions/runs/41946923319) reports **nine findings**: four Python and five JavaScript. Earlier PR SARIF receipts did not establish this full baseline. A successful analysis job is not a clean security result; inspect both language reports and GitHub's main-branch alert list before claiming closure. The available integration returns403 for alert management; no alerts have been dismissed by this review.
+
+Validation on5 November2026: all six new Chromium/WebKit profile cases and30 adjacent real-API media cases passed using isolated Docker PostgreSQL/object storage;1517 unit tests,637 offline infrastructure tests and133 quality checks passed. All five scoped unsafe mutations were detected. Full final-head CI and GitHub alert state remain separate acceptance steps.
+
+Library preview follow-up: a decoder can expose active SVG as a zero-duration image track without an error event. The component now reports unusable video metadata as unavailable; the browser probe explicitly requests metadata and retains all inertness, backend422 and valid-byte persistence assertions. This UI correction does not replace backend content validation or broaden the assessed HTML-sink claims. The component regression fails when its metadata guard is absent.
+
+15 November 2026 reassessment: PR131 head338ae65 produces exactly two library-preview `js/xss-through-dom` findings ([alert5](https://github.com/LimYouSheng/FitfinityReact/security/code-scanning/5) and [alert6](https://github.com/LimYouSheng/FitfinityReact/security/code-scanning/6)) at `ExerciseLibraryMedia.jsx:35` (image columns44–47; video91–94). Retrieved [CodeQL run43723092499](https://github.com/LimYouSheng/FitfinityReact/actions/runs/43723092499) artifact14165695921 through the GitHub connector; `javascript.sarif` SHA256 is `4e32fe30e3597b55146eb86dd391f20db6350e7be40e9b0bd722572dbfcb299c`. Each result has three paths from `ExerciseLibraryPage.jsx:97` file selection through the preview closure/state; explicit paths include `URL.createObjectURL(blob)` at line17. Neither sink parses HTML or uses a caller-supplied URL. Existing library active-control, raw-content rejection, valid-media decode and fresh-login byte-preservation cases remain applicable; full application CI43723092494 passed on338ae65 with these source/test files unchanged. Recommended disposition for these two exact findings: **false positive**, with rationale “Browser-generated object URL from File/Blob is assigned only to image/video src, never HTML/document sinks. Active-payload real-API browser probes verify inert preview, backend rejection of invalid content and preserved inert valid bytes after fresh login.” This is a reviewed recommendation, not a completed GitHub dismissal. Direct alert administration still returns403; no query exclusion, suppression or code obfuscation was introduced.
+
+PR131 follow-up at7d1c678: the library component, its component test, real-API library suite and active-payload helper are byte-identical to the reviewed338ae65 versions. Current review threads still identify alerts5/6 at the same image/video sinks. CodeQL analysis completed successfully; that does not dismiss the findings. No rule exclusion or replacement sink was introduced to hide the reports; owner disposition remains pending because alert administration is unavailable to the integration.
+
+24 November2026 status reconciliation: the user reported completing alert disposition, and the separate CodeQL result on PR131 head935e84d is now successful. Earlier403 and pending-disposition statements above describe historical inspections. Direct alert administration remains unavailable; no broader clean-security or deployed acceptance claim follows. New source requires fresh scanning.
+
+
+#### PR131 onboarding rejection fixtures — 24 November 2026
+
+Alert11 (`py/clear-text-storage-sensitive-data`) identifies the test helper in `backend/infrastructure/verify-portable-onboarding.py` writing rejection inputs. Those inputs use the fixed literal `synthetic-confidential-marker` in password/client-secret fields; they are not obtained from environment variables, AWS or users. The finding is a synthetic-test-data case, not evidence of a real credential disclosure. It must be reassessed if the input source changes.
+
+The test now supplies invalid input bytes in memory through the file-read boundary and still invokes the real CLI validation and archive-export path. It asserts rejection, no archive, no marker in diagnostics or any temporary output file, and no invalid-input file on disk. Valid onboarding cases still use real input files and inspect actual archives and hashes. All three focused cases and Ruff passed; no scanner suppression or alert dismissal was applied. The next exact-head CodeQL scan must confirm the new result before claiming scanner closure.
+
+#### Alerts1,2 and7 — 24 November 2026 reassessment
+
+Rechecked on PR132 base `c43a869` and dependency head `4220b11`. Recommended GitHub disposition for each is **false positive**, limited to the following paths; no query suppression or implementation change is needed to conceal the report. Alert administration returned403 on24 November, so these are assessments, not completed dismissals.
+
+| Alert | Current evidence and dismissal rationale | Reassessment trigger |
+| --- | --- | --- |
+| [1](https://github.com/LimYouSheng/FitfinityReact/security/code-scanning/1), private bootstrap | Request source must match the independently configured SHA-256 in Lambda ImageConfig before compilation/execution. Replaced/appended source with an attacker-supplied matching request hash is rejected and the execution spy remains uncalled. Approved-source preflight succeeds without secret or SQL calls. | Pin becomes request-controlled, deployment authority changes or the loader becomes publicly exposed. |
+| [2](https://github.com/LimYouSheng/FitfinityReact/security/code-scanning/2), template storage | The traced secret identifiers are resource names. Actual provisioning serializes generated CloudFormation templates, including GenerateSecretString instructions, not credential values. Canary fields in provider responses are absent from persisted templates, logs and receipts. | Template generation accepts actual secret values or provider responses are serialized wholesale. |
+| [7](https://github.com/LimYouSheng/FitfinityReact/security/code-scanning/7), session preview | Both saved and newly selected previews obtain their URL from URL.createObjectURL(Blob/File). Only a video src receives the URL. The newer cancellation handling preserves this boundary. Active-payload browser coverage checks rejection of invalid bytes and inert, byte-identical valid media after fresh login, with an active control proving payload execution can be detected. | URL comes from file contents/name, or a document/HTML sink replaces video src. |
+
+All888 canonical offline infrastructure cases passed on24 November, including the loader and provisioning probes;15 focused video unit/component cases passed. The standalone loader invocation initially hit the historical expiry boundary because it omitted the verifier's fixture clock; the canonical verifier supplies that clock and blocks network/subprocess operations. Its positive preflight and negative rejection cases both passed. This is not a change to the live expiry guard. Local infrastructure execution used the cached Python3.12.14 image; it is not Python3.12.16 compatibility evidence. PR132's original run45322995503 passed both real-API browser shards and all three simulator browser profiles on4220b11, including the unchanged session-media active-payload case. Its failed quality gate was the stale version inventory. Fresh final-head CI remains required after the documentation repair.
+
+
+#### PR182 — 1 December 2026 current SARIF review
+
+CodeQL run46618021817 on00c646469514e39e5f765253b257c9bf0483ffb7 completed language analysis successfully, but result check142540954819 reports one new high-severity `js/xss-through-dom` finding at `ExerciseVideoDialog.jsx:326`. JavaScript SARIF artifact15471911742 traces `event.target.files` through retained original/prepared Blob state, `URL.createObjectURL(prepared.blob)` and `previewUrl` into `<video src>`. The saved preview likewise uses a generated object URL. Neither path interprets file text as HTML or uses a caller-supplied URL as the source.
+
+Recommended disposition remains **false positive for this specific source/sink path**, consistent with the prior alert7 assessment. The unchanged active-payload real-API scenario passed on desktop Chromium and emulated phone/tablet WebKit in the15-case repair run: invalid media is rejected; valid media carrying inert active bytes preserves bytes through failed preparation, upload and fresh-login preview; an active control proves the execution detector works. This is bounded evidence, not a guarantee against all media/browser vulnerabilities. Reassess if the source becomes arbitrary URL/text or the sink becomes a document/HTML renderer.
+
+Alert administration returned403 (`Resource not accessible by integration`); current alert identity/disposition could not be administered. No suppression, query exclusion, severity reduction or GitHub dismissal was made. The result check remains unresolved until authorized repository security disposition; language-job success alone is not a cleared security gate.
+
+
+3 December 2026 — PR190 preview extraction reassessment: result check144134638490 on head`dcb4e4f931499171a648b74f8da5cbea788a1832` reports one `js/xss-through-dom` finding at `ExerciseVideoPreview.jsx:12`. SARIF artifact15702286384 (SHA256`f1e3926b888532436606f8ade3c6c703edbe8b722e60006b66df069f58237f39`) follows selected File → retained/prepared Blob → `URL.createObjectURL` → video `src`. Moving the preview into its component did not introduce HTML parsing. The hostile-file API regression passed Chromium, phone WebKit and tablet WebKit in job144134267652, with a positive HTML-execution control. Recommended disposition remains **false positive for this specific path**. Alert administration returned403; this recommendation is not a dismissal. Reassess arbitrary URL inputs, document/iframe rendering or HTML sinks. The subsequent presentation/readiness follow-up does not change this source/sink path; new-head CodeQL remains required.
+
+### Prior developer waiver and coordinator receipts
+
+#### Temporary developer image exception
+
+The [developer policy](../backend/infrastructure/developer-scan-waiver.json) covers only image `sha256:3814b61a5701d5b59477114216706a9518ecefabd3e8c09bc7ecd65ebc33932c` from [standalone image run 49178054692](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49178054692), attempt 1, source `ce69a8fbe23e8f4799b224e4b35d3c1e4bc3c2dd`. LimYouSheng approved the exact five High and two Medium findings on 14 December 2026 through 17 December 2026 at 23:59:59 Singapore time. Only the developer target qualifies. Critical findings remain blocked.
+
+Preserve [candidate artifact 16704811150](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49178054692/artifacts/16704811150). The [developer coordinator](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49184333614) completed rollout, resume and cleanup on `c80b2305` using `image_run=49178054692` with blank recovery and continuation inputs. This release is complete. For a new scan hold, follow the [standalone image reuse procedure](deployment/workflows/index.md#reuse-a-standalone-published-image-after-a-scan-hold) with that release’s own evidence.
+
+The previous [Developer coordination 48978694023](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48978694023) completed on 12 December 2026 with operator `e75a172`, `target=developer`, `image_run=48972242805` and both recovery inputs blank. Migration `20261212_0059`, the API and the client were installed together. Health, resume and worker cleanup passed. This receipt applies only to that release.
+
+The first read-only AWS observation ([run41981485762](https://github.com/LimYouSheng/FitfinityReact/actions/runs/41981485762),5 November2026,06:39:52UTC) found private/encrypted RDS PostgreSQL17.11 available with **one-day retention**, and a latest restorable point at06:36:16UTC. Lambda retained historical image86183723… on alias`first-test` version2 and reported`Inactive`; no invocation tested health. These are time-bound observations, not current-source deployment or restore acceptance. One-day retention matches the historical foundation template;14 days remains the proposed requirement.
+
+The developer release on 12 December 2026 used one protected coordinator after eligibility. Preserve scoped roles, source verification, target checks, migration gates and durable operation receipts. Never approve protected jobs automatically. Inspect authenticated evidence for each stage, attempt, source, target and immutable digest. Keep standalone recovery checks for foreign, failed and incomplete runs.
+
+### Runbook evidence
+
+Python version updates remain manually maintained: `pyproject.toml` feeds uv-generated `requirements.lock` and `requirements-test.lock`, which the current Dependabot pip fetcher does not discover as ordinary requirements files. Observed security PR106 updated only the manifest; a bot proposal is incomplete until both hashed locks are regenerated and verified. Review/regenerate both hashed locks together with manifest changes and run the complete isolated backend/API gates. Compose PostgreSQL/RustFS pins also remain manually reviewed; Dockerfile automation is not claimed to cover Compose or every embedded image reference. A tested lock-updater integration, remaining image coverage, security-alert activation, SBOMs and provenance remain in Progress H4.
+
+3. After a locked install, run `npm run versions:refresh`, review `docs/versions.md` and run `npm run verify:dependencies`. PR120 implements generated tables/fingerprints and a blocking freshness/consistency gate; explanatory prose and deployed state remain reviewed manually. No automatic artifact SBOM is claimed. Preserve unrelated pins and verify hashes; do not use forced blanket upgrades.
+
+6. Recheck alerts/audits and, after separately authorised deployment, the actual deployed digest. Closed-as-fixed differs from dismissed. The user reported0 open/26 closed alerts after PR104; detailed API access remained403. That observation is not a continuing clean-state guarantee.
+
+### Superseded deployment steps and source acceptance
+
+After this source is merged and current-main verification passes, a separately authorized operator may select **Run workflow**, target and the original coordinator run ID in `recovery_run`. Review the above worker replacement and rollout/resumption effects before approving that job. Do not approve an automatically queued ordinary release in place of this explicit recovery. Offline tests are not live AWS acceptance.
+
+The first draft sequences image publication → runtime/database observation → preparation → private probe creation/catalog → maintenance and snapshot → migration preparation/worker/invocation if needed → fresh catalog/grant verification → paused rollout → resume/health/finalization → owned worker deletion and deletion confirmation. Current-schema evidence records migration-worker stages as not required. Existing feature settings are preserved; this path does not silently activate new features or repair IAM.
+
+The coordinator has its own concurrency group, so it cannot deadlock the protected child workflow group. Existing environment reviewer requirements remain: one entry point does not bypass milestone approvals. It observes for at most45 minutes within a55-minute job; if approval or execution takes longer it checkpoints as waiting. Running Coordinate Release again on the same source reads the existing record, never repeats pending mutations. Expired reviews are held, not silently renewed. If main advances while a release is pending, reconcile the original source through the existing recovery procedures before starting another release. An existing paused/manual campaign is not silently adopted. A held migration is not automatically rolled back, and failed receipts/backups are not deleted.
+
+Journal setup and child journal grants were user-verified on27 November; the coordinator reached catalog before the missing backup-dispatch input held it. A complete live rehearsal, expired-review recovery and automatic reconciliation of failed child outcomes remain unaccepted. The compiled CloudShell setup catalog remains parked separately; historical fingerprints are not current installed-state evidence.
+
+**Historical pre-backup incident (retired before the PR161 successor; see Journey):** source6286191 retains generation11 and backup `dispatch_intent`; its maintenance review expired at2026-11-27T10:27:58Z. The supplied readback showed Active/Successful Lambda, matching revision and reserved concurrency10, with no pause. Before manual retirement, recheck live claim/record ETags, complete original-source child inventory, the invalid dispatch against its source workflow, runtime/hosting/DB identities, and exact probe ownership. Preserve all receipts. Use the reviewed conditional retirement operation below after exact probe deletion is verified; do not hand-edit the journal, fabricate backup completion, remove the target claim or reuse the expired review. Source implementation is not evidence that live recovery has executed.
+
+Single-approval orchestration is an agreed follow-up: PR160 retains existing child environment approvals. The future design must carry an exact source/target/plan authorization through normal stages and hold changed scope, expired authority or unresolved mutation outcomes; it is not permission to auto-approve protected environments.
+
+The normal coordinator still takes a backup even when migration is unnecessary. Skipping pause/backup for application-only releases was discussed but is not implemented in this change. The retirement path is implemented for the narrow pre-backup case and requires live acceptance after merge; general automated recovery after migration/rollout is not claimed.
+
+The Owner contact/UI follow-up requires migration0053 plus its runtime grants; the deployment-only PR154 remains schema0052. Keep these releases distinct. For the user-selected manual path, keep automatic orchestration disabled and use the existing individual workflows to observe actual schema/grants, prepare a fresh upgrade review and retain snapshot/recovery evidence. An already paused release and verified snapshot require explicit original-operation/source continuity; do not repeat backup or assume an old receipt authorizes a new source. Never infer migration completion from application CI. Cognito email delivery and old-address retention configuration require provider verification; local fake-provider tests do not establish live email delivery. Do not create a replacement Owner account to change its email.
+
+Before generating an update, read `gh api "repos/$TARGET_REPOSITORY/actions/oidc/customization/sub"` and compare its subject prefix with the exact installed role trust. On24 November2026, developer repository metadata reported `use_immutable_subject: true` and prefix `repo:LimYouSheng@141623519/FitfinityReact@1353173586`; its original verified probe template retained name-only trust. For the next reviewed developer configuration, add `github_owner_id: "141623519"` and `github_repository_id: "1353173586"` to the private target-profile copy and the matching `developer` entry in `FITFINITY_DEPLOYMENT_TARGETS_JSON`. Recheck those IDs before use. Keep the original checked-in profile and installation receipt as historical evidence; the revised profile has a new fingerprint, so obtain fresh receipts. Do not disable immutable subjects or add wildcard trust.
+
+Merged-main verification on5 November2026: PR123 is merged as `e0ecc3a`. [CodeQL run41957060518](https://github.com/LimYouSheng/FitfinityReact/actions/runs/41957060518) contains three Python and five JavaScript results, exactly the assessed paths above. The repaired Ubuntu URI finding is absent from these SARIF results. This does not establish GitHub alert dismissal or deployed remediation.
+
+PR67 covered sessionService.saveExercisePlan.
+
+PR70 covered sessionService.previousPlanFor, sessionService.copyPreviousPlan, sessionService.saveOutcome.
+
+PR71 covered sessionService.saveClientSummary.
+
+PR72 covered sessionService.acknowledge.
+
+PR75 covered sessionService.markWhatsAppOpened, remunerationService.list, remunerationService.detail, remunerationService.approve.
+
+PR77 covered trainerService.update, exerciseLibraryService.loadMedia, exerciseLibraryService.getAll, exerciseLibraryService.save.
+
+PR78 covered clientService.deactivatePackage, clientService.deletePackageSessions.
+
+PR79 covered sessionService.loadVideo, sessionService.saveVideo, sessionService.removeVideo.
+
+PR80 covered messageService.undo.
+
+### Historical material moved from working guides
+
+The following records preserve their original scope. Refer to [Engineering](engineering.md) for current rules, [Progress](../PROGRESS.md) for open work and the [current contract](api-contracts.md) for active schemas. Earlier measurements and approvals apply only to their original revisions.
+
+### API workload measurements before the walkthrough fixes
+
+#### Query structure and local timings
+
+The [endpoint index](api-contracts.md#http-endpoint-index) classifies every method and path. The 55 rewritten operations link to their implementation rules and measurements below. **Review** marks 64 candidates for further profiling. **Retain** marks 85 operations to revisit if evidence changes. **New** marks email cancellation, which has no comparable earlier route. These labels describe coverage. No timing is implied for unmeasured routes.
+
+**How to read the figures.** Use the right-hand figure as a rough local reference for that scenario. SQL counts SQLAlchemy cursor executions, including batched statements. It excludes trigger internals, commits and network packets. Milliseconds measure the median local request against isolated PostgreSQL with simulated identity. They exclude public network latency, Lambda startup, real provider calls, file transfers and device rendering. The browser measurements below identify their own timing window. No production latency target or current AWS percentile has been measured here.
+
+The comparison used matched requests and roles, typically six samples per version in alternating blocks. The representative schedule had 12 weekly sessions in 90 days. Email verification started at `3847a98`. Other command comparisons started at `e75a172` and used the cumulative changes for that group. Measured revisions differ. Do not add these independent scenarios together. Weekly preview, PDF handling and catalogue reservation use the later comparisons from `97f364a` where indicated.
+
+#### Login preparation
+
+After the challenge, the client requests one [authorized snapshot](../backend/app/api/portal_initial.py). The server groups the dashboard and eligible first pages, including their scoped details. Prepared records use the same access checks as direct reads. Opening a retained, authorized record needs no new foreground read.
+
+| Verify through dashboard | HTTP requests | SQL executions |
+| --- | ---: | ---: |
+| Owner | 120 → 2 | 2,981 → 59 |
+| Admin | 117 → 2 | 2,938 → 58 |
+| Trainer | 21 → 2 | 593 → 54 |
+
+The Owner’s two requests used ten executions for the challenge and 49 for `GET /api/portal/initial`. In a separate eight-pair local Chromium comparison, the optimized initial GET took 254.5 ms and Verify to visible dashboard took 460.5 ms. With a simulated 150 ms GET delay the dashboard took 548 ms. Password entry and the signed-out check precede this interval. The Owner payload was roughly 705 KiB.
+
+For the Owner, requesting Sessions page two fell from eleven calls and 391 executions to one call and 16 executions. Opening those ten prepared session records made zero further calls. [Role parity tests](../backend/tests/test_directory_api.py) compare prepared projections with permitted direct reads.
+
+#### Email verification
+
+Send, verify and reconcile lock the actor and target, record intent before a provider write, then recheck identity, session epoch, MFA and lease. Recover a lost response by reading back the original request. A completed change cannot resend a code.
+
+| Operation | Workload | SQL before → after | Local ms before → after |
+| --- | --- | ---: | ---: |
+| `POST /auth/email-change/{change_id}/send` | Send code as Trainer | 119 → 10 | 89.6 → 21.5 |
+| `POST /auth/email-change/{change_id}/reconcile` | Reconcile lost verification | 99 → 11 | 77.2 → 18.3 |
+| `POST /auth/email-change/{change_id}/verify` | Verify as Owner | 100 → 13 | 78.3 → 19.8 |
+
+#### Staff onboarding
+
+One [ordered locking query](../backend/app/api/staff_authority.py) checks staff, linked Trainer, identity, account and session. Reserve a unique address or invitation under lock. Revalidate after provider calls. The same retry key must never issue a second invitation.
+
+| Operation | Workload | SQL before → after | Local ms before → after |
+| --- | --- | ---: | ---: |
+| `POST /api/owner-profile/email-change` | Reserve Owner email | 36 → 14 | 149.8 → 134.0 |
+| `POST /api/trainers/{trainer_id}/email-change` | Reserve managed Trainer email | 47 → 20 | 38.9 → 31.3 |
+| `POST /api/staff/trainers` | Create Trainer and invite | 91 → 30 | 68.7 → 44.5 |
+
+#### Approval decisions
+
+Read the scoped proposal with the actor’s receipt. Reuse [locks](../backend/app/api/transaction_locks.py) only in the transaction or savepoint that acquired them. Serialize cancellation against approval and recheck authority across external calls.
+
+| Operation | Workload | SQL before → after | Local ms before → after |
+| --- | --- | ---: | ---: |
+| `POST /api/admin-requests/{identity}/decision` | Approve content | 43 → 20 | 33.9 → 22.8 |
+| `POST /api/staff/admins` | Create Admin | 65 → 30 | 39.7 → 25.6 |
+| `POST /api/requests/{request_id}/resolve` | Approve session time | 71 → 43 | 93.0 → 61.4 |
+| `POST /api/admin-requests/{identity}/decision` | Approve Trainer creation | 122 → 49 | 80.3 → 53.0 |
+
+#### Package changes and Undo
+
+Read the purchase and reversible event by key. [Delete eligible bookings](../backend/app/api/package_action_save.py) by ID and version in a set. Scope notices to authorized recipients. Undo must check the latest event, expiry and credit history.
+
+| Operation | Workload | SQL before → after | Local ms before → after |
+| --- | --- | ---: | ---: |
+| `POST /api/clients/{client_id}/purchases/{purchase_id}/actions` | Deactivate package | 41 → 13 | 40.2 → 27.3 |
+| `POST /api/clients/{client_id}/purchases/{purchase_id}/actions` | Delete future sessions | 45 → 16 | 54.8 → 42.7 |
+| `GET /api/package-actions/{identity}/undo-review` | Review deletion Undo | 46 → 8 | 32.3 → 14.9 |
+| `POST /api/package-actions/{identity}/undo` | Undo deletion | 116 → 14 | 83.7 → 36.4 |
+
+#### Reactivation
+
+Read acknowledgements, debits and occupancy together for the locked bookings. Restore only records belonging to the selected deactivation. Recheck conflicts and calendar versions when applying the reviewed dates.
+
+| Operation | Workload | SQL before → after | Local ms before → after |
+| --- | --- | ---: | ---: |
+| `POST /api/clients/{client_id}/packages/{purchase_id}/reactivation-review` | Preview new dates | 20 → 8 | 18.7 → 17.2 |
+| `POST /api/clients/{client_id}/packages/{purchase_id}/reactivation` | Restore package | 69 → 18 | 57.6 → 37.2 |
+| `POST /api/clients/{client_id}/reactivation` | Restore client | 217 → 37 | 128.1 → 48.3 |
+
+#### Client assignment
+
+Group lifecycle events by purchase and deduplicate weekly requirements. Limit [conflict reads](../backend/app/api/client_assignment.py) to eligible Trainers and overlapping intervals. Preserve historical responsibility and compare the locked scope with the preview.
+
+| Operation | Workload | SQL before → after | Local ms before → after |
+| --- | --- | ---: | ---: |
+| `POST /api/clients/{client_id}/trainer-assignment` | Reassign current Trainer | 183 → 38 | 131.2 → 73.0 |
+| `POST /api/clients/{client_id}/deactivation` | Deactivate client | 49 → 27 | 36.6 → 34.2 |
+| `POST /api/clients/{client_id}/reactivation-review` | Preview client restoration | 20 → 9 | 16.1 → 13.2 |
+
+#### Weekly schedules
+
+Project only required booking and Trainer columns on preview. Share [conflict checks](../backend/app/api/calendar_conflicts.py) and exclude only bookings being moved. Save locks full rows, rechecks supervision and updates both endpoints together.
+
+| Operation | Workload | SQL before → after | Local ms before → after |
+| --- | --- | ---: | ---: |
+| `POST /api/clients/{client_id}/weekly-schedule-review` | Preview with five clients | 22 → 10 | 12.59 → 11.86 |
+| `POST /api/clients/{client_id}/weekly-schedule` | Save weekly edit | 182 → 36 | 133.2 → 71.5 |
+| `POST /api/clients/{client_id}/weekly-schedule` | Propose weekly edit | 46 → 25 | 43.8 → 37.1 |
+| `POST /api/clients/{client_id}/weekly-schedule` | Repeat weekly proposal | 32 → 15 | 26.7 → 20.0 |
+| `POST /api/trainers/{trainer_id}/availability` | Propose availability | 30 → 15 | 29.3 → 27.1 |
+| `POST /api/trainers/{trainer_id}/availability` | Repeat availability proposal | 23 → 9 | 16.7 → 10.7 |
+| `POST /api/trainers/{trainer_id}/availability` | Save availability directly | 27 → 14 | 21.1 → 16.8 |
+
+Preview timings use 40 warmed reads per version. At 30 clients the median changed from 14.24 to 13.74 ms and the 90th percentile was effectively flat. The SQL comparison retains the original baseline.
+
+#### Trainer deactivation
+
+Load sessions and alternatives together. [Index overlapping intervals](../backend/app/api/trainer_deactivation.py) once per review and group notice recipients. Recheck assignment and finality after locking before moving bookings and revoking access atomically.
+
+| Operation | Workload | SQL before → after | Local ms before → after |
+| --- | --- | ---: | ---: |
+| `GET /api/trainers/{trainer_id}/deactivation-review` | First deactivation review | 24 → 13 | 400.9 → 358.3 |
+| `GET /api/trainers/{trainer_id}/deactivation-review` | Repeat deactivation review | 24 → 13 | 18.0 → 14.8 |
+| `POST /api/trainers/{trainer_id}/deactivation-review` | Review replacements | 25 → 13 | 20.1 → 14.0 |
+| `POST /api/trainers/{trainer_id}/deactivation` | Deactivate Trainer and move 12 bookings | 238 → 41 | 172.7 → 79.2 |
+
+#### Booking changes
+
+Reuse the locked purchase roster and ordered Undo evidence. Use one clock for schedule checks and apply versioned position changes together. Review requests remain distinct from direct changes.
+
+| Operation | Workload | SQL before → after | Local ms before → after |
+| --- | --- | ---: | ---: |
+| `POST /api/sessions/{session_id}/postponement` | Postpone booking | 176 → 37 | 126.6 → 67.6 |
+| `POST /api/sessions/{session_id}/time-change` | Change time | 65 → 32 | 53.8 → 36.4 |
+| `POST /api/sessions/{session_id}/trainer-change` | Change Trainer | 63 → 31 | 42.0 → 30.5 |
+| `POST /api/sessions/{session_id}/postponement` | Request postponement | 44 → 26 | 36.0 → 26.7 |
+| `POST /api/sessions/{session_id}/time-change` | Request time change | 45 → 25 | 35.7 → 27.2 |
+| `POST /api/sessions/{session_id}/trainer-change` | Request Trainer change | 43 → 24 | 33.9 → 26.9 |
+
+#### Session Undo
+
+Group booking fingerprints and load only relevant [immutable evidence](../backend/app/api/session_mutation_journal.py). Check event order, custody and downstream dependencies. Repeat authorization across storage reads. Legacy handoff records opening only.
+
+| Operation | Workload | SQL before → after | Local ms before → after |
+| --- | --- | ---: | ---: |
+| `GET /api/session-changes/{identity}/undo-review` | Review 12-session Undo, first visit | 137 → 26 | 297.9 → 255.8 |
+| `POST /api/session-changes/{identity}/undo` | Undo postponement | 389 → 45 | 219.8 → 59.3 |
+| `POST /api/sessions/{session_id}/handoff` | Record legacy opening | 45 → 24 | 33.1 → 26.5 |
+| `GET /api/session-changes/{identity}/undo-review` | Review single Undo | 41 → 17 | 27.7 → 15.4 |
+| `POST /api/session-changes/{identity}/undo` | Reverse one opening | 105 → 30 | 63.8 → 30.4 |
+
+#### Plan review and copy
+
+Read the eligible previous session and ordered rows in groups. Lock and recheck source and target, including signed history and client identity. Batch parent inserts, prescriptions and details. Do not copy recordings.
+
+| Operation | Workload | SQL before → after | Local ms before → after |
+| --- | --- | ---: | ---: |
+| `GET /api/sessions/{session_id}/plan-review` | Review exercise plan | 36 → 13 | 31.8 → 17.0 |
+| `GET /api/sessions/{session_id}/previous-plan` | Find previous plan | 52 → 18 | 37.3 → 20.6 |
+| `POST /api/sessions/{session_id}/copy-plan` | Copy six exercises | 138 → 55 | 94.6 → 52.7 |
+
+#### Plan and notes
+
+Batch plan changes and versioned corrections. Preserve per-result history. A plan needs only an exercise name from the user. Send empty strings for missing weight, reps, rounds and rest, plus an empty details list when appropriate. Personal Notes retains measurements and stays out of the client summary. Summary saves do not rewrite exercise rows.
+
+| Operation | Workload | SQL before → after | Local ms before → after |
+| --- | --- | ---: | ---: |
+| `POST /api/sessions/{session_id}/plan` | Replace plan | 100 → 39 | 96.9 → 64.1 |
+| `POST /api/sessions/{session_id}/outcome` | Save six outcomes | 60 → 32 | 48.4 → 40.1 |
+| `POST /api/sessions/{session_id}/outcome` | Correct six outcomes | 66 → 32 | 47.5 → 37.5 |
+| `POST /api/sessions/{session_id}/summary` | Save client summary | 47 → 26 | 33.3 → 25.6 |
+
+#### Signing and completion
+
+Reuse the reviewed evidence and verify both required signatures against the locked session. Concurrent completion must produce one debit and the corresponding pay and notice effects. Missing exercise targets cannot create measured progress.
+
+| Operation | Workload | SQL before → after | Local ms before → after |
+| --- | --- | ---: | ---: |
+| `GET /api/sessions/{session_id}/acknowledgement-review` | Review before signing | 30 → 13 | 21.4 → 14.3 |
+| `POST /api/sessions/{session_id}/sign-offs` | Save client signature | 37 → 15 | 29.8 → 17.3 |
+| `POST /api/sessions/{session_id}/sign-offs` | Save Trainer signature | 37 → 15 | 26.4 → 15.3 |
+| `GET /api/sessions/{session_id}/acknowledgement-review` | Review both signatures | 30 → 13 | 20.5 → 13.0 |
+| `POST /api/sessions/{session_id}/acknowledgement` | Complete session | 46 → 26 | 39.9 → 29.1 |
+
+#### Recording upload
+
+Read the scoped plan item and asset without rebuilding the full display. Reserve, authorize upload and verify the object before the locked commit. Keep ownership, size checks and recovery for a lost commit. Upload time is separate.
+
+| Operation | Workload | SQL before → after | Local ms before → after |
+| --- | --- | ---: | ---: |
+| `POST /api/session-media/intents` | Reserve recording | 41 → 16 | 36.5 → 30.1 |
+| `POST /api/session-media/intents/{key}/upload` | Issue upload permission | 41 → 15 | 34.6 → 16.1 |
+| `POST /api/session-media/intents/{key}/commit` | Commit verified recording | 139 → 50 | 131.3 → 74.9 |
+
+#### Recording playback
+
+Check the scoped booking and active exercise directly. Issue a short-lived playback URL only for the current asset. Recheck its version after download to reject stale or replaced media.
+
+| Operation | Workload | SQL before → after | Local ms before → after |
+| --- | --- | ---: | ---: |
+| `GET /api/sessions/{identity}/exercises/{item_id}/video/review` | Review recording | 36 → 13 | 23.7 → 16.5 |
+| `GET /api/sessions/{identity}/exercises/{item_id}/video` | Issue playback URL | 75 → 24 | 49.7 → 25.3 |
+| `GET /api/sessions/{identity}/exercises/{item_id}/video/check` | Check playback version | 37 → 12 | 25.6 → 12.8 |
+
+#### Assessment PDFs
+
+Authorize the Owner, check the person version, snapshot the answers and record preparation together. Release the connection before rendering. Retry with the original key after reauthorization. Review and confirmed import each parse the submission in one [isolated worker](../backend/app/assessment_pdf_worker.py) with per-document checks. Reparse the actual bytes and verify the review hash before committing all changes together.
+
+| Operation | Workload | SQL before → after | Local ms before → after |
+| --- | --- | ---: | ---: |
+| `POST /api/people/{person_id}/assessment-pdfs/export` | Export 11 health forms | 21 → 12 | 668.7 → 629.7 |
+| `POST /api/people/{person_id}/assessment-pdfs/review` | Review three PDFs | 20 → 9 | 1,193.2 → 430.7 |
+| `POST /api/people/{person_id}/assessment-pdfs/import` | Import three PDFs | 36 → 21 | 1,153.8 → 480.1 |
+
+The later timings cover six fixtures per version with one changed form and two blank returns. SQL counts use the earlier matched comparison. Single-file review and import were slightly slower at 410.1 and 414.2 ms. A later [connection lifetime fix](../backend/tests/test_assessment_pdf_exchange.py) releases the connection before rendering all eleven templates. Export timing predates that fix. The entire import batch shares 256 MiB, three CPU seconds and five wall seconds. Reject a failed batch without a partial write.
+
+#### Exercise library and sharing
+
+Check names by the trimmed-name index plus [exceptional candidates](../backend/migrations/versions/20261213_0061_exercise_names.py). Recheck names under lock at publication. When media is present, verify bytes outside the transaction and reauthorize before committing. Authorize report sharing separately and exclude private fields.
+
+| Operation | Workload | SQL before → after | Local ms before → after |
+| --- | --- | ---: | ---: |
+| `POST /api/exercise-library/save-intents` | Reserve at 2,000 entries | 9 → 8 | 26.24 → 11.35 |
+| `POST /api/exercise-library/save-intents/{key}/commit` | Publish exercise | 39 → 14 | 30.9 → 15.7 |
+| `POST /api/report-sharing` | Authorize progress report | 17 → 7 | 15.9 → 9.6 |
+| `POST /api/report-sharing` | Authorize session report | 26 → 17 | 20.5 → 15.4 |
+
+The later reservation comparison used 24 samples per version. At 30 entries the median fell from 10.09 to 8.83 ms. The capacity check can still scan up to 2,001 names. The number of exceptional names affects the work.
+
+#### Report delivery
+
+Project only the requested report and recipient. Look up actor receipts by exact key or fingerprint in one query, giving the key precedence. Require another review for a changed recipient. Reusing a key for different content returns HTTP 409. Queueing does not prove delivery.
+
+| Operation | Workload | SQL before → after | Local ms before → after |
+| --- | --- | ---: | ---: |
+| `POST /api/report-sharing/review` | Review progress report | 17 → 7 | 17.9 → 16.6 |
+| `POST /api/report-email/review` | Review progress email | 18 → 8 | 16.4 → 11.1 |
+| `POST /api/report-email` | Queue progress email | 23 → 12 | 19.5 → 15.3 |
+| `POST /api/report-sharing/review` | Review session report | 26 → 17 | 25.0 → 22.4 |
+
+#### Updating these measurements
+
+Compare identical inputs, roles and response shapes. Verify persisted changes, denied access, concurrency and same-key recovery. Repeat with larger real-world rosters and longer histories, inspect query plans and record regressions too. Keep stress limits separate from normal workloads. Update the operation row, measurement scope and the [journey](journey.md) together.
+
+### Earlier service inventory
+
+**Original milestone:55/55 accepted in merged source—54 server-connected operations and one local predicate.** Merged PR116 adds three separately source-accepted Admin-management operations, making58 named operations in current source; their final-head and fresh-main receipts are retained in [Journey](journey.md#1-november-2026--pr116-accepted-fresh-main-passed-and-documentation-reconciled). PR80 completed full permitted Undo after all required final-head gates passed. Each row below retains its real API evidence owners; full dated implementation, failure, repair and merge receipts remain in [Journey](journey.md). This is source integration, not deployment or production/provider/device acceptance. [Progress](../PROGRESS.md) owns remaining milestone work.
+
+### Notification audience checks
+
+Reviewed on 14 December 2026 against `f3b2bb19` from PR #228 and reconciled with `e1266746` and the local permission changes. The 15 December 2026 batch approval adds one POST path and a private GET receipt. The change to client activity across packages adds no new notification writer. No push category has been approved. The [audience guide](code-owners/notifications.md) describes the current app.
+
+#### Scope and evidence
+
+The [API contract](../backend/contracts/openapi.json) has 81 POST and 128 GET operations. Every POST is listed once below. The count includes previews, auth, transfer preparation and read receipts. A route may have more than one outcome. GETs cover reads, reviews, recovery, downloads, authentication and health. Opening a page, checking a receipt or replaying a command should never create another business alert. A recovered private verification notice concerns the existing request.
+
+I traced message writers, the [Admin supervision path](../backend/app/api/admin_supervision.py), [Undo journal](../backend/app/api/session_mutation_journal.py), [inbox scope](../backend/app/api/messages.py), [email events](../backend/app/email_events.py), [dispatcher](../backend/app/email_delivery.py), [staff invitation state](../backend/app/api/staff_provisioning.py) and [service worker](../public/sw.js). The inventory describes successful applied changes unless a row says otherwise. A supervised Admin action can create a review request before its domain write. Rejection, cancellation and conflict do not authorize the proposed changes.
+
+The existing [message API tests](../backend/tests/test_message_api.py) and three temporary local PostgreSQL probes passed 26 checks in total. The probes compared recipients before and after an Owner's direct booking transfer, client restoration and coaching note edit. They document existing behavior, including a missing recipient. This was source review plus targeted execution. No live accounts, mail providers or device pushes were exercised.
+
+### Master setup evidence from November 2026
+
+The saved 27 November catalog remains intact at `/workspace/deployment-review/cloudshell-setup-catalog-20261127`. Its original source checkpoint is `85739549a806ee6a5b84e6258f921a60debf18bd`; it contains 15 stages, a manifest and account-bound successful-script evidence. Its archive and every Git stash are preserved. Raw account-specific transcripts remain local rather than becoming reusable client defaults.
+
+The reviewed [prepare-review.sh](deployment/master-script/prepare-review.sh) is now retained beside the [setup guide](deployment/master-script/index.md). It invokes the current repository generators for foundation, hosting, probe/upgrade IAM and hosting access, producing local review artifacts. It makes no AWS calls. It is a preparation entry point, **not a finished unattended installer**.
+
+| Area | Evidence reconciled | Remaining master-script work |
+| --- | --- | --- |
+| Hosting IAM | VPC reads, Lambda alias permissions and WAF read/tag corrections succeeded in the 26 November operator receipts. | Generate from current source and compare installed role plus boundary; do not replay obsolete one-action patches. |
+| Private media S3 | User reported bucket installation and verified seven-day incomplete-multipart cleanup; completed objects do not expire under that rule. | Retain target-bound CORS, encryption/access checks and distinguish application media cleanup from bucket lifecycle. |
+| Deployment journal S3 | User reported CREATE_COMPLETE and verification of trust, policy/boundary, encryption, versioning and bucket policy. Four child role grants were subsequently verified. | Add current journal setup/role augmentation to the master entry point; preserve conditional writes and read actual current claim/receipt state. |
+| Recovery and retirement | Later coordinator work includes authenticated probe inputs, pre-backup retirement and protected backup/schema continuity. | Use current ownership/receipt contracts, not the catalog’s older stash; never delete uncertain workers or reset journal history. |
+| Manual release | PR162/164 manual source6fc9410 completed schema0053 and successful resume46109484195. | Final receipt/temporary-worker cleanup still need reconciliation; source completion alone is not resource-cleanup evidence. |
+| SES | Sender sheng@app404.ai selected; service wiring follows PR163. | Identity verification, sending authorization, configuration and durable event/email outcomes are not yet installed or accepted. |
+
+Next: extend the entry point with the missing current generators and recovery-aware readback, then rehearse a synthetic client profile offline and a separately authorized fresh account. Preserve success/failure/uncertain state at every stage. No AWS operation was executed by this documentation consolidation.
+
+The [source comparison](deployment/master-script/source-reconciliation.json) compares20 repository files with the inspected PR163 checkout and49 preserved workspace-local scripts/receipts with the archive. Changed owners need semantic reconciliation; an identical hash is not proof of current AWS state.
+
+#### Transactional email follow-up — 28 November 2026
+
+The local SES candidate adds validated optional hosting bindings (`email_runtime.py`); Cognito stays unchanged, plus a disabled worker template (`email_scheduler.py`). The setup sequence is owned by [email configuration](deployment/email.md). The `email` entry point now discovers actual owners with read-only AWS calls and emits scoped change-set requests and replacement GitHub configuration. It has not been rehearsed against AWS. Preserve the existing stashed catalog and successful account-specific receipts; do not replay historical setup. Remaining acceptance: run the preparation against actual sender/secret/role owners, inspect and install its reviewed prerequisites, then record authorized release/canary results.
+
+User clarification,28 November2026: the master script and workflow must bind to discovered real resources, including the newly created SES address identity; “SES sandbox” means the account's provider sending restriction, not a mock target. Read existing ownership and status, prepare only missing configuration, and keep synthetic fixtures confined to offline tests. See [email setup](deployment/email.md#real-aws-resources-and-ses-sandbox) for operator evidence and the production-access gate.
+
+### Developer deployment configuration and setup evidence
+
+#### Developer deployment configuration checkpoint — 26 November 2026
+
+| Requirement | Evidence / remaining action |
+| --- | --- |
+| Target profile and immutable GitHub OIDC identity | Configured; current workflows authenticated account418638389566 in ap-southeast-1. Client targets retain their own profiles. |
+| Image role / repository | Image45757042731 published current cbec3b3 under the existing developer scan exception. |
+| Probe role / private network / migration secret binding | Collection45759051113 succeeded; metadata only, schema20260924_0006. |
+| Maintenance role / owned snapshot | Recovery45762863015 verified encrypted snapshot fitfinity-test-release-00e78287cb0d472f99151582b9ded4f3 as snapshot_ready. Do not recreate. |
+| Upgrade role / worker | Creation45763378490 authenticated and submitted the owned stack. Invocation45764409003 omitted stack_id and failed before invocation. No migration occurred. |
+| Hosting role / CloudFormation service role / API boundary | Role existence is historical evidence only. Current policies, owning stacks and effective permissions require readback before rollout. Do not install guessed policies or replay CREATE. |
+| GitHub rollout flag and role variables | Current variable API returns403; user must confirm AWS_HOSTING_ROLE_ARN, AWS_SCHEMA_UPGRADE_ROLE_ARN and AWS_ROLLOUT_ENABLED. Do not infer values from source. |
+| Feature configuration | Last observation: auth enabled; invitations disabled; media and email corrections unset. Preserve these until reviewed target feature configuration and corresponding IAM are established. |
+| Runtime/frontend rollout and health | Not executed for this release; application remains paused. |
+
+#### Developer setup reconstruction checkpoint
+
+The [26 November reconstruction record](journey.md#26-november-2026--local-reconstruction-checkpoint-for-client-bootstrap) binds successful IAM, S3 and multipart-lifecycle operations to receipts and source generators. These resources and the API feature boundary are installed and operator-verified in the developer account; the runtime inline permissions and feature flags still await reviewed rollout. Use existing-owner updates, not historical CREATE snippets. Keep the API role/feature activation in the reviewed rollout. Completed-media cleanup scheduling remains unverified. The master client bootstrap is still planned; local CloudShell wrappers and records do not establish a tested client installation path.
+
+### Interaction and permission review from 14 December 2026
+
+14 December 2026 Singapore · Local worktree `fix/session-overview-recording` based on `c80b2305`. [Ordered task list](../PROGRESS.md#interaction-and-permission-work). This audit describes the branch candidate. Session file sharing moved into this branch. Permission cache reconciliation remains separate.
+
+#### Permission repair
+
+The observations below describe the earlier implementation. On `fix/permission-refresh`, the [provider](../src/components/PortalDataProvider.jsx) withholds affected actions after a confirmed Trainer denial. It refreshes account grants once without repeating the write. A denial alone cannot establish which grant or assignment changed. The [adapter](../src/services/apiPortalAdapter.js) discards affected reads on changed access and updates matching Trainer versions only after an authoritative permission save.
+
+[Two signed-in users](../tests-api/package-actions.spec.js) exercise a real revocation while confirmation is open. [Retained page tests](../src/services/apiPortalMembership.test.js) cover grant changes in both directions, the first visit to a client prepared at login, repeat visits and a late response. The [Owner view test](../src/features/trainers/ApiTrainerProfileEntry.test.jsx) holds the reread while a second edit starts. [Provider tests](../src/components/ClientCreationScope.test.jsx) cover package review and save, assessment denial, offline recheck failure and a late recheck after switching accounts.
+
+#### Recheck and implementation order
+
+**Edit uses the authorized record already displayed. Save checks the proposed change.** This supersedes the earlier background review on Edit. The [session regression tests](../src/features/sessions/ImmediateSessionActions.test.jsx) cover both roles through the production adapter and synthetic transport, plus ten cases with missing information held indefinitely.
+
+| Interaction | Current behavior |
+| --- | --- |
+| Session Overview, Exercise Plan, Outcome, Client Summary | Immediate editing with zero validation requests. Review the displayed version on Save. Opening the replacement trainer menu loads eligible choices and retains the reviewed evidence for submission. The server checks it again on write. |
+| Weekly schedule and profiles | Type against the displayed values. Review schedule conflicts and the approval outcome on Save. The email pencil opens while pending email status loads. |
+| Client, trainer and package actions | Keep a single dialog mounted while affected sessions, recipients, dates or replacement choices load. Trainer reactivation starts the eligibility check at confirmation. |
+| Messages, signatures, video, plan copy and restricted client details | Open the authorized content or the final dialog immediately. A read receipt runs independently. Sensitive controls wait for the required data. Closing a pending dialog retires its result. |
+| Email Report | Opening retrieves recipients or shows the approval requirement. Only explicit confirmation requests approval or sends the email. |
+| Save failures | The shared banner identifies denied writes and preserves specific server guidance. A hidden or unavailable record does not imply a particular grant changed. A lost response retains the original intent. A failed refresh after a verified package change does not turn it into another write. See [banner tests](../src/test/saveFailureBanner.test.jsx). |
+
+#### What was measured
+
+Local component probes held the review unresolved, entered a value and cancelled. Separate probes used the real session entry, service wrapper, adapter and a synthetic HTTP transport, with a fresh cached session per case. Counts exclude preparation, independent refreshes and writes. No live accounts or AWS timings were used.
+
+| Session Details | Owner before | Assigned Trainer before | Both roles now |
+| --- | --- | --- | --- |
+| Overview | /me then booking-review | /me then change-review | No validation requests |
+| Exercise Plan | /me then plan-review | /me then plan-review | No validation requests |
+| Personal Notes (formerly Session Outcome) | /me then outcome-review | /me then outcome-review | No validation requests |
+| Client-facing Summary | /me then summary-review | /me then summary-review | No validation requests |
+
+Before the change, each Edit triggered two requests and held Save behind the review. The eight isolated Edit taps went from **16 HTTP requests to zero**. A fresh cached mount and Cancel also used zero. This excludes intentional lookups, stale refreshes, authentication and actual saves. [Closing an editor](../src/features/sessions/ApiSessionDetailsRoute.jsx) can still consult the detail reader to apply a deferred update.
+
+[Fixed Weekly Schedule](../src/features/clients/FixedWeeklySchedule.jsx) retains the original slot IDs, values and client version while the user types. Save checks the original times and previews which sessions would change before confirmation.
+
+#### Acceptance criteria across branches
+
+1. **Pin opening behavior first.** Promote held-response probes to regression tests before changing implementations. Exercise both roles, cold and prepared navigation, fresh, stale and missing values, background return, cancellation and reopen. Count requests at the HTTP boundary and assert the actual fields on the first render. A valid local edit must enable Save without a pending read. Invalid local input and an unresolved original command may still block a new save.
+2. **Keep the original evidence.** Capture record identity, login generation, role, version, scope and original values when editing begins. Read pending commands locally by login, record and operation so an uncertain save restores its exact intent. Never submit a replacement or inherit another login's draft. Keep daily MFA, session expiry, CSRF, server authorization and receipt handling. Do not remove the shared authentication checks from commands.
+3. **Move validation to Save.** Remove the automatic reviews from [schedule](../src/features/sessions/useSessionSchedule.js), [plan](../src/features/sessions/ExercisePlanEditor.jsx), [notes](../src/features/sessions/SessionNotes.jsx) and weekly schedule. Compare the saved baseline before using a review obtained during Save. Where a decision depends on unprojected facts, show the actual current consequences before final confirmation. Preserve real measurements on comment-only edits, custom vs library exercises and the distinction between Trainer requests and immediate changes. Only fetch missing choices when needed. Do not interpret a partial list as the complete set of eligible trainers.
+4. **Handle the result before closing.** On verified success, apply the returned values and version to matching mounted and cached records, refresh incomplete dependencies quietly and retain the existing banner and position. A pending approval leaves the record unchanged. Field errors keep the draft. A stale version blocks submission and fetches the current authorized record for explicit review. A confirmed grant or scope denial immediately withholds affected data and controls, reconciles access once and retires late results as specified below. A lost response uses the original receipt. No automatic write retries.
+5. **Use one stable dialog per action.** Keep its title, known content, focus and close control mounted throughout. Show one shimmer per missing value. Do not replace the dialog after a read. Guard cancel, navigation, record switches and account changes against late state updates. Use inline busy feedback on the action that is actually running.
+6. **Verify the complete path.** Test both users concurrently, revoke access between Edit and Save, change another record version, lose a committed response and fail the follow-up read. Verify persisted data, prepared pages, the current screen, Back and reopen. Cover phone, iPad and desktop, including the stateful master walkthrough. Count HTTP calls for Edit, Cancel, Save and subsequent refresh separately. Check that no work was simply moved into a per-record login loop or a new poll.
+
+#### Why the existing write contract matters
+
+The [portal view revision](../backend/app/api/portal_reads.py) covers the display and scope. It is not interchangeable with a write's expected value. [Summary](../backend/app/api/session_summaries.py) also binds client and purchase versions. [Outcome](../backend/app/api/session_outcomes.py) binds plan and result versions. [Plan](../backend/app/api/session_plans.py) includes detail versions. [Booking](../backend/app/api/session_booking_review.py) includes other bookings, trainer versions and pending requests. [Trainer changes](../backend/app/api/session_changes.py) add the kind and approval outcome. The server rechecks these during submission.
+
+Use existing Save-time reviews where the original state can be compared or the user can review the exact consequences. Never silently adopt a fresh expected value over an older draft. If the loaded projection lacks a required baseline, include the relevant version evidence in the existing bounded detail projection, with matching direct, prepared and conditional response tests. Preserve old client compatibility. Measure query counts before and after. Do not calculate a browser substitute for the server's expected value.
+
+#### Popup and button audit before implementation
+
+| Current finding | Next change |
+| --- | --- |
+| Postpone and Previous Plan opened immediately in all four held-response cases across both roles. | Keep previews for affected slots and source exercises. Never replace or postpone until explicitly confirmed. |
+| Both roles waited on Client Sign and video. Trainer Sign and the limited client view also waited. Six of ten popup probes failed the immediate-dialog assertion. | Mount the known structure on tap. Only fetch missing signature evidence, authorized media or limited names. No camera access, signing, unrestricted detail or expiry assumptions during loading. |
+| The first pass uses a temporary review dialog (since removed) for assignment, lifecycle, package and report actions. | Replace the temporary surface with the final component. Use locally known facts immediately. Fetch only missing recipient, conflict, replacement or affected-record information. Defer eligibility-only checks to the user's commitment. |
+| [Email Report](../src/test/fixtures/ReportEmailButton.jsx) starts [sharing preparation](../src/services/apiReportSharing.js) before recipient confirmation. That path can create an approval request. | Keep opening and recipient display free of side effects. Keep approval and sending explicit. Closing a preview must not submit, queue, retry or lose track of a request. |
+| Profile, general client fields, package setup and exercise editing have local entry paths. Messages selects the row before marking read. | Preserve these paths. Test open controls while a normal refresh is outstanding. Keep intentional read receipts separate from validation. Exercise search and history can load missing data within their own controls. |
+
+The pre-change inventory covered 335 production JS/JSX files, 269 literal buttons and 453 JSX interaction sites. The original focused run passed 597 of 611 tests. Twelve failures involved replacing a temporary dialog and two covered stale export text. The final dialog now owns both loading and ready states, and the export expectations match the current labels. See the [follow-up checks](#permission-repair) for access changes.
+
+#### Local verification
+
+- The extended unit suite passed 1,971 cases in 198 files. The production build, PWA checks, lint and code health passed.
+- The master journey passed on desktop Chromium and the phone and tablet WebKit projects. Each journey compared the exact PDF and protected recording bytes with one simulated native share. The local database and storage fixtures are synthetic. The first setup ran out of disk before Playwright started. The isolated run passed all three journeys without retries. No live delivery or device behavior is inferred.
+- The focused session API run passed 31 desktop cases. The first desktop records and email run passed 26 of 29. Three old test flows still waited for a review on Edit or attempted to interact behind an open dialog. The revised [records tests](../tests-api/records.spec.js) assert zero weekly review requests on Edit, verify the first request on Save and explicitly cancel pending lifecycle dialogs before opening another editor. A separate phone check lost the test API during the fourth flow. With a fresh database, all four revised flows passed on each of desktop, phone and tablet (12 of 12).
+- The initial desktop simulator pass had 51 passes and eight failures. The onboarding assertions expected the old review wording or misused the disabled matcher. The read recovery test expected a failed receipt to keep the dialog closed. The [new assertion](../tests/m6-messages.spec.js) requires visible content, failure feedback, an explicit close and exactly one read write across reopening. All 42 focused desktop, phone and tablet checks passed, including video playback after completion.
+- The complete preflight passed all 414 visual cases in one run, with no skips or retries. The first run had one [phone checkbox difference](journey.md#14-december-2026-singapore--session-files-and-trainer-grants). The rerun kept strict thresholds and explicit pointer state. All 227 quality checks passed.
+- All 39 [Trainer creation](../backend/tests/test_trainer_creation.py) and [permissions](../backend/tests/test_trainer_approvals.py) cases passed, including compatibility with an older installed app.
+- The isolated backend ran with a pinned test image whose two dependency locks matched the source after the package installer could not resolve the registry. The infrastructure suite passed 1,219 checks. Of 1,662 backend tests, 1,659 passed on the first full run. A synthetic Trainer in [the role projection checks](../backend/tests/test_admin_security.py) lacked its new boolean. All three corrected cases and four new permission cases passed separately.
+- All 12 real API session handoff cases passed. Six report recovery cases initially expected the old interruption message. After updating the assertions, all 15 [report approval](../tests-api/report-sharing.spec.js), [notes](../tests-api/offline-recovery.spec.js) and [package](../tests-api/profile-recovery.spec.js) checks passed across desktop, phone and tablet. The approval flow verifies one request and no automatic sharing after recovery.
+- These are local results across the implementation pass. Hosted CI, physical device acceptance and deployment are separate.
+
+#### Changed Trainer access
+
+**When a protected action confirms a grant was withdrawn, the current screen, the Trainer's cached permissions and every affected prepared page must agree.** Reopening a page, pressing Back or receiving a delayed response must never restore that grant. The Trainer stays signed in. No one needs to visit Permissions.
+
+The server checks the current grant, client assignment and applicable package conditions. The browser has several copies of access information. The [account context](../backend/app/api/portal_context.py) carries direct grants. The [Trainer fingerprint](../backend/app/trainer_scope.py) covers all six settings. The [client detail](../backend/app/api/portal_directory_models.py) carries its own scope, plus Trainer data used by [the client page](../src/features/clients/ApiClientProfileEntry.jsx). [Login preparation](../src/services/portalInitialRead.js) stores those details using the same keys as later visits.
+
+[The adapter](../src/services/apiPortalAdapter.js) invalidates the Trainer's own profile, context and package reads on a changed Trainer fingerprint, but misses the affected client details. The [provider](../src/components/PortalDataProvider.jsx) handles authentication failures and can clear drafts or retire a creation workflow on denial. It lacks a common path that updates the mounted grants after an action rejection. A read denial can already evict its own domain in [the read store](../src/services/portalReadState.js). That alone cannot reconcile a different domain or data held in component state.
+
+#### Reproduction and required regression cases
+
+The seven local probes below failed their intended assertions. They used the real adapter with synthetic HTTP responses or the mounted provider with a stubbed service. They define the regression cases for the repair. Keep the account and login generation constant throughout each grant change.
+
+| Case | Observed before repair | Required result |
+| --- | --- | --- |
+| Package review rejected | Start with Manage Client Packages enabled. Return 403 from the action review. The cached client still reports the grant. | Withdraw the action immediately and recheck the current grants once. |
+| Package save rejected | Return 403 on the protected POST. The old page stops being reusable, but the only context request was at startup. | Update the rendered grants, fetch the current authorized page, and never replay the POST. |
+| Assessment write rejected | The mounted provider kept client creation enabled after a simulated grant denial. Only the initial load ran. | Remove the affected Add and Edit Clients controls and protected form content. Preserve unrelated authorized work. |
+| Ordinary client revisit | A verified refresh returned Add and Edit Clients off. A cached client still returned personalWrite true. | Update both the client scope and embedded Trainer permissions before reuse. |
+| Login-prepared page | Load the initial bundle, revoke access and return a new fingerprint and disabled grant on refresh. The prepared client still had personalWrite true without opening that client. | Test the first click after login, Back and a repeat visit. All must use the corrected access. |
+| Late response | Hold a client detail response, refresh to the revoked grant, then release the old response. It returned writable data. | Discard the old response and prevent it from populating either the page or cache. |
+| New grant | Refresh from off to on with a read-only client cached. The client stayed read-only. | Rebuild the affected scope on the next normal refresh. Enable only eligible assigned records. |
+
+#### Owner screen after saving Trainer permissions
+
+A separate local component probe rendered the Owner's [Trainer profile](../src/features/trainers/ApiTrainerProfileEntry.jsx) with a synthetic service. Clicking the enabled Edit button entered edit mode without another read. The Owner unchecked Add and Edit Clients. The save returned the unchecked value and version 8. The dialog closed, but the old version 7 checkbox showed checked. Changing the portal revision while holding the profile response left the old checkbox checked and Edit disabled. Releasing version 8 corrected both. This isolates a rendering delay without measuring AWS latency.
+
+[TrainerProfilePage](../src/features/trainers/TrainerProfilePage.jsx) exits edit mode and renders the old Trainer prop. [TrainerProfileRoute](../src/features/trainers/TrainerProfileRoute.jsx) triggers a reload. The [save service](../src/services/apiTrainerApprovals.js) verifies the returned permissions and version, but the page does not apply that result. The [resource hook](../src/hooks/useResourcePage.js) marks the retained view as awaiting verification while its revision differs.
+
+Apply a verified, committed result to the exact Owner-visible Trainer and matching cached copies before closing confirmation. Reconcile remaining data silently. Preserve review gates on real authority changes. Test a held refresh, a failed refresh, a late older result, pending approval, account switch and a second edit using the correct version. Never reapply a draft or replay a write after an uncertain response.
+
+#### Implementation and acceptance
+
+1. Read permissions from the signed-in context at startup. Reuse normal visible refreshes, navigation and resume. Add no permission timer, hidden polling or permission request on every tap. A new grant can wait for a normal refresh. A confirmed denial cannot.
+2. Distinguish an actual grant rejection from record scope, authentication, CSRF, validation, conflict and uncertain delivery. A generic 403 alone does not identify which grant changed. Withhold the disputed action or protected record immediately. Coalesce simultaneous denials into one fresh, login-bound context read that bypasses freshness. If that fails, keep disputed access withheld and offer retry. Never automatically resubmit a mutation.
+3. Apply the verified change to the mounted Trainer, menus, active editors, cached self profile, roster and client details, permission-dependent packages, forms, history and any affected prepared session views. Include on-demand pages, prepared pages retained in memory, and component-local copies. Drop restricted content, previews and actions before rendering. Refill only authorized affected views. Preserve unrelated cache hits, scroll position, safe drafts and the existing error banner. Return to the nearest permitted view if the record itself becomes unavailable.
+4. Invalidate outstanding work for the old permission state, including staged login data, page preparation, modal reviews and late retries. Use the existing login generation plus a permission revision or equivalent guard. Never let older results overwrite a newer permission state. Preserve expiry, daily MFA, account-switch cleanup and original write receipts.
+5. Test with independent Owner and Trainer sessions. Change each grant after login, during editing and between review and submission. Include grant restoration, loss of assignment, last credit, simultaneous denials, offline recovery, closing a dialog, switching accounts and delayed responses. Verify the database, cache and first rendered frame. Assert no extra per-click permission call, full reload, unrelated shimmer or repeated write.
+
+#### Interaction audit
+
+The following inventory describes the original audit before the first popup changes. Use the [recheck](#recheck-and-implementation-order) for current status.
+
+The source inventory covered 333 production JavaScript and JSX files, 269 literal button declarations and 453 JSX sites with a click, submit, pointer, press, selection or change handler. These counts include shared components and repeated controls. They do not count rendered buttons or prove every possible device interaction.
+
+#### Thirteen handlers that wait before showing the requested UI
+
+The common issue is that a busy indicator can start on the originating button while the editor or dialog still waits for data. For each entry, render the requested surface on the first tap. Use existing labels and authorized values, one shimmer per unknown value and an inline spinner on the action doing work. Keep final confirmation disabled until its required review succeeds. Cancelling or navigating away must discard late responses.
+
+| Area | Current wait in source | Keep authoritative |
+| --- | --- | --- |
+| Fixed weekly schedule | [ApiFixedWeeklySchedule](../src/features/clients/ApiFixedWeeklySchedule.jsx) waits before entering edit mode. | Let typing start immediately. Keep conflict preview and approval checks. Never overwrite typed slots. |
+| Assign Trainer | [ApiClientAssignmentButton](../src/features/clients/ApiClientAssignmentButton.jsx) waits before setting the draft. | Eligible Trainers, affected sessions and reviewed versions |
+| Client or package reactivation | [ApiClientReactivationButton](../src/features/clients/ApiClientReactivationButton.jsx) waits for dates and conflicts. | Current conflicts, proposed dates and eligibility |
+| Deactivate package or delete upcoming sessions | [ApiPackageActionButton](../src/features/clients/ApiPackageActionButton.jsx) waits before opening confirmation. | Ownership, affected session IDs, count, versions and deletion choice |
+| Deactivate client | [ClientDeactivationButton](../src/features/clients/ClientDeactivationButton.jsx) waits before confirmation. | Current dependencies and original receipt |
+| Deactivate Trainer | [ApiTrainerDeactivationButton](../src/features/trainers/ApiTrainerDeactivationButton.jsx) waits for the draft. | Reassignments, conflicts and complete replacement coverage |
+| Reactivate Trainer | [TrainerReactivationButton](../src/features/trainers/TrainerReactivationButton.jsx) waits when review is configured. | Lifecycle eligibility and version |
+| Postpone | [useSessionSchedule](../src/features/sessions/useSessionSchedule.js) waits before selecting the dialog. | Preview and exact affected bookings |
+| Previous Plan | [PreviousPlanDialog](../src/features/sessions/PreviousPlanDialog.jsx) opens after the preview arrives. | Reviewed source plan, destination and copy eligibility |
+| Recording | [ExercisePlanEditor](../src/features/sessions/ExercisePlanEditor.jsx) waits before selecting the exercise. | Recording access, expiry, replacement, safe playback and pending saves |
+| Session sign-off | [SessionDetailsPage](../src/features/sessions/SessionDetailsPage.jsx) waits before setting the signing method. | Existing signatures, signing order, role, completion, credits and payment |
+| Limited session client | [ApiSessionDetailsRoute](../src/features/sessions/ApiSessionDetailsRoute.jsx) waits for restricted details. | Show only permitted fields. Never substitute an unrestricted client profile. |
+| Progress report email | [ReportEmailButton](../src/test/fixtures/ReportEmailButton.jsx) waits for approval preparation and recipient review. | Keep approval submission and sending explicit. Verify recipients before enabling Send. |
+
+#### Keep and extend existing patterns
+
+| Area | Evidence and next check |
+| --- | --- |
+| Navigation, profiles and lists | [useResourcePage](../src/hooks/useResourcePage.js) can render retained authorized records. Hold each read and assert first-frame content on warm visits, page changes and tab returns. Missing or withdrawn data must never show another record's values. |
+| Session editing | [Session Details](../src/features/sessions/ApiSessionDetailsRoute.jsx) now validates on Save. A mismatched booking version stops before POST and preserves the draft. |
+| Messages | [MessagesPage](../src/features/messages/MessagesPage.jsx) selects the row before the read receipt finishes. [Inbox detail](../src/services/apiPortalInbox.js) has zero freshness. Preserve instant cached display and check whether duplicate reads are necessary. Keep version-sensitive actions guarded and test rapid read/unread. |
+| Client and package work | [Add Package](../src/features/clients/RenewPackageDialog.jsx) already opens while reviewing. Preserve that flow. Check changes in assignment and grant during submission. Keep the shared catalogue restricted. |
+| Health forms | [ClientAssessmentWorkspace](../src/features/clients/ClientAssessmentWorkspace.jsx) can render retained records. [Prepared roster](../src/services/portalPreparedRoster.js) stages assessment answers for managers only. Test the first permitted Trainer visit separately from repeat visits. Retire form data and local results after access loss. Keep PDF exchange Owner-only. |
+| Remuneration | [Pay reads](../src/services/apiPortalPay.js) reuse bounded, date-sensitive cached data. Test corrected amounts, withdrawn cycles and changes in scope. Require fresh financial decisions. |
+| Session sharing | [Session export](../src/features/sessions/SessionSummaryExport.jsx) prepares the reviewed PDF and authorized selected recordings for Owner and assigned Trainer. Admin approval remains PDF-only. [Tests](../src/features/sessions/SessionSummaryExport.test.jsx) cover three recordings, selection changes, expiry, retry, cancellation and unsupported transfers. [Master](../tests-api/master.walkthrough.js) compares the exact saved and shared bytes. Device delivery and timing remain physical checks. |
+| Writes and recovery | [Mutation dependencies](../src/services/portalMutationReads.js) often invalidate several data sets. Direct version-checked cache commits exist for Owner profile. Use confirmed values when complete, otherwise refresh affected records quietly. A failed follow-up read must never repeat a successful write. Preserve [uncertain command recovery](../src/services/apiCommand.js). |
+
+For validation errors, keep the draft and identify the field. For stale versions, reload the affected record and require review before submission. For missing or inaccessible records, remove stale access without inferring deletion from a masked 404. Recover network failures and uncertain outcomes separately. Keep the existing sign-in, daily MFA and email verification rules.
+
+#### Original evidence and limits
+
+- 609 of 611 focused frontend tests passed across 67 files. Two [SessionDetailsPage tests](../src/features/sessions/SessionDetailsPage.test.jsx) expected obsolete captions and legends. Those expectations have since been reconciled. The extended suite exercises actual file selection and the close control.
+- Five focused PostgreSQL-backed checks passed for client creation, profile editing, assessments, adding an own package and package revocation between review and save.
+- Six strict visual rechecks passed for time and Trainer changes across phone, iPad and desktop. No snapshots were changed for this audit.
+- The seven additional diagnostic probes used synthetic data outside the tracked suite. The provider probe simulated a write rejection. The login probe used the real initial-bundle parser, cache and adapter with a synthetic response. These checks do not demonstrate unauthorized server writes. The thirteen waits were identified by tracing control flow. Full CI, all-device timing and external sharing remain unverified.
+
+### Earlier dependency and certificate review
+
+Repository inputs unchanged; status reviewed **3 November 2026 Singapore**. PR120 merged as `1ba1573`, incorporating reviewed npm/Actions updates from PR119/118 and dependency-maintenance guards. Final-head [run41570031231](https://github.com/LimYouSheng/FitfinityReact/actions/runs/41570031231) and fresh-main [run41571995126](https://github.com/LimYouSheng/FitfinityReact/actions/runs/41571995126) passed; PR118/119 closed unmerged as superseded. No deployed patch acceptance is implied. This is a searchable inventory for manual vulnerability triage, not a clean scan certificate or a list of what is currently deployed. Manifests, lockfiles and workflow pins remain authoritative. Run `npm run versions:refresh` after reviewing input changes, inspect the resulting diff, then run `npm run verify:dependencies`. CI rejects stale generated tables/fingerprints; explanatory prose and deployment claims still require human review.
+
+Browser-source helper fingerprint: `scripts/prepare-browser-apt.py` SHA-256 `baed4e39f99a47bb2d247a2d7f3a855fd3873abeb45d7b86ca9c24551417b76f`. PR117 replaces the unreachable US regional archive with the official main archive; package suites, signing keys, runner label and Playwright version are unchanged.
+
+
+The runtime RDS TLS trust file is [global-bundle.pem](../backend/app/certificates/global-bundle.pem), downloaded from the [AWS RDS global trust store](https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem) on15 November2026. SHA256: `90a6f1a7978a1b1b096dca6c57511ca48d3b8cf052f8e704baf358f34ea2f21b`;114 CA certificates, earliest expiry18 May2061. `app/managed_secrets.py` pins the bytes and retains hostname verification (`verify-full`). The global bundle replaces the Singapore-only runtime trust selection to permit configured commercial regions; this does not change Python/OS/browser requirements. Focused tests verify the bundle and altered-byte refusal; actual AWS endpoint TLS acceptance still requires the target rehearsal. The earlier regional file remains historical evidence, not the runtime trust selector.
+
+### Earlier browser and infrastructure verification
+
+Configuration reviewed:3 November2026. Accepted maincc243fb and PR120 both pin Playwright1.64.1. The following engine versions/revisions are from the exact installed playwright-core1.64.1 browsers.json, checked against the lock; they are bundled configuration, not independently captured browser.version() output. Hosted runner images and platform-specific engine overrides require their own run evidence.
+
+| Configured engine | Bundled version / revision | Platform qualification |
+| --- | --- | --- |
+| Chromium and Chromium headless shell |156.0.8078.4 /1248 | Selected by desktop-chromium; not branded Chrome/Edge certification |
+| WebKit |27.2 /2370 | Selected by phone/tablet; package records mac14 and mac14-arm64 revision2251 overrides, which are not evidence those hosts were tested |
+| Firefox |157.0 /1555 | Available in the package but not selected by either suite; no Firefox acceptance |
+
+| Evidence observation | Source / configured hosts | What passed / what remains unverified |
+| --- | --- | --- |
+| Accepted main after PR117 |cc243fb; [run41260731060](https://github.com/LimYouSheng/FitfinityReact/actions/runs/41260731060); frontend macos-15, real-API shards ubuntu-latest | Complete frontend/backend/API gates, including1155 frontend browser and396 real-API cases. Exact hosted OS patch/browser.version() values are not recorded in this table; labels do not prove them. |
+| Separate reviewed dependency candidates | PR118 head50c1335 [run41371397837](https://github.com/LimYouSheng/FitfinityReact/actions/runs/41371397837); PR119 head6ad701a [run41371414485](https://github.com/LimYouSheng/FitfinityReact/actions/runs/41371414485); same configured profiles/host labels | All required gates passed on those separate heads. They do not accept the combined PR120 head. |
+| PR120 verified candidate |7f36ae8; [run41403809510](https://github.com/LimYouSheng/FitfinityReact/actions/runs/41403809510); macos-15 unit/build/browser profiles; ubuntu-latest quality/backend/API groups | All16 verification jobs passed:1511 units,1155 simulator browser cases,1422 backend cases,636 infrastructure cases and396 real-API cases, plus133 quality regressions. Exact OS patch/browser.version() observations are not retained here. Later source heads require fresh CI; merge/deployment remain separate. |
+| Physical developer-AWS acceptance | Designated Owner/Admin/Trainer records | Current deployed revision/device evidence remains pending; no real Samsung/iPad, branded Edge or Firefox acceptance inferred. |
+
+These are discrete source/configuration observations, not coverage of every earlier, later or intermediate browser/runtime version. Playwright's [exact package metadata](https://registry.npmjs.org/@playwright/test/1.64.1) declares Node>=20; Fitfinity deliberately selects Node24 via .nvmrc with a >=24.15.0,<25 project range and checks all locked engine requirements. That declared range is a configuration policy, not proof every patch in it has been tested. `macos-15`, `ubuntu-24.04` (API browser shards) and `ubuntu-latest` (other Ubuntu jobs) are workflow selections, not a complete upstream OS/architecture support matrix; consult the selected release's documented platform requirements before changing hosts. Externally prepared browser images/caches need their own matching metadata and acceptance.
+
+The release infrastructure suite covers target-bound observation, change planning, private upgrade and recovery. The separate backend PostgreSQL gate exercises transactional populated upgrades with synthetic records and actual restricted logins. The manual observer is a protected main-only workflow for its selected environment. [Deployment release evidence](deployment/workflows/index.md#62-deployment-preparation-and-acceptance)
+
+The deployed-schema follow-up adds two catalog-receipt checks against old/current isolated PostgreSQL schemas (historical backend1445), and one divergent latest/serving Lambda configuration regression (historical infrastructure716). The SQL file is an operator artifact, not an application route or automatic cloud job; its local results do not establish the deployed AWS revision.
+
+The private schema-probe preparation raises the backend inventory to1445 and offline infrastructure probes to667. `tests/test_release_upgrade.py` contains14 cases and `tests/test_schema_probe.py` contains9; they exercise old/current populated isolated schemas, fixed intent, identity/digest rejection, sanitized errors, expiry, absent staff-API routes and read-only write rejection. Run these through the existing Docker backend commands; no developer RDS connection is involved. The fixed SQL is also packaged in the production image, but source packaging and local tests do not establish live deployment.
+
+The Owner contact suite covers reviewed saves and uncertain-response recovery. See the [current inventories](development.md#current-implementation-versus-historical-receipts). The Exercise Library preview regression covers unusable metadata, playable video, decoder failure and replacement recovery; the real-API media-security suite retains rejection, inertness and fresh-login byte persistence across all browser profiles.
+
+Session-video component regressions cover late saved-preview success, missing/error replies after replacement, rejected replacement duration, and an old download error during conversion. These unit checks establish UI request ownership; real-API browser CI remains the persistence evidence.
+
+Manual AWS release preparation can also package reviewed private-probe bindings without credentials; the deployment guide owns its inputs and activation boundaries. Three additional offline cases bind the review to source/SQL and exact template bytes; infrastructure inventory is705 after the subsequent lifecycle regressions.
+
+The protected manual `aws-schema-probe.yml` lifecycle uses the existing offline infrastructure gate and never runs as a PR deployment. Its offline probes cover create/collect/cleanup ownership, stale/malformed artifacts, failed/uncertain outcomes and exact invocation bytes; these simulate AWS, unlike the separately retained PostgreSQL probe tests. The initial receipt recorded716 infrastructure and154 workflow/quality cases; current inventories are below. Activation and grants are owned by the deployment guide.
+
+Nine additional offline setup/network tests cover exact OIDC trust, operator/runtime boundaries, blocked permission escalation, foreign-secret rejection, wrong-account early refusal and metadata redaction. The initial inventory was716; these are simulated AWS checks, not evidence that the new role exists.
+
+Six additional IAM-installation checks bring the offline inventory to705: exact three-resource CREATE-only change sets, existing-resource refusal, single execution with actual-policy verification, uncertain-create preservation, template-drift rejection and the generated standalone installer running against simulated AWS. This installer is one-time access bootstrap; routine probe/release operations belong in GitHub Actions.
+
+### Earlier database inspection
+
+- Validation for this document applied all 52 revisions to an empty isolated PostgreSQL 17.11 container, reached `20261101_0052`, and inspected 104 application tables. The table-name set matched registered SQLAlchemy metadata. Diagram edges and cardinalities were derived from inspected foreign keys, nullability and uniqueness; inventory primary/unique keys came from that same schema. No production connection or customer rows were used. This does not replace full application CI, populated restore or deployed migration acceptance.
+
+### Prior account inventory and sender checks
+
+#### Resource inventory — reconciled 28 November 2026 (SGT)
+
+This is a source-and-receipt inventory, not a new live AWS stock count. Operator output in the conversation verifies the two named buckets below; retained deployment receipts and source define other responsibilities. A fresh account-wide count, configuration-drift check and cost inventory remain pending. Do not infer zero orphan resources from a successful rollout.
+
+| Resource | Purpose and owner | Last supported evidence / remaining check |
+| --- | --- | --- |
+| Frontend S3 + CloudFront | Immutable frontend release files; CloudFront is the HTTPS distribution in front of storage, not an S3 bucket. Hosting CloudFormation owns both. | Application stack UPDATE_COMPLETE and later manual resume were observed. Resolve the physical frontend bucket from stack resources; do not guess its generated name. Check retained release prefixes against current/rollback references before cleanup. |
+| `fitfinity-test-media-418638389566-ap-southeast-1` | Private library attachments/session recordings. `fitfinity-test-media` owns bucket/policy; application services own access leases and record-linked cleanup. | Operator verified installation and seven-day incomplete multipart cleanup on26 November. No completed-object expiration was configured. Current versioning, CORS origins, scheduled object cleanup and live feature acceptance need independent checks. |
+| `fitfinity-test-journal-418638389566-ap-southeast-1` | Durable release claims, stage intents, receipts and history. `fitfinity-test-deployment-journal` owns retained bucket/policy plus coordinator IAM. | User reported CREATE_COMPLETE and verified trust, role policy/boundary, encryption, versioning and bucket policy. Four child-role journal grants subsequently verified. Source uses private AES256 storage, versioning, seven-day incomplete-upload cleanup, TLS enforcement and conditional-write protections. Current object/claim state must be read before resumption/retirement. |
+| Journal IAM | `fitfinity-test-github-journal` coordinates journal state; maintenance, schema-probe, schema-upgrade and hosting roles append their own receipts. | Both identity policy and permission boundary were checked in the reported grant updates. Journal authority does not itself grant application deployment or database access. |
+| Temporary private worker storage and Lambda | Probe/upgrade helpers and their code/result storage are operation-owned, distinct from media and the durable journal. | Earlier CREATE_COMPLETE worker receipts exist; cleanup after the latest manual release is not verified. Inventory by operation/stack ownership before deleting anything; never delete a possibly running migration by age alone. |
+| ECR + application Lambda + API Gateway | Reviewed image digest, API runtime/version/alias and HTTPS API routing. | Manual source6fc9410 reached successful resume run46109484195. The final receipt should be inspected for exact bindings; later UI source is not deployed merely because CI passes. |
+| RDS PostgreSQL + snapshots | Private encrypted application database, protected pre-upgrade backup and schema/grants. | Operator reported available/private/encrypted DB and an available operation-bound snapshot; schema0053 upgrade subsequently completed. No new restore drill or current snapshot stock count is claimed. |
+| Cognito, WAF, Secrets Manager, VPC, IAM and logs | Identity/MFA, filtering, runtime secrets, private networking, least-privilege roles and finite-retention logs. | Existing hosting/foundation receipts and source owners remain authoritative. Past IAM corrections include VPC reads, Lambda alias and WAF read/tag actions. Fresh trust/network/log-retention drift inspection is pending. |
+| SES | Planned transactional email transport using selected sender `sheng@app404.ai`. | Sender choice is a product decision, not verified identity, production access or delivery evidence. Setup and feature wiring follow PR163. |
+
+Source owners: [journal storage](../backend/infrastructure/deployment_journal.py), [journal IAM](../backend/infrastructure/journal_setup.py), [hosting operator](../backend/infrastructure/hosting_operator.py), [portable onboarding](../backend/infrastructure/portable_onboarding.py), [storage lifecycle](data-lifecycle.md). Separate frontend, media, journal and worker storage so access and retention follow their purpose. This inventory adds no blanket permission or general bucket deletion rule.
+
+#### 8. Domain, DNS and HTTPS
+
+#### Email candidate resources (not installed)
+
+The local email candidate adds an SES sender identity/configuration, dedicated Secrets Manager dispatch secret, Lambda dispatcher, CloudWatch log group, dispatcher IAM role/boundary, disabled EventBridge schedule and Lambda invocation permission. The existing application role/boundary gains exact sender/secret grants; the existing Cognito pool remains on COGNITO_DEFAULT. The coordinator role/boundary gains only GetTemplate read access to the existing hosting-access stack. It adds two PostgreSQL tables through migration0054. These are proposed resources, not a current AWS stock count. [Email setup](deployment/email.md) owns sequencing and live acceptance; no new S3 bucket is required by plain-text mail.
+
+#### SES sender setup evidence — 28 November 2026
+
+The operator requested creation/verification of SES address identity `sheng@app404.ai` in account418638389566, ap-southeast-1, then reported verification completion. The supplied pre-verification readback shows sending enabled, production access false,200 messages/day and1/second. Post-click verified status remains to be read back; no domain identity, dispatch secret/worker, runtime SES grant or activated schedule is established by this evidence. SES sandbox is a real regional service restriction. [Email setup](deployment/email.md#real-aws-resources-and-ses-sandbox) owns configuration and actual-resource binding requirements.
+
+Subsequent operator readback confirms SES sender verified, production access false, runtime Active/Successful and transactional email disabled. ApiFunction/ApiRole belong to fitfinity-test-login; ApiBoundary belongs to fitfinity-test-github-hosting; StaffPool ap-southeast-1_La0Y3MXCj belongs to fitfinity-test-cognito and retains COGNITO_DEFAULT. The operator then supplied signing-secret ARN `arn:aws:secretsmanager:ap-southeast-1:418638389566:secret:fitfinity/test/email-dispatch-Vh1QVX` following secret creation. No secret value, runtime grant installation, worker installation or activation is evidenced. [Email setup](deployment/email.md#real-aws-resources-and-ses-sandbox) retains the configuration bindings and the decision to keep Cognito unchanged.
+
+### Earlier mobile and onboarding decisions
+
+#### Approved owner change set — implementation and deferred scope
+
+The owner approved the following changes on29 November2026. The candidate implements optional client email, onboarding names, numeric dates, device-specific orientation/dropdowns, presentation, 30-minute view retention, token-expiry recovery and video conversion limits. The owner reconfirmed PT sign-off, trainer Add Client permission and fillable-PDF exchange. The later persistent-login decision in BR-007 supersedes the earlier24-hour password-login proposal. Their product decisions are settled; implementation and live configuration acceptance remain pending. No deployed acceptance is asserted. [Progress](../PROGRESS.md#next-owner-change-set--agreed-implementation-disposition-above) owns execution scope/status.
+
+| Area | Agreed next behavior |
+| --- | --- |
+| Authentication and recovery | Persistent sign-in with a maximum10-year application/Cognito lifetime and password-free app-managed MFA every24hours (BR-007). Brief app switching preserves the page, pending verification and valid login; checks run without full loaders. More than30minutes away in the installed app returns Home without signing out. Explicit sign-out, revocation or invalid/expired credentials can end access; connection loss alone cannot. Existing shorter issued sessions require one fresh sign-in after activation. Live policy activation remains pending. |
+| Session completion | Require PT sign-off in addition to client sign-off for each session. The assigned trainer and client must both sign before completion; relevant signed-detail edits require fresh signatures. Partial signatures are not completion. |
+| Client email | Email is optional for client creation. Continuing General Details without it warns that no welcome or package-credit updates will be received until email is supplied; historical emails are not sent later. This does not make trainer login email optional. |
+| Tablet and presentation | iPad requests landscape and phones request portrait through supported native locking. No blocking rotation overlay; unsupported browsers remain rotatable. Use the same custom dropdowns on phones and iPads, including calendar month/year, without native overlay duplication. The installed PWA name is OneFitfinity Staff. Keep client/trainer name visible after creation step1; display dates as DD/MM/YYYY. |
+| Maintenance presentation | For confirmed maintenance, show a gear with the non-ripple loader and “Maintenance in progress. Please wait—we’ll reconnect automatically.” No Retry button; recover when service returns. Distinguish maintenance from connectivity and authentication failures. |
+| Button/calendar presentation | Remove bold weight from all buttons. Restore the missing line near the top of the monthly calendar after reproducing its exact location. |
+| Trainer authority | Only the Owner grants **Add and Edit Clients** and **Manage Client Packages**. The Owner can clear either permission during creation or later. The server checks active assignment and current grants when an action is submitted. See BR-004 and BR-038. |
+| Form export | Share All from the11-form overview. Preserve form designs, prefill known values and supply predetermined digitally fillable fields mapped to internal fields. Tell clients to preserve filenames and save digitally; inspect existing PDFs before estimating implementation. |
+| Form return/import | Bulk upload matches expected filenames and embedded client/form/template-version identity; filenames alone are insufficient. Validate mapped values and show a review before saving. Retain uploaded PDFs and protect signed records from silent overwrite. Completed, partial, blank, duplicate and mismatched returns are distinct: partial valid answers remain drafts with missing fields shown; blanks do not erase existing values; duplicates/mismatches need review. Flattened/scanned files cannot use automatic field import. OCR and a client forms-link portal are outside this agreed scope. |
+
+Additional owner-reported mobile corrections on30 November2026: right-align the fixed weekly schedule time; stack Postpone below Change ad-hoc date/time; investigate the empty individual-exercise catalogue and failed Deactivate Package action against deployed evidence. Move Deactivate Package to the bottom-right of Current Package using the shared red deactivation styling, preserving the breathing space between the package name and trainer row. The Owner later confirmed that the library showed no active entries. See BR-048 for the starter library. The live package deactivation issue still requires verification.
+
+Additional accepted UI detail (30 November): use the actual Session Outcome → Client-Facing Summary → Acknowledgement layout. Outcome values align right with labels left. Acknowledgement shows separate client/trainer evidence, Client Signature / Trainer Sign-off controls inside Acknowledgement, with Export Summary and completion retaining their existing workflow; no “Requires…” text beneath Complete Session. Preserve late/no-show exceptions and enforce completion rules server-side. Audit all light-mode button states for readable contrast, including disabled controls; all button labels use regular weight. Fixed-weekly time values align right across phone, iPad and desktop, with day labels left. Postpone below ad-hoc time remains phone-only; other iPad/desktop arrangements stay unchanged. Light-mode buttons use darker fills and visible borders while retaining readable text, distinct disabled states and red destructive actions; dark-mode colours are preserved. Custom dropdowns cover both phone and iPad. Video source-file processing limits are separate from final upload limits; validate duration after native-camera return and do not claim the OS camera was stopped at one minute.
+
+Deployment-workflow repair is also included in the capped PR; its operational requirements are owned by [Deployment](deployment/workflows/index.md#protected-coordination-and-recovery). No new endpoints, schemas, signature guarantees or import acceptance are asserted by this decision record.
+
+### Previous engineering handovers and release checkpoints
+
+#### 16 December 2026 Singapore — Profile and session follow-up
+
+The `fix/clear-exercise-plan` branch combines Oracle revision 16, the profile changes, timed notifications and clearing a saved plan. The profile test now advances beyond the expiry date of a package with unused sessions. It reproduced “Credits left” with the old status logic and passed on desktop, phone and tablet with the fix.
+
+The user chose focused checks locally and full verification in GitHub Actions for this branch. Track [PR 231](https://github.com/LimYouSheng/FitfinityReact/pull/231) for the complete application, visual and security results before merge. The first run exposed a stale phone display assertion and eight Add Package phone references that still showed the previous profile behind the dialog. Staging and physical device verification remain separate. Earlier local-only checkpoints below are historical.
+
+#### 16 December 2026 Singapore — Personal and managed profiles
+
+[UI Oracle revision 16](https://drive.google.com/file/d/1PjjdFg5Sa3-AKHDUEZr5iBFMVElKXd6_/view) refreshes 133 images on 57 pages in the same private PDF. My Profile uses the same General Information layout as profiles opened from the directory. The first five fields match across roles. Clients keep their membership, start date, emergency contact and assigned trainers. Staff keep Role and trainers keep their professional details. Profile section fills and row dividers follow the same rules in both themes.
+
+Local browser checks covered all three personal profiles, Owner viewing Admin, Admin viewing Trainer, and both Owner and Admin viewing Client at five widths per theme. The width checks used fixtures. The database-backed browser tests separately verified the Owner’s Admin edits after reload and the Admin’s own contact details and verified email change. The portal context now returns only the signed-in Admin’s contact record alongside the existing approval lookup. Deployment and physical device verification are still pending.
+
+#### 16 December 2026 Singapore — Client and Trainer section headings and timed notifications
+
+[UI Oracle revision 15](https://drive.google.com/file/d/1PjjdFg5Sa3-AKHDUEZr5iBFMVElKXd6_/view) replaces 90 screenshots on 30 pages in the same private file. Client and Trainer sections share the Upcoming Sessions heading fill and divider across themes. Editing keeps the heading band and its actions. Holding a touch or mouse press pauses a timed notification. Release resumes the remaining time, even when the cursor stays on the message.
+
+The app changes are local on `fix/clear-exercise-plan`. The assessment PDF actions remain Owner-only in the API workflow. The local demo still lacks that workflow. See [Journey](journey.md) for the checks and remaining release work.
+
+#### 16 December 2026 Singapore — Clearing an exercise plan and client profile status
+
+[PR 230](https://github.com/LimYouSheng/FitfinityReact/pull/230) merged as `4b378b6e`. Local follow-up on `fix/clear-exercise-plan` lets staff remove the last exercise from an existing plan, confirm and reopen the session with Start Plan. Clearing does not change the appointment or consume credit. Previous Plan skips cleared plans. The client profile no longer displays “Credits left” when unused credits keep a client active after expiry.
+
+See [Journey](journey.md) for verification and limitations. Run full preflight before publishing. The demo health-form PDF controls remain a separate finding. The later checkpoint above covers touch notifications. Earlier draft PR 230 checkpoints below are historical.
+
+#### 15 December 2026 Singapore — Preserve explicit Mark as Unread
+
+The [phone API job](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49552123180/job/152569458647) on `be5e42ef` failed after marking a message unread and reloading. A refresh that delivered the unread row before the popup finished closing could cause the browser Back event to mark it read again. The component test reproduced the second write. The popup now uses the same guarded close path as other message actions and checks the original popup identity. The API test verifies the saved unread state before reload and the rendered row afterward.
+
+Local verification passed 26 Messages unit tests, three real API browser cases, 15 simulator cases, lint and code health. The previous run's queued phone and tablet simulator jobs were cancelled. Review the full GitHub checks on the latest [draft PR 230](https://github.com/LimYouSheng/FitfinityReact/pull/230) commit. The Owner, Admin and Trainer worksheets now include an immediate refresh after Mark as Unread.
+
+#### 15 December 2026 Singapore — Browser verification follow-up
+
+[PR 230](https://github.com/LimYouSheng/FitfinityReact/pull/230) remains in draft. On `241192f6`, [all three visual suites](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49541298805), CodeQL, backend, API browser, unit and master checks passed. [Simulator verification](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49541298785) failed in eight cases across four scenarios.
+
+Calendar ranges, trainer activity, reminder dates and the signing hint now use the same short month names, including Sept. The signing hint uses the scheduled gym time. The Undo test waits for the read receipt after closing the message and uses that saved state for each expiry and reversal check. The 12 focused browser cases and 62 related unit tests passed locally, along with lint and code health. Check GitHub Actions on the follow-up commit for full verification. Physical-device acceptance remains open.
+
+#### 15 December 2026 Singapore — Revision 14 verification for draft PR 230
+
+The UI workflow on `fix/permission-refresh` splits regression, dark and light into parallel jobs. The inventory maps 246 Oracle entries to 138 states. Both themes exercise every state on phone, iPad and desktop, including 30 states originally illustrated in only one theme. The 828 theme screenshots use local fixtures. Together with 414 existing regression screenshots they give 1,242 visual checks.
+
+Current membership remains visible when a qualifying package has started and health forms are outstanding. A future package does not confer current membership. The master walkthrough retains its existing scope.
+
+Preflight passed all 1,242 screenshot comparisons and 227 quality checks. The local backend suite passed 1,670 tests with isolated PostgreSQL and the prepared dependency image. In the full API browser run, 497 of 498 passed. The phone Admin Undo case hit the 30-second deadline at the final Owner confirmation. The same case passed on desktop and tablet. On a fresh isolated phone run it passed in 19.1 seconds with the same deadline and verified the single reversal.
+
+The remaining full runs moved to GitHub Actions at the user’s request. Physical camera and native sharing still need device verification.
+
+#### 15 December 2026 Singapore — Local profile and session updates
+
+An Admin can verify a new login email from My Profile. Browser tests covered resuming verification, signing out and returning to the same account on desktop, phone and tablet with the test identity provider. Session History and Upcoming Sessions share three columns on larger screens. Add package now sits beside the primary action. The [Revision 14 Oracle](https://drive.google.com/file/d/1PjjdFg5Sa3-AKHDUEZr5iBFMVElKXd6_/view) gives each signer a row in Acknowledgement. The eye opens the saved evidence. Correct saves the client signature against the original no-show with no second trainer signature or debit. A legacy no-show without original trainer evidence displays a warning and cannot be corrected from the signing panel.
+
+All three local master journeys passed with Personal Notes and the client-facing summary saved before signing. The walkthrough waits for Completed and both saved signatures before reading the credit balance and checking both signatures after reload. The 30 strict session visual cases passed across three viewports. WebKit used the file attachment fallback. Physical camera, operating system share targets and delivery remain device checks.
+
+#### Client participation and membership, 14 December 2026 Singapore
+
+[PR #228](https://github.com/LimYouSheng/FitfinityReact/pull/228) merged as `31fbcc56`. The [PR checks](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49230933354) passed. [PR #229](https://github.com/LimYouSheng/FitfinityReact/pull/229) merged on top as `e1266746`. [Fresh main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49253607371) passed all 22 jobs after a targeted retry of the unallocated desktop runner. The [release coordinator](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49261883216) reached approval. Neither merge deployed the application.
+
+The Owner approved [cross-package client status and signed attendance](business-rules.md#br-039), [automatic membership](business-rules.md#br-057), separate client and purchase badges, and centered remuneration visibility controls. The branch keeps manual lifecycle authority independent of credit exhaustion so renewal and completed-session history remain available. The [interaction work](#interaction-and-permission-review-from-14-december-2026) and migration 0063 are in #228. See [Journey](journey.md) for earlier test evidence.
+
+[Post-merge CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49234329563) failed in the desktop renewal reminder test. The merged fix waits for the asynchronous Owner receipt before checking its contents. The desktop, phone and tablet reminder tests passed locally. The fix passed on PR #229. Post-merge checks and deployment remain separate.
+
+Local preflight, the complete frontend unit suite, the affected PostgreSQL tests and the stateful master walkthrough on all three browser projects passed. See [local evidence](journey.md#14-december-2026-singapore--client-activity-across-purchases). The [first hosted run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49241297321) passed the browser checks. Three role cases in the directory projection test used a stale replacement for the bounded query helper. Revision `15c500ff` uses the real helper with synthetic rows. All 29 PR checks passed at that revision. The [targeted retry](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49244447670/attempts/2) cleared a Microsoft package repository HTTP 403 during browser installation on shard 2. The combined API check and build passed.
+
+#### Local follow-up on fix/permission-refresh
+
+- [PR #230](https://github.com/LimYouSheng/FitfinityReact/pull/230) remains in draft. The [rollback and directory fixture corrections](journey.md#15-december-2026-singapore--oracle-and-workflow-review-on-pr-230) passed all 1,219 offline infrastructure checks and 40 Admin security tests locally. Verify the new head in CI before review.
+
+- [UI Oracle, Revision 10](https://drive.google.com/file/d/1PjjdFg5Sa3-AKHDUEZr5iBFMVElKXd6_/view) is the approved screen reference with corrections for review. The 214-page Drive PDF matches the local copy (MD5 `4cbc004f5f2068fade2bd5533184a6b2`). The light index starts on page 118. The account menu and Owner profile with email changes enabled are on 123–124. The client and trainer directories on 137–138 show only Pending. Open the profile for remaining requirements.
+- Check signature clearing on 176, video saving on 183, PDF sharing on 187 and the Messages tabs on 188. Each reference has phone, iPad and desktop captures with synthetic records. Preserve the agreed screens and update only approved changes.
+- The [Owner walkthrough](uat/owner.md) passed locally across all three automated browser projects with a disposable API and database. Check the new [approval and intake rules](business-rules.md#br-044) with migrations 0064 and 0065. Hosted sign-in, email delivery, physical camera, device sharing, staging and CI still need separate evidence for the new head.
+
+- [Calendar](business-rules.md#br-051) shows Owner and Admin totals, seven weekly rows and a monthly grid with centered dates above dumbbell counts. The default week follows today. Reset to today in the picker clears the date label. Trainer Weekly lists appointments by date without duplicate counts. Trainer Monthly uses the same count grid and opens a day popup with the trainer’s sessions.
+- In-app banners appear below the header. Success, info and warning notices show a six-second timer while idle. Errors stay until dismissed or resolved. Reduced motion disables the entrance and countdown animations.
+- The returning MFA screen identifies the account, centers the six digits and provides a top-left exit. First login keeps Back. Section corners are square and controls stay rounded.
+- Record stays inside Fitfinity on supported phones, tablets and computers. Stop or the one-minute limit saves the captioned clip automatically. Attach remains available independently. Real Samsung and iPad capture still require device acceptance.
+- Installed phones request portrait and iPads request landscape on entry and resume. Browser support varies. No overlay blocks access.
+- Offline startup can resume the initial read without navigation. Background tabs and mounted workspaces do not run these retries.
+- [Trainer permission changes](#permission-repair) update the affected account and retained pages. The Owner sees a verified checkbox change immediately.
+- [Exercise planning](business-rules.md#exercise-planning) requires only a name. A saved name-only plan can take a recording. Reopening the session keeps missing targets empty regardless of the filename.
+- Personal Notes displays one staff-only field. The client summary still includes duration.
+- [Notification review](code-owners/notifications.md#operation-inventory) covers the 80 POST operations and links to current role coverage. Branch 4 owns changes to email and push delivery. [Role and channel decisions](code-owners/notifications.md#channels-by-recipient) are still pending. No delivery or backfill is enabled by this review.
+- [API Contracts](api-contracts.md#query-structure-and-local-timings) now contains the query design and historical local measurements. The separate performance reports have been retired.
+- [Branch 3 verification](journey.md#14-december-2026-singapore--branch-3-calendar-and-local-verification) passed preflight, 414 screenshot cases, 227 quality checks, 2,001 unit tests and 45 focused browser checks. All three stateful master walkthroughs passed before the final dashboard and banner edits. That check covered the earlier revision.
+
+#### Earlier update order, trainer permissions and session editing, 14 December 2026 Singapore
+
+[PR 227](https://github.com/LimYouSheng/FitfinityReact/pull/227) merged at `c80b2305`. [Main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49183926021) and [developer rollout](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49184333614) passed, including resume and cleanup. The developer waiver for image `3814b61a` expires on 17 December 2026 at 23:59:59 Singapore time.
+
+The earlier local change on `fix/session-overview-recording` removes the duplicate video Close action, hides Share and Postpone while editing Session Overview and gives the booking warning a full row. The Owner’s **Add and Edit Clients** checkbox reuses the existing Add Client grant. Trainers with that permission can also edit personal and contact details on assigned active clients with remaining credits, even before the first session. This original contact-edit change alone required no migration.
+
+Local startup now checks for and applies a safe update before account preparation. A due daily lock hides the workspace immediately and checks before showing the code field. Ordinary authenticated returns still preserve the page and offer Reload. See [installed app updates](runbook.md#installed-app-updates).
+
+Local permission checks passed for 316 frontend tests, 84 PostgreSQL-backed API tests and 24 strict trainer screenshots. All three master walkthroughs passed with the new Trainer edit and reload step. Frontend lint, code health and backend lint and formatting passed.
+
+The earlier session checks passed for 307 focused unit tests, nine browser interactions, three stateful master walkthroughs, four API permission tests, 84 distinct strict visual scenarios, lint and code health. The timing warning occupied one line in Chromium and WebKit at ten widths each from 320 to 1440 pixels. After retaining the share component during editing, the session checks passed again. These were pre-merge checks. Check physical devices after release.
+
+#### Exercise planning and portal updates on top of PR 220
+
+The client package bin aligns with Trainer and the plus opens Add Package. Admin uses the Trainer menu pattern. Exercise names share the final line with status. Page selection uses existing versioned saves and stops on uncertainty. The [owner checks](uat/owner.md#reports-exercise-library-and-recordings) cover cancellation, reactivation and retained details. This follow-up builds on [PR 220](https://github.com/LimYouSheng/FitfinityReact/pull/220), merged at `7c597db` after all PR checks passed. PR 221 required 1,658 backend cases, 1,179 simulator cases and 447 real API browser cases.
+
+[PR 221](https://github.com/LimYouSheng/FitfinityReact/pull/221) also keeps Check Undo available when a refresh reports a committed change after its response was lost. It reads only the original receipt. The exercise selection test follows the menu into the editing panel and verifies the selected row and menu closure.
+
+#### API rounds 1–17, merged in PR 220 on 13 December 2026 Singapore
+
+[Migration 0062](../backend/migrations/versions/20261213_0062_starter_exercises.py) installs 49 starter exercises once on an empty database. The Owner manages them from then on. The picker checks an empty cached library on first use and the master walkthrough checks both the migrated entries and the unfiltered Trainer choices. Bulk selection applies to the current page. No AWS data was changed.
+
+[Header progress and Reload](runbook.md#installed-app-updates) replace the update dialog. A prepared replacement can activate at startup before the portal prepares private data. A return to an open window keeps work on screen. The [role worksheets](uat/owner.md) describe device checks. The combined master walkthrough passed locally on all three profiles. Physical device testing still requires deployment.
+
+[API Contracts](api-contracts.md#query-structure-and-local-timings) contains the merged query designs, route classifications and local measurements. See [Assessment PDFs](api-contracts/clients-and-packages.md#assessment-pdfs) for export connection lifetime and batch limits. The [journey](journey.md) retains the earlier experiments.
+
+#### Previous application releases
+
+The [performance changes](https://github.com/LimYouSheng/FitfinityReact/pull/217), [stateful regression](https://github.com/LimYouSheng/FitfinityReact/pull/212) and [update and email fixes](https://github.com/LimYouSheng/FitfinityReact/pull/218) merged. [Main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48970502352) passed all 22 jobs on `70db2e7`. The paired API and UI use migration `20261212_0059`. An update restores the signed-in workspace before showing the prepared views. Pending email actions open under the pencil. Cancel releases the address and retires the notice. Local tests used synthetic accounts.
+
+The [previous developer image](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48972242805) was published and held at scan review. The user approved the exception for that image through 17 December 2026 at 23:59:59 Singapore time. [PR 219](https://github.com/LimYouSheng/FitfinityReact/pull/219) merged as `e75a172`. [Developer coordination 48978694023](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48978694023) succeeded on 12 December at 21:57 Singapore time using that policy and the retained image. All 17 stages passed, including upgrade, rollout, resume and both worker cleanup checks. The deployed migration is `0059`. The combined performance and exercise changes await rollout.
+
+[PR 214](https://github.com/LimYouSheng/FitfinityReact/pull/214) merged as `502f1b3`. It reorders role menus, aligns PDF controls and inline spinners, prepares the selected Owner archive on demand or after the toolbar settles, and reduces simultaneous import reads. Preparation itself is audited. It also shortens engineering entry points and adds [preflight and run inspection](development.md#engineering-preflight). The [technical guide](code-owners/technical-behavior.md#8-assessments-reports-and-private-media) identifies the implementation.
+
+[PR 215](https://github.com/LimYouSheng/FitfinityReact/pull/215) merged as `488f52b`. The recording playback change binds the post-download check to the active asset UUID and version. Publish the API and client together. Older bundles must update to play recordings.
+
+[Main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48938528404) passed all 21 jobs. The user approved the exact developer waiver for retained image `8bdbc46c` after the scan hold. [PR 216](https://github.com/LimYouSheng/FitfinityReact/pull/216) merged the waiver. [Release 48942013966](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48942013966) installed the paired application and passed index, liveness, readiness, resume and cleanup checks. The operator subsequently confirmed [the SES sandbox and disabled dispatcher](deployment/email.md#developer-walkthrough-mail-preflight). Complete the [Owner walkthrough](uat/owner.md#owner-and-trainer-walkthrough), including installed Samsung file-picker return, iPad sharing and [managed Trainer mail](deployment/workflows/index.md#managed-trainer-email-verification). Browser simulation alone cannot establish device memory behaviour or delivery.
+
+The [API contract index](api-contracts.md#query-structure-and-local-timings) tracks four merged operations, 51 additional merged operations, no pending rewrites in the original shortlist and 149 deferred or retained routes. [PR 217](https://github.com/LimYouSheng/FitfinityReact/pull/217) merged as `c0bd95a` and includes email send, verify and reconcile. It uses a [combined portal read](api-contracts.md#http-endpoint-index) after a fresh challenge or an authenticated update reload. It preserves the prior login and daily verification requirements. The [browser regression](../tests-api/read-cache.spec.js) checks initial preparation, opening records and page-two navigation. Validate large rosters, activity-heavy accounts and actual AWS latency before extrapolating local results.
+
+The [master regression](development.md) checks the blank exercise picker against a separate active library read before searching and saving. It follows one Owner and invited Trainer through a shared set of records per device. It runs separately from the existing API shards. Real inbox delivery and camera acceptance still need the target environment.
+
+#### Interaction and permission work
+
+PR #228 covers session file sharing, immediate interactions and save feedback in the [handler inventory](#thirteen-handlers-that-wait-before-showing-the-requested-ui). The [permission repair](#permission-repair) is local. The Trainer loses the affected actions on confirmed denial. The portal rechecks permissions once without replaying the request. The Owner sees the verified saved state even during a slow refresh.
+
+1. Run the integrated checks after the new regression tests. Focused checks passed for previously unopened login-prepared records, revisits, an offline recheck and switching accounts during a recheck.
+2. Check delivery of three recordings and a PDF on installed phones and tablets. Inspect the received PDF and play each video. See [UAT-051](uat/owner.md).
+3. Decide [push audiences by role](code-owners/notifications.md#channels-by-recipient) before enabling any device events. Never send old events when a flag changes or a device reconnects.
+4. Keep the [remaining recovery audit](#keep-and-extend-existing-patterns) separate. Check stale versions, removed records, uncertain writes and offline recovery without weakening MFA, approval or receipt checks.
+
+#### Approved verification and section layouts
+
+The [shared verification form](../src/features/account/Verification.jsx) has centered digits and placeholder text, a left-aligned heading and guidance, and a full-width Verify button. First sign-in keeps the back chevron. The returning account has a name when known and a top-left Sign out icon. Keep verification feedback inline until the workspace actually needs preparation.
+
+[Section containers](../src/styles.css) have square corners, including loading and editing states. Buttons, fields, badges and avatars keep their existing shapes. Review the three browser layouts and check the installed app after deployment.
+
+PR117's minimatch override is merged; PR120's dependency/inventory guards and consolidated updates are merged in1ba1573 with final-head and fresh-main verification passed. Preserve the patched override until reviewed upstream resolution and complete verification justify removal. [Journey](journey.md#complete-journey) retains advisories, rejected attempts and historical scans; the [runbook](runbook.md#dependency-maintenance) owns update policy.
+
+PR 211 merged in `038c2e3` and [main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48912389900) passed. The [retained image](deployment/workflows/index.md#temporary-developer-image-exception) needs a separate protected rollout after acceptance of its exact developer exception. The image build did not deploy the application or enable managed Trainer verification.
+
 ## 16 December 2026 Singapore — PR 231 walkthrough and package screenshots
 
 The first [walkthrough run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49701698855) stopped on all three devices when the saved number appeared as `+65 9123 4568`. The test now checks the exact Mobile Number value before and after reload and still requires `91234568` in the API. The browser storage check covers both forms. The local Chromium edit and storage cases passed serially.
@@ -142,9 +1006,9 @@ All 29 checks succeeded on `9ef8d7e9`. The Owner merged [#228](https://github.co
 
 [PR #228](https://github.com/LimYouSheng/FitfinityReact/pull/228) is open with merge on hold. The [first hosted run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49221140242) exposed a strength progress column narrower than its chevron and stale browser expectations for row styling, saved video loading, read receipts and review readiness. The corrected layout and test synchronization passed 36 focused browser cases and six real-API cases across desktop, phone and tablet locally. The [second hosted run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49225328820) passed those checks. Three cases in API browser shard 3 timed out at signature confirmation. The shared drawing helper now checks pad readiness and a new stroke. A held review exercises the pending state. All 15 real-API acknowledgement cases passed locally. Check the next hosted head before considering merge.
 
-The [interaction changes](interaction-audit.md#recheck-and-implementation-order) are on `fix/session-overview-recording`. Across eight fresh cached Owner and Trainer cases, opening and cancelling a session edit went from 16 HTTP requests to zero. The weekly editor also starts locally. Record actions open their final dialog immediately, with missing facts and consequential controls gated until ready. Explicit submission is required for report email or approval. Failed writes use the shared banner, preserving permission guidance, conflict details and uncertainty. The Owner authorized GitHub CI and requested a hold on merge. No deployment is included.
+The [interaction changes](#recheck-and-implementation-order) are on `fix/session-overview-recording`. Across eight fresh cached Owner and Trainer cases, opening and cancelling a session edit went from 16 HTTP requests to zero. The weekly editor also starts locally. Record actions open their final dialog immediately, with missing facts and consequential controls gated until ready. Explicit submission is required for report email or approval. Failed writes use the shared banner, preserving permission guidance, conflict details and uncertainty. The Owner authorized GitHub CI and requested a hold on merge. No deployment is included.
 
-Local checks during this work passed all 1,971 frontend tests across 198 files, production build, PWA verification, lint and code health. The stateful master walkthrough passed on desktop, phone and tablet browser projects, including byte comparisons for the PDF and recording handed to the simulated picker. The full preflight passed all 414 strict screenshot cases and 227 quality checks. All 42 targeted browser checks across desktop, tablet and phone passed. The 39 Trainer creation and permission checks include the original invitation receipt and preservation of a grant omitted by an older app. See the [verification notes](interaction-audit.md#local-verification) for scope and limitations.
+Local checks during this work passed all 1,971 frontend tests across 198 files, production build, PWA verification, lint and code health. The stateful master walkthrough passed on desktop, phone and tablet browser projects, including byte comparisons for the PDF and recording handed to the simulated picker. The full preflight passed all 414 strict screenshot cases and 227 quality checks. All 42 targeted browser checks across desktop, tablet and phone passed. The 39 Trainer creation and permission checks include the original invitation receipt and preservation of a grant omitted by an older app. See the [verification notes](#local-verification) for scope and limitations.
 
 The branch includes an extension of Add and Edit Clients to eligible assigned-client forms and a separate Manage Client Packages grant with [migration 0063](../backend/migrations/versions/20261214_0063_trainer_packages.py). The existing coaching rules and Owner-only form PDF exchange remain separate. Local session editing and message opening have changed. Session export now prepares the PDF and selected recording files in one dialog for the Owner or assigned Trainer. Admin sharing keeps PDF-only approval. The earlier verification below predates these additions.
 
@@ -173,11 +1037,11 @@ The first full visual comparison differed on one phone exercise checkbox. The 24
 
 ## 14 December 2026 Singapore — Local interaction changes
 
-The Owner grouped [immediate opening and save feedback](interaction-audit.md#recheck-and-implementation-order) with the existing local fixes. Session Edit and weekly schedule Edit use displayed values. Missing facts load within the requested dialog. Approval, eligibility, version checks and original receipts remain server responsibilities. The [remaining work](../PROGRESS.md#interaction-and-permission-work) moves to a separate branch.
+The Owner grouped [immediate opening and save feedback](#recheck-and-implementation-order) with the existing local fixes. Session Edit and weekly schedule Edit use displayed values. Missing facts load within the requested dialog. Approval, eligibility, version checks and original receipts remain server responsibilities. The [remaining work](../PROGRESS.md#interaction-and-permission-work) moves to a separate branch.
 
 ## 14 December 2026 Singapore — Interaction audit
 
-The Owner chose startup permissions, normal refreshes and immediate local correction when a protected action confirms a change. This supersedes the proposal for dedicated polling. The [local audit](interaction-audit.md) reproduced stale authorization on a client prepared at login and on ordinary revisits, including delayed responses and re-grants. The [work queue](../PROGRESS.md#interaction-and-permission-work) puts these fixes before the remaining interaction changes. The audit left implementation paused.
+The Owner chose startup permissions, normal refreshes and immediate local correction when a protected action confirms a change. This supersedes the proposal for dedicated polling. The [local audit](#interaction-and-permission-review-from-14-december-2026) reproduced stale authorization on a client prepared at login and on ordinary revisits, including delayed responses and re-grants. The [work queue](../PROGRESS.md#interaction-and-permission-work) puts these fixes before the remaining interaction changes. The audit left implementation paused.
 
 ## 14 December 2026 Singapore — Update before verification
 
@@ -257,7 +1121,7 @@ The picker now uses the anchored field menu and distinguishes an empty active li
 
 ## 13 December 2026 Singapore — Assessment export under load
 
-The [performance follow-up](api-contracts.md#assessment-pdfs) separates PDF rendering from the database transaction. An interrupted render retains one authorized manifest for replay. The 34 focused backend checks and the complete Owner and Trainer walkthrough passed locally on all three browser profiles. The [original browser results and isolated recheck](api-contracts.md#assessment-pdfs) are recorded separately.
+The [performance follow-up](api-contracts/clients-and-packages.md#assessment-pdfs) separates PDF rendering from the database transaction. An interrupted render retains one authorized manifest for replay. The 34 focused backend checks and the complete Owner and Trainer walkthrough passed locally on all three browser profiles. The [original browser results and isolated recheck](api-contracts/clients-and-packages.md#assessment-pdfs) are recorded separately.
 
 ## 13 December 2026 Singapore — Follow-up on the API audit
 
@@ -265,69 +1129,69 @@ The [matched follow-up](api-contracts.md#query-structure-and-local-timings) reco
 
 ## 13 December 2026 Singapore — Report review and email queueing
 
-[Round 17](api-contracts.md#report-delivery) is complete locally. Progress review fell from 17 to 7 SQL executions, email preview from 18 to 8 and queueing from 23 to 12. The same request replayed in 5 executions instead of 14. The 17 local rounds cover all 51 selected operations. Hosted CI and deployment remain separate.
+[Round 17](api-contracts/reporting-and-operations.md#report-delivery) is complete locally. Progress review fell from 17 to 7 SQL executions, email preview from 18 to 8 and queueing from 23 to 12. The same request replayed in 5 executions instead of 14. The 17 local rounds cover all 51 selected operations. Hosted CI and deployment remain separate.
 
 ## 13 December 2026 Singapore — Exercise publication and report sharing
 
-[Round 16](api-contracts.md#exercise-library-and-sharing) is complete locally. Reserving a library exercise fell from 18 to 9 SQL executions and publishing it without an image from 39 to 14. Progress report authorization fell from 17 to 7 and session report authorization from 26 to 17.
+[Round 16](api-contracts/sessions-and-media.md#exercise-library-and-sharing) is complete locally. Reserving a library exercise fell from 18 to 9 SQL executions and publishing it without an image from 39 to 14. Progress report authorization fell from 17 to 7 and session report authorization from 26 to 17.
 
 ## 13 December 2026 Singapore — Assessment PDF export, review and import
 
-[Round 15](api-contracts.md#assessment-pdfs) is complete locally. Exporting 11 forms took 12 SQL executions instead of 21. A three-file review took 9 instead of 20 and import took 21 instead of 36. Rendering and isolated PDF parsing still dominate elapsed time.
+[Round 15](api-contracts/clients-and-packages.md#assessment-pdfs) is complete locally. Exporting 11 forms took 12 SQL executions instead of 21. A three-file review took 9 instead of 20 and import took 21 instead of 36. Rendering and isolated PDF parsing still dominate elapsed time.
 
 ## 13 December 2026 Singapore — Recording review, playback and validity checks
 
-[Round 14](api-contracts.md#recording-playback) is complete locally. Reviewing an attached recording fell from 36 to 13 SQL executions, obtaining a playback URL from 75 to 24 and rechecking it from 37 to 12. Each check verified the asset ID and version on a live exercise. Playback retained both authority checks.
+[Round 14](api-contracts/sessions-and-media.md#recording-playback) is complete locally. Reviewing an attached recording fell from 36 to 13 SQL executions, obtaining a playback URL from 75 to 24 and rechecking it from 37 to 12. Each check verified the asset ID and version on a live exercise. Playback retained both authority checks.
 
 ## 13 December 2026 Singapore — Recording reservation, upload permission and commit
 
-[Round 13](api-contracts.md#recording-upload) is complete locally. Recording reservation fell from 41 to 16 SQL executions, upload permission from 41 to 15 and commit from 139 to 50. Commit still checks current access on both sides of object verification. Downloaded bytes matched the original clip.
+[Round 13](api-contracts/sessions-and-media.md#recording-upload) is complete locally. Recording reservation fell from 41 to 16 SQL executions, upload permission from 41 to 15 and commit from 139 to 50. Commit still checks current access on both sides of object verification. Downloaded bytes matched the original clip.
 
 ## 13 December 2026 Singapore — Acknowledgement review, signatures and completion
 
-[Round 12](api-contracts.md#signing-and-completion) is complete locally. On an assigned Trainer account with six planned exercises, review dropped from 30 to 13 SQL executions, each signature from 37 to 15 and completion from 46 to 26. The signed review, permanent acknowledgement, exactly one debit and repeat receipts were verified separately.
+[Round 12](api-contracts/sessions-and-media.md#signing-and-completion) is complete locally. On an assigned Trainer account with six planned exercises, review dropped from 30 to 13 SQL executions, each signature from 37 to 15 and completion from 46 to 26. The signed review, permanent acknowledgement, exactly one debit and repeat receipts were verified separately.
 
 ## 13 December 2026 Singapore — Plan, outcome and summary writes
 
-[Round 11](api-contracts.md#plan-and-notes) is complete locally. A six-exercise plan save fell from 100 to 39 SQL executions. Recording six measurements fell from 60 to 32 and correcting them from 66 to 32. The client summary went from 47 to 26. The regression checks all six original values against their permanent revisions.
+[Round 11](api-contracts/sessions-and-media.md#plan-and-notes) is complete locally. A six-exercise plan save fell from 100 to 39 SQL executions. Recording six measurements fell from 60 to 32 and correcting them from 66 to 32. The client summary went from 47 to 26. The regression checks all six original values against their permanent revisions.
 
 ## 13 December 2026 Singapore — Plan review, previous plan and confirmed copy
 
-[Round 10](api-contracts.md#plan-review-and-copy) is complete locally. Copying six exercises with two instructions apiece dropped from 138 SQL executions to 55. The two- and ten-exercise copies also used 55, down from 126 and 150 respectively.
+[Round 10](api-contracts/sessions-and-media.md#plan-review-and-copy) is complete locally. Copying six exercises with two instructions apiece dropped from 138 SQL executions to 55. The two- and ten-exercise copies also used 55, down from 126 and 150 respectively.
 
 ## 13 December 2026 Singapore — Session Undo review, reversal and handoff
 
-[Round 9](api-contracts.md#session-undo) is complete locally. Reversing a postponement across 12 positions dropped from 389 to 45 SQL executions. Undoing a single handoff dropped from 105 to 30. Original recording bytes still require independent verification and a fresh authority check.
+[Round 9](api-contracts/sessions-and-media.md#session-undo) is complete locally. Reversing a postponement across 12 positions dropped from 389 to 45 SQL executions. Undoing a single handoff dropped from 105 to 30. Original recording bytes still require independent verification and a fresh authority check.
 
 ## 13 December 2026 Singapore — Postponement, time changes and Trainer changes
 
-[Round 8](api-contracts.md#booking-changes) is complete locally. With five clients on 12-session packages, postponing the first session fell from 176 to 37 SQL executions. Direct time and Trainer changes fell from 65 to 32 and 63 to 31. The supervised paths left bookings untouched until approval.
+[Round 8](api-contracts/sessions-and-media.md#booking-changes) is complete locally. With five clients on 12-session packages, postponing the first session fell from 176 to 37 SQL executions. Direct time and Trainer changes fell from 65 to 32 and 63 to 31. The supervised paths left bookings untouched until approval.
 
 ## 13 December 2026 Singapore — Trainer deactivation
 
-[Round 7](api-contracts.md#trainer-deactivation) combined linked replacement checks, versioned writes and Undo reads. Pass two removed repeated conflict scans and grouped notices without sharing recipients. Closing one account and reassigning 12 bookings took 238, 157, 45 and 41 SQL executions on main, round 6 and the two local passes. Moving 60 bookings from five clients still took 41. All nine review comparisons and 135 Undo hashes matched the main implementation. The 51 targeted tests and local contract, code health, inventory and lint checks passed.
+[Round 7](api-contracts/identity-and-staff.md#trainer-deactivation) combined linked replacement checks, versioned writes and Undo reads. Pass two removed repeated conflict scans and grouped notices without sharing recipients. Closing one account and reassigning 12 bookings took 238, 157, 45 and 41 SQL executions on main, round 6 and the two local passes. Moving 60 bookings from five clients still took 41. All nine review comparisons and 135 Undo hashes matched the main implementation. The 51 targeted tests and local contract, code health, inventory and lint checks passed.
 
 ## 13 December 2026 Singapore — Workload correction and local API round 6
 
 The Owner challenged the 365-session benchmark. The [matched audit](api-contracts.md#query-structure-and-local-timings) now uses 12 weekly sessions per package and separates roster size, maximum-input checks and retries. A multi-Trainer trial exposed a probe that checked the first candidate. The corrected trial selected the intended replacement by ID. Main to local SQL savings on a current package were 79.2% for reassignment and 80.2% for a weekly change. The previous 99% assignment claim described a maximum-sized queued purchase. The fresh browser replay confirmed the earlier login request counts for all three roles and the ten prepared page-two detail opens.
 
-[Round 6](api-contracts.md#weekly-schedules) grouped authority, calendar and Undo reads. The next pass checked conflicts by affected time, updated both times together and removed repeated reads of pending slots. Tests exercise overlapping and adjacent bookings, exact calendar restoration, multiple proposals, separate recipients and sign-out during each provider read. The three new scheduling budgets failed against round 5. All 466 targeted tests, 24 comparisons and 39 Undo hashes passed. Local comparisons used synthetic identities and isolated PostgreSQL. No hosted run, publication or deployment was requested.
+[Round 6](api-contracts/clients-and-packages.md#weekly-schedules) grouped authority, calendar and Undo reads. The next pass checked conflicts by affected time, updated both times together and removed repeated reads of pending slots. Tests exercise overlapping and adjacent bookings, exact calendar restoration, multiple proposals, separate recipients and sign-out during each provider read. The three new scheduling budgets failed against round 5. All 466 targeted tests, 24 comparisons and 39 Undo hashes passed. Local comparisons used synthetic identities and isolated PostgreSQL. No hosted run, publication or deployment was requested.
 
 ## 13 December 2026 Singapore — Local API round 5
 
-[Round 5](api-contracts.md#client-assignment) started manually from `0af5896` after the scheduled task showed no run. The first pass grouped client deactivation and assignment changes, reused locked authority and collected Undo evidence in sets. The second pass limited replacement checks to available Trainers and overlapping times, removed repeated recipient lookups and narrowed preview reads. The three small commands fell from 139 SQL executions on main to 110 on round 4, 76 on pass one and 69 on pass two.
+[Round 5](api-contracts/clients-and-packages.md#client-assignment) started manually from `0af5896` after the scheduled task showed no run. The first pass grouped client deactivation and assignment changes, reused locked authority and collected Undo evidence in sets. The second pass limited replacement checks to available Trainers and overlapping times, removed repeated recipient lookups and narrowed preview reads. The three small commands fell from 139 SQL executions on main to 110 on round 4, 76 on pass one and 69 on pass two.
 
 The 106 client and package cases plus 42 related approval and Undo cases passed locally. Six tightened performance tests failed at their SQL limits on round 4 as expected. All 12 compared review responses and 379 Undo hashes matched. Nine new cases exercise sign-out during each provider check, queued assignments through 365 bookings, successful reversal and client deactivation with up to 50 purchases. Local inventory, lint, formatting, grouping and 205 API contract checks passed. Hosted CI, physical devices and AWS performance were outside this run.
 
 ## 13 December 2026 Singapore — Second pass on API rounds 3 and 4
 
-[Second-pass results](api-contracts.md#package-changes-and-undo) compare main, `4aab357` and the local changes. For the seven small scenarios SQL cursor executions fell from 302 to 128 to 112. All seven median times decreased in this sample. The largest purchase and client restorations used 18 and 38 executions, including calendar conflict checks using the existing indexes. Large requests still process each row.
+[Second-pass results](api-contracts/clients-and-packages.md#package-changes-and-undo) compare main, `4aab357` and the local changes. For the seven small scenarios SQL cursor executions fell from 302 to 128 to 112. All seven median times decreased in this sample. The largest purchase and client restorations used 18 and 38 executions, including calendar conflict checks using the existing indexes. Large requests still process each row.
 
 Four two-purchase tests exceeded the new 38-execution ceiling before the active Trainer lookup moved into the receipt insert. The ceiling stayed at 38. All 127 distinct focused regression cases passed across the corrected runs, including a partial version mismatch, an interruption after deletion and comparison of all restored booking columns except version and modification time against the original rows. The tests require the restored version to advance by one. Eight tightened performance cases failed on the first-pass code at their SQL limits. Compatibility checks matched the earlier package reviews, 52 reactivation reviews and 15 Undo digests. Local lint, format, inventory, grouping and 205 contract checks passed. Hosted CI and AWS timing remain unverified.
 
 ## 13 December 2026 Singapore — Local API round 4
 
-[Round 4](api-contracts.md#reactivation) builds on `583f625` on `perf/round-4-reactivation`. Package date preview, purchase restoration and client restoration together took 69 SQL cursor executions for two bookings, down from 123 on round 3 and 144 on main. Preview latency was essentially unchanged from round 3. With 365 bookings in the purchase and 367 across the client, the two writes fell from 1,128 and 4,836 on main to 21 and 41. PostgreSQL used both existing calendar indexes at that size. The larger requests still cost time to process.
+[Round 4](api-contracts/clients-and-packages.md#reactivation) builds on `583f625` on `perf/round-4-reactivation`. Package date preview, purchase restoration and client restoration together took 69 SQL cursor executions for two bookings, down from 123 on round 3 and 144 on main. Preview latency was essentially unchanged from round 3. With 365 bookings in the purchase and 367 across the client, the two writes fell from 1,128 and 4,836 on main to 21 and 41. PostgreSQL used both existing calendar indexes at that size. The larger requests still cost time to process.
 
 Moving the shared future-purchase fixture into the domain helpers resolved a circular test import. The first reversal fixture also contained two past bookings, so Undo correctly rejected the request with `undo_started`. Separate tests now cover that rejection and successful reversal of 14 future bookings across two purchases.
 
@@ -335,7 +1199,7 @@ Across the local runs, 204 distinct regression cases passed after the fixture co
 
 ## 12 December 2026 Singapore — Local API round 3
 
-[Round 3](api-contracts.md#package-changes-and-undo) starts from `5bef970` on `perf/round-3-package-actions`. Deactivation, deletion, Undo review and Undo now take 15, 18, 9 and 17 SQL cursor executions on a package with two future bookings, down from 31, 35, 26 and 66. The same ceilings held at 12, 100 and 365 bookings without video or pending requests. A separate 150-cycle check showed indexed archive access as history grew. With video, Undo went from 71 to 31 and kept authorization on both sides of the storage check.
+[Round 3](api-contracts/clients-and-packages.md#package-changes-and-undo) starts from `5bef970` on `perf/round-3-package-actions`. Deactivation, deletion, Undo review and Undo now take 15, 18, 9 and 17 SQL cursor executions on a package with two future bookings, down from 31, 35, 26 and 66. The same ceilings held at 12, 100 and 365 bookings without video or pending requests. A separate 150-cycle check showed indexed archive access as history grew. With video, Undo went from 71 to 31 and kept authorization on both sides of the storage check.
 
 The initial ORM bulk insert reset booking versions. PostgreSQL rejected it. The corrected insert supplies each archived version plus one and returns the restored records for numbering. Five comparisons with the earlier version matched, including credited bookings and retained media. The four new SQL budgets failed on the prior implementation and passed locally.
 
@@ -343,13 +1207,13 @@ The 81 package, approval and numbering cases and 285 request, security, Admin an
 
 ## 12 December 2026 Singapore — Local API round 2 second pass
 
-The [three-version comparison](api-contracts.md#approval-decisions) measured four writes on the three round 2 routes. SQL executions fell from 301 on main to 163 on the first pass and 142 on the second. Replays fell from 129 to 40 and then 35. The session-time change saved 13 more executions by combining Undo reads and reusing locked bookings. An invitation reservation also saves one execution on direct Trainer creation. Authorization still runs again across provider boundaries.
+The [three-version comparison](api-contracts/identity-and-staff.md#approval-decisions) measured four writes on the three round 2 routes. SQL executions fell from 301 on main to 163 on the first pass and 142 on the second. Replays fell from 129 to 40 and then 35. The session-time change saved 13 more executions by combining Undo reads and reusing locked bookings. An invitation reservation also saves one execution on direct Trainer creation. Authorization still runs again across provider boundaries.
 
 All 319 focused PostgreSQL cases passed. Six tighter SQL checks failed against the previous commit as expected. Local probes confirmed 36 matching Undo digests and HTTP 200 on a time approval with 10,000 additional Trainers. The new transaction and snapshot tests bring the inventory to 1,618. Backend checks, 205 operation contracts, six CI grouping tests, code health and lint passed. No hosted run or deployment was started. The measurements use simulated providers and remain below the 98% SQL reduction target.
 
 ## 12 December 2026 Singapore — Local API round 2
 
-The [second batch](api-contracts.md#approval-decisions) starts from round 1 commit `7356c2f` on a separate local branch, `perf/round-2-approvals`. The Admin decision, request resolution and Admin creation routes now share the ordered staff authority query. Only the ordinary decision path skips the second transaction. Publication and Undo still verify external evidence between transactions.
+The [second batch](api-contracts/identity-and-staff.md#approval-decisions) starts from round 1 commit `7356c2f` on a separate local branch, `perf/round-2-approvals`. The Admin decision, request resolution and Admin creation routes now share the ordered staff authority query. Only the ordinary decision path skips the second transaction. Publication and Undo still verify external evidence between transactions.
 
 A time change previously loaded all Trainers, blocked an unrelated Trainer write and returned the directory capacity error when the roster exceeded 2,000. With 10,000 additional synthetic Trainers the old request returned 503 and the candidate returned 200. A two-connection test verifies the affected Trainer remains locked while the other Trainer stays writable. The old implementation failed all five targeted regression cases, including both delivery outcomes for an approved Trainer invitation. A separate check compared old and new Undo hashes before and after plan changes.
 
@@ -357,13 +1221,13 @@ Local verification passed 160 staff, email, approval and security cases and 124 
 
 ## 12 December 2026 Singapore — Second local pass and developer rollout
 
-The [second comparison](api-contracts.md#staff-onboarding) reduced SQL executions by another 31–33% across the three staff commands. The first pass exceeded all three tighter SQL limits. Two new tests bring the backend inventory to 1,615. One signs out during provider verification. The other uses two independent one-connection pools to prove PostgreSQL blocks conflicting row locks. Sharing the first pool had measured pool exhaustion instead. After correcting the fixture, all 18 email cases passed on rerun. The other 114 focused cases and 207 authentication, security and fixture cases passed. The six CI group tests, frontend lint and code health checks passed locally. The OpenAPI contract remains at 205 operations. No additional migration was needed for this pass.
+The [second comparison](api-contracts/identity-and-staff.md#staff-onboarding) reduced SQL executions by another 31–33% across the three staff commands. The first pass exceeded all three tighter SQL limits. Two new tests bring the backend inventory to 1,615. One signs out during provider verification. The other uses two independent one-connection pools to prove PostgreSQL blocks conflicting row locks. Sharing the first pool had measured pool exhaustion instead. After correcting the fixture, all 18 email cases passed on rerun. The other 114 focused cases and 207 authentication, security and fixture cases passed. The six CI group tests, frontend lint and code health checks passed locally. The OpenAPI contract remains at 205 operations. No additional migration was needed for this pass.
 
 [Developer coordination 48978694023](https://github.com/LimYouSheng/FitfinityReact/actions/runs/48978694023) completed all 17 stages on operator `e75a172` with the retained application image from `70db2e7` and migration `20261212_0059`. The index, liveness and readiness checks passed twice. Resume and both worker cleanup checks passed. The deployment excludes the two local API passes.
 
 ## 12 December 2026 Singapore — Local API round 1
 
-Starting from `e75a172`, the [three local request measurements](api-contracts.md#staff-onboarding) cover two email reservations and Trainer onboarding. The prior implementation failed all three new provider-read limits. All three passed on the candidate, including same-key replay. The test fixtures simulate Cognito and mail. No messages went to real addresses. The independent invitation-window check used historical rows with the query clock advanced by two hours because the database records the actual insertion time.
+Starting from `e75a172`, the [three local request measurements](api-contracts/identity-and-staff.md#staff-onboarding) cover two email reservations and Trainer onboarding. The prior implementation failed all three new provider-read limits. All three passed on the candidate, including same-key replay. The test fixtures simulate Cognito and mail. No messages went to real addresses. The independent invitation-window check used historical rows with the query clock advanced by two hours because the database records the actual insertion time.
 
 The new hourly limit test brings the backend inventory to 1,613 cases. Local checks passed 130 focused API cases, 207 authentication, security and fixture cases, 36 schema and upgrade cases, eight downgrade cases and 1,219 offline infrastructure cases. The unchanged OpenAPI contract contains 205 operations. Full publication preflight and hosted checks remain pending. The new index belongs to revision 0060, separate from the previously merged 0059 rollout.
 
@@ -9687,7 +10551,7 @@ PR131 merged as c43a869 after final-head application45320464207, CodeQL453204641
 
 Dependabot rebased PR132 onto c43a869, producing4220b11 and automatically triggering45322995503. Backend, both real-API shards and all browser profiles passed; quality rejected stale docs/versions.md, causing the frontend aggregate to fail. Regenerated the inventory for Python3.12.16-slim-trixie and passed dependency consistency. User requested building the security follow-up on this PR.
 
-Reassessed alerts1,2,7 against current loader pinning, generated template storage and session blob-preview ownership. See [the source-specific assessment](security/false-positives.md#alerts12-and7--24-november-2026-reassessment). All888 canonical offline infrastructure cases and15 video unit/component cases passed. Initial direct test attempts exposed entrypoint/source-UID setup issues and the historical fixture-clock requirement; these were harness invocation issues, not bypasses of live guards. Current GitHub alert administration returned403. No dismissal, scanner suppression or AWS deployment claimed. Final combined-head CI remains pending at this checkpoint.
+Reassessed alerts1,2,7 against current loader pinning, generated template storage and session blob-preview ownership. See [the source-specific assessment](security/false-positives.md#alerts-1-2-and-7). All888 canonical offline infrastructure cases and15 video unit/component cases passed. Initial direct test attempts exposed entrypoint/source-UID setup issues and the historical fixture-clock requirement; these were harness invocation issues, not bypasses of live guards. Current GitHub alert administration returned403. No dismissal, scanner suppression or AWS deployment claimed. Final combined-head CI remains pending at this checkpoint.
 
 
 ### 24 November 2026 — PR132 acknowledgement recovery test transition
@@ -12273,7 +13137,7 @@ The serving alias reports version11 for source36d4bb3. Run46408274051 retained s
 
 ### Next owner change set — agreed, implementation disposition above
 
-Canonical agreed requirements are in [Business rules](business-rules.md#approved-owner-change-set--implementation-and-deferred-scope); planned role checks are in the UAT worksheets. The implemented and excluded items are distinguished above; the list below retains the full requested scope, not a claim that deferred features shipped.
+Canonical agreed requirements are in [Business rules](business-rules.md#product-requirements); planned role checks are in the UAT worksheets. The implemented and excluded items are distinguished above; the list below retains the full requested scope, not a claim that deferred features shipped.
 
 Scope capped by the user: one subsequent large PR includes the items below plus the deployment-workflow repair. Do not add further scope without user direction.
 

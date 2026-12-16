@@ -54,6 +54,8 @@ class ReportReview(Contract):
 
 
 def automatic_summary(detail):
+    if detail.acknowledgementHistory and detail.acknowledgementHistory[-1].method == "late_no_show":
+        return "Late / no-show. No exercises recorded as completed."
     """Match the existing client-facing fallback without including private trainer comments."""
     booking = detail.session
     duration = 0

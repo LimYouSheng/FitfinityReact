@@ -8,6 +8,8 @@ from sqlalchemy.exc import DBAPIError
 
 from app.auth.errors import AuthError
 
+PAGE_SIZE = 10
+
 
 def consistent_read(operation):
     @wraps(operation)

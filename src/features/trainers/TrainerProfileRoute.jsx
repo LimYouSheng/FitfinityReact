@@ -37,7 +37,6 @@ export default function TrainerProfileRoute({ trainer, onPermissionsSaved, owner
       onRatesSaved={reload}
       autonomyReadOnly={apiMode && !snapshot.capabilities?.trainerApprovalWrites}
       onAutonomySaved={reload}
-      activityAvailable={!apiMode}
         policy={policy}
       viewer={user}
       trainer={trainer}

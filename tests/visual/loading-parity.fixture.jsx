@@ -5,9 +5,7 @@ import PackagesPage from '../../src/features/setup/PackagesPage.jsx'
 import PackageProgress from '../../src/features/clients/PackageProgress.jsx'
 import StrengthProgress from '../../src/features/clients/StrengthProgress.jsx'
 import RemunerationPage from '../../src/features/remuneration/RemunerationPage.jsx'
-import AssessmentHistoryDialog from '../../src/test/fixtures/AssessmentHistoryDialog.jsx'
 import AdminApprovalInbox from '../../src/features/messages/AdminApprovalInbox.jsx'
-import { ASSESSMENT_FORMS } from '../../src/app/assessmentForms.js'
 import { payFixture } from '../../src/test/fixtures/remuneration.js'
 import { cycleTrainers, payCycle } from '../../src/app/remuneration.js'
 import { createRoot } from 'react-dom/client'
@@ -42,13 +40,11 @@ const message = { id: 'review-message', title: 'Exercise plan saved', body: 'The
 const portal = { snapshot: { user, data: seed, policy: mockPolicy, sessionGeneration: 0, capabilities: {} }, services: {} }
 const payData = payFixture()
 const payViews = [{ key: '2026-09', cycle: payCycle('2026-09', payData.settings.remuneration), trainers: cycleTrainers(payData, '2026-09', user, new Date('2026-10-02T10:00:00Z')) }]
-const history = { items: [{ revisionId: 'revision', assessmentId: 'assessment', date: '2026-09-01', status: 'filled', revision: 1, actorName: 'Review Trainer', savedAt: '2026-09-01T06:00:00Z' }], hasMore: false }
 const approvals = { items: [{ id: 'review-request', actorName: 'Review Admin', area: 'packages', status: 'pending', version: 1 }], pending: null, currentPage: 1, pageCount: 1 }
 function View() {
   if (state === 'package-form') return <section className="panel"><h2>Package details</h2><ClientPackageFields loading={loading} packages={seed.packages} policy={mockPolicy} draft={{ packageId: seed.packages[0].id, startDate: '2026-09-02', sessionsPerWeek: 2, genderPreference: 'No gender preference' }} onChange={noop} /></section>
   if (state === 'client-packages') return <ClientProfileTabs tab="package" readOnly={query.has('api')} renewalReadOnly={false} packageActionWorkflow={query.has('api') ? () => ({}) : undefined} recordLoading={loading} user={user} client={loading ? { id: client.id, people: [] } : client} clients={seed.clients} sessions={seed.sessions} trainers={seed.trainers} today="2026-09-02" packages={seed.packages} policy={mockPolicy} timeZone="Asia/Singapore" />
   if (state.startsWith('pay-')) return <RemunerationPage user={user} views={loading ? [] : payViews} policy={mockPolicy} loading={loading} cycleKey={state === 'pay-cycles' ? undefined : '2026-09'} trainerId={state === 'pay-sessions' ? 't1' : undefined} onNavigate={noop} onOpenSession={noop} />
-  if (state === 'history') return <AssessmentHistoryDialog definition={ASSESSMENT_FORMS[0]} person={{ id: 'review-person', name: client.name }} services={{ readAssessmentHistory: loading ? hold : async () => history }} onClose={noop} timeZone="Asia/Singapore" />
   if (state === 'approvals') return <AdminApprovalInbox subject={approvals.items[0].id} user={user} services={{ readAdminRequests: loading ? hold : async () => approvals }} />
   if (state === 'packages' || state === 'package-detail') return <PackagesPage packages={seed.packages} policy={mockPolicy} readPage={loading ? hold : undefined} selectedId={state === 'package-detail' ? seed.packages[0].id : undefined} onNavigate={noop} onBack={noop} />
   if (state === 'progress-packages') return <PackageProgress loading={loading} client={loading ? { id: client.id } : client} sessions={seed.sessions} user={user} onOpenPackage={noop} timeZone="Asia/Singapore" />

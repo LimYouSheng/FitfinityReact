@@ -11,9 +11,9 @@ vi.stubGlobal('scrollTo', vi.fn())
 Element.prototype.scrollIntoView = vi.fn()
 afterEach(cleanup)
 const draft = { requestId: '00000000-0000-4000-8000-000000000040', name: 'New Trainer', email: 'new@example.test', phone: { countryCode: '+65', number: '91234567' }, birthday: '1990-01-01', gender: 'Female', trainerType: 'Personal Trainer', qualifications: '', publicProfile: 'Visible', rates: { peak: '80', offPeak: '55' }, availabilityBlocks: [{ id: 'trainer-block-1', days: ['Monday'], from: '18:00', to: '19:00' }], approvalNeeded: mockPolicy.approvalDefaults }
-function workflow() {
+function workflow(formDraft = draft) {
   const recovery = createCreationState('owner')
-  recovery.update({ form: { initialDraft: {}, draft, stepIndex: 4, returningToReview: false, selectedDays: [], from: '18:00', to: '19:00', errors: {}, saving: false, created: null, submitted: null } })
+  recovery.update({ form: { initialDraft: {}, draft: formDraft, stepIndex: 4, returningToReview: false, selectedDays: [], from: '18:00', to: '19:00', errors: {}, saving: false, created: null, submitted: null } })
   return recovery
 }
 function setup(recovery, onCreate, onCreated = vi.fn()) {
@@ -25,6 +25,17 @@ async function confirm() {
   expect(within(dialog).getByText(/request a login invitation/)).toBeVisible()
   fireEvent.click(within(dialog).getByRole('button', { name: 'Create Trainer', exact: true }))
 }
+it('explains Pending before creating a Trainer without availability', async () => {
+  const onCreate = vi.fn()
+  setup(workflow({ ...draft, availabilityBlocks: [] }), onCreate)
+  fireEvent.click(screen.getByRole('button', { name: 'Create Trainer', exact: true }))
+  const dialog = await screen.findByRole('dialog')
+  expect(dialog).toHaveTextContent('Pending until the first availability slot is saved or approved.')
+  expect(dialog).toHaveTextContent('request a login invitation')
+  expect(dialog).not.toHaveTextContent('approved availability')
+  expect(onCreate).not.toHaveBeenCalled()
+})
+
 it('retains the original uncertain submission through remount and explicitly checks it', async () => {
   const recovery = workflow(), onCreated = vi.fn()
   const onCreate = vi.fn().mockRejectedValueOnce(new Error('Connection lost')).mockResolvedValueOnce({ id: 'saved-trainer', invitation: 'unknown' })

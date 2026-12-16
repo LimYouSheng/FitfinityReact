@@ -39,7 +39,7 @@ describe('saved edit messages', () => {
 
     const messages = mockDb.read().messages.filter(message => message.recipientTrainerId === 't1')
     expect(messages.some(message => message.title === 'Trainer details saved: Marcus Tan')).toBe(true)
-    expect(messages.some(message => message.title === 'Autonomy and approvals saved: Marcus Tan')).toBe(true)
+    expect(messages.some(message => message.title === 'Permissions saved: Marcus Tan')).toBe(true)
   })
 
   it('adds a routed message for each saved session section', async () => {

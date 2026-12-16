@@ -11,8 +11,8 @@ from sqlalchemy import case, extract, func, literal, select, text, union
 
 from app.api import remuneration as pay
 from app.api.dependencies import authorized_transaction
-from app.api.portal_pay import MAX_SAFE, PAGE_SIZE, PayTotals, aggregate_columns, current_rows
-from app.api.portal_snapshot import consistent_read
+from app.api.portal_pay import MAX_SAFE, PayTotals, aggregate_columns, current_rows
+from app.api.portal_snapshot import PAGE_SIZE, consistent_read
 from app.api.remuneration_schemas import PayCycle
 from app.api.schemas import ERROR_RESPONSES, Contract, SessionInfo
 from app.auth.errors import AuthError

@@ -62,7 +62,8 @@ export async function verifyCodeHealth(repo = process.cwd()) {
     const imports = []
     for (const declaration of parsed.program.body) {
       if (!['ImportDeclaration', 'ExportNamedDeclaration', 'ExportAllDeclaration'].includes(declaration.type) || !declaration.source) continue
-      const source = declaration.source.value
+      // Vite's ?worker suffix references a real source file in a separate bundle.
+      const source = declaration.source.value.replace(/\?worker$/, '')
       if (source.startsWith('.')) {
         const target = path.posix.normalize(path.posix.join(path.posix.dirname(file), source))
         if (!fileSet.has(target)) fail(`Missing relative import: ${file} -> ${source}`)

@@ -254,7 +254,7 @@ def notify_created(session, principal, client, trainer, purchase):
         (
             "client_assignment",
             f"New client assigned: {client.name}",
-            f"{client.name} has been added to your active client list.",
+            f"{client.name} has been assigned to you. Open the client profile to check setup.",
             [trainer.user_id] if trainer.user_id else [],
         ),
     ):

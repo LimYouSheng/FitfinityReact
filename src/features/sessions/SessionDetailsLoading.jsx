@@ -15,7 +15,7 @@ export default function SessionDetailsLoading({ label = 'Loading session…' }) 
       pendingChanges={ITEMS} isOwner saving schedule={EMPTY}>
       <SessionShareButton disabled />
     </SessionOverview>
-    <Panel className="top-gap exercise-plan-panel"><ExercisePlanEditor loading items={ITEMS} catalog={ITEMS} /></Panel>
+    <Panel className="top-gap session-section exercise-plan-panel"><ExercisePlanEditor loading items={ITEMS} catalog={ITEMS} /></Panel>
     <SessionNotes loading session={EMPTY} outcome={EMPTY} displayedSummary="" canEditNotes saving />
     <SessionAcknowledgement loading session={EMPTY} />
   </div>

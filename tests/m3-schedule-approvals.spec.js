@@ -62,7 +62,7 @@ test('M3 request status is coloured in the list and remains the same after openi
   expect(new Set(colours).size).toBe(3)
   const original = page.viewportSize()
   if (original.width > 780) {
-    for (const width of [820, 1024, 1440]) {
+    for (const width of [781, 820, 900, 1024, 1440]) {
       await page.setViewportSize({ width, height: original.height })
       let openWidth
       for (const collapsed of [false, true]) {
@@ -70,7 +70,13 @@ test('M3 request status is coloured in the list and remains the same after openi
         const geometry = await page.getByLabel('Message list').evaluate(list => {
           const row = list.querySelector('article'), title = row.querySelector('.message-title-content')
           return { width: list.clientWidth, content: list.scrollWidth, title: title.getBoundingClientRect().width,
-            rowsFit: [...list.querySelectorAll('article')].every(item => item.scrollWidth <= item.clientWidth) }
+            rowsFit: [...list.querySelectorAll('article')].every(item => {
+              const bounds = selector => item.querySelector(selector).getBoundingClientRect()
+              return item.scrollWidth <= item.clientWidth
+                && bounds('.message-title-content').right <= bounds('.message-title-time').left
+                && bounds('.message-title-time').right <= bounds('.request-status').left
+                && bounds('.request-status').right <= bounds('.flag-action').left
+            }) }
         })
         expect(geometry.content).toBeLessThanOrEqual(geometry.width)
         expect(geometry.rowsFit).toBe(true)

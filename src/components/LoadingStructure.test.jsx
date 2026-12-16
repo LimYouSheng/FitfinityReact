@@ -1,4 +1,5 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, screen } from '@testing-library/react'
+import { render } from '../test/renderWithNotifications.jsx'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import LoadingIndicator from './LoadingIndicator.jsx'
 import OnboardingField from './OnboardingField.jsx'
@@ -7,9 +8,9 @@ import { EditGuardProvider } from './EditGuardProvider.jsx'
 import OwnerProfilePage from '../features/owner/OwnerProfilePage.jsx'
 import SessionDetailsLoading from '../features/sessions/SessionDetailsLoading.jsx'
 import ClientAssessments from '../features/clients/ClientAssessments.jsx'
-import AssessmentHistoryDialog from '../test/fixtures/AssessmentHistoryDialog.jsx'
-import { assessmentHistoryKey } from '../services/apiPortalClientReads.js'
-import { ASSESSMENT_FORMS } from '../app/assessmentForms.js'
+import ClientAssessmentWorkspace from '../features/clients/ClientAssessmentWorkspace.jsx'
+import { clientReadKey } from '../services/apiPortalClientReads.js'
+import { PortalData } from '../hooks/usePortalData.js'
 
 const wrap = node => render(<ActionConfirmationProvider><EditGuardProvider>{node}</EditGuardProvider></ActionConfirmationProvider>)
 afterEach(cleanup)
@@ -25,14 +26,20 @@ describe('value-only loading structure', () => {
     expect(container.querySelector('.pending-field-control')).toHaveAttribute('aria-hidden', 'true')
     if (kind === 'textarea') expect(control).toHaveAttribute('rows', '4')
   })
-  it.each([false, true])('shows cached assessment history immediately, including empty pages (%s)', empty => {
-    const value = { items: empty ? [] : [{ revisionId: 'saved-revision', assessmentId: 'occasion', date: '2026-09-02', status: 'filled', revision: 1, actorName: 'Saved Trainer', savedAt: '2026-09-02T04:00:00Z' }], hasMore: false }
-    const expectedKey = assessmentHistoryKey({ personId: 'person', formId: ASSESSMENT_FORMS[0].id })
-    const services = { peekRead: vi.fn(({ key }) => key === expectedKey ? { value } : null), readAssessmentHistory: vi.fn(() => new Promise(() => {})) }
-    wrap(<AssessmentHistoryDialog definition={ASSESSMENT_FORMS[0]} person={{ id: 'person', name: 'Client' }} services={services} onClose={() => {}} timeZone="Asia/Singapore" />)
+  it.each([false, true])('shows cached health forms while refreshing, including empty intake (%s)', empty => {
+    const person = { id: 'person', version: 1, name: 'Client', birthday: '1990-01-01' }
+    const client = { id: 'client', status: 'active', version: 1, people: [person] }
+    const assessments = empty ? {} : { balance: { status: 'filled', revisionId: 'saved-revision' } }
+    const value = { people: [{ ...person, assessments }], businessDate: '2026-09-02', pending: null }
+    const expectedKey = clientReadKey('assessments', client)
+    const services = { peekRead: vi.fn(({ key }) => key === expectedKey ? { value } : null), readClientAssessments: vi.fn(() => new Promise(() => {})) }
+    wrap(<PortalData value={{ services }}><ClientAssessmentWorkspace client={client} viewer={{ role: 'owner', name: 'Owner' }}
+      services={services} generation={1} timeZone="Asia/Singapore" /></PortalData>)
     expect(document.querySelector('.resource-loading')).toBeNull()
-    expect(screen.getByText(empty ? 'No saved records on this page.' : /Saved Trainer/)).toBeVisible()
+    expect(screen.getByRole('button', { name: `Static Balance — ${empty ? 'Not filled' : 'Filled'}` })).toBeEnabled()
+    expect(screen.getByText(`${empty ? 0 : 1} of 11 filled`)).toBeVisible()
     expect(services.peekRead).toHaveBeenCalledWith({ key: expectedKey })
+    expect(services.readClientAssessments).toHaveBeenCalledWith(expect.objectContaining({ id: client.id }))
   })
   it('renders exactly one shimmer for one value', () => {
     const { container } = render(<LoadingIndicator label="Loading name" />)
@@ -58,7 +65,7 @@ describe('value-only loading structure', () => {
     for (const value of container.querySelectorAll('.resource-loading')) expect(value.querySelectorAll('.resource-loading-bar')).toHaveLength(1)
   })
   it('renders every health form while statuses are unknown, without instructions or fabricated results', () => {
-    const { container } = render(<ClientAssessments people={[{name:'Client', assessments:{}}]} activePerson={0} loading readOnly />)
+    const { container } = render(<ClientAssessments people={[{name:'Client', assessments:{}}]} activePerson={0} loading />)
     const cards = container.querySelectorAll('.assessment-card')
     expect(cards).toHaveLength(11)
     for (const card of cards) { expect(card).toBeDisabled(); expect(card.querySelectorAll('.resource-loading-bar')).toHaveLength(1) }

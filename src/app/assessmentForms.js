@@ -665,8 +665,13 @@ export function saveAssessment(id, draft, savedAt = new Date().toISOString(), { 
 export function normaliseAssessments(records = {}) {
   if (!records || typeof records !== 'object' || Array.isArray(records)) throw new Error('Review the assessment records.')
   return Object.fromEntries(Object.entries(records).map(([id, record]) => {
-    if (record?.formId !== id || record.version !== assessmentForm(id)?.version || record.status !== 'filled'
+    if (record?.formId !== id || record.version !== assessmentForm(id)?.version || !['filled', 'draft'].includes(record.status)
       || typeof record.savedAt !== 'string' || !Number.isFinite(Date.parse(record.savedAt))) throw new Error('Review the assessment record version and status.')
-    return [id, saveAssessment(id, record, record.savedAt)]
+    const saved = saveAssessment(id, record, record.savedAt, { completed: record.status === 'filled' })
+    if (record.assessmentId) {
+      const { assessmentId, revision, revisionId, clientName, clientBirthday } = record
+      Object.assign(saved, { assessmentId, revision, revisionId, clientName, clientBirthday })
+    }
+    return [id, saved]
   }))
 }

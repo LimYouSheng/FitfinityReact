@@ -25,6 +25,13 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.resetAllMocks() })
 
+it('keeps the read-only heading free of counts and shows one empty message', () => {
+  show({ items: [] })
+  expect(document.querySelector('.exercise-plan-head').textContent).toBe('Exercise Plan')
+  expect(screen.getAllByText(/No exercise plan yet/)).toHaveLength(1)
+  expect(screen.queryByRole('button', { name: 'Start Plan' })).not.toBeInTheDocument()
+})
+
 it('confirms clearing the last saved exercise and allows cancelling before saving', async () => {
   const { props } = show({ canEdit: true, editing: true, items: [{ ...exercise, videoAttached: false }] })
   fireEvent.click(screen.getByRole('button', { name: 'Remove exercise 1 from plan' }))

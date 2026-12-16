@@ -1,6 +1,8 @@
 # Transactional email setup
 
-Local candidate, 28 November 2026: SES delivery is disabled by default. Source and synthetic tests are not proof that a sender is verified, the account has production access, a schedule is enabled, or a message reached an inbox. Initial developer sender: `sheng@app404.ai`, region `ap-southeast-1`. Client deployments supply their own sender and target bindings.
+*Documentation review · 16 December 2026, 13:14 SGT*
+
+SES delivery defaults to disabled. Verify each target’s sender, sandbox or production status, worker configuration, schedule, queue and test inboxes independently. See [delivery evidence](../journey.md#email-evidence) for earlier observations.
 
 ## Real AWS resources and SES sandbox
 
@@ -8,18 +10,18 @@ The setup scripts and deployment workflows must discover and validate the actual
 
 SES sandbox is a restriction on the real AWS account in a region, not a simulated deployment. Verified-recipient testing exercises the actual service. SES production access is required before sending to ordinary unverified trainer/client addresses; it does not create a separate application or replace existing SES identities.
 
-Developer operator evidence, 28 November 2026: account `418638389566`, region `ap-southeast-1`, sending enabled, production access false, quota200 emails per24hours and1 per second. Both address/domain identities were initially absent; the operator successfully requested verification for `sheng@app404.ai`, then reported completion. The subsequent operator readback confirms `sender_verified=true`, production access false and runtime email disabled. No application email, IAM change, database migration or scheduler activation is established by this sender-verification step.
 
-Actual bindings from that readback:
+
+Use these developer bindings as discovery hints. Check each resource in the selected target before acting.
 
 | Resource | Observed binding / owner |
 | --- | --- |
-| Runtime and role | `fitfinity-test-staff-api` and `fitfinity-test-hosting-api`; `fitfinity-test-login` owns `ApiFunction` and `ApiRole`. Runtime Active/Successful. |
+| Runtime and role | `fitfinity-test-staff-api` and `fitfinity-test-hosting-api`; `fitfinity-test-login` owns `ApiFunction` and `ApiRole`. Verify runtime status before invoking. |
 | Runtime boundary | `arn:aws:iam::418638389566:policy/fitfinity-test-hosting-api-boundary`; `fitfinity-test-github-hosting` owns `ApiBoundary`. |
 | Cognito pool | `ap-southeast-1_La0Y3MXCj`; `fitfinity-test-cognito` owns `StaffPool`, currently `COGNITO_DEFAULT`. |
-| Dispatch secret | Operator supplied `arn:aws:secretsmanager:ap-southeast-1:418638389566:secret:fitfinity/test/email-dispatch-Vh1QVX` after the create-secret step. Value was not shared. |
+| Dispatch secret | Verify the ARN `arn:aws:secretsmanager:ap-southeast-1:418638389566:secret:fitfinity/test/email-dispatch-Vh1QVX` against the developer target. Keep the value private. |
 
-Keep Cognito on `COGNITO_DEFAULT`, as explicitly selected by the user. The pool sender, invitations, password recovery and Owner verification remain unchanged. [Managed Trainer verification](workflows/index.md#managed-trainer-email-verification) separately opts into direct SES delivery and pool-scoped directory updates. It requires both a reviewed role and matching boundary. Confirm that the exact destination is eligible under current sandbox restrictions. A successful reservation alone is not delivery evidence. SES production access is needed for unrestricted application transactional email, not for the unchanged Cognito sender. The secret ARN alone does not establish runtime grants, valid key contents, an installed worker or delivery acceptance.
+Keep Cognito on `COGNITO_DEFAULT`, as explicitly selected by the user. Cognito handles staff invitations and password recovery. It also verifies a new login address when the signed-in Owner or Admin changes their own email. [Managed Trainer verification](workflows/index.md#managed-trainer-email-verification) separately opts into direct SES delivery and pool-scoped directory updates. It requires both a reviewed role and matching boundary. Confirm that the exact destination is eligible under current sandbox restrictions. A successful reservation alone is not delivery evidence. SES production access is needed for unrestricted application transactional email, not for the unchanged Cognito sender. The secret ARN alone does not establish runtime grants, valid key contents, an installed worker or delivery acceptance.
 
 The source invitation template includes optional iPhone Safari (Share → Add to Home Screen) and Android Chrome (menu → Install app / Add to Home screen) instructions. Changing this CloudFormation template does not update an existing pool until its reviewed stack update is applied. The 29 November operator receipt verified the live immutable string `custom:staff_id`, admin-only creation, portal link and username/password placeholders with the default sender retained; the later PWA copy is not yet deployed. A subsequent designated trainer attempt reached an enabled `FORCE_CHANGE_PASSWORD` account but reported unconfirmed invitation delivery. CloudTrail subsequently confirmed SUPPRESS succeeded and RESEND failed with InvalidParameterException (“Username should be an email.”): the adapter supplied the internal username. The source repair uses the validated email; it does not resend an existing unknown receipt. Delivery remains unaccepted until a separately controlled recovery, without recreating the account or changing the sender.
 
@@ -28,16 +30,16 @@ The source invitation template includes optional iPhone Safari (Share → Add to
 
 | Trigger | Recipient | Message |
 | --- | --- | --- |
-| Trainer invitation | Trainer | Existing Cognito account setup invitation; provider owns temporary credentials. |
+| Admin or Trainer invitation | New staff member | Cognito sends setup instructions and manages temporary credentials. |
 | Trainer deactivation | Trainer contact email | Account deactivation notice. |
 | Client creation with first package | Each client person | One combined welcome, assigned trainer, initial credits and inclusive validity dates; explicitly no app login. |
-| Later package purchase | Each client person | Purchased package, credits and inclusive validity dates. |
+| Package added to an existing client, including their first purchase | Each client person | Purchased package, credits and inclusive validity dates. |
 | Session acknowledgement | Each client person | Session/package update with current used and remaining credits and validity. |
-| Explicit Email Report confirmation | Each client person | Bare text progress report from persisted measurements; no private trainer comments or video files. |
+| Explicit confirmation via the report email API | Each client person | Bare text progress report from persisted measurements; no private trainer comments or video files. |
 
 Existing Cognito password-recovery and login-email verification messages also inherit the configured pool sender. Authenticator-app MFA continues to use authenticator codes, not emailed codes.
 
-Each person receives a separate message, including couples. Initial onboarding queues one combined message per person. Later package purchases remain separate events. No-show confirmation and its later signature correction each queue an acknowledgement update, both showing the same single used credit; retrying either original request does not queue another message. Report preparation and Owner approval never send mail. The recipient/content preview is rechecked at submission. Repeated identical report content for the same actor returns the original receipt, including after a fresh login. Approval and report-email recovery remain separate operations.
+Each person receives a separate message, including couples. Creating a client with a package queues one combined message per person with an email address. Creating a client without a package queues no welcome. A purchase added later sends a purchase notice. Progress in the portal uses the device share sheet and does not invoke the report email API. No-show confirmation and its later signature correction each queue an acknowledgement update, both showing the same single used credit; retrying either original request does not queue another message. Report preparation and Owner approval never send mail. The recipient/content preview is rechecked at submission. Repeated identical report content for the same actor returns the original receipt, including after a fresh login. Approval and report-email recovery remain separate operations.
 
 ## Configuration order
 
@@ -46,7 +48,7 @@ Each person receives a separate message, including couples. Initial onboarding q
 3. Create a dedicated Secrets Manager signing secret in the target's secret namespace, `<secret_prefix>/email-dispatch`, containing a cryptographically random 32-byte key represented as 64 lowercase hex characters in `dispatch_key`. Do not paste its value in chat, GitHub variables, logs or templates. The application and scheduler receive only the exact ARN. Default AWS-managed encryption is the initial supported configuration; a customer KMS key requires separately reviewed grants.
 4. Review runtime changes through the existing hosting feature/change-set path. Optional `email` bindings contain exactly `sender`, `identity_arn`, `dispatch_secret` and `configuration_set` (empty string when unused). `email_runtime.py` checks target/account/region/namespace, derives exact SES/secret grants, and places the same policy in the runtime role and its existing permissions-boundary owner. Preserve this binding during normal releases and rollback. Do not manually patch Lambda environment variables.
 5. Prepare the actual external boundary, coordinator read grant and disabled worker with the CloudShell command below. Install the reviewed prerequisite change sets before using the generated release configuration. The coordinator receives only GetTemplate access to the existing hosting-access stack; it receives no IAM write authority. Cognito is unchanged.
-6. Deploy schema `20261128_0054`, its runtime grants and compatible application source through the normal reviewed migration/release path. The new tables are additive; populated email history prevents downgrade. Code rollback does not undo email effects. The release applies the runtime role/environment change through its frozen `feature_values`, preserving existing feature flags and resource ownership.
+6. Apply the full reviewed migration chain including `20261128_0054`, its runtime grants and compatible application source through the normal reviewed migration/release path. The new tables are additive; populated email history prevents downgrade. Code rollback does not undo email effects. The release applies the runtime role/environment change through its frozen `feature_values`, preserving existing feature flags and resource ownership.
 7. The dedicated worker template keeps its EventBridge schedule disabled. It processes at most one pending email per scheduled minute after activation, using a short-lived HMAC request to the actual application alias. No caller supplies recipients or content. Provider-adapter invocation and private-network egress need a deployed canary.
 8. Run an authorized synthetic canary **from** `sheng@app404.ai` **to** a verified test recipient. Sender and recipient may be the same address. Check queue outcome, SES acceptance, inbox delivery and failure feedback before enabling the schedule. Application queue capture and worker delivery are separate: deployment with email bindings enables intent capture; the disabled schedule prevents automatic dispatch.
 
@@ -155,7 +157,7 @@ Use that create command only for a missing address identity, then follow the ver
 
 ## Developer walkthrough mail preflight
 
-The operator readback on 12 December 2026 in Singapore showed SES sending enabled, sandbox access, a verified sender, 200 messages per 24 hours, one per second and zero sent in the preceding 24 hours. The dispatcher's target alias reported transactional mail and staff invitations enabled. The one-minute EventBridge rule was **disabled**. The SES send count does not reveal the backlog. Recheck current settings before acting.
+Before creating records, check the sender and recipient restrictions in the target region, quotas, active alias, application mail flags, invitation flags and EventBridge schedule. A zero send count cannot establish an empty backlog.
 
 1. Create the Trainer with a new address you control. Cognito invites the Trainer separately. Reusing a deactivated address can collide with its existing identity. Never delete the Cognito user to clear an application record.
 2. In SES in Singapore, open **Verified identities**. Verify each exact test client address, including any plus tag, or use a verified domain you control. In the sandbox, receiving at the same mailbox does not automatically verify a different alias. For testing with unverified recipients, request production access in the SES account dashboard and wait for approval.
@@ -180,7 +182,7 @@ No separate email is expected for a package template or the first signature. Cli
 
 ## Verify the developer dispatcher
 
-On 29 November 2026 the operator verified installation of the corrected `fitfinity-test-email-dispatch` worker. The receipt records `schedule=DISABLED`, `email_invoked=false` and `application_deployment_changed=false`. The application alias was serving version 9. The operator subsequently invoked the corrected worker once. It completed, and the intended recipient reported no inbox delivery. At 07:48:21 UTC the queue showed welcome delivery `6b53b8cc-341a-4d39-a3bc-df3e5d184fc9` failed on attempt 1 with `ses_rejected`, no provider ID and no active lease. There were no pending deliveries. Both test addresses were verified, the sandbox account was enabled and the version 9 role simulation allowed sending from the configured identity. The deployed adapter discarded the original SES rejection code. A separate single-send test using the same API role returned HTTP 403 `AccessDeniedException` for `ses:SendEmail` on the recipient identity `arn:aws:ses:ap-southeast-1:418638389566:identity/ask@app404.ai`. The temporary helper was removed. The source policy correction grants that action on this account and region’s `identity/*`, with the exact `ses:FromAddress` condition retained in both the role and its boundary. [Diagnostic and installation history](../journey.md#29-november-2026--developer-email-dispatcher-correction)
+Inspect the installed dispatcher, schedule and alias before invoking anything. Earlier canary authorizations do not authorize another delivery.
 
 Before a controlled test, resolve the `Worker`, `Role`, `Boundary` and `Schedule` resources from that stack and the `ApiAlias` resource from `fitfinity-test-login`. Compare the worker's configured role and alias ARN, its dedicated signing-secret ARN, the role's permissions boundary and the disabled rule's sole Lambda target against the installed template. These are metadata checks and require no signing-key value. The worker role and its boundary permit invoking the configured alias, reading the dedicated secret and writing the worker's logs. The application role owns the SES grant.
 

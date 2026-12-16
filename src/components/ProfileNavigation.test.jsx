@@ -7,6 +7,7 @@ import ProfileNavigation from './ProfileNavigation.jsx'
 import { ActionConfirmationProvider } from './ActionConfirmationProvider.jsx'
 import { EditGuardProvider, useEditGuard } from './EditGuardProvider.jsx'
 import TrainerProfilePage from '../features/trainers/TrainerProfilePage.jsx'
+import { PageState } from '../hooks/usePageState.js'
 import { seed } from '../data/seed.js'
 
 vi.mock('../features/trainers/TrainerAvailabilityEditor.jsx', () => ({ default: () => null }))
@@ -103,7 +104,13 @@ it('keeps the current label when leaving an edit is cancelled and changes it aft
 it.each(['owner', 'admin', 'trainer'])('shows the read-only Trainer role in General Information for the %s account', role => {
   const trainer = seed.trainers.find(item => item.id === 't1')
   const viewer = { id: 'staff', role, trainerId: role === 'trainer' ? trainer.id : undefined }
-  render(<Providers><TrainerProfilePage policy={mockPolicy} trainer={trainer} trainers={seed.trainers} clients={seed.clients} sessions={seed.sessions} viewer={viewer} /></Providers>)
+  const stale = { values: { [`trainer.${trainer.id}.${role}.tab`]: 'activity' } }
+  const { container } = render(<PageState.Provider value={stale}><Providers>
+    <TrainerProfilePage policy={mockPolicy} trainer={trainer} trainers={seed.trainers} clients={seed.clients} sessions={seed.sessions} viewer={viewer} />
+  </Providers></PageState.Provider>)
+  expect(container.querySelector('summary')).toHaveTextContent('Overview')
+  const labels = [...container.querySelectorAll('.profile-tabs .profile-link')].map(button => button.textContent)
+  expect(labels).toEqual(['Overview', 'Permissions', 'Availability', ...(role === 'trainer' ? [] : ['Assigned Clients'])])
   const general = within(screen.getByRole('heading', { name: 'General Information' }).closest('section'))
   expect(general.getByText('Role').parentElement).toHaveTextContent(/^RoleTrainer$/)
   expect(general.queryByLabelText('Role')).toBeNull()

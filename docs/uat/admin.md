@@ -1,5 +1,7 @@
 # Admin — Developer AWS acceptance worksheet
 
+*Documentation review · 16 December 2026, 13:14 SGT*
+
 | Test session | Fill in |
 | --- | --- |
 | Tester / date | |
@@ -45,7 +47,7 @@ Trainer A requires approval for schedule changes; Trainer B has the permitted ap
 | UAT-011 | Add a couple with different details for each person. Later edit only one person. | Each person keeps their own name, birthday and contacts. The couple’s display name does not replace either person’s name. | | |
 | UAT-012 | Browse/search clients and Trainers. Filter active records. Open a profile and refresh. | Lists and profiles agree. Missing information is not made up. Inactive Trainers are not offered as eligible replacements. | | |
 | UAT-014 | Edit client contact details and remarks. Cancel once, then repeat and save. | Cancel leaves saved values unchanged. Save changes only the intended details; the people remain the same. | | |
-| UAT-015 | Create a Trainer using a designated test inbox. Try missing required fields and an existing email before valid details. Open the actual invitation and complete the new Trainer sign-in. | Invalid entries leave no usable partial account. One valid Trainer account/invitation is created. Required password/authenticator setup works; qualifications remain optional. | | |
+| UAT-015 | Create a Trainer using a designated test inbox. Try missing required fields and an existing email before valid details. Open the actual invitation and complete the new Trainer sign-in. | Invalid entries leave no usable partial account. One valid Trainer account/invitation is created. Required password/authenticator setup works; qualifications remain optional. Repeat without hours. The confirmation and notices to the Owner and Trainer say Pending. A request alone keeps the Trainer Pending until the first slot is saved or approved. | | |
 | UAT-016 | Try viewing Trainer rates and remuneration through the menus and supplied test links. | Rates and remuneration are not shown. You cannot change rates or approve pay. | | |
 | UAT-018 | Change whether Trainer A needs schedule approval. Verify that Add and Edit Clients and Manage Client Packages are read-only for Admin. Sign in as A and make a schedule change. | The saved setting controls whether approval is required. Trainer cannot give themselves permission to bypass approval. | | |
 | UAT-019 | Create/edit a package template. Try 0, 366 and a decimal session count. Check 12/24/36 sessions. Deactivate/reactivate the template. | Invalid counts are rejected. Standard validity is 90/180/270 days, counting the start date. Inactive templates cannot be bought; existing purchases keep their terms. | | |
@@ -66,9 +68,9 @@ Trainer A requires approval for schedule changes; Trainer B has the permitted ap
 
 | Case | What to do | What should happen | Result | Remarks |
 | --- | --- | --- | --- | --- |
-| UAT-028 | Open Upcoming, All, weekly and monthly sessions. Open a session and press Back. | Upcoming starts near the next session. All is newest first. Weekly starts today and moves seven days; months start Monday. Empty dates have no false session count. Back restores your view. | | |
+| UAT-028 | Open Calendar with no filter. Choose a date, collapse the filter and switch between Weekly and Monthly. Open a session and go Back. | Weekly starts today and covers seven days. Selecting a date shows one range label. Monthly shows one month and year with a Monday start and count badges. No duplicate filter count. Back restores the selected calendar. | | |
 | UAT-030 | Schedule an Open session. Compare its session record, package and used credits before and after. | The same session gains an allowed date/time and position. Its package and used credits do not change; no duplicate session appears. | | |
-| UAT-031 | Edit a future session. Try unavailable time/Trainer, overlap, invalid duration and a date outside package validity, then a valid choice. | Invalid choices leave the booking unchanged. A valid save changes only the intended booking and preserves package terms. | | |
+| UAT-031 | Edit one unfinished booking outside Trainer availability and package validity. Correct a past booking. Try a client or Trainer collision including a completed session, invalid duration and an inactive Trainer. Schedule an Open slot in the past and then in the future. | Owner and authorized Admin corrections preserve package dates, terms and credits. Conflicting or invalid edits make no changes. An Open slot requires a strictly future time. Trainer requests also require a future time. Apply Admin approval rules where configured. | | |
 | UAT-032 | Preview and confirm postponement. Try the same action on a started or completed session. | An eligible session becomes Open without a date/time or session number. Other bookings stay in place. Started/completed sessions cannot be postponed. | | |
 | UAT-033 | Work with the designated test Trainer. Request a future time change that requires approval. Check the booking before approval. Approve as a manager. | Pending request leaves the original booking unchanged. Approval applies the reviewed change once, only if it is still allowed. | | |
 | UAT-034 | Work with the designated test Trainer. Request a different Trainer and reject it. Make another request, arrange a conflicting booking, then try approval. | Rejection changes nothing. A conflicting or outdated request cannot be approved. Decision history remains available. | | |
@@ -82,14 +84,14 @@ Trainer A requires approval for schedule changes; Trainer B has the permitted ap
 
 | Case | What to do | What should happen | Result | Remarks |
 | --- | --- | --- | --- | --- |
-| UAT-041 | Compare the exercise picker with the active Exercise Library entries. Create a plan using library and custom exercises. Reorder, edit and remove an item, then save. Remove all remaining exercises, cancel the confirmation, then save again and confirm. Reopen the session. | The picker offers every active library exercise. Saved order and details are correct. Prior results and recording history are retained. Cancelling keeps the saved plan. Confirming clears it and restores Start Plan without completing the session or using credit. | | |
+| UAT-041 | Compare the exercise picker with the active Exercise Library entries. Create a plan using library and custom exercises. Reorder, edit and remove an item, then save. Remove all remaining exercises, cancel the confirmation, then save again and confirm. Reopen the session. | The picker offers every active library exercise. Saved order and details are correct. Prior results and recording history are retained. Cancelling keeps the saved plan. Confirming clears it and restores Start Plan without completing the session or using credit. On a read-only empty plan, check for a zero count and one empty message. | | |
 | UAT-042 | On a phone, open Previous Plan beside the Exercise Plan heading. Inspect the preview, cancel, then repeat and confirm. Compare source and target recordings. Clear the source plan and preview again from the later session. | Cancel changes nothing. Confirm copies the latest eligible nonempty earlier-date plan. Open, same-day and cleared plans are skipped. Recordings stay with the original session. | | |
 | UAT-043 | Try Copy Previous Plan with no earlier eligible plan, then with only a same-day plan. | No unsuitable plan is offered and the current plan is not replaced. | | |
-| UAT-044 | Edit Session Outcome and save trainer comments. Confirm only read-only duration and comments are shown; reload a session with existing measurements. | Existing measurements stay unchanged and prior versions remain traceable. Duration follows the booking. Signatures, used credits, completion and approved pay do not change. | | |
+| UAT-044 | Edit Personal Notes. Save the staff comment and reload a session with existing measurements. Check the client summary and PDF. | Only the staff comment is editable here. The client summary excludes it. Results, signatures, used credits, completion and approved pay stay unchanged. | | |
 | UAT-045 | Save comments on a session without recorded results but with exercise-plan targets. Refresh and inspect progress. Compare a signed attended session with a no-show. | Empty results stay empty. Progress uses signed attended results from the selected purchase; no-shows and plan targets are not shown as actual results. | | |
 | UAT-046 | Save a client summary. Try blank/overlong text, then replace with valid text. | Valid summary saves separately and previous text remains in history. Results, credits and delivery status do not change. | | |
 | UAT-047 | Check the separate Client and Trainer rows before the scheduled Singapore start, at the start, and on a later date. Verify the lock hint disappears at the start. Save the client name/ink first. As the assigned Trainer, draw ink, press Confirm, cancel once, then confirm completion. Try missing name/ink and future/Open/cancelled sessions. | Signing opens at the scheduled start with no late cutoff. Owner/Admin cannot sign as Trainer. No separate completion entry appears. Cancelling saves no Trainer signature or debit; final confirmation saves both atomically and uses one credit. Each eye has a green tick and opens only that signer’s read-only evidence. The overview shows Completed. Invalid attempts use no credit. | | |
-| UAT-048 | As the assigned Trainer, choose late/no-show in Trainer Sign and confirm Trainer ink/completion; edit and save its outcome comments, reload and check Completed and No-show. Open the trainer eye, check the reason and timestamp, then use Correct in the client row. Cancel once, reopen and save the client signature. Try changing it back to no-show. | No second trainer signature or completion prompt appears. Only Completed remains. The original trainer eye shows unchanged ink and time, the original reason and correction time. The client eye shows only client evidence. One credit is used overall. Saved comments and existing results survive correction and fresh sign-in. Both acknowledgement records remain in history. The reverse correction is not allowed. | | |
+| UAT-048 | As the assigned Trainer, choose late/no-show in Trainer Sign and confirm Trainer ink/completion; edit and save Personal Notes, reload and check Completed and No-show. Review the automatic client summary with a planned exercise and no manually saved summary. Have the authorized sharer inspect the PDF. Open the trainer eye, check the reason and timestamp, then use Correct in the client row. Cancel once, reopen and save the client signature. Try changing it back to no-show. | No second trainer signature or completion prompt appears. Only Completed remains. The original trainer eye shows unchanged ink and time, the original reason and correction time. The client eye shows only client evidence. One credit is used overall. Saved comments and existing results survive correction and fresh sign-in. Both acknowledgement records remain in history. The no-show summary and PDF omit duration and planned exercises. The corrected preview and PDF reflect attendance. Saved custom text survives either state. Where mail is enabled, verify one balance receipt and one correction receipt explaining there was no additional debit. The reverse correction is blocked. | | |
 | UAT-049 | Complete a session that leaves two credits. Refresh and check again. Repeat with a client who already has a later active purchase. | One applicable reminder appears, without duplicates. A later active purchase suppresses the renewal reminder as required. | | |
 | UAT-050 | Open a completed/cancelled cover session and inactive client/package. Try changing results, summary, completion, schedule and recording. | Permitted history is visible, but restricted changes are blocked. Cover-session access does not expose the whole client profile or progress. | | |
 | UAT-051 | Export a session PDF with captions and the optional summary. Verify that no recording file is attached. Clear every item and check both export buttons. | Download needs no approval. When session-PDF sharing requires approval, request it, wait for the Owner, then check and explicitly tap Share PDF; approval alone sends nothing. PDF includes only selected content. With no content selected, both export actions are disabled. Captions do not include video files or claim a WhatsApp message was sent. | | |
@@ -182,7 +184,7 @@ These cases require the UI refinement release; results remain blank until tested
 | UI-CLIENT-01 | Open New Client on desktop and phone. Compare client and emergency-contact name/phone fields. | Names and phone controls use matching widths; relationship follows the emergency mobile number, to its right where space permits. | | |
 
 
-### Appearance and message controls — new checks, not yet accepted
+### Appearance and message controls
 
 - [ ] Dashboard is directly available above collapsed navigation groups.
 - [ ] In the profile-initial popup, switch Light/Dark Mode; refresh and confirm the choice remains. Check forms, menus, tables and dialogs for readable text and focus.
@@ -206,9 +208,9 @@ These cases require the UI refinement release; results remain blank until tested
 Live SES and physical-device acceptance remain unexecuted. Admin policy must require Owner approval where configured; approval alone sends nothing.
 
 
-## Planned next change set — not yet available for acceptance
+## Additional device and configuration checks
 
-These blank cases cover the [approved capped scope](../business-rules.md#approved-owner-change-set--implementation-and-deferred-scope). Do not treat them as passed or available in the current deployment.
+These blank cases cover the [product requirements](../business-rules.md#product-requirements). Do not treat them as passed or available in the current deployment.
 
 | Area | Planned check | Result | Remarks |
 | --- | --- | --- | --- |
@@ -232,13 +234,13 @@ Browser simulation and controlled HTTP receipts do not complete these phone/iPad
 
 | Check | Expected result | Result / remarks |
 | --- | --- | --- |
-| Birthday entry | Eight digits or separated DD MM YYYY entry displays DD MM YYYY; invalid dates are rejected by the form. | |
+| Birthday entry | Enter 26101990 and then 26 10 1990. Both display 26/10/1990. The form rejects invalid dates. | |
 | Open date or dropdown after typing | Previous keyboard closes; one app picker appears inside the available viewport. | |
 | Reopen month/year or a long option list | Selected option is in view; only the menu scrolls, with page position retained. | |
 | Phone/iPad keyboard, scrolling and rotation | Popup stays within the visual viewport; touch cancellation does not select or reopen it. | |
 | Edit login email | Equal-width current/new inputs,44px arrow aligned with Cancel at the original Change Email position. No tick for pending/uncertain requests; completed verification shows the in-field tick without delaying sign-out. | |
 
-Record hierarchy acceptance: visit each available client/trainer profile tab and Session Overview, Exercise Plan, Outcome, Client-Facing Summary and Acknowledgement. Section headings should be20px, body/values and empty records16px, labels14px; inspect phone/iPad wrapping and confirm empty messages never resemble headings. Physical results remain unrecorded.
+Record hierarchy acceptance: visit each available client/trainer profile tab and Session Overview, Exercise Plan, Personal Notes, Client-Facing Summary and Acknowledgement. Section headings should be20px, body/values and empty records16px, labels14px; inspect phone/iPad wrapping and confirm empty messages never resemble headings. Physical results remain unrecorded.
 
 Action sizing check: compare available Add/Edit/Save/Cancel/Reassign/Deactivate controls across record tabs, exercise library and remuneration. Expect32px action height,13px regular text, equal widths within each semantic group and6px corners; Edit stays natural-width. Icons are32px, while field-aligned controls and single-line inputs remain44px. Short labels remain readable and action groups wrap on phone/tablet. Result/remarks: __________.
 
@@ -259,7 +261,7 @@ Local recording repair checks (device execution pending): metadata reading remai
 | Client/Trainer/Session list rows, including assigned clients and client history where permitted | Tapping name/date/row whitespace opens the same authorized record once; View works by keyboard; embedded actions do not also navigate | |
 
 
-### Consolidated local UI and daily-MFA candidate — not executed live
+### Package controls and daily MFA where enabled
 
 | Action | Expected | Result | Remarks |
 | --- | --- | --- | --- |
@@ -278,19 +280,19 @@ Confirm no Retry/Try Again buttons or inline operational error panels remain. A 
 Verify the profile popup remains readable at phone/iPad widths while offline. In a long dialog, trigger an action failure and verify the banner is readable while all dialog actions remain tappable; scroll the body and confirm the header/actions do not overlap its controls. Record device/browser and results in a separate completed worksheet.
 
 
-### UI correction review — not yet accepted
+### Display and interaction checks
 
 | Check | Expected result | Result / remarks |
 | --- | --- | --- |
 | Phone/iPad/desktop layouts and expanded selectors | No clipped controls or horizontal page overflow; compact Edit/pencils remain distinct from equal-width form actions. | |
-| Session acknowledgement | Status, eligibility explanation and signing actions share one section; existing signing permissions remain enforced. | |
+| Session acknowledgement | The overview shows Completed and, where applicable, No-show. Acknowledgement keeps the signing actions and eligibility hint without duplicate status labels; existing signing permissions remain enforced. | |
 | Missing resource and original-save recovery | Section labels remain visible with value shimmers; recovery feedback uses the banner and Save continues only the retained original request. | |
 | Assessment entry | Responsive fields retain all paper identities, original PDF access, separated dates and zero-valued answers after Save/reopen. | |
 
 
 Banner layout follow-up (not executed on a physical device): check an authentication error at full viewport width; a signed-in action banner aligned to the full main area with navigation expanded and collapsed; phone full width; and daily unlock with a retained hidden workspace. Text and dismiss control must remain visible and tappable. Record actual device/browser/source and outcome.
 
-Compact-action acceptance (4 December, unexecuted worksheet): on phone and iPad, compare the22 reviewed groups, including disabled/saving controls, Record/Attach labels and confirmation popups. Ordinary actions are32px high; Edit stays compact; group widths are equal and stable. Sign In/Verify fill the form width, and signing splits the row equally, both32px high. Email arrow matches its44px field. Back/Continue and Discard Changes fit on one line. Check page/popup containment and actual taps; desktop follows iPad. Result/remarks: __________.
+Compact-action check — on phone and iPad, compare the 22 reviewed groups, including disabled/saving controls, Record/Attach labels and confirmation popups. Ordinary actions are32px high; Edit stays compact; group widths are equal and stable. Sign In/Verify fill the form width, and signing splits the row equally, both32px high. Email arrow matches its44px field. Back/Continue and Discard Changes fit on one line. Check page/popup containment and actual taps; desktop follows iPad. Result/remarks: __________.
 
 ## Structure-first loading and installed-app updates
 

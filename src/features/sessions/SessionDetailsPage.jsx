@@ -260,7 +260,7 @@ export default function SessionDetailsPage({
 
       {detailsError && !requestKind && !acknowledgementMethod && <FailureFeedback error={detailsError} />}
 
-      <Panel className={`top-gap exercise-plan-panel ${activeEditor === 'exercise' ? 'editing-section' : ''}`}>
+      <Panel className={`top-gap session-section exercise-plan-panel ${activeEditor === 'exercise' ? 'editing-section' : ''}`}>
         <ExercisePlanEditor
           previousPlan={onPreviewPreviousPlan && (
             <PreviousPlanDialog available={canEditPlan && activeEditor === 'exercise'}

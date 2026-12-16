@@ -10,13 +10,12 @@ from sqlalchemy import func, select
 
 from app.api.content import ContentState
 from app.api.dependencies import authorized_transaction
-from app.api.portal_snapshot import consistent_read, page_rows
+from app.api.portal_snapshot import PAGE_SIZE, consistent_read, page_rows
 from app.api.schemas import ERROR_RESPONSES, Contract, SessionInfo
 from app.auth.errors import AuthError
 from app.models.media import ContentEntry
 
 router = APIRouter(prefix="/api/portal", tags=["Portal reads"], responses=ERROR_RESPONSES)
-PAGE_SIZE = 10
 
 
 class ContentSummary(Contract):

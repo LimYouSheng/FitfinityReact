@@ -43,6 +43,12 @@ def render(kind, values):
         }[kind]
         intro = "Your session has been acknowledged.\n" if kind == "session_complete" else ""
         body = intro + package_summary(values)
+    elif kind == "session_correction":
+        subject = "Your OneFitfinity attendance correction"
+        body = (
+            "Your attendance record has been corrected. No additional credit was deducted.\n\n"
+            + package_summary(values)
+        )
     elif kind == "progress_report":
         subject = "Your OneFitfinity progress report"
         body = values["report"].strip()

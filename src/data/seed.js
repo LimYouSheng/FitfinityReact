@@ -49,11 +49,11 @@ const approvals = {
 }
 
 const additionalTrainerSpecs = [
-  ['t8', 'Sofia Chen', 'Female', 'Mobility & Rehabilitation', 'ACE-CPT, FRC Mobility Specialist', 'priya', 44],
-  ['t9', 'Ethan Ng', 'Male', 'Strength & Conditioning', 'NSCA-CPT, CPR/AED', 'daniel', 42],
-  ['t10', 'Melissa Teo', 'Female', 'Pre/Post-Natal Fitness', 'ACE-CPT, Pre/Post-Natal Specialist', 'aisha', 37],
-  ['t11', 'Ryan Ho', 'Male', 'Functional Fitness', 'NASM-CPT, CPR/AED', 'jerome', 35],
-  ['t12', 'Nur Izzati', 'Female', 'General Fitness & Mobility', 'ACE-CPT, CPR/AED', 'rachel', 33],
+  ['t8', 'Sofia Chen', 'Female', 'Mobility & Rehabilitation', 'ACE-CPT, FRC Mobility Specialist', 'priya'],
+  ['t9', 'Ethan Ng', 'Male', 'Strength & Conditioning', 'NSCA-CPT, CPR/AED', 'daniel'],
+  ['t10', 'Melissa Teo', 'Female', 'Pre/Post-Natal Fitness', 'ACE-CPT, Pre/Post-Natal Specialist', 'aisha'],
+  ['t11', 'Ryan Ho', 'Male', 'Functional Fitness', 'NASM-CPT, CPR/AED', 'jerome'],
+  ['t12', 'Nur Izzati', 'Female', 'General Fitness & Mobility', 'ACE-CPT, CPR/AED', 'rachel'],
 ]
 
 const additionalTrainers = additionalTrainerSpecs.map(([
@@ -63,7 +63,6 @@ const additionalTrainers = additionalTrainerSpecs.map(([
   trainerType,
   qualifications,
   availabilityKey,
-  monthlySessions,
 ], index) => ({
   id,
   status: 'active',
@@ -77,12 +76,6 @@ const additionalTrainers = additionalTrainerSpecs.map(([
   publicProfile: 'Visible',
   rates: { peak: 80, offPeak: 55 },
   availability: availability[availabilityKey],
-  monthlyActivity: {
-    sessions: monthlySessions,
-    hours: monthlySessions,
-    peak: Math.round(monthlySessions * 0.62),
-    offPeak: monthlySessions - Math.round(monthlySessions * 0.62),
-  },
   approvalNeeded: { ...approvals },
 }))
 
@@ -309,44 +302,43 @@ export function createDemoSeed(referenceDate) {
         id: 't1', status: 'active', name: 'Marcus Tan', phone: '+65 9888 1122', email: 'marcus@fitfinity.sg',
         birthday: '1991-06-14', gender: 'Male', trainerType: 'Strength & Conditioning', qualifications: 'NSCA-CPT, CPR/AED', publicProfile: 'Visible',
         rates: { peak: 80, offPeak: 55 }, availability: availability.marcus,
-        monthlyActivity: { sessions: 62, hours: 62, peak: 40, offPeak: 22 }, approvalNeeded: { ...approvals },
+        approvalNeeded: { ...approvals },
       },
       {
         id: 't2', status: 'active', name: 'Rachel Ong', phone: '+65 9771 2233', email: 'rachel@fitfinity.sg',
         birthday: '1993-02-08', gender: 'Female', trainerType: 'Strength & Functional Training', qualifications: 'ACE-CPT, CPR/AED', publicProfile: 'Visible',
         rates: { peak: 80, offPeak: 55 }, availability: availability.rachel,
-        monthlyActivity: { sessions: 56, hours: 56, peak: 36, offPeak: 20 }, approvalNeeded: { ...approvals },
+        approvalNeeded: { ...approvals },
       },
       {
         id: 't3', status: 'active', name: 'Daniel Lee', phone: '+65 9662 4488', email: 'daniel@fitfinity.sg',
         birthday: '1989-10-21', gender: 'Male', trainerType: 'Performance & Conditioning', qualifications: 'NASM-CPT, CPR/AED', publicProfile: 'Visible',
         rates: { peak: 80, offPeak: 55 }, availability: availability.daniel,
-        monthlyActivity: { sessions: 48, hours: 48, peak: 30, offPeak: 18 },
         approvalNeeded: { addClient: false, managePackages: false, availability: false, sessionTime: false, trainerReassignment: false, fixedWeeklySchedule: false },
       },
       {
         id: 't4', status: 'active', name: 'Priya Nair', phone: '+65 9553 7721', email: 'priya@fitfinity.sg',
         birthday: '1992-04-17', gender: 'Female', trainerType: 'Strength & Mobility', qualifications: 'ACE-CPT, Mobility Specialist, CPR/AED', publicProfile: 'Visible',
         rates: { peak: 80, offPeak: 55 }, availability: availability.priya,
-        monthlyActivity: { sessions: 46, hours: 46, peak: 29, offPeak: 17 }, approvalNeeded: { ...approvals, sessionTime: false, fixedWeeklySchedule: false },
+        approvalNeeded: { ...approvals, sessionTime: false, fixedWeeklySchedule: false },
       },
       {
         id: 't5', status: 'active', name: 'Jerome Goh', phone: '+65 9442 1189', email: 'jerome@fitfinity.sg',
         birthday: '1988-12-02', gender: 'Male', trainerType: 'Fat Loss & Conditioning', qualifications: 'ISSA-CPT, CPR/AED', publicProfile: 'Visible',
         rates: { peak: 80, offPeak: 55 }, availability: availability.jerome,
-        monthlyActivity: { sessions: 39, hours: 39, peak: 24, offPeak: 15 }, approvalNeeded: { ...approvals, trainerReassignment: false },
+        approvalNeeded: { ...approvals, trainerReassignment: false },
       },
       {
         id: 't6', status: 'active', name: 'Aisha Rahman', phone: '+65 9331 5560', email: 'aisha@fitfinity.sg',
         birthday: '1994-08-29', gender: 'Female', trainerType: 'Mobility & General Fitness', qualifications: 'ACE-CPT, CPR/AED', publicProfile: 'Visible',
         rates: { peak: 80, offPeak: 55 }, availability: availability.aisha,
-        monthlyActivity: { sessions: 36, hours: 36, peak: 22, offPeak: 14 }, approvalNeeded: { ...approvals, sessionTime: false, fixedWeeklySchedule: false },
+        approvalNeeded: { ...approvals, sessionTime: false, fixedWeeklySchedule: false },
       },
       {
         id: 't7', status: 'active', name: 'Kelvin Chua', phone: '+65 9228 4480', email: 'kelvin@fitfinity.sg',
         birthday: '1990-01-11', gender: 'Male', trainerType: 'Strength', qualifications: 'CPT, CPR/AED', publicProfile: 'Hidden',
         rates: { peak: 80, offPeak: 55 }, availability: availability.kelvin,
-        monthlyActivity: { sessions: 31, hours: 31, peak: 19, offPeak: 12 }, approvalNeeded: { ...approvals },
+        approvalNeeded: { ...approvals },
       },
       ...additionalTrainers,
     ],

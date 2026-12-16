@@ -34,7 +34,8 @@ export default function useAssessmentArchive({ person, services, enabled, idle }
     let visible = false
     let active = true
     let timer
-    const eligible = () => active && visible && !attempted.current && !document.hidden && navigator.onLine !== false
+    const eligible = () => active && visible && !attempted.current && !document.hidden
+      && !toolbar.current?.closest('[inert]') && navigator.onLine !== false
     const warm = () => {
       // Scrolling past a toolbar or switching clients briefly should not create audit records.
       clearTimeout(timer)

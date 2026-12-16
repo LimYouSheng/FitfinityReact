@@ -37,6 +37,12 @@ const client = { id: 'c1', package: { id: 'current', total: 12, startDate: '2026
 const trainer = { id: 't1', name: 'Marcus Tan', status: 'active' }
 const trainers = [trainer, { id: 't2', name: 'Rachel Ong', status: 'active' }]
 
+async function signWhenReady(label) {
+  const pad = await screen.findByRole('img', { name: label })
+  await waitFor(() => expect(pad).toHaveAttribute('aria-disabled', 'false'))
+  drawSignature(pad)
+}
+
 function renderDetails(overrides = {}) {
   const signoffs = []
   const props = {
@@ -207,13 +213,13 @@ describe('session detail confirmations', () => {
     const props = renderDetails({ session: { ...session, outcome: { durationMinutes: 0 }, whatsappOpenedAt: null } })
     expect([...document.querySelectorAll('.panel h2')].map(heading => heading.textContent)).toEqual(['Session Overview', 'Exercise Plan', 'Personal Notes', 'Client-Facing Summary', 'Acknowledgement'])
     fireEvent.click(screen.getByRole('button', { name: 'Client Sign' }))
-    drawSignature(await screen.findByRole('img', { name: 'Draw client signature' }))
+    await signWhenReady('Draw client signature')
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save Signature' })))
     await waitFor(() => expect(props.onSaveSignoff).toHaveBeenCalledOnce())
     expect(props.onAcknowledge).not.toHaveBeenCalled()
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     fireEvent.click(screen.getByRole('button', { name: 'Trainer Sign' }))
-    drawSignature(await screen.findByRole('img', { name: 'Draw trainer signature' }))
+    await signWhenReady('Draw trainer signature')
     expect(screen.getByLabelText('Trainer name')).toBeDisabled()
     expect(screen.getByLabelText('Trainer name')).toHaveValue('Marcus Tan')
     expect(screen.queryByRole('button', { name: 'Complete Session' })).not.toBeInTheDocument()
@@ -237,7 +243,7 @@ describe('session detail confirmations', () => {
     const props = renderDetails({ onBeginAcknowledgement: vi.fn(async () => ({ signoffs: [{ kind: 'trainer', signerName: 'Marcus Tan', signature: signatureFixture }] })) })
     fireEvent.click(screen.getByRole('button', { name: 'Trainer Sign' }))
     const review = await screen.findByRole('dialog', { name: 'Trainer signature' })
-    drawSignature(within(review).getByRole('img', { name: 'Draw trainer signature' }))
+    await signWhenReady('Draw trainer signature')
     expect(within(review).getByRole('button', { name: 'Confirm', exact: true })).toBeDisabled()
     fireEvent.click(within(review).getByRole('checkbox', { name: 'Record late / no-show instead' }))
     fireEvent.click(within(review).getByRole('button', { name: 'Confirm', exact: true }))
@@ -258,7 +264,7 @@ describe('session detail confirmations', () => {
     expect(signing.getByRole('button', { name: 'Save Signature' })).toBeDisabled()
     expect(signing.queryByRole('button', { name: 'Record late / no-show instead' })).not.toBeInTheDocument()
     expect(signing.queryByLabelText('Acknowledgement note')).not.toBeInTheDocument()
-    drawSignature(signing.getByRole('img', { name: 'Draw client signature' }))
+    await signWhenReady('Draw client signature')
     fireEvent.click(signing.getByRole('button', { name: 'Save Signature' }))
     await waitFor(() => expect(props.onAcknowledge).toHaveBeenCalledTimes(1))
     expect(props.onAcknowledge.mock.calls[0][0]).toEqual({ method: 'signature', signerName: 'Amanda Lim', signature: expect.any(Array), note: '' })

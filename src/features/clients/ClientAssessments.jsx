@@ -134,30 +134,32 @@ export function AssessmentDialog({ definition, person, record, onSave, onSaveDra
   </ConfirmDialog>
 }
 
-/** One form grid and popup owner, shared by onboarding and saved profile viewing. */
-export default function ClientAssessments({ people, activePerson, setActivePerson, onChange, readOnly = false,
-  fillUnfilled = false, onSaveForm, onEditChange, disabled = false, assessor, timeZone, renderForm, canOpenForm, loading = false }) {
+export default function ClientAssessments({ people, activePerson, setActivePerson, returnTo,
+  disabled = false, renderForm, canOpenForm, loading = false }) {
   const [openForm, setOpenForm] = useState(null)
-  const [announcement, setAnnouncement] = useState('')
   const person = people[activePerson] ?? people[0] ?? {}
   const records = person.assessments ?? {}
   const count = ASSESSMENT_FORMS.filter(form => records[form.id]?.status === 'filled').length
   return <div className="client-assessments">
     {people.length > 1 && <div className="onboarding-person-tabs" role="group" aria-label="Assessment client tabs">
       {people.map((item, index) => <button key={index} type="button" aria-pressed={activePerson === index}
-        className={activePerson === index ? 'active' : ''} onClick={() => { setActivePerson(index); setAnnouncement('') }}>{item.name?.trim() || `Client ${index + 1}`}</button>)}
+        className={activePerson === index ? 'active' : ''} onClick={() => setActivePerson(index)}>{item.name?.trim() || `Client ${index + 1}`}</button>)}
     </div>}
     <div className="assessment-grid-heading"><span>{loading ? <LoadingIndicator label="Loading filled assessment count…" /> : `${count} of ${ASSESSMENT_FORMS.length} filled`}</span></div>
     <div className="assessment-grid" aria-label={`Assessment forms for ${person.name}`}>
       {ASSESSMENT_FORMS.map(definition => {
         const filled = !loading && records[definition.id]?.status === 'filled'
         const status = filled ? 'Filled' : records[definition.id]?.status === 'draft' ? 'Draft' : records[definition.id]?.status === 'voided' ? 'Voided' : 'Not filled'
-        return <button key={definition.id} type="button" className={`assessment-card${filled ? ' is-filled' : status==='Draft' ? ' is-draft' : ''}`}
-          aria-label={`${definition.title} — ${loading ? 'Loading' : status}`} disabled={loading || disabled || (canOpenForm ? !canOpenForm(person, definition, records[definition.id]) : readOnly && !filled && !fillUnfilled)}
+        return <button key={definition.id} type="button" ref={element => {
+          if (element && returnTo?.current === definition.id) {
+            returnTo.current = null
+            element.focus({ preventScroll: true })
+          }
+        }} className={`assessment-card${filled ? ' is-filled' : status==='Draft' ? ' is-draft' : ''}`}
+          aria-label={`${definition.title} — ${loading ? 'Loading' : status}`} disabled={loading || disabled || !canOpenForm?.(person, definition, records[definition.id])}
           onClick={event => {
             // Touch browsers do not necessarily focus a tapped button. Give the shared modal owner a reliable return target.
             event.currentTarget.focus({ preventScroll: true })
-            if (fillUnfilled && !filled) onEditChange?.(true)
             setOpenForm(definition)
           }}>
           <strong>{definition.title}</strong>
@@ -165,15 +167,6 @@ export default function ClientAssessments({ people, activePerson, setActivePerso
         </button>
       })}
     </div>
-    <span className="visually-hidden" role="status" aria-live="polite">{announcement}</span>
-    {!loading && openForm && (renderForm ? renderForm({ definition: openForm, person, record: records[openForm.id], onClose: () => { setOpenForm(null); onEditChange?.(false) } }) : <AssessmentDialog key={`${activePerson}-${openForm.id}`} definition={openForm} person={person}
-      record={records[openForm.id]} readOnly={readOnly && !(fillUnfilled && records[openForm.id]?.status !== 'filled')}
-      assessor={assessor} timeZone={timeZone} onClose={() => { setOpenForm(null); onEditChange?.(false) }} onSave={record => {
-        if (fillUnfilled) return onSaveForm(activePerson, openForm.id, record).then(() => {
-          setAnnouncement(`${openForm.title} saved for ${person.name}.`)
-        })
-        onChange(people.map((item, index) => index === activePerson ? { ...item, assessments: { ...records, [openForm.id]: record } } : item))
-        setAnnouncement(`${openForm.title} saved for ${person.name}.`)
-      }} />)}
+    {!loading && openForm && renderForm({ definition: openForm, person, record: records[openForm.id], onClose: () => setOpenForm(null) })}
   </div>
 }

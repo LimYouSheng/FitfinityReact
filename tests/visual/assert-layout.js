@@ -36,7 +36,30 @@ async function assertSquareSections(page) {
   expect(rounded, 'Section containers have square corners').toEqual([])
 }
 
+export async function assertPopupHeader(page) {
+  const errors = await page.locator('.modal-head:visible').evaluateAll(headers => headers.flatMap(header => {
+    const button = header.querySelector(':scope > button.icon-button')
+    if (!button) return ['Missing close button']
+    const box = header.getBoundingClientRect(), close = button.getBoundingClientRect()
+    const errors = []
+    if (close.top - box.top !== 2 || box.right - close.right !== 2 || close.width !== 40 || close.height !== 40) {
+      errors.push('Misplaced close button')
+    }
+    if (button.matches(':focus-visible')) {
+      const style = getComputedStyle(button)
+      const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset)
+      if (ring > Math.min(close.top - box.top, box.right - close.right)) errors.push('Clipped keyboard focus')
+    }
+    for (const item of header.children) {
+      if (item !== button && item.getBoundingClientRect().right > close.left) errors.push('Header overlaps close button')
+    }
+    return errors
+  }))
+  expect(errors).toEqual([])
+}
+
 export async function assertLayout(page) {
+  await assertPopupHeader(page)
   await assertSessionHeadings(page)
   await assertRecordLinks(page)
   await assertSquareSections(page)

@@ -11,7 +11,9 @@ const time = v => text(v) && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v)
 const timestamp = v => text(v) && Number.isFinite(Date.parse(v))
 const status = v => ['active', 'inactive'].includes(v)
 const fail = () => { throw new ApiError('API_RESPONSE', 'Session records could not be verified. Reload before continuing.') }
-const client = c => keys(c, ['id', 'name', 'kind', 'status', 'inactiveFromPackages']) && (c.inactiveFromPackages === undefined || typeof c.inactiveFromPackages === 'boolean') && uuid(c.id) && text(c.name) && ['individual', 'couple'].includes(c.kind) && status(c.status)
+const client = c => keys(c, ['id', 'name', 'kind', 'status', 'inactiveFromPackages', 'intakePending']) &&
+  (c.intakePending === undefined || typeof c.intakePending === 'boolean') &&
+  (c.inactiveFromPackages === undefined || typeof c.inactiveFromPackages === 'boolean') && uuid(c.id) && text(c.name) && ['individual', 'couple'].includes(c.kind) && status(c.status)
 const trainer = t => keys(t, ['id', 'name', 'status']) && uuid(t.id) && text(t.name) && status(t.status)
 const purchase = p => keys(p, ['id', 'clientId', 'trainerId', 'name', 'status', 'stage', 'total', 'used', 'validityDays', 'startDate', 'endDate']) && uuid(p.id) && uuid(p.clientId) && uuid(p.trainerId) && text(p.name) && status(p.status) && ['current', 'queued', 'archived'].includes(p.stage) && integer(p.total, 1) && integer(p.used) && p.used <= p.total && integer(p.validityDays, 1) && validSessionDate(p.startDate) && validSessionDate(p.endDate) && p.startDate <= p.endDate
 function sessionRow(s) {

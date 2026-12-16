@@ -583,9 +583,11 @@ test('M3 Couple summary shows both people and the saved profile isolates their c
     await button.click()
     const popup = page.getByRole('dialog', { name: 'Static Balance', exact: true })
     await expect(popup.getByLabel('Eyes open — trial 1 (seconds)', { exact: true })).toHaveText(expected)
-    await expect(popup.locator('input, textarea, select, [contenteditable]')).toHaveCount(0)
+    await expect(popup.locator('input:not([type=file]), textarea, select, [contenteditable]')).toHaveCount(0)
+    await expect(popup.getByRole('button', { name: 'Import this form' })).toBeVisible()
+    await expect(popup.getByRole('button', { name: 'Edit', exact: true })).toBeVisible()
     await expect(popup.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0)
-    await popup.getByRole('button', { name: 'Close', exact: true }).click()
+    await popup.getByRole('button', { name: 'Close dialog', exact: true }).click()
     await expect(button).toBeFocused()
     await expect(stepHeading(page, 'Health & Assessments')).toBeVisible()
   }

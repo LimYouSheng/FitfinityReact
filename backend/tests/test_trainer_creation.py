@@ -355,3 +355,11 @@ def test_trainer_created_without_hours_is_pending(api, domain_db, graph, invitat
     trainer_id = response.json()["id"]
     row = next(t for t in api.get("/api/directory").json()["trainers"] if t["id"] == trainer_id)
     assert row["awaiting_availability"] and not row["availability"]
+    with domain_db.transaction() as session:
+        notices = session.scalars(
+            select(Message.body).where(Message.trainer_id == UUID(trainer_id))
+        ).all()
+        assert len(notices) == 2
+        assert all(
+            "pending" in body.lower() and "approved availability" not in body for body in notices
+        )

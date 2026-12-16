@@ -35,7 +35,7 @@ it('reuses exact session pages with their labels and keeps the form scaffold whi
   expect(screen.getAllByText('API Client')).toHaveLength(1)
   const trainer = screen.getByText('Trainer: API Trainer')
   expect(trainer).toBeVisible()
-  expect(trainer.querySelector('.session-number')).toHaveTextContent('Session 11 / 12')
+  expect(trainer.closest('.session-list-row').querySelector('.session-date-line .session-number')).toHaveTextContent('Session 11 / 12')
   expect(document.querySelector('.list-count')).toHaveTextContent('11 sessions')
   fireEvent.click(screen.getByRole('button', { name: 'Previous', exact: true }))
   await screen.findByText('Page 1 of 2')

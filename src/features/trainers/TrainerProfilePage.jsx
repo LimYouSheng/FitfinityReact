@@ -23,9 +23,7 @@ import ProfileAvatar from '../../components/ProfileAvatar.jsx'
 import ProfileNavigation from '../../components/ProfileNavigation.jsx'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 import { useEditGuard } from '../../components/EditGuardProvider.jsx'
-import { formatMonth } from '../../utils/date.js'
 import ProfileInformation from '../../components/ProfileInformation.jsx'
-import { today } from '../../app/clock.js'
 import ApiTrainerDeactivationButton from './ApiTrainerDeactivationButton.jsx'
 
 export default function TrainerProfilePage({
@@ -45,7 +43,6 @@ export default function TrainerProfilePage({
   emailVerification,
   onRatesSaved,
   onAutonomySaved,
-  activityAvailable = true,
   viewer,
   trainer,
   trainers,
@@ -65,7 +62,13 @@ export default function TrainerProfilePage({
   const isManager = managesOperations(viewer)
   const self = viewer.role === 'trainer' && viewer.trainerId === trainer.id
   const [savedTab, setTab] = usePageState(`trainer.${trainer.id}.${viewer.role}.tab`, 'overview')
-  const tab = !activityAvailable && savedTab === 'activity' ? 'overview' : savedTab
+  const tabs = [
+    ['overview', 'Overview'],
+    ['permissions', 'Permissions'],
+    ['availability', 'Availability'],
+    ...(isManager ? [['clients', 'Assigned Clients']] : []),
+  ]
+  const tab = tabs.some(([key]) => key === savedTab) ? savedTab : 'overview'
   const [activeEditor, setActiveEditor] = useState(null)
   const selectTab = key => guardNavigation(() => {
     setActiveEditor(null)
@@ -223,17 +226,7 @@ export default function TrainerProfilePage({
           tab={tab} onSelect={selectTab} />}
       </div>
 
-      <ProfileNavigation
-        items={[
-          ['overview', 'Overview'],['permissions','Permissions'],
-          ['availability', 'Availability'],
-          ...(isManager ? [['clients', 'Assigned Clients']] : []),
-          ...(activityAvailable ? [['activity', 'Monthly Activity']] : []),
-        ]}
-        activeKey={tab}
-        onSelect={selectTab}
-      >
-
+      <ProfileNavigation items={tabs} activeKey={tab} onSelect={selectTab}>
           {deactivationWorkflow && isManager && trainer.status !== 'inactive' && <ApiTrainerDeactivationButton trainer={trainer} workflow={deactivationWorkflow} saveDisabled={authorityPending} disabled={loading || Boolean(activeEditor)} onEditing={editing => setActiveEditor(editing ? 'deactivation' : null)} />}
           {!readOnly && isManager && trainer.status !== 'inactive' && (
             <DeactivateMenuItem label="Deactivate Trainer" disabled={loading || authorityPending || Boolean(activeEditor)} onClick={() => setDeactivateOpen(true)} />
@@ -412,22 +405,6 @@ export default function TrainerProfilePage({
 
       {isManager && tab === 'clients' && (
         <TrainerAssignedClients trainer={trainer} clients={clients} sessions={sessions} onOpenClient={onOpenClient} loading={loading} />
-      )}
-
-      {tab === 'activity' && (
-        <Panel className="profile-section trainer-monthly-activity">
-          <div className="section-head"><h2>Monthly Activity</h2><span className="period-text">{trainer.monthlyActivity.month ?? formatMonth(today())}</span></div>
-          <div className="stats-grid four">
-            <Panel><span>Completed Sessions</span><strong>{trainer.monthlyActivity.sessions}</strong></Panel>
-            <Panel><span>Training Hours</span><strong>{trainer.monthlyActivity.hours}</strong></Panel>
-            <Panel><span>Peak Sessions</span><strong>{trainer.monthlyActivity.peak}</strong></Panel>
-            <Panel><span>Off-Peak Sessions</span><strong>{trainer.monthlyActivity.offPeak}</strong></Panel>
-          </div>
-          {trainer.monthlyActivity.sessions>0 && <div className="split-breakdown">
-            <div className="split-line"><i style={{width:(trainer.monthlyActivity.peak/trainer.monthlyActivity.sessions*100)+'%'}} /></div>
-            <div className="split-key"><span>Peak {Math.round(trainer.monthlyActivity.peak/trainer.monthlyActivity.sessions*100)}%</span><span>Off-peak {100-Math.round(trainer.monthlyActivity.peak/trainer.monthlyActivity.sessions*100)}%</span></div>
-          </div>}
-        </Panel>
       )}
 
       <TrainerDeactivationDialog trainer={trainer} trainers={trainers} clients={clients} sessions={sessions}

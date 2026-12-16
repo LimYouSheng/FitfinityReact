@@ -1,6 +1,8 @@
 # Fitfinity versions
 
-Repository inputs unchanged; status reviewed **3 November 2026 Singapore**. PR120 merged as `1ba1573`, incorporating reviewed npm/Actions updates from PR119/118 and dependency-maintenance guards. Final-head [run41570031231](https://github.com/LimYouSheng/FitfinityReact/actions/runs/41570031231) and fresh-main [run41571995126](https://github.com/LimYouSheng/FitfinityReact/actions/runs/41571995126) passed; PR118/119 closed unmerged as superseded. No deployed patch acceptance is implied. This is a searchable inventory for manual vulnerability triage, not a clean scan certificate or a list of what is currently deployed. Manifests, lockfiles and workflow pins remain authoritative. Run `npm run versions:refresh` after reviewing input changes, inspect the resulting diff, then run `npm run verify:dependencies`. CI rejects stale generated tables/fingerprints; explanatory prose and deployment claims still require human review.
+*Documentation review · 16 December 2026, 14:07 SGT*
+
+Run `npm run versions:refresh` to rebuild the tables from the repository inputs, then `npm run verify:dependencies` to check them. Record deployed images and provider versions separately in [Journey](journey.md).
 
 [Runtime and images](#runtime-and-images) · [Direct npm](#direct-npm-dependencies) · [All npm](#all-locked-npm-dependencies) · [Python](#all-locked-python-dependencies) · [GitHub Actions](#github-actions) · [Browser engines](#browser-engines) · [Manual patching](#manual-patch-guide) · [Unknown versions](#versions-that-require-artifact-or-environment-inspection)
 
@@ -21,7 +23,7 @@ Repository inputs unchanged; status reviewed **3 November 2026 Singapore**. PR12
 | Isolated S3-compatible test storage | `ghcr.io/rustfs/rustfs:1.0.3@sha256:9ca9559533b537d10482fe923288b676ad08f92a7069d9a17327fbae3cab688b` | Compose; synthetic test media only, not production S3 |
 | Frontend CI host | `macos-15` | verify.yml; runner image/tool patches change outside this repository |
 | API browser CI host | `ubuntu-24.04` | verify.yml; explicit OS baseline, hosted image/package patches still change |
-| Other backend/release CI hosts | `ubuntu-latest` | Other workflow jobs retain the rolling alias; observed API failure before pinning used Ubuntu26.04.1 image20261101.64.1 on AWS |
+| Backend, visual and release CI hosts | `ubuntu-latest` | Check the job in [.github/workflows](../.github/workflows) for platform overrides and the run for the actual image. |
 | Browser system packages | Installed by Playwright through APT; exact versions not locked | [scripts/prepare-browser-apt.py](../scripts/prepare-browser-apt.py) selects official main archive; signing keys and suites retained |
 | Perl/OpenSSL build floors | `perl-base >=5.40.1-6+deb13u1`; `libssl3t64 >=3.5.7-1~deb13u2` | Dockerfile runs APT upgrade then checks these minimums; actual installed versions may be newer |
 
@@ -33,6 +35,7 @@ Resolved versions come from [package-lock.json](../package-lock.json), including
 
 | Package | Manifest constraint | Locked version | Scope |
 | --- | --- | --- | --- |
+| `@cantoo/pdf-lib` | `2.11.1` | `2.11.1` | application |
 | `react` | `19.3.1` | `19.3.1` | application |
 | `react-dom` | `19.3.1` | `19.3.1` | application |
 | `@eslint/js` | `10.0.1` | `10.0.1` | development/build/test |
@@ -53,7 +56,7 @@ Resolved versions come from [package-lock.json](../package-lock.json), including
 | `vitest` | `^4.1.12` | `4.1.12` | development/build/test |
 | `yaml` | `2.9.1` | `2.9.1` | development/build/test |
 
-The `minimatch` override pins11.0.1 for ESLint and its config-array dependency to remediate [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249). Upstream ESLint10.14.0 still requests vulnerable10.x, so upgrading ESLint alone does not repair this advisory. PR117 introduced this override; PR120 also carries the independently reviewed direct dependency updates. The guard accepts later patched overrides only when every locked minimatch copy agrees; the existing quality regression checks actual ESLint consumer resolution and glob behavior. Remove the override only when upstream resolves a patched version and clean-install, audit, lint/quality and full-CI evidence agree. No advisory is suppressed.
+The [manifest override](../package.json) selects the locked `minimatch` release for ESLint and its config-array dependency. Check the [advisory](https://github.com/advisories/GHSA-g3hv-75wg-m249), resolved dependency tree, glob behavior and CI before removing it.
 
 ## All locked Python dependencies
 
@@ -159,9 +162,13 @@ Source: `playwright-core@1.64.1` package's `browsers.json`, checked against the 
 
 This inventory is not a complete artifact SBOM. In particular, no unverified OS/library version is invented to fill a gap. The separately scanned Playwright container trial exposed GStreamer and bundled-npm findings; rejecting that image does not establish that the retained runner is clean. [Progress](../PROGRESS.md) owns that follow-up and future SBOM/provenance automation.
 
+## RDS certificate trust
+
+[The global RDS bundle](../backend/app/certificates/global-bundle.pem) is pinned by [managed secrets](../backend/app/managed_secrets.py) to SHA-256 `90a6f1a7978a1b1b096dca6c57511ca48d3b8cf052f8e704baf358f34ea2f21b`. Keep hostname verification enabled and rehearse against the selected endpoint.
+
 ## All locked npm dependencies
 
-Every non-root `packages` entry in [package-lock.json](../package-lock.json) is represented below, including optional OS/architecture packages and nested duplicates. These are **278 locked entries**, not 278 packages guaranteed to be installed on every host or shipped to browsers. “Development” and “optional” are lockfile classifications. Paths disambiguate duplicate versions and can be searched directly in the lockfile.
+Every non-root `packages` entry in [package-lock.json](../package-lock.json) is represented below, including optional OS/architecture packages and nested duplicates. These are **283 locked entries**, not 283 packages guaranteed to be installed on every host or shipped to browsers. “Development” and “optional” are lockfile classifications. Paths disambiguate duplicate versions and can be searched directly in the lockfile.
 
 | Package | Locked version | Lock scope | Lock path |
 | --- | --- | --- | --- |
@@ -191,6 +198,7 @@ Every non-root `packages` entry in [package-lock.json](../package-lock.json) is 
 | `@bramus/specificity` | `2.4.2` | development | `node_modules/@bramus/specificity` |
 | `@cacheable/memory` | `2.2.0` | development | `node_modules/@cacheable/memory` |
 | `@cacheable/utils` | `2.5.0` | development | `node_modules/@cacheable/utils` |
+| `@cantoo/pdf-lib` | `2.11.1` | application | `node_modules/@cantoo/pdf-lib` |
 | `@csstools/color-helpers` | `6.1.2` | development | `node_modules/@csstools/color-helpers` |
 | `@csstools/css-calc` | `3.4.3` | development | `node_modules/@csstools/css-calc` |
 | `@csstools/css-color-parser` | `4.2.7` | development | `node_modules/@csstools/css-color-parser` |
@@ -283,6 +291,7 @@ Every non-root `packages` entry in [package-lock.json](../package-lock.json) is 
 | `cross-spawn` | `7.1.2` | development | `node_modules/cross-spawn` |
 | `css-tree` | `3.2.1` | development | `node_modules/css-tree` |
 | `css.escape` | `1.5.1` | development | `node_modules/css.escape` |
+| `culori` | `4.0.2` | application | `node_modules/culori` |
 | `data-urls` | `8.0.0` | development | `node_modules/data-urls` |
 | `debug` | `4.4.3` | development | `node_modules/debug` |
 | `decimal.js` | `10.6.0` | development | `node_modules/decimal.js` |
@@ -310,6 +319,7 @@ Every non-root `packages` entry in [package-lock.json](../package-lock.json) is 
 | `fast-json-stable-stringify` | `2.1.0` | development | `node_modules/fast-json-stable-stringify` |
 | `fast-levenshtein` | `2.0.6` | development | `node_modules/fast-levenshtein` |
 | `fdir` | `6.5.0` | development | `node_modules/fdir` |
+| `fflate` | `0.8.4` | application | `node_modules/fflate` |
 | `file-entry-cache` | `11.1.5` | development | `node_modules/file-entry-cache` |
 | `find-up` | `5.0.0` | development | `node_modules/find-up` |
 | `flat-cache` | `6.1.23` | development | `node_modules/flat-cache` |
@@ -322,6 +332,7 @@ Every non-root `packages` entry in [package-lock.json](../package-lock.json) is 
 | `hermes-parser` | `0.25.1` | development | `node_modules/hermes-parser` |
 | `hookified` | `1.15.1` | development | `node_modules/hookified` |
 | `html-encoding-sniffer` | `7.0.0` | development | `node_modules/html-encoding-sniffer` |
+| `html-entities` | `2.6.0` | application | `node_modules/html-entities` |
 | `ignore` | `5.3.2` | development | `node_modules/ignore` |
 | `imurmurhash` | `0.1.4` | development | `node_modules/imurmurhash` |
 | `indent-string` | `4.0.0` | development | `node_modules/indent-string` |
@@ -359,6 +370,7 @@ Every non-root `packages` entry in [package-lock.json](../package-lock.json) is 
 | `ms` | `2.1.3` | development | `node_modules/ms` |
 | `nanoid` | `3.3.20` | development | `node_modules/nanoid` |
 | `natural-compare` | `1.4.0` | development | `node_modules/natural-compare` |
+| `node-html-better-parser` | `1.5.9` | application | `node_modules/node-html-better-parser` |
 | `node-releases` | `2.0.57` | development | `node_modules/node-releases` |
 | `obug` | `2.1.4` | development | `node_modules/obug` |
 | `optionator` | `0.9.4` | development | `node_modules/optionator` |
@@ -403,7 +415,7 @@ Every non-root `packages` entry in [package-lock.json](../package-lock.json) is 
 | `tldts-core` | `7.4.11` | development | `node_modules/tldts-core` |
 | `tough-cookie` | `6.0.2` | development | `node_modules/tough-cookie` |
 | `tr46` | `7.0.0` | development | `node_modules/tr46` |
-| `tslib` | `2.9.1` | development, optional | `node_modules/tslib` |
+| `tslib` | `2.9.1` | application | `node_modules/tslib` |
 | `type-check` | `0.4.0` | development | `node_modules/type-check` |
 | `undici` | `8.12.3` | development | `node_modules/undici` |
 | `update-browserslist-db` | `1.3.3` | development | `node_modules/update-browserslist-db` |
@@ -450,8 +462,8 @@ These SHA256 values identify the source inputs used above. The dependency guard 
 
 | Input | SHA256 |
 | --- | --- |
-| [package.json](../package.json) | `f0535986c4215af0b71b85054162d14d4716986ab4a4bab543f5712aa18a2ae5` |
-| [package-lock.json](../package-lock.json) | `6002b13f224de7598ee66f2ec75fc4538ce7146a4fbd6da72de70feb6e53c21f` |
+| [package.json](../package.json) | `c1fb9e48daf64a960bd9204493cc2f005cba4ea41a0b14707da21d31aca1f84c` |
+| [package-lock.json](../package-lock.json) | `8364f8d3109e8429ab258a2db5980b179a0c71f527ac6d4931a00b6708e25ee9` |
 | [.nvmrc](../.nvmrc) | `68ca3fba3b7e864770cb61aeb306d4bd4354b68ab4dd38450860c5d823e42a53` |
 | [.github/dependabot.yml](../.github/dependabot.yml) | `9d19275b4b5adc5b7c27af967b5c90299d983cd82799a04a638f1bf0e4024377` |
 | [backend/app/main.py](../backend/app/main.py) | `1d53b8d56ab445e14b639781e54c3cd22b2160bc099297abdf3dcdfe4d234663` |
@@ -481,7 +493,4 @@ These SHA256 values identify the source inputs used above. The dependency guard 
 | [.github/workflows/ui-visual.yml](../.github/workflows/ui-visual.yml) | `482a4f04c54aafd0d7c2052d70e2af5bc334c3309ef4d7ffdf7bc6dcf58c1250` |
 | [.github/workflows/verify.yml](../.github/workflows/verify.yml) | `4dce0a1b27e60e8ea1c0ea557cdaee7f1fe4c8731a4262a93ffdfa9349ee4cea` |
 
-Browser-source helper fingerprint: `scripts/prepare-browser-apt.py` SHA-256 `baed4e39f99a47bb2d247a2d7f3a855fd3873abeb45d7b86ca9c24551417b76f`. PR117 replaces the unreachable US regional archive with the official main archive; package suites, signing keys, runner label and Playwright version are unchanged.
-
-
-The runtime RDS TLS trust file is [global-bundle.pem](../backend/app/certificates/global-bundle.pem), downloaded from the [AWS RDS global trust store](https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem) on15 November2026. SHA256: `90a6f1a7978a1b1b096dca6c57511ca48d3b8cf052f8e704baf358f34ea2f21b`;114 CA certificates, earliest expiry18 May2061. `app/managed_secrets.py` pins the bytes and retains hostname verification (`verify-full`). The global bundle replaces the Singapore-only runtime trust selection to permit configured commercial regions; this does not change Python/OS/browser requirements. Focused tests verify the bundle and altered-byte refusal; actual AWS endpoint TLS acceptance still requires the target rehearsal. The earlier regional file remains historical evidence, not the runtime trust selector.
+Run `npm run verify:dependencies` after updating workflow files, manifests, locks or image inputs. Review every changed fingerprint before publishing.
