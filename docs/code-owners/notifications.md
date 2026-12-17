@@ -1,8 +1,8 @@
 # Notifications
 
-*Documentation review · 17 December 2026, 12:38 SGT*
+*Documentation review · 17 December 2026, 13:25 SGT*
 
-[Staff and client channels](#channels-by-recipient) · [Messages](#current-messages-audience) · [Banners](#what-the-person-using-the-app-sees) · [POST inventory](#operation-inventory) · [Proposed device alerts](#proposed-device-alerts-for-review)
+[Staff and client channels](#channels-by-recipient) · [Messages](#current-messages-audience) · [Booking transfer](#direct-booking-transfer) · [Banners](#what-the-person-using-the-app-sees) · [POST inventory](#operation-inventory) · [Proposed device alerts](#proposed-device-alerts-for-review)
 
 ## Delivery and privacy
 
@@ -93,7 +93,7 @@ The [banner](../../src/components/NotificationProvider.jsx) displays one result 
 | Package added by Trainer or restored | Shared | Purchase Trainer | Active Owners |
 | Package deactivated or future sessions deleted | Shared, actor also direct | Affected client, purchase and session Trainers | Active Owners |
 | Two credits remain and follow-up is eligible | Shared | Client's Trainer | Active Owners |
-| Direct booking edit in Session Overview | Shared, actor also direct | Resulting Trainer, outgoing Trainer missed | Active Owners |
+| Direct booking edit in Session Overview | Shared, actor also direct | Assigned Trainer gets the update. Previous Trainer gets a [private removal](#direct-booking-transfer) on transfer only. | Active Owners |
 | Applied Trainer change or postponement | Shared | Actor and resulting Trainer as applicable | Active Owners |
 | Eligible outcome or summary edit | Shared Undo notice | Trainer actor and Trainers of journalled bookings if present | Active Owners |
 | Exercise plan saved, cleared or copied | — | — | — |
@@ -110,6 +110,17 @@ The [banner](../../src/components/NotificationProvider.jsx) displays one result 
 | Preview, upload preparation, search, read state or dismissal | — | — | — |
 
 An Admin approval request is separate from the final applied event. An acknowledgement can trigger the two-credit row. A Trainer email notice is private even when another staff member initiates the change. Private verification, invitations, termination, client welcome, package and session emails use other channels. A report email goes to reviewed recipients. No staff push may be inferred from a client email.
+
+### Direct booking transfer
+
+When an Owner or authorized Admin changes one session’s Trainer in Session Overview, the [booking save](../../backend/app/api/session_booking_save.py) writes two separate messages in the same transaction. A supervised Admin proposal waits for approval.
+
+| Reader | Message | Available actions |
+| --- | --- | --- |
+| Owner, authorized Admin and incoming Trainer | Session details saved, with the client and current booking time | Existing links and actions follow current permissions. The sender’s View message opens this update. |
+| Outgoing Trainer with an active profile and login | **Session reassigned** with the previous slot only, for example “2026-10-05 · 10:00–11:00 is no longer assigned to you.” An undated booking says “An open session is no longer assigned to you.” | The Trainer can read or flag the message under Sessions. It contains no client, purchase, session or Trainer link, replacement details, new slot or Undo. |
+
+A date or time change alone keeps the ordinary update. An unchanged save, a rejected proposal or a failed transaction sends no removal. Repeating the same command returns the original receipt. Trainer requests keep their separate decision notices. The [demo](../../src/services/sessionService.js) follows the same recipient rules. This applies to future transfers only. No email or device push is sent.
 
 ## Event map
 
@@ -130,7 +141,7 @@ An Admin approval request is separate from the final applied event. An acknowled
 | Package deactivation or upcoming session deletion | Operations and affected staff | Eligible deletion has a bounded Undo. Closed actions remain historical. | package_action_save.py, package_action_undo.py, package_notice.py |
 | Low remaining credit | Operations and relevant Trainer | View renewals, dismiss when permitted, or renew. Reminder history remains. | session_acknowledgements.py, client_creation.py, renewal_dismissal.py |
 | Weekly schedule | Operations and assigned Trainer | Review a proposal or see the committed change. | client_weekly_schedule_save.py |
-| Booking, change or postponement | Operations and affected staff | Direct Owner replacement omits the outgoing Trainer. Replacements see approved changes only. | session_booking_save.py, session_changes.py, session_postponement.py |
+| Booking, change or postponement | Operations and affected staff | A direct transfer gives the outgoing Trainer a separate removal. A proposed replacement sees no details before approval. | session_booking_save.py, session_changes.py, session_postponement.py |
 | Decision or cancellation | Operations and concerned staff | Read final decision. No repeat resolution of a closed request. | request_resolution.py, request_cancellation.py |
 | Session edits and handoffs | Operations, actor and affected Trainers as scoped by writer | View affected session and use eligible Undo. A reversal cannot recall external delivery. | session_mutation_journal.py, session_reports.py |
 | Session video change | Operations, actor and relevant Trainer | View session. No media bytes or private playback links in the notice. | session_media.py |
@@ -198,7 +209,7 @@ Operations means eligible Owners and ordinary Admin visibility. Private and fina
 | `/api/session-media/intents/{key}/commit` | Commit or remove video | Operations, actor and relevant Trainer | None | No push or playback link | [session_media](../../backend/app/api/session_media.py) |
 | `/api/session-media/intents/{key}/upload` | Reserve or upload video | Preparation only | None | No push | [session_media](../../backend/app/api/session_media.py) |
 | `/api/sessions/{session_id}/acknowledgement` | Complete or acknowledge session | Conditional renewal at two credits, no routine completion message from writer | Completion or correction receipt | One active low-credit reminder per purchase | [session_acknowledgements](../../backend/app/api/session_acknowledgements.py) |
-| `/api/sessions/{session_id}/booking` | Edit date, time or assigned Trainer | Operations, actor and resulting Trainer | None | Gap for outgoing Trainer when replaced | [session_booking_save](../../backend/app/api/session_booking_save.py) |
+| `/api/sessions/{session_id}/booking` | Edit date, time or assigned Trainer | Operations, actor and resulting Trainer. Private removal for the outgoing Trainer on transfer. | None | Separate receipts in the same transaction | [session_booking_save](../../backend/app/api/session_booking_save.py) |
 | `/api/sessions/{session_id}/copy-plan` | Copy plan | No direct inbox notice or Undo | None | No push | [session_plans](../../backend/app/api/session_plans.py) |
 | `/api/sessions/{session_id}/handoff` | Record explicit legacy handoff | Owners and actor, ordinary Admin visibility | None | No push or delivery claim | [session_handoffs](../../backend/app/api/session_handoffs.py) |
 | `/api/sessions/{session_id}/outcome` | Save outcome or summary | Undo journal notice on eligible changes | None | No push, never include private notes | [session_mutation_journal](../../backend/app/api/session_mutation_journal.py) |
@@ -236,7 +247,7 @@ Operations means eligible Owners and ordinary Admin visibility. Private and fina
 
 ## Findings before enabling delivery
 
-1. **Booking transfer loses a recipient.** The Owner transfer test produced a session update for the Owner and incoming Trainer only. [Direct booking](../../backend/app/api/session_booking_save.py) uses the resulting Trainer. [Client reassignment](../../backend/app/api/client_assignment_save.py) explicitly includes the previous Trainer. [Request resolution](../../backend/app/api/request_resolution.py) includes the incoming Trainer only on approval. Send an outgoing Trainer a separate, minimal removal notice. Do not copy a title with the client name or link to a record they can no longer open.
+1. **Booking transfer privacy.** Keep the [private removal](#direct-booking-transfer) separate from the full booking update. Check both inboxes after a simultaneous Trainer and time change.
 2. **Package responsibility can differ from client assignment.** Operations purchases target the client's Trainer. Trainer purchases target the purchase Trainer. Package restoration targets the purchase Trainer. A two-credit reminder after use targets the client's Trainer. Decide who follows up when the two differ, and notify whoever gains scheduled work.
 3. **Delivery results need a private destination.** A report receipt confirms queueing. A provider accepting email does not prove receipt. The dispatcher tracks terminal failure and unknown outcomes. Staff invitations have a separate status path. Surface final failures and uncertainty privately to the initiator. Do not resend uncertain deliveries automatically or alert on every intermediate retry. A device share cannot confirm WhatsApp delivery.
 4. **Access changes have different coverage.** Trainer permissions produce a message. Direct Admin access changes lack a dedicated one. Revoke delivery on deactivation. An access-change alert should never act as authorization.

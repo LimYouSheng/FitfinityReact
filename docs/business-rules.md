@@ -1,6 +1,6 @@
 # Fitfinity business rules
 
-*Documentation review · 17 December 2026, 12:38 SGT*
+*Documentation review · 17 December 2026, 13:25 SGT*
 
 Account offers opt-in local app-return diagnostics without changing authentication/cache decisions or uploading evidence. Package Deactivate shares Add New's section sizing. The existing weightlifting ripple begins grey and reveals brand colour left to right as an indeterminate animation; reduced-motion uses a static colour mark.
 
@@ -91,7 +91,7 @@ Coaching notes and remarks have a separate rule. The assigned active purchase mu
 **BR-014** — Open sessions have stable identity but no date/time or chronological session number. Scheduling preserves purchase identity, purchased validity and credits. Postponement returns only the eligible target to Open; subsequent positions may change without moving other bookings. Scheduling reads do not complete scheduling writes.
 <a id="br-015"></a>
 
-**BR-015** — Supervised Trainer changes require an Owner/Admin operations decision; autonomous changes still require current assignment, policy and conflicts. General Details stacks the client’s distinct associated Trainers vertically; each package displays its own Trainer with Reassign Trainer immediately to the right. Permanent reassignment applies only to the explicitly selected package and its eligible sessions, leaving other packages’ Trainers, schedules, credits and history unchanged. Fixed weekly edits retain their separate scope and reviewed evidence.
+**BR-015** — Supervised Trainer changes require an Owner/Admin operations decision; autonomous changes still require current assignment, policy and conflicts. On a direct session reassignment, the previous active Trainer receives a [private removal message](code-owners/notifications.md#direct-booking-transfer) showing only the previous slot. Operations and the incoming Trainer retain the normal update. General Details stacks the client’s distinct associated Trainers vertically; each package displays its own Trainer with Reassign Trainer immediately to the right. Permanent reassignment applies only to the explicitly selected package and its eligible sessions, leaving other packages’ Trainers, schedules, credits and history unchanged. Fixed weekly edits retain their separate scope and reviewed evidence.
 <a id="br-016"></a>
 
 **BR-016** — Completed/acknowledged evidence is immutable under its domain rules. Acknowledgement and package Add/Deactivate do not have generic Undo. The distinct Delete Upcoming Sessions action retains its permitted 24-hour reversal without reactivating the purchase. Reactivation preserves expiry, credits and completed history and does not recreate deleted sessions. An Admin’s permitted Undo follows the approval area of the original change; package-session restoration follows purchased-package approval. Submission leaves the original change intact, and approval must still pass the original Undo deadline, current-state, permission and media checks. Upload-related recording Undo remains approval-free.

@@ -10,13 +10,16 @@ from sqlalchemy.exc import DBAPIError
 
 from app.api import session_booking_save as command
 from app.models.api import SessionBookingReceipt
-from app.models.communications import Message, SessionEvent
-from app.models.people import Client
+from app.models.communications import Message, MessageReceipt, SessionEvent
+from app.models.people import Client, StaffUser, Trainer
 from app.models.training import PackagePurchase, TrainingSession
 from app.persistence import acknowledge, add_client, add_purchase
 from tests.domain_fixtures import person, purchase_parts
 from tests.test_admin_api import create_admin, login_admin
 from tests.test_admin_api import invitations as invitations
+from tests.test_admin_approvals import decision
+from tests.test_admin_approvals import identities as identities
+from tests.test_admin_domain_approvals import enable
 from tests.test_client_assignment_review import replacement as replacement
 from tests.test_client_reactivation_review import deactivate, snapshot
 from tests.test_message_api import seed_request
@@ -91,8 +94,9 @@ def test_noop_retains_versions_and_creates_no_notice(api, domain_db, graph):
     assert response.json()["messageId"] is None
     assert snapshot(domain_db) == before
     with domain_db.transaction() as session:
-        assert session.scalar(select(SessionEvent)) is None
         assert session.scalar(select(Message)) is None
+        assert session.scalar(select(MessageReceipt)) is None
+        assert session.scalar(select(SessionEvent)) is None
 
 
 @pytest.mark.parametrize("changed", ["session", "client", "purchase"])
@@ -121,10 +125,10 @@ def test_overlapping_booking_rejected_without_changes(api, domain_db, graph):
 
 
 def test_notice_failure_rolls_back_booking_numbering_and_receipt(
-    api, domain_db, graph, monkeypatch
+    api, domain_db, graph, monkeypatch, replacement
 ):
     identity = graph["second_session_id"]
-    body = payload(api, identity)
+    body = payload(api, identity, trainerId=str(replacement))
     before = snapshot(domain_db)
 
     def fail(*args):
@@ -134,6 +138,8 @@ def test_notice_failure_rolls_back_booking_numbering_and_receipt(
     assert save(api, identity, body).status_code == 500
     assert snapshot(domain_db) == before
     with domain_db.transaction() as session:
+        assert session.scalar(select(Message)) is None
+        assert session.scalar(select(MessageReceipt)) is None
         assert session.scalar(select(SessionEvent)) is None
         assert session.scalar(select(SessionBookingReceipt)) is None
 
@@ -304,3 +310,87 @@ def test_pending_request_blocks_booking_change(api, domain_db, graph):
     body, before = payload(api, identity), snapshot(domain_db)
     assert save(api, identity, body).status_code == 409
     assert snapshot(domain_db) == before
+
+
+def test_transfer_delivers_one_private_removal_and_preserves_the_booking_receipt(
+    api, domain_db, graph, replacement, auth_settings, auth_service, fake_cognito
+):
+    identity = graph["second_session_id"]
+    with domain_db.transaction() as session:
+        trainer = session.get(Trainer, replacement)
+        incoming = StaffUser(name=trainer.name, email=trainer.email, role="trainer")
+        session.add(incoming)
+        session.flush()
+        trainer.user_id = incoming_id = incoming.id
+    previous = review(api, identity)["session"]
+    body = payload(api, identity, trainerId=str(replacement))
+    key = uuid4()
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        saves = list(pool.map(lambda _: save(api, identity, body, key), range(2)))
+    assert [r.status_code for r in saves] == [200, 200]
+    result = saves[0].json()
+    assert saves[1].json() == result == api.get(f"/api/session-booking-saves/{key}").json()
+    assert save(api, identity, body).status_code == 409
+    owner_messages = api.get("/api/messages").json()
+    assert [row["id"] for row in owner_messages] == [result["messageId"]]
+    trainer_login(api, domain_db, graph, auth_settings, auth_service, fake_cognito)
+    messages = api.get("/api/messages").json()
+    assert len(messages) == 1
+    removed = messages[0]
+    assert removed["title"] == "Session reassigned"
+    assert removed["body"] == (
+        f"{previous['date']} · {previous['startsAt']}–{previous['endsAt']} "
+        "is no longer assigned to you."
+    )
+    assert removed["read"] is False
+    for field in ("clientId", "purchaseId", "sessionId", "trainerId", "requestId", "undo"):
+        assert removed.get(field) is None
+    assert api.get("/api/portal/inbox", params={"subject": result["messageId"]}).status_code == 404
+    with domain_db.transaction() as session:
+        receipts = session.execute(select(MessageReceipt.message_id, MessageReceipt.user_id))
+        assert {(str(mid), str(uid)) for mid, uid in receipts} == {
+            (result["messageId"], str(graph["owner_id"])),
+            (result["messageId"], str(incoming_id)),
+            (removed["id"], str(graph["user_id"])),
+        }
+
+
+def test_supervised_admin_open_transfer_sends_removal_only_on_approval(
+    api, domain_db, graph, replacement, identities
+):
+    identity = graph["second_session_id"]
+    with domain_db.transaction() as session:
+        make_open(session, identity)
+        today = session.scalar(
+            text("SELECT (clock_timestamp() AT TIME ZONE 'Asia/Singapore')::date")
+        )
+    use = enable(api, identities, "sessionScheduling")
+    body = payload(
+        api, identity, trainerId=str(replacement), date=(today + timedelta(days=2)).isoformat()
+    )
+    key = uuid4()
+    assert save(api, identity, body, key).status_code == 202
+    removal = select(Message).where(Message.kind == "session_reassigned")
+    with domain_db.transaction() as session:
+        assert session.scalar(removal) is None
+    use("owner")
+    proposal = api.get("/api/admin-requests").json()[0]
+    assert decision(api, proposal).status_code == 200
+    use("admin")
+    assert save(api, identity, body, key).status_code == 200
+    assert all(row["kind"] != "session_reassigned" for row in api.get("/api/messages").json())
+    with domain_db.transaction() as session:
+        notice = session.scalars(removal).one()
+        assert notice.body == "An open session is no longer assigned to you."
+        users = select(MessageReceipt.user_id).where(MessageReceipt.message_id == notice.id)
+        assert session.scalars(users).all() == [graph["user_id"]]
+
+
+def test_inactive_previous_login_gets_no_removal(api, domain_db, graph, replacement):
+    identity = graph["second_session_id"]
+    with domain_db.transaction() as session:
+        session.get(StaffUser, graph["user_id"]).status = "inactive"
+    body = payload(api, identity, trainerId=str(replacement))
+    assert save(api, identity, body).status_code == 200
+    with domain_db.transaction() as session:
+        assert session.scalar(select(Message).where(Message.kind == "session_reassigned")) is None

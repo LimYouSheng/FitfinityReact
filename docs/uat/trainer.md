@@ -1,6 +1,6 @@
 # Trainer — Developer AWS acceptance worksheet
 
-*Documentation review · 17 December 2026, 11:59 SGT*
+*Documentation review · 17 December 2026, 13:25 SGT*
 
 | Test session | Fill in |
 | --- | --- |
@@ -69,7 +69,7 @@ Trainer A requires approval for schedule changes; Trainer B has the permitted ap
 | UAT-035 | Make time and Trainer changes that do not require approval. Also try a past/current start and an unavailable replacement. | Valid changes save directly. Permission to act without approval does not allow past times, conflicts or another Trainer’s records. | | |
 | UAT-036 | Work with the designated test manager. Cancel A’s pending request as A. Try as B and after a decision. In two browsers, cancel and decide at nearly the same time. | Only the requesting Trainer can cancel a pending request. Only one competing action succeeds; the change and notices are not duplicated. | | |
 | UAT-038 | Work with the designated test manager. Manually move a future booking. Change its fixed weekday and times on the client profile. Check Cancel and Save on phone, tablet browser in both orientations and desktop. Check approval behavior for both Trainers. Inspect a separately scheduled additional purchase. | Every eligible upcoming booking follows the new weekday and times, including the manually moved booking. IDs and Trainers stay the same. Separate purchase schedules remain unchanged. A supervised change waits for approval. | | |
-| UAT-040 | After reassignment, compare the original Trainer, current Trainer and Trainer who completed the session. Repeat after permitted Undo. | Changing assignment does not rewrite who originally owned or performed the session. Unknown historical attribution stays unknown; the manager recording completion is not made the performer. | | |
+| UAT-040 | Have the Owner change the Trainer and time together. Read Messages as both Trainers. Repeat with a supervised Admin and check before and after approval. After reassignment, compare the original Trainer, current Trainer and Trainer who completed the session. Repeat after permitted Undo. | The outgoing Trainer gets one private removal showing only the old slot, with no links or Undo. The incoming Trainer gets the new booking only after the change commits. Changing assignment does not rewrite who originally owned or performed the session. Unknown historical attribution stays unknown; the manager recording completion is not made the performer. | | |
 
 ## Exercise plans, outcomes and completion
 

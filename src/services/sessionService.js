@@ -109,6 +109,19 @@ function scheduleSnapshot(session) {
   return { date: session.date, from: session.from, to: session.to, scheduleState: session.scheduleState ?? 'scheduled' }
 }
 
+function notifyRemovedTrainer(db, session) {
+  const previous = db.trainers.find(item => item.id === session.trainerId && item.status === 'active')
+  const recipient = previous && db.users.find(user => user.role === 'trainer' &&
+    user.trainerId === previous.id && (user.status ?? 'active') === 'active')
+  if (!recipient) return
+  const slot = isOpenSession(session) ? 'An open session' : `${session.date} · ${session.from}–${session.to}`
+  db.messages.push({
+    id: messageId('session-reassigned'), kind: 'session_reassigned', recipientUserId: recipient.id,
+    title: 'Session reassigned', body: `${slot} is no longer assigned to you.`,
+    createdAt: new Date().toISOString(), readBy: {},
+  })
+}
+
 function appendSessionEdit(db, session, title, body) {
   const client = db.clients.find(item => item.id === session.clientId)
   return appendSavedEditMessage(db, {
@@ -242,6 +255,7 @@ export const sessionService = {
       const replacement = db.trainers.find(item => item.id === patch.trainerId && item.status !== 'inactive')
       if (!replacement) throw new Error('Choose an active trainer.')
       requireSessionSlotAvailable(db, session, patch)
+      if (session.trainerId !== patch.trainerId) notifyRemovedTrainer(db, session)
 
       Object.assign(session, {
         scheduleState: 'scheduled',

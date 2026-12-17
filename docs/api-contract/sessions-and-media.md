@@ -1,6 +1,6 @@
 # Sessions and media
 
-*Documentation review · 17 December 2026, 10:25 SGT*
+*Documentation review · 17 December 2026, 13:25 SGT*
 
 [API menu](index.md) · [Shared rules](identity-and-staff.md#transport-authority-and-recovery) · [OpenAPI](../../backend/contracts/openapi.json)
 
@@ -40,6 +40,8 @@ Use calendar and session reads for lists and individual bookings. Client labels 
 ## Booking constraints
 
 [Booking validation](../../backend/app/api/session_booking_review.py) rechecks the reviewed version, pending requests, active Trainer and occupancy for both the Trainer and client. A manager may correct one unfinished booking outside the Trainer’s declared hours or purchase validity without rewriting package terms. Completed sessions still occupy their time. Scheduling an Open session requires a future start in Singapore. A Trainer time request requires both the original and proposed starts to be in the future.
+
+A direct booking transfer returns the ordinary update in `messageId`. The [private removal](../code-owners/notifications.md#direct-booking-transfer) has its own ID and one recipient. It uses the previous slot from the locked booking. Both messages commit with the booking. Recovery or a duplicate save returns the original result without sending another message.
 
 ### Booking changes
 
