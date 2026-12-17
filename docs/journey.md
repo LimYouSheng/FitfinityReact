@@ -1,6 +1,6 @@
 # Fitfinity complete journey
 
-*Last updated · 17 December 2026, 13:26 SGT*
+*Last updated · 17 December 2026, 13:36 SGT*
 
 ## 17 December 2026 Singapore — Admin permissions and staff invitations
 
@@ -13335,3 +13335,7 @@ Local verification passed all 16 ordered checkpoints on desktop Chromium, phone 
 The API and demo both reproduced an empty outgoing Trainer inbox after a direct booking transfer. The [booking save](../backend/app/api/session_booking_save.py) now uses the previous assignment inside the existing transaction. A separate [private notice](code-owners/notifications.md#direct-booking-transfer) keeps the new slot, client and Undo links out of that inbox. The ordinary message ID still belongs to the booking update. No schema change, backfill, email or device push is involved.
 
 All 201 focused frontend cases passed. The backend build could not reach the package index. Local tests used the existing test image with matching dependency lock hashes and the current checkout copied into a disposable directory. Of 112 backend cases, 111 passed initially. The recording Undo fixture needed the isolated object store. With that service running, all six Undo cases passed, including the outstanding one. Coverage includes simultaneous submissions, supervised approval, an undated booking, inactive login, transaction rollback, receipt recovery, inbox privacy and message links. Python formatting and lint, frontend lint, code health and API reference checks passed. The disposable services were removed. All four GitHub workflows passed on merged main `86d8c108`. This follow-up remains local.
+
+## Session notification copy review · 17 December 2026
+
+The [session templates](code-owners/notifications.md#approved-session-wording) record the approved banners, role-specific transfer messages and future device alert text. This review changes documentation only. Existing recipient checks and delivery settings remain in force.

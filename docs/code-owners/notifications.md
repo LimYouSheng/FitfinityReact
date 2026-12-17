@@ -1,8 +1,40 @@
 # Notifications
 
-*Documentation review · 17 December 2026, 13:25 SGT*
+*Documentation review · 17 December 2026, 13:36 SGT*
 
-[Staff and client channels](#channels-by-recipient) · [Messages](#current-messages-audience) · [Booking transfer](#direct-booking-transfer) · [Banners](#what-the-person-using-the-app-sees) · [POST inventory](#operation-inventory) · [Proposed device alerts](#proposed-device-alerts-for-review)
+[Approved session wording](#approved-session-wording) · [Staff and client channels](#channels-by-recipient) · [Messages](#current-messages-audience) · [Booking transfer](#direct-booking-transfer) · [Banners](#what-the-person-using-the-app-sees) · [POST inventory](#operation-inventory) · [Proposed device alerts](#proposed-device-alerts-for-review)
+
+## Approved session wording
+
+These are the approved templates for the next wording update. The current implementation is described under [Direct booking transfer](#direct-booking-transfer). Device push remains proposed.
+
+| Action | Banner |
+| --- | --- |
+| Booking edit | Session updated. |
+| Time change request | Session change submitted for approval. |
+| Postponement request | Postponement submitted for approval. |
+| Postponement applied | Session postponed. |
+| Plan save | Exercise plan saved. |
+| Personal notes | Personal notes saved. |
+| Client summary | Client summary saved. |
+| Client signature | Client signature saved. |
+| Trainer completes session | Session completed. |
+| No-show | No-show recorded. |
+
+Use DD/MM/YYYY and 24-hour times. Show the date and time on their own line above the sentence or transfer details. Braces denote values from the committed transfer.
+
+| Reader | Message title | Slot | Message body |
+| --- | --- | --- | --- |
+| Incoming Trainer | Session assigned · {client} | New | {actor} assigned this session to you. |
+| Outgoing Trainer | Session reassigned | Previous | This session is no longer assigned to you. |
+| Owner or authorized Admin | Session reassigned · {client} | New | {previous Trainer} → {incoming Trainer} |
+
+For a previously undated session, keep the private undated notice. Keep the outgoing Trainer’s receipt separate from the full update. The incoming Trainer and operations need distinct wording for their respective views. Keep the actor’s View message shortcut and applicable Undo on the authorized update.
+
+| Future push recipient | Title | Body |
+| --- | --- | --- |
+| Incoming Trainer | New session assigned | Open Fitfinity to view your updated schedule. |
+| Outgoing Trainer | Session reassigned | A session has been removed from your schedule. |
 
 ## Delivery and privacy
 
