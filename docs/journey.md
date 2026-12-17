@@ -1,6 +1,26 @@
 # Fitfinity complete journey
 
-*Last updated · 17 December 2026, 16:27 SGT*
+*Last updated · 17 December 2026, 20:33 SGT*
+
+## 17 December 2026 Singapore — Popup layout checks
+
+The [tablet message trace](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50026760008/job/154278563873) showed two equal cards measuring 48 and 48.00003 px about 71 ms after the tap, during the 200 ms opening slide. A local probe caught a measurement during that slide before the fix and passed after it. The [shared wait](../tests/dialog-layout.js) now covers popup measurements, signature coordinates and swipe origins in the interactive tests. The exact height check remains in place.
+
+Across desktop, phone and tablet, 57 focused demo cases and 12 API browser cases passed locally. The message case also passed with reduced motion on all three profiles. Discovery confirmed 1,194 demo cases and 498 API browser cases.
+
+## 17 December 2026 Singapore — Renewal popup measurements
+
+On the [main rerun](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50017552145/attempts/2), all API browser partitions passed. Two macOS jobs again lacked hosted runners. The phone profile passed 397 of 398 cases. Its trace placed the Trainer popup measurement about 140 ms after the tap ended, during the 200 ms entrance. WebKit returned 31.999969 px. The [renewal test](../tests/renewal-followups.spec.js) now waits for the actual entrance animation before measuring. The original 32 px height, 44 px width and overflow checks passed for both roles on desktop, phone and tablet locally.
+
+## 17 December 2026 Singapore — Day-before training reminders
+
+The first isolated PostgreSQL test returned no email at 18:00 SGT for tomorrow’s booking. The [dispatcher](../backend/app/email_delivery.py) now uses a free slot to select a live booking, records each addressed person independently and rechecks any throttled attempt. The test for planned bookings explicitly sets that state. Competing dispatch and in-progress edit tests use independent database pools so they exercise PostgreSQL row locks.
+
+All 78 focused backend tests passed, including 17 new cases and 61 existing transactional email, acknowledgement, postponement and report cases. Independent discovery agreed on 1,696 backend cases. The signed session journey captured the welcome and the following day’s reminder in isolated desktop, phone and tablet browsers. All three local master journeys also passed on `d5f65c36`. The synthetic provider made no SES calls. The database schema, release controls and sender configuration stayed unchanged.
+
+## 17 December 2026 Singapore — Verification after the notifications merge
+
+[PR 235](https://github.com/LimYouSheng/FitfinityReact/pull/235) merged at `86d8c108`. [PR 236](https://github.com/LimYouSheng/FitfinityReact/pull/236) merged at `ee7dc0eb` after [verification](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50012484499) on the identical tree. The separate [main run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50017552145) lost three macOS runner assignments and timed out during two concurrent tablet journeys. The local two-worker check reproduced the Admin deadline after approval. Both journeys passed in isolation with one worker and the same deadlines. A targeted rerun was requested for the affected jobs and dependents.
 
 ## 17 December 2026 Singapore — Distinguishing stale edits from simultaneous saves
 

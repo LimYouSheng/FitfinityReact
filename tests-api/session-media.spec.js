@@ -1,3 +1,4 @@
+import { waitForDialogLayout } from '../tests/dialog-layout.js'
 import { provideCamera } from './camera.js'
 import { finishPreparation } from './mediaPreparation.js'
 import { activeMarkup, assertInert, proveActiveControl, settleMedia, appendWebmVoid } from './mediaSecurity.js'
@@ -62,6 +63,7 @@ test('Trainer recording UI persists real bytes after fresh login and removal rem
       const shimmer = preview.locator('.resource-loading-bar')
       await expect(shimmer).toHaveCount(1)
       await expect(shimmer).toBeVisible()
+      await waitForDialogLayout(shimmer)
       expect((await shimmer.boundingBox()).width).toBeGreaterThan(40)
     } finally { releasePreview() }
     await expect(fresh.locator('video')).toHaveAttribute('src', /^blob:/)

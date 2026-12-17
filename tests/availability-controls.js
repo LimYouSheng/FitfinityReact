@@ -1,3 +1,4 @@
+import { waitForDialogLayout } from './dialog-layout.js'
 import { expect } from '@playwright/test'
 
 export async function removeAvailability(scope) {
@@ -13,6 +14,7 @@ export async function removeAvailability(scope) {
 export async function checkTimeRow(page) {
   const add = page.getByRole('button', { name: 'Add Time', exact: true })
   await expect(add.locator('svg')).toBeVisible()
+  await waitForDialogLayout(add)
   const plus = await add.boundingBox()
   expect([plus.width, plus.height]).toEqual([36, 36])
   for (const label of ['Availability from', 'Availability to']) {

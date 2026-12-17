@@ -1,3 +1,4 @@
+import { waitForDialogLayout } from '../tests/dialog-layout.js'
 import { finishPreparation } from './mediaPreparation.js'
 import { apiRequest, fetchRoute, test, expect, signIn, read, post, account, freshContext, openApprovalMessage } from './fixtures.js'
 
@@ -222,6 +223,7 @@ test('recording removal Undo restores original media identity and expiry with pl
   await expect(body.locator('.page-load-content, .section-loading-overlay, [inert]')).toHaveCount(0)
   await expect(body.locator('.exercise-video-caption, .exercise-video-meta')).toHaveCount(0)
   await expect(remove).toBeEnabled()
+  await waitForDialogLayout(body)
   const previewBox = await body.locator('.exercise-video-preview').boundingBox(), loaderBox = await loader.boundingBox()
   expect(loaderBox.x).toBeGreaterThanOrEqual(previewBox.x)
   expect(loaderBox.y).toBeGreaterThanOrEqual(previewBox.y)

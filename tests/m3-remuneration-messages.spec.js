@@ -1,3 +1,4 @@
+import { waitForDialogLayout } from './dialog-layout.js'
 import { waitForPortal, expect, test, selectDemoIdentity, drawClientSignature, saveClientAndReviewCompletion } from './fixtures.js'
 import { seed } from '../src/data/seed.js'
 import { signatureFixture } from '../src/test/fixtures/signature.js'
@@ -48,6 +49,7 @@ test('M3 a newly created Test client never attaches itself to unrelated messages
   await dialog.getByRole('button',{name:'Close message'}).click()
   dialog = await openMessage(page,'Linked session update')
   await expect(dialog.getByRole('button',{name:'Client · Amanda Lim',exact:true})).toBeVisible()
+  await waitForDialogLayout(dialog)
   const recordBoxes = await dialog.locator('.message-related button').evaluateAll(buttons => buttons.map(button => {
     const { x, y, width, height } = button.getBoundingClientRect()
     return { x, y, width, height }

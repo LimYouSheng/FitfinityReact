@@ -1,3 +1,4 @@
+import { waitForDialogLayout } from './dialog-layout.js'
 import { expandFilters } from './expand-filters.js'
 import { test, expect, waitForPortal, mockPhysicalOrientation, fillClientRequiredFields } from './fixtures.js'
 import { seed } from '../src/data/seed.js'
@@ -13,6 +14,7 @@ async function start(page, route) {
 
 async function cancelledPress(control, closed) {
   await control.scrollIntoViewIfNeeded()
+  await waitForDialogLayout(control)
   const box = await control.boundingBox()
   const point = { pointerId: 77, pointerType: 'touch', isPrimary: true, button: 0,
     clientX: box.x + box.width / 2, clientY: box.y + box.height / 2 }
@@ -48,6 +50,7 @@ async function selectValue(page, control, hasTouch, requested, beforeReopen = as
   const reopened = page.locator(`[id="${await control.getAttribute('aria-controls')}"]`)
   await expect(reopened).toBeVisible()
   const selected = reopened.getByRole('option', { name: target.text, exact: true })
+  await waitForDialogLayout(reopened)
   const bounds = await reopened.boundingBox(), optionBounds = await selected.boundingBox()
   expect(optionBounds.y).toBeGreaterThanOrEqual(bounds.y - 1)
   expect(optionBounds.y + optionBounds.height).toBeLessThanOrEqual(bounds.y + bounds.height + 1)

@@ -1,6 +1,6 @@
 # Owner — Developer AWS acceptance worksheet
 
-*Documentation review · 17 December 2026, 15:28 SGT*
+*Documentation review · 17 December 2026, 17:40 SGT*
 
 | Test session | Fill in |
 | --- | --- |
@@ -221,6 +221,7 @@ Use the designated developer accounts and receiving inboxes. Lost-authenticator 
 | LIVE-01 | Check actual sign-in, authenticator setup, password-recovery email and email-change verification on the developer website. Check a fresh sign-in after each change. | Emails reach the intended test inbox, valid codes work, invalid/expired codes fail and the correct new credentials are required. | | |
 | LIVE-02 | Send an approved developer test invitation and ask the recipient to complete setup. Use a prepared expired invitation for the rejection check. | The intended recipient can complete setup once. An expired invitation grants no access. | | |
 | LIVE-03 | With authorised support, perform the arranged lost-authenticator recovery for your developer test account, then enrol a replacement authenticator and sign in. | Support verifies the correct person; old access ends and a replacement authenticator is required. Other staff gain no reset power. Mark Blocked if not arranged. | | |
+| LIVE-04 | With [mail enabled](../deployment/email.md#training-reminders) and designated test inboxes, book a couple for tomorrow. Change their time and covering Trainer before 18:00 SGT. Postpone a separate booking and check both inboxes after several evening ticks. | Each person receives one individually addressed email for the booked session with the new time, date and covering Trainer. No partner details, duplicate or postponed reminder. Check the inbox and delivery record separately. Mark Blocked if mail is disabled. | | |
 
 ## New profile and inbox acceptance — pending developer deployment
 

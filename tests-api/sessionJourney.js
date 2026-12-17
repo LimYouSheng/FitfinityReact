@@ -220,12 +220,15 @@ export async function runSessionJourney(page, browserName, testInfo, walkthrough
   const template = walkthrough ? await walkthrough.createPackage(page, token) : directory.packages.find(row => row.name === 'Two sessions')
   const client = await onboardClient(page, name, clientEmail, trainerId, template.id, start, weekday)
   if (walkthrough) await walkthrough.forms(page, client)
-  const [welcomeMessages, calendar] = await Promise.all([
+  const [eveningMessages, calendar] = await Promise.all([
     dispatchMail(page, clientEmail),
     read(page, '/api/session-calendar'),
   ])
-  expect(welcomeMessages).toHaveLength(1)
-  const [welcome] = welcomeMessages
+  expect(eveningMessages).toHaveLength(2)
+  const [welcome, reminder] = eveningMessages
+  expect(reminder.id).not.toBe(welcome.id)
+  expect(reminder.subject).toBe('Your OneFitfinity session is tomorrow')
+  expect(reminder.text).toContain(`Date: ${start.split('-').reverse().join('/')}\nTime: 18:00 – 19:00 SGT\nTrainer: ${trainer}`)
   expect(welcome.subject).toBe('Welcome to OneFitfinity')
   expect(welcome.text).toContain(trainer)
   expect(welcome.text).toContain('Sessions used: 0 / 2')

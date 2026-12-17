@@ -1,3 +1,4 @@
+import { waitForDialogLayout } from './dialog-layout.js'
 import { removeAvailability, checkTimeRow } from './availability-controls.js'
 import { expectRequiredFieldHighlights, fillClientRequiredFields, expect, test, selectDemoIdentity } from './fixtures.js'
 
@@ -8,6 +9,7 @@ const next = async (page, name) => {
   const actions = page.locator('.onboarding-step-actions')
   const backButton = actions.getByRole('button', { name: /^Back to / })
   if (await backButton.count()) {
+    await waitForDialogLayout(backButton)
     const back = await backButton.boundingBox()
     const next = await actions.locator('button[type="submit"]').boundingBox()
     expect(back.x + back.width).toBeLessThanOrEqual(next.x)
@@ -87,6 +89,7 @@ test('M3 Add Trainer shows one validated section, required fields and default ra
     await expect(input).not.toHaveAttribute('required')
     await input.fill(`Credential ${n}`)
   }
+  await waitForDialogLayout(add)
   const [first, second, third] = await page.locator('.qualification-input input').evaluateAll(inputs => inputs.map(i => i.getBoundingClientRect().toJSON()))
   expect(first.y).toBe(second.y)
   expect(first.x).toBe(third.x)
@@ -391,6 +394,7 @@ test('M3 long form summary wraps without overflow and Cancel retains the whole d
   await reviewTrainer(page)
   await expect(trainerSummary(page, 'General Information')).toContainText(longText.trim())
   await noOverflow(page)
+  await waitForDialogLayout(page.locator('.onboarding-review-edit').first())
   for (const button of await page.locator('.onboarding-review-edit').all()) {
     const box = await button.boundingBox()
     expect(box.height).toBe(32)

@@ -9,6 +9,7 @@ from sqlalchemy.dialects.postgresql import insert
 from app.email_provider import DeliveryFailure
 from app.email_templates import EmailContent, render
 from app.models.email_delivery import EmailDelivery
+from app.session_reminders import REMINDER_KIND, due_reminder
 
 
 def enqueue(session, event_key, kind, recipient, values):
@@ -16,11 +17,26 @@ def enqueue(session, event_key, kind, recipient, values):
     if not session.info.get("transactional_email_enabled", False):
         return None
     recipient = recipient.strip().lower()
+    content = render(kind, values)
+    inserted = _insert(session, event_key, kind, recipient, content)
+    if inserted:
+        return inserted.id
+    existing = session.scalar(
+        select(EmailDelivery).where(
+            EmailDelivery.event_key == event_key,
+            EmailDelivery.recipient == recipient,
+        )
+    )
+    if (existing.kind, existing.subject, existing.body) != (kind, content.subject, content.text):
+        raise ValueError("Email event conflicts with its original content")
+    return existing.id
+
+
+def _insert(session, event_key, kind, recipient, content):
     if not recipient or "@" not in recipient or any(c in recipient for c in "\r\n"):
         raise ValueError("A valid email recipient is required")
-    content = render(kind, values)
     identity = uuid4()
-    inserted = session.scalar(
+    return session.scalar(
         insert(EmailDelivery)
         .values(
             id=identity,
@@ -31,19 +47,17 @@ def enqueue(session, event_key, kind, recipient, values):
             body=content.text,
         )
         .on_conflict_do_nothing(index_elements=["event_key", "recipient"])
-        .returning(EmailDelivery.id)
+        .returning(EmailDelivery)
     )
-    if inserted:
-        return inserted
-    existing = session.scalar(
-        select(EmailDelivery).where(
-            EmailDelivery.event_key == event_key,
-            EmailDelivery.recipient == recipient,
-        )
-    )
-    if (existing.kind, existing.subject, existing.body) != (kind, content.subject, content.text):
-        raise ValueError("Email event conflicts with its original content")
-    return existing.id
+
+
+def _claim_reminder(session, now):
+    reminder = due_reminder(session, now)
+    if reminder is None:
+        return None
+    key, recipient, content = reminder
+    # A simultaneous tick losing the unique insert must never lease the winner.
+    return _insert(session, key, REMINDER_KIND, recipient, content)
 
 
 def dispatch_one(database, provider, *, now=None):
@@ -70,7 +84,15 @@ def dispatch_one(database, provider, *, now=None):
             .limit(1)
         )
         if delivery is None:
-            return None
+            delivery = _claim_reminder(session, now)
+            if delivery is None:
+                return None
+        elif delivery.kind == REMINDER_KIND:
+            current = due_reminder(session, now, retry_key=delivery.event_key)
+            frozen = EmailContent(delivery.subject, delivery.body)
+            if current != (delivery.event_key, delivery.recipient, frozen):
+                delivery.state, delivery.error_code = "failed", "reminder_superseded"
+                return {"id": str(delivery.id), "state": "failed"}
         identity, lease = delivery.id, uuid4()
         delivery.state, delivery.lease_id = "sending", lease
         delivery.lease_until = now + timedelta(seconds=120)

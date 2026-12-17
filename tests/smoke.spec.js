@@ -1,3 +1,4 @@
+import { waitForDialogLayout } from './dialog-layout.js'
 import { expandFilters } from './expand-filters.js'
 import { seed } from '../src/data/seed.js'
 import { test, expect, drawClientSignature, saveClientAndReviewCompletion, openSessionCompletion, selectDemoIdentity, expandSidebarSection } from './fixtures.js'
@@ -484,6 +485,7 @@ test('message becomes read on close and retains consistent row styling', async (
   await page.getByLabel('Messages to date').fill('')
   await page.getByRole('button', { name: 'Open Renewal follow-up · Nadia Koh' }).locator('xpath=ancestor::article[contains(concat(" ", normalize-space(@class), " "), " read ")]').click()
   const reopenedDialog = page.getByRole('dialog', { name: 'Renewal follow-up · Nadia Koh' })
+  await waitForDialogLayout(reopenedDialog)
   const footerButtons = reopenedDialog.locator('.message-popup-actions button')
   const sizes = await footerButtons.evaluateAll(buttons => buttons.map(button => ({ width: button.getBoundingClientRect().width, height: button.getBoundingClientRect().height })))
   expect(sizes).toHaveLength(2)
@@ -813,6 +815,7 @@ test('message dialog is centred against the full viewport', async ({ page }) => 
   await page.getByLabel('Message list').locator('.message-title-row').first()
     .locator('.message-title-button').click()
   const dialog = page.locator('.message-detail-modal')
+  await waitForDialogLayout(dialog)
   const box = await dialog.boundingBox()
   const viewport = page.viewportSize()
 

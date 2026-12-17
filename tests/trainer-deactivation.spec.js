@@ -1,3 +1,4 @@
+import { waitForDialogLayout } from './dialog-layout.js'
 import { expandFilters } from './expand-filters.js'
 import { expect, test, waitForPortal, mockPhysicalOrientation } from './fixtures.js'
 
@@ -36,6 +37,7 @@ test('trainer reassignment dropdown waits for release and permits scrolling from
   const dialog = page.getByRole('dialog', { name: 'Deactivate Marcus Tan?', exact: true })
   const select = dialog.getByRole('combobox', { name: 'Reassign Amanda Lim' }).first()
   await expect(select).toBeEnabled()
+  await waitForDialogLayout(dialog)
   // Record the native sequence for diagnosis without changing event behavior.
   await select.evaluate(element => {
     window.__reassignmentPointerEvents = []
