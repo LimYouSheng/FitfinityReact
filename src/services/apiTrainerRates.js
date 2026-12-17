@@ -1,3 +1,4 @@
+import { canEditTrainerRates } from '../app/permissions.js'
 import { ApiError } from './apiClient.js'
 import { reconciledCommand } from './apiCommand.js'
 
@@ -12,7 +13,7 @@ function cents(value) {
 
 export function trainerRateCommands(http, actionSession) {
   const save = reconciledCommand(http, actionSession, {
-    label: 'Trainer rates', roles: ['owner'],
+    label: 'Trainer rates', allowed: canEditTrainerRates,
     path: input => `/api/trainers/${input.id}/rates`, receiptPath: '/api/trainer-rate-saves',
     bodyFor: ({ id: _id, ...body }) => body,
     validate(value, input) {

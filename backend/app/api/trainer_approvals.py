@@ -46,7 +46,7 @@ class ApprovalState(Contract):
 
 
 def receipt(session, principal, key):
-    principal.operations()
+    principal.require_management("trainerGrants")
     # Receipt lookup must serialize with commit even before a new receipt exists.
     session.execute(text("SELECT pg_advisory_xact_lock(714602032)"))
     return session.scalar(
@@ -66,7 +66,12 @@ def reconcile(session, principal, key):
 
 
 @supervised(
-    "trainerAssignment", "trainer.approvals", SaveApprovals, receipt=receipt, target="trainer_id"
+    "trainerAssignment",
+    "trainer.approvals",
+    SaveApprovals,
+    receipt=receipt,
+    target="trainer_id",
+    direct_permission="trainerGrants",
 )
 def save(session, principal, trainer_id, key, body):
     previous = receipt(session, principal, key)
@@ -90,11 +95,6 @@ def save(session, principal, trainer_id, key, body):
     controls = body.approvalNeeded
     if "managePackages" not in controls.model_fields_set:
         controls = controls.model_copy(update={"managePackages": trainer.can_manage_packages})
-    if (
-        controls.addClient != trainer.can_add_client
-        or controls.managePackages != trainer.can_manage_packages
-    ):
-        principal.owner()
     before = {field: getattr(trainer, column) for field, column in FIELDS.items()}
     for field, column in FIELDS.items():
         setattr(trainer, column, getattr(controls, field))

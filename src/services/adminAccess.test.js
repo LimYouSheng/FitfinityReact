@@ -117,19 +117,44 @@ it('allows Admin trainer onboarding with Owner-configured defaults without recei
   const before = mockDb.read()
   await expect(mockPortalAdapter.invoke({ service: 'trainerService', operation: 'create', input: { draft: { ...draft, rates: { peak: 0, offPeak: 0 } } } })).rejects.toThrow('restricted')
   expect(mockDb.read()).toEqual(before)
+  const unsafe = { ...draft, approvalNeeded: { ...draft.approvalNeeded, availability: false } }
+  await expect(mockPortalAdapter.invoke({ service: 'trainerService', operation: 'create', input: { draft: unsafe } })).rejects.toThrow('restricted')
   const result = await mockPortalAdapter.invoke({ service: 'trainerService', operation: 'create', input: { draft } })
   expect(result).not.toHaveProperty('rates')
   expect(mockDb.read().trainers.find(row => row.id === result.id).rates).toEqual(mockPolicy.trainerRates)
 })
-it('requires an active stored Owner for rate writes even when the adapter is bypassed or an actor is forged', async () => {
+it('rechecks stored rate permissions including forged, delegated and revoked access', async () => {
   const created = await create(), db = mockDb.read(), admin = db.users.find(row => row.id === created.id)
   const patch = { rates: { peak: 91, offPeak: 62 } }
-  for (const actor of [undefined, admin, { ...admin, role: 'owner' }, db.users.find(row => row.role === 'trainer')]) {
+  for (const actor of [undefined, admin, { ...admin, dangerZone: { trainerRates: true } }, { ...admin, role: 'owner' }, db.users.find(row => row.role === 'trainer')]) {
     await expect(trainerService.update('t1', patch, actor)).rejects.toThrow()
     expect(mockDb.read()).toEqual(db)
   }
   signIn(created.id)
   await expect(mockPortalAdapter.invoke({ service: 'trainerService', operation: 'update', input: { id: 't1', patch } })).rejects.toThrow('restricted')
+  const grant = async dangerZone => {
+    const record = await staffService.getById(admin.id, owner())
+    return staffService.update(admin.id, { operation: 'approvals', expectedVersion: record.version, approvalNeeded: record.approvalNeeded, dangerZone }, owner())
+  }
+  await grant({ trainerRates: true, remuneration: false, trainerGrants: false })
+  const saved = await mockPortalAdapter.invoke({ service: 'trainerService', operation: 'update', input: { id: 't1', patch } })
+  expect(saved.rates).toEqual(patch.rates)
+  const ratesOnly = await mockPortalAdapter.load()
+  expect(ratesOnly.data.trainers.find(row => row.id === 't1').rates).toEqual(patch.rates)
+  expect(ratesOnly.data.remunerationViews).toBeUndefined()
+  await grant({ trainerRates: false, remuneration: true, trainerGrants: false })
+  const payOnly = await mockPortalAdapter.load()
+  expect(payOnly.data.remunerationViews.length).toBeGreaterThan(0)
+  expect(payOnly.data.trainers[0]).not.toHaveProperty('rates')
+  await expect(trainerService.update('t1', patch, ratesOnly.user)).rejects.toThrow('restricted')
+  const controls = { availability: false, sessionTime: true, trainerReassignment: false, fixedWeeklySchedule: true, addClient: true, managePackages: false }
+  await expect(trainerService.updateAutonomy('t1', controls, payOnly.user)).rejects.toThrow('restricted')
+  await grant({ trainerRates: false, remuneration: false, trainerGrants: true })
+  const delegated = (await mockPortalAdapter.load()).user
+  expect((await trainerService.updateAutonomy('t1', controls, delegated)).approvalNeeded).toEqual(controls)
+  await grant({ trainerRates: false, remuneration: false, trainerGrants: false })
+  await expect(trainerService.updateAutonomy('t1', { ...controls, availability: true }, delegated)).rejects.toThrow('restricted')
+  expect(mockDb.read().trainers.find(row => row.id === 't1').approvalNeeded).toEqual(controls)
   await trainerService.update('t1', patch, owner())
   expect(mockDb.read().trainers.find(row => row.id === 't1').rates).toEqual(patch.rates)
   const disabled = owner()

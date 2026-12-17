@@ -40,6 +40,17 @@ BODY = {
 }
 
 
+ADMIN_TRAINER_BODY = {
+    **{k: v for k, v in BODY.items() if k != "rates"},
+    "approvalNeeded": {
+        **BODY["approvalNeeded"],
+        "sessionTime": True,
+        "fixedWeeklySchedule": True,
+        "managePackages": False,
+    },
+}
+
+
 def create(api, body=None, key=None):
     return api.post(
         "/api/staff/trainers", json=body or BODY, headers={"Idempotency-Key": str(key or uuid4())}
@@ -120,7 +131,12 @@ def test_admin_uses_server_defaults_and_never_receives_rates(
 ):
     admin = create_admin(api).json()
     login_admin(api, auth_service, auth_settings, fake_cognito, admin["id"])
-    body = {k: v for k, v in BODY.items() if k != "rates"}
+    body = ADMIN_TRAINER_BODY
+    before, calls = counts(domain_db), list(invitations.calls)
+    for field, value in body["approvalNeeded"].items():
+        unsafe = {**body, "approvalNeeded": {**body["approvalNeeded"], field: not value}}
+        assert create(api, unsafe).status_code == 403, field
+    assert counts(domain_db) == before and invitations.calls == calls
     key = uuid4()
     response = create(api, body, key)
     assert response.status_code == 200, response.text
@@ -142,7 +158,7 @@ def test_admin_cannot_supply_even_null_financial_input(
     admin = create_admin(api).json()
     login_admin(api, auth_service, auth_settings, fake_cognito, admin["id"])
     before, calls = counts(domain_db), list(invitations.calls)
-    assert create(api, {**BODY, "rates": rates}).status_code == 403
+    assert create(api, {**ADMIN_TRAINER_BODY, "rates": rates}).status_code == 403
     assert counts(domain_db) == before and invitations.calls == calls
 
 
@@ -293,7 +309,7 @@ def test_admin_cannot_read_another_actors_creation_receipt_or_replay_it(
     admin = create_admin(api).json()
     login_admin(api, auth_service, auth_settings, fake_cognito, admin["id"])
     assert receipt(api, key).status_code == 404
-    assert create(api, {k: v for k, v in BODY.items() if k != "rates"}, key).status_code == 409
+    assert create(api, ADMIN_TRAINER_BODY, key).status_code == 409
 
 
 def test_new_identity_logs_in_as_trainer_even_if_provider_claims_owner(

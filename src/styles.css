@@ -4016,7 +4016,7 @@ body .message-panel .message-title-row.message-title-grid .flag-action{grid-area
 }
 body .message-detail-modal .message-detail-meta button.unreadButton{width:auto!important;min-width:104px!important;height:32px!important;padding-inline:10px!important;font-size:13px;white-space:nowrap;line-height:1.3}
 
-body .detail-surface .approval-group h3{color:#c8ccef;font-size:14px;margin:10px 0 4px}
+body .detail-surface .approval-group h3{color:light-dark(#394366,#c8ccef);font-size:14px;margin:10px 0 4px}
 body .detail-surface .approval-grid .approval-setting{font-size:14px;min-height:38px;padding:7px 0}
 body .detail-surface .approval-grid input[type=checkbox]{filter:grayscale(1);margin:0;flex-shrink:0}
 @media(max-width:699px){
@@ -4323,3 +4323,8 @@ body main .remuneration-page .remuneration-session-grid {
 .message-review .request-decision-actions .request-approve{color:light-dark(white,#151521);background:light-dark(#4e08c5,#eeeef3);border-color:transparent}
 
 .assessment-import-row { padding-block: 8px; border-top: 1px solid var(--heading-divider); }
+
+body .detail-surface .approval-group.danger-zone h3{color:light-dark(#a11734,#ff94a5)}
+.danger-zone .approval-setting input{flex:none}
+.danger-zone .approval-setting small{display:block;margin-top:4px;color:var(--minor);font-size:var(--size-compact);font-weight:400;line-height:1.4}
+.danger-zone .approval-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}

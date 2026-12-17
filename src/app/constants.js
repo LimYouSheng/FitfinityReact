@@ -12,7 +12,7 @@ export const OWNER_NAV = [
   { key: 'content', label: 'Content Management', group: 'Management' },
 ]
 
-export const ADMIN_NAV = OWNER_NAV.filter(item => !['remuneration', 'admins'].includes(item.key)).map(item => item.key === 'owner-profile' ? { ...item, key: 'account' } : item)
+export const ADMIN_NAV = OWNER_NAV.filter(item => item.key !== 'admins').map(item => item.key === 'owner-profile' ? { ...item, key: 'account' } : item)
 
 export const TRAINER_NAV = [
   { key: 'dashboard', label: 'Dashboard' },

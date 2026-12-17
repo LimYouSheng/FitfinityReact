@@ -40,12 +40,12 @@ test('visual configuration preserves the approved colour bound and rejects bypas
   }
 })
 
-test('Oracle requires all 254 screen pages on every device and rejects substitutions in both themes', async () => {
+test('Oracle requires all 258 screen pages on every device and rejects substitutions in both themes', async () => {
   const { oracleTitles, screens } = await import('./verify-visual.mjs')
   for (const theme of ['dark', 'light']) {
     const titles = oracleTitles(theme)
-    const receipt = complete(142)
-    assert.equal(titles.length, 142)
+    const receipt = complete(144)
+    assert.equal(titles.length, 144)
     receipt.suites[0].specs.forEach((spec, index) => { spec.title = titles[index % titles.length] })
     receipt.stats.expected = titles.length * 3
     verifyVisualReport(receipt, structuredClone(receipt), theme)
@@ -61,7 +61,7 @@ test('both themes cover the same workflows without overwriting either reference'
   const dark = themeScreens('dark')
   const light = themeScreens('light')
   assert.deepEqual(dark.map(row => row.state), light.map(row => row.state))
-  assert.equal(new Set([...dark, ...light].map(row => row.filename)).size, 284)
+  assert.equal(new Set([...dark, ...light].map(row => row.filename)).size, 288)
   assert.equal(dark.filter(row => row.sourceTheme === 'light').length, 4)
   assert.equal(light.filter(row => row.sourceTheme === 'dark').length, 26)
   assert.equal(light.find(row => row.state === 27).filename, '27-HLT-002-light.png')

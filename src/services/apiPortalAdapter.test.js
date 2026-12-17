@@ -49,6 +49,14 @@ it('uses verified live identity without reading or writing demo storage', async 
   expect(snapshot.user.email).toBe('owner@example.test')
   expect(snapshot).toMatchObject({ data: { clients: [], trainers: [], packages: [] }, capabilities: { demoControls: false, staffWorkflows: true, apiBackedWorkflows: true } })
   expect(read).not.toHaveBeenCalled(); expect(write).not.toHaveBeenCalled()
+  for (const remuneration of [false, true]) {
+    const dangerZone = { trainerRates: !remuneration, remuneration, trainerGrants: false }
+    const identity = { ...sessionInfo(), user: { ...sessionInfo().user, role: 'admin', dangerZone } }
+    const authorized = make(async url => jsonResponse(url.endsWith('/auth/policy') ? authPolicy
+      : url.endsWith('/api/directory') ? { ...emptyDirectory(), trainerRateWrites: true, remunerationWorkflows: remuneration } : identity))
+    const admin = await authorized.load()
+    expect(admin.capabilities).toMatchObject({ trainerRateWrites: !remuneration, remunerationWorkflows: remuneration })
+  }
 })
 it('shows sign-in only for terminal expiry and does not hide backend failures', async () => {
   const fetch = vi.fn().mockResolvedValueOnce(jsonResponse(authPolicy)).mockResolvedValueOnce(failure('SESSION_EXPIRED')).mockResolvedValueOnce(failure('service_unavailable', 503))

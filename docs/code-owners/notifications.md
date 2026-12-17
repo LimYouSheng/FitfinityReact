@@ -1,13 +1,13 @@
 # Notifications
 
-*Documentation review · 17 December 2026, 00:13 SGT*
+*Documentation review · 17 December 2026, 10:25 SGT*
 
 [Staff and client channels](#channels-by-recipient) · [Messages](#current-messages-audience) · [Banners](#what-the-person-using-the-app-sees) · [POST inventory](#operation-inventory) · [Proposed device alerts](#proposed-device-alerts-for-review)
 
 ## Delivery and privacy
 
 - The actor's immediate banner confirms the outcome of an action. A persistent message requires a Message and a recipient receipt. Provider email uses a separate dispatch or Cognito call. Reading a message cannot trigger provider delivery.
-- In the table, operations means active Owners plus the shared Admin visibility rules. Admins can see ordinary nonfinancial Owner notices even when added later. They cannot inherit remuneration, Trainer rates or another Admin's approval activity. A private Trainer receipt has no Owner copy. The API checks recipient scope before returning message details or accepting a read-state command.
+- In the table, operations means active Owners plus the shared Admin visibility rules. Admins can see ordinary nonfinancial Owner notices even when added later. Pay and rate notices require their respective Danger Zone grants. Another Admin's approval activity stays private. A private Trainer receipt has no Owner copy. The API checks recipient scope before returning message details or accepting a read-state command.
 - The unread badge uses the latest account-scoped summary or inbox count. Closing an unread message marks only that recipient’s receipt unless they explicitly marked it unread. Filtering and flagging preserve read state. Read status and business completion are separate.
 - The current dashboard summary and open inbox have a two-minute freshness window. Visible timers check for stale reads at 30-second intervals. A refresh can arrive later due to connectivity, in-flight work or a failed request. Cached data remains visible. An unrelated open route has no guarantee of a live badge update. There is no push subscription. Polling pauses while hidden. A write invalidates the writer's affected entries and does not directly edit another device's memory.
 
@@ -18,7 +18,7 @@ An [email](../deployment/email.md#events) goes to an address. A Message belongs 
 | Recipient | Email implemented in source | Messages today | Device push proposed |
 | --- | --- | --- | --- |
 | Client | Welcome with first package, later purchase, acknowledgement and explicitly requested progress report | None. A client has no staff login. | None. There is no client account to bind to a device. |
-| Admin | Invitation, password recovery and verification at the proposed address | Ordinary shared operational notices and own supervised requests. No other Admin's private request, Trainer pay or rates. | Assigned reviews, own outcomes, eligible renewal follow-up, own active access changes and own sending problems |
+| Admin | Invitation, password recovery and verification at the proposed address | Ordinary shared operational notices and own supervised requests. Rate and pay notices require their respective grants. Other Admins’ requests remain private. | Assigned reviews, own outcomes, eligible renewal follow-up, own active access changes and own sending problems |
 | Trainer | Invitation, password recovery, verification at the proposed address and account deactivation | Own requests, affected work, private email changes, pay and rate notices | Own outcomes and changes to work, active permissions, renewals, pay, rates and own sending problems |
 | Owner | Password recovery and verification at the proposed address | Operational receipts, review requests, outcomes and financial notices. No copy of private Trainer verification. | Eligible reviews, renewal follow-up and own sending problems |
 
@@ -35,6 +35,8 @@ An [email](../deployment/email.md#events) goes to an address. A Message belongs 
 | [New package on an existing client](../../backend/app/api/client_renewal_save.py) | Transactional purchase summary to each person with an address | The package update template alone does not send mail on deactivation, deletion, restoration or Undo. |
 | [Session acknowledgement](../../backend/app/api/session_acknowledgements.py) | Each person with an address receives a balance update for completion and a distinct receipt for an attendance correction. | A correction explains that no additional credit was deducted. No separate email for individual signatures. Same-key replay never queues a duplicate. |
 | [Report email API](../../backend/app/api/report_email.py) | Explicit confirmation through the API queues the reviewed text progress report separately to each addressed person after any required approval | Progress uses device sharing. A preview, a PDF download and sharing videos do not send this email. No video, private notes or health form content. |
+
+Trainer and Admin invitations use the Cognito template with Microsoft Authenticator setup, temporary credentials and a portal link. The daily verification entry is conditional on a second setup prompt.
 
 The transactional paths depend on configuration, eligible addresses and a running dispatcher. A queued record or provider acceptance cannot establish inbox receipt. Follow [mail preflight](../deployment/email.md#developer-walkthrough-mail-preflight) to check the current sandbox, schedule and backlog before promising delivery. The existing email queue can contain older items. Never use it as a device push queue or enable it as a way to test push.
 
@@ -127,7 +129,7 @@ An Admin approval request is separate from the final applied event. An acknowled
 | Session edits and handoffs | Operations, actor and affected Trainers as scoped by writer | View affected session and use eligible Undo. A reversal cannot recall external delivery. | session_mutation_journal.py, session_reports.py |
 | Session video change | Operations, actor and relevant Trainer | View session. No media bytes or private playback links in the notice. | session_media.py |
 | Session undo | Original recipients and reversing actor | Read the reversal. | session_undo_save.py |
-| Remuneration approval | Owners and relevant Trainer | Review authorized cycle. Admin access excluded. | remuneration.py |
+| Remuneration approval | Owners and relevant Trainer | Review authorized cycle. Admin visibility requires Manage Remuneration. | remuneration.py |
 | Package setup, exercise library and content edits | Active operations users with writer-specific actor copies | View the related record when permitted. | packages.py, exercise_library.py, content.py |
 
 ### Email reservations and delivery receipts
@@ -285,7 +287,7 @@ Routine confirmations can stay in the app. Keep verification, assessment data, p
 ## Agreed controls for future push
 
 - Support Admin, Trainer and Owner through one event registry. Give each event independent server-controlled flags for each role. Keep missing flags off. Use a single global stop control. No user-facing event preferences. Leave existing Messages, business approvals and email independent.
-- Calculate the authorized recipients of the actual change first. A flag can narrow delivery only. Never send a private Trainer message to all Trainers or a financial message to Admins. Separate the actor, the person affected and eligible reviewers. Decide the push flags for each after role review.
+- Calculate the authorized recipients of the actual change first. A flag can narrow delivery only. Never send a private Trainer message to all Trainers or a financial message to an Admin without the corresponding grant. Separate the actor, the person affected and eligible reviewers. Decide the push flags for each after role review.
 - Let a user opt in through the platform's permission prompt following an explicit gesture. Native browser and device settings govern revocation. Do not prompt on every visit or provide an in-app preference matrix. A denied device still has its regular Messages.
 - **Live only.** At the original successful commit, capture only the active, already opted-in subscription identities and the event and policy generation. Drop absent or disabled targets then and there. Dispatch once immediately after commit with a short hard expiry, subject to a fresh authorization and generation check. No pending push queue, delayed batch, automatic retries, replay from receipts, scan of unread messages or historical backfill. An ambiguous send is dropped. No delivery on rollback.
 - Use a unique one-shot claim per event, user and subscription. Never enumerate newly registered devices for a past event. Retiring an account binding or changing a policy invalidates outstanding work. An unresolved old request cannot generate a fresh alert on login, role change, enabling a flag, granting permission, update, reconnection or worker restart. A new decision on an old request is a distinct event.

@@ -55,7 +55,7 @@ describe('trainer creation service', () => {
     await expect(trainerService.create(duplicate, owner())).rejects.toThrow('overlaps')
     expect(mockDb.read()).toEqual(before)
   })
-  it('requires an active stored owner, not just a client-provided role', async () => {
+  it('checks the stored account and active role before Trainer creation', async () => {
     const before = mockDb.read()
     for (const actor of [undefined, { id: 'not-a-user', role: 'owner' }, mockDb.read().users.find(user => user.role === 'trainer')]) {
       await expect(trainerService.create(draft(), actor)).rejects.toThrow('active owner')

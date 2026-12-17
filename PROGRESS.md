@@ -1,12 +1,14 @@
 # Fitfinity current progress and handover
 
-*Documentation review · 17 December 2026, 08:51 SGT*
+*Documentation review · 17 December 2026, 10:25 SGT*
 
 ## Current work
 
-[PR 234](https://github.com/LimYouSheng/FitfinityReact/pull/234) on `fix/walkthrough-schedule-undo-pay` starts from `de92db43` and covers weekly schedule changes, Undo eligibility, Trainer completion, Remuneration on return, role-specific session lists, profile dividers and the [API workflow menu](docs/api-contract/index.md). Review the two themes and the three [acceptance worksheets](docs/uat/owner.md) against the next candidate. The notification audit remains separate.
+`feat/admin-danger-zone` builds on [PR 234](https://github.com/LimYouSheng/FitfinityReact/pull/234) at `f03c7fb3`. That PR covers weekly schedules, Undo, signing, pay history on return, session columns, profile dividers and the [API menu](docs/api-contract/index.md). Its GitHub checks passed separately. The notification audit remains separate.
 
-Focused checks passed on Linux after the first CI run exposed stale fixtures and timing assumptions. Check the full GitHub suite on the corrected head before the installed-device walkthrough. Compare a quick tab return with a browser restart when checking Remuneration. A restarted app must verify the login and read the pay history again.
+The follow-up adds three independent [Danger Zone permissions](docs/business-rules.md#br-005), the [0066 migration](backend/migrations/versions/20261217_0066_admin_grants.py) and revised [staff invitations](docs/code-owners/notifications.md). Review the [Owner](docs/uat/owner.md) and [Admin](docs/uat/admin.md) worksheets with the updated [Oracle](tests/visual/oracle/screens.json). Confirm that changing an Admin’s authority requires a fresh sign-in and preserves each Trainer’s six selections.
+
+Full GitHub CI, installed-device checks and provider delivery remain pending for this follow-up. Keep live record cleanup, Cognito account changes and SES activation separate from this release.
 
 ## Developer deployment
 

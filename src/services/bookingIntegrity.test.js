@@ -48,6 +48,11 @@ it.each(['u-owner', 'audit-admin'])('%s must use the dedicated approval action a
   const before = mockDb.read()
   await expect(api.trainerService.update({ id: 't1', patch: { approvalNeeded: approvals } })).rejects.toThrow('Unsupported')
   unchanged(before)
+  if (id === 'audit-admin') {
+    await expect(api.trainerService.updateAutonomy({ id: 't1', approvalNeeded: approvals })).rejects.toThrow('restricted')
+    unchanged(before)
+    mockDb.mutate(db => { db.users.find(user => user.id === id).dangerZone = { trainerRates: false, remuneration: false, trainerGrants: true } })
+  }
   await api.trainerService.updateAutonomy({ id: 't1', approvalNeeded: approvals })
   await api.trainerService.update({ id: 't1', patch: { qualifications: 'First aid' } })
   expect(mockDb.read().trainers.find(t => t.id === 't1')).toMatchObject({ approvalNeeded: approvals, qualifications: 'First aid', rates: before.trainers[0].rates })

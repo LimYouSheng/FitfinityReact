@@ -523,7 +523,7 @@ def reconcile_client_notes(request_key: UUID, request: Request):
 def save_trainer_rates(
     trainer_id: UUID, body: trainer_rates.SaveRates, request: Request, key: RequestKey
 ):
-    """Owner-only integer-cent pay rates; no account, approval or schedule changes."""
+    """Save integer-cent rates with Owner or delegated rate authority."""
     with authorized_transaction(request) as (session, principal):
         return trainer_rates.save(session, principal, trainer_id, key, body)
 
@@ -686,7 +686,7 @@ def reconcile_content(request_key: UUID, request: Request):
 
 @router.get("/messages", response_model=list[PersonalMessage], operation_id="personalMessages")
 def personal_messages(request: Request):
-    """Read this recipient's messages and personal read state, with Admin financial exclusions."""
+    """Read personal message state and filter financial notices by current authority."""
     with authorized_transaction(request) as (session, principal):
         return messages.records(session, principal)
 
@@ -1665,7 +1665,7 @@ def read_progress_report_history(
 
 @router.get("/remuneration", response_model=list[remuneration_schemas.PayView])
 def list_remuneration(request: Request):
-    """Owner all-trainer or Trainer self-only cycles; Admin financial access is forbidden."""
+    """All trainers for the Owner or an authorized Admin, own cycles for a Trainer."""
     with authorized_transaction(request, advisory_lock=remuneration.DECISION_LOCK) as (
         session,
         principal,
@@ -1693,7 +1693,7 @@ def approve_remuneration(
     request: Request,
     key: RequestKey,
 ):
-    """Owner approval binds the reviewed source and atomically records immutable pay evidence."""
+    """Pay approval binds the reviewed source and atomically records immutable pay evidence."""
     with authorized_transaction(request, advisory_lock=remuneration.DECISION_LOCK) as (
         session,
         principal,
@@ -1703,7 +1703,7 @@ def approve_remuneration(
 
 @router.get("/remuneration-approvals/{request_key}", response_model=remuneration_schemas.PaySaved)
 def remuneration_approval_receipt(request_key: UUID, request: Request):
-    """Original active Owner can recover an approval without repeating its financial effect."""
+    """The authorized actor can recover an approval without repeating the write."""
     with authorized_transaction(request, advisory_lock=remuneration.DECISION_LOCK) as (
         session,
         principal,
@@ -1838,7 +1838,7 @@ def approve_all_remuneration(
     "/remuneration-batches/{request_key}", response_model=list[remuneration_schemas.PaySaved]
 )
 def remuneration_batch_receipt(request_key: UUID, request: Request):
-    """Recover an Owner's completed approval batch without repeating a write."""
+    """Recover the authorized actor’s completed approval batch without repeating a write."""
     with authorized_transaction(request, advisory_lock=remuneration.DECISION_LOCK) as (
         session,
         principal,

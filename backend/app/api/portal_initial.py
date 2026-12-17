@@ -88,7 +88,7 @@ def initial(request: Request):
             clients=clients,
             trainers=trainers,
             pay=portal_pay.scoped_read_overview(*args, cycle=context.currentPayCycle)
-            if holder and context.currentPayCycle
+            if context.remunerationWorkflows and context.currentPayCycle
             else None,
             packages=portal_catalogue.scoped_catalogue(*args, "packages")
             if context.canAddClient or context.canManagePackages

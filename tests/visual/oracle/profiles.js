@@ -122,6 +122,25 @@ async function availability({ id, page, open, data, tab, click, field }) {
 
 export async function directory(ui) {
   const { id, data, page, click, field, open, tab } = ui
+  if (id === 257 || id === 259) {
+    const delegated = id === 259
+    data.users.find(user => user.id === 'jamie').dangerZone = { trainerRates: false, remuneration: false, trainerGrants: delegated }
+    data.trainers.find(row => row.id === 't1').approvalNeeded = {
+      availability: false, sessionTime: true, trainerReassignment: true, fixedWeeklySchedule: false, addClient: true, managePackages: false,
+    }
+    await open('trainers/t1', 'jamie')
+    await expectProfileTabs(page, 'managerViewingTrainer')
+    await tab('Permissions')
+    const controls = page.getByRole('checkbox')
+    await expect(controls).toHaveCount(6)
+    await expect(page.getByRole('checkbox', { disabled: true })).toHaveCount(6)
+    if (delegated) {
+      await click('Edit')
+      await expect(page.getByRole('checkbox', { disabled: false })).toHaveCount(6)
+    } else await expect(ui.button('Edit')).toHaveCount(0)
+    expect(await controls.evaluateAll(items => items.map(item => item.checked))).toEqual([true, false, false, true, true, false])
+    return
+  }
   if (id === 249) {
     data.clients.find(client => client.id === 'c1').fixedWeeklySchedule.push({ id: 'second', day: 'Thursday', from: '09:00', to: '10:00' })
     await open('clients/c1')
@@ -185,6 +204,15 @@ export async function directory(ui) {
   if ([39, 40].includes(id)) await expectProfileTabs(page, 'ownerViewingAdmin')
   if (id === 37) await page.locator('.profile-email-pencil').first().click()
   if ([38, 40, 41].includes(id)) await tab('Permissions')
+  if (id === 40) {
+    const danger = page.getByRole('region', { name: 'Danger Zone' })
+    await expect(danger.getByRole('checkbox')).toHaveCount(3)
+    await expect(danger.getByRole('checkbox', { checked: false })).toHaveCount(3)
+    await expect(danger.getByText('Edit individual permissions on Trainer profiles.', { exact: true })).toBeVisible()
+    await expect(page.getByRole('checkbox', { name: 'Change Trainer assignments', exact: true })).toBeChecked()
+    await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(15)
+    await expect(page.getByRole('checkbox', { checked: false })).toHaveCount(5)
+  }
   if (id === 38 || id === 40) await click('Edit')
   if (id === 41 && await page.locator('.profile-menu summary').isVisible()) await page.locator('.profile-menu summary').click()
   if (id === 97) await click('Add Exercise')

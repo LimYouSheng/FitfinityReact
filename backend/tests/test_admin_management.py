@@ -137,6 +137,23 @@ def test_admin_status_retains_profile_and_policy(api, domain_db, administrator):
     )
     assert updated.status_code == 200, updated.text
     assert api.get(path).json()["approvalNeeded"] == settings
+    for malformed in (
+        {"trainerRates": True},
+        {"trainerRates": 1, "trainerGrants": True, "remuneration": False},
+        None,
+    ):
+        denied = change(
+            api,
+            administrator,
+            {
+                "operation": "approvals",
+                "expectedVersion": updated.json()["version"],
+                "approvalNeeded": settings,
+                "dangerZone": malformed,
+            },
+        )
+        assert denied.status_code == 422
+    assert api.get(path).json() == updated.json()
     disabled = change(
         api,
         administrator,
@@ -285,6 +302,11 @@ def test_new_admin_defaults_require_library_and_content_only(api, invitations, d
     identity = created.json()["id"]
     response = api.get(f"/api/staff/admins/{identity}")
     assert response.status_code == 200, response.text
+    assert response.json()["dangerZone"] == {
+        "trainerRates": False,
+        "remuneration": False,
+        "trainerGrants": False,
+    }
     assert response.json()["approvalNeeded"] == {
         area: area in {"exerciseLibrary", "content"} for area in APPROVAL_AREAS
     }

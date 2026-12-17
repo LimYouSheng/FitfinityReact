@@ -75,7 +75,7 @@ export function personalMessage(value, user) {
     || typeof value.body !== 'string' || !timestamp(value.createdAt) || !links.every(key => value[key] === null || uuid(value[key]))
     || (value.remunerationCycle !== null && !/^\d{4}-(0[1-9]|1[0-2])$/.test(value.remunerationCycle))
     || (value.kind === 'renewal' ? !['active', 'renewed', 'removed'].includes(value.renewalStatus) : value.renewalStatus !== null)
-    || (user.role === 'admin' && !adminMessageAllowed(value))) fail()
+    || (user.role === 'admin' && !adminMessageAllowed(value, user))) fail()
   if (value.renewalStatus === 'removed' ? !validDismissal(value.renewalDismissal) : value.renewalDismissal !== null) fail()
   if (value.reversedAt != null && (!timestamp(value.reversedAt) || !value.requestId)) fail()
   if (value.undo != null && (!uuid(value.undo.id) || !['package_deletion', 'session_change'].includes(value.undo.kind) || !Number.isSafeInteger(value.undo.count) || value.undo.count < (value.undo.kind === 'package_deletion' ? 1 : 0) || !timestamp(value.undo.expiresAt) || !['available', 'undone', 'expired'].includes(value.undo.status) || value.undo.kind === 'package_deletion' && !['owner', 'admin'].includes(user.role))) fail()

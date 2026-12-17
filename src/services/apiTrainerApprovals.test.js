@@ -11,7 +11,14 @@ const request = (value = input) => ({ service: 'trainerService', operation: 'upd
 const make = fetchImpl => createApiPortalAdapter({ baseUrl: 'https://api.example', fetchImpl })
 
 it.each(['owner', 'admin'])('saves exact reviewed approval controls as %s with CSRF and a retry key', async role => {
-  const fetch = vi.fn(async (_url, options) => jsonResponse(options.method === 'POST' ? result : { ...sessionInfo(), user: { ...sessionInfo().user, role } }))
+  const user = { ...sessionInfo().user, role }
+  if (role === 'admin') {
+    const denied = vi.fn(async () => jsonResponse({ ...sessionInfo(), user }))
+    await expect(make(denied).invoke(request())).rejects.toMatchObject({ code: 'forbidden', status: 403 })
+    expect(denied.mock.calls.some(([, options]) => options.method === 'POST')).toBe(false)
+    user.dangerZone = { trainerRates: false, remuneration: false, trainerGrants: true }
+  }
+  const fetch = vi.fn(async (_url, options) => jsonResponse(options.method === 'POST' ? result : { ...sessionInfo(), user }))
   expect(await make(fetch).invoke(request())).toEqual(result)
   const [url, options] = fetch.mock.calls.find(([, options]) => options.method === 'POST')
   expect(url).toBe(`https://api.example/api/trainers/${input.id}/approvals`)

@@ -223,6 +223,9 @@
             "title": "Approvalneeded",
             "type": "object"
           },
+          "dangerZone": {
+            "$ref": "#/components/schemas/DangerZone"
+          },
           "details": {
             "$ref": "#/components/schemas/NewAdmin"
           },
@@ -425,6 +428,16 @@
               }
             ],
             "title": "Approvalneeded"
+          },
+          "dangerZone": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DangerZone"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "details": {
             "anyOf": [
@@ -3142,6 +3155,30 @@
           "verifiedAt"
         ],
         "title": "DailyMfaVerified",
+        "type": "object"
+      },
+      "DangerZone": {
+        "additionalProperties": false,
+        "properties": {
+          "remuneration": {
+            "title": "Remuneration",
+            "type": "boolean"
+          },
+          "trainerGrants": {
+            "title": "Trainergrants",
+            "type": "boolean"
+          },
+          "trainerRates": {
+            "title": "Trainerrates",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "trainerRates",
+          "remuneration",
+          "trainerGrants"
+        ],
+        "title": "DangerZone",
         "type": "object"
       },
       "DeactivateClient": {
@@ -13483,6 +13520,16 @@
             ],
             "title": "Adminemailversion"
           },
+          "dangerZone": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DangerZone"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "email": {
             "title": "Email",
             "type": "string"
@@ -13998,6 +14045,16 @@
           },
           "availability": {
             "$ref": "#/components/schemas/OnboardingAvailability"
+          },
+          "trainerRates": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TrainerDefaultRates"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "title": "TrainerOnboardingPolicy",
@@ -45120,7 +45177,7 @@
     },
     "/api/messages": {
       "get": {
-        "description": "Read this recipient's messages and personal read state, with Admin financial exclusions.",
+        "description": "Read personal message state and filter financial notices by current authority.",
         "operationId": "personalMessages",
         "responses": {
           "200": {
@@ -61741,7 +61798,7 @@
     },
     "/api/remuneration": {
       "get": {
-        "description": "Owner all-trainer or Trainer self-only cycles; Admin financial access is forbidden.",
+        "description": "All trainers for the Owner or an authorized Admin, own cycles for a Trainer.",
         "operationId": "list_remuneration_api_remuneration_get",
         "responses": {
           "200": {
@@ -62189,7 +62246,7 @@
     },
     "/api/remuneration-approvals/{request_key}": {
       "get": {
-        "description": "Original active Owner can recover an approval without repeating its financial effect.",
+        "description": "The authorized actor can recover an approval without repeating the write.",
         "operationId": "remuneration_approval_receipt_api_remuneration_approvals__request_key__get",
         "parameters": [
           {
@@ -62645,7 +62702,7 @@
     },
     "/api/remuneration-batches/{request_key}": {
       "get": {
-        "description": "Recover an Owner's completed approval batch without repeating a write.",
+        "description": "Recover the authorized actor’s completed approval batch without repeating a write.",
         "operationId": "remuneration_batch_receipt_api_remuneration_batches__request_key__get",
         "parameters": [
           {
@@ -64062,7 +64119,7 @@
     },
     "/api/remuneration/{cycle_key}/{trainer_id}/approval": {
       "post": {
-        "description": "Owner approval binds the reviewed source and atomically records immutable pay evidence.",
+        "description": "Pay approval binds the reviewed source and atomically records immutable pay evidence.",
         "operationId": "approve_remuneration_api_remuneration__cycle_key___trainer_id__approval_post",
         "parameters": [
           {
@@ -103714,7 +103771,7 @@
     },
     "/api/trainers/{trainer_id}/rates": {
       "post": {
-        "description": "Owner-only integer-cent pay rates; no account, approval or schedule changes.",
+        "description": "Save integer-cent rates with Owner or delegated rate authority.",
         "operationId": "saveTrainerRates",
         "parameters": [
           {

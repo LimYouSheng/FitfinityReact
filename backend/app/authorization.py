@@ -58,6 +58,23 @@ class Principal:
     name: str
     role: str
     trainer_id: UUID | None
+    admin_grants: frozenset[str] = frozenset()
+
+    @classmethod
+    def from_staff(cls, user, trainer_id=None):
+        grants = (
+            frozenset(k for k, enabled in user.danger_zone.items() if enabled)
+            if user.role == "admin"
+            else frozenset()
+        )
+        return cls(user.id, user.name, user.role, trainer_id, grants)
+
+    def manages(self, area):
+        return self.role == "owner" or (self.role == "admin" and area in self.admin_grants)
+
+    def require_management(self, area):
+        if not self.manages(area):
+            raise AuthError("forbidden", "This action requires Owner permission.", 403)
 
     @property
     def manages_operations(self):

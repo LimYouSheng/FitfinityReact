@@ -1,6 +1,12 @@
 # Fitfinity complete journey
 
-*Last updated · 17 December 2026, 08:51 SGT*
+*Last updated · 17 December 2026, 10:25 SGT*
+
+## 17 December 2026 Singapore — Admin permissions and staff invitations
+
+[PR 234](https://github.com/LimYouSheng/FitfinityReact/pull/234) passed the [application checks](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49945380935) and [visual checks](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49945380943) at `f03c7fb3`. The follow-up separates Trainer rate access, pay approval and editing Trainer permissions. The Owner can delegate each independently. The last permission covers four scheduling choices and the two client and package choices. Assignment supervision stays separate. The shared invitation gives Microsoft Authenticator setup instructions and distinguishes optional daily verification.
+
+The repository Oracle updates pages 40 and 151 and adds pages 257–260 for the Admin’s read-only and editable Trainer views. Focused checks passed 425 frontend unit tests, 63 backend tests, 12 isolated API browser cases, three demo cases, 45 infrastructure checks and five inventory tests. A local Docker network change interrupted a dark iPad page load with `ERR_NETWORK_CHANGED`. After teardown all 15 dark comparisons passed unchanged, alongside 15 light comparisons. No live invitations or record resets were performed.
 
 ## 17 December 2026 Singapore — Walkthrough and API contracts
 

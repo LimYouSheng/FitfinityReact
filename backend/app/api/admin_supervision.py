@@ -113,7 +113,7 @@ class Command:
                 session.info["admin_approval_execution"] = previous
 
 
-def supervised(area, operation, schema, *, receipt, target=False):
+def supervised(area, operation, schema, *, receipt, target=False, direct_permission=None):
     """Wrap only domain entry commands; normal domain guards still run on approval/replay."""
 
     targets = (
@@ -136,6 +136,10 @@ def supervised(area, operation, schema, *, receipt, target=False):
         def invoke(session, principal, *args, **kwargs):
             if principal.role != "admin" or session.info.get("admin_approval_execution"):
                 return function(session, principal, *args, **kwargs)
+            # Preserve historical proposals and their idempotency keys when a command
+            # moves to a dedicated permission. New saves bypass the old approval area.
+            if direct_permission:
+                principal.require_management(direct_permission)
             values = parameters.bind(session, principal, *args, **kwargs).arguments
             key = values["key"]
             # Freeze the public request spelling so nested aliases (notably schedule
@@ -167,7 +171,7 @@ def supervised(area, operation, schema, *, receipt, target=False):
                     )
                 return function(session, principal, *args, **kwargs)
             # An old successful command remains a receipt replay after policy changes.
-            if receipt(session, principal, key) is not None:
+            if direct_permission or receipt(session, principal, key) is not None:
                 return function(session, principal, *args, **kwargs)
             policy = session.get(AdminApprovalRequirement, (principal.user_id, area))
             if policy is None or not policy.required:

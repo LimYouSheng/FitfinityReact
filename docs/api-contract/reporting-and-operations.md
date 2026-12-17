@@ -1,6 +1,6 @@
 # Reporting and operations
 
-*Documentation review · 17 December 2026, 00:13 SGT*
+*Documentation review · 17 December 2026, 10:25 SGT*
 
 [API menu](index.md) · [Shared rules](identity-and-staff.md#transport-authority-and-recovery) · [OpenAPI](../../backend/contracts/openapi.json)
 
@@ -22,10 +22,10 @@ The automatic summary uses the latest acknowledgement. Late / no-show excludes p
 <!-- operations session-export -->
 | Method, path and operation | Parameters | Body | Success responses | Transport security |
 | --- | --- | --- | --- | --- |
-| [`POST /api/report-sharing/review`](../../backend/contracts/openapi.json#L67871) · `review_report_api_report_sharing_review_post` | header `Idempotency-Key`*, header `Origin`* | [ReportSelection](../../backend/contracts/openapi.json#L11092) | 200 [ReportReview](../../backend/contracts/openapi.json#L11063) | SessionCSRF + StaffSession |
-| [`POST /api/report-sharing`](../../backend/contracts/openapi.json#L66888) · `authorize_share_api_report_sharing_post` | header `Idempotency-Key`*, header `Origin`* | [ShareReport](../../backend/contracts/openapi.json#L13287) | 200 [ReportReview](../../backend/contracts/openapi.json#L11063)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L553) | SessionCSRF + StaffSession |
-| [`GET /api/report-sharing/{key}`](../../backend/contracts/openapi.json#L68350) · `recover_share_api_report_sharing__key__get` | path `key`* | — | 200 [ReportReview](../../backend/contracts/openapi.json#L11063)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L553) | StaffSession |
-| [`GET /api/report-sharing/requests/{identity}`](../../backend/contracts/openapi.json#L67391) · `recover_report_request_api_report_sharing_requests__identity__get` | path `identity`* | — | 200 [ReportReview](../../backend/contracts/openapi.json#L11063)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L553) | StaffSession |
+| [`POST /api/report-sharing/review`](../../backend/contracts/openapi.json#L67928) · `review_report_api_report_sharing_review_post` | header `Idempotency-Key`*, header `Origin`* | [ReportSelection](../../backend/contracts/openapi.json#L11129) | 200 [ReportReview](../../backend/contracts/openapi.json#L11100) | SessionCSRF + StaffSession |
+| [`POST /api/report-sharing`](../../backend/contracts/openapi.json#L66945) · `authorize_share_api_report_sharing_post` | header `Idempotency-Key`*, header `Origin`* | [ShareReport](../../backend/contracts/openapi.json#L13324) | 200 [ReportReview](../../backend/contracts/openapi.json#L11100)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L566) | SessionCSRF + StaffSession |
+| [`GET /api/report-sharing/{key}`](../../backend/contracts/openapi.json#L68407) · `recover_share_api_report_sharing__key__get` | path `key`* | — | 200 [ReportReview](../../backend/contracts/openapi.json#L11100)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L566) | StaffSession |
+| [`GET /api/report-sharing/requests/{identity}`](../../backend/contracts/openapi.json#L67448) · `recover_report_request_api_report_sharing_requests__identity__get` | path `identity`* | — | 200 [ReportReview](../../backend/contracts/openapi.json#L11100)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L566) | StaffSession |
 <!-- /operations session-export -->
 
 [API menu](index.md) · [Category workflows](#http-operations)
@@ -46,38 +46,38 @@ Project only the requested report and recipient. Look up actor receipts by exact
 <!-- operations explicit-report-email-br-065 -->
 | Method, path and operation | Parameters | Body | Success responses | Transport security |
 | --- | --- | --- | --- | --- |
-| [`POST /api/report-email/review`](../../backend/contracts/openapi.json#L65953) · `review_email_api_report_email_review_post` | header `Idempotency-Key`*, header `Origin`* | [ReportSelection](../../backend/contracts/openapi.json#L11092) | 200 [EmailReview](../../backend/contracts/openapi.json#L4724) | SessionCSRF + StaffSession |
-| [`POST /api/report-email`](../../backend/contracts/openapi.json#L65474) · `queue_email_api_report_email_post` | header `Idempotency-Key`*, header `Origin`* | [EmailReport](../../backend/contracts/openapi.json#L4640) | 200 [EmailQueued](../../backend/contracts/openapi.json#L4620) | SessionCSRF + StaffSession |
-| [`GET /api/report-email/{key}`](../../backend/contracts/openapi.json#L66432) · `recover_email_api_report_email__key__get` | path `key`* | — | 200 [EmailQueued](../../backend/contracts/openapi.json#L4620) | StaffSession |
+| [`POST /api/report-email/review`](../../backend/contracts/openapi.json#L66010) · `review_email_api_report_email_review_post` | header `Idempotency-Key`*, header `Origin`* | [ReportSelection](../../backend/contracts/openapi.json#L11129) | 200 [EmailReview](../../backend/contracts/openapi.json#L4761) | SessionCSRF + StaffSession |
+| [`POST /api/report-email`](../../backend/contracts/openapi.json#L65531) · `queue_email_api_report_email_post` | header `Idempotency-Key`*, header `Origin`* | [EmailReport](../../backend/contracts/openapi.json#L4677) | 200 [EmailQueued](../../backend/contracts/openapi.json#L4657) | SessionCSRF + StaffSession |
+| [`GET /api/report-email/{key}`](../../backend/contracts/openapi.json#L66489) · `recover_email_api_report_email__key__get` | path `key`* | — | 200 [EmailQueued](../../backend/contracts/openapi.json#L4657) | StaffSession |
 <!-- /operations explicit-report-email-br-065 -->
 
 [API menu](index.md) · [Category workflows](#http-operations)
 
 ## Pay review
 
-Owners can approve a Trainer as soon as all eligible sessions are complete. Approve All requires visible amounts, every eligible Trainer ready and at least one outstanding approval. Submit the full set of outstanding revisions together. A stale review cannot partially apply the batch. Trainers see only their own pay. Admins have no access. See [remuneration](../business-rules.md#br-043).
+Owners and Admins with Manage Remuneration can approve a Trainer as soon as all eligible sessions are complete. Approve All requires visible amounts, every eligible Trainer ready and at least one outstanding approval. Submit the full set of outstanding revisions together. A stale review cannot partially apply the batch. Trainers see only their own pay. Other Admins have no access. See [remuneration](../business-rules.md#br-043).
 
 **Browser operations**
 
 | Named operation | Source status | Permission policy | Real API evidence owners |
 | --- | --- | --- | --- |
-| `remunerationService.list` | Connected | Owner all Trainers; Trainer self only; Admin forbidden | [backend](../../backend/tests/test_remuneration_api.py); [browser](../../tests-api/remuneration.spec.js) |
-| `remunerationService.detail` | Connected | Owner all Trainers; Trainer self only; Admin forbidden | [backend](../../backend/tests/test_remuneration_api.py); [browser](../../tests-api/remuneration.spec.js) |
-| `remunerationService.approve` | Connected | Owner only. A reviewed trainer can be approved as soon as all eligible sessions are complete. Approval is immutable and recovery is private. | [backend](../../backend/tests/test_remuneration_api.py); [browser](../../tests-api/remuneration.spec.js) |
-| `remunerationService.approveAll` | Connected | Owner only. Review the full ready cycle and submit all outstanding revisions together. Recover the batch with the original actor and request key. | [API and persistence](../../backend/tests/test_remuneration_api.py) |
+| `remunerationService.list` | Connected | Owner or delegated pay manager for all Trainers, Trainer self only | [backend](../../backend/tests/test_remuneration_api.py); [browser](../../tests-api/remuneration.spec.js) |
+| `remunerationService.detail` | Connected | Owner or delegated pay manager for all Trainers, Trainer self only | [backend](../../backend/tests/test_remuneration_api.py); [browser](../../tests-api/remuneration.spec.js) |
+| `remunerationService.approve` | Connected | Owner or delegated pay manager. A reviewed trainer can be approved as soon as all eligible sessions are complete. Approval is immutable and recovery is private. | [backend](../../backend/tests/test_remuneration_api.py); [browser](../../tests-api/remuneration.spec.js) |
+| `remunerationService.approveAll` | Connected | Owner or delegated pay manager. Review the full ready cycle and submit all outstanding revisions together. Recover the batch with the original actor and request key. | [API and persistence](../../backend/tests/test_remuneration_api.py) |
 
 <!-- routes portal/remuneration-cycles portal/remuneration remuneration remuneration/approval remuneration-approvals remuneration-batches -->
 <!-- operations pay-review -->
 | Method, path and operation | Parameters | Body | Success responses | Transport security |
 | --- | --- | --- | --- | --- |
-| [`GET /api/portal/remuneration-cycles`](../../backend/contracts/openapi.json#L59749) · `readPortalPayCycles` | query `page` | — | 200 [CyclePage](../../backend/contracts/openapi.json#L2974) | SessionCSRF + StaffSession |
-| [`GET /api/portal/remuneration`](../../backend/contracts/openapi.json#L59264) · `readPortalPayOverview` | query `cycle`, query `page`, query `complete` | — | 200 [PayOverview](../../backend/contracts/openapi.json#L7665) | SessionCSRF + StaffSession |
-| [`GET /api/remuneration`](../../backend/contracts/openapi.json#L61743) · `list_remuneration_api_remuneration_get` | — | — | 200 List of [PayView](../../backend/contracts/openapi.json#L8060) | StaffSession |
-| [`GET /api/remuneration/{cycle_key}/{trainer_id}`](../../backend/contracts/openapi.json#L63599) · `remuneration_detail_api_remuneration__cycle_key___trainer_id__get` | path `cycle_key`*, path `trainer_id`* | — | 200 [PayRecord](../../backend/contracts/openapi.json#L7722) | StaffSession |
-| [`POST /api/remuneration/{cycle_key}/approval`](../../backend/contracts/openapi.json#L63107) · `approve_all_remuneration_api_remuneration__cycle_key__approval_post` | path `cycle_key`*, header `Idempotency-Key`*, header `Origin`* | [ApproveBatch](../../backend/contracts/openapi.json#L605) | 200 List of [PaySaved](../../backend/contracts/openapi.json#L7940) | SessionCSRF + StaffSession |
-| [`POST /api/remuneration/{cycle_key}/{trainer_id}/approval`](../../backend/contracts/openapi.json#L64064) · `approve_remuneration_api_remuneration__cycle_key___trainer_id__approval_post` | path `cycle_key`*, path `trainer_id`*, header `Idempotency-Key`*, header `Origin`* | [ApprovePay](../../backend/contracts/openapi.json#L627) | 200 [PaySaved](../../backend/contracts/openapi.json#L7940) | SessionCSRF + StaffSession |
-| [`GET /api/remuneration-approvals/{request_key}`](../../backend/contracts/openapi.json#L62191) · `remuneration_approval_receipt_api_remuneration_approvals__request_key__get` | path `request_key`* | — | 200 [PaySaved](../../backend/contracts/openapi.json#L7940) | StaffSession |
-| [`GET /api/remuneration-batches/{request_key}`](../../backend/contracts/openapi.json#L62647) · `remuneration_batch_receipt_api_remuneration_batches__request_key__get` | path `request_key`* | — | 200 List of [PaySaved](../../backend/contracts/openapi.json#L7940) | StaffSession |
+| [`GET /api/portal/remuneration-cycles`](../../backend/contracts/openapi.json#L59806) · `readPortalPayCycles` | query `page` | — | 200 [CyclePage](../../backend/contracts/openapi.json#L2987) | SessionCSRF + StaffSession |
+| [`GET /api/portal/remuneration`](../../backend/contracts/openapi.json#L59321) · `readPortalPayOverview` | query `cycle`, query `page`, query `complete` | — | 200 [PayOverview](../../backend/contracts/openapi.json#L7702) | SessionCSRF + StaffSession |
+| [`GET /api/remuneration`](../../backend/contracts/openapi.json#L61800) · `list_remuneration_api_remuneration_get` | — | — | 200 List of [PayView](../../backend/contracts/openapi.json#L8097) | StaffSession |
+| [`GET /api/remuneration/{cycle_key}/{trainer_id}`](../../backend/contracts/openapi.json#L63656) · `remuneration_detail_api_remuneration__cycle_key___trainer_id__get` | path `cycle_key`*, path `trainer_id`* | — | 200 [PayRecord](../../backend/contracts/openapi.json#L7759) | StaffSession |
+| [`POST /api/remuneration/{cycle_key}/approval`](../../backend/contracts/openapi.json#L63164) · `approve_all_remuneration_api_remuneration__cycle_key__approval_post` | path `cycle_key`*, header `Idempotency-Key`*, header `Origin`* | [ApproveBatch](../../backend/contracts/openapi.json#L618) | 200 List of [PaySaved](../../backend/contracts/openapi.json#L7977) | SessionCSRF + StaffSession |
+| [`POST /api/remuneration/{cycle_key}/{trainer_id}/approval`](../../backend/contracts/openapi.json#L64121) · `approve_remuneration_api_remuneration__cycle_key___trainer_id__approval_post` | path `cycle_key`*, path `trainer_id`*, header `Idempotency-Key`*, header `Origin`* | [ApprovePay](../../backend/contracts/openapi.json#L640) | 200 [PaySaved](../../backend/contracts/openapi.json#L7977) | SessionCSRF + StaffSession |
+| [`GET /api/remuneration-approvals/{request_key}`](../../backend/contracts/openapi.json#L62248) · `remuneration_approval_receipt_api_remuneration_approvals__request_key__get` | path `request_key`* | — | 200 [PaySaved](../../backend/contracts/openapi.json#L7977) | StaffSession |
+| [`GET /api/remuneration-batches/{request_key}`](../../backend/contracts/openapi.json#L62704) · `remuneration_batch_receipt_api_remuneration_batches__request_key__get` | path `request_key`* | — | 200 List of [PaySaved](../../backend/contracts/openapi.json#L7977) | StaffSession |
 <!-- /operations pay-review -->
 
 [API menu](index.md) · [Category workflows](#http-operations)
@@ -98,12 +98,12 @@ Reading a message and dismissing a renewal reminder are separate actions. Use th
 <!-- operations messages-and-reminders -->
 | Method, path and operation | Parameters | Body | Success responses | Transport security |
 | --- | --- | --- | --- | --- |
-| [`GET /api/portal/inbox`](../../backend/contracts/openapi.json#L58252) · `readPortalInbox` | query `page`, query `subject`, query `category`, query `query`, query `start`, query `end`, query `read`, query `pinned` | — | 200 [InboxPage](../../backend/contracts/openapi.json#L5112) | SessionCSRF + StaffSession |
-| [`GET /api/messages`](../../backend/contracts/openapi.json#L45122) · `personalMessages` | — | — | 200 List of [PersonalMessage](../../backend/contracts/openapi.json#L8575) | StaffSession |
-| [`POST /api/messages/{message_id}/read-state`](../../backend/contracts/openapi.json#L46059) · `saveMessageReadState` | path `message_id`*, header `Idempotency-Key`*, header `Origin`* | [SaveMessageRead](../../backend/contracts/openapi.json#L11789) | 200 [MessageReadState](../../backend/contracts/openapi.json#L5851) | SessionCSRF + StaffSession |
-| [`GET /api/message-read-saves/{request_key}`](../../backend/contracts/openapi.json#L44666) · `reconcileMessageReadState` | path `request_key`* | — | 200 [MessageReadState](../../backend/contracts/openapi.json#L5851) | StaffSession |
-| [`POST /api/messages/{message_id}/dismiss-renewal`](../../backend/contracts/openapi.json#L45570) · `dismissRenewal` | path `message_id`*, header `Idempotency-Key`*, header `Origin`* | [DismissRenewal](../../backend/contracts/openapi.json#L4548) | 200 [RenewalState](../../backend/contracts/openapi.json#L10928) | SessionCSRF + StaffSession |
-| [`GET /api/renewal-dismissal-saves/{request_key}`](../../backend/contracts/openapi.json#L64562) · `reconcileRenewalDismissal` | path `request_key`* | — | 200 [RenewalState](../../backend/contracts/openapi.json#L10928) | StaffSession |
+| [`GET /api/portal/inbox`](../../backend/contracts/openapi.json#L58309) · `readPortalInbox` | query `page`, query `subject`, query `category`, query `query`, query `start`, query `end`, query `read`, query `pinned` | — | 200 [InboxPage](../../backend/contracts/openapi.json#L5149) | SessionCSRF + StaffSession |
+| [`GET /api/messages`](../../backend/contracts/openapi.json#L45179) · `personalMessages` | — | — | 200 List of [PersonalMessage](../../backend/contracts/openapi.json#L8612) | StaffSession |
+| [`POST /api/messages/{message_id}/read-state`](../../backend/contracts/openapi.json#L46116) · `saveMessageReadState` | path `message_id`*, header `Idempotency-Key`*, header `Origin`* | [SaveMessageRead](../../backend/contracts/openapi.json#L11826) | 200 [MessageReadState](../../backend/contracts/openapi.json#L5888) | SessionCSRF + StaffSession |
+| [`GET /api/message-read-saves/{request_key}`](../../backend/contracts/openapi.json#L44723) · `reconcileMessageReadState` | path `request_key`* | — | 200 [MessageReadState](../../backend/contracts/openapi.json#L5888) | StaffSession |
+| [`POST /api/messages/{message_id}/dismiss-renewal`](../../backend/contracts/openapi.json#L45627) · `dismissRenewal` | path `message_id`*, header `Idempotency-Key`*, header `Origin`* | [DismissRenewal](../../backend/contracts/openapi.json#L4585) | 200 [RenewalState](../../backend/contracts/openapi.json#L10965) | SessionCSRF + StaffSession |
+| [`GET /api/renewal-dismissal-saves/{request_key}`](../../backend/contracts/openapi.json#L64619) · `reconcileRenewalDismissal` | path `request_key`* | — | 200 [RenewalState](../../backend/contracts/openapi.json#L10965) | StaffSession |
 <!-- /operations messages-and-reminders -->
 
 [API menu](index.md) · [Category workflows](#http-operations)
@@ -122,10 +122,10 @@ A content save can require [Owner approval](identity-and-staff.md#approval-decis
 <!-- operations content-management -->
 | Method, path and operation | Parameters | Body | Success responses | Transport security |
 | --- | --- | --- | --- | --- |
-| [`GET /api/portal/content`](../../backend/contracts/openapi.json#L56697) · `readPortalContentPage` | query `page`, query `subject`, query `query`, query `status` | — | 200 [ContentPage](../../backend/contracts/openapi.json#L2593) | SessionCSRF + StaffSession |
-| [`GET /api/content`](../../backend/contracts/openapi.json#L39473) · `staffContent` | — | — | 200 List of [ContentState](../../backend/contracts/openapi.json#L2668) | StaffSession |
-| [`POST /api/content`](../../backend/contracts/openapi.json#L39919) · `saveContent` | header `Idempotency-Key`*, header `Origin`* | [SaveContent](../../backend/contracts/openapi.json#L11669) | 200 [ContentState](../../backend/contracts/openapi.json#L2668)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L553) | SessionCSRF + StaffSession |
-| [`GET /api/content-saves/{request_key}`](../../backend/contracts/openapi.json#L40422) · `reconcileContent` | path `request_key`* | — | 200 [ContentState](../../backend/contracts/openapi.json#L2668)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L553) | StaffSession |
+| [`GET /api/portal/content`](../../backend/contracts/openapi.json#L56754) · `readPortalContentPage` | query `page`, query `subject`, query `query`, query `status` | — | 200 [ContentPage](../../backend/contracts/openapi.json#L2606) | SessionCSRF + StaffSession |
+| [`GET /api/content`](../../backend/contracts/openapi.json#L39530) · `staffContent` | — | — | 200 List of [ContentState](../../backend/contracts/openapi.json#L2681) | StaffSession |
+| [`POST /api/content`](../../backend/contracts/openapi.json#L39976) · `saveContent` | header `Idempotency-Key`*, header `Origin`* | [SaveContent](../../backend/contracts/openapi.json#L11706) | 200 [ContentState](../../backend/contracts/openapi.json#L2681)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L566) | SessionCSRF + StaffSession |
+| [`GET /api/content-saves/{request_key}`](../../backend/contracts/openapi.json#L40479) · `reconcileContent` | path `request_key`* | — | 200 [ContentState](../../backend/contracts/openapi.json#L2681)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L566) | StaffSession |
 <!-- /operations content-management -->
 
 [API menu](index.md) · [Category workflows](#http-operations)
@@ -138,9 +138,9 @@ Use these portal reads for the dashboard, a scoped view or catalogue selection. 
 <!-- operations dashboard-and-catalogue-reads -->
 | Method, path and operation | Parameters | Body | Success responses | Transport security |
 | --- | --- | --- | --- | --- |
-| [`GET /api/portal/summary`](../../backend/contracts/openapi.json#L60770) · `readPortalSummary` | — | — | 200 [HomeSummary](../../backend/contracts/openapi.json#L5066) | SessionCSRF + StaffSession |
-| [`GET /api/portal/view`](../../backend/contracts/openapi.json#L61215) · `readPortalView` | query `view`*, query `subject`, query `start`, query `end`, query `revision` | — | 200 [ViewRead](../../backend/contracts/openapi.json#L14336) | SessionCSRF + StaffSession |
-| [`GET /api/portal/catalogue/{resource}`](../../backend/contracts/openapi.json#L56161) · `readPortalCataloguePage` | path `resource`*, query `page`, query `subject`, query `query`, query `status`, query `category`, query `selection` | — | 200 [CataloguePage](../../backend/contracts/openapi.json#L1690) | SessionCSRF + StaffSession |
+| [`GET /api/portal/summary`](../../backend/contracts/openapi.json#L60827) · `readPortalSummary` | — | — | 200 [HomeSummary](../../backend/contracts/openapi.json#L5103) | SessionCSRF + StaffSession |
+| [`GET /api/portal/view`](../../backend/contracts/openapi.json#L61272) · `readPortalView` | query `view`*, query `subject`, query `start`, query `end`, query `revision` | — | 200 [ViewRead](../../backend/contracts/openapi.json#L14393) | SessionCSRF + StaffSession |
+| [`GET /api/portal/catalogue/{resource}`](../../backend/contracts/openapi.json#L56218) · `readPortalCataloguePage` | path `resource`*, query `page`, query `subject`, query `query`, query `status`, query `category`, query `selection` | — | 200 [CataloguePage](../../backend/contracts/openapi.json#L1703) | SessionCSRF + StaffSession |
 <!-- /operations dashboard-and-catalogue-reads -->
 
 [API menu](index.md) · [Category workflows](#http-operations)
@@ -153,9 +153,9 @@ The clock provides server time. Liveness checks whether the service is running. 
 <!-- operations clock-and-service-health -->
 | Method, path and operation | Parameters | Body | Success responses | Transport security |
 | --- | --- | --- | --- | --- |
-| [`GET /api/clock`](../../backend/contracts/openapi.json#L39029) · `staffClock` | — | — | 200 [ServerClock](../../backend/contracts/openapi.json#L12175) | StaffSession |
-| [`GET /health/live`](../../backend/contracts/openapi.json#L113041) · `healthLive` | — | — | 200 [Live](../../backend/contracts/openapi.json#L5561) | — |
-| [`GET /health/ready`](../../backend/contracts/openapi.json#L113480) · `healthReady` | — | — | 200 [Ready](../../backend/contracts/openapi.json#L10252) | — |
+| [`GET /api/clock`](../../backend/contracts/openapi.json#L39086) · `staffClock` | — | — | 200 [ServerClock](../../backend/contracts/openapi.json#L12212) | StaffSession |
+| [`GET /health/live`](../../backend/contracts/openapi.json#L113098) · `healthLive` | — | — | 200 [Live](../../backend/contracts/openapi.json#L5598) | — |
+| [`GET /health/ready`](../../backend/contracts/openapi.json#L113537) · `healthReady` | — | — | 200 [Ready](../../backend/contracts/openapi.json#L10289) | — |
 <!-- /operations clock-and-service-health -->
 
 [API menu](index.md) · [Category workflows](#http-operations)

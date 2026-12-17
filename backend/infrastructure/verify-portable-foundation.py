@@ -117,6 +117,14 @@ class PortableFoundationTests(unittest.TestCase):
             "{username}",
             "{####}",
             "${StaffPortalUrl}",
+            "within 7 days",
+            "Enter code manually",
+            "Microsoft Authenticator",
+            "Other account",
+            "Copy the temporary password above into <b>Password</b>",
+            "6-digit code",
+            "OneFitfinity sign-in",
+            "OneFitfinity daily",
             "Safari",
             "Share",
             "Add to Home Screen",
@@ -124,6 +132,11 @@ class PortableFoundationTests(unittest.TestCase):
             "Install app",
         ):
             self.assertIn(text, message)
+        self.assertEqual(message.count("<li>"), 10)
+        self.assertLess(message.index("privacy notice"), message.index("Open the staff portal"))
+        self.assertLess(message.index("Account name"), message.index("Secret key"))
+        self.assertNotIn("Google Authenticator", message)
+        self.assertLess(message.index("Enter code manually"), message.index("6-digit code"))
         self.assertEqual(changed["MfaConfiguration"], "ON")
         self.assertEqual(actual["Resources"]["StaffPool"]["DeletionPolicy"], "Retain")
         self.assertNotIn("ap-southeast-1", json.dumps(actual))

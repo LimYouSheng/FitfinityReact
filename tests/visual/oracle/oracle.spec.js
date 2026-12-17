@@ -16,7 +16,7 @@ function workflow(id) {
   if (id >= 70 && id <= 77 || id === 186) return video
   if (id >= 79 && id <= 94 || id === 193) return inbox
   if (id >= 99 && id <= 102 || id >= 111 && id <= 117) return remuneration
-  if (id === 249 || id === 251) return directory
+  if ([249, 251, 257, 259].includes(id)) return directory
   if (id >= 213) return signing
   return directory
 }

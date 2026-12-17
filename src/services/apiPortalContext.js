@@ -1,3 +1,4 @@
+import { canViewRemuneration, canEditTrainerRates } from '../app/permissions.js'
 import { ApiError } from './apiClient.js'
 import { validSessionDate } from '../app/sessionRules.js'
 
@@ -6,7 +7,7 @@ export function portalContext(value, user) {
   if (!value || value.schemaVersion !== 1 || value.identity?.user?.id !== user.id || value.identity?.user?.role !== user.role || value.timeZone !== 'Asia/Singapore' || !Number.isFinite(Date.parse(value.serverAt)) || !validSessionDate(value.businessDate) || typeof value.canAddClient !== 'boolean' || ['clients', 'trainers', 'packages', 'purchases', 'sessions'].some(key => Object.hasOwn(value, key))) {
     throw new ApiError('API_RESPONSE', 'The account permissions could not be verified.')
   }
-  if (user.role === 'admin' && value.remunerationWorkflows !== false) throw new ApiError('API_RESPONSE', 'The account permissions could not be verified.')
+  if (user.role === 'admin' && value.remunerationWorkflows !== canViewRemuneration(user)) throw new ApiError('API_RESPONSE', 'The account permissions could not be verified.')
   const contact = value.adminContact
   if (contact != null && (user.role !== 'admin' || contact.id !== user.id || !validSessionDate(contact.birthday) ||
     ['phone_country_code', 'phone_number', 'gender'].some(key => typeof contact[key] !== 'string'))) {
@@ -83,7 +84,7 @@ export function directoryCapabilities(value, user) {
     if (value.trainerOnboardingPolicy !== undefined) {
       const p = value.trainerOnboardingPolicy
       if (p?.availability?.from !== '18:00' || p.availability.to !== '19:00' || ['availability', 'sessionTime', 'trainerReassignment', 'fixedWeeklySchedule'].some(key => p.approvalDefaults?.[key] !== !(user.role === 'owner' && p.approvalDefaults?.managePackages === true && p.approvalDefaults.addClient === true))) fail()
-      if (user.role === 'owner' ? p.trainerRates?.peak !== 80 || p.trainerRates?.offPeak !== 55 : Object.hasOwn(p, 'trainerRates')) fail()
+      if (canEditTrainerRates(user) ? p.trainerRates?.peak !== 80 || p.trainerRates?.offPeak !== 55 : Object.hasOwn(p, 'trainerRates')) fail()
       trainerOnboardingPolicy = structuredClone(p)
     }
     if (value.trainerCreation !== undefined && typeof value.trainerCreation !== 'boolean') fail()

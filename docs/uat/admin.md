@@ -1,6 +1,6 @@
 # Admin — Developer AWS acceptance worksheet
 
-*Documentation review · 17 December 2026, 00:13 SGT*
+*Documentation review · 17 December 2026, 10:25 SGT*
 
 | Test session | Fill in |
 | --- | --- |
@@ -22,7 +22,7 @@ Write **Pass / Fail / Blocked / Not tested** in Result. Leave it blank until che
 
 Trainer A requires approval for schedule changes; Trainer B has the permitted approval-free settings; each has a different assigned client. Trainer C is the replacement account. The organiser supplies separate lifecycle/deletion records, older/expired examples and a closed pay cycle. Do not change device time. Assisted interruption checks must be arranged for the developer environment without disrupting other users.
 
-**Navigation check.** Operations lists Sessions, Clients and Trainers. System lists Profile and Messages. Management starts with Packages, followed by Exercise Library and Content Management. Admin management and remuneration remain hidden.
+**Navigation check.** Operations lists Sessions, Clients and Trainers. System lists Profile and Messages. Management starts with Packages, followed by Exercise Library and Content Management. Admin management stays hidden. Remuneration appears only with Manage Remuneration. Start with all Danger Zone permissions off.
 
 ## Sign-in and account access
 
@@ -48,8 +48,8 @@ Trainer A requires approval for schedule changes; Trainer B has the permitted ap
 | UAT-012 | Browse/search clients and Trainers. Filter active records. Open a profile and refresh. | Lists and profiles agree. Missing information is not made up. Inactive Trainers are not offered as eligible replacements. | | |
 | UAT-014 | Edit client contact details and remarks. Cancel once, then repeat and save. | Cancel leaves saved values unchanged. Save changes only the intended details; the people remain the same. | | |
 | UAT-015 | Create a Trainer using a designated test inbox. Try missing required fields and an existing email before valid details. Open the actual invitation and complete the new Trainer sign-in. | Invalid entries leave no usable partial account. One valid Trainer account/invitation is created. Required password/authenticator setup works; qualifications remain optional. Repeat without hours. The confirmation and notices to the Owner and Trainer say Pending. A request alone keeps the Trainer Pending until the first slot is saved or approved. | | |
-| UAT-016 | Try viewing Trainer rates and remuneration through the menus and supplied test links. | Rates and remuneration are not shown. You cannot change rates or approve pay. | | |
-| UAT-018 | Change whether Trainer A needs schedule approval. Verify that Add and Edit Clients and Manage Client Packages are read-only for Admin. Sign in as A and make a schedule change. | The saved setting controls whether approval is required. Trainer cannot give themselves permission to bypass approval. | | |
+| UAT-016 | With all three Danger Zone permissions off, try viewing Trainer rates and remuneration through the menus and supplied test links. | Rates and remuneration are not shown. You cannot change rates or approve pay. | | |
+| UAT-018 | Verify all six Trainer settings are read-only. Ask the Owner to enable Manage Trainer Permissions and sign in again. Change only Trainer A’s schedule approval setting. Sign in as A and make a schedule change. | The saved setting controls whether approval is required. The other five settings and other Trainers are unchanged. Trainer cannot give themselves permission to bypass approval. | | |
 | UAT-019 | Create/edit a package template. Try 0, 366 and a decimal session count. Check 12/24/36 sessions. Deactivate/reactivate the template. | Invalid counts are rejected. Standard validity is 90/180/270 days, counting the start date. Inactive templates cannot be bought; existing purchases keep their terms. | | |
 | UAT-020 | Add a package to an existing client. Try today/past dates, then a future date overlapping another purchase with a different Trainer and non-conflicting sessions. Cancel, then save and reload. | Today/past starts are rejected. Cancel creates nothing. Overlapping validity is allowed; actual booking conflicts are rejected. Purchases retain separate Trainers, schedules, credits and expiry. | | |
 | UAT-021 | Use developer-environment purchases prepared just before and on their Singapore activation dates. Refresh twice. Repeat with an inactive client or purchase. | An eligible purchase starts once on the correct Singapore date. Inactive records do not start. Previous credits, signatures and history stay unchanged. | | |
@@ -117,7 +117,7 @@ Trainer A requires approval for schedule changes; Trainer B has the permitted ap
 | UAT-061 | Review and Undo an eligible recent action. Inspect the restored values and original decision history. | When the relevant approval setting is checked, Undo waits for Owner review and the original values stay unchanged. After approval within the permitted time window, allowed values are restored and the reversal is recorded. The original action/approval remains visible in history. | | |
 | UAT-062 | Postpone, set a new date and open the original notice. Verify Undo is hidden until the later booking is reversed. Try Undo after 24 hours, after a later dependent change or after losing access. Try completed/credited or approved-pay changes, acknowledgement, and package Add/Deactivate. | Restricted Undo is blocked without partial changes. Later changes may need reversing first. Used credits and ended sign-ins are not restored by Undo. | | |
 | UAT-063 | Create/edit content on the developer website. Cancel once, then save. In another browser, try saving an older edit. Ask a Trainer to check the restricted page. | Valid content saves and remains after refresh. Cancel changes nothing; older or unauthorized edits cannot overwrite it. This does not publish a new public website. | | |
-| UAT-064 | Try remuneration cycles, Trainer pay details and approval through supplied developer-site test links. | All financial data and approval actions are unavailable or denied. No rates or amounts are disclosed. | | |
+| UAT-064 | Without Manage Remuneration, try cycles, Trainer pay details and approval through supplied test links. | All financial data and approval actions are unavailable or denied. No rates or amounts are disclosed. | | |
 
 ## Reports, Exercise Library and recordings
 
@@ -318,7 +318,9 @@ Compact-action check — on phone and iPad, compare the 22 reviewed groups, incl
 | Leave the app hidden/offline, then return; cross the daily MFA deadline | No repeated background polling or automatic full reload. Actual page structure stays mounted; required MFA blocks private interaction until verified. | | |
 | Withdraw access or switch accounts while a read is pending | Old/denied values and disallowed editors cannot reappear. Same-session transient failures retain permitted drafts. | | |
 
-Admin-specific: no remuneration prefetch; approvals show only this Admin’s permitted proposals. Result/remarks: __________.
+With the Owner, enable one grant at a time and sign in again. Verify rate editing, pay including Approve All, and all six Trainer permissions independently. Confirm no access to Admin management or another Admin’s proposals. Revoke each grant and check the old session expires.
+
+Without Manage Remuneration, check that no pay data is prefetched and approvals show only this Admin’s permitted proposals. Result/remarks: __________.
 
 
 ### Subsequent session-page preparation

@@ -142,5 +142,5 @@ def scoped_read_approvals(session, principal, identity, page=1, subject=None):
         pageCount=page_count,
         total=total,
         subject=subject,
-        items=[project_request(row[0]) for row in rows],
+        items=[project_request(row[0], principal) for row in rows],
     )

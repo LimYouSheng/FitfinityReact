@@ -52,7 +52,7 @@ def scope(principal):
     )
     if principal.role != "admin":
         return own
-    # Prototype Admins receive nonfinancial Owner notices, including retained notices
+    # Admins receive permitted Owner notices, including retained notices
     # created before that Admin joined. Their read state is still entirely personal.
     owner = exists(
         select(MessageReceipt.id)
@@ -66,9 +66,9 @@ def scope(principal):
                 owner, Message.kind.not_in(["admin_operation_request", "admin_operation_decision"])
             ),
         ),
-        Message.remuneration_id.is_(None),
-        ~Message.kind.startswith("remuneration"),
-        Message.kind != "trainer_rates",
+        principal.manages("remuneration")
+        or and_(Message.remuneration_id.is_(None), ~Message.kind.startswith("remuneration")),
+        principal.manages("trainerRates") or Message.kind != "trainer_rates",
     )
 
 

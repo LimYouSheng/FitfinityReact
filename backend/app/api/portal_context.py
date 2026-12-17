@@ -20,6 +20,7 @@ from app.api.schemas import (
     PortalCapabilities,
     ServerClock,
     SessionInfo,
+    TrainerDefaultRates,
     TrainerOnboardingPolicy,
 )
 from app.models.admin_management import AdminApprovalRequirement
@@ -111,12 +112,14 @@ def scoped_read_context(session, principal, identity, request):
         businessDate=now.astimezone(ZoneInfo("Asia/Singapore")).date(),
         timeZone="Asia/Singapore",
         trainerEmailCorrections=request.app.state.auth_settings.staff_email_corrections_enabled,
-        remunerationWorkflows=principal.role in {"owner", "trainer"},
+        remunerationWorkflows=principal.role == "trainer" or principal.manages("remuneration"),
         currentPayCycle=cycle_for(now.astimezone(ZoneInfo("Asia/Singapore")).date()),
         packagePolicy=PackagePolicy(),
         trainerOnboardingPolicy=(
             OwnerTrainerOnboardingPolicy()
             if principal.role == "owner"
-            else TrainerOnboardingPolicy()
+            else TrainerOnboardingPolicy(
+                trainerRates=TrainerDefaultRates() if principal.manages("trainerRates") else None
+            )
         ),
     )

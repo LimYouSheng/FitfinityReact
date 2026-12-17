@@ -2,7 +2,7 @@ import { adminMessageAllowed } from './adminProjection.js'
 
 /** Recipient selectors are additive: renewal notices reach operations and a trainer. */
 export function messageVisibleTo(user, message) {
-  if (!user?.id || !message || (user.role === 'admin' && !adminMessageAllowed(message))) return false
+  if (!user?.id || !message || (user.role === 'admin' && !adminMessageAllowed(message, user))) return false
   return message.recipientUserId === user.id ||
     (Boolean(user.role) && message.recipientRole === user.role) ||
     (user.role === 'admin' && message.recipientRole === 'owner') ||

@@ -1,7 +1,6 @@
 """Verify provider credentials outside the transaction; recheck local authority inside it."""
 
 from contextlib import contextmanager
-from uuid import UUID
 
 from fastapi import Request
 from sqlalchemy import select
@@ -118,9 +117,7 @@ def authorized_transaction(
             raise expired()
         if user.role == "trainer" and (trainer is None or trainer.status != "active"):
             raise expired()
-        principal = Principal(
-            UUID(str(user.id)), user.name, user.role, trainer.id if trainer else None
-        )
+        principal = Principal.from_staff(user, trainer.id if trainer else None)
         if email_change:
             yield session, principal, verified, address
         elif include_identity:

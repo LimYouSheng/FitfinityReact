@@ -1,5 +1,5 @@
 import { mutateSessionRecords } from './sessionMutation.js'
-import { managesOperations, canEditTrainerRates } from '../app/permissions.js'
+import { canManageTrainerGrants, managesOperations, canEditTrainerRates } from '../app/permissions.js'
 import { adminProjection } from '../app/adminProjection.js'
 import { sessionIsInactive } from '../app/clientPackages.js'
 import { requireActiveActor, sameAvailability, validateAvailability } from '../app/scheduleChanges.js'
@@ -8,7 +8,7 @@ import { activeTrainers, trainerSelectableForAvailability } from '../app/status.
 import { appendSavedEditMessage, savedFields } from './editMessage.js'
 import { buildTrainerRecord, nextTrainerId, normalizeTrainerEmail, trainerProfileDraft, trainerStepErrors, validateTrainerDraft } from '../app/trainerOnboarding.js'
 import { requireSessionSlotAvailable } from '../app/bookingAvailability.js'
-import { APPROVAL_FIELDS } from '../app/constants.js'
+import { APPROVAL_FIELDS, isTrainerGrant } from '../app/constants.js'
 
 const profileFields = ['name', 'phone', 'email', 'birthday', 'gender', 'trainerType', 'qualifications', 'publicProfile']
 
@@ -22,13 +22,15 @@ export const trainerService = {
     let createdId
 
     const state = mutateSessionRecords(actor, 'trainer.create', db => {
-      const owner = db.users.find(user => user.id === actor?.id)
-      if (!managesOperations(actor) || !managesOperations(owner) || owner.role !== actor.role || (owner.status ?? 'active') !== 'active') {
-        throw new Error('Only an active owner can create a trainer.')
+      const manager = db.users.find(user => user.id === actor?.id)
+      if (!managesOperations(actor) || !managesOperations(manager) || manager.role !== actor.role || (manager.status ?? 'active') !== 'active') {
+        throw new Error('Only an active owner or Admin can create a trainer.')
       }
-      if (owner.role !== 'owner' && (draft.approvalNeeded?.addClient || draft.approvalNeeded?.managePackages)) throw new Error('Only the owner can grant client or package permissions.')
-      if (owner.role === 'admin' && Object.hasOwn(draft, 'rates')) throw new Error('Trainer pay rates are restricted.')
-      const source = owner.role === 'admin' ? { ...draft, rates: { ...db.settings.trainerRates } } : draft
+      if (!canManageTrainerGrants(manager) && APPROVAL_FIELDS.some(([field]) =>
+        isTrainerGrant(field) ? draft.approvalNeeded?.[field] : draft.approvalNeeded?.[field] !== true
+      )) throw new Error('Trainer permissions are restricted.')
+      if (!canEditTrainerRates(manager) && Object.hasOwn(draft, 'rates')) throw new Error('Trainer pay rates are restricted.')
+      const source = !canEditTrainerRates(manager) ? { ...draft, rates: { ...db.settings.trainerRates } } : draft
       const errors = validateTrainerDraft(source)
       if (errors.length) throw new Error(errors[0])
       const email = normalizeTrainerEmail(source.email)
@@ -59,7 +61,7 @@ export const trainerService = {
       })
     })
     const created = state.trainers.find(trainer => trainer.id === createdId)
-    return actor.role === 'admin' ? adminProjection(created) : created
+    return actor.role === 'admin' ? adminProjection(created, state.users.find(user => user.id === actor.id)) : created
   },
 
   async saveAvailability(id, blocks, actor) {
@@ -156,18 +158,17 @@ export const trainerService = {
       })
     })
     const updated = state.trainers.find(trainer => trainer.id === id)
-    return actor?.role === 'admin' ? adminProjection(updated) : updated
+    return actor?.role === 'admin' ? adminProjection(updated, state.users.find(user => user.id === actor.id)) : updated
   },
 
   async updateAutonomy(id, approvalNeeded, actor) {
     await delay(180)
     const state = mutateSessionRecords(actor, 'trainer.updateAutonomy', db => {
-      if (!managesOperations(requireActiveActor(db, actor))) throw new Error('Only the owner or Admin can change approval settings.')
+      if (!canManageTrainerGrants(requireActiveActor(db, actor))) throw new Error('Trainer permissions are restricted.')
       if (!approvalNeeded || Object.keys(approvalNeeded).length !== APPROVAL_FIELDS.length ||
           APPROVAL_FIELDS.some(([field]) => typeof approvalNeeded[field] !== 'boolean')) throw new Error('Set all trainer approval and permission controls.')
       const trainer = db.trainers.find(item => item.id === id)
       if (!trainer) throw new Error('Trainer not found')
-      if (requireActiveActor(db, actor).role !== 'owner' && ['addClient', 'managePackages'].some(key => Boolean(approvalNeeded[key]) !== Boolean(trainer.approvalNeeded?.[key]))) throw new Error('Only the owner can change client or package permissions.')
       trainer.approvalNeeded = { ...approvalNeeded }
       appendSavedEditMessage(db, {
         trainerId: trainer.id,

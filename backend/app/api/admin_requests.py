@@ -45,8 +45,18 @@ class AdminDecision(Contract):
     decision: Literal["approved", "rejected", "cancelled"]
 
 
-def project(row):
-    return AdminRequestView(
+def visible_request(view, principal):
+    """Recheck access to past rate proposals without changing the reviewed evidence."""
+    if view.operation == "trainer.create" and not principal.manages("trainerRates"):
+        payload = view.body.get("body", {})
+        if "rates" in payload:
+            safe = {key: value for key, value in payload.items() if key != "rates"}
+            return view.model_copy(update={"body": {**view.body, "body": safe}})
+    return view
+
+
+def project(row, principal):
+    view = AdminRequestView(
         id=row.id,
         version=row.version,
         actorId=row.actor_id,
@@ -59,6 +69,7 @@ def project(row):
         resolvedAt=row.resolved_at,
         resolvedBy=row.resolved_by,
     )
+    return visible_request(view, principal)
 
 
 def private_query(principal):
@@ -100,7 +111,7 @@ def decide(session, principal, identity, key, body, *, reviewed=None):
     if receipt:
         if receipt.request_sha256 != fingerprint:
             raise AuthError("idempotency_conflict", "Check the original approval decision.", 409)
-        return AdminRequestView.model_validate(receipt.result)
+        return visible_request(AdminRequestView.model_validate(receipt.result), principal)
     if body.decision == "cancelled" and proposal.actor_id != principal.user_id:
         raise AuthError("forbidden", "Only the requesting Admin can cancel this proposal.", 403)
     if proposal.status != "pending" or proposal.version != body.expectedVersion:
@@ -116,14 +127,14 @@ def decide(session, principal, identity, key, body, *, reviewed=None):
             raise AuthError(
                 "approval_unavailable", "This request cannot be applied by this version.", 503
             )
-        command.execute(session, Principal(actor.id, actor.name, actor.role, None), proposal)
+        command.execute(session, Principal.from_staff(actor), proposal)
     proposal.status = body.decision
     proposal.resolved_by = principal.user_id
     proposal.resolved_at = session.scalar(text("SELECT clock_timestamp()"))
     proposal.version += 1
     session.flush()
     notify_proposal(session, principal, proposal)
-    result = project(proposal)
+    result = project(proposal, principal)
     session.add(
         AdminOperationDecision(
             proposal_id=proposal.id,
@@ -147,7 +158,7 @@ def list_requests(request: Request):
                 AdminOperationRequest.created_at.desc(), AdminOperationRequest.id
             ),
         )
-        return [project(row) for row in rows]
+        return [project(row, principal) for row in rows]
 
 
 @router.get("/decisions/{key}", response_model=AdminRequestView)
@@ -163,7 +174,7 @@ def recover_decision(key: UUID, request: Request):
         )
         if receipt is None:
             raise unavailable()
-        return AdminRequestView.model_validate(receipt.result)
+        return visible_request(AdminRequestView.model_validate(receipt.result), principal)
 
 
 @contextmanager
@@ -186,7 +197,7 @@ def decision_transaction(request, identity, decision, key):
                 if actor is None or actor.role != "admin" or actor.status != "active":
                     raise conflict()
                 _, evidence = library.preparation(
-                    session, Principal(actor.id, actor.name, actor.role, None), proposal.request_key
+                    session, Principal.from_staff(actor), proposal.request_key
                 )
         elif proposal.operation.startswith("undo."):
             from app.api.request_cancellation import DECISION_LOCK
@@ -197,7 +208,7 @@ def decision_transaction(request, identity, decision, key):
                 actor = session.get(StaffUser, proposal.actor_id)
                 if actor is None or actor.role != "admin" or actor.status != "active":
                     raise conflict()
-                original_actor = Principal(actor.id, actor.name, actor.role, None)
+                original_actor = Principal.from_staff(actor)
                 target_id = UUID(proposal.body["identity"])
                 if proposal.operation == "undo.clientPackages":
                     from app.api.package_action_undo import inspect as inspect_package
@@ -246,7 +257,7 @@ def invitation_grant(session, identity):
     if row is None:
         raise conflict()
     key, actor = row
-    return key, Principal(actor.id, actor.name, actor.role, None)
+    return key, Principal.from_staff(actor)
 
 
 @router.post("/{identity}/decision", response_model=AdminRequestView)

@@ -1,12 +1,24 @@
-const protectedFields = new Set(['rates', 'trainerRates', 'rateCents', 'amountCents', 'peak_rate_cents', 'off_peak_rate_cents'])
-export const adminMessageAllowed = message => message.category !== 'remuneration' && !message.remunerationCycle && !message.kind?.startsWith('remuneration') && message.kind !== 'trainer_rates'
+import { canViewRemuneration, canViewTrainerRates } from './permissions.js'
 
-/** Demo adapter mirrors the server's financial boundary. Live API responses are allowlisted there. */
-export function adminProjection(value) {
-  if (Array.isArray(value)) return value.map(adminProjection)
-  if (!value || typeof value !== 'object') return value
-  if (value instanceof Blob) return value
-  return Object.fromEntries(Object.entries(value)
-    .filter(([key]) => !protectedFields.has(key) && !key.startsWith('remuneration'))
-    .map(([key, item]) => [key, key === 'messages' && Array.isArray(item) ? item.filter(adminMessageAllowed).map(adminProjection) : adminProjection(item)]))
+const rateFields = new Set(['rates', 'trainerRates', 'peak_rate_cents', 'off_peak_rate_cents'])
+export function adminMessageAllowed(message, user) {
+  if (message.kind === 'trainer_rates') return canViewTrainerRates(user)
+  return canViewRemuneration(user) || (message.category !== 'remuneration' && !message.remunerationCycle && !message.kind?.startsWith('remuneration'))
+}
+
+/** Keep rate settings independent from the amounts visible in pay reports. */
+export function adminProjection(value, user) {
+  const visible = key => {
+    if (rateFields.has(key)) return canViewTrainerRates(user)
+    if (key.startsWith('remuneration') || ['rateCents', 'amountCents'].includes(key)) return canViewRemuneration(user)
+    return true
+  }
+  function project(item) {
+    if (Array.isArray(item)) return item.map(project)
+    if (!item || typeof item !== 'object' || item instanceof Blob) return item
+    return Object.fromEntries(Object.entries(item).filter(([key]) => visible(key))
+      .map(([key, data]) => [key, key === 'messages' && Array.isArray(data)
+        ? data.filter(message => adminMessageAllowed(message, user)).map(project) : project(data)]))
+  }
+  return project(value)
 }

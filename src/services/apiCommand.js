@@ -20,11 +20,11 @@ function writeFailure(error, label) {
 }
 
 /** Retain one uncertain command per login; reconcile without automatic resubmission. */
-export function reconciledCommand(http, actionSession, { path, receiptPath, validate, bodyFor = input => input, label, roles = ['owner', 'admin'], keyFor = () => crypto.randomUUID(), complete = () => true, committed = () => {}, reconciled = () => {}, definitiveRejection = error => error.status >= 400 && error.status < 500 }) {
+export function reconciledCommand(http, actionSession, { path, receiptPath, validate, bodyFor = input => input, label, roles = ['owner', 'admin'], allowed = user => roles.includes(user.role), keyFor = () => crypto.randomUUID(), complete = () => true, committed = () => {}, reconciled = () => {}, definitiveRejection = error => error.status >= 400 && error.status < 500 }) {
   let pending = null
   const sessionFor = async expectedGeneration => {
     const { user, sessionGeneration } = await actionSession(expectedGeneration)
-    if (!roles.includes(user.role)) throw new ApiError('forbidden', `${label} is unavailable for this account.`, 403)
+    if (!allowed(user)) throw new ApiError('forbidden', `${label} is unavailable for this account.`, 403)
     if (pending?.generation !== sessionGeneration) pending = null
     return sessionGeneration
   }

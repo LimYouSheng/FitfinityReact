@@ -1,4 +1,4 @@
-"""Complete Trainer records and durable staff access setup; never expose Admin pay values."""
+"""Trainer records and staff access; require explicit pay and grant authority."""
 
 import hashlib
 from datetime import UTC, datetime, time, timedelta
@@ -58,11 +58,19 @@ class TrainerCreated(Contract):
 def allowed(principal, body=None):
     principal.operations()
     if body is not None:
-        if body.approvalNeeded.addClient or body.approvalNeeded.managePackages:
-            principal.owner()
-        if principal.role == "admin" and "rates" in body.model_fields_set:
+        controls = body.approvalNeeded
+        if (
+            not controls.availability
+            or not controls.sessionTime
+            or not controls.trainerReassignment
+            or not controls.fixedWeeklySchedule
+            or controls.addClient
+            or controls.managePackages
+        ):
+            principal.require_management("trainerGrants")
+        if not principal.manages("trainerRates") and "rates" in body.model_fields_set:
             raise AuthError("forbidden", "Trainer pay rates are restricted.", 403)
-        if principal.role == "owner" and body.rates is None:
+        if (principal.role == "owner" or "rates" in body.model_fields_set) and body.rates is None:
             raise AuthError("invalid_request", "Review the trainer pay rates.", 422)
 
 
@@ -133,7 +141,7 @@ def reserve(session, principal, key, body):
         user = StaffUser(name=body.name, email=body.email, role="trainer")
         session.add(user)
         session.flush()
-        rates = body.rates.model_dump() if principal.role == "owner" else DEFAULT_RATES
+        rates = body.rates.model_dump() if body.rates is not None else DEFAULT_RATES
         trainer = Trainer(
             awaiting_availability=not body.slots,
             user_id=user.id,

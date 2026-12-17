@@ -1,6 +1,6 @@
 # Technical behavior and recovery map
 
-*Documentation review · 17 December 2026, 00:13 SGT*
+*Documentation review · 17 December 2026, 10:25 SGT*
 
 `release_inline.drive` owns the single protected job sequence; `release_inline_stages.Stages` delegates to existing image, probe, maintenance, upgrade, rollout and resumption owners. `release_credentials.Credentials` scopes existing dedicated roles and restores nested journal credentials. Stage intents precede writes, operational receipts are validated before advancement, and failed/uncertain runs stop without replay. Original run artifacts and S3 journals remain recovery evidence; manual workflow readers still expect their original producer workflows. The explicit coordinator `recovery_run` route authenticates image-scan holds and interrupted inline uploads itself; never pass its run ID into a child-workflow receipt reader. `DateField` translates DD/MM/YYYY display to ISO values. `SelectField` avoids native focus on touch activation. `ExerciseVideoDialog` validates source before conversion and final bytes afterward, with explicit unsaved errors for oversized originals that cannot be converted. `PortalUnavailable` uses an unavailable-content placeholder; confirmed maintenance retains its separate service-return policy. `FailureFeedback` routes operational action errors to the notification banner and read failures to local shimmer, preserving loaded content. Accepted navigation recovers failed reads without a visible refresh; existing in-flight reads are shared unless a newer outage invalidated them.
 
@@ -118,7 +118,7 @@ The consolidated Admin implementation uses [management](../../backend/app/api/ad
 
 ## 4. Clients, Trainers and package lifecycle
 
-[TrainerPermissions](../../src/features/trainers/TrainerPermissions.jsx) displays six positive permissions. [Trainer onboarding](../../src/app/trainerOnboarding.js) initializes Owner-created drafts with all checked. The four approval flags invert the visual choice. The two grants are direct booleans. [Trainer approvals](../../backend/app/api/trainer_approvals.py) restrict grant changes to the Owner. [Assignment checks](../../backend/app/authorization.py) protect contact and form edits independently of coaching notes. [Package review](../../backend/app/api/package_action_review.py) checks the Trainer and remaining sessions. [Renewal](../../backend/app/api/client_renewal.py) checks the selected Trainer as well as the client.
+[TrainerPermissions](../../src/features/trainers/TrainerPermissions.jsx) displays six positive permissions. [Trainer onboarding](../../src/app/trainerOnboarding.js) initializes Owner-created drafts with all checked. The four approval flags invert the visual choice. The two grants are direct booleans. [Trainer approvals](../../backend/app/api/trainer_approvals.py) restrict changes to the Owner or an Admin with Manage Trainer Permissions. Assignment supervision remains separate. [Assignment checks](../../backend/app/authorization.py) protect contact and form edits independently of coaching notes. [Package review](../../backend/app/api/package_action_review.py) checks the Trainer and remaining sessions. [Renewal](../../backend/app/api/client_renewal.py) checks the selected Trainer as well as the client.
 
 Rules: BR-012–017, BR-037–041 in [Business rules](../business-rules.md).
 
@@ -210,7 +210,7 @@ Content["Content editor"] --> Version["Versioned save and receipt"]
 | Function / operation | Behavior and visible result | Guards | Failure and recovery |
 | --- | --- | --- | --- |
 | [records / save / reconcile](../../backend/app/api/messages.py) | Projects scoped messages and persists the supported private message state. | Recipient/record visibility, command lock and actor-scoped receipt. | Another recipient’s read state is not caller evidence; unknown updates reconcile without inventing delivery. |
-| [listing / detail / approve / reconcile](../../backend/app/api/remuneration.py) | Builds permitted cycles and records immutable Owner approval evidence. | Role, reviewed source/rates and approved-cycle rules; Admin has no remuneration access. | Changed source requires review; later edits do not rewrite an approved pay record. |
+| [listing / detail / approve / reconcile](../../backend/app/api/remuneration.py) | Builds permitted cycles and records immutable approval evidence. | Role, reviewed source/rates and approved-cycle rules; Admin requires Manage Remuneration. | Changed source requires review; later edits do not rewrite an approved pay record. |
 | [records / save / reconcile](../../backend/app/api/content.py) | Reads and saves permitted content with original retry evidence. | Role, version and content lock checks remain server-side. | Stale or conflicting intent rejects; internal save does not establish public-site publication. |
 
 Evidence: [remuneration.spec.js](../../tests-api/remuneration.spec.js), [request-resolution.spec.js](../../tests-api/request-resolution.spec.js), [records.spec.js](../../tests-api/records.spec.js).
@@ -322,7 +322,7 @@ No screenshots or new live acceptance were captured for this documentation chang
 | TB-UI-06 | Unknown save, confirmed Save checks original receipt, recovered result after reload | API command, domain receipts, recovery UI | [Offline recovery](../../tests-api/offline-recovery.spec.js) |
 | TB-UI-07 | Assigned notes versus denied initial-form access; report export history | Assessment, notes and report owners | [Records](../../tests-api/records.spec.js), [Reports](../../tests-api/progress-reports.spec.js) |
 | TB-UI-08 | Recording upload/attachment, expired or forbidden playback | Session media and cleanup owners | [Media](../../tests-api/session-media.spec.js) |
-| TB-UI-09 | Pay-cycle approval and forbidden Admin view | Remuneration owner | [Remuneration](../../tests-api/remuneration.spec.js) |
+| TB-UI-09 | Pay-cycle approval and default Admin denial | Remuneration owner | [Remuneration](../../tests-api/remuneration.spec.js) |
 
 Include perceived lag and failed/blocked outcomes in actual capture remarks. Passing a source test does not fill a UAT result column automatically.
 
@@ -522,7 +522,7 @@ The [intake predicate](../../backend/app/api/intake.py) uses current completed f
 
 ### Interaction feedback
 
-[ActionConfirmationProvider](../../src/components/ActionConfirmationProvider.jsx) owns the pending confirmation and its busy state. [Dialog return](../../src/hooks/useDialogReturn.js) captures the initiating section before focus moves. [Session details](../../src/features/sessions/ApiSessionDetailsRoute.jsx) keeps the confirmation busy until the committed read is ready or fails. [Trainer permissions](../../src/features/trainers/TrainerPermissions.jsx) converts the four approval flags to positive checkboxes while preserving the owner-only creation grant.
+[ActionConfirmationProvider](../../src/components/ActionConfirmationProvider.jsx) owns the pending confirmation and its busy state. [Dialog return](../../src/hooks/useDialogReturn.js) captures the initiating section before focus moves. [Session details](../../src/features/sessions/ApiSessionDetailsRoute.jsx) keeps the confirmation busy until the committed read is ready or fails. [Trainer permissions](../../src/features/trainers/TrainerPermissions.jsx) converts the four approval flags to positive checkboxes while checking Manage Trainer Permissions independently.
 
 ### Recovery checks by feature
 

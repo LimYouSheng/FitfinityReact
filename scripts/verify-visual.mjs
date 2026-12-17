@@ -13,17 +13,17 @@ const devices = ['desktop', 'ipad', 'phone']
 export function oracleTitles(theme, catalog = screens) {
   assert.ok(['dark', 'light'].includes(theme))
   const pages = catalog.map(screen => screen.page).sort((a, b) => a - b)
-  assert.deepEqual(pages, Array.from({ length: 255 }, (_, i) => i + 2).filter(page => page !== 118))
+  assert.deepEqual(pages, Array.from({ length: 259 }, (_, i) => i + 2).filter(page => page !== 118))
   const selected = themeScreens(theme, catalog)
-  assert.equal(selected.length, 142)
+  assert.equal(selected.length, 144)
   assert.deepEqual(selected.map(row => row.state), [...new Set(screens.map(row => row.state))].sort((a, b) => a - b))
-  assert.equal(new Set(selected.map(row => row.filename)).size, 142)
+  assert.equal(new Set(selected.map(row => row.filename)).size, 144)
   return selected.map(({ page, code, title }) => `${theme} ${page} ${code} ${title}`)
 }
 
 export function verifyOracleFiles(files) {
   const expected = ['dark', 'light'].flatMap(theme => themeScreens(theme).map(row => row.filename))
-  assert.equal(new Set(expected).size, 284, 'Overlapping Oracle reference paths')
+  assert.equal(new Set(expected).size, 288, 'Overlapping Oracle reference paths')
   assert.deepEqual([...files].sort(), expected.sort(), 'Missing or obsolete Oracle references')
 }
 

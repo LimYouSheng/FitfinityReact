@@ -28,7 +28,11 @@ def staff_view(user, trainer_id=None, *, trainer=None):
         "email": user.email,
         "role": user.role,
         "trainerId": str(trainer_id) if trainer_id else None,
-        **({"adminEmailVersion": user.version} if user.role == "admin" else {}),
+        **(
+            {"adminEmailVersion": user.version, "dangerZone": user.danger_zone}
+            if user.role == "admin"
+            else {}
+        ),
         **(
             {
                 "selfProfileAuthority": trainer_scope(
@@ -47,6 +51,23 @@ class AuthResult:
     session_handle: str | None = field(default=None, repr=False)
     flow_handle: str | None = field(default=None, repr=False)
     expires_at: datetime | None = None
+
+
+def invalidate_sessions(session, account, now, finish_pending=False):
+    account.epoch += 1
+    if finish_pending:
+        account.pending_id = account.pending_until = None
+    session.execute(
+        update(AuthSession)
+        .where(AuthSession.user_id == account.user_id)
+        .values(
+            closed_at=now,
+            access_cipher=None,
+            revoke_pending=True,
+            refresh_lease_id=None,
+            refresh_lease_until=None,
+        )
+    )
 
 
 class AuthService:
@@ -86,20 +107,7 @@ class AuthService:
         raise expired()
 
     def _invalidate(self, session, account, finish_pending=False):
-        account.epoch += 1
-        if finish_pending:
-            account.pending_id = account.pending_until = None
-        session.execute(
-            update(AuthSession)
-            .where(AuthSession.user_id == account.user_id)
-            .values(
-                closed_at=self.clock(),
-                access_cipher=None,
-                revoke_pending=True,
-                refresh_lease_id=None,
-                refresh_lease_until=None,
-            )
-        )
+        invalidate_sessions(session, account, self.clock(), finish_pending)
 
     def _prepare(self, user_id):
         # An abandoned external password operation revokes old authority before unblocking.

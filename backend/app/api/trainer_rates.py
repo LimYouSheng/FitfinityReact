@@ -1,4 +1,4 @@
-"""Owner-only reviewed pay rates with immutable before/after evidence."""
+"""Permission-controlled pay rates with immutable before/after evidence."""
 
 import hashlib
 import json
@@ -33,7 +33,7 @@ class RateState(Contract):
 
 
 def receipt(session, principal, key):
-    principal.owner()
+    principal.require_management("trainerRates")
     # Receipt lookup must serialize with commit even before a new receipt exists.
     session.execute(text("SELECT pg_advisory_xact_lock(714602035)"))
     return session.scalar(

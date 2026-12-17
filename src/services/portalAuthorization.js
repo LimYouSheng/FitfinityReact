@@ -1,4 +1,4 @@
-import { managesOperations, canEditTrainerRates, canAddClient, canEditClientGeneral, canManageClientPackage, editsClientDetails } from '../app/permissions.js'
+import { canViewRemuneration, canManageRemuneration, managesOperations, canEditTrainerRates, canManageTrainerGrants, canAddClient, canEditClientGeneral, canManageClientPackage, editsClientDetails } from '../app/permissions.js'
 import { messageVisibleTo } from '../app/messageInbox.js'
 import { clientAssignedToTrainer, clientPackages } from '../app/clientPackages.js'
 import { PortalContractError } from './portalContracts.js'
@@ -37,6 +37,10 @@ const policies = {
   },
   clientCreate(input, actor, db) { if (!canAddClient(actor, db.trainers)) deny('Client creation is not enabled for your account.') },
   trainerCreate(input, actor) { operations(actor); rates(input.draft, actor) },
+  trainerPermissions(input, actor) {
+    operations(actor)
+    if (!canManageTrainerGrants(actor)) deny('Trainer permissions are restricted.')
+  },
   trainerEdit(input, actor) {
     if (Object.hasOwn(input.patch, 'name')) operations(actor)
     assignedTrainer(input, actor)
@@ -52,8 +56,8 @@ const policies = {
     const client = db.clients.find(item => item.id === input.id)
     if (!managesOperations(actor) && (!client || !clientAssignedToTrainer(client, actor.trainerId, db.sessions))) deny('This client is unavailable for your account.')
   },
-  remuneration(input, actor) { if (actor.role === 'admin') deny('Remuneration access is restricted.') },
-  approveRemuneration(input, actor) { if (actor.role !== 'owner') deny('Remuneration access is restricted.') },
+  remuneration(input, actor) { if (!canViewRemuneration(actor)) deny('Remuneration access is restricted.') },
+  approveRemuneration(input, actor) { if (!canManageRemuneration(actor)) deny('Remuneration access is restricted.') },
   message(input, actor, db) {
     if (!messageVisibleTo(actor, db.messages.find(item => item.id === input.id))) deny('This message is unavailable.')
   },

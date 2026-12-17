@@ -1,3 +1,4 @@
+import { canManageRemuneration } from '../../app/permissions.js'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { useEffect, useState } from 'react'
 import usePortalData from '../../hooks/usePortalData.js'
@@ -66,7 +67,7 @@ function CycleOverview({ cycleKey, onNavigate, onOpenSession }) {
 function CachedPayRecord({ cycleKey, trainerId, onNavigate, onOpenSession }) {
   const { snapshot, services } = usePortalData()
   const { runAction, reload } = usePortalActions()
-  const selected = snapshot.user.role === 'owner' ? trainerId : snapshot.user.trainerId
+  const selected = canManageRemuneration(snapshot.user) ? trainerId : snapshot.user.trainerId
   const remote = useResourcePage({ cycle: cycleKey, trainerId: selected }, `${cycleKey}/${selected}`, services.readPayDetail, snapshot.serverAt, payDetailQuery, payDetailKey, 0, true)
   const record = remote.items[0]
   const denied = remote.error?.resourceDenied || remote.error?.status === 403
@@ -85,7 +86,7 @@ function CachedPayRecord({ cycleKey, trainerId, onNavigate, onOpenSession }) {
 /** Load financial records only on the pay route; scope and totals come from verified API responses. */
 export default function ApiRemunerationRoute({ cycleKey, trainerId, onNavigate, onOpenSession }) {
   const { snapshot, services } = usePortalData()
-  if (snapshot.capabilities?.readCaching && services.readPayPage && !trainerId && (!cycleKey || snapshot.user.role === 'owner')) return <CycleOverview cycleKey={cycleKey} onNavigate={onNavigate} onOpenSession={onOpenSession} />
+  if (snapshot.capabilities?.readCaching && services.readPayPage && !trainerId && (!cycleKey || canManageRemuneration(snapshot.user))) return <CycleOverview cycleKey={cycleKey} onNavigate={onNavigate} onOpenSession={onOpenSession} />
   if (snapshot.capabilities?.readCaching && services.readPayDetail && cycleKey) return <CachedPayRecord cycleKey={cycleKey} trainerId={trainerId} onNavigate={onNavigate} onOpenSession={onOpenSession} />
   return <PayRecords cycleKey={cycleKey} trainerId={trainerId} onNavigate={onNavigate} onOpenSession={onOpenSession} />
 }
@@ -94,7 +95,7 @@ function PayRecords({ cycleKey, trainerId, onNavigate, onOpenSession }) {
   const { snapshot, services } = usePortalData()
   const { runAction, reload } = usePortalActions()
   const { user, sessionGeneration, serverAt, policy } = snapshot
-  const selected = user.role === 'owner' ? trainerId : user.trainerId
+  const selected = canManageRemuneration(user) ? trainerId : user.trainerId
   const scope = `${user.id}/${sessionGeneration}/${cycleKey ?? ''}/${selected ?? ''}`
   const [state, setState] = useState(null), [attempt, setAttempt] = useState(0)
   useEffect(() => {

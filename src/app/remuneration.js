@@ -1,3 +1,4 @@
+import { canManageRemuneration } from './permissions.js'
 import { sessionIsInactive } from './clientPackages.js'
 import { sessionDurationMinutes } from './sessionRules.js'
 import { businessNow } from './scheduleChanges.js'
@@ -95,17 +96,17 @@ export function remunerationCycles(db, user, now = new Date()) {
   const current = cycleForDate(businessNow(now, db.settings.timeZone).date, policy)
   const keys = new Set([current])
   for (const session of db.sessions ?? []) {
-    if (session.status !== 'cancelled' && (user.role === 'owner' || session.trainerId === user.trainerId)) keys.add(cycleForDate(session.date, policy))
+    if (session.status !== 'cancelled' && (canManageRemuneration(user) || session.trainerId === user.trainerId)) keys.add(cycleForDate(session.date, policy))
   }
   for (const record of db.remunerationApprovals ?? []) {
-    if (user.role === 'owner' || record.trainerId === user.trainerId) keys.add(record.cycle.key)
+    if (canManageRemuneration(user) || record.trainerId === user.trainerId) keys.add(record.cycle.key)
   }
   // Future bookings remain scheduled, but their pay cycles are not open yet.
   return [...keys].filter(key => MONTH.test(key ?? '') && key <= current).sort().reverse()
 }
 
 export function cycleTrainers(db, key, user, now = new Date()) {
-  return db.trainers.filter(trainer => user.role === 'owner' || trainer.id === user.trainerId)
+  return db.trainers.filter(trainer => canManageRemuneration(user) || trainer.id === user.trainerId)
     .map(trainer => remunerationRecord(db, key, trainer.id, now))
     .filter(record => record.rows.length || (db.trainers.find(trainer => trainer.id === record.trainerId)?.status ?? 'active') === 'active')
     .sort((a, b) => a.trainerName.localeCompare(b.trainerName))
