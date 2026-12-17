@@ -1,10 +1,10 @@
 # Fitfinity current progress and handover
 
-*Documentation review · 17 December 2026, 13:40 SGT*
+*Documentation review · 17 December 2026, 13:44 SGT*
 
 ## Current work
 
-The next copy update covers approved wording for [sessions](docs/code-owners/notifications.md#approved-session-wording), [Trainer and Admin approvals](docs/code-owners/notifications.md#trainer-and-admin-approvals) and [clients and packages](docs/code-owners/notifications.md#client-and-package-management). Rejection has no reason field. Combine the new client, first package and bookings into one notification per recipient. Review renewal reminders next. Wording review precedes implementation and deployment remains on hold.
+The next copy update covers approved wording for [sessions](docs/code-owners/notifications.md#approved-session-wording), [Trainer and Admin approvals](docs/code-owners/notifications.md#trainer-and-admin-approvals) and [clients and packages](docs/code-owners/notifications.md#client-and-package-management). Rejection has no reason field. Combine the new client, first package and bookings into one notification per recipient. Include [package Trainer routing](docs/code-owners/notifications.md#package-notification-recipients) in the combined notification implementation. Renewal wording remains under review. Wording review precedes implementation and deployment remains on hold.
 
 The local `feat/feedback-motion` follow-up is based on merged PR 235 at `86d8c108`. Password reset now confirms success once through the shared sign-in banner. Ordinary popup and banner transitions respect reduced motion. Booking edits, requests and postponements with a receipt can open the exact authorized message. Current drafts remain guarded. Cold startup recovers from missed connectivity events and stalled entry reads. The [master walkthrough](tests-api/master.walkthrough.js) now includes native Back and Forward, repeat presses, cancellation, offline editing, message state and independent persistence checks. Two staff accounts edit the same summary, first in sequence and then simultaneously. A conflicted editor keeps the draft until Cancel retrieves the current server version. A visible session detail rechecks every two minutes outside editing. The [recipient review](docs/code-owners/notifications.md) documents channel differences. Direct booking transfers now send the outgoing Trainer a [private removal](docs/code-owners/notifications.md#direct-booking-transfer) in the API and demo. Email and push delivery remain unchanged.
 

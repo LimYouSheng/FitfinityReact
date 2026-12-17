@@ -1,6 +1,6 @@
 # Notifications
 
-*Documentation review · 17 December 2026, 13:40 SGT*
+*Documentation review · 17 December 2026, 13:44 SGT*
 
 [Approved session wording](#approved-session-wording) · [Trainer and Admin approvals](#trainer-and-admin-approvals) · [Client and package management](#client-and-package-management) · [Staff and client channels](#channels-by-recipient) · [Messages](#current-messages-audience) · [Booking transfer](#direct-booking-transfer) · [Banners](#what-the-person-using-the-app-sees) · [POST inventory](#operation-inventory) · [Proposed device alerts](#proposed-device-alerts-for-review)
 
@@ -111,6 +111,14 @@ Use actual dates, package terms, staff names and affected counts in the authoriz
 | Package deactivated | Package deactivated | Your upcoming sessions have changed. |
 
 Ordinary profile edits, notes and health forms have no device push. Device push remains proposed.
+
+### Package notification recipients
+
+Approved for the combined notification update. Implementation is deferred. Route package notices and renewal follow-ups to the Trainer currently assigned to the specific package (`purchase.trainer_id`). Keep Owner and authorized Admin visibility. The original purchase attribution, client-level assignment and a temporary session replacement do not determine the package recipient.
+
+- Align [packages added by operations](../../backend/app/api/client_renewal_save.py) and [two-credit reminders](../../backend/app/api/session_acknowledgements.py) with [renewal dismissal](../../backend/app/api/renewal_dismissal.py) and the [demo](../../src/app/renewals.js).
+- Check a client with two packages assigned to different Trainers. Verify each package notice reaches its own Trainer. For renewal, preserve the existing eligibility check when another usable package exists.
+- After permanent reassignment, verify new reminders and dismissal follow the new package Trainer. A one-session cover changes only the affected session notifications.
 
 ## Delivery and privacy
 
@@ -356,7 +364,7 @@ Operations means eligible Owners and ordinary Admin visibility. Private and fina
 ## Findings before enabling delivery
 
 1. **Booking transfer privacy.** Keep the [private removal](#direct-booking-transfer) separate from the full booking update. Check both inboxes after a simultaneous Trainer and time change.
-2. **Package responsibility can differ from client assignment.** Operations purchases target the client's Trainer. Trainer purchases target the purchase Trainer. Package restoration targets the purchase Trainer. A two-credit reminder after use targets the client's Trainer. Decide who follows up when the two differ, and notify whoever gains scheduled work.
+2. **Package recipients.** The API still uses the client-level Trainer for packages added by operations and for two-credit reminders after use. Apply the [approved package rule](#package-notification-recipients) in the combined update.
 3. **Delivery results need a private destination.** A report receipt confirms queueing. A provider accepting email does not prove receipt. The dispatcher tracks terminal failure and unknown outcomes. Staff invitations have a separate status path. Surface final failures and uncertainty privately to the initiator. Do not resend uncertain deliveries automatically or alert on every intermediate retry. A device share cannot confirm WhatsApp delivery.
 4. **Access changes have different coverage.** Trainer permissions produce a message. Direct Admin access changes lack a dedicated one. Revoke delivery on deactivation. An access-change alert should never act as authorization.
 5. **Attendance.** Keep credit receipts separate from messages. A signature correction leaves the original debit unchanged.
@@ -378,14 +386,14 @@ All flags remain off. These are recommendations for new events after activation.
 | Client assigned, transferred, removed or restored | — | Affected Trainers | — |
 | Booking, time, assignment, weekly schedule, postponement, cancellation or Undo changes work | — | Trainers gaining or losing sessions | — |
 | New or renewed package | — | Purchase Trainer | — |
-| Two credits remain, follow-up due | Eligible renewal staff | Client's current Trainer | Eligible renewal staff |
+| Two credits remain, follow-up due | Eligible renewal staff | Current package Trainer | Eligible renewal staff |
 | Access or permissions changed | Affected active Admin | Affected active Trainer | — |
 | Sending failed or delivery outcome unknown | Initiator | Initiator | Initiator |
 | Session completion, no-show or corrections | — | — | — |
 | Remuneration approved | — | Relevant Trainer | — |
 | Rate changed | — | Relevant Trainer | — |
 
-A transfer needs a minimal removal alert for the outgoing Trainer with no client name or link to revoked records. Tell a proposed replacement only after approval. Combine a new package and its bookings into one alert per affected recipient. If the client and purchase have different Trainers, the purchase Trainer handles the new work and the client's Trainer handles follow-up. A renewal suppresses the old reminder. Keep full details inside the authorized app.
+A transfer needs a minimal removal alert for the outgoing Trainer with no client name or link to revoked records. Tell a proposed replacement only after approval. Combine a new package and its bookings into one alert per affected recipient. The current package Trainer handles renewal follow-up for that package. A renewal suppresses the old reminder. Keep full details inside the authorized app.
 
 A permission change only alerts a still-active account. Disable delivery to a deactivated account immediately. No alert for merely opening a record, a signature alone, private notes, health form contents, a file download or a share sheet handoff. A failed email and an uncertain email need different private feedback. A queued email is not proof of delivery.
 
