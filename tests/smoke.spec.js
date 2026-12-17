@@ -400,7 +400,7 @@ test('assigned supervised trainer can edit fixed weekly schedule and submits req
   await expect(page.getByRole('heading', { name: 'Welcome back, Chau' })).toBeVisible()
 
   await clickMessages(page)
-  await expect(page.getByText('Fixed weekly schedule change: Amanda Lim')).toBeVisible()
+  await expect(page.getByText('Weekly schedule change · Amanda Lim')).toBeVisible()
 })
 
 test('message becomes read on close and retains consistent row styling', async ({ page }) => {
@@ -1181,7 +1181,7 @@ test('trainer session details use inline booking fields from one Edit entry', as
   await overview.getByLabel('Requested session date').fill('2026-09-04')
   await overview.getByRole('button', { name: 'Save' }).click()
   await confirmAction(page, 'Submit time-change request?', 'Submit Request')
-  await expect(page.getByRole('status')).toContainText('owner approval')
+  await expect(page.getByRole('status')).toHaveText('Session change submitted for approval.')
   await expect(page.getByText(/Wednesday,/).first()).toBeVisible()
   await overview.getByRole('button', { name: 'Edit', exact: true }).click()
   await overview.getByLabel('Requested session date').fill('2026-09-05')

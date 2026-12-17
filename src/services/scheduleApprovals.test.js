@@ -78,7 +78,10 @@ it('supervised weekly change leaves client and every session unchanged until app
   expect((await clientService.saveFixedWeeklySchedule('c1',nextSlots,trainer)).outcome).toBe('requested')
   expect(mockDb.read().clients).toEqual(before.clients);expect(mockDb.read().sessions).toEqual(before.sessions)
   const request=pending('fixed_weekly_schedule')
-  expect(mockDb.read().messages.find(item=>item.requestId===request.id)).toMatchObject({status:'pending',body:'Owner or Admin approval is required before the fixed weekly schedule changes.'})
+  expect(mockDb.read().messages.find(item=>item.requestId===request.id)).toMatchObject({
+    status: 'pending', recipientTrainerId: 't1', title: 'Weekly schedule change · Amanda Lim',
+    body: 'Requested by Marcus Tan\nMonday · 18:00–19:00\n→ Monday · 19:00–20:00',
+  })
 })
 it('weekly approval changes every upcoming booking including custom times and replacement trainers, keeping plans, IDs and credits', async () => {
   await clientService.saveFixedWeeklySchedule('c1',nextSlots,trainer);const before=mockDb.read()

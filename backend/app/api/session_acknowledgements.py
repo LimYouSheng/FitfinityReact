@@ -158,52 +158,61 @@ def reconcile(session, principal, key):
     return AcknowledgementSaved.model_validate(found.result)
 
 
-def notify_renewal(session, principal, booking, used):
+def notify_renewal(session, principal, booking, used, total):
     """Follow up once at two remaining, or the first debit for smaller packages."""
-    purchase = session.get(PackagePurchase, booking.purchase_id)
-    remaining = purchase.total_sessions - used
-    if used < 1 or remaining != min(2, purchase.total_sessions - 1):
+    remaining = total - used
+    if used < 1 or remaining != min(2, total - 1):
         return
-    if session.scalar(
-        select(Message.id)
-        .where(Message.kind == "renewal", Message.purchase_id == purchase.id)
-        .limit(1)
-    ):
-        return
-    if session.scalar(
+
+    # The client and purchase are locked through completion. Read eligibility,
+    # package Trainer and recipients together, only at the renewal threshold.
+    already_sent = select(Message.id).where(
+        Message.kind == "renewal", Message.purchase_id == booking.purchase_id
+    )
+    alternative = (
         select(PackagePurchase.id)
         .where(
-            PackagePurchase.client_id == purchase.client_id,
-            PackagePurchase.id != purchase.id,
+            PackagePurchase.client_id == booking.client_id,
+            PackagePurchase.id != booking.purchase_id,
             renewal_alternative(),
         )
-        .limit(1)
-    ):
+        .correlate(None)
+    )
+    owners = select(func.array_agg(StaffUser.id)).where(
+        StaffUser.role == "owner", StaffUser.status == "active"
+    )
+    row = session.execute(
+        select(Client.name, PackagePurchase.end_date, Trainer, owners.scalar_subquery())
+        .select_from(PackagePurchase)
+        .join(Client, Client.id == PackagePurchase.client_id)
+        .join(Trainer, Trainer.id == PackagePurchase.trainer_id)
+        .where(
+            PackagePurchase.id == booking.purchase_id,
+            ~already_sent.exists(),
+            ~alternative.exists(),
+        )
+    ).one_or_none()
+    if row is None:
         return
-    client = session.get(Client, booking.client_id)
-    trainer = session.get(Trainer, purchase.trainer_id)
+    client_name, end_date, trainer, owner_ids = row
     notice = Message(
         kind="renewal",
-        title=f"Renewal follow-up · {client.name}",
-        body=f"{used} / {purchase.total_sessions} sessions used\n"
+        title=f"Renewal follow-up · {client_name}",
+        body=f"{used} / {total} sessions used\n"
         f"{remaining} session{'s' if remaining != 1 else ''} remaining\n"
-        f"Expiry · {purchase.end_date:%d/%m/%Y}\nTrainer · {trainer.name}",
-        client_id=client.id,
-        purchase_id=purchase.id,
+        f"Expiry · {end_date:%d/%m/%Y}\nTrainer · {trainer.name}",
+        client_id=booking.client_id,
+        purchase_id=booking.purchase_id,
         trainer_id=trainer.id,
         actor_id=principal.user_id,
         actor_name=principal.name,
     )
     session.add(notice)
     session.flush()
-    owners = set(
-        session.scalars(
-            select(StaffUser.id).where(StaffUser.role == "owner", StaffUser.status == "active")
-        )
-    )
+    recipients = set(owner_ids or ())
     if trainer.user_id:
-        owners.add(trainer.user_id)
-    for user_id in owners:
+        recipients.add(trainer.user_id)
+    for user_id in recipients:
         session.add(MessageReceipt(message_id=notice.id, user_id=user_id))
 
 
@@ -332,7 +341,7 @@ def save(session, principal, identity, key, body):
         method=body.method,
     )
     if not viewed.previousMethod:
-        notify_renewal(session, principal, booking, used)
+        notify_renewal(session, principal, booking, used, viewed.total)
     session.add(
         SessionEvent(
             session_id=identity,

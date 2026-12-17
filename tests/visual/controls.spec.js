@@ -51,7 +51,7 @@ for (const state of ['login', 'verify', 'password', 'enroll', 'unlock']) test(`a
     await page.getByLabel('Authenticator code', { exact: true }).fill('000000')
     await page.getByRole('button', { name: 'Verify', exact: true }).click()
     const alert = page.getByRole('alert')
-    await expect(alert).toHaveText('The authenticator code is invalid or already used.')
+    await expect(alert).toHaveText('Incorrect verification code. Try again.')
     expect(await alert.evaluate(node => {
       const range = document.createRange(); range.selectNodeContents(node)
       return [...range.getClientRects()].every(rect => node.contains(document.elementFromPoint((rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2)))

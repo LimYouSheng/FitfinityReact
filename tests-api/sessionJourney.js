@@ -228,7 +228,7 @@ export async function runSessionJourney(page, browserName, testInfo, walkthrough
   const [welcome] = welcomeMessages
   expect(welcome.subject).toBe('Welcome to OneFitfinity')
   expect(welcome.text).toContain(trainer)
-  expect(welcome.text).toContain('Sessions used: 0 of 2')
+  expect(welcome.text).toContain('Sessions used: 0 / 2')
   const bookings = calendar.sessions.filter(row => row.clientId === client.id)
   expect(bookings).toHaveLength(2)
   const booking = bookings.find(row => row.sessionNumber === 1)
@@ -330,8 +330,8 @@ export async function runSessionJourney(page, browserName, testInfo, walkthrough
   expect(final.acknowledgementHistory.map(row => row.method)).toEqual(['signature'])
   expect(final.acknowledgementHistory[0].signature[0].length).toBeGreaterThan(2)
   expect(deliveries).toHaveLength(1)
-  expect(deliveries[0].subject).toBe('Your OneFitfinity session and package update')
-  expect(deliveries[0].text).toContain('Sessions used: 1 of 2')
+  expect(deliveries[0].subject).toBe('Your OneFitfinity session is complete')
+  expect(deliveries[0].text).toContain('Sessions used: 1 / 2')
   expect(deliveries[0].text).toContain('Sessions remaining: 1')
   expect(deliveries[0].id).not.toBe(welcome.id)
   return { booking, exercise, trainerId, client, final, savedClip }

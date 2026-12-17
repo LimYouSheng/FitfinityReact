@@ -2,7 +2,7 @@ import { useNotifications } from '../../components/NotificationProvider.jsx'
 import useReadRetention from '../../hooks/useReadRetention.js'
 import SavingLabel from '../../components/SavingLabel.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import Panel from '../../components/Panel.jsx'
 import ProfileAvatar from '../../components/ProfileAvatar.jsx'
 import StatusBadge from '../../components/StatusBadge.jsx'
@@ -32,11 +32,13 @@ export default function OwnerProfilePage({ user, services, today, emailAuth, can
     services.ownerService.getProfile().then(value => { if (current) setRecord(value) }).catch(reason => { if (current) setError(reason.message) })
     return () => { current = false }
   }, [services, user.id, revision, cachedProfile])
-  useEffect(() => {
-    if (!draft) return
+  // Cancel must release the guard before the next native Back event.
+  const editing = Boolean(draft)
+  useLayoutEffect(() => {
+    if (!editing) return
     setActiveEdit('Owner details')
     return () => setActiveEdit(value => value === 'Owner details' ? null : value)
-  }, [draft, setActiveEdit])
+  }, [editing, setActiveEdit])
   const save = async event => {
     event.preventDefault()
     if (busy) return

@@ -1,6 +1,16 @@
 # Fitfinity complete journey
 
-*Last updated · 17 December 2026, 15:43 SGT*
+*Last updated · 17 December 2026, 16:27 SGT*
+
+## 17 December 2026 Singapore — Profile navigation, signing and notification verification
+
+[Application checks](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50003970292) on `41120067` caught a race after cancelling an Owner profile edit. The edit guard now releases before the next native Back event. The browser check verifies a single traversal to Clients and a working Forward entry.
+
+The first debit of a two-session package now creates a renewal notice. The completion request grew from 25 SQL statements on main to 31. The fix reads eligibility and recipients together only at the threshold, and reads the prior acknowledgement method alongside the database clock after locking. All 29 signing and acknowledgement tests passed with the original 26-statement limit, including an explicit check for one debit and one renewal notice after replay and correction.
+
+The [visual run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50003970186) exposed an empty recovery fixture response, a missing MFA error code and outdated pay-cycle references. The fixtures now return the actual recovery wording and invalid-code classification. Both themes and the loading and loaded states use the updated references. The master walkthrough stopped at the old welcome email wording. After updating the welcome and completion assertions, all three browser profiles completed the full walkthrough against isolated PostgreSQL with simulated delivery.
+
+Focused checks passed 57 unit tests, 12 demo browser cases and nine API browser cases. All 48 rapid Cancel and Back repetitions reached Clients directly. The first local iPad comparison lost its Vite connection with `ERR_NETWORK_CHANGED` at Docker startup. All 15 affected visual cases passed separately with screenshot updates disabled.
 
 ## 17 December 2026 Singapore — CI inventory and fillable health forms
 

@@ -14,6 +14,7 @@ export async function account({ id, page, fixture, button, click, field, open })
       if (id === 13) {
         await click('Send recovery code')
         await expect(field('Recovery code')).toBeVisible()
+        await expect(page.getByRole('status')).toHaveText('If the account is eligible, a recovery code will be emailed.')
       }
     }
     return

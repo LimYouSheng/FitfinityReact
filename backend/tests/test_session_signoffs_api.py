@@ -6,6 +6,7 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import func, select, text
 
+from app.models.communications import Message
 from app.models.session_signoffs import SessionSignoff
 from app.models.training import CreditDebit, TrainingSession
 from tests.request_budget import request_budget
@@ -204,3 +205,7 @@ def test_content_change_requires_fresh_signatures_without_erasing_originals(
     with domain_db.transaction() as session:
         assert session.scalar(select(func.count()).select_from(SessionSignoff)) == 6
         assert session.scalar(select(func.count()).select_from(CreditDebit)) == 1
+        # The first debit on this two-session package triggers one reminder.
+        # Replaying the completion or signing a correction cannot send another.
+        renewals = select(func.count()).select_from(Message).where(Message.kind == "renewal")
+        assert session.scalar(renewals) == 1

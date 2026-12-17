@@ -26,7 +26,7 @@ test('temporary password and MFA enrollment persist a real session; logout preve
   await expect(page.getByLabel('Authenticator setup key')).toHaveCount(0)
   await page.getByLabel('Authenticator code').fill('000000')
   await page.getByRole('button', { name: 'Verify', exact: true }).click()
-  await expect(page.getByRole('alert')).toContainText('invalid or expired')
+  await expect(page.getByRole('alert')).toHaveText('Incorrect verification code. Try again.')
   expect((await apiRequest(page, 'GET', '/me')).status()).toBe(401)
   await page.getByLabel('Authenticator code').fill('123456')
   await page.getByRole('button', { name: 'Verify', exact: true }).click()

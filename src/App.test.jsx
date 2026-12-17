@@ -377,7 +377,7 @@ it('M4 assembled password form keeps a failed draft and saves a verified replace
   await screen.findByRole('heading', { name: 'Sign in' })
   expect(screen.queryByLabelText('New password')).not.toBeInTheDocument()
   expect(screen.getByLabelText('Password', { exact: true })).toHaveValue('')
-  expect(screen.getByRole('status')).toHaveTextContent('Password changed. Please sign in again.')
+  expect(await screen.findByRole('status')).toHaveTextContent('Password changed. Please sign in again.')
   expect(localStorage.getItem('fitfinity-demo-credentials-v1')).not.toContain('ReplacementPass42!')
 })
 
@@ -391,7 +391,7 @@ it('resets the route on sign-out before unmounting and returns to Dashboard afte
   fireEvent.click(within(screen.getByRole('dialog', { name: 'Change password?' })).getByRole('button', { name: 'Change Password' }))
   await screen.findByRole('heading', { name: 'Sign in' })
   expect(screen.queryByLabelText('Current password')).not.toBeInTheDocument()
-  expect(screen.getByRole('status')).toHaveTextContent('Password changed. Please sign in again.')
+  expect(await screen.findByRole('status')).toHaveTextContent('Password changed. Please sign in again.')
   expect(location.hash).toBe('#/dashboard')
   expect(document.querySelector('.portal-shell')).toBeNull()
   change('Account', 'u-owner'); change('Password', mockAccountPassword); click('Sign In')
