@@ -4328,3 +4328,21 @@ body .detail-surface .approval-group.danger-zone h3{color:light-dark(#a11734,#ff
 .danger-zone .approval-setting input{flex:none}
 .danger-zone .approval-setting small{display:block;margin-top:4px;color:var(--minor);font-size:var(--size-compact);font-weight:400;line-height:1.4}
 .danger-zone .approval-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+
+.ipad-rotation{
+  position:fixed;
+  inset:0;
+  z-index:1700;
+  display:grid;
+  place-content:center;
+  justify-items:center;
+  gap:12px;
+  padding:24px;
+  background:var(--near);
+  color:var(--white);
+  text-align:center;
+}
+.ipad-rotation svg{color:var(--pink)}
+.ipad-rotation h1{margin:0;font-size:var(--size-title)}
+.ipad-rotation p{margin:0;color:var(--grey);font-size:var(--size-body)}
+body:has(.ipad-rotation) .notification-region{visibility:hidden}

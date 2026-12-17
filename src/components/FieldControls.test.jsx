@@ -320,7 +320,7 @@ it.each(['client', 'trainer'])('reopens %s search suggestions on click or typing
   expect(screen.getByRole('listbox')).toBeVisible()
 })
 
-it('requests device-specific native locks without blocking drafts when unsupported', async () => {
+it('requests portrait on installed phones and keeps rejected locks and browser tabs usable', async () => {
   const orientation = Object.assign(new EventTarget(), { type: 'portrait-primary', lock: vi.fn().mockRejectedValue(new Error('Unsupported')) })
   vi.stubGlobal('screen', { orientation, width: 390, height: 844 })
   vi.stubGlobal('matchMedia', query => ({ matches: ['(pointer: coarse)', '(display-mode: standalone)'].includes(query) }))
@@ -345,21 +345,66 @@ it('requests device-specific native locks without blocking drafts when unsupport
   expect(draft.closest('[inert]')).toBeNull()
   await act(async () => {})
   cleanup()
+  orientation.lock.mockClear()
   // A mobile UA alone must not trap a desktop keyboard context behind the portrait dialog.
   orientation.type = 'landscape-primary'
   vi.stubGlobal('matchMedia', () => ({ matches: false }))
   vi.stubGlobal('navigator', { userAgent: 'iPhone', platform: 'iPhone', maxTouchPoints: 0 })
   render(<DeviceOrientationLock />)
   expect(screen.queryByRole('dialog')).toBeNull()
-  cleanup()
-  // iPad with a precision pointer still uses landscape, and requests landscape without a blocking portrait prompt.
+  expect(orientation.lock).not.toHaveBeenCalled()
+})
+
+it('protects installed iPad drafts even with a precision pointer and a rejected landscape lock', async () => {
+  const orientation = Object.assign(new EventTarget(), { type: 'landscape-primary', lock: vi.fn().mockRejectedValue(new Error('Unsupported')) })
+  vi.stubGlobal('screen', { orientation })
   vi.stubGlobal('navigator', { userAgent: 'Macintosh', platform: 'MacIntel', maxTouchPoints: 5, standalone: true })
-  render(<DeviceOrientationLock />)
+  render(<><DeviceOrientationLock /><input aria-label="Draft" defaultValue="Unsaved" /></>)
+  expect(orientation.lock).toHaveBeenCalledWith('landscape')
+  const draft = screen.getByLabelText('Draft')
+  draft.focus()
+  act(() => window.dispatchEvent(new Event('resize')))
   expect(screen.queryByRole('dialog')).toBeNull()
   act(() => { orientation.type = 'portrait-primary'; orientation.dispatchEvent(new Event('change')) })
-  expect(orientation.lock).toHaveBeenLastCalledWith('landscape')
+  expect(orientation.lock).toHaveBeenCalledTimes(2)
+  expect(screen.getByRole('dialog', { name: 'Rotate your iPad' })).toHaveFocus()
+  expect(draft.closest('[inert]')).not.toBeNull()
+  act(() => { orientation.type = 'landscape-secondary'; window.dispatchEvent(new Event('pageshow')) })
   expect(screen.queryByRole('dialog')).toBeNull()
-  await act(async () => {})
+  expect(draft).toHaveFocus()
+  expect(draft).toHaveValue('Unsaved')
+})
+
+it('checks physical iPad orientation on launch and return without the Screen Orientation API', () => {
+  const installed = Object.assign(new EventTarget(), { matches: true })
+  vi.stubGlobal('matchMedia', query => query.includes('display-mode') ? installed : { matches: true })
+  vi.stubGlobal('navigator', { userAgent: 'iPad', maxTouchPoints: 5 })
+  vi.stubGlobal('screen', { width: 820, height: 1180 })
+  vi.stubGlobal('orientation', 0)
+  render(<DeviceOrientationLock />)
+  expect(screen.getByRole('dialog', { name: 'Rotate your iPad' })).toBeVisible()
+  act(() => { window.orientation = 90; window.dispatchEvent(new Event('orientationchange')) })
+  expect(screen.queryByRole('dialog')).toBeNull()
+  act(() => { window.orientation = 0; document.dispatchEvent(new Event('visibilitychange')) })
+  expect(screen.getByRole('dialog')).toBeVisible()
+  act(() => { installed.matches = false; installed.dispatchEvent(new Event('change')) })
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+it('keeps the iPad prompt above a late unlock screen and returns focus to authentication', () => {
+  vi.stubGlobal('navigator', { userAgent: 'iPad', maxTouchPoints: 5, standalone: true })
+  vi.stubGlobal('screen', { width: 820, height: 1180 })
+  const view = locked => <><DeviceOrientationLock /><input aria-label="Private draft" />
+    {locked && <ModalPortal blocking><section role="dialog" aria-label="Unlock"><input aria-label="Code" /></section></ModalPortal>}
+  </>
+  const mounted = render(view(false))
+  const prompt = screen.getByRole('dialog', { name: 'Rotate your iPad' })
+  mounted.rerender(view(true))
+  expect(prompt).toHaveFocus()
+  expect(screen.getByLabelText('Code').closest('[inert]')).not.toBeNull()
+  act(() => { vi.stubGlobal('orientation', 90); window.dispatchEvent(new Event('orientationchange')) })
+  expect(screen.getByLabelText('Code')).toHaveFocus()
+  expect(screen.getByLabelText('Private draft').closest('[inert]')).not.toBeNull()
 })
 
 it('keeps paged search controls outside the option list and preserves selection semantics', async () => {

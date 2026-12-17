@@ -242,6 +242,28 @@ test('M3 Add Client keeps Client name clear of Client type and uses compact acti
     await expect(page.getByRole('dialog', { name: 'Please rotate your device' })).toHaveCount(0)
     await expect(page.getByLabel('Client name', { exact: true })).toHaveValue('Size Test')
     await expect(birthday).toHaveValue('03/02/1990')
+    if (test.info().project.name === 'tablet') {
+      // Switch the same open draft from a Safari tab to simulated Home Screen mode.
+      const prompt = page.getByRole('dialog', { name: 'Rotate your iPad' })
+      await expect(prompt).toHaveCount(0)
+      await page.evaluate(() => {
+        Object.defineProperty(navigator, 'standalone', { configurable: true, value: true })
+        screen.orientation.type = 'portrait-primary'
+        screen.orientation.dispatchEvent(new Event('change'))
+      })
+      await expect(prompt).toBeVisible()
+      await expect(prompt).toBeFocused()
+      await expect(activeName.locator('xpath=ancestor::*[@inert]')).toHaveCount(1)
+      await expect(page.locator('body')).toHaveCSS('position', 'fixed')
+      await page.evaluate(() => {
+        screen.orientation.type = 'landscape-secondary'
+        screen.orientation.dispatchEvent(new Event('change'))
+      })
+      await expect(prompt).toHaveCount(0)
+      await expect(activeName).toBeFocused()
+      await expect(activeName).toHaveValue('Size Test')
+      await expect(birthday).toHaveValue('03/02/1990')
+    }
   }
   await continueTo(page, 'Package Details')
   await page.getByLabel('Start date', { exact: true }).fill('2026-09-07')

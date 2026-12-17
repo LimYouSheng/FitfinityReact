@@ -1,6 +1,6 @@
 # Fitfinity current progress and handover
 
-*Documentation review · 17 December 2026, 10:25 SGT*
+*Documentation review · 17 December 2026, 11:36 SGT*
 
 ## Current work
 
@@ -8,7 +8,9 @@
 
 The follow-up adds three independent [Danger Zone permissions](docs/business-rules.md#br-005), the [0066 migration](backend/migrations/versions/20261217_0066_admin_grants.py) and revised [staff invitations](docs/code-owners/notifications.md). Review the [Owner](docs/uat/owner.md) and [Admin](docs/uat/admin.md) worksheets with the updated [Oracle](tests/visual/oracle/screens.json). Confirm that changing an Admin’s authority requires a fresh sign-in and preserves each Trainer’s six selections.
 
-Full GitHub CI, installed-device checks and provider delivery remain pending for this follow-up. Keep live record cleanup, Cognito account changes and SES activation separate from this release.
+[PR 235](https://github.com/LimYouSheng/FitfinityReact/pull/235) now includes portrait installation settings for Android and the installed iPad landscape prompt. The component tests, focused browser cases and all three PWA build checks passed locally. Check GitHub CI on the updated head, then verify physical rotation with UAT-089 after deployment. Existing Android installations may need a manifest refresh.
+
+The developer test reset retained the Owner and MFA, library and package templates. Email dispatch remains disabled. Provider delivery and deployment remain separate checks.
 
 ## Developer deployment
 
