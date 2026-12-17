@@ -133,4 +133,12 @@ it('prepares every full detail on Next and reopens them without another HTTP req
   await adapter.readSessionPage({ page: 2 })
   for (const subject of ids) expect((await adapter.readPortalView({ view: 'session', subject })).data.session.outcome.trainerComments).toBe('Stored outcome')
   expect(fetch).toHaveBeenCalledTimes(requests)
+  // Conflict recovery bypasses freshness for this detail only. Keep the
+  // revision and key, without leaking the local option into the API query.
+  await adapter.readPortalView({ view: 'session', subject: ids[0], revalidate: true })
+  expect(fetch).toHaveBeenCalledTimes(requests + 1)
+  const params = new URL(fetch.mock.calls.at(-1)[0]).searchParams
+  expect(Object.fromEntries(params)).toEqual({ view: 'session', subject: ids[0], revision: 'a'.repeat(64) })
+  for (const subject of ids) await adapter.readPortalView({ view: 'session', subject })
+  expect(fetch).toHaveBeenCalledTimes(requests + 1)
 })

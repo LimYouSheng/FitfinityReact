@@ -1,6 +1,9 @@
 import { DANGER_ZONE, validDangerZone } from '../app/adminApprovals.js'
 
 const principalKey = user => [user.id, user.role, ...DANGER_ZONE.map(([key]) => user.dangerZone?.[key] === true)].join('/')
+// Bound only entry reads. Writes, including refresh-token consumption, retain
+// their own receipt and recovery rules. A stalled body also needs cancellation.
+const entryReads = new Set(['/auth/policy', '/auth/session', '/me', '/api/portal/context', '/api/portal/initial', '/api/directory'])
 let pendingPosts = 0
 export const hasPendingPost = () => pendingPosts > 0
 
@@ -73,10 +76,12 @@ export function createApiClient({ baseUrl = '', origin, fetchImpl = globalThis.f
     const at = generation
     const authorityAtDispatch = authorityEpoch
     let response, result
+    const deadline = method === 'GET' && !signal && entryReads.has(path) ? new AbortController() : null
+    const timer = deadline && setTimeout(() => deadline.abort(), 15000)
     if (method === 'POST') pendingPosts++
     try {
       response = await fetchImpl(`${base}${path}`, {
-        method, headers, credentials: 'include', cache: 'no-store', redirect: 'error', referrerPolicy: 'no-referrer', signal,
+        method, headers, credentials: 'include', cache: 'no-store', redirect: 'error', referrerPolicy: 'no-referrer', signal: deadline?.signal ?? signal,
         ...(method === 'POST' ? { body: JSON.stringify(body ?? {}) } : {}),
       })
       if (!response.headers.get('content-type')?.toLowerCase().includes('application/json')) throw new ApiError('API_RESPONSE', 'The staff service returned an unreadable response.')
@@ -84,9 +89,12 @@ export function createApiClient({ baseUrl = '', origin, fetchImpl = globalThis.f
     } catch (error) {
       assertGeneration(at)
       if (error instanceof ApiError) throw error
-      if (error.name === 'AbortError') throw error
+      if (error.name === 'AbortError' && !deadline?.signal.aborted) throw error
       throw Object.assign(new ApiError('NETWORK_ERROR', method === 'POST' ? 'The response was interrupted. Check the current state before trying again.' : 'Unable to reach the staff service. Check your connection and retry.'), { requestMethod: method })
-    } finally { if (method === 'POST') pendingPosts-- }
+    } finally {
+      if (deadline) clearTimeout(timer)
+      if (method === 'POST') pendingPosts--
+    }
     assertGeneration(at)
     if (method === 'GET' && authorityAtDispatch !== authorityEpoch) throw new ApiError('READ_SUPERSEDED', 'Authentication was verified again while this read was running.')
     if (response.status === 202 && result?.approvalPending === true) {

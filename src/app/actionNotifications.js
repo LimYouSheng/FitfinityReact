@@ -1,3 +1,7 @@
+export function withMessage(notice, messageId, navigate) {
+  return messageId && navigate ? { ...notice, viewMessage: () => navigate('messages', { messageId }) } : notice
+}
+
 export function scheduleNotification(subject, result) {
   return result.outcome === 'requested'
     ? { tone: 'info', message: `${subject} request sent for owner approval.` }

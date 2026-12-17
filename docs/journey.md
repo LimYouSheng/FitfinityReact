@@ -1,6 +1,6 @@
 # Fitfinity complete journey
 
-*Last updated · 17 December 2026, 10:25 SGT*
+*Last updated · 17 December 2026, 12:38 SGT*
 
 ## 17 December 2026 Singapore — Admin permissions and staff invitations
 
@@ -13317,3 +13317,15 @@ The older build failed the new portrait manifest check and both installed iPad t
 ## Password recovery feedback · 17 December 2026
 
 A confirmed password reset now uses the shared success banner on return to sign-in. The recovery-code instruction remains on its own step. Sign-in and MFA behavior are unchanged. The earlier inline result failed the updated test. All 31 focused unit tests and three browser recovery cases passed, along with lint and code health. Popup motion and a message shortcut are still proposals.
+
+## Recovery, feedback and walkthrough checks · 17 December 2026
+
+[PR 235](https://github.com/LimYouSheng/FitfinityReact/pull/235) passed all four workflows on `47e7afe1`. GitHub Pages updated the staff demo. The following changes live on the separate feedback branch.
+
+The booking walkthrough reproduced an obsolete Leave prompt after saving. A delayed shortcut now consults the live edit guard. Browser Back also left a loaded message unread because navigation could unmount the inbox first. The inbox now handles that traversal before route teardown. The exercise draft check distinguishes an open workspace, which waits for verified recovery, from a blocked cold start, which retries while visible. [Development](development.md) describes the automated checks and [Owner UAT](uat/owner.md) covers the physical steps.
+
+GitHub merged PR 235 as [86d8c108](https://github.com/LimYouSheng/FitfinityReact/commit/86d8c1083b5f1beafac86214304b84fc0ef068f9). Its tree matches the tested PR head. AWS deployment remains separate.
+
+The feedback branch keeps the Create Exercise button focusable during confirmation so Cancel returns keyboard focus. A two-minute conditional read keeps a visible session current outside editing. The same server revision protects a review and a competing save. Cancelling a conflicted draft requests the current version even inside the detail cache window. The master walkthrough now uses separate Owner and Trainer sign-ins against the same records. It checks both a late confirmation and simultaneous confirmations without choosing a winner in advance.
+
+Local verification passed all 16 ordered checkpoints on desktop Chromium, phone WebKit and tablet WebKit without skips or retries. The run used the migrated database and app API with synthetic authentication, outbound mail and device inputs. Chromium used its native capture API with virtual hardware. Physical device and delivery acceptance remain open. The six focused browser cases and 393 focused unit tests passed, as did lint, code health, API reference, master report validation and both local PWA checks.

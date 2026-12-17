@@ -16,13 +16,29 @@ const tones = {
   error: { icon: '!' },
 }
 
-function NotificationBanner({ notification, onDismiss }) {
+function NotificationBanner({ notification, dismissOwned }) {
+  const onDismiss = useCallback(() => dismissOwned(notification.id), [dismissOwned, notification.id])
   const bannerRef = useRef(null)
   const [hovered, setHovered] = useState(false)
   const [focused, setFocused] = useState(false)
   const [pressed, setPressed] = useState(null)
   const remaining = useRef(displayMs)
-  const { tone, message } = notification
+  const { tone, message, viewMessage } = notification
+  const leaving = useRef(null)
+  const dismiss = useCallback(() => {
+    const banner = bannerRef.current
+    if (!banner || leaving.current) return
+    if (!banner.animate || !window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches) {
+      onDismiss()
+      return
+    }
+    // User dismissal and expiry can animate. Scope changes remove the
+    // banner immediately, including while an older exit is still running.
+    const exit = banner.animate([{ opacity: 1 }, { opacity: 0, translate: '0 -10px' }], { duration: 150, easing: 'ease-in', fill: 'forwards' })
+    leaving.current = exit
+    banner.inert = true
+    exit.finished.then(onDismiss, onDismiss)
+  }, [onDismiss])
   const presentation = tones[tone]
   const timed = tone !== 'error' && !hovered && !focused && pressed === null
 
@@ -38,12 +54,12 @@ function NotificationBanner({ notification, onDismiss }) {
   useLayoutEffect(() => {
     if (!timed) return undefined
     const start = performance.now()
-    const timer = setTimeout(onDismiss, remaining.current)
+    const timer = setTimeout(dismiss, remaining.current)
     return () => {
       clearTimeout(timer)
       remaining.current = Math.max(0, remaining.current - (performance.now() - start))
     }
-  }, [onDismiss, timed])
+  }, [dismiss, timed])
 
   function press(event) {
     if (!event.isPrimary || event.button !== 0 || event.target.closest('button')) return
@@ -66,7 +82,8 @@ function NotificationBanner({ notification, onDismiss }) {
     }}>
     <span className="notification-icon" aria-hidden="true">{presentation.icon}</span>
     <p role={tone === 'error' ? 'alert' : 'status'} aria-atomic="true">{message}</p>
-    <button type="button" aria-label="Dismiss notification" onClick={onDismiss} className="icon-button"><ControlIcon name="close" /></button>
+    {viewMessage && <button type="button" className="notice-message" onClick={viewMessage}>View message</button>}
+    <button type="button" aria-label="Dismiss notification" onClick={dismiss} className="icon-button"><ControlIcon name="close" /></button>
   </div>
 }
 
@@ -74,15 +91,14 @@ export function NotificationProvider({ children }) {
   const [notification, setNotification] = useState(null)
   const sequence = useRef(0)
   const scope = useRef(0)
-  const dismiss = useCallback(() => setNotification(null), [])
   // Retire pending results even when a completed save hands its notice to the new profile.
   const clear = useCallback(({ preserveNotification = false } = {}) => {
     scope.current += 1
     if (!preserveNotification) setNotification(null)
   }, [])
-  const notify = useCallback(({ message, tone = 'success', connectionError = false }) => {
+  const notify = useCallback(({ message, tone = 'success', connectionError = false, viewMessage }) => {
     const id = ++sequence.current
-    setNotification({ id, message, connectionError, tone: tones[tone] ? tone : 'info' })
+    setNotification({ id, message, connectionError, viewMessage, tone: tones[tone] ? tone : 'info' })
     return id
   }, [])
 
@@ -117,7 +133,7 @@ export function NotificationProvider({ children }) {
   return <NotificationContext.Provider value={value}>
     {children}
     {notification && createPortal(<div className="notification-region">
-      <NotificationBanner key={notification.id} notification={notification} onDismiss={dismiss} />
+      <NotificationBanner key={notification.id} notification={notification} dismissOwned={dismissOwned} />
     </div>, document.body)}
   </NotificationContext.Provider>
 }

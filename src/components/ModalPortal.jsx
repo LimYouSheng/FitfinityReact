@@ -35,6 +35,25 @@ function isolateLayers() {
   }
 }
 
+// Release focus and remove all private content immediately. Only an empty,
+// non-interactive shade survives the close, including after a committed save.
+function fadeShade(element) {
+  const backdrop = element.querySelector(':scope > .modal-backdrop')
+  if (!backdrop?.animate || !window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches) return
+  const background = getComputedStyle(backdrop).backgroundColor
+  queueMicrotask(() => {
+    // Strict Mode can reattach the same layer. A replacement dialog owns its own shade.
+    if (element.isConnected || modalLayers.length) return
+    const shade = document.createElement('div')
+    shade.inert = true
+    Object.assign(shade.style, { position: 'fixed', inset: '0', zIndex: '999', background, pointerEvents: 'none' })
+    document.body.append(shade)
+    const animation = shade.animate({ opacity: [1, 0] }, { duration: 140, easing: 'ease-out' })
+    const remove = () => shade.remove()
+    animation.finished.then(remove, remove)
+  })
+}
+
 function focusDialog(element) {
   const dialog = element.querySelector('[role="dialog"]') ?? element
   const target = dialog.querySelector('[data-modal-initial-focus]') ?? focusable(dialog)[0]
@@ -87,6 +106,7 @@ export default function ModalPortal({ children, blocking = false, exclusive = fa
       document.removeEventListener('focusin', keepFocus)
       document.removeEventListener('keydown', onKeyDown, true)
       const wasActive = isActive()
+      if (wasActive && !blocking && !exclusive) fadeShade(layer.element)
       // Preserve the stack relationship even if a touch click left focus on
       // the body. A removed parent must pass its return target to its child.
       for (const remaining of modalLayers) {

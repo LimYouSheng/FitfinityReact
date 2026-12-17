@@ -1,3 +1,4 @@
+import { onRouteTraversal } from '../app/historyTraversal.js'
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { useEditGuard } from '../components/EditGuardProvider.jsx'
 import { trackPwaReturn } from '../app/pwaReturn.js'
@@ -36,12 +37,17 @@ export default function useAppNavigation(userId = '', onLeave, onViewExpired) {
   const live = useRef({ activeEdit, guardNavigation })
   live.current = { activeEdit, guardNavigation }
 
-  const write = useCallback((next, replace = false, preserveView = false, preserveNotification = false) => {
+  const write = useCallback((next, { replace = false, preserveView = false, preserveNotification = false, messageId } = {}) => {
     if (!mounted.current) return
     persistScroll.current()
     const nextPath = cleanPath(next)
     const depth = (history.state?.fitfinityDepth ?? current.current?.depth ?? 0) + (replace ? 0 : 1)
     const state = { fitfinity: true, fitfinityDepth: depth, fitfinityPath: nextPath, fitfinityUserId: userId }
+    // The inbox reads the exact receipt using its own access checks. Back
+    // from a banner shortcut returns directly to the originating session.
+    if (nextPath === 'messages' && messageId) {
+      Object.assign(state, { fitfinityOverlay: 'message', fitfinityOverlayId: crypto.randomUUID(), messageId })
+    }
     if (preserveView && history.state?.fitfinityUserId === userId) {
       state.fitfinityPageState = history.state.fitfinityPageState
       state.fitfinityScroll = history.state.fitfinityScroll
@@ -142,13 +148,13 @@ export default function useAppNavigation(userId = '', onLeave, onViewExpired) {
       // Restore the real history entry before prompting, preserving the draft and Forward stack.
       restore(transactionNext.origin, entry)
     }
-    window.addEventListener('popstate', sync)
+    const stopTraversal = onRouteTraversal(sync)
     window.addEventListener('hashchange', sync)
     const resetNavigation = () => {
       pending.current = null
       allowedTraversal.current = false
       scrollPositions.current.clear()
-      write('dashboard', true)
+      write('dashboard', { replace: true })
     }
     const stopTracking = trackPwaReturn(() => {
       resetNavigation()
@@ -160,7 +166,7 @@ export default function useAppNavigation(userId = '', onLeave, onViewExpired) {
       stopTracking()
       mounted.current = false
       pending.current = null
-      window.removeEventListener('popstate', sync)
+      stopTraversal()
       window.removeEventListener('hashchange', sync)
       window.removeEventListener(PORTAL_SESSION_ENDED, resetNavigation)
     }
@@ -236,22 +242,24 @@ export default function useAppNavigation(userId = '', onLeave, onViewExpired) {
       window.dispatchEvent(new CustomEvent(PORTAL_NAVIGATION, { detail: { path: cleanPath(next), reselect: true } }))
       return Promise.resolve(false)
     }
-    return guardNavigation(() => write(next, options.replace, options.preserveView, options.preserveNotification))
-  }, [guardNavigation, write])
+    // A saved banner can outlive the editor that issued it. Check the draft
+    // active at the moment of the press, including any newly started edit.
+    return live.current.guardNavigation(() => write(next, options))
+  }, [write])
 
   const goBack = useCallback(fallback => {
     if (!mounted.current || pending.current || allowedTraversal.current) return Promise.resolve(false)
-    return guardNavigation(() => {
+    return live.current.guardNavigation(() => {
       if (!mounted.current) return
       persistScroll.current()
       if ((history.state?.fitfinityDepth ?? 0) > 0) {
         allowedTraversal.current = true
         history.back()
-      } else write(fallback, true)
+      } else write(fallback, { replace: true })
     })
-  }, [guardNavigation, write])
+  }, [write])
 
-  const replacePath = useCallback(next => write(next, true), [write])
+  const replacePath = useCallback(next => write(next, { replace: true }), [write])
   const values = entry.state?.fitfinityUserId === userId ? entry.state.fitfinityPageState ?? {} : {}
   return { path, navigate, goBack, replacePath, canGoBack: entry.depth > 0 || path !== 'dashboard', pageState: { values, setValue } }
 }

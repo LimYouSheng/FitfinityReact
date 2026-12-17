@@ -8,10 +8,12 @@ export default function useStartupReconnect(blocked, refresh) {
   useEffect(() => {
     if (!blocked) return
     let active = true, pending = false, step = 0, timer
-    const available = () => active && !document.hidden && navigator.onLine !== false
+    // Connectivity hints can stay stale after a PWA resumes. Keep one slow
+    // foreground probe even if the browser never announces reconnection.
+    const available = () => active && !document.hidden
     const schedule = () => {
       clearTimeout(timer)
-      if (available() && !pending) timer = setTimeout(reconnect, delays[step])
+      if (available() && !pending) timer = setTimeout(reconnect, navigator.onLine === false ? delays.at(-1) : delays[step])
     }
     async function reconnect() {
       clearTimeout(timer)
@@ -27,16 +29,17 @@ export default function useStartupReconnect(blocked, refresh) {
       }
     }
     const pause = () => { clearTimeout(timer); step = 0 }
+    const offline = () => { pause(); schedule() }
     const returned = () => { if (document.hidden) pause(); else void reconnect() }
     window.addEventListener('online', reconnect)
-    window.addEventListener('offline', pause)
+    window.addEventListener('offline', offline)
     document.addEventListener('visibilitychange', returned)
     schedule()
     return () => {
       active = false
       pause()
       window.removeEventListener('online', reconnect)
-      window.removeEventListener('offline', pause)
+      window.removeEventListener('offline', offline)
       document.removeEventListener('visibilitychange', returned)
     }
   }, [blocked, refresh])

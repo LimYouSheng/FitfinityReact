@@ -1,3 +1,5 @@
+import { concurrentSummaries } from './masterConcurrency.js'
+import { captureWrites, editBooking, preserveDraft, stayAndCancel, twice } from './masterInteractions.js'
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
@@ -23,12 +25,25 @@ async function ownerProfile(page) {
   await field(page, 'Owner phone number').fill('91234567')
   await field(page, 'Owner birthday').fill('1990-01-02')
   await field(page, 'Owner gender').selectOption('Other')
+  await test.step('Back, stay and cancel without writing the profile', () => stayAndCancel(page, before))
   await button(page, 'Save').click()
-  await button(page.getByRole('dialog'), 'Save Changes').click()
+  await twice(page, button(page.getByRole('dialog'), 'Save Changes'))
   await expect(page.getByRole('heading', { name: 'Journey Owner' })).toBeVisible()
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Journey Owner' })).toBeVisible()
   expect((await read(page, '/api/owner-profile')).email).toBe(before.email)
+}
+
+async function createExercise(page, name) {
+  await page.goto('/#/exercises')
+  await button(page, 'Add Exercise').click()
+  await page.getByRole('textbox', { name: 'Exercise name', exact: true }).fill(name)
+  await page.getByRole('combobox', { name: 'Category', exact: true }).selectOption('Lower Body')
+  await confirm(page, 'Create Exercise')
+  await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
+  const matches = (await read(page, '/api/exercise-library')).items.filter(item => item.name === name)
+  expect(matches).toHaveLength(1)
+  expect(matches[0]).toMatchObject({ category: 'Lower Body', status: 'active' })
 }
 
 async function createPackage(page, token) {
@@ -69,7 +84,7 @@ async function forms(page, client) {
   const review = page.getByRole('dialog')
   await expect(review.getByText('Static Balance', { exact: true })).toBeVisible()
   await expect(review).toContainText('replaces all answers, including blanks')
-  await button(review, 'Import').click()
+  await twice(page, button(review, 'Import'))
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await page.reload()
   await openHealth(page)
@@ -206,15 +221,22 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as bundle:
 const step = (title, action) => (...args) => test.step(title, () => action(...args))
 
 test('Owner and Trainer complete one stateful client journey', async ({ page, browserName }, info) => {
+  const verifyWrites = captureWrites(page)
   await test.step('Owner edits profile and reloads', () => ownerProfile(page))
   const result = await test.step('Invite, purchase, switch roles, plan, record, sign twice and complete', () =>
     runSessionJourney(page, browserName, info, {
+      twice,
+      concurrentSummaries,
+      editBooking: step('Reschedule through the session editor with a rapid repeat press', editBooking),
+      preserveDraft: step('Preserve the exercise draft offline and after cancelling Save', preserveDraft),
+      createExercise: step('Create an exercise through the library', createExercise),
       createPackage: step('Create a new package', createPackage),
       forms: step('Export eleven forms and import an edited draft', forms),
       checkBooking: step('Check both dates and reject a stale booking', checkBooking),
       secondClient: step('Trainer creates a separate client without overlapping slots', secondClient),
       plan: step('Trainer checks the unfiltered exercise library, selects a result and saves the plan', plan),
     }))
+  await test.step('Verify one write per repeated action', () => verifyWrites(result.booking.id))
   await test.step('Count the exact session once in remuneration', () => payment(page, result))
   await test.step('Download session PDF and share it with the exact saved video', () => exportSession(page, result))
 })

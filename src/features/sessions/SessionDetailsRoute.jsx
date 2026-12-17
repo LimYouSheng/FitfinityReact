@@ -3,7 +3,7 @@ import usePortalData from '../../hooks/usePortalData.js'
 import usePortalActions from '../../hooks/usePortalActions.js'
 import SessionDetailsPage from './SessionDetailsPage.jsx'
 import { managesOperations } from '../../app/permissions.js'
-import { planNotification, scheduleNotification } from '../../app/actionNotifications.js'
+import { planNotification, scheduleNotification, withMessage } from '../../app/actionNotifications.js'
 
 export default function SessionDetailsRoute({ selectedSession, navigate, openClient }) {
   const { snapshot, services, today } = usePortalData()
@@ -68,22 +68,22 @@ export default function SessionDetailsRoute({ selectedSession, navigate, openCli
         await reload()
       }}
       onSaveDetails={async patch => {
-        await runAction(() => sessionService.updateDetails({ sessionId: selectedSession.id, patch }), { message: 'Session details saved.' })
+        await runAction(() => sessionService.updateDetails({ sessionId: selectedSession.id, patch }), result => withMessage({ message: 'Session details saved.' }, result.messageId, navigate))
         await reload()
       }}
       onRequestTimeChange={async patch => {
-        const result = await runAction(() => sessionService.requestTimeChange({ sessionId: selectedSession.id, patch }), result => scheduleNotification('Session time', result))
+        const result = await runAction(() => sessionService.requestTimeChange({ sessionId: selectedSession.id, patch }), result => withMessage(scheduleNotification('Session time', result), result.messageId, navigate))
         await reload()
         return result
       }}
       onPreviewPostponement={() => sessionService.previewPostponement({ sessionId: selectedSession.id })}
       onPostpone={async (expected, requestKey) => {
-        const result = await runAction(() => sessionService.postpone({ sessionId: selectedSession.id, expected, requestKey }), result => ({ message: result.outcome === 'requested' ? 'Postponement sent for approval.' : 'Session postponed. Undo is available in Messages for 24 hours.' }))
+        const result = await runAction(() => sessionService.postpone({ sessionId: selectedSession.id, expected, requestKey }), result => withMessage({ message: result.outcome === 'requested' ? 'Postponement requested. The booking stays unchanged until approved.' : 'Session postponed.' }, result.messageId, navigate))
         await reload()
         return result
       }}
       onRequestTrainerChange={async trainerId => {
-        const result = await runAction(() => sessionService.requestTrainerChange({ sessionId: selectedSession.id, replacementTrainerId: trainerId }), result => scheduleNotification('Trainer change', result))
+        const result = await runAction(() => sessionService.requestTrainerChange({ sessionId: selectedSession.id, replacementTrainerId: trainerId }), result => withMessage(scheduleNotification('Trainer change', result), result.messageId, navigate))
         await reload()
         return result
       }}

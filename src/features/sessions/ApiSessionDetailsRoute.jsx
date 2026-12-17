@@ -34,13 +34,16 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
   const [storedState, setState] = useState(null), [attempt, setAttempt] = useState(0)
   const [refreshError, setRefreshError] = useState('')
   const editing = useRef(false)
+  const staleReview = useRef(false)
   useEffect(() => { editing.current = Boolean(activeEdit) }, [activeEdit])
   const inlineEditorClosed = useCallback(() => {
     if (saved) return
     editing.current = false
     // A cache hit can return the same parent object that arrived while editing.
     // Release the reviewed projection even when that reference does not change.
-    if (readDetail) void readDetail().then(() => setAttempt(n => n + 1)).catch(() => {})
+    const revalidate = staleReview.current
+    staleReview.current = false
+    if (readDetail) void readDetail(revalidate).then(() => setAttempt(n => n + 1)).catch(() => {})
     else setAttempt(n => n + 1)
   }, [saved, readDetail])
   const lifetime = useRef(null)
@@ -138,7 +141,11 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
   const verified = async (previous, review) => {
     if (previous?.uncertain) return previous
     const current = beginSave()
-    const result = await review(reviewInput)
+    let result
+    try { result = await review(reviewInput) } catch (error) {
+      if (current() && error.status === 409) staleReview.current = true
+      throw error
+    }
     if (!current()) throw new Error('This session is no longer open.')
     if (result.uncertain) throw new Error('Check the original session save before continuing.')
     return result
@@ -147,10 +154,12 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
     try {
       const result = await submit()
       setValue(null)
-      if (notice) onChangeSaved?.(notice)
+      if (result?.messageId) onChangeSaved?.(notice, result.messageId)
+      else if (notice) onChangeSaved?.(notice)
       setSaved('portal')
       return result
     } catch (error) {
+      if (error.status === 409) staleReview.current = true
       setValue(error.status >= 400 && error.status < 500 ? null : { ...value, uncertain: true })
       throw error
     }
@@ -203,7 +212,7 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
   const saveDetails = async (patch, choices) => {
     const view = choices && !retainedBooking ? choices : await verified(retainedBooking, services.reviewSessionBooking)
     return saveSection({ ...view, draft: patch }, setBooking,
-      () => services.sessionService.updateDetails({ sessionId: id, reviewed: view.reviewed, patch }))
+      () => services.sessionService.updateDetails({ sessionId: id, reviewed: view.reviewed, patch }), 'Session details saved.')
   }
   const previewPostponement = async signal => {
     const viewed = await services.sessionService.previewPostponement({ sessionId: id })
@@ -215,7 +224,7 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
     const result = await services.sessionService.postpone({ sessionId: id, expected, requestKey, reviewed: postponement.reviewed })
     const message = result.outcome === 'requested' ? 'Postponement requested. The booking stays unchanged until approved.' : 'Session postponed.'
     // The refreshed booking scope can remount this route; the shared notice survives it.
-    if (onChangeSaved) onChangeSaved(message)
+    if (onChangeSaved) onChangeSaved(message, result.messageId)
     else setPostponementNotice(message)
     setSaved('portal')
     return result
@@ -225,7 +234,7 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
     const input = { sessionId: id, reviewed, ...(kind === 'time' ? { patch } : { replacementTrainerId: patch }) }
     const result = await services.sessionService[kind === 'time' ? 'requestTimeChange' : 'requestTrainerChange'](input)
     const message = result.outcome === 'requested' ? 'Change requested. The booking stays unchanged until approved.' : 'Session change saved.'
-    if (onChangeSaved) onChangeSaved(message)
+    if (onChangeSaved) onChangeSaved(message, result.messageId)
     else setChangeNotice(message)
     setSaved('portal')
     return result

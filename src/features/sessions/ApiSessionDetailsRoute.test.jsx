@@ -486,7 +486,7 @@ it('keeps committed-save refresh recovery reachable after the calendar changes s
   value.session.date = '2026-10-20'
   const changed = { ...value, session: { ...value.session, version: 2, scheduleState: 'open', date: null, from: null, to: null, sessionNumber: null } }
   let finishRefresh
-  const save = vi.fn().mockResolvedValue({ outcome: 'applied' })
+  const save = vi.fn().mockResolvedValue({ outcome: 'applied', messageId: directoryId(89) })
   const services = {
     refresh: vi.fn(() => new Promise(resolve => { finishRefresh = resolve })),
     readSessionDetails: vi.fn().mockResolvedValueOnce(value).mockRejectedValueOnce(new Error('Refresh failed')).mockResolvedValue(changed),
@@ -498,7 +498,7 @@ it('keeps committed-save refresh recovery reachable after the calendar changes s
   fireEvent.click(screen.getByRole('button', { name: 'Postpone', exact: true }))
   fireEvent.click(await screen.findByRole('button', { name: 'Confirm', exact: true }))
   await vi.waitFor(() => expect(services.refresh).toHaveBeenCalledTimes(1))
-  expect(onChangeSaved).toHaveBeenCalledExactlyOnceWith('Session postponed.')
+  expect(onChangeSaved).toHaveBeenCalledExactlyOnceWith('Session postponed.', directoryId(89))
   await act(async () => { view.select(changed.session); finishRefresh() })
   services.refresh.mockResolvedValue(undefined)
   window.dispatchEvent(new CustomEvent('fitfinity:navigation', { detail: { path: location.hash } }))
@@ -617,4 +617,37 @@ it.each(['loaded', 'failed'])('holds Save Plan through the write and detail refr
   }
   expect(dialog).not.toBeInTheDocument()
   expect(saveExercisePlan).toHaveBeenCalledTimes(1)
+})
+
+it('rechecks one visible session without polling hidden tabs, overlapping reads or replacing active drafts', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+  const data = sessionDetail(sessionDetailData(), directoryId(30), staff)
+  const next = { ...data, session: { ...data.session, version: data.session.version + 1, clientSummary: 'Owner changed this session' } }
+  let finish
+  const readPortalView = vi.fn().mockResolvedValueOnce({ data, scope: conditionalScope })
+    .mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+  const view = show({ readPortalView }, { conditional: true, capabilities: { sessionSummaryWrites: true } })
+  await screen.findByText('Stored client summary')
+  const tick = () => act(async () => { await vi.advanceTimersByTimeAsync(120000) })
+  const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+  try {
+    await tick()
+    expect(readPortalView).toHaveBeenCalledTimes(1)
+    hidden.mockReturnValue(false)
+    await tick()
+    expect(readPortalView).toHaveBeenLastCalledWith({ view: 'session', subject: directoryId(30), revalidate: true })
+    await tick()
+    expect(readPortalView).toHaveBeenCalledTimes(2)
+    await act(async () => finish({ data: next, scope: conditionalScope }))
+    expect(screen.getByText('Owner changed this session')).toBeVisible()
+    const panel = within(document.querySelector('.client-summary-panel'))
+    fireEvent.click(panel.getByRole('button', { name: 'Edit' }))
+    const field = panel.getByLabelText('Client-facing summary')
+    fireEvent.change(field, { target: { value: 'Trainer draft' } })
+    await tick()
+    expect(field).toHaveValue('Trainer draft')
+    view.unmount()
+    await tick()
+    expect(readPortalView).toHaveBeenCalledTimes(2)
+  } finally { hidden.mockRestore() }
 })

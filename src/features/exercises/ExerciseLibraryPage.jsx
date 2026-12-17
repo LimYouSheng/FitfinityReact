@@ -64,10 +64,12 @@ function ExerciseDetail({ exercise, exercises, categories, creating, cataloguePe
     const validation = exerciseDraftErrors(nextDraft, exercises, exercise?.id, categories)
     setErrors(validation)
     if (!uncertain && (Object.keys(validation).length || (!statusOnly && mediaError))) return
-    pending.current = true; setBusy(true); setError('')
+    // Keep the opener focusable until the confirmation actually starts saving.
+    pending.current = true; setError('')
     try {
       const action = statusOnly ? nextDraft.status === 'active' ? 'Reactivate Exercise' : 'Deactivate Exercise' : creating ? 'Create Exercise' : 'Save Exercise'
       const commit = async () => {
+        setBusy(true)
         const options = uncertain ? original.current : { id: exercise?.id, expectedVersion: (statusOnly ? exercise : reviewed.current)?.version, draft: nextDraft,
           mediaFile: statusOnly ? null : file, removeMedia: statusOnly ? false : removeMedia }
         original.current = options

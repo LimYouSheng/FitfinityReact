@@ -18,6 +18,9 @@ function show(route = 'dashboard', data = directoryData(), authentication = {}) 
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
   const state = { data, unavailable: false, signedIn: true, ...authentication }
   const fetchImpl = vi.fn(async (url, options) => {
+    if (state.stalled && url.endsWith(state.stalled)) {
+      return new Promise((_, reject) => options.signal.addEventListener('abort', () => reject(options.signal.reason), { once: true }))
+    }
     if (state.networkDown) throw new TypeError('Network unavailable')
     const path = new URL(url, 'https://api.example').pathname
     if (path === '/auth/policy') return jsonResponse(authPolicy)
@@ -57,13 +60,16 @@ it.each([true, false])('recovers the cold-open connection loader without navigat
   const calls = state.fetch.mock.calls.length
   await act(async () => { window.dispatchEvent(new Event('focus')) })
   expect(state.fetch).toHaveBeenCalledTimes(calls)
-  state.networkDown = false
   if (online) {
+    state.networkDown = false
     // Wi-Fi can remain connected throughout a loss of Internet access.
     await act(async () => { await vi.advanceTimersByTimeAsync(2000) })
   } else {
-    await act(async () => { await vi.advanceTimersByTimeAsync(60000) })
+    await act(async () => { await vi.advanceTimersByTimeAsync(29999) })
     expect(state.fetch).toHaveBeenCalledTimes(calls)
+    await act(async () => { await vi.advanceTimersByTimeAsync(1) })
+    expect(state.fetch).toHaveBeenCalledTimes(calls + 1)
+    state.networkDown = false
     network.mockReturnValue(true)
     await act(async () => {
       window.dispatchEvent(new Event('online'))
@@ -75,6 +81,37 @@ it.each([true, false])('recovers the cold-open connection loader without navigat
   expect(document.querySelector('.account-loading')).toBeNull()
   expect(state.fetch.mock.calls.filter(([url]) => url.endsWith('/me'))).toHaveLength(1)
   expect(state.fetch.mock.calls.some(([, init]) => init.method === 'POST')).toBe(false)
+})
+
+it('recovers a missed online event while the browser still reports offline', async () => {
+  vi.useFakeTimers()
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  const state = show('clients', directoryData(), { networkDown: true })
+  await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+  state.networkDown = false
+  await act(async () => { await vi.advanceTimersByTimeAsync(30000) })
+  expect(screen.getByRole('button', { name: 'List filters' })).toBeVisible()
+  const calls = state.fetch.mock.calls.length
+  await act(async () => { await vi.advanceTimersByTimeAsync(60000) })
+  expect(state.fetch).toHaveBeenCalledTimes(calls)
+  expect(state.fetch.mock.calls.every(([, init]) => init.method === 'GET')).toBe(true)
+})
+
+it.each(['/auth/policy', '/me', '/api/directory'])('aborts stalled %s and reconnects without a second overlapping read', async stalled => {
+  vi.useFakeTimers()
+  const state = show('clients', directoryData(), { stalled })
+  await act(async () => { await vi.advanceTimersByTimeAsync(14999) })
+  const requests = () => state.fetch.mock.calls.filter(([url]) => url.endsWith(stalled))
+  expect(requests()).toHaveLength(1)
+  expect(requests()[0][1].signal.aborted).toBe(false)
+  await act(async () => { await vi.advanceTimersByTimeAsync(1) })
+  expect(requests()[0][1].signal.aborted).toBe(true)
+  expect(document.querySelector('.loading-caption')).toHaveTextContent('Checking your connection…')
+  state.stalled = null
+  await act(async () => { await vi.advanceTimersByTimeAsync(2000) })
+  expect(screen.getByRole('button', { name: 'List filters' })).toBeVisible()
+  expect(requests()).toHaveLength(2)
+  expect(state.fetch.mock.calls.every(([, init]) => init.method === 'GET')).toBe(true)
 })
 
 it('waits while hidden, retries an early online signal and stops after reaching sign in', async () => {

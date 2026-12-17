@@ -130,11 +130,13 @@ async function enterInvitedAccount(page, email, name) {
   await expect(page.getByRole('heading', { name: `Welcome back, ${name}`, exact: true })).toBeVisible()
 }
 
-async function signAndComplete(page) {
+async function signAndComplete(page, walkthrough) {
   for (const [action, label] of [['Client Sign', 'Draw client signature'], ['Trainer Sign', 'Draw trainer signature']]) {
     await button(page, action).click()
     await drawSignature(page, label)
-    await button(page.getByRole('dialog'), action === 'Client Sign' ? 'Save Signature' : 'Complete Session').click()
+    const submit = button(page.getByRole('dialog'), action === 'Client Sign' ? 'Save Signature' : 'Complete Session')
+    if (walkthrough) await walkthrough.twice(page, submit)
+    else await submit.click()
     if (action === 'Client Sign') await expect(page.getByRole('dialog')).toHaveCount(0)
   }
   await expect(page.getByLabel('Session status summary')).toHaveText('Completed')
@@ -176,7 +178,7 @@ async function inspectClip(video) {
   })
 }
 
-async function planExercises(page, exercise, checkChoices) {
+async function planExercises(page, exercise, checkChoices, walkthrough) {
   await button(page, 'Start Plan').click()
   await page.getByRole('combobox', { name: 'Exercise 1 name' }).click()
   if (checkChoices) await checkChoices()
@@ -192,9 +194,13 @@ async function planExercises(page, exercise, checkChoices) {
   await page.getByRole('combobox', { name: 'Exercise 1 name' }).click()
   await button(page, 'Custom Exercise').click()
   await field(page, 'Exercise 1 custom name').fill('Warm-up walk')
+  if (walkthrough) await walkthrough.preserveDraft(page)
   await button(page, 'Save').click()
-  await button(page.getByRole('dialog'), 'Save Plan').click()
+  const submit = button(page.getByRole('dialog'), 'Save Plan')
+  if (walkthrough) await walkthrough.twice(page, submit)
+  else await submit.click()
   await expect(page.locator('.exercise-display-title > strong')).toHaveText(['Warm-up walk', exercise])
+  if (walkthrough) await expect(page.getByLabel('No connection', { exact: true })).toHaveCount(0)
 }
 
 export async function runSessionJourney(page, browserName, testInfo, walkthrough) {
@@ -206,9 +212,10 @@ export async function runSessionJourney(page, browserName, testInfo, walkthrough
   const token = randomUUID(), name = `Client ${token}`, trainer = `Coach ${token}`
   const clientEmail = `client-${token}@example.test`, trainerEmail = `coach-${token}@example.test`
   const exercise = `Squat ${token.slice(0, 8)}`
+  if (walkthrough) await walkthrough.createExercise(page, exercise)
   const [trainerId] = await Promise.all([
     inviteTrainer(page, trainer, trainerEmail, weekday, Boolean(walkthrough)),
-    prepareLibraryExercise(page, exercise),
+    !walkthrough && prepareLibraryExercise(page, exercise),
   ])
   const template = walkthrough ? await walkthrough.createPackage(page, token) : directory.packages.find(row => row.name === 'Two sessions')
   const client = await onboardClient(page, name, clientEmail, trainerId, template.id, start, weekday)
@@ -232,7 +239,7 @@ export async function runSessionJourney(page, browserName, testInfo, walkthrough
   const review = await read(page, `${sessionPath}/booking-review`)
   expect(review.session).toMatchObject({ id: booking.id, date: start, trainerId, startsAt: '18:00', endsAt: '19:00' })
   const change = { date: directory.businessDate, trainerId, startsAt: '00:00', endsAt: '01:00' }
-  const rescheduled = await post(page, `${sessionPath}/booking`, { expected: review.expected, ...change })
+  const rescheduled = walkthrough ? await walkthrough.editBooking(page, sessionPath, change) : await post(page, `${sessionPath}/booking`, { expected: review.expected, ...change })
   expect(rescheduled.status()).toBe(200)
   expect(await rescheduled.json()).toMatchObject({ client: { id: client.id }, session: { id: booking.id, ...change } })
   expect((await read(page, `${sessionPath}/details`)).session).toMatchObject({ id: booking.id, ...change })
@@ -240,12 +247,14 @@ export async function runSessionJourney(page, browserName, testInfo, walkthrough
   await enterInvitedAccount(page, trainerEmail, trainer)
   if (walkthrough) await walkthrough.secondClient(page, { client, token, trainerId, template, start, weekday })
   await page.goto(`/#/sessions/${booking.id}`)
-  if (walkthrough) await walkthrough.plan(page, exercise, planExercises)
+  if (walkthrough) await walkthrough.plan(page, exercise, (page, name, check) => planExercises(page, name, check, walkthrough))
   else await planExercises(page, exercise)
   await button(page, `Manage video for ${exercise}`).click()
   await field(page, 'Include original audio (if present)').check()
   const camera = field(page, `Record new video for ${exercise}`)
-  const supported = await provideCamera(page)
+  const supported = walkthrough
+    ? browserName === 'chromium' || await page.evaluate(() => Boolean(window.MediaRecorder && HTMLCanvasElement.prototype.captureStream))
+    : await provideCamera(page)
   if (browserName === 'chromium') expect(supported).toBe(true)
   await camera.click()
   const intent = page.waitForRequest(request => request.url().endsWith('/api/session-media/intents') && request.method() === 'POST')
@@ -285,6 +294,7 @@ export async function runSessionJourney(page, browserName, testInfo, walkthrough
   }
   await expect(button(page.getByRole('dialog'), 'Close')).toHaveCount(0)
   await button(page.getByRole('dialog'), 'Close dialog').click()
+  if (walkthrough) await walkthrough.concurrentSummaries(page, booking.id)
   const trainerComments = 'Reviewed range of motion before signing.'
   const clientSummary = 'Completed the warm-up and three rounds.'
   for (const [selector, label, value, title, action] of [
@@ -298,7 +308,7 @@ export async function runSessionJourney(page, browserName, testInfo, walkthrough
     await button(page.getByRole('dialog', { name: title, exact: true }), action).click()
     await expect(panel.getByText(value, { exact: true })).toBeVisible()
   }
-  await signAndComplete(page)
+  await signAndComplete(page, walkthrough)
   // Completion is confirmed above. Independently verify durable state, delivery and
   // a fresh UI read together, retaining the same account/database and all assertions.
   const [final, deliveries] = await Promise.all([

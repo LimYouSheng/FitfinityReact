@@ -1,16 +1,14 @@
 # Fitfinity current progress and handover
 
-*Documentation review · 17 December 2026, 11:59 SGT*
+*Documentation review · 17 December 2026, 12:38 SGT*
 
 ## Current work
 
-The local `feat/feedback-motion` follow-up starts from PR 235 at `47e7afe1`. Password reset now confirms success once through the shared sign-in banner. The popup and banner motion proposal and the signed-in message shortcut remain under review. Keep this work separate from the running rotation and permissions checks.
+The local `feat/feedback-motion` follow-up starts from PR 235 at `47e7afe1`. Password reset now confirms success once through the shared sign-in banner. Ordinary popup and banner transitions respect reduced motion. Booking edits, requests and postponements with a receipt can open the exact authorized message. Current drafts remain guarded. Cold startup recovers from missed connectivity events and stalled entry reads. The [master walkthrough](tests-api/master.walkthrough.js) now includes native Back and Forward, repeat presses, cancellation, offline editing, message state and independent persistence checks. Two staff accounts edit the same summary, first in sequence and then simultaneously. A conflicted editor keeps the draft until Cancel retrieves the current server version. A visible session detail rechecks every two minutes outside editing. The [recipient review](docs/code-owners/notifications.md) documents channel differences. No notification routing, dispatch or push changes are included.
 
-`feat/admin-danger-zone` builds on [PR 234](https://github.com/LimYouSheng/FitfinityReact/pull/234) at `f03c7fb3`. That PR covers weekly schedules, Undo, signing, pay history on return, session columns, profile dividers and the [API menu](docs/api-contract/index.md). Its GitHub checks passed separately. The notification audit remains separate.
+Local feedback verification passed the three master journeys, six focused browser cases and 393 focused unit tests. GitHub CI for the feedback branch is pending publication.
 
-The follow-up adds three independent [Danger Zone permissions](docs/business-rules.md#br-005), the [0066 migration](backend/migrations/versions/20261217_0066_admin_grants.py) and revised [staff invitations](docs/code-owners/notifications.md). Review the [Owner](docs/uat/owner.md) and [Admin](docs/uat/admin.md) worksheets with the updated [Oracle](tests/visual/oracle/screens.json). Confirm that changing an Admin’s authority requires a fresh sign-in and preserves each Trainer’s six selections.
-
-[PR 235](https://github.com/LimYouSheng/FitfinityReact/pull/235) now includes portrait installation settings for Android and the installed iPad landscape prompt. The component tests, focused browser cases and all three PWA build checks passed locally. Check GitHub CI on the updated head, then verify physical rotation with UAT-089 after deployment. Existing Android installations may need a manifest refresh.
+[PR 235](https://github.com/LimYouSheng/FitfinityReact/pull/235) merged as `86d8c108` after [GitHub CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49970272392) passed on the identical tree at `47e7afe1`. This includes the changes from [PR 234](https://github.com/LimYouSheng/FitfinityReact/pull/234) for weekly schedules, Undo, signing, pay history, session columns, profile dividers and the [API menu](docs/api-contract/index.md). It also includes the [Danger Zone permissions](docs/business-rules.md#br-005), [0066 migration](backend/migrations/versions/20261217_0066_admin_grants.py), [staff invitations](docs/code-owners/notifications.md) and installed app rotation changes. Review the [Owner](docs/uat/owner.md) and [Admin](docs/uat/admin.md) worksheets with the [Oracle](tests/visual/oracle/screens.json). Confirm that changing an Admin’s authority requires a fresh sign-in and preserves each Trainer’s six selections. Check physical rotation with UAT-089 after deployment. Existing Android installations may need a manifest refresh.
 
 The developer test reset retained the Owner and MFA, library and package templates. Email dispatch remains disabled. Provider delivery and deployment remain separate checks.
 

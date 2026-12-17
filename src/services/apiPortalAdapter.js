@@ -394,7 +394,7 @@ export function createApiPortalAdapter(options = {}) {
       return { ...value, validatedAt: reads.states(expectedGeneration)[sessionPageKey(query)]?.validatedAt }
     },
     async readDirectoryPage(query, { expectedGeneration = http.generation() } = {}) { return readProfileDirectory(query, expectedGeneration) },
-    async readPortalView(query, { expectedGeneration = http.generation() } = {}) { return readView(query, expectedGeneration) },
+    async readPortalView({ revalidate = false, ...query }, { expectedGeneration = http.generation() } = {}) { return readView(query, expectedGeneration, { force: revalidate }) },
     async beginDailyMfa(_input, { expectedGeneration = http.generation() } = {}) {
       await actionSession(expectedGeneration, false, true)
       return http.post('/auth/daily-mfa/enroll', {}, { csrf: true, expectedGeneration })

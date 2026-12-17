@@ -12,8 +12,9 @@ export function appendSavedEditMessage(db, {
   kind = 'saved_edit',
 }) {
   db.messages ??= []
+  const id = messageId('saved-edit')
   db.messages.push({
-    id: messageId('saved-edit'),
+    id,
     createdAt: new Date().toISOString(),
     recipientRole: 'owner',
     ...(trainerId ? { recipientTrainerId: trainerId, trainerId } : {}),
@@ -27,6 +28,7 @@ export function appendSavedEditMessage(db, {
     kind,
     readBy: {},
   })
+  return id
 }
 
 export function savedFields(patch) {

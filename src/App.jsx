@@ -1,3 +1,4 @@
+import { withMessage } from './app/actionNotifications.js'
 import CreationDialog from './components/ConfirmDialog.jsx'
 import ResourceReadiness from './app/ResourceReadiness.js'
 import { PORTAL_NAVIGATION } from './hooks/usePortalData.js'
@@ -30,7 +31,7 @@ import { canAddClient, managesOperations, canViewRemuneration } from './app/perm
 import ContentManagementPage from './features/content/ContentManagementPage.jsx'
 import PackagesPage from './features/setup/PackagesPage.jsx'
 import { packageDefinitions, activePackages } from './app/packages.js'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import AppShell from './components/AppShell.jsx'
 import DeviceOrientationLock from './components/DeviceOrientationLock.jsx'
 import DashboardPage from './features/dashboard/DashboardPage.jsx'
@@ -146,6 +147,19 @@ function StaffPortal({ navigation }) {
   const switchingAccount = useRef(false)
   const { clientService, trainerService, exerciseLibraryService, packageService, messageService, requestService, remunerationService } = services
   const { path, navigate, goBack, replacePath, canGoBack, pageState } = navigation
+  // The workspace stays mounted behind daily verification. Retire its
+  // shortcuts on lock, and ignore a response from an old login or page.
+  const sessionNotices = useRef(null)
+  const locked = Boolean(snapshot.dailyMfa && snapshot.dailyMfa.state !== 'ready')
+  useLayoutEffect(() => {
+    if (locked) clear()
+    else sessionNotices.current = path
+    return () => { sessionNotices.current = null }
+  }, [clear, locked, path])
+  const sessionSaved = (message, messageId) => {
+    if (sessionNotices.current !== path) return
+    notify(withMessage({ message }, messageId, snapshot.capabilities?.personalMessages && navigate))
+  }
   const previousPath = useRef(readPath ?? path)
   useEffect(() => {
     if (previousPath.current === path) return
@@ -408,7 +422,7 @@ function StaffPortal({ navigation }) {
     page = <TrainerProfileRoute key={selfTrainer.id} trainer={selfTrainer} ownerMode={false} navigate={navigate} goBack={goBack} openClient={openClient} />
   } else if (route === 'sessions') {
     page = <SessionsRoute detailId={detailId} clients={sessionClients} trainers={sessionTrainers}
-      navigate={navigate} openClient={openClient} onChangeSaved={message => notify({ message })} />
+      navigate={navigate} openClient={openClient} onChangeSaved={sessionSaved} />
   } else if (route === 'messages') {
     page = apiMode && snapshot.requestResolutionPending ? <MessageReadRecovery key={`${user.id}/${snapshot.sessionGeneration}/resolution`} pending={snapshot.requestResolutionPending} services={services} resolution /> : apiMode && snapshot.requestCancellationPending ? <MessageReadRecovery key={`${user.id}/${snapshot.sessionGeneration}/cancellation`} pending={snapshot.requestCancellationPending} services={services} cancellation /> : apiMode && snapshot.renewalDismissalPending ? <MessageReadRecovery key={`${user.id}/${snapshot.sessionGeneration}/renewal`} pending={snapshot.renewalDismissalPending} services={services} renewal /> : apiMode && snapshot.messageReadPending ? <MessageReadRecovery key={`${user.id}/${snapshot.sessionGeneration}`} pending={snapshot.messageReadPending} services={services} /> : (
       <MessagesPage sharedUnread={Boolean(snapshot.capabilities?.readCaching)}

@@ -9,12 +9,19 @@ const title = 'Owner and Trainer complete one stateful client journey'
 // Require each business checkpoint in order, including the nested role-switch journey.
 export const checkpoints = [
   'Owner edits profile and reloads',
+  'Back, stay and cancel without writing the profile',
   'Invite, purchase, switch roles, plan, record, sign twice and complete',
+  'Create an exercise through the library',
   'Create a new package',
   'Export eleven forms and import an edited draft',
+  'Reschedule through the session editor with a rapid repeat press',
   'Check both dates and reject a stale booking',
   'Trainer creates a separate client without overlapping slots',
   'Trainer checks the unfiltered exercise library, selects a result and saves the plan',
+  'Preserve the exercise draft offline and after cancelling Save',
+  'Keep the Trainer draft when the Owner saves first',
+  'Race two confirmations and reconcile both screens to one saved summary',
+  'Verify one write per repeated action',
   'Count the exact session once in remuneration',
   'Download session PDF and share it with the exact saved video',
 ]

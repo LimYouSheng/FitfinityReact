@@ -1,3 +1,4 @@
+import { onOverlayTraversal } from '../../app/historyTraversal.js'
 import AdminApprovalInbox from './AdminApprovalInbox.jsx'
 import ListHeading, { ListCount } from '../../components/ListHeading.jsx'
 import { businessClock } from '../../app/clock.js'
@@ -173,8 +174,8 @@ export function MessageInbox({
       }
     }
 
-    window.addEventListener('popstate', syncOverlay)
-    return () => { mounted.current = false; window.removeEventListener('popstate', syncOverlay) }
+    const unsubscribe = onOverlayTraversal(syncOverlay)
+    return () => { mounted.current = false; unsubscribe() }
   }, [])
 
   const openMessage = message => {

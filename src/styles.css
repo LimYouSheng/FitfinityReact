@@ -513,7 +513,7 @@ body:has(.portal-shell.sidebar-collapsed:not([hidden], [hidden] *)) .notificatio
 }
 .notification-banner p{flex:1;min-width:0;margin:0;font-size:var(--size-label);line-height:1.45;font-weight:var(--weight-regular);overflow-wrap:anywhere}
 @media(prefers-reduced-motion:no-preference){
-  .notification-banner{animation:notice-enter 280ms cubic-bezier(.2,.7,.2,1) both}
+  .notification-banner{animation:notice-enter 220ms cubic-bezier(.2,.7,.2,1) both}
   .notification-banner:not(.notification-error)::after{
     content:"";
     position:absolute;
@@ -526,8 +526,7 @@ body:has(.portal-shell.sidebar-collapsed:not([hidden], [hidden] *)) .notificatio
   .notification-banner[data-timed="false"]::after{animation-play-state:paused}
 }
 @keyframes notice-enter{
-  from{transform:translateY(-13px);opacity:0}
-  70%{transform:translateY(1px);opacity:1}
+  from{transform:translateY(-16px);opacity:0}
   to{transform:translateY(0);opacity:1}
 }
 @keyframes notice-lifetime{to{transform:scaleX(0)}}
@@ -544,6 +543,10 @@ body:has(.portal-shell.sidebar-collapsed:not([hidden], [hidden] *)) .notificatio
   font-size:24px;
   line-height:1;
   cursor:pointer;
+}
+.notification-banner .notice-message{
+  flex:0 0 auto;width:auto;padding:0 4px;color:var(--notification-accent);
+  font-size:var(--size-label);font-weight:var(--weight-semibold);text-decoration:underline;text-underline-offset:3px;
 }
 .notification-banner button:hover{background:#ffffff1f}
 .notification-banner button:focus-visible{outline:2px solid var(--notification-accent);outline-offset:2px}
@@ -1918,6 +1921,12 @@ button.onboarding-review-form:focus-visible{outline:2px solid #a4b0ff;outline-of
   overflow-y:auto;
   overscroll-behavior:contain;
 }
+@media(prefers-reduced-motion:no-preference){
+  [data-modal-layer] > .modal-backdrop{animation:dialog-shade 160ms ease-out}
+  [data-modal-layer] > .modal-backdrop > .modal-card{animation:dialog-arrive 200ms cubic-bezier(.2,.7,.2,1)}
+}
+@keyframes dialog-shade{from{background-color:transparent}}
+@keyframes dialog-arrive{from{opacity:0;translate:0 8px}}
 body:has(.notification-region) .modal-backdrop{--modal-notice-offset:calc(var(--header-height) + var(--notification-height))}
 .modal-card{
   display:flex;

@@ -111,7 +111,7 @@ function scheduleSnapshot(session) {
 
 function appendSessionEdit(db, session, title, body) {
   const client = db.clients.find(item => item.id === session.clientId)
-  appendSavedEditMessage(db, {
+  return appendSavedEditMessage(db, {
     sessionId: session.id,
     clientId: session.clientId,
     trainerId: session.trainerId,
@@ -130,13 +130,14 @@ export const sessionService = {
   async postpone(sessionId, expected, requestKey, actor) {
     await delay()
     if (!/^[a-zA-Z0-9_-]{1,120}$/.test(requestKey)) throw new Error('A postponement request key is required.')
-    let outcome = 'applied'
+    let outcome = 'applied', noticeId
     const state = mutateSessionRecords(actor, 'session.postpone', db => {
       const session = requireEditableSession(db, sessionId)
       const staff = requireSessionActor(db, session, actor)
       const previous = db.messages.find(message => message.postponementKey === requestKey)
       if (previous) {
         if (previous.postponementActor !== staff.id || previous.postponementExpected !== expected || previous.sessionId !== sessionId) throw new Error('This postponement request key has already been used.')
+        noticeId = previous.id
         outcome = previous.request ? 'requested' : 'applied'
         return
       }
@@ -155,8 +156,9 @@ export const sessionService = {
         Object.assign(notice, { status: 'pending', request: { type: 'session_postpone', sessionId, clientId: session.clientId, trainerId: session.trainerId, expected, changes: preview.changes } })
       } else applySessionPostponement(db, sessionId, expected)
       db.messages.push(notice)
+      noticeId = notice.id
     })
-    return { outcome, session: state.sessions.find(item => item.id === sessionId) }
+    return { outcome, messageId: noticeId, session: state.sessions.find(item => item.id === sessionId) }
   },
   async loadVideo(sessionId, exerciseId, actor) {
     const db = mockDb.read()
@@ -228,6 +230,7 @@ export const sessionService = {
     await delay()
     requireValidSchedule(patch)
 
+    let noticeId
     const state = mutateSessionRecords(actor, 'session.updateDetails', db => {
       const session = requireEditableSession(db, sessionId)
       requireSessionActor(db, session, actor, true)
@@ -249,16 +252,16 @@ export const sessionService = {
         detailsUpdatedAt: new Date().toISOString(),
       })
       if (session.outcome) session.outcome.durationMinutes = sessionDurationMinutes(session)
-      appendSessionEdit(db, session, 'Session details saved', `${session.date} · ${session.from}–${session.to}`)
+      noticeId = appendSessionEdit(db, session, 'Session details saved', `${session.date} · ${session.from}–${session.to}`)
     })
 
-    return state.sessions.find(item => item.id === sessionId)
+    return { ...state.sessions.find(item => item.id === sessionId), messageId: noticeId }
   },
 
   async requestTimeChange(sessionId, actor, patch) {
     await delay()
     requireValidSchedule(patch)
-    let outcome = 'applied'
+    let outcome = 'applied', noticeId
 
     const state = mutateSessionRecords(actor, 'session.requestTimeChange', db => {
       const session = requireEditableSession(db, sessionId)
@@ -294,8 +297,9 @@ export const sessionService = {
           readBy: {},
           request: { type: 'session_time', sessionId, trainerId: trainer.id, previous, next },
         })
+        noticeId = messageId('session-time-trainer')
         db.messages.push({
-          id: messageId('session-time-trainer'),
+          id: noticeId,
           requestId,
           createdAt: new Date().toISOString(),
           recipientTrainerId: trainer.id,
@@ -313,8 +317,9 @@ export const sessionService = {
 
       Object.assign(session, next, { detailsUpdatedAt: new Date().toISOString() })
       if (session.outcome) session.outcome.durationMinutes = sessionDurationMinutes(session)
+      noticeId = messageId('session-time-direct')
       db.messages.push({
-        id: messageId('session-time-direct'),
+        id: noticeId,
         createdAt: new Date().toISOString(),
         recipientRole: 'owner',
         sessionId: session.id,
@@ -327,12 +332,12 @@ export const sessionService = {
       })
     })
 
-    return { outcome, session: state.sessions.find(item => item.id === sessionId) }
+    return { outcome, messageId: noticeId, session: state.sessions.find(item => item.id === sessionId) }
   },
 
   async requestTrainerChange(sessionId, actor, replacementTrainerId) {
     await delay()
-    let outcome = 'applied'
+    let outcome = 'applied', noticeId
 
     const state = mutateSessionRecords(actor, 'session.requestTrainerChange', db => {
       const session = requireEditableSession(db, sessionId)
@@ -366,8 +371,9 @@ export const sessionService = {
             replacementTrainerId: replacement.id,
           },
         })
+        noticeId = messageId('session-trainer-requester')
         db.messages.push({
-          id: messageId('session-trainer-requester'),
+          id: noticeId,
           requestId,
           createdAt: new Date().toISOString(),
           recipientTrainerId: trainer.id,
@@ -385,8 +391,9 @@ export const sessionService = {
 
       session.trainerId = replacement.id
       session.detailsUpdatedAt = new Date().toISOString()
+      noticeId = messageId('session-trainer-direct')
       db.messages.push({
-        id: messageId('session-trainer-direct'),
+        id: noticeId,
         createdAt: new Date().toISOString(),
         recipientRole: 'owner',
         sessionId: session.id,
@@ -399,7 +406,7 @@ export const sessionService = {
       })
     })
 
-    return { outcome, session: state.sessions.find(item => item.id === sessionId) }
+    return { outcome, messageId: noticeId, session: state.sessions.find(item => item.id === sessionId) }
   },
 
   async saveExercisePlan(sessionId, items, actor) {

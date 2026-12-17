@@ -1,6 +1,6 @@
 # Owner — Developer AWS acceptance worksheet
 
-*Documentation review · 17 December 2026, 11:59 SGT*
+*Documentation review · 17 December 2026, 12:38 SGT*
 
 | Test session | Fill in |
 | --- | --- |
@@ -31,6 +31,12 @@ Trainer A requires approval for schedule changes; Trainer B has the permitted ap
 **Verification and layout check.** Sign in on phone and iPad. At Multi-factor authentication, check the borderless back chevron. Type a code and check that both the placeholder and entered digits are centered. Verify should show its spinner in place. On the returning daily lock, check the name, top-left door icon and accessible Sign out action. Keep the old workspace covered until verification succeeds. Compare the loaded and editing states of Session Details, Messages, Clients and health forms in both themes. Sections should have square corners and controls should stay rounded.
 
 Run [the stateful regression](../development.md) with `npm run test:master` before device acceptance. It checks a new Trainer invitation through the synthetic provider and signs in with that exact address. Verify real inbox receipt separately in LIVE-02. Changing a Trainer’s address uses a separate verification code. The automated export compares the PDF and recording bytes at the simulated native picker. Confirm receipt and playback separately.
+
+**Navigation and repeat presses.** Edit the Owner profile, use browser Back and choose Stay. Cancel the confirmation, check the draft and reopen Save. Press Save Changes twice quickly and verify one change after reload. After rescheduling, use View message and check the exact booking. Back should return to the booking. Forward should reopen the same message. Dismissing a banner alone leaves the receipt unread. Start another edit before opening a shortcut and verify Stay preserves the new draft.
+
+**Two staff editing one session.** Use separate browser profiles for the Trainer and Owner. Repeat with an Admin who can apply the change directly. Leave the Trainer reading a session while the other person saves a summary. Check for the latest text within the next two-minute check while the session is visible and connected. Then stop at the Trainer’s Save Summary confirmation. Have the other person save different text first. Confirm on the Trainer device and verify the conflict and intact draft. Copy any text to keep before cancelling. Cancel should reveal the saved version. Repeat with both people confirming together. Only one edit may win. Reopen on both devices and check the same saved text, original signatures, credits and pay.
+
+**Interrupted work.** Start a plan, disconnect, type a custom exercise and reconnect. Keep both exercises intact through Cancel and Save. Confirm that the offline indicator clears after a verified read. Repeat quick presses on import, plan save, signing and completion. Verify one original PDF, one plan, one signature per signer, one credit used and one pay entry. Reopen a popup immediately after dismissing it. Check motion in both themes and with reduced motion. Never use real client records.
 
 Start a fresh pass with a unique test Trainer address and new synthetic client. Check [mail readiness](../deployment/email.md#developer-walkthrough-mail-preflight) before generating notices. No reset is required. Deactivation retains historical records and the login address. If retiring a Trainer, review every affected booking and assign an available replacement before confirming. Delete Upcoming Sessions applies only to eligible unacknowledged bookings. It cannot erase completed evidence.
 
@@ -334,6 +340,8 @@ Local recording repair checks (device execution pending): metadata reading remai
 | With two purchases assigned to different trainers, reload after the new start date, old end date and one purchase’s deactivation. | Each purchase retains its trainer and credits; no automatic package/default promotion. Coaching access follows a started active assigned purchase with credits; historical visibility does not grant editing/signing authority. | | |
 
 ### Offline presentation and navigation recovery — execution pending
+
+Open the installed app offline after a successful installation. Keep it visible on Checking your connection. Confirm slow retries while offline, immediate recovery when the browser announces connectivity and no background loop while hidden. Also check a failed policy or account read while Wi-Fi still appears connected. Entry recovery should stop after sign-in or an authenticated screen appears.
 
 Using synthetic records, interrupt a read while a page and draft are already visible. Confirm the page remains usable with no refresh overlay, spinner or flash. Unavailable content alone shimmers; loaded content stays visible. Confirm the cloud immediately right of Home splits into two halves and rejoins continuously, with no change on navigation. Beside it, “Looks like you might be offline...” uses smaller text in the same grey colour; on phone widths it wraps without covering header controls. Returning online alone must not trigger reconnect polling. Navigate to recover: after confirmed server recovery, the green check appears for two seconds and fades. Interrupt that confirmation with another outage and verify the offline cloud returns. Repeat with reduced motion.
 
