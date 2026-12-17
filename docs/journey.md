@@ -1,6 +1,6 @@
 # Fitfinity complete journey
 
-*Last updated · 17 December 2026, 13:54 SGT*
+*Last updated · 17 December 2026, 14:01 SGT*
 
 ## 17 December 2026 Singapore — Admin permissions and staff invitations
 
@@ -13355,3 +13355,7 @@ The [package Trainer decision](code-owners/notifications.md#package-notification
 ## Remuneration and rates copy review · 17 December 2026
 
 The [approved templates](code-owners/notifications.md#remuneration-and-rates) name the actual Owner or authorized Admin who approved the work. Approve All calls for one consolidated management message and one private message per approved Trainer. This review records the intended wording and audience only. Runtime behavior and deployment remain unchanged.
+
+## Account, permissions and security review · 17 December 2026
+
+The [approved account wording](code-owners/notifications.md#account-permissions-and-security) covers staff access, sign-in and private security alerts. Login email changes will alert the previous verified address. Device revocation still takes precedence over push delivery. This approval records intent only. Application behavior and delivery settings remain unchanged.

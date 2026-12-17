@@ -1,8 +1,8 @@
 # Notifications
 
-*Documentation review · 17 December 2026, 13:54 SGT*
+*Documentation review · 17 December 2026, 14:01 SGT*
 
-[Approved session wording](#approved-session-wording) · [Trainer and Admin approvals](#trainer-and-admin-approvals) · [Client and package management](#client-and-package-management) · [Remuneration and rates](#remuneration-and-rates) · [Staff and client channels](#channels-by-recipient) · [Messages](#current-messages-audience) · [Booking transfer](#direct-booking-transfer) · [Banners](#what-the-person-using-the-app-sees) · [POST inventory](#operation-inventory) · [Proposed device alerts](#proposed-device-alerts-for-review)
+[Approved session wording](#approved-session-wording) · [Trainer and Admin approvals](#trainer-and-admin-approvals) · [Client and package management](#client-and-package-management) · [Remuneration and rates](#remuneration-and-rates) · [Account, permissions and security](#account-permissions-and-security) · [Staff and client channels](#channels-by-recipient) · [Messages](#current-messages-audience) · [Booking transfer](#direct-booking-transfer) · [Banners](#what-the-person-using-the-app-sees) · [POST inventory](#operation-inventory) · [Proposed device alerts](#proposed-device-alerts-for-review)
 
 ## Approved session wording
 
@@ -150,6 +150,49 @@ Owners see management notices. Admins need Manage Trainer Rates for rates and Ma
 | --- | --- |
 | Session rates updated | Open Fitfinity to view your new rates. |
 | Remuneration approved | Your remuneration is ready to view. |
+
+## Account, permissions and security
+
+Approved for the combined notification update. See [current channels](#channels-by-recipient) for existing email triggers and [coverage gaps](#findings-before-enabling-delivery) for current behavior. The security alerts and device push below are pending implementation.
+
+| Acting user's action or outcome | Banner |
+| --- | --- |
+| Create Trainer | Trainer created. |
+| Create Admin | Admin created. |
+| Account created with uncertain invitation delivery | Account created. Invitation delivery could not be confirmed. |
+| Edit own profile | Profile updated. |
+| Edit Trainer details | Trainer details saved. |
+| Edit Admin details | Admin details saved. |
+| Update permissions | Permissions updated. |
+| Deactivate account | Account deactivated. |
+| Reactivate account | Account reactivated. |
+| Send verification code | Verification code sent. |
+| Resend verification code | New verification code sent. |
+| Verify own login email change | Email updated. Sign in with your new email. |
+| Change password | Password changed. Please sign in again. |
+| Reset password | Password reset. Sign in with your new password. |
+| Session expired | Your session has expired. Please sign in again. |
+
+When an Owner changes an Admin's Danger Zone grants, confirm **Update permissions?** with “This will sign {admin} out on all devices.” and **Cancel** / **Save**. Use the actual editor's name in Messages. Offer links only to authorized destinations. Keep the Owner's copy about an Admin private from other Admins.
+
+| Reader and event | Message title | Body lines | Action |
+| --- | --- | --- | --- |
+| New Trainer, availability missing | Welcome to OneFitfinity | Add your availability to start receiving session assignments. | View Availability |
+| New Trainer, setup complete | Welcome to OneFitfinity | Your profile is ready for client assignments. | — |
+| Affected Trainer or Admin | Permissions updated | Your permissions have changed.<br>Updated by {editor} | View Permissions |
+| Owner, Admin permissions changed | Permissions updated · {admin} | Updated by {editor} | View Permissions |
+| Management, Trainer deactivated | Trainer deactivated · {trainer} | {count} upcoming sessions reassigned.<br>Deactivated by {editor} | — |
+| Management, Trainer reactivated | Trainer reactivated · {trainer} | Reactivated by {editor} | — |
+
+After a successful password change, send a private security email to the affected account's verified address. After a successful login email change, alert the **previous** verified address. Verification still goes to the proposed address. Keep security notices separate from invitations, recovery and verification codes. The existing Trainer deactivation email remains a separate lifecycle notice.
+
+| Future push to the affected active account only | Body |
+| --- | --- |
+| Permissions updated | Sign in to Fitfinity to review your access. |
+| Login email updated | Your login email has been changed. |
+| Password changed | Your Fitfinity password has been changed. |
+
+Apply the [device controls](#agreed-controls-for-future-push) even when a change forces sign-out. Skip revoked or detached devices. Never replay on sign-in. Exclude credentials, codes and email addresses from lock screens. No push for deactivated accounts, routine profile edits, successful logins or daily verification.
 
 ## Delivery and privacy
 
