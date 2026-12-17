@@ -1,8 +1,8 @@
 # Notifications
 
-*Documentation review · 17 December 2026, 14:01 SGT*
+*Documentation review · 17 December 2026, 14:04 SGT*
 
-[Approved session wording](#approved-session-wording) · [Trainer and Admin approvals](#trainer-and-admin-approvals) · [Client and package management](#client-and-package-management) · [Remuneration and rates](#remuneration-and-rates) · [Account, permissions and security](#account-permissions-and-security) · [Staff and client channels](#channels-by-recipient) · [Messages](#current-messages-audience) · [Booking transfer](#direct-booking-transfer) · [Banners](#what-the-person-using-the-app-sees) · [POST inventory](#operation-inventory) · [Proposed device alerts](#proposed-device-alerts-for-review)
+[Approved session wording](#approved-session-wording) · [Trainer and Admin approvals](#trainer-and-admin-approvals) · [Client and package management](#client-and-package-management) · [Remuneration and rates](#remuneration-and-rates) · [Account, permissions and security](#account-permissions-and-security) · [Email templates](#approved-email-templates) · [Staff and client channels](#channels-by-recipient) · [Messages](#current-messages-audience) · [Booking transfer](#direct-booking-transfer) · [Banners](#what-the-person-using-the-app-sees) · [POST inventory](#operation-inventory) · [Proposed device alerts](#proposed-device-alerts-for-review)
 
 ## Approved session wording
 
@@ -193,6 +193,85 @@ After a successful password change, send a private security email to the affecte
 | Password changed | Your Fitfinity password has been changed. |
 
 Apply the [device controls](#agreed-controls-for-future-push) even when a change forces sign-out. Skip revoked or detached devices. Never replay on sign-in. Exclude credentials, codes and email addresses from lock screens. No push for deactivated accounts, routine profile edits, successful logins or daily verification.
+
+## Approved email templates
+
+The combined update will use these eleven templates. See [current triggers and exclusions](#email-triggers-and-exclusions) for what runs today. Cognito currently manages recovery and some verification copy. [Transactional mail](../../backend/app/email_templates.py) is plain text. This design does not enable delivery.
+
+Use the OneFitfinity logo, a white background, dark text, purple headings and primary buttons, and light grey dividers between details. Provide a mobile layout and a plain-text alternative. Use DD/MM/YYYY and Singapore time in 24-hour format. Keep temporary credentials and codes out of subject lines, logs, Messages and push. Substitute only the fields for each event. End every email with “OneFitfinity”.
+
+### Staff email
+
+**1. Your OneFitfinity staff account** · New Trainer or Admin
+
+Retain the [existing invitation](../../backend/infrastructure/cognito.json) setup guidance, password requirements, seven-day validity and optional home-screen instructions. Show the sign-in email and temporary password in separate labeled fields. Use **Open Staff Portal** for the configured portal link.
+
+> Welcome to OneFitfinity!
+>
+> Use the following credentials to sign in within 7 days.
+>
+> **Email**<br>
+> {email}
+>
+> **Temporary password**<br>
+> {temporary password}
+>
+> **Open Staff Portal**
+>
+> **First time using Microsoft Authenticator?**
+>
+> - Install Microsoft Authenticator.
+> - Accept the privacy notice and choose your optional data-sharing preference.
+> - Tap Skip if prompted to sign in to Microsoft.
+>
+> **Set up your OneFitfinity account**
+>
+> 1. Sign in using the credentials above.
+> 2. Create your new password.
+> 3. Copy the setup key displayed in the portal.
+> 4. Open Microsoft Authenticator and tap **+ → Other account → Enter code manually**.
+> 5. Enter the following details.
+>    - Account name (top) — OneFitfinity sign-in
+>    - Secret key (bottom) — Paste the setup key
+> 6. Tap Finish or Save.
+> 7. Return to the portal and enter the six-digit verification code.
+>
+> If prompted to configure daily verification, repeat the setup using the new key and name it **OneFitfinity daily**.
+>
+> Keep your password and verification codes private.
+
+Display the code on its own line for recovery and verification. Keep verification at the proposed address separate from the security alert at the previous verified address. Notify only the affected account after a confirmed change.
+
+| Event and recipient | Subject | Body |
+| --- | --- | --- |
+| 2. Password reset request, verified address | Reset your OneFitfinity password | Your password reset code is<br><br>**{code}**<br><br>Enter this code in the portal to reset your password.<br><br>If you did not request this, you can ignore this email. |
+| 3. Login email verification, proposed address | Verify your OneFitfinity email | Your verification code is<br><br>**{code}**<br><br>Enter this code to confirm your new login email.<br><br>If you did not request this change, contact your administrator. |
+| 4. Password changed, verified address | Your OneFitfinity password has changed | Your password was changed successfully.<br><br>If this wasn't you, contact your administrator immediately. |
+| 5. Login email changed, previous verified address | Your OneFitfinity login email has changed | Your login email was updated successfully.<br><br>If this wasn't you, contact your administrator immediately. |
+| 6. Trainer deactivated, Trainer contact address | Your OneFitfinity account has been deactivated | Hi {name},<br><br>Your trainer account has been deactivated.<br><br>Please contact the team if you have any questions. |
+
+### Client email
+
+Start each message with “Hi {name},”. Send separate, individually addressed emails to each person in a couple who has an email address. Use the [package Trainer](#package-notification-recipients) for welcome and purchase messages. Session notices show the Trainer for that booking. Use the committed package balance for all receipts.
+
+| Event | Subject | Before the details | After the details |
+| --- | --- | --- | --- |
+| 7. Client created with first package | Welcome to OneFitfinity | Welcome to OneFitfinity! Your trainer is {trainer}.<br><br>**Your package** | Your trainer will help you arrange your sessions. No app login is required. |
+| 8. New package or renewal for an existing client | Your new OneFitfinity package | Your new package has been added. | — |
+| 9. Session completed with client signature | Your OneFitfinity session is complete | Your session has been completed. | — |
+| 10. Late / No-show | Your OneFitfinity attendance update | Your session was recorded as Late / No-show. One session has been deducted from your package. | Please contact your trainer if this is incorrect. |
+| 11. Late / No-show corrected to Completed | Your OneFitfinity attendance has been corrected | Your attendance has been updated from Late / No-show to Completed.<br><br>No additional session has been deducted. | — |
+
+| Template | Detail rows in order |
+| --- | --- |
+| 7 | Package, Validity ({start} – {end}), Sessions used ({used} / {total}), Sessions remaining |
+| 8 | Trainer, then the same rows as 7 |
+| 9 and 10 | Date, Time ({start time} – {end time}), Trainer, Sessions used ({used} / {total}), Sessions remaining, Package expiry |
+| 11 | Date, Time, Sessions used, Sessions remaining, Package expiry |
+
+Send one welcome when the initial package is included. A client created without a package gets no email until a later purchase, which uses template 8. Send one attendance receipt for the committed outcome, never one per signature. A later correction uses template 11 without a second deduction. Avoid duplicate delivery on retries.
+
+No automatic email for schedule changes, postponements, Trainer reassignment, the two-session threshold, health forms or remuneration approvals. Progress uses the device share sheet in the UI. Keep the explicit report API separate from automatic events.
 
 ## Delivery and privacy
 
