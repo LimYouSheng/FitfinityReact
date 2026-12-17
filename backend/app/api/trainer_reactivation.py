@@ -153,8 +153,8 @@ def save(session, principal, trainer_id, key, body):
     )
     notice = Message(
         kind="trainer_status",
-        title=f"{trainer.name} reactivated",
-        body="The trainer is eligible for active scheduling and availability matching again.",
+        title=f"Trainer reactivated · {trainer.name}",
+        body=f"Reactivated by {principal.name}",
         trainer_id=trainer.id,
         actor_id=principal.user_id,
         actor_name=principal.name,

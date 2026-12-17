@@ -110,7 +110,7 @@ def save(session, principal, identity, key, body):
 
 
 def notify(session, principal, client, purchase):
-    recipient = client.trainer_id if principal.manages_operations else purchase.trainer_id
+    recipient = purchase.trainer_id
     trainer = session.get(Trainer, recipient)
     owners = session.scalars(
         select(StaffUser.id).where(
@@ -120,9 +120,11 @@ def notify(session, principal, client, purchase):
     ).all()
     notice = Message(
         kind="saved_edit",
-        title=f"Package added: {client.name}",
-        body=f"{purchase.name} · {purchase.total_sessions} sessions · "
-        f"{purchase.start_date}–{purchase.end_date}",
+        title=f"Package added · {client.name}",
+        body=f"{purchase.total_sessions} session{'s' if purchase.total_sessions != 1 else ''} · "
+        f"{purchase.validity_days} days\n"
+        f"{purchase.start_date:%d/%m/%Y} – {purchase.end_date:%d/%m/%Y}\n"
+        f"Added by {principal.name}",
         client_id=client.id,
         trainer_id=recipient,
         actor_id=principal.user_id,

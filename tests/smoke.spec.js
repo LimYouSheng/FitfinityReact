@@ -400,7 +400,7 @@ test('assigned supervised trainer can edit fixed weekly schedule and submits req
   await expect(page.getByRole('heading', { name: 'Welcome back, Chau' })).toBeVisible()
 
   await clickMessages(page)
-  await expect(page.getByText('Fixed weekly schedule change: Amanda Lim')).toBeVisible()
+  await expect(page.getByText('Weekly schedule change · Amanda Lim')).toBeVisible()
 })
 
 test('message becomes read on close and retains consistent row styling', async ({ page }) => {
@@ -440,50 +440,50 @@ test('message becomes read on close and retains consistent row styling', async (
   }
 
   const row = page.getByLabel('Message list').locator('.message-title-row').filter({
-    hasText: 'Renewal follow-up: Nadia Koh',
+    hasText: 'Renewal follow-up · Nadia Koh',
   })
 
   await expect(
-    page.getByRole('button', { name: 'Open Renewal follow-up: Nadia Koh' }).locator('xpath=ancestor::article[contains(concat(" ", normalize-space(@class), " "), " unread ")]')
+    page.getByRole('button', { name: 'Open Renewal follow-up · Nadia Koh' }).locator('xpath=ancestor::article[contains(concat(" ", normalize-space(@class), " "), " unread ")]')
   ).toBeVisible()
 
   const beforeBorder = await row.evaluate(element => getComputedStyle(element).borderTopColor)
   expect(beforeBorder).not.toBe('rgba(0, 0, 0, 0)')
 
-  await page.getByRole('button', { name: 'Open Renewal follow-up: Nadia Koh' }).locator('xpath=ancestor::article[contains(concat(" ", normalize-space(@class), " "), " unread ")]').click()
+  await page.getByRole('button', { name: 'Open Renewal follow-up · Nadia Koh' }).locator('xpath=ancestor::article[contains(concat(" ", normalize-space(@class), " "), " unread ")]').click()
   await expect(page.getByRole('dialog', { name: 'Open and mark as read?' })).toHaveCount(0)
 
-  const dialog = page.getByRole('dialog', { name: 'Renewal follow-up: Nadia Koh' })
+  const dialog = page.getByRole('dialog', { name: 'Renewal follow-up · Nadia Koh' })
   await expect(dialog).toBeVisible()
 
   await page.goBack()
   await expect(dialog).toHaveCount(0)
 
   await expect(
-    page.getByRole('button', { name: 'Open Renewal follow-up: Nadia Koh' }).locator('xpath=ancestor::article[contains(concat(" ", normalize-space(@class), " "), " read ")]')
+    page.getByRole('button', { name: 'Open Renewal follow-up · Nadia Koh' }).locator('xpath=ancestor::article[contains(concat(" ", normalize-space(@class), " "), " read ")]')
   ).toBeVisible()
   await expect(row).toHaveCSS('border-top-color', beforeBorder)
   await expect(page.getByLabel('Selected message actions')).toHaveCount(0)
-  await expect(row.getByRole('button', { name: 'Pin Renewal follow-up: Nadia Koh' })).toBeVisible()
+  await expect(row.getByRole('button', { name: 'Pin Renewal follow-up · Nadia Koh' })).toBeVisible()
   await expect(row.getByRole('button', { name: 'Mark as Unread' })).toHaveCount(0)
 
   const search = page.getByLabel('Search messages')
-  await search.fill('approaching package renewal')
+  await search.fill('2 sessions remaining')
   await expect(page.getByLabel('Message list').locator('.message-title-row')).toHaveCount(1)
-  await expect(page.getByText('Renewal follow-up: Nadia Koh', { exact: true })).toBeVisible()
+  await expect(page.getByText('Renewal follow-up · Nadia Koh', { exact: true })).toBeVisible()
 
   await search.fill('')
   await page.getByLabel('Messages from date').fill('2026-09-02')
   await page.getByLabel('Messages to date').fill('2026-09-02')
   await expect(messageFilters.getByText('Start date', { exact: true })).toHaveCount(0)
   await expect(messageFilters.getByText('End date', { exact: true })).toHaveCount(0)
-  await expect(page.getByText('Renewal follow-up: Nadia Koh', { exact: true })).toBeVisible()
+  await expect(page.getByText('Renewal follow-up · Nadia Koh', { exact: true })).toBeVisible()
   await expect(page.getByText('Messages foundation ready', { exact: true })).toHaveCount(0)
 
   await page.getByLabel('Messages from date').fill('')
   await page.getByLabel('Messages to date').fill('')
-  await page.getByRole('button', { name: 'Open Renewal follow-up: Nadia Koh' }).locator('xpath=ancestor::article[contains(concat(" ", normalize-space(@class), " "), " read ")]').click()
-  const reopenedDialog = page.getByRole('dialog', { name: 'Renewal follow-up: Nadia Koh' })
+  await page.getByRole('button', { name: 'Open Renewal follow-up · Nadia Koh' }).locator('xpath=ancestor::article[contains(concat(" ", normalize-space(@class), " "), " read ")]').click()
+  const reopenedDialog = page.getByRole('dialog', { name: 'Renewal follow-up · Nadia Koh' })
   const footerButtons = reopenedDialog.locator('.message-popup-actions button')
   const sizes = await footerButtons.evaluateAll(buttons => buttons.map(button => ({ width: button.getBoundingClientRect().width, height: button.getBoundingClientRect().height })))
   expect(sizes).toHaveLength(2)
@@ -1181,7 +1181,7 @@ test('trainer session details use inline booking fields from one Edit entry', as
   await overview.getByLabel('Requested session date').fill('2026-09-04')
   await overview.getByRole('button', { name: 'Save' }).click()
   await confirmAction(page, 'Submit time-change request?', 'Submit Request')
-  await expect(page.getByRole('status')).toContainText('owner approval')
+  await expect(page.getByRole('status')).toHaveText('Session change submitted for approval.')
   await expect(page.getByText(/Wednesday,/).first()).toBeVisible()
   await overview.getByRole('button', { name: 'Edit', exact: true }).click()
   await overview.getByLabel('Requested session date').fill('2026-09-05')

@@ -1,3 +1,4 @@
+import { useNotifications } from '../../components/NotificationProvider.jsx'
 import { DeactivateMenuItem } from '../../components/LifecycleAction.jsx'
 import SavingLabel from '../../components/SavingLabel.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
@@ -46,6 +47,7 @@ function personalDraft(record) {
 }
 
 function AdminProfile({ loading = false, record, today, onSave, onSaved }) {
+  const { notify } = useNotifications()
   const [tab, setTab] = useState('general')
   const [editor, setEditor] = useState(null)
   const [draft, setDraft] = useState(() => personalDraft(record))
@@ -79,14 +81,16 @@ function AdminProfile({ loading = false, record, today, onSave, onSaved }) {
       try {
         const saved = await onSave(body)
         onSaved(saved); setAttempt(null); setEditor(null)
+        notify({ tone: 'success', message: { details: 'Admin details saved.', approvals: 'Permissions updated.', deactivate: 'Account deactivated.', reactivate: 'Account reactivated.' }[operation] })
       } catch (failure) {
         setErrors({ save: failure.message })
         if (failure.status >= 400 && failure.status < 500) setAttempt(null)
       } finally { setBusy(false) }
     }
     if (attempt) await commit()
+    else if (operation === 'approvals' && grantsChanged) await confirm({ title: 'Update permissions?', message: `This will sign ${record.details.name} out on all devices.`, confirmLabel: 'Save' }, commit)
     else await confirm({ title: operation === 'deactivate' ? `Deactivate ${record.details.name}?` : operation === 'reactivate' ? `Reactivate ${record.details.name}?` : 'Save changes?',
-      message: operation === 'approvals' && grantsChanged ? 'Changing Danger Zone permissions signs this Admin out on all devices.' : operation === 'deactivate' ? 'Existing sign-ins will end. The account and history will be retained.' : operation === 'reactivate' ? 'This Admin must sign in afresh. Existing approval requirements are retained.' : 'Save the reviewed Admin information?', confirmLabel: operation === 'deactivate' ? 'Deactivate Admin' : operation === 'reactivate' ? 'Reactivate Admin' : 'Confirm', danger: operation === 'deactivate' }, commit)
+      message: operation === 'deactivate' ? 'Existing sign-ins will end. The account and history will be retained.' : operation === 'reactivate' ? 'This Admin must sign in afresh. Existing approval requirements are retained.' : 'Save the reviewed Admin information?', confirmLabel: operation === 'deactivate' ? 'Deactivate Admin' : operation === 'reactivate' ? 'Reactivate Admin' : 'Confirm', danger: operation === 'deactivate' }, commit)
   }
   const supervised = Object.values(record.approvalNeeded).filter(Boolean).length
   const heading = (label, kind) => <div className="section-head"><h2>{label}</h2>

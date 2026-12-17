@@ -17,7 +17,7 @@ it('checks stored pay authority for Approve All and limits Trainers to their own
   expect(() => remunerationService.detail('2026-09', 't2', trainer)).toThrow('another trainer')
   expect(remunerationService.list(trainer).flatMap(cycle => cycle.trainers).every(record => record.trainerId === 't1')).toBe(true)
   expect(mockDb.read()).toEqual(previous)
-  const admin = { id: 'admin', role: 'admin', status: 'active' }
+  const admin = { id: 'admin', name: 'Jamie Tan', role: 'admin', status: 'active' }
   mockDb.mutate(db => { db.users.push(admin) })
   const reviews = { t1: { revision: revision() } }
   const forged = { ...admin, dangerZone: { remuneration: true } }
@@ -25,6 +25,15 @@ it('checks stored pay authority for Approve All and limits Trainers to their own
   expect(await finish(denied)).toBeInstanceOf(Error)
   mockDb.mutate(db => { db.users.find(row => row.id === admin.id).dangerZone = { trainerRates: false, remuneration: true, trainerGrants: false } })
   expect(await finish(remunerationService.approveAll('2026-09', reviews, admin))).toMatchObject([{ approvedBy: 'admin', trainerId: 't1' }])
+  const messages = mockDb.read().messages
+  expect(messages).toHaveLength(2)
+  expect(messages[0]).toMatchObject({ recipientTrainerId: 't1', title: 'Remuneration approved' })
+  expect(messages[1]).toMatchObject({ recipientRole: 'owner', kind: 'remuneration_batch' })
+  expect(messages[1].body).toContain('1 trainer · 1 completed session')
+  for (const notice of messages) {
+    expect(notice.body).toContain('Approved by Jamie Tan')
+    expect(notice.body).not.toMatch(/SGD|\$/)
+  }
 })
 it('calculates automatic rates without mutating sessions, credits or creating manual rate records', async () => {
   const before = mockDb.read()

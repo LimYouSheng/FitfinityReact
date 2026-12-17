@@ -219,18 +219,10 @@ def notify(session, principal, trainer, request_id):
     for ids in recipients:
         notice = Message(
             kind="availability_request" if request_id else "availability_update",
-            title=f"Availability change: {trainer.name}"
+            title=f"Availability {'change' if request_id else 'updated'} · {trainer.name}",
+            body=f"Requested by {principal.name}"
             if request_id
-            else f"Availability updated: {trainer.name}",
-            body=(
-                "Review current and proposed availability. "
-                "Approved availability remains unchanged until approval."
-            )
-            if request_id
-            else (
-                "Approved availability was updated. "
-                "Existing booked sessions retain their scheduled times."
-            ),
+            else f"Updated by {principal.name}\nExisting bookings keep their scheduled times.",
             request_id=request_id,
             trainer_id=trainer.id,
             actor_id=principal.user_id,

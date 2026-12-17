@@ -37,7 +37,7 @@ export default function ClientProfileRoute({ selectedClient, parts, navigate, op
       } : undefined}
       assignmentWorkflow={apiMode && snapshot.capabilities?.clientAssignmentWrites ? packageId => ({
         review: () => runAction(() => services.previewClientAssignment({ id: selectedClient.id, expectedVersion: selectedClient.version, packageId })),
-        save: draft => runAction(() => clientService.reassignTrainer({ id: selectedClient.id, draft }), { message: 'Package Trainer permanently reassigned.' }),
+        save: draft => runAction(() => clientService.reassignTrainer({ id: selectedClient.id, draft }), { message: 'Package trainer reassigned.' }),
         saved: reload,
       }) : undefined}
       packageActionWorkflow={apiMode && snapshot.capabilities?.packageActionWrites ? (packageId, operation) => ({
@@ -86,7 +86,7 @@ export default function ClientProfileRoute({ selectedClient, parts, navigate, op
       policy={policy}
       packageCreditTransactions={db.packageCreditTransactions}
       onDeletePackageSessions={async options => {
-        const updated = await runAction(() => clientService.deletePackageSessions({ id: selectedClient.id, options }), { tone: 'warning', message: 'Upcoming package sessions deleted.' })
+        const updated = await runAction(() => clientService.deletePackageSessions({ id: selectedClient.id, options }), { tone: 'warning', message: 'Upcoming sessions deleted.' })
         await reload()
         return updated
       }}
@@ -133,7 +133,7 @@ export default function ClientProfileRoute({ selectedClient, parts, navigate, op
         return saved
       }}
       onReassignTrainer={async draft => {
-        const result = await runAction(() => clientService.reassignTrainer({ id: selectedClient.id, draft }), { message: 'Package Trainer permanently reassigned.' })
+        const result = await runAction(() => clientService.reassignTrainer({ id: selectedClient.id, draft }), { message: 'Package trainer reassigned.' })
         await reload()
         return result
       }}

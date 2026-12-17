@@ -18,16 +18,16 @@ function requestFor(data, session, id) {
 
 export async function inbox({ id, data, open, session, page, click, field }) {
   const [kind, title, body] = ({
-    90: ['renewal', 'Renewal follow-up · Amanda Lim', 'Two sessions remaining.'],
+    90: ['renewal', 'Renewal follow-up · Amanda Lim', '10 / 12 sessions used\n2 sessions remaining\nExpiry · 14/11/2026\nTrainer · Marcus Tan'],
     91: ['session', 'Session update · Amanda Lim', 'The latest session update is available.'],
-    92: ['remuneration_approval', 'Remuneration approved', 'Your remuneration has been approved.'],
-    193: ['admin_operation_request', 'Admin change awaiting review', 'Jamie Tan requested an update to the studio contact details.'],
-  })[id] ?? ['schedule_request', ({ 86: 'Trainer change', 87: 'Availability change', 88: 'Weekly schedule change', 89: 'Postponement request' })[id] ?? 'Session time request', 'Please review this change.']
+    92: ['remuneration_approval', 'Remuneration approved', '16/08/2026 – 15/09/2026\n3 completed sessions\nApproved by Chau'],
+    193: ['admin_operation_request', 'Content change awaiting review · Jamie Tan', 'Requested by Jamie Tan'],
+  })[id] ?? ['schedule_request', ({ 86: 'Trainer change · Amanda Lim', 87: 'Availability change · Marcus Tan', 88: 'Weekly schedule change · Amanda Lim', 89: 'Postponement request · Amanda Lim' })[id] ?? 'Session time change · Amanda Lim', 'Requested by Marcus Tan']
   const request = kind === 'schedule_request' ? requestFor(data, session, id) : undefined
   const read = id === 84 || id === 89
   data.messages.push({ id: 'review', createdAt: '2026-09-02T14:25:00+08:00', title, body, kind,
-    ...(id === 92 ? { recipientTrainerId: 't1' } : { recipientRole: 'owner', ...(id === 90 || id === 91 ? { clientId: 'c1', trainerId: 't1', sessionId: 's1' } : {}) }),
-    status: request ? 'pending' : undefined, request, readBy: read ? { 'u-owner': {} } : {} })
+    ...(id === 92 ? { recipientTrainerId: 't1', trainerId: 't1', remunerationCycle: '2026-09' } : { recipientRole: 'owner', ...(id === 90 || id === 91 ? { clientId: 'c1', trainerId: 't1', ...(id === 91 && { sessionId: 's1' }) } : {}) }),
+    status: request ? 'pending' : id === 92 ? 'approved' : undefined, request, readBy: read ? { 'u-owner': {} } : {} })
   data.messages.push({ id: 'read', kind: 'session', title: 'Session reviewed', body: 'Session saved.',
     recipientRole: 'owner', createdAt: '2026-09-01T14:25:00+08:00', read: true, readBy: { 'u-owner': true } })
   await open('messages', id === 92 ? 'u-marcus' : 'u-owner')
@@ -57,11 +57,20 @@ export async function remuneration({ id, data, page, open, click, button }) {
       date: pending ? '2026-09-09' : '2026-08-' + day, from: '18:00', to: '19:00', status: pending ? 'planned' : 'completed',
       acknowledgement: pending ? null : { method: 'signature', signerName: data.clients[index].name, signature: signatureFixture, recordedAt: `2026-08-${day}T19:00:00+08:00` } }
   }))
+  if (id === 99) data.sessions.push({ ...completed, id: 'prior-cycle', date: '2026-07-20' })
   delete data.remunerationEntries
   delete data.remunerationApprovals
   await open(id === 99 ? 'remuneration' : 'remuneration/2026-09' + (breakdown ? '/t1' : ''), trainer ? 'u-marcus' : 'u-owner')
+  if (id === 99) {
+    await expect(button('Show remuneration amounts')).toHaveCount(0)
+    await expect(page.locator('[data-cycle-key] .status-badge')).toHaveText(['Current', 'Closed'])
+    await expect(page.getByLabel('Pay cycles')).not.toContainText(/Completed|Remuneration|••••|\$/)
+    await click('List filters')
+    for (const name of ['Year', 'Month', 'Cycle status']) await expect(page.getByRole('combobox', { name, exact: true })).toBeVisible()
+    return
+  }
   await click('Show remuneration amounts')
-  if (id === 99 || id === 113) return
+  if (id === 113) return
   for (const label of breakdown ? ['Not completed', 'Completed'] : ['Not ready', 'Ready']) {
     const group = page.getByRole('button', { name: new RegExp('^' + label + ' [0-9]+ / [0-9]+$') })
     await expect(group).toHaveAttribute('aria-expanded', 'false')

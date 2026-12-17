@@ -29,9 +29,11 @@ class TrainerEmailProvider:
 
     def send(self, address, code, attempt):
         content = SimpleNamespace(
-            subject="Verify your Fitfinity login email",
-            text=f"Your Fitfinity email verification code is {code}. It expires in 10 minutes. "
-            "If you did not request this change, contact your Fitfinity administrator.",
+            subject="Verify your OneFitfinity email",
+            text=f"Your verification code is\n\n{code}\n\n"
+            "Enter this code to confirm your new login email. "
+            "It expires in 10 minutes.\n\n"
+            "If you did not request this change, contact your administrator.\n\nOneFitfinity",
         )
         try:
             self.mail.send(address, content, attempt)

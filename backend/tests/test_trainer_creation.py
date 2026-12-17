@@ -376,6 +376,7 @@ def test_trainer_created_without_hours_is_pending(api, domain_db, graph, invitat
             select(Message.body).where(Message.trainer_id == UUID(trainer_id))
         ).all()
         assert len(notices) == 2
-        assert all(
-            "pending" in body.lower() and "approved availability" not in body for body in notices
-        )
+        assert set(notices) == {
+            "Trainer profile, rates and permissions saved. Availability is pending.",
+            "Add your availability to start receiving session assignments.",
+        }

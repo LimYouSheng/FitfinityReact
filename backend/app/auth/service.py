@@ -12,6 +12,7 @@ from sqlalchemy.dialects.postgresql import insert
 from app.auth.errors import AuthError, busy, expired
 from app.auth.security import TokenVault, csrf_token, handle_hash, new_handle, validate_password
 from app.authorization import Principal
+from app.email_delivery import enqueue
 from app.email_notices import restore_pending_notice
 from app.models.authentication import AuthAccount, AuthDailyFactor, AuthFlow, AuthSession
 from app.models.people import StaffIdentity, StaffUser, Trainer
@@ -657,6 +658,11 @@ class AuthService:
                 raise expired()
             if error is None:
                 self._invalidate(session, account, finish_pending=True)
+                if session.info.get("transactional_email_enabled", False):
+                    user = session.get(StaffUser, user_id)
+                    enqueue(
+                        session, f"password.changed:{operation}", "password_changed", user.email, {}
+                    )
             elif isinstance(error, AuthError) and error.status in {400, 401, 403, 422, 429}:
                 account.pending_id = account.pending_until = None
             # Ambiguous upstream failure stays blocked; _prepare revokes before recovery.

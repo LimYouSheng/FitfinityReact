@@ -735,7 +735,7 @@ test('M4 owner reassigns only the selected current package with upcoming booking
   expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)), KEY)).toEqual(before)
   await review.getByRole('button', { name: 'Reassign Trainer', exact: true }).click()
   await expect(dialog).toHaveCount(0)
-  await expect(page.getByText('Package Trainer permanently reassigned.', { exact: true })).toBeVisible()
+  await expect(page.getByText('Package trainer reassigned.', { exact: true })).toBeVisible()
   const after = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), KEY), client = after.clients.find(item => item.id === 'c1')
   expect(client.trainerId).toBe('t2')
   expect(client.package.trainerId).toBe('t2')

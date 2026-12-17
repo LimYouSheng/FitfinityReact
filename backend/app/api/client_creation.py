@@ -242,19 +242,19 @@ def notify_created(session, principal, client, trainer, purchase):
     owners = session.scalars(
         select(StaffUser.id).where(StaffUser.role == "owner", StaffUser.status == "active")
     ).all()
+    count = purchase.total_sessions
+    terms = f"{count} session{'s' if count != 1 else ''} · {purchase.validity_days} days"
     for kind, title, body, recipients in (
         (
             "client_created",
-            f"New client created: {client.name}",
-            f"{trainer.name} is assigned to {client.name}. "
-            f"{purchase.total_sessions} sessions were created with "
-            f"{purchase.validity_days}-day validity.",
+            f"New client · {client.name}",
+            f"Trainer · {trainer.name}\n{terms}\nCreated by {principal.name}",
             owners,
         ),
         (
             "client_assignment",
-            f"New client assigned: {client.name}",
-            f"{client.name} has been assigned to you. Open the client profile to check setup.",
+            f"New client assigned · {client.name}",
+            f"{terms}\nAssigned by {principal.name}",
             [trainer.user_id] if trainer.user_id else [],
         ),
     ):
@@ -270,20 +270,4 @@ def notify_created(session, principal, client, trainer, purchase):
         session.add(notice)
         session.flush()
         for user_id in recipients:
-            session.add(MessageReceipt(message_id=notice.id, user_id=user_id))
-    if purchase.total_sessions == 2:
-        notice = Message(
-            kind="renewal",
-            title=f"Renewal follow-up: {client.name}",
-            body=f"{client.name} is approaching package renewal. "
-            "0/2 sessions used · 2 sessions remaining.",
-            client_id=client.id,
-            purchase_id=purchase.id,
-            trainer_id=trainer.id,
-            actor_id=principal.user_id,
-            actor_name=principal.name,
-        )
-        session.add(notice)
-        session.flush()
-        for user_id in set(owners + ([trainer.user_id] if trainer.user_id else [])):
             session.add(MessageReceipt(message_id=notice.id, user_id=user_id))

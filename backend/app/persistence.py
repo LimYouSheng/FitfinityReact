@@ -276,7 +276,17 @@ def acknowledge(
         or actor.status != "active"
     ):
         raise PersistenceConflict("Active client, purchase and stored actor required")
-    today = session.scalar(text("SELECT (clock_timestamp() AT TIME ZONE 'Asia/Singapore')::date"))
+    # Read the clock and last method in one round trip after acquiring the session lock.
+    last_method = (
+        select(Acknowledgement.method)
+        .where(Acknowledgement.session_id == session_id)
+        .order_by(Acknowledgement.sequence.desc())
+        .limit(1)
+        .scalar_subquery()
+    )
+    today, previous = session.execute(
+        select(text("(clock_timestamp() AT TIME ZONE 'Asia/Singapore')::date"), last_method)
+    ).one()
     if (
         booking.schedule_state == "open"
         or booking.training_date > today
@@ -291,13 +301,7 @@ def acknowledge(
         signature, digest = signature_evidence(strokes)
     elif method != "late_no_show" or signer_name is not None or strokes is not None:
         raise ValueError("Choose signature or late/no-show acknowledgement")
-    previous = session.scalar(
-        select(Acknowledgement)
-        .where(Acknowledgement.session_id == session_id)
-        .order_by(Acknowledgement.sequence.desc())
-        .limit(1)
-    )
-    if previous and (previous.method != "late_no_show" or method != "signature"):
+    if previous and (previous != "late_no_show" or method != "signature"):
         raise PersistenceConflict("Only a no-show can be corrected to a signature")
     acknowledgement = Acknowledgement(
         session_id=session_id,

@@ -42,7 +42,7 @@ it('caches historical cycle summaries separately from trainer overview pages', a
   const overview = page()
   const cycle = { key: overview.cycle.key, cycle: overview.cycle, isCurrent: false, totals: overview.totals }
   const current = { ...cycle, key: '2026-12', isCurrent: true, cycle: { key: '2026-12', start: '2026-11-16', end: '2026-12-15', payout: '2026-12-16' } }
-  const { read, fetch } = setup({ identity: sessionInfo(), businessDate: '2026-12-04', page: 1, pageCount: 1, total: 2, items: [current, cycle] })
+  const { read, fetch } = setup({ identity: sessionInfo(), businessDate: '2026-12-04', page: 1, pageCount: 1, total: 2, years: ['2026'], items: [current, cycle] })
   expect((await read({ history: true }, 0)).items).toEqual([current, cycle])
   await read({ history: true }, 0)
   expect(fetch).toHaveBeenCalledTimes(1)
@@ -105,6 +105,21 @@ it.each([
   { key: '2026-12', isCurrent: false, start: '2026-11-16', end: '2026-12-15', payout: '2026-12-16' },
   { key: '2027-01', isCurrent: true, start: '2026-12-16', end: '2027-01-15', payout: '2027-01-16' },
 ])('rejects history without the actual current SG cycle first: %j', ({ isCurrent, ...cycle }) => {
-  const { read } = setup({ identity: sessionInfo(), businessDate: '2026-12-04', page: 1, pageCount: 1, total: 1, items: [{ key: cycle.key, cycle, isCurrent, totals: page().totals }] })
+  const { read } = setup({ identity: sessionInfo(), businessDate: '2026-12-04', page: 1, pageCount: 1, total: 1, years: ['2026'], items: [{ key: cycle.key, cycle, isCurrent, totals: page().totals }] })
   return expect(read({ history: true }, 0)).rejects.toMatchObject({ code: 'API_RESPONSE' })
+})
+
+it('keeps closed cycle cache entries separate and rejects history outside the selected end month', async () => {
+  const past = page()
+  const row = { key: past.cycle.key, cycle: past.cycle, isCurrent: false, totals: past.totals }
+  const { fetch, read } = setup({ identity: sessionInfo(), businessDate: '2026-12-04', years: ['2026'], page: 1, pageCount: 1, total: 1, items: [row] })
+  const filters = { history: true, year: '2026', month: '11', status: 'closed' }
+  expect((await read(filters, 0)).items).toEqual([row])
+  await read(filters, 0)
+  expect(fetch).toHaveBeenCalledTimes(1)
+  expect(fetch.mock.calls[0][0]).toContain('/api/portal/remuneration-cycles?month=11&page=1&status=closed&year=2026')
+  await expect(read({ ...filters, month: '10' }, 0)).rejects.toMatchObject({ code: 'API_RESPONSE' })
+  await expect(read({ ...filters, year: '2025' }, 0)).rejects.toMatchObject({ code: 'API_RESPONSE' })
+  await expect(read({ ...filters, status: 'current' }, 0)).rejects.toMatchObject({ code: 'API_RESPONSE' })
+  expect(fetch).toHaveBeenCalledTimes(4)
 })

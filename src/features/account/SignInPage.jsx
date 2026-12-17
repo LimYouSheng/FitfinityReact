@@ -1,4 +1,7 @@
+import { authFeedback } from './authFeedback.js'
+import InstallApp from './InstallApp.jsx'
 import { VerificationCode, VerificationHeading, VerificationHelp } from './Verification.jsx'
+import { useNotifications } from '../../components/NotificationProvider.jsx'
 import BusyLabel from '../../components/BusyLabel.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { readPendingMfa, rememberPendingMfa } from '../../app/pendingMfa.js'
@@ -10,6 +13,7 @@ import { useEffect, useRef, useState } from 'react'
 import Panel from '../../components/Panel.jsx'
 
 export default function SignInPage({ accounts = [], demoPassword, policy, authNotice = '', onSignIn, onChallenge, onForgotPassword, onResetPassword, onAuthenticated, onPasswordEntry }) {
+  const { notify, dismissOwned } = useNotifications()
   const [identifier, setIdentifier] = useState('')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
@@ -19,7 +23,12 @@ export default function SignInPage({ accounts = [], demoPassword, policy, authNo
   const [code, setCode] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [confirmation, setConfirmation] = useState('')
-  const [notice, setNotice] = useState(authNotice)
+  const [notice, setNotice] = useState(() => typeof authNotice === 'string' && authNotice ? { tone: 'warning', message: authNotice } : authNotice || null)
+  useEffect(() => {
+    if (!notice) return
+    const id = notify(notice)
+    return () => dismissOwned(id)
+  }, [notice, notify, dismissOwned])
   const pending = useRef(false)
   const active = useRef(true)
   const heading = useRef(null)
@@ -29,7 +38,7 @@ export default function SignInPage({ accounts = [], demoPassword, policy, authNo
     if (!busy && stage === 'password') onPasswordEntry?.()
   }, [stage, busy, onPasswordEntry])
   useEffect(() => { if (!busy && stage !== 'password') heading.current?.focus() }, [stage, challenge?.challenge, busy])
-  const reset = () => { rememberPendingMfa(null); setStage('password'); setChallenge(null); setPassword(''); setNewPassword(''); setConfirmation(''); setCode(''); setError(''); setNotice('') }
+  const reset = () => { rememberPendingMfa(null); setStage('password'); setChallenge(null); setPassword(''); setNewPassword(''); setConfirmation(''); setCode(''); setError(''); setNotice(null) }
   useEffect(() => {
     if (!challenge?.expiresAt) return
     const remaining = new Date(challenge.expiresAt).getTime() - Date.now()
@@ -51,6 +60,7 @@ export default function SignInPage({ accounts = [], demoPassword, policy, authNo
   const submit = async event => {
     event.preventDefault()
     if (pending.current) return
+    setNotice(null)
     if (challenge && Date.now() >= Date.parse(challenge.expiresAt)) {
       reset(); setError('The sign-in step expired. Start again.'); return
     }
@@ -66,10 +76,13 @@ export default function SignInPage({ accounts = [], demoPassword, policy, authNo
         await onAuthenticated?.()
       } else if (stage === 'forgot') {
         const result = await onForgotPassword({ identifier })
-        if (active.current) { setNotice(result.message); setStage('reset'); setPassword('') }
+        if (active.current) { setNotice({ tone: 'info', message: result.message }); setStage('reset'); setPassword('') }
       } else if (stage === 'reset') {
         await onResetPassword({ code, newPassword })
-        if (active.current) { reset(); setNotice('Password reset. Sign in with your new password and authenticator.') }
+        if (active.current) {
+          reset()
+          notify({ tone: 'success', message: 'Password reset. Sign in with your new password.' })
+        }
       } else {
         const result = stage === 'challenge'
           ? await onChallenge(needsNewPassword ? { newPassword } : { code })
@@ -79,7 +92,7 @@ export default function SignInPage({ accounts = [], demoPassword, policy, authNo
     } catch (failure) {
       if (active.current) {
         if (['SESSION_EXPIRED', 'SESSION_RECHECK', 'API_RESPONSE'].includes(failure.code)) reset()
-        setError(failure.message || 'Unable to sign in. Try again.')
+        setError(authFeedback(failure, stage === 'challenge' && !needsNewPassword ? 'verification' : stage) || 'Unable to sign in. Try again.')
       }
     } finally { pending.current = false; if (active.current) setBusy(false) }
   }
@@ -92,7 +105,6 @@ export default function SignInPage({ accounts = [], demoPassword, policy, authNo
     <BrandLogo className="auth-logo" />
     {verifying ? <VerificationHeading headingRef={heading} /> : <h1 ref={heading} tabIndex={-1}>{title}</h1>}
     {demoPassword && <p className="helper">Demo password: <strong>{demoPassword}</strong></p>}
-    {notice && <p role="status" className="helper">{notice}</p>}
     {challenge?.challenge === 'MFA_SETUP' && !challenge.secretCode && <p className="helper">Enter the code from the account you added to your authenticator. If you still need the setup key, go back to sign in.</p>}
     {challenge?.challenge === 'MFA_SETUP' && challenge.secretCode && <div className="auth-setup"><p>Add an account in your authenticator app. Choose a time-based code and enter this setup key:</p><code aria-label="Authenticator setup key">{challenge.secretCode}</code><p className="helper">Keep this key private. Enter the six-digit code from your authenticator below.</p></div>}
     <form autoComplete="off" onSubmit={submit} className="account-form">
@@ -106,6 +118,7 @@ export default function SignInPage({ accounts = [], demoPassword, policy, authNo
       {error && <FailureFeedback error={error} />}
       <button data-action-size="auth" type="submit" className="primary-button auth-submit" disabled={busy}>{busy ? <BusyLabel>{verifying ? 'Verifying' : 'Please wait'}</BusyLabel> : button}</button>
       {real && stage === 'password' && <button data-action-size="auth" type="button" className="text-action auth-forgot" disabled={busy} onClick={() => { reset(); setStage('forgot') }}>Forgot password?</button>}
+      {stage === 'password' && <InstallApp disabled={busy} />}
     </form>
     {verifying && <VerificationHelp />}
   </Panel></main>

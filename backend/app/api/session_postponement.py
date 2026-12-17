@@ -130,11 +130,10 @@ def notify(session, principal, booking, client, trainer, request_id):
     )
     notice = Message(
         kind="session_postpone_request" if request_id else "session_update",
-        title=f"{'Postponement requested' if request_id else 'Session postponed'}: {client.name}",
-        body=(
-            "When applied, this session becomes undated. "
-            "Other bookings, credits and validity stay unchanged."
-        ),
+        title=f"{'Postponement request' if request_id else 'Session postponed'} · {client.name}",
+        body=f"Requested by {principal.name}"
+        if request_id
+        else f"Postponed by {principal.name}\nOther bookings, credits and validity stay unchanged.",
         client_id=client.id,
         purchase_id=booking.purchase_id,
         session_id=booking.id,

@@ -473,6 +473,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   justify-content:center;
   pointer-events:none;
 }
+/* Sign-in has no navigation header above the banner. */
+body:has(.account-entry .auth-card) .notification-region{top:calc(0px + env(safe-area-inset-top, 0px))}
 body:has(.portal-shell:not([hidden], [hidden] *)) .notification-region{left:var(--sidebar)}
 body:has(.portal-shell.sidebar-collapsed:not([hidden], [hidden] *)) .notification-region{left:var(--sidebar-rail)}
 .notification-banner{
@@ -511,7 +513,7 @@ body:has(.portal-shell.sidebar-collapsed:not([hidden], [hidden] *)) .notificatio
 }
 .notification-banner p{flex:1;min-width:0;margin:0;font-size:var(--size-label);line-height:1.45;font-weight:var(--weight-regular);overflow-wrap:anywhere}
 @media(prefers-reduced-motion:no-preference){
-  .notification-banner{animation:notice-enter 280ms cubic-bezier(.2,.7,.2,1) both}
+  .notification-banner{animation:notice-enter 220ms cubic-bezier(.2,.7,.2,1) both}
   .notification-banner:not(.notification-error)::after{
     content:"";
     position:absolute;
@@ -524,8 +526,7 @@ body:has(.portal-shell.sidebar-collapsed:not([hidden], [hidden] *)) .notificatio
   .notification-banner[data-timed="false"]::after{animation-play-state:paused}
 }
 @keyframes notice-enter{
-  from{transform:translateY(-13px);opacity:0}
-  70%{transform:translateY(1px);opacity:1}
+  from{transform:translateY(-16px);opacity:0}
   to{transform:translateY(0);opacity:1}
 }
 @keyframes notice-lifetime{to{transform:scaleX(0)}}
@@ -542,6 +543,10 @@ body:has(.portal-shell.sidebar-collapsed:not([hidden], [hidden] *)) .notificatio
   font-size:24px;
   line-height:1;
   cursor:pointer;
+}
+.notification-banner .notice-message{
+  flex:0 0 auto;width:auto;padding:0 4px;color:var(--notification-accent);
+  font-size:var(--size-label);font-weight:var(--weight-semibold);text-decoration:underline;text-underline-offset:3px;
 }
 .notification-banner button:hover{background:#ffffff1f}
 .notification-banner button:focus-visible{outline:2px solid var(--notification-accent);outline-offset:2px}
@@ -937,6 +942,7 @@ body .signature-input .signature-erase:disabled{color:#757f90;opacity:1}
   .verification-card h1{font-size:20px}
 }
 .auth-forgot{justify-self:end;margin-top:12px;color:var(--pink)}
+.auth-install{margin-top:4px;color:var(--grey)}
 .account-entry>h1{margin:10px 0 16px}
 .auth-setup{display:grid;gap:8px;margin-bottom:16px}
 .auth-setup code{overflow-wrap:anywhere;user-select:text}
@@ -1788,8 +1794,7 @@ button.onboarding-review-form:focus-visible{outline:2px solid #a4b0ff;outline-of
 .email-code-actions button{width:100%;min-width:0}
 .email-code-actions button:only-child{grid-column:1/-1}
 .email-verification-form .saving-label{font:inherit;color:inherit;text-transform:none;letter-spacing:normal}
-.email-verification-form .onboarding-field-error,.email-sent{margin-top:6px;font-size:var(--size-compact)}
-.email-sent{color:light-dark(#167d3a,#6fe29b)}
+.email-verification-form .onboarding-field-error{margin-top:6px;font-size:var(--size-compact)}
 @container(max-width:540px){
   .profile-email-row .email-change-form,.email-addresses{grid-template-columns:1fr;gap:10px}
   .email-change-form>div>strong{min-height:0}
@@ -1916,6 +1921,12 @@ button.onboarding-review-form:focus-visible{outline:2px solid #a4b0ff;outline-of
   overflow-y:auto;
   overscroll-behavior:contain;
 }
+@media(prefers-reduced-motion:no-preference){
+  [data-modal-layer] > .modal-backdrop{animation:dialog-shade 160ms ease-out}
+  [data-modal-layer] > .modal-backdrop > .modal-card{animation:dialog-arrive 200ms cubic-bezier(.2,.7,.2,1)}
+}
+@keyframes dialog-shade{from{background-color:transparent}}
+@keyframes dialog-arrive{from{opacity:0;translate:0 8px}}
 body:has(.notification-region) .modal-backdrop{--modal-notice-offset:calc(var(--header-height) + var(--notification-height))}
 .modal-card{
   display:flex;
@@ -2602,6 +2613,15 @@ body:has(.notification-region) .modal-backdrop{--modal-notice-offset:calc(var(--
 .dashboard-renewals .message-title-preview .message-title-content{grid-column:1}
 .message-title-preview.unread strong{font-weight:var(--weight-semibold)}
 .message-title-preview .message-title-button{padding:10px 0}
+.reminder-date:has(>span+span){display:grid;grid-template-columns:auto auto;gap:3px 10px}
+.reminder-date>span+span{grid-column:1}
+.reminder-date:has(>span+span)>svg{grid-column:2;grid-row:1 / 3}
+@media(min-width:800px){
+  .dashboard-renewals .message-title-preview:has(.reminder-date>span+span){grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
+  .reminder-date:has(>span+span){grid-template-columns:1fr 1fr auto}
+  .reminder-date>span+span{grid-column:2}
+  .reminder-date:has(>span+span)>svg{grid-column:3;grid-row:1}
+}
 .reminder-date .resource-loading{width:48px}
 .reminder-date{display:flex;align-items:center;gap:10px;color:var(--grey);font-size:var(--size-compact);white-space:nowrap}
 @media(min-width:800px){
@@ -2721,19 +2741,20 @@ body:has(.notification-region) .modal-backdrop{--modal-notice-offset:calc(var(--
 .remuneration-totals span{font-size:var(--size-compact);line-height:1.4;color:light-dark(#202838,#a6afc1)}
 .remuneration-totals strong{font-size:26px;line-height:1.2;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .remuneration-cycle-grid,.remuneration-trainer-grid,.remuneration-session-grid{display:grid;align-items:center;gap:10px;min-width:0}
-.remuneration-cycle-grid{grid-template-columns:minmax(0,2fr) minmax(0,.65fr) minmax(0,1fr) 120px}
+.remuneration-cycle-grid{grid-template-columns:minmax(0,1fr) 90px var(--action-height);font-variant-numeric:tabular-nums}
+.remuneration-cycle-grid>:nth-child(2){justify-self:center}
+.record-panel .list-controls.pay-cycle-controls{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .remuneration-trainer-grid{grid-template-columns:minmax(0,1.3fr) minmax(0,.55fr) minmax(0,1fr) minmax(145px,1.2fr) var(--action-height)}
 .remuneration-session-grid{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,.8fr) var(--action-height)}
 .remuneration-cycle-grid>*,.remuneration-trainer-grid>*,.remuneration-session-grid>*{min-width:0;overflow-wrap:anywhere}
 .remuneration-page .compact-list-row{font-size:var(--size-label);line-height:1.3}
 .remuneration-page .compact-list-head{letter-spacing:0;text-transform:none}
-.remuneration-cycle-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px}
 .remuneration-status{max-width:100%;justify-content:center;text-align:center;white-space:normal}
 .remuneration-page .compact-list-row{padding-block:11px;font-variant-numeric:tabular-nums}
 .remuneration-page .compact-list-row>strong:first-child{font-size:15px;font-weight:var(--weight-semibold)}
 .remuneration-trainer-row>span:last-child{justify-self:end}
 .pay-period-label{font-size:var(--size-label);color:light-dark(#48546a,#aab2c4)}
-.remuneration-trainer-grid>:nth-child(3),.remuneration-session-grid>:nth-child(3),.remuneration-cycle-grid>:nth-child(3){text-align:right}
+.remuneration-trainer-grid>:nth-child(3),.remuneration-session-grid>:nth-child(3){text-align:right}
 .remuneration-trainer-grid>:nth-child(4){padding-left:16px}
 .remuneration-trainer-row small{display:block;color:light-dark(#876117,#e7bf72);font-size:var(--size-caption);margin-top:4px}
 .remuneration-section-head{justify-content:space-between}
@@ -2746,26 +2767,10 @@ body:has(.notification-region) .modal-backdrop{--modal-notice-offset:calc(var(--
 @media(max-width:720px){
   .remuneration-cycle-grid,.remuneration-trainer-grid,.remuneration-session-grid{gap:5px}
   .remuneration-page .compact-list-row>strong:first-child{font-size:14px}
-  .remuneration-cycle-grid{
-    grid-template-columns:max-content minmax(0,1fr) auto var(--action-height);
-    grid-template-rows:auto minmax(24px,auto);
-    gap:3px 7px;
-  }
-  @media (max-width:350px){
-    .remuneration-cycle-grid{column-gap:4px}
-    .remuneration-cycle-grid>:first-child{font-size:13px}
-  }
+  .remuneration-cycle-grid{grid-template-columns:minmax(0,1fr) auto var(--action-height);column-gap:7px}
   .remuneration-cycle-grid.compact-list-head{display:none}
-  .remuneration-cycle-grid>:first-child{grid-row:1;grid-column:1/3;font-variant-numeric:tabular-nums}
-  .remuneration-cycle-grid>[data-label="Completed"]{grid-row:2;grid-column:1;color:light-dark(#48546a,#aab2c4);font-size:13px}
-  .remuneration-cycle-grid>[data-label="Completed"]:not(:has(.resource-loading))::after{content:" completed"}
-  .remuneration-cycle-grid>[data-label="Remuneration"]{
-    grid-row:1/3;grid-column:3;align-self:center;justify-self:end;
-    font-size:15px;font-weight:var(--weight-semibold);font-variant-numeric:tabular-nums;
-  }
-  .remuneration-cycle-actions{display:contents}
-  .remuneration-cycle-actions>.status-badge{grid-row:2;grid-column:2;justify-self:start}
-  .remuneration-cycle-grid .compact-view{grid-column:4;grid-row:1/3;justify-self:center}
+  .record-panel .list-controls.pay-cycle-controls{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pay-cycle-controls>:last-child{grid-column:1/-1}
   .remuneration-trainer-grid{grid-template-columns:minmax(0,1fr) var(--action-height);gap:5px 10px}
   .remuneration-trainer-grid>:nth-child(4){padding-left:0}
   .remuneration-trainer-row small{margin:0}
@@ -3208,7 +3213,6 @@ body:has(.notification-region) .modal-backdrop{--modal-notice-offset:calc(var(--
 .record-panel :is(.compact-secondary,.library-row small,.package-row>div>span,.content-list small,.message-title-time){font-size:var(--row-secondary)}
 @container (min-width:650px){
   .record-panel .library-grid{grid-template-columns:calc(var(--middle-column) - 12px) minmax(0,1fr) 56px 76px var(--action-height)}
-  .record-panel .remuneration-cycle-grid{grid-template-columns:calc(var(--middle-column) - 10px) minmax(0,.8fr) minmax(0,1fr) 120px}
   .record-panel .package-row{display:grid;grid-template-columns:calc(var(--middle-column) - 12px) minmax(0,1fr) var(--action-height)}
   .record-panel .package-row>.status-badge{justify-self:start}
 }

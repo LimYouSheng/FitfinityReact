@@ -32,7 +32,7 @@ describe('saved edit messages', () => {
     expect(saved.clients.find(client => client.id === 'c1').fixedWeeklySchedule).toEqual([edited])
     const messages = saved.messages.filter(message => message.clientId === 'c1' && ['saved_edit', 'schedule_update'].includes(message.kind))
     expect(messages.some(message => message.title === 'Client details saved: Amanda Lim')).toBe(true)
-    expect(messages.filter(message => message.title === 'Fixed weekly schedule saved: Amanda Lim')).toHaveLength(1)
+    expect(messages.filter(message => message.title === 'Weekly schedule updated · Amanda Lim')).toHaveLength(1)
     expect(messages.every(message => Object.keys(message.readBy).length === 0)).toBe(true)
   })
 
@@ -48,7 +48,7 @@ describe('saved edit messages', () => {
 
     const messages = mockDb.read().messages.filter(message => message.recipientTrainerId === 't1')
     expect(messages.some(message => message.title === 'Trainer details saved: Marcus Tan')).toBe(true)
-    expect(messages.some(message => message.title === 'Permissions saved: Marcus Tan')).toBe(true)
+    expect(messages.some(message => message.title === 'Permissions updated · Marcus Tan')).toBe(true)
   })
 
   it('adds a routed message for each saved session section', async () => {

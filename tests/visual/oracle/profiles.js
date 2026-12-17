@@ -6,6 +6,7 @@ export async function account({ id, page, fixture, button, click, field, open })
   if (id <= 5 || id === 12 || id === 13) {
     await fixture('auth', ({ 3: 'verify', 4: 'unlock', 5: 'enroll' })[id] ?? 'login')
     await expect(page.locator('.auth-card')).toBeVisible()
+    if (id === 2) await expect(button('Install OneFitfinity')).toBeVisible()
     if (id === 5) await expect(field('Authenticator code')).toBeVisible()
     if (id >= 12) {
       await click('Forgot password?')
@@ -13,6 +14,7 @@ export async function account({ id, page, fixture, button, click, field, open })
       if (id === 13) {
         await click('Send recovery code')
         await expect(field('Recovery code')).toBeVisible()
+        await expect(page.getByRole('status')).toHaveText('If the account is eligible, a recovery code will be emailed.')
       }
     }
     return

@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { useNotifications } from '../../components/NotificationProvider.jsx'
 import BusyLabel from '../../components/BusyLabel.jsx'
 import ControlIcon from '../../components/ControlIcon.jsx'
 
@@ -11,7 +12,7 @@ export default function StaffEmailVerification({ auth, currentEmail, initialChan
   const [change, setChange] = useState(initialChange)
   const [code, setCode] = useState('')
   const [error, setError] = useState(null)
-  const [sent, setSent] = useState(false)
+  const { notify } = useNotifications()
   const [active, setActive] = useState(null)
   const [interrupted, setInterrupted] = useState(change.state)
   const uncertain = ['sending', 'verifying'].includes(interrupted)
@@ -20,13 +21,13 @@ export default function StaffEmailVerification({ auth, currentEmail, initialChan
   const act = async operation => {
     if (running.current || disabled || (uncertain && operation !== 'reconcileEmailChange')) return
     running.current = true
-    setActive(operation); setError(null); setSent(false)
+    setActive(operation); setError(null)
     try {
       const value = await auth[operation]({ id: change.id, ...(operation === 'verifyEmailChange' ? { code } : {}) })
       setChange(value); setInterrupted(value.state); setCode('')
       if (value.state === 'completed') await onCompleted(value)
       else if (value.state === 'superseded') onReplaced()
-      else if (operation === 'sendEmailCode') setSent(true)
+      else if (operation === 'sendEmailCode') notify({ tone: 'success', message: !managed && change.state === 'requested' ? 'Verification code sent.' : 'New verification code sent.' })
     } catch (reason) {
       if (reason.code === 'EMAIL_CHANGE_SUPERSEDED') {
         setCode(''); onReplaced()
@@ -54,8 +55,7 @@ export default function StaffEmailVerification({ auth, currentEmail, initialChan
       <form className="email-verification-form" autoComplete="off" onSubmit={event => { event.preventDefault(); if (entry && !expired) act('verifyEmailChange') }}>
         {entry && <label>Verification code<input autoComplete="off" aria-label="Email verification code" placeholder="6-digit code" inputMode="numeric" pattern="[0-9]{6}" minLength={6} maxLength={6} required value={code} disabled={busy} aria-invalid={invalid} onChange={event => { setCode(event.target.value); if (invalid) setError(null) }} /></label>}
         {managed && !entry && !uncertain && !error && <p role="alert">No code was sent. Check the address or resend the code.</p>}
-        {error && <div role="alert" className="onboarding-field-error">{error.message}</div>}
-        {sent && <div role="status" className="email-sent">New code sent.</div>}
+        {error && <div role="alert" className="onboarding-field-error">{expired ? 'Verification code expired. Request a new code.' : error.message}</div>}
         {uncertain ? <>
           <p role="status">The last response was interrupted. Check the result before trying again.</p>
           <button data-action-size="recovery" type="button" className="secondary-button" disabled={busy} onClick={() => act('reconcileEmailChange')}>{active ? <BusyLabel>Checking</BusyLabel> : 'Check Result'}</button>

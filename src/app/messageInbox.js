@@ -12,6 +12,19 @@ export function messageVisibleTo(user, message) {
 /** UI read state belongs to this viewer; other users' receipts never leave persistence. */
 export function messageForUser(message, user) {
   const result = { ...message }
+  if (user?.role === 'trainer' && message.kind === 'renewal' && message.body) result.body = message.body.split('\nTrainer · ')[0]
+  if (user?.role === 'trainer' && message.kind === 'trainer_permissions') {
+    result.title = 'Permissions updated'
+    result.body = `Your permissions have changed.\n${message.body}`
+  }
+  if (user?.role === 'trainer' && message.kind === 'trainer_rates') {
+    result.title = 'Session rates updated'
+    result.body = `${message.body}\nView your profile to check your new rates.`
+  }
+  if (user?.role === 'trainer' && message.kind === 'session_transfer') {
+    result.title = message.title.replace('Session reassigned', 'Session assigned')
+    result.body = `${message.body.split('\n')[0]}\n${message.actorName} assigned this session to you.`
+  }
   const receipts = message.readBy ?? {}
   const read = Boolean(user?.id && Object.hasOwn(receipts, user.id))
   delete result.readBy

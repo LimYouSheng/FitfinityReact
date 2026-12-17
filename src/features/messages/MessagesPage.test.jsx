@@ -399,3 +399,25 @@ it('delivers a Trainer verification notice on visible refresh and binds the popu
     history.replaceState({}, '', '/')
   }
 })
+
+it('opens only the private transfer notice with no link or Undo even when previous records are loaded', async () => {
+  const user = { id: 'original', role: 'trainer', trainerId: 'before' }
+  const removed = { id: 'removed', recipientUserId: user.id, kind: 'session_reassigned',
+    title: 'Session reassigned', body: '2026-10-05 · 10:00–11:00 is no longer assigned to you.',
+    createdAt: message.createdAt, read: false }
+  const saved = { ...message, recipientTrainerId: 'after', kind: 'session_update', title: 'Session details saved: Amanda Lim', sessionId: 's1' }
+  const markRead = vi.fn().mockResolvedValue(undefined)
+  render(<MessagesPage user={user} messages={[saved, removed]} onMarkRead={markRead}
+    clients={[{ id: 'c1', name: 'Amanda Lim', trainerId: 'before' }]}
+    sessions={[{ id: 's1', clientId: 'c1', trainerId: 'before' }]} onOpenRelated={vi.fn()} />)
+  expect(screen.getByRole('status', { name: 'Unread messages' })).toHaveTextContent('1 new')
+  const actor = userEvent.setup()
+  await actor.click(screen.getByRole('button', { name: 'Open Session reassigned' }))
+  const dialog = within(screen.getByRole('dialog', { name: removed.title }))
+  expect(dialog.getByText(removed.body)).toBeVisible()
+  expect(screen.queryByText(/Amanda Lim/)).toBeNull()
+  expect(dialog.queryByRole('link')).toBeNull()
+  expect(dialog.queryByRole('button', { name: /undo|session|client|trainer/i })).toBeNull()
+  await actor.click(dialog.getByRole('button', { name: 'Close message' }))
+  expect(markRead).toHaveBeenCalledExactlyOnceWith(removed.id)
+})

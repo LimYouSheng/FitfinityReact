@@ -64,7 +64,9 @@ export function mutateSessionRecords(actor, operation, mutator) {
       const previous = before.sessions.find(item => item.id === sessionId), next = db.sessions.find(item => item.id === sessionId)
       return same(previous, next) ? [] : [{ id: sessionId, position: before.sessions.findIndex(item => item.id === sessionId), before: previous ?? null, after: next ? clone(next) : null }]
     })
-    const created = db.messages.filter(message => !before.messages.some(item => item.id === message.id))
+    // A private removal notice must never carry a link to the booking's Undo record.
+    const created = db.messages.filter(message => message.kind !== 'session_reassigned' &&
+      !before.messages.some(item => item.id === message.id))
     const proposals = created.filter(message => sessionRequest(message) && message.status === 'pending')
     // Status/package changes can freeze sessions without rewriting their rows.
     const lifecycle = ['client.deactivate', 'client.deactivatePackage', 'client.reactivate', 'trainer.reactivate'].includes(operation)

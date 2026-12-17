@@ -54,6 +54,9 @@ export function relatedMessageLinks(
     )
     .forEach(trainer => links.push({ type: 'trainer', id: trainer.id, label: `Trainer · ${trainer.name}` }))
 
+  if (canViewRemuneration(user) && managesOperations(user) && message.kind === 'remuneration_batch' && message.remunerationCycle) {
+    links.unshift({ type: 'remuneration', id: message.remunerationCycle, label: 'View Remuneration' })
+  }
   if (canViewRemuneration(user) && message.remunerationCycle && message.trainerId &&
       (managesOperations(user) || message.trainerId === user.trainerId)) {
     links.unshift({ type: 'remuneration', id: `${message.remunerationCycle}/${message.trainerId}`, label: `Remuneration · ${message.remunerationCycle}` })

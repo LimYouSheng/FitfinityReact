@@ -178,7 +178,7 @@ test('M4 completing the tenth session creates one renewal reminder with independ
   await page.addInitScript(({ key, data }) => {
     if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(data))
   }, { key: database, data })
-  const title = 'Renewal follow-up: Amanda Lim'
+  const title = 'Renewal follow-up · Amanda Lim'
   const preview = page.getByLabel('Renewal messages')
   const reminders = () => page.evaluate(key => JSON.parse(localStorage.getItem(key)).messages.filter(message => message.kind === 'renewal' && message.clientId === 'c1'), database)
   await page.goto('/#/dashboard')
@@ -195,7 +195,7 @@ test('M4 completing the tenth session creates one renewal reminder with independ
   expect(await reminders()).toHaveLength(1)
   await preview.getByRole('button', { name: `Open ${title}`, exact: true }).click()
   const dialog = page.getByRole('dialog', { name: title, exact: true })
-  await expect(dialog).toContainText('10/12 sessions used · 2 sessions remaining.')
+  await expect(dialog).toContainText('10 / 12 sessions used 2 sessions remaining')
   await dialog.getByRole('button', { name: 'Close message', exact: true }).click()
   await expect(dialog).toHaveCount(0)
   // Closing the cached preview does not await its independent receipt.
@@ -211,7 +211,7 @@ test('M4 completing the tenth session creates one renewal reminder with independ
   await selectDemoIdentity(page, 'u-marcus')
   await expect(preview.locator('article')).toHaveCount(1)
   await expect(preview.getByRole('button', { name: `Open ${title}`, exact: true }).locator('xpath=ancestor::article[contains(concat(" ", normalize-space(@class), " "), " unread ")]')).toBeVisible()
-  await expect(preview.getByRole('button', { name: 'Open Renewal follow-up: Nadia Koh', exact: true })).toHaveCount(0)
+  await expect(preview.getByRole('button', { name: 'Open Renewal follow-up · Nadia Koh', exact: true })).toHaveCount(0)
   await page.reload()
   await expect(preview.getByRole('button', { name: `Open ${title}`, exact: true }).locator('xpath=ancestor::article[contains(concat(" ", normalize-space(@class), " "), " unread ")]')).toBeVisible()
   await preview.getByRole('button', { name: `Open ${title}`, exact: true }).click()

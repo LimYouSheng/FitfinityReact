@@ -23,6 +23,7 @@ from app.models.admin_management import (
     AdminManagementReceipt,
 )
 from app.models.authentication import AuthAccount
+from app.models.communications import Message, MessageReceipt
 from app.models.people import StaffUser
 from app.models.staff import AdminProfile
 
@@ -179,6 +180,23 @@ def save(session, principal, identity, key, body):
         user.status = "inactive" if body.operation == "deactivate" else "active"
     session.flush()
     result = project(session, user, profile)
+    if body.operation == "approvals" and (
+        result.dangerZone != before.dangerZone or result.approvalNeeded != before.approvalNeeded
+    ):
+        for recipient, title, prefix in [
+            (user.id, "Permissions updated", "Your permissions have changed.\n"),
+            (principal.user_id, f"Permissions updated · {user.name}", ""),
+        ]:
+            notice = Message(
+                kind="admin_permissions",
+                title=title,
+                body=f"{prefix}Updated by {principal.name}",
+                actor_id=principal.user_id,
+                actor_name=principal.name,
+            )
+            session.add(notice)
+            session.flush()
+            session.add(MessageReceipt(message_id=notice.id, user_id=recipient))
     session.add(
         AdminManagementReceipt(
             actor_id=principal.user_id,

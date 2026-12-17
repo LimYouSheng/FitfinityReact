@@ -165,37 +165,28 @@ test('M4 owner and trainer open the current remuneration cycle and every total l
     const cycles = page.getByLabel('Pay cycles', { exact: true })
     await expect(cycles.locator('article').first()).toHaveAttribute('data-cycle-key', '2020-09')
     await expect(cycles.locator('article').first()).toContainText('Current')
-    const action = cycles.locator('article').first().locator('.remuneration-cycle-actions')
-    const placement = await action.evaluate(node => {
-      const badge = node.querySelector('.status-badge'), button = node.querySelector('button')
-      const a = badge.getBoundingClientRect(), b = button.getBoundingClientRect()
-      return { adjacent: badge.nextElementSibling === button, gap: b.left - a.right, overlap: Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) }
-    })
-    expect(placement.adjacent).toBe(true)
-    expect(placement.gap).toBeGreaterThanOrEqual(0)
-    expect(placement.overlap).toBeGreaterThan(0)
     await expect(cycles.locator('[data-cycle-key="2020-11"]')).toHaveCount(0)
-    await page.getByRole('button', { name: 'Show remuneration amounts', exact: true }).click()
-    const rowLayout = await cycles.locator('article').first().evaluate(row => {
-      const bounds = selector => row.querySelector(selector).getBoundingClientRect()
-      const amount = bounds('[data-label="Remuneration"]')
-      const arrow = bounds('button')
-      const badge = bounds('.status-badge')
-      const count = bounds('[data-label="Completed"]')
-      return {
-        gap: arrow.left - amount.right,
-        centered: Math.abs(amount.top + amount.height / 2 - arrow.top - arrow.height / 2),
-        badgeGap: badge.left - count.right,
-        labelAlignment: Math.abs(count.top + count.height / 2 - badge.top - badge.height / 2),
-      }
+    await expect(cycles).not.toContainText(/Completed|Remuneration|••••|\$/)
+    await expect(page.getByRole('button', { name: /remuneration amounts/ })).toHaveCount(0)
+    const placement = await cycles.locator('article').first().evaluate(node => {
+      const [dates, badge, arrow] = [...node.children].map(child => child.getBoundingClientRect())
+      const center = box => box.top + box.height / 2
+      return { gap: arrow.left - badge.right, before: badge.left - dates.right,
+        alignment: Math.max(Math.abs(center(badge) - center(arrow)), Math.abs(center(dates) - center(arrow))) }
     })
-    expect(rowLayout.gap).toBeGreaterThanOrEqual(0)
-    expect(rowLayout.centered).toBeLessThanOrEqual(1)
-    if (page.viewportSize().width <= 720) {
-      expect(rowLayout.badgeGap).toBeGreaterThanOrEqual(0)
-      expect(rowLayout.labelAlignment).toBeLessThanOrEqual(1)
+    expect(placement.gap).toBeGreaterThanOrEqual(0)
+    expect(placement.before).toBeGreaterThanOrEqual(0)
+    expect(placement.alignment).toBeLessThanOrEqual(1)
+    const filters = page.getByRole('button', { name: 'List filters' })
+    await filters.click()
+    for (const [name, value] of [['Year', '2020'], ['Month', '09'], ['Cycle status', 'current']]) {
+      await page.getByRole('combobox', { name, exact: true }).selectOption(value)
     }
+    await filters.click()
+    await expect(filters).toHaveText('3 filters')
     await page.getByRole('button', { name: 'View pay cycle 2020-09', exact: true }).click()
+    await expect(filters).toHaveCount(0)
+    await page.getByRole('button', { name: 'Show remuneration amounts', exact: true }).click()
     if (id === 'u-owner') {
       await expandGroup(page, 'Ready')
       const row = page.locator('.remuneration-trainer-row').filter({ hasText: 'Marcus Tan' })
@@ -221,6 +212,7 @@ test('M4 owner and trainer open the current remuneration cycle and every total l
     await page.getByRole('button', { name: 'Back', exact: true }).click()
     if (id === 'u-owner') await page.getByRole('button', { name: 'Back', exact: true }).click()
     await expect(cycles).toBeVisible()
+    await expect(filters).toHaveText('3 filters')
     await page.reload()
     await expect(cycles.locator('article').first()).toHaveAttribute('data-cycle-key', '2020-09')
     await expect(cycles.locator('[data-cycle-key="2020-11"]')).toHaveCount(0)
@@ -248,7 +240,7 @@ test('M3 owner approves automatic session totals once with routed unread notific
   expect(after.messages.filter(message=>message.kind==='remuneration_approval')).toHaveLength(2)
   await expect(page.getByRole('button',{name:'Approve Remuneration',exact:true})).toHaveCount(0)
   await page.goto('/#/messages')
-  const dialog = await openMessage(page,'Remuneration approved · Marcus Tan · 2020-09')
+  const dialog = await openMessage(page,'Remuneration approved · Marcus Tan')
   await expect(dialog.locator('.request-status')).toHaveText('Approved')
   await dialog.getByRole('button',{name:'Remuneration · 2020-09',exact:true}).click()
   await expect(page.getByRole('heading',{name:'Marcus Tan',exact:true})).toBeVisible()

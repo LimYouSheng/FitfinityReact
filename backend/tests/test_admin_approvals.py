@@ -90,6 +90,11 @@ def test_submission_never_writes_content_and_owner_approval_applies_once(
         assert session.scalar(select(func.count()).select_from(AdminOperationRequest)) == 1
     proposal = api.get("/api/admin-requests").json()[0]
     assert proposal["actorId"] == admin_id and proposal["body"] == {"body": {"draft": DRAFT}}
+    notice = next(
+        m for m in api.get("/api/messages").json() if m["kind"] == "admin_operation_request"
+    )
+    assert notice["title"] == f"Content change awaiting review · {proposal['actorName']}"
+    assert notice["body"] == f"Request {proposal['id']}. Requested by {proposal['actorName']}"
     assert decision(api, proposal).status_code == 403
     use("owner")
     assert (

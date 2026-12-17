@@ -1,9 +1,12 @@
+import { batchApprovalNotice } from '../../app/actionNotifications.js'
 import { canManageRemuneration } from '../../app/permissions.js'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { useEffect, useState } from 'react'
 import usePortalData from '../../hooks/usePortalData.js'
 import usePortalActions from '../../hooks/usePortalActions.js'
 import RemunerationPage from './RemunerationPage.jsx'
+import usePageState from '../../hooks/usePageState.js'
+import { matchesCycle } from '../../app/remuneration.js'
 import useResourcePage from '../../hooks/useResourcePage.js'
 import { payPageQuery, payPageKey, payDetailQuery, payDetailKey } from '../../services/apiPortalPay.js'
 import { portalResourcePolicy } from '../../services/portalResourcePolicy.js'
@@ -36,14 +39,16 @@ function CycleOverview({ cycleKey, onNavigate, onOpenSession }) {
   // Keep this login's mounted rows while a foreground identity check advances
   // serverAt. Resource denial, invalidation with withholding and scope changes
   // still retire the data in useResourcePage.
-  const initial = useResourcePage(cycleKey ? { cycle: cycleKey } : { history: true }, cycleKey ?? 'history', services.readPayPage, snapshot.serverAt, payPageQuery, payPageKey, 0, true)
+  const historyFilters = usePageState('remuneration.filters', {})
+  const [filters] = historyFilters
+  const initial = useResourcePage(cycleKey ? { cycle: cycleKey } : { history: true, ...filters }, cycleKey ?? JSON.stringify(filters), services.readPayPage, snapshot.serverAt, payPageQuery, payPageKey, 0, true)
   // A warmed first page cannot stand in for a whole-cycle approval.
   const partial = cycleKey && initial.pageCount > 1
   const complete = useResourcePage({ cycle: cycleKey, complete: true }, cycleKey, partial ? services.readPayPage : null, snapshot.serverAt, payPageQuery, payPageKey, 0, true, null, 'payComplete')
   const page = partial ? complete : initial
   // The current month is prepared. The user's historical months are still read on demand.
   const month = snapshot.currentPayCycle
-  const prepared = !cycleKey && month && page.pending && !page.error && page.requestedPage === 1
+  const prepared = !cycleKey && month && matchesCycle({ key: month, isCurrent: true }, filters) && page.pending && !page.error && page.requestedPage === 1
     ? services.peekRead?.({ key: payPageKey({ cycle: month }) }) : null
   const summary = prepared?.value
   const remote = summary?.isCurrent && summary.cycle.key === month && summary.businessDate === snapshot.businessDate
@@ -55,9 +60,9 @@ function CycleOverview({ cycleKey, onNavigate, onOpenSession }) {
   const loading = remote.pending || Boolean(remote.error && !retained && !unavailable)
   return <>
     {remote.error && <FailureFeedback error={remote.error} onRecover={remote.retry} reading retained />}
-    <RemunerationPage user={snapshot.user} views={views} policy={{ ...snapshot.policy, currency: 'SGD', locale: 'en-SG' }} cycleKey={cycleKey} onNavigate={onNavigate} onOpenSession={onOpenSession} loading={loading} remote={remote}
+    <RemunerationPage user={snapshot.user} views={views} policy={{ ...snapshot.policy, currency: 'SGD', locale: 'en-SG' }} cycleKey={cycleKey} onNavigate={onNavigate} onOpenSession={onOpenSession} loading={loading} remote={{ ...remote, historyFilters }}
       readDetail={services.remunerationService?.detail} onApproveAll={async intent => {
-        try { await runAction(() => services.remunerationService.approveAll(intent), { message: 'Remuneration approved.' }) }
+        try { await runAction(() => services.remunerationService.approveAll(intent), batchApprovalNotice(intent)) }
         finally { remote.retry() }
         await reload()
       }} />
@@ -114,7 +119,7 @@ function PayRecords({ cycleKey, trainerId, onNavigate, onOpenSession }) {
   return <>
     {current?.error && <FailureFeedback error={current.error} onRecover={() => setAttempt(value => value + 1)} reading retained />}
     <RemunerationPage loading={!current?.views} user={user} views={current?.views ?? []} policy={{ ...policy, currency: 'SGD', locale: 'en-SG' }} cycleKey={cycleKey} trainerId={trainerId} onNavigate={onNavigate} onOpenSession={onOpenSession} apiApprovalRecovery readDetail={services.remunerationService.detail} onApproveAll={async intent => {
-    try { await runAction(() => services.remunerationService.approveAll(intent), { message: 'Remuneration approved.' }) }
+    try { await runAction(() => services.remunerationService.approveAll(intent), batchApprovalNotice(intent)) }
     finally { setAttempt(value => value + 1) }
     await reload()
   }} onApprove={async (cycle, trainer, revision) => {

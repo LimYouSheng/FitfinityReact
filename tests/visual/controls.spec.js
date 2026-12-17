@@ -51,7 +51,7 @@ for (const state of ['login', 'verify', 'password', 'enroll', 'unlock']) test(`a
     await page.getByLabel('Authenticator code', { exact: true }).fill('000000')
     await page.getByRole('button', { name: 'Verify', exact: true }).click()
     const alert = page.getByRole('alert')
-    await expect(alert).toHaveText('The authenticator code is invalid or already used.')
+    await expect(alert).toHaveText('Incorrect verification code. Try again.')
     expect(await alert.evaluate(node => {
       const range = document.createRange(); range.selectNodeContents(node)
       return [...range.getClientRects()].every(rect => node.contains(document.elementFromPoint((rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2)))
@@ -221,7 +221,7 @@ for (const state of ['buttons', 'fields', 'owner-email-view', 'trainer-email-vie
   if (state === 'connection') {
     await page.emulateMedia({ reducedMotion: 'no-preference' })
     const cloud = page.locator('.connection-indicator')
-    const caption = cloud.getByText('Looks like you might be offline...', { exact: true })
+    const caption = cloud.getByText('You’re offline.', { exact: true })
     await expect(caption).toBeVisible()
     await expect(caption).toHaveCSS('font-size', '12px')
     expect(await cloud.locator('svg').evaluate(node => getComputedStyle(node).color)).toBe(await caption.evaluate(node => getComputedStyle(node).color))
@@ -241,7 +241,7 @@ for (const state of ['buttons', 'fields', 'owner-email-view', 'trainer-email-vie
     expect(await positions(2400)).toEqual(joined)
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.goto('/tests/visual/controls.fixture.html?state=connection&shell=1')
-    await expect(page.getByText('Looks like you might be offline...', { exact: true })).toBeVisible()
+    await expect(page.getByText('You’re offline.', { exact: true })).toBeVisible()
     await assertLayout(page)
     const bounds = await page.locator('.topbar').evaluate(header => {
       const cloud = header.querySelector('.connection-indicator').getBoundingClientRect()

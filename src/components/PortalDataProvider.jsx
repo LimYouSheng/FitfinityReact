@@ -15,6 +15,10 @@ import { PORTAL_DRAFT_DISCARDED } from '../hooks/usePortalData.js'
 import { useAccessNotice, PORTAL_ACTION_FAILED, PORTAL_CONNECTION_RESTORED, PORTAL_FAILURE_REPORTED } from './NotificationProvider.jsx'
 import { createCreationState } from '../app/creationState.js'
 
+function expiredSession(snapshot, authNotice = 'Your session has expired. Please sign in again.') {
+  return snapshot ? { ...snapshot, user: null, data: null, sessionExpiresAt: null, authNotice } : null
+}
+
 const identityScope = (user, sessionGeneration) => user ? `${user.id}/${user.role}/${sessionGeneration ?? 'demo'}` : null
 const dailyLocked = error => ['MFA_SETUP_REQUIRED', 'DAILY_MFA_REQUIRED'].includes(error.code)
 const authorityLost = error => !error.resourceDenied && (['SESSION_EXPIRED', 'SESSION_RECHECK', 'SESSION_CHANGED', 'forbidden'].includes(error.code) || [401, 403].includes(error.status))
@@ -75,7 +79,7 @@ export function PortalDataProvider({ services = portalServices, children }) {
     publicAuthentication.current = false
     sessionScope.current = null
     window.dispatchEvent(new Event(PORTAL_SESSION_ENDED))
-    setState(current => ({ ...current, adminCreation: null, clientCreation: null, trainerCreation: null, snapshot: current.snapshot ? { ...current.snapshot, user: null, data: null, authNotice: error.code === 'SESSION_RECHECK' ? error.message : undefined } : null, error: '', errorCode: '', loading: false }))
+    setState(current => ({ ...current, adminCreation: null, clientCreation: null, trainerCreation: null, snapshot: expiredSession(current.snapshot, error.code === 'SESSION_RECHECK' ? error.message : undefined), error: '', errorCode: '', loading: false }))
     return 'ended'
   }, [invalidateRequests, retireWorkflows, services])
   const refresh = useCallback(function refresh({ path = location.hash, calendar = history.state?.fitfinityPageState?.calendar, calendarOwner = history.state?.fitfinityUserId, waitForBackground = false, coalesce = false, passive = false, recheckGrants = false, recheckBinding = true } = {}) {
@@ -165,7 +169,7 @@ export function PortalDataProvider({ services = portalServices, children }) {
           if (retirePrivateState) retireWorkflows()
           else if (error.verifiedIdentity) verifiedScope.current = nextScope
           if (error.code === 'SESSION_EXPIRED') window.dispatchEvent(new Event(PORTAL_SESSION_ENDED))
-          setState(current => ({ ...current, adminCreation: adminRecovery.current, clientCreation: clientRecovery.current, trainerCreation: trainerRecovery.current, snapshot: error.code === 'SESSION_EXPIRED' && current.snapshot ? { ...current.snapshot, user: null, data: null } : retirePrivateState ? null : current.snapshot, error: error.message || 'Unable to load the portal.', errorCode: error.code, loading: false }))
+          setState(current => ({ ...current, adminCreation: adminRecovery.current, clientCreation: clientRecovery.current, trainerCreation: trainerRecovery.current, snapshot: error.code === 'SESSION_EXPIRED' ? expiredSession(current.snapshot) : retirePrivateState ? null : current.snapshot, error: error.message || 'Unable to load the portal.', errorCode: error.code, loading: false }))
         }
         throw error
       }
@@ -294,7 +298,7 @@ export function PortalDataProvider({ services = portalServices, children }) {
       sessionScope.current = null
       void services.endLocalSession?.()
       window.dispatchEvent(new Event(PORTAL_SESSION_ENDED))
-      setState(current => ({ ...current, snapshot: current.snapshot ? { ...current.snapshot, user: null, data: null, sessionExpiresAt: null, authNotice: 'Your session has ended. Sign in again.' } : null, adminCreation: null, clientCreation: null, trainerCreation: null, error: '', loading: false }))
+      setState(current => ({ ...current, snapshot: expiredSession(current.snapshot), adminCreation: null, clientCreation: null, trainerCreation: null, error: '', loading: false }))
     }
     const remaining = Date.parse(sessionExpiresAt) - Date.now()
     // Browser timers overflow above ~24.8 days. Re-arm rather than expiring a long session now.
@@ -311,7 +315,7 @@ export function PortalDataProvider({ services = portalServices, children }) {
   const renderedGeneration = state.snapshot?.sessionGeneration
   const guardedServices = useMemo(() => {
     const scopedServices = renderedGeneration === undefined ? services : services.forSession?.(renderedGeneration) ?? services
-    const signOutSnapshot = () => {
+    const signOutSnapshot = authNotice => {
       rememberPendingMfa(null)
       publicAuthentication.current = false
       invalidateRequests()
@@ -320,7 +324,7 @@ export function PortalDataProvider({ services = portalServices, children }) {
       retireWorkflows()
       // Let the active navigation owner retire its route before private UI unmounts.
       window.dispatchEvent(new Event(PORTAL_SESSION_ENDED))
-      setState(current => ({ ...current, adminCreation: null, clientCreation: null, trainerCreation: null, snapshot: current.snapshot ? { ...current.snapshot, user: null, data: null } : null, error: '', errorCode: '', loading: false }))
+      setState(current => ({ ...current, adminCreation: null, clientCreation: null, trainerCreation: null, snapshot: expiredSession(current.snapshot, authNotice), error: '', errorCode: '', loading: false }))
     }
     const wrap = (operation, clearSession = false, creationType = null, authenticationStep = false, readName = null) => async (...args) => {
       if (authenticationStep) {
@@ -346,7 +350,11 @@ export function PortalDataProvider({ services = portalServices, children }) {
         if (readName === 'readInboxPage' && isCurrent() && Number.isSafeInteger(result?.unread) && Number.isFinite(result.validatedAt)) {
           setState(current => current.inboxCount?.scope === scopeAtStart && (current.inboxCount.observedAt ?? current.inboxCount.validatedAt) > (result.observedAt ?? result.validatedAt) ? current : { ...current, inboxCount: { scope: scopeAtStart, unread: result.unread, observedAt: result.observedAt, validatedAt: result.validatedAt } })
         }
-        if ((clearSession || result?.signedOut === true) && isCurrent()) signOutSnapshot()
+        if ((clearSession || result?.signedOut === true) && isCurrent()) {
+          const message = readName === 'auth.changePassword' ? 'Password changed. Please sign in again.'
+            : result?.state === 'completed' && /\.(verify|reconcile)EmailChange$/.test(readName) ? 'Email updated. Sign in with your new email.' : null
+          signOutSnapshot(message ? { tone: 'success', message } : null)
+        }
         return result
       }
       catch (error) {

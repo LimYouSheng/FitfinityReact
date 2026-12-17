@@ -53,10 +53,10 @@ export const trainerService = {
         kind: 'trainer_created', readBy: {},
       }, {
         id: messageId('trainer-created-self'), createdAt, recipientTrainerId: trainer.id, trainerId: trainer.id,
-        title: `Trainer profile created: ${trainer.name}`,
+        title: 'Welcome to OneFitfinity',
         body: trainer.awaitingAvailability
-          ? 'Your availability is pending. Open Availability in your profile to add your first time slot.'
-          : 'Your profile and availability are ready for client assignment.',
+          ? 'Add your availability to start receiving session assignments.'
+          : 'Your profile is ready for client assignments.',
         kind: 'trainer_created', readBy: {},
       })
     })
@@ -81,16 +81,16 @@ export const trainerService = {
         outcome = 'requested'
         const requestId = messageId('availability-request')
         db.messages.push({ id: requestId, recipientRole: 'owner', trainerId: id,
-          title: `Availability change: ${trainer.name}`, body: 'Review all current and proposed availability blocks.',
+          title: `Availability change · ${trainer.name}`, body: `Requested by ${trainer.name}`,
           kind: 'availability_request', status: 'pending', readBy: {}, createdAt, request },
         { id: messageId('availability-receipt'), recipientTrainerId: id, trainerId: id, requestId,
-          title: `Availability change request sent: ${trainer.name}`, body: 'Your approved availability remains unchanged until the owner approves.',
+          title: `Availability change · ${trainer.name}`, body: `Requested by ${trainer.name}`,
           kind: 'availability_request', status: 'pending', readBy: {}, createdAt })
       } else {
         trainer.availability = nextAvailability
         if (Object.values(trainer.availability).some(slots => slots.length)) trainer.awaitingAvailability = false
-        appendSavedEditMessage(db, { trainerId: id, title: `Availability updated: ${trainer.name}`,
-          body: 'Approved availability was updated. Existing booked sessions retain their scheduled times.', kind: 'availability_update' })
+        appendSavedEditMessage(db, { trainerId: id, title: `Availability updated · ${trainer.name}`,
+          body: `Updated by ${trainer.name}\nExisting bookings keep their scheduled times.`, kind: 'availability_update' })
       }
     })
     return { outcome, trainer: state.trainers.find(item => item.id === id) }
@@ -152,8 +152,8 @@ export const trainerService = {
       Object.assign(trainer, changes)
       appendSavedEditMessage(db, {
         trainerId: trainer.id,
-        title: `Trainer details saved: ${trainer.name}`,
-        body: `Updated ${savedFields(patch) || 'trainer details'}.`,
+        title: Object.hasOwn(patch, 'rates') ? `Session rates updated · ${trainer.name}` : `Trainer details saved: ${trainer.name}`,
+        body: Object.hasOwn(patch, 'rates') ? `Updated by ${staff.name}` : `Updated ${savedFields(patch) || 'trainer details'}.`,
         kind: Object.hasOwn(patch, 'rates') ? 'trainer_rates' : 'saved_edit',
       })
     })
@@ -164,7 +164,8 @@ export const trainerService = {
   async updateAutonomy(id, approvalNeeded, actor) {
     await delay(180)
     const state = mutateSessionRecords(actor, 'trainer.updateAutonomy', db => {
-      if (!canManageTrainerGrants(requireActiveActor(db, actor))) throw new Error('Trainer permissions are restricted.')
+      const staff = requireActiveActor(db, actor)
+      if (!canManageTrainerGrants(staff)) throw new Error('Trainer permissions are restricted.')
       if (!approvalNeeded || Object.keys(approvalNeeded).length !== APPROVAL_FIELDS.length ||
           APPROVAL_FIELDS.some(([field]) => typeof approvalNeeded[field] !== 'boolean')) throw new Error('Set all trainer approval and permission controls.')
       const trainer = db.trainers.find(item => item.id === id)
@@ -172,8 +173,8 @@ export const trainerService = {
       trainer.approvalNeeded = { ...approvalNeeded }
       appendSavedEditMessage(db, {
         trainerId: trainer.id,
-        title: `Permissions saved: ${trainer.name}`,
-        body: 'The trainer permissions were updated.',
+        kind: 'trainer_permissions', title: `Permissions updated · ${trainer.name}`,
+        body: `Updated by ${staff.name}`,
       })
     })
     return state.trainers.find(trainer => trainer.id === id)
@@ -183,7 +184,8 @@ export const trainerService = {
     await delay(220)
 
     const state = mutateSessionRecords(actor, 'trainer.deactivate', db => {
-      if (!managesOperations(requireActiveActor(db, actor))) throw new Error('Only the owner or Admin can deactivate a trainer.')
+      const staff = requireActiveActor(db, actor)
+      if (!managesOperations(staff)) throw new Error('Only the owner or Admin can deactivate a trainer.')
       const trainer = db.trainers.find(item => item.id === id)
       if (!trainer) throw new Error('Trainer not found')
 
@@ -237,8 +239,8 @@ export const trainerService = {
         createdAt: new Date().toISOString(),
         recipientRole: 'owner',
         trainerId: trainer.id,
-        title: `${trainer.name} deactivated`,
-        body: `${remaining.length} remaining session${remaining.length === 1 ? '' : 's'} reassigned before account deactivation.`,
+        title: `Trainer deactivated · ${trainer.name}`,
+        body: `${remaining.length} upcoming session${remaining.length === 1 ? '' : 's'} reassigned.\nDeactivated by ${staff.name}`,
         kind: 'trainer_status',
         readBy: {},
       })
@@ -250,7 +252,8 @@ export const trainerService = {
   async reactivate(id, actor) {
     await delay(180)
     const state = mutateSessionRecords(actor, 'trainer.reactivate', db => {
-      if (!managesOperations(requireActiveActor(db, actor))) throw new Error('Only the owner or Admin can reactivate trainers.')
+      const staff = requireActiveActor(db, actor)
+      if (!managesOperations(staff)) throw new Error('Only the owner or Admin can reactivate trainers.')
       const trainer = db.trainers.find(item => item.id === id)
       if (!trainer) throw new Error('Trainer not found')
 
@@ -266,8 +269,8 @@ export const trainerService = {
         createdAt: new Date().toISOString(),
         recipientRole: 'owner',
         trainerId: trainer.id,
-        title: `${trainer.name} reactivated`,
-        body: 'The trainer is eligible for active scheduling and availability matching again.',
+        title: `Trainer reactivated · ${trainer.name}`,
+        body: `Reactivated by ${staff.name}`,
         kind: 'trainer_status',
         readBy: {},
       })

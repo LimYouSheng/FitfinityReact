@@ -14,7 +14,7 @@ from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
 from app.models.api import RequestCancellationReceipt
 from app.models.communications import ChangeRequest, Message, MessageReceipt, RequestEvent
-from app.models.people import StaffUser
+from app.models.people import Client, StaffUser
 
 DECISION_LOCK = 714602045
 
@@ -132,15 +132,38 @@ def save(session, principal, identity, key, body):
     return result
 
 
+def decision_titles(session, requests):
+    """Resolve request subjects in one bounded read, including bulk withdrawals."""
+    clients = {r.client_id for r in requests if r.client_id}
+    names = (
+        dict(session.execute(select(Client.id, Client.name).where(Client.id.in_(clients))).all())
+        if clients
+        else {}
+    )
+    labels = {
+        "session_time": "Session time change",
+        "session_trainer": "Trainer change",
+        "session_postpone": "Postponement",
+        "trainer_availability": "Availability change",
+        "fixed_weekly_schedule": "Weekly schedule change",
+    }
+    return {
+        r.id: f"{labels.get(r.kind, 'Request')} {r.status} · "
+        f"{names.get(r.client_id) or r.actor_name}"
+        for r in requests
+    }
+
+
 def notify(session, principal, request):
+    title = decision_titles(session, [request])[request.id]
     owners = session.scalars(
         select(StaffUser.id).where(StaffUser.role == "owner", StaffUser.status == "active")
     ).all()
     for recipients in [owners, [principal.user_id]]:
         notice = Message(
             kind="request_decision",
-            title="Request cancelled",
-            body=f"{principal.name} cancelled this request. The proposed change was not applied.",
+            title=title,
+            body=f"Cancelled by {principal.name}",
             request_id=request.id,
             client_id=request.client_id,
             session_id=request.session_id,

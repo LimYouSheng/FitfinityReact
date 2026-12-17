@@ -116,3 +116,9 @@ export function cycleTrainers(db, key, user, now = new Date()) {
 export function payReady(record) {
   return record.totalSessions > 0 && record.sessions === record.totalSessions && record.reviewCount === 0 && !record.changed
 }
+
+/** Pay keys use the month containing the end of the cycle, including across New Year. */
+export function matchesCycle({ key, isCurrent }, { year, month, status }) {
+  return (!year || key.slice(0, 4) === year) && (!month || key.slice(5) === month)
+    && (!status || isCurrent === (status === 'current'))
+}

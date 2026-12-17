@@ -205,11 +205,13 @@ def reject_superseded(session, principal, identity, booking_ids, moves_default=T
 
 
 def notify(session, principal, client, viewed, choice, trainer_ids, trainers):
+    count = len(viewed.sessions)
     notice = Message(
         kind="client_assignment",
-        title=f"Trainer reassigned: {client.name}",
-        body=f"{viewed.current.name} → {choice.name} · {len(viewed.sessions)} upcoming sessions · "
-        f"{len(viewed.purchases)} current/additional packages · {principal.name}",
+        title=f"Trainer reassigned · {client.name}",
+        body=f"{viewed.current.name} → {choice.name}\n"
+        f"{count} upcoming session{'s' if count != 1 else ''}\n"
+        f"Reassigned by {principal.name}",
         client_id=client.id,
         trainer_id=choice.id,
         actor_id=principal.user_id,

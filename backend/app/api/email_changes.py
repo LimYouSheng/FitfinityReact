@@ -18,6 +18,7 @@ from app.api.schemas import ERROR_RESPONSES, Contract
 from app.api.staff_authority import lock_trainer_pair
 from app.auth.errors import AuthError, busy
 from app.authorization import conflict, unavailable
+from app.email_delivery import enqueue
 from app.email_notices import close_notice, notify_trainer
 from app.models.email_changes import StaffEmailChange
 from app.models.people import StaffIdentity, StaffUser, Trainer
@@ -423,6 +424,9 @@ def reconcile_locked(session, principal, change, address, auth, lease=None):
         change.reservation_released_at = change.completed_at
         change.lease_id = change.lease_until = None
         completed = True
+        enqueue(
+            session, f"login.email.changed:{change.id}", "login_email_changed", change.old_email, {}
+        )
         session.flush()
         if user.role == "trainer":
             close_notice(session, change, change.completed_at)

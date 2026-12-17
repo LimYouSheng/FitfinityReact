@@ -326,7 +326,7 @@ it.each(['owner', 'admin'].flatMap(role => ['current', 'additional', 'past'].map
   expect(after.packageCreditTransactions).toEqual(before.packageCreditTransactions)
   expect(clientPackages(client()).filter(item => item.id !== packageId)).toEqual(clientPackages(before.clients[0]).filter(item => item.id !== packageId))
   expect(after.sessionMutations).toEqual(before.sessionMutations)
-  expect(after.messages.findLast(item => item.title === 'Package reactivated: Amanda Lim')).not.toHaveProperty('mutationId')
+  expect(after.messages.findLast(item => item.title === 'Package reactivated · Amanda Lim')).not.toHaveProperty('mutationId')
   await clientService.reactivatePackage('c1', options, actor)
   expect(mockDb.read()).toEqual(after)
 })
@@ -402,7 +402,7 @@ it('package reactivation rolls back a failed save and coalesces duplicate retrie
   expect(mockDb.read()).toEqual(before)
   await Promise.all([clientService.reactivatePackage('c1', options, owner()), clientService.reactivatePackage('c1', options, owner())])
   expect(client().package.statusHistory.filter(item => item.reason === 'package_reactivated')).toHaveLength(1)
-  expect(mockDb.read().messages.filter(item => item.title === 'Package reactivated: Amanda Lim')).toHaveLength(1)
+  expect(mockDb.read().messages.filter(item => item.title === 'Package reactivated · Amanda Lim')).toHaveLength(1)
 })
 
 it.each(['replacement login', 'disabled owner', 'trainer'])('package reactivation rejects %s without changing package data', async reason => {

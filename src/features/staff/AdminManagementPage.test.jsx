@@ -50,7 +50,7 @@ it('keeps an uncertain Admin policy save frozen until the original attempt is re
   fireEvent.click(danger.getByRole('checkbox', { name: /Manage Remuneration/ }))
   fireEvent.click(screen.getByRole('checkbox', { name: 'Manage content', exact: true }))
   fireEvent.click(screen.getByRole('button', { name: 'Save', exact: true }))
-  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Confirm', exact: true }))
+  fireEvent.click(within(await screen.findByRole('dialog', { name: 'Update permissions?' })).getByRole('button', { name: 'Save', exact: true }))
   expect(await screen.findByRole('alert')).toHaveTextContent('Lost response')
   expect(screen.getByRole('button', { name: 'Cancel', exact: true })).toBeDisabled()
   expect(screen.getByRole('button', { name: 'Deactivate Admin' })).toBeDisabled()

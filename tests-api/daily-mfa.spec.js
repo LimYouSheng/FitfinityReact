@@ -42,7 +42,7 @@ test('daily enrollment gates real API reads and persists only after a valid auth
     const invalid = ['000000', '111111', '222222', '333333'].find(code => !validWindow.includes(code))
     await dialog.getByLabel('Authenticator code').fill(invalid)
     await dialog.getByRole('button', { name: 'Verify', exact: true }).click()
-    await expect(page.getByRole('alert')).toContainText('invalid or already used')
+    await expect(page.getByRole('alert')).toHaveText('Incorrect verification code. Try again.')
     expect((await apiRequest(page, 'GET', '/api/directory')).status()).toBe(423)
     const current = await (await apiRequest(page, 'GET', '/me')).json()
     // The verified workspace includes the inbox. Hold the post-MFA bundle, not the

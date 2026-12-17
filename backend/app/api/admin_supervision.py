@@ -70,12 +70,33 @@ def proposal_outcome(session, principal, key, operation):
 def notify_proposal(session, principal, proposal):
     """Notify only the originating Admin and active Owners; omit the private payload."""
     pending = proposal.status == "pending"
+    subject = {
+        "clientCreation": "Client creation",
+        "clientDetails": "Client details change",
+        "clientLifecycle": "Client status change",
+        "assessments": "Assessment change",
+        "trainerCreation": "Trainer creation",
+        "trainerDetails": "Trainer details change",
+        "trainerAssignment": "Trainer assignment change",
+        "trainerLifecycle": "Trainer status change",
+        "sessionScheduling": "Schedule change",
+        "sessionContent": "Session content change",
+        "sessionAcknowledgement": "Session acknowledgement",
+        "packageCatalogue": "Package catalogue change",
+        "clientPackages": "Client package change",
+        "progressReportSharing": "Progress report sharing",
+        "sessionPdfSharing": "Session PDF sharing",
+        "exerciseLibrary": "Exercise library change",
+        "content": "Content change",
+    }.get(proposal.area, "Admin change")
+    status = "awaiting review" if pending else proposal.status
+    action = "Requested" if pending else proposal.status.capitalize()
     notice = Message(
         actor_id=principal.user_id,
         actor_name=principal.name,
         kind="admin_operation_request" if pending else "admin_operation_decision",
-        title="Admin change awaiting review" if pending else f"Admin change {proposal.status}",
-        body=f"Request {proposal.id}. Choose Approvals in Messages to review the exact change.",
+        title=f"{subject} {status} · {proposal.actor_name}",
+        body=f"Request {proposal.id}. {action} by {principal.name}",
     )
     session.add(notice)
     session.flush()

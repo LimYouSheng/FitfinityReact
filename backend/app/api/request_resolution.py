@@ -11,7 +11,7 @@ from sqlalchemy import select, text
 
 from app.api import request_application
 from app.api.admin_supervision import supervised, supervised_recovery
-from app.api.request_cancellation import DECISION_LOCK, RequestActor
+from app.api.request_cancellation import DECISION_LOCK, RequestActor, decision_titles
 from app.api.schemas import Contract
 from app.api.session_mutation_journal import journal
 from app.api.transaction_locks import transaction_lock
@@ -85,6 +85,7 @@ def notify_all(session, principal, requests):
             common.add(user)
         if trainer is not None:
             affected[trainer] = user
+    titles = decision_titles(session, requests)
     notices = []
     for request in requests:
         recipients = common | {affected.get(request.trainer_id)}
@@ -93,7 +94,7 @@ def notify_all(session, principal, requests):
         recipients.discard(None)
         message = Message(
             kind="request_decision",
-            title=f"Request {request.status}",
+            title=titles[request.id],
             body=request.resolution_note,
             request_id=request.id,
             client_id=request.client_id,
@@ -154,11 +155,19 @@ def save(session, principal, identity, key, body):
     request.version += 1
     request.resolved_by = principal.user_id
     request.resolved_at = session.scalar(text("SELECT clock_timestamp()"))
-    request.resolution_note = f"{principal.name} {body.decision} this request. " + (
-        "The reviewed change was applied."
-        if body.decision == "approved"
-        else "The proposed change was not applied."
-    )
+    request.resolution_note = f"{body.decision.capitalize()} by {principal.name}"
+    if body.decision == "rejected":
+        subject = {
+            "trainer_availability": "availability",
+            "fixed_weekly_schedule": "weekly schedule",
+        }.get(request.kind, "booking")
+        request.resolution_note += f"\nThe original {subject} remains unchanged."
+    elif request.kind == "session_time":
+        request.resolution_note += (
+            f"\n{request.new_date:%d/%m/%Y} · {request.new_start:%H:%M}–{request.new_end:%H:%M}"
+        )
+    elif request.kind == "session_postpone":
+        request.resolution_note += "\nDate/time not set"
     session.add(
         RequestEvent(
             request_id=request.id,

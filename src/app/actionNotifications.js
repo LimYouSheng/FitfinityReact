@@ -1,7 +1,14 @@
+export function withMessage(notice, messageId, navigate) {
+  return messageId && navigate ? { ...notice, viewMessage: () => navigate('messages', { messageId }) } : notice
+}
+
 export function scheduleNotification(subject, result) {
-  return result.outcome === 'requested'
-    ? { tone: 'info', message: `${subject} request sent for owner approval.` }
-    : { tone: 'success', message: `${subject} saved.` }
+  const booking = subject === 'Session time' || subject === 'Trainer change'
+  if (result.outcome === 'requested') {
+    return { tone: 'info', message: booking ? 'Session change submitted for approval.' : 'Request submitted for approval.' }
+  }
+  const message = booking ? 'Session updated.' : subject === 'Fixed weekly schedule' ? 'Weekly schedule updated.' : 'Availability saved.'
+  return { tone: 'success', message }
 }
 
 export function exerciseNotification(previous, saved) {
@@ -24,4 +31,9 @@ export function planNotification(previous, next) {
     return { tone: 'success', message: 'Video saved.' }
   }
   return { tone: 'success', message: 'Exercise plan saved.' }
+}
+
+export function batchApprovalNotice({ reviews }) {
+  const count = Object.keys(reviews).length
+  return { message: `Remuneration approved for ${count} trainer${count === 1 ? '' : 's'}.` }
 }

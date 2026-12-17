@@ -183,7 +183,7 @@ it('distinguishes a verified pending approval from a saved domain record and rej
   const fetch = vi.fn().mockResolvedValueOnce(jsonResponse({ approvalPending: true, requestId: '12345678-1234-1234-1234-123456789abc', message: 'Untrusted server prose' }, 202))
     .mockResolvedValueOnce(jsonResponse({ approvalPending: true, requestId: 'invalid' }, 202))
   const http = make(fetch)
-  await expect(http.post('/api/content', {})).rejects.toMatchObject({ code: 'APPROVAL_PENDING', approvalId: '12345678-1234-1234-1234-123456789abc', message: 'Submitted for Owner approval. No changes have been applied.' })
+  await expect(http.post('/api/content', {})).rejects.toMatchObject({ code: 'APPROVAL_PENDING', approvalId: '12345678-1234-1234-1234-123456789abc', message: 'Request submitted for Owner approval.' })
   await expect(http.post('/api/content', {})).rejects.toMatchObject({ code: 'API_RESPONSE' })
 })
 

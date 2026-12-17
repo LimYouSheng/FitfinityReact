@@ -127,7 +127,7 @@ def proposal(session, principal, client, purchase, trainer, slots, body):
                     ends_at=time.fromisoformat(end),
                 )
             )
-    notify(session, principal, client, trainer, request.id, 0)
+    notify(session, principal, client, trainer, request.id, f"Requested by {principal.name}")
     return request.id
 
 
@@ -183,7 +183,15 @@ def save(session, principal, identity, key, body):
     return result
 
 
-def notify(session, principal, client, trainer, request_id, count):
+def describe_slots(slots):
+    days = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+    return ", ".join(
+        f"{days[s.weekday]} · {s.starts_at:%H:%M}–{s.ends_at:%H:%M}"
+        for s in sorted(slots, key=lambda slot: slot.weekday)
+    )
+
+
+def notify(session, principal, client, trainer, request_id, summary):
     users = session.execute(
         select(StaffUser.id, StaffUser.role).where(
             StaffUser.status == "active",
@@ -197,10 +205,8 @@ def notify(session, principal, client, trainer, request_id, count):
     for ids in recipients:
         notice = Message(
             kind="schedule_request" if request_id else "schedule_update",
-            title=f"Fixed weekly schedule {'change' if request_id else 'saved'}: {client.name}",
-            body="Review the current and proposed weekly schedule. Approved times remain unchanged."
-            if request_id
-            else f"Weekly schedule saved; {count} eligible upcoming sessions updated.",
+            title=f"Weekly schedule {'change' if request_id else 'updated'} · {client.name}",
+            body=summary,
             request_id=request_id,
             client_id=client.id,
             trainer_id=trainer.id,
@@ -217,6 +223,7 @@ def notify(session, principal, client, trainer, request_id, count):
 
 def apply_weekly(session, principal, client, purchase, trainer, slots, bookings, planned, body):
     """Apply an already validated change inside the caller-owned transaction."""
+    previous = describe_slots(slots)
     remember_locked(session, [client, purchase, *slots])
     after = {s.id: s for s in body.slots}
     for slot in slots:
@@ -259,4 +266,11 @@ def apply_weekly(session, principal, client, purchase, trainer, slots, bookings,
         renumber_bookings(session, bookings)
     purchase.version += 1
     client.version += 1
-    notify(session, principal, client, trainer, None, len(planned))
+    notify(
+        session,
+        principal,
+        client,
+        trainer,
+        None,
+        f"{previous}\n→ {describe_slots(slots)}\nUpdated by {principal.name}",
+    )

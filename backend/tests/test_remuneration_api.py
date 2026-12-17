@@ -82,6 +82,12 @@ def test_approval_replays_once_and_retains_frozen_amounts_and_private_receipt(
         trainer.name = "New display name"
         trainer.version += 1
     retained = detail(api, graph, key)
+    notice = next(
+        row for row in api.get("/api/messages").json() if row["kind"] == "remuneration_approval"
+    )
+    assert notice["title"] == "Remuneration approved · Trainer One"
+    assert notice["body"].endswith("2 completed sessions\nApproved by Owner Original")
+    assert "SGD" not in notice["body"]
     assert retained["status"] == "Approved" and retained["amountCents"] == expected_rate * 2
     assert retained["trainerName"] == "Trainer One" and retained["changed"] is False
     assert retained["current"]["amountCents"] == 20000
@@ -484,6 +490,28 @@ def test_overview_pages_keep_global_totals_and_relevant_inactive_trainers(api, d
     )
 
 
+def test_cycle_filters_use_end_month_and_return_empty_pages(api, domain_db, graph):
+    key = complete(domain_db, graph)
+    year, month = key.split("-")
+    path = "/api/portal/remuneration-cycles"
+    history = api.get(path).json()
+    assert year in history["years"]
+    current = history["items"][0]["key"]
+    status = "current" if key == current else "closed"
+    params = dict(year=year, month=month, status=status, page=9)
+    match = api.get(path, params=params).json()
+    assert match["page"] == match["pageCount"] == match["total"] == 1
+    assert [row["key"] for row in match["items"]] == [key]
+    params["status"] = "closed" if status == "current" else "current"
+    empty = api.get(path, params=params).json()
+    assert empty["items"] == [] and empty["total"] == 0
+    assert empty["page"] == empty["pageCount"] == 1
+    assert history["years"] == match["years"] == empty["years"]
+    assert api.get(path, params={"status": "current"}).json()["total"] == 1
+    for bad in [{"month": "13"}, {"month": "00"}, {"year": "25"}, {"status": "ready"}]:
+        assert api.get(path, params=bad).status_code == 422
+
+
 def test_cycle_page_preserves_frozen_totals_without_loading_line_reports(api, domain_db, graph):
     key = complete(domain_db, graph)
     canonical = detail(api, graph, key)
@@ -633,6 +661,9 @@ def test_bounded_trainer_pay_excludes_foreign_earnings_and_foreign_only_cycles(
     assert overview.json()["totalTrainers"] == 1
     assert overview.json()["totals"]["amountCents"] == canonical["amountCents"]
     assert all(row["key"] != "2010-02" for row in history.json()["items"])
+    assert "2010" not in history.json()["years"]
+    private = api.get("/api/portal/remuneration-cycles?year=2010&month=02&status=closed")
+    assert private.json()["total"] == 0
     assert (
         next(row for row in history.json()["items"] if row["key"] == key)["totals"]["amountCents"]
         == canonical["amountCents"]
@@ -664,3 +695,11 @@ def test_current_cycle_batch_is_atomic_and_recoverable(api, domain_db, graph):
     with domain_db.transaction() as session:
         assert session.scalar(select(func.count()).select_from(RemunerationApproval)) == 1
         assert session.scalar(select(func.count()).select_from(RemunerationLine)) == 1
+    messages = [
+        row for row in api.get("/api/messages").json() if row["kind"].startswith("remuneration")
+    ]
+    assert len(messages) == 1 and messages[0]["kind"] == "remuneration_batch"
+    assert messages[0]["trainerId"] is None
+    assert messages[0]["body"].endswith(
+        "1 trainer · 1 completed session\nApproved by Owner Original"
+    )

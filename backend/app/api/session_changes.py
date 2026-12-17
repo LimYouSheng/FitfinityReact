@@ -118,7 +118,7 @@ def reconcile(session, principal, key):
     return SessionChangeState.model_validate(saved.result)
 
 
-def notify(session, principal, booking, client, original, replacement, request_id, kind):
+def notify(session, principal, booking, client, original, replacement, request_id, kind, proposal):
     """Proposals stay with the requester and operations; replacements see applied changes only."""
     affected = {principal.user_id, original.user_id}
     if request_id is None:
@@ -132,14 +132,23 @@ def notify(session, principal, booking, client, original, replacement, request_i
             )
         )
     )
-    subject = "time" if kind == "time" else "Trainer"
-    action = "change requested" if request_id else "updated"
+    subject = "Session time" if kind == "time" else "Trainer"
+    action = "change" if request_id else "updated"
+    body = f"Requested by {principal.name}" if request_id else f"Updated by {principal.name}"
+    if request_id and kind == "time":
+        previous = (
+            f"{proposal.old_date:%d/%m/%Y} · {proposal.old_start:%H:%M}–{proposal.old_end:%H:%M}"
+            if proposal.old_date
+            else "Date/time not set"
+        )
+        body += f"\n{previous}\n→ {proposal.new_date:%d/%m/%Y} · "
+        body += f"{proposal.new_start:%H:%M}–{proposal.new_end:%H:%M}"
+    elif request_id:
+        body += f"\n{original.name} → {replacement.name}"
     notice = Message(
         kind=f"session_{kind}_request" if request_id else "session_update",
-        title=f"Session {subject} {action}: {client.name}",
-        body="The booking stays unchanged until approval."
-        if request_id
-        else "The reviewed booking change was applied.",
+        title=f"{subject} {action} · {client.name}",
+        body=body,
         client_id=client.id,
         purchase_id=booking.purchase_id,
         session_id=booking.id,
@@ -237,7 +246,15 @@ def save(session, principal, identity, key, kind, body):
             )
     if changed and message_id is None:
         message_id = notify(
-            session, principal, booking, client, original, replacement, request_id, kind
+            session,
+            principal,
+            booking,
+            client,
+            original,
+            replacement,
+            request_id,
+            kind,
+            proposal if request_id else None,
         )
     session.flush()
     result = SessionChangeState(

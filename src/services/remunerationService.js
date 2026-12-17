@@ -1,7 +1,8 @@
 import { canViewRemuneration, canManageRemuneration } from '../app/permissions.js'
 import { delay, mockDb } from './mockDb.js'
 import { businessNow, requireActiveActor } from '../app/scheduleChanges.js'
-import { cycleForDate, formatMoney, remunerationDraft, remunerationRecord, remunerationCycles, cycleTrainers } from '../app/remuneration.js'
+import { formatDate } from '../utils/date.js'
+import { cycleForDate, remunerationDraft, remunerationRecord, remunerationCycles, cycleTrainers } from '../app/remuneration.js'
 
 function payManager(db, actor) {
   const manager = requireActiveActor(db, actor)
@@ -34,7 +35,14 @@ export const remunerationService = {
       const records = cycleTrainers(db, cycle, manager)
       const pending = records.filter(record => record.totalSessions && record.status !== 'Approved')
       if (!pending.length || records.some(record => record.changed) || pending.length !== Object.keys(reviews).length) throw new Error('The pay cycle changed. Review it again.')
-      for (const record of pending) saveApproval(db, cycle, record.trainerId, reviews[record.trainerId]?.revision, manager)
+      const approved = pending.map(record => saveApproval(db, cycle, record.trainerId, reviews[record.trainerId]?.revision, manager, true))
+      const sessions = approved.reduce((sum, row) => sum + row.sessions, 0)
+      db.messages.push({
+        id: `remuneration-batch-${cycle}-${approved[0].trainerId}`, recipientRole: 'owner',
+        remunerationCycle: cycle, kind: 'remuneration_batch', title: 'Remuneration approved',
+        body: approvalText(approved[0].cycle, sessions, manager, approved.length),
+        status: 'approved', createdAt: approved[0].approvedAt, readBy: {},
+      })
     })
     return state.remunerationApprovals.filter(record => record.cycle.key === cycle && Object.hasOwn(reviews, record.trainerId))
   },
@@ -48,15 +56,21 @@ export const remunerationService = {
   },
 }
 
-function saveApproval(db, cycle, trainerId, revision, manager) {
+function approvalText(period, count, manager, trainers = 0) {
+  const prefix = trainers ? `${trainers} trainer${trainers === 1 ? '' : 's'} · ` : ''
+  return `${formatDate(period.start)} – ${formatDate(period.end)}\n${prefix}${count} completed session${count === 1 ? '' : 's'}\nApproved by ${manager.name ?? manager.role}`
+}
+
+function saveApproval(db, cycle, trainerId, revision, manager, batch = false) {
   const draft = freshDraft(db, cycle, trainerId, revision)
   if (!draft.sessions || draft.sessions !== draft.totalSessions || draft.reviewCount) throw new Error('Complete every session and correct any invalid session details or missing trainer rates before approval.')
   const approvedAt = new Date().toISOString()
   const record = { ...draft, status: 'Approved', approvedAt, approvedBy: manager.id }
   db.remunerationApprovals = [...(db.remunerationApprovals ?? []), record]
-  const base = { trainerId, remunerationCycle: cycle, title: `Remuneration approved · ${draft.trainerName} · ${cycle}`,
-    body: `${draft.sessions} completed sessions approved at ${formatMoney(draft.amountCents, db.settings)} for ${draft.cycle.start} to ${draft.cycle.end}. Open the remuneration breakdown for the approved record.`,
+  const base = { trainerId, remunerationCycle: cycle, title: 'Remuneration approved',
+    body: approvalText(draft.cycle, draft.sessions, manager),
     kind: 'remuneration_approval', status: 'approved', createdAt: approvedAt, readBy: {} }
-  db.messages.push({ ...base, id: `remuneration-approved-${cycle}-${trainerId}-owner`, recipientRole: 'owner' },
-    { ...base, id: `remuneration-approved-${cycle}-${trainerId}-trainer`, recipientTrainerId: trainerId })
+  if (!batch) db.messages.push({ ...base, id: `remuneration-approved-${cycle}-${trainerId}-owner`, title: `Remuneration approved · ${draft.trainerName}`, recipientRole: 'owner' })
+  db.messages.push({ ...base, id: `remuneration-approved-${cycle}-${trainerId}-trainer`, recipientTrainerId: trainerId })
+  return record
 }

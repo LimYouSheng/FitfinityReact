@@ -1,6 +1,32 @@
 # Fitfinity complete journey
 
-*Last updated · 17 December 2026, 10:25 SGT*
+*Last updated · 17 December 2026, 16:27 SGT*
+
+## 17 December 2026 Singapore — Distinguishing stale edits from simultaneous saves
+
+The [desktop walkthrough](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50010330230/job/154158643128) matched the Owner's draft text while the save was in flight. The Trainer reviewed the previous version and the server rejected the competing write with HTTP 409. The sequential case now waits for the Owner's successful response, the read-only summary and one version increment before confirming the Trainer's draft. It still rejects any second submission in that case. The separate simultaneous confirmation case still requires one winner, draft recovery and unchanged credits and signatures. All three local master journeys passed after this change. The [visual checks](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50010330268) passed for both themes and the shared suite.
+
+## 17 December 2026 Singapore — Profile navigation, signing and notification verification
+
+[Application checks](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50003970292) on `41120067` caught a race after cancelling an Owner profile edit. The edit guard now releases before the next native Back event. The browser check verifies a single traversal to Clients and a working Forward entry.
+
+The first debit of a two-session package now creates a renewal notice. The completion request grew from 25 SQL statements on main to 31. The fix reads eligibility and recipients together only at the threshold, and reads the prior acknowledgement method alongside the database clock after locking. All 29 signing and acknowledgement tests passed with the original 26-statement limit, including an explicit check for one debit and one renewal notice after replay and correction.
+
+The [visual run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50003970186) exposed an empty recovery fixture response, a missing MFA error code and outdated pay-cycle references. The fixtures now return the actual recovery wording and invalid-code classification. Both themes and the loading and loaded states use the updated references. The master walkthrough stopped at the old welcome email wording. After updating the welcome and completion assertions, all three browser profiles completed the full walkthrough against isolated PostgreSQL with simulated delivery.
+
+Focused checks passed 57 unit tests, 12 demo browser cases and nine API browser cases. All 48 rapid Cancel and Back repetitions reached Clients directly. The first local iPad comparison lost its Vite connection with `ERR_NETWORK_CHANGED` at Docker startup. All 15 affected visual cases passed separately with screenshot updates disabled.
+
+## 17 December 2026 Singapore — CI inventory and fillable health forms
+
+Test discovery found stale frontend, backend and demo browser counts. The updated checks reject the prior totals and still require complete groups and successful results. All 238 local quality and preflight checks and 22 code health checks passed. Backend discovery produced identical case identifiers twice.
+
+A synthetic Owner export produced 11 PDFs. The demo and API agreed on the widget types and editable flags. Chromium saved two balance numbers, a health checkbox and a typed medication answer. The application parser recovered the saved answers. The template tests now check that only the header fields are read-only among the visible fields.
+
+## 17 December 2026 Singapore — Remuneration history
+
+The approved list replaces the outer amount and completed count with Current or Closed beside the arrow. Oracle pages 99 and 198 show the open filter panel. The shared page checks cover the collapsed list. Year and month use the end of the cycle. The history endpoint scopes year options and filters before pagination. Pay approval, stored totals and trainer visibility remain unchanged.
+
+The new test failed on the original outer amount toggle. The revised list passed the pagination and stale-response checks. The Admin access walkthrough now checks the sign-out warning when a grant changes. The mobile eye alignment test measures the inner heading, excluding the group headings. Those four affected browser cases passed on rerun. A local network change interrupted the iPad module load during database teardown. All nine visual comparisons passed with the original thresholds on a stable network.
 
 ## 17 December 2026 Singapore — Admin permissions and staff invitations
 
@@ -13313,3 +13339,63 @@ The older build failed the new portrait manifest check and both installed iPad t
 ### Health assessment test on PR 235
 
 [Unit job 154024244547](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49969409564/job/154024244547) on `423716ad` saw the dialog disappear and focus return before the passive edit cleanup ran. The test now settles each controlled save inside React `act`, verifies that a failed save keeps editing active and checks that completion releases the guard. All 54 focused assessment, rotation, modal and update tests passed locally. The persistence path and time limits are unchanged.
+
+## Password recovery feedback · 17 December 2026
+
+A confirmed password reset now uses the shared success banner on return to sign-in. The recovery-code instruction remains on its own step. Sign-in and MFA behavior are unchanged. The earlier inline result failed the updated test. All 31 focused unit tests and three browser recovery cases passed, along with lint and code health. Popup motion and a message shortcut are still proposals.
+
+## Recovery, feedback and walkthrough checks · 17 December 2026
+
+[PR 235](https://github.com/LimYouSheng/FitfinityReact/pull/235) passed all four workflows on `47e7afe1`. GitHub Pages updated the staff demo. The following changes live on the separate feedback branch.
+
+The booking walkthrough reproduced an obsolete Leave prompt after saving. A delayed shortcut now consults the live edit guard. Browser Back also left a loaded message unread because navigation could unmount the inbox first. The inbox now handles that traversal before route teardown. The exercise draft check distinguishes an open workspace, which waits for verified recovery, from a blocked cold start, which retries while visible. [Development](development.md) describes the automated checks and [Owner UAT](uat/owner.md) covers the physical steps.
+
+GitHub merged PR 235 as [86d8c108](https://github.com/LimYouSheng/FitfinityReact/commit/86d8c1083b5f1beafac86214304b84fc0ef068f9). Its tree matches the tested PR head. AWS deployment remains separate.
+
+The feedback branch keeps the Create Exercise button focusable during confirmation so Cancel returns keyboard focus. A two-minute conditional read keeps a visible session current outside editing. The same server revision protects a review and a competing save. Cancelling a conflicted draft requests the current version even inside the detail cache window. The master walkthrough now uses separate Owner and Trainer sign-ins against the same records. It checks both a late confirmation and simultaneous confirmations without choosing a winner in advance.
+
+Local verification passed all 16 ordered checkpoints on desktop Chromium, phone WebKit and tablet WebKit without skips or retries. The run used the migrated database and app API with synthetic authentication, outbound mail and device inputs. Chromium used its native capture API with virtual hardware. Physical device and delivery acceptance remain open. The six focused browser cases and 393 focused unit tests passed, as did lint, code health, API reference, master report validation and both local PWA checks.
+
+## Private booking removal · 17 December 2026
+
+The API and demo both reproduced an empty outgoing Trainer inbox after a direct booking transfer. The [booking save](../backend/app/api/session_booking_save.py) now uses the previous assignment inside the existing transaction. A separate [private notice](code-owners/notifications.md#direct-booking-transfer) keeps the new slot, client and Undo links out of that inbox. The ordinary message ID still belongs to the booking update. No schema change, backfill, email or device push is involved.
+
+All 201 focused frontend cases passed. The backend build could not reach the package index. Local tests used the existing test image with matching dependency lock hashes and the current checkout copied into a disposable directory. Of 112 backend cases, 111 passed initially. The recording Undo fixture needed the isolated object store. With that service running, all six Undo cases passed, including the outstanding one. Coverage includes simultaneous submissions, supervised approval, an undated booking, inactive login, transaction rollback, receipt recovery, inbox privacy and message links. Python formatting and lint, frontend lint, code health and API reference checks passed. The disposable services were removed. All four GitHub workflows passed on merged main `86d8c108`. This follow-up remains local.
+
+## Session notification copy review · 17 December 2026
+
+The [session templates](code-owners/notifications.md#approved-session-wording) record the approved banners, role-specific transfer messages and future device alert text. This review changes documentation only. Existing recipient checks and delivery settings remain in force.
+
+## Trainer and Admin approval copy review · 17 December 2026
+
+The [approval templates](code-owners/notifications.md#trainer-and-admin-approvals) record the approved request, decision, cancellation and conflict messages. Reject keeps the existing confirmation without collecting a reason. This documentation update leaves the application and delivery settings unchanged.
+
+## Client and package notification copy review · 17 December 2026
+
+The [approved client and package templates](code-owners/notifications.md#client-and-package-management) combine onboarding and the first package’s bookings into one notification per recipient. This review records the wording only. The application and delivery settings remain unchanged.
+
+## Package notification recipients · 17 December 2026
+
+The [package Trainer decision](code-owners/notifications.md#package-notification-recipients) applies to the combined notification update. This note defers code changes and deployment.
+
+## Remuneration and rates copy review · 17 December 2026
+
+The [approved templates](code-owners/notifications.md#remuneration-and-rates) name the actual Owner or authorized Admin who approved the work. Approve All calls for one consolidated management message and one private message per approved Trainer. This review records the intended wording and audience only. Runtime behavior and deployment remain unchanged.
+
+## Account, permissions and security review · 17 December 2026
+
+The [approved account wording](code-owners/notifications.md#account-permissions-and-security) covers staff access, sign-in and private security alerts. Login email changes will alert the previous verified address. Device revocation still takes precedence over push delivery. This approval records intent only. Application behavior and delivery settings remain unchanged.
+
+## Email template review · 17 December 2026
+
+The [approved email copy](code-owners/notifications.md#approved-email-templates) covers six staff and five client emails. Attendance, late or missed sessions and corrections each have distinct wording. The review records recipient rules and mobile formatting for later implementation. No provider settings or application code changed.
+
+## Sign-in feedback · 17 December 2026
+
+[Sign-in notices](code-owners/notifications.md#errors-and-connection-banners) now use shared banners, including session expiry, failed renewal and recovery requests. Three regression checks reproduced the old behavior. All 60 focused unit tests passed after the fix. The first browser run used an older API build. After rebuilding the API client, the recovery flow passed on desktop, phone and tablet browser profiles. Lint passed. No live provider or physical device was used.
+
+## Staff notifications and browser installation · 17 December 2026
+
+The user approved package-based renewals, including a two-session package after the first debit and a one-session package after its only debit. Approval messages identify the actual reviewer. Private removal notices omit client and replacement details. Batch pay approval creates a management summary and individual Trainer receipts. Sign-in offers the browser’s native install prompt or platform instructions. A confirmed password replacement returns to the sign-in screen with a success banner. Browser password-manager prompts remain under device control.
+
+Focused local validation included PostgreSQL with synthetic data, browser walkthroughs, Chromium installability, both PWA builds, frontend regression tests and 219 screenshot checks across three viewport sizes. The light-mode preview trace showed failed local module requests with ERR_NETWORK_CHANGED during isolated test networking. The later 93 light, 93 dark and 33 shared comparisons passed using unchanged tolerances. No AWS delivery, production installation or live credentials were used. See [notification rules](code-owners/notifications.md) for current channels and the separate proposed device alerts.

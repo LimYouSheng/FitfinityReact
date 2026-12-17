@@ -130,8 +130,11 @@ def test_create_is_atomic_replayable_and_private(api, domain_db, graph, migrate)
         assert len(emails) == 1 and emails[0].recipient == "new@example.test"
         assert f"Package: {purchase.name}" in emails[0].body
         assert f"Sessions remaining: {purchase.total_sessions}" in emails[0].body
-        assert f"Valid from {purchase.start_date} through {purchase.end_date}" in emails[0].body
-        assert "No app login is needed" in emails[0].body
+        assert (
+            f"Validity: {purchase.start_date:%d/%m/%Y} – {purchase.end_date:%d/%m/%Y}"
+            in emails[0].body
+        )
+        assert "No app login is required" in emails[0].body
         assert all(
             "General note" not in mail.body and "eyes_open" not in mail.body for mail in emails
         )
@@ -148,7 +151,6 @@ def test_create_is_atomic_replayable_and_private(api, domain_db, graph, migrate)
         assert set(session.scalars(select(Message.kind))) == {
             "client_created",
             "client_assignment",
-            "renewal",
         }
     changed = deepcopy(payload)
     changed["remarks"] = "different"

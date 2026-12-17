@@ -35,7 +35,7 @@ export function normalizeInbox(http, value, query) {
     const context = value.context
     const uuid = text => typeof text === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(text)
     if (!Array.isArray(context.links) || context.links.length > 12 || typeof context.canDismissRenewal !== 'boolean' || !(context.renewalClientVersion === null || (Number.isSafeInteger(context.renewalClientVersion) && context.renewalClientVersion > 0)) || context.canDismissRenewal !== (context.renewalClientVersion !== null)) fail()
-    if (context.links.some(link => !['session', 'client', 'trainer', 'exercise', 'package', 'content', 'remuneration'].includes(link.type) || typeof link.label !== 'string' || !link.label || (link.type === 'remuneration' ? !/^\d{4}-\d{2}\//.test(link.id) : !uuid(link.id)))) fail()
+    if (context.links.some(link => !['session', 'client', 'trainer', 'exercise', 'package', 'content', 'remuneration'].includes(link.type) || typeof link.label !== 'string' || !link.label || (link.type === 'remuneration' ? !(items[0].kind === 'remuneration_batch' && items[0].remunerationCycle === link.id || /^\d{4}-(0[1-9]|1[0-2])\//.test(link.id) && uuid(link.id.slice(8))) : !uuid(link.id)))) fail()
     items[0] = { ...items[0], relatedLinks: context.links, canDismissRenewal: context.canDismissRenewal, renewalClientVersion: context.renewalClientVersion }
   }
   return { observedAt: value.observedAt === undefined ? undefined : Date.parse(value.observedAt), items, currentPage: value.page, pageCount: value.pageCount, total: value.total, unread: value.unread }

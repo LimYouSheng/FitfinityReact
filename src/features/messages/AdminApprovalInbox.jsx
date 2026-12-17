@@ -1,3 +1,4 @@
+import { useNotifications } from '../../components/NotificationProvider.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import AdminProposalReview, { reviewableOperation } from './AdminProposalReview.jsx'
@@ -8,6 +9,7 @@ import { useActionConfirmation } from '../../components/ActionConfirmationProvid
 import { contentErrors } from '../../app/content.js'
 
 export default function AdminApprovalInbox({ services, user, subject }) {
+  const { notify } = useNotifications()
   const key = approvalKey({ subject })
   useReadRetention([key])
   const [selected, setSelected] = useState(() => services.peekRead?.({ key })?.value.items.find(item => item.id === subject))
@@ -35,6 +37,9 @@ export default function AdminApprovalInbox({ services, user, subject }) {
   const accept = result => {
     if (result.id !== subject) throw new Error('This decision refers to a different request.')
     setSelected(result); setAttempt(null); setError('')
+    if (['approved', 'rejected', 'cancelled'].includes(result.status)) {
+      notify({ tone: result.status === 'rejected' ? 'warning' : 'success', message: 'Request ' + result.status + '.' })
+    }
   }
   const decide = async decision => {
     if (busy || !selected) return

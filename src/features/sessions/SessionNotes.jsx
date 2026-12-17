@@ -16,7 +16,7 @@ export default function SessionNotes({ loading = false, outcome, displayedSummar
     }
   }, [activeEditor, displayedSummary, outcome])
 
-  const cancel = () => setActiveEditor(null)
+  const cancel = () => { setDetailsError(''); setActiveEditor(null) }
   const beginOutcome = () => {
     if (saving) return
     setDetailsError(''); setActiveEditor('outcome')

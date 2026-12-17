@@ -42,7 +42,7 @@ for (const [purpose, kind] of [['changetime', 'time'], ['changetrainer', 'traine
   test(`autonomous ${kind} UI change persists and fresh Trainer scopes exclude foreign bookings`, async ({ page, browser }, info) => {
     const before = await open(page, info, purpose)
     await submit(page, await edit(page, kind, `${info.project.name} ${purpose} Replacement`), kind)
-    await expect(page.getByText('Session change saved.', { exact: true })).toBeVisible()
+    await expect(page.getByText('Session updated.', { exact: true })).toBeVisible()
     await page.reload()
     const fresh = await freshTrainer(browser, page, info, purpose, kind === 'trainer')
     const saved = (await read(fresh.page, '/api/session-calendar')).sessions
@@ -85,7 +85,7 @@ for (const [purpose, kind] of [['changetimesupervised', 'time'], ['changetrainer
   test(`supervised ${kind} UI proposal leaves bookings intact until Owner approval`, async ({ page, browser }, info) => {
     const before = await open(page, info, purpose)
     await submit(page, await edit(page, kind, `${info.project.name} ${purpose} Replacement`), kind)
-    await expect(page.getByText('Change requested. The booking stays unchanged until approved.', { exact: true })).toBeVisible()
+    await expect(page.getByText('Session change submitted for approval.', { exact: true })).toBeVisible()
     await page.reload()
     expect((await read(page, '/api/session-calendar')).sessions.sort((a, b) => a.sessionNumber - b.sessionNumber)).toEqual(before.sessions)
     const notice = (await read(page, '/api/messages')).find(m => m.request?.kind === `session_${kind}` && m.request.session_id === before.sessions[0].id)

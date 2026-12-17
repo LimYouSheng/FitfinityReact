@@ -1,6 +1,6 @@
 """Renewal follow-ups depend on remaining usable purchases, not validity ordering."""
 
-from sqlalchemy import and_, func, select
+from sqlalchemy import Date, and_, func, select
 
 from app.models.people import Client
 from app.models.training import CreditDebit, PackagePurchase
@@ -17,6 +17,16 @@ def usable_purchase():
     return and_(
         PackagePurchase.status == "active",
         used < PackagePurchase.total_sessions,
+    )
+
+
+def renewal_alternative():
+    """Only an unexpired current or queued package can cover future sessions."""
+    today = func.timezone("Asia/Singapore", func.transaction_timestamp()).cast(Date)
+    return and_(
+        usable_purchase(),
+        PackagePurchase.stage != "archived",
+        PackagePurchase.end_date >= today,
     )
 
 

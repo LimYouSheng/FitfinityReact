@@ -1,3 +1,4 @@
+import { PORTAL_SESSION_ENDED } from '../hooks/usePortalData.js'
 import { StrictMode } from 'react'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -166,4 +167,43 @@ it('clears a resolved connection error without hiding an uncertain POST or unrel
     act(() => window.dispatchEvent(new Event('fitfinity:connection-restored')))
     expect(screen.getByRole('alert')).toHaveTextContent('Failure remains visible')
   }
+})
+
+it('keeps the latest receipt when the previous banner finishes leaving', async () => {
+  show()
+  const receipt = vi.fn()
+  const exit = deferred()
+  vi.stubGlobal('matchMedia', () => ({ matches: true }))
+  try {
+    act(() => notifications.notify({ message: 'Session postponed.', viewMessage: receipt }))
+    const old = screen.getByRole('status').closest('.notification-banner')
+    old.animate = vi.fn(() => ({ finished: exit.promise }))
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss notification' }))
+    expect(old.inert).toBe(true)
+    expect(receipt).not.toHaveBeenCalled()
+    act(() => notifications.notify({ message: 'Session updated.', viewMessage: receipt }))
+    await act(async () => { exit.resolve() })
+    expect(screen.getByRole('status')).toHaveTextContent('Session updated.')
+    fireEvent.click(screen.getByRole('button', { name: 'View message' }))
+    expect(receipt).toHaveBeenCalledOnce()
+    act(() => notifications.clear())
+    expect(screen.queryByRole('button', { name: 'View message' })).toBeNull()
+  } finally { vi.unstubAllGlobals() }
+})
+
+it('respects reduced motion and clears the shortcut on session end', () => {
+  show()
+  vi.stubGlobal('matchMedia', () => ({ matches: false }))
+  try {
+    act(() => notifications.notify({ message: 'Password reset.' }))
+    expect(screen.queryByRole('button', { name: 'View message' })).toBeNull()
+    const banner = screen.getByRole('status').closest('.notification-banner')
+    banner.animate = vi.fn()
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss notification' }))
+    expect(banner.animate).not.toHaveBeenCalled()
+    expect(banner).not.toBeInTheDocument()
+    act(() => notifications.notify({ message: 'Session postponed.', viewMessage: vi.fn() }))
+    act(() => window.dispatchEvent(new Event(PORTAL_SESSION_ENDED)))
+    expect(screen.queryByRole('button', { name: 'View message' })).toBeNull()
+  } finally { vi.unstubAllGlobals() }
 })

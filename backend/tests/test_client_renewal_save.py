@@ -114,7 +114,8 @@ def test_atomic_future_purchase_preserves_current_people_sessions_and_settings(
     with domain_db.transaction() as session:
         mails = list(session.scalars(select(EmailDelivery)))
         assert len(mails) == 1 and mails[0].kind == "package_added"
-        assert "Sessions used: 0" in mails[0].body
+        assert "Sessions used: 0 / 2" in mails[0].body
+        assert "Trainer: Other trainer" in mails[0].body
         client = session.get(Client, graph["client_id"])
         assert {
             k: v for k, v in row_values(client).items() if k not in {"version", "updated_at"}
@@ -155,13 +156,14 @@ def test_atomic_future_purchase_preserves_current_people_sessions_and_settings(
             )
             == 1
         )
-        notice = session.scalar(select(Message).where(Message.title.like("Package added:%")))
-        assert notice.trainer_id == graph["trainer_id"]
+        notice = session.scalar(select(Message).where(Message.title.like("Package added · %")))
+        assert notice.trainer_id == purchase.trainer_id
+        assert session.scalar(select(Message).where(Message.kind == "renewal")) is None
         assert set(
             session.scalars(
                 select(MessageReceipt.user_id).where(MessageReceipt.message_id == notice.id)
             )
-        ) == {graph["owner_id"], graph["user_id"]}
+        ) == {graph["owner_id"]}
     directory = api.get("/api/directory").json()
     client = next(c for c in directory["clients"] if c["id"] == result["id"])
     assert (

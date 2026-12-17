@@ -20,7 +20,7 @@ export default function TrainerProfileRoute({ trainer, onPermissionsSaved, owner
       deactivationWorkflow={apiMode && snapshot.capabilities?.trainerDeactivationWrites ? {
         review: () => runAction(() => services.reviewTrainerDeactivation({ id: trainer.id, expectedVersion: trainer.version })),
         preview: input => runAction(() => services.previewTrainerDeactivation({ id: trainer.id, ...input })),
-        save: input => runAction(() => trainerService.deactivate({ id: trainer.id, ...input }), { tone: 'warning', message: 'Trainer deactivated.' }),
+        save: input => runAction(() => trainerService.deactivate({ id: trainer.id, ...input }), { tone: 'warning', message: 'Account deactivated.' }),
         saved: async () => { const result = await reload(); if (result) navigate('trainers', { replace: true }); return result },
       } : undefined}
       availabilityReadOnly={apiMode && !snapshot.capabilities?.trainerAvailabilityWrites}
@@ -57,20 +57,20 @@ export default function TrainerProfileRoute({ trainer, onPermissionsSaved, owner
         }
       }}
       onSaveAutonomy={async (settings, expectedVersion) => {
-        const result = await runAction(() => trainerService.updateAutonomy({ id: trainer.id, approvalNeeded: settings, ...(expectedVersion === undefined ? {} : { expectedVersion }) }), { message: 'Permissions saved.' })
+        const result = await runAction(() => trainerService.updateAutonomy({ id: trainer.id, approvalNeeded: settings, ...(expectedVersion === undefined ? {} : { expectedVersion }) }), { message: 'Permissions updated.' })
         if (apiMode && result?.id === trainer.id && result.version === expectedVersion + 1 && result.approvalNeeded) onPermissionsSaved?.(result)
         return result
       }}
       onUpdate={async (patch, expectedVersion) => {
-        await runAction(() => trainerService.update({ id: trainer.id, patch, ...(apiMode ? { expectedVersion } : {}) }), { message: 'Trainer details saved.' })
+        await runAction(() => trainerService.update({ id: trainer.id, patch, ...(apiMode ? { expectedVersion } : {}) }), { message: Object.hasOwn(patch, 'rates') ? 'Trainer rates updated.' : 'Trainer details saved.' })
       }}
       onDeactivate={ownerMode ? async replacements => {
-        await runAction(() => trainerService.deactivate({ id: trainer.id, replacements }), { tone: 'warning', message: 'Trainer deactivated.' })
+        await runAction(() => trainerService.deactivate({ id: trainer.id, replacements }), { tone: 'warning', message: 'Account deactivated.' })
         await reload()
         navigate('trainers', { replace: true })
       } : undefined}
       onReactivate={ownerMode ? async reviewed => {
-        await runAction(() => trainerService.reactivate({ id: trainer.id, ...(apiMode ? { reviewed } : {}) }), { message: 'Trainer reactivated.' })
+        await runAction(() => trainerService.reactivate({ id: trainer.id, ...(apiMode ? { reviewed } : {}) }), { message: 'Account reactivated.' })
         await reload()
       } : undefined}
     />

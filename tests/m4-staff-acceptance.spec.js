@@ -13,14 +13,19 @@ test('M4 owner profile uses stored account details and preserves native Back', a
   await expect(account.getByRole('button', { name: 'Edit', exact: true })).toBeEnabled()
   await account.getByRole('button', { name: 'Edit', exact: true }).click()
   await expect(account.getByLabel('Owner name', { exact: true })).toHaveValue('Chau')
+  await page.evaluate(() => {
+    window.profileTraversal = []
+    window.addEventListener('popstate', () => window.profileTraversal.push(location.hash))
+  })
   await account.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await page.goBack()
+  await expect(page.getByRole('heading', { name: 'Clients', exact: true })).toBeVisible()
+  expect(await page.evaluate(() => window.profileTraversal)).toEqual(['#/clients'])
+  await page.goForward()
+  await expect(page.getByRole('heading', { name: 'General Information' })).toBeVisible()
   await expect(page.getByText('Next migration slice')).toHaveCount(0)
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)
   expect(overflow).toBe(false)
-  await page.goBack()
-  await expect(page.getByRole('heading', { name: 'Clients', exact: true })).toBeVisible()
-  await page.goForward()
-  await expect(page.getByRole('heading', { name: 'General Information' })).toBeVisible()
 })
 
 test('M4 content is available, unknown routes are explicit and owner profile is scoped', async ({ page }) => {

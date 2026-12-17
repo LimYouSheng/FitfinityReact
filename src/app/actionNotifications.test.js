@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import { exerciseNotification, planNotification, scheduleNotification } from './actionNotifications.js'
 
 it('distinguishes submitted requests from immediately applied schedule changes', () => {
-  expect(scheduleNotification('Availability', { outcome: 'requested' })).toEqual({ tone: 'info', message: 'Availability request sent for owner approval.' })
+  expect(scheduleNotification('Availability', { outcome: 'requested' })).toEqual({ tone: 'info', message: 'Request submitted for approval.' })
   expect(scheduleNotification('Availability', { outcome: 'applied' })).toEqual({ tone: 'success', message: 'Availability saved.' })
 })
 

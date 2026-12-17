@@ -167,8 +167,9 @@ def save(session, principal, identity, key, body):
             principal,
             owners,
             kind="trainer_status",
-            title=f"{trainer.name} deactivated",
-            body=f"{len(bookings)} remaining sessions reassigned before account deactivation.",
+            title=f"Trainer deactivated · {trainer.name}",
+            body=f"{len(bookings)} upcoming session{'s' if len(bookings) != 1 else ''} "
+            f"reassigned.\nDeactivated by {principal.name}",
             trainer_id=trainer.id,
         )
     )

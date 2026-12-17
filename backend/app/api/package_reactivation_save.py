@@ -115,9 +115,9 @@ def notify(session, principal, client, purchase):
         session,
         recipients,
         kind="saved_edit",
-        title=f"Package reactivated: {client.name}",
-        body=f"{purchase.name} · {principal.name} · Used credits and expiry date retained. "
-        "Deleted sessions are not recreated.",
+        title=f"Package reactivated · {client.name}",
+        body="Credits and expiry remain unchanged.\nDeleted sessions were not restored.\n"
+        f"Reactivated by {principal.name}",
         client_id=client.id,
         trainer_id=purchase.trainer_id,
         actor_id=principal.user_id,

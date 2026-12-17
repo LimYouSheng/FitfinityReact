@@ -86,7 +86,7 @@ def context(session, principal, notice):
             notice.remunerationCycle
             and notice.trainerId
             and (
-                principal.role == "owner"
+                principal.manages("remuneration")
                 or (principal.role == "trainer" and notice.trainerId == principal.trainer_id)
             )
         ):
@@ -96,6 +96,17 @@ def context(session, principal, notice):
                     type="remuneration",
                     id=f"{notice.remunerationCycle}/{notice.trainerId}",
                     label=f"Remuneration · {notice.remunerationCycle}",
+                ),
+            )
+        if (
+            notice.kind == "remuneration_batch"
+            and notice.remunerationCycle
+            and principal.manages("remuneration")
+        ):
+            links.insert(
+                0,
+                MessageLink(
+                    type="remuneration", id=notice.remunerationCycle, label="View Remuneration"
                 ),
             )
         if principal.manages_operations:

@@ -49,14 +49,14 @@ it('handles temporary password, strict policy and TOTP enrollment using the exis
 })
 it('does not duplicate a pending sign-in and retains an invalid-code error for correction', async () => {
   let finish
-  const actions = props({ onSignIn: vi.fn(() => new Promise(resolve => { finish = resolve })), onChallenge: vi.fn().mockRejectedValue(new Error('The code is incorrect.')) })
+  const actions = props({ onSignIn: vi.fn(() => new Promise(resolve => { finish = resolve })), onChallenge: vi.fn().mockRejectedValue(Object.assign(new Error('The code is incorrect.'), { code: 'INVALID_CODE' })) })
   render(<SignInPage {...actions} />)
   credentials()
   fireEvent.submit(screen.getByLabelText('Password').closest('form')); fireEvent.submit(screen.getByLabelText('Password').closest('form'))
   expect(actions.onSignIn).toHaveBeenCalledTimes(1)
   await act(async () => finish(challenge()))
   fill('Authenticator code', '123456'); fireEvent.click(screen.getByRole('button', { name: 'Verify' }))
-  expect(await screen.findByRole('alert')).toHaveTextContent('code is incorrect')
+  expect(await screen.findByRole('alert')).toHaveTextContent('Incorrect verification code. Try again.')
   expect(screen.getByLabelText('Authenticator code')).toHaveValue('123456')
 })
 it('expires the challenge and removes the enrollment secret', async () => {
@@ -71,6 +71,31 @@ it('expires the challenge and removes the enrollment secret', async () => {
   expect(screen.getByRole('alert')).toHaveTextContent('expired')
   expect(screen.getByLabelText('Password')).toHaveValue('')
 })
+it('shows a session notice once above sign-in and retires it on the next step', async () => {
+  const message = 'The session could not be renewed safely. Sign in again.'
+  const actions = props({ authNotice: message })
+  const page = render(<SignInPage {...actions} />)
+  expect(screen.getByText(message).closest('.notification-banner')).toHaveAttribute('data-tone', 'warning')
+  expect(document.querySelector('.auth-card [role="status"]')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Dismiss notification' }))
+  page.rerender(<SignInPage {...actions} />)
+  expect(screen.queryByText(message)).toBeNull()
+  credentials()
+  fireEvent.click(screen.getByRole('button', { name: 'Sign In', exact: true }))
+  await screen.findByLabelText('Authenticator code')
+  expect(screen.queryByText(message)).toBeNull()
+})
+
+it('clears the recovery banner on Back without exposing an inline notice', async () => {
+  render(<SignInPage {...props({ onForgotPassword: vi.fn().mockResolvedValue({ message: 'If eligible, check your email.' }) })} />)
+  fill('Email', 'owner@example.test')
+  fireEvent.click(screen.getByRole('button', { name: 'Forgot password?' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Send recovery code' }))
+  expect((await screen.findByText('If eligible, check your email.')).closest('.notification-banner')).toHaveAttribute('data-tone', 'info')
+  fireEvent.click(screen.getByRole('button', { name: 'Back to sign in' }))
+  expect(screen.queryByText('If eligible, check your email.')).toBeNull()
+})
+
 it('recovers by verified email and returns to sign-in without authenticating', async () => {
   const actions = props({ onForgotPassword: vi.fn().mockResolvedValue({ message: 'If eligible, check your email.' }), onResetPassword: vi.fn().mockResolvedValue({ signedOut: true }) })
   render(<SignInPage {...actions} />)
@@ -82,7 +107,13 @@ it('recovers by verified email and returns to sign-in without authenticating', a
   await screen.findByRole('heading', { name: 'Sign in' })
   expect(actions.onResetPassword).toHaveBeenCalledWith({ code: '987654', newPassword: 'recovered-separator-password' })
   expect(actions.onAuthenticated).not.toHaveBeenCalled()
-  expect(screen.getByRole('status')).toHaveTextContent('Password reset')
+  const status = screen.getByRole('status')
+  expect(status).toHaveTextContent('Password reset. Sign in with your new password.')
+  expect(status.closest('.notification-banner')).toHaveAttribute('data-tone', 'success')
+  expect(document.querySelector('.auth-card [role="status"]')).toBeNull()
+  expect(screen.getByLabelText('Password')).toHaveValue('')
+  fireEvent.click(screen.getByRole('button', { name: 'Dismiss notification' }))
+  expect(screen.queryByRole('status')).toBeNull()
 })
 it('retries only account loading when MFA succeeded but the following read failed', async () => {
   const actions = props({ onAuthenticated: vi.fn().mockRejectedValueOnce(new Error('Temporary outage.')).mockResolvedValueOnce() })

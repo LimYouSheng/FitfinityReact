@@ -460,9 +460,16 @@ def test_signed_out_handle_cannot_sign_out_later_sessions(auth_service, login):
 
 
 def test_successful_password_change_revokes_all_sessions(auth_service, login):
+    from app.models.email_delivery import EmailDelivery
+
+    auth_service.db.sessions.configure(info={"transactional_email_enabled": True})
     one, two = login(), login()
     result = auth_service.change_password(one.session_handle, "old-password", "new-long-passphrase")
     assert result.body["passwordChanged"] and result.body["signedOut"]
+    with auth_service.db.transaction() as session:
+        alert = session.scalars(select(EmailDelivery)).one()
+        assert alert.kind == "password_changed" and alert.recipient == "owner@example.test"
+        assert "new-long-passphrase" not in alert.body
     for done in [one, two]:
         with pytest.raises(AuthError):
             auth_service.me(done.session_handle)

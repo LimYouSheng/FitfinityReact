@@ -1,3 +1,4 @@
+import { watchInstallPrompt } from './app/installPrompt.js'
 import { startReturnDiagnostics } from './app/returnDiagnostics.js'
 import AppUpdateGate from './components/AppUpdateGate.jsx'
 import { StrictMode } from 'react'
@@ -9,6 +10,8 @@ import { NotificationProvider } from './components/NotificationProvider.jsx'
 import './styles.css'
 import { applyTheme, readTheme } from './app/theme.js'
 
+const stopInstallPrompt = watchInstallPrompt()
+if (import.meta.hot) import.meta.hot.dispose(stopInstallPrompt)
 applyTheme(readTheme())
 const stopDiagnostics = startReturnDiagnostics()
 if (import.meta.hot) import.meta.hot.dispose(stopDiagnostics)

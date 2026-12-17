@@ -1,3 +1,4 @@
+import { onOverlayTraversal } from '../../app/historyTraversal.js'
 import AdminApprovalInbox from './AdminApprovalInbox.jsx'
 import ListHeading, { ListCount } from '../../components/ListHeading.jsx'
 import { businessClock } from '../../app/clock.js'
@@ -32,7 +33,10 @@ import { orderMessages } from './messageOrdering.js'
 import { relatedMessageLinks } from './messageLinks.js'
 import { formatDayMonth, formatTimestamp } from '../../utils/date.js'
 
-function ReminderDate({ value, timeZone = 'Asia/Singapore' }) {
+function ReminderDetails({ message, timeZone = 'Asia/Singapore' }) {
+  const details = message.body?.match(/^\d+ \/ \d+ sessions used\n(\d+ sessions? remaining)\nExpiry · (\d{2}\/\d{2}\/\d{4})(?:\n|$)/)
+  if (details) return <><span>{details[1]}</span><span>Expiry · {details[2]}</span></>
+  const value = message.createdAt
   const date = new Date(value)
   if (!value || !Number.isFinite(date.getTime())) return null
   const day = businessClock(date, timeZone).date
@@ -173,8 +177,8 @@ export function MessageInbox({
       }
     }
 
-    window.addEventListener('popstate', syncOverlay)
-    return () => { mounted.current = false; window.removeEventListener('popstate', syncOverlay) }
+    const unsubscribe = onOverlayTraversal(syncOverlay)
+    return () => { mounted.current = false; unsubscribe() }
   }, [])
 
   const openMessage = message => {
@@ -354,11 +358,11 @@ export function MessageInbox({
                 aria-label={`Open ${message.title}`}
                 title={embedded ? message.title : undefined}
               >
-                <strong>{embedded ? message.title.replace(/^Renewal follow-up:\s*/i, '') || message.title : message.title}</strong>
+                <strong>{embedded ? message.title.replace(/^Renewal follow-up(?: ·|:)\s*/i, '') || message.title : message.title}</strong>
               </button>
               </div>
 
-              {embedded && <span className="reminder-date"><ReminderDate value={message.createdAt} timeZone={timeZone} /><ControlIcon name="next" /></span>}
+              {embedded && <span className="reminder-date"><ReminderDetails message={message} timeZone={timeZone} /><ControlIcon name="next" /></span>}
               {!embedded && <time className="message-title-time" dateTime={message.createdAt}>
                 {formatTimestamp(message.createdAt, timeZone)}
               </time>}
@@ -427,7 +431,7 @@ export function MessageInbox({
 
                 {selectedDetail?.error && <FailureFeedback error={selectedDetail.error} onRecover={direct?.retry} reading retained />}
                 {selected.loading ? <LoadingIndicator label="Loading message content…" /> :
-                  proposalId ? <AdminApprovalInbox key={proposalId} subject={proposalId} services={adminApprovalServices} user={user} /> : selected.body && !(selected.request && ['Please review this change.', 'The booking stays unchanged until approval.'].includes(selected.body)) && <p>{selected.body}</p>}
+                  proposalId ? <AdminApprovalInbox key={proposalId} subject={proposalId} services={adminApprovalServices} user={user} /> : selected.body && !(selected.request && ['Please review this change.', 'The booking stays unchanged until approval.'].includes(selected.body)) && <p>{reviewing && selected.body.startsWith('Requested by ') ? selected.body.split('\n')[0] : selected.body}</p>}
                 {selected.cancelledAt && selected.cancelledBy && <p>
                   Cancelled by {selected.cancelledBy.name} · <time dateTime={selected.cancelledAt}>{formatTimestamp(selected.cancelledAt, timeZone)}</time>
                 </p>}

@@ -1,3 +1,4 @@
+import { messageVisibleTo } from '../app/messageInbox.js'
 import { prepareSessionSignatures } from '../test/sessionSignatures.js'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import * as database from './mockDb.js'
@@ -462,7 +463,7 @@ it.each(['additionalPackages', 'packageHistory'])('acknowledgement finality pres
 it.each([false, true])('package finality keeps deactivation and its history without Undo (delete sessions=%s)', async deleteUpcomingSessions => {
   const original = mockDb.read()
   await api.clientService.deactivatePackage({ id: 'c1', options: { packageId: client().package.id, deleteUpcomingSessions } })
-  const message = mockDb.read().messages.findLast(item => item.title.startsWith('Package deactivated:'))
+  const message = mockDb.read().messages.findLast(item => item.title.startsWith('Package deactivated · '))
   expect(message.mutationId).toBeUndefined()
   expect(message.body).not.toContain('Undo')
   expect((await api.load()).data.messages.find(item => item.id === message.id).undo).toBeUndefined()
@@ -497,7 +498,7 @@ it.each([false, true])('package finality preserves Add Package after normalized 
     packageId: 'package-12', packageVersion: 1, startDate, sessionsPerWeek: 1, genderPreference: 'No gender preference' }
   await api.clientService.renewPackage({ id: 'c1', draft })
   expect(mockDb.read().sessions.length).toBeGreaterThan(original.sessions.length)
-  const message = mockDb.read().messages.findLast(item => item.title.startsWith('Package added:'))
+  const message = mockDb.read().messages.findLast(item => item.title.startsWith('Package added ·'))
   expect(message.mutationId).toBeUndefined()
   expect((await api.load()).data.messages.find(item => item.id === message.id).undo).toBeUndefined()
   mockDb.reload(); const saved = mockDb.read()
@@ -709,4 +710,29 @@ it('permanently reassigns open sessions without dates and reverses the assignmen
   await undo(mockDb.read().messages.findLast(item => item.mutationId && item.recipientRole === 'owner'))
   expect(mockDb.reload().sessions).toEqual(before.sessions)
   expect(mockDb.read().packageCreditTransactions).toEqual(before.packageCreditTransactions)
+})
+
+it('keeps the old slot private to the outgoing Trainer and the booking receipt with operations', async () => {
+  const input = { sessionId: 's1', patch: { date: '2026-10-06', from: '11:00', to: '12:00', trainerId: 't2' } }
+  const saved = await api.sessionService.updateDetails(input)
+  await api.sessionService.updateDetails(input)
+  const inbox = async () => {
+    const { user, data } = await api.load()
+    return data.messages.filter(row => messageVisibleTo(user, row))
+  }
+  expect((await inbox()).map(row => row.id)).toEqual([saved.messageId])
+  login('u-marcus')
+  const messages = await inbox()
+  expect(messages).toHaveLength(1)
+  expect(messages[0]).toMatchObject({ title: 'Session reassigned', body: '05/10/2026 · 10:00–11:00\nThis session is no longer assigned to you.' })
+  for (const key of ['sessionId', 'trainerId', 'clientId', 'purchaseId', 'undo', 'mutationId']) expect(messages[0][key] == null).toBe(true)
+})
+
+it.each(['active', 'inactive'])('sends an undated removal only to an active previous login (%s)', async status => {
+  await postpone()
+  mockDb.mutate(db => { db.users.find(user => user.id === 'u-marcus').status = status })
+  await api.sessionService.updateDetails({ sessionId: 's1', patch: { date: '2026-10-13', from: '13:00', to: '14:00', trainerId: 't2' } })
+  const removals = mockDb.read().messages.filter(row => row.kind === 'session_reassigned')
+  if (status === 'inactive') expect(removals).toEqual([])
+  else expect(removals).toEqual([expect.objectContaining({ recipientUserId: 'u-marcus', body: 'An open session is no longer assigned to you.' })])
 })

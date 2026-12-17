@@ -172,6 +172,8 @@ test('M3 owner package management is reachable from the menu and both roles have
     await routeTo(page, 'remuneration')
     await expect(page.locator('.remuneration-page .list-heading p')).toHaveCount(0)
     const eye = page.getByRole('button', { name: 'Show remuneration amounts', exact: true })
+    await expect(eye).toHaveCount(0)
+    await page.getByRole('button', { name: /^View pay cycle / }).first().click()
     await expect(eye).toBeVisible()
     await expect(eye).toHaveText('Show')
     await expect(eye).toHaveAttribute('aria-pressed', 'true')
@@ -183,7 +185,7 @@ test('M3 owner package management is reachable from the menu and both roles have
     await expect(eye.locator('span')).toBeHidden()
     expect(await eye.locator('svg').evaluate(element => getComputedStyle(element).width)).toBe(mobile ? '15px' : '17px')
     if (mobile) {
-      const header = await page.locator('.remuneration-page .list-heading').boundingBox()
+      const header = await page.locator('.remuneration-page .list-heading').filter({ has: eye }).boundingBox()
       expect(Math.abs(size.y + size.height / 2 - header.y - header.height / 2)).toBeLessThanOrEqual(1)
       expect(size.x + size.width).toBeLessThanOrEqual(header.x + header.width)
       expect(size.x).toBeGreaterThan(header.x + header.width * .75)

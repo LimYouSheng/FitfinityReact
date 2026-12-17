@@ -4,9 +4,11 @@ import { payPeriod } from './apiRemuneration.js'
 import { LIST_PAGE_SIZE } from '../app/pagination.js'
 import { portalResourcePolicy } from './portalResourcePolicy.js'
 import { validSessionDate } from '../app/sessionRules.js'
-import { cycleForDate } from '../app/remuneration.js'
+import { cycleForDate, matchesCycle } from '../app/remuneration.js'
 
-export const payPageQuery = input => ({ ...(input.history ? { history: true } : input.cycle ? { cycle: input.cycle } : {}), ...(input.complete ? { complete: true } : {}), page: input.page ?? 1 })
+export const payPageQuery = input => ({ ...(input.history ? {
+  history: true, ...(input.year && { year: input.year }), ...(input.month && { month: input.month }), ...(input.status && { status: input.status }),
+} : input.cycle ? { cycle: input.cycle } : {}), ...(input.complete ? { complete: true } : {}), page: input.page ?? 1 })
 export const payPageKey = input => `remuneration/${new URLSearchParams(Object.entries(payPageQuery(input)).sort(([a], [b]) => a.localeCompare(b)))}`
 export const payDetailQuery = input => ({ cycle: input.cycle, trainerId: input.trainerId })
 export const payDetailKey = input => `details/remuneration/${new URLSearchParams(Object.entries(payDetailQuery(input)).sort(([a], [b]) => a.localeCompare(b)))}`
@@ -59,12 +61,17 @@ export function normalizePay(http, value, query) {
     if (!integer(value.total) || value.pageCount !== Math.max(1, Math.ceil(value.total / LIST_PAGE_SIZE)) || value.page !== Math.min(query.page, value.pageCount) || !Array.isArray(value.items) || value.items.length !== Math.min(LIST_PAGE_SIZE, value.total - (value.page - 1) * LIST_PAGE_SIZE)) fail()
     const keys = value.items.map(row => row.key)
     if (new Set(keys).size !== keys.length || keys.some((key, index) => index > 0 && key >= keys[index - 1])) fail()
-    if (value.page === 1 && keys[0] !== currentCycle) fail()
+    const includesCurrent = matchesCycle({ key: currentCycle, isCurrent: true }, query)
+    if (value.page === 1 && includesCurrent && keys[0] !== currentCycle) fail()
+    if (query.status === 'current' && value.total !== Number(includesCurrent)) fail()
+    const years = value.years
+    if (!Array.isArray(years) || years[0] !== currentCycle.slice(0, 4) || years.some((year, i) => typeof year !== 'string' || !/^\d{4}$/.test(year) || (i && year >= years[i - 1]))) fail()
     for (const row of value.items) {
       payPeriod(row.cycle)
+      if (!years.includes(row.key.slice(0, 4)) || !matchesCycle(row, query)) fail()
       if (row.key !== row.cycle.key || row.key > currentCycle || row.isCurrent !== (row.key === currentCycle) || !row.totals || ![row.totals.sessions, row.totals.minutes, row.totals.amountCents].every(integer) || typeof row.totals.anyReview !== 'boolean') fail()
     }
-    return { items: value.items, total: value.total, currentPage: value.page, pageCount: value.pageCount, businessDate: value.businessDate }
+    return { items: value.items, years, total: value.total, currentPage: value.page, pageCount: value.pageCount, businessDate: value.businessDate }
   }
   const pageSize = query.complete ? 2000 : LIST_PAGE_SIZE
   if (query.complete && value.totalTrainers > pageSize) fail()

@@ -60,7 +60,7 @@ def reconcile(session, principal, key):
     return SessionBookingState.model_validate(saved.result)
 
 
-def notify(session, principal, booking, client, trainer):
+def notify(session, principal, booking, client, trainer, previous=None):
     """Store a notice and private recipient states in the same booking transaction."""
     recipients = set(
         session.scalars(
@@ -72,10 +72,13 @@ def notify(session, principal, booking, client, trainer):
             )
         )
     )
+    slot = f"{booking.training_date:%d/%m/%Y} · {booking.starts_at:%H:%M}–{booking.ends_at:%H:%M}"
     notice = Message(
-        kind="session_update",
-        title=f"Session details saved: {client.name}",
-        body=f"{booking.training_date} · {booking.starts_at:%H:%M}–{booking.ends_at:%H:%M}",
+        kind="session_transfer" if previous else "session_update",
+        title=f"Session reassigned · {client.name}"
+        if previous
+        else f"Session details saved: {client.name}",
+        body=f"{slot}\n{previous.name} → {trainer.name}" if previous else slot,
         client_id=client.id,
         purchase_id=booking.purchase_id,
         session_id=booking.id,
@@ -88,6 +91,38 @@ def notify(session, principal, booking, client, trainer):
     for user_id in recipients:
         session.add(MessageReceipt(message_id=notice.id, user_id=user_id))
     return notice.id
+
+
+def notify_removed_trainer(session, principal, booking, previous):
+    """Send the previous slot only, without any link to the transferred record."""
+    if previous.status != "active" or not previous.user_id:
+        return
+    recipient = session.scalar(
+        select(StaffUser.id).where(
+            StaffUser.id == previous.user_id,
+            StaffUser.status == "active",
+            StaffUser.role == "trainer",
+        )
+    )
+    if recipient is None:
+        return
+    slot = (
+        f"{booking.training_date:%d/%m/%Y} · {booking.starts_at:%H:%M}–{booking.ends_at:%H:%M}"
+        if booking.schedule_state == "booked"
+        else "An open session"
+    )
+    notice = Message(
+        kind="session_reassigned",
+        title="Session reassigned",
+        body=f"{slot}\nThis session is no longer assigned to you."
+        if booking.schedule_state == "booked"
+        else "An open session is no longer assigned to you.",
+        actor_id=principal.user_id,
+        actor_name=principal.name,
+    )
+    session.add(notice)
+    session.flush()
+    session.add(MessageReceipt(message_id=notice.id, user_id=recipient))
 
 
 @supervised(
@@ -111,6 +146,10 @@ def save(session, principal, identity, key, body):
     changed = validate_change(session, view, booking, trainers, pending, body)
     message_id = None
     if changed:
+        # Trainer-initiated changes and request decisions already notify their requester.
+        if booking.trainer_id != body.trainerId:
+            original = next(t for t in trainers if t.id == booking.trainer_id)
+            notify_removed_trainer(session, principal, booking, original)
         message_id = apply_booking(
             session, principal, booking, client, purchase, bookings, trainers, body
         )
@@ -180,13 +219,16 @@ def apply_booking(
         time.fromisoformat(body.startsAt),
         time.fromisoformat(body.endsAt),
     )
+    previous = None
+    if principal.manages_operations and not request_id and booking.trainer_id != body.trainerId:
+        previous = next(t for t in trainers if t.id == booking.trainer_id)
     booking.trainer_id = body.trainerId
     booking.version += 1
     client.version += 1
     purchase.version += 1
     renumber_bookings(session, bookings)
     trainer = next(t for t in trainers if t.id == body.trainerId)
-    message_id = notify(session, principal, booking, client, trainer)
+    message_id = notify(session, principal, booking, client, trainer, previous)
     return message_id
 
 

@@ -1,3 +1,5 @@
+import { formatDate } from '../utils/date.js'
+import { businessClock, today } from './clock.js'
 import { clientPackages } from './clientPackages.js'
 import { managesOperations } from './permissions.js'
 
@@ -5,9 +7,9 @@ const renewalPurchaseId = message => message.purchaseId ?? message.renewal?.clie
 const packageIdFor = (client, purchased = client.package) => purchased.id ?? `legacy-package-${client.id}-${purchased.startDate}`
 
 // Another usable active or upcoming purchase suppresses renewal, even with overlapping validity.
-function hasNextPackage(client, purchased) {
+function hasNextPackage(client, purchased, day = today()) {
   return Boolean(purchased?.endDate && client && clientPackages(client).some(next => next.id !== purchased.id &&
-    next.status !== 'inactive' && next.used < next.total))
+    next.status !== 'inactive' && next.stage !== 'archived' && next.endDate >= day && next.used < next.total))
 }
 
 export function renewalStatus(message, client) {
@@ -38,7 +40,9 @@ export function appendRenewalMessage(db, client, createdAt = new Date().toISOStr
     && message.renewal?.type === 'last_sessions' && message.renewal.clientPackageId === clientPackageId)
   if (existing) return existing
   const remaining = purchased.total - purchased.used
-  if (remaining !== threshold || hasNextPackage(client, purchased)) return null
+  if (!purchased.used || remaining !== Math.min(threshold, purchased.total - 1) ||
+    hasNextPackage(client, purchased, businessClock(new Date(createdAt)).date)) return null
+  const trainer = db.trainers?.find(item => item.id === purchased.trainerId)?.name ?? purchased.trainerName
 
   const message = {
     id: `renewal-${encodeURIComponent(clientPackageId)}`,
@@ -46,8 +50,10 @@ export function appendRenewalMessage(db, client, createdAt = new Date().toISOStr
     recipientRole: 'owner',
     ...(purchased.trainerId ? { recipientTrainerId: purchased.trainerId, trainerId: purchased.trainerId } : {}),
     clientId: client.id,
-    title: `Renewal follow-up: ${client.name}`,
-    body: `${client.name} is approaching package renewal. ${purchased.used}/${purchased.total} sessions used · ${remaining} sessions remaining.`,
+    title: `Renewal follow-up · ${client.name}`,
+    body: [`${purchased.used} / ${purchased.total} sessions used`,
+      `${remaining} session${remaining === 1 ? '' : 's'} remaining`,
+      `Expiry · ${formatDate(purchased.endDate)}`, ...(trainer ? [`Trainer · ${trainer}`] : [])].join('\n'),
     kind: 'renewal',
     renewal: { type: 'last_sessions', clientPackageId, used: purchased.used, total: purchased.total, remaining },
     readBy: {},
