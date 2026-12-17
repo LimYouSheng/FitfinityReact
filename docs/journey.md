@@ -1,6 +1,6 @@
 # Fitfinity complete journey
 
-*Last updated · 17 December 2026, 13:38 SGT*
+*Last updated · 17 December 2026, 13:40 SGT*
 
 ## 17 December 2026 Singapore — Admin permissions and staff invitations
 
@@ -13343,3 +13343,7 @@ The [session templates](code-owners/notifications.md#approved-session-wording) r
 ## Trainer and Admin approval copy review · 17 December 2026
 
 The [approval templates](code-owners/notifications.md#trainer-and-admin-approvals) record the approved request, decision, cancellation and conflict messages. Reject keeps the existing confirmation without collecting a reason. This documentation update leaves the application and delivery settings unchanged.
+
+## Client and package notification copy review · 17 December 2026
+
+The [approved client and package templates](code-owners/notifications.md#client-and-package-management) combine onboarding and the first package’s bookings into one notification per recipient. This review records the wording only. The application and delivery settings remain unchanged.

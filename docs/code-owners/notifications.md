@@ -1,8 +1,8 @@
 # Notifications
 
-*Documentation review · 17 December 2026, 13:38 SGT*
+*Documentation review · 17 December 2026, 13:40 SGT*
 
-[Approved session wording](#approved-session-wording) · [Trainer and Admin approvals](#trainer-and-admin-approvals) · [Staff and client channels](#channels-by-recipient) · [Messages](#current-messages-audience) · [Booking transfer](#direct-booking-transfer) · [Banners](#what-the-person-using-the-app-sees) · [POST inventory](#operation-inventory) · [Proposed device alerts](#proposed-device-alerts-for-review)
+[Approved session wording](#approved-session-wording) · [Trainer and Admin approvals](#trainer-and-admin-approvals) · [Client and package management](#client-and-package-management) · [Staff and client channels](#channels-by-recipient) · [Messages](#current-messages-audience) · [Booking transfer](#direct-booking-transfer) · [Banners](#what-the-person-using-the-app-sees) · [POST inventory](#operation-inventory) · [Proposed device alerts](#proposed-device-alerts-for-review)
 
 ## Approved session wording
 
@@ -69,6 +69,48 @@ Apply the same structure to availability, Trainer changes, postponements, fixed 
 | Requester after a conflict closes the request | Request could not be applied | Open Fitfinity to review the latest details. |
 
 Cancellation has no device push. Device push remains proposed.
+
+## Client and package management
+
+Approved for the next wording update. Combine a new client, the initial package and generated bookings into one notification per eligible recipient. A twelve-session package should never generate twelve separate alerts. The [current audience](#current-messages-audience) describes the existing implementation.
+
+| Action | Banner |
+| --- | --- |
+| Create client | Client created. |
+| Edit details | Client details saved. |
+| Edit notes | Notes saved. |
+| Edit weekly schedule | Weekly schedule updated. |
+| Reassign Trainer | Package trainer reassigned. |
+| Deactivate client | Client deactivated. |
+| Reactivate client | Client reactivated. |
+| Add package | Package added. |
+| Deactivate package | Package deactivated. |
+| Reactivate package | Package reactivated. |
+| Delete upcoming sessions | Upcoming sessions deleted. |
+| Undo deletion | Upcoming sessions restored. |
+
+Use actual dates, package terms, staff names and affected counts in the authorized inbox. The following examples use synthetic records.
+
+| Event or reader | Message title | Body lines |
+| --- | --- | --- |
+| Owner or Admin sees a new client with a package | New client · Amanda Lim | Trainer · Marcus Tan<br>12 sessions · 90 days<br>Created by Jamie Tan |
+| Assigned Trainer | New client assigned · Amanda Lim | 12 sessions · 90 days<br>Assigned by Jamie Tan |
+| Package added | Package added · Amanda Lim | 12 sessions · 90 days<br>05/10/2026 – 02/01/2027<br>Added by Jamie Tan |
+| Owner or Admin sees a reassignment | Trainer reassigned · Amanda Lim | Marcus Tan → Evelyn Tan<br>8 upcoming sessions<br>Reassigned by Chau |
+| Weekly schedule changed | Weekly schedule updated · Amanda Lim | Monday · 18:00–19:00<br>→ Wednesday · 19:00–20:00<br>Updated by Jamie Tan |
+| Package deactivated | Package deactivated · Amanda Lim | 8 upcoming sessions deleted.<br>Credits and expiry remain unchanged.<br>Deactivated by Chau |
+| Package reactivated | Package reactivated · Amanda Lim | Credits and expiry remain unchanged.<br>Deleted sessions were not restored.<br>Reactivated by Chau |
+
+| Future push event | Title | Body |
+| --- | --- | --- |
+| New assignment | New client assigned | Open Fitfinity to view your new client. |
+| Assignment removed | Client reassigned | A client has been removed from your assignments. |
+| Package added | New package added | Open Fitfinity to view your updated schedule. |
+| Schedule changed | Schedule updated | Your upcoming sessions have changed. |
+| Client deactivated | Client deactivated | Your client assignments have changed. |
+| Package deactivated | Package deactivated | Your upcoming sessions have changed. |
+
+Ordinary profile edits, notes and health forms have no device push. Device push remains proposed.
 
 ## Delivery and privacy
 
