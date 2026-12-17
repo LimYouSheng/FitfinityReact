@@ -13309,3 +13309,7 @@ The installed-app draft replaces the update dialog with progress and Reload in t
 Physical Android and iPad testing found that the deployed app still rotated. The manifest allowed any orientation and a rejected native request left the app usable in portrait on iPad. The approved correction restores the portrait manifest and limits the landscape prompt to the installed iPad app. This supersedes the previous decision to remove all rotation prompts.
 
 The older build failed the new portrait manifest check and both installed iPad tests. A later authentication prompt could also take focus behind the rotation prompt. The exclusive layer now holds focus until landscape returns and gives priority to the unlock screen over a private draft. After the changes, 34 component tests, nine browser cases and all three build checks passed. Simulated Home Screen rotation preserved the Add Client draft and focus. Physical installation and OS lock behavior remain a device check.
+
+### Health assessment test on PR 235
+
+[Unit job 154024244547](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49969409564/job/154024244547) on `423716ad` saw the dialog disappear and focus return before the passive edit cleanup ran. The test now settles each controlled save inside React `act`, verifies that a failed save keeps editing active and checks that completion releases the guard. All 54 focused assessment, rotation, modal and update tests passed locally. The persistence path and time limits are unchanged.

@@ -1,7 +1,7 @@
 import { render } from '../../test/renderWithNotifications.jsx'
 import { useState } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, screen, within, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, within, waitFor } from '@testing-library/react'
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
 import AssessmentRecordDialog from './AssessmentRecordDialog.jsx'
 import ClientAssessments, { AssessmentDialog } from './ClientAssessments.jsx'
@@ -151,12 +151,14 @@ it('profile Save awaits persistence, retains a failed draft and opens completed 
   expect(actions().getByRole('button', { name: 'Saving' })).toBeDisabled()
   fireEvent.click(actions().getByRole('button', { name: 'Cancel', exact: true }))
   expect(screen.getByRole('dialog', { name: 'Static Balance' })).toBeVisible()
-  reject(Object.assign(new Error('Storage unavailable'), { status: 409 }))
-  await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Storage unavailable'))
+  await act(async () => reject(Object.assign(new Error('Storage unavailable'), { status: 409 })))
+  expect(screen.getByRole('alert')).toHaveTextContent('Storage unavailable')
+  expect(onEdit).toHaveBeenLastCalledWith(true)
   expect(screen.getByLabelText('Eyes open — trial 1 (seconds)')).toHaveValue(0)
   fireEvent.click(actions().getByRole('button', { name: 'Complete', exact: true }))
-  resolve()
-  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  // Flush both the modal removal and the edit guard's passive cleanup.
+  await act(async () => resolve())
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(card('Static Balance — Filled')).toHaveFocus()
   expect(onEdit).toHaveBeenLastCalledWith(false)
   fireEvent.click(card('Static Balance — Filled'))
