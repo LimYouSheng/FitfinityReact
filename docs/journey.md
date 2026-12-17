@@ -1,6 +1,6 @@
 # Fitfinity complete journey
 
-*Last updated · 17 December 2026, 13:36 SGT*
+*Last updated · 17 December 2026, 13:38 SGT*
 
 ## 17 December 2026 Singapore — Admin permissions and staff invitations
 
@@ -13339,3 +13339,7 @@ All 201 focused frontend cases passed. The backend build could not reach the pac
 ## Session notification copy review · 17 December 2026
 
 The [session templates](code-owners/notifications.md#approved-session-wording) record the approved banners, role-specific transfer messages and future device alert text. This review changes documentation only. Existing recipient checks and delivery settings remain in force.
+
+## Trainer and Admin approval copy review · 17 December 2026
+
+The [approval templates](code-owners/notifications.md#trainer-and-admin-approvals) record the approved request, decision, cancellation and conflict messages. Reject keeps the existing confirmation without collecting a reason. This documentation update leaves the application and delivery settings unchanged.

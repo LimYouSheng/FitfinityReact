@@ -1,8 +1,8 @@
 # Notifications
 
-*Documentation review · 17 December 2026, 13:36 SGT*
+*Documentation review · 17 December 2026, 13:38 SGT*
 
-[Approved session wording](#approved-session-wording) · [Staff and client channels](#channels-by-recipient) · [Messages](#current-messages-audience) · [Booking transfer](#direct-booking-transfer) · [Banners](#what-the-person-using-the-app-sees) · [POST inventory](#operation-inventory) · [Proposed device alerts](#proposed-device-alerts-for-review)
+[Approved session wording](#approved-session-wording) · [Trainer and Admin approvals](#trainer-and-admin-approvals) · [Staff and client channels](#channels-by-recipient) · [Messages](#current-messages-audience) · [Booking transfer](#direct-booking-transfer) · [Banners](#what-the-person-using-the-app-sees) · [POST inventory](#operation-inventory) · [Proposed device alerts](#proposed-device-alerts-for-review)
 
 ## Approved session wording
 
@@ -35,6 +35,40 @@ For a previously undated session, keep the private undated notice. Keep the outg
 | --- | --- | --- |
 | Incoming Trainer | New session assigned | Open Fitfinity to view your updated schedule. |
 | Outgoing Trainer | Session reassigned | A session has been removed from your schedule. |
+
+## Trainer and Admin approvals
+
+Approved for the next wording update. Reject opens the existing confirmation. Confirming rejects the request immediately without a reason field or an additional step.
+
+| Event | Banner |
+| --- | --- |
+| Trainer submits | Request submitted for approval. |
+| Admin submits | Request submitted for Owner approval. |
+| Reviewer approves | Request approved. |
+| Reviewer rejects | Request rejected. |
+| Requester cancels | Request cancelled. |
+| Review is stale | This record has changed. Review the latest details. |
+
+Use the specific change and its subject in Messages. Keep the existing comparison for the authorized reviewer, with Reject and Approve. Only Owners review supervised Admin requests. Eligible Owners and Admins review Trainer requests. Keep supervised Admin decisions private to the requesting Admin and Owners.
+
+| Reader and event | Example title | Body lines |
+| --- | --- | --- |
+| Reviewer receives a Trainer request | Session time change · Amanda Lim | Requested by Marcus Tan<br>05/10/2026 · 10:00–11:00<br>→ 05/10/2026 · 14:00–15:00 |
+| Owner receives an Admin request | Client details change · Amanda Lim | Requested by Jamie Tan<br>Show the existing field comparison. |
+| Requester receives approval | Session time change approved · Amanda Lim | Approved by Chau<br>05/10/2026 · 14:00–15:00 |
+| Requester receives rejection | Session time change rejected · Amanda Lim | Rejected by Chau<br>The original booking remains unchanged. |
+| Reviewer receives cancellation | Session time change cancelled · Amanda Lim | Cancelled by Marcus Tan |
+
+Apply the same structure to availability, Trainer changes, postponements, fixed weekly schedules and supervised Admin edits. Describe the actual record that stays unchanged. Show the final approved details only after a successful decision. Keep the existing request reference available to open the correct review.
+
+| Future push recipient | Title | Body |
+| --- | --- | --- |
+| Eligible reviewer | Approval required | A new request is awaiting your review. |
+| Requester | Request approved | Your request has been approved. |
+| Requester | Request rejected | Your request has been rejected. |
+| Requester after a conflict closes the request | Request could not be applied | Open Fitfinity to review the latest details. |
+
+Cancellation has no device push. Device push remains proposed.
 
 ## Delivery and privacy
 
