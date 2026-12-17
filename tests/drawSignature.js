@@ -1,3 +1,4 @@
+import { waitForDialogLayout } from './dialog-layout.js'
 import { expect } from '@playwright/test'
 
 // A signature dialog can be visible while the server reviews the session.
@@ -5,6 +6,7 @@ import { expect } from '@playwright/test'
 export async function drawSignature(page, label = 'Draw client signature') {
   const pad = page.getByRole('img', { name: label, exact: true })
   await expect(pad).toHaveAttribute('aria-disabled', 'false')
+  await waitForDialogLayout(pad)
   await pad.scrollIntoViewIfNeeded()
   const rect = await pad.boundingBox()
   expect(rect?.width).toBeGreaterThan(0)

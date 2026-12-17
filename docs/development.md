@@ -1,6 +1,6 @@
 # Continuous development guide
 
-*Documentation review · 17 December 2026, 17:40 SGT*
+*Documentation review · 17 December 2026, 20:33 SGT*
 
 Verified same-repository PR builds replace the shared Pages demo before merge; main republishes after merge. Fork PRs retain downloadable artifacts only. Publication is serialized and checks the current PR/head or current main before publishing. The `github-pages` environment must permit both `main` and `refs/pull/*/merge`. AWS coordination remains separately protected and opt-in. Local Linux browser failures do not replace authoritative macOS WebKit gates. Keep 30-minute PWA view retention separate from the configured server session lifetime. Source acceptance excludes physical Samsung/iPad and live email acceptance.
 
@@ -306,6 +306,8 @@ Dependency updates: run `npm ci`, then `npm run versions:refresh` and review `do
 For failed/queued CI, follow the [CI diagnosis skill](../.agents/skills/fitfinity-ci-diagnosis/SKILL.md) for exact-run evidence and bounded experiments; this document remains the setup/command owner.
 
 ## Browser testing coverage
+
+In interactive browser tests, call [`waitForDialogLayout(target)`](../tests/dialog-layout.js) before reading popup dimensions or gesture coordinates each time a dialog opens. Pass the dialog locator or a control inside it. WebKit can report slightly different heights for equal rows during the opening slide. The helper waits only for `dialog-arrive` on the enclosing card so loading indicators can keep running. Keep the original size and alignment assertions.
 
 This section owns configured browser coverage and its limits; [Versions](versions.md#browser-engines) owns the generated package/engine inventory. Every dependency PR needs the [before/after support comparison](../.agents/skills/fitfinity-dependencies/SKILL.md#required-support-range-comparison-in-every-dependency-pr). **Upstream-supported ranges, repository configuration and verified coverage are three different claims.** No customer minimum-browser policy or continuous supported range is established by this matrix.
 

@@ -1,3 +1,5 @@
+import { waitForDialogLayout } from './dialog-layout.js'
+
 // Exercise the DOM's touch path, including real event targets and a refresh
 // between start/end. OS-reserved Safari edge gestures still need a device check.
 async function touch(page, selector, type, origin, delta) {
@@ -12,7 +14,9 @@ export async function swipe(page, selector = '.portal-main', during) {
   await page.evaluate(() => scrollTo(0, 0))
   // A finger moves in viewport coordinates. Page drag/scroll must not move the
   // synthetic finger or turn this horizontal gesture into a vertical one.
-  const origin = await page.locator(selector).evaluate(element => {
+  const target = page.locator(selector)
+  await waitForDialogLayout(target)
+  const origin = await target.evaluate(element => {
     const rect = element.getBoundingClientRect()
     return { x: rect.left + 12, y: rect.top + 90 }
   })

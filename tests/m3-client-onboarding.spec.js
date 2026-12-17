@@ -1,3 +1,4 @@
+import { waitForDialogLayout } from './dialog-layout.js'
 import { removeAvailability, checkTimeRow } from './availability-controls.js'
 import { mockPhysicalOrientation, expectRequiredFieldHighlights, fillClientRequiredFields, waitForPortal, expect, test, selectDemoIdentity } from './fixtures.js'
 
@@ -14,6 +15,7 @@ const continueTo = async (page, name) => {
   const actions = page.locator('.onboarding-step-actions')
   const backButton = actions.getByRole('button', { name: /^Back to / })
   if (await backButton.count()) {
+    await waitForDialogLayout(backButton)
     const back = await backButton.boundingBox()
     const next = await actions.locator('button[type="submit"]').boundingBox()
     expect(back.x + back.width).toBeLessThanOrEqual(next.x)
@@ -194,6 +196,7 @@ test('M3 owner creates a once-weekly 12-session / 90-day client through the serv
 test('M3 Add Client keeps Client name clear of Client type and uses compact action buttons', async ({ page, isMobile }) => {
   if (isMobile) await mockPhysicalOrientation(page)
   await page.goto('/#/clients/new')
+  await waitForDialogLayout(page.locator('.new-person'))
   const type = await page.getByLabel('Client type', { exact: true }).boundingBox()
   const label = await page.locator('.onboarding-field').filter({ has: page.getByLabel('Client name', { exact: true }) }).locator('.onboarding-label').boundingBox()
   const input = await page.getByLabel('Client name', { exact: true }).boundingBox()
@@ -281,6 +284,7 @@ test('M3 current section scrolls without CSS overrides on desktop and mobile Web
   // Navigation can finish before React renders the form. Wait for the actual
   // section and its layout before measuring overflow in the short viewport.
   await expect(continueButton).toBeVisible()
+  await waitForDialogLayout(continueButton)
   await expect.poll(() => page.locator('.new-person .modal-body').evaluate(node => node.scrollHeight - node.clientHeight)).toBeGreaterThan(0)
   await expect(page.locator('body')).toHaveCSS('position', 'fixed')
 

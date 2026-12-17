@@ -1,6 +1,12 @@
 # Fitfinity complete journey
 
-*Last updated · 17 December 2026, 18:01 SGT*
+*Last updated · 17 December 2026, 20:33 SGT*
+
+## 17 December 2026 Singapore — Popup layout checks
+
+The [tablet message trace](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50026760008/job/154278563873) showed two equal cards measuring 48 and 48.00003 px about 71 ms after the tap, during the 200 ms opening slide. A local probe caught a measurement during that slide before the fix and passed after it. The [shared wait](../tests/dialog-layout.js) now covers popup measurements, signature coordinates and swipe origins in the interactive tests. The exact height check remains in place.
+
+Across desktop, phone and tablet, 57 focused demo cases and 12 API browser cases passed locally. The message case also passed with reduced motion on all three profiles. Discovery confirmed 1,194 demo cases and 498 API browser cases.
 
 ## 17 December 2026 Singapore — Renewal popup measurements
 

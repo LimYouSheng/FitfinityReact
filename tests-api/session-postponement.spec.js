@@ -1,3 +1,4 @@
+import { waitForDialogLayout } from '../tests/dialog-layout.js'
 import { test, expect, signIn, read, post, account } from './fixtures.js'
 
 async function open(page, info, purpose, role = 'owner') {
@@ -80,6 +81,7 @@ test('supervised Trainer postponement persists a proposal and cancellation never
   await expect(page.getByText(/Cancelled by/)).toBeVisible()
   const paragraphs = page.locator('.message-detail-body > p')
   await expect(paragraphs).toHaveCount(2)
+  await waitForDialogLayout(paragraphs.first())
   const [body, cancellation] = await paragraphs.evaluateAll(items => items.map(item => item.getBoundingClientRect().toJSON()))
   expect(body.bottom).toBeLessThanOrEqual(cancellation.top)
   expect(cancellation.height).toBeGreaterThan(0)

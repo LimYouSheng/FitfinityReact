@@ -1,3 +1,4 @@
+import { waitForDialogLayout } from './dialog-layout.js'
 import { drawSignature as drawClientSignature } from './drawSignature.js'
 import { test as base, expect } from '@playwright/test'
 export { expect }
@@ -102,6 +103,7 @@ export async function mockPhysicalOrientation(page) {
 }
 
 export async function expectRequiredFieldHighlights(page, count) {
+  await waitForDialogLayout(page.locator('.onboarding-step-body'))
   for (const marker of await page.locator('.onboarding-step-body .onboarding-required').all()) {
     await expect(marker).toHaveText('*')
     const sameLine = await marker.evaluate(element => {

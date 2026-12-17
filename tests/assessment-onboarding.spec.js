@@ -1,3 +1,4 @@
+import { waitForDialogLayout } from './dialog-layout.js'
 import { expect, test, fillClientRequiredFields, waitForPortal } from './fixtures.js'
 
 async function begin(page, couple = false) {
@@ -122,6 +123,7 @@ test('long health popup scrolls independently, keeps actions reachable and conta
   await card.click()
   const dialog = page.getByRole('dialog', { name: 'Lifestyle & Health History', exact: true })
   await expect(page.locator('body')).toHaveCSS('position', 'fixed')
+  await waitForDialogLayout(dialog)
   expect((await dialog.boundingBox()).width).toBeLessThanOrEqual(page.viewportSize().width)
   await expect(dialog.locator('.assessment-paper-page')).toHaveCount(0)
   await expect(dialog.getByRole('link', { name: /Open original PDF/ })).toHaveCount(0)

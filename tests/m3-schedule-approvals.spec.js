@@ -1,3 +1,4 @@
+import { waitForDialogLayout } from './dialog-layout.js'
 import { expect, test, selectDemoIdentity, waitForPortal } from './fixtures.js'
 import { addDays } from '../src/app/clientOnboarding.js'
 import { seed } from '../src/data/seed.js'
@@ -108,6 +109,7 @@ test('M3 availability review shows all days and blocks and approval updates both
   await expect(dialog.getByRole('region',{name:'Current at request',exact:true}).locator('dt')).toHaveCount(7)
   await expect(dialog.getByRole('region',{name:'Requested',exact:true}).locator('dt')).toHaveCount(7)
   await expect(dialog.getByRole('region',{name:'Requested',exact:true}).getByText('09:00–12:00, 18:00–21:00',{exact:true})).toBeVisible()
+  await waitForDialogLayout(dialog)
   expect(await dialog.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1)
   await decide(page,dialog,'Approve Request')
   await expect(dialog.locator('.request-status')).toHaveText('Approved')

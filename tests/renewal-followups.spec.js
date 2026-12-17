@@ -1,3 +1,4 @@
+import { waitForDialogLayout } from './dialog-layout.js'
 import { test, expect, waitForPortal, selectDemoIdentity } from './fixtures.js'
 import { seed } from '../src/data/seed.js'
 import { appendRenewalMessage } from '../src/app/renewals.js'
@@ -85,6 +86,7 @@ test('renewal follow-ups: Add Package clears the list only after confirmation an
   await activate(added.getByRole('button', { name: `Open ${addedTitle}`, exact: true }), isMobile)
   const details = page.getByRole('dialog', { name: addedTitle, exact: true })
   await expect(details).toBeVisible()
+  await waitForDialogLayout(details)
   await expect(details.getByRole('button', { name: 'Mark as Read', exact: true })).toHaveCSS('width', '115px')
   await expect(details.getByRole('button', { name: /^Undo / })).toHaveCount(0)
   expect((await read(page)).sessionMutations?.some(item => item.operation === 'client.renewPackage') ?? false).toBe(false)
@@ -101,10 +103,7 @@ for (const role of ['owner', 'trainer']) test(`renewal follow-ups: ${role} remov
   if (role === 'owner') await expect(popup).toContainText('Trainer · Marcus Tan')
   else await expect(popup).not.toContainText('Trainer · ')
   const remove = popup.getByRole('button', { name: `Delete ${title} from renewals`, exact: true })
-  // WebKit can report fractional button heights while the dialog is translating.
-  await popup.evaluate(async dialog => {
-    await Promise.all(dialog.getAnimations().filter(animation => animation.animationName === 'dialog-arrive').map(animation => animation.finished))
-  })
+  await waitForDialogLayout(popup)
   for (const button of [remove, popup.getByRole('button', { name: 'Mark as Read', exact: true })]) {
     await expect(button).toBeVisible()
     const bounds = await button.boundingBox()
