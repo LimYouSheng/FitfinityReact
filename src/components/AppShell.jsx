@@ -6,6 +6,7 @@ import LoadingIndicator from './LoadingIndicator.jsx'
 import { applyTheme, readTheme, saveTheme } from '../app/theme.js'
 import { messageVisibleTo } from '../app/messageInbox.js'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { canViewRemuneration } from '../app/permissions.js'
 import { OWNER_NAV, ADMIN_NAV, TRAINER_NAV } from '../app/constants.js'
 import { useActionConfirmation } from './ActionConfirmationProvider.jsx'
 import { useEditGuard } from './EditGuardProvider.jsx'
@@ -84,7 +85,8 @@ export default function AppShell({
     return () => desktop.removeEventListener('change', closeDesktopDrawer)
   }, [])
 
-  const nav = useMemo(() => (user.role === 'owner' ? OWNER_NAV : user.role === 'admin' ? ADMIN_NAV : TRAINER_NAV).filter(item => !enabledRoutes || enabledRoutes.includes(item.key)), [user.role, enabledRoutes])
+  const showPay = canViewRemuneration(user)
+  const nav = useMemo(() => (user.role === 'owner' ? OWNER_NAV : user.role === 'admin' ? ADMIN_NAV : TRAINER_NAV).filter(item => (item.key !== 'remuneration' || showPay) && (!enabledRoutes || enabledRoutes.includes(item.key))), [user.role, enabledRoutes, showPay])
 
   useEffect(() => {
     const previous = previousLocation.current

@@ -8,7 +8,7 @@ async function start(page, route = 'messages') {
   const client = db.clients.find(item => item.id === 'c1')
   client.package.startDate = '2099-01-01'
   client.package.endDate = addDays(client.package.startDate, client.package.validityDays - 1)
-  const session = { ...db.sessions.find(item=>item.clientId==='c1'), id:'weekly-future', clientId:'c1',trainerId:'t1',date:'2099-01-05',from:'18:00',to:'19:00',status:'planned' }
+  const session = { ...db.sessions.find(item=>item.clientId==='c1' && item.status==='planned' && !item.acknowledgement), id:'weekly-future', clientId:'c1',trainerId:'t1',date:'2099-01-05',from:'18:00',to:'19:00',status:'planned' }
   db.sessions=[session]
   db.messages = [
     {id:'availability-review',recipientRole:'owner',trainerId:'t1',createdAt:'2099-01-01T10:00:00Z',kind:'availability_request',status:'pending',read:false,title:'Availability review',body:'Review the current and proposed availability.',request:{type:'trainer_availability',trainerId:'t1',oldAvailability:trainer.availability,newAvailability:{...trainer.availability,Monday:[['09:00','12:00'],['18:00','21:00']]}}},
@@ -144,7 +144,7 @@ test('M3 weekly approval updates matching future sessions and keeps credits unch
   await decide(page,dialog,'Approve Request')
   await expect(dialog.locator('.request-status')).toHaveText('Approved')
   const after=await data(page)
-  expect(after.sessions[0].from).toBe('19:00')
+  expect(after.sessions[0]).toMatchObject({id:'weekly-future',date:'2099-01-05',from:'19:00',to:'20:00'})
   expect(after.packageCreditTransactions).toEqual(before.packageCreditTransactions)
 })
 test('M3 owner availability stays read-only while autonomous trainer can save directly',async({page})=>{

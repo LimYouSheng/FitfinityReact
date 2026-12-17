@@ -29,6 +29,11 @@ class StaffUser(Versioned, Base):
     __tablename__ = "staff_users"
     __table_args__ = (
         choices("role", "owner", "admin", "trainer"),
+        CheckConstraint(
+            "role = 'admin' OR NOT (manage_trainer_rates OR manage_remuneration "
+            "OR manage_trainer_grants)",
+            name="admin_grants",
+        ),
         choices("status", "active", "inactive"),
         CheckConstraint("length(btrim(name)) > 0", name="name_required"),
         CheckConstraint(
@@ -39,6 +44,18 @@ class StaffUser(Versioned, Base):
     name: Mapped[str] = mapped_column(String(200))
     email: Mapped[str] = mapped_column(String(320), unique=True)
     role: Mapped[str] = mapped_column(String(16))
+    manage_trainer_rates: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    manage_remuneration: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    manage_trainer_grants: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+
+    @property
+    def danger_zone(self):
+        return {
+            "trainerRates": self.manage_trainer_rates is True,
+            "remuneration": self.manage_remuneration is True,
+            "trainerGrants": self.manage_trainer_grants is True,
+        }
+
     status: Mapped[str] = mapped_column(String(16), server_default="active")
 
 

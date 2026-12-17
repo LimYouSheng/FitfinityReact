@@ -1,6 +1,6 @@
 # Campaign operating guide
 
-*Documentation review · 16 December 2026, 13:05 SGT*
+*Documentation review · 17 December 2026, 00:13 SGT*
 
 Use this file as a reusable, skill-like procedure for sustained engineering work. It defines how to scope a campaign, run a bounded Ralph loop, manage budgets and hand over evidence. It is a Markdown instruction source, not an installed skill, background agent, scheduler or executable loop. Read it through [AGENTS.md](AGENTS.md), which remains the authority for engineering rules and permissions. Explicit user instructions take precedence.
 
@@ -10,7 +10,7 @@ Use this procedure for a feature, audit/repair campaign, integration, documentat
 
 Read AGENTS → [Progress](PROGRESS.md) → the relevant business rules, API contracts and code owners linked from AGENTS. Inspect the existing checkout, unknown edits/stashes, current main, active PRs, exact source head and CI. Establish the user's intended outcome and already-granted authority before acting. Historical receipts are evidence, not current configuration or standing permission to repeat provider operations.
 
-In Fitfinity, Progress owns the active outcome and campaign, [Journey](docs/journey.md#full-milestone-roadmap) owns milestone scope/history, and [API contracts](docs/api-contracts.md#domain-operation-inventory) owns the 55-operation acceptance matrix. Do not recreate another feature backlog or status ledger here. When adapting this guide to another project, first map these owners, commands and permissions to that project; Fitfinity's authority and technology choices do not transfer.
+In Fitfinity, Progress owns the active outcome and campaign, [Journey](docs/journey.md#full-milestone-roadmap) owns milestone scope/history, and [API contracts](docs/api-contract/index.md#domain-operation-inventory) owns the 55-operation acceptance matrix. Do not recreate another feature backlog or status ledger here. When adapting this guide to another project, first map these owners, commands and permissions to that project; Fitfinity's authority and technology choices do not transfer.
 
 ## 2. Define one campaign
 

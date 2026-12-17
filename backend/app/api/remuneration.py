@@ -48,9 +48,13 @@ def today(session):
 
 
 def allowed(principal, identity=None):
-    if principal.role == "admin":
+    if principal.role != "trainer" and not principal.manages("remuneration"):
         raise AuthError("forbidden", "Remuneration access is restricted.", 403)
-    if identity is not None and principal.role != "owner" and identity != principal.trainer_id:
+    if (
+        identity is not None
+        and not principal.manages("remuneration")
+        and identity != principal.trainer_id
+    ):
         raise unavailable()
 
 
@@ -272,7 +276,9 @@ def listing(session, principal):
     trainers = bounded(
         session.scalars(
             select(Trainer)
-            .where(True if principal.role == "owner" else Trainer.id == principal.trainer_id)
+            .where(
+                True if principal.manages("remuneration") else Trainer.id == principal.trainer_id
+            )
             .order_by(Trainer.name, Trainer.id)
             .limit(2001)
         )
@@ -318,7 +324,7 @@ def listing(session, principal):
 
 
 def receipt(session, principal, key):
-    principal.owner()
+    principal.require_management("remuneration")
     session.execute(text("SELECT pg_advisory_xact_lock(:lock)"), {"lock": DECISION_LOCK})
     return session.scalar(
         select(RemunerationApproval).where(
@@ -478,8 +484,8 @@ def approve(session, principal, key, identity, request_key, body, *, batch_id=No
 
 
 def batch_receipt(session, principal, request_key):
-    """Only the submitting Owner can recover this exact set of approvals."""
-    principal.owner()
+    """Only the authorized submitting actor can recover this exact set of approvals."""
+    principal.require_management("remuneration")
     session.execute(text("SELECT pg_advisory_xact_lock(:lock)"), {"lock": DECISION_LOCK})
     return [
         saved(row)

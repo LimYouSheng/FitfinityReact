@@ -12,7 +12,7 @@ import StaffPersonalFields from '../../components/StaffPersonalFields.jsx'
 import ApprovalSetting from '../../components/ApprovalSetting.jsx'
 import { useEditGuard } from '../../components/EditGuardProvider.jsx'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
-import { ADMIN_APPROVAL_GROUPS } from '../../app/adminApprovals.js'
+import { ADMIN_APPROVAL_GROUPS, DANGER_ZONE, emptyDangerZone } from '../../app/adminApprovals.js'
 import { adminErrors, adminPayload } from '../../app/adminOnboarding.js'
 import { phoneDraft, staffProfilePhone } from '../../app/contact.js'
 import ProfileInformation from '../../components/ProfileInformation.jsx'
@@ -49,6 +49,8 @@ function AdminProfile({ loading = false, record, today, onSave, onSaved }) {
   const [tab, setTab] = useState('general')
   const [editor, setEditor] = useState(null)
   const [draft, setDraft] = useState(() => personalDraft(record))
+  const [grants, setGrants] = useState(() => record.dangerZone ?? emptyDangerZone())
+  const grantsChanged = DANGER_ZONE.some(([key]) => grants[key] !== (record.dangerZone?.[key] ?? false))
   const [requirements, setRequirements] = useState(record.approvalNeeded)
   const [busy, setBusy] = useState(false)
   const [errors, setErrors] = useState({})
@@ -60,7 +62,7 @@ function AdminProfile({ loading = false, record, today, onSave, onSaved }) {
     return () => setActiveEdit(null)
   }, [editor, attempt, setActiveEdit])
   const begin = kind => {
-    setErrors({}); setDraft(personalDraft(record)); setRequirements(record.approvalNeeded); setEditor(kind)
+    setErrors({}); setDraft(personalDraft(record)); setRequirements(record.approvalNeeded); setGrants(record.dangerZone ?? emptyDangerZone()); setEditor(kind)
   }
   const save = async operation => {
     if (busy) return
@@ -70,7 +72,7 @@ function AdminProfile({ loading = false, record, today, onSave, onSaved }) {
     }
     const body = attempt ?? { expectedVersion: record.version, operation,
       ...(operation === 'details' ? { details: adminPayload(draft) } : {}),
-      ...(operation === 'approvals' ? { approvalNeeded: requirements } : {}),
+      ...(operation === 'approvals' ? { approvalNeeded: requirements, ...(grantsChanged && { dangerZone: grants }) } : {}),
     }
     const commit = async () => {
       setBusy(true); setErrors({}); setAttempt(body)
@@ -84,7 +86,7 @@ function AdminProfile({ loading = false, record, today, onSave, onSaved }) {
     }
     if (attempt) await commit()
     else await confirm({ title: operation === 'deactivate' ? `Deactivate ${record.details.name}?` : operation === 'reactivate' ? `Reactivate ${record.details.name}?` : 'Save changes?',
-      message: operation === 'deactivate' ? 'Existing sign-ins will end. The account and history will be retained.' : operation === 'reactivate' ? 'This Admin must sign in afresh. Existing approval requirements are retained.' : 'Save the reviewed Admin information?', confirmLabel: operation === 'deactivate' ? 'Deactivate Admin' : operation === 'reactivate' ? 'Reactivate Admin' : 'Confirm', danger: operation === 'deactivate' }, commit)
+      message: operation === 'approvals' && grantsChanged ? 'Changing Danger Zone permissions signs this Admin out on all devices.' : operation === 'deactivate' ? 'Existing sign-ins will end. The account and history will be retained.' : operation === 'reactivate' ? 'This Admin must sign in afresh. Existing approval requirements are retained.' : 'Save the reviewed Admin information?', confirmLabel: operation === 'deactivate' ? 'Deactivate Admin' : operation === 'reactivate' ? 'Reactivate Admin' : 'Confirm', danger: operation === 'deactivate' }, commit)
   }
   const supervised = Object.values(record.approvalNeeded).filter(Boolean).length
   const heading = (label, kind) => <div className="section-head"><h2>{label}</h2>
@@ -117,7 +119,17 @@ function AdminProfile({ loading = false, record, today, onSave, onSaved }) {
           {heading('Permissions', 'approvals')}
           <div className="stack-gap">{ADMIN_APPROVAL_GROUPS.map(([group, fields]) => <section key={group} className="approval-group" aria-label={group}>
             <h3>{group}</h3><div className="approval-grid">{fields.map(([key, label]) => <ApprovalSetting loading={loading} key={key} label={label} checked={(editor === 'approvals' ? requirements[key] : record.approvalNeeded[key]) === false} disabled={editor !== 'approvals' || busy || Boolean(attempt)} onChange={checked => setRequirements(value => ({ ...value, [key]: !checked }))} />)}</div>
-          </section>)}</div>
+          </section>)}
+            <section className="approval-group danger-zone" aria-label="Danger Zone">
+              <h3>Danger Zone</h3>
+              <div className="approval-grid">{DANGER_ZONE.map(([key, label, description]) =>
+                <ApprovalSetting key={key} loading={loading} label={label} description={description}
+                  checked={(editor === 'approvals' ? grants : record.dangerZone)?.[key] === true}
+                  disabled={editor !== 'approvals' || busy || Boolean(attempt)}
+                  onChange={checked => setGrants(value => ({ ...value, [key]: checked }))} />
+              )}</div>
+            </section>
+          </div>
         </Panel>}
         {errors.save && <FailureFeedback error={errors.save} />}
       </div>

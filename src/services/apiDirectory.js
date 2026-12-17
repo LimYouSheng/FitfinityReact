@@ -1,3 +1,4 @@
+import { canViewTrainerRates } from '../app/permissions.js'
 import { directoryCapabilities } from './apiPortalContext.js'
 import { clientPackages } from '../app/clientPackages.js'
 import { ApiError } from './apiClient.js'
@@ -46,13 +47,13 @@ function client(row) {
     startDate: row.start_date == null ? current?.startDate ?? null : date(row.start_date), fixedWeeklySchedule: current?.fixedWeeklySchedule ?? [] }
 }
 function trainer(row, user) {
-  if (user.role === 'admin' && ['peak_rate_cents', 'off_peak_rate_cents', 'rates'].some(key => Object.hasOwn(row, key))) fail()
+  if (!canViewTrainerRates(user) && ['peak_rate_cents', 'off_peak_rate_cents', 'rates'].some(key => Object.hasOwn(row, key))) fail()
   const availability = Object.fromEntries(days.map(day => [day, []]))
   for (const block of list(row.availability).map(slot)) availability[block.day].push([block.from, block.to])
   return { ...base(row), email: text(row.email), phone: `${text(row.phone_country_code)} ${text(row.phone_number)}`, birthday: row.birthday === null ? '' : date(row.birthday), gender: text(row.gender),
     availabilityPendingApproval: row.availability_pending_approval === true,
     awaitingAvailability: row.awaiting_availability === true, trainerType: text(row.trainer_type), qualifications: text(row.qualifications), publicProfile: flag(row.public_profile) ? 'Visible' : 'Hidden', availability,
-    ...(user.role === 'admin' ? {} : { rates: { peak: number(row.peak_rate_cents) / 100, offPeak: number(row.off_peak_rate_cents) / 100 } }),
+    ...(!canViewTrainerRates(user) ? {} : { rates: { peak: number(row.peak_rate_cents) / 100, offPeak: number(row.off_peak_rate_cents) / 100 } }),
     approvalNeeded: { availability: flag(row.approve_availability), sessionTime: flag(row.approve_session_time), trainerReassignment: flag(row.approve_session_trainer), fixedWeeklySchedule: flag(row.approve_weekly_schedule), addClient: row.can_add_client === true, managePackages: row.can_manage_packages === true } }
 }
 

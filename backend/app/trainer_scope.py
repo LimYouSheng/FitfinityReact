@@ -20,7 +20,7 @@ def trainer_scope(principal, trainer, *, email_corrections=False):
         "coachingNotes": False,
         "personalWrite": profile_writable(principal, trainer),
         "personalNameWrite": profile_writable(principal, trainer, name=True),
-        "rates": principal.role in {"owner", "trainer"},
+        "rates": principal.role == "trainer" or principal.manages("trainerRates"),
         "ownAvailability": principal.role == "trainer"
         and trainer.id == principal.trainer_id
         and trainer.status == "active",

@@ -14,6 +14,7 @@ from app.api.schemas import (
     DirectorySnapshot,
     OwnerTrainerOnboardingPolicy,
     PackagePolicy,
+    TrainerDefaultRates,
     TrainerOnboardingPolicy,
 )
 from app.auth.errors import AuthError
@@ -381,7 +382,9 @@ def snapshot(
         )
     projected_trainers = [
         project(
-            OperationalTrainer if principal.role == "admin" else DirectoryTrainer,
+            DirectoryTrainer
+            if principal.role == "trainer" or principal.manages("trainerRates")
+            else OperationalTrainer,
             {
                 **fields(t),
                 "availability_pending_approval": t.id in awaiting_review,
@@ -393,7 +396,7 @@ def snapshot(
     now = datetime.now(UTC)
     return DirectorySnapshot(
         trainerEmailCorrections=email_corrections,
-        remunerationWorkflows=principal.role in {"owner", "trainer"},
+        remunerationWorkflows=principal.role == "trainer" or principal.manages("remuneration"),
         currentPayCycle=cycle_for(now.astimezone(ZoneInfo("Asia/Singapore")).date()),
         schemaVersion=1,
         viewerId=principal.user_id,
@@ -407,6 +410,8 @@ def snapshot(
         trainerOnboardingPolicy=(
             OwnerTrainerOnboardingPolicy()
             if principal.role == "owner"
-            else TrainerOnboardingPolicy()
+            else TrainerOnboardingPolicy(
+                trainerRates=TrainerDefaultRates() if principal.manages("trainerRates") else None
+            )
         ),
     )

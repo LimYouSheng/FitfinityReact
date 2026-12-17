@@ -141,7 +141,7 @@ test('M4 signed completion updates the progress chart from saved plan loads and 
   await page.getByRole('button', { name: 'Client Sign', exact: true }).click()
   await drawClientSignature(page)
   await saveClientAndReviewCompletion(page)
-  await page.getByRole('dialog', { name: 'Complete this session?' }).getByRole('button', { name: 'Complete Session', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Trainer signature' }).getByRole('button', { name: 'Complete Session', exact: true }).click()
   await expect(page.getByLabel('Session status summary')).toContainText('Completed')
   await page.getByRole('button', { name: 'View Client', exact: true }).click()
   await tab(page, 'Progress')

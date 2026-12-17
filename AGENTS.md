@@ -1,6 +1,6 @@
 # Fitfinity engineering
 
-*Documentation review · 16 December 2026, 13:05 SGT*
+*Documentation review · 17 December 2026, 00:13 SGT*
 
 Start with [docs/engineering.md](docs/engineering.md) for the reading order, task owners and verification gates.
 
@@ -8,7 +8,7 @@ Start with [docs/engineering.md](docs/engineering.md) for the reading order, tas
 
 Follow the latest user instructions. Read [North Star](NORTH_STAR.md) and the current [Progress](PROGRESS.md) checkpoint. Recover the agreed behaviour, subsequent corrections, acceptance criteria and existing approvals. Check repository, branch, base ancestry, HEAD, worktree, open PRs and CI. Reconcile differences before dependent work. Preserve unfamiliar edits, stashes and failure evidence.
 
-Read relevant [architecture](docs/architecture/adr.md), whole [business rules](docs/business-rules.md), [API contracts](docs/api-contracts.md) and [code owners](docs/code-owners/index.md). Historical assumptions cannot override the current agreement.
+Read relevant [architecture](docs/architecture/adr.md), whole [business rules](docs/business-rules.md), [API contracts](docs/api-contract/index.md) and [code owners](docs/code-owners/index.md). Historical assumptions cannot override the current agreement.
 
 ## Choose the skills
 

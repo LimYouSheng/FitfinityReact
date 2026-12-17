@@ -54,11 +54,13 @@ def cycle_page(session, principal, page, business_date):
     current_key = pay.cycle_for(business_date)
     key_expression = booking_cycle()
     own_bookings = (
-        True if principal.role == "owner" else TrainingSession.trainer_id == principal.trainer_id
+        True
+        if principal.manages("remuneration")
+        else TrainingSession.trainer_id == principal.trainer_id
     )
     own_approvals = (
         True
-        if principal.role == "owner"
+        if principal.manages("remuneration")
         else RemunerationApproval.trainer_id == principal.trainer_id
     )
     keys = union(

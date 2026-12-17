@@ -1,3 +1,4 @@
+import { canViewRemuneration } from '../app/permissions.js'
 import { ApiError } from './apiClient.js'
 import { payPeriod } from './apiRemuneration.js'
 import { LIST_PAGE_SIZE } from '../app/pagination.js'
@@ -53,7 +54,7 @@ export function normalizePay(http, value, query) {
   const fail = () => { throw new ApiError('API_RESPONSE', 'The remuneration overview could not be verified.') }
   if (!validSessionDate(value.businessDate)) fail()
   const currentCycle = cycleForDate(value.businessDate, { cycleEndDay: 15 })
-  if (!['owner', 'trainer'].includes(identity.user.role)) fail()
+  if (!canViewRemuneration(identity.user)) fail()
   if (query.history) {
     if (!integer(value.total) || value.pageCount !== Math.max(1, Math.ceil(value.total / LIST_PAGE_SIZE)) || value.page !== Math.min(query.page, value.pageCount) || !Array.isArray(value.items) || value.items.length !== Math.min(LIST_PAGE_SIZE, value.total - (value.page - 1) * LIST_PAGE_SIZE)) fail()
     const keys = value.items.map(row => row.key)
@@ -68,7 +69,7 @@ export function normalizePay(http, value, query) {
   const pageSize = query.complete ? 2000 : LIST_PAGE_SIZE
   if (query.complete && value.totalTrainers > pageSize) fail()
   payPeriod(value.cycle)
-  if (!['owner', 'trainer'].includes(identity.user.role) || (query.cycle && value.cycle.key !== query.cycle) || typeof value.isCurrent !== 'boolean' || !integer(value.totalTrainers) || value.pageCount !== Math.max(1, Math.ceil(value.totalTrainers / pageSize)) || value.page !== Math.min(query.page, value.pageCount) || !Array.isArray(value.trainers)) fail()
+  if (!canViewRemuneration(identity.user) || (query.cycle && value.cycle.key !== query.cycle) || typeof value.isCurrent !== 'boolean' || !integer(value.totalTrainers) || value.pageCount !== Math.max(1, Math.ceil(value.totalTrainers / pageSize)) || value.page !== Math.min(query.page, value.pageCount) || !Array.isArray(value.trainers)) fail()
   if (identity.user.role === 'trainer' && value.totalTrainers > 1) fail()
   if (!value.totals || ![value.totals.sessions, value.totals.minutes, value.totals.amountCents].every(integer) || typeof value.totals.anyReview !== 'boolean') fail()
   if (value.trainers.length !== Math.min(pageSize, value.totalTrainers - (value.page - 1) * pageSize) || new Set(value.trainers.map(row => row.trainerId)).size !== value.trainers.length) fail()

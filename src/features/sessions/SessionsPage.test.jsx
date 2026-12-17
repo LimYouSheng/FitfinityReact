@@ -41,3 +41,15 @@ it('reuses exact session pages with their labels and keeps the form scaffold whi
   await screen.findByText('Page 1 of 2')
   expect(fetch).toHaveBeenCalledTimes(2)
 })
+
+it.each(['trainer', 'owner', 'admin'])('shows the right session column and names for %s', role => {
+  const { clients, trainers, sessions } = calendarData()
+  const user = { ...staff, role, trainerId: role === 'trainer' ? trainers[0].id : undefined }
+  const session = { ...sessions[0], status: 'planned', from: '10:00', to: '11:00' }
+  render(<SessionsPage user={user} clients={clients} trainers={trainers} sessions={[session]} today="2026-10-01" onOpen={vi.fn()} />)
+  const clientOnly = role === 'trainer'
+  expect(document.querySelector('.session-compact-list .compact-list-head span:nth-child(2)').textContent).toBe(clientOnly ? 'Client' : 'Client / Trainer')
+  const cell = document.querySelector('.session-client-cell')
+  expect(cell.textContent).toBe(clientOnly ? 'API Client' : 'API ClientTrainer: API Trainer')
+  expect(screen.getByLabelText('Search sessions')).toHaveAttribute('placeholder', clientOnly ? 'Search clients' : 'Search client or trainer')
+})

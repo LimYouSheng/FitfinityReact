@@ -1,3 +1,4 @@
+import { canViewRemuneration } from '../app/permissions.js'
 import { shiftCalendarDate } from '../app/calendar.js'
 import { ApiError } from './apiClient.js'
 import { pendingEmailState } from './apiEmailChanges.js'
@@ -52,7 +53,7 @@ export function initialRead(http, value, generation, assessments) {
     for (const [key, child] of children) entries.set(key, child)
   }
   const pay = payPageQuery({ cycle: context.currentPayCycle })
-  optional('pay', holder && context.currentPayCycle, payPageKey(pay), data => normalizePay(http, data, pay))
+  optional('pay', canViewRemuneration(user) && context.currentPayCycle, payPageKey(pay), data => normalizePay(http, data, pay))
   for (const input of [{ resource: 'packages' }, { resource: 'exercises', status: 'active' }]) {
     const { resource, ...query } = catalogueQuery(input)
     optional(resource, resource === 'packages' ? (context.canAddClient || context.canManagePackages) : context.exerciseLibraryWorkflows,

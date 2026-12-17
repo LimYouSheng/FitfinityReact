@@ -8,6 +8,7 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    StrictBool,
     StrictFloat,
     StrictInt,
     StrictStr,
@@ -57,7 +58,14 @@ class Ready(Contract):
     status: Literal["ready"]
 
 
+class DangerZone(Contract):
+    trainerRates: StrictBool
+    remuneration: StrictBool
+    trainerGrants: StrictBool
+
+
 class Staff(Contract):
+    dangerZone: DangerZone | None = Field(default=None, exclude_if=lambda value: value is None)
     id: UUID
     name: str
     email: str
@@ -403,6 +411,9 @@ class TrainerDefaultRates(Contract):
 
 
 class TrainerOnboardingPolicy(Contract):
+    trainerRates: TrainerDefaultRates | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     availability: OnboardingAvailability = Field(default_factory=OnboardingAvailability)
     approvalDefaults: TrainerApprovalDefaults = Field(default_factory=TrainerApprovalDefaults)
 

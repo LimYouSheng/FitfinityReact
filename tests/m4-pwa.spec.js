@@ -100,7 +100,7 @@ for (const mountBase of ['/', '/FitfinityReact/']) {
       expect(keys.some(path => /\/assets\/index-.*\.js$/.test(path))).toBe(true)
       expect(keys.some(path => /\/assets\/index-.*\.css$/.test(path))).toBe(true)
       const manifest = await page.evaluate(async base => (await fetch(`${base}manifest.webmanifest`)).json(), release.base)
-      expect(manifest).toMatchObject({ start_url: './#/dashboard', scope: './', display: 'standalone' })
+      expect(manifest).toMatchObject({ start_url: './#/dashboard', scope: './', display: 'standalone', orientation: 'portrait' })
       expect(new URL(manifest.start_url, `${release.url}manifest.webmanifest`).href).toBe(`${release.url}#/dashboard`)
       expect(await page.evaluate(async () => (await navigator.serviceWorker.ready).scope)).toBe(release.url)
       const logo = page.getByRole('img', { name: 'OneFitfinity', exact: true })

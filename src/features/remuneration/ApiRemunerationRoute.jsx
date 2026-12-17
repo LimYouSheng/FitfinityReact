@@ -1,3 +1,4 @@
+import { canManageRemuneration } from '../../app/permissions.js'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { useEffect, useState } from 'react'
 import usePortalData from '../../hooks/usePortalData.js'
@@ -32,10 +33,13 @@ function useWarmedPaySummary(cycleKey) {
 function CycleOverview({ cycleKey, onNavigate, onOpenSession }) {
   const { snapshot, services } = usePortalData()
   const { runAction, reload } = usePortalActions()
-  const initial = useResourcePage(cycleKey ? { cycle: cycleKey } : { history: true }, cycleKey ?? 'history', services.readPayPage, snapshot.serverAt, payPageQuery, payPageKey)
+  // Keep this login's mounted rows while a foreground identity check advances
+  // serverAt. Resource denial, invalidation with withholding and scope changes
+  // still retire the data in useResourcePage.
+  const initial = useResourcePage(cycleKey ? { cycle: cycleKey } : { history: true }, cycleKey ?? 'history', services.readPayPage, snapshot.serverAt, payPageQuery, payPageKey, 0, true)
   // A warmed first page cannot stand in for a whole-cycle approval.
   const partial = cycleKey && initial.pageCount > 1
-  const complete = useResourcePage({ cycle: cycleKey, complete: true }, cycleKey, partial ? services.readPayPage : null, snapshot.serverAt, payPageQuery, payPageKey, 0, false, null, 'payComplete')
+  const complete = useResourcePage({ cycle: cycleKey, complete: true }, cycleKey, partial ? services.readPayPage : null, snapshot.serverAt, payPageQuery, payPageKey, 0, true, null, 'payComplete')
   const page = partial ? complete : initial
   // The current month is prepared. The user's historical months are still read on demand.
   const month = snapshot.currentPayCycle
@@ -63,8 +67,8 @@ function CycleOverview({ cycleKey, onNavigate, onOpenSession }) {
 function CachedPayRecord({ cycleKey, trainerId, onNavigate, onOpenSession }) {
   const { snapshot, services } = usePortalData()
   const { runAction, reload } = usePortalActions()
-  const selected = snapshot.user.role === 'owner' ? trainerId : snapshot.user.trainerId
-  const remote = useResourcePage({ cycle: cycleKey, trainerId: selected }, `${cycleKey}/${selected}`, services.readPayDetail, snapshot.serverAt, payDetailQuery, payDetailKey)
+  const selected = canManageRemuneration(snapshot.user) ? trainerId : snapshot.user.trainerId
+  const remote = useResourcePage({ cycle: cycleKey, trainerId: selected }, `${cycleKey}/${selected}`, services.readPayDetail, snapshot.serverAt, payDetailQuery, payDetailKey, 0, true)
   const record = remote.items[0]
   const denied = remote.error?.resourceDenied || remote.error?.status === 403
   const warmTotals = useWarmedPaySummary(cycleKey)
@@ -82,7 +86,7 @@ function CachedPayRecord({ cycleKey, trainerId, onNavigate, onOpenSession }) {
 /** Load financial records only on the pay route; scope and totals come from verified API responses. */
 export default function ApiRemunerationRoute({ cycleKey, trainerId, onNavigate, onOpenSession }) {
   const { snapshot, services } = usePortalData()
-  if (snapshot.capabilities?.readCaching && services.readPayPage && !trainerId && (!cycleKey || snapshot.user.role === 'owner')) return <CycleOverview cycleKey={cycleKey} onNavigate={onNavigate} onOpenSession={onOpenSession} />
+  if (snapshot.capabilities?.readCaching && services.readPayPage && !trainerId && (!cycleKey || canManageRemuneration(snapshot.user))) return <CycleOverview cycleKey={cycleKey} onNavigate={onNavigate} onOpenSession={onOpenSession} />
   if (snapshot.capabilities?.readCaching && services.readPayDetail && cycleKey) return <CachedPayRecord cycleKey={cycleKey} trainerId={trainerId} onNavigate={onNavigate} onOpenSession={onOpenSession} />
   return <PayRecords cycleKey={cycleKey} trainerId={trainerId} onNavigate={onNavigate} onOpenSession={onOpenSession} />
 }
@@ -91,7 +95,7 @@ function PayRecords({ cycleKey, trainerId, onNavigate, onOpenSession }) {
   const { snapshot, services } = usePortalData()
   const { runAction, reload } = usePortalActions()
   const { user, sessionGeneration, serverAt, policy } = snapshot
-  const selected = user.role === 'owner' ? trainerId : user.trainerId
+  const selected = canManageRemuneration(user) ? trainerId : user.trainerId
   const scope = `${user.id}/${sessionGeneration}/${cycleKey ?? ''}/${selected ?? ''}`
   const [state, setState] = useState(null), [attempt, setAttempt] = useState(0)
   useEffect(() => {

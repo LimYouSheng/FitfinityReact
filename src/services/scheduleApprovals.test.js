@@ -15,7 +15,7 @@ beforeEach(() => {
     trainer = db.users.find(user => user.trainerId === 't1')
     const client = db.clients.find(item => item.id === 'c1')
     nextSlots = client.fixedWeeklySchedule.map(slot => ({...slot,from:'19:00',to:'20:00'}))
-    const source = db.sessions.find(session => session.clientId === 'c1')
+    const source = { ...db.sessions.find(session => session.clientId === 'c1'), acknowledgement: null }
     db.sessions = [
       {...source,id:'future',date:'2026-09-07',from:'18:00',to:'19:00',status:'planned',trainerId:'t1'},
       {...source,id:'past',date:'2026-08-31',from:'18:00',to:'19:00',status:'planned',trainerId:'t1'},
@@ -145,7 +145,7 @@ it('updates off-weekday legacy bookings and explicit slot bookings across packag
   const after = mockDb.reload()
   for (const id of ['future', 'ad-hoc', 'expired', 'replacement']) {
     const updated = after.sessions.find(item => item.id === id), original = before.sessions.find(item => item.id === id)
-    expect(updated).toEqual({ ...original, sessionNumber: after.sessions.filter(item => item.clientId === original.clientId && item.packageId === original.packageId).sort((a, b) => `${a.date}T${a.from}|${a.id}`.localeCompare(`${b.date}T${b.from}|${b.id}`)).findIndex(item => item.id === id) + 1, from: '19:00', to: '19:45', outcome: { ...original.outcome, durationMinutes: 45 } })
+    expect(updated).toEqual({ ...original, date: id === 'future' ? '2026-09-07' : original.date, sessionNumber: after.sessions.filter(item => item.clientId === original.clientId && item.packageId === original.packageId).sort((a, b) => `${a.date}T${a.from}|${a.id}`.localeCompare(`${b.date}T${b.from}|${b.id}`)).findIndex(item => item.id === id) + 1, from: '19:00', to: '19:45', outcome: { ...original.outcome, durationMinutes: 45 } })
   }
 })
 
@@ -158,9 +158,23 @@ it('keeps past and started sessions and inactive-package sessions unchanged and 
     db.sessions.push({ ...source, id: 'later-today', date: '2026-09-05', from: '11:00', to: '12:00' })
   })
   const before = mockDb.read()
-  await expect(clientService.saveFixedWeeklySchedule('c1', nextSlots.map(slot => ({ ...slot, from: '08:00', to: '09:00' })), owner)).rejects.toThrow('passed today')
+  await expect(clientService.saveFixedWeeklySchedule('c1', nextSlots.map(slot => ({ ...slot, day: 'Saturday', from: '08:00', to: '09:00' })), owner)).rejects.toThrow('passed today')
   expect(mockDb.read()).toEqual(before)
-  await clientService.saveFixedWeeklySchedule('c1', nextSlots, owner)
+  await clientService.saveFixedWeeklySchedule('c1', nextSlots.map(slot => ({ ...slot, day: 'Saturday' })), owner)
   renumberPackageSessions(before.sessions, 'c1', before.clients.find(item => item.id === 'c1').package.id)
   for (const id of ['inactive-package', 'started', 'past', 'completed']) expect(mockDb.read().sessions.find(item => item.id === id)).toEqual(before.sessions.find(item => item.id === id))
+})
+
+it('applies changed weekdays to individually rescheduled bookings after approval', async () => {
+  mockDb.mutate(db => {
+    Object.assign(db.sessions.find(row => row.id === 'ad-hoc'), { date: '2026-10-01', from: '09:00', to: '10:00' })
+  })
+  const slots = nextSlots.map(slot => ({ ...slot, day: 'Wednesday' }))
+  await clientService.saveFixedWeeklySchedule('c1', slots, trainer)
+  expect(mockDb.read().sessions.find(row => row.id === 'ad-hoc').date).toBe('2026-10-01')
+  await requestService.resolve(pending('fixed_weekly_schedule').id, 'approved', owner)
+  const db = mockDb.read()
+  expect(db.sessions.find(row => row.id === 'ad-hoc')).toMatchObject({date: '2026-09-30', from: '19:00', to: '20:00'})
+  expect(db.sessions.find(row => row.id === 'replacement')).toMatchObject({date: '2026-10-07', trainerId: 't2'})
+  expect(db.sessions.find(row => row.id === 'completed').date).toBe('2026-09-14')
 })

@@ -1,3 +1,4 @@
+import { canManageRemuneration } from '../../app/permissions.js'
 import RecordPanel from '../../components/RecordPanel.jsx'
 import RecordLink from '../../components/RecordLink.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
@@ -163,7 +164,7 @@ function TrainerList({ view, money, onNavigate, hidden, onApproveAll, readDetail
 export default function RemunerationPage({ user, views, policy, cycleKey, trainerId, onNavigate, onApprove, onApproveAll, readDetail, onOpenSession, apiApprovalRecovery = false, loading = false, loadingTotals = null, remote }) {
   const [hidden, setHidden] = usePageState('RemunerationPage.hidden', true)
   const money = cents => hidden ? '••••' : formatMoney(cents, policy)
-  const owner = user.role === 'owner'
+  const owner = canManageRemuneration(user)
   const view = views.find(view => view.key === cycleKey)
   const selectedId = owner ? trainerId : user.trainerId
   const selected = view?.trainers.find(record => record.trainerId === selectedId)

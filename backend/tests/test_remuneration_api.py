@@ -185,12 +185,49 @@ def test_trainer_reads_only_own_pay_and_never_approves_or_recovers_owner_receipt
     assert api.get(f"/api/remuneration-approvals/{request_key}").status_code == 403
 
 
-def test_admin_cannot_read_list_detail_or_approve(
+def test_admin_pay_authority_is_opt_in_and_revocable(
     api, invitations, domain_db, graph, auth_service, auth_settings, fake_cognito
 ):
     key = complete(domain_db, graph)
     viewed = detail(api, graph, key)
     identity = create_admin(api).json()["id"]
+    owner_cookies, owner_csrf = dict(api.cookies), api.headers["X-CSRF-Token"]
+    claims, attributes = fake_cognito.claims, fake_cognito.user_changes
+
+    def change_access(*, supervise=False, **permissions):
+        from tests.test_admin_management import change
+
+        api.cookies.clear()
+        api.cookies.update(owner_cookies)
+        api.headers["X-CSRF-Token"] = owner_csrf
+        fake_cognito.claims, fake_cognito.user_changes = claims, attributes
+        before = api.get(f"/api/staff/admins/{identity}").json()
+        access = {
+            "trainerRates": False,
+            "remuneration": False,
+            "trainerGrants": False,
+            **permissions,
+        }
+        body = {
+            "expectedVersion": before["version"],
+            "operation": "approvals",
+            "approvalNeeded": {
+                **before["approvalNeeded"],
+                "trainerCreation": supervise,
+                "trainerAssignment": True,
+            },
+            "dangerZone": access,
+        }
+        token = uuid4()
+        result = change(api, identity, body, token)
+        assert result.status_code == 200, result.text
+        assert change(api, identity, body, token).json() == result.json()
+        assert result.json()["dangerZone"] == access
+        login_admin(api, auth_service, auth_settings, fake_cognito, identity)
+        assert api.get("/me").json()["user"]["dangerZone"] == access
+        assert change(api, identity, body).status_code == 403
+        assert api.get("/api/staff/admins").status_code == 403
+
     login_admin(api, auth_service, auth_settings, fake_cognito, identity)
     for path in (
         "/api/remuneration",
@@ -201,6 +238,68 @@ def test_admin_cannot_read_list_detail_or_approve(
     ):
         assert api.get(path).status_code == 403
     assert save(api, graph, key, viewed).status_code == 403
+
+    change_access(remuneration=True)
+    assert api.get("/api/portal/context").json()["remunerationWorkflows"]
+    assert api.get("/api/portal/remuneration").status_code == 200
+    assert api.get("/api/portal/remuneration-cycles").status_code == 200
+    assert "peak_rate_cents" not in api.get("/api/directory").json()["trainers"][0]
+    assert detail(api, graph, key)["revision"] == viewed["revision"]
+    token = uuid4()
+    response = api.post(
+        f"/api/remuneration/{key}/approval",
+        headers={"Idempotency-Key": str(token)},
+        json={"reviews": {str(graph["trainer_id"]): {"revision": viewed["revision"]}}},
+    )
+    assert response.status_code == 200, response.text
+    receipt = f"/api/remuneration-batches/{token}"
+    assert api.get(receipt).json() == response.json()
+    from tests.test_trainer_approvals import CONTROLS, payload
+    from tests.test_trainer_approvals import save as save_controls
+
+    controls = {**CONTROLS, "addClient": True, "managePackages": True}
+    trainer = api.get("/api/directory").json()["trainers"][0]
+    grant = payload(expectedVersion=trainer["version"], approvalNeeded=controls)
+    assert save_controls(api, graph, grant).status_code == 403
+    old_cookies, csrf = dict(api.cookies), api.headers["X-CSRF-Token"]
+    change_access(trainerRates=True)
+    assert api.get(receipt).status_code == 403
+    assert api.get("/api/remuneration").status_code == 403
+    trainer = api.get("/api/directory").json()["trainers"][0]
+    assert "peak_rate_cents" in trainer
+    changed = api.post(
+        f"/api/trainers/{graph['trainer_id']}/rates",
+        json={"expectedVersion": trainer["version"], "rates": {"peak": 9900, "offPeak": 5700}},
+        headers={"Idempotency-Key": str(uuid4())},
+    )
+    assert changed.status_code == 200, changed.text
+    assert api.get("/api/directory").json()["trainers"][0]["peak_rate_cents"] == 9900
+    from tests.test_trainer_creation import BODY, create
+
+    change_access(trainerRates=True, trainerGrants=True, supervise=True)
+    proposal = {**BODY, "approvalNeeded": controls}
+    assert create(api, proposal).status_code == 202
+    request = api.get("/api/admin-requests").json()[0]
+    assert request["body"]["body"]["rates"] == BODY["rates"]
+    change_access(trainerGrants=True)
+    assert "rates" not in api.get("/api/admin-requests").json()[0]["body"]["body"]
+    assert "rates" not in api.get("/api/portal/approvals").json()["items"][0]["body"]["body"]
+    assert create(api, proposal).status_code == 403
+    assert api.get("/api/remuneration").status_code == 403
+    grant["expectedVersion"] = changed.json()["version"]
+    granted = save_controls(api, graph, grant)
+    assert granted.status_code == 200, granted.text
+    stored = api.get("/api/directory").json()["trainers"][0]
+    assert stored["can_add_client"] and stored["can_manage_packages"]
+    assert "peak_rate_cents" not in stored
+    revoke = payload(expectedVersion=stored["version"], approvalNeeded=CONTROLS)
+    assert save_controls(api, graph, revoke).status_code == 200
+    stored = api.get("/api/directory").json()["trainers"][0]
+    assert not stored["can_add_client"] and not stored["can_manage_packages"]
+    api.cookies.clear()
+    api.cookies.update(old_cookies)
+    api.headers["X-CSRF-Token"] = csrf
+    assert api.get("/api/remuneration").status_code == 401
 
 
 @pytest.mark.parametrize("duplicate", [True, False])

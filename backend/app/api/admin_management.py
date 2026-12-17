@@ -12,15 +12,17 @@ from sqlalchemy import select, text
 from app.api.dependencies import authorized_transaction
 from app.api.directory import bounded
 from app.api.routes import RequestKey
-from app.api.schemas import ERROR_RESPONSES, Contract
+from app.api.schemas import ERROR_RESPONSES, Contract, DangerZone
 from app.api.staff_schemas import NewAdmin
 from app.auth.errors import AuthError
+from app.auth.service import invalidate_sessions
 from app.authorization import conflict, unavailable
 from app.models.admin_management import (
     APPROVAL_AREAS,
     AdminApprovalRequirement,
     AdminManagementReceipt,
 )
+from app.models.authentication import AuthAccount
 from app.models.people import StaffUser
 from app.models.staff import AdminProfile
 
@@ -34,6 +36,11 @@ class AdminDetails(Contract):
     status: Literal["active", "inactive"]
     details: NewAdmin
     approvalNeeded: dict[str, StrictBool]
+    dangerZone: DangerZone = Field(
+        default_factory=lambda: DangerZone(
+            trainerRates=False, remuneration=False, trainerGrants=False
+        )
+    )
 
 
 class AdminUpdate(Contract):
@@ -41,6 +48,7 @@ class AdminUpdate(Contract):
     operation: Literal["details", "approvals", "deactivate", "reactivate"]
     details: NewAdmin | None = None
     approvalNeeded: dict[str, StrictBool] | None = None
+    dangerZone: DangerZone | None = None
 
     @model_validator(mode="after")
     def exact_action(self):
@@ -50,6 +58,10 @@ class AdminUpdate(Contract):
             raise ValueError("Review one approval-policy change")
         if self.approvalNeeded is not None and set(self.approvalNeeded) != set(APPROVAL_AREAS):
             raise ValueError("Review the complete supported approval policy")
+        if "dangerZone" in self.model_fields_set and (
+            self.operation != "approvals" or self.dangerZone is None
+        ):
+            raise ValueError("Review all three Danger Zone permissions together")
         return self
 
 
@@ -97,6 +109,7 @@ def project(session, user, profile, *, requirements=None):
             birthday=str(profile.birthday),
             gender=profile.gender,
         ),
+        dangerZone=user.danger_zone,
         approvalNeeded={area: requirements.get(area, False) for area in APPROVAL_AREAS},
     )
 
@@ -107,7 +120,12 @@ def save(session, principal, identity, key, body):
     session.execute(text("SELECT pg_advisory_xact_lock(714602080)"))
     digest = hashlib.sha256(
         json.dumps(
-            {"id": str(identity), **body.model_dump(mode="json")},
+            {
+                "id": str(identity),
+                **body.model_dump(
+                    mode="json", exclude={"dangerZone"} if body.dangerZone is None else set()
+                ),
+            },
             sort_keys=True,
         ).encode()
     ).hexdigest()
@@ -127,6 +145,7 @@ def save(session, principal, identity, key, body):
     before = project(session, user, profile)
     if body.operation in {"details", "approvals"} and user.status != "active":
         raise conflict()
+    user.version += 1
     if body.operation == "details":
         if body.details.email != user.email:
             raise AuthError(
@@ -136,6 +155,17 @@ def save(session, principal, identity, key, body):
         for field in ("phone_country_code", "phone_number", "birthday", "gender"):
             setattr(profile, field, getattr(body.details, field))
     elif body.operation == "approvals":
+        if body.dangerZone is not None and body.dangerZone != before.dangerZone:
+            user.manage_trainer_rates = body.dangerZone.trainerRates
+            user.manage_remuneration = body.dangerZone.remuneration
+            user.manage_trainer_grants = body.dangerZone.trainerGrants
+            # Discard authenticated browser caches and pending challenges on any access change.
+            with session.no_autoflush:
+                account = session.get(AuthAccount, user.id, with_for_update=True)
+                if account:
+                    invalidate_sessions(
+                        session, account, session.scalar(text("SELECT clock_timestamp()"))
+                    )
         for area, required in body.approvalNeeded.items():
             requirement = session.get(AdminApprovalRequirement, (user.id, area))
             if requirement is None:
@@ -147,7 +177,6 @@ def save(session, principal, identity, key, body):
         if user.status != expected:
             raise conflict()
         user.status = "inactive" if body.operation == "deactivate" else "active"
-    user.version += 1
     session.flush()
     result = project(session, user, profile)
     session.add(

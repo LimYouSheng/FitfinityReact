@@ -115,7 +115,7 @@ def apply(session, principal, request, viewed):
         )
         planned = weekly.changes(session, view, slots, bookings, now, body)
         weekly_save.apply_weekly(
-            session, principal, client, purchase, trainer, slots, planned, body
+            session, principal, client, purchase, trainer, slots, bookings, planned, body
         )
         return
     if request.kind == "session_postpone":

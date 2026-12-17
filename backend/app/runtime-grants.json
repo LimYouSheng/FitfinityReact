@@ -1,5 +1,5 @@
 {
-  "schema_revision": "20261215_0065",
+  "schema_revision": "20261217_0066",
   "tables": {
     "acknowledgements": [
       "SELECT",

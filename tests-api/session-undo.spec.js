@@ -99,10 +99,31 @@ test('later writes and foreign changes cannot be overwritten through stale Undo 
     const owner = await context.newPage()
     await signIn(owner, 'owner', account('summaryundostale'), '/#/sessions')
     const review = await read(owner, `/api/sessions/${session.id}/summary-review`)
-    expect((await post(owner, `/api/sessions/${session.id}/summary`, { expected: review.expected, summary: 'Later Owner correction' })).status()).toBe(200)
-    await confirmUndo(page, notice)
+    // The action is still eligible when the Trainer clicks it. Commit the
+    // competing edit before the server checks the original Undo request.
+    const reviewPath = `**/api/session-changes/${notice.undo.id}/undo-review`
+    const hold = Promise.withResolvers()
+    await page.route(reviewPath, async route => {
+      await hold.promise
+      await route.continue()
+    }, { times: 1 })
+    try {
+      await Promise.all([page.waitForRequest(reviewPath), confirmUndo(page, notice)])
+      expect((await post(owner, `/api/sessions/${session.id}/summary`, { expected: review.expected, summary: 'Later Owner correction' })).status()).toBe(200)
+    } finally { hold.resolve() }
     await expect(page.getByRole('alert').filter({ hasText: /changed|review/i })).toBeVisible()
     expect((await post(page, `/api/session-changes/${notice.undo.id}/undo`, { expected: viewed.expected })).status()).toBe(409)
+
+    // A fresh inbox must preserve the message without advertising a stale Undo.
+    const refreshed = (await read(page, '/api/messages')).find(row => row.id === notice.id)
+    expect(refreshed).toBeTruthy()
+    expect(refreshed.undo ?? null).toBeNull()
+    await page.reload()
+    // Reload restores the exact message from history, even when titles repeat.
+    expect(await page.evaluate(() => history.state.messageId)).toBe(notice.id)
+    const detail = page.getByRole('dialog', { name: notice.title, exact: true })
+    await expect(detail).toBeVisible()
+    await expect(detail.getByRole('button', { name: `Undo ${notice.title}`, exact: true })).toHaveCount(0)
     expect((await read(owner, `/api/sessions/${session.id}/details`)).clientSummary).toBe('Later Owner correction')
     const foreign = (await read(owner, '/api/directory')).clients.find(row => row.name === `${info.project.name} summaryundoforeign`)
     expect(foreign.id).not.toBe(client.id)

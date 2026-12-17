@@ -1,3 +1,6 @@
+import { DANGER_ZONE, validDangerZone } from '../app/adminApprovals.js'
+
+const principalKey = user => [user.id, user.role, ...DANGER_ZONE.map(([key]) => user.dangerZone?.[key] === true)].join('/')
 let pendingPosts = 0
 export const hasPendingPost = () => pendingPosts > 0
 
@@ -36,7 +39,7 @@ export function createApiClient({ baseUrl = '', origin, fetchImpl = globalThis.f
   const clear = () => { csrfToken = null; principal = null; generation++; sessionCleared = true; refreshPending = null; refreshBlocked = false }
   const remember = body => {
     if (!/^[0-9a-f]{64}$/.test(body?.csrfToken ?? '')) throw new ApiError('API_RESPONSE', 'The server returned an invalid session. Sign in again.')
-    const nextPrincipal = body.user ? `${body.user.id}/${body.user.role}` : principal
+    const nextPrincipal = body.user ? principalKey(body.user) : principal
     // Establishing authority after sign-in, recovery or expiry is a new boundary,
     // even when the previous credentials have already been removed from memory.
     if (sessionCleared || (csrfToken && csrfToken !== body.csrfToken) || (principal && nextPrincipal !== principal)) clear()
@@ -149,9 +152,10 @@ export function createApiClient({ baseUrl = '', origin, fetchImpl = globalThis.f
     if (result.dailyMfa != null && (!Number.isFinite(Date.parse(result.dailyMfa.serverTime)) || !['enroll', 'locked', 'ready'].includes(result.dailyMfa.state) || (result.dailyMfa.state === 'ready' && !Number.isFinite(Date.parse(result.dailyMfa.nextCheckAt))))) {
       throw new ApiError('API_RESPONSE', 'The daily authentication state could not be verified.')
     }
+    if (result.user.dangerZone !== undefined && (result.user.role !== 'admin' || !validDangerZone(result.user.dangerZone))) throw new ApiError('API_RESPONSE', 'The account permissions could not be verified.')
     if (result.user.selfProfileAuthority != null && (result.user.role !== 'trainer' || !/^[0-9a-f]{64}$/.test(result.user.selfProfileAuthority))) throw new ApiError('API_RESPONSE', 'The profile authority could not be verified.')
     if (adopt) { remember(result); if (reconcileRefresh) refreshBlocked = false }
-    else if (result.csrfToken !== csrfToken || `${result.user.id}/${result.user.role}` !== principal) throw new ApiError('SESSION_CHANGED', 'Your sign-in changed. Reload before continuing.')
+    else if (result.csrfToken !== csrfToken || principalKey(result.user) !== principal) throw new ApiError('SESSION_CHANGED', 'Your sign-in changed. Reload before continuing.')
     return { ...result, ...(result.dailyMfa ? { dailyMfa: { ...result.dailyMfa, checkAtMs: result.dailyMfa.nextCheckAt ? Date.now() + Math.max(0, Date.parse(result.dailyMfa.nextCheckAt) - Date.parse(result.dailyMfa.serverTime)) : null } } : {}), sessionGeneration: generation }
   }
   const session = () => {

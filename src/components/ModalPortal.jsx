@@ -19,10 +19,11 @@ function focusable(root) {
 }
 
 function isolateLayers() {
-  const active = modalLayers.at(-1)?.element
+  const top = modalLayers.at(-1)
+  const active = top?.element
   for (const child of document.body.children) {
     if (!originalInert.has(child)) originalInert.set(child, child.hasAttribute('inert'))
-    if (active && child !== active && !child.matches('.notification-region')) child.setAttribute('inert', '')
+    if (active && child !== active && (top.exclusive || !child.matches('.notification-region'))) child.setAttribute('inert', '')
     else if (!originalInert.get(child)) child.removeAttribute('inert')
   }
   if (!active) {
@@ -44,20 +45,22 @@ function focusDialog(element) {
   }
 }
 
-export default function ModalPortal({ children, blocking = false, committing = false }) {
+export default function ModalPortal({ children, blocking = false, exclusive = false, committing = false }) {
   const elementRef = useRef(null)
   usePageScrollLock()
   useDialogReturn(elementRef, committing)
   useLayoutEffect(() => {
-    const layer = { element: elementRef.current, opener: document.activeElement, parent: modalLayers.at(-1), blocking }
-    const blocker = modalLayers.findIndex(item => item.blocking)
-    if (!blocking && blocker >= 0) modalLayers.splice(blocker, 0, layer)
+    // An exclusive device prompt must keep focus even if authentication opens later.
+    const priority = exclusive ? 2 : blocking ? 1 : 0
+    const layer = { element: elementRef.current, opener: document.activeElement, parent: modalLayers.at(-1), priority, exclusive }
+    const blocker = modalLayers.findIndex(item => item.priority > priority)
+    if (blocker >= 0) modalLayers.splice(blocker, 0, layer)
     else modalLayers.push(layer)
     isolateLayers()
     if (modalLayers.at(-1) === layer) focusDialog(layer.element)
 
     const isActive = () => modalLayers.at(-1) === layer
-    const allowedRoots = () => [layer.element, ...document.querySelectorAll('.notification-region')]
+    const allowedRoots = () => exclusive ? [layer.element] : [layer.element, ...document.querySelectorAll('.notification-region')]
     const keepFocus = event => {
       if (isActive() && !allowedRoots().some(root => root.contains(event.target))) focusDialog(layer.element)
     }
@@ -101,6 +104,6 @@ export default function ModalPortal({ children, blocking = false, committing = f
         } else if (next) focusDialog(next.element)
       }
     }
-  }, [blocking])
+  }, [blocking, exclusive])
   return createPortal(<div ref={elementRef} data-modal-layer="">{children}</div>, document.body)
 }

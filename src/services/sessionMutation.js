@@ -124,6 +124,11 @@ function requireUndoAuthority(db, entry, actor) {
   return staff
 }
 
+function sessionChanged(db, change) {
+  const current = db.sessions.find(item => item.id === change.id) ?? null
+  return !same(sessionState(current), sessionState(change.after))
+}
+
 export function requireUndoReady(db, entry, actor, now = new Date()) {
   if (!entry) throw new Error('This message has no recoverable session change.')
   requireUndoAuthority(db, entry, actor)
@@ -133,8 +138,7 @@ export function requireUndoReady(db, entry, actor, now = new Date()) {
   if (entry.status === 'undone') return
   if (Date.parse(entry.expiresAt) <= +now) throw new Error('Undo expired. Changes can only be undone within 24 hours.')
   for (const change of entry.sessions) {
-    const current = db.sessions.find(item => item.id === change.id) ?? null
-    if (!same(sessionState(current), sessionState(change.after))) throw new Error('The session changed again. Undo the later change first or review it with the owner.')
+    if (sessionChanged(db, change)) throw new Error('The session changed again. Undo the later change first or review it with the owner.')
     if (db.messages.some(message => message.status === 'pending' && (message.request?.sessionId === change.id || message.request?.type === 'fixed_weekly_schedule' && message.request.clientId === (change.after ?? change.before).clientId) && !entry.proposals.some(proposal => proposal.id === message.id))) throw new Error('A pending request depends on this session. Resolve it before Undo.')
   }
   for (const dependency of entry.dependencies) {
@@ -165,6 +169,7 @@ export function mutationForMessage(db, message, actor, now = new Date()) {
     ...(entry.operation === 'session.markWhatsAppOpened' ? { notice: 'Undo only corrects this record. It cannot recall a WhatsApp message.' } : {}) }
   if (entry.status === 'undone') return { ...result, undoneAt: entry.undoneAt }
   if (Date.parse(entry.expiresAt) <= +now) return { ...result, status: 'expired' }
+  if (entry.sessions.some(change => sessionChanged(db, change))) return null
   try { requireUndoReady(db, entry, actor, now) } catch (error) { return { ...result, status: 'blocked', reason: error.message } }
   return result
 }

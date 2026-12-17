@@ -1,5 +1,7 @@
 """Compensation across real scheduling, assignment and lifecycle owners."""
 
+from datetime import timedelta
+
 import pytest
 from sqlalchemy import func, select
 
@@ -183,3 +185,30 @@ def test_trainer_deactivation_undo_restores_identity_and_bookings(
         assert trainer.user_id == graph["user_id"]
         assert all(r.trainer_id == trainer.id for r in session.scalars(select(TrainingSession)))
         assert session.scalar(select(func.count()).select_from(LifecycleEvent)) == 2
+
+
+def test_rebooking_hides_postpone_undo_until_the_rebooking_is_reversed(
+    api, graph, domain_db, future
+):
+    identity = graph["session_id"]
+    with domain_db.transaction() as session:
+        original = session.get(TrainingSession, identity).training_date
+    assert postponement.save(api, graph, postponement.review(api, graph)).status_code == 200
+    postponed = latest(domain_db)
+
+    def available():
+        return {
+            row["undo"]["id"]
+            for row in api.get("/api/messages").json()
+            if row.get("undo") and row["undo"]["status"] == "available"
+        }
+
+    assert str(postponed) in available()
+    body = booking.payload(api, identity, date=(original + timedelta(days=1)).isoformat())
+    assert booking.save(api, identity, body).status_code == 200
+    rebooked = latest(domain_db)
+    assert str(postponed) not in available()
+    assert str(rebooked) in available()
+    assert api.get(f"/api/session-changes/{postponed}/undo-review").status_code == 409
+    assert undo(api, rebooked, undo_review(api, rebooked)).status_code == 200
+    assert str(postponed) in available()

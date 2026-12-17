@@ -8,7 +8,7 @@ const revision = () => remunerationDraft(mockDb.read(), '2026-09', 't1').revisio
 const finish = async promise => { await vi.runAllTimersAsync(); return promise }
 beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date('2026-09-16T01:00:00Z')); mockDb.write(payFixture()) })
 afterEach(() => { vi.useRealTimers(); mockDb.reset() })
-it('requires stored active owners to approve and scopes trainer detail and list reads', async () => {
+it('checks stored pay authority for Approve All and limits Trainers to their own records', async () => {
   const previous = mockDb.read()
   for (const actor of [trainer, { id: 'trainer', role: 'owner' }, { id: 'unknown', role: 'owner' }]) {
     const result = remunerationService.approve('2026-09', 't1', revision(), actor).catch(error => error)
@@ -17,6 +17,14 @@ it('requires stored active owners to approve and scopes trainer detail and list 
   expect(() => remunerationService.detail('2026-09', 't2', trainer)).toThrow('another trainer')
   expect(remunerationService.list(trainer).flatMap(cycle => cycle.trainers).every(record => record.trainerId === 't1')).toBe(true)
   expect(mockDb.read()).toEqual(previous)
+  const admin = { id: 'admin', role: 'admin', status: 'active' }
+  mockDb.mutate(db => { db.users.push(admin) })
+  const reviews = { t1: { revision: revision() } }
+  const forged = { ...admin, dangerZone: { remuneration: true } }
+  const denied = remunerationService.approveAll('2026-09', reviews, forged).catch(error => error)
+  expect(await finish(denied)).toBeInstanceOf(Error)
+  mockDb.mutate(db => { db.users.find(row => row.id === admin.id).dangerZone = { trainerRates: false, remuneration: true, trainerGrants: false } })
+  expect(await finish(remunerationService.approveAll('2026-09', reviews, admin))).toMatchObject([{ approvedBy: 'admin', trainerId: 't1' }])
 })
 it('calculates automatic rates without mutating sessions, credits or creating manual rate records', async () => {
   const before = mockDb.read()

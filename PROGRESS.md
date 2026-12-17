@@ -1,14 +1,20 @@
 # Fitfinity current progress and handover
 
-*Documentation review · 16 December 2026, 18:14 SGT*
+*Documentation review · 17 December 2026, 11:36 SGT*
 
 ## Current work
 
-[PR 232](https://github.com/LimYouSheng/FitfinityReact/pull/232) merged at `13ee828b`. [Main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49752860935) passed. The [standalone image](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49765906461) was published and held at scan acceptance. The owner approved the [developer exception](backend/infrastructure/developer-scan-waiver.json) for this image through 17 December 2026 at 23:59:59 SGT. [Journey](docs/journey.md) records the review.
+`feat/admin-danger-zone` builds on [PR 234](https://github.com/LimYouSheng/FitfinityReact/pull/234) at `f03c7fb3`. That PR covers weekly schedules, Undo, signing, pay history on return, session columns, profile dividers and the [API menu](docs/api-contract/index.md). Its GitHub checks passed separately. The notification audit remains separate.
+
+The follow-up adds three independent [Danger Zone permissions](docs/business-rules.md#br-005), the [0066 migration](backend/migrations/versions/20261217_0066_admin_grants.py) and revised [staff invitations](docs/code-owners/notifications.md). Review the [Owner](docs/uat/owner.md) and [Admin](docs/uat/admin.md) worksheets with the updated [Oracle](tests/visual/oracle/screens.json). Confirm that changing an Admin’s authority requires a fresh sign-in and preserves each Trainer’s six selections.
+
+[PR 235](https://github.com/LimYouSheng/FitfinityReact/pull/235) now includes portrait installation settings for Android and the installed iPad landscape prompt. The component tests, focused browser cases and all three PWA build checks passed locally. Check GitHub CI on the updated head, then verify physical rotation with UAT-089 after deployment. Existing Android installations may need a manifest refresh.
+
+The developer test reset retained the Owner and MFA, library and package templates. Email dispatch remains disabled. Provider delivery and deployment remain separate checks.
 
 ## Developer deployment
 
-After the waiver merges and fresh main checks pass, follow the [standalone handoff](docs/deployment/workflows/index.md#reuse-a-standalone-published-image-after-a-scan-hold) with `image_run=49765906461`. Leave both recovery inputs blank and the automatic coordinator unapproved. The retained scan reaches 24 hours on 17 December at 17:52:18 SGT. Verify the current scan before release, then check backup, schema through [0065](docs/architecture/database-schema.md), rollout, health and cleanup. Physical walkthrough and provider evidence remain open.
+[PR 233](https://github.com/LimYouSheng/FitfinityReact/pull/233) merged at `de92db43`. The [developer deployment](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49774146304) succeeded. Its image exception applies only to that release. These walkthrough edits require separate release review.
 
 ## Remaining work
 
@@ -68,7 +74,7 @@ Use the blank [Owner](docs/uat/owner.md), [Admin](docs/uat/admin.md) and [Traine
 
 ### M6 exit evidence — source accepted, external acceptance open
 
-Source exit, attribution, actual HTTP-process restart and synthetic identity/recovery evidence are retained in [Journey](docs/journey.md#complete-journey) and the [operation matrix](docs/api-contracts.md#domain-operation-inventory). Remaining acceptance: current-source Lambda/database rollout, real Cognito enrollment/recovery, desktop/Samsung/iPad role UAT and populated recovery. Legacy attribution without original evidence remains unresolved; no customer backfill is implied. Bind source, artifact, environment and applicable authorization before execution.
+Source exit, attribution, actual HTTP-process restart and synthetic identity/recovery evidence are retained in [Journey](docs/journey.md#complete-journey) and the [operation matrix](docs/api-contract/index.md#domain-operation-inventory). Remaining acceptance: current-source Lambda/database rollout, real Cognito enrollment/recovery, desktop/Samsung/iPad role UAT and populated recovery. Legacy attribution without original evidence remains unresolved; no customer backfill is implied. Bind source, artifact, environment and applicable authorization before execution.
 
 ### M10 work packages — planned
 

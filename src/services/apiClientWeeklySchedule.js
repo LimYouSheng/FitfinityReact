@@ -19,7 +19,8 @@ function validWeeklyReview(v) {
     && rows(v.sessions) && v.sessions.every(s => keys(s, ['id', 'version', 'trainerId', 'date', 'startsAt', 'endsAt', 'slotId']) && uuid(s.id) && version(s.version) && uuid(s.trainerId) && validSessionDate(s.date) && time(s.startsAt) && time(s.endsAt) && s.startsAt < s.endsAt && (s.slotId === null || uuid(s.slotId)))
 }
 const validInput = input => validWeeklyReview(input?.reviewed) && input.id === input.reviewed.id && rows(input.slots)
-  && input.slots.length === input.reviewed.slots.length && input.slots.every(s => keys(s, ['id', 'day', 'from', 'to']) && input.reviewed.slots.some(old => old.id === s.id && DAYS[old.weekday] === s.day) && time(s.from) && time(s.to) && s.from < s.to)
+  && input.slots.length === input.reviewed.slots.length && new Set(input.slots.map(s => s?.day)).size === input.slots.length
+  && input.slots.every(s => keys(s, ['id', 'day', 'from', 'to']) && input.reviewed.slots.some(old => old.id === s.id) && DAYS.includes(s.day) && time(s.from) && time(s.to) && s.from < s.to)
 const bodyFor = ({ reviewed, slots }) => ({ expected: reviewed.expected, slots: slots.map(s => ({ id: s.id, weekday: DAYS.indexOf(s.day), startsAt: s.from, endsAt: s.to })) })
 export function clientWeeklyScheduleCommands(http, actionSession) {
   const save = reconciledCommand(http, actionSession, {
@@ -46,7 +47,7 @@ export function clientWeeklyScheduleCommands(http, actionSession) {
       return { reviewed, slots: weeklySlots(reviewed), uncertain: false }
     },
     async preview(input, generation) {
-      if (!validInput(input)) throw new ApiError('INVALID_REQUEST', 'Keep the reviewed weekly days and valid times.')
+      if (!validInput(input)) throw new ApiError('INVALID_REQUEST', 'Choose distinct weekly days and valid times.')
       const { sessionGeneration } = await actionSession(generation)
       if (save.pendingInput(sessionGeneration)) throw new ApiError('SAVE_UNCERTAIN', 'Check the previous weekly schedule first.')
       const value = await http.post(`/api/clients/${input.id}/weekly-schedule-review`, bodyFor(input), { csrf: true, idempotencyKey: crypto.randomUUID(), expectedGeneration: sessionGeneration })

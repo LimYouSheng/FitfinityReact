@@ -40,9 +40,9 @@ for (const role of ['owner', 'admin']) test(`API ${role} dashboard opens real ca
     values: [...panel.querySelectorAll('.session-overview-value strong,.session-overview-item>strong,.session-package-summary')].map(node => getComputedStyle(node).fontSize),
   }))
   expect(sizes.heading).toBe('20px')
-  expect(sizes.labels).toEqual(['14px', '14px', '14px', '14px'])
+  expect(sizes.labels).toEqual(['13px', '13px', '13px', '13px'])
   expect(sizes.values).toHaveLength(4)
-  expect(sizes.values.every(size => size === '16px')).toBe(true)
+  expect(sizes.values).toEqual(Array(4).fill(page.viewportSize().width < 700 ? '14px' : '15px'))
   await expect(page.locator('.client-summary-copy')).toHaveCSS('font-size', '16px')
   await expect(page.locator('.signoff-person strong').first()).toHaveCSS('font-size', '16px')
 

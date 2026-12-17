@@ -15,5 +15,5 @@ export const onboardingPolicy = { defaultCountryCode: '+65', defaultRelationship
 
 export function portalContextData(identity, source = emptyDirectory()) {
   const { clients: _clients, trainers, packages: _packages, viewerId: _viewerId, ...policy } = source
-  return { ...policy, identity, readCaching: true, canAddClient: identity.user.role !== 'trainer' || trainers.some(row => row.id === identity.user.trainerId && row.status === 'active' && row.can_add_client === true), remunerationWorkflows: identity.user.role !== 'admin' }
+  return { ...policy, identity, readCaching: true, canAddClient: identity.user.role !== 'trainer' || trainers.some(row => row.id === identity.user.trainerId && row.status === 'active' && row.can_add_client === true), remunerationWorkflows: identity.user.role !== 'admin' || identity.user.dangerZone?.remuneration === true }
 }

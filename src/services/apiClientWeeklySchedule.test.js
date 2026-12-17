@@ -9,12 +9,14 @@ it('forwards configured review/preview/save with scoped digest, CSRF and stable 
   const fetch = vi.fn(async (url, o) => jsonResponse(url.endsWith('/me') ? sessionInfo() : o.method === 'GET' ? weeklyReview() : url.endsWith('-review') ? { expected: 'a'.repeat(64), outcome: 'applied', updatedSessions: 1 } : weeklyResult()))
   const services = createConfiguredPortalServices({ mode: 'api', fetchImpl: fetch }).forSession(0)
   expect((await services.reviewClientWeeklySchedule({ id: directoryId(7), expectedVersion: 2 })).reviewed).toEqual(weeklyReview())
-  expect((await services.previewClientWeeklySchedule(weeklyInput())).updatedSessions).toBe(1)
-  expect(await services.clientService.saveFixedWeeklySchedule(weeklyInput())).toEqual(weeklyResult())
+  const changed = weeklyInput()
+  changed.slots[0].day = 'Tuesday'
+  expect((await services.previewClientWeeklySchedule(changed)).updatedSessions).toBe(1)
+  expect(await services.clientService.saveFixedWeeklySchedule(changed)).toEqual(weeklyResult())
   const posts = fetch.mock.calls.filter(([, o]) => o.method === 'POST')
   expect(posts).toHaveLength(2)
   for (const [, o] of posts) {
-    expect(JSON.parse(o.body)).toEqual({ expected: 'a'.repeat(64), slots: [{ id: directoryId(6), weekday: 0, startsAt: '12:00', endsAt: '13:00' }] })
+    expect(JSON.parse(o.body)).toEqual({ expected: 'a'.repeat(64), slots: [{ id: directoryId(6), weekday: 1, startsAt: '12:00', endsAt: '13:00' }] })
     expect(o.headers['Idempotency-Key']).toMatch(/^[0-9a-f-]{36}$/)
     expect(o.headers['X-CSRF-Token']).toBe(sessionInfo().csrfToken)
   }
@@ -49,9 +51,9 @@ it('rejects stale, foreign, private and malformed review data', async () => {
     await expect(adapter.reviewClientWeeklySchedule({ id: directoryId(7), expectedVersion: 2 })).rejects.toMatchObject({ code: 'API_RESPONSE' })
   }
 })
-it('rejects changed weekly days or slot identities before issuing a request', async () => {
+it('rejects invalid weekly days or slot identities before issuing a request', async () => {
   const fetch = vi.fn(), adapter = createApiPortalAdapter({ fetchImpl: fetch })
-  for (const change of [r => { r.slots[0].day = 'Tuesday' }, r => { r.slots[0].id = directoryId(90) }, r => { r.slots[0].to = '11:00' }]) {
+  for (const change of [r => { r.slots[0].day = 'Tomorrow' }, r => { r.slots[0].id = directoryId(90) }, r => { r.slots[0].to = '11:00' }]) {
     const input = weeklyInput(); change(input)
     await expect(adapter.invoke(request(input))).rejects.toMatchObject({ code: 'INVALID_REQUEST' })
   }

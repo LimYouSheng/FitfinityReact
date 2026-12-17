@@ -1,4 +1,4 @@
-import { ADMIN_APPROVAL_FIELDS, defaultAdminApprovals } from '../app/adminApprovals.js'
+import { ADMIN_APPROVAL_FIELDS, defaultAdminApprovals, emptyDangerZone, validDangerZone } from '../app/adminApprovals.js'
 import { adminErrors } from '../app/adminOnboarding.js'
 import { businessClock } from '../app/clock.js'
 import { requireActiveActor } from '../app/scheduleChanges.js'
@@ -7,6 +7,7 @@ import { createUuid } from '../utils/uuid.js'
 
 const adminRecord = user => ({ id: user.id, version: user.version ?? 1, role: 'admin', status: user.status ?? 'active',
   details: { name: user.name, email: user.email ?? '', phone_country_code: user.phone?.countryCode ?? '+65', phone_number: user.phone?.number ?? '', birthday: user.birthday ?? '', gender: user.gender ?? '' },
+  dangerZone: structuredClone(user.dangerZone ?? emptyDangerZone()),
   approvalNeeded: Object.fromEntries(ADMIN_APPROVAL_FIELDS.map(([key]) => [key, user.approvalNeeded?.[key] ?? false])),
 })
 
@@ -40,6 +41,10 @@ export const staffService = {
         Object.assign(user, { name: draft.name.trim(), phone: draft.phone, birthday: draft.birthday, gender: draft.gender })
       } else if (body.operation === 'approvals') {
         if (user.status === 'inactive' || !body.approvalNeeded || Object.keys(body.approvalNeeded).length !== ADMIN_APPROVAL_FIELDS.length || ADMIN_APPROVAL_FIELDS.some(([key]) => typeof body.approvalNeeded[key] !== 'boolean')) throw new Error('Review the complete approval requirements.')
+        if (Object.hasOwn(body, 'dangerZone')) {
+          if (!validDangerZone(body.dangerZone)) throw new Error('Review all three Danger Zone permissions.')
+          user.dangerZone = structuredClone(body.dangerZone)
+        }
         user.approvalNeeded = structuredClone(body.approvalNeeded)
       } else if (['deactivate', 'reactivate'].includes(body.operation)) {
         const expected = body.operation === 'deactivate' ? 'active' : 'inactive'

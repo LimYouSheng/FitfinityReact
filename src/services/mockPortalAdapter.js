@@ -1,4 +1,4 @@
-import { managesOperations } from '../app/permissions.js'
+import { managesOperations, canViewRemuneration, canViewTrainerRates } from '../app/permissions.js'
 import { adminProjection } from '../app/adminProjection.js'
 import { renewalStatus } from '../app/renewals.js'
 import { businessClock } from '../app/clock.js'
@@ -33,7 +33,10 @@ export const mockPortalAdapter = {
     const db = mockDb.read()
     const user = authService.current()
     const policy = structuredClone(db.settings ?? mockPolicy)
-    if (user?.role === 'admin') { delete policy.trainerRates; delete policy.remuneration }
+    if (user?.role === 'admin') {
+      if (!canViewTrainerRates(user)) delete policy.trainerRates
+      if (!canViewRemuneration(user)) delete policy.remuneration
+    }
     const accounts = db.users.filter(item => (item.status ?? 'active') === 'active').map(({ id, name }) => ({ id, name }))
     if (!user) return { user: null, capabilities: { demoControls: true }, policy, accounts, demoPassword: mockAccountPassword, data: null }
     // Report audit entries are fetched through the owner-only history operation.
@@ -57,8 +60,8 @@ export const mockPortalAdapter = {
     for (const trainer of db.trainers) {
       if (trainer.awaitingAvailability) trainer.availabilityPendingApproval = pendingAvailability.has(trainer.id)
     }
-    const data = { ...db, ...(user.role === 'admin' ? {} : { remunerationViews: remunerationService.list(user).map(view => ({ ...view, cycle: payCycle(view.key, policy.remuneration) })) }), contentEntries: managesOperations(user) ? db.contentEntries ?? [] : [], exerciseLibrary: exerciseLibraryService.getAll(user) }
-    return { user, capabilities: { demoControls: true, clientAssessmentWorkflows: true }, policy, accounts, demoPassword: mockAccountPassword, data: user.role === 'admin' ? adminProjection(data) : data }
+    const data = { ...db, ...(!canViewRemuneration(user) ? {} : { remunerationViews: remunerationService.list(user).map(view => ({ ...view, cycle: payCycle(view.key, policy.remuneration) })) }), contentEntries: managesOperations(user) ? db.contentEntries ?? [] : [], exerciseLibrary: exerciseLibraryService.getAll(user) }
+    return { user, capabilities: { demoControls: true, clientAssessmentWorkflows: true }, policy, accounts, demoPassword: mockAccountPassword, data: user.role === 'admin' ? adminProjection(data, user) : data }
   },
   async session(request) {
     const { operation, input } = authRequest(request, 'mock')
@@ -75,7 +78,7 @@ export const mockPortalAdapter = {
     const { service, operation, input } = resolved
     let result = await mockPortalOperations[service][operation](input, { actor })
     if (service === 'requestService') result = messageForUser(result, actor)
-    return actor.role === 'admin' ? adminProjection(result) : result
+    return actor.role === 'admin' ? adminProjection(result, actor) : result
   },
   async reset() {
     authService.requireCurrent()

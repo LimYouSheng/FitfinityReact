@@ -183,13 +183,23 @@ def domain_state(api, path):
     return state
 
 
+def test_assignment_supervision_cannot_authorize_trainer_permissions(api, graph, identities):
+    area, path, body, recovery, read = scenario(api, graph, "trainer.approvals")
+    enable(api, identities, area)
+    key = uuid4()
+    before = domain_state(api, read)
+    assert api.post(path, json=body, headers={"Idempotency-Key": str(key)}).status_code == 403
+    assert api.get(f"{recovery}/{key}").status_code == 403
+    assert api.get("/api/admin-requests").json() == []
+    assert domain_state(api, read) == before
+
+
 @pytest.mark.parametrize(
     "operation",
     [
         "client.notes",
         "client.details",
         "trainer.details",
-        "trainer.approvals",
         "client.deactivate",
         "session.plan",
         "session.summary",
@@ -255,10 +265,10 @@ def test_approved_domain_change_persists_once_with_original_actor_receipt(
 def test_owner_approval_sends_trainer_invitation_without_admin_second_step(
     api, graph, identities, invitations, uncertain, monkeypatch, domain_db, fake_cognito
 ):
-    from tests.test_trainer_creation import BODY, create, receipt
+    from tests.test_trainer_creation import ADMIN_TRAINER_BODY, create, receipt
 
     use = enable(api, identities, "trainerCreation")
-    body = {key: value for key, value in BODY.items() if key != "rates"}
+    body = ADMIN_TRAINER_BODY
     calls = list(invitations.calls)
     key, decision_key = uuid4(), uuid4()
     submitted = create(api, body, key)
@@ -294,10 +304,10 @@ def test_deactivated_requesting_admin_blocks_invitation_after_provider_setup(
     api, graph, identities, invitations, domain_db
 ):
     from app.models.people import StaffUser
-    from tests.test_trainer_creation import BODY, create
+    from tests.test_trainer_creation import ADMIN_TRAINER_BODY, create
 
     use = enable(api, identities, "trainerCreation")
-    body = {key: value for key, value in BODY.items() if key != "rates"}
+    body = ADMIN_TRAINER_BODY
     submitted = create(api, body, uuid4())
     assert submitted.status_code == 202, submitted.text
     proposal = api.get("/api/admin-requests").json()[0]

@@ -371,16 +371,24 @@ test('assigned supervised trainer can edit fixed weekly schedule and submits req
   const schedule = page.locator('.schedule-panel')
   await schedule.getByRole('button', { name: 'Edit' }).click()
 
+  const dayBox = await schedule.getByLabel('Training day 1').boundingBox()
   const fromBox = await schedule.getByLabel('Monday from').boundingBox()
   const toBox = await schedule.getByLabel('Monday to').boundingBox()
+  const row = await schedule.locator('.schedule-row').first().boundingBox()
+  expect(dayBox).not.toBeNull()
   expect(fromBox).not.toBeNull()
   expect(toBox).not.toBeNull()
-  expect(
-    fromBox.x + fromBox.width <= toBox.x ||
-    fromBox.y + fromBox.height <= toBox.y
-  ).toBe(true)
-  if (page.viewportSize().width <= 1100) {
-    expect(fromBox.y + fromBox.height).toBeLessThanOrEqual(toBox.y)
+  expect(fromBox.y).toBe(toBox.y)
+  expect(fromBox.x + fromBox.width).toBeLessThan(toBox.x)
+  expect(Math.abs(fromBox.width - toBox.width)).toBeLessThan(1)
+  expect(toBox.x + toBox.width).toBeLessThanOrEqual(row.x + row.width + 1)
+  if (row.width <= 430) {
+    expect(dayBox.y + dayBox.height).toBeLessThan(fromBox.y)
+    expect(Math.abs(dayBox.width - row.width)).toBeLessThan(1)
+  } else {
+    expect(dayBox.x + dayBox.width).toBeLessThan(fromBox.x)
+    expect(Math.abs(dayBox.width - fromBox.width)).toBeLessThan(1)
+    expect(dayBox.y + dayBox.height).toBe(fromBox.y + fromBox.height)
   }
 
   await schedule.getByLabel('Monday from').fill('18:30')
@@ -928,7 +936,9 @@ test('exercise plan saves to display rows and overall Edit returns to editor', a
     return Math.abs(middle('h2') - middle('button[data-action-size="edit"]')) < 1
   })
   expect(aligned).toBe(true)
-  await expect(page.getByLabel('Exercise plan', { exact: true })).toHaveCSS('border-top-style', 'solid')
+  const rows = page.getByLabel('Exercise plan', { exact: true })
+  await expect(rows).toHaveCSS('border-style', 'none')
+  await expect(rows.locator('.exercise-display-row').first()).toHaveCSS('border-top-style', 'none')
   await page.locator('.exercise-plan-panel').getByRole('button', { name: 'Edit exercise plan', exact: true }).click()
   await expect(page.getByLabel('Exercise 1 name')).toContainText('Romanian Deadlift')
   const plan = page.locator('.exercise-plan-panel')
@@ -1006,7 +1016,7 @@ test('video attaches after planning and remains available for read-only playback
   await page.getByRole('button', { name: 'Client Sign' }).click()
   await drawClientSignature(page)
   await saveClientAndReviewCompletion(page)
-  await confirmAction(page, 'Complete this session?', 'Complete Session')
+  await page.getByRole('dialog', { name: 'Trainer signature' }).getByRole('button', { name: 'Complete Session' }).click()
   await expect(page.getByLabel('Session status summary')).toHaveText('Completed')
   await page.reload()
   await expect(page.locator('.portal-shell')).toHaveAttribute('aria-busy', 'false')
@@ -1204,7 +1214,7 @@ test('normal acknowledgement completes session and records one debit state', asy
   await page.getByRole('button', { name: 'Client Sign' }).click()
   await drawClientSignature(page)
   await saveClientAndReviewCompletion(page, 'Session completed as planned.')
-  await confirmAction(page, 'Complete this session?', 'Complete Session')
+  await page.getByRole('dialog', { name: 'Trainer signature' }).getByRole('button', { name: 'Complete Session' }).click()
 
   await expect(page.getByLabel('Session status summary')).toHaveText('Completed')
   await expect(page.getByRole('button', { name: 'Update Completion' })).toHaveCount(0)
@@ -1231,8 +1241,7 @@ test('trainer no-show completes without client signature and correction preserve
   const conversion = page.getByRole('dialog', { name: 'Trainer signature' })
   await expect(conversion.getByLabel('Client name')).toHaveCount(0)
   await conversion.getByLabel('Acknowledgement note').fill('No-show selected by mistake')
-  await conversion.getByRole('button', { name: 'Confirm', exact: true }).click()
-  await confirmAction(page, 'Complete this session?', 'Complete Session')
+  await page.getByRole('dialog', { name: 'Trainer signature' }).getByRole('button', { name: 'Complete Session' }).click()
 
   await expect(page.getByLabel('Session status summary')).toHaveText('CompletedNo-show')
   const noShow = await page.evaluate(() => JSON.parse(localStorage.getItem('fitfinity-m2-demo-db-v4')).sessions.find(item => item.id === 's1').acknowledgement)

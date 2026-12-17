@@ -1,12 +1,12 @@
 # Architecture decision records
 
-*Documentation review · 16 December 2026, 13:05 SGT*
+*Documentation review · 17 December 2026, 00:13 SGT*
 
 [Database schema](database-schema.md) maps PostgreSQL tables, keys and domain relationships.
 
 These records explain Fitfinity's stack, tradeoffs and evolution options. **Statuses distinguish implemented source, selected hosting and planned capabilities.** Rationale is reconstructed from current code and retained contracts; it does not claim that every alternative was historically benchmarked or rejected. Alternatives are review candidates, not approved migrations or ready standby systems.
 
-[Security infrastructure](../security/security-infrastructure.md) maps trust boundaries and protection layers; [system topology and test diagrams](diagram.md) show connections; [code owners](../code-owners/index.md) maps implementation; [runbook](../runbook.md) owns operational procedures. Business rules remain in [Business Rules](../business-rules.md), API definitions in [API Contracts](../api-contracts.md), and full historical evidence in [Journey](../journey.md), versions in [the inventory](../versions.md), and current acceptance/backlog in [Progress](../../PROGRESS.md). Amend a decision explicitly or add a superseding ADR when assumptions change; retain its earlier rationale and evidence.
+[Security infrastructure](../security/security-infrastructure.md) maps trust boundaries and protection layers; [system topology and test diagrams](diagram.md) show connections; [code owners](../code-owners/index.md) maps implementation; [runbook](../runbook.md) owns operational procedures. Business rules remain in [Business Rules](../business-rules.md), API definitions in [API Contracts](../api-contract/index.md), and full historical evidence in [Journey](../journey.md), versions in [the inventory](../versions.md), and current acceptance/backlog in [Progress](../../PROGRESS.md). Amend a decision explicitly or add a superseding ADR when assumptions change; retain its earlier rationale and evidence.
 
 ## Context and decision drivers
 
@@ -162,7 +162,7 @@ Keep those owners separate when extracting routes. Regression evidence spans the
 
 **Alternative / contingency.** Another private S3-compatible provider may fit after signature, checksum, conditional-write, CORS and permission acceptance. Migration must preserve object identity, bytes, expiry and pending intents. Application disk is not durable fallback. Object backups and database restore points must be reconciled before reopening media access.
 
-**Owners/evidence.** [Storage adapter](../../backend/app/media_storage.py), [library cleanup](../../backend/app/library_cleanup.py), [recording cleanup](../../backend/app/session_media_cleanup.py), [media configuration](../deployment/workflows/index.md#10-configuration), [operation matrix](../api-contracts.md#domain-operation-inventory).
+**Owners/evidence.** [Storage adapter](../../backend/app/media_storage.py), [library cleanup](../../backend/app/library_cleanup.py), [recording cleanup](../../backend/app/session_media_cleanup.py), [media configuration](../deployment/workflows/index.md#10-configuration), [operation matrix](../api-contract/index.md#domain-operation-inventory).
 
 <a id="adr-007"></a>
 

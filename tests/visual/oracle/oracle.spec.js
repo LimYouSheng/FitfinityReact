@@ -16,6 +16,7 @@ function workflow(id) {
   if (id >= 70 && id <= 77 || id === 186) return video
   if (id >= 79 && id <= 94 || id === 193) return inbox
   if (id >= 99 && id <= 102 || id >= 111 && id <= 117) return remuneration
+  if ([249, 251, 257, 259].includes(id)) return directory
   if (id >= 213) return signing
   return directory
 }
@@ -52,5 +53,40 @@ for (const screen of themeScreens(theme)) {
       await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
     }
     await expect(page).toHaveScreenshot(screen.filename, { fullPage })
+    if (test.info().project.name === 'ipad' && [62, 64, 249, 251].includes(state)) {
+      await checkTabletLayout(page, state)
+    }
   })
+}
+
+async function checkTabletLayout(page, state) {
+  for (const [width, height] of [[768, 1024], [820, 1180], [834, 1194], [1024, 768], [1180, 820], [1194, 834]]) {
+    await page.setViewportSize({ width, height })
+    await page.evaluate(type => {
+      screen.orientation.type = type
+      screen.orientation.dispatchEvent(new Event('change'))
+    }, width > height ? 'landscape-primary' : 'portrait-primary')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    if (state === 251) {
+      await expect(page.locator('.session-compact-list .compact-list-head span').nth(1)).toHaveText('Client')
+      await expect(page.locator('.session-client-cell .compact-secondary')).toHaveCount(0)
+      continue
+    }
+    if (state !== 249) {
+      const badges = page.locator('.session-overview-statuses .status-badge')
+      await expect(badges).toHaveCount(2)
+      const [first, second] = await badges.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON()))
+      expect(first.y).toBe(second.y)
+      expect(first.right).toBeLessThan(second.x)
+    }
+    const panel = page.locator(state === 249 ? '.schedule-panel' : '.session-overview-panel')
+    if (state !== 62) {
+      const cancel = await panel.getByRole('button', { name: 'Cancel' }).boundingBox()
+      const save = await panel.getByRole('button', { name: 'Save' }).boundingBox()
+      const bounds = await panel.boundingBox()
+      expect(cancel.y).toBe(save.y)
+      expect(cancel.x + cancel.width).toBeLessThan(save.x)
+      expect(bounds.x + bounds.width - save.x - save.width).toBeLessThan(24)
+    }
+  }
 }

@@ -8,7 +8,7 @@ import TrainerReactivationButton from './TrainerReactivationButton.jsx'
 import TrainerAssignedClients from './TrainerAssignedClients.jsx'
 import TrainerDeactivationDialog from './TrainerDeactivationDialog.jsx'
 import TrainerAvailabilityGrid from './TrainerAvailabilityGrid.jsx'
-import { managesOperations, canViewTrainerRates, canEditTrainerRates } from '../../app/permissions.js'
+import { managesOperations, canViewTrainerRates, canEditTrainerRates, canManageTrainerGrants } from '../../app/permissions.js'
 import TrainerGeneralFields from './TrainerGeneralFields.jsx'
 import ProfileEmailEditor from '../account/ProfileEmailEditor.jsx'
 import { trainerProfileDraft, trainerStepErrors } from '../../app/trainerOnboarding.js'
@@ -33,7 +33,7 @@ export default function TrainerProfilePage({
   readOnly = false,
   availabilityReadOnly = readOnly,
   onAvailabilitySaved,
-  autonomyReadOnly = readOnly,
+  autonomyReadOnly: permissionsLocked = readOnly,
   ratesReadOnly = readOnly,
   generalReadOnly = readOnly,
   reactivationReadOnly = readOnly,
@@ -55,6 +55,7 @@ export default function TrainerProfilePage({
   onDeactivate,
   onReactivate,
 }) {
+  const autonomyReadOnly = permissionsLocked || !canManageTrainerGrants(viewer)
   const confirmAction = useActionConfirmation()
   const beginReview = useReviewLifetime(loading || authorityPending, `${trainer.id}/${generalReadOnly}/${ratesReadOnly}/${autonomyReadOnly}`)
   const { guardNavigation, setActiveEdit } = useEditGuard()
@@ -378,7 +379,7 @@ export default function TrainerProfilePage({
               ))}
             </div>
 
-            <TrainerPermissions owner={viewer.role === 'owner'} loading={loading}
+            <TrainerPermissions canGrant={canManageTrainerGrants(viewer)} loading={loading}
               value={activeEditor === 'autonomy' ? autonomyDraft : trainer.approvalNeeded}
               disabled={autonomyReadOnly || !isManager || activeEditor !== 'autonomy' || autonomyBusy}
               onChange={(field, checked) => setAutonomyDraft(current => ({ ...current, [field]: checked }))} />

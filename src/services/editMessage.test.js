@@ -18,12 +18,21 @@ describe('saved edit messages', () => {
   afterEach(() => vi.useRealTimers())
 
   it('adds related messages for saved client details and schedules', async () => {
-    await clientService.update('c1', { notes: 'Prefers morning sessions.' }, mockDb.read().users.find(user => user.role === 'owner'))
-    await clientService.saveFixedWeeklySchedule('c1', [{ day: 'Monday', from: '08:00', to: '09:00' }], mockDb.read().users.find(user => user.role === 'owner'))
+    const owner = mockDb.read().users.find(user => user.role === 'owner')
+    await clientService.update('c1', { notes: 'Prefers morning sessions.' }, owner)
+    const before = mockDb.read()
+    const [slot] = before.clients.find(client => client.id === 'c1').fixedWeeklySchedule
+    const times = { day: 'Monday', from: '08:00', to: '09:00' }
+    await expect(clientService.saveFixedWeeklySchedule('c1', [times], owner)).rejects.toThrow('Review the latest weekly schedule.')
+    expect(mockDb.read()).toEqual(before)
 
-    const messages = mockDb.read().messages.filter(message => message.clientId === 'c1' && message.kind === 'saved_edit' || message.title.startsWith('Fixed weekly schedule saved'))
+    const edited = { ...slot, ...times }
+    await clientService.saveFixedWeeklySchedule('c1', [edited], owner)
+    const saved = mockDb.read()
+    expect(saved.clients.find(client => client.id === 'c1').fixedWeeklySchedule).toEqual([edited])
+    const messages = saved.messages.filter(message => message.clientId === 'c1' && ['saved_edit', 'schedule_update'].includes(message.kind))
     expect(messages.some(message => message.title === 'Client details saved: Amanda Lim')).toBe(true)
-    expect(messages.some(message => message.title === 'Fixed weekly schedule saved: Amanda Lim')).toBe(true)
+    expect(messages.filter(message => message.title === 'Fixed weekly schedule saved: Amanda Lim')).toHaveLength(1)
     expect(messages.every(message => Object.keys(message.readBy).length === 0)).toBe(true)
   })
 

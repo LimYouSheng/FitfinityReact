@@ -151,7 +151,12 @@ def test_admin_has_no_rates_and_actor_scoped_receipts(api, domain_db, graph):
         principal = Principal(admin.id, admin.name, "admin", None)
         with pytest.raises(AuthError) as denied:
             commands.reconcile(session, principal, key)
-        assert denied.value.status == 404
+        assert denied.value.status == 403
+        admin.manage_trainer_grants = True
+        principal = Principal.from_staff(admin)
+        with pytest.raises(AuthError) as other_actor:
+            commands.reconcile(session, principal, key)
+        assert other_actor.value.status == 404
         result = commands.save(
             session,
             principal,

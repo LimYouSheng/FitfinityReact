@@ -1,6 +1,6 @@
 import BusyLabel from '../../components/BusyLabel.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
-import { canEditTrainerRates } from '../../app/permissions.js'
+import { canEditTrainerRates, canManageTrainerGrants } from '../../app/permissions.js'
 import { useEffect, useRef } from 'react'
 import useCreationForm from '../../hooks/useCreationForm.js'
 import Panel from '../../components/Panel.jsx'
@@ -197,7 +197,7 @@ export default function AddTrainerPage({ onName, viewer, policy, trainers, onCan
             )}
             {step.key === 'autonomy' && (
               <div className="onboarding-availability">
-                <TrainerPermissions owner={viewer.role === 'owner'} value={draft.approvalNeeded}
+                <TrainerPermissions canGrant={canManageTrainerGrants(viewer)} value={draft.approvalNeeded}
                   onChange={(field, checked) => update({ approvalNeeded: { ...draft.approvalNeeded, [field]: checked } })} />
               </div>
             )}

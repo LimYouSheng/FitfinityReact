@@ -1,3 +1,4 @@
+import { canViewRemuneration, canManageRemuneration } from '../app/permissions.js'
 import { ApiError } from './apiClient.js'
 import { reconciledCommand } from './apiCommand.js'
 import { validSessionDate } from '../app/sessionRules.js'
@@ -35,12 +36,12 @@ function record(value, user, current = false) {
 export function remunerationCommands(http, actionSession, reconciled = () => {}) {
   const actor = async generation => {
     const session = await actionSession(generation)
-    if (!['owner', 'trainer'].includes(session.user.role)) throw new ApiError('forbidden', 'Remuneration access is restricted.', 403)
+    if (!canViewRemuneration(session.user)) throw new ApiError('forbidden', 'Remuneration access is restricted.', 403)
     return session
   }
   const approve = reconciledCommand(http, actionSession, {
     reconciled: (saved, input, generation) => reconciled({ result: saved, input }, generation),
-    label: 'Remuneration approval', roles: ['owner'], path: input => input.reviews ? `/api/remuneration/${input.cycle}/approval` : `/api/remuneration/${input.cycle}/${input.trainerId}/approval`,
+    label: 'Remuneration approval', allowed: canManageRemuneration, path: input => input.reviews ? `/api/remuneration/${input.cycle}/approval` : `/api/remuneration/${input.cycle}/${input.trainerId}/approval`,
     receiptPath: input => input.reviews ? '/api/remuneration-batches' : '/api/remuneration-approvals',
     bodyFor: input => input.reviews ? { reviews: input.reviews } : { revision: input.revision },
     validate(value, input) {

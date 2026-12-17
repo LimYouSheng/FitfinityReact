@@ -244,7 +244,6 @@ test('session detail and signing controls', async ({ page }) => {
   await button('Trainer Sign').click()
   await drawSignature(page, 'Draw trainer signature')
   await page.getByRole('checkbox', { name: 'Record late / no-show instead' }).check()
-  await button('Confirm').click()
   await button('Complete Session').click()
   await expect(page.getByLabel('Session status summary')).toHaveText('CompletedNo-show')
   await button('Dismiss notification').click()

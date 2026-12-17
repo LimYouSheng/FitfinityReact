@@ -59,6 +59,38 @@ async function returnAfter(page, elapsed) {
   await (await verified).finished()
 }
 
+async function checkPayReturn(page, key, role) {
+  const history = page.waitForResponse(response => response.url().includes('/api/portal/remuneration-cycles'))
+  await page.goto('/#/remuneration')
+  await (await history).finished()
+  const cycle = page.getByRole('button', { name: 'View pay cycle ' + key })
+  const payReads = []
+  page.on('request', request => {
+    if (request.url().includes('/remuneration')) payReads.push(new URL(request.url()).pathname)
+  })
+  async function quickReturn(control) {
+    await expect(control).toBeEnabled()
+    await page.evaluate(() => window.flash.splice(0))
+    payReads.length = 0
+    await returnAfter(page, 1000)
+    await page.clock.runFor(64)
+    await expect(control).toBeEnabled()
+    expect(payReads).toEqual([])
+    expect(await page.evaluate(() => window.flash.splice(0))).toEqual([])
+  }
+  await quickReturn(cycle)
+  await cycle.click()
+  const group = page.locator('.pay-group').first()
+  await expect(group).toBeEnabled()
+  await group.click()
+  await quickReturn(group)
+  await expect(group).toHaveAttribute('aria-expanded', 'true')
+  if (role === 'owner') {
+    await page.locator('.remuneration-trainer-row').first().getByRole('button').click()
+    await quickReturn(page.getByRole('button', { name: /^Not completed/ }))
+  }
+}
+
 for (const role of ['trainer', 'owner']) test(role + ' cached views survive foreground return', async ({ page }) => {
   await page.clock.install()
   await standalone(page)
@@ -77,6 +109,7 @@ for (const role of ['trainer', 'owner']) test(role + ' cached views survive fore
     else expect(reads).toContain('/api/portal/context')
     expect.soft(await page.evaluate(() => window.flash.splice(0))).toEqual([])
   }
+  await checkPayReturn(page, prepared.pay.cycle.key, role)
 })
 
 // A discarded app can restart at any of its prepared routes. Exercise each

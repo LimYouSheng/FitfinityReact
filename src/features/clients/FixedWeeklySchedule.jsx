@@ -1,3 +1,5 @@
+import SelectField from '../../components/SelectField.jsx'
+import { DAYS } from '../../app/constants.js'
 import SavingLabel from '../../components/SavingLabel.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import useReviewLifetime from '../../hooks/useReviewLifetime.js'
@@ -43,8 +45,15 @@ export default function FixedWeeklySchedule({
     onEndEdit()
   }
 
+  const update = (index, field, value) => {
+    setError('')
+    setDraft(current => current.map((slot, i) => i === index ? { ...slot, [field]: value } : slot))
+  }
+
   const save = async () => {
     if (saving || recordLoading || saveDisabled || !editable) return
+    if (new Set(draft.map(slot => slot.day)).size !== draft.length) return setError('Choose a different day for each session.')
+    if (draft.some(slot => !slot.from || !slot.to || slot.from >= slot.to)) return setError('Choose an end time after the start time.')
     const isCurrent = beginReview()
     setError('')
     setSaving(true)
@@ -64,7 +73,7 @@ export default function FixedWeeklySchedule({
       if (uncertain) await commit()
       else await confirmAction({
         title: 'Save fixed weekly schedule?',
-        message: message ?? 'This will update the weekly times and all upcoming sessions, or send the change for owner approval when required.',
+        message: message ?? 'Apply the new weekly schedule to all upcoming bookings, including manual changes, once approved?',
         confirmLabel: 'Save Schedule',
       }, commit)
     } catch (failure) {
@@ -111,45 +120,26 @@ export default function FixedWeeklySchedule({
       <div className="schedule-list">
         {visibleSlots.map((slot, index) => (
           <div className="schedule-row" key={slot.id}>
-            <span>{slot.day}</span>
-
-            {recordLoading ? <strong><LoadingIndicator label="Loading schedule times…" /></strong> : editing ? (
-              <div className="time-fields">
-                <input autoComplete="off"
-                  aria-label={`${slot.day} from`}
-                  type="time"
-                  value={slot.from}
-                  disabled={saving || uncertain}
-                  onChange={event =>
-                    setDraft(current =>
-                      current.map((item, i) =>
-                        i === index
-                          ? { ...item, from: event.target.value }
-                          : item
-                      )
-                    )
-                  }
-                />
-
-                <input autoComplete="off"
-                  aria-label={`${slot.day} to`}
-                  type="time"
-                  value={slot.to}
-                  disabled={saving || uncertain}
-                  onChange={event =>
-                    setDraft(current =>
-                      current.map((item, i) =>
-                        i === index
-                          ? { ...item, to: event.target.value }
-                          : item
-                      )
-                    )
-                  }
-                />
-              </div>
-            ) : (
-              <strong>{slot.from}–{slot.to}</strong>
-            )}
+            {editing && !recordLoading ? <>
+              <label>Day
+                <SelectField aria-label={`Training day ${index + 1}`} value={slot.day}
+                  disabled={saving || uncertain} onChange={event => update(index, 'day', event.target.value)}>
+                  {DAYS.map(day => <option key={day} value={day}>{day}</option>)}
+                </SelectField>
+              </label>
+              {['from', 'to'].map(field => (
+                <label key={field}>{field === 'from' ? 'From' : 'To'}
+                  <input autoComplete="off" type="time" aria-label={`${slot.day} ${field}`}
+                    value={slot[field]} disabled={saving || uncertain}
+                    onChange={event => update(index, field, event.target.value)} />
+                </label>
+              ))}
+            </> : <>
+              <span>{slot.day}</span>
+              {recordLoading ? <strong><LoadingIndicator label="Loading schedule times…" /></strong> : (
+                <strong>{slot.from}–{slot.to}</strong>
+              )}
+            </>}
           </div>
         ))}
       </div>

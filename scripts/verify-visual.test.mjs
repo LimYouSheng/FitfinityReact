@@ -4,8 +4,8 @@ import config from '../playwright.visual.config.js'
 import { sourcePages, themeScreens } from '../tests/visual/oracle/inventory.js'
 import { verifyOracleFiles, verifyVisualConfig, verifyVisualReport } from './verify-visual.mjs'
 
-function complete() {
-  return { stats: { expected: 414, unexpected: 0, flaky: 0, skipped: 0 }, errors: [], suites: [{ title: 'visual', specs: Array.from({ length: 414 }, (_, index) => ({ id: String(index), file: 'visual.spec.js', line: index + 1, column: 1, title: 'case ' + index, tests: [{ projectId: ['desktop', 'ipad', 'phone'][Math.floor(index / 138)], status: 'expected', expectedStatus: 'passed', results: [{ status: 'passed', retry: 0, errors: [] }] }] })) }] }
+function complete(perDevice = 138) {
+  return { stats: { expected: perDevice * 3, unexpected: 0, flaky: 0, skipped: 0 }, errors: [], suites: [{ title: 'visual', specs: Array.from({ length: perDevice * 3 }, (_, index) => ({ id: String(index), file: 'visual.spec.js', line: index + 1, column: 1, title: 'case ' + index, tests: [{ projectId: ['desktop', 'ipad', 'phone'][Math.floor(index / perDevice)], status: 'expected', expectedStatus: 'passed', results: [{ status: 'passed', retry: 0, errors: [] }] }] })) }] }
 }
 test('visual receipt requires complete successful execution without skipped, failed or retried comparisons', () => {
   verifyVisualReport(complete(), complete())
@@ -40,13 +40,13 @@ test('visual configuration preserves the approved colour bound and rejects bypas
   }
 })
 
-test('Oracle requires all 246 screen pages on every device and rejects substitutions in both themes', async () => {
+test('Oracle requires all 258 screen pages on every device and rejects substitutions in both themes', async () => {
   const { oracleTitles, screens } = await import('./verify-visual.mjs')
   for (const theme of ['dark', 'light']) {
     const titles = oracleTitles(theme)
-    const receipt = complete()
-    assert.equal(titles.length, 138)
-    receipt.suites[0].specs.forEach((spec, index) => { spec.title = titles[index % 138] })
+    const receipt = complete(144)
+    assert.equal(titles.length, 144)
+    receipt.suites[0].specs.forEach((spec, index) => { spec.title = titles[index % titles.length] })
     receipt.stats.expected = titles.length * 3
     verifyVisualReport(receipt, structuredClone(receipt), theme)
     receipt.suites[0].specs[0].title = titles[1]
@@ -61,7 +61,7 @@ test('both themes cover the same workflows without overwriting either reference'
   const dark = themeScreens('dark')
   const light = themeScreens('light')
   assert.deepEqual(dark.map(row => row.state), light.map(row => row.state))
-  assert.equal(new Set([...dark, ...light].map(row => row.filename)).size, 276)
+  assert.equal(new Set([...dark, ...light].map(row => row.filename)).size, 288)
   assert.equal(dark.filter(row => row.sourceTheme === 'light').length, 4)
   assert.equal(light.filter(row => row.sourceTheme === 'dark').length, 26)
   assert.equal(light.find(row => row.state === 27).filename, '27-HLT-002-light.png')

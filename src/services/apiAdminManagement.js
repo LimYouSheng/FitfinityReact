@@ -1,11 +1,12 @@
 import { ApiError } from './apiClient.js'
 import { reconciledCommand } from './apiCommand.js'
-import { ADMIN_APPROVAL_FIELDS } from '../app/adminApprovals.js'
+import { ADMIN_APPROVAL_FIELDS, validDangerZone, DANGER_ZONE } from '../app/adminApprovals.js'
 
 export function adminDetails(value) {
   if (!value || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value.id) || value.role !== 'admin' ||
       !Number.isSafeInteger(value.version) || value.version < 1 || !['active', 'inactive'].includes(value.status) ||
       !value.details || ['name', 'email', 'phone_country_code', 'phone_number', 'birthday', 'gender'].some(key => typeof value.details[key] !== 'string') ||
+      (value.dangerZone !== undefined && !validDangerZone(value.dangerZone)) ||
       !value.approvalNeeded || Object.keys(value.approvalNeeded).length !== ADMIN_APPROVAL_FIELDS.length ||
       ADMIN_APPROVAL_FIELDS.some(([key]) => typeof value.approvalNeeded[key] !== 'boolean')) {
     throw new ApiError('API_RESPONSE', 'Admin details could not be verified. Reload before continuing.')
@@ -19,7 +20,7 @@ export function adminManagementCommands(http, actionSession, readSession = actio
     receiptPath: '/api/staff/admins/changes', bodyFor: input => input.body,
     validate(value, input) {
       const result = adminDetails(value)
-      if (result.id !== input.id || result.version !== input.body.expectedVersion + 1) throw new ApiError('API_RESPONSE', 'Check the original Admin save before continuing.')
+      if ((input.body.dangerZone && DANGER_ZONE.some(([key]) => result.dangerZone?.[key] !== input.body.dangerZone[key])) || result.id !== input.id || result.version !== input.body.expectedVersion + 1) throw new ApiError('API_RESPONSE', 'Check the original Admin save before continuing.')
       return result
     },
   })

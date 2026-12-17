@@ -63,7 +63,7 @@ def current_rows(principal, period):
         .where(
             TrainingSession.training_date.between(period.start, period.end),
             True
-            if principal.role == "owner"
+            if principal.manages("remuneration")
             else TrainingSession.trainer_id == principal.trainer_id,
         )
         .group_by(Acknowledgement.session_id)
@@ -87,7 +87,7 @@ def current_rows(principal, period):
                 TrainingSession.status == "completed",
                 (Client.status == "active") & (PackagePurchase.status == "active"),
             ),
-            True if principal.role == "owner" else Trainer.id == principal.trainer_id,
+            True if principal.manages("remuneration") else Trainer.id == principal.trainer_id,
         )
     )
 
@@ -152,13 +152,13 @@ def overview(session, principal, key, page, business_date, *, complete=False):
             TrainingSession.training_date.between(period.start, period.end),
             TrainingSession.status != "cancelled",
             True
-            if principal.role == "owner"
+            if principal.manages("remuneration")
             else TrainingSession.trainer_id == principal.trainer_id,
         )
         approvals = select(RemunerationApproval.id).where(
             RemunerationApproval.cycle_key == key,
             True
-            if principal.role == "owner"
+            if principal.manages("remuneration")
             else RemunerationApproval.trainer_id == principal.trainer_id,
         )
         if not session.scalar(select(bookings.exists() | approvals.exists())):
@@ -178,7 +178,7 @@ def overview(session, principal, key, page, business_date, *, complete=False):
         .where(
             RemunerationApproval.cycle_key == key,
             True
-            if principal.role == "owner"
+            if principal.manages("remuneration")
             else RemunerationApproval.trainer_id == principal.trainer_id,
         )
         .group_by(RemunerationLine.approval_id)
@@ -213,7 +213,7 @@ def overview(session, principal, key, page, business_date, *, complete=False):
             & (RemunerationApproval.cycle_key == key),
         )
         .outerjoin(lines, lines.c.approval_id == RemunerationApproval.id)
-        .where(True if principal.role == "owner" else Trainer.id == principal.trainer_id)
+        .where(True if principal.manages("remuneration") else Trainer.id == principal.trainer_id)
         .where(
             (Trainer.status == "active")
             | (func.coalesce(current.c.total, 0) > 0)

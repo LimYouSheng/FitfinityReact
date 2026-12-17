@@ -7,7 +7,8 @@ const read = path => readFileSync(path, 'utf8')
 const source = read('backend/contracts/openapi.json')
 const { paths, components } = JSON.parse(source)
 const files = new Map()
-const index = 'docs/api-contracts.md'
+const directory = 'docs/api-contract/'
+const index = directory + 'index.md'
 const groups = ['identity-and-staff', 'clients-and-packages', 'sessions-and-media', 'reporting-and-operations']
 const link = (text, line, prefix = '../../') => '[' + text + '](' + prefix + 'backend/contracts/openapi.json#L' + line + ')'
 const code = value => '\x60' + value + '\x60'
@@ -21,15 +22,6 @@ function replace(file, key, body) {
   assert.equal(text.split(end).length, 2, file + ' missing or duplicate ' + end)
   assert(text.indexOf(start) < text.indexOf(end))
   files.set(file, text.slice(0, text.indexOf(start)) + start + '\n' + body + '\n' + text.slice(text.indexOf(end)))
-}
-
-function group(path) {
-  const root = path.replace(/^\/(api\/)?(portal\/)?/, '').split('/')[0].split('-')[0]
-  if (['auth', 'admin', 'admins', 'owner', 'me', 'staff', 'trainer', 'trainers', 'approvals', 'context', 'initial'].includes(root)) return groups[0]
-  if (['client', 'clients', 'people', 'assessment', 'assessments', 'package', 'packages', 'directory', 'renewal'].includes(root)) return groups[1]
-  if (['session', 'sessions', 'exercise', 'request', 'requests'].includes(root)) return groups[2]
-  assert(['health', 'clock', 'content', 'message', 'messages', 'catalogue', 'inbox', 'remuneration', 'report', 'summary', 'view'].includes(root), 'Classify ' + path)
-  return groups[3]
 }
 
 const schemas = new Map()
@@ -73,26 +65,61 @@ function endpointRow({ url, method, operation }) {
   ])
 }
 
-for (const domain of groups) {
-  const endpoints = operations.filter(item => group(item.url) === domain)
-  replace('docs/api-contracts/' + domain + '.md', 'operations', [
-    '| Method, path and operation | Parameters | Body | Success responses | Transport security |',
-    '| --- | --- | --- | --- | --- |', ...endpoints.map(endpointRow),
-  ].join('\n'))
+// Keep each workflow's readable rules and generated routes together. A selector
+// omits the /api prefix and path variables, so reads, writes and receipts can
+// be listed in workflow order without copying the OpenAPI schemas.
+const families = new Map()
+for (const item of operations) {
+  const key = item.url.replace(/^\/(?:api\/)?/, '').replace(/\/\{[^}]+\}/g, '')
+  if (!families.has(key)) families.set(key, [])
+  families.get(key).push(item)
 }
+const owners = new Map()
+const menu = []
+const categories = []
+for (const domain of groups) {
+  const file = directory + domain + '.md'
+  const text = read(file)
+  categories.push(text)
+  const name = text.match(/^# (.+)$/m)[1]
+  menu.push('### [' + name + '](' + domain + '.md)\n')
+  const sections = read(file).split(/^## /m).slice(1)
+  const links = []
+  for (const section of sections) {
+    const title = section.split('\n', 1)[0]
+    if (title === 'HTTP operations') continue
+    const slug = title.toLowerCase().replace(/[^a-z0-9 -]/g, '').replaceAll(' ', '-')
+    const selectors = [...section.matchAll(/^<!-- routes (.+) -->$/gm)]
+    assert.equal(selectors.length, 1, file + ' needs one route list for ' + title)
+    const endpoints = selectors[0][1].split(' ').flatMap(key => {
+      assert(families.has(key), file + ' unknown route family ' + key)
+      assert(!owners.has(key), key + ' already belongs to ' + owners.get(key))
+      owners.set(key, title)
+      return families.get(key)
+    })
+    menu.push('- [' + title + '](' + domain + '.md#' + slug + ')')
+    links.push('[' + title + '](#' + slug + ')')
+    replace(file, 'operations ' + slug, [
+      '| Method, path and operation | Parameters | Body | Success responses | Transport security |',
+      '| --- | --- | --- | --- | --- |', ...endpoints.map(endpointRow),
+    ].join('\n'))
+  }
+  menu.push('')
+  replace(file, 'workflows', links.join(' · '))
+}
+for (const key of families.keys()) assert(owners.has(key), 'Assign an API workflow to ' + key)
+
+replace(index, 'menu', menu.join('\n').trim())
 const named = Object.entries(PORTAL_CONTRACTS).flatMap(([service, actions]) => Object.keys(actions).map(action => service + '.' + action))
 const names = (text, regex) => Array.from(text.matchAll(regex), match => match[1]).sort()
-assert.deepEqual(names(read(index), /^\| \x60([\w.]+)\x60 \|/gm), named.sort(), 'Review service coverage and evidence')
+assert.deepEqual(names(categories.join('\n'), /^\| \x60([\w.]+)\x60 \|/gm), named.sort(), 'Review service coverage and evidence')
 const posts = operations.filter(item => item.method === 'post').map(item => item.url)
 assert.deepEqual(names(read('docs/code-owners/notifications.md'), /^\| \x60(\/[^\x60]+)\x60 \|/gm), posts.sort(), 'Review notification coverage')
 replace(index, 'inventory', [named.length + ' named operations', operations.length + ' HTTP operations across ' +
   Object.keys(paths).length + ' paths', schemas.size + ' schemas'].join(' · '))
-replace(index, 'schemas', [
-  '| Schema | Required fields |', '| --- | --- |',
-  ...Array.from(schemas, ([name, line]) => row([link(name, line, '../'),
-    components.schemas[name].required?.map(code).join(', ') || '—'])),
-].join('\n'))
-
+const schemaLine = source.split('\n').findIndex(line => line.startsWith('    "schemas":')) + 1
+assert(schemaLine > 0)
+replace(index, 'definitions', link('Full OpenAPI contract', 1) + ' · ' + link('Schema definitions', schemaLine))
 for (const [file, text] of files) {
   if (read(file) === text) continue
   if (process.argv.includes('--write')) writeFileSync(file, text)

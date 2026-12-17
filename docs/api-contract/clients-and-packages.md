@@ -1,0 +1,315 @@
+# Clients and packages
+
+*Documentation review · 17 December 2026, 10:25 SGT*
+
+[API menu](index.md) · [Shared rules](identity-and-staff.md#transport-authority-and-recovery) · [OpenAPI](../../backend/contracts/openapi.json)
+
+## HTTP operations
+
+<!-- workflows -->
+[Client activity and attendance](#client-activity-and-attendance) · [Directory visibility and private notes](#directory-visibility-and-private-notes) · [Client onboarding and renewal](#client-onboarding-and-renewal) · [Assessment exchange](#assessment-exchange) · [Assessment PDFs](#assessment-pdfs) · [Package command examples](#package-command-examples) · [Package changes and Undo](#package-changes-and-undo) · [Reactivation](#reactivation) · [Client assignment](#client-assignment) · [Weekly schedules](#weekly-schedules) · [Progress and report history](#progress-and-report-history)
+<!-- /workflows -->
+
+Choose a workflow to see its rules and routes together. Select a method and path for the full OpenAPI definition or a schema name for its fields. An asterisk marks a required parameter.
+
+## Client activity and attendance
+
+Directory status filtering, counts and ordering use participation across all purchases under [BR-039](../business-rules.md#br-039). The stored lifecycle `status` still controls manual deactivation. `DirectoryClient.last_attended_at` is nullable and uses the Singapore offset. It covers all authorized signed and completed visits, independently of history pagination. A Trainer sees only visits they trained. Session labels may include `inactiveFromPackages: true` when no purchase has usable credits and the client has purchase history. A client without purchase history has no exhaustion flag. Absence means false. The server calculates the flag across purchases because a calendar range or single session can contain only part of the purchase history. No additional profile request or contact fields are needed.
+
+For Pending clients, `intake_remaining` contains the number of incomplete forms for each person in directory order. Each count is between 0 and 11 and uses distinct forms whose current revision is completed. This field is null for clients outside intake and viewers without form access. The directory exposes no answers. When the field is absent or null, the UI must not infer a count. Purchase records determine whether a package is missing.
+
+Calendar and detail responses use the same intake rule as the directory. A session client label includes `intakePending` only when true. It carries no assessment answers or per-person counts. The stored lifecycle and package exhaustion indicators remain independent. See [calendar and session details](sessions-and-media.md#calendar-and-session-details).
+
+**Browser operations**
+
+| Named operation | Source status | Permission policy | Real API evidence owners |
+| --- | --- | --- | --- |
+| `clientService.getAll` | Connected | authenticated | [`test_directory_api.py`](../../backend/tests/test_directory_api.py); [`records.spec.js`](../../tests-api/records.spec.js) |
+| `clientService.getById` | Connected | authenticated | [`test_directory_api.py`](../../backend/tests/test_directory_api.py); [`test_client_notes.py`](../../backend/tests/test_client_notes.py); [`records.spec.js`](../../tests-api/records.spec.js) |
+
+<!-- routes directory portal/directory clients -->
+<!-- operations client-activity-and-attendance -->
+| Method, path and operation | Parameters | Body | Success responses | Transport security |
+| --- | --- | --- | --- | --- |
+| [`GET /api/directory`](../../backend/contracts/openapi.json#L40959) · `staffDirectory` | — | — | 200 [DirectorySnapshot](../../backend/contracts/openapi.json#L4110) | StaffSession |
+| [`GET /api/portal/directory`](../../backend/contracts/openapi.json#L57702) · `readPortalDirectoryPage` | query `resource`*, query `page`, query `subject`, query `revision`, query `query`, query `status`, query `kind`, query `gender`, query `trainer`, query `assigned`, query `frequency`, query `prepare` | — | 200 [DirectoryResponse](../../backend/contracts/openapi.json#L3863) | SessionCSRF + StaffSession |
+| [`GET /api/clients`](../../backend/contracts/openapi.json#L25469) · `listClients` | query `limit`, query `offset` | — | 200 [Page_ClientSummary_](../../backend/contracts/openapi.json#L7461) | StaffSession |
+| [`POST /api/clients`](../../backend/contracts/openapi.json#L25937) · `createClient` | header `Idempotency-Key`*, header `Origin`* | [CreateClient](../../backend/contracts/openapi.json#L2825) | 200 [CreatedClient](../../backend/contracts/openapi.json#L2954)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L566) | SessionCSRF + StaffSession |
+| [`GET /api/clients/{client_id}`](../../backend/contracts/openapi.json#L26440) · `getClient` | path `client_id`* | — | 200 [ClientDetail](../../backend/contracts/openapi.json#L1957) | StaffSession |
+<!-- /operations client-activity-and-attendance -->
+
+[API menu](index.md) · [Category workflows](#http-operations)
+
+## Directory visibility and private notes
+
+Trainer `/api/directory` clients follow current purchase assignments, regardless of purchase start, inactivity or credit exhaustion. This basic projection does not grant private coaching-note or write authority. Directory remarks are redacted unless an active started purchase with remaining credits grants coaching scope. Health notes remain outside the projection. The profile requests private notes only when that scope is present. Session-specific authority remains independently enforced.
+
+For active clients, `scope.personalWrite` also permits an active Trainer with the Owner’s `addClient` grant and an assigned active purchase with remaining credits, including a future start. The existing client detail save, retry and receipt lookup check current permission and assignment. Trainer contact requests send empty `remarks` and omit per-person `healthNotes`. The server preserves the stored values and rejects attempts to include private edits. Revocation changes the directory authority and blocks further saves or receipt reads.
+
+**Browser operations**
+
+| Named operation | Source status | Permission policy | Real API evidence owners |
+| --- | --- | --- | --- |
+| `clientService.update` | Connected: contacts, optional fields, general health notes and remarks | Owner/Admin and explicitly permitted assigned Trainers can edit contacts. Coaching notes use separate assignment rules. Assessment forms remain Owner/Admin. | [`test_client_details.py`](../../backend/tests/test_client_details.py); [`test_client_notes.py`](../../backend/tests/test_client_notes.py); [`records.spec.js`](../../tests-api/records.spec.js) |
+
+<!-- routes clients/personal-details client-detail-saves clients/notes client-note-saves -->
+<!-- operations directory-visibility-and-private-notes -->
+| Method, path and operation | Parameters | Body | Success responses | Transport security |
+| --- | --- | --- | --- | --- |
+| [`POST /api/clients/{client_id}/personal-details`](../../backend/contracts/openapi.json#L31286) · `saveClientPersonalDetails` | path `client_id`*, header `Idempotency-Key`*, header `Origin`* | [SaveClientDetails](../../backend/contracts/openapi.json#L11640) | 200 [ClientDetailState](../../backend/contracts/openapi.json#L2021)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L566) | SessionCSRF + StaffSession |
+| [`GET /api/client-detail-saves/{request_key}`](../../backend/contracts/openapi.json#L22100) · `reconcileClientPersonalDetails` | path `request_key`* | — | 200 [ClientDetailState](../../backend/contracts/openapi.json#L2021)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L566) | StaffSession |
+| [`GET /api/clients/{client_id}/notes`](../../backend/contracts/openapi.json#L28320) · `getClientNotes` | path `client_id`* | — | 200 [NoteView](../../backend/contracts/openapi.json#L6603) | StaffSession |
+| [`POST /api/clients/{client_id}/notes`](../../backend/contracts/openapi.json#L28774) · `saveClientNotes` | path `client_id`*, header `Idempotency-Key`*, header `Origin`* | [SaveNotes](../../backend/contracts/openapi.json#L11846) | 200 [NoteState](../../backend/contracts/openapi.json#L6583)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L566) | SessionCSRF + StaffSession |
+| [`GET /api/client-note-saves/{request_key}`](../../backend/contracts/openapi.json#L22580) · `reconcileClientNotes` | path `request_key`* | — | 200 [NoteState](../../backend/contracts/openapi.json#L6583)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L566) | StaffSession |
+<!-- /operations directory-visibility-and-private-notes -->
+
+[API menu](index.md) · [Category workflows](#http-operations)
+
+## Client onboarding and renewal
+
+Client creation accepts an omitted or empty `NewPerson.email` (default empty string). A supplied address still requires validation. Trainer/staff email remains mandatory. Blank-recipient welcome events are not queued, and adding an email later does not replay historical emails. Date display uses DD/MM/YYYY while API dates retain ISO YYYY-MM-DD. See [client creation](#client-activity-and-attendance) for the POST route.
+
+Onboarding and renewal matching accept an optional `sessionMinutes` (1–1439 whole minutes, default 60). A proposal must fit inside both availability windows on every purchased date. Renewal matching keeps the exact reviewed times when a saved schedule is supplied for that Trainer. The purchase command accepts the reviewed start/end times and rechecks coverage and conflicts during the write.
+
+[Renewal](../../backend/app/api/client_renewal.py) restricts the new Trainer purchase to self. See [Messages and reminders](reporting-and-operations.md#messages-and-reminders) for dismissal and its receipt.
+
+**Browser operations**
+
+| Named operation | Source status | Permission policy | Real API evidence owners |
+| --- | --- | --- | --- |
+| `clientService.create` | Connected | Owner/Admin or Trainer with Add and Edit Clients | [`test_client_creation.py`](../../backend/tests/test_client_creation.py); [`test_client_matching.py`](../../backend/tests/test_client_matching.py); [`records.spec.js`](../../tests-api/records.spec.js) |
+| `clientService.renewPackage` | Connected | Owner/Admin or eligible Trainer managing their own purchase under BR-038 | [`test_client_renewal_review.py`](../../backend/tests/test_client_renewal_review.py); [`test_client_renewal_save.py`](../../backend/tests/test_client_renewal_save.py); [`test_purchase_activation.py`](../../backend/tests/test_purchase_activation.py); [`records.spec.js`](../../tests-api/records.spec.js) |
+
+<!-- routes client-onboarding/matches client-creations clients/renewal-review clients/renewal-matches clients/packages client-renewals -->
+<!-- operations client-onboarding-and-renewal -->
+| Method, path and operation | Parameters | Body | Success responses | Transport security |
+| --- | --- | --- | --- | --- |
+| [`POST /api/client-onboarding/matches`](../../backend/contracts/openapi.json#L23060) · `previewClientTrainerMatches` | query `include_trainer_names`, header `Idempotency-Key`*, header `Origin`* | [MatchRequest](../../backend/contracts/openapi.json#L5649) | 200 [MatchResult](../../backend/contracts/openapi.json#L5710) | SessionCSRF + StaffSession |
+| [`GET /api/client-creations/{request_key}`](../../backend/contracts/openapi.json#L21140) · `reconcileClientCreation` | path `request_key`* | — | 200 [CreatedClient](../../backend/contracts/openapi.json#L2954)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L566) | StaffSession |
+| [`GET /api/clients/{client_id}/renewal-review`](../../backend/contracts/openapi.json#L35222) · `reviewClientPackageRenewal` | path `client_id`* | — | 200 [RenewalReview](../../backend/contracts/openapi.json#L10842) | StaffSession |
+| [`POST /api/clients/{client_id}/renewal-matches`](../../backend/contracts/openapi.json#L34723) · `previewClientRenewalMatches` | path `client_id`*, query `include_trainer_names`, header `Idempotency-Key`*, header `Origin`* | [RenewalMatchRequest](../../backend/contracts/openapi.json#L10694) | 200 [MatchResult](../../backend/contracts/openapi.json#L5710) | SessionCSRF + StaffSession |
+| [`POST /api/clients/{client_id}/packages`](../../backend/contracts/openapi.json#L29287) · `renewClientPackage` | path `client_id`*, header `Idempotency-Key`*, header `Origin`* | [RenewPackage](../../backend/contracts/openapi.json#L10612) | 200 [ClientRenewalState](../../backend/contracts/openapi.json#L2248)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L566) | SessionCSRF + StaffSession |
+| [`GET /api/client-renewals/{request_key}`](../../backend/contracts/openapi.json#L24029) · `reconcileClientRenewal` | path `request_key`* | — | 200 [ClientRenewalState](../../backend/contracts/openapi.json#L2248)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L566) | StaffSession |
+<!-- /operations client-onboarding-and-renewal -->
+
+[API menu](index.md) · [Category workflows](#http-operations)
+
+## Assessment exchange
+
+[Assessment operations](../../backend/app/api/assessments.py) recheck the current grant and eligible assignment for Trainer reads, drafts, completion and receipt recovery. Form PDF exchange remains Owner-only. The portal opens the current form. Revision reads preserve the audit record. See [Assessment PDFs](#assessment-pdfs) for file exchange.
+
+**Browser operations**
+
+| Named operation | Source status | Permission policy | Real API evidence owners |
+| --- | --- | --- | --- |
+| `clientService.saveAssessment` | Connected | Owner/Admin or eligible assigned Trainer with Add and Edit Clients under BR-004 | [`test_assessment_workflows.py`](../../backend/tests/test_assessment_workflows.py); [`records.spec.js`](../../tests-api/records.spec.js) |
+
+<!-- routes assessment-forms clients/assessment-records people/assessments assessments assessments/revisions assessment-saves -->
+<!-- operations assessment-exchange -->
+| Method, path and operation | Parameters | Body | Success responses | Transport security |
+| --- | --- | --- | --- | --- |
+| [`GET /api/assessment-forms`](../../backend/contracts/openapi.json#L17824) · `listAssessmentForms` | query `limit`, query `offset` | — | 200 [Page_FormDefinition_](../../backend/contracts/openapi.json#L7493) | StaffSession |
+| [`GET /api/clients/{client_id}/assessment-records`](../../backend/contracts/openapi.json#L26896) · `getClientAssessmentRecords` | path `client_id`* | — | 200 [ClientAssessmentRecords](../../backend/contracts/openapi.json#L1923) | StaffSession |
+| [`GET /api/people/{person_id}/assessments`](../../backend/contracts/openapi.json#L54235) · `listPersonAssessments` | path `person_id`*, query `limit`, query `offset`, query `formId` | — | 200 [Page_AssessmentRevision_](../../backend/contracts/openapi.json#L7429) | StaffSession |
+| [`POST /api/people/{person_id}/assessments`](../../backend/contracts/openapi.json#L54732) · `createPersonAssessment` | path `person_id`*, header `Idempotency-Key`*, header `Origin`* | [NewAssessment](../../backend/contracts/openapi.json#L6300) | 200 [AssessmentRevision](../../backend/contracts/openapi.json#L655)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L566) | SessionCSRF + StaffSession |
+| [`GET /api/assessments/{assessment_id}`](../../backend/contracts/openapi.json#L19690) · `getAssessment` | path `assessment_id`* | — | 200 [AssessmentRevision](../../backend/contracts/openapi.json#L655) | StaffSession |
+| [`GET /api/assessments/{assessment_id}/revisions`](../../backend/contracts/openapi.json#L20147) · `listAssessmentHistory` | path `assessment_id`*, query `limit`, query `offset` | — | 200 [Page_AssessmentRevision_](../../backend/contracts/openapi.json#L7429) | StaffSession |
+| [`POST /api/assessments/{assessment_id}/revisions`](../../backend/contracts/openapi.json#L20626) · `saveAssessmentRevision` | path `assessment_id`*, header `Idempotency-Key`*, header `Origin`* | [SaveAssessment](../../backend/contracts/openapi.json#L11502) | 200 [AssessmentRevision](../../backend/contracts/openapi.json#L655)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L566) | SessionCSRF + StaffSession |
+| [`GET /api/assessment-saves/{request_key}`](../../backend/contracts/openapi.json#L19209) · `reconcileAssessmentSave` | path `request_key`* | — | 200 [AssessmentRevision](../../backend/contracts/openapi.json#L655)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L566) | StaffSession |
+<!-- /operations assessment-exchange -->
+
+[API menu](index.md) · [Category workflows](#http-operations)
+
+## Assessment PDFs
+
+The [configured portal](../../src/services/defaultPortalServices.js) forwards [assessment PDF operations](../../src/services/portalService.js) through the same controls in the demo and API modes. The Owner walkthrough covers export, import and a reopened draft.
+
+**Export**
+
+The Owner-only assessment PDF API exports all 11 original-layout templates with current answers, readonly autofill and embedded export/person/form/version identities. Review uses POST solely to carry bounded PDF bytes and performs no durable write. It retains session authentication and CSRF but requires no idempotency key. Export and import are durable writes and require keys. A visible Owner toolbar may prepare one export before a download is requested. An export receipt proves preparation only. The authorized manifest and audit commit before rendering. If rendering is interrupted, the same key, person and version recover the same snapshot after authorization. Preparing an archive leaves answers and original-file history unchanged.
+
+**Import**
+
+Import Forms accepts 1–11 individual PDFs for a single person, one per form. Extract any ZIP before selecting files. Import inside an opened form accepts only its matching PDF. Review returns `replace` for each eligible form or `blocked` for a voided form. One blocked item prevents saving the whole batch.
+
+**Confirmation**
+
+On confirmation, every selected form becomes Draft, even if the answers are unchanged. Blanks erase earlier answers. An existing draft receives a new revision. A completed form gets a new draft occasion and keeps its original completion in history. Save all drafts and original files in one transaction. The server rejects stale review hashes. Filenames and embedded identities must both match. Uploaded PDFs are parsed in a bounded subprocess. Active content, flattened forms and foreign field identities are rejected. Original downloads remain Owner-only and audited.
+
+Authorize the Owner, check the person version, snapshot the answers and record preparation together. Release the connection before rendering. Retry with the original key after reauthorization. Review and confirmed import each parse the submission in one [isolated worker](../../backend/app/assessment_pdf_worker.py) with per-document checks. Reparse the actual bytes and verify the review hash before committing all changes together.
+
+<!-- routes people/assessment-pdfs/export people/assessment-pdfs/review people/assessment-pdfs/import assessment-pdf-imports people/assessment-pdfs/originals assessment-pdf-originals -->
+<!-- operations assessment-pdfs -->
+| Method, path and operation | Parameters | Body | Success responses | Transport security |
+| --- | --- | --- | --- | --- |
+| [`POST /api/people/{person_id}/assessment-pdfs/export`](../../backend/contracts/openapi.json#L52309) · `exportAssessmentPdfs` | path `person_id`*, header `Idempotency-Key`*, header `Origin`* | [PdfExportBody](../../backend/contracts/openapi.json#L8128) | 200 [PdfExportResult](../../backend/contracts/openapi.json#L8143) | SessionCSRF + StaffSession |
+| [`POST /api/people/{person_id}/assessment-pdfs/review`](../../backend/contracts/openapi.json#L53757) · `reviewAssessmentPdfs` | path `person_id`*, header `Origin`* | [PdfReviewBody](../../backend/contracts/openapi.json#L8299) | 200 [PdfReviewResult](../../backend/contracts/openapi.json#L8318) | SessionCSRF + StaffSession |
+| [`POST /api/people/{person_id}/assessment-pdfs/import`](../../backend/contracts/openapi.json#L52799) · `importAssessmentPdfs` | path `person_id`*, header `Idempotency-Key`*, header `Origin`* | [PdfImportBody](../../backend/contracts/openapi.json#L8190) | 200 [PdfImportResult](../../backend/contracts/openapi.json#L8215) | SessionCSRF + StaffSession |
+| [`GET /api/assessment-pdf-imports/{key}`](../../backend/contracts/openapi.json#L18295) · `recoverAssessmentPdfImport` | path `key`* | — | 200 [PdfImportResult](../../backend/contracts/openapi.json#L8215) | StaffSession |
+| [`GET /api/people/{person_id}/assessment-pdfs/originals`](../../backend/contracts/openapi.json#L53289) · `listOriginalAssessmentPdfs` | path `person_id`*, query `offset` | — | 200 [PdfOriginalPage](../../backend/contracts/openapi.json#L8246) | StaffSession |
+| [`GET /api/assessment-pdf-originals/{identity}`](../../backend/contracts/openapi.json#L18752) · `readOriginalAssessmentPdf` | path `identity`* | — | 200 [PdfFile](../../backend/contracts/openapi.json#L8166) | StaffSession |
+<!-- /operations assessment-pdfs -->
+
+[API menu](index.md) · [Category workflows](#http-operations)
+
+## Package command examples
+
+Package drafts accept an explicit `validityDays` from 1 to 3650. Omitting it preserves the legacy calculation. Existing purchase snapshots remain immutable.
+
+**Worked contract examples — synthetic data only.** These are illustrative fixtures, not captured traffic, available records or instructions to invoke a live endpoint. The package catalogue is a representative transactional workflow. Session/media/authentication operations have their own schemas and recovery owners. Cookie values, CSRF tokens and credentials are omitted. All POST examples assume a valid current operations session, exact configured `Origin`, JSON content type, session-bound `X-CSRF-Token` and the actor's UUID `Idempotency-Key`. Responses carry the server-generated `X-Request-ID` and `Cache-Control: no-store`. `example-request-id` below is a fictional support ID, not an authentication value.
+
+**Create and successful response.** `POST /api/packages`, with `Idempotency-Key: 11111111-1111-4111-8111-111111111111`, accepts `{"draft":{"name":"Example Strength Package","total":12,"status":"active"}}`. Illustrative HTTP 200: `{"id":"22222222-2222-4222-8222-222222222222","version":1,"revision":1,"status":"active","name":"Example Strength Package","total_sessions":12,"validity_days":90}`. The server derives 90 validity days from 12 sessions and supplies identity/version/revision. Existing purchased packages are not rewritten. See [package command owner](../../backend/app/api/packages.py) and [HTTP registration](../../backend/app/api/routes.py).
+
+**Reviewed update and stale rejection.** An update uses a new command key and the reviewed version: `{"id":"22222222-2222-4222-8222-222222222222","expectedVersion":1,"draft":{"name":"Example Strength Package","total":24,"status":"active"}}`. If another actor has already advanced the version, HTTP 409 is `{"error":{"code":"state_conflict","message":"Record changed or is read-only. Refresh and review it.","requestId":"example-request-id"}}`. Do not resubmit the stale draft with an invented version. Refresh and let the user review the new state. Only a definitive rejection permits a newly reviewed intent. No write from this rejected attempt is committed.
+
+**Key conflict and permission rejection.** Reusing a successfully recorded key with a different body returns HTTP 409: `{"error":{"code":"idempotency_conflict","message":"Review this request before retrying.","requestId":"example-request-id"}}`. This says the requested replacement was rejected. It does not erase the earlier successful command. A Trainer attempting the operations-only package save receives HTTP 403: `{"error":{"code":"forbidden","message":"This action requires operational access.","requestId":"example-request-id"}}`. Neither hidden buttons nor a guessed package ID grants access. Missing/foreign-record handling in other domains may intentionally use 404 instead of exposing existence.
+
+**Input rejection and expired session.** A package total outside 1–365 or an update missing its paired ID/version is rejected as HTTP 422: `{"error":{"code":"validation_error","message":"Request validation failed.","requestId":"example-request-id"}}`. A no-longer-valid session can receive HTTP 401: `{"error":{"code":"SESSION_EXPIRED","message":"Your session has ended. Sign in again.","requestId":"example-request-id"}}`. Retire private UI and follow sign-in recovery. Do not adopt another account's outstanding command or infer that an earlier ambiguous write did not commit.
+
+**Uncertain outcome and original receipt.** A timeout, `ECONNRESET` or lost HTTP response has **no trustworthy response body**. There is no invented `unknown` server status or JSON success envelope. Freeze the original body/key. An explicit Check reads `GET /api/packages/saves/11111111-1111-4111-8111-111111111111` using the original actor's current authorized session. HTTP 200 returns the original `DirectoryPackage` result shown above, even if a subsequent edit changed the live record. It is a receipt, not a fresh directory snapshot. Refresh the directory separately. If the receipt read succeeds but the refresh fails, preserve committed status and offer refresh recovery instead of saving again.
+
+**Receipt not found versus receipt unavailable.** The package reconciliation route serializes with its command's catalogue lock. A definitive authorized HTTP 404 is `{"error":{"code":"not_found","message":"The requested resource was not found.","requestId":"example-request-id"}}`. Only this matching owner/command recovery path may then allow an explicit confirmed retry of the same original body/key after current-authority checks. An arbitrary 404 or an unreadable/expired/forbidden receipt is not proof of no effect. Identical replay returns the original result without another version, notice or purchase change. A repeat network error or 503 leaves the outcome unresolved. Do not issue a new key, alter the frozen intent or run an automatic retry loop.
+
+**Browser operations**
+
+| Named operation | Source status | Permission policy | Real API evidence owners |
+| --- | --- | --- | --- |
+| `packageService.save` | Connected | operations | [`test_package_api.py`](../../backend/tests/test_package_api.py); [`persistence.spec.js`](../../tests-api/persistence.spec.js) |
+
+<!-- routes packages packages/saves -->
+<!-- operations package-command-examples -->
+| Method, path and operation | Parameters | Body | Success responses | Transport security |
+| --- | --- | --- | --- | --- |
+| [`POST /api/packages`](../../backend/contracts/openapi.json#L51326) · `savePackage` | header `Idempotency-Key`*, header `Origin`* | [SavePackage](../../backend/contracts/openapi.json#L11895) | 200 [DirectoryPackage](../../backend/contracts/openapi.json#L3441)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L566) | SessionCSRF + StaffSession |
+| [`GET /api/packages/saves/{request_key}`](../../backend/contracts/openapi.json#L51829) · `reconcilePackageSave` | path `request_key`* | — | 200 [DirectoryPackage](../../backend/contracts/openapi.json#L3441)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L566) | StaffSession |
+<!-- /operations package-command-examples -->
+
+[API menu](index.md) · [Category workflows](#http-operations)
+
+## Package changes and Undo
+
+[Package actions](../../backend/app/api/package_action_review.py) check ownership of every remaining booking. Review and commit enforce the same scope.
+
+Read the purchase and reversible event by key. [Delete eligible bookings](../../backend/app/api/package_action_save.py) by ID and version in a set. Scope notices to authorized recipients. Undo must check the latest event, expiry and credit history.
+
+**Browser operations**
+
+| Named operation | Source status | Permission policy | Real API evidence owners |
+| --- | --- | --- | --- |
+| `clientService.deactivatePackage` | Connected | Owner/Admin or eligible Trainer managing their own purchase under BR-038 | [backend](../../backend/tests/test_package_actions.py); [media](../../backend/tests/test_package_media.py); [browser](../../tests-api/package-actions.spec.js) |
+| `clientService.reactivatePackage` | Connected | Owner/Admin | [`test_package_reactivation_review.py`](../../backend/tests/test_package_reactivation_review.py); [`test_package_reactivation_save.py`](../../backend/tests/test_package_reactivation_save.py); [`records.spec.js`](../../tests-api/records.spec.js) |
+| `clientService.deletePackageSessions` | Connected | Owner/Admin or eligible Trainer managing their own purchase under BR-038 | [backend](../../backend/tests/test_package_actions.py); [media](../../backend/tests/test_package_media.py); [browser](../../tests-api/package-actions.spec.js) |
+
+<!-- routes clients/purchases/action-review clients/purchases/actions package-actions package-actions/undo-review package-actions/undo package-undos -->
+<!-- operations package-changes-and-undo -->
+| Method, path and operation | Parameters | Body | Success responses | Transport security |
+| --- | --- | --- | --- | --- |
+| [`GET /api/clients/{client_id}/purchases/{purchase_id}/action-review`](../../backend/contracts/openapi.json#L32265) · `reviewPackageAction` | path `client_id`*, path `purchase_id`*, query `operation`* | — | 200 [PackageActionReview](../../backend/contracts/openapi.json#L7033) | StaffSession |
+| [`POST /api/clients/{client_id}/purchases/{purchase_id}/actions`](../../backend/contracts/openapi.json#L32744) · `savePackageAction` | path `client_id`*, path `purchase_id`*, header `Idempotency-Key`*, header `Origin`* | [SavePackageAction](../../backend/contracts/openapi.json#L11932) | 200 [PackageActionState](../../backend/contracts/openapi.json#L7100)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L566) | SessionCSRF + StaffSession |
+| [`GET /api/package-actions/{key}`](../../backend/contracts/openapi.json#L49886) · `reconcilePackageAction` | path `key`* | — | 200 [PackageActionState](../../backend/contracts/openapi.json#L7100)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L566) | StaffSession |
+| [`GET /api/package-actions/{identity}/undo-review`](../../backend/contracts/openapi.json#L49430) · `undo_review_api_package_actions__identity__undo_review_get` | path `identity`* | — | 200 [PackageUndoReview](../../backend/contracts/openapi.json#L7350) | StaffSession |
+| [`POST /api/package-actions/{identity}/undo`](../../backend/contracts/openapi.json#L48917) · `undo_api_package_actions__identity__undo_post` | path `identity`*, header `Idempotency-Key`*, header `Origin`* | [UndoPackageDeletion](../../backend/contracts/openapi.json#L14244) | 200 [PackageUndoState](../../backend/contracts/openapi.json#L7402)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L566) | SessionCSRF + StaffSession |
+| [`GET /api/package-undos/{key}`](../../backend/contracts/openapi.json#L50846) · `undo_reconcile_api_package_undos__key__get` | path `key`* | — | 200 [PackageUndoState](../../backend/contracts/openapi.json#L7402)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L566) | StaffSession |
+<!-- /operations package-changes-and-undo -->
+
+[API menu](index.md) · [Category workflows](#http-operations)
+
+## Reactivation
+
+Use the client routes for account deactivation and reactivation. Use the purchase routes to restore one package.
+
+Read acknowledgements, debits and occupancy together for the locked bookings. Restore only records belonging to the selected deactivation. Recheck conflicts and calendar versions when applying the reviewed dates.
+
+**Browser operations**
+
+| Named operation | Source status | Permission policy | Real API evidence owners |
+| --- | --- | --- | --- |
+| `clientService.deactivate` | Connected | Owner/Admin | [`test_client_deactivation_api.py`](../../backend/tests/test_client_deactivation_api.py); [`records.spec.js`](../../tests-api/records.spec.js) |
+| `clientService.reactivate` | Connected; open-session retention | Owner/Admin | [`test_client_reactivation_review.py`](../../backend/tests/test_client_reactivation_review.py); [`test_client_reactivation_save.py`](../../backend/tests/test_client_reactivation_save.py); [`records.spec.js`](../../tests-api/records.spec.js) |
+
+<!-- routes clients/deactivation client-deactivations clients/reactivation-review clients/reactivation client-reactivations clients/packages/reactivation-review clients/packages/reactivation package-reactivations -->
+<!-- operations reactivation -->
+| Method, path and operation | Parameters | Body | Success responses | Transport security |
+| --- | --- | --- | --- | --- |
+| [`GET /api/clients/{client_id}/deactivation`](../../backend/contracts/openapi.json#L27353) · `reviewClientDeactivation` | path `client_id`* | — | 200 [DeactivationReview](../../backend/contracts/openapi.json#L3221) | StaffSession |
+| [`POST /api/clients/{client_id}/deactivation`](../../backend/contracts/openapi.json#L27807) · `deactivateClient` | path `client_id`*, header `Idempotency-Key`*, header `Origin`* | [DeactivateClient](../../backend/contracts/openapi.json#L3184) | 200 [DeactivationState](../../backend/contracts/openapi.json#L3269)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L566) | SessionCSRF + StaffSession |
+| [`GET /api/client-deactivations/{request_key}`](../../backend/contracts/openapi.json#L21620) · `reconcileClientDeactivation` | path `request_key`* | — | 200 [DeactivationState](../../backend/contracts/openapi.json#L3269)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L566) | StaffSession |
+| [`GET /api/clients/{client_id}/reactivation-review`](../../backend/contracts/openapi.json#L33780) · `reviewClientReactivation` | path `client_id`* | — | 200 [ClientReactivationReview](../../backend/contracts/openapi.json#L2162) | StaffSession |
+| [`POST /api/clients/{client_id}/reactivation-review`](../../backend/contracts/openapi.json#L34234) · `previewClientReactivationDates` | path `client_id`*, header `Idempotency-Key`*, header `Origin`* | [ReactivationDates](../../backend/contracts/openapi.json#L10153) | 200 [ClientReactivationReview](../../backend/contracts/openapi.json#L2162) | SessionCSRF + StaffSession |
+| [`POST /api/clients/{client_id}/reactivation`](../../backend/contracts/openapi.json#L33267) · `reactivateClient` | path `client_id`*, header `Idempotency-Key`*, header `Origin`* | [ReactivationDates](../../backend/contracts/openapi.json#L10153) | 200 [ClientReactivationState](../../backend/contracts/openapi.json#L2221)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L566) | SessionCSRF + StaffSession |
+| [`GET /api/client-reactivations/{request_key}`](../../backend/contracts/openapi.json#L23549) · `reconcileClientReactivation` | path `request_key`* | — | 200 [ClientReactivationState](../../backend/contracts/openapi.json#L2221)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L566) | StaffSession |
+| [`GET /api/clients/{client_id}/packages/{purchase_id}/reactivation-review`](../../backend/contracts/openapi.json#L30323) · `reviewPackageReactivation` | path `client_id`*, path `purchase_id`* | — | 200 [PackageReactivationReview](../../backend/contracts/openapi.json#L7252) | StaffSession |
+| [`POST /api/clients/{client_id}/packages/{purchase_id}/reactivation-review`](../../backend/contracts/openapi.json#L30787) · `previewPackageReactivationDates` | path `client_id`*, path `purchase_id`*, header `Idempotency-Key`*, header `Origin`* | [ReactivationDates](../../backend/contracts/openapi.json#L10153) | 200 [PackageReactivationReview](../../backend/contracts/openapi.json#L7252) | SessionCSRF + StaffSession |
+| [`POST /api/clients/{client_id}/packages/{purchase_id}/reactivation`](../../backend/contracts/openapi.json#L29800) · `reactivatePackage` | path `client_id`*, path `purchase_id`*, header `Idempotency-Key`*, header `Origin`* | [ReactivationDates](../../backend/contracts/openapi.json#L10153) | 200 [PackageReactivationState](../../backend/contracts/openapi.json#L7317)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L566) | SessionCSRF + StaffSession |
+| [`GET /api/package-reactivations/{request_key}`](../../backend/contracts/openapi.json#L50366) · `reconcilePackageReactivation` | path `request_key`* | — | 200 [PackageReactivationState](../../backend/contracts/openapi.json#L7317)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L566) | StaffSession |
+<!-- /operations reactivation -->
+
+[API menu](index.md) · [Category workflows](#http-operations)
+
+## Client assignment
+
+Group lifecycle events by purchase and deduplicate weekly requirements. Limit [conflict reads](../../backend/app/api/client_assignment.py) to eligible Trainers and overlapping intervals. Preserve historical responsibility and compare the locked scope with the preview.
+
+**Browser operations**
+
+| Named operation | Source status | Permission policy | Real API evidence owners |
+| --- | --- | --- | --- |
+| `clientService.reassignTrainer` | Connected | Owner/Admin only; active client and replacement | [`test_client_assignment_review.py`](../../backend/tests/test_client_assignment_review.py); [`test_client_assignment_save.py`](../../backend/tests/test_client_assignment_save.py); [`records.spec.js`](../../tests-api/records.spec.js) |
+
+<!-- routes clients/trainer-assignment-review clients/trainer-assignment client-trainer-assignments -->
+<!-- operations client-assignment -->
+| Method, path and operation | Parameters | Body | Success responses | Transport security |
+| --- | --- | --- | --- | --- |
+| [`GET /api/clients/{client_id}/trainer-assignment-review`](../../backend/contracts/openapi.json#L37157) · `reviewClientTrainerAssignment` | path `client_id`*, query `purchaseId` | — | 200 [AssignmentReview](../../backend/contracts/openapi.json#L966) | StaffSession |
+| [`POST /api/clients/{client_id}/trainer-assignment`](../../backend/contracts/openapi.json#L36644) · `saveClientTrainerAssignment` | path `client_id`*, header `Idempotency-Key`*, header `Origin`* | [SaveAssignment](../../backend/contracts/openapi.json#L11583) | 200 [AssignmentState](../../backend/contracts/openapi.json#L1111)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L566) | SessionCSRF + StaffSession |
+| [`GET /api/client-trainer-assignments/{request_key}`](../../backend/contracts/openapi.json#L24509) · `reconcileClientTrainerAssignment` | path `request_key`* | — | 200 [AssignmentState](../../backend/contracts/openapi.json#L1111)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L566) | StaffSession |
+<!-- /operations client-assignment -->
+
+[API menu](index.md) · [Category workflows](#http-operations)
+
+## Weekly schedules
+
+Review the existing slots and future bookings, then preview the same slot IDs with distinct weekdays and valid start and end times. A weekday or time change replaces manual overrides on all eligible upcoming bookings for that schedule. The preview reports the affected count. Supervised changes wait for approval. Recheck the original schedule and booking versions before applying. Record both dates and times for Undo and renumber in date order. See [BR-041](../business-rules.md#br-041).
+
+Project only required booking and Trainer columns on preview. Share [conflict checks](../../backend/app/api/calendar_conflicts.py) and exclude only bookings being moved. Save locks full rows, rechecks supervision and updates both endpoints together.
+
+**Browser operations**
+
+| Named operation | Source status | Permission policy | Real API evidence owners |
+| --- | --- | --- | --- |
+| `clientService.saveFixedWeeklySchedule` | Connected | Owner/Admin or the current purchase’s assigned active Trainer, including before its start date; private-note eligibility is separate; Trainer approval control enforced server-side | [`test_client_weekly_schedule.py`](../../backend/tests/test_client_weekly_schedule.py); [`records.spec.js`](../../tests-api/records.spec.js) |
+
+<!-- routes clients/weekly-schedule-review clients/weekly-schedule client-weekly-schedules -->
+<!-- operations weekly-schedules -->
+| Method, path and operation | Parameters | Body | Success responses | Transport security |
+| --- | --- | --- | --- | --- |
+| [`GET /api/clients/{client_id}/weekly-schedule-review`](../../backend/contracts/openapi.json#L38143) · `reviewClientWeeklySchedule` | path `client_id`* | — | 200 [ClientWeeklyReview](../../backend/contracts/openapi.json#L2359) | StaffSession |
+| [`POST /api/clients/{client_id}/weekly-schedule-review`](../../backend/contracts/openapi.json#L38597) · `previewClientWeeklySchedule` | path `client_id`*, header `Idempotency-Key`*, header `Origin`* | [SaveClientWeeklySchedule](../../backend/contracts/openapi.json#L11681) | 200 [ClientWeeklyPreview](../../backend/contracts/openapi.json#L2331) | SessionCSRF + StaffSession |
+| [`POST /api/clients/{client_id}/weekly-schedule`](../../backend/contracts/openapi.json#L37630) · `saveClientWeeklySchedule` | path `client_id`*, header `Idempotency-Key`*, header `Origin`* | [SaveClientWeeklySchedule](../../backend/contracts/openapi.json#L11681) | 200 [ClientWeeklyState](../../backend/contracts/openapi.json#L2526)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L566) | SessionCSRF + StaffSession |
+| [`GET /api/client-weekly-schedules/{request_key}`](../../backend/contracts/openapi.json#L24989) · `reconcileClientWeeklySchedule` | path `request_key`* | — | 200 [ClientWeeklyState](../../backend/contracts/openapi.json#L2526)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L566) | StaffSession |
+<!-- /operations weekly-schedules -->
+
+[API menu](index.md) · [Category workflows](#http-operations)
+
+## Progress and report history
+
+Read progress and prior actions for the selected client. Recover a report action using its original request key. See [sharing](reporting-and-operations.md#session-export) and [email](reporting-and-operations.md#explicit-report-email-br-065) for separate delivery requests.
+
+**Browser operations**
+
+| Named operation | Source status | Permission policy | Real API evidence owners |
+| --- | --- | --- | --- |
+| `clientService.recordProgressReportAction` | Connected | Scoped client report access, including retained historical/inactive reads | [backend](../../backend/tests/test_progress_reports_api.py); [browser](../../tests-api/progress-reports.spec.js) |
+| `clientService.progressReportHistory` | Connected | Owner/Admin only | [backend](../../backend/tests/test_progress_reports_api.py); [browser](../../tests-api/progress-reports.spec.js) |
+
+<!-- routes clients/progress clients/report-history clients/report-actions report-actions -->
+<!-- operations progress-and-report-history -->
+| Method, path and operation | Parameters | Body | Success responses | Transport security |
+| --- | --- | --- | --- | --- |
+| [`GET /api/clients/{client_id}/progress`](../../backend/contracts/openapi.json#L31799) · `read_client_progress_api_clients__client_id__progress_get` | path `client_id`*, query `include_counts` | — | 200 [ClientProgress](../../backend/contracts/openapi.json#L2122) | StaffSession |
+| [`GET /api/clients/{client_id}/report-history`](../../backend/contracts/openapi.json#L36167) · `read_progress_report_history_api_clients__client_id__report_history_get` | path `client_id`*, query `purchase_id` | — | 200 List of [ReportEvent](../../backend/contracts/openapi.json#L11045) | StaffSession |
+| [`POST /api/clients/{client_id}/report-actions`](../../backend/contracts/openapi.json#L35678) · `record_progress_report_api_clients__client_id__report_actions_post` | path `client_id`*, header `Idempotency-Key`*, header `Origin`* | [ReportAction](../../backend/contracts/openapi.json#L11000) | 200 [ReportEvent](../../backend/contracts/openapi.json#L11045) | SessionCSRF + StaffSession |
+| [`GET /api/report-actions/{request_key}`](../../backend/contracts/openapi.json#L65075) · `recover_progress_report_api_report_actions__request_key__get` | path `request_key`* | — | 200 [ReportEvent](../../backend/contracts/openapi.json#L11045) | StaffSession |
+<!-- /operations progress-and-report-history -->
+
+[API menu](index.md) · [Category workflows](#http-operations)

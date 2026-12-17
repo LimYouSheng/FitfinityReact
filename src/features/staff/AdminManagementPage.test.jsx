@@ -24,19 +24,30 @@ it('keeps an uncertain Admin policy save frozen until the original attempt is re
     details: { name: 'Test Admin', email: 'admin@example.test', phone_country_code: '+65', phone_number: '91234567', birthday: '1990-01-01', gender: 'Other' },
     approvalNeeded: Object.fromEntries(ADMIN_APPROVAL_FIELDS.map(([area]) => [area, ['exerciseLibrary', 'content'].includes(area)])),
   }
-  const changed = { ...record, version: 2, approvalNeeded: { ...record.approvalNeeded, content: false } }
+  const changed = { ...record, version: 2, dangerZone: { trainerRates: false, remuneration: true, trainerGrants: false }, approvalNeeded: { ...record.approvalNeeded, content: false } }
   const update = vi.fn().mockRejectedValueOnce(new Error('Lost response')).mockResolvedValue(changed)
   render(<ActionConfirmationProvider><EditGuardProvider><AdminManagementPage selectedId="admin" today="2026-10-31" services={{ staffService: { getById: async () => record, update } }} /></EditGuardProvider></ActionConfirmationProvider>)
   await screen.findByRole('heading', { name: 'Test Admin', exact: true })
   fireEvent.click(screen.getByRole('button', { name: 'Permissions', exact: true }))
   expect(screen.queryByText(/Role: Admin\./)).not.toBeInTheDocument()
-  expect(screen.getAllByRole('checkbox')).toHaveLength(17)
+  const boxes = screen.getAllByRole('checkbox')
+  expect(boxes).toHaveLength(20)
+  expect(boxes.map(box => box.checked)).toEqual([...Array(15).fill(true), ...Array(5).fill(false)])
+  const danger = within(screen.getByRole('region', { name: 'Danger Zone' }))
+  expect(danger.getAllByRole('checkbox')).toHaveLength(3)
+  expect(danger.getByRole('checkbox', { name: /^Manage Trainer Permissions/ })).toBeDisabled()
+  expect(danger.getByText('Edit individual permissions on Trainer profiles.')).toBeVisible()
+  for (const checkbox of danger.getAllByRole('checkbox')) {
+    expect(checkbox).not.toBeChecked()
+    expect(checkbox).toBeDisabled()
+  }
   expect(within(screen.getByRole('region', { name: 'Sharing', exact: true })).getAllByRole('checkbox')).toHaveLength(2)
   expect(within(screen.getByRole('region', { name: 'Clients', exact: true })).getAllByRole('checkbox')).toHaveLength(4)
   expect(screen.getByRole('checkbox', { name: 'Manage content', exact: true })).not.toBeChecked()
   expect(screen.getByRole('checkbox', { name: 'Manage the Exercise Library', exact: true })).not.toBeChecked()
   expect(screen.getByRole('checkbox', { name: 'Share progress reports', exact: true })).toBeChecked()
   fireEvent.click(screen.getByRole('button', { name: 'Edit', exact: true }))
+  fireEvent.click(danger.getByRole('checkbox', { name: /Manage Remuneration/ }))
   fireEvent.click(screen.getByRole('checkbox', { name: 'Manage content', exact: true }))
   fireEvent.click(screen.getByRole('button', { name: 'Save', exact: true }))
   fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Confirm', exact: true }))
@@ -50,6 +61,8 @@ it('keeps an uncertain Admin policy save frozen until the original attempt is re
   await screen.findByRole('button', { name: 'Edit', exact: true })
   expect(screen.getByRole('checkbox', { name: 'Manage content', exact: true })).toBeChecked()
   expect(update).toHaveBeenCalledTimes(2)
+  expect(danger.getByRole('checkbox', { name: /Manage Remuneration/ })).toBeChecked()
+  expect(update.mock.calls[0][0].body.dangerZone).toEqual(changed.dangerZone)
   expect(update.mock.calls[0][0].body.approvalNeeded).toEqual(changed.approvalNeeded)
   expect(update.mock.calls[1][0]).toEqual(update.mock.calls[0][0])
   const deactivate = screen.getByRole('button', { name: 'Deactivate Admin', exact: true })

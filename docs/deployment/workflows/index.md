@@ -1,6 +1,6 @@
 # GitHub deployment workflows and recovery
 
-*Documentation review · 16 December 2026, 13:05 SGT*
+*Documentation review · 17 December 2026, 10:25 SGT*
 
 The release workflow consolidates normal stages into one protected `coordinate` job after source eligibility, using existing dedicated roles and a single environment approval. It stores original stage inputs, run/attempt, source/profile, artifact hashes, operation and stack identities, and verified outcomes in the durable release record and uploaded `release-evidence` directory. Resume follows verified rollout; cleanup verification completes the release. A current schema skips only upgrade-worker stages. Failed or uncertain runs hold without replay; do not feed a coordinator run ID to manual child readers, which still authenticate their original workflow producers. Reconcile the retained stage receipts and resource state before explicit recovery. The successful developer release below verifies its specific path. CloudShell configuration and scheduled email activation remain separate operations.
 
@@ -10,7 +10,7 @@ The release workflow consolidates normal stages into one protected `coordinate` 
 
 ### Trainer package grant and session export
 
-Release the UI and API together with [migration 0063](../../../backend/migrations/versions/20261214_0063_trainer_packages.py), [0064](../../../backend/migrations/versions/20261215_0064_pending_clients.py), [0065](../../../backend/migrations/versions/20261215_0065_approval_batch.py) and matching [runtime grants](../../../backend/app/runtime-grants.json). Revision 0063 starts existing Trainers with package management disabled. Verify the deployed schema and a new Owner-created Trainer’s six defaults separately. Downgrade guards protect enabled grants, intake and availability state, unassigned journal entries and batch approval evidence. Follow the normal compatibility checks before rollback.
+Release the UI and API together with [migration 0063](../../../backend/migrations/versions/20261214_0063_trainer_packages.py), [0064](../../../backend/migrations/versions/20261215_0064_pending_clients.py), [0065](../../../backend/migrations/versions/20261215_0065_approval_batch.py), [0066](../../../backend/migrations/versions/20261217_0066_admin_grants.py) and matching [runtime grants](../../../backend/app/runtime-grants.json). Revision 0066 defaults every delegated Admin permission to off and refuses downgrade while any remain enabled. Revision 0063 starts existing Trainers with package management disabled. Verify the deployed schema and a new Owner-created Trainer’s six defaults separately. Downgrade guards protect enabled grants, intake and availability state, unassigned journal entries and batch approval evidence. Follow the normal compatibility checks before rollback.
 
 Session sharing uses the existing protected recording storage and browser picker. It needs no additional AWS resources or messaging credentials. Verify the [device handoff](../../uat/owner.md) after deployment. An image exception for an earlier runtime does not cover this candidate.
 

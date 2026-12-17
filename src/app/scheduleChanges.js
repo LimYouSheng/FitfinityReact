@@ -56,33 +56,42 @@ export function weeklyScheduleChanges(db, client, nextSlots, now = new Date()) {
   if (!client || client.status !== 'active') throw new Error('The client is no longer active.')
   const trainer = db.trainers.find(item => item.id === client.trainerId)
   if (trainer?.status !== 'active') throw new Error('The assigned trainer is no longer active.')
-  if (!Array.isArray(nextSlots) || nextSlots.length !== client.fixedWeeklySchedule.length || !nextSlots.length) throw new Error('Keep the existing weekly training days.')
+  if (!Array.isArray(nextSlots) || nextSlots.length !== client.fixedWeeklySchedule.length || !nextSlots.length) throw new Error('Keep the existing weekly session count.')
   const days = new Set()
   for (const slot of nextSlots) {
     const error = availabilityBlockError({ days: [slot.day], from: slot.from, to: slot.to })
     if (error) throw new Error(error)
-    if (days.has(slot.day) || !client.fixedWeeklySchedule.some(old => old.day === slot.day)) throw new Error('Keep the existing weekly training days.')
+    if (days.has(slot.day)) throw new Error('Choose a different day for each session.')
     days.add(slot.day)
   }
   const clock = businessNow(now, db.settings?.timeZone)
+  const original = client.fixedWeeklySchedule
+  if (new Set(nextSlots.map(s => s.id)).size !== nextSlots.length || original.some(old => !nextSlots.some(s => s.id === old.id))) throw new Error('Review the latest weekly schedule.')
+  const lastDates = new Map()
   const changes = db.sessions.filter(session => {
+    if (isOpenSession(session) || session.acknowledgement) return false
     if (session.clientId !== client.id || sessionIsInactive(client, session) || ['completed', 'cancelled'].includes(session.status)) return false
     const purchased = packageForRecord(client, session)
     if ((client.additionalPackages ?? []).some(item => item.id === purchased?.id)) return false
     return session.date > clock.date || (session.date === clock.date && session.from > clock.time)
-  }).map(session => {
-    // The editor changes times, not booking dates. New bookings carry their slot
-    // identity; legacy bookings can use their weekday or the sole weekly slot.
-    const identified = session.weeklySlotId && nextSlots.find(item => item.id === session.weeklySlotId)
-    const matchingDay = nextSlots.find(item => item.day === weekday(session.date))
-    const previousTime = client.fixedWeeklySchedule.filter(item => item.from === session.from && item.to === session.to)
-    const matchedPrevious = previousTime.length === 1 && nextSlots.find(item => item.day === previousTime[0].day)
-    const slot = identified || matchingDay || (nextSlots.length === 1 ? nextSlots[0] : matchedPrevious)
-    if (!slot) throw new Error(`The session on ${session.date} has no matching weekly slot. Review its date before changing the weekly schedule.`)
-    return { ...session, from: slot.from, to: slot.to }
+  }).sort((a, b) => a.date.localeCompare(b.date) || a.from.localeCompare(b.from) || a.id.localeCompare(b.id)).map(session => {
+    const day = weekday(session.date)
+    const matchingTime = original.filter(item => item.from === session.from && item.to === session.to)
+    const prior = original.find(item => item.id === session.weeklySlotId) ?? original.find(item => item.day === day)
+      ?? (original.length === 1 ? original[0] : matchingTime.length === 1 ? matchingTime[0] : null)
+    if (!prior) throw new Error(`The session on ${session.date} has no matching weekly slot. Review its date before changing the weekly schedule.`)
+    const slot = nextSlots.find(item => item.id === prior.id)
+    const target = parseDateOnly(session.date)
+    target.setUTCDate(target.getUTCDate() + DAYS.indexOf(slot.day) - DAYS.indexOf(day))
+    if (target.toISOString().slice(0, 10) < clock.date) target.setUTCDate(target.getUTCDate() + 7)
+    const key = JSON.stringify([session.packageId, slot.id])
+    const previous = lastDates.get(key)
+    if (previous && target <= previous) target.setTime(previous.getTime() + 7 * 86400000)
+    lastDates.set(key, target)
+    return { ...session, date: target.toISOString().slice(0, 10), from: slot.from, to: slot.to }
   }).filter(session => {
     const previous = db.sessions.find(item => item.id === session.id)
-    return session.from !== previous.from || session.to !== previous.to
+    return session.date !== previous.date || session.from !== previous.from || session.to !== previous.to
   })
   if (changes.some(session => session.date === clock.date && session.from <= clock.time)) throw new Error('A new session time would already have passed today.')
   const changedById = new Map(changes.map(session => [session.id, session]))
@@ -99,7 +108,7 @@ export function applyWeeklySchedule(db, client, slots) {
   const changes = weeklyScheduleChanges(db, client, slots)
   for (const changed of changes) {
     const session = db.sessions.find(item => item.id === changed.id)
-    Object.assign(session, { from: changed.from, to: changed.to })
+    Object.assign(session, { date: changed.date, from: changed.from, to: changed.to })
     if (session.outcome) session.outcome.durationMinutes = sessionDurationMinutes(session)
   }
   client.fixedWeeklySchedule = slots.map(slot => ({ ...slot }))

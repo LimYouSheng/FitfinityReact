@@ -319,3 +319,20 @@ it('separates changed sessions from approved evidence without allowing a second 
   expect(screen.getByLabelText('Current session breakdown')).toHaveTextContent('Revised name')
   expect(screen.queryByRole('button', { name: 'Approve Remuneration' })).toBeNull()
 })
+
+it('holds the Trainer cycle list across foreground revalidation and retires it on denial', async () => {
+  const data = payFixture()
+  const row = { key: '2026-09', cycle: payCycle('2026-09', data.settings.remuneration), trainers: cycleTrainers(data, '2026-09', owner) }
+  const refresh = Promise.withResolvers()
+  const readPayPage = vi.fn().mockResolvedValueOnce({ items: [row], currentPage: 1, total: 1, pageCount: 1 }).mockReturnValueOnce(refresh.promise)
+  const user = { id: 'trainer', role: 'trainer', trainerId: 't1' }
+  const node = serverAt => <PortalData value={{ snapshot: { user, policy: data.settings, serverAt, sessionGeneration: 0, capabilities: { readCaching: true } }, services: { readPayPage } }}><ApiRemunerationRoute onNavigate={vi.fn()} onOpenSession={vi.fn()} /></PortalData>
+  const view = render(node('opened'))
+  const cycle = await screen.findByRole('button', { name: 'View pay cycle 2026-09' })
+  view.rerender(node('resumed'))
+  expect(readPayPage).toHaveBeenCalledTimes(2)
+  expect(cycle).toBeVisible()
+  expect(document.querySelector('.resource-loading-bar')).toBeNull()
+  await act(async () => refresh.reject(Object.assign(new Error('Access denied'), { resourceDenied: true, status: 403 })))
+  expect(cycle).not.toBeInTheDocument()
+})

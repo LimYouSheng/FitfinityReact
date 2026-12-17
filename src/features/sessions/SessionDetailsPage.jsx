@@ -10,12 +10,11 @@ import SessionChangeDialogs from './SessionChangeDialogs.jsx'
 import useSessionSchedule from './useSessionSchedule.js'
 import { managesOperations } from '../../app/permissions.js'
 import { packageForRecord } from '../../app/clientPackages.js'
-import SignaturePad, { SignaturePreview } from '../../components/SignaturePad.jsx'
+import SignaturePad from '../../components/SignaturePad.jsx'
 import { validSignature } from '../../app/signature.js'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import ConfirmDialog from '../../components/ConfirmDialog.jsx'
 import Panel from '../../components/Panel.jsx'
-import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 import { useEditGuard } from '../../components/EditGuardProvider.jsx'
 import { sessionStatus, pendingSessionChanges, sessionActionError, sessionSigningError, sessionDurationMinutes } from '../../app/sessionRules.js'
 import { businessClock } from '../../app/clock.js'
@@ -77,7 +76,7 @@ export default function SessionDetailsPage({
   onPreviewPostponement,
   onPostpone,
 }) {
-  const confirmAction = useActionConfirmation()
+  const completing = useRef(false)
   const { setActiveEdit } = useEditGuard()
   const outcome = useMemo(() => ({
     trainerComments: '', ...session.outcome,
@@ -216,30 +215,20 @@ export default function SessionDetailsPage({
       finally { setSaving(false) }
       return
     }
-    if (!acknowledgementUncertain) setAcknowledgementMethod(null)
-    const commit = async () => {
-      setSaving(true)
-      try {
-        await onAcknowledge({ method, signerName: clientSignature?.signerName, note, signature: clientSignature?.signature, trainerSignature: signature, ...(acknowledgementReversalId ? { reversalId: acknowledgementReversalId } : {}) })
-        setAcknowledgementMethod(null)
-        setNote('')
-      } catch (failure) {
-        setAcknowledgementMethod(method)
-        setDetailsError(failure.message || 'Could not complete this action. Try again.')
-      } finally {
-        setSaving(false)
-      }
+    if (completing.current || saving) return
+    completing.current = true
+    setSaving(true)
+    setDetailsError('')
+    try {
+      await onAcknowledge({ method, signerName: clientSignature?.signerName, note, signature: clientSignature?.signature, trainerSignature: signature, ...(acknowledgementReversalId ? { reversalId: acknowledgementReversalId } : {}) })
+      setAcknowledgementMethod(null)
+      setNote('')
+    } catch (failure) {
+      setDetailsError(failure.message || 'Could not complete this action. Try again.')
+    } finally {
+      completing.current = false
+      setSaving(false)
     }
-    const confirmed = acknowledgementUncertain || await confirmAction({
-      title: 'Complete this session?',
-      message: method === 'late_no_show'
-        ? 'This records a late/no-show, completes the session and debits one package credit. It cannot be undone. You can later correct it to a client signature without another credit deduction.'
-        : 'This permanently saves your trainer signature, completes the session and debits one package credit. It cannot be undone.',
-      confirmLabel: 'Complete Session',
-      detail: method === 'signature' ? <SignaturePreview strokes={clientSignature?.signature ?? []} label="Review client signature" /> : null,
-    }, commit)
-    if (acknowledgementUncertain) await commit()
-    else if (!confirmed) setAcknowledgementMethod(method)
   }
 
   const pendingChanges = pendingSessionChanges(messages, session.id)
@@ -304,7 +293,7 @@ export default function SessionDetailsPage({
       <ConfirmDialog
         open={signing.pending || Boolean(acknowledgementMethod)}
         title={signingKind === 'trainer' ? 'Trainer signature' : 'Client signature'}
-        busyLabel={saving && 'Saving'} confirmLabel={acknowledgementUncertain ? 'Check original acknowledgement' : completionReview ? 'Confirm' : 'Save Signature'}
+        busyLabel={saving && 'Saving'} confirmLabel={acknowledgementUncertain ? 'Check original acknowledgement' : completionReview ? 'Complete Session' : 'Save Signature'}
         confirmDisabled={signing.pending || saving || (completionReview && acknowledgementMethod === 'signature' && !currentSignoffs.some(row => row.kind === 'client')) || (!signerName.trim() || !validSignature(signature))}
         cancelDisabled={saving || acknowledgementUncertain}
         onCancel={() => { if (signing.pending) return signing.cancel(); if (!saving && !acknowledgementUncertain) setAcknowledgementMethod(null) }}
@@ -312,13 +301,13 @@ export default function SessionDetailsPage({
       >
         {signing.pending && <LoadingIndicator label="Loading signature details…" />}
         {completionReview && !signing.pending && <>
-          <p>{currentSignoffs.some(row => row.kind === 'client') ? 'Client signature saved. Confirming your signature will prompt you to complete this session.' : 'Save the client signature first, or select late / no-show below.'}</p>
+          <p>{currentSignoffs.some(row => row.kind === 'client') ? 'Completing this session saves your signature and deducts one package credit.' : 'Save the client signature first, or select late / no-show below.'}</p>
           {!session.acknowledgement && !currentSignoffs.some(row => row.kind === 'client') && <label className="acknowledgement-method-switch">
             <input autoComplete="off" type="checkbox" checked={acknowledgementMethod === 'late_no_show'} disabled={signing.pending || saving || acknowledgementUncertain}
               onChange={event => setAcknowledgementMethod(event.target.checked ? 'late_no_show' : 'signature')} />
             Record late / no-show instead
           </label>}
-          {acknowledgementMethod === 'late_no_show' && <p>This records that the client was over 15 minutes late or did not attend. It is saved when you confirm completion.</p>}
+          {acknowledgementMethod === 'late_no_show' && <p>Completing a late / no-show session deducts one package credit.</p>}
         </>}
         <label className="acknowledgement-field">
           {signingKind === 'trainer' ? 'Trainer name' : 'Client name'}
