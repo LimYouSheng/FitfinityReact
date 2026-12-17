@@ -1,8 +1,8 @@
 # Notifications
 
-*Documentation review · 17 December 2026, 13:44 SGT*
+*Documentation review · 17 December 2026, 13:54 SGT*
 
-[Approved session wording](#approved-session-wording) · [Trainer and Admin approvals](#trainer-and-admin-approvals) · [Client and package management](#client-and-package-management) · [Staff and client channels](#channels-by-recipient) · [Messages](#current-messages-audience) · [Booking transfer](#direct-booking-transfer) · [Banners](#what-the-person-using-the-app-sees) · [POST inventory](#operation-inventory) · [Proposed device alerts](#proposed-device-alerts-for-review)
+[Approved session wording](#approved-session-wording) · [Trainer and Admin approvals](#trainer-and-admin-approvals) · [Client and package management](#client-and-package-management) · [Remuneration and rates](#remuneration-and-rates) · [Staff and client channels](#channels-by-recipient) · [Messages](#current-messages-audience) · [Booking transfer](#direct-booking-transfer) · [Banners](#what-the-person-using-the-app-sees) · [POST inventory](#operation-inventory) · [Proposed device alerts](#proposed-device-alerts-for-review)
 
 ## Approved session wording
 
@@ -119,6 +119,37 @@ Approved for the combined notification update. Implementation is deferred. Route
 - Align [packages added by operations](../../backend/app/api/client_renewal_save.py) and [two-credit reminders](../../backend/app/api/session_acknowledgements.py) with [renewal dismissal](../../backend/app/api/renewal_dismissal.py) and the [demo](../../src/app/renewals.js).
 - Check a client with two packages assigned to different Trainers. Verify each package notice reaches its own Trainer. For renewal, preserve the existing eligibility check when another usable package exists.
 - After permanent reassignment, verify new reminders and dismissal follow the new package Trainer. A one-session cover changes only the affected session notifications.
+
+## Remuneration and rates
+
+Approved for the combined notification update. The current [API](../../backend/app/api/remuneration.py) still includes amounts in approval messages and writes one management notice per Trainer during batch approval.
+
+Use the recorded approver or editor's name, including an authorized Admin. Keep amounts and rates out of banners, Messages and push. The authorized remuneration breakdown retains its amount visibility control. Approval does not confirm payment. These events send no automatic email.
+
+| Action | Banner |
+| --- | --- |
+| Update rates | Trainer rates updated. |
+| Approve one Trainer | Remuneration approved. |
+| Approve All | Remuneration approved for {count} trainers. |
+| Stale review | Remuneration has changed. Review the latest details. |
+| Missing rates | Set trainer rates before approving. |
+
+Use the committed cycle dates and completed session count. For Approve All, count only the Trainers and sessions in the approved batch. Use singular wording for a count of one.
+
+| Reader and event | Message title | Body lines | Action |
+| --- | --- | --- | --- |
+| Affected Trainer, rates changed | Session rates updated | Updated by {editor}<br>View your profile to check your new rates. | — |
+| Management, rates changed | Session rates updated · {trainer} | Updated by {editor} | — |
+| Affected Trainer, either approval path | Remuneration approved | {start} – {end}<br>{sessions} completed sessions<br>Approved by {approver} | View Remuneration |
+| Management, individual approval | Remuneration approved · {trainer} | {start} – {end}<br>{sessions} completed sessions<br>Approved by {approver} | — |
+| Management, Approve All | Remuneration approved | {start} – {end}<br>{count} trainers · {sessions} completed sessions<br>Approved by {approver} | View Remuneration |
+
+Owners see management notices. Admins need Manage Trainer Rates for rates and Manage Remuneration for approvals. Approve All creates one consolidated management message for the batch and one private message for each approved Trainer. Each Trainer sees only their own result. Preserve the original actor and prevent duplicate notifications on recovery or retry.
+
+| Future push to the affected Trainer only | Body |
+| --- | --- |
+| Session rates updated | Open Fitfinity to view your new rates. |
+| Remuneration approved | Your remuneration is ready to view. |
 
 ## Delivery and privacy
 
