@@ -1,6 +1,12 @@
 # Fitfinity complete journey
 
-*Last updated · 17 December 2026, 20:33 SGT*
+*Last updated · 17 December 2026, 22:50 SGT*
+
+## 17 December 2026 Singapore — Minimal Lambda runtime
+
+[PR 237](https://github.com/LimYouSheng/FitfinityReact/pull/237) and [main attempt 3](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50059009222/attempts/3) passed on identical trees. Two slower tablet journeys exceeded their deadlines on attempts 1 and 2. A phone notification dismissal timed out on attempt 2. The pass leaves timing sensitivity open.
+
+[Image run 50075050809](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50075050809) published `sha256:626c72d03d36d403f240e947fbbdbe8e09d65ca2bde676b54339c0e1d62bfb33` and stopped before deployment. ECR classified [CVE-2026-151128](https://security-tracker.debian.org/tracker/CVE-2026-151128) and [CVE-2026-151129](https://security-tracker.debian.org/tracker/CVE-2026-151129) as critical. The Python base lacked Module::Load, but Debian still listed the source package as vulnerable. The release stage now excludes Perl. The older local test image failed the new Perl check. Local startup and PDF tests exposed the need to check native libraries independently, including greenlet’s C++ dependency. Full adapter, migration and scan evidence belong to the new image.
 
 ## 17 December 2026 Singapore — Popup layout checks
 

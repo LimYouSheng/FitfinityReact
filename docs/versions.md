@@ -1,6 +1,6 @@
 # Fitfinity versions
 
-*Documentation review · 16 December 2026, 14:07 SGT*
+*Documentation review · 17 December 2026, 22:50 SGT*
 
 Run `npm run versions:refresh` to rebuild the tables from the repository inputs, then `npm run verify:dependencies` to check them. Record deployed images and provider versions separately in [Journey](journey.md).
 
@@ -16,7 +16,8 @@ Run `npm run versions:refresh` to rebuild the tables from the repository inputs,
 | Node.js | 24 selected by .nvmrc; supported >=24.15.0 <25 | [.github/workflows/verify.yml](../.github/workflows/verify.yml) and other workflows; build/test runtime |
 | npm | Bundled with selected Node; not independently pinned | Capture `node --version` and `npm --version` for each verification/release |
 | Python | 3.12.16; supported range >=3.12,<3.13 | [backend/Dockerfile](../backend/Dockerfile), [pyproject.toml](../backend/pyproject.toml) |
-| Backend base image | `python:3.12.16-slim-trixie` | Dockerfile; Debian 13 (Trixie); tag is not a digest lock |
+| Backend base image | `python:3.12.16-slim-trixie` | Debian 13 Python build and test stage. This tag can move. |
+| Lambda runtime base | `gcr.io/distroless/base-debian13:nonroot@sha256:90ec1ffea069bc956aefca8e868eaf22db7126950e25fc63913c07a5c518ec75` | [Distroless](https://github.com/GoogleContainerTools/distroless) on Debian 13. The deployed stage adds CPython, its required libraries, the application and the Lambda adapter. |
 | Lambda Web Adapter | `1.0.1`; upstream commit `dae48cbe1c2c90607df64e61e223f71710e8b894`; builder `rust:1.91.1-slim-trixie` | Checksum-pinned upstream source and locked Cargo dependencies; Rust compiler stays in the build stage |
 | Local/test PostgreSQL | `postgres:17.11-bookworm` | [backend/compose.yaml](../backend/compose.yaml); Debian 12 (Bookworm); local/test only |
 | RDS engine configuration | PostgreSQL 17.11 | [backend/infrastructure/test-foundation.json](../backend/infrastructure/test-foundation.json); desired configuration, not a current live query |
@@ -25,7 +26,7 @@ Run `npm run versions:refresh` to rebuild the tables from the repository inputs,
 | API browser CI host | `ubuntu-24.04` | verify.yml; explicit OS baseline, hosted image/package patches still change |
 | Backend, visual and release CI hosts | `ubuntu-latest` | Check the job in [.github/workflows](../.github/workflows) for platform overrides and the run for the actual image. |
 | Browser system packages | Installed by Playwright through APT; exact versions not locked | [scripts/prepare-browser-apt.py](../scripts/prepare-browser-apt.py) selects official main archive; signing keys and suites retained |
-| Perl/OpenSSL build floors | `perl-base >=5.40.1-6+deb13u1`; `libssl3t64 >=3.5.7-1~deb13u2` | Dockerfile runs APT upgrade then checks these minimums; actual installed versions may be newer |
+| Perl/OpenSSL build floors | `perl-base >=5.40.1-6+deb13u1`; `libssl3t64 >=3.5.7-1~deb13u2` | The Python build stage checks these floors after APT upgrade. The final runtime excludes Perl and sources OpenSSL from its pinned base. |
 
 The optional `FITFINITY_BROWSER_BACKEND_IMAGE` and `FITFINITY_BROWSER_RUNNER_IMAGE` overrides select environment-prepared images, not additional production pins. Their actual digest and contents must be captured when used. The rejected official Playwright container trial is not part of the selected runtime.
 
@@ -470,7 +471,7 @@ These SHA256 values identify the source inputs used above. The dependency guard 
 | [backend/pyproject.toml](../backend/pyproject.toml) | `7e7f8ecb61923a310c66e6305af529fa765d3b0eb821e765b356f587fa0205ea` |
 | [backend/requirements.lock](../backend/requirements.lock) | `72ee7b3b9db8309434df764342986ed08839f10065e59c042fc1aedf173cc153` |
 | [backend/requirements-test.lock](../backend/requirements-test.lock) | `5131c4c4a34ded25c13eaccde573e772ca45834722a34f56ea855966782bf3f5` |
-| [backend/Dockerfile](../backend/Dockerfile) | `9b2deb1e83fe88958bb8c1dd60dda678bc49d1e1760572d01b34362ed8c68541` |
+| [backend/Dockerfile](../backend/Dockerfile) | `53bd984e093091f58250b8d9fb11aedcf1a81cd627b2152daf1fa7762de0bed4` |
 | [backend/compose.yaml](../backend/compose.yaml) | `e51b5ad90deca4a8aa500128e864c63d1f6b8f1e14bc11bcdf008ffa10b180c7` |
 | [backend/compose.browser.yaml](../backend/compose.browser.yaml) | `b0a7da6ed501b990f3536e3043b8a175fd53206d1e3d3fefcd744b9201f77a8a` |
 | [backend/infrastructure/test-foundation.json](../backend/infrastructure/test-foundation.json) | `fc3671d622fce133ea5a2cec81d400e48de906269b2d61747aa61200b65bb5c1` |
@@ -480,7 +481,7 @@ These SHA256 values identify the source inputs used above. The dependency guard 
 | [.github/workflows/aws-maintenance.yml](../.github/workflows/aws-maintenance.yml) | `53cc80110cb358add91cb944586538e5b8fa692c913b54d33ef00337c356a562` |
 | [.github/workflows/aws-private-runtime.yml](../.github/workflows/aws-private-runtime.yml) | `9e62d05b3a9378301311fd0b7559281bb148209487d53a281e795a9ac1b657ae` |
 | [.github/workflows/aws-release-observe.yml](../.github/workflows/aws-release-observe.yml) | `9ad48f592989a8648dafa73c514055fe1b8a836d5e35b3db70247b70905d3702` |
-| [.github/workflows/aws-release-prepare.yml](../.github/workflows/aws-release-prepare.yml) | `6c5bd3982584f1ba2b7ac8da52e675ce88017a7b8892dd55070a85ee92986dfe` |
+| [.github/workflows/aws-release-prepare.yml](../.github/workflows/aws-release-prepare.yml) | `4189a4b8ec8e798f6cd92b8292635f4a36bff2cda13013df8ad93b510d2036ab` |
 | [.github/workflows/aws-release.yml](../.github/workflows/aws-release.yml) | `5dafe6879193fe561480abe8663008073ff02508dcaac2cb07464c0b89084540` |
 | [.github/workflows/aws-rollout.yml](../.github/workflows/aws-rollout.yml) | `a180679d823012377e1dc1053d020018110d736ab80877c4726fa6fc3e5fa6f8` |
 | [.github/workflows/aws-schema-probe.yml](../.github/workflows/aws-schema-probe.yml) | `b11febdb17b6a1f3fe7ce7db3c10ba536841f03f8ac55e1593bf01588bd27bda` |
