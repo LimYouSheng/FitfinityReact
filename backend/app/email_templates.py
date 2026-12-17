@@ -105,6 +105,13 @@ def render(kind, values):
             + package_summary(values)
             + "\n\nYour trainer will help you arrange your sessions. No app login is required."
         )
+    elif kind == "session_reminder":
+        subject = "Your OneFitfinity session is tomorrow"
+        body = (
+            "Your training session is tomorrow.\n\n"
+            f"Date: {display_date(values['date'])}\nTime: {values['time']} SGT\n"
+            f"Trainer: {values['trainer']}"
+        )
     elif kind == "trainer_termination":
         subject = "Your OneFitfinity account has been deactivated"
         body = (

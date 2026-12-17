@@ -1,6 +1,6 @@
 # Transactional email setup
 
-*Documentation review · 17 December 2026, 14:52 SGT*
+*Documentation review · 17 December 2026, 17:40 SGT*
 
 SES delivery defaults to disabled. Verify each target’s sender, sandbox or production status, worker configuration, schedule, queue and test inboxes independently. See [delivery evidence](../journey.md#email-evidence) for earlier observations.
 
@@ -36,6 +36,7 @@ The source invitation template includes optional iPhone Safari (Share → Add to
 | Trainer deactivation | Trainer contact email | Account deactivation notice. |
 | Client creation with first package | Each client person | One combined welcome, assigned trainer, initial credits and inclusive validity dates; explicitly no app login. |
 | Package added to an existing client, including their first purchase | Each client person | Purchased package, credits and inclusive validity dates. |
+| Day before training | Each client person with an email address | One reminder with the booked date, Singapore time and session Trainer. |
 | Session acknowledgement | Each client person | Completion or chargeable no-show with balance and validity. Corrections state that no additional credit was deducted. |
 | Explicit confirmation via the report email API | Each client person | Progress report from persisted measurements; no private trainer comments or video files. |
 
@@ -44,6 +45,14 @@ The dispatcher renders escaped HTML from the queued content and includes a plain
 Existing Cognito password-recovery and login-email verification messages also inherit the configured pool sender. Authenticator-app MFA continues to use authenticator codes, not emailed codes.
 
 Each person receives a separate message, including couples. Creating a client with a package queues one combined message per person with an email address. Creating a client without a package queues no welcome. A purchase added later sends a purchase notice. Progress in the portal uses the device share sheet and does not invoke the report email API. No-show confirmation and its later signature correction each queue an acknowledgement update, both showing the same single used credit; retrying either original request does not queue another message. Report preparation and Owner approval never send mail. The recipient/content preview is rechecked at submission. Repeated identical report content for the same actor returns the original receipt, including after a fresh login. Approval and report-email recovery remain separate operations.
+
+### Training reminders
+
+The [signed dispatcher](../../backend/app/email_dispatch.py) checks the oldest eligible pending email first. When that queue has no work, it can use the same minute’s slot for [one reminder](../../backend/app/session_reminders.py) from 18:00 until midnight Singapore time. It checks tomorrow’s live bookings each minute. No extra schedule, staff action or app login is required. Both transactional email and the worker schedule must be enabled for automatic delivery.
+
+Allow for **at most 360 attempts per evening**, shared with other email and retries. Verify the expected volume and actual schedule before enabling. A disabled or overloaded worker can miss the window. It never catches up with a “tomorrow” message on the training date. An empty queue during the window can still lead to an email. For a controlled single-message canary, run outside the window or verify all eligible bookings and recipients as well as the queue.
+
+The reminder and lease commit together before SES submission. Each session, person and booked date has one reminder. Check the current time, contact and booking again after an explicit throttle. A stale retry ends as `failed` with `reminder_superseded` and makes no provider call. A new training date has its own window. A same-date change does not send a replacement or recall mail already handed to SES. Keep unknown outcomes for reconciliation.
 
 ## Configuration order
 
@@ -180,9 +189,9 @@ COMMIT;
 ```
 
 4. For a controlled test with the rule still off, use only an authorized synthetic event for a verified test address. Confirm there is exactly one intended pending message, no other work and no concurrent writers. Follow [dispatcher verification](#verify-the-developer-dispatcher), invoke the verified worker once with client retries disabled and check its delivery record and the inbox. Investigate any refusal or uncertain result before proceeding. A worker invocation can send an email.
-5. For automatic delivery, confirm that the entire pending backlog is intended for dispatch. When approved, open **EventBridge → Rules** in Singapore and enable the exact rule identified by the `Schedule` resource of `fitfinity-test-email-dispatch`. Check its sole target is the installed worker. Read the rule back and confirm `ENABLED`. It processes at most one eligible message per minute across the application. Disable the same rule to stop future ticks. An invocation in flight can still finish. The installation template defaults to disabled, so recheck after worker changes.
+5. For automatic delivery, verify the entire pending backlog and tomorrow’s [training reminder](#training-reminders) recipients. When approved, open **EventBridge → Rules** in Singapore and enable the exact rule identified by the `Schedule` resource of `fitfinity-test-email-dispatch`. Check its sole target is the installed worker. Read the rule back and confirm `ENABLED`. It processes at most one eligible message per minute across the application. Disable the same rule to stop future ticks. An invocation in flight can still finish. The installation template defaults to disabled, so recheck after worker changes.
 
-No separate email is expected for a package template or the first signature. Client creation with a first purchase queues a single welcome per supplied email. A later purchase queues its own package notice. Confirming **Complete Session** queues the balance update. If mail is enabled while the schedule is paused, events still accumulate. Never create duplicate bookings or complete a session again to test delivery.
+No separate email is expected for a package template or the first signature. Client creation with a first purchase queues a single welcome per supplied email. A later purchase queues its own package notice. Completing a session with the final required signature queues the balance update. If mail is enabled while the schedule is paused, business emails still accumulate. New training reminders are selected only when the dispatcher runs. Never create duplicate bookings or complete a session again to test delivery.
 
 ## Verify the developer dispatcher
 
@@ -190,7 +199,7 @@ Inspect the installed dispatcher, schedule and alias before invoking anything. E
 
 Before a controlled test, resolve the `Worker`, `Role`, `Boundary` and `Schedule` resources from that stack and the `ApiAlias` resource from `fitfinity-test-login`. Compare the worker's configured role and alias ARN, its dedicated signing-secret ARN, the role's permissions boundary and the disabled rule's sole Lambda target against the installed template. These are metadata checks and require no signing-key value. The worker role and its boundary permit invoking the configured alias, reading the dedicated secret and writing the worker's logs. The application role owns the SES grant.
 
-The dispatcher selects the oldest eligible, unlocked pending delivery. Check that the eligible queue is confined to the authorized test scope before invoking once with client retries disabled. Keep the invocation request ID. A worker reply of `{"dispatched":true}` establishes that the application returned HTTP 200. Inspect the original queue row and its stored provider message ID to verify SES acceptance, then confirm inbox receipt separately. After a timeout or ambiguous response, inspect the original request and row before any further dispatch. The local worker update returns and logs `delivery_state` and the processed `delivery_id`, with `empty` when no row was eligible. Deployment of this reporting change is pending.
+Check that the eligible queue and any [training reminders](#training-reminders) are confined to the authorized test scope before invoking once with client retries disabled. Keep the invocation request ID. A worker reply of `{"dispatched":true}` establishes that the application returned HTTP 200. Inspect the original queue row and its stored provider message ID to verify SES acceptance, then confirm inbox receipt separately. After a timeout or ambiguous response, inspect the original request and row before any further dispatch. The local worker update returns and logs `delivery_state` and the processed `delivery_id`, with `empty` when no row was eligible. Deployment of this reporting change is pending.
 
 ## Failure and recovery
 

@@ -1,6 +1,16 @@
 # Fitfinity complete journey
 
-*Last updated · 17 December 2026, 16:27 SGT*
+*Last updated · 17 December 2026, 17:45 SGT*
+
+## 17 December 2026 Singapore — Day-before training reminders
+
+The first isolated PostgreSQL test returned no email at 18:00 SGT for tomorrow’s booking. The [dispatcher](../backend/app/email_delivery.py) now uses a free slot to select a live booking, records each addressed person independently and rechecks any throttled attempt. The test for planned bookings explicitly sets that state. Competing dispatch and in-progress edit tests use independent database pools so they exercise PostgreSQL row locks.
+
+All 78 focused backend tests passed, including 17 new cases and 61 existing transactional email, acknowledgement, postponement and report cases. Independent discovery agreed on 1,696 backend cases. The signed session journey captured the welcome and the following day’s reminder in isolated desktop, phone and tablet browsers. The synthetic provider made no SES calls. The database schema, release controls and sender configuration stayed unchanged.
+
+## 17 December 2026 Singapore — Verification after the notifications merge
+
+[PR 235](https://github.com/LimYouSheng/FitfinityReact/pull/235) merged at `86d8c108`. [PR 236](https://github.com/LimYouSheng/FitfinityReact/pull/236) merged at `ee7dc0eb` after [verification](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50012484499) on the identical tree. The separate [main run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50017552145) lost three macOS runner assignments and timed out during two concurrent tablet journeys. The local two-worker check reproduced the Admin deadline after approval. Both journeys passed in isolation with one worker and the same deadlines. A targeted rerun was requested for the affected jobs and dependents.
 
 ## 17 December 2026 Singapore — Distinguishing stale edits from simultaneous saves
 

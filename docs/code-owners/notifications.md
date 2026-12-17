@@ -1,6 +1,6 @@
 # Notifications
 
-*Documentation review · 17 December 2026, 14:59 SGT*
+*Documentation review · 17 December 2026, 17:40 SGT*
 
 [Approved session wording](#approved-session-wording) · [Trainer and Admin approvals](#trainer-and-admin-approvals) · [Client and package management](#client-and-package-management) · [Renewal follow-ups](#renewal-follow-ups) · [Remuneration and rates](#remuneration-and-rates) · [Account, permissions and security](#account-permissions-and-security) · [Email templates](#approved-email-templates) · [Errors and connection banners](#errors-and-connection-banners) · [Staff and client channels](#channels-by-recipient) · [Messages](#current-messages-audience) · [Booking transfer](#direct-booking-transfer) · [Banners](#what-the-person-using-the-app-sees) · [POST inventory](#operation-inventory) · [Proposed device alerts](#proposed-device-alerts-for-review)
 
@@ -209,7 +209,7 @@ Apply the [device controls](#agreed-controls-for-future-push) even when a change
 
 ## Approved email templates
 
-The eleven templates below describe the approved copy. [Transactional mail](../../backend/app/email_templates.py) renders escaped HTML with a text alternative. Cognito controls invitations, recovery and some verification wording. The design uses a text wordmark for transactional mail. Delivery requires separate configuration.
+The twelve templates below cover staff and client email. [Transactional mail](../../backend/app/email_templates.py) renders escaped HTML with a text alternative. Cognito controls invitations, recovery and some verification wording. The design uses a text wordmark for transactional mail. Delivery requires separate configuration.
 
 Use the OneFitfinity logo, a white background, dark text, purple headings and primary buttons, and light grey dividers between details. Provide a mobile layout and a plain-text alternative. Use DD/MM/YYYY and Singapore time in 24-hour format. Keep temporary credentials and codes out of subject lines, logs, Messages and push. Substitute only the fields for each event. End every email with “OneFitfinity”.
 
@@ -274,6 +274,7 @@ Start each message with “Hi {name},”. Send separate, individually addressed 
 | 9. Session completed with client signature | Your OneFitfinity session is complete | Your session has been completed. | — |
 | 10. Late / No-show | Your OneFitfinity attendance update | Your session was recorded as Late / No-show. One session has been deducted from your package. | Please contact your trainer if this is incorrect. |
 | 11. Late / No-show corrected to Completed | Your OneFitfinity attendance has been corrected | Your attendance has been updated from Late / No-show to Completed.<br><br>No additional session has been deducted. | — |
+| 12. Training reminder | Your OneFitfinity session is tomorrow | Your training session is tomorrow. | — |
 
 | Template | Detail rows in order |
 | --- | --- |
@@ -281,6 +282,7 @@ Start each message with “Hi {name},”. Send separate, individually addressed 
 | 8 | Trainer, then the same rows as 7 |
 | 9 and 10 | Date, Time ({start time} – {end time}), Trainer, Sessions used ({used} / {total}), Sessions remaining, Package expiry |
 | 11 | Date, Time, Sessions used, Sessions remaining, Package expiry |
+| 12 | Date (DD/MM/YYYY), Time ({start time} – {end time} SGT), Trainer |
 
 Send one welcome when the initial package is included. A client created without a package gets no email until a later purchase, which uses template 8. Send one attendance receipt for the committed outcome, never one per signature. A later correction uses template 11 without a second deduction. Avoid duplicate delivery on retries.
 
@@ -340,7 +342,7 @@ An [email](../deployment/email.md#events) goes to an address. A Message belongs 
 
 | Recipient | Email implemented in source | Messages today | Device push proposed |
 | --- | --- | --- | --- |
-| Client | Welcome with first package, later purchase, acknowledgement and explicitly requested progress report | None. A client has no staff login. | None. There is no client account to bind to a device. |
+| Client | Welcome with first package, later purchase, day-before training reminder, acknowledgement and explicitly requested progress report | None. A client has no staff login. | None. There is no client account to bind to a device. |
 | Admin | Invitation, password recovery and verification at the proposed address | Ordinary shared operational notices and own supervised requests. Rate and pay notices require their respective grants. Other Admins’ requests remain private. | Assigned reviews, own outcomes, eligible renewal follow-up, own active access changes and own sending problems |
 | Trainer | Invitation, password recovery, verification at the proposed address and account deactivation | Own requests, affected work, private email changes, pay and rate notices | Own outcomes and changes to work, active permissions, renewals, pay, rates and own sending problems |
 | Owner | Password recovery and verification at the proposed address | Operational receipts, review requests, outcomes and financial notices. No copy of private Trainer verification. | Eligible reviews, renewal follow-up and own sending problems |
@@ -358,6 +360,7 @@ An [email](../deployment/email.md#events) goes to an address. A Message belongs 
 | [Trainer deactivated](../../backend/app/api/trainer_deactivation_save.py) | Transactional SES email to the Trainer's contact address | No push to an inactive account. No matching automatic Admin termination email. |
 | [Client created with a package](../../backend/app/api/client_creation.py) | One transactional welcome per person with an address, including Trainer and initial package terms | Creating a client without a package queues no welcome. Adding a package later uses the purchase notice. Couples receive separate mail. |
 | [New package on an existing client](../../backend/app/api/client_renewal_save.py) | Transactional purchase summary to each person with an address | The package update template alone does not send mail on deactivation, deletion, restoration or Undo. |
+| [Training reminder](../../backend/app/session_reminders.py) | One email per booked session, person and training date. The [evening dispatcher](../deployment/email.md#training-reminders) checks tomorrow’s schedule from 18:00 Singapore time. | Skip missing addresses, inactive records, archived packages, open, completed and cancelled sessions. No staff Message, push or settings. |
 | [Session acknowledgement](../../backend/app/api/session_acknowledgements.py) | Per addressed client, use separate completion, no-show and correction receipts. | A correction confirms that no additional credit was deducted. |
 | [Report email API](../../backend/app/api/report_email.py) | Explicit confirmation through the API queues the reviewed text progress report separately to each addressed person after any required approval | Progress uses device sharing. A preview, a PDF download and sharing videos do not send this email. No video, private notes or health form content. |
 
@@ -367,7 +370,7 @@ Trainer and Admin invitations use the Cognito template with Microsoft Authentica
 
 The transactional paths depend on configuration, eligible addresses and a running dispatcher. A queued record or provider acceptance cannot establish inbox receipt. Follow [mail preflight](../deployment/email.md#developer-walkthrough-mail-preflight) to check the current sandbox, schedule and backlog before promising delivery. The existing email queue can contain older items. Never use it as a device push queue or enable it as a way to test push.
 
-There is no automatic client email for a schedule edit, transfer, postponement, upcoming session reminder, renewal threshold, health form, birthday, plan save or new recording. A new trigger needs a separate decision. Staff do not automatically get client email copies.
+There is no automatic client email for a schedule edit, transfer, postponement, renewal threshold, health form, birthday, plan save or new recording. A new trigger needs a separate decision. Staff do not automatically get client email copies.
 
 ## What the person using the app sees
 

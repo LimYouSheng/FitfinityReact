@@ -1,6 +1,8 @@
 """Capture synthetic deliveries at the provider boundary of the signed browser-test scheduler."""
 
+from datetime import datetime
 from unittest.mock import patch
+from zoneinfo import ZoneInfo
 
 from app.email_delivery import dispatch_one
 
@@ -28,7 +30,10 @@ class BrowserEmail:
 
 def dispatch_with_evidence(database, provider):
     """Report what the local provider received alongside the committed dispatch result."""
-    result = dispatch_one(database, provider)
+    # Exercise the evening worker regardless of CI time. Keep the real lease and queue.
+    now = datetime.now(ZoneInfo("Asia/Singapore"))
+    evening = now.replace(hour=18, minute=0, second=0, microsecond=0)
+    result = dispatch_one(database, provider, now=max(now, evening))
     if result is None:
         return None
     if result["id"] != provider.envelope["id"] or result["state"] != "accepted":
