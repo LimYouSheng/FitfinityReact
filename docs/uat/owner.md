@@ -1,6 +1,6 @@
 # Owner — Developer AWS acceptance worksheet
 
-*Documentation review · 17 December 2026, 11:36 SGT*
+*Documentation review · 17 December 2026, 11:59 SGT*
 
 | Test session | Fill in |
 | --- | --- |
@@ -61,7 +61,7 @@ For a second pass, create a Trainer without availability and a client without a 
 | UAT-002 | Try a wrong password, wrong code and expired code. Then sign in correctly. | Clear errors appear. Correct details let you sign in; another person’s information never appears. | | |
 | UAT-003 | Use your designated developer AWS account. Complete password and authenticator setup using your authenticator app. Try fewer than 15 characters, a space, then a valid 15–128-character password. | Invalid passwords are rejected. A valid password works. Authenticator setup cannot be skipped. | | |
 | UAT-004 | Change your password: try the wrong current password, mismatched confirmation, then correct details. Sign in again. | Only the valid change succeeds. Your new password works at the next sign-in. | | |
-| UAT-005 | Use Forgot Password for your designated developer account. Read the actual email in your test inbox. Try an invalid/expired code, then the valid code and a new password. | Only valid recovery changes the password. Recovering a password does not remove the authenticator requirement. | | |
+| UAT-005 | Use Forgot Password for your designated developer account. Read the actual email in your test inbox. Try an invalid/expired code, then the valid code and a new password. | Only valid recovery changes the password. Sign-in shows a single dismissible success banner at the top and no duplicate under the logo. The authenticator is still required. | | |
 | UAT-006 | Open Create Admin and cancel. Repeat using a designated test inbox, save once, then open the actual invitation and complete sign-in. Ask Admin/Trainer to check that they cannot create Admins. | Cancel creates nothing. One Admin account and intended invitation are created. Recipient can complete real sign-in. Other roles cannot create Admins. | | |
 | UAT-007 | Open the test Trainer profile. Check that only the current address and pencil appear. Use the pencil to send a code, cancel the request and confirm the address is available again. Start another change, wait for any required Owner approval, then enter the email-change code privately supplied by the Trainer. Keep the Trainer signed out. | One code goes to the new inbox after any required approval. Old login remains until verified. The manager stays signed in and the Trainer signs in with the new address. Never request an authenticator or password-reset code. | | |
 | UAT-008 | Correct a pending address using a second designated inbox. Check old and new notices as Trainer. Have the organiser simulate a lost response. | Old codes fail. One new delivery follows the approved correction within send limits. Notices contain no controls. Unresolved work blocks replacement and a result check sends nothing. | | |

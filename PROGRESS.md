@@ -1,8 +1,10 @@
 # Fitfinity current progress and handover
 
-*Documentation review · 17 December 2026, 11:36 SGT*
+*Documentation review · 17 December 2026, 11:59 SGT*
 
 ## Current work
+
+The local `feat/feedback-motion` follow-up starts from PR 235 at `47e7afe1`. Password reset now confirms success once through the shared sign-in banner. The popup and banner motion proposal and the signed-in message shortcut remain under review. Keep this work separate from the running rotation and permissions checks.
 
 `feat/admin-danger-zone` builds on [PR 234](https://github.com/LimYouSheng/FitfinityReact/pull/234) at `f03c7fb3`. That PR covers weekly schedules, Undo, signing, pay history on return, session columns, profile dividers and the [API menu](docs/api-contract/index.md). Its GitHub checks passed separately. The notification audit remains separate.
 

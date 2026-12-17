@@ -473,6 +473,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   justify-content:center;
   pointer-events:none;
 }
+/* Sign-in has no navigation header above the banner. */
+body:has(.account-entry .auth-card) .notification-region{top:calc(0px + env(safe-area-inset-top, 0px))}
 body:has(.portal-shell:not([hidden], [hidden] *)) .notification-region{left:var(--sidebar)}
 body:has(.portal-shell.sidebar-collapsed:not([hidden], [hidden] *)) .notification-region{left:var(--sidebar-rail)}
 .notification-banner{

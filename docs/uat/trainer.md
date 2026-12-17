@@ -1,6 +1,6 @@
 # Trainer — Developer AWS acceptance worksheet
 
-*Documentation review · 17 December 2026, 11:36 SGT*
+*Documentation review · 17 December 2026, 11:59 SGT*
 
 | Test session | Fill in |
 | --- | --- |
@@ -32,7 +32,7 @@ Trainer A requires approval for schedule changes; Trainer B has the permitted ap
 | UAT-002 | Try a wrong password, wrong code and expired code. Then sign in correctly. | Clear errors appear. Correct details let you sign in; another person’s information never appears. | | |
 | UAT-003 | Use your designated developer AWS account. Complete password and authenticator setup using your authenticator app. Try fewer than 15 characters, a space, then a valid 15–128-character password. | Invalid passwords are rejected. A valid password works. Authenticator setup cannot be skipped. | | |
 | UAT-004 | Change your password: try the wrong current password, mismatched confirmation, then correct details. Sign in again. | Only the valid change succeeds. Your new password works at the next sign-in. | | |
-| UAT-005 | Use Forgot Password for your designated developer account. Read the actual email in your test inbox. Try an invalid/expired code, then the valid code and a new password. | Only valid recovery changes the password. Recovering a password does not remove the authenticator requirement. | | |
+| UAT-005 | Use Forgot Password for your designated developer account. Read the actual email in your test inbox. Try an invalid/expired code, then the valid code and a new password. | Only valid recovery changes the password. Sign-in shows a single dismissible success banner at the top and no duplicate under the logo. The authenticator is still required. | | |
 | UAT-006 | Look for Create Admin and try the supplied test link. | The action is unavailable or denied. No Admin account is created. | | |
 | UAT-007 | Open My Profile. Check Profile above the name, Role set to Trainer and the professional details below. Use the email pencil. Request a code and reopen the profile. Only the current address and pencil should appear. Open the pencil again, cancel, then request a new code and verify it in the editor. Also inspect the private notice. | Old login stays active until verification. The notice has no address, code or actions. After completion sign in with the new address and existing authenticator. | | |
 | UAT-008 | Correct a pending address using a second designated inbox. Check old and new notices as Trainer. Have the organiser simulate a lost response. | Old codes fail. One new delivery follows the approved correction within send limits. Notices contain no controls. Unresolved work blocks replacement and a result check sends nothing. | | |

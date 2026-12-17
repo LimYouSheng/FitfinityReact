@@ -1,4 +1,5 @@
 import { VerificationCode, VerificationHeading, VerificationHelp } from './Verification.jsx'
+import { useNotifications } from '../../components/NotificationProvider.jsx'
 import BusyLabel from '../../components/BusyLabel.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { readPendingMfa, rememberPendingMfa } from '../../app/pendingMfa.js'
@@ -10,6 +11,7 @@ import { useEffect, useRef, useState } from 'react'
 import Panel from '../../components/Panel.jsx'
 
 export default function SignInPage({ accounts = [], demoPassword, policy, authNotice = '', onSignIn, onChallenge, onForgotPassword, onResetPassword, onAuthenticated, onPasswordEntry }) {
+  const { notify } = useNotifications()
   const [identifier, setIdentifier] = useState('')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
@@ -69,7 +71,10 @@ export default function SignInPage({ accounts = [], demoPassword, policy, authNo
         if (active.current) { setNotice(result.message); setStage('reset'); setPassword('') }
       } else if (stage === 'reset') {
         await onResetPassword({ code, newPassword })
-        if (active.current) { reset(); setNotice('Password reset. Sign in with your new password and authenticator.') }
+        if (active.current) {
+          reset()
+          notify({ tone: 'success', message: 'Password reset. Sign in with your new password.' })
+        }
       } else {
         const result = stage === 'challenge'
           ? await onChallenge(needsNewPassword ? { newPassword } : { code })

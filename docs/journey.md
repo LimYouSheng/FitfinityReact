@@ -13313,3 +13313,7 @@ The older build failed the new portrait manifest check and both installed iPad t
 ### Health assessment test on PR 235
 
 [Unit job 154024244547](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49969409564/job/154024244547) on `423716ad` saw the dialog disappear and focus return before the passive edit cleanup ran. The test now settles each controlled save inside React `act`, verifies that a failed save keeps editing active and checks that completion releases the guard. All 54 focused assessment, rotation, modal and update tests passed locally. The persistence path and time limits are unchanged.
+
+## Password recovery feedback · 17 December 2026
+
+A confirmed password reset now uses the shared success banner on return to sign-in. The recovery-code instruction remains on its own step. Sign-in and MFA behavior are unchanged. The earlier inline result failed the updated test. All 31 focused unit tests and three browser recovery cases passed, along with lint and code health. Popup motion and a message shortcut are still proposals.

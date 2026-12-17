@@ -1,6 +1,6 @@
 # Admin — Developer AWS acceptance worksheet
 
-*Documentation review · 17 December 2026, 11:36 SGT*
+*Documentation review · 17 December 2026, 11:59 SGT*
 
 | Test session | Fill in |
 | --- | --- |
@@ -32,7 +32,7 @@ Trainer A requires approval for schedule changes; Trainer B has the permitted ap
 | UAT-002 | Try a wrong password, wrong code and expired code. Then sign in correctly. | Clear errors appear. Correct details let you sign in; another person’s information never appears. | | |
 | UAT-003 | Use your designated developer AWS account. Complete password and authenticator setup using your authenticator app. Try fewer than 15 characters, a space, then a valid 15–128-character password. | Invalid passwords are rejected. A valid password works. Authenticator setup cannot be skipped. | | |
 | UAT-004 | Change your password: try the wrong current password, mismatched confirmation, then correct details. Sign in again. | Only the valid change succeeds. Your new password works at the next sign-in. | | |
-| UAT-005 | Use Forgot Password for your designated developer account. Read the actual email in your test inbox. Try an invalid/expired code, then the valid code and a new password. | Only valid recovery changes the password. Recovering a password does not remove the authenticator requirement. | | |
+| UAT-005 | Use Forgot Password for your designated developer account. Read the actual email in your test inbox. Try an invalid/expired code, then the valid code and a new password. | Only valid recovery changes the password. Sign-in shows a single dismissible success banner at the top and no duplicate under the logo. The authenticator is still required. | | |
 | UAT-005a | In My Profile, compare Mobile Number, Birthday and Gender with the details saved by the Owner. Check Role shows Admin. Use the email pencil with a designated second inbox. Reload while verification is pending, enter an incorrect code, then the correct code. Sign in with the new address. | The original address stays active until verification. A wrong code leaves the address unchanged. Success signs you out. The new login opens the same Admin account with the same permissions. | | |
 | UAT-006 | Look for Create Admin and try its test link supplied by the organiser. Do not use an Owner account. | Create Admin is unavailable or denied. No Admin account is created. | | |
 | UAT-007 | Open the test Trainer profile. Confirm a new email, wait for any required Owner approval, then enter the email-change code privately supplied by the Trainer. Keep the Trainer signed out. | One code goes to the new inbox after any required approval. Old login remains until verified. The manager stays signed in and the Trainer signs in with the new address. Never request an authenticator or password-reset code. | | |
