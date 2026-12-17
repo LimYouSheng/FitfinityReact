@@ -208,6 +208,7 @@ const mutations = [
   ['release preparation approval queue', setup => { setup.preparation.jobs['runtime-build'].environment = 'aws-test' }],
   ['release preparation serialized builds', setup => { setup.preparation.jobs['runtime-build'].needs = 'frontend-and-schema' }],
   ['release preparation suppressed build', setup => { setup.preparation.jobs['runtime-build'].steps.find(step => step.run?.includes('docker build'))['continue-on-error'] = true }],
+  ['release preparation skips runtime smoke test', setup => { setup.preparation.jobs['runtime-build'].steps.find(step => step.run === 'bash backend/scripts/check-release-runtime.sh').if = 'false' }],
   ['release preparation loses failure artifact', setup => { setup.preparation.jobs['runtime-build'].steps.find(step => step.uses?.startsWith('actions/upload-artifact')).if = 'success()' }],
   ['release preparation publication', setup => { setup.preparation.jobs['runtime-build'].steps.push({ run: 'docker push example' }) }],
   ['release observation on pull requests', setup => { setup.observation.on.pull_request = {} }],
@@ -735,6 +736,7 @@ test('dependency inputs and generated inventory agree on the actual checkout', (
 })
 
 for (const [name, change, message] of [
+  ['mutable runtime base', state => { state.docker = state.docker.replace(/@sha256:[a-f0-9]{64} AS runtime/, ' AS runtime') }, /Lambda runtime/],
   ['adapter mutable source', state => { state.docker = state.docker.replace(/tar\.gz\/[a-f0-9]{40}/, 'tar.gz/main') }, /adapter source/],
   ['adapter missing integrity', state => { state.docker = state.docker.replace(/--checksum=sha256:[a-f0-9]{64} /, '') }, /adapter source/],
   ['adapter unlocked dependencies', state => { state.docker = state.docker.replace('cargo build --locked', 'cargo build') }, /adapter source/],

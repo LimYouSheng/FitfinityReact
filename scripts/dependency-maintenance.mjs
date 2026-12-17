@@ -47,9 +47,16 @@ function pythonPins(declarations) {
   })
 }
 
+function runtimeImage(docker) {
+  const image = /^FROM (gcr\.io\/distroless\/base-debian13:nonroot@sha256:[a-f0-9]{64}) AS runtime$/m.exec(docker)
+  if (!image) fail('Lambda runtime must pin the nonroot Debian 13 distroless image by digest')
+  return image[1]
+}
+
 // Validate independent sources before rendering; refresh must never bless mismatches.
 export function validateDependencies(state, nodeVersion = process.versions.node) {
   const { manifest, lock, python, runtime, test, workflows } = state
+  runtimeImage(state.docker)
   if (!/ADD --checksum=sha256:[a-f0-9]{64} https:\/\/codeload\.github\.com\/aws\/aws-lambda-web-adapter\/tar\.gz\/[a-f0-9]{40} \/adapter\/source.tar.gz/.test(state.docker) || !state.docker.includes('cargo build --locked --release --bin lambda-adapter --target "$target"') || /public.ecr.aws/.test(state.docker)) fail('adapter source must be immutable, checksum verified and lockfile built without Public ECR')
   if (!semver.validRange(manifest.engines?.node) || !semver.satisfies(nodeVersion, manifest.engines.node)) fail(`Node ${nodeVersion} does not satisfy ${manifest.engines?.node}`)
   if (!/^\d+$/.test(state.node) || !semver.subset(manifest.engines.node, `${state.node}.x`)) fail('Node engine range must stay within the selected .nvmrc major')
@@ -126,6 +133,7 @@ export function renderInventory(state) {
   runtimeRow('Node.js', `${state.node} selected by .nvmrc; supported ${state.manifest.engines.node}`)
   runtimeRow('Python', `${base[2].split('-')[0]}; supported range ${state.python['requires-python']}`)
   runtimeRow('Backend base image', quoted(base[1]))
+  runtimeRow('Lambda runtime base', quoted(runtimeImage(state.docker)))
   runtimeRow('Lambda Web Adapter', `${quoted(adapter[1])}; upstream commit ${quoted(source[1])}; builder ${quoted(compiler[1])}`)
   const images = Object.values(state.compose.services).map(service => service.image).filter(Boolean)
   runtimeRow('Local/test PostgreSQL', quoted(images.find(image => image.startsWith('postgres:'))))

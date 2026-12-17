@@ -28,10 +28,7 @@ RUN apt-get update \
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PIP_DISABLE_PIP_VERSION_CHECK=1 \
-    AWS_LWA_PORT=8080 \
-    AWS_LWA_READINESS_CHECK_PATH=/health/live \
-    AWS_LWA_READINESS_CHECK_HEALTHY_STATUS=200
+    PIP_DISABLE_PIP_VERSION_CHECK=1
 WORKDIR /app
 
 COPY requirements.lock /app/requirements.lock
@@ -43,13 +40,48 @@ COPY alembic.ini /app/alembic.ini
 COPY migrations /app/migrations
 COPY infrastructure/read-schema.sql /app/infrastructure/read-schema.sql
 
+# Keep package files, copyright notices and scanner metadata together. The
+# distroless base already supplies glibc, OpenSSL, CA roots, zlib and tzdata.
+FROM application AS runtime-files
+USER root
+RUN <<'SH'
+set -eu
+mkdir -p /runtime/var/lib/dpkg/status.d
+for pkg in libffi8 libbz2-1.0 liblzma5 libsqlite3-0 libstdc++6 libgcc-s1 gcc-14-base; do
+    record=/runtime/var/lib/dpkg/status.d/$pkg
+    dpkg-query -s "$pkg" > "$record"
+    dpkg-query --control-show "$pkg" md5sums > "$record.md5sums"
+    dpkg-query -L "$pkg" > /tmp/files
+    while read -r file; do
+        # Debian slim omits some documentation listed in the package manifest.
+        if [ -f "$file" ] || [ -L "$file" ]; then
+            cp -a --parents "$file" /runtime/
+        fi
+    done < /tmp/files
+done
+# Leave out optional native extensions for desktop, terminal and legacy
+# databases. Python's uuid module works without the optional libuuid binding.
+cd /usr/local/lib/python3.12/lib-dynload
+rm -f _tkinter.*.so _crypt.*.so _dbm.*.so _gdbm.*.so _curses*.so readline.*.so _uuid.*.so
+SH
+
+FROM gcr.io/distroless/base-debian13:nonroot@sha256:90ec1ffea069bc956aefca8e868eaf22db7126950e25fc63913c07a5c518ec75 AS runtime
+COPY --from=runtime-files /runtime/ /
+COPY --from=runtime-files /usr/local/ /usr/local/
+COPY --from=application /app/ /app/
+COPY --from=adapter-build /adapter/lambda-adapter /opt/extensions/lambda-adapter
+COPY --from=adapter-build /adapter/LICENSE /adapter/NOTICE /usr/share/doc/lambda-web-adapter/
+ENV PATH=/usr/local/bin:/usr/bin:/bin \
+    LD_LIBRARY_PATH=/usr/local/lib \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    AWS_LWA_PORT=8080 \
+    AWS_LWA_READINESS_CHECK_PATH=/health/live \
+    AWS_LWA_READINESS_CHECK_HEALTHY_STATUS=200
+WORKDIR /app
 USER 10001:10001
 EXPOSE 8080
 CMD ["python", "-m", "uvicorn", "app.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8080", "--no-access-log", "--no-proxy-headers"]
-
-FROM application AS runtime
-COPY --from=adapter-build /adapter/lambda-adapter /opt/extensions/lambda-adapter
-COPY --from=adapter-build /adapter/LICENSE /adapter/NOTICE /usr/share/doc/lambda-web-adapter/
 
 FROM application AS test
 ENV RUFF_CACHE_DIR=/tmp/ruff-cache

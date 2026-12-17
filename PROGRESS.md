@@ -1,12 +1,12 @@
 # Fitfinity current progress and handover
 
-*Documentation review · 17 December 2026, 20:33 SGT*
+*Documentation review · 17 December 2026, 22:50 SGT*
 
 ## Current work
 
-[PR 237](https://github.com/LimYouSheng/FitfinityReact/pull/237) starts at merged [PR 236](https://github.com/LimYouSheng/FitfinityReact/pull/236), `ee7dc0eb`. The signed dispatcher can send a [client training reminder](docs/code-owners/notifications.md#client-email) for tomorrow’s confirmed booking from 18:00 Singapore time. Each person gets a separate message. The [existing schedule and capacity](docs/deployment/email.md#training-reminders) still apply. No staff setting or infrastructure change is required.
+[PR 237](https://github.com/LimYouSheng/FitfinityReact/pull/237) merged at `0ecb79b2`. [Main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50059009222/attempts/3) passed. [Image 50075050809](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50075050809) is blocked by critical Perl findings. Keep developer testing paused after the existing exception expires. [Journey](docs/journey.md) records the evidence.
 
-Focused PostgreSQL and browser results are in [Journey](docs/journey.md). The backend inventory is 1,696 tests. Popup measurements now wait for the entrance animation across the demo and API browser suites. The original size checks remain unchanged. Verify the complete branch in GitHub, including the master journeys, browser partitions and both visual themes.
+Verify the minimal Lambda runtime on GitHub including the new isolated PostgreSQL check. After merge, verify main and publish a fresh image for scanning. Keep the existing critical finding block. Coordinate rollout only with current source and accepted scan evidence.
 
 Next, plan systematic Developer UAT before Client UAT. Include [LIVE-04](docs/uat/owner.md#account-delivery-and-assisted-recovery) with designated inboxes after an authorized deployment and mail activation. Keep physical devices and live delivery separate from simulator evidence.
 
@@ -14,7 +14,7 @@ The developer test reset retained the Owner and MFA, library and package templat
 
 ## Developer deployment
 
-[PR 233](https://github.com/LimYouSheng/FitfinityReact/pull/233) merged at `de92db43`. The [developer deployment](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49774146304) succeeded. Its image exception applies only to that release. These walkthrough edits require separate release review.
+[PR 233](https://github.com/LimYouSheng/FitfinityReact/pull/233) merged at `de92db43`. The [developer deployment](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49774146304) succeeded. Its image exception applies only to that release. The next release includes migration `0066` and needs a new scan and protected review.
 
 ## Remaining work
 
