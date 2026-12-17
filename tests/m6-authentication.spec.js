@@ -72,6 +72,8 @@ test('verified-email recovery and authenticated password change return to sign-i
   await page.getByLabel('Email', { exact: true }).fill('owner@example.test')
   await page.getByRole('button', { name: 'Forgot password?' }).click()
   await page.getByRole('button', { name: 'Send recovery code' }).click()
+  await expect(page.locator('.notification-info').getByRole('status')).toHaveText('If eligible, check your email.')
+  await expect(page.locator('.auth-card [role="status"]')).toHaveCount(0)
   await page.getByLabel('Recovery code').fill('123456')
   await page.getByLabel('New password', { exact: true }).fill('recovered-passphrase')
   await page.getByLabel('Confirm new password').fill('recovered-passphrase')

@@ -1,6 +1,6 @@
 # Fitfinity complete journey
 
-*Last updated · 17 December 2026, 14:04 SGT*
+*Last updated · 17 December 2026, 14:12 SGT*
 
 ## 17 December 2026 Singapore — Admin permissions and staff invitations
 
@@ -13363,3 +13363,7 @@ The [approved account wording](code-owners/notifications.md#account-permissions-
 ## Email template review · 17 December 2026
 
 The [approved email copy](code-owners/notifications.md#approved-email-templates) covers six staff and five client emails. Attendance, late or missed sessions and corrections each have distinct wording. The review records recipient rules and mobile formatting for later implementation. No provider settings or application code changed.
+
+## Sign-in feedback · 17 December 2026
+
+[Sign-in notices](code-owners/notifications.md#errors-and-connection-banners) now use shared banners, including session expiry, failed renewal and recovery requests. Three regression checks reproduced the old behavior. All 60 focused unit tests passed after the fix. The first browser run used an older API build. After rebuilding the API client, the recovery flow passed on desktop, phone and tablet browser profiles. Lint passed. No live provider or physical device was used.

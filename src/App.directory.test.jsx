@@ -256,7 +256,7 @@ it('does not immediately expire a session beyond the browser timer maximum', asy
   fireEvent.click(screen.getByRole('button', { name: 'List filters' }))
   expect(screen.getByRole('textbox', { name: /search client/i })).toBeVisible()
   expect(state.fetch).not.toHaveBeenCalled()
-  expect(screen.queryByText('Your session has ended. Sign in again.')).not.toBeInTheDocument()
+  expect(screen.queryByText('Your session has expired. Please sign in again.')).not.toBeInTheDocument()
 })
 it('shows real client/package details through existing pages and preserves Back navigation', async () => {
   show()
@@ -347,7 +347,8 @@ it('ignores unrelated storage and clock ticks but retires private content at the
   expect(screen.getByRole('heading', { name: 'API Client' })).toBeVisible()
   await act(async () => { await vi.advanceTimersByTimeAsync(3570000) })
   expect(screen.queryByText('API Client')).not.toBeInTheDocument()
-  expect(screen.getByText('Your session has ended. Sign in again.')).toBeVisible()
+  expect(screen.getByText('Your session has expired. Please sign in again.').closest('.notification-banner')).toHaveAttribute('data-tone', 'warning')
+  expect(document.querySelector('.auth-card [role="status"]')).toBeNull()
   expect(state.fetch).not.toHaveBeenCalled()
 })
 

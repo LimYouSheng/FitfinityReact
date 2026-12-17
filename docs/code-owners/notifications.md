@@ -1,8 +1,8 @@
 # Notifications
 
-*Documentation review · 17 December 2026, 14:04 SGT*
+*Documentation review · 17 December 2026, 14:12 SGT*
 
-[Approved session wording](#approved-session-wording) · [Trainer and Admin approvals](#trainer-and-admin-approvals) · [Client and package management](#client-and-package-management) · [Remuneration and rates](#remuneration-and-rates) · [Account, permissions and security](#account-permissions-and-security) · [Email templates](#approved-email-templates) · [Staff and client channels](#channels-by-recipient) · [Messages](#current-messages-audience) · [Booking transfer](#direct-booking-transfer) · [Banners](#what-the-person-using-the-app-sees) · [POST inventory](#operation-inventory) · [Proposed device alerts](#proposed-device-alerts-for-review)
+[Approved session wording](#approved-session-wording) · [Trainer and Admin approvals](#trainer-and-admin-approvals) · [Client and package management](#client-and-package-management) · [Remuneration and rates](#remuneration-and-rates) · [Account, permissions and security](#account-permissions-and-security) · [Email templates](#approved-email-templates) · [Errors and connection banners](#errors-and-connection-banners) · [Staff and client channels](#channels-by-recipient) · [Messages](#current-messages-audience) · [Booking transfer](#direct-booking-transfer) · [Banners](#what-the-person-using-the-app-sees) · [POST inventory](#operation-inventory) · [Proposed device alerts](#proposed-device-alerts-for-review)
 
 ## Approved session wording
 
@@ -273,6 +273,47 @@ Send one welcome when the initial package is included. A client created without 
 
 No automatic email for schedule changes, postponements, Trainer reassignment, the two-session threshold, health forms or remuneration approvals. Progress uses the device share sheet in the UI. Keep the explicit report API separate from automatic events.
 
+## Errors and connection banners
+
+[Sign-in](../../src/features/account/SignInPage.jsx) now uses shared banners for all notification messages. Session expiry and failed renewal use warnings. A recovery request shows the neutral account-eligibility response as information. A confirmed password reset shows success. Errors use the persistent error banner. Keep password rules, field labels and authenticator instructions in the form. Dismiss obsolete notices on Back, on a new attempt and when leaving that step. Preserve a newer banner that replaced one of these notices.
+
+The remaining copy below is for the combined update. Use the [shared timing and interaction rules](#what-the-person-using-the-app-sees) in both themes. Use green for success, blue for information, amber for warnings and red for errors. Avoid duplicate notices. Keep field validation at the affected field elsewhere in the app.
+
+| Situation | Feedback |
+| --- | --- |
+| Offline startup | Checking your connection… |
+| Lost connection, cloud indicator | You're offline. |
+| Restored connection, green tick | Back online. |
+| Maintenance | Maintenance in progress. We'll reconnect automatically. |
+| Page unavailable | Couldn't load this page. Try again. |
+| Confirmed save failure | Changes couldn't be saved. Try again. |
+| Interrupted save with unknown outcome | We couldn't confirm your changes. Check before trying again. |
+| Concurrent edit | This record has changed. Review the latest version. |
+| Record unavailable | This record is no longer available. |
+| Permission revoked | You no longer have permission to perform this action. |
+| Approval already processed | This request has already been reviewed. |
+| Confirmed duplicate | This request has already been submitted. |
+| Incorrect credentials | Incorrect email or password. |
+| Incorrect authenticator code | Incorrect verification code. Try again. |
+| Expired email code | Verification code expired. Request a new code. |
+| Too many attempts | Too many attempts. Please try again later. |
+| Expired session | Your session has expired. Please sign in again. |
+| Account deactivated after sign-in | Your account has been deactivated. Contact your administrator. |
+| Invalid file | Unsupported file format. |
+| File too large | File exceeds the allowed size. |
+| Import unsuccessful | Import failed. Check the selected files. |
+| Recording failed | Recording failed. Please try again. |
+| Camera permission denied | Allow camera access to record videos. |
+| Video upload failed | Video upload failed. Try again. |
+| PDF generation failed | Couldn't generate the PDF. Try again. |
+| Share failed | Couldn't share the file. Try again. |
+| Email queued | Email queued. |
+| Email send failed | Email couldn't be sent. |
+| Email delivery uncertain | Email delivery could not be confirmed. |
+| Missing address | No email address available. |
+
+Preserve authorized drafts after conflicts. Reconcile an interrupted save against the original request before any retry. Keep cancelled shares and successful automatic background email silent. Do not infer a permission change from a missing record.
+
 ## Delivery and privacy
 
 - The actor's immediate banner confirms the outcome of an action. A persistent message requires a Message and a recipient receipt. Provider email uses a separate dispatch or Cognito call. Reading a message cannot trigger provider delivery.
@@ -319,7 +360,7 @@ The [banner](../../src/components/NotificationProvider.jsx) displays one result 
 
 | Surface | Feedback in the current code | Assessment |
 | --- | --- | --- |
-| [Password recovery](../../src/features/account/SignInPage.jsx) | After a confirmed reset, show “Password reset. Sign in with your new password.” once in the success banner above sign-in. | Keep the recovery code instructions inline. No password, code or email address in the banner. |
+| [Password recovery](../../src/features/account/SignInPage.jsx) | After a confirmed reset, show “Password reset. Sign in with your new password.” once in the success banner above sign-in. | Show the recovery request response in the information banner. No password, code or email address in the banner. |
 | [Sessions](../../src/features/sessions/SessionDetailsRoute.jsx) | Banners for edits, plans, videos, outcomes, summaries, signatures, acknowledgement, changes and postponements | Keep immediate confirmations local. Differentiate submitted requests and applied work. |
 | [Client](../../src/features/clients/ClientProfileRoute.jsx) and [Trainer](../../src/features/trainers/TrainerProfileRoute.jsx) | Save and change banners, including warning states for removal | Keep receipt recovery separate from a fresh write. Alert other staff when responsibilities change. |
 | [Messages, catalogue, requests and creation](../../src/App.jsx) | Decision, cancellation, renewal dismissal, Undo, creation and library feedback. Read state changes the row. | Quiet read changes are appropriate. Do not send a push for reading a push. |

@@ -71,6 +71,31 @@ it('expires the challenge and removes the enrollment secret', async () => {
   expect(screen.getByRole('alert')).toHaveTextContent('expired')
   expect(screen.getByLabelText('Password')).toHaveValue('')
 })
+it('shows a session notice once above sign-in and retires it on the next step', async () => {
+  const message = 'The session could not be renewed safely. Sign in again.'
+  const actions = props({ authNotice: message })
+  const page = render(<SignInPage {...actions} />)
+  expect(screen.getByText(message).closest('.notification-banner')).toHaveAttribute('data-tone', 'warning')
+  expect(document.querySelector('.auth-card [role="status"]')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Dismiss notification' }))
+  page.rerender(<SignInPage {...actions} />)
+  expect(screen.queryByText(message)).toBeNull()
+  credentials()
+  fireEvent.click(screen.getByRole('button', { name: 'Sign In', exact: true }))
+  await screen.findByLabelText('Authenticator code')
+  expect(screen.queryByText(message)).toBeNull()
+})
+
+it('clears the recovery banner on Back without exposing an inline notice', async () => {
+  render(<SignInPage {...props({ onForgotPassword: vi.fn().mockResolvedValue({ message: 'If eligible, check your email.' }) })} />)
+  fill('Email', 'owner@example.test')
+  fireEvent.click(screen.getByRole('button', { name: 'Forgot password?' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Send recovery code' }))
+  expect((await screen.findByText('If eligible, check your email.')).closest('.notification-banner')).toHaveAttribute('data-tone', 'info')
+  fireEvent.click(screen.getByRole('button', { name: 'Back to sign in' }))
+  expect(screen.queryByText('If eligible, check your email.')).toBeNull()
+})
+
 it('recovers by verified email and returns to sign-in without authenticating', async () => {
   const actions = props({ onForgotPassword: vi.fn().mockResolvedValue({ message: 'If eligible, check your email.' }), onResetPassword: vi.fn().mockResolvedValue({ signedOut: true }) })
   render(<SignInPage {...actions} />)
