@@ -2,6 +2,10 @@
 
 *Last updated · 17 December 2026, 16:27 SGT*
 
+## 17 December 2026 Singapore — Distinguishing stale edits from simultaneous saves
+
+The [desktop walkthrough](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50010330230/job/154158643128) matched the Owner's draft text while the save was in flight. The Trainer reviewed the previous version and the server rejected the competing write with HTTP 409. The sequential case now waits for the Owner's successful response, the read-only summary and one version increment before confirming the Trainer's draft. It still rejects any second submission in that case. The separate simultaneous confirmation case still requires one winner, draft recovery and unchanged credits and signatures. All three local master journeys passed after this change. The [visual checks](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50010330268) passed for both themes and the shared suite.
+
 ## 17 December 2026 Singapore — Profile navigation, signing and notification verification
 
 [Application checks](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50003970292) on `41120067` caught a race after cancelling an Owner profile edit. The edit guard now releases before the next native Back event. The browser check verifies a single traversal to Clients and a working Forward entry.

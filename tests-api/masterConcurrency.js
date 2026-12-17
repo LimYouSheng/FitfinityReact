@@ -1,6 +1,7 @@
 import { account, expect, freshContext, read, signIn, test } from './fixtures.js'
 
 const panel = page => page.locator('.client-summary-panel')
+const savedSummary = page => panel(page).locator('.client-summary-copy')
 const field = page => panel(page).getByLabel('Client-facing summary', { exact: true })
 const button = (root, name) => root.getByRole('button', { name, exact: true })
 const confirm = page => button(page.getByRole('dialog', { name: 'Save client-facing summary?' }), 'Save Summary')
@@ -17,7 +18,7 @@ async function recover(page, draft, saved) {
   await expect(field(page)).toHaveValue(draft)
   await expect(field(page)).toBeEnabled()
   await button(panel(page), 'Cancel').click()
-  await expect(panel(page).getByText(saved, { exact: true })).toBeVisible()
+  await expect(savedSummary(page)).toHaveText(saved)
 }
 
 // Separate cookies and CSRF bindings, one migrated database. Both users go
@@ -40,8 +41,14 @@ export async function concurrentSummaries(trainer, id) {
       const draft = 'Trainer draft still open.'
       await prepare(trainer, draft)
       await prepare(owner, saved)
+      // The textarea already contains the draft while the Owner's save is in flight.
+      // Start the stale review only after the API commits and the read-only view returns.
+      const committed = owner.waitForResponse(response =>
+        response.request().method() === 'POST' && response.url().endsWith(path + '/summary'))
       await confirm(owner).click()
-      await expect(panel(owner).getByText(saved, { exact: true })).toBeVisible()
+      expect((await committed).status()).toBe(200)
+      await expect(savedSummary(owner)).toHaveText(saved)
+      expect((await details(owner)).session.version).toBe(before.session.version + 1)
       await confirm(trainer).click()
       await recover(trainer, draft, saved)
       expect(writes).toEqual([200])
@@ -59,7 +66,7 @@ export async function concurrentSummaries(trainer, id) {
       await recover(pages[1 - winner], texts[1 - winner], saved.clientSummary)
       expect([[200, 200], [200, 200, 409]]).toContainEqual(writes.sort())
       for (const page of pages) {
-        await expect(panel(page).getByText(saved.clientSummary, { exact: true })).toBeVisible()
+        await expect(savedSummary(page)).toHaveText(saved.clientSummary)
         const current = await details(page)
         expect(current.clientSummary).toBe(saved.clientSummary)
         expect(current.session.version).toBe(before.session.version + 2)

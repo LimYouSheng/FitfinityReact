@@ -4,7 +4,7 @@
 
 ## Current work
 
-[PR 236](https://github.com/LimYouSheng/FitfinityReact/pull/236) includes the Owner profile navigation fix, more efficient renewal checks and updated notification and screenshot tests. All three local master walkthroughs passed with the updated email checks. Verify the full GitHub results on the latest commit before merge. Deployment and live provider checks remain on hold.
+[PR 236](https://github.com/LimYouSheng/FitfinityReact/pull/236) includes the Owner profile navigation fix, more efficient renewal checks and updated notification and screenshot tests. All three local master walkthroughs passed with the updated email checks and explicit verification that the Owner save finishes before the stale Trainer attempt. Verify the full GitHub results on the latest commit before merge. Deployment and live provider checks remain on hold.
 
 Local discovery matches the updated CI checks for 2,063 frontend tests in 201 files, 1,679 backend tests, 1,194 demo browser cases and 498 API browser cases. Physical device acceptance remains pending. The health-form export checks cover editable answers and protected identity fields on all 11 forms.
 
