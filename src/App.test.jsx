@@ -2,6 +2,7 @@ import { webcrypto } from 'node:crypto'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import App from './App.jsx'
+import { formatDate } from './utils/date.js'
 import { ActionConfirmationProvider } from './components/ActionConfirmationProvider.jsx'
 import { EditGuardProvider } from './components/EditGuardProvider.jsx'
 import { NotificationProvider } from './components/NotificationProvider.jsx'
@@ -373,7 +374,10 @@ it('M4 assembled password form keeps a failed draft and saves a verified replace
   expect(screen.getByLabelText('New password')).toHaveValue('ReplacementPass42!')
   change('Current password',mockAccountPassword);click('Save Password')
   fireEvent.click(within(screen.getByRole('dialog',{name:'Change password?'})).getByRole('button',{name:'Change Password'}))
-  await waitFor(()=>expect(screen.getByLabelText('New password')).toHaveValue(''))
+  await screen.findByRole('heading', { name: 'Sign in' })
+  expect(screen.queryByLabelText('New password')).not.toBeInTheDocument()
+  expect(screen.getByLabelText('Password', { exact: true })).toHaveValue('')
+  expect(screen.getByRole('status')).toHaveTextContent('Password changed. Please sign in again.')
   expect(localStorage.getItem('fitfinity-demo-credentials-v1')).not.toContain('ReplacementPass42!')
 })
 
@@ -385,9 +389,9 @@ it('resets the route on sign-out before unmounting and returns to Dashboard afte
   change('Confirm new password', 'NewDemoPassword42!')
   click('Save Password')
   fireEvent.click(within(screen.getByRole('dialog', { name: 'Change password?' })).getByRole('button', { name: 'Change Password' }))
-  await waitFor(() => expect(screen.getByLabelText('Current password')).toHaveValue(''))
-  click('Open profile menu'); fireEvent.click(screen.getByRole('menuitem', { name: 'Sign Out' }))
   await screen.findByRole('heading', { name: 'Sign in' })
+  expect(screen.queryByLabelText('Current password')).not.toBeInTheDocument()
+  expect(screen.getByRole('status')).toHaveTextContent('Password changed. Please sign in again.')
   expect(location.hash).toBe('#/dashboard')
   expect(document.querySelector('.portal-shell')).toBeNull()
   change('Account', 'u-owner'); change('Password', mockAccountPassword); click('Sign In')
@@ -431,10 +435,12 @@ it('dashboard renewals share persisted read state with the routed renewal filter
   const renewals = screen.getByLabelText('Renewal messages')
   expect(renewals.querySelectorAll('.message-title-row')).toHaveLength(1)
   expect(renewals.querySelector('.message-title-row strong')).toHaveTextContent(/^Nadia Koh$/)
-  expect(renewals.querySelector('.reminder-date time')).toHaveAttribute('datetime', mockDb.read().messages.find(item => item.id === 'm3').createdAt)
+  const purchase = mockDb.read().clients.find(item => item.id === 'c3').package
+  expect(within(renewals).getByText('2 sessions remaining')).toBeVisible()
+  expect(within(renewals).getByText(`Expiry · ${formatDate(purchase.endDate)}`)).toBeVisible()
   expect(renewals.compareDocumentPosition(screen.getByLabelText('Weekly calendar')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-  fireEvent.click(within(renewals).getByRole('button', { name: 'Open Renewal follow-up: Nadia Koh' }))
-  expect(await screen.findByRole('dialog', { name: 'Renewal follow-up: Nadia Koh' })).toHaveTextContent('10/12 sessions used · 2 sessions remaining.')
+  fireEvent.click(within(renewals).getByRole('button', { name: 'Open Renewal follow-up · Nadia Koh' }))
+  expect(await screen.findByRole('dialog', { name: 'Renewal follow-up · Nadia Koh' })).toHaveTextContent('10 / 12 sessions used 2 sessions remaining')
   expect(mockDb.read().messages.find(item => item.id === 'm3').readBy['u-owner']?.readAt).toBeUndefined()
   click('Close message')
   await waitFor(() => expect(mockDb.read().messages.find(item => item.id === 'm3').readBy['u-owner']?.readAt).toEqual(expect.any(String)))
@@ -443,7 +449,7 @@ it('dashboard renewals share persisted read state with the routed renewal filter
   expect(window.location.hash).toBe('#/messages/renewals')
   click('Message filters')
   expect(screen.getByLabelText('Message category')).toHaveValue('renewals')
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Open Renewal follow-up: Nadia Koh' }).closest('article')).toHaveClass('read'))
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Open Renewal follow-up · Nadia Koh' }).closest('article')).toHaveClass('read'))
 })
 
 it('calendar dates open scoped sessions in a routed dialog and session Back retains the calendar', async () => {

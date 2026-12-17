@@ -52,11 +52,11 @@ describe('last-session renewal updates', () => {
       const db = prepare(used, total), client = amanda(db)
       const reminder = appendRenewalMessage(db, client)
       expect(reminder).toMatchObject({
-        kind: 'renewal', clientId: 'c1', title: 'Renewal follow-up: Amanda Lim',
+        kind: 'renewal', clientId: 'c1', title: 'Renewal follow-up · Amanda Lim',
         renewal: { type: 'last_sessions', clientPackageId: client.package.id, used, total, remaining: 2 },
       })
-      expect(reminder.body).toContain('approaching package renewal')
-      expect(reminder.body).toContain(`${used}/${total} sessions used · 2 sessions remaining.`)
+      expect(reminder.body).toContain('Expiry · ')
+      expect(reminder.body).toContain(`${used} / ${total} sessions used\n2 sessions remaining`)
       expect(appendRenewalMessage(db, client)).toEqual(reminder)
       expect(renewals(db)).toEqual([reminder])
     }
@@ -85,8 +85,7 @@ describe('last-session renewal updates', () => {
       expect(created.package.id).toEqual(expect.any(String))
       purchasedIds.push(created.package.id)
       const messages = renewals(mockDb.read(), created.id)
-      expect(messages).toHaveLength(total === 2 ? 1 : 0)
-      if (total === 2) expect(messages[0].renewal).toMatchObject({ clientPackageId: created.package.id, used: 0, total: 2, remaining: 2 })
+      expect(messages).toHaveLength(0)
     }
     expect(new Set(purchasedIds).size).toBe(2)
     for (const patch of [
@@ -101,6 +100,23 @@ describe('last-session renewal updates', () => {
       expect(appendRenewalMessage(db, amanda(db))).toBeNull()
       expect(renewals(db)).toEqual([])
     }
+  })
+
+  it.each([1, 2, 3])('waits for a real debit on a %i-session package, even with an expired alternative', async total => {
+    const initial = prepare(0, total)
+    expect(appendRenewalMessage(initial, amanda(initial))).toBeNull()
+    mockDb.mutate(db => {
+      const client = amanda(db)
+      client.additionalPackages = [{ ...client.package, id: 'expired', endDate: '2026-09-07' }]
+    })
+    await prepareSessionSignatures('s1', signature)
+    await sessionService.acknowledge('s1', signature, acknowledgementActor())
+    const db = mockDb.reload()
+    expect(renewals(db)).toHaveLength(1)
+    const [message] = renewals(db)
+    expect(message.renewal).toMatchObject({ used: 1, total, remaining: total - 1 })
+    expect(message.body.split('\n')[1]).toBe(total === 2 ? '1 session remaining' : `${total - 1} sessions remaining`)
+    expect(renewalStatus(message, amanda(db))).toBe('active')
   })
 
   it('creates the reminder atomically with the first signature or no-show debit and never duplicates it on conversion', async () => {
@@ -219,7 +235,7 @@ describe('last-session renewal updates', () => {
     expect(migrated.messages.filter(message => message.kind === 'renewal')).toHaveLength(2)
     expect(renewals(migrated, 'c3')[0]).toMatchObject({
       id: preserved.id, readBy: {}, createdAt: preserved.createdAt,
-      title: 'Renewal follow-up: Nadia Koh', renewal: { type: 'last_sessions', used: 10, total: 12 },
+      title: 'Renewal follow-up · Nadia Koh', renewal: { type: 'last_sessions', used: 10, total: 12 },
     })
     expect(renewals(migrated)).toHaveLength(1)
     const { read: legacyRead, ...ordinaryContent } = ordinary
@@ -256,7 +272,7 @@ describe('last-session renewal updates', () => {
       expect(user).toBeTruthy()
       render(createElement(MessageInbox, { embedded: true, category: 'renewals', user, messages: [reminder] }))
       expect(screen.getByLabelText('Renewal messages').querySelectorAll('article')).toHaveLength(count)
-      if (count) expect(screen.getByRole('button', { name: 'Open Renewal follow-up: Amanda Lim' })).toBeVisible()
+      if (count) expect(screen.getByRole('button', { name: 'Open Renewal follow-up · Amanda Lim' })).toBeVisible()
       else expect(screen.getByText('No renewal messages.')).toBeVisible()
       cleanup()
     }

@@ -8,10 +8,11 @@ export async function openApprovalMessage(page, actor, status = 'pending') {
   await page.goto('/#/messages')
   await page.reload()
   const inbox = page.getByLabel('Message list', { exact: true })
-  const title = status === 'pending' ? 'Admin change awaiting review' : 'Admin change approved'
-  const messages = inbox.getByRole('button', { name: `Open ${title}`, exact: true })
+  const suffix = status === 'pending' ? 'awaiting review' : 'approved'
+  const title = new RegExp('^.+ ' + suffix + ' · ' + actor.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$')
+  const messages = inbox.getByRole('button', { name: new RegExp('^Open ' + title.source.slice(1)) })
   await expect(messages.first()).toBeVisible()
-  const dialog = page.getByRole('dialog', { name: title, exact: true })
+  const dialog = page.getByRole('dialog', { name: title })
   for (let i = 0; i < await messages.count(); i++) {
     await messages.nth(i).click()
     await expect(dialog.getByText(/ · (pending|approved|rejected|cancelled)$/)).toBeVisible()

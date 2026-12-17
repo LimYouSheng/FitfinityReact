@@ -1,3 +1,5 @@
+import { authFeedback } from './authFeedback.js'
+import InstallApp from './InstallApp.jsx'
 import { VerificationCode, VerificationHeading, VerificationHelp } from './Verification.jsx'
 import { useNotifications } from '../../components/NotificationProvider.jsx'
 import BusyLabel from '../../components/BusyLabel.jsx'
@@ -21,7 +23,7 @@ export default function SignInPage({ accounts = [], demoPassword, policy, authNo
   const [code, setCode] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [confirmation, setConfirmation] = useState('')
-  const [notice, setNotice] = useState(() => authNotice ? { tone: 'warning', message: authNotice } : null)
+  const [notice, setNotice] = useState(() => typeof authNotice === 'string' && authNotice ? { tone: 'warning', message: authNotice } : authNotice || null)
   useEffect(() => {
     if (!notice) return
     const id = notify(notice)
@@ -90,7 +92,7 @@ export default function SignInPage({ accounts = [], demoPassword, policy, authNo
     } catch (failure) {
       if (active.current) {
         if (['SESSION_EXPIRED', 'SESSION_RECHECK', 'API_RESPONSE'].includes(failure.code)) reset()
-        setError(failure.message || 'Unable to sign in. Try again.')
+        setError(authFeedback(failure, stage === 'challenge' && !needsNewPassword ? 'verification' : stage) || 'Unable to sign in. Try again.')
       }
     } finally { pending.current = false; if (active.current) setBusy(false) }
   }
@@ -116,6 +118,7 @@ export default function SignInPage({ accounts = [], demoPassword, policy, authNo
       {error && <FailureFeedback error={error} />}
       <button data-action-size="auth" type="submit" className="primary-button auth-submit" disabled={busy}>{busy ? <BusyLabel>{verifying ? 'Verifying' : 'Please wait'}</BusyLabel> : button}</button>
       {real && stage === 'password' && <button data-action-size="auth" type="button" className="text-action auth-forgot" disabled={busy} onClick={() => { reset(); setStage('forgot') }}>Forgot password?</button>}
+      {stage === 'password' && <InstallApp disabled={busy} />}
     </form>
     {verifying && <VerificationHelp />}
   </Panel></main>

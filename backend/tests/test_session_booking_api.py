@@ -312,6 +312,30 @@ def test_pending_request_blocks_booking_change(api, domain_db, graph):
     assert snapshot(domain_db) == before
 
 
+def test_incoming_trainer_gets_personal_assignment_on_the_same_receipt(
+    api, domain_db, graph, replacement, auth_settings, auth_service, fake_cognito
+):
+    identity = graph["second_session_id"]
+    with domain_db.transaction() as session:
+        trainer = session.get(Trainer, replacement)
+        incoming = StaffUser(name=trainer.name, email=trainer.email, role="trainer")
+        session.add(incoming)
+        session.flush()
+        trainer.user_id = incoming_id = incoming.id
+    result = save(api, identity, payload(api, identity, trainerId=str(replacement))).json()
+    [owner] = api.get("/api/messages").json()
+    assert owner["title"].startswith("Session reassigned · ")
+    assert " → " in owner["body"]
+    trainer_login(
+        api, domain_db, {"user_id": incoming_id}, auth_settings, auth_service, fake_cognito
+    )
+    [assigned] = api.get("/api/messages").json()
+    assert assigned["id"] == result["messageId"]
+    assert assigned["title"] == owner["title"].replace("reassigned", "assigned", 1)
+    slot = owner["body"].splitlines()[0]
+    assert assigned["body"] == f"{slot}\n{owner['actorName']} assigned this session to you."
+
+
 def test_transfer_delivers_one_private_removal_and_preserves_the_booking_receipt(
     api, domain_db, graph, replacement, auth_settings, auth_service, fake_cognito
 ):
@@ -322,6 +346,8 @@ def test_transfer_delivers_one_private_removal_and_preserves_the_booking_receipt
         session.add(incoming)
         session.flush()
         trainer.user_id = incoming_id = incoming.id
+    from datetime import date
+
     previous = review(api, identity)["session"]
     body = payload(api, identity, trainerId=str(replacement))
     key = uuid4()
@@ -339,8 +365,9 @@ def test_transfer_delivers_one_private_removal_and_preserves_the_booking_receipt
     removed = messages[0]
     assert removed["title"] == "Session reassigned"
     assert removed["body"] == (
-        f"{previous['date']} · {previous['startsAt']}–{previous['endsAt']} "
-        "is no longer assigned to you."
+        f"{date.fromisoformat(previous['date']):%d/%m/%Y} · "
+        f"{previous['startsAt']}–{previous['endsAt']}\n"
+        "This session is no longer assigned to you."
     )
     assert removed["read"] is False
     for field in ("clientId", "purchaseId", "sessionId", "trainerId", "requestId", "undo"):

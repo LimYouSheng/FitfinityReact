@@ -82,6 +82,12 @@ def test_approval_replays_once_and_retains_frozen_amounts_and_private_receipt(
         trainer.name = "New display name"
         trainer.version += 1
     retained = detail(api, graph, key)
+    notice = next(
+        row for row in api.get("/api/messages").json() if row["kind"] == "remuneration_approval"
+    )
+    assert notice["title"] == "Remuneration approved · Trainer One"
+    assert notice["body"].endswith("2 completed sessions\nApproved by Owner Original")
+    assert "SGD" not in notice["body"]
     assert retained["status"] == "Approved" and retained["amountCents"] == expected_rate * 2
     assert retained["trainerName"] == "Trainer One" and retained["changed"] is False
     assert retained["current"]["amountCents"] == 20000
@@ -664,3 +670,11 @@ def test_current_cycle_batch_is_atomic_and_recoverable(api, domain_db, graph):
     with domain_db.transaction() as session:
         assert session.scalar(select(func.count()).select_from(RemunerationApproval)) == 1
         assert session.scalar(select(func.count()).select_from(RemunerationLine)) == 1
+    messages = [
+        row for row in api.get("/api/messages").json() if row["kind"].startswith("remuneration")
+    ]
+    assert len(messages) == 1 and messages[0]["kind"] == "remuneration_batch"
+    assert messages[0]["trainerId"] is None
+    assert messages[0]["body"].endswith(
+        "1 trainer · 1 completed session\nApproved by Owner Original"
+    )

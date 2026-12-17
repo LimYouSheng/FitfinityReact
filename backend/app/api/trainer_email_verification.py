@@ -12,6 +12,7 @@ from app.api.dependencies import authorized_transaction
 from app.api.staff_authority import lock_trainer_pair
 from app.auth.errors import AuthError, busy
 from app.authorization import conflict, unavailable
+from app.email_delivery import enqueue
 from app.email_notices import close_notice
 from app.models.email_changes import StaffEmailChange
 from app.models.people import StaffIdentity
@@ -198,6 +199,7 @@ def confirm(request, change_id, username, subject, old, new, lease, verifying):
         row.reservation_released_at = row.completed_at
         user.email = trainer.email = new
         target = user.id
+        enqueue(session, f"login.email.changed:{row.id}", "login_email_changed", row.old_email, {})
         session.flush()
         close_notice(session, row, row.completed_at)
         response = result(row, signed_out=own)

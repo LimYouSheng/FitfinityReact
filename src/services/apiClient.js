@@ -101,7 +101,7 @@ export function createApiClient({ baseUrl = '', origin, fetchImpl = globalThis.f
       if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(result.requestId ?? '')) throw new ApiError('API_RESPONSE', 'The approval request could not be verified.')
       // Proposal submission is complete; the domain record was not saved. Existing
       // editors retain their draft and show this explicit outcome instead of a fake result.
-      const pending = new ApiError('APPROVAL_PENDING', 'Submitted for Owner approval. No changes have been applied.', 409)
+      const pending = new ApiError('APPROVAL_PENDING', 'Request submitted for Owner approval.', 409)
       pending.approvalId = result.requestId
       throw pending
     }

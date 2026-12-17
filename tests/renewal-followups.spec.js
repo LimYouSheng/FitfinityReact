@@ -4,7 +4,7 @@ import { appendRenewalMessage } from '../src/app/renewals.js'
 import { addDays } from '../src/app/clientOnboarding.js'
 
 const KEY = 'fitfinity-m2-demo-db-v4'
-const title = 'Renewal follow-up: Amanda Lim'
+const title = 'Renewal follow-up · Amanda Lim'
 const read = page => page.evaluate(key => JSON.parse(localStorage.getItem(key)), KEY)
 const activate = (locator, isMobile, options) => isMobile ? locator.tap(options) : locator.click(options)
 async function start(page, renewed = false) {
@@ -78,7 +78,7 @@ test('renewal follow-ups: Add Package clears the list only after confirmation an
   await page.goto('/#/messages'); await waitForPortal(page)
   const row = page.locator('.message-title-row').filter({ has: page.getByRole('button', { name: `Open ${title}`, exact: true }) })
   await expect(row).toContainText('Renewed')
-  const addedTitle = 'Package added: Amanda Lim'
+  const addedTitle = 'Package added · Amanda Lim'
   const added = page.locator('.message-title-row').filter({ has: page.getByRole('button', { name: `Open ${addedTitle}`, exact: true }) })
   await expect(added).toBeVisible()
   await expect(added.getByRole('button', { name: /^Undo / })).toHaveCount(0)
@@ -96,6 +96,10 @@ for (const role of ['owner', 'trainer']) test(`renewal follow-ups: ${role} remov
   const before = await read(page)
   await activate(page.getByRole('button', { name: `Open ${title}`, exact: true }), isMobile)
   const popup = page.getByRole('dialog', { name: title, exact: true })
+  await expect(popup).toContainText('2 sessions remaining')
+  await expect(popup).toContainText('Expiry · ')
+  if (role === 'owner') await expect(popup).toContainText('Trainer · Marcus Tan')
+  else await expect(popup).not.toContainText('Trainer · ')
   const remove = popup.getByRole('button', { name: `Delete ${title} from renewals`, exact: true })
   for (const button of [remove, popup.getByRole('button', { name: 'Mark as Read', exact: true })]) {
     await expect(button).toBeVisible()
@@ -150,7 +154,7 @@ test('renewal follow-ups: previously purchased packages clear reminders until De
   await expect(page.locator('.renewal-count')).toHaveText('1')
   expect((await read(page)).messages.filter(item => item.kind === 'renewal')).toHaveLength(1)
   await page.goto('/#/messages'); await waitForPortal(page)
-  const deactivatedTitle = 'Package deactivated: Amanda Lim'
+  const deactivatedTitle = 'Package deactivated · Amanda Lim'
   const row = page.locator('.message-title-row').filter({ has: page.getByRole('button', { name: `Open ${deactivatedTitle}`, exact: true }) })
   await expect(row).toBeVisible()
   await expect(row.getByRole('button', { name: /^Undo / })).toHaveCount(0)
@@ -209,7 +213,7 @@ for (const deleted of [false, true]) test(`package reactivation: ${deleted ? 'de
   expect(purchased.sessionDeletionHistory).toEqual(previous.sessionDeletionHistory)
   await expect(page.getByRole('button', { name: 'Reactivate Package', exact: true })).toHaveCount(0)
   await page.goto('/#/messages'); await waitForPortal(page)
-  const title = 'Package reactivated: Amanda Lim'
+  const title = 'Package reactivated · Amanda Lim'
   const row = page.locator('.message-title-row').filter({ has: page.getByRole('button', { name: `Open ${title}`, exact: true }) })
   await expect(row.locator('.message-undo-action')).toHaveCount(0)
   await activate(row.getByRole('button', { name: `Open ${title}`, exact: true }), isMobile)

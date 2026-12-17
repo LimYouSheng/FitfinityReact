@@ -117,7 +117,7 @@ it.each(['time', 'trainer'])('keeps the reviewed %s intent frozen after an uncer
   // Receipt recovery must remain possible even after the originally reviewed start passes.
   vi.setSystemTime(new Date('2026-10-21T06:00:00Z'))
   fireEvent.click(panel.getByRole('button', { name: 'Check original change', exact: true }))
-  await screen.findByText('Session change saved.')
+  await screen.findByText('Session updated.')
   expect(save).toHaveBeenCalledTimes(2)
   expect(save.mock.calls[0]).toEqual(save.mock.calls[1])
   expect(save.mock.calls[0][0].reviewed.kind).toBe(kind)

@@ -14,7 +14,7 @@ export default function RenewalDismissal({ message, onDismiss, disabled = false 
     locked.current = true; setBusy(true); setError('')
     try {
       await confirm({ busyLabel: 'Deleting', title: 'Delete renewal follow-up?', confirmLabel: 'Delete',
-        message: `Delete “${message.title}” from the renewal list? The client and packages stay unchanged.` }, async () => {
+        message: `Remove ${message.title.replace(/^Renewal follow-up(?: ·|:)\s*/i, '')} from the renewal list without affecting the package.` }, async () => {
         if (mounted.current) await onDismiss(message.id)
       })
     } catch (failure) { if (mounted.current) setError(failure.message || 'Could not delete this follow-up. Try again.') }

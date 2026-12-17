@@ -66,7 +66,7 @@ def reconcile(session, principal, key):
 
 def notify(session, principal, client, purchase, rows, operation, count, undo_until):
     """Only active recipients receive the durable internal notice; no provider delivery."""
-    trainers = {client.trainer_id, purchase.trainer_id, *(row.trainer_id for row in rows)}
+    trainers = {purchase.trainer_id, *(row.trainer_id for row in rows)}
     users = select(Trainer.user_id).where(Trainer.id.in_(trainers))
     recipients = select(StaffUser.id).where(
         StaffUser.status == "active",
@@ -77,10 +77,15 @@ def notify(session, principal, client, purchase, rows, operation, count, undo_un
         session,
         recipients,
         kind="package_updated",
-        title=f"{title}: {client.name}",
-        body=f"{purchase.name}: {count} upcoming sessions deleted. "
-        "Credits and purchased terms remain unchanged."
-        + (" Undo is available in Messages for 24 hours." if undo_until else ""),
+        title=f"{title} · {client.name}",
+        body=f"{count} upcoming session{'s' if count != 1 else ''} deleted.\n"
+        "Credits and expiry remain unchanged.\n"
+        + (
+            f"Deactivated by {principal.name}"
+            if operation == "deactivate"
+            else f"Deleted by {principal.name}"
+        )
+        + ("\nUndo is available in Messages for 24 hours." if undo_until else ""),
         client_id=client.id,
         purchase_id=purchase.id,
         trainer_id=purchase.trainer_id,

@@ -942,6 +942,7 @@ body .signature-input .signature-erase:disabled{color:#757f90;opacity:1}
   .verification-card h1{font-size:20px}
 }
 .auth-forgot{justify-self:end;margin-top:12px;color:var(--pink)}
+.auth-install{margin-top:4px;color:var(--grey)}
 .account-entry>h1{margin:10px 0 16px}
 .auth-setup{display:grid;gap:8px;margin-bottom:16px}
 .auth-setup code{overflow-wrap:anywhere;user-select:text}
@@ -1793,8 +1794,7 @@ button.onboarding-review-form:focus-visible{outline:2px solid #a4b0ff;outline-of
 .email-code-actions button{width:100%;min-width:0}
 .email-code-actions button:only-child{grid-column:1/-1}
 .email-verification-form .saving-label{font:inherit;color:inherit;text-transform:none;letter-spacing:normal}
-.email-verification-form .onboarding-field-error,.email-sent{margin-top:6px;font-size:var(--size-compact)}
-.email-sent{color:light-dark(#167d3a,#6fe29b)}
+.email-verification-form .onboarding-field-error{margin-top:6px;font-size:var(--size-compact)}
 @container(max-width:540px){
   .profile-email-row .email-change-form,.email-addresses{grid-template-columns:1fr;gap:10px}
   .email-change-form>div>strong{min-height:0}
@@ -2613,6 +2613,15 @@ body:has(.notification-region) .modal-backdrop{--modal-notice-offset:calc(var(--
 .dashboard-renewals .message-title-preview .message-title-content{grid-column:1}
 .message-title-preview.unread strong{font-weight:var(--weight-semibold)}
 .message-title-preview .message-title-button{padding:10px 0}
+.reminder-date:has(>span+span){display:grid;grid-template-columns:auto auto;gap:3px 10px}
+.reminder-date>span+span{grid-column:1}
+.reminder-date:has(>span+span)>svg{grid-column:2;grid-row:1 / 3}
+@media(min-width:800px){
+  .dashboard-renewals .message-title-preview:has(.reminder-date>span+span){grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
+  .reminder-date:has(>span+span){grid-template-columns:1fr 1fr auto}
+  .reminder-date>span+span{grid-column:2}
+  .reminder-date:has(>span+span)>svg{grid-column:3;grid-row:1}
+}
 .reminder-date .resource-loading{width:48px}
 .reminder-date{display:flex;align-items:center;gap:10px;color:var(--grey);font-size:var(--size-compact);white-space:nowrap}
 @media(min-width:800px){

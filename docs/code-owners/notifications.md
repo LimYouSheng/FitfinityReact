@@ -1,12 +1,12 @@
 # Notifications
 
-*Documentation review · 17 December 2026, 14:12 SGT*
+*Documentation review · 17 December 2026, 14:59 SGT*
 
-[Approved session wording](#approved-session-wording) · [Trainer and Admin approvals](#trainer-and-admin-approvals) · [Client and package management](#client-and-package-management) · [Remuneration and rates](#remuneration-and-rates) · [Account, permissions and security](#account-permissions-and-security) · [Email templates](#approved-email-templates) · [Errors and connection banners](#errors-and-connection-banners) · [Staff and client channels](#channels-by-recipient) · [Messages](#current-messages-audience) · [Booking transfer](#direct-booking-transfer) · [Banners](#what-the-person-using-the-app-sees) · [POST inventory](#operation-inventory) · [Proposed device alerts](#proposed-device-alerts-for-review)
+[Approved session wording](#approved-session-wording) · [Trainer and Admin approvals](#trainer-and-admin-approvals) · [Client and package management](#client-and-package-management) · [Renewal follow-ups](#renewal-follow-ups) · [Remuneration and rates](#remuneration-and-rates) · [Account, permissions and security](#account-permissions-and-security) · [Email templates](#approved-email-templates) · [Errors and connection banners](#errors-and-connection-banners) · [Staff and client channels](#channels-by-recipient) · [Messages](#current-messages-audience) · [Booking transfer](#direct-booking-transfer) · [Banners](#what-the-person-using-the-app-sees) · [POST inventory](#operation-inventory) · [Proposed device alerts](#proposed-device-alerts-for-review)
 
 ## Approved session wording
 
-These are the approved templates for the next wording update. The current implementation is described under [Direct booking transfer](#direct-booking-transfer). Device push remains proposed.
+The [direct transfer flow](#direct-booking-transfer) keeps the previous Trainer’s receipt private. Device push remains proposed.
 
 | Action | Banner |
 | --- | --- |
@@ -38,7 +38,7 @@ For a previously undated session, keep the private undated notice. Keep the outg
 
 ## Trainer and Admin approvals
 
-Approved for the next wording update. Reject opens the existing confirmation. Confirming rejects the request immediately without a reason field or an additional step.
+Reject opens the existing confirmation. Confirming rejects the request immediately without a reason field or an additional step.
 
 | Event | Banner |
 | --- | --- |
@@ -72,7 +72,7 @@ Cancellation has no device push. Device push remains proposed.
 
 ## Client and package management
 
-Approved for the next wording update. Combine a new client, the initial package and generated bookings into one notification per eligible recipient. A twelve-session package should never generate twelve separate alerts. The [current audience](#current-messages-audience) describes the existing implementation.
+Combine a new client, the initial package and generated bookings into one notification per eligible recipient. A twelve-session package should never generate twelve separate alerts. The [current audience](#current-messages-audience) describes the existing implementation.
 
 | Action | Banner |
 | --- | --- |
@@ -114,15 +114,28 @@ Ordinary profile edits, notes and health forms have no device push. Device push 
 
 ### Package notification recipients
 
-Approved for the combined notification update. Implementation is deferred. Route package notices and renewal follow-ups to the Trainer currently assigned to the specific package (`purchase.trainer_id`). Keep Owner and authorized Admin visibility. The original purchase attribution, client-level assignment and a temporary session replacement do not determine the package recipient.
+Route package notices and renewal follow-ups to the Trainer currently assigned to the specific package (`purchase.trainer_id`). Keep Owner and authorized Admin visibility. The original purchase attribution, client-level assignment and a temporary session replacement do not determine the package recipient.
 
-- Align [packages added by operations](../../backend/app/api/client_renewal_save.py) and [two-credit reminders](../../backend/app/api/session_acknowledgements.py) with [renewal dismissal](../../backend/app/api/renewal_dismissal.py) and the [demo](../../src/app/renewals.js).
+- Route [packages added by operations](../../backend/app/api/client_renewal_save.py) and [renewal reminders](../../backend/app/api/session_acknowledgements.py) with [renewal dismissal](../../backend/app/api/renewal_dismissal.py) and the [demo](../../src/app/renewals.js).
 - Check a client with two packages assigned to different Trainers. Verify each package notice reaches its own Trainer. For renewal, preserve the existing eligibility check when another usable package exists.
 - After permanent reassignment, verify new reminders and dismissal follow the new package Trainer. A one-session cover changes only the affected session notifications.
 
+## Renewal follow-ups
+
+[The API](../../backend/app/api/session_acknowledgements.py) and [the demo](../../src/app/renewals.js) check the balance after a new debit. Create at most one follow-up per purchase. With the default threshold of two, use the smaller of two and the original session count minus one.
+
+| Package | First qualifying balance | Example detail |
+| --- | --- | --- |
+| 12 sessions | 2 remaining | 10 / 12 sessions used |
+| 3 sessions | 2 remaining | 1 / 3 sessions used |
+| 2 sessions | 1 remaining | 1 / 2 sessions used |
+| 1 session | 0 remaining | 1 / 1 sessions used |
+
+Use **Renewal follow-up · {client}**. Show usage, remaining sessions and the expiry date, plus the package Trainer for management. A first chargeable no-show counts. Creation, restoration, a correction and replay never trigger a new debit reminder. Suppress follow-up while another unexpired active purchase has sessions available, including a future package. Retain the original message and each reader’s own history. Removing a follow-up leaves package and credit records untouched.
+
 ## Remuneration and rates
 
-Approved for the combined notification update. The current [API](../../backend/app/api/remuneration.py) still includes amounts in approval messages and writes one management notice per Trainer during batch approval.
+[Approval receipts](../../backend/app/api/remuneration.py) identify the approver, cycle and completed session count. Batch approval creates a consolidated management receipt.
 
 Use the recorded approver or editor's name, including an authorized Admin. Keep amounts and rates out of banners, Messages and push. The authorized remuneration breakdown retains its amount visibility control. Approval does not confirm payment. These events send no automatic email.
 
@@ -153,7 +166,7 @@ Owners see management notices. Admins need Manage Trainer Rates for rates and Ma
 
 ## Account, permissions and security
 
-Approved for the combined notification update. See [current channels](#channels-by-recipient) for existing email triggers and [coverage gaps](#findings-before-enabling-delivery) for current behavior. The security alerts and device push below are pending implementation.
+See [current channels](#channels-by-recipient) and [coverage gaps](#findings-before-enabling-delivery). Private security emails use the transactional queue. Device push is pending.
 
 | Acting user's action or outcome | Banner |
 | --- | --- |
@@ -196,7 +209,7 @@ Apply the [device controls](#agreed-controls-for-future-push) even when a change
 
 ## Approved email templates
 
-The combined update will use these eleven templates. See [current triggers and exclusions](#email-triggers-and-exclusions) for what runs today. Cognito currently manages recovery and some verification copy. [Transactional mail](../../backend/app/email_templates.py) is plain text. This design does not enable delivery.
+The eleven templates below describe the approved copy. [Transactional mail](../../backend/app/email_templates.py) renders escaped HTML with a text alternative. Cognito controls invitations, recovery and some verification wording. The design uses a text wordmark for transactional mail. Delivery requires separate configuration.
 
 Use the OneFitfinity logo, a white background, dark text, purple headings and primary buttons, and light grey dividers between details. Provide a mobile layout and a plain-text alternative. Use DD/MM/YYYY and Singapore time in 24-hour format. Keep temporary credentials and codes out of subject lines, logs, Messages and push. Substitute only the fields for each event. End every email with “OneFitfinity”.
 
@@ -271,13 +284,13 @@ Start each message with “Hi {name},”. Send separate, individually addressed 
 
 Send one welcome when the initial package is included. A client created without a package gets no email until a later purchase, which uses template 8. Send one attendance receipt for the committed outcome, never one per signature. A later correction uses template 11 without a second deduction. Avoid duplicate delivery on retries.
 
-No automatic email for schedule changes, postponements, Trainer reassignment, the two-session threshold, health forms or remuneration approvals. Progress uses the device share sheet in the UI. Keep the explicit report API separate from automatic events.
+No automatic email for schedule changes, postponements, Trainer reassignment, the renewal threshold, health forms or remuneration approvals. Progress uses the device share sheet in the UI. Keep the explicit report API separate from automatic events.
 
 ## Errors and connection banners
 
 [Sign-in](../../src/features/account/SignInPage.jsx) now uses shared banners for all notification messages. Session expiry and failed renewal use warnings. A recovery request shows the neutral account-eligibility response as information. A confirmed password reset shows success. Errors use the persistent error banner. Keep password rules, field labels and authenticator instructions in the form. Dismiss obsolete notices on Back, on a new attempt and when leaving that step. Preserve a newer banner that replaced one of these notices.
 
-The remaining copy below is for the combined update. Use the [shared timing and interaction rules](#what-the-person-using-the-app-sees) in both themes. Use green for success, blue for information, amber for warnings and red for errors. Avoid duplicate notices. Keep field validation at the affected field elsewhere in the app.
+Use the [shared timing and interaction rules](#what-the-person-using-the-app-sees) in both themes. These are the target defaults. Keep field validation and specific recovery instructions when a save may already have taken effect.
 
 | Situation | Feedback |
 | --- | --- |
@@ -337,20 +350,24 @@ An [email](../deployment/email.md#events) goes to an address. A Message belongs 
 | Event | Delivery path and recipient | Exclusions and limitations |
 | --- | --- | --- |
 | [Admin creation](../../backend/app/api/staff.py) or [Trainer creation](../../backend/app/api/trainer_creation.py) | Cognito setup invitation to the new staff account when invitations are enabled | A supervised request alone creates no invitation. Do not resend an uncertain invitation on retry. |
+| Confirmed [password change or reset](../../backend/app/auth/service.py) | Private security notice to the account address | A failed or uncertain operation does not queue success mail. |
+| Confirmed [staff login email change](../../backend/app/api/email_changes.py) or [Trainer verification](../../backend/app/api/trainer_email_verification.py) | Private security notice to the previous address | The verification code goes only to the proposed address. |
 | [Forgot password](../../backend/app/auth/routes.py) | Cognito recovery to the eligible account's verified address | Authenticator codes come from the authenticator app. Never put credentials in Messages or push. |
 | [Owner or Admin login address change](../../backend/app/api/email_changes.py) | Cognito verification to the proposed address from My Profile | Each role may change only its own login. The existing address stays active until verification. |
 | [Trainer login address change](../../backend/app/api/trainer_email_verification.py) | Direct SES code to the new address for managed verification on initial send or explicit resend | Actor and recipient can differ. Only the affected Trainer gets the private notice. Opening Messages, cancelling and checking status do not send codes. |
 | [Trainer deactivated](../../backend/app/api/trainer_deactivation_save.py) | Transactional SES email to the Trainer's contact address | No push to an inactive account. No matching automatic Admin termination email. |
 | [Client created with a package](../../backend/app/api/client_creation.py) | One transactional welcome per person with an address, including Trainer and initial package terms | Creating a client without a package queues no welcome. Adding a package later uses the purchase notice. Couples receive separate mail. |
 | [New package on an existing client](../../backend/app/api/client_renewal_save.py) | Transactional purchase summary to each person with an address | The package update template alone does not send mail on deactivation, deletion, restoration or Undo. |
-| [Session acknowledgement](../../backend/app/api/session_acknowledgements.py) | Each person with an address receives a balance update for completion and a distinct receipt for an attendance correction. | A correction explains that no additional credit was deducted. No separate email for individual signatures. Same-key replay never queues a duplicate. |
+| [Session acknowledgement](../../backend/app/api/session_acknowledgements.py) | Per addressed client, use separate completion, no-show and correction receipts. | A correction confirms that no additional credit was deducted. |
 | [Report email API](../../backend/app/api/report_email.py) | Explicit confirmation through the API queues the reviewed text progress report separately to each addressed person after any required approval | Progress uses device sharing. A preview, a PDF download and sharing videos do not send this email. No video, private notes or health form content. |
+
+**Installation from an invitation.** The portal link opens Sign in. Choose **Install OneFitfinity** below **Forgot password?** to open a browser offer where supported. Chrome and Edge decide when the offer is available. Safari on macOS Sonoma or later uses File → Add to Dock. On iPhone and iPad use Safari → Share → Add to Home Screen. The action stays hidden in the installed window. Password forms request autocomplete off. The browser and password manager control save prompts.
 
 Trainer and Admin invitations use the Cognito template with Microsoft Authenticator setup, temporary credentials and a portal link. The daily verification entry is conditional on a second setup prompt.
 
 The transactional paths depend on configuration, eligible addresses and a running dispatcher. A queued record or provider acceptance cannot establish inbox receipt. Follow [mail preflight](../deployment/email.md#developer-walkthrough-mail-preflight) to check the current sandbox, schedule and backlog before promising delivery. The existing email queue can contain older items. Never use it as a device push queue or enable it as a way to test push.
 
-There is no automatic client email for a schedule edit, transfer, postponement, upcoming session reminder, two-credit threshold, health form, birthday, plan save or new recording. A new trigger needs a separate decision. Staff do not automatically get client email copies.
+There is no automatic client email for a schedule edit, transfer, postponement, upcoming session reminder, renewal threshold, health form, birthday, plan save or new recording. A new trigger needs a separate decision. Staff do not automatically get client email copies.
 
 ## What the person using the app sees
 
@@ -383,7 +400,7 @@ The [banner](../../src/components/NotificationProvider.jsx) displays one result 
 | Trainer request for time, Trainer, postponement, weekly schedule or availability | Shared | Requester, no proposed replacement | Active Owners |
 | Trainer withdraws request | Shared | Requester | Active Owners |
 | Decision on Trainer request | Shared, decision actor also direct | Original Trainer plus replacement only if approved | Active Owners |
-| Admin created, changed, disabled or restored | — | — | — |
+| Admin permissions changed | Affected Admin only | — | Private Owner receipt |
 | Trainer created | Shared | New Trainer, separate copy | Active Owners |
 | Trainer details or permissions changed | Shared | Affected Trainer | Active Owners |
 | Trainer changes availability directly | Shared | Submitting Trainer | Active Owners |
@@ -399,10 +416,10 @@ The [banner](../../src/components/NotificationProvider.jsx) displays one result 
 | Client deactivated | Shared | Assigned Trainer, separate copy | Active Owners |
 | Client reactivated | Shared Undo entry in tested case | Assigned Trainer | Undo entry in tested case |
 | Fixed weekly schedule applied | Shared | Assigned Trainer | Active Owners |
-| Package added by operations | Shared | Client's Trainer | Active Owners |
+| Package added by operations | Shared | Package Trainer | Active Owners |
 | Package added by Trainer or restored | Shared | Purchase Trainer | Active Owners |
-| Package deactivated or future sessions deleted | Shared, actor also direct | Affected client, purchase and session Trainers | Active Owners |
-| Two credits remain and follow-up is eligible | Shared | Client's Trainer | Active Owners |
+| Package deactivated or future sessions deleted | Shared, actor also direct | Purchase and affected session Trainers | Active Owners |
+| Eligible [renewal threshold](#renewal-follow-ups) reached | Shared | Package Trainer | Active Owners |
 | Direct booking edit in Session Overview | Shared, actor also direct | Assigned Trainer gets the update. Previous Trainer gets a [private removal](#direct-booking-transfer) on transfer only. | Active Owners |
 | Applied Trainer change or postponement | Shared | Actor and resulting Trainer as applicable | Active Owners |
 | Eligible outcome or summary edit | Shared Undo notice | Trainer actor and Trainers of journalled bookings if present | Active Owners |
@@ -419,7 +436,7 @@ The [banner](../../src/components/NotificationProvider.jsx) displays one result 
 | Personal Owner profile, password, MFA or login | — | — | — |
 | Preview, upload preparation, search, read state or dismissal | — | — | — |
 
-An Admin approval request is separate from the final applied event. An acknowledgement can trigger the two-credit row. A Trainer email notice is private even when another staff member initiates the change. Private verification, invitations, termination, client welcome, package and session emails use other channels. A report email goes to reviewed recipients. No staff push may be inferred from a client email.
+An Admin approval request is separate from the final applied event. An acknowledgement can trigger the renewal row. A Trainer email notice is private even when another staff member initiates the change. Private verification, invitations, termination, client welcome, package and session emails use other channels. A report email goes to reviewed recipients. No staff push may be inferred from a client email.
 
 ### Direct booking transfer
 
@@ -427,8 +444,9 @@ When an Owner or authorized Admin changes one session’s Trainer in Session Ove
 
 | Reader | Message | Available actions |
 | --- | --- | --- |
-| Owner, authorized Admin and incoming Trainer | Session details saved, with the client and current booking time | Existing links and actions follow current permissions. The sender’s View message opens this update. |
-| Outgoing Trainer with an active profile and login | **Session reassigned** with the previous slot only, for example “2026-10-05 · 10:00–11:00 is no longer assigned to you.” An undated booking says “An open session is no longer assigned to you.” | The Trainer can read or flag the message under Sessions. It contains no client, purchase, session or Trainer link, replacement details, new slot or Undo. |
+| Owner or authorized Admin | Session reassigned, client, new time and previous → incoming Trainer | The actor’s View message opens this update. |
+| Incoming Trainer | Session assigned, client, new time and who assigned it | Links follow the current permissions. |
+| Outgoing Trainer with an active profile and login | **Session reassigned** with the previous slot and “This session is no longer assigned to you.” An undated booking says “An open session is no longer assigned to you.” | Read or flag in Sessions. No client, purchase, session or Trainer link, replacement details, new slot or Undo. |
 
 A date or time change alone keeps the ordinary update. An unchanged save, a rejected proposal or a failed transaction sends no removal. Repeating the same command returns the original receipt. Trainer requests keep their separate decision notices. The [demo](../../src/services/sessionService.js) follows the same recipient rules. This applies to future transfers only. No email or device push is sent.
 
@@ -480,7 +498,7 @@ Operations means eligible Owners and ordinary Admin visibility. Private and fina
 | `/api/clients` | Create client | With a package, operations and assigned Trainer, plus conditional renewal | Welcome only with an initial purchase | Notify assigned Trainer of new work | [client_creation](../../backend/app/api/client_creation.py) |
 | `/api/clients/{client_id}/deactivation` | Deactivate client | Operations and assigned Trainer | None | Assignment removed, no detail link after lost access | [client_deactivation](../../backend/app/api/client_deactivation.py) |
 | `/api/clients/{client_id}/notes` | Edit coaching notes | Operations and assigned Trainer get generic notice | None | No push and never include note text | [client_notes](../../backend/app/api/client_notes.py), [client_details](../../backend/app/api/client_details.py) |
-| `/api/clients/{client_id}/packages` | Add client package | Operations and client Trainer for staff purchase or purchase Trainer for self-service | Client package notice | Check assignment if different from purchasing Trainer | [client_renewal_save](../../backend/app/api/client_renewal_save.py) |
+| `/api/clients/{client_id}/packages` | Add client package | Operations and the purchase Trainer | Client package notice | Check assignment if different from purchasing Trainer | [client_renewal_save](../../backend/app/api/client_renewal_save.py) |
 | `/api/clients/{client_id}/packages/{purchase_id}/reactivation` | Reactivate package | Operations and relevant Trainer | None | Only changed work | [package_reactivation_save](../../backend/app/api/package_reactivation_save.py), [package_notice](../../backend/app/api/package_notice.py) |
 | `/api/clients/{client_id}/packages/{purchase_id}/reactivation-review` | Check package reactivation | Preview only | None | No push | [package_reactivation_save](../../backend/app/api/package_reactivation_save.py) |
 | `/api/clients/{client_id}/personal-details` | Edit client details | Operations and assigned Trainer | None | No push | [client_details](../../backend/app/api/client_details.py) |
@@ -518,7 +536,7 @@ Operations means eligible Owners and ordinary Admin visibility. Private and fina
 | `/api/session-media/intents` | Reserve or upload video | Preparation only | None | No push | [session_media](../../backend/app/api/session_media.py) |
 | `/api/session-media/intents/{key}/commit` | Commit or remove video | Operations, actor and relevant Trainer | None | No push or playback link | [session_media](../../backend/app/api/session_media.py) |
 | `/api/session-media/intents/{key}/upload` | Reserve or upload video | Preparation only | None | No push | [session_media](../../backend/app/api/session_media.py) |
-| `/api/sessions/{session_id}/acknowledgement` | Complete or acknowledge session | Conditional renewal at two credits, no routine completion message from writer | Completion or correction receipt | One active low-credit reminder per purchase | [session_acknowledgements](../../backend/app/api/session_acknowledgements.py) |
+| `/api/sessions/{session_id}/acknowledgement` | Complete or acknowledge session | Conditional renewal at the package threshold, no routine completion message from writer | Completion or correction receipt | One active low-credit reminder per purchase | [session_acknowledgements](../../backend/app/api/session_acknowledgements.py) |
 | `/api/sessions/{session_id}/booking` | Edit date, time or assigned Trainer | Operations, actor and resulting Trainer. Private removal for the outgoing Trainer on transfer. | None | Separate receipts in the same transaction | [session_booking_save](../../backend/app/api/session_booking_save.py) |
 | `/api/sessions/{session_id}/copy-plan` | Copy plan | No direct inbox notice or Undo | None | No push | [session_plans](../../backend/app/api/session_plans.py) |
 | `/api/sessions/{session_id}/handoff` | Record explicit legacy handoff | Owners and actor, ordinary Admin visibility | None | No push or delivery claim | [session_handoffs](../../backend/app/api/session_handoffs.py) |
@@ -530,7 +548,7 @@ Operations means eligible Owners and ordinary Admin visibility. Private and fina
 | `/api/sessions/{session_id}/time-change` | Change time or Trainer | Operations and relevant staff | None | Reviewers if pending, replacement only on application | [session_changes](../../backend/app/api/session_changes.py) |
 | `/api/sessions/{session_id}/trainer-change` | Change time or Trainer | Operations and relevant staff | None | Reviewers if pending, replacement only on application | [session_changes](../../backend/app/api/session_changes.py) |
 | `/api/staff/admins` | Create Admin | No dedicated notice | Staff invitation | Invitation status stays private | [staff](../../backend/app/api/staff.py), [staff_provisioning](../../backend/app/api/staff_provisioning.py) |
-| `/api/staff/admins/{identity}` | Edit Admin status, access or profile | No dedicated notice | None | Review affected Admin access notice, unlink disabled devices | [admin_management](../../backend/app/api/admin_management.py) |
+| `/api/staff/admins/{identity}` | Edit Admin status, access or profile | Private permission change to the affected Admin and acting Owner | None | Unlink disabled devices | [admin_management](../../backend/app/api/admin_management.py) |
 | `/api/staff/trainers` | Create Trainer | Operations and new Trainer separately | Staff invitation | No push on creation | [trainer_creation](../../backend/app/api/trainer_creation.py) |
 | `/api/trainers/{trainer_id}/approvals` | Change Trainer permissions | Operations and affected Trainer | None | Refresh access and consider private notice | [trainer_approvals](../../backend/app/api/trainer_approvals.py) |
 | `/api/trainers/{trainer_id}/availability` | Change availability | Operations and submitting actor per writer | None | Reviewers if pending, Trainer self-service only | [trainer_availability](../../backend/app/api/trainer_availability.py) |
@@ -541,26 +559,26 @@ Operations means eligible Owners and ordinary Admin visibility. Private and fina
 | `/api/trainers/{trainer_id}/rates` | Change Trainer rates | Owners, Admins with Manage Trainer Rates and the affected Trainer | None | No pay data on lock screen | [trainer_rates](../../backend/app/api/trainer_rates.py) |
 | `/api/trainers/{trainer_id}/reactivation` | Reactivate Trainer | Operations | None | Require fresh device association after sign-in | [trainer_reactivation](../../backend/app/api/trainer_reactivation.py) |
 | `/auth/challenge` | Sign-in, MFA or credential action | No shared notice | Authentication provider as applicable | Keep authentication feedback private | [routes](../../backend/app/auth/routes.py) |
-| `/auth/change-password` | Sign-in, MFA or credential action | No shared notice | Authentication provider as applicable | Keep authentication feedback private | [routes](../../backend/app/auth/routes.py) |
+| `/auth/change-password` | Sign-in, MFA or credential action | No shared notice | Security email after confirmed success | Keep authentication feedback private | [routes](../../backend/app/auth/routes.py) |
 | `/auth/daily-mfa/confirm` | Sign-in, MFA or credential action | No shared notice | Authentication provider as applicable | Keep authentication feedback private | [routes](../../backend/app/auth/routes.py) |
 | `/auth/daily-mfa/enroll` | Sign-in, MFA or credential action | No shared notice | Authentication provider as applicable | Keep authentication feedback private | [routes](../../backend/app/auth/routes.py) |
 | `/auth/daily-mfa/verify` | Sign-in, MFA or credential action | No shared notice | Authentication provider as applicable | Keep authentication feedback private | [routes](../../backend/app/auth/routes.py) |
 | `/auth/email-change/{change_id}/cancel` | Cancel, reconcile or verify email | Personal state, updates Trainer notice when applicable | Verification flow | Never expose code or address | [email_changes](../../backend/app/api/email_changes.py), [trainer_email_verification](../../backend/app/api/trainer_email_verification.py) |
-| `/auth/email-change/{change_id}/reconcile` | Cancel, reconcile or verify email | Personal state, updates Trainer notice when applicable | Verification flow | Never expose code or address | [email_changes](../../backend/app/api/email_changes.py), [trainer_email_verification](../../backend/app/api/trainer_email_verification.py) |
+| `/auth/email-change/{change_id}/reconcile` | Cancel, reconcile or verify email | Personal state, updates Trainer notice when applicable | Security email to previous address on confirmed change | Never expose code or address | [email_changes](../../backend/app/api/email_changes.py), [trainer_email_verification](../../backend/app/api/trainer_email_verification.py) |
 | `/auth/email-change/{change_id}/send` | Send email code | Private verification flow | Verification code | No push in place of verification | [email_changes](../../backend/app/api/email_changes.py), [trainer_email_verification](../../backend/app/api/trainer_email_verification.py) |
-| `/auth/email-change/{change_id}/verify` | Cancel, reconcile or verify email | Personal state, updates Trainer notice when applicable | Verification flow | Never expose code or address | [email_changes](../../backend/app/api/email_changes.py), [trainer_email_verification](../../backend/app/api/trainer_email_verification.py) |
+| `/auth/email-change/{change_id}/verify` | Cancel, reconcile or verify email | Personal state, updates Trainer notice when applicable | Security email to previous address on confirmed change | Never expose code or address | [email_changes](../../backend/app/api/email_changes.py), [trainer_email_verification](../../backend/app/api/trainer_email_verification.py) |
 | `/auth/forgot-password` | Sign-in, MFA or credential action | No shared notice | Authentication provider as applicable | Keep authentication feedback private | [routes](../../backend/app/auth/routes.py) |
 | `/auth/refresh` | Refresh session | No shared notice | None | No push | [routes](../../backend/app/auth/routes.py) |
-| `/auth/reset-password` | Sign-in, MFA or credential action | No shared notice | Authentication provider as applicable | Keep authentication feedback private | [routes](../../backend/app/auth/routes.py) |
+| `/auth/reset-password` | Sign-in, MFA or credential action | No shared notice | Security email after confirmed success | Keep authentication feedback private | [routes](../../backend/app/auth/routes.py) |
 | `/auth/sign-in` | Sign-in, MFA or credential action | No shared notice | Authentication provider as applicable | Keep authentication feedback private | [routes](../../backend/app/auth/routes.py) |
 | `/auth/sign-out` | Sign out | No shared notice | None | Detach device from account | [routes](../../backend/app/auth/routes.py) |
 
 ## Findings before enabling delivery
 
 1. **Booking transfer privacy.** Keep the [private removal](#direct-booking-transfer) separate from the full booking update. Check both inboxes after a simultaneous Trainer and time change.
-2. **Package recipients.** The API still uses the client-level Trainer for packages added by operations and for two-credit reminders after use. Apply the [approved package rule](#package-notification-recipients) in the combined update.
+2. **Package recipients.** Verify the [package Trainer](#package-notification-recipients) independently of the client-level assignment and any one-session cover.
 3. **Delivery results need a private destination.** A report receipt confirms queueing. A provider accepting email does not prove receipt. The dispatcher tracks terminal failure and unknown outcomes. Staff invitations have a separate status path. Surface final failures and uncertainty privately to the initiator. Do not resend uncertain deliveries automatically or alert on every intermediate retry. A device share cannot confirm WhatsApp delivery.
-4. **Access changes have different coverage.** Trainer permissions produce a message. Direct Admin access changes lack a dedicated one. Revoke delivery on deactivation. An access-change alert should never act as authorization.
+4. **Access changes.** A Trainer or Admin permission receipt never grants access. Enforce live permissions on open and revoke future delivery on deactivation.
 5. **Attendance.** Keep credit receipts separate from messages. A signature correction leaves the original debit unchanged.
 6. **Other writers can fill a gap.** Restoring a client produced a client-status receipt for the Trainer and a session-update receipt for the Owner via the Undo journal. A coaching note edit produced two generic saved-edit receipts. Neither body contained the synthetic private note. Do not derive push text from those generic kinds.
 7. **Visibility and delivery are different.** An Admin may see older ordinary Owner notices. A newly added Admin must never receive historical pushes. No push subscription, push handler or notification click handler exists today. The badge can lag on unrelated screens.
@@ -580,7 +598,7 @@ All flags remain off. These are recommendations for new events after activation.
 | Client assigned, transferred, removed or restored | — | Affected Trainers | — |
 | Booking, time, assignment, weekly schedule, postponement, cancellation or Undo changes work | — | Trainers gaining or losing sessions | — |
 | New or renewed package | — | Purchase Trainer | — |
-| Two credits remain, follow-up due | Eligible renewal staff | Current package Trainer | Eligible renewal staff |
+| Package reaches its renewal threshold | Eligible renewal staff | Current package Trainer | Eligible renewal staff |
 | Access or permissions changed | Affected active Admin | Affected active Trainer | — |
 | Sending failed or delivery outcome unknown | Initiator | Initiator | Initiator |
 | Session completion, no-show or corrections | — | — | — |
@@ -601,7 +619,7 @@ See the [role matrix and live-only delivery rules](#proposed-device-alerts-for-r
 | 2 | Approved, rejected, cancelled or closed by conflict | Requester or reviewer who needs the change | Retire pending alerts |
 | 3 | Client assigned, transferred, removed or restored | Affected Trainers | No client details after access loss |
 | 4 | Booking, weekly schedule, change of time or Trainer, postponement, package impact, deletion or Undo | Trainers whose work changes | One alert for the change, even for many bookings |
-| 5 | Two credits remaining | Responsible Trainer and eligible operations staff | Once per eligible purchase. Suppress when renewed or dismissed |
+| 5 | Renewal threshold reached | Responsible Trainer and eligible operations staff | Once per eligible purchase. Suppress when renewed or dismissed |
 | 6 | Access or permissions changed | Affected active user | Disabled account devices must be detached |
 | 7 | Sending failed or outcome unknown | Initiating staff member | Distinguish failure from uncertainty |
 | 8 | Session completed | Designated operational recipient, if needed | No alert per signature |

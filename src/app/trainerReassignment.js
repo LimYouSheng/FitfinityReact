@@ -87,8 +87,8 @@ export function applyTrainerReassignment(db, client, draft, staff) {
   }
   const recipients = new Set([entry.from.id, trainer.id, ...entry.packages.map(item => item.previousTrainerId), ...entry.sessions.map(item => item.previousTrainerId)])
   const message = { createdAt: at, clientId: client.id, trainerId: trainer.id, kind: 'client_assignment', readBy: {},
-    title: `Trainer reassigned: ${client.name}`,
-    body: `${entry.from.name} → ${trainer.name} · ${sessions.length} upcoming sessions · ${purchases.length} selected packages · ${staff.name}` }
+    title: `Trainer reassigned · ${client.name}`,
+    body: `${entry.from.name} → ${trainer.name}\n${sessions.length} upcoming session${sessions.length === 1 ? '' : 's'}\nReassigned by ${staff.name}` }
   db.messages.push({ ...message, id: `reassignment-${draft.requestId}-owner`, recipientRole: 'owner' })
   for (const trainerId of recipients) if (trainerId) db.messages.push({ ...message, id: `reassignment-${draft.requestId}-${trainerId}`, recipientTrainerId: trainerId })
 }

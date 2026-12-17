@@ -463,7 +463,7 @@ it.each(['additionalPackages', 'packageHistory'])('acknowledgement finality pres
 it.each([false, true])('package finality keeps deactivation and its history without Undo (delete sessions=%s)', async deleteUpcomingSessions => {
   const original = mockDb.read()
   await api.clientService.deactivatePackage({ id: 'c1', options: { packageId: client().package.id, deleteUpcomingSessions } })
-  const message = mockDb.read().messages.findLast(item => item.title.startsWith('Package deactivated:'))
+  const message = mockDb.read().messages.findLast(item => item.title.startsWith('Package deactivated · '))
   expect(message.mutationId).toBeUndefined()
   expect(message.body).not.toContain('Undo')
   expect((await api.load()).data.messages.find(item => item.id === message.id).undo).toBeUndefined()
@@ -498,7 +498,7 @@ it.each([false, true])('package finality preserves Add Package after normalized 
     packageId: 'package-12', packageVersion: 1, startDate, sessionsPerWeek: 1, genderPreference: 'No gender preference' }
   await api.clientService.renewPackage({ id: 'c1', draft })
   expect(mockDb.read().sessions.length).toBeGreaterThan(original.sessions.length)
-  const message = mockDb.read().messages.findLast(item => item.title.startsWith('Package added:'))
+  const message = mockDb.read().messages.findLast(item => item.title.startsWith('Package added ·'))
   expect(message.mutationId).toBeUndefined()
   expect((await api.load()).data.messages.find(item => item.id === message.id).undo).toBeUndefined()
   mockDb.reload(); const saved = mockDb.read()
@@ -724,7 +724,7 @@ it('keeps the old slot private to the outgoing Trainer and the booking receipt w
   login('u-marcus')
   const messages = await inbox()
   expect(messages).toHaveLength(1)
-  expect(messages[0]).toMatchObject({ title: 'Session reassigned', body: '2026-10-05 · 10:00–11:00 is no longer assigned to you.' })
+  expect(messages[0]).toMatchObject({ title: 'Session reassigned', body: '05/10/2026 · 10:00–11:00\nThis session is no longer assigned to you.' })
   for (const key of ['sessionId', 'trainerId', 'clientId', 'purchaseId', 'undo', 'mutationId']) expect(messages[0][key] == null).toBe(true)
 })
 

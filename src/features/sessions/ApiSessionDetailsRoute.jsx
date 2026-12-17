@@ -212,7 +212,7 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
   const saveDetails = async (patch, choices) => {
     const view = choices && !retainedBooking ? choices : await verified(retainedBooking, services.reviewSessionBooking)
     return saveSection({ ...view, draft: patch }, setBooking,
-      () => services.sessionService.updateDetails({ sessionId: id, reviewed: view.reviewed, patch }), 'Session details saved.')
+      () => services.sessionService.updateDetails({ sessionId: id, reviewed: view.reviewed, patch }), 'Session updated.')
   }
   const previewPostponement = async signal => {
     const viewed = await services.sessionService.previewPostponement({ sessionId: id })
@@ -222,7 +222,7 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
   }
   const postpone = async (expected, requestKey) => {
     const result = await services.sessionService.postpone({ sessionId: id, expected, requestKey, reviewed: postponement.reviewed })
-    const message = result.outcome === 'requested' ? 'Postponement requested. The booking stays unchanged until approved.' : 'Session postponed.'
+    const message = result.outcome === 'requested' ? 'Postponement submitted for approval.' : 'Session postponed.'
     // The refreshed booking scope can remount this route; the shared notice survives it.
     if (onChangeSaved) onChangeSaved(message, result.messageId)
     else setPostponementNotice(message)
@@ -233,7 +233,7 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
   const requestChange = async (kind, patch, reviewed) => {
     const input = { sessionId: id, reviewed, ...(kind === 'time' ? { patch } : { replacementTrainerId: patch }) }
     const result = await services.sessionService[kind === 'time' ? 'requestTimeChange' : 'requestTrainerChange'](input)
-    const message = result.outcome === 'requested' ? 'Change requested. The booking stays unchanged until approved.' : 'Session change saved.'
+    const message = result.outcome === 'requested' ? 'Session change submitted for approval.' : 'Session updated.'
     if (onChangeSaved) onChangeSaved(message, result.messageId)
     else setChangeNotice(message)
     setSaved('portal')

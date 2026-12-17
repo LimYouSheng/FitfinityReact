@@ -1,3 +1,4 @@
+import { useNotifications } from '../../components/NotificationProvider.jsx'
 import useReadRetention from '../../hooks/useReadRetention.js'
 import SavingLabel from '../../components/SavingLabel.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
@@ -15,6 +16,7 @@ import PersonalEmailEditor from '../account/PersonalEmailEditor.jsx'
 
 export default function OwnerProfilePage({ user, services, today, emailAuth, canCorrectEmail, onSaved, cachedProfile, cachedEmailChange }) {
   useReadRetention(['ownProfile', 'ownEmail'])
+  const { notify } = useNotifications()
   const [record, setRecord] = useState(cachedProfile ?? null)
   const [draft, setDraft] = useState(null)
   const [error, setError] = useState('')
@@ -50,6 +52,7 @@ export default function OwnerProfilePage({ user, services, today, emailAuth, can
       try {
         const result = await services.ownerService.saveProfile(input)
         setRecord(result); setAttempt(null); setDraft(null)
+        notify({ tone: 'success', message: 'Profile updated.' })
         try { await onSaved() } catch { setError('Saved. Refresh to update the account heading.') }
       } catch (reason) {
         setError(reason.message)

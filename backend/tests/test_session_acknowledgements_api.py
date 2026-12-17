@@ -146,11 +146,13 @@ def test_no_show_correction_preserves_both_signatures_and_one_credit(api, domain
         mails = list(session.scalars(select(EmailDelivery)))
         assert len(mails) == 2
         by_kind = {mail.kind: mail for mail in mails}
-        assert set(by_kind) == {"session_complete", "session_correction"}
+        assert set(by_kind) == {"session_no_show", "session_correction"}
+        assert "Late / No-show" in by_kind["session_no_show"].body
+        assert "Trainer: Trainer One" in by_kind["session_no_show"].body
         correction = by_kind["session_correction"]
-        assert "correction" in correction.subject.lower()
-        assert "No additional credit was deducted" in correction.body
-        assert all("Sessions used: 1 of 2" in mail.body for mail in mails)
+        assert "corrected" in correction.subject.lower()
+        assert "No additional session has been deducted" in correction.body
+        assert all("Sessions used: 1 / 2" in mail.body for mail in mails)
         assert session.scalar(select(func.count()).select_from(CreditDebit)) == 1
         assert session.scalar(select(func.count()).select_from(Acknowledgement)) == 2
         booking = session.get(TrainingSession, identity)
@@ -380,6 +382,32 @@ def test_server_date_and_schedule_reject_ineligible_completion(api, domain_db, g
         assert session.scalar(select(CreditDebit)) is None
 
 
+@pytest.mark.parametrize("graph,remaining", [("current_cycle", 0), ("past", 1)], indirect=["graph"])
+def test_small_purchase_reminds_only_on_first_debit(api, domain_db, graph, remaining):
+    from app.models.communications import Message
+    from app.models.people import Client
+    from tests.test_client_renewal_review import another_trainer
+
+    identity = graph["session_id"]
+    with domain_db.transaction() as session:
+        session.get(Client, graph["client_id"]).trainer_id = another_trainer(session).id
+        assert session.scalar(select(Message).where(Message.kind == "renewal")) is None
+    viewed = signed_review(api, domain_db, identity)
+    key = uuid4()
+    first = save(api, identity, viewed, key)
+    assert first.status_code == 200, first.text
+    assert save(api, identity, viewed, key).json() == first.json()
+    messages = [m for m in api.get("/api/messages").json() if m["kind"] == "renewal"]
+    assert len(messages) == 1
+    assert messages[0]["trainerId"] == str(graph["trainer_id"])
+    assert messages[0]["body"].splitlines() == [
+        f"1 / {remaining + 1} sessions used",
+        "1 session remaining" if remaining else "0 sessions remaining",
+        f"Expiry · {graph['end_date']:%d/%m/%Y}",
+        "Trainer · Trainer One",
+    ]
+
+
 @pytest.mark.parametrize("renewed", [False, True, "overlapping"])
 def test_two_remaining_credits_notify_once_unless_already_renewed(api, domain_db, graph, renewed):
     from datetime import time
@@ -473,7 +501,7 @@ def test_two_remaining_credits_notify_once_unless_already_renewed(api, domain_db
         )
         assert len(notices) == (0 if renewed else 1)
         if not renewed:
-            assert "1/3 sessions used" in notices[0].body
+            assert "1 / 3 sessions used" in notices[0].body
             recipients = set(
                 session.scalars(
                     select(MessageReceipt.user_id).where(MessageReceipt.message_id == notices[0].id)

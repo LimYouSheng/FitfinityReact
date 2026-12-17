@@ -89,8 +89,8 @@ def save(session, principal, trainer_id, key, body):
     )
     notice = Message(
         kind="trainer_rates",
-        title=f"Trainer rates saved: {trainer.name}",
-        body="The trainer session rates were updated.",
+        title=f"Session rates updated · {trainer.name}",
+        body=f"Updated by {principal.name}",
         trainer_id=trainer.id,
         actor_id=principal.user_id,
         actor_name=principal.name,

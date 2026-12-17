@@ -150,22 +150,26 @@ def test_plain_templates_exclude_private_fields_and_credentials():
             **WELCOME_TERMS,
         },
     )
-    assert "No app login is needed" in value.text
+    assert "No app login is required" in value.text
     assert "Package: Starter" in value.text and "Sessions remaining: 12" in value.text
-    assert "Valid from 2026-11-28 through 2027-02-25" in value.text
+    assert "Validity: 28/11/2026 – 25/02/2027" in value.text
     assert "PRIVATE" not in value.text and "SECRET" not in value.text
     credit = render(
         "session_complete",
         {
             "name": "One",
             "package": "12 sessions",
+            "trainer": "T",
+            "date": "2026-12-03",
+            "time": "12:00 – 13:00",
             "used": 1,
             "total": 12,
             "start": "2026-11-28",
             "end": "2027-02-25",
         },
     )
-    assert "Sessions remaining: 11" in credit.text and "2027-02-25" in credit.text
+    assert "Sessions remaining: 11" in credit.text and "25/02/2027" in credit.text
+    assert "Date: 03/12/2026" in credit.text and "Trainer: T" in credit.text
     with pytest.raises(ValueError):
         render("unknown", {"name": "One"})
 
@@ -177,13 +181,15 @@ def test_ses_uses_one_recipient_and_truthful_error_categories():
         def send_email(self, **request):
             assert request["Destination"] == {"ToAddresses": ["one@example.test"]}
             assert request["Content"]["Simple"]["Body"]["Text"]["Charset"] == "UTF-8"
+            html = request["Content"]["Simple"]["Body"]["Html"]["Data"]
+            assert "&lt;b&gt;Test&lt;/b&gt;" in html and "<b>Test</b>" not in html
             if self.failure:
                 raise self.failure
             return {"MessageId": "accepted"}
 
     client = Client()
     provider = SesEmail("ap-southeast-1", "sender@example.test", client=client)
-    content = render("trainer_termination", {"name": "One"})
+    content = render("trainer_termination", {"name": "One <b>Test</b>"})
     assert provider.send("one@example.test", content, uuid4()) == "accepted"
     client.failure = ReadTimeoutError(endpoint_url="https://example.test")
     with pytest.raises(DeliveryFailure) as caught:

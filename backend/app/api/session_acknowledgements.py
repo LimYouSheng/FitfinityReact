@@ -11,7 +11,7 @@ from sqlalchemy import func, select, text
 
 from app.api import session_outcomes, session_signoffs
 from app.api.admin_supervision import supervised, supervised_recovery
-from app.api.renewal_policy import usable_purchase
+from app.api.renewal_policy import renewal_alternative
 from app.api.request_cancellation import DECISION_LOCK
 from app.api.schemas import Contract
 from app.api.transaction_locks import transaction_lock
@@ -159,9 +159,10 @@ def reconcile(session, principal, key):
 
 
 def notify_renewal(session, principal, booking, used):
-    """The retained two-credit policy creates one purchase notice, never external delivery."""
+    """Follow up once at two remaining, or the first debit for smaller packages."""
     purchase = session.get(PackagePurchase, booking.purchase_id)
-    if purchase.total_sessions - used != 2:
+    remaining = purchase.total_sessions - used
+    if used < 1 or remaining != min(2, purchase.total_sessions - 1):
         return
     if session.scalar(
         select(Message.id)
@@ -174,18 +175,19 @@ def notify_renewal(session, principal, booking, used):
         .where(
             PackagePurchase.client_id == purchase.client_id,
             PackagePurchase.id != purchase.id,
-            usable_purchase(),
+            renewal_alternative(),
         )
         .limit(1)
     ):
         return
     client = session.get(Client, booking.client_id)
-    trainer = session.get(Trainer, client.trainer_id)
+    trainer = session.get(Trainer, purchase.trainer_id)
     notice = Message(
         kind="renewal",
-        title=f"Renewal follow-up: {client.name}",
-        body=f"{client.name} is approaching package renewal. "
-        f"{used}/{purchase.total_sessions} sessions used · 2 sessions remaining.",
+        title=f"Renewal follow-up · {client.name}",
+        body=f"{used} / {purchase.total_sessions} sessions used\n"
+        f"{remaining} session{'s' if remaining != 1 else ''} remaining\n"
+        f"Expiry · {purchase.end_date:%d/%m/%Y}\nTrainer · {trainer.name}",
         client_id=client.id,
         purchase_id=purchase.id,
         trainer_id=trainer.id,
@@ -322,9 +324,15 @@ def save(session, principal, identity, key, body):
     )
     used = viewed.used + (0 if viewed.previousMethod else 1)
     session_completed(
-        session, booking, key, used, correction=viewed.previousMethod == "late_no_show"
+        session,
+        booking,
+        key,
+        used,
+        correction=viewed.previousMethod == "late_no_show",
+        method=body.method,
     )
-    notify_renewal(session, principal, booking, used)
+    if not viewed.previousMethod:
+        notify_renewal(session, principal, booking, used)
     session.add(
         SessionEvent(
             session_id=identity,

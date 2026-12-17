@@ -92,6 +92,9 @@ def post(api, change, action, **body):
 
 
 def test_verified_switch_is_atomic_and_revokes_sessions(api, graph, email_flow, domain_db):
+    from app.models.email_delivery import EmailDelivery
+
+    domain_db.sessions.configure(info={"transactional_email_enabled": True})
     key = uuid4()
     created = request_email(api, graph, key=key)
     assert created.status_code == 200, created.text
@@ -130,6 +133,9 @@ def test_verified_switch_is_atomic_and_revokes_sessions(api, graph, email_flow, 
         assert session.get(StaffUser, graph["user_id"]).email == NEW_EMAIL
         assert session.get(Trainer, graph["trainer_id"]).email == NEW_EMAIL
         assert session.scalar(select(StaffEmailChange)).completed_at is not None
+        alert = session.scalars(select(EmailDelivery)).one()
+        assert alert.kind == "login_email_changed" and alert.recipient == email_flow["old"]
+        assert NEW_EMAIL not in alert.body
     email_flow["login"]()
     assert api.get("/me").json()["user"]["email"] == NEW_EMAIL
     closed = api.get(subject).json()["items"][0]

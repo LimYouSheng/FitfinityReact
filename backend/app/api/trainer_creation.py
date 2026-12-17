@@ -273,11 +273,10 @@ def notify(session, principal, trainer):
             owners,
         ),
         (
-            f"Trainer profile created: {trainer.name}",
-            "Your availability is pending. Open Availability in your profile "
-            "to add your first time slot."
+            "Welcome to OneFitfinity",
+            "Add your availability to start receiving session assignments."
             if trainer.awaiting_availability
-            else "Your profile and availability are ready for client assignment.",
+            else "Your profile is ready for client assignments.",
             [trainer.user_id],
         ),
     ]:

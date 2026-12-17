@@ -457,30 +457,41 @@ def approve(session, principal, key, identity, request_key, body, *, batch_id=No
                 source_sha256=row.source,
             )
         )
+    deliver_approval(session, principal, approval, trainer.user_id, batch_id is None)
+    return saved(approval)
+
+
+def deliver_approval(session, principal, approval, user_id, individual, *, batch=None):
+    """Only the aggregate has management recipients during a batch."""
+    recipients = select(StaffUser.id).where(StaffUser.status == "active")
+    if batch:
+        recipients = recipients.where(StaffUser.role == "owner")
+    elif individual:
+        recipients = recipients.where(or_(StaffUser.role == "owner", StaffUser.id == user_id))
+    elif user_id:
+        recipients = recipients.where(StaffUser.id == user_id)
+    else:
+        return
+    count = sum(row.session_count for row in batch) if batch else approval.session_count
+    summary = f"{count} completed session{'s' if count != 1 else ''}"
+    if batch:
+        summary = f"{len(batch)} trainer{'s' if len(batch) != 1 else ''} · {summary}"
+    period = f"{approval.cycle_start:%d/%m/%Y} – {approval.cycle_end:%d/%m/%Y}"
     notice = Message(
-        kind="remuneration_approval",
-        title=f"Remuneration approved · {trainer.name} · {key}",
-        body=(
-            f"{viewed.sessions} completed sessions approved at SGD "
-            f"{viewed.amountCents // 100}.{viewed.amountCents % 100:02d} "
-            f"for {viewed.cycle.start} to {viewed.cycle.end}. "
-            "Open the remuneration breakdown for the approved record."
-        ),
-        trainer_id=identity,
+        kind="remuneration_batch" if batch else "remuneration_approval",
+        title=f"Remuneration approved · {approval.trainer_name}"
+        if individual
+        else "Remuneration approved",
+        body=f"{period}\n{summary}\nApproved by {principal.name}",
+        trainer_id=None if batch else approval.trainer_id,
         remuneration_id=approval.id,
         actor_id=principal.user_id,
         actor_name=principal.name,
     )
     session.add(notice)
     session.flush()
-    for user_id in session.scalars(
-        select(StaffUser.id).where(
-            StaffUser.status == "active",
-            or_(StaffUser.role == "owner", StaffUser.id == trainer.user_id),
-        )
-    ):
-        session.add(MessageReceipt(message_id=notice.id, user_id=user_id))
-    return saved(approval)
+    for recipient in session.scalars(recipients):
+        session.add(MessageReceipt(message_id=notice.id, user_id=recipient))
 
 
 def batch_receipt(session, principal, request_key):
@@ -519,9 +530,21 @@ def approve_batch(session, principal, key, request_key, body):
     }
     if pending != body.reviews.keys() or any(row.changed or row.reviewCount for row in trainers):
         raise conflict()
-    return [
+    results = [
         approve(
             session, principal, key, identity, uuid4(), body.reviews[identity], batch_id=request_key
         )
         for identity in sorted(pending)
     ]
+
+    if results:
+        approvals = list(
+            session.scalars(
+                select(RemunerationApproval).where(
+                    RemunerationApproval.batch_id == request_key,
+                    RemunerationApproval.actor_id == principal.user_id,
+                )
+            )
+        )
+        deliver_approval(session, principal, approvals[0], None, False, batch=approvals)
+    return results

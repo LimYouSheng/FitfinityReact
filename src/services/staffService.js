@@ -53,6 +53,16 @@ export const staffService = {
       } else throw new Error('Choose an Admin action.')
       user.version = before.version + 1
       result = adminRecord(user)
+      if (body.operation === 'approvals' && (ADMIN_APPROVAL_FIELDS.some(([key]) => before.approvalNeeded[key] !== result.approvalNeeded[key])
+        || Object.keys(before.dangerZone).some(key => before.dangerZone[key] !== result.dangerZone[key]))) {
+        const owner = requireActiveActor(db, actor)
+        const base = { kind: 'admin_permissions', createdAt: new Date().toISOString(), readBy: {} }
+        db.messages ??= []
+        db.messages.push(
+          { ...base, id: createUuid(), recipientUserId: user.id, title: 'Permissions updated', body: `Your permissions have changed.\nUpdated by ${owner.name}` },
+          { ...base, id: createUuid(), recipientUserId: owner.id, title: `Permissions updated · ${user.name}`, body: `Updated by ${owner.name}` },
+        )
+      }
       db.adminChanges ??= []
       db.adminChanges.push({ id: createUuid(), actorId: actor.id, at: new Date().toISOString(), operation: body.operation, before, result })
     })

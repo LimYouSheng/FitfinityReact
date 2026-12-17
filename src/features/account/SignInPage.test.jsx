@@ -49,14 +49,14 @@ it('handles temporary password, strict policy and TOTP enrollment using the exis
 })
 it('does not duplicate a pending sign-in and retains an invalid-code error for correction', async () => {
   let finish
-  const actions = props({ onSignIn: vi.fn(() => new Promise(resolve => { finish = resolve })), onChallenge: vi.fn().mockRejectedValue(new Error('The code is incorrect.')) })
+  const actions = props({ onSignIn: vi.fn(() => new Promise(resolve => { finish = resolve })), onChallenge: vi.fn().mockRejectedValue(Object.assign(new Error('The code is incorrect.'), { code: 'INVALID_CODE' })) })
   render(<SignInPage {...actions} />)
   credentials()
   fireEvent.submit(screen.getByLabelText('Password').closest('form')); fireEvent.submit(screen.getByLabelText('Password').closest('form'))
   expect(actions.onSignIn).toHaveBeenCalledTimes(1)
   await act(async () => finish(challenge()))
   fill('Authenticator code', '123456'); fireEvent.click(screen.getByRole('button', { name: 'Verify' }))
-  expect(await screen.findByRole('alert')).toHaveTextContent('code is incorrect')
+  expect(await screen.findByRole('alert')).toHaveTextContent('Incorrect verification code. Try again.')
   expect(screen.getByLabelText('Authenticator code')).toHaveValue('123456')
 })
 it('expires the challenge and removes the enrollment secret', async () => {

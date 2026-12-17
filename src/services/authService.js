@@ -56,6 +56,7 @@ export const authService = {
     const record = { salt, hash: await digest(newPassword, salt) }
     if (this.requireCurrent().id !== user.id) throw denied()
     localStorage.setItem(CREDENTIALS_KEY, JSON.stringify({ ...(read(CREDENTIALS_KEY) ?? {}), [user.id]: record }))
-    return { changed: true }
+    saveSession(null)
+    return { changed: true, signedOut: true, passwordChanged: true }
   },
 }

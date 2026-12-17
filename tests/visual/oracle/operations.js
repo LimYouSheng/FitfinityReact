@@ -18,16 +18,16 @@ function requestFor(data, session, id) {
 
 export async function inbox({ id, data, open, session, page, click, field }) {
   const [kind, title, body] = ({
-    90: ['renewal', 'Renewal follow-up · Amanda Lim', 'Two sessions remaining.'],
+    90: ['renewal', 'Renewal follow-up · Amanda Lim', '10 / 12 sessions used\n2 sessions remaining\nExpiry · 14/11/2026\nTrainer · Marcus Tan'],
     91: ['session', 'Session update · Amanda Lim', 'The latest session update is available.'],
-    92: ['remuneration_approval', 'Remuneration approved', 'Your remuneration has been approved.'],
-    193: ['admin_operation_request', 'Admin change awaiting review', 'Jamie Tan requested an update to the studio contact details.'],
-  })[id] ?? ['schedule_request', ({ 86: 'Trainer change', 87: 'Availability change', 88: 'Weekly schedule change', 89: 'Postponement request' })[id] ?? 'Session time request', 'Please review this change.']
+    92: ['remuneration_approval', 'Remuneration approved', '16/08/2026 – 15/09/2026\n3 completed sessions\nApproved by Chau'],
+    193: ['admin_operation_request', 'Content change awaiting review · Jamie Tan', 'Requested by Jamie Tan'],
+  })[id] ?? ['schedule_request', ({ 86: 'Trainer change · Amanda Lim', 87: 'Availability change · Marcus Tan', 88: 'Weekly schedule change · Amanda Lim', 89: 'Postponement request · Amanda Lim' })[id] ?? 'Session time change · Amanda Lim', 'Requested by Marcus Tan']
   const request = kind === 'schedule_request' ? requestFor(data, session, id) : undefined
   const read = id === 84 || id === 89
   data.messages.push({ id: 'review', createdAt: '2026-09-02T14:25:00+08:00', title, body, kind,
-    ...(id === 92 ? { recipientTrainerId: 't1' } : { recipientRole: 'owner', ...(id === 90 || id === 91 ? { clientId: 'c1', trainerId: 't1', sessionId: 's1' } : {}) }),
-    status: request ? 'pending' : undefined, request, readBy: read ? { 'u-owner': {} } : {} })
+    ...(id === 92 ? { recipientTrainerId: 't1', trainerId: 't1', remunerationCycle: '2026-09' } : { recipientRole: 'owner', ...(id === 90 || id === 91 ? { clientId: 'c1', trainerId: 't1', ...(id === 91 && { sessionId: 's1' }) } : {}) }),
+    status: request ? 'pending' : id === 92 ? 'approved' : undefined, request, readBy: read ? { 'u-owner': {} } : {} })
   data.messages.push({ id: 'read', kind: 'session', title: 'Session reviewed', body: 'Session saved.',
     recipientRole: 'owner', createdAt: '2026-09-01T14:25:00+08:00', read: true, readBy: { 'u-owner': true } })
   await open('messages', id === 92 ? 'u-marcus' : 'u-owner')

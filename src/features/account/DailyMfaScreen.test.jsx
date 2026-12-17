@@ -75,7 +75,7 @@ it('allows correction after a rejected code without unlocking', async () => {
   const verifyDailyMfa = vi.fn().mockRejectedValueOnce(Object.assign(new Error('Invalid code'), { status: 400, code: 'INVALID_CODE' })).mockResolvedValue(verified)
   const { onUnlocked } = setup('locked', { verifyDailyMfa })
   submit()
-  await screen.findByText('Invalid code')
+  await screen.findByText('Incorrect verification code. Try again.')
   expect(onUnlocked).not.toHaveBeenCalled()
   expect(screen.getByLabelText('Authenticator code')).toBeEnabled()
   submit()

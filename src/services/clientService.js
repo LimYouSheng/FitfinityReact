@@ -9,7 +9,7 @@ import { saveClientAssessment } from './mockAssessments.js'
 import { flushExerciseVideoDeletions, queueExerciseVideoDeletion } from './exerciseVideoRetention.js'
 import { buildPackageRenewal } from '../app/packageRenewal.js'
 import { PROGRESS_REPORT_ACTIONS } from '../app/progress.js'
-import { appendRenewalMessage } from '../app/renewals.js'
+import { formatDate } from '../utils/date.js'
 import { requireSessionSlotAvailable } from '../app/bookingAvailability.js'
 import { selectedPackage } from '../app/packages.js'
 import { applyWeeklySchedule, requireActiveActor, sameSlots, weeklyScheduleChanges } from '../app/scheduleChanges.js'
@@ -36,7 +36,7 @@ function copySlots(slots) {
 
 function describeSlots(slots) {
   return (slots ?? [])
-    .map(slot => `${slot.day} ${slot.from}–${slot.to}`)
+    .map(slot => `${slot.day} · ${slot.from}–${slot.to}`)
     .join(', ') || 'None'
 }
 
@@ -58,6 +58,8 @@ function deleteUpcomingForPackage(db, client, purchased, staff) {
   return removed.length
 }
 
+const packageTerms = item => `${item.total} session${item.total === 1 ? '' : 's'} · ${item.validityDays} days`
+
 export const clientService = {
   async getAll() {
     await delay()
@@ -77,7 +79,8 @@ export const clientService = {
 
     let createdId = null
     const state = mutateSessionRecords(actor, 'client.create', db => {
-      if (!canAddClient(requireActiveActor(db, actor), db.trainers)) throw new Error('Client creation is not enabled for your account.')
+      const staff = requireActiveActor(db, actor)
+      if (!canAddClient(staff, db.trainers)) throw new Error('Client creation is not enabled for your account.')
       if (actor.role === 'trainer' && (draft.trainerId !== actor.trainerId || draft.people.some(person => person.healthNotes?.trim() || Object.keys(person.assessments ?? {}).length))) throw new Error('Create clients for your own assignment without health records.')
       if (draft.pendingOnly) {
         createdId = nextClientId(db.clients)
@@ -106,16 +109,15 @@ export const clientService = {
       for (const session of sessions) requireSessionSlotAvailable(calendar, session)
       db.sessions.push(...sessions)
       db.messages ??= []
-      appendRenewalMessage(db, client)
-
+      const terms = packageTerms(client.package)
       db.messages.push({
         id: messageId('client-created-owner'),
         createdAt: new Date().toISOString(),
         recipientRole: 'owner',
         clientId: client.id,
         trainerId: trainer.id,
-        title: `New client created: ${client.name}`,
-        body: `${trainer.name} is assigned to ${client.name}. ${client.package.total} sessions were created with ${client.package.validityDays}-day validity.`,
+        title: `New client · ${client.name}`,
+        body: `Trainer · ${trainer.name}\n${terms}\nCreated by ${staff.name}`,
         kind: 'client_created',
         readBy: {},
       })
@@ -126,8 +128,8 @@ export const clientService = {
         recipientTrainerId: trainer.id,
         clientId: client.id,
         trainerId: trainer.id,
-        title: `New client assigned: ${client.name}`,
-        body: `${client.name} has been assigned to you. Open the client profile to check setup.`,
+        title: `New client assigned · ${client.name}`,
+        body: `${terms}\nAssigned by ${staff.name}`,
         kind: 'client_assignment',
         readBy: {},
       })
@@ -162,9 +164,8 @@ export const clientService = {
       if (client.package.id !== packageId) client.additionalPackages = [...(client.additionalPackages ?? []), { ...purchasedPackage, renewalRequest: request, createdAt: new Date().toISOString() }]
         .sort((a, b) => a.startDate.localeCompare(b.startDate))
       db.sessions.push(...sessions)
-      appendSavedEditMessage(db, { clientId: id, trainerId: client.trainerId,
-        title: `Package added: ${client.name}`, body: `${purchasedPackage.name} · ${purchasedPackage.total} sessions · ${purchasedPackage.startDate}–${purchasedPackage.endDate}` })
-      appendRenewalMessage(db, client)
+      appendSavedEditMessage(db, { clientId: id, trainerId: purchasedPackage.trainerId,
+        title: `Package added · ${client.name}`, body: `${packageTerms(purchasedPackage)}\n${formatDate(purchasedPackage.startDate)} – ${formatDate(purchasedPackage.endDate)}\nAdded by ${staff.name}` })
     })
     return state.clients.find(client => client.id === id)
   },
@@ -182,8 +183,8 @@ export const clientService = {
       if (typeof deleteUpcomingSessions !== 'boolean') throw new Error('Choose whether to delete upcoming sessions.')
       deactivatePurchase(purchased, staff, new Date().toISOString(), 'package')
       const removed = deleteUpcomingSessions ? deleteUpcomingForPackage(db, client, purchased, staff) : 0
-      appendSavedEditMessage(db, { clientId: id, trainerId: client.trainerId,
-        title: `Package deactivated: ${client.name}`, body: `${purchased.name ?? `${purchased.total} Sessions`} · ${staff.name}${deleteUpcomingSessions ? ` · ${removed} upcoming sessions deleted` : ''}` })
+      appendSavedEditMessage(db, { clientId: id, trainerId: purchased.trainerId ?? client.trainerId,
+        title: `Package deactivated · ${client.name}`, body: `${removed} upcoming session${removed === 1 ? '' : 's'} deleted.\nCredits and expiry remain unchanged.\nDeactivated by ${staff.name}` })
     })
     await flushExerciseVideoDeletions()
     return state.clients.find(client => client.id === id)
@@ -203,8 +204,7 @@ export const clientService = {
       applyClientReactivationDates(db, client, { dates, expected }, staff, at, packageId)
       restorePurchase(purchased, at, { id: staff.id, name: staff.name })
       appendSavedEditMessage(db, { clientId: id, trainerId: purchased.trainerId ?? client.trainerId,
-        title: `Package reactivated: ${client.name}`, body: `${purchased.name ?? `${purchased.total} Sessions`} · ${staff.name} · Used credits and expiry date retained. Deleted sessions are not recreated.` })
-      appendRenewalMessage(db, client)
+        title: `Package reactivated · ${client.name}`, body: `Credits and expiry remain unchanged.\nDeleted sessions were not restored.\nReactivated by ${staff.name}` })
     })
     return state.clients.find(client => client.id === id)
   },
@@ -220,8 +220,8 @@ export const clientService = {
       if (!purchased || purchased.status !== 'inactive') throw new Error('Deactivate the package before deleting its upcoming sessions.')
       if (!canManageClientPackage(staff, client, db.trainers, purchased)) throw new Error('Ask the owner to enable Manage Client Packages for your assigned clients.')
       const count = deleteUpcomingForPackage(db, client, purchased, staff)
-      if (count) appendSavedEditMessage(db, { clientId: id, trainerId: client.trainerId,
-        title: `Package sessions deleted: ${client.name}`, body: `${count} upcoming sessions deleted; Undo is available in Messages for 24 hours · ${staff.name}` })
+      if (count) appendSavedEditMessage(db, { clientId: id, trainerId: purchased.trainerId ?? client.trainerId,
+        title: `Package sessions deleted · ${client.name}`, body: `${count} upcoming session${count === 1 ? '' : 's'} deleted.\nCredits and expiry remain unchanged.\nDeleted by ${staff.name}\nUndo is available in Messages for 24 hours.` })
     })
     await flushExerciseVideoDeletions()
     return state.clients.find(client => client.id === id)
@@ -351,7 +351,7 @@ export const clientService = {
       const client = db.clients.find(item => item.id === id)
       if (!client) throw new Error('Client not found')
 
-      requireActiveActor(db, actor)
+      const staff = requireActiveActor(db, actor)
       const nextSlots = copySlots(slots)
       const previousSlots = copySlots(client.fixedWeeklySchedule)
       weeklyScheduleChanges(db, client, nextSlots)
@@ -362,8 +362,8 @@ export const clientService = {
         appendSavedEditMessage(db, {
           clientId: client.id,
           trainerId: client.trainerId,
-          title: `Fixed weekly schedule saved: ${client.name}`,
-          body: `Old: ${describeSlots(previousSlots)}\nNew: ${describeSlots(nextSlots)}`,
+          title: `Weekly schedule updated · ${client.name}`,
+          body: `${describeSlots(previousSlots)}\n→ ${describeSlots(nextSlots)}\nUpdated by ${staff.name}`,
           kind: 'schedule_update',
         })
         return
@@ -388,11 +388,8 @@ export const clientService = {
           recipientRole: 'owner',
           clientId: client.id,
           trainerId: trainer.id,
-          title: `Fixed weekly schedule change: ${client.name}`,
-          body:
-            `${trainer.name} requested a fixed weekly schedule change.\n` +
-            `Old: ${describeSlots(previousSlots)}\n` +
-            `New: ${describeSlots(nextSlots)}`,
+          title: `Weekly schedule change · ${client.name}`,
+          body: `Requested by ${trainer.name}`,
           kind: 'schedule_request',
           status: 'pending',
           readBy: {},
@@ -412,8 +409,8 @@ export const clientService = {
           recipientTrainerId: trainer.id,
           clientId: client.id,
           trainerId: trainer.id,
-          title: `Schedule change request sent: ${client.name}`,
-          body: 'Owner or Admin approval is required before the fixed weekly schedule changes.',
+          title: `Weekly schedule change · ${client.name}`,
+          body: `Requested by ${trainer.name}\n${describeSlots(previousSlots)}\n→ ${describeSlots(nextSlots)}`,
           kind: 'schedule_request',
           status: 'pending',
           readBy: {},
@@ -427,11 +424,8 @@ export const clientService = {
       appendSavedEditMessage(db, {
         clientId: client.id,
         trainerId: trainer.id,
-        title: `Fixed weekly schedule updated: ${client.name}`,
-        body:
-          `${trainer.name} updated the fixed weekly schedule directly.\n` +
-          `Old: ${describeSlots(previousSlots)}\n` +
-          `New: ${describeSlots(nextSlots)}`,
+        title: `Weekly schedule updated · ${client.name}`,
+          body: `${describeSlots(previousSlots)}\n→ ${describeSlots(nextSlots)}\nUpdated by ${staff.name}`,
         kind: 'schedule_update',
       })
     })

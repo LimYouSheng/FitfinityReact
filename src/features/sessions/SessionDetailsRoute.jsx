@@ -68,7 +68,7 @@ export default function SessionDetailsRoute({ selectedSession, navigate, openCli
         await reload()
       }}
       onSaveDetails={async patch => {
-        await runAction(() => sessionService.updateDetails({ sessionId: selectedSession.id, patch }), result => withMessage({ message: 'Session details saved.' }, result.messageId, navigate))
+        await runAction(() => sessionService.updateDetails({ sessionId: selectedSession.id, patch }), result => withMessage({ message: 'Session updated.' }, result.messageId, navigate))
         await reload()
       }}
       onRequestTimeChange={async patch => {
@@ -78,7 +78,7 @@ export default function SessionDetailsRoute({ selectedSession, navigate, openCli
       }}
       onPreviewPostponement={() => sessionService.previewPostponement({ sessionId: selectedSession.id })}
       onPostpone={async (expected, requestKey) => {
-        const result = await runAction(() => sessionService.postpone({ sessionId: selectedSession.id, expected, requestKey }), result => withMessage({ message: result.outcome === 'requested' ? 'Postponement requested. The booking stays unchanged until approved.' : 'Session postponed.' }, result.messageId, navigate))
+        const result = await runAction(() => sessionService.postpone({ sessionId: selectedSession.id, expected, requestKey }), result => withMessage({ message: result.outcome === 'requested' ? 'Postponement submitted for approval.' : 'Session postponed.' }, result.messageId, navigate))
         await reload()
         return result
       }}

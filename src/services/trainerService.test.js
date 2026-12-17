@@ -43,7 +43,8 @@ describe('trainer creation service', () => {
     const notices = mockDb.read().messages.filter(message => message.trainerId === result.id)
     expect(notices).toHaveLength(2)
     for (const notice of notices) {
-      expect(notice.body).toMatch(/pending/i)
+      if (notice.recipientRole === 'owner') expect(notice.body).toMatch(/pending/i)
+      else expect(notice.body).toBe('Add your availability to start receiving session assignments.')
       expect(notice.body).not.toMatch(/approved availability/)
     }
   })

@@ -57,7 +57,7 @@ async function reverse(page, isMobile, row) {
   await activate(page.getByRole('dialog', { name: 'Undo session change?', exact: true }).getByRole('button', { name: 'Undo Change', exact: true }), isMobile)
   await expect(stableRow.getByRole('status')).toHaveText('Undone'); await waitForPortal(page)
 }
-const postponedRow = page => page.locator('.message-title-row').filter({ has: page.getByRole('button', { name: 'Open Session postponed: Postpone Client', exact: true }) })
+const postponedRow = page => page.locator('.message-title-row').filter({ has: page.getByRole('button', { name: 'Open Session postponed · Postpone Client', exact: true }) })
 
 for (const twice of [false, true]) test(`session actions: ${twice ? 'twice' : 'once'} weekly preview, single move and persistent Undo`, async ({ page, isMobile }) => {
   await start(page, { twice }); const before = await read(page)
@@ -106,7 +106,7 @@ test('session actions: supervised postponement is approved then reversed without
   await postpone(page, isMobile)
   expect((await read(page)).sessions).toEqual(before.sessions)
   await selectDemoIdentity(page, 'u-owner'); await messages(page)
-  const title = 'Postponement requested: Postpone Client'
+  const title = 'Postponement request · Postpone Client'
   await activate(page.getByRole('button', { name: `Open ${title}`, exact: true }), isMobile)
   await expect(page.getByRole('region', { name: 'Requested change' })).toContainText('Open session · Date/time not set')
   await activate(page.getByRole('button', { name: 'Approve Request', exact: true }), isMobile)
@@ -232,7 +232,7 @@ test('session actions: summary edit Undo preserves message overlay Back navigati
 
 test('message rows: opening preserves data and Undo actions stay inside the detail', async ({ page, isMobile }) => {
   await start(page); await postpone(page, isMobile); await messages(page)
-  const row = postponedRow(page), title = 'Session postponed: Postpone Client'
+  const row = postponedRow(page), title = 'Session postponed · Postpone Client'
   await expect(row.getByRole('button', { name: /^Undo / })).toHaveCount(0)
   const bounds = await row.evaluate(element => ({ width: element.clientWidth, content: element.scrollWidth }))
   expect(bounds.content).toBeLessThanOrEqual(bounds.width)
@@ -411,7 +411,7 @@ test('the booking banner protects a later draft and opens only its own receipt',
   await start(page)
   await postpone(page, isMobile)
   const shortcut = page.getByRole('button', { name: 'View message', exact: true })
-  const notice = (await read(page)).messages.find(item => item.title === 'Session postponed: Postpone Client')
+  const notice = (await read(page)).messages.find(item => item.title === 'Session postponed · Postpone Client')
   expect(notice.readBy).toEqual({})
   const panel = page.locator('.session-overview-panel')
   await activate(panel.getByRole('button', { name: 'Edit', exact: true }), isMobile)

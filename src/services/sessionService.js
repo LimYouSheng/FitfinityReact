@@ -8,6 +8,7 @@ import { currentSessionSignoffs, sessionSigningContent } from '../app/sessionSig
 import { validateExerciseResults, updateClientProgress, exerciseResultsFor } from '../app/progress.js'
 import { hasSessionDebit, isOpenSession, normalizeExercisePlan, validateExercisePlan, sessionActionError, sessionSigningError, sessionDurationMinutes, sessionScheduleError } from '../app/sessionRules.js'
 import { businessClock } from '../app/clock.js'
+import { formatDate } from '../utils/date.js'
 import { appendRenewalMessage } from '../app/renewals.js'
 import { sessionTimeChangeError } from '../app/scheduleChanges.js'
 import { requireSessionSlotAvailable } from '../app/bookingAvailability.js'
@@ -114,10 +115,10 @@ function notifyRemovedTrainer(db, session) {
   const recipient = previous && db.users.find(user => user.role === 'trainer' &&
     user.trainerId === previous.id && (user.status ?? 'active') === 'active')
   if (!recipient) return
-  const slot = isOpenSession(session) ? 'An open session' : `${session.date} · ${session.from}–${session.to}`
+  const slot = isOpenSession(session) ? 'An open session' : `${formatDate(session.date)} · ${session.from}–${session.to}`
   db.messages.push({
     id: messageId('session-reassigned'), kind: 'session_reassigned', recipientUserId: recipient.id,
-    title: 'Session reassigned', body: `${slot} is no longer assigned to you.`,
+    title: 'Session reassigned', body: isOpenSession(session) ? 'An open session is no longer assigned to you.' : `${slot}\nThis session is no longer assigned to you.`,
     createdAt: new Date().toISOString(), readBy: {},
   })
 }
@@ -161,8 +162,8 @@ export const sessionService = {
       const client = db.clients.find(item => item.id === session.clientId)
       const notice = { id: messageId('session-postpone'), recipientRole: 'owner', recipientUserId: staff.id, recipientTrainerId: session.trainerId,
         sessionId, clientId: session.clientId, trainerId: session.trainerId, createdAt: new Date().toISOString(), readBy: {},
-        title: `${requiresApproval ? 'Postponement requested' : 'Session postponed'}: ${client.name}`,
-        body: `Session booking ${session.date}, ${session.from}–${session.to} becomes undated when applied. Other bookings and package credits stay unchanged; dated sessions are numbered chronologically.`,
+        title: `${requiresApproval ? 'Postponement request' : 'Session postponed'} · ${client.name}`,
+        body: requiresApproval ? `Requested by ${staff.name}` : `Postponed by ${staff.name}\nOther bookings, credits and validity stay unchanged.`,
         kind: requiresApproval ? 'session_postpone_request' : 'session_update', postponementKey: requestKey, postponementExpected: expected, postponementActor: staff.id }
       if (requiresApproval) {
         outcome = 'requested'
@@ -246,7 +247,7 @@ export const sessionService = {
     let noticeId
     const state = mutateSessionRecords(actor, 'session.updateDetails', db => {
       const session = requireEditableSession(db, sessionId)
-      requireSessionActor(db, session, actor, true)
+      const staff = requireSessionActor(db, session, actor, true)
       if (session.acknowledgement || hasSessionDebit(db.packageCreditTransactions ?? [], session.id)) throw new Error('Acknowledged or debited sessions cannot change their booking.')
       const timeError = isOpenSession(session) && sessionTimeChangeError(session, patch, businessClock(new Date(), db.settings.timeZone))
       if (timeError) throw new Error(timeError)
@@ -255,7 +256,8 @@ export const sessionService = {
       const replacement = db.trainers.find(item => item.id === patch.trainerId && item.status !== 'inactive')
       if (!replacement) throw new Error('Choose an active trainer.')
       requireSessionSlotAvailable(db, session, patch)
-      if (session.trainerId !== patch.trainerId) notifyRemovedTrainer(db, session)
+      const previous = session.trainerId !== patch.trainerId && db.trainers.find(item => item.id === session.trainerId)
+      if (previous) notifyRemovedTrainer(db, session)
 
       Object.assign(session, {
         scheduleState: 'scheduled',
@@ -266,7 +268,14 @@ export const sessionService = {
         detailsUpdatedAt: new Date().toISOString(),
       })
       if (session.outcome) session.outcome.durationMinutes = sessionDurationMinutes(session)
-      noticeId = appendSessionEdit(db, session, 'Session details saved', `${session.date} · ${session.from}–${session.to}`)
+      const slot = `${formatDate(session.date)} · ${session.from}–${session.to}`
+      if (previous) {
+        const client = db.clients.find(item => item.id === session.clientId)
+        noticeId = appendSavedEditMessage(db, {
+          sessionId, clientId: session.clientId, trainerId: replacement.id, kind: 'session_transfer', actorName: staff.name,
+          title: `Session reassigned · ${client.name}`, body: `${slot}\n${previous.name} → ${replacement.name}`,
+        })
+      } else noticeId = appendSessionEdit(db, session, 'Session details saved', slot)
     })
 
     return { ...state.sessions.find(item => item.id === sessionId), messageId: noticeId }
@@ -304,8 +313,8 @@ export const sessionService = {
           sessionId: session.id,
           clientId: session.clientId,
           trainerId: trainer.id,
-          title: `Session time change: ${client?.name ?? session.id}`,
-          body: `${trainer.name} requested a session time change from ${isOpenSession(previous) ? 'Date/time not set' : `${previous.date} ${previous.from}–${previous.to}`} to ${next.date} ${next.from}–${next.to}.`,
+          title: `Session time change · ${client?.name ?? session.id}`,
+          body: `Requested by ${trainer.name}\n${isOpenSession(previous) ? 'Date/time not set' : `${formatDate(previous.date)} · ${previous.from}–${previous.to}`}\n→ ${formatDate(next.date)} · ${next.from}–${next.to}`,
           kind: 'session_time_request',
           status: 'pending',
           readBy: {},
@@ -320,8 +329,8 @@ export const sessionService = {
           sessionId: session.id,
           clientId: session.clientId,
           trainerId: trainer.id,
-          title: `Time-change request sent: ${client?.name ?? session.id}`,
-          body: 'The session remains unchanged until the owner approves the request.',
+          title: `Session time change · ${client?.name ?? session.id}`,
+          body: `Requested by ${trainer.name}\n${isOpenSession(previous) ? 'Date/time not set' : `${formatDate(previous.date)} · ${previous.from}–${previous.to}`}\n→ ${formatDate(next.date)} · ${next.from}–${next.to}`,
           kind: 'session_time_request',
           status: 'pending',
           readBy: {},
@@ -371,8 +380,8 @@ export const sessionService = {
           sessionId: session.id,
           clientId: session.clientId,
           trainerIds: [trainer.id, replacement.id],
-          title: `Trainer-change request: ${client?.name ?? session.id}`,
-          body: `${trainer.name} requested that ${replacement.name} take the session on ${session.date} at ${session.from}.`,
+          title: `Trainer change · ${client?.name ?? session.id}`,
+          body: `Requested by ${trainer.name}\n${trainer.name} → ${replacement.name}`,
           kind: 'session_trainer_request',
           status: 'pending',
           readBy: {},
@@ -394,8 +403,8 @@ export const sessionService = {
           sessionId: session.id,
           clientId: session.clientId,
           trainerIds: [trainer.id, replacement.id],
-          title: `Trainer-change request sent: ${client?.name ?? session.id}`,
-          body: 'The assigned trainer remains unchanged until the owner approves the request.',
+          title: `Trainer change · ${client?.name ?? session.id}`,
+          body: `Requested by ${trainer.name}\n${trainer.name} → ${replacement.name}`,
           kind: 'session_trainer_request',
           status: 'pending',
           readBy: {},

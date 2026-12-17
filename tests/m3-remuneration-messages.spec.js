@@ -248,7 +248,7 @@ test('M3 owner approves automatic session totals once with routed unread notific
   expect(after.messages.filter(message=>message.kind==='remuneration_approval')).toHaveLength(2)
   await expect(page.getByRole('button',{name:'Approve Remuneration',exact:true})).toHaveCount(0)
   await page.goto('/#/messages')
-  const dialog = await openMessage(page,'Remuneration approved · Marcus Tan · 2020-09')
+  const dialog = await openMessage(page,'Remuneration approved · Marcus Tan')
   await expect(dialog.locator('.request-status')).toHaveText('Approved')
   await dialog.getByRole('button',{name:'Remuneration · 2020-09',exact:true}).click()
   await expect(page.getByRole('heading',{name:'Marcus Tan',exact:true})).toBeVisible()

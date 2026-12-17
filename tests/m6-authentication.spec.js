@@ -48,7 +48,7 @@ test('real-mode temporary password, MFA enrollment, account reload and cookie lo
   await expect(page.getByLabel('Authenticator setup key')).toHaveText('ABCDEFGHIJKLMNOP234567')
   await page.getByLabel('Authenticator code').fill('000000')
   await page.getByRole('button', { name: 'Verify', exact: true }).click()
-  await expect(page.getByRole('alert')).toHaveText('The code is incorrect.')
+  await expect(page.getByRole('alert')).toHaveText('Incorrect verification code. Try again.')
   await verifyAuthenticator(page)
   await expect(page.getByText('owner@example.test', { exact: true })).toBeVisible()
   await expect(page.getByText('Reset Demo', { exact: true })).toHaveCount(0)
@@ -115,6 +115,7 @@ test('verified-email recovery and authenticated password change return to sign-i
   await expect(confirmation).toContainText('signs out all sessions')
   await confirmation.getByRole('button', { name: 'Change Password', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible()
+  await expect(page.locator('.notification-success').getByRole('status')).toHaveText('Password changed. Please sign in again.')
   expect(staffApi.state.mutations.at(-1)).toMatchObject({ path: '/auth/change-password', keys: ['currentPassword', 'newPassword'], csrf: 'a'.repeat(64) })
 })
 

@@ -1,6 +1,6 @@
 # Transactional email setup
 
-*Documentation review · 16 December 2026, 13:14 SGT*
+*Documentation review · 17 December 2026, 14:52 SGT*
 
 SES delivery defaults to disabled. Verify each target’s sender, sandbox or production status, worker configuration, schedule, queue and test inboxes independently. See [delivery evidence](../journey.md#email-evidence) for earlier observations.
 
@@ -31,11 +31,15 @@ The source invitation template includes optional iPhone Safari (Share → Add to
 | Trigger | Recipient | Message |
 | --- | --- | --- |
 | Admin or Trainer invitation | New staff member | Cognito sends setup instructions and manages temporary credentials. |
+| Password change or reset confirmed | Account address | Private security notice. |
+| Login email change confirmed | Previous login address | Private security notice separate from verification of the new address. |
 | Trainer deactivation | Trainer contact email | Account deactivation notice. |
 | Client creation with first package | Each client person | One combined welcome, assigned trainer, initial credits and inclusive validity dates; explicitly no app login. |
 | Package added to an existing client, including their first purchase | Each client person | Purchased package, credits and inclusive validity dates. |
-| Session acknowledgement | Each client person | Session/package update with current used and remaining credits and validity. |
-| Explicit confirmation via the report email API | Each client person | Bare text progress report from persisted measurements; no private trainer comments or video files. |
+| Session acknowledgement | Each client person | Completion or chargeable no-show with balance and validity. Corrections state that no additional credit was deducted. |
+| Explicit confirmation via the report email API | Each client person | Progress report from persisted measurements; no private trainer comments or video files. |
+
+The dispatcher renders escaped HTML from the queued content and includes a plain-text alternative. Queuing and provider acceptance do not establish receipt.
 
 Existing Cognito password-recovery and login-email verification messages also inherit the configured pool sender. Authenticator-app MFA continues to use authenticator codes, not emailed codes.
 

@@ -7,7 +7,7 @@ from sqlalchemy import exists, select, text
 
 from app.api.message_schemas import RenewalState
 from app.api.messages import dismissal_evidence, visible_message
-from app.api.renewal_policy import usable_purchase
+from app.api.renewal_policy import renewal_alternative
 from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
 from app.models.api import RenewalDismissal, RenewalDismissalReceipt
@@ -86,7 +86,7 @@ def save(session, principal, identity, key, body):
             exists().where(
                 PackagePurchase.client_id == client.id,
                 PackagePurchase.id != purchase.id,
-                usable_purchase(),
+                renewal_alternative(),
             )
         )
     )

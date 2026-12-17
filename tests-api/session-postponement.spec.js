@@ -66,7 +66,7 @@ test('supervised Trainer postponement persists a proposal and cancellation never
   const dialog = await preview(page)
   await expect(dialog).toContainText('Owner approval is required. The current booking stays unchanged until approved.')
   await confirm(page, dialog)
-  await expect(page.getByText('Postponement requested. The booking stays unchanged until approved.', { exact: true })).toBeVisible()
+  await expect(page.getByText('Postponement submitted for approval.', { exact: true })).toBeVisible()
   await page.reload()
   let saved = (await read(page, '/api/session-calendar')).sessions.filter(s => s.clientId === client.id).sort((a, b) => a.sessionNumber - b.sessionNumber)
   expect(saved).toEqual(sessions)

@@ -1,6 +1,6 @@
 # Fitfinity complete journey
 
-*Last updated · 17 December 2026, 14:12 SGT*
+*Last updated · 17 December 2026, 15:03 SGT*
 
 ## 17 December 2026 Singapore — Admin permissions and staff invitations
 
@@ -13367,3 +13367,9 @@ The [approved email copy](code-owners/notifications.md#approved-email-templates)
 ## Sign-in feedback · 17 December 2026
 
 [Sign-in notices](code-owners/notifications.md#errors-and-connection-banners) now use shared banners, including session expiry, failed renewal and recovery requests. Three regression checks reproduced the old behavior. All 60 focused unit tests passed after the fix. The first browser run used an older API build. After rebuilding the API client, the recovery flow passed on desktop, phone and tablet browser profiles. Lint passed. No live provider or physical device was used.
+
+## Staff notifications and browser installation · 17 December 2026
+
+The user approved package-based renewals, including a two-session package after the first debit and a one-session package after its only debit. Approval messages identify the actual reviewer. Private removal notices omit client and replacement details. Batch pay approval creates a management summary and individual Trainer receipts. Sign-in offers the browser’s native install prompt or platform instructions. A confirmed password replacement returns to the sign-in screen with a success banner. Browser password-manager prompts remain under device control.
+
+Focused local validation included PostgreSQL with synthetic data, browser walkthroughs, Chromium installability, both PWA builds, frontend regression tests and 219 screenshot checks across three viewport sizes. The light-mode preview trace showed failed local module requests with ERR_NETWORK_CHANGED during isolated test networking. The later 93 light, 93 dark and 33 shared comparisons passed using unchanged tolerances. No AWS delivery, production installation or live credentials were used. See [notification rules](code-owners/notifications.md) for current channels and the separate proposed device alerts.

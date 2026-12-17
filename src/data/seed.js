@@ -276,7 +276,52 @@ export function createDemoSeed(referenceDate) {
     readBy: index > 4 ? { 'u-owner': {} } : {},
   }))
 
-  const initialRenewals = { settings: mockPolicy, messages: [] }
+  const trainers = [
+    {
+      id: 't1', status: 'active', name: 'Marcus Tan', phone: '+65 9888 1122', email: 'marcus@fitfinity.sg',
+      birthday: '1991-06-14', gender: 'Male', trainerType: 'Strength & Conditioning', qualifications: 'NSCA-CPT, CPR/AED', publicProfile: 'Visible',
+      rates: { peak: 80, offPeak: 55 }, availability: availability.marcus,
+      approvalNeeded: { ...approvals },
+    },
+    {
+      id: 't2', status: 'active', name: 'Rachel Ong', phone: '+65 9771 2233', email: 'rachel@fitfinity.sg',
+      birthday: '1993-02-08', gender: 'Female', trainerType: 'Strength & Functional Training', qualifications: 'ACE-CPT, CPR/AED', publicProfile: 'Visible',
+      rates: { peak: 80, offPeak: 55 }, availability: availability.rachel,
+      approvalNeeded: { ...approvals },
+    },
+    {
+      id: 't3', status: 'active', name: 'Daniel Lee', phone: '+65 9662 4488', email: 'daniel@fitfinity.sg',
+      birthday: '1989-10-21', gender: 'Male', trainerType: 'Performance & Conditioning', qualifications: 'NASM-CPT, CPR/AED', publicProfile: 'Visible',
+      rates: { peak: 80, offPeak: 55 }, availability: availability.daniel,
+      approvalNeeded: { addClient: false, managePackages: false, availability: false, sessionTime: false, trainerReassignment: false, fixedWeeklySchedule: false },
+    },
+    {
+      id: 't4', status: 'active', name: 'Priya Nair', phone: '+65 9553 7721', email: 'priya@fitfinity.sg',
+      birthday: '1992-04-17', gender: 'Female', trainerType: 'Strength & Mobility', qualifications: 'ACE-CPT, Mobility Specialist, CPR/AED', publicProfile: 'Visible',
+      rates: { peak: 80, offPeak: 55 }, availability: availability.priya,
+      approvalNeeded: { ...approvals, sessionTime: false, fixedWeeklySchedule: false },
+    },
+    {
+      id: 't5', status: 'active', name: 'Jerome Goh', phone: '+65 9442 1189', email: 'jerome@fitfinity.sg',
+      birthday: '1988-12-02', gender: 'Male', trainerType: 'Fat Loss & Conditioning', qualifications: 'ISSA-CPT, CPR/AED', publicProfile: 'Visible',
+      rates: { peak: 80, offPeak: 55 }, availability: availability.jerome,
+      approvalNeeded: { ...approvals, trainerReassignment: false },
+    },
+    {
+      id: 't6', status: 'active', name: 'Aisha Rahman', phone: '+65 9331 5560', email: 'aisha@fitfinity.sg',
+      birthday: '1994-08-29', gender: 'Female', trainerType: 'Mobility & General Fitness', qualifications: 'ACE-CPT, CPR/AED', publicProfile: 'Visible',
+      rates: { peak: 80, offPeak: 55 }, availability: availability.aisha,
+      approvalNeeded: { ...approvals, sessionTime: false, fixedWeeklySchedule: false },
+    },
+    {
+      id: 't7', status: 'active', name: 'Kelvin Chua', phone: '+65 9228 4480', email: 'kelvin@fitfinity.sg',
+      birthday: '1990-01-11', gender: 'Male', trainerType: 'Strength', qualifications: 'CPT, CPR/AED', publicProfile: 'Hidden',
+      rates: { peak: 80, offPeak: 55 }, availability: availability.kelvin,
+      approvalNeeded: { ...approvals },
+    },
+    ...additionalTrainers,
+  ]
+  const initialRenewals = { settings: mockPolicy, messages: [], trainers }
   for (const client of seedClients) {
     const message = appendRenewalMessage(initialRenewals, client, `${referenceDate}T00:00:00+08:00`)
     // Preserve the original demo record's identity for saved read state and routes.
@@ -297,52 +342,7 @@ export function createDemoSeed(referenceDate) {
       { id: 'u-daniel', name: 'Daniel Lee', role: 'trainer', trainerId: 't3', profile: 'Fully autonomous', status: 'active' },
     ],
 
-    trainers: [
-      {
-        id: 't1', status: 'active', name: 'Marcus Tan', phone: '+65 9888 1122', email: 'marcus@fitfinity.sg',
-        birthday: '1991-06-14', gender: 'Male', trainerType: 'Strength & Conditioning', qualifications: 'NSCA-CPT, CPR/AED', publicProfile: 'Visible',
-        rates: { peak: 80, offPeak: 55 }, availability: availability.marcus,
-        approvalNeeded: { ...approvals },
-      },
-      {
-        id: 't2', status: 'active', name: 'Rachel Ong', phone: '+65 9771 2233', email: 'rachel@fitfinity.sg',
-        birthday: '1993-02-08', gender: 'Female', trainerType: 'Strength & Functional Training', qualifications: 'ACE-CPT, CPR/AED', publicProfile: 'Visible',
-        rates: { peak: 80, offPeak: 55 }, availability: availability.rachel,
-        approvalNeeded: { ...approvals },
-      },
-      {
-        id: 't3', status: 'active', name: 'Daniel Lee', phone: '+65 9662 4488', email: 'daniel@fitfinity.sg',
-        birthday: '1989-10-21', gender: 'Male', trainerType: 'Performance & Conditioning', qualifications: 'NASM-CPT, CPR/AED', publicProfile: 'Visible',
-        rates: { peak: 80, offPeak: 55 }, availability: availability.daniel,
-        approvalNeeded: { addClient: false, managePackages: false, availability: false, sessionTime: false, trainerReassignment: false, fixedWeeklySchedule: false },
-      },
-      {
-        id: 't4', status: 'active', name: 'Priya Nair', phone: '+65 9553 7721', email: 'priya@fitfinity.sg',
-        birthday: '1992-04-17', gender: 'Female', trainerType: 'Strength & Mobility', qualifications: 'ACE-CPT, Mobility Specialist, CPR/AED', publicProfile: 'Visible',
-        rates: { peak: 80, offPeak: 55 }, availability: availability.priya,
-        approvalNeeded: { ...approvals, sessionTime: false, fixedWeeklySchedule: false },
-      },
-      {
-        id: 't5', status: 'active', name: 'Jerome Goh', phone: '+65 9442 1189', email: 'jerome@fitfinity.sg',
-        birthday: '1988-12-02', gender: 'Male', trainerType: 'Fat Loss & Conditioning', qualifications: 'ISSA-CPT, CPR/AED', publicProfile: 'Visible',
-        rates: { peak: 80, offPeak: 55 }, availability: availability.jerome,
-        approvalNeeded: { ...approvals, trainerReassignment: false },
-      },
-      {
-        id: 't6', status: 'active', name: 'Aisha Rahman', phone: '+65 9331 5560', email: 'aisha@fitfinity.sg',
-        birthday: '1994-08-29', gender: 'Female', trainerType: 'Mobility & General Fitness', qualifications: 'ACE-CPT, CPR/AED', publicProfile: 'Visible',
-        rates: { peak: 80, offPeak: 55 }, availability: availability.aisha,
-        approvalNeeded: { ...approvals, sessionTime: false, fixedWeeklySchedule: false },
-      },
-      {
-        id: 't7', status: 'active', name: 'Kelvin Chua', phone: '+65 9228 4480', email: 'kelvin@fitfinity.sg',
-        birthday: '1990-01-11', gender: 'Male', trainerType: 'Strength', qualifications: 'CPT, CPR/AED', publicProfile: 'Hidden',
-        rates: { peak: 80, offPeak: 55 }, availability: availability.kelvin,
-        approvalNeeded: { ...approvals },
-      },
-      ...additionalTrainers,
-    ],
-
+    trainers,
     clients: seedClients,
     sessions: seedSessions,
     packageCreditTransactions: generatedCreditTransactions,

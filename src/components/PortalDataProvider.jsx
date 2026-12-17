@@ -315,7 +315,7 @@ export function PortalDataProvider({ services = portalServices, children }) {
   const renderedGeneration = state.snapshot?.sessionGeneration
   const guardedServices = useMemo(() => {
     const scopedServices = renderedGeneration === undefined ? services : services.forSession?.(renderedGeneration) ?? services
-    const signOutSnapshot = () => {
+    const signOutSnapshot = authNotice => {
       rememberPendingMfa(null)
       publicAuthentication.current = false
       invalidateRequests()
@@ -324,7 +324,7 @@ export function PortalDataProvider({ services = portalServices, children }) {
       retireWorkflows()
       // Let the active navigation owner retire its route before private UI unmounts.
       window.dispatchEvent(new Event(PORTAL_SESSION_ENDED))
-      setState(current => ({ ...current, adminCreation: null, clientCreation: null, trainerCreation: null, snapshot: current.snapshot ? { ...current.snapshot, user: null, data: null } : null, error: '', errorCode: '', loading: false }))
+      setState(current => ({ ...current, adminCreation: null, clientCreation: null, trainerCreation: null, snapshot: expiredSession(current.snapshot, authNotice), error: '', errorCode: '', loading: false }))
     }
     const wrap = (operation, clearSession = false, creationType = null, authenticationStep = false, readName = null) => async (...args) => {
       if (authenticationStep) {
@@ -350,7 +350,11 @@ export function PortalDataProvider({ services = portalServices, children }) {
         if (readName === 'readInboxPage' && isCurrent() && Number.isSafeInteger(result?.unread) && Number.isFinite(result.validatedAt)) {
           setState(current => current.inboxCount?.scope === scopeAtStart && (current.inboxCount.observedAt ?? current.inboxCount.validatedAt) > (result.observedAt ?? result.validatedAt) ? current : { ...current, inboxCount: { scope: scopeAtStart, unread: result.unread, observedAt: result.observedAt, validatedAt: result.validatedAt } })
         }
-        if ((clearSession || result?.signedOut === true) && isCurrent()) signOutSnapshot()
+        if ((clearSession || result?.signedOut === true) && isCurrent()) {
+          const message = readName === 'auth.changePassword' ? 'Password changed. Please sign in again.'
+            : result?.state === 'completed' && /\.(verify|reconcile)EmailChange$/.test(readName) ? 'Email updated. Sign in with your new email.' : null
+          signOutSnapshot(message ? { tone: 'success', message } : null)
+        }
         return result
       }
       catch (error) {

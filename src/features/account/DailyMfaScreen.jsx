@@ -1,3 +1,4 @@
+import { authFeedback } from './authFeedback.js'
 import { VerificationCode, VerificationHeading, VerificationHelp } from './Verification.jsx'
 import ControlIcon from '../../components/ControlIcon.jsx'
 import BusyLabel from '../../components/BusyLabel.jsx'
@@ -74,7 +75,7 @@ export default function DailyMfaScreen({ state, name, services, onUnlocked, hasW
         const ambiguous = !failure.status || failure.status >= 500
         setUncertain(ambiguous)
         if (!ambiguous) request.current = null
-        setError(failure.message || 'Unable to verify the code.'); setErrorCode(failure.code)
+        setError(authFeedback(failure, 'verification') || 'Unable to verify the code.'); setErrorCode(failure.code)
       }
     } finally { pending.current = false; if (active.current) setOperation(null) }
   }

@@ -4,6 +4,8 @@ import boto3
 from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
 
+from app.email_templates import html_body
+
 # Retain actionable AWS categories without persisting provider messages or addresses.
 REJECTION_CODES = frozenset(
     {
@@ -52,7 +54,10 @@ class SesEmail:
             "Content": {
                 "Simple": {
                     "Subject": {"Data": content.subject, "Charset": "UTF-8"},
-                    "Body": {"Text": {"Data": content.text, "Charset": "UTF-8"}},
+                    "Body": {
+                        "Text": {"Data": content.text, "Charset": "UTF-8"},
+                        "Html": {"Data": html_body(content), "Charset": "UTF-8"},
+                    },
                 }
             },
             "EmailTags": [{"Name": "delivery_id", "Value": str(delivery_id)}],

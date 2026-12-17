@@ -70,7 +70,7 @@ def test_save_persists_only_controls_with_atomic_audit_and_notice(api, domain_db
         assert receipt.result == response.json()
         assert receipt.actor_id == graph["owner_id"]
         assert session.scalar(select(func.count()).select_from(Message)) == 1
-        assert session.scalar(select(Message.title)) == f"Permissions saved: {last['name']}"
+        assert session.scalar(select(Message.title)) == f"Permissions updated · {last['name']}"
         assert set(session.scalars(select(MessageReceipt.user_id))) == {
             graph["owner_id"],
             graph["user_id"],

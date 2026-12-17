@@ -17,7 +17,7 @@ from app.api.message_schemas import (
     PersonalMessage,
     RequestResolutionActor,
 )
-from app.api.renewal_policy import usable_purchase
+from app.api.renewal_policy import renewal_alternative
 from app.api.session_mutation_journal import FIELDS
 from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
@@ -63,7 +63,10 @@ def scope(principal):
         or_(
             own,
             and_(
-                owner, Message.kind.not_in(["admin_operation_request", "admin_operation_decision"])
+                owner,
+                Message.kind.not_in(
+                    ["admin_operation_request", "admin_operation_decision", "admin_permissions"]
+                ),
             ),
         ),
         principal.manages("remuneration")
@@ -81,7 +84,7 @@ def renewed_purchase():
                 select(PackagePurchase.id).where(
                     PackagePurchase.client_id == original.client_id,
                     PackagePurchase.id != original.id,
-                    usable_purchase(),
+                    renewal_alternative(),
                 )
             ),
         )
@@ -174,7 +177,11 @@ def notice_fields(row, receipt, principal):
         "recipientUserId": principal.user_id,
         "kind": row.kind,
         "title": row.title,
-        "body": row.body,
+        "body": (
+            row.body.partition("\nTrainer · ")[0]
+            if row.kind == "renewal" and principal.role == "trainer"
+            else row.body
+        ),
         "createdAt": row.created_at,
         "actorId": row.actor_id,
         "actorName": row.actor_name,
@@ -334,6 +341,25 @@ def project_inbox(session, principal, messages, receipts):
     for row in messages:
         fields = notice_fields(row, receipts.get(row.id), principal)
         fields["kind"] = projected_kind(row, email_states)
+        if principal.role == "trainer":
+            if row.kind == "session_transfer":
+                slot = row.body.partition("\n")[0]
+                fields.update(
+                    title=row.title.replace("Session reassigned", "Session assigned", 1),
+                    body=f"{slot}\n{row.actor_name} assigned this session to you.",
+                )
+            elif row.kind == "remuneration_approval":
+                fields["title"] = "Remuneration approved"
+            elif row.kind == "trainer_rates":
+                fields.update(
+                    title="Session rates updated",
+                    body=f"Updated by {row.actor_name}\nView your profile to check your new rates.",
+                )
+            elif row.kind == "trainer_permissions":
+                fields.update(
+                    title="Permissions updated",
+                    body=f"Your permissions have changed.\nUpdated by {row.actor_name}",
+                )
         if fields["kind"] == "trainer_email_completed":
             fields.update(
                 title="Login email changed",

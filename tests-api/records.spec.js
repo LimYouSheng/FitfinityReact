@@ -385,7 +385,7 @@ test('Trainer availability proposal and cancellation persist without applying un
   await expect(page.getByRole('heading', { name: 'Approved Availability', exact: true })).toBeVisible()
   expect((await read(page, '/api/directory')).trainers[0].availability).toEqual(before.trainers[0].availability)
   await page.getByRole('banner').getByRole('button', { name: 'Messages', exact: true }).click()
-  await page.getByRole('button', { name: `Open Availability change: ${info.project.name} availability Trainer`, exact: true }).click()
+  await page.getByRole('button', { name: `Open Availability change · ${info.project.name} availability Trainer`, exact: true }).click()
   await page.getByRole('button', { name: 'Cancel Request', exact: true }).click()
   await page.getByRole('dialog', { name: 'Cancel this request?', exact: true }).getByRole('button', { name: 'Cancel Request', exact: true }).click()
   await expect(page.getByText(/Cancelled by/)).toBeVisible()

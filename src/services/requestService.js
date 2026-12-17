@@ -8,6 +8,15 @@ import { applyWeeklySchedule, availabilityBlocks, businessNow, requireActiveActo
 import { requireSessionSlotAvailable } from '../app/bookingAvailability.js'
 import { delay, mockDb } from './mockDb.js'
 
+import { formatDate } from '../utils/date.js'
+
+function decisionTitle(db, message, status) {
+  const { type, trainerId } = message.request
+  const name = db.clients.find(row => row.id === message.clientId)?.name ?? db.trainers.find(row => row.id === trainerId)?.name
+  const change = { session_time: 'Session time change', session_trainer: 'Trainer change', session_postpone: 'Postponement', trainer_availability: 'Availability change', fixed_weekly_schedule: 'Weekly schedule change' }[type]
+  return `${change} ${status}${name ? ' · ' + name : ''}`
+}
+
 const snapshot = session => ({ date: session.date, from: session.from, to: session.to, scheduleState: session.scheduleState ?? 'scheduled' })
 
 function cancellationTarget(db, messageId, actor) {
@@ -39,8 +48,8 @@ export const requestService = {
       const notice = {
         ...cancellation, requestId: message.id, createdAt: cancelledAt, readBy: {}, kind: 'request_decision',
         sessionId: message.request.sessionId, clientId: message.clientId, trainerId: staff.trainerId,
-        title: `Request cancelled: ${message.title}`,
-        body: `${staff.name} cancelled this request. The proposed change was not applied.`,
+        title: decisionTitle(db, message, 'cancelled'),
+        body: `Cancelled by ${staff.name}`,
       }
       db.messages.push(
         { ...notice, id: `cancellation-${message.id}-owner`, recipientRole: 'owner' },
@@ -116,13 +125,16 @@ export const requestService = {
       }
       const recipients = new Set([request.trainerId])
       if (decision === 'approved' && request.type === 'session_trainer') recipients.add(request.replacementTrainerId)
-      const subject = request.type === 'trainer_availability' ? 'approved availability' : request.type === 'fixed_weekly_schedule' ? 'weekly schedule and eligible future sessions' : 'session'
+      const subject = { trainer_availability: 'availability', fixed_weekly_schedule: 'weekly schedule' }[request.type] ?? 'booking'
+      let body = decision === 'approved' ? `Approved by ${owner.name}` : `Rejected by ${owner.name}\nThe original ${subject} remains unchanged.`
+      if (decision === 'approved' && request.type === 'session_time') body += `\n${formatDate(request.next.date)} · ${request.next.from}–${request.next.to}`
+      if (decision === 'approved' && request.type === 'session_postpone') body += '\nDate/time not set'
       for (const trainerId of recipients) {
         db.messages.push({
           id: `decision-${message.id}-${trainerId}`, recipientTrainerId: trainerId,
           sessionId: request.sessionId, clientId: message.clientId, trainerId,
-          title: `Request ${decision}: ${message.title}`,
-          body: decision === 'approved' ? `The owner approved the request and updated the ${subject}.` : 'The owner rejected the request. No scheduling or availability data was changed.',
+          title: decisionTitle(db, message, decision),
+          body,
           kind: 'request_decision', status: decision, createdAt: decidedAt, readBy: {}, requestId: message.id,
         })
       }

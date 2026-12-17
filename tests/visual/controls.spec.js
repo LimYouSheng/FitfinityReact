@@ -221,7 +221,7 @@ for (const state of ['buttons', 'fields', 'owner-email-view', 'trainer-email-vie
   if (state === 'connection') {
     await page.emulateMedia({ reducedMotion: 'no-preference' })
     const cloud = page.locator('.connection-indicator')
-    const caption = cloud.getByText('Looks like you might be offline...', { exact: true })
+    const caption = cloud.getByText('You’re offline.', { exact: true })
     await expect(caption).toBeVisible()
     await expect(caption).toHaveCSS('font-size', '12px')
     expect(await cloud.locator('svg').evaluate(node => getComputedStyle(node).color)).toBe(await caption.evaluate(node => getComputedStyle(node).color))
@@ -241,7 +241,7 @@ for (const state of ['buttons', 'fields', 'owner-email-view', 'trainer-email-vie
     expect(await positions(2400)).toEqual(joined)
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.goto('/tests/visual/controls.fixture.html?state=connection&shell=1')
-    await expect(page.getByText('Looks like you might be offline...', { exact: true })).toBeVisible()
+    await expect(page.getByText('You’re offline.', { exact: true })).toBeVisible()
     await assertLayout(page)
     const bounds = await page.locator('.topbar').evaluate(header => {
       const cloud = header.querySelector('.connection-indicator').getBoundingClientRect()
