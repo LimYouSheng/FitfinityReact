@@ -1,8 +1,10 @@
 # Fitfinity current progress and handover
 
-*Documentation review · 17 December 2026, 15:31 SGT*
+*Documentation review · 17 December 2026, 15:43 SGT*
 
 ## Current work
+
+Local discovery matches the updated CI checks for 2,063 frontend tests in 201 files, 1,679 backend tests, 1,194 demo browser cases and 498 API browser cases. The full GitHub run and device acceptance remain pending. The health-form export checks cover editable answers and protected identity fields on all 11 forms.
 
 The [notification update](docs/code-owners/notifications.md) covers per-recipient session, package, approval, pay and permission messages. Renewals follow the package Trainer and include the last credit of a two-session package and the only credit of a one-session package. Successful password changes return to Sign in with a banner. Browser sign-in offers installation or manual platform instructions. The app cannot suppress a password manager’s own prompt.
 

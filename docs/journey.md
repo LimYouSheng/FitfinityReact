@@ -1,6 +1,12 @@
 # Fitfinity complete journey
 
-*Last updated · 17 December 2026, 15:31 SGT*
+*Last updated · 17 December 2026, 15:43 SGT*
+
+## 17 December 2026 Singapore — CI inventory and fillable health forms
+
+Test discovery found stale frontend, backend and demo browser counts. The updated checks reject the prior totals and still require complete groups and successful results. All 238 local quality and preflight checks and 22 code health checks passed. Backend discovery produced identical case identifiers twice.
+
+A synthetic Owner export produced 11 PDFs. The demo and API agreed on the widget types and editable flags. Chromium saved two balance numbers, a health checkbox and a typed medication answer. The application parser recovered the saved answers. The template tests now check that only the header fields are read-only among the visible fields.
 
 ## 17 December 2026 Singapore — Remuneration history
 

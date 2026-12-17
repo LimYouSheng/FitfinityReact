@@ -101,7 +101,12 @@ def test_all_original_templates_preserve_pages_autofill_and_field_identity(form)
     assert len(reader.pages) == len(source.pages)
     for actual, expected in zip(reader.pages, source.pages, strict=True):
         assert actual.get_contents().get_data() == expected.get_contents().get_data()
-    assert any(field.get("/V") == "Synthetic Client" for field in reader.get_fields().values())
+    fields = reader.get_fields()
+    assert any(field.get("/V") == "Synthetic Client" for field in fields.values())
+    # Programmatic writes can succeed on read-only fields that a client cannot type into.
+    for name, item in field_map(form["form_id"]).items():
+        read_only = bool(fields[name]["/Ff"] & 1)
+        assert read_only == item["id"].startswith("$"), item["id"]
     assert read_pdf(raw) == {"identity": identity, "answers": {}}
     answers = sample_answers(form)
     populated = create_pdf(SimpleNamespace(**form), identity, {"$name": "Client"}, answers)
