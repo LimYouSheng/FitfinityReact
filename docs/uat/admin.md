@@ -1,6 +1,6 @@
 # Admin — Developer AWS acceptance worksheet
 
-*Documentation review · 17 December 2026, 14:59 SGT*
+*Documentation review · 17 December 2026, 15:28 SGT*
 
 | Test session | Fill in |
 | --- | --- |
@@ -117,7 +117,7 @@ Trainer A requires approval for schedule changes; Trainer B has the permitted ap
 | UAT-061 | Review and Undo an eligible recent action. Inspect the restored values and original decision history. | When the relevant approval setting is checked, Undo waits for Owner review and the original values stay unchanged. After approval within the permitted time window, allowed values are restored and the reversal is recorded. The original action/approval remains visible in history. | | |
 | UAT-062 | Postpone, set a new date and open the original notice. Verify Undo is hidden until the later booking is reversed. Try Undo after 24 hours, after a later dependent change or after losing access. Try completed/credited or approved-pay changes, acknowledgement, and package Add/Deactivate. | Restricted Undo is blocked without partial changes. Later changes may need reversing first. Used credits and ended sign-ins are not restored by Undo. | | |
 | UAT-063 | Create/edit content on the developer website. Cancel once, then save. In another browser, try saving an older edit. Ask a Trainer to check the restricted page. | Valid content saves and remains after refresh. Cancel changes nothing; older or unauthorized edits cannot overwrite it. This does not publish a new public website. | | |
-| UAT-064 | Without Manage Remuneration, try cycles, Trainer pay details and approval through supplied test links. | All financial data and approval actions are unavailable or denied. No rates or amounts are disclosed. | | |
+| UAT-064 | Without Manage Remuneration, try cycles, Trainer pay details and approval through supplied test links. Then have the Owner grant Manage Remuneration, sign in again and filter by end month and status. | Without access, all pay reads and approvals are denied. With access, cycle rows show dates and status. Open a cycle to see the Trainer groups and amount toggle. | | |
 
 ## Reports, Exercise Library and recordings
 

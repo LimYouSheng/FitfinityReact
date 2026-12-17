@@ -1,12 +1,14 @@
 # Fitfinity current progress and handover
 
-*Documentation review · 17 December 2026, 15:03 SGT*
+*Documentation review · 17 December 2026, 15:31 SGT*
 
 ## Current work
 
 The [notification update](docs/code-owners/notifications.md) covers per-recipient session, package, approval, pay and permission messages. Renewals follow the package Trainer and include the last credit of a two-session package and the only credit of a one-session package. Successful password changes return to Sign in with a banner. Browser sign-in offers installation or manual platform instructions. The app cannot suppress a password manager’s own prompt.
 
-Transactional emails use the existing queue and include security alerts and separate no-show receipts. Cognito continues to own its setup and recovery flows. No delivery switch, Web Push subscription, cloud resource or deployment changed. Remuneration history filters remain at design review.
+Transactional emails use the existing queue and include security alerts and separate no-show receipts. Cognito continues to own its setup and recovery flows. No delivery switch, Web Push subscription, cloud resource or deployment changed. Remuneration now uses the shared filters for end year, end month and Current or Closed. The server filters authorized history before pagination. Only dates, cycle status and a chevron appear in each row. The completed count and amount toggle remain in the breakdown. Deploy the API with the updated client so the year selector receives the full list of permitted years.
+
+Focused remuneration verification passed 105 frontend tests, 28 PostgreSQL tests, nine screenshot comparisons, 36 demo browser cases and 21 API browser cases across the initial runs and targeted reruns. Full CI and physical-device checks are still pending.
 
 The local `feat/feedback-motion` follow-up is based on merged PR 235 at `86d8c108`. All sign-in notices use shared banners. Password guidance and authenticator instructions remain in the form. Ordinary popup and banner transitions respect reduced motion. Booking edits, requests and postponements with a receipt can open the exact authorized message. Current drafts remain guarded. Cold startup recovers from missed connectivity events and stalled entry reads. The [master walkthrough](tests-api/master.walkthrough.js) now includes native Back and Forward, repeat presses, cancellation, offline editing, message state and independent persistence checks. Two staff accounts edit the same summary, first in sequence and then simultaneously. A conflicted editor keeps the draft until Cancel retrieves the current server version. A visible session detail rechecks every two minutes outside editing. The [recipient review](docs/code-owners/notifications.md) documents channel differences. Direct booking transfers now send the outgoing Trainer a [private removal](docs/code-owners/notifications.md#direct-booking-transfer) in the API and demo. Email and push delivery remain unchanged.
 

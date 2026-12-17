@@ -8,8 +8,7 @@ import usePageState from '../../hooks/usePageState.js'
 import { useRef, useState } from 'react'
 import Panel from '../../components/Panel.jsx'
 import StatusBadge from '../../components/StatusBadge.jsx'
-import PaginationControls from '../../components/PaginationControls.jsx'
-import usePagination from '../../hooks/usePagination.js'
+import PayCycleList, { cycleLabel } from './PayCycleList.jsx'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 import { useNotifications } from '../../components/NotificationProvider.jsx'
 import { formatMoney, payReady } from '../../app/remuneration.js'
@@ -18,7 +17,6 @@ import { formatDate } from '../../utils/date.js'
 import PayGroups, { PayStatus } from './PayGroups.jsx'
 import ApproveAll from './ApproveAll.jsx'
 
-const cycleLabel = cycle => { return `${formatDate(cycle.start)} – ${formatDate(cycle.end)}` }
 function MoneyToggle({ hidden, onClick }) {
   return <button data-action-size="remuneration" type="button" className="secondary-button remuneration-money-toggle" aria-label={hidden ? 'Show remuneration amounts' : 'Hide remuneration amounts'} aria-pressed={hidden} onClick={onClick}>
     <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" />{hidden && <path d="m3 3 18 18" />}</svg>
@@ -117,24 +115,6 @@ function TrainerBreakdown({ record, owner, hidden, money, onApprove, onOpenSessi
   </>
 }
 
-function PayCycleList({ views, user, money, onNavigate, loading, remote }) {
-  const pagination = usePagination(views, user.id, 'remuneration.cyclePage', remote)
-  return <>
-    <div className="compact-list" aria-label="Pay cycles">
-      <div className="compact-list-head remuneration-cycle-grid" aria-hidden="true"><span>Pay cycle</span><span>Completed</span><span>Remuneration</span><span>View</span></div>
-      {pagination.items.map(view => <RecordRow as="article" className="compact-list-row remuneration-cycle-grid" key={view.key} data-cycle-key={view.key} onOpen={() => onNavigate(`remuneration/${view.key}`)}>
-        <strong>{cycleLabel(view.cycle)}</strong>
-        <span data-label="Completed">{view.totals ? view.totals.sessions : view.trainers.reduce((total, record) => total + record.sessions, 0)}</span>
-        <span data-label="Remuneration">{money(view.totals ? view.totals.amountCents : view.trainers.reduce((total, record) => total + record.amountCents, 0))}</span>
-        <div className="remuneration-cycle-actions">{view.isCurrent ? <StatusBadge tone="blue">Current</StatusBadge> : <StatusBadge tone="neutral">Closed</StatusBadge>}<RecordLink className="compact-view" aria-label={`View pay cycle ${view.key}`} onClick={() => onNavigate(`remuneration/${view.key}`)} /></div>
-      </RecordRow>)}
-      {loading && !views.length && <article className="compact-list-row remuneration-cycle-grid">{['Pay cycle', 'Completed', 'Remuneration'].map(label => <span data-label={label} key={label}><LoadingIndicator label={`Loading ${label.toLowerCase()}…`} /></span>)}<RecordLink className="compact-view" disabled aria-label="View pay cycle" /></article>}
-      {!loading && !views.length && <p className="empty">No pay cycles available.</p>}
-    </div>
-    <PaginationControls {...pagination} onPage={pagination.setPage} />
-  </>
-}
-
 function PayCell({ label, children }) {
   return <span role="cell" data-label={label}><span className="pay-value">{children}</span></span>
 }
@@ -169,26 +149,26 @@ export default function RemunerationPage({ user, views, policy, cycleKey, traine
   const selectedId = owner ? trainerId : user.trainerId
   const selected = view?.trainers.find(record => record.trainerId === selectedId)
   const inaccessible = (cycleKey && !view) || (trainerId && !owner && trainerId !== user.trainerId) || (view && selectedId && !selected)
-  const count = !cycleKey ? (remote ? remote.total : views.length)
-    : selectedId ? selected?.rows.length : view?.trainers.filter(record => record.totalSessions > 0).length
-  const unit = !cycleKey ? 'cycle' : selectedId ? 'session' : 'trainer'
+  if (!cycleKey) return <div className="remuneration-page">
+    <PayCycleList views={views} user={user} onNavigate={onNavigate} loading={loading} remote={remote} />
+  </div>
+  const count = selectedId ? selected?.rows.length : view?.trainers.filter(record => record.totalSessions > 0).length
+  const unit = selectedId ? 'session' : 'trainer'
   return <div className="remuneration-page">
     <RecordPanel accessory={<MoneyToggle hidden={hidden} onClick={() => setHidden(value => !value)} />} icon="pay" title="Remuneration" count={inaccessible ? undefined : count} unit={unit} pending={loading}>
       <div className="remuneration-toolbar">
-        {!cycleKey ? <span className="pay-period-label">Monthly pay cycles</span> : (loading ? <LoadingIndicator label="Loading pay cycle dates…" /> : view && !inaccessible && <>
+        {loading ? <LoadingIndicator label="Loading pay cycle dates…" /> : view && !inaccessible && <>
           <p className="remuneration-cycle-caption">{cycleLabel(view.cycle)}</p>
           {view.isCurrent ? <StatusBadge tone="blue">Current</StatusBadge> : <StatusBadge tone="neutral">Closed</StatusBadge>}
-        </>)}
-
+        </>}
       </div>
-      {loading && cycleKey ? <>
+      {loading ? <>
         {selectedId && <div className="remuneration-section-head"><div><span className="trainer-label">Trainer</span><h2><LoadingIndicator label="Loading trainer name…" /></h2></div><StatusBadge className="remuneration-status"><LoadingIndicator label="Loading remuneration status…" /></StatusBadge></div>}
         <Totals records={[]} money={money} loading={!loadingTotals} totals={loadingTotals} />
         <PayGroups loading trainers={!selectedId} />
       </> : inaccessible && !loading ? <Panel><p>This remuneration record is unavailable for your account.</p><button data-action-size="remuneration" className="secondary-button" onClick={() => onNavigate('remuneration')} aria-label="Back to Remuneration">Back</button></Panel>
-        : !cycleKey ? <PayCycleList loading={loading} views={views} user={user} money={money} onNavigate={onNavigate} remote={remote} />
-          : selected ? <TrainerBreakdown key={`${view.key}/${selected.trainerId}`} record={selected} apiApprovalRecovery={apiApprovalRecovery} owner={owner} hidden={hidden} money={money} onApprove={onApprove} onOpenSession={onOpenSession} />
-              : <TrainerList key={view.key} view={view} money={money} onNavigate={onNavigate} hidden={hidden} onApproveAll={onApproveAll} readDetail={readDetail} />}
+        : selected ? <TrainerBreakdown key={`${view.key}/${selected.trainerId}`} record={selected} apiApprovalRecovery={apiApprovalRecovery} owner={owner} hidden={hidden} money={money} onApprove={onApprove} onOpenSession={onOpenSession} />
+          : <TrainerList key={view.key} view={view} money={money} onNavigate={onNavigate} hidden={hidden} onApproveAll={onApproveAll} readDetail={readDetail} />}
     </RecordPanel>
   </div>
 }

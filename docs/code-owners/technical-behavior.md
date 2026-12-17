@@ -1,6 +1,6 @@
 # Technical behavior and recovery map
 
-*Documentation review · 17 December 2026, 13:25 SGT*
+*Documentation review · 17 December 2026, 15:28 SGT*
 
 `release_inline.drive` owns the single protected job sequence; `release_inline_stages.Stages` delegates to existing image, probe, maintenance, upgrade, rollout and resumption owners. `release_credentials.Credentials` scopes existing dedicated roles and restores nested journal credentials. Stage intents precede writes, operational receipts are validated before advancement, and failed/uncertain runs stop without replay. Original run artifacts and S3 journals remain recovery evidence; manual workflow readers still expect their original producer workflows. The explicit coordinator `recovery_run` route authenticates image-scan holds and interrupted inline uploads itself; never pass its run ID into a child-workflow receipt reader. `DateField` translates DD/MM/YYYY display to ISO values. `SelectField` avoids native focus on touch activation. `ExerciseVideoDialog` validates source before conversion and final bytes afterward, with explicit unsaved errors for oversized originals that cannot be converted. `PortalUnavailable` uses an unavailable-content placeholder; confirmed maintenance retains its separate service-return policy. `FailureFeedback` routes operational action errors to the notification banner and read failures to local shimmer, preserving loaded content. Accepted navigation recovers failed reads without a visible refresh; existing in-flight reads are shared unless a newer outage invalidated them.
 
@@ -210,6 +210,7 @@ Content["Content editor"] --> Version["Versioned save and receipt"]
 | Function / operation | Behavior and visible result | Guards | Failure and recovery |
 | --- | --- | --- | --- |
 | [records / save / reconcile](../../backend/app/api/messages.py) | Projects scoped messages and persists the supported private message state. | Recipient/record visibility, command lock and actor-scoped receipt. | Another recipient’s read state is not caller evidence; unknown updates reconcile without inventing delivery. |
+| [Cycle list](../../src/features/remuneration/PayCycleList.jsx) and [history query](../../backend/app/api/portal_pay_cycles.py) | Filter by end year, end month and Current or Closed before pagination. The list shows dates and status only. | Each filter combination has a separate cache key. Only show a prepared current cycle if it matches. | Keep filters on Back. Reject rows from a different query. |
 | [listing / detail / approve / reconcile](../../backend/app/api/remuneration.py) | Builds permitted cycles and records immutable approval evidence. | Role, reviewed source/rates and approved-cycle rules; Admin requires Manage Remuneration. | Changed source requires review; later edits do not rewrite an approved pay record. |
 | [records / save / reconcile](../../backend/app/api/content.py) | Reads and saves permitted content with original retry evidence. | Role, version and content lock checks remain server-side. | Stale or conflicting intent rejects; internal save does not establish public-site publication. |
 

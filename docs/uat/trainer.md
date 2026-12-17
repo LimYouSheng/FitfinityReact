@@ -1,6 +1,6 @@
 # Trainer — Developer AWS acceptance worksheet
 
-*Documentation review · 17 December 2026, 14:59 SGT*
+*Documentation review · 17 December 2026, 15:28 SGT*
 
 | Test session | Fill in |
 | --- | --- |
@@ -102,7 +102,7 @@ Trainer A requires approval for schedule changes; Trainer B has the permitted ap
 | UAT-061 | Review and Undo an eligible recent action. Inspect the restored values and original decision history. | Allowed values are restored and the reversal is recorded. The original action/approval remains visible in history. | | |
 | UAT-062 | Postpone, set a new date and open the original notice. Verify Undo is hidden until the later booking is reversed. Try Undo after 24 hours, after a later dependent change or after losing access. Try completed/credited or approved-pay changes, acknowledgement, and package Add/Deactivate. | Restricted Undo is blocked without partial changes. Later changes may need reversing first. Used credits and ended sign-ins are not restored by Undo. | | |
 | UAT-063 | Try content management and its supplied developer-site test link. | Content editing is unavailable or denied. No content can be changed. | | |
-| UAT-064 | Open your own remuneration cycles and detail. Try another Trainer’s detail and the approval action. | Only your permitted own records are visible. Other Trainers’ finances and pay approval are unavailable or denied. | | |
+| UAT-064 | Filter your cycles by end year, end month and status. Open a cycle and check your own breakdown. Try another Trainer’s detail and the approval action. | Only your permitted own records are visible. Other Trainers’ finances and pay approval are unavailable or denied. | | |
 
 ## Reports, Exercise Library and recordings
 

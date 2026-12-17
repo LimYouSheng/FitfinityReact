@@ -3,7 +3,7 @@
 from datetime import date
 from math import ceil
 from types import SimpleNamespace
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query, Request
 from pydantic import Field
@@ -35,6 +35,7 @@ class CyclePage(Contract):
     total: int
     page: Annotated[int, Field(ge=1)]
     pageCount: Annotated[int, Field(ge=1)]
+    years: list[str]
     items: list[CycleSummary]
 
 
@@ -49,7 +50,7 @@ def booking_cycle():
     )
 
 
-def cycle_page(session, principal, page, business_date):
+def cycle_page(session, principal, page, business_date, *, year=None, month=None, status=None):
     """Aggregate one page in SQL, preserving approval totals and per-trainer capacity."""
     current_key = pay.cycle_for(business_date)
     key_expression = booking_cycle()
@@ -76,15 +77,26 @@ def cycle_page(session, principal, page, business_date):
             RemunerationApproval.cycle_key <= current_key,
         ),
     ).subquery()
-    total = session.scalar(select(func.count()).select_from(keys))
+    # Derive options from the same scoped history, independent of the selected page.
+    year_key = func.substr(keys.c.key, 1, 4)
+    years = list(session.scalars(select(year_key).distinct().order_by(year_key.desc())))
+    filtered = select(keys.c.key)
+    if year:
+        filtered = filtered.where(year_key == year)
+    if month:
+        filtered = filtered.where(func.substr(keys.c.key, 6, 2) == month)
+    if status == "current":
+        filtered = filtered.where(keys.c.key == current_key)
+    elif status == "closed":
+        filtered = filtered.where(keys.c.key < current_key)
+    total = session.scalar(select(func.count()).select_from(filtered.subquery()))
+    if not total:
+        return dict(total=0, page=1, pageCount=1, years=years, items=[])
     page_count = max(1, ceil(total / PAGE_SIZE))
     page = min(page, page_count)
     selected = list(
         session.scalars(
-            select(keys.c.key)
-            .order_by(keys.c.key.desc())
-            .offset((page - 1) * PAGE_SIZE)
-            .limit(PAGE_SIZE)
+            filtered.order_by(keys.c.key.desc()).offset((page - 1) * PAGE_SIZE).limit(PAGE_SIZE)
         )
     )
     period = SimpleNamespace(start=pay.cycle(min(selected)).start, end=pay.cycle(max(selected)).end)
@@ -159,6 +171,7 @@ def cycle_page(session, principal, page, business_date):
     empty = PayTotals(sessions=0, minutes=0, amountCents=0, anyReview=False)
     return dict(
         total=total,
+        years=years,
         page=page,
         pageCount=page_count,
         items=[
@@ -175,7 +188,13 @@ def cycle_page(session, principal, page, business_date):
 
 @router.get("/remuneration-cycles", response_model=CyclePage, operation_id="readPortalPayCycles")
 @consistent_read
-def read_cycles(request: Request, page: Annotated[int, Query(ge=1, le=100000)] = 1):
+def read_cycles(
+    request: Request,
+    page: Annotated[int, Query(ge=1, le=100000)] = 1,
+    year: Annotated[str | None, Query(pattern=r"^[0-9]{4}$")] = None,
+    month: Annotated[str | None, Query(pattern=r"^(0[1-9]|1[0-2])$")] = None,
+    status: Literal["current", "closed"] | None = None,
+):
     with authorized_transaction(
         request, include_identity=True, require_binding=True, consistent_read=True
     ) as (session, principal, identity):
@@ -184,5 +203,7 @@ def read_cycles(request: Request, page: Annotated[int, Query(ge=1, le=100000)] =
         return CyclePage(
             identity=identity,
             businessDate=business_date,
-            **cycle_page(session, principal, page, business_date),
+            **cycle_page(
+                session, principal, page, business_date, year=year, month=month, status=status
+            ),
         )

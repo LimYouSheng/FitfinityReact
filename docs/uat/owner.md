@@ -1,6 +1,6 @@
 # Owner — Developer AWS acceptance worksheet
 
-*Documentation review · 17 December 2026, 14:59 SGT*
+*Documentation review · 17 December 2026, 15:28 SGT*
 
 | Test session | Fill in |
 | --- | --- |
@@ -151,7 +151,7 @@ For a second pass, create a Trainer without availability and a client without a 
 | UAT-061 | Review and Undo an eligible recent action. Inspect the restored values and original decision history. | Allowed values are restored and the reversal is recorded. A supervised Admin reversal waits for your review and must still meet the original deadline and current-record checks. The original action/approval remains visible in history. | | |
 | UAT-062 | Postpone, set a new date and open the original notice. Verify Undo is hidden until the later booking is reversed. Try Undo after 24 hours, after a later dependent change or after losing access. Try completed/credited or approved-pay changes, acknowledgement, and package Add/Deactivate. | Restricted Undo is blocked without partial changes. Later changes may need reversing first. Used credits and ended sign-ins are not restored by Undo. | | |
 | UAT-063 | Create/edit content on the developer website. Cancel once, then save. In another browser, try saving an older edit. Ask a Trainer to check the restricted page. | Valid content saves and remains after refresh. Cancel changes nothing; older or unauthorized edits cannot overwrite it. This does not publish a new public website. | | |
-| UAT-064 | Open remuneration cycles and details for multiple test Trainers. Ask Admin and Trainer to check their own access. | Owner sees permitted totals. Trainer sees their own records only. An Admin without grants cannot see remuneration or rates. | | |
+| UAT-064 | Filter remuneration by end year, end month and status. Open a cycle, expand trainer groups, open a Trainer and go Back twice. Ask Admin and Trainer to check their own access. | The list retains the filters and shows only dates, status and arrows. Counts of completed sessions and the amount toggle appear inside the cycle. Trainer sees their own records only. An Admin without grants cannot see remuneration or rates. | | |
 | UAT-065 | With assistance: Check weekday starts at 06:30, 08:30, 18:00 and 20:30, weekends, no-shows and the 16th-to-15th pay cycle. | Peak rates stop at 08:30 and 20:30; weekends are peak. No-show earns the applicable full rate with no attended minutes. A cycle closes after the 15th; invalid/incomplete future evidence prevents approval. | | |
 | UAT-066 | Complete the last eligible session while the cycle is still open. Approve one trainer. Review the remaining group and confirm Approve All. Repeat with a stale review, a duplicate and a lost response. | Counts match expanded rows. Ready appears immediately. Only the Owner can approve. A stale batch writes nothing. Recovery confirms the original approvals once. Later changes appear separately from approved amounts. |
 

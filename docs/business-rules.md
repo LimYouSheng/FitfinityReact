@@ -1,6 +1,6 @@
 # Fitfinity business rules
 
-*Documentation review · 17 December 2026, 14:52 SGT*
+*Documentation review · 17 December 2026, 15:28 SGT*
 
 Account offers opt-in local app-return diagnostics without changing authentication/cache decisions or uploading evidence. Package Deactivate shares Add New's section sizing. The existing weightlifting ripple begins grey and reveals brand colour left to right as an indeterminate animation; reduced-motion uses a static colour mark.
 
@@ -272,7 +272,7 @@ Admin session sharing covers the PDF and captions only. Admin approval requireme
 
 Each dashboard greets the signed-in person by name. Trainer Profile shows the role. The sidebar omits the persistent role label. List headings show the filtered total across pages when available. Messages shows unread counts and Renewals shows follow-ups. Creation actions sit above the list, separate from filters. Panel and popup corners are square. Pencil and bin controls use the same 32px square and grayscale treatment. Page and row checkboxes in selectable lists sit inside the row highlight. Trainer rates align with the first two columns of General Information. The Add qualification control stays above the fields, which fill two columns from left to right. Exercise Details and its add control share the same height.
 
-Exercise details and creation use the navigation bar’s Back action. Admin details use the same secondary Edit control as Trainer details. On phones, a pay cycle shows dates above the completed count and Current badge. The amount and arrow align vertically on the right. A confirmation covers the whole visible viewport even when the page underneath can scroll.
+Exercise details and creation use the navigation bar’s Back action. Admin details use the same secondary Edit control as Trainer details. Pay-cycle rows show the date range, Current or Closed and a right arrow. The header shows the matching cycle count and shared filters. Year and month refer to the cycle end date. Completed counts, amounts and the eye appear inside the cycle. A confirmation covers the whole visible viewport even when the page underneath can scroll.
 
 Owner and Admin see the period total, seven date rows with daily counts in Weekly, and one weekday header row above centered dates and dumbbell count badges in Monthly. Selecting a booked date opens the total and appointments grouped by trainer. Trainer Weekly shows the period total and every authorized appointment grouped by date. It omits empty dates and per-day counts. Trainer Monthly shows a centered date above its session count, matching the Owner grid. Selecting a booked date or a weekly date heading opens only that trainer’s sessions. Selecting an appointment opens Session Details.
 

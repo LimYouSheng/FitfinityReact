@@ -1,6 +1,12 @@
 # Fitfinity complete journey
 
-*Last updated · 17 December 2026, 15:03 SGT*
+*Last updated · 17 December 2026, 15:31 SGT*
+
+## 17 December 2026 Singapore — Remuneration history
+
+The approved list replaces the outer amount and completed count with Current or Closed beside the arrow. Oracle pages 99 and 198 show the open filter panel. The shared page checks cover the collapsed list. Year and month use the end of the cycle. The history endpoint scopes year options and filters before pagination. Pay approval, stored totals and trainer visibility remain unchanged.
+
+The new test failed on the original outer amount toggle. The revised list passed the pagination and stale-response checks. The Admin access walkthrough now checks the sign-out warning when a grant changes. The mobile eye alignment test measures the inner heading, excluding the group headings. Those four affected browser cases passed on rerun. A local network change interrupted the iPad module load during database teardown. All nine visual comparisons passed with the original thresholds on a stable network.
 
 ## 17 December 2026 Singapore — Admin permissions and staff invitations
 

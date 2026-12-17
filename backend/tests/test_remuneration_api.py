@@ -490,6 +490,28 @@ def test_overview_pages_keep_global_totals_and_relevant_inactive_trainers(api, d
     )
 
 
+def test_cycle_filters_use_end_month_and_return_empty_pages(api, domain_db, graph):
+    key = complete(domain_db, graph)
+    year, month = key.split("-")
+    path = "/api/portal/remuneration-cycles"
+    history = api.get(path).json()
+    assert year in history["years"]
+    current = history["items"][0]["key"]
+    status = "current" if key == current else "closed"
+    params = dict(year=year, month=month, status=status, page=9)
+    match = api.get(path, params=params).json()
+    assert match["page"] == match["pageCount"] == match["total"] == 1
+    assert [row["key"] for row in match["items"]] == [key]
+    params["status"] = "closed" if status == "current" else "current"
+    empty = api.get(path, params=params).json()
+    assert empty["items"] == [] and empty["total"] == 0
+    assert empty["page"] == empty["pageCount"] == 1
+    assert history["years"] == match["years"] == empty["years"]
+    assert api.get(path, params={"status": "current"}).json()["total"] == 1
+    for bad in [{"month": "13"}, {"month": "00"}, {"year": "25"}, {"status": "ready"}]:
+        assert api.get(path, params=bad).status_code == 422
+
+
 def test_cycle_page_preserves_frozen_totals_without_loading_line_reports(api, domain_db, graph):
     key = complete(domain_db, graph)
     canonical = detail(api, graph, key)
@@ -639,6 +661,9 @@ def test_bounded_trainer_pay_excludes_foreign_earnings_and_foreign_only_cycles(
     assert overview.json()["totalTrainers"] == 1
     assert overview.json()["totals"]["amountCents"] == canonical["amountCents"]
     assert all(row["key"] != "2010-02" for row in history.json()["items"])
+    assert "2010" not in history.json()["years"]
+    private = api.get("/api/portal/remuneration-cycles?year=2010&month=02&status=closed")
+    assert private.json()["total"] == 0
     assert (
         next(row for row in history.json()["items"] if row["key"] == key)["totals"]["amountCents"]
         == canonical["amountCents"]
