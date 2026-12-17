@@ -1,12 +1,14 @@
 # Fitfinity complete journey
 
-*Last updated · 17 December 2026, 00:13 SGT*
+*Last updated · 17 December 2026, 08:51 SGT*
 
 ## 17 December 2026 Singapore — Walkthrough and API contracts
 
 [Developer deployment](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49774146304) followed [PR 233](https://github.com/LimYouSheng/FitfinityReact/pull/233). Walkthrough feedback changed fixed weekly edits to include manually moved bookings, retired stale postponement actions and combined Trainer signing with completion. The [API menu](api-contract/index.md) now links each workflow to its rules, service operations, HTTP routes and evidence. The separate notification audit remains a draft.
 
 Focused Linux runs passed 222 frontend units, 98 backend tests, 21 simulator cases, 15 integrated desktop and phone cases and 51 strict screenshot comparisons. The weekly fixtures now distinguish planned bookings from signed sessions. A local dependency symlink initially failed the source check. Restoring the dependency directory resolved that error and all 22 health checks passed. Two additional WebKit checks confirmed that a fresh document reloads the pay history for both Owner and Trainer. The full CI suite and physical devices remain separate checks.
+
+The [first application run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49941656377) on PR 234 passed the three master journeys and backend groups. The [visual run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49941656379) passed both Oracle themes. Six component references still showed the old boxes. Review of the remaining failures identified an omitted weekly slot ID, a signed fixture used as a future booking, obsolete layout checks and tests that confused a pending save with recovery or tried to click a retired Undo. The corrected tests exercise both sides of each state change. Focused reruns passed 226 unit cases, 15 simulator cases, six API browser cases and nine strict screenshot comparisons.
 
 ## 16 December 2026 Singapore — Developer image review
 

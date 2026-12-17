@@ -1,12 +1,12 @@
 # Fitfinity current progress and handover
 
-*Documentation review · 17 December 2026, 00:13 SGT*
+*Documentation review · 17 December 2026, 08:51 SGT*
 
 ## Current work
 
-The branch `fix/walkthrough-schedule-undo-pay` starts from `de92db43` and covers weekly schedule changes, Undo eligibility, Trainer completion, Remuneration on return, role-specific session lists, profile dividers and the [API workflow menu](docs/api-contract/index.md). Review the two themes and the three [acceptance worksheets](docs/uat/owner.md) against the next candidate. The notification audit remains separate.
+[PR 234](https://github.com/LimYouSheng/FitfinityReact/pull/234) on `fix/walkthrough-schedule-undo-pay` starts from `de92db43` and covers weekly schedule changes, Undo eligibility, Trainer completion, Remuneration on return, role-specific session lists, profile dividers and the [API workflow menu](docs/api-contract/index.md). Review the two themes and the three [acceptance worksheets](docs/uat/owner.md) against the next candidate. The notification audit remains separate.
 
-Focused checks passed on Linux. The full GitHub suite and installed-device walkthrough remain pending. Compare a quick tab return with a browser restart when checking Remuneration. A restarted app must verify the login and read the pay history again.
+Focused checks passed on Linux after the first CI run exposed stale fixtures and timing assumptions. Check the full GitHub suite on the corrected head before the installed-device walkthrough. Compare a quick tab return with a browser restart when checking Remuneration. A restarted app must verify the login and read the pay history again.
 
 ## Developer deployment
 

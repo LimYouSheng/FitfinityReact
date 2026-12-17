@@ -129,10 +129,12 @@ test('stale completion cannot debit twice and foreign records stay denied', asyn
 test('lost committed acknowledgement freezes intent and recovers one private receipt', async ({ page, browser }, info) => {
   await page.addInitScript(() => {
     const fetch = window.fetch.bind(window)
+    const held = new Promise(resolve => { window.releaseAcknowledgement = resolve })
     window.ackWrites = 0
     window.fetch = async (url, options) => {
       const response = await fetch(url, options)
       if (options?.method === 'POST' && /\/api\/sessions\/[^/]+\/acknowledgement$/.test(String(url))) {
+        await held
         window.ackWrites++
         window.ackKey = options.headers['Idempotency-Key']
         if (window.ackWrites === 1 && response.ok) { await response.clone().text(); throw new TypeError('Lost committed acknowledgement') }
@@ -141,10 +143,22 @@ test('lost committed acknowledgement freezes intent and recovers one private rec
     }
   })
   const { session } = await open(page, browser, info, 'ackloss')
+  const dialog = page.getByRole('dialog', { name: 'Trainer signature', exact: true })
   await submit(page)
-  await expect(page.getByLabel('Acknowledgement note')).toBeDisabled()
-  await expect(page.getByRole('dialog', { name: 'Trainer signature' }).getByRole('button', { name: 'Cancel', exact: true })).toBeDisabled()
+  try {
+    await expect(dialog.getByRole('button', { name: 'Saving', exact: true })).toBeDisabled()
+    await expect(dialog.getByLabel('Acknowledgement note')).toBeDisabled()
+    await expect(dialog.getByRole('button', { name: 'Cancel', exact: true })).toBeDisabled()
+  } finally {
+    await page.evaluate(() => window.releaseAcknowledgement())
+  }
+  // Saving also disables the fields. Only the recovery action establishes
+  // that the committed response was lost and the original intent is frozen.
+  await expect(dialog.getByRole('button', { name: 'Check original acknowledgement', exact: true })).toBeEnabled()
+  await expect(dialog.getByLabel('Acknowledgement note')).toBeDisabled()
+  await expect(dialog.getByRole('button', { name: 'Cancel', exact: true })).toBeDisabled()
   const key = await page.evaluate(() => window.ackKey)
+  expect(key).toBeTruthy()
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
   await expect(page.getByRole('heading', { name: 'Session acknowledgement', exact: true, level: 2 })).toBeVisible()
   await expect(page.getByRole('dialog', { name: 'Trainer signature', exact: true })).toHaveCount(0)
