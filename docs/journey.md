@@ -1,12 +1,16 @@
 # Fitfinity complete journey
 
-*Last updated · 17 December 2026, 17:45 SGT*
+*Last updated · 17 December 2026, 18:01 SGT*
+
+## 17 December 2026 Singapore — Renewal popup measurements
+
+On the [main rerun](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50017552145/attempts/2), all API browser partitions passed. Two macOS jobs again lacked hosted runners. The phone profile passed 397 of 398 cases. Its trace placed the Trainer popup measurement about 140 ms after the tap ended, during the 200 ms entrance. WebKit returned 31.999969 px. The [renewal test](../tests/renewal-followups.spec.js) now waits for the actual entrance animation before measuring. The original 32 px height, 44 px width and overflow checks passed for both roles on desktop, phone and tablet locally.
 
 ## 17 December 2026 Singapore — Day-before training reminders
 
 The first isolated PostgreSQL test returned no email at 18:00 SGT for tomorrow’s booking. The [dispatcher](../backend/app/email_delivery.py) now uses a free slot to select a live booking, records each addressed person independently and rechecks any throttled attempt. The test for planned bookings explicitly sets that state. Competing dispatch and in-progress edit tests use independent database pools so they exercise PostgreSQL row locks.
 
-All 78 focused backend tests passed, including 17 new cases and 61 existing transactional email, acknowledgement, postponement and report cases. Independent discovery agreed on 1,696 backend cases. The signed session journey captured the welcome and the following day’s reminder in isolated desktop, phone and tablet browsers. The synthetic provider made no SES calls. The database schema, release controls and sender configuration stayed unchanged.
+All 78 focused backend tests passed, including 17 new cases and 61 existing transactional email, acknowledgement, postponement and report cases. Independent discovery agreed on 1,696 backend cases. The signed session journey captured the welcome and the following day’s reminder in isolated desktop, phone and tablet browsers. All three local master journeys also passed on `d5f65c36`. The synthetic provider made no SES calls. The database schema, release controls and sender configuration stayed unchanged.
 
 ## 17 December 2026 Singapore — Verification after the notifications merge
 

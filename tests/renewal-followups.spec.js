@@ -101,6 +101,10 @@ for (const role of ['owner', 'trainer']) test(`renewal follow-ups: ${role} remov
   if (role === 'owner') await expect(popup).toContainText('Trainer · Marcus Tan')
   else await expect(popup).not.toContainText('Trainer · ')
   const remove = popup.getByRole('button', { name: `Delete ${title} from renewals`, exact: true })
+  // WebKit can report fractional button heights while the dialog is translating.
+  await popup.evaluate(async dialog => {
+    await Promise.all(dialog.getAnimations().filter(animation => animation.animationName === 'dialog-arrive').map(animation => animation.finished))
+  })
   for (const button of [remove, popup.getByRole('button', { name: 'Mark as Read', exact: true })]) {
     await expect(button).toBeVisible()
     const bounds = await button.boundingBox()
