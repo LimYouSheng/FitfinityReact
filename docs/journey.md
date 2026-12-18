@@ -1,10 +1,10 @@
 # Fitfinity complete journey
 
-*Last updated · 18 December 2026, 16:12 SGT*
+*Last updated · 18 December 2026, 16:26 SGT*
 
 ## 18 December 2026 Singapore — First session and Owner invitation
 
-The availability date in signup and Add Package is labelled **Available from**. The first scheduled visit fixes day one and the inclusive end date. The request retains the input for matching, retry and edits. No existing purchase is recalculated. A phone browser walkthrough used Monday 23 November, matched Wednesday 25 November and showed 22 February as the 90-day expiry. The twelve changed Oracle references were confined to the date label.
+The availability date in signup and Add Package is labelled **Available from**. The first scheduled visit fixes day one and the inclusive end date. The request retains the input for matching, retry and edits. No existing purchase is recalculated. A phone browser walkthrough used Monday 23 November, matched Wednesday 25 November and showed 22 February as the 90-day expiry. The twelve changed Oracle references were confined to the date label. The [separate regression suite](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50254772780) also checks the package form while loading and after loading. The first comparison stopped each device before the second phase. Reproducing both phases showed only that same label in six additional references. All six comparisons passed locally after review with the original thresholds.
 
 The [Owner setup sequence](deployment/master-script/index.md#first-owner-invitation) distinguishes the database link from releasing the Cognito invitation. The first Owner uses the complete shared staff template. Local checks covered 87 PostgreSQL and scheduling cases, 114 frontend cases, eight desktop browser flows, 24 strict Oracle comparisons, both builds, lint, formatting and 1,220 offline infrastructure cases. The [prior application run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50249453775) passed before this change. GitHub must check the new revision. Live delivery and physical installation remain unverified.
 
