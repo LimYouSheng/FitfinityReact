@@ -1,6 +1,12 @@
 # Fitfinity complete journey
 
-*Last updated · 18 December 2026, 13:22 SGT*
+*Last updated · 18 December 2026, 13:47 SGT*
+
+## 18 December 2026 Singapore — Tablet API scheduling
+
+The [run on 350f89da](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50231768457) still timed out in the tablet purchase approval and connected session cases. Reducing trace capture alone was insufficient. In an isolated local comparison, those cases took 27.0 and 39.2 seconds with two workers and 19.6 and 29.9 seconds with one. Total Playwright time for the pair changed from 55.5 to 57.0 seconds.
+
+With user approval, only the first tablet API partition now uses one worker. The other eleven partitions use two. The 30 and 60 second case limits, 20 minute job limit and concurrent editing checks remain unchanged. All 235 local verification tests passed, including exact discovery across the twelve partitions and rejection of missing or incorrect worker counts.
 
 ## 18 December 2026 Singapore — Tablet API walkthrough timing
 

@@ -502,9 +502,12 @@ for (const [config, expected] of [['playwright.config.js', BROWSER_CASES], ['pla
   if (config === 'playwright.api.config.js') {
     const seen = new Set()
     for (const shard of API_BROWSER_SHARDS) for (const project of API_BROWSER_PROJECTS) {
-      const selected = spawnSync(process.execPath, ['node_modules/@playwright/test/cli.js', 'test', `--config=${config}`, '--list', `--project=${project}`, `--shard=${shard}/${API_BROWSER_SHARDS.length}`, '--reporter=json'], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 })
+      const workers = project === 'tablet' && shard === 1 ? 1 : 2
+      const selected = spawnSync(process.execPath, ['node_modules/@playwright/test/cli.js', 'test', `--config=${config}`, '--list', `--project=${project}`, `--workers=${workers}`, `--shard=${shard}/${API_BROWSER_SHARDS.length}`, '--reporter=json'], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 })
       assert.equal(selected.status, 0, selected.stderr)
-      const actual = discoveredCases(JSON.parse(selected.stdout))
+      const report = JSON.parse(selected.stdout)
+      assert.equal(report.config.workers, workers)
+      const actual = discoveredCases(report)
       const profiles = new Set([...actual.values()].map(item => item.projectId))
       assert.deepEqual(profiles, new Set([project]))
       for (const key of actual.keys()) {
@@ -518,7 +521,9 @@ for (const [config, expected] of [['playwright.config.js', BROWSER_CASES], ['pla
 
 function shardFixture(count = 498) {
   const specs = Array.from({ length: count }, (_, index) => ({ id: `case-${index}`, file: 'workflow.spec.js', line: index + 1, column: 1, title: `Case ${index}`, tests: [{ projectId: ['desktop-chromium', 'phone', 'tablet'][index % 3], expectedStatus: 'passed', status: 'expected', results: [{ status: 'passed', retry: 0, errors: [] }] }] }))
-  const report = (items, current) => ({ errors: [], config: { shard: current ? { current, total: API_BROWSER_SHARDS.length } : null, workers: 2, projects: [{ retries: 0, repeatEach: 1 }] }, suites: [{ title: 'workflow.spec.js', specs: items }], stats: { expected: items.length, unexpected: 0, flaky: 0, skipped: 0, duration: 1 } })
+  const report = (items, current) => ({ errors: [], config: { shard: current ? { current, total: API_BROWSER_SHARDS.length } : null, workers: 2,
+    workersByProject: { 'desktop-chromium': 2, phone: 2, tablet: current === 1 ? 1 : 2 },
+    projects: [{ retries: 0, repeatEach: 1 }] }, suites: [{ title: 'workflow.spec.js', specs: items }], stats: { expected: items.length, unexpected: 0, flaky: 0, skipped: 0, duration: 1 } })
   return { inventory: report(specs), reports: API_BROWSER_SHARDS.map((current, index) => report(structuredClone(specs.slice(Math.floor(index * count / API_BROWSER_SHARDS.length), Math.floor(current * count / API_BROWSER_SHARDS.length))), current)) }
 }
 
@@ -552,6 +557,8 @@ test('master requires the exact stateful walkthrough once on every device', () =
 function deviceReports(report) {
   return API_BROWSER_PROJECTS.map(project => {
     const result = structuredClone(report)
+    result.config.workers = report.config.workersByProject[project]
+    delete result.config.workersByProject
     result.suites[0].specs = result.suites[0].specs.filter(spec => spec.tests[0].projectId === project)
     result.stats.expected = result.suites[0].specs.length
     return result
@@ -589,6 +596,8 @@ if (project === 'phone' && process.env.SHARD_OUTCOME === 'failed') process.exit(
     const browsers = commands.filter(([name]) => name === 'npx').map(([, args]) => args)
     assert.deepEqual(browsers.map(args => args.find(arg => arg.startsWith('--project='))), (outcome === 'missing' ? API_BROWSER_PROJECTS.slice(0, 2) : API_BROWSER_PROJECTS).map(name => `--project=${name}`))
     assert.ok(browsers.every(args => args.includes('--shard=1/4')))
+    assert.deepEqual(browsers.map(args => args.find(arg => arg.startsWith('--workers='))),
+      outcome === 'missing' ? ['--workers=2', '--workers=2'] : ['--workers=2', '--workers=2', '--workers=1'])
     assert.equal(commands.filter(([name, args]) => name === 'docker' && args.includes('up')).length, 1)
     assert.ok(commands.at(-1)[1].includes('down'), 'owned backend cleanup must execute')
     if (outcome === 'missing') assert.equal(fs.existsSync(output), false)
@@ -617,6 +626,8 @@ for (const [name, mutate] of [
   ['missing device', reports => reports.pop()],
   ['duplicate device', reports => { reports[1] = structuredClone(reports[0]) }],
   ['wrong shard', reports => { reports[1].config.shard.current = 2 }],
+  ['concurrent first tablet partition', reports => { reports[2].config.workers = 2 }],
+  ['serial first phone partition', reports => { reports[1].config.workers = 1 }],
   ['changed workers', reports => { reports[1].config.workers = 4 }],
   ['missing cases', reports => { reports[1].suites[0].specs.pop() }],
   ['runner error', reports => { reports[1].errors.push({ message: 'worker failed' }) }],
@@ -648,6 +659,9 @@ for (const [name, mutate] of [
   ['failed case', data => { data.reports[0].suites[0].specs[0].tests[0].results[0].status = 'failed' }],
   ['runner error', data => { data.reports[0].errors.push({ message: 'teardown failure' }) }],
   ['incomplete summary', data => { data.reports[0].stats.expected-- }],
+  ['missing device worker counts', data => { delete data.reports[0].config.workersByProject }],
+  ['concurrent first tablet partition', data => { data.reports[0].config.workersByProject.tablet = 2 }],
+  ['serial second tablet partition', data => { data.reports[1].config.workersByProject.tablet = 1 }],
   ['changed workers', data => { data.reports[0].config.workers = 4 }],
   ['changed retries', data => { data.reports[0].config.projects[0].retries = 1 }],
   ['partial discovery', data => { data.inventory.suites[0].specs.pop() }],
