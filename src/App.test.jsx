@@ -268,6 +268,7 @@ it('M4 assembled app signs in, exposes a real calendar and signs out to an accou
   expect(displayedCalendarDates()).toEqual(septemberDates)
   click('Open profile menu')
   await act(async () => { fireEvent.click(screen.getByRole('menuitem',{name:'Sign Out'})) })
+  fireEvent.click(within(await screen.findByRole('dialog', { name: 'Sign out?' })).getByRole('button', { name: 'Sign Out' }))
   await screen.findByRole('heading',{name:'Sign in'})
   expect(screen.queryByRole('heading',{name:'Calendar'})).not.toBeInTheDocument()
 })
@@ -359,6 +360,7 @@ it('M4 assembled app retries loads and uses an injected account for saves, refre
 
   services.load.mockRejectedValueOnce(new Error('Refresh unavailable'))
   click('Open profile menu'); fireEvent.click(screen.getByRole('menuitem', { name: 'Sign Out' }))
+  fireEvent.click(within(await screen.findByRole('dialog', { name: 'Sign out?' })).getByRole('button', { name: 'Sign Out' }))
   await screen.findByRole('heading', { name: 'Sign in' })
   expect(services.auth.signOut).toHaveBeenCalledOnce()
   expect(document.querySelector('.portal-shell')).toBeNull()

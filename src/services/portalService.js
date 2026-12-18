@@ -6,7 +6,7 @@ export const portalMethods = Object.freeze([
   'previewClientMatches', 'previewTrainerReactivation', 'setReadActivity', 'retainReads',
   'observeRead', 'readInboxPage', 'readAdminPage', 'readContentPage',
   'readCataloguePage', 'readPayPage', 'readPayDetail', 'readSessionPage',
-  'readDirectoryPage', 'readPortalView', 'beginDailyMfa', 'confirmDailyMfa',
+  'readDirectoryPage', 'readPortalView', 'authenticatorStatus', 'resetAuthenticator',
   'verifyDailyMfa', 'endLocalSession', 'reviewSessionMedia', 'reconcileSessionMedia',
   'resumeSessionMedia', 'reviewSessionAcknowledgement', 'reviewSessionSummary', 'reviewSessionOutcome',
   'readClientProgress', 'readClientNotes', 'recoverProfileSaves', 'resumeProfileSave',

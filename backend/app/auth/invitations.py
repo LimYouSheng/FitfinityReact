@@ -127,6 +127,43 @@ class CognitoInvitations:
                 "INVITATION_DELIVERY_UNKNOWN", "Invitation delivery could not be confirmed.", 503
             ) from None
 
+    def authenticator_state(self, username, subject, email):
+        """Resolve first setup and legacy enrollment only for the linked staff login."""
+        try:
+            remote = self._call("admin_get_user", Username=username)
+            attrs = {a["Name"]: a["Value"] for a in remote["UserAttributes"]}
+            if (
+                remote["Username"] == username
+                and remote["Enabled"] is True
+                and attrs["sub"] == subject
+                and attrs["email"].lower() == email
+                and attrs["email_verified"] == "true"
+            ):
+                methods = set(remote.get("UserMFASettingList") or [])
+                if remote["UserStatus"] == "FORCE_CHANGE_PASSWORD" and not methods:
+                    return "invited"
+                if remote["UserStatus"] == "CONFIRMED":
+                    if methods == {"SOFTWARE_TOKEN_MFA"}:
+                        return "enrolled"
+                    if not methods:
+                        return "unenrolled"
+        except (BotoCoreError, ClientError, KeyError, TypeError, AttributeError):
+            pass
+        raise AuthError(
+            "RESET_UNAVAILABLE", "Could not verify the staff login. Contact support.", 409
+        )
+
+    def check_reset_target(self, username, subject, email, *, enrolled):
+        expected = "enrolled" if enrolled else "unenrolled"
+        if self.authenticator_state(username, subject, email) != expected:
+            raise AuthError(
+                "RESET_UNAVAILABLE", "Could not verify the staff login. Contact support.", 409
+            )
+
+    def remove_authenticator(self, username):
+        self._call("admin_user_global_sign_out", Username=username)
+        self._call("admin_delete_software_token", Username=username)
+
     def close(self):
         if self.client is not None:
             self.client.close()

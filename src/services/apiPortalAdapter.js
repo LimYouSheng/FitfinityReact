@@ -1,4 +1,4 @@
-import { canViewRemuneration, canEditTrainerRates, canManageTrainerGrants } from '../app/permissions.js'
+import { canResetAuthenticator, canViewRemuneration, canEditTrainerRates, canManageTrainerGrants } from '../app/permissions.js'
 import { initialRead } from './portalInitialRead.js'
 import { recordReturnEvent } from '../app/returnDiagnostics.js'
 import { createSessionPagePreparation } from './portalSessionPagePreparation.js'
@@ -187,7 +187,7 @@ export function createApiPortalAdapter(options = {}) {
       ? await http.get('/auth/session', { authenticated: false, expectedGeneration: expected, accept: result => ({ ...http.remember(result), sessionGeneration: http.generation() }) })
       : await http.session()
     if (!allowDailyLock && session.dailyMfa && session.dailyMfa.state !== 'ready') {
-      throw new ApiError(session.dailyMfa.state === 'enroll' ? 'MFA_SETUP_REQUIRED' : 'DAILY_MFA_REQUIRED', 'Verify your authenticator to continue.', 423)
+      throw new ApiError('DAILY_MFA_REQUIRED', 'Verify your authenticator to continue.', 423)
     }
     // A preflight may discover a different cookie. It cannot adopt that login for an old action.
     assertSession(expected)
@@ -197,7 +197,7 @@ export function createApiPortalAdapter(options = {}) {
     assertSession(expected)
     const session = await loadIdentity(true)
     assertSession(expected)
-    if (session.dailyMfa && session.dailyMfa.state !== 'ready') throw new ApiError(session.dailyMfa.state === 'enroll' ? 'MFA_SETUP_REQUIRED' : 'DAILY_MFA_REQUIRED', 'Verify your authenticator to continue.', 423)
+    if (session.dailyMfa && session.dailyMfa.state !== 'ready') throw new ApiError('DAILY_MFA_REQUIRED', 'Verify your authenticator to continue.', 423)
     return session
   }
   const readProfileDirectory = (query, expectedGeneration, options = {}) => {
@@ -324,7 +324,7 @@ export function createApiPortalAdapter(options = {}) {
     onFailure(error, expected) {
       if ((expected !== http.generation() && error.code !== 'SESSION_EXPIRED') || !currentIdentity) return
       if (error.code === 'NETWORK_ERROR') { readActivity.connected = false; scheduler.pause() }
-      if (['NETWORK_ERROR', 'MFA_SETUP_REQUIRED', 'DAILY_MFA_REQUIRED', 'SESSION_EXPIRED', 'SESSION_RECHECK', 'SESSION_CHANGED', 'CSRF_REJECTED'].includes(error.code)) {
+      if (['NETWORK_ERROR', 'DAILY_MFA_REQUIRED', 'SESSION_EXPIRED', 'SESSION_RECHECK', 'SESSION_CHANGED', 'CSRF_REJECTED'].includes(error.code)) {
         if (error.code !== 'NETWORK_ERROR') { readActivity.ready = false; scheduler.pause() }
         globalThis.window?.dispatchEvent(new CustomEvent(PORTAL_READ_FAILED, { detail: { error, scope: portalReadScope(currentIdentity.user, expected) } }))
       }
@@ -395,16 +395,22 @@ export function createApiPortalAdapter(options = {}) {
     },
     async readDirectoryPage(query, { expectedGeneration = http.generation() } = {}) { return readProfileDirectory(query, expectedGeneration) },
     async readPortalView({ revalidate = false, ...query }, { expectedGeneration = http.generation() } = {}) { return readView(query, expectedGeneration, { force: revalidate }) },
-    async beginDailyMfa(_input, { expectedGeneration = http.generation() } = {}) {
-      await actionSession(expectedGeneration, false, true)
-      return http.post('/auth/daily-mfa/enroll', {}, { csrf: true, expectedGeneration })
+    async authenticatorStatus({ role, profileId }, { expectedGeneration = http.generation() } = {}) {
+      const result = await http.get('/auth/authenticator/status/' + encodeURIComponent(role) + '/' + encodeURIComponent(profileId), { expectedGeneration })
+      assertSession(expectedGeneration)
+      if (!['available', 'setup_pending', 'unconfirmed', 'unavailable'].includes(result)) {
+        throw new ApiError('API_RESPONSE', 'Unable to confirm authenticator status.')
+      }
+      return result
     },
-    async confirmDailyMfa(input, { expectedGeneration = http.generation() } = {}) {
-      await actionSession(expectedGeneration, false, true)
-      const result = await http.post('/auth/daily-mfa/confirm', input, { csrf: true, expectedGeneration })
-      if (!Number.isFinite(Date.parse(result?.verifiedAt))) throw new ApiError('API_RESPONSE', 'Verification response could not be verified.')
-      authorityRevision++
-      http.advanceAuthority()
+    async resetAuthenticator(input, { expectedGeneration = http.generation() } = {}) {
+      const session = await actionSession(expectedGeneration).catch(error => {
+        // A failed preflight cannot have submitted the reset.
+        throw new ApiError('RESET_NOT_SENT', error.message, error.status || 503)
+      })
+      if (!canResetAuthenticator(session.user, input.role)) throw new ApiError('RESET_FORBIDDEN', 'You cannot reset this authenticator.', 403)
+      const result = await http.post('/auth/authenticator/reset', input, { csrf: true, expectedGeneration })
+      assertSession(expectedGeneration)
       return result
     },
     async verifyDailyMfa(input, { expectedGeneration = http.generation() } = {}) {
@@ -543,7 +549,7 @@ export function createApiPortalAdapter(options = {}) {
               if (initial) verifiedSession = rememberReadIdentity(initial.identity, true)
             } catch (error) {
               reads.retain(preparedViews, [], generation)
-              if (!['initial_capacity', 'DAILY_MFA_REQUIRED', 'MFA_SETUP_REQUIRED'].includes(error.code)) throw error
+              if (!['initial_capacity', 'DAILY_MFA_REQUIRED'].includes(error.code)) throw error
               if (error.code !== 'initial_capacity') verifiedSession = await loadIdentity(false)
             }
           }
@@ -584,7 +590,7 @@ export function createApiPortalAdapter(options = {}) {
             return Promise.race([task(), authorityFailed])
           }
           const warmFailed = error => {
-            if (['MFA_SETUP_REQUIRED', 'DAILY_MFA_REQUIRED', 'SESSION_EXPIRED', 'SESSION_RECHECK', 'SESSION_CHANGED', 'CSRF_REJECTED'].includes(error.code)) {
+            if (['DAILY_MFA_REQUIRED', 'SESSION_EXPIRED', 'SESSION_RECHECK', 'SESSION_CHANGED', 'CSRF_REJECTED'].includes(error.code)) {
               authorityFailure = error
               publishing = false
               if (sessionGeneration === http.generation() && load.authority === authorityRevision) { readActivity.ready = false; scheduler.pause() }
@@ -687,7 +693,7 @@ export function createApiPortalAdapter(options = {}) {
           for (const name of selected) pendingResources.add(name)
           publish()
           const failures = await guarded(() => Promise.all(selected.map(name => (accountWarm.has(name) ? accountWarm.get(name).then(result => { if (result.error) throw result.error; return result.value }) : name === 'calendar' && calendarQuery ? readView(calendarQuery, sessionGeneration, { force: verifyCalendar }) : reads.read(name === 'calendar' ? calendarKey : name, sessionGeneration, 0, loaders[name], publish, { maxAge: name.startsWith('own') || name === 'summary' ? portalResourcePolicy[name].freshFor : 0, speculative: name.startsWith('own') })).then(() => { if (name === 'calendar') calendarAuthorized = true; return null }, error => {
-            if (['MFA_SETUP_REQUIRED', 'DAILY_MFA_REQUIRED', 'SESSION_EXPIRED', 'SESSION_RECHECK', 'SESSION_CHANGED', 'forbidden'].includes(error.code) || [401, 403].includes(error.status)) {
+            if (['DAILY_MFA_REQUIRED', 'SESSION_EXPIRED', 'SESSION_RECHECK', 'SESSION_CHANGED', 'forbidden'].includes(error.code) || [401, 403].includes(error.status)) {
               publishing = false
               throw error
             }
@@ -722,7 +728,7 @@ export function createApiPortalAdapter(options = {}) {
               }
               try { return await read() } catch (error) {
                 if (preparing) warmFailed(error)
-                if (preparing || ['NETWORK_ERROR', 'MFA_SETUP_REQUIRED', 'DAILY_MFA_REQUIRED', 'SESSION_EXPIRED', 'SESSION_RECHECK', 'SESSION_CHANGED', 'CSRF_REJECTED', 'READ_DEFERRED', 'READ_SUPERSEDED'].includes(error.code)) throw error
+                if (preparing || ['NETWORK_ERROR', 'DAILY_MFA_REQUIRED', 'SESSION_EXPIRED', 'SESSION_RECHECK', 'SESSION_CHANGED', 'CSRF_REJECTED', 'READ_DEFERRED', 'READ_SUPERSEDED'].includes(error.code)) throw error
                 // A failed resource does not suppress independent later groups.
                 warm.retryAt = Math.min(warm.retryAt ?? Infinity, Date.now() + portalResourcePolicy.calendar.freshFor)
               }
@@ -778,7 +784,7 @@ export function createApiPortalAdapter(options = {}) {
               if (warming === warm) { warm.failure = error.code; warm.retryAt = error.code === 'NETWORK_ERROR' ? null : Date.now() + portalResourcePolicy.calendar.freshFor }
               // Authentication signals must retire the current account through its
               // owning load; ordinary warming failures leave foreground data intact.
-              if ((error.code === 'SESSION_EXPIRED' || (alive() && warming === warm)) && ['NETWORK_ERROR', 'MFA_SETUP_REQUIRED', 'DAILY_MFA_REQUIRED', 'SESSION_EXPIRED', 'SESSION_RECHECK', 'SESSION_CHANGED', 'CSRF_REJECTED'].includes(error.code) && (sessionGeneration === http.generation() || error.code === 'SESSION_EXPIRED') && authorityRevision === warm.authority) {
+              if ((error.code === 'SESSION_EXPIRED' || (alive() && warming === warm)) && ['NETWORK_ERROR', 'DAILY_MFA_REQUIRED', 'SESSION_EXPIRED', 'SESSION_RECHECK', 'SESSION_CHANGED', 'CSRF_REJECTED'].includes(error.code) && (sessionGeneration === http.generation() || error.code === 'SESSION_EXPIRED') && authorityRevision === warm.authority) {
                 if (error.code === 'NETWORK_ERROR') { readActivity.connected = false; scheduler.pause() }
                 globalThis.window?.dispatchEvent(new CustomEvent(PORTAL_READ_FAILED, { detail: { error, scope: portalReadScope(user, sessionGeneration) } }))
               }
@@ -797,7 +803,7 @@ export function createApiPortalAdapter(options = {}) {
         }
         catch (error) {
           publishing = false
-          if (verifiedSession && verifiedSession.sessionGeneration === http.generation() && ['MFA_SETUP_REQUIRED', 'DAILY_MFA_REQUIRED'].includes(error.code)) return { ...snapshot, user: verifiedSession.user, sessionGeneration: verifiedSession.sessionGeneration, sessionExpiresAt: verifiedSession.expiresAt, dailyMfa: { state: error.code === 'MFA_SETUP_REQUIRED' ? 'enroll' : 'locked', nextCheckAt: null } }
+          if (verifiedSession && verifiedSession.sessionGeneration === http.generation() && (error.code === 'DAILY_MFA_REQUIRED')) return { ...snapshot, user: verifiedSession.user, sessionGeneration: verifiedSession.sessionGeneration, sessionExpiresAt: verifiedSession.expiresAt, dailyMfa: { state: 'locked', nextCheckAt: null } }
           if (load.generation === http.generation() && (['SESSION_EXPIRED', 'SESSION_RECHECK', 'forbidden'].includes(error.code) || [401, 403].includes(error.status))) {
             reads.clear()
             cachedDirectory = undefined

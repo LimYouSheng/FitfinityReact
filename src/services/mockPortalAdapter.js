@@ -1,11 +1,11 @@
-import { managesOperations, canViewRemuneration, canViewTrainerRates } from '../app/permissions.js'
+import { canResetAuthenticator, managesOperations, canViewRemuneration, canViewTrainerRates } from '../app/permissions.js'
 import { adminProjection } from '../app/adminProjection.js'
 import { renewalStatus } from '../app/renewals.js'
 import { businessClock } from '../app/clock.js'
 import { payCycle } from '../app/remuneration.js'
 import { authService, MOCK_SESSION_KEY } from './authService.js'
 import { bindSessionMutationActor, mutationForMessage } from './sessionMutation.js'
-import { mockDb, delay } from './mockDb.js'
+import { mockDb, delay, requireDemoAuthenticatorSetup } from './mockDb.js'
 import { mockPolicy, mockAccountPassword } from '../data/mockPolicy.js'
 import { exerciseLibraryService } from './exerciseLibraryService.js'
 import { remunerationService } from './remunerationService.js'
@@ -24,8 +24,33 @@ const accountOperations = {
   changePassword: input => authService.changePassword(input),
 }
 
+function resetActor(role) {
+  const actor = authService.requireCurrent()
+  if (!canResetAuthenticator(actor, role)) {
+    throw Object.assign(new Error('You cannot reset this authenticator.'), { status: 403 })
+  }
+  return actor.id
+}
+
 export const mockPortalAdapter = {
   ...mockAssessments,
+  async authenticatorStatus({ role, profileId }) {
+    resetActor(role)
+    return mockDb.read().pendingAuthenticatorSetup?.includes(role + '/' + profileId) ? 'setup_pending' : 'available'
+  },
+  async resetAuthenticator({ role, profileId, code }) {
+    const actorId = resetActor(role)
+    if (code !== '123456') throw Object.assign(new Error('Use demo code 123456.'), { status: 400 })
+    await delay()
+    if (resetActor(role) !== actorId) throw Object.assign(new Error('Account changed.'), { status: 403 })
+    mockDb.mutate(db => {
+      if (db.pendingAuthenticatorSetup?.includes(role + '/' + profileId)) {
+        throw Object.assign(new Error('Authenticator setup is pending.'), { status: 409 })
+      }
+      requireDemoAuthenticatorSetup(db, role, profileId)
+    })
+    return { completedAt: new Date().toISOString(), simulated: true }
+  },
   async load() {
     await delay(20)
     mockDb.reload()

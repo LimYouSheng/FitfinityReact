@@ -186,6 +186,9 @@ function StaffPortal({ navigation }) {
   const signOut = () => guardNavigation(async () => {
     try { await runAction(() => services.auth.signOut(), null) } catch { return }
     clear(); await reload()
+  }, {
+    title: 'Sign out?', confirmLabel: 'Sign Out', cancelLabel: 'Cancel', className: 'security-confirmation',
+    message: activeEdit ? 'Signing out will discard your unsaved changes.' : 'You’ll need to sign in again on this device.',
   })
   const reset = () => guardNavigation(async () => {
     try { await runAction(() => services.reset(), null) } catch { return }
@@ -483,7 +486,7 @@ function StaffPortal({ navigation }) {
   } else if (route === 'packages') {
     page = <div className="page-head"><div><h1>Packages</h1><p>Package setup is available to the owner.</p></div></div>
   } else if (route === 'admins' && user.role === 'owner') {
-    page = <AdminManagementPage key={`${user.id}/${snapshot.sessionGeneration}`} services={services} readPage={snapshot.capabilities?.readCaching ? services.readAdminPage : undefined} readRevision={snapshot.serverAt} creating={creatingAdmin} selectedId={creatingAdmin ? undefined : detailId} today={today} onNavigate={navigate} onCreate={() => navigate('admins/new')} />
+    page = <AdminManagementPage viewerRole={user.role} demo={snapshot.capabilities?.demoControls} key={`${user.id}/${snapshot.sessionGeneration}`} services={services} readPage={snapshot.capabilities?.readCaching ? services.readAdminPage : undefined} readRevision={snapshot.serverAt} creating={creatingAdmin} selectedId={creatingAdmin ? undefined : detailId} today={today} onNavigate={navigate} onCreate={() => navigate('admins/new')} />
   } else if (route === 'change-password') {
     page = <ChangePasswordPage key={`${user.id}/${snapshot.sessionGeneration ?? 'demo'}`} policy={policy.password} onBack={() => goBack('dashboard')} onSave={async draft => { await runAction(() => services.auth.changePassword(draft), null) }} />
   } else if (route === 'owner-profile' && user.role === 'owner') {

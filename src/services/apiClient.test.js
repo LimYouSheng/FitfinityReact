@@ -212,3 +212,22 @@ it('retires a held identity lock after explicit daily authentication advances', 
   http.advanceAuthority()
   release(); await checked
 })
+
+it('bounds an interrupted authenticator reset response without replaying the write', async () => {
+  vi.useFakeTimers()
+  try {
+    const fetch = vi.fn(async (_, { signal }) => ({
+      headers: new Headers({ 'content-type': 'application/json' }),
+      json: () => new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason))),
+    }))
+    const http = make(fetch)
+    http.remember(sessionInfo())
+    const result = http.post('/auth/authenticator/reset', {}, { csrf: true })
+    const rejected = expect(result).rejects.toMatchObject({ code: 'NETWORK_ERROR', requestMethod: 'POST' })
+    await vi.advanceTimersByTimeAsync(29999)
+    expect(fetch.mock.calls[0][1].signal.aborted).toBe(false)
+    await vi.advanceTimersByTimeAsync(1)
+    await rejected
+    expect(fetch).toHaveBeenCalledTimes(1)
+  } finally { vi.useRealTimers() }
+})

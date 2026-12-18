@@ -8,7 +8,7 @@ import TrainerReactivationButton from './TrainerReactivationButton.jsx'
 import TrainerAssignedClients from './TrainerAssignedClients.jsx'
 import TrainerDeactivationDialog from './TrainerDeactivationDialog.jsx'
 import TrainerAvailabilityGrid from './TrainerAvailabilityGrid.jsx'
-import { managesOperations, canViewTrainerRates, canEditTrainerRates, canManageTrainerGrants } from '../../app/permissions.js'
+import { canResetAuthenticator, managesOperations, canViewTrainerRates, canEditTrainerRates, canManageTrainerGrants } from '../../app/permissions.js'
 import TrainerGeneralFields from './TrainerGeneralFields.jsx'
 import ProfileEmailEditor from '../account/ProfileEmailEditor.jsx'
 import { trainerProfileDraft, trainerStepErrors } from '../../app/trainerOnboarding.js'
@@ -26,7 +26,11 @@ import { useEditGuard } from '../../components/EditGuardProvider.jsx'
 import ProfileInformation from '../../components/ProfileInformation.jsx'
 import ApiTrainerDeactivationButton from './ApiTrainerDeactivationButton.jsx'
 
+import AuthenticatorSecurity from '../staff/AuthenticatorSecurity.jsx'
+
 export default function TrainerProfilePage({
+  demo,
+  onResetAuthenticator, readAuthenticatorStatus,
   loading = false,
   authorityPending = false,
   policy,
@@ -63,11 +67,13 @@ export default function TrainerProfilePage({
   const isManager = managesOperations(viewer)
   const self = viewer.role === 'trainer' && viewer.trainerId === trainer.id
   const [savedTab, setTab] = usePageState(`trainer.${trainer.id}.${viewer.role}.tab`, 'overview')
+  const allowReset = onResetAuthenticator && canResetAuthenticator(viewer, 'trainer')
   const tabs = [
     ['overview', 'Overview'],
     ['permissions', 'Permissions'],
     ['availability', 'Availability'],
     ...(isManager ? [['clients', 'Assigned Clients']] : []),
+    ...(allowReset ? [['security', 'Security']] : []),
   ]
   const tab = tabs.some(([key]) => key === savedTab) ? savedTab : 'overview'
   const [activeEditor, setActiveEditor] = useState(null)
@@ -344,6 +350,8 @@ export default function TrainerProfilePage({
         </div>
       )}
 
+      {tab === 'security' && allowReset && <AuthenticatorSecurity key={viewer.id} actorRole={viewer.role} demo={demo} readStatus={readAuthenticatorStatus} role="trainer" profileId={trainer.id}
+        name={trainer.name} email={trainer.email} disabled={loading || authorityPending || trainer.status !== 'active'} onReset={onResetAuthenticator} />}
       {tab === 'permissions' && (          <Panel className={activeEditor === 'autonomy' ? 'detail-surface editing-section' : 'detail-surface'}>
             <div className="section-head">
               <h2>Permissions</h2>

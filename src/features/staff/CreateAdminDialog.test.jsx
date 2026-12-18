@@ -76,7 +76,7 @@ it('retains the exact key and frozen details after an interrupted response', asy
   await screen.findByText('Connection interrupted')
   expect(screen.getByLabelText('Staff email')).toBeDisabled()
   fireEvent.click(screen.getByRole('button', { name: 'Check Account Setup' }))
-  await screen.findByText(/Invitation delivery is not confirmed/)
+  await screen.findByText(/Invitation unconfirmed/)
   expect(create.mock.calls[1]).toEqual(create.mock.calls[0])
 })
 it('allows correction of a duplicate email rejected before creation', async () => {
@@ -117,6 +117,6 @@ it('recovers from a local ID-generation failure without sending a request or fre
 function submitAdmin() {
   const next = screen.queryByRole('button', { name: 'Continue' })
   if (next) fireEvent.click(next)
-  const invite = screen.queryByRole('button', { name: 'Create & Invite' })
+  const invite = screen.queryByRole('button', { name: 'Create Admin' })
   if (invite) fireEvent.click(invite)
 }

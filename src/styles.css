@@ -903,10 +903,6 @@ body .signature-input .signature-erase:disabled{color:#757f90;opacity:1}
 .auth-card-with-back{padding-bottom:60px}
 .daily-mfa-screen{position:fixed;inset:0;z-index:1500;max-width:none;margin:0;align-items:center;overflow:auto;background:var(--near)}
 .daily-mfa-card{width:min(100%,440px);--auth-form-gap:20px}
-.daily-mfa-setup{margin-bottom:20px;text-align:center;overflow-wrap:anywhere}
-.daily-mfa-setup label{display:grid;gap:8px;font-size:var(--size-label)}
-.daily-mfa-setup input{width:100%;font-family:monospace;font-size:var(--size-label)}
-.daily-mfa-setup [role="status"]{display:block;min-height:24px;font-size:var(--size-label);color:var(--grey)}
 .auth-logo{display:block;width:108px;height:auto;margin:0 auto 24px}
 .auth-card h1{text-align:center;font-size:var(--size-title);line-height:1.3;margin:0 0 32px}
 .auth-card h1[tabindex="-1"]:focus{outline:none}
@@ -944,8 +940,11 @@ body .signature-input .signature-erase:disabled{color:#757f90;opacity:1}
 .auth-forgot{justify-self:end;margin-top:12px;color:var(--pink)}
 .auth-install{margin-top:4px;color:var(--grey)}
 .account-entry>h1{margin:10px 0 16px}
-.auth-setup{display:grid;gap:8px;margin-bottom:16px}
-.auth-setup code{overflow-wrap:anywhere;user-select:text}
+.auth-setup{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-bottom:16px}
+body .auth-card .auth-setup .setup-key{filter:none;appearance:none;border:0;margin:0;padding:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:copy;min-width:0}
+.auth-setup code{overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+.auth-setup .helper{display:grid}
+.auth-setup .helper span{grid-area:1/1}
 .account-form{display:grid;gap:16px;max-width:520px}
 .recovery-panel{max-width:720px}
 .recovery-panel>button{display:block;margin:16px 0 0 auto}
@@ -1853,7 +1852,6 @@ button.onboarding-review-form:focus-visible{outline:2px solid #a4b0ff;outline-of
   .schedule-panel.editing-section .schedule-row{grid-template-columns:repeat(2,minmax(0,1fr))}
   .schedule-row>label:first-child{grid-column:1/-1}
 }
-.approval-group>h3{margin:0 0 12px;color:light-dark(#10208e,#cfd5ff);font-size:var(--size-subheading)}
 .approval-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
 .approval-setting{
   display:flex;
@@ -3328,7 +3326,7 @@ body:has(.notification-region) .modal-backdrop{--modal-notice-offset:calc(var(--
 .record-panel>.list-heading>.filter-toggle{order:2;max-width:34%}
 @container(max-width:305px){.record-panel>.list-heading{column-gap:7px}}
 /* Neutral actions. Keep status indicators and large creation actions distinct. */
-body :where(main, [role=dialog], .modal-card) button:not(.record-create>button,.calendar-date,.calendar-agenda-date):not(:has(.status-badge,.message-count,.user-avatar,.calendar-event-status,.avatar)),body .calendar-modes,body .select-field-options,body .exercise-picker-menu{filter:grayscale(1)}
+body :where(main, [role=dialog], .modal-card) button:not(.record-create>button,.calendar-date,.calendar-agenda-date,:where(.approval-group h3 button)):not(:has(.status-badge,.message-count,.user-avatar,.calendar-event-status,.avatar)),body .calendar-modes,body .select-field-options,body .exercise-picker-menu{filter:grayscale(1)}
 body :where(main, [role=dialog], .modal-card) button:is(.primary-button,.onboarding-button.primary,.text-action,.danger-button,.secondary-button,.pencil-button):not(.record-create>button,.calendar-modes button){background:light-dark(#f5f5f5,#242424);color:light-dark(#222,#f0f0f0);border-color:light-dark(#c7cbd2,#505050)}
 body :where(main, [role=dialog], .modal-card) button:is(.primary-button,.onboarding-button.primary):not(.record-create>button):enabled{background:light-dark(#292929,#e4e4e4);color:light-dark(white,#181818);border-color:transparent}
 body :where(main, [role=dialog], .modal-card) button:is(.primary-button,.secondary-button,.text-action,.danger-button,.onboarding-button):disabled:not(.calendar-modes button){background:light-dark(#eee,#1c1c1c);border-color:light-dark(#ccc,#373737);color:light-dark(#666,#989898)}
@@ -3340,7 +3338,9 @@ body .record-panel input[type=checkbox]{accent-color:light-dark(#343434,#ddd)}
 body .record-create>button.action-icon{filter:grayscale(1);background:light-dark(#f5f5f5,#242424);border-color:light-dark(#c7cbd2,#505050);color:light-dark(#222,#f0f0f0)}
 body .record-panel .filter-toggle:focus-visible{outline-color:light-dark(#6879ca,#ccc)}
 body :where(main, [role=dialog], .modal-card) button.brand,body :where(main, [role=dialog], .modal-card) button[data-action-size="creation"]:is(.onboarding-button.primary,.primary-button):enabled{filter:none}
-body :where(main, [role=dialog], .modal-card) button[data-action-size="creation"]:is(.onboarding-button.primary,.primary-button):not(.record-create>button):enabled{border-color:light-dark(#293ba8,#7282ff);background:light-dark(#3444bd,#4254dd);color:#fff}
+body :where(main, [role=dialog], .modal-card) button[data-action-size="creation"]:is(.onboarding-button.primary,.primary-button):not(.record-create>button):enabled:not(:has(.create-label)){border-color:light-dark(#293ba8,#7282ff);background:light-dark(#3444bd,#4254dd);color:#fff}
+body :where(main, [role=dialog], .modal-card) button:is(.primary-button,.onboarding-button.primary):not(.record-create>button):enabled:is(:has(>.create-label),.security-reset),
+body .modal-card.security-confirmation .modal-actions button.danger-button:enabled{background:light-dark(#292929,#fff);color:light-dark(#fff,#181818);border-color:transparent}
 .dashboard-page-head .welcome-name{color:var(--pink)}
 @supports (background-clip:text){
  .dashboard-page-head .welcome-name{background:linear-gradient(100deg,light-dark(#b41460,#ff528f) 0%,light-dark(#982891,#e670d5) 47%,light-dark(#6a3bbd,#ad90ff) 100%);background-clip:text;color:transparent}
@@ -3430,7 +3430,6 @@ body main details.profile-menu[open] .profile-tabs button.profile-menu-danger:be
 .detail-surface .approval-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px}
 .detail-surface .approval-setting{padding:10px 0;min-height:44px;gap:10px;border:none;background:none;border-bottom:1px solid var(--rule);font-size:14px;font-weight:450}
 .detail-surface .approval-setting input{width:16px;height:16px;margin:0;accent-color:light-dark(#222,#ddd)}
-.detail-surface .approval-group h3{margin:0 0 4px;font-size:14px;color:var(--minor);font-weight:600}
 .detail-surface .schedule-row{padding:2px 0;background:none;border:0;display:flex;justify-content:space-between}
 .detail-surface .schedule-row strong{white-space:nowrap}
 .detail-surface .schedule-row span{flex:0 1 auto}
@@ -4020,7 +4019,12 @@ body .message-panel .message-title-row.message-title-grid .flag-action{grid-area
 }
 body .message-detail-modal .message-detail-meta button.unreadButton{width:auto!important;min-width:104px!important;height:32px!important;padding-inline:10px!important;font-size:13px;white-space:nowrap;line-height:1.3}
 
-body .detail-surface .approval-group h3{color:light-dark(#394366,#c8ccef);font-size:14px;margin:10px 0 4px}
+.approval-group + .approval-group{border-top:1px solid var(--line)}
+body .detail-surface .approval-group h3{color:light-dark(#394366,#c8ccef);font-size:14px;font-weight:600;margin:0}
+.approval-group h3 button{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:46px;border:0;padding:0;background:transparent;color:inherit;font:inherit;text-align:left}
+.approval-group h3 button[aria-expanded=true] .control-icon{transform:rotate(180deg)}
+.approval-group h4{margin:4px 0 2px;font-size:14px;font-weight:600;color:var(--minor)}
+.approval-group .approval-grid{padding-bottom:12px}
 body .detail-surface .approval-grid .approval-setting{font-size:14px;min-height:38px;padding:7px 0}
 body .detail-surface .approval-grid input[type=checkbox]{filter:grayscale(1);margin:0;flex-shrink:0}
 @media(max-width:699px){
@@ -4350,3 +4354,12 @@ body .detail-surface .approval-group.danger-zone h3{color:light-dark(#a11734,#ff
 .ipad-rotation h1{margin:0;font-size:var(--size-title)}
 .ipad-rotation p{margin:0;color:var(--grey);font-size:var(--size-body)}
 body:has(.ipad-rotation) .notification-region{visibility:hidden}
+
+.modal-actions button:has(.create-label){min-width:100px}
+.create-label{position:relative;display:inline-flex;align-items:center}
+.create-label .saving-spinner{position:absolute;left:calc(100% + 8px)}
+body main .panel.detail-surface>.section-head button.security-status{display:grid;place-items:center;filter:none;background:transparent;border:0;width:44px;height:44px;margin-block:-6px;margin-right:-6px;padding:0}
+.security-status .status-badge{display:grid;place-items:center;width:32px;height:32px;padding:0}
+.security-status .control-icon{width:22px;height:22px}
+.detail-surface .security-reset{display:inline-flex;align-items:center;justify-content:center;justify-self:start;gap:7px;margin:0;width:fit-content}
+.modal-backdrop:has(>.unlock-exit){z-index:1501}

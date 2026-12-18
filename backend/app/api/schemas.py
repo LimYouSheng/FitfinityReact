@@ -62,6 +62,7 @@ class DangerZone(Contract):
     trainerRates: StrictBool
     remuneration: StrictBool
     trainerGrants: StrictBool
+    resetTrainerAuthenticators: StrictBool = False
 
 
 class Staff(Contract):
@@ -87,7 +88,7 @@ class SignedIn(Contract):
 
 class DailyMfaState(Contract):
     serverTime: datetime
-    state: Literal["enroll", "locked", "ready"]
+    state: Literal["locked", "ready"]
     nextCheckAt: datetime | None
 
 
@@ -99,12 +100,6 @@ class SessionInfo(SignedIn):
 
 class SessionBootstrap(Contract):
     csrfToken: str
-    expiresAt: datetime
-
-
-class DailyMfaEnrollment(Contract):
-    secretCode: str
-    provisioningUri: str
     expiresAt: datetime
 
 

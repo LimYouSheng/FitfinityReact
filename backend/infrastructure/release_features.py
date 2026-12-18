@@ -9,9 +9,35 @@ import email_runtime
 from deployment_profile import identities
 from hosting_design import sub
 from operator_checks import require
-from portable_hosting import authentication, bindings, features, runtime_access
+from portable_hosting import (
+    RECOVERY_FLAG,
+    authentication,
+    bindings,
+    features,
+    recovery_enabled,
+    runtime_access,
+)
 from portable_services import media_bucket, policy
 from release_observation import digest
+
+
+def installed_recovery(env):
+    """Older releases have daily MFA but no permission to reset Cognito factors."""
+    if RECOVERY_FLAG not in env:
+        return False
+    require(
+        all(
+            env.get(key) == "true"
+            for key in (
+                RECOVERY_FLAG,
+                "FITFINITY_DAILY_MFA_ENABLED",
+                "FITFINITY_STAFF_INVITATIONS_ENABLED",
+                "FITFINITY_TRANSACTIONAL_EMAIL_ENABLED",
+            )
+        ),
+        "Inconsistent authenticator recovery configuration",
+    )
+    return True
 
 
 def prepare(template, values, *, profile, boundary_template=None, boundary_template_sha256=None):
@@ -72,7 +98,9 @@ def prepare(template, values, *, profile, boundary_template=None, boundary_templ
             "Existing media storage must not be silently redirected",
         )
     previous_access = runtime_access(
-        target, {**values, "features": previous_flags, "email": previous_email}
+        target,
+        {**values, "features": previous_flags, "email": previous_email},
+        recovery=installed_recovery(env),
     )
     policies = role["Properties"].get("Policies", [])
     require(
@@ -109,7 +137,8 @@ def prepare(template, values, *, profile, boundary_template=None, boundary_templ
         require(len(matches) == 1, "External boundary ownership is ambiguous")
         boundary_resource, observed = matches[0]
         external = deepcopy(boundary_template)
-    access = runtime_access(target, values)
+    recovery = recovery_enabled(values, installed=installed_recovery(env))
+    access = runtime_access(target, values, recovery=recovery)
     accepted_boundary_policies = [previous_access]
     if external is not None:
         accepted_boundary_policies.append(access)
@@ -145,6 +174,10 @@ def prepare(template, values, *, profile, boundary_template=None, boundary_templ
                 "FITFINITY_DAILY_MFA_ENABLED": str(auth["daily_mfa_enabled"]).lower(),
             }
         )
+    if recovery:
+        desired[RECOVERY_FLAG] = "true"
+    else:
+        desired.pop(RECOVERY_FLAG, None)
     for name in email_runtime.KEYS:
         desired.pop(name, None)
     desired.update(email_runtime.environment(target, values.get("email")))
@@ -186,7 +219,8 @@ FEATURE_FLAGS = {
     "email_changes": "FITFINITY_STAFF_EMAIL_CORRECTIONS_ENABLED",
 }
 FEATURE_KEYS = (
-    set(FEATURE_FLAGS.values())
+    {RECOVERY_FLAG}
+    | set(FEATURE_FLAGS.values())
     | email_runtime.KEYS
     | {
         "FITFINITY_AUTH_SESSION_HOURS",
@@ -353,9 +387,14 @@ def check_rollout_access(review, hosting, call, profile, external=None):
         values = review["feature_values"]
         target = bindings(profile, values)
         env = hosting["Resources"]["ApiFunction"]["Properties"]["Environment"]["Variables"]
+        values = {
+            **values,
+            "email": values.get("email", email_runtime.from_environment(target, env)),
+        }
         expected = runtime_access(
             target,
-            {**values, "email": values.get("email", email_runtime.from_environment(target, env))},
+            values,
+            recovery=recovery_enabled(values, installed=installed_recovery(env)),
         )
         require(
             role["PermissionsBoundary"] == boundary_arn(profile),
@@ -390,6 +429,7 @@ def checked_state(state, profile):
         "Exact public feature recovery settings required",
     )
     email_runtime.from_environment(target, state)
+    installed_recovery(state)
     hours = state.get("FITFINITY_AUTH_SESSION_HOURS", "24")
     daily = state.get("FITFINITY_DAILY_MFA_ENABLED", "false")
     require(
@@ -401,6 +441,7 @@ def checked_state(state, profile):
     )
     for key, value in state.items():
         if key in email_runtime.KEYS or key in {
+            RECOVERY_FLAG,
             "FITFINITY_AUTH_SESSION_HOURS",
             "FITFINITY_DAILY_MFA_ENABLED",
         }:
@@ -448,6 +489,7 @@ def restore_state(template, state, values, profile):
     access = runtime_access(
         target,
         {**values, "features": flags, "email": email_runtime.from_environment(target, previous)},
+        recovery=installed_recovery(previous),
     )
     role = resources["ApiRole"]["Properties"]
     role["Policies"][0]["PolicyDocument"] = access

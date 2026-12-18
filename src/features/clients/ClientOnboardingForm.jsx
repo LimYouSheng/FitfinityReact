@@ -1,3 +1,4 @@
+import CreateLabel from '../../components/CreateLabel.jsx'
 import usePackageChoices from './usePackageChoices.js'
 import useReviewLifetime from '../../hooks/useReviewLifetime.js'
 import SavingLabel from '../../components/SavingLabel.jsx'
@@ -369,8 +370,8 @@ export default function ClientOnboardingForm({ onName, loading = false, saveDisa
               <input type="checkbox" checked={Boolean(draft.includePackage)} disabled={saving || !!submitted} onChange={event => update({ includePackage: event.target.checked })} /> Add package now
             </label>}
             {!submitted && !returningToReview && previousStep && <button data-action-size="creation" type="button" className="onboarding-button" disabled={loading || saveDisabled || saving} onClick={() => goToStep(stepIndex - 1)} aria-label={`Back to ${previousStep.title}`}>Back</button>}
-            <button data-action-size="creation" type="submit" className="onboarding-button primary" disabled={loading || saveDisabled || saving || ((step.key === 'package' || reviewing) && choices.pending)} aria-label={saving ? 'Saving' : submitted ? (addingPackage ? 'Check Package Addition' : 'Check Client Creation') : pendingOnly ? 'Create Client' : reviewing ? (addingPackage ? 'Add Package' : 'Create Client') : returningToReview ? 'Return to Review & Confirm' : `Continue to ${nextStep.title}`}>
-              {saving ? <SavingLabel /> : submitted ? (addingPackage ? "Check Package" : "Check Client") : pendingOnly ? 'Create Client' : reviewing ? (addingPackage ? 'Add Package' : 'Create Client') : returningToReview ? "Review & Confirm" : 'Continue'}
+            <button data-action-size="creation" type="submit" className="onboarding-button primary" disabled={loading || saveDisabled || saving || ((step.key === 'package' || reviewing) && choices.pending)} aria-busy={saving} aria-label={saving ? (addingPackage ? 'Saving' : 'Create Client') : submitted ? (addingPackage ? 'Check Package Addition' : 'Check Client Creation') : pendingOnly ? 'Create Client' : reviewing ? (addingPackage ? 'Add Package' : 'Create Client') : returningToReview ? 'Return to Review & Confirm' : `Continue to ${nextStep.title}`}>
+              {saving && addingPackage ? <SavingLabel /> : submitted && !saving ? (addingPackage ? "Check Package" : "Check Client") : pendingOnly || reviewing || saving ? (addingPackage ? 'Add Package' : <CreateLabel busy={saving} />) : returningToReview ? "Review & Confirm" : 'Continue'}
             </button>
           </div>
         </Panel>

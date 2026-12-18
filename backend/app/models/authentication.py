@@ -10,6 +10,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
+    Index,
     Integer,
     LargeBinary,
     String,
@@ -124,3 +125,25 @@ class AuthDailyFactor(Base):
     pending_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
     attempts: Mapped[int] = mapped_column(Integer, server_default="0")
     attempt_window_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    shared: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    setup_step: Mapped[int | None] = mapped_column(BigInteger)
+    setup_id: Mapped[UUID | None]
+    setup_cipher: Mapped[bytes | None] = mapped_column(LargeBinary)
+    setup_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AuthenticatorReset(Record, Base):
+    """The request UUID is the receipt. An unfinished receipt requires reconciliation."""
+
+    __tablename__ = "authenticator_resets"
+    __table_args__ = (
+        Index(
+            "uq_authenticator_reset_open",
+            "identity_id",
+            unique=True,
+            postgresql_where=text("completed_at IS NULL"),
+        ),
+    )
+    actor_id: Mapped[UUID] = mapped_column(ForeignKey("staff_users.id"))
+    identity_id: Mapped[UUID] = mapped_column(ForeignKey("staff_identities.id"))
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

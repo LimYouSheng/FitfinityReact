@@ -46,6 +46,7 @@ class Settings(BaseSettings):
     auth_origins: list[str] = []
     auth_cookie_secure: bool = True
     daily_mfa_enabled: bool = False
+    authenticator_recovery_enabled: bool = False
     staff_email_corrections_enabled: bool = False
     staff_invitations_enabled: bool = False
     staff_portal_url: str = ""
@@ -67,6 +68,12 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_deployment(self):
+        if self.authenticator_recovery_enabled and not (
+            self.daily_mfa_enabled
+            and self.staff_invitations_enabled
+            and self.transactional_email_enabled
+        ):
+            raise ValueError("Authenticator recovery requires daily MFA, invitations and email")
         if self.auth_session_hours > 24 and not self.daily_mfa_enabled:
             raise ValueError("Sessions longer than 24 hours require daily MFA enforcement")
         if not re.fullmatch(r"(?:af|ap|ca|eu|il|me|mx|sa|us)-[a-z]+-[1-9]", self.aws_region):
@@ -179,6 +186,7 @@ def load_settings(*, purpose: DatabasePurpose = "runtime") -> Settings:
     values = managed_values(purpose)
     if purpose == "migration":
         values["staff_invitations_enabled"] = False
+        values["authenticator_recovery_enabled"] = False
     try:
         return Settings(**values, _secrets_dir=os.getenv("FITFINITY_SECRETS_DIR"))
     except Exception:

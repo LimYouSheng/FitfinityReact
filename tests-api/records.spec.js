@@ -339,7 +339,7 @@ test('Trainer approval controls and deactivate/reactivate UI retain durable sess
   await expect(page.getByLabel('Qualification 1', { exact: true })).toHaveValue('Retained qualification draft')
   await general.getByRole('button', { name: 'Cancel', exact: true }).click()
   await profileAction(page, 'Permissions')
-  await expectProfileTabs(page, 'managerViewingTrainer')
+  await expectProfileTabs(page, 'ownerViewingTrainer')
   const panel = page.locator('.panel').filter({ has: page.getByRole('heading', { name: 'Permissions', exact: true }) })
   await panel.getByRole('button', { name: 'Edit', exact: true }).click()
   await panel.getByRole('checkbox', { name: 'Availability changes' }).check()

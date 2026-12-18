@@ -42,7 +42,7 @@ test('M3 client profile menu names the active section and respects cancelled edi
 
 test('M3 owner trainer menu reflects each selection and retains Assigned Clients', async ({ page }) => {
   await page.goto('/#/trainers/t1')
-  await expectProfileTabs(page, 'managerViewingTrainer')
+  await expectProfileTabs(page, 'ownerViewingTrainer')
   for (const label of ['Permissions', 'Availability', 'Assigned Clients', 'Overview']) {
     await selectSection(page, label)
     if (label === 'Assigned Clients') await expect(page.getByLabel('Assigned client list')).toContainText('Amanda Lim')

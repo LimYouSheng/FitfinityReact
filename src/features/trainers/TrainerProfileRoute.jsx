@@ -14,6 +14,9 @@ export default function TrainerProfileRoute({ trainer, onPermissionsSaved, owner
   return (
     <TrainerProfilePage
       key={trainer.id}
+      demo={snapshot.capabilities?.demoControls}
+      readAuthenticatorStatus={services.authenticatorStatus}
+      onResetAuthenticator={services.resetAuthenticator}
       loading={loading}
       authorityPending={authorityPending}
       readOnly={apiMode}

@@ -6,6 +6,9 @@ export const canAddClient = (user, trainers = []) => managesOperations(user) || 
 const manages = (user, area) => user?.role === 'owner' || (user?.role === 'admin' && user.dangerZone?.[area] === true)
 export const canEditTrainerRates = user => manages(user, 'trainerRates')
 export const canManageTrainerGrants = user => manages(user, 'trainerGrants')
+export const canResetAuthenticator = (user, targetRole) =>
+  (targetRole === 'trainer' && manages(user, 'resetTrainerAuthenticators')) ||
+  (targetRole === 'admin' && user?.role === 'owner')
 export const canManageRemuneration = user => manages(user, 'remuneration')
 export const canViewTrainerRates = user => user?.role === 'trainer' || canEditTrainerRates(user)
 export const canViewRemuneration = user => user?.role === 'trainer' || canManageRemuneration(user)

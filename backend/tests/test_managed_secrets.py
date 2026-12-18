@@ -105,7 +105,9 @@ def test_migration_loads_only_migration_credentials_without_auth_permissions(man
     bodies[DB_ARN]["username"] = "fitfinity_migrator"
     # Migration deliberately ignores runtime auth configuration and needs no auth secret IAM grant.
     monkeypatch.delenv("FITFINITY_AUTH_SECRET_ARN")
+    monkeypatch.setenv("FITFINITY_AUTHENTICATOR_RECOVERY_ENABLED", "true")
     settings = load_settings(purpose="migration")
+    assert not settings.authenticator_recovery_enabled
     assert make_url(settings.database_url.get_secret_value()).username == "fitfinity_migrator"
     assert settings.auth_enabled is False
     assert settings.cognito_client_secret is None

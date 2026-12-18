@@ -159,6 +159,21 @@ def test_deployed_cookie_requires_secure_and_secrets_are_masked(auth_settings):
     with pytest.raises(ValidationError):
         Settings(**{**values, "auth_cookie_secure": False})
     configured = Settings(**values)
+    assert not configured.authenticator_recovery_enabled
+    recovery = {
+        **values,
+        "authenticator_recovery_enabled": True,
+        "daily_mfa_enabled": True,
+        "staff_invitations_enabled": True,
+        "staff_portal_url": "https://staff.example/",
+        "transactional_email_enabled": True,
+        "email_sender": "staff@example.test",
+        "email_dispatch_secret_arn": "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:m",
+    }
+    assert Settings(**recovery).authenticator_recovery_enabled
+    for key in ("daily_mfa_enabled", "staff_invitations_enabled", "transactional_email_enabled"):
+        with pytest.raises(ValidationError, match="Authenticator recovery requires"):
+            Settings(**{**recovery, key: False})
     assert configured.session_cookie == "__Host-fitfinity-session"
     assert "unit_test_client_secret_value" not in repr(configured)
 
@@ -832,7 +847,8 @@ def test_daily_totp_bounds_clock_skew_without_extending_consumed_step(offset):
 def test_daily_totp_rejects_malformed_codes_without_echoing_them(code):
     from datetime import UTC, datetime
 
-    from app.auth.daily_totp import match_step, new_secret
+    from app.auth.daily_totp import match_step
+    from tests.auth_fixtures import new_secret
 
     with pytest.raises(AuthError) as failure:
         match_step(new_secret(), code, datetime.now(UTC))
@@ -840,17 +856,13 @@ def test_daily_totp_rejects_malformed_codes_without_echoing_them(code):
     assert str(failure.value) == "Enter a valid six-digit authenticator code."
 
 
-def test_daily_totp_enrollment_has_distinct_secret_and_encoded_account_label():
-    from urllib.parse import parse_qs, unquote, urlparse
+@pytest.mark.parametrize("length", [16, 20, 32])
+def test_unpadded_provider_key_is_verified_without_a_second_registration(length):
+    from app.auth.daily_totp import validate_secret
 
-    from app.auth.daily_totp import ISSUER, new_secret, provisioning_uri
-
-    first, second = new_secret(), new_secret()
-    assert first != second and len(base64.b32decode(first)) == 20
-    account = "person+daily@example.test"
-    uri = urlparse(provisioning_uri(first, account))
-    assert uri.scheme == "otpauth" and uri.netloc == "totp"
-    assert unquote(uri.path) == f"/{ISSUER}:{account}"
-    query = parse_qs(uri.query)
-    assert query["secret"] == [first] and query["issuer"] == [ISSUER]
-    assert query["digits"] == ["6"] and query["period"] == ["30"]
+    raw = bytes(range(length))
+    secret = base64.b32encode(raw).decode().rstrip("=")
+    verifier = validate_secret(secret)
+    assert len(verifier.generate(59)) == 6
+    with pytest.raises(ValueError):
+        validate_secret(secret + "!")

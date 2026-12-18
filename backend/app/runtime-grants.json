@@ -1,5 +1,5 @@
 {
-  "schema_revision": "20261217_0066",
+  "schema_revision": "20261218_0068",
   "tables": {
     "acknowledgements": [
       "SELECT",
@@ -61,6 +61,11 @@
     "assignment_events": [
       "SELECT",
       "INSERT"
+    ],
+    "authenticator_resets": [
+      "SELECT",
+      "INSERT",
+      "UPDATE"
     ],
     "auth_accounts": [
       "SELECT",

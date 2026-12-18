@@ -1,6 +1,6 @@
 # Data lifecycle — source-based draft
 
-*Documentation review · 17 December 2026, 00:13 SGT*
+*Documentation review · 18 December 2026, 10:10 SGT*
 
 The implemented owner journey uses a 30-minute installed-PWA view return window; this is view-state lifetime, not server login lifetime. Expired access tokens can refresh without deleting a valid server session. Existing configured session expiration and revocation remain authoritative. Original video files up to256MiB are held only for local conversion; final uploads remain at most10MiB, with a5MiB conversion target. Closing the dialog releases the unsaved file. Optional client email produces no welcome event for a blank address and no historical backfill. Health-form PDF backend/adapter code exists, but live configured-service forwarding remains incomplete; see the [API integration gap](api-contract/index.md). This does not approve any new retention policy.
 
@@ -184,7 +184,7 @@ Recording diagnostics retired: the current app no longer writes, restores or exp
 
 Daily TOTP storage is implemented in source. Current provider/configuration acceptance must be established separately; an old local-candidate note is not evidence of today’s deployment state. The approved10-year maximum session policy does not authorize indefinite audit/diagnostic storage or remove revocation/deletion rules. See the [ADR](architecture/adr.md#persistent-sessions-with-app-managed-daily-totp).
 
-Daily-MFA source storage (live provider acceptance remains separate): auth_daily_factors stores encrypted active and five-minute pending secrets, account-level consumed steps and six-attempt/ten-minute counters. Pending enrollment references one session. Existing operator maintenance clears expired pending ciphertext/session references before its closed-session deletion pass; it retains active factors and does not delete the factor row. auth_sessions adds last daily verification time and retry request ID. Six-digit submitted codes are not persisted. API enrollment content is no-store and must not be written to browser persistence/logs. The frontend keeps setup material only in component memory and clears it after confirmation/unmount. Confirmed operator recovery must remove the old active factor while the identity remains disabled, before restoration; uncertain provider outcomes retain the disabled identity and original factor. This behavior has synthetic recovery coverage, not real-provider acceptance.
+The server encrypts the shared setup key and active factor. Maintenance clears expired setup material. The account stores replay counters and bounded failures. Sessions retain the last daily verification time and request ID. Never retain submitted codes or persist setup content in browser storage. Reset receipts retain actor, linked identity, request ID and timestamps. In-app reset clears local factors and suspends access before remote writes. See [recovery](runbook.md#52-operator-assisted-lost-authenticator-recovery) for operator handling.
 
 <a id="private-read-working-set--december-local-candidate"></a>
 

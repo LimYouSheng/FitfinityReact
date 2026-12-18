@@ -1,3 +1,4 @@
+import CreateLabel from '../../components/CreateLabel.jsx'
 import OnboardingReview from '../../components/OnboardingReview.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { useEffect, useState, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
@@ -69,9 +70,9 @@ export default function CreateAdminDialog({ today, realAuthentication, creation,
     onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); close() } }}>
     {created ? <div className="stack-gap" role="status">
       <p><strong>{created.name}</strong> has been created as an Admin.</p>
-      <p>{created.invitation === 'sent' ? `An invitation email was requested for ${created.email}. They can set their password and MFA, then install the PWA.`
+      <p>{created.invitation === 'sent' ? `An invitation email was requested for ${created.email}.`
         : created.invitation === 'demo' ? 'This is a demo account. No email was sent.'
-        : 'Invitation delivery is not confirmed. Contact support before sending another invitation; the account has been preserved.'}</p>
+        : 'Invitation unconfirmed. Contact support before resending.'}</p>
     </div> : <form autoComplete="off" aria-label="Admin creation" ref={form} noValidate onSubmit={save}>
       <div className="create-card">
       <div className="section-head onboarding-step-head">
@@ -85,14 +86,15 @@ export default function CreateAdminDialog({ today, realAuthentication, creation,
       </fieldset>
       {reviewing && <>
       <OnboardingReview sections={[{ key:'general', title:'General Information', groups:[{rows}] }]} onEdit={() => { if (!submitted && !saving) setReview(false) }}/>
-      <p className="helper">Admin access includes daily operations. Trainer pay rates, remuneration and privileged account management are restricted.</p>
-      {realAuthentication && <p className="helper">An access email will be sent to this address. Password setup and MFA are required.</p>}
+      <p className="helper">Trainer rates, remuneration and trainer permissions start disabled.</p>
+      {realAuthentication && <p className="helper">The invitation explains how to set a password and add Microsoft Authenticator.</p>}
       </>}
       {errors.save && <FailureFeedback error={errors.save} />}
       <div className="onboarding-step-actions">
-        {reviewing && !submitted && <button type="button" className="onboarding-button" disabled={saving} onClick={() => setReview(false)}>Back</button>}
-        <button type="submit" className="onboarding-button primary" disabled={saving}>
-          {saving ? 'Creating…' : submitted ? 'Check Account Setup' : !reviewing ? 'Continue' : realAuthentication ? 'Create & Invite' : 'Create Admin'}
+        {reviewing && (!submitted || saving) && <button type="button" data-action-size="form" className="onboarding-button" disabled={saving} onClick={() => setReview(false)}>Back</button>}
+        <button type="submit" data-action-size="creation" className="onboarding-button primary" disabled={saving}
+          aria-busy={saving} aria-label={reviewing && (saving || !submitted) ? 'Create Admin' : undefined}>
+          {!reviewing ? 'Continue' : submitted && !saving ? 'Check Account Setup' : <CreateLabel busy={saving} />}
         </button>
       </div>
       </div>

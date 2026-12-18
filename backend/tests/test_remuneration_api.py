@@ -212,6 +212,7 @@ def test_admin_pay_authority_is_opt_in_and_revocable(
             "trainerRates": False,
             "remuneration": False,
             "trainerGrants": False,
+            "resetTrainerAuthenticators": False,
             **permissions,
         }
         body = {

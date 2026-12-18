@@ -1,6 +1,6 @@
 # Trainer — Developer AWS acceptance worksheet
 
-*Documentation review · 17 December 2026, 15:28 SGT*
+*Documentation review · 18 December 2026, 11:29 SGT*
 
 | Test session | Fill in |
 | --- | --- |
@@ -145,12 +145,12 @@ Trainer A requires approval for schedule changes; Trainer B has the permitted ap
 
 ## Account delivery and assisted recovery
 
-Use the designated developer accounts and receiving inboxes. Lost-authenticator recovery is performed by authorised support, not ordinary staff.
+Use the designated developer accounts and receiving inboxes. The Owner can reset active Admins and Trainers. An Admin with **Reset Trainer Authenticators** can reset active Trainers only. Authorised support recovers the Owner.
 
 | Case | What to do | What should happen | Result | Remarks |
 | --- | --- | --- | --- | --- |
 | LIVE-01 | Check actual sign-in, authenticator setup, password-recovery email and email-change verification on the developer website. Check a fresh sign-in after each change. | Emails reach the intended test inbox, valid codes work, invalid/expired codes fail and the correct new credentials are required. | | |
-| LIVE-03 | With authorised support, perform the arranged lost-authenticator recovery for your developer test account, then enrol a replacement authenticator and sign in. | Support verifies the correct person; old access ends and a replacement authenticator is required. Other staff gain no reset power. Mark Blocked if not arranged. | | |
+| LIVE-03 | Ask the Owner or an authorised Admin to reset your designated test profile. Try your old session, sign in and register one replacement. | No reset authority on your own account. Old sessions fail. You receive a security notice and use the same replacement entry for sign-in and daily verification. | | |
 
 ## Message selection and loading refinement checks
 
@@ -246,7 +246,7 @@ Local recording repair checks (device execution pending): metadata reading remai
 | Open permitted client/trainer creation on phone and iPad; inspect required labels and empty fields. | Asterisk beside each required label; no separate Required line. Existing required/invalid highlighting remains. Phone country code and number stay usable. | | |
 | Open a client with overlapping packages; expand each card in turn. | Name, status and DD/MM/YYYY date range remain visible. Only one card expands. Trainer pencil sits beside its value; details, progress and permitted actions retain their correct purchase scope. | | |
 | Inspect session overview, client/trainer records and profile email controls. | Consistent heading/body hierarchy and slash-separated dates; email pencil beside its value, equal-width old/new fields and existing verification controls. | | |
-| Complete fresh sign-in and daily-factor enrollment on an explicitly enabled test target; reach the daily deadline with an unsaved edit. | Copy cue only after successful copy; daily gate conceals protected content, server rejects protected operations, wrong code stays locked, correct code restores eligible workspace without replaying saves. Existing30-minute Home-return rule still applies. | | |
+| Complete sign-in with one Microsoft Authenticator entry on an explicitly enabled test target; reach the daily deadline with an unsaved edit. | Copy cue only after successful copy; daily gate conceals protected content, server rejects protected operations, wrong code stays locked, correct code restores eligible workspace without replaying saves. Existing30-minute Home-return rule still applies. | | |
 | With two purchases assigned to different trainers, reload after the new start date, old end date and one purchase’s deactivation. | Each purchase retains its trainer and credits; no automatic package/default promotion. Coaching access follows a started active assigned purchase with credits; historical visibility does not grant editing/signing authority. | | |
 | Purchase-based directory scope | Open a client with only a future, inactive or exhausted purchase assigned to you. Basic profile remains available, private coaching remarks/health notes are withheld, and no forbidden notes request blocks the page. Confirm unrelated clients remain absent. | | |
 

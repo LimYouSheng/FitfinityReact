@@ -58,6 +58,7 @@ test('real-mode temporary password, MFA enrollment, account reload and cookie lo
   await expect(page.getByRole('heading', { name: 'Your account', exact: true })).toBeVisible()
   const logout = page.waitForResponse(response => response.url().endsWith('/auth/sign-out') && response.status() === 200)
   await page.getByRole('button', { name: 'Sign Out', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Sign out?' }).getByRole('button', { name: 'Sign Out' }).click()
   expect((await logout).headers()['set-cookie']).toBeUndefined()
   expect((await context.cookies(staffApi.origin)).some(cookie => cookie.name === 'staff-session' && cookie.httpOnly)).toBe(true)
   await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible()

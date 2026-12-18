@@ -6,6 +6,14 @@ async function openApprovals(page) {
   await expect(page.getByRole('heading', { name: 'adminapproval admin', exact: true })).toBeVisible()
   if (!await tab.isVisible()) await page.locator('.profile-menu > summary').click()
   await tab.click()
+  await expandCategory(page, 'Library & Content')
+  await expandCategory(page, 'Danger Zone')
+}
+
+async function expandCategory(page, name) {
+  const button = page.getByRole('region', { name, exact: true }).getByRole('button', { name, exact: true })
+  await expect(button).toHaveAttribute('aria-expanded', 'false')
+  await button.click()
 }
 
 test('Owner policy and approval persist through real API while Admin proposal leaves content unchanged', async ({ page, browser }) => {
@@ -19,6 +27,9 @@ test('Owner policy and approval persist through real API while Admin proposal le
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
   await page.getByRole('checkbox', { name: 'Manage content', exact: true }).uncheck()
   const danger = page.getByRole('region', { name: 'Danger Zone' })
+  const recovery = danger.getByRole('checkbox', { name: /Reset Trainer Authenticators/ })
+  await expect(recovery).not.toBeChecked()
+  await recovery.check()
   await danger.getByRole('checkbox', { name: /Manage Remuneration/ }).check()
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   const permissionDialog = page.getByRole('dialog', { name: 'Update permissions?', exact: true })
@@ -29,7 +40,8 @@ test('Owner policy and approval persist through real API while Admin proposal le
   await openApprovals(page)
   await expect(page.getByRole('checkbox', { name: 'Manage content', exact: true })).not.toBeChecked()
   await expect(danger.getByRole('checkbox', { name: /Manage Remuneration/ })).toBeChecked()
-  expect((await read(page, `/api/staff/admins/${admin.id}`)).dangerZone).toEqual({ trainerRates: false, remuneration: true, trainerGrants: false })
+  await expect(recovery).toBeChecked()
+  expect((await read(page, `/api/staff/admins/${admin.id}`)).dangerZone).toEqual({ trainerRates: false, remuneration: true, trainerGrants: false, resetTrainerAuthenticators: true })
   const context = await freshContext(browser, page)
   try {
     const adminPage = await context.newPage()
@@ -77,6 +89,7 @@ test('package catalogue approval applies reviewed terms once and persists after 
   const tab = page.getByRole('button', { name: 'Permissions', exact: true })
   if (!await tab.isVisible()) await page.locator('.profile-menu > summary').click()
   await tab.click()
+  await expandCategory(page, 'Default')
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
   await page.getByRole('checkbox', { name: 'Manage the package catalogue', exact: true }).uncheck()
   await page.getByRole('button', { name: 'Save', exact: true }).click()
@@ -119,6 +132,7 @@ test('Admin package proposal applies its reviewed schedule once and preserves th
   const tab = page.getByRole('button', { name: 'Permissions', exact: true })
   if (!await tab.isVisible()) await page.locator('.profile-menu > summary').click()
   await tab.click()
+  await expandCategory(page, 'Default')
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
   await page.getByRole('checkbox', { name: 'Add or manage purchased packages', exact: true }).uncheck()
   await page.getByRole('button', { name: 'Save', exact: true }).click()

@@ -1,6 +1,34 @@
 # Fitfinity complete journey
 
-*Last updated · 17 December 2026, 22:50 SGT*
+*Last updated · 18 December 2026, 11:57 SGT*
+
+## 18 December 2026 Singapore — Recovery release readiness
+
+Read-only developer checks found Lambda alias first-test at version 26 with invitations, daily MFA and transactional mail enabled. The application session and Cognito refresh token each use 87,600 hours. The existing StaffPool invitation in fitfinity-test-cognito still described two entries. The runtime role and ApiBoundary in fitfinity-test-github-hosting lacked both Cognito reset actions. No live configuration changed.
+
+The offline authentication rollout test reproduced a rejection of the pre-upgrade role. The planner now derives the original policy from installed settings and preserves it on rollback. Recovery needs a reviewed authentication rollout with its matching policies. The offline infrastructure gate passed 1,220 cases, including separate boundary ownership. Focused tests passed across the authentication, recovery, managed settings and API contract suites. The production frontend build, PWA validation, dependency checks, lint and code health passed. GitHub CI and live provider testing remain outstanding.
+
+## 18 December 2026 Singapore — Admin permission groups
+
+The revised layout keeps three sections closed on entry. Default shows 15 permissions under five headings in one action. Library & Content and Danger Zone open independently. Unchecking a permission leaves it in its original group. The existing Permissions header still owns Edit, Cancel and Save.
+
+The revised test first failed on the missing Default group. After the change, 157 frontend tests and 24 strict Oracle comparisons passed across both themes and all three device sizes. Pages 295 and 296 cover Default expanded. The integrated API browser scenarios were updated and await CI.
+
+## 18 December 2026 Singapore — Delegated Trainer recovery
+
+The Owner can grant Reset Trainer Authenticators separately from the other three Danger Zone permissions. Revision 0068 leaves access off for all Admins. The server rechecks the active grant before revocation and records the caller. All seven Admin permission categories start closed, retain edits independently and keep the red Danger Zone heading. The real API browser checks now open the relevant groups and account for all 21 settings.
+
+Focused local checks passed for 151 frontend tests, 213 backend tests, 25 schema plan checks and four synthetic release lifecycle cases. The Oracle added pages 285–294 and refreshed 40 and 151. All 120 selected comparisons passed across phone, iPad and desktop in dark and light themes. Discovery found 2,072 frontend tests and 1,710 backend tests. Full CI, integrated API browser execution and live Cognito and mail verification remain pending.
+
+## 18 December 2026 Singapore — One authenticator and staff recovery
+
+Local work on top of PR 238 added shared authenticator setup, a Security tab restricted to the Owner for staff recovery, a sign-out confirmation and consistent Create actions. Revision 0067 preserves existing credentials until a verified reset.
+
+Focused local checks covered sign-in, daily verification, recovery, staff creation and sign-out. The API inventory passed after its expected route counts were updated. All 30 visual checks affected by the final Create colour adjustment passed with snapshot updates disabled. Browser captures used test identities and simulated provider responses. Live Cognito, delivery, physical devices and full CI remain separate checks.
+
+Oracle pages 261–284 added 72 security references across two themes and three devices. The earlier interaction check opened Security after capturing Overview, so it missed the repeated shield icon. The new references separate the Reset arrow from the status shield. The original dark Sign Out button measured RGB 36, 36, 36. The profile menu and daily lock now share the same primary action colours. The simulated successful API response shows the application banner, while the public demo still marks simulated resets.
+
+Local strict comparisons passed for 180 distinct Oracle cases, including the 72 new references and 30 permission cases. Another 12 checks revalidated the two sign-out entry points. Focused UI tests passed in six files (95 cases). The worktree initially lacked local Playwright metadata. After reusing the installation matching the lockfile, 234 verifier tests passed. Discovery found 2,070 units in 202 files and 1,705 backend tests. Browser discovery remained at 1,194 demo and 498 API cases. Full CI and physical device checks are pending.
 
 ## 17 December 2026 Singapore — Minimal Lambda runtime
 

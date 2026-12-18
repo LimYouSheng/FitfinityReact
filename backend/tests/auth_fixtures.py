@@ -2,6 +2,7 @@
 
 import base64
 import json
+import secrets
 import time
 
 import jwt
@@ -223,3 +224,7 @@ def login(auth_service, graph):
         return auth_service.challenge(result.flow_handle, code="123456")
 
     return run
+
+
+def new_secret():
+    return base64.b32encode(secrets.token_bytes(20)).decode("ascii")

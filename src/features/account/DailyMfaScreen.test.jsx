@@ -4,10 +4,9 @@ import { afterEach, expect, it, vi } from 'vitest'
 import DailyMfaScreen from './DailyMfaScreen.jsx'
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
-const enrollment = { secretCode: 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP', expiresAt: '2026-12-01T12:05:00Z' }
 const verified = { verifiedAt: '2026-12-01T12:00:00Z' }
 const setup = (state = 'locked', patch = {}) => {
-  const services = { beginDailyMfa: vi.fn().mockResolvedValue(enrollment), confirmDailyMfa: vi.fn().mockResolvedValue(verified), verifyDailyMfa: vi.fn().mockResolvedValue(verified), auth: { signOut: vi.fn().mockResolvedValue({ signedOut: true }) }, ...patch }
+  const services = { verifyDailyMfa: vi.fn().mockResolvedValue(verified), auth: { signOut: vi.fn().mockResolvedValue({ signedOut: true }) }, ...patch }
   const onUnlocked = vi.fn().mockResolvedValue(undefined)
   render(<DailyMfaScreen name="Taylor" state={state} services={services} onUnlocked={onUnlocked} />)
   return { services, onUnlocked }
@@ -21,6 +20,11 @@ it('identifies the returning account between the logo and code, with sign out av
   expect(exit).toHaveClass('auth-back')
   expect(exit.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
   await act(async () => fireEvent.click(exit))
+  expect(services.auth.signOut).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  expect(services.auth.signOut).not.toHaveBeenCalled()
+  fireEvent.click(exit)
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Sign Out', exact: true })))
   expect(services.auth.signOut).toHaveBeenCalledTimes(1)
   expect(services.verifyDailyMfa).not.toHaveBeenCalled()
 })
@@ -30,12 +34,11 @@ const submit = () => {
   fireEvent.click(screen.getByRole('button', { name: 'Verify', exact: true }))
 }
 
-it.each(['locked', 'enroll'])('shows the verification spinner then the brand loader until first preparation settles (%s)', async state => {
+it('shows the verification spinner then the brand loader until first preparation settles', async () => {
   let verify, finish
   const wait = () => new Promise(resolve => { verify = resolve })
-  const { onUnlocked } = setup(state, { confirmDailyMfa: wait, verifyDailyMfa: wait })
+  const { onUnlocked } = setup('locked', { verifyDailyMfa: wait })
   onUnlocked.mockImplementation(() => new Promise(resolve => { finish = resolve }))
-  if (state === 'enroll') await screen.findByLabelText('Authenticator setup key')
   submit()
   const button = screen.getByRole('button', { name: 'Verifying', exact: true })
   expect(button).toBeDisabled()
@@ -55,7 +58,7 @@ it('unlocks with one request and no password or business-write replay', async ()
   await waitFor(() => expect(onUnlocked).toHaveBeenCalledTimes(1))
   expect(services.verifyDailyMfa).toHaveBeenCalledTimes(1)
   expect(services.verifyDailyMfa).toHaveBeenCalledWith({ code: '123456', requestId: expect.any(String) })
-  expect(services.beginDailyMfa).not.toHaveBeenCalled()
+  expect(screen.queryByLabelText('Authenticator setup key')).toBeNull()
   expect(screen.queryByLabelText('Password')).not.toBeInTheDocument()
 })
 
@@ -100,35 +103,4 @@ it('retries only account loading after successful verification', async () => {
   submit()
   await waitFor(() => expect(services.verifyDailyMfa).toHaveBeenCalledTimes(2))
   expect(services.verifyDailyMfa.mock.calls[1][0].requestId).not.toBe(original)
-})
-
-it('copies the enrollment key only on request and confirms with the enrollment endpoint', async () => {
-  const writeText = vi.fn().mockResolvedValue(undefined)
-  vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
-  const { services } = setup('enroll')
-  const key = await screen.findByLabelText('Authenticator setup key')
-  expect(key).toHaveValue(enrollment.secretCode)
-  expect(writeText).not.toHaveBeenCalled()
-  fireEvent.click(key)
-  await screen.findByText('Copied ✓')
-  expect(writeText).toHaveBeenCalledWith(enrollment.secretCode)
-  submit()
-  await waitFor(() => expect(services.confirmDailyMfa).toHaveBeenCalledTimes(1))
-  expect(services.verifyDailyMfa).not.toHaveBeenCalled()
-  vi.unstubAllGlobals()
-})
-
-it('offers fresh sign-in when enrollment cannot use an old session', async () => {
-  const { services } = setup('enroll', { beginDailyMfa: vi.fn().mockRejectedValue(Object.assign(new Error('Sign in again before authenticator setup.'), { code: 'FRESH_MFA_REQUIRED', status: 403 })) })
-  fireEvent.click(await screen.findByRole('button', { name: 'Sign in again' }))
-  await waitFor(() => expect(services.auth.signOut).toHaveBeenCalledTimes(1))
-  expect(services.confirmDailyMfa).not.toHaveBeenCalled()
-})
-
-it('does not show a copied cue when the clipboard rejects access', async () => {
-  vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: vi.fn().mockRejectedValue(new Error('Denied')) } })
-  setup('enroll')
-  fireEvent.click(await screen.findByLabelText('Authenticator setup key'))
-  expect(await screen.findByRole('alert')).toHaveTextContent('Copy unavailable')
-  expect(screen.queryByText('Copied ✓')).not.toBeInTheDocument()
 })

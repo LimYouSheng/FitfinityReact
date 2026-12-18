@@ -89,6 +89,15 @@ def attendance(kind, values):
 
 
 def render(kind, values):
+    if kind == "authenticator_reset":
+        actor = "An Admin" if values.get("actor_role") == "admin" else "The Owner"
+        return EmailContent(
+            "Your OneFitfinity authenticator reset was started",
+            f"{actor} started an authenticator reset and signed you out on all devices. "
+            "Once the reset is complete, sign in with your password "
+            "and set up Microsoft Authenticator again.\n\n"
+            "If you did not request this, contact the Owner immediately.\n\nOneFitfinity\n",
+        )
     if kind in {"password_changed", "login_email_changed"}:
         field = "password" if kind == "password_changed" else "login email"
         action = "changed" if kind == "password_changed" else "updated"

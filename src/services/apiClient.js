@@ -1,8 +1,8 @@
 import { DANGER_ZONE, validDangerZone } from '../app/adminApprovals.js'
 
 const principalKey = user => [user.id, user.role, ...DANGER_ZONE.map(([key]) => user.dangerZone?.[key] === true)].join('/')
-// Bound only entry reads. Writes, including refresh-token consumption, retain
-// their own receipt and recovery rules. A stalled body also needs cancellation.
+// The reset deadline covers the response body too. Never retry a timed-out write.
+// Other writes, including refresh-token consumption, retain their recovery rules.
 const entryReads = new Set(['/auth/policy', '/auth/session', '/me', '/api/portal/context', '/api/portal/initial', '/api/directory'])
 let pendingPosts = 0
 export const hasPendingPost = () => pendingPosts > 0
@@ -76,8 +76,10 @@ export function createApiClient({ baseUrl = '', origin, fetchImpl = globalThis.f
     const at = generation
     const authorityAtDispatch = authorityEpoch
     let response, result
-    const deadline = method === 'GET' && !signal && entryReads.has(path) ? new AbortController() : null
-    const timer = deadline && setTimeout(() => deadline.abort(), 15000)
+    const boundedRead = method === 'GET' && (entryReads.has(path) || path.startsWith('/auth/authenticator/status/'))
+    const reset = method === 'POST' && path === '/auth/authenticator/reset'
+    const deadline = !signal && (boundedRead || reset) ? new AbortController() : null
+    const timer = deadline && setTimeout(() => deadline.abort(), reset ? 30000 : 15000)
     if (method === 'POST') pendingPosts++
     try {
       response = await fetchImpl(`${base}${path}`, {
@@ -157,7 +159,7 @@ export function createApiClient({ baseUrl = '', origin, fetchImpl = globalThis.f
       if (adopt) clear()
       throw new ApiError('API_RESPONSE', 'The server returned an invalid account response.')
     }
-    if (result.dailyMfa != null && (!Number.isFinite(Date.parse(result.dailyMfa.serverTime)) || !['enroll', 'locked', 'ready'].includes(result.dailyMfa.state) || (result.dailyMfa.state === 'ready' && !Number.isFinite(Date.parse(result.dailyMfa.nextCheckAt))))) {
+    if (result.dailyMfa != null && (!Number.isFinite(Date.parse(result.dailyMfa.serverTime)) || !['locked', 'ready'].includes(result.dailyMfa.state) || (result.dailyMfa.state === 'ready' && !Number.isFinite(Date.parse(result.dailyMfa.nextCheckAt))))) {
       throw new ApiError('API_RESPONSE', 'The daily authentication state could not be verified.')
     }
     if (result.user.dangerZone !== undefined && (result.user.role !== 'admin' || !validDangerZone(result.user.dangerZone))) throw new ApiError('API_RESPONSE', 'The account permissions could not be verified.')

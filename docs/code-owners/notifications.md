@@ -1,6 +1,6 @@
 # Notifications
 
-*Documentation review · 17 December 2026, 17:40 SGT*
+*Documentation review · 18 December 2026, 11:29 SGT*
 
 [Approved session wording](#approved-session-wording) · [Trainer and Admin approvals](#trainer-and-admin-approvals) · [Client and package management](#client-and-package-management) · [Renewal follow-ups](#renewal-follow-ups) · [Remuneration and rates](#remuneration-and-rates) · [Account, permissions and security](#account-permissions-and-security) · [Email templates](#approved-email-templates) · [Errors and connection banners](#errors-and-connection-banners) · [Staff and client channels](#channels-by-recipient) · [Messages](#current-messages-audience) · [Booking transfer](#direct-booking-transfer) · [Banners](#what-the-person-using-the-app-sees) · [POST inventory](#operation-inventory) · [Proposed device alerts](#proposed-device-alerts-for-review)
 
@@ -244,12 +244,12 @@ Retain the [existing invitation](../../backend/infrastructure/cognito.json) setu
 > 3. Copy the setup key displayed in the portal.
 > 4. Open Microsoft Authenticator and tap **+ → Other account → Enter code manually**.
 > 5. Enter the following details.
->    - Account name (top) — OneFitfinity sign-in
+>    - Account name (top) — OneFitfinity followed by your email address
 >    - Secret key (bottom) — Paste the setup key
 > 6. Tap Finish or Save.
 > 7. Return to the portal and enter the six-digit verification code.
 >
-> If prompted to configure daily verification, repeat the setup using the new key and name it **OneFitfinity daily**.
+> Use this same entry for sign-in and daily verification.
 >
 > Keep your password and verification codes private.
 
@@ -366,7 +366,7 @@ An [email](../deployment/email.md#events) goes to an address. A Message belongs 
 
 **Installation from an invitation.** The portal link opens Sign in. Choose **Install OneFitfinity** below **Forgot password?** to open a browser offer where supported. Chrome and Edge decide when the offer is available. Safari on macOS Sonoma or later uses File → Add to Dock. On iPhone and iPad use Safari → Share → Add to Home Screen. The action stays hidden in the installed window. Password forms request autocomplete off. The browser and password manager control save prompts.
 
-Trainer and Admin invitations use the Cognito template with Microsoft Authenticator setup, temporary credentials and a portal link. The daily verification entry is conditional on a second setup prompt.
+Trainer and Admin invitations use the Cognito template with Microsoft Authenticator setup, temporary credentials and a portal link. Both roles set up one entry.
 
 The transactional paths depend on configuration, eligible addresses and a running dispatcher. A queued record or provider acceptance cannot establish inbox receipt. Follow [mail preflight](../deployment/email.md#developer-walkthrough-mail-preflight) to check the current sandbox, schedule and backlog before promising delivery. The existing email queue can contain older items. Never use it as a device push queue or enable it as a way to test push.
 
@@ -563,8 +563,7 @@ Operations means eligible Owners and ordinary Admin visibility. Private and fina
 | `/api/trainers/{trainer_id}/reactivation` | Reactivate Trainer | Operations | None | Require fresh device association after sign-in | [trainer_reactivation](../../backend/app/api/trainer_reactivation.py) |
 | `/auth/challenge` | Sign-in, MFA or credential action | No shared notice | Authentication provider as applicable | Keep authentication feedback private | [routes](../../backend/app/auth/routes.py) |
 | `/auth/change-password` | Sign-in, MFA or credential action | No shared notice | Security email after confirmed success | Keep authentication feedback private | [routes](../../backend/app/auth/routes.py) |
-| `/auth/daily-mfa/confirm` | Sign-in, MFA or credential action | No shared notice | Authentication provider as applicable | Keep authentication feedback private | [routes](../../backend/app/auth/routes.py) |
-| `/auth/daily-mfa/enroll` | Sign-in, MFA or credential action | No shared notice | Authentication provider as applicable | Keep authentication feedback private | [routes](../../backend/app/auth/routes.py) |
+| `/auth/authenticator/reset` | Owner resets an Admin or Trainer, or an authorised Admin resets a Trainer | Caller sees confirmation | Linked staff email receives a reset-started security notice | No codes, secrets or reset links |
 | `/auth/daily-mfa/verify` | Sign-in, MFA or credential action | No shared notice | Authentication provider as applicable | Keep authentication feedback private | [routes](../../backend/app/auth/routes.py) |
 | `/auth/email-change/{change_id}/cancel` | Cancel, reconcile or verify email | Personal state, updates Trainer notice when applicable | Verification flow | Never expose code or address | [email_changes](../../backend/app/api/email_changes.py), [trainer_email_verification](../../backend/app/api/trainer_email_verification.py) |
 | `/auth/email-change/{change_id}/reconcile` | Cancel, reconcile or verify email | Personal state, updates Trainer notice when applicable | Security email to previous address on confirmed change | Never expose code or address | [email_changes](../../backend/app/api/email_changes.py), [trainer_email_verification](../../backend/app/api/trainer_email_verification.py) |

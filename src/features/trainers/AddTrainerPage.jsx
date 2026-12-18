@@ -1,4 +1,4 @@
-import BusyLabel from '../../components/BusyLabel.jsx'
+import CreateLabel from '../../components/CreateLabel.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { canEditTrainerRates, canManageTrainerGrants } from '../../app/permissions.js'
 import { useEffect, useRef } from 'react'
@@ -80,9 +80,9 @@ export default function AddTrainerPage({ onName, viewer, policy, trainers, onCan
     update({ availabilityBlocks: [] })
   }
 
-  const save = async original => {
+  const save = async (original, inDialog = false) => {
     const version = recovery?.version()
-    if (!updateCreation({ saving: true, submitted: realAuthentication ? original : null, errors: {} }, version)) return
+    if (!updateCreation({ saving: true, inDialog, submitted: realAuthentication ? original : null, errors: {} }, version)) return
     try {
       const result = await onCreate(original)
       updateCreation({ created: result, submitted: null, saving: false }, version)
@@ -129,7 +129,7 @@ export default function AddTrainerPage({ onName, viewer, policy, trainers, onCan
         ].filter(Boolean).join(' '),
         confirmLabel: 'Create Trainer',
       }, async () => {
-        await save(structuredClone(draft))
+        await save(structuredClone(draft), true)
       })
     } catch (error) {
       setErrors({ save: error instanceof Error ? error.message : 'Trainer creation failed. Please try again.' })
@@ -207,8 +207,8 @@ export default function AddTrainerPage({ onName, viewer, policy, trainers, onCan
           {Object.keys(errors).some(key => key !== 'save') && <p className="onboarding-error" role="alert">{Object.entries(errors).find(([key]) => key !== 'save')?.[1]}</p>}
           <div className="onboarding-step-actions">
             {!returningToReview && previous && <button data-action-size="creation" type="button" className="onboarding-button" disabled={saving || Boolean(submitted)} onClick={() => goTo(stepIndex - 1)} aria-label={`Back to ${previous.title}`}>Back</button>}
-            <button data-action-size="creation" type="submit" className="onboarding-button primary" disabled={saving} aria-label={saving ? 'Creating' : submitted ? 'Check Trainer Creation' : reviewing ? 'Create Trainer' : returningToReview ? 'Return to Review & Confirm' : `Continue to ${next.title}`}>
-              {saving ? <BusyLabel>Creating</BusyLabel> : submitted ? "Check Trainer" : reviewing ? 'Create Trainer' : returningToReview ? "Review & Confirm" : 'Continue'}
+            <button data-action-size="creation" type="submit" className="onboarding-button primary" disabled={saving} aria-busy={saving} aria-label={saving ? 'Create Trainer' : submitted ? 'Check Trainer Creation' : reviewing ? 'Create Trainer' : returningToReview ? 'Return to Review & Confirm' : `Continue to ${next.title}`}>
+              {submitted && !saving ? "Check Trainer" : reviewing || saving ? <CreateLabel busy={saving && !creation.inDialog} /> : returningToReview ? "Review & Confirm" : 'Continue'}
             </button>
           </div>
         </Panel>

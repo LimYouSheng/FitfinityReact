@@ -123,8 +123,8 @@ class PortableFoundationTests(unittest.TestCase):
             "Other account",
             "Copy the temporary password above into <b>Password</b>",
             "6-digit code",
-            "OneFitfinity sign-in",
-            "OneFitfinity daily",
+            "OneFitfinity — your email address",
+            "Use this same entry for sign-in and daily verification.",
             "Safari",
             "Share",
             "Add to Home Screen",
@@ -136,6 +136,7 @@ class PortableFoundationTests(unittest.TestCase):
         self.assertLess(message.index("privacy notice"), message.index("Open the staff portal"))
         self.assertLess(message.index("Account name"), message.index("Secret key"))
         self.assertNotIn("Google Authenticator", message)
+        self.assertNotIn("second entry", message)
         self.assertLess(message.index("Enter code manually"), message.index("6-digit code"))
         self.assertEqual(changed["MfaConfiguration"], "ON")
         self.assertEqual(actual["Resources"]["StaffPool"]["DeletionPolicy"], "Retain")

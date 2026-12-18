@@ -360,7 +360,7 @@ export default function AppShell({
                     setDiagnosticsOpen(true)
                   }}>App diagnostics</button>
 
-                  <button type="button" className="profile-menu-danger" role="menuitem" onClick={onSignOut}>
+                  <button type="button" className="profile-menu-danger" role="menuitem" onClick={() => { setProfileOpen(false); onSignOut() }}>
                     Sign Out
                   </button>
                 </div>

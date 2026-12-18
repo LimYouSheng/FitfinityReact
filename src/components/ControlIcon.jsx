@@ -1,4 +1,9 @@
+const shield = 'M12 2 4 5v6c0 5 3.5 9 8 11 4.5-2 8-6 8-11V5L12 2Z'
 const paths = {
+  authenticator: shield + 'M8 12l2.7 2.7L16 9.4',
+  authenticatorPending: shield + 'M12 7v5l3 1.8',
+  authenticatorAlert: shield + 'M12 7v5m0 3v.1',
+  reset: 'M3.5 10a8.5 8.5 0 1 1 .8 6M3.5 4.5V10h5.6',
   erase: 'm3 14 11-11a2 2 0 0 1 3 0l4 4a2 2 0 0 1 0 3L11 20H7l-4-4a1.4 1.4 0 0 1 0-2ZM8 9l7 7m-5 4h11',
   email: 'M3 5h18v14H3zM3 5l9 7 9-7',
   signOut: 'M14 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5M8 7l-5 5 5 5M3 12h12',

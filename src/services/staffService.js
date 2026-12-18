@@ -2,12 +2,12 @@ import { ADMIN_APPROVAL_FIELDS, defaultAdminApprovals, emptyDangerZone, validDan
 import { adminErrors } from '../app/adminOnboarding.js'
 import { businessClock } from '../app/clock.js'
 import { requireActiveActor } from '../app/scheduleChanges.js'
-import { delay, mockDb } from './mockDb.js'
+import { delay, mockDb, requireDemoAuthenticatorSetup } from './mockDb.js'
 import { createUuid } from '../utils/uuid.js'
 
 const adminRecord = user => ({ id: user.id, version: user.version ?? 1, role: 'admin', status: user.status ?? 'active',
   details: { name: user.name, email: user.email ?? '', phone_country_code: user.phone?.countryCode ?? '+65', phone_number: user.phone?.number ?? '', birthday: user.birthday ?? '', gender: user.gender ?? '' },
-  dangerZone: structuredClone(user.dangerZone ?? emptyDangerZone()),
+  dangerZone: { ...emptyDangerZone(), ...user.dangerZone },
   approvalNeeded: Object.fromEntries(ADMIN_APPROVAL_FIELDS.map(([key]) => [key, user.approvalNeeded?.[key] ?? false])),
 })
 
@@ -42,7 +42,7 @@ export const staffService = {
       } else if (body.operation === 'approvals') {
         if (user.status === 'inactive' || !body.approvalNeeded || Object.keys(body.approvalNeeded).length !== ADMIN_APPROVAL_FIELDS.length || ADMIN_APPROVAL_FIELDS.some(([key]) => typeof body.approvalNeeded[key] !== 'boolean')) throw new Error('Review the complete approval requirements.')
         if (Object.hasOwn(body, 'dangerZone')) {
-          if (!validDangerZone(body.dangerZone)) throw new Error('Review all three Danger Zone permissions.')
+          if (!validDangerZone(body.dangerZone)) throw new Error('Review all four Danger Zone permissions.')
           user.dangerZone = structuredClone(body.dangerZone)
         }
         user.approvalNeeded = structuredClone(body.approvalNeeded)
@@ -91,6 +91,7 @@ export const staffService = {
       if ([...db.users, ...db.trainers].some(record => record.email?.trim().toLowerCase() === email)) throw Object.assign(new Error('This email already belongs to a staff account or trainer.'), { code: 'STAFF_EMAIL_EXISTS' })
       const user = { id: createUuid(), name: body.name.trim(), email, role: 'admin', status: 'active', approvalNeeded: defaultAdminApprovals(), profile: 'Admin', phone: draft.phone, birthday: body.birthday, gender: body.gender }
       db.users.push(user)
+      requireDemoAuthenticatorSetup(db, 'admin', user.id)
       result = { id: user.id, name: user.name, email, role: 'admin', invitation: 'demo' }
       db.staffInvitations.push({ requestKey, actorId: owner.id, body: digest, result })
     })

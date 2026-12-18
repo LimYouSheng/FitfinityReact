@@ -168,6 +168,11 @@ def maintain(service):
                 pending_id=None, pending_cipher=None, pending_session_id=None, pending_until=None
             )
         )
+        session.execute(
+            update(AuthDailyFactor)
+            .where(AuthDailyFactor.setup_until <= now)
+            .values(setup_step=None, setup_id=None, setup_cipher=None, setup_until=None)
+        )
     revoked = service.drain_revocations(limit=100)
     with service.db.transaction() as session:
         flows = session.execute(

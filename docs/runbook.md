@@ -1,6 +1,6 @@
 # Fitfinity operations runbook
 
-*Documentation review · 16 December 2026, 13:05 SGT*
+*Documentation review · 18 December 2026, 11:57 SGT*
 
 For authorised operators of the developer AWS environment and future production releases. This Runbook owns routine operations, monitoring, incidents and dependency maintenance; [Deployment](deployment/index.md) owns setup, release, recovery, configuration and infrastructure inventory. Treat draft operational proposals as unapproved. [Security infrastructure](security/security-infrastructure.md) maps controls and remaining layers. This document does not claim that current source is deployed or planned monitoring is active. Confirm the target account, environment and deployed revision before acting. [Progress](../PROGRESS.md) owns current evidence and pending work, [Business rules](business-rules.md) owns rules, and [Development](development.md) owns local setup and verification commands.
 
@@ -144,14 +144,18 @@ Before activation: define service/environment labels and correlation; review red
 
 ### 5.2 Operator-assisted lost-authenticator recovery
 
-This is a controlled operator procedure, not an app-admin feature. [The recovery policy](business-rules.md#br-008) governs it. Preparation and synthetic drills do not authorize a live reset; first bind the deployment and obtain the applicable provider/database authorization.
+Check [recovery activation](deployment/workflows/index.md#staff-authenticator-recovery) if status is unavailable. The Owner can reset active Admins and Trainers. An Admin with **Reset Trainer Authenticators** can reset active Trainers only. First verify the person independently. Check their profile and email, choose **Security → Reset**, then enter your own fresh authenticator code. Staff must register their own replacement at next sign-in. Only the Owner may delegate Trainer recovery. A previous two-entry Owner needs the operator procedure below before the first in-app reset.
+
+An uncertain response requires reconciliation. Check the request UUID, actor, identity and completion time in `authenticator_resets`, the identity state and provider audit records. A completed receipt needs no further deletion. For an open receipt keep the identity inactive. Verify the exact provider outcome before restoring access and closing the receipt in the same reviewed transaction. Never replay a provider write on a timeout.
+
+For the Owner, an independently authorized operator follows [BR-008](business-rules.md#br-008) and the steps below. Obtain the applicable provider and database authorization before live action.
 
 1. Open an access-controlled recovery case. Independently verify the person against trusted records; record the verifier, approving operator, case reference and timestamps. Never collect passwords, codes or TOTP secrets in the case.
 2. Verify the AWS account, Singapore region, pool/app client, staff UUID, immutable issuer/subject and provider Username. Use `python -m app.auth.admin check-config` in the reviewed environment. Confirm the same enabled provider identity and verified recovery address. Stop on a mismatch, pending email change or unsupported second factor; pool-wide software-token MFA stays required.
 3. In a reviewed database transaction, lock the exact authentication account then mapped identity and set that identity inactive, matching all bound identifiers. The existing identity trigger advances its epoch and closes its sessions; old challenge flows also lose authority. Record the transaction receipt and verify revocation. Do not deactivate the Trainer/client business records or touch another identity.
-4. With separately authorized operator IAM, call Cognito `AdminUserGlobalSignOut`, then `AdminDeleteSoftwareToken` for that exact pool/Username. Retain sanitized request IDs and CloudTrail evidence in the case. Never replace the user/subject, disable pool MFA or use MFA preference changes as a factor reset. Runtime IAM receives no administrator recovery permissions.
+4. With separately authorized operator IAM, call Cognito `AdminUserGlobalSignOut`, then `AdminDeleteSoftwareToken` for that exact pool/Username. Retain sanitized request IDs and CloudTrail evidence in the case. Never replace the user/subject, disable pool MFA or use MFA preference changes as a factor reset. The app cannot reset the Owner.
 
-For a daily-MFA-enabled account, confirmed provider recovery also requires removing only the reviewed account’s old daily factor under operator database authority while the identity remains disabled. Recheck the exact credential ID before deletion. An uncertain provider response must retain that factor and disabled identity. Restore the identity only after confirmed recovery; the next fresh full sign-in must enroll a new daily factor before protected access. Runtime IAM/database roles receive no new recovery deletion power.
+   In the operator procedure, keep the old encrypted credential until provider removal is confirmed. Then lock the reviewed account, clear only its factor and pending setup before restoration and preserve audit records. In-app staff resets clear the local credential when suspending the identity.
 5. Confirm the same enabled subject has no old software-token registration. A timeout or uncertain response leaves the application identity inactive; reconcile the exact action and provider/audit evidence before proceeding. Do not blindly repeat a reset that could erase a newly enrolled authenticator.
 6. After confirmed reset and a coordinated handoff, restore only that mapped identity to active in a reviewed transaction. Its epoch advances again; old sessions/flows stay invalid. The staff member signs in, enrolls their own authenticator and proves fresh sign-out/re-login. Check required MFA and close the recovery case with evidence; suspend access again if verification fails.
 

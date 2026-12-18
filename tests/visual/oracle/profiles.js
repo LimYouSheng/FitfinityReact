@@ -7,7 +7,12 @@ export async function account({ id, page, fixture, button, click, field, open })
     await fixture('auth', ({ 3: 'verify', 4: 'unlock', 5: 'enroll' })[id] ?? 'login')
     await expect(page.locator('.auth-card')).toBeVisible()
     if (id === 2) await expect(button('Install OneFitfinity')).toBeVisible()
-    if (id === 5) await expect(field('Authenticator code')).toBeVisible()
+    if (id === 5) {
+      await field('Email').fill('review@example.test')
+      await field('Password').fill('review-password')
+      await click('Sign In')
+      await expect(field('Authenticator code')).toBeVisible()
+    }
     if (id >= 12) {
       await click('Forgot password?')
       await field('Email').fill('review@example.test')
@@ -126,7 +131,7 @@ export async function directory(ui) {
   const { id, data, page, click, field, open, tab } = ui
   if (id === 257 || id === 259) {
     const delegated = id === 259
-    data.users.find(user => user.id === 'jamie').dangerZone = { trainerRates: false, remuneration: false, trainerGrants: delegated }
+    data.users.find(user => user.id === 'jamie').dangerZone = { trainerRates: false, remuneration: false, trainerGrants: delegated, resetTrainerAuthenticators: false }
     data.trainers.find(row => row.id === 't1').approvalNeeded = {
       availability: false, sessionTime: true, trainerReassignment: true, fixedWeeklySchedule: false, addClient: true, managePackages: false,
     }
@@ -201,19 +206,23 @@ export async function directory(ui) {
   }
   if (id === 137 || id === 138) await expect(page.locator('main .inline-inactive').filter({ hasText: 'Pending' }).first()).toBeVisible()
   if ([36, 37, 38, 41].includes(id)) {
-    await expectProfileTabs(page, 'managerViewingTrainer')
+    await expectProfileTabs(page, 'ownerViewingTrainer')
   }
   if ([39, 40].includes(id)) await expectProfileTabs(page, 'ownerViewingAdmin')
   if (id === 37) await page.locator('.profile-email-pencil').first().click()
   if ([38, 40, 41].includes(id)) await tab('Permissions')
   if (id === 40) {
+    const toggles = page.locator('.approval-group h3 button')
+    await expect(toggles).toHaveText(['Default', 'Library & Content', 'Danger Zone'])
+    for (const toggle of await toggles.all()) await toggle.click()
     const danger = page.getByRole('region', { name: 'Danger Zone' })
-    await expect(danger.getByRole('checkbox')).toHaveCount(3)
-    await expect(danger.getByRole('checkbox', { checked: false })).toHaveCount(3)
+    await expect(danger.getByRole('checkbox')).toHaveCount(4)
+    await expect(danger.getByRole('checkbox', { checked: false })).toHaveCount(4)
+    await expect(danger.getByRole('checkbox', { name: /^Reset Trainer Authenticators/ })).toBeDisabled()
     await expect(danger.getByText('Edit individual permissions on Trainer profiles.', { exact: true })).toBeVisible()
     await expect(page.getByRole('checkbox', { name: 'Change Trainer assignments', exact: true })).toBeChecked()
     await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(15)
-    await expect(page.getByRole('checkbox', { checked: false })).toHaveCount(5)
+    await expect(page.getByRole('checkbox', { checked: false })).toHaveCount(6)
   }
   if (id === 38 || id === 40) await click('Edit')
   if (id === 41 && await page.locator('.profile-menu summary').isVisible()) await page.locator('.profile-menu summary').click()

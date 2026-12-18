@@ -1,3 +1,4 @@
+import AuthenticatorSecurity from './AuthenticatorSecurity.jsx'
 import { useNotifications } from '../../components/NotificationProvider.jsx'
 import { DeactivateMenuItem } from '../../components/LifecycleAction.jsx'
 import SavingLabel from '../../components/SavingLabel.jsx'
@@ -10,15 +11,16 @@ import Panel from '../../components/Panel.jsx'
 import ProfileNavigation from '../../components/ProfileNavigation.jsx'
 import StatusBadge from '../../components/StatusBadge.jsx'
 import StaffPersonalFields from '../../components/StaffPersonalFields.jsx'
+import ControlIcon from '../../components/ControlIcon.jsx'
 import ApprovalSetting from '../../components/ApprovalSetting.jsx'
 import { useEditGuard } from '../../components/EditGuardProvider.jsx'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
-import { ADMIN_APPROVAL_GROUPS, DANGER_ZONE, emptyDangerZone } from '../../app/adminApprovals.js'
+import { DEFAULT_PERMISSION_GROUPS, LIBRARY_CONTENT_FIELDS, DANGER_ZONE, emptyDangerZone } from '../../app/adminApprovals.js'
 import { adminErrors, adminPayload } from '../../app/adminOnboarding.js'
 import { phoneDraft, staffProfilePhone } from '../../app/contact.js'
 import ProfileInformation from '../../components/ProfileInformation.jsx'
 
-export default function AdminManagementPage({ services, selectedId, readPage, readRevision, today, onNavigate, onCreate, creating = false }) {
+export default function AdminManagementPage({ viewerRole, demo, services, selectedId, readPage, readRevision, today, onNavigate, onCreate, creating = false }) {
   const [loaded, setLoaded] = useState(null)
   const selection = `${selectedId ?? 'list'}/${creating}`
   const retained = selectedId ? services.peekRead?.({ key: `details/admins/${JSON.stringify(selectedId)}` }) : null
@@ -35,7 +37,7 @@ export default function AdminManagementPage({ services, selectedId, readPage, re
   }, [selectedId, revision, selection, readPage])
   return <>
     {error && <FailureFeedback error={error} onRecover={() => setRevision(value => value + 1)} reading retained />}
-    {selectedId ? <AdminProfile key={selectedId} loading={!records} record={records ?? { id: selectedId, details: {}, approvalNeeded: {} }} today={today}
+    {selectedId ? <AdminProfile demo={demo} readStatus={services.authenticatorStatus} onReset={viewerRole === 'owner' ? services.resetAuthenticator : undefined} key={selectedId} loading={!records} record={records ?? { id: selectedId, details: {}, approvalNeeded: {} }} today={today}
       onSave={body => services.staffService.update({ id: selectedId, body })} onSaved={value => setLoaded({ selection, value })} />
       : <AdminDirectory loading={!records} records={records ?? []} readPage={readPage} revision={readRevision} onNavigate={onNavigate} onCreate={onCreate} />}
   </>
@@ -46,7 +48,17 @@ function personalDraft(record) {
   return { ...details, phone: phoneDraft(staffProfilePhone(details), details.phone_country_code) }
 }
 
-function AdminProfile({ loading = false, record, today, onSave, onSaved }) {
+function PermissionCategory({ title, danger = false, children }) {
+  const [expanded, setExpanded] = useState(false)
+  return <section className={danger ? 'approval-group danger-zone' : 'approval-group'} aria-label={title}>
+    <h3><button type="button" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>
+      {title}<ControlIcon name="chevron" />
+    </button></h3>
+    {expanded && children}
+  </section>
+}
+
+function AdminProfile({ demo, readStatus, onReset, loading = false, record, today, onSave, onSaved }) {
   const { notify } = useNotifications()
   const [tab, setTab] = useState('general')
   const [editor, setEditor] = useState(null)
@@ -92,6 +104,12 @@ function AdminProfile({ loading = false, record, today, onSave, onSaved }) {
     else await confirm({ title: operation === 'deactivate' ? `Deactivate ${record.details.name}?` : operation === 'reactivate' ? `Reactivate ${record.details.name}?` : 'Save changes?',
       message: operation === 'deactivate' ? 'Existing sign-ins will end. The account and history will be retained.' : operation === 'reactivate' ? 'This Admin must sign in afresh. Existing approval requirements are retained.' : 'Save the reviewed Admin information?', confirmLabel: operation === 'deactivate' ? 'Deactivate Admin' : operation === 'reactivate' ? 'Reactivate Admin' : 'Confirm', danger: operation === 'deactivate' }, commit)
   }
+  const permissionGrid = fields => <div className="approval-grid">
+    {fields.map(([key, label]) => <ApprovalSetting key={key} loading={loading} label={label}
+      checked={(editor === 'approvals' ? requirements : record.approvalNeeded)[key] === false}
+      disabled={editor !== 'approvals' || busy || Boolean(attempt)}
+      onChange={checked => setRequirements(value => ({ ...value, [key]: !checked }))} />)}
+  </div>
   const supervised = Object.values(record.approvalNeeded).filter(Boolean).length
   const heading = (label, kind) => <div className="section-head"><h2>{label}</h2>
     {editor === kind ? <div className="exercise-edit-actions"><button data-action-size="form" type="button" className="secondary-button" disabled={busy || Boolean(attempt)} onClick={() => { setEditor(null); setAttempt(null); setErrors({}) }}>Cancel</button>
@@ -102,7 +120,7 @@ function AdminProfile({ loading = false, record, today, onSave, onSaved }) {
     <div className="page-head profile-identity-card"><div className="profile-identity-main"><ProfileAvatar name={record.details.name} /><div><span className="eyebrow">Admin</span><h1>{loading ? <LoadingIndicator label="Loading admin name…" /> : record.details.name}</h1></div></div>
       <div className="profile-card-statuses" aria-label="Admin status"><StatusBadge className="profile-autonomy-badge" tone={loading ? 'neutral' : supervised ? 'amber' : 'green'}>{loading ? <LoadingIndicator label="Loading need approval…" /> : supervised ? `${supervised} need approval` : 'Fully autonomous'}</StatusBadge><StatusBadge tone={loading ? 'neutral' : record.status === 'active' ? 'green' : 'neutral'}>{loading ? <LoadingIndicator label="Loading admin status…" /> : record.status === 'active' ? 'Active' : 'Inactive'}</StatusBadge></div>
     </div>
-      <ProfileNavigation items={[['general', 'Overview'], ['approvals', 'Permissions']]} activeKey={tab}
+      <ProfileNavigation items={[['general', 'Overview'], ['approvals', 'Permissions'], ...(onReset ? [['security', 'Security']] : [])]} activeKey={tab}
         onSelect={key => { if (!busy && !attempt) guardNavigation(() => { setEditor(null); setErrors({}); setTab(key) }) }}>
         {!loading && (record.status === 'active'
           ? <DeactivateMenuItem label={attempt?.operation === 'deactivate' ? 'Check Deactivation' : 'Deactivate Admin'}
@@ -112,6 +130,8 @@ function AdminProfile({ loading = false, record, today, onSave, onSaved }) {
             </button>)}
       </ProfileNavigation>
       <div className="stack-gap">
+        {tab === 'security' && onReset && <AuthenticatorSecurity demo={demo} readStatus={readStatus} role="admin" profileId={record.id} name={record.details.name}
+          email={record.details.email} disabled={loading || busy || record.status !== 'active'} onReset={onReset} />}
         {tab === 'general' && <Panel className={editor === 'details' ? 'detail-surface editing-section' : 'detail-surface'}>
           {heading('General Information', 'details')}
           {editor === 'details' ? <fieldset className="onboarding-step-body" disabled={busy || Boolean(attempt)}><div className="onboarding-grid">
@@ -121,18 +141,23 @@ function AdminProfile({ loading = false, record, today, onSave, onSaved }) {
         </Panel>}
         {tab === 'approvals' && <Panel className={editor === 'approvals' ? 'detail-surface editing-section' : 'detail-surface'}>
           {heading('Permissions', 'approvals')}
-          <div className="stack-gap">{ADMIN_APPROVAL_GROUPS.map(([group, fields]) => <section key={group} className="approval-group" aria-label={group}>
-            <h3>{group}</h3><div className="approval-grid">{fields.map(([key, label]) => <ApprovalSetting loading={loading} key={key} label={label} checked={(editor === 'approvals' ? requirements[key] : record.approvalNeeded[key]) === false} disabled={editor !== 'approvals' || busy || Boolean(attempt)} onChange={checked => setRequirements(value => ({ ...value, [key]: !checked }))} />)}</div>
-          </section>)}
-            <section className="approval-group danger-zone" aria-label="Danger Zone">
-              <h3>Danger Zone</h3>
-              <div className="approval-grid">{DANGER_ZONE.map(([key, label, description]) =>
-                <ApprovalSetting key={key} loading={loading} label={label} description={description}
-                  checked={(editor === 'approvals' ? grants : record.dangerZone)?.[key] === true}
-                  disabled={editor !== 'approvals' || busy || Boolean(attempt)}
-                  onChange={checked => setGrants(value => ({ ...value, [key]: checked }))} />
-              )}</div>
-            </section>
+          <div>
+            <PermissionCategory title="Default">
+              {DEFAULT_PERMISSION_GROUPS.map(([group, fields]) => <section key={group} aria-label={group}>
+                <h4>{group}</h4>
+                {permissionGrid(fields)}
+              </section>)}
+            </PermissionCategory>
+            <PermissionCategory title="Library & Content">
+              {permissionGrid(LIBRARY_CONTENT_FIELDS)}
+            </PermissionCategory>
+            <PermissionCategory title="Danger Zone" danger>
+              <div className="approval-grid">{DANGER_ZONE.map(([key, label, description]) => <ApprovalSetting key={key} loading={loading}
+                label={label} description={description}
+                checked={(editor === 'approvals' ? grants : record.dangerZone)?.[key] === true}
+                disabled={editor !== 'approvals' || busy || Boolean(attempt)}
+                onChange={checked => setGrants(value => ({ ...value, [key]: checked }))} />)}</div>
+            </PermissionCategory>
           </div>
         </Panel>}
         {errors.save && <FailureFeedback error={errors.save} />}

@@ -1,8 +1,8 @@
 # Database schema
 
-*Documentation review · 17 December 2026, 10:25 SGT*
+*Documentation review · 18 December 2026, 11:29 SGT*
 
-The source map covers **113 application PostgreSQL tables** through the 66 Alembic revisions ending at `20261217_0066`. It excludes migration bookkeeping (`alembic_version`), PostgreSQL system tables and test-only fixtures. The original inventory was reviewed against `68b2eb2`.
+The source map covers **114 application PostgreSQL tables** through the 68 Alembic revisions ending at `20261218_0068`. It excludes migration bookkeeping (`alembic_version`), PostgreSQL system tables and test-only fixtures. The original inventory was reviewed against `68b2eb2`.
 
 **Deployment distinction:** this is a source-derived schema map verified in disposable local PostgreSQL 17.11. It is not an inspection of deployed RDS or customer records; the deployed migration head remains separately verified during release. Table presence does not certify provider, device or production acceptance.
 
@@ -18,7 +18,7 @@ FastAPI persists staff identity, client/package/session state and immutable comm
 
 ```mermaid
 flowchart LR
-  API["FastAPI + SQLAlchemy"] --> DB["PostgreSQL · 113 application tables"]
+  API["FastAPI + SQLAlchemy"] --> DB["PostgreSQL · 114 application tables"]
   DB --> G0["Staff identity and authentication · 12"]
   DB --> G1["Clients and package purchases · 10"]
   DB --> G2["Sessions, plans and completion · 12"]
@@ -60,6 +60,7 @@ Clients do not receive staff login accounts. `trainers.user_id` is nullable; a T
 | [`staff_identities`](../../backend/app/models/people.py) | PK: `id`; UK: `id, user_id`; `issuer, subject`; `user_id, issuer` | Provider issuer/subject and username linked to the local staff account. |
 | [`auth_accounts`](../../backend/app/models/authentication.py) | PK: `user_id` | Account-wide revocation epoch and pending authentication barrier. |
 | [`auth_flows`](../../backend/app/models/authentication.py) | PK: `id`; UK: `handle_hash` | Expiring sign-in/recovery challenge state and bounded attempts. |
+| [`authenticator_resets`](../../backend/app/models/authentication.py) | PK request UUID, actor and target identity FKs | Reset receipt and completion time |
 | [`auth_daily_factors`](../../backend/app/models/authentication.py) | PK/FK: `user_id` → staff_users; pending session FK → auth_sessions | Encrypted active/pending daily factor, consumed step, bounded attempts and pending expiry; local feature remains off. |
 | [`auth_sessions`](../../backend/app/models/authentication.py) | PK: `id`; UK: `handle_hash` | Hashed session handles, encrypted provider tokens, expiry and refresh leases. |
 | [`trainers`](../../backend/app/models/people.py) | PK: `id`; UK: `email`; `user_id` | Trainer profile, rates, approval policy and optional staff-account association. |
@@ -306,7 +307,7 @@ Database constraints protect structural invariants even if a writer bypasses the
 - For schema changes, apply the complete migration chain to disposable PostgreSQL, inspect final tables/columns/PK/FK/unique indexes/checks/triggers, compare model table coverage and update the affected inventories/diagrams. Separately verify populated migration, concurrency, authorization and recovery behavior with the existing backend/API-browser suites.
 
 
-`backend/app/runtime-grants.json` is the explicit runtime privilege inventory for the 113 application tables plus `alembic_version`; it does not grant access to future tables. The private populated-upgrade service applies missing reviewed grants in the same transaction as migrations and refuses excessive grants, unexpected tables/owners, column grants, runtime memberships or future-table defaults. An already-current schema is verified without silently repairing its permissions. Historical bootstrap contracts remain unchanged. Source/test preparation is separate from observed deployed grants.
+`backend/app/runtime-grants.json` is the explicit runtime privilege inventory for the 114 application tables plus `alembic_version`; it does not grant access to future tables. The private populated-upgrade service applies missing reviewed grants in the same transaction as migrations and refuses excessive grants, unexpected tables/owners, column grants, runtime memberships or future-table defaults. An already-current schema is verified without silently repairing its permissions. Historical bootstrap contracts remain unchanged. Source/test preparation is separate from observed deployed grants.
 
 ## Owner contacts
 
@@ -326,7 +327,9 @@ Revision 0057 adds `assessment_pdf_exports` and `assessment_pdf_imports` (PK id,
 
 ## Daily MFA storage
 
-Revision 0058 adds auth_daily_factors and nullable daily_mfa_at/daily_mfa_request_id on auth_sessions without extending any existing expiry. Active credentials require an encrypted secret, credential ID and consumed step; pending enrollment is an all-or-none tuple tied to a session. Existing operator maintenance clears expired pending secrets/references before deleting old closed sessions, in separate transactions to preserve lock order. Runtime grants allow SELECT/INSERT/UPDATE, with no DELETE grant on factors. Populated downgrade refuses to discard factor or session MFA state. Source mapping is verified in isolated PostgreSQL; no AWS migration has run.
+[Revision 0068](../../backend/migrations/versions/20261218_0068_trainer_authenticator_grant.py) adds `staff_users.reset_trainer_authenticators`. It defaults to false, can be true only for Admins and must be revoked before downgrade.
+
+Revision 0058 added account factors and daily session timestamps. [Revision 0067](../../backend/migrations/versions/20261218_0067_shared_authenticator.py) adds a shared-factor flag, setup flow ID, encrypted setup, expiry and attempted time step. The partial unique index allows one unfinished reset per identity. Downgrade refuses to discard reset evidence or active or pending shared credentials.
 
 ### Withdrawing a pending email change
 

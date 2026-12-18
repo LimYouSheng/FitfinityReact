@@ -3,7 +3,7 @@ import { canManageTrainerGrants, managesOperations, canEditTrainerRates } from '
 import { adminProjection } from '../app/adminProjection.js'
 import { sessionIsInactive } from '../app/clientPackages.js'
 import { requireActiveActor, sameAvailability, validateAvailability } from '../app/scheduleChanges.js'
-import { delay, mockDb } from './mockDb.js'
+import { delay, mockDb, requireDemoAuthenticatorSetup } from './mockDb.js'
 import { activeTrainers, trainerSelectableForAvailability } from '../app/status.js'
 import { appendSavedEditMessage, savedFields } from './editMessage.js'
 import { buildTrainerRecord, nextTrainerId, normalizeTrainerEmail, trainerProfileDraft, trainerStepErrors, validateTrainerDraft } from '../app/trainerOnboarding.js'
@@ -40,6 +40,7 @@ export const trainerService = {
       createdId = nextTrainerId(db.trainers, db.users)
       const trainer = buildTrainerRecord(source, createdId)
       db.trainers.push(trainer)
+      requireDemoAuthenticatorSetup(db, 'trainer', trainer.id)
       // Development identity only, so owner/trainer flows can be exercised before auth.
       db.users.push({ id: `u-${trainer.id}`, role: 'trainer', status: 'active', trainerId: trainer.id, name: trainer.name, email: trainer.email, profile: 'Trainer' })
       db.messages ??= []

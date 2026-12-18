@@ -58,6 +58,9 @@ it('creates one Admin with personal details, no trainer record, and no email cla
   const before = mockDb.read(), key = crypto.randomUUID()
   const created = await staffService.createAdmin(body, key, owner())
   expect(created).toMatchObject({ role: 'admin', invitation: 'demo' })
+  const target = { role: 'admin', profileId: created.id }
+  await expect(mockPortalAdapter.authenticatorStatus(target)).resolves.toBe('setup_pending')
+  await expect(mockPortalAdapter.resetAuthenticator({ ...target, code: '123456' })).rejects.toMatchObject({ status: 409 })
   expect(mockDb.read().users.find(row => row.id === created.id)).toMatchObject({ phone: { countryCode: '+65', number: '91234567' }, birthday: body.birthday, gender: body.gender })
   expect(mockDb.read().trainers).toEqual(before.trainers)
   expect(await staffService.createAdmin(body, key, owner())).toEqual(created)
@@ -122,6 +125,11 @@ it('allows Admin trainer onboarding with Owner-configured defaults without recei
   const result = await mockPortalAdapter.invoke({ service: 'trainerService', operation: 'create', input: { draft } })
   expect(result).not.toHaveProperty('rates')
   expect(mockDb.read().trainers.find(row => row.id === result.id).rates).toEqual(mockPolicy.trainerRates)
+  signIn(owner().id)
+  mockDb.reload()
+  const target = { role: 'trainer', profileId: result.id }
+  await expect(mockPortalAdapter.authenticatorStatus(target)).resolves.toBe('setup_pending')
+  await expect(mockPortalAdapter.resetAuthenticator({ ...target, code: '123456' })).rejects.toMatchObject({ status: 409 })
 })
 it('rechecks stored rate permissions including forged, delegated and revoked access', async () => {
   const created = await create(), db = mockDb.read(), admin = db.users.find(row => row.id === created.id)
@@ -136,23 +144,23 @@ it('rechecks stored rate permissions including forged, delegated and revoked acc
     const record = await staffService.getById(admin.id, owner())
     return staffService.update(admin.id, { operation: 'approvals', expectedVersion: record.version, approvalNeeded: record.approvalNeeded, dangerZone }, owner())
   }
-  await grant({ trainerRates: true, remuneration: false, trainerGrants: false })
+  await grant({ trainerRates: true, remuneration: false, trainerGrants: false, resetTrainerAuthenticators: false })
   const saved = await mockPortalAdapter.invoke({ service: 'trainerService', operation: 'update', input: { id: 't1', patch } })
   expect(saved.rates).toEqual(patch.rates)
   const ratesOnly = await mockPortalAdapter.load()
   expect(ratesOnly.data.trainers.find(row => row.id === 't1').rates).toEqual(patch.rates)
   expect(ratesOnly.data.remunerationViews).toBeUndefined()
-  await grant({ trainerRates: false, remuneration: true, trainerGrants: false })
+  await grant({ trainerRates: false, remuneration: true, trainerGrants: false, resetTrainerAuthenticators: false })
   const payOnly = await mockPortalAdapter.load()
   expect(payOnly.data.remunerationViews.length).toBeGreaterThan(0)
   expect(payOnly.data.trainers[0]).not.toHaveProperty('rates')
   await expect(trainerService.update('t1', patch, ratesOnly.user)).rejects.toThrow('restricted')
   const controls = { availability: false, sessionTime: true, trainerReassignment: false, fixedWeeklySchedule: true, addClient: true, managePackages: false }
   await expect(trainerService.updateAutonomy('t1', controls, payOnly.user)).rejects.toThrow('restricted')
-  await grant({ trainerRates: false, remuneration: false, trainerGrants: true })
+  await grant({ trainerRates: false, remuneration: false, trainerGrants: true, resetTrainerAuthenticators: false })
   const delegated = (await mockPortalAdapter.load()).user
   expect((await trainerService.updateAutonomy('t1', controls, delegated)).approvalNeeded).toEqual(controls)
-  await grant({ trainerRates: false, remuneration: false, trainerGrants: false })
+  await grant({ trainerRates: false, remuneration: false, trainerGrants: false, resetTrainerAuthenticators: false })
   await expect(trainerService.updateAutonomy('t1', { ...controls, availability: true }, delegated)).rejects.toThrow('restricted')
   expect(mockDb.read().trainers.find(row => row.id === 't1').approvalNeeded).toEqual(controls)
   await trainerService.update('t1', patch, owner())
@@ -186,4 +194,30 @@ it('accepts a rate-free Admin directory but fails closed if the server sends rat
   const result = directorySnapshot(raw, user)
   expect(result.data.trainers[0]).not.toHaveProperty('rates')
   expect(result.data.packages).toHaveLength(1)
+})
+
+it('separates Trainer authenticator resets from all other Admin grants and rechecks revocation', async () => {
+  const admin = await create()
+  const target = { role: 'trainer', profileId: 't1', code: '123456' }
+  const grant = async enabled => {
+    const { version, approvalNeeded } = await staffService.getById(admin.id, owner())
+    const dangerZone = { trainerRates: !enabled, remuneration: !enabled, trainerGrants: !enabled, resetTrainerAuthenticators: enabled }
+    await staffService.update(admin.id, { operation: 'approvals', expectedVersion: version, approvalNeeded, dangerZone }, owner())
+  }
+  signIn(admin.id)
+  await grant(false)
+  await expect(mockPortalAdapter.authenticatorStatus(target)).rejects.toMatchObject({ status: 403 })
+  await expect(mockPortalAdapter.resetAuthenticator(target)).rejects.toMatchObject({ status: 403 })
+  await grant(true)
+  for (const role of ['admin', 'owner']) {
+    const other = { ...target, role, profileId: role === 'admin' ? admin.id : owner().id }
+    await expect(mockPortalAdapter.authenticatorStatus(other)).rejects.toMatchObject({ status: 403 })
+    await expect(mockPortalAdapter.resetAuthenticator(other)).rejects.toMatchObject({ status: 403 })
+  }
+  await expect(mockPortalAdapter.authenticatorStatus(target)).resolves.toBe('available')
+  await mockPortalAdapter.resetAuthenticator(target)
+  await expect(mockPortalAdapter.authenticatorStatus(target)).resolves.toBe('setup_pending')
+  await grant(false)
+  await expect(mockPortalAdapter.authenticatorStatus(target)).rejects.toMatchObject({ status: 403 })
+  await expect(mockPortalAdapter.resetAuthenticator(target)).rejects.toMatchObject({ status: 403 })
 })

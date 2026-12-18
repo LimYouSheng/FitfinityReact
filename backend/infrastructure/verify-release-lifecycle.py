@@ -25,7 +25,7 @@ from schema_upgrade_plan import prepare as prepare_upgrade
 
 BACKEND = Path(__file__).resolve().parents[1]
 START = "20260924_0006"
-HEAD = "20261217_0066"
+HEAD = "20261218_0068"
 
 
 def stamped(seconds):
