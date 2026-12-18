@@ -48,7 +48,7 @@ export default function ApiSessionEntry({ id, ...actions }) {
   }, [watch, readDetail])
   if (current?.error?.resourceDenied) return <UnavailablePage message="This session is unavailable for your account." />
   return <>
-    {current?.error && <FailureFeedback error={current.error} reading retained />}
+    {current?.error && <FailureFeedback error={current.error} onRecover={() => readDetail(true)} reading retained />}
     {current?.result ? <ApiSessionDetailsRoute key={`${id}/${current.result.scope.authority}`} selectedSession={current.result.data.session} verifiedDetail={current.result.data} viewScope={current.result.scope} readDetail={readDetail} {...actions} /> : <SessionDetailsLoading />}
   </>
 }

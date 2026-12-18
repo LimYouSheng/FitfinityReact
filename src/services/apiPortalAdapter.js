@@ -599,6 +599,9 @@ export function createApiPortalAdapter(options = {}) {
             const retry = new Set()
             for (const [name, state] of Object.entries(reads.states(sessionGeneration))) {
               if (!state.error || state.errorCode === 'READ_DEFERRED') continue
+              // The session screen retries its own conditional GET on navigation.
+              // The prior error remains visible until that replacement settles.
+              if (state.loading && name.startsWith('view/session/')) continue
               retry.add(name)
               const client = /^details\/clients\/([^/]+)\/(?:notes|assessments)\//.exec(name)
               // A child version failure can be caused by a still-fresh parent.

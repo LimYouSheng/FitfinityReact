@@ -113,6 +113,7 @@ it('permits retained display after freshness expires but never after the login d
 
 it('prepares every full detail on Next and reopens them without another HTTP request', async () => {
   const ids = [directoryId(30), directoryId(31)]
+  let interrupt = false, hold = false, release
   const { adapter, fetch } = fixture((path, params, identity, directory) => {
     if (path === '/api/portal/sessions' && params.page === '2') {
       const value = calendarData()
@@ -120,8 +121,13 @@ it('prepares every full detail on Next and reopens them without another HTTP req
       return jsonResponse({ identity, page: 2, pageCount: 2, total: 12, query: '', period: 'upcoming', status: '', start: null, end: null, businessDate: directory.businessDate, value })
     }
     if (path === '/api/portal/view' && params.view === 'session') {
+      if (interrupt) return Promise.reject(new TypeError('Network unavailable'))
       const value = sessionDetailData(); value.session.id = params.subject
-      return jsonResponse({ identity, view: 'session', subject: params.subject, start: null, end: null, scope: { authority: 'b'.repeat(64), clientProfile: true, trainerProfile: true, limitedClient: false, outcomeCorrection: false }, revision: 'a'.repeat(64), unchanged: false, value })
+      const response = jsonResponse({ identity, view: 'session', subject: params.subject, start: null, end: null,
+        scope: { authority: 'b'.repeat(64), clientProfile: true, trainerProfile: true, limitedClient: false, outcomeCorrection: false },
+        revision: 'a'.repeat(64), unchanged: hold, value: hold ? null : value })
+      if (hold) return new Promise(resolve => { release = () => resolve(response) })
+      return response
     }
     return null
   })
@@ -141,4 +147,16 @@ it('prepares every full detail on Next and reopens them without another HTTP req
   expect(Object.fromEntries(params)).toEqual({ view: 'session', subject: ids[0], revision: 'a'.repeat(64) })
   for (const subject of ids) await adapter.readPortalView({ view: 'session', subject })
   expect(fetch).toHaveBeenCalledTimes(requests + 1)
+
+  // The identity check may finish before the session retry. It must not retire the retry.
+  const retry = () => adapter.readPortalView({ view: 'session', subject: ids[0], revalidate: true })
+  interrupt = true
+  await expect(retry()).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
+  interrupt = false
+  hold = true
+  const pending = retry()
+  await vi.waitFor(() => expect(release).toBeTypeOf('function'))
+  try { await adapter.load({ fresh: true, path: 'sessions/' + ids[0], resources: [] }) }
+  finally { release() }
+  expect((await pending).data.session.id).toBe(ids[0])
 })

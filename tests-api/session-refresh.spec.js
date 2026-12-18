@@ -58,8 +58,13 @@ for (const kind of ['plan', 'outcome', 'summary']) test(`${kind} draft survives 
   expect(interrupted).toBe(true)
   await expect(page.getByRole('status', { name: 'No connection', exact: true })).toBeVisible()
   await expect(field).toHaveValue(kind === 'plan' ? '17 kg' : `Retained ${kind} draft`)
-  await page.evaluate(() => window.dispatchEvent(new CustomEvent('fitfinity:navigation', { detail: { path: location.hash } })))
-  await expect(page.getByRole('status', { name: 'No connection', exact: true })).toHaveCount(0)
+  // A successful /me alone does not prove the interrupted detail was recovered.
+  const [retried] = await Promise.all([
+    page.waitForResponse(response => sessionView(response.url(), id), { timeout: 5000 }),
+    page.evaluate(() => window.dispatchEvent(new CustomEvent('fitfinity:navigation', { detail: { path: location.hash } })))
+      .then(() => expect(page.getByRole('status', { name: 'No connection', exact: true })).toHaveCount(0)),
+  ])
+  expect(retried.status()).toBe(200)
   await expect(field).toHaveValue(kind === 'plan' ? '17 kg' : `Retained ${kind} draft`)
   await (kind === 'plan' ? page : panel).getByRole('button', { name: 'Save', exact: true }).click()
   await page.getByRole('dialog').getByRole('button', { name: kind === 'plan' ? 'Save Plan' : kind === 'outcome' ? 'Save Notes' : 'Save Summary', exact: true }).click()

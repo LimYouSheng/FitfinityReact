@@ -1,6 +1,10 @@
 # Fitfinity complete journey
 
-*Last updated · 18 December 2026, 16:26 SGT*
+*Last updated · 18 December 2026, 17:03 SGT*
+
+## 18 December 2026 Singapore — Interrupted session reads
+
+The [tablet check](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50256837052/job/155012369223) timed out waiting for the offline status to clear. Both the failing trace and a passing local trace showed successful identity verification without a second session GET before saving. A focused test reproduced a missed retry with an unchanged context timestamp. Reselecting the failed view now revalidates the session. A simultaneous identity check preserves the active replacement request. The API browser tests require a successful response for the same session in addition to the original offline, draft and fresh-login assertions. The deadline is unchanged.
 
 ## 18 December 2026 Singapore — First session and Owner invitation
 

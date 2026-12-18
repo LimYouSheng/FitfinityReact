@@ -1,6 +1,6 @@
 # Owner — Developer AWS acceptance worksheet
 
-*Documentation review · 18 December 2026, 16:09 SGT*
+*Documentation review · 18 December 2026, 17:03 SGT*
 
 | Test session | Fill in |
 | --- | --- |
@@ -36,7 +36,7 @@ Run [the stateful regression](../development.md) with `npm run test:master` befo
 
 **Two staff editing one session.** Use separate browser profiles for the Trainer and Owner. Repeat with an Admin who can apply the change directly. Leave the Trainer reading a session while the other person saves a summary. Check for the latest text within the next two-minute check while the session is visible and connected. Then stop at the Trainer’s Save Summary confirmation. Have the other person save different text first. Confirm on the Trainer device and verify the conflict and intact draft. Copy any text to keep before cancelling. Cancel should reveal the saved version. Repeat with both people confirming together. Only one edit may win. Reopen on both devices and check the same saved text, original signatures, credits and pay.
 
-**Interrupted work.** Start a plan, disconnect, type a custom exercise and reconnect. Keep both exercises intact through Cancel and Save. Confirm that the offline indicator clears after a verified read. Repeat quick presses on import, plan save, signing and completion. Verify one original PDF, one plan, one signature per signer, one credit used and one pay entry. Reopen a popup immediately after dismissing it. Check motion in both themes and with reduced motion. Never use real client records.
+**Interrupted work.** Start a plan, disconnect, type a custom exercise and reconnect. Keep both exercises intact through Cancel and Save. After an interrupted read, reselect the session. Verify the offline indicator clears and the draft remains. Cancel and check the latest saved details. Repeat with personal notes and the client summary. Confirm no save occurred during reconnection. Repeat quick presses on import, plan save, signing and completion. Verify one original PDF, one plan, one signature per signer, one credit used and one pay entry. Reopen a popup immediately after dismissing it. Check motion in both themes and with reduced motion. Never use real client records.
 
 Start a fresh pass with a unique test Trainer address and new synthetic client. Check [mail readiness](../deployment/email.md#developer-walkthrough-mail-preflight) before generating notices. No reset is required. Deactivation retains historical records and the login address. If retiring a Trainer, review every affected booking and assign an available replacement before confirming. Delete Upcoming Sessions applies only to eligible unacknowledged bookings. It cannot erase completed evidence.
 
