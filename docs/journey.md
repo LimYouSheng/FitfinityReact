@@ -1,10 +1,12 @@
 # Fitfinity complete journey
 
-*Last updated · 18 December 2026, 15:04 SGT*
+*Last updated · 18 December 2026, 15:09 SGT*
 
 ## 18 December 2026 Singapore — Live inbox and device delivery
 
 The Owner chose WebSockets for visible windows, retained both foreground banners and opt-in device alerts, and accepted short delayed delivery. The branch removes the 15-second alert poll. Isolated PostgreSQL checks covered commit, rollback, private receipts, replays and revoked sessions. A simulated WebSocket and the production portal adapter refreshed a Trainer's mounted client profile and retained the new value. Offline infrastructure verification passed 1,220 checks. The new stack passed Singapore CloudFormation lint. AWS activation and device delivery remain unverified.
+
+The [first combined run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50245242456) found a stale API entry-point checksum and outdated test totals. The inventory now requires 1,725 backend cases and 2,080 frontend unit cases across 203 files. Local collection and guard checks protect the exact totals and reject incomplete partitions.
 
 ## 18 December 2026 Singapore — Tablet API scheduling
 
