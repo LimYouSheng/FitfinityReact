@@ -229,6 +229,7 @@ def reset_authenticator(auth, provider, handle, body):
             "authenticator_reset",
             email,
             {"actor_role": actor_role},
+            initiator=verified.user_id,
         )
     try:
         provider.remove_authenticator(username)

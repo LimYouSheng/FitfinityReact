@@ -424,10 +424,13 @@ def image_fixture(source, pinned_contract):
             "20261217_0066",
             "20261218_0067",
             "20261218_0068",
+            "20261218_0069",
         ]
     )
     contract["tables"]["auth_daily_factors"] = ["SELECT", "INSERT", "UPDATE"]
     contract["tables"]["authenticator_resets"] = ["SELECT", "INSERT", "UPDATE"]
+    contract["tables"]["push_policy"] = ["SELECT"]
+    contract["tables"]["push_devices"] = ["SELECT", "INSERT", "UPDATE", "DELETE"]
     for relative in (
         "migrations/versions/20261201_0058_daily_mfa.py",
         "migrations/versions/20261212_0059_email_withdrawal.py",
@@ -440,6 +443,8 @@ def image_fixture(source, pinned_contract):
         "migrations/versions/20261217_0066_admin_grants.py",
         "migrations/versions/20261218_0067_shared_authenticator.py",
         "migrations/versions/20261218_0068_trainer_authenticator_grant.py",
+        "migrations/versions/20261218_0069_device_alerts.py",
+        "app/models/push.py",
         "app/auth/daily_mfa.py",
         "app/auth/daily_totp.py",
         "app/models/authentication.py",

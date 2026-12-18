@@ -680,7 +680,12 @@ class AuthService:
                 if session.info.get("transactional_email_enabled", False):
                     user = session.get(StaffUser, user_id)
                     enqueue(
-                        session, f"password.changed:{operation}", "password_changed", user.email, {}
+                        session,
+                        f"password.changed:{operation}",
+                        "password_changed",
+                        user.email,
+                        {},
+                        initiator=user.id,
                     )
             elif isinstance(error, AuthError) and error.status in {400, 401, 403, 422, 429}:
                 account.pending_id = account.pending_until = None

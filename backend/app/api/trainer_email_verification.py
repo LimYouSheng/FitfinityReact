@@ -199,7 +199,14 @@ def confirm(request, change_id, username, subject, old, new, lease, verifying):
         row.reservation_released_at = row.completed_at
         user.email = trainer.email = new
         target = user.id
-        enqueue(session, f"login.email.changed:{row.id}", "login_email_changed", row.old_email, {})
+        enqueue(
+            session,
+            f"login.email.changed:{row.id}",
+            "login_email_changed",
+            row.old_email,
+            {},
+            initiator=row.actor_id,
+        )
         session.flush()
         close_notice(session, row, row.completed_at)
         response = result(row, signed_out=own)

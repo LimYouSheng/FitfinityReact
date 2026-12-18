@@ -6,7 +6,7 @@ export function messageVisibleTo(user, message) {
   return message.recipientUserId === user.id ||
     (Boolean(user.role) && message.recipientRole === user.role) ||
     (user.role === 'admin' && message.recipientRole === 'owner') ||
-    (user.role === 'trainer' && Boolean(user.trainerId) && message.recipientTrainerId === user.trainerId)
+    (user.role === 'trainer' && Boolean(user.trainerId) && (message.recipientTrainerId === user.trainerId || message.recipientTrainerIds?.includes(user.trainerId) === true))
 }
 
 /** UI read state belongs to this viewer; other users' receipts never leave persistence. */

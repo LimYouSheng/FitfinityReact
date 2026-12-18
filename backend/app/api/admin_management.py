@@ -9,6 +9,7 @@ from fastapi import APIRouter, Request
 from pydantic import Field, StrictBool, StrictInt, model_validator
 from sqlalchemy import select, text
 
+from app.alerts import stage
 from app.api.dependencies import authorized_transaction
 from app.api.directory import bounded
 from app.api.routes import RequestKey
@@ -208,6 +209,7 @@ def save(session, principal, identity, key, body):
                 actor_name=principal.name,
             )
             session.add(notice)
+            stage(session, notice, "permissions")
             session.flush()
             session.add(MessageReceipt(message_id=notice.id, user_id=recipient))
     session.add(

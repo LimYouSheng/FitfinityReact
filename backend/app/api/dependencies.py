@@ -3,7 +3,7 @@
 from contextlib import contextmanager
 
 from fastapi import Request
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from app.api.admin_supervision import SUPERVISION_LOCK
 from app.api.schemas import SessionInfo
@@ -27,6 +27,7 @@ def authorized_transaction(
     include_identity=False,
     require_binding=False,
     consistent_read=False,
+    alert_baseline=False,
     email_change=False,
     staff_write=False,
     staff_read=False,
@@ -99,9 +100,15 @@ def authorized_transaction(
                 .with_for_update(read=True)
             )
             account = auth._account(session, verified.user_id)
-            current = session.scalar(
+            lock = (
                 select(AuthSession).where(AuthSession.id == verified.id).with_for_update(read=True)
             )
+            if alert_baseline:
+                current, session.info["alert_snapshot"] = session.execute(
+                    lock.add_columns(text("pg_current_snapshot()::text"))
+                ).one_or_none() or (None, None)
+            else:
+                current = session.scalar(lock)
         auth._usable(session, account, current, trainer=trainer if check_authority else None)
         if consistent_read or check_authority:
             auth.match_identity(current, identity, claims)
@@ -118,6 +125,7 @@ def authorized_transaction(
         if user.role == "trainer" and (trainer is None or trainer.status != "active"):
             raise expired()
         principal = Principal.from_staff(user, trainer.id if trainer else None)
+        session.info.update(initiator_id=user.id, auth_session_id=current.id)
         if email_change:
             yield session, principal, verified, address
         elif include_identity:

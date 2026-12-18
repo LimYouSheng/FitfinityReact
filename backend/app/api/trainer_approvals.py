@@ -7,6 +7,7 @@ from uuid import UUID
 from pydantic import Field, StrictBool, StrictInt
 from sqlalchemy import or_, select, text
 
+from app.alerts import stage
 from app.api.admin_supervision import supervised, supervised_recovery
 from app.api.schemas import Contract
 from app.auth.errors import AuthError
@@ -121,6 +122,7 @@ def save(session, principal, trainer_id, key, body):
         actor_name=principal.name,
     )
     session.add(notice)
+    stage(session, notice, "permissions" if before != controls.model_dump() else None)
     session.flush()
     for user_id in session.scalars(
         select(StaffUser.id).where(

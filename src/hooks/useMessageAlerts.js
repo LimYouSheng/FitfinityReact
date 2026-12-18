@@ -1,0 +1,118 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useNotifications } from '../components/NotificationProvider.jsx'
+import { deviceState, disableDevice, enableDevice, notificationHelp, supported } from '../app/deviceNotifications.js'
+import { messageSocket } from '../app/messageSocket.js'
+
+/** Live scoped IDs drive banners. Web Push is an optional wake-up, never the inbox source. */
+export function useMessageAlerts({ services, identity, enabled, navigate, refresh, editing, demo }) {
+  const { notify, receive, resetMessages } = useNotifications()
+  const isDemo = Boolean(demo)
+  const live = useRef(null)
+  const pending = useRef(false)
+  const seen = useRef(null)
+  const [device, setDevice] = useState(null)
+  const changing = useRef(false)
+  useLayoutEffect(() => {
+    live.current = { identity, navigate, refresh, editing, services }
+    return () => { live.current = null }
+  })
+  useLayoutEffect(() => {
+    seen.current = null
+    pending.current = false
+    changing.current = false
+    return resetMessages
+  }, [identity, resetMessages])
+
+  useEffect(() => {
+    if (!editing && pending.current) {
+      pending.current = false
+      void refresh({ passive: true, recheckGrants: true }).catch(() => {})
+    }
+  }, [editing, refresh])
+
+  useEffect(() => {
+    if (!enabled || !demo) return
+    const ids = demo.map(item => item.id)
+    if (seen.current) receive(ids.filter(id => !seen.current.has(id)), messageId => live.current?.navigate('messages', { messageId }))
+    seen.current = new Set(ids)
+  }, [demo, enabled, receive])
+
+  useEffect(() => {
+    if (!enabled || isDemo || !live.current?.services.readMessageAlerts) return
+    let cursor, running = false, retired = false, again = false, connected, pushEnabled = false
+    const current = () => !retired && live.current?.identity === identity
+    const socket = messageSocket(() => live.current.services.openMessageSocket({}), () => void check())
+    const check = async () => {
+      if (!current() || document.hidden || navigator.onLine === false) return
+      if (running) { again = true; return }
+      running = true
+      try {
+        const result = await live.current.services.readMessageAlerts({ cursor })
+        if (!current() || document.hidden) return
+        cursor = result.cursor
+        connected = Boolean(result.live)
+        pushEnabled = Boolean(result.publicKey)
+        if (connected) void socket.connect()
+        else socket.stop()
+        if (result.messages.length) {
+          receive(result.messages, messageId => {
+            if (current()) live.current.navigate('messages', { messageId })
+          })
+          if (live.current.editing) pending.current = true
+          else await live.current.refresh({ passive: true, recheckGrants: true })
+        }
+        if (supported() && !changing.current) {
+          const binding = result.publicKey && await deviceState(result.bindings)
+          if (current() && !changing.current) setDevice(result.publicKey ? { identity, binding, key: result.publicKey } : null)
+        }
+      } catch { /* Session failures are handled by the portal. Keep the last verified cursor. */ }
+      finally {
+        running = false
+        if (again) { again = false; void check() }
+      }
+    }
+    const wake = event => { if (event.data?.type === 'FITFINITY_NEW_MESSAGE') void check() }
+    const visibility = event => {
+      if (event.type === 'pageshow' && !event.persisted) return
+      if (document.hidden || navigator.onLine === false) socket.stop()
+      else if (connected && globalThis.WebSocket) void socket.connect()
+      else if (connected !== false || pushEnabled) void check()
+    }
+    void check()
+    document.addEventListener('visibilitychange', visibility)
+    window.addEventListener('online', visibility)
+    window.addEventListener('offline', visibility)
+    window.addEventListener('pagehide', socket.stop)
+    window.addEventListener('pageshow', visibility)
+    navigator.serviceWorker?.addEventListener('message', wake)
+    return () => {
+      retired = true
+      socket.stop()
+      document.removeEventListener('visibilitychange', visibility)
+      window.removeEventListener('online', visibility)
+      window.removeEventListener('offline', visibility)
+      window.removeEventListener('pagehide', socket.stop)
+      window.removeEventListener('pageshow', visibility)
+      navigator.serviceWorker?.removeEventListener('message', wake)
+    }
+  }, [enabled, identity, receive, isDemo])
+
+  if (!enabled || !device || device.identity !== identity) return null
+  return { binding: device.binding, enabled: Boolean(device.binding), busy: device.busy, async toggle() {
+    if (changing.current) return
+    changing.current = true
+    setDevice({ ...device, busy: true })
+    try {
+      const binding = device.binding ? await disableDevice(services, device.binding) : await enableDevice(services, device.key)
+      if (live.current?.identity !== identity) return
+      setDevice({ ...device, binding })
+      if (binding === false) notify({ tone: 'info', message: notificationHelp(navigator.userAgent) })
+      else notify({ message: binding ? 'Device notifications enabled.' : 'Device notifications disabled.' })
+    } catch {
+      if (live.current?.identity === identity) {
+        setDevice(device)
+        notify({ tone: 'warning', message: 'Check your device notification settings.' })
+      }
+    } finally { if (live.current?.identity === identity) changing.current = false }
+  } }
+}

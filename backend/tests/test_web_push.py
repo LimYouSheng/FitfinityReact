@@ -1,0 +1,410 @@
+"""Session-bound Web Push. Synthetic endpoints and cryptographic test keys only."""
+
+import json
+from unittest.mock import Mock
+from uuid import uuid4
+
+import jwt
+import pytest
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+from sqlalchemy import select
+
+from app.alerts import EVENTS, stage
+from app.api.messages import scope
+from app.authorization import Principal
+from app.email_delivery import dispatch_one, enqueue
+from app.email_provider import DeliveryFailure
+from app.models.communications import Message, MessageReceipt
+from app.models.push import PushDevice, PushPolicy
+from app.push_delivery import capture, dispatch, enabled
+from app.web_push import WebPush, encode, endpoint_origin, public_bytes
+from tests.test_admin_api import create_admin, login_admin
+from tests.test_admin_api import invitations as invitations
+from tests.test_admin_management import change
+from tests.test_staff_api import api as api
+
+
+@pytest.mark.parametrize(
+    "endpoint",
+    [
+        "http://fcm.googleapis.com/a",
+        "https://fcm.googleapis.com@localhost/send",
+        "https://fcm.googleapis.com.other.test/a",
+        "https://fcm.googleapis.com:8443/a",
+        "https://127.0.0.1/a",
+        "https://fcm.googleapis.com/fcm/send/a\r\nX: a",
+    ],
+)
+def test_reject_untrusted_push_endpoints(endpoint):
+    with pytest.raises(ValueError):
+        endpoint_origin(endpoint)
+
+
+def key():
+    return ec.generate_private_key(ec.SECP256R1())
+
+
+@pytest.fixture
+def receiver(domain_db, auth_service, monkeypatch):
+    """Terminate the HTTPS request locally and decrypt using only the recipient secret."""
+    server, browser = key(), key()
+    domain_db.push = WebPush(
+        encode(server.private_numbers().private_value.to_bytes(32, "big")),
+        "mailto:ops@example.test",
+    )
+    domain_db.push_vault = auth_service.vault
+    domain_db.sessions.configure(info={"push_configured": True})
+    secret = uuid4().bytes
+    payloads = []
+
+    def receive(method, path, value, headers):
+        assert method == "POST" and path == "/fcm/send/synthetic"
+        assert headers["TTL"] == "300"
+        token, public = headers["Authorization"].removeprefix("vapid t=").split(", k=")
+        assert public == encode(public_bytes(server))
+        assert (
+            jwt.decode(
+                token,
+                server.public_key(),
+                algorithms=["ES256"],
+                audience="https://fcm.googleapis.com",
+            )["sub"]
+            == "mailto:ops@example.test"
+        )
+        salt, sender = value[:16], value[21:86]
+        shared = browser.exchange(
+            ec.ECDH(), ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), sender)
+        )
+        info = b"WebPush: info\0" + public_bytes(browser) + sender
+        material = HKDF(hashes.SHA256(), 32, secret, info).derive(shared)
+
+        def derive(label, size):
+            return HKDF(hashes.SHA256(), size, salt, b"Content-Encoding: " + label + b"\0").derive(
+                material
+            )
+
+        decoded = AESGCM(derive(b"aes128gcm", 16)).decrypt(derive(b"nonce", 12), value[86:], None)
+        assert decoded[-1:] == b"\x02"
+        payloads.append(json.loads(decoded[:-1]))
+
+    server_io = Mock()
+    server_io.request.side_effect = receive
+    server_io.getresponse.return_value.status = 201
+    monkeypatch.setattr("app.web_push.HTTPSConnection", Mock(return_value=server_io))
+    return (
+        payloads,
+        server_io,
+        {
+            "endpoint": "https://fcm.googleapis.com/fcm/send/synthetic",
+            "keys": {"p256dh": encode(public_bytes(browser)), "auth": encode(secret)},
+            "applicationServerKey": domain_db.push.public,
+        },
+    )
+
+
+def enable(db, events):
+    with db.transaction() as session:
+        policy = session.get(PushPolicy, True)
+        policy.enabled = True
+        policy.events = events
+
+
+def subscribe(api, device, status=200):
+    response = api.post(
+        "/api/portal/device", json=device, headers={"Idempotency-Key": str(uuid4())}
+    )
+    assert response.status_code == status, response.text
+    return response.json()
+
+
+def feed(api, cursor=None):
+    response = api.get("/api/portal/alerts", params={"cursor": cursor} if cursor else {})
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+@pytest.mark.database
+def test_owner_edit_notifies_only_active_admin_once(
+    api, domain_db, receiver, invitations, auth_service, auth_settings, fake_cognito, monkeypatch
+):
+    from app.message_socket import MessageSocket
+
+    sent, connection, device = receiver
+    identity = create_admin(api).json()["id"]
+    owner = (
+        dict(api.cookies),
+        api.headers["X-CSRF-Token"],
+        fake_cognito.claims,
+        fake_cognito.user_changes,
+    )
+    login_admin(api, auth_service, auth_settings, fake_cognito, identity)
+    assert feed(api)["publicKey"] is None
+    subscribe(api, device, 409)
+    enable(domain_db, {"permissions": {"admin": True, "owner": True}})
+    binding = subscribe(api, device)
+    start = feed(api)
+    assert start["bindings"] == [binding["binding"]] and not start["messages"]
+    with domain_db.transaction() as session:
+        assert b"synthetic" not in session.scalar(select(PushDevice)).sealed
+    api.cookies.clear()
+    api.cookies.update(owner[0])
+    api.headers["X-CSRF-Token"], fake_cognito.claims, fake_cognito.user_changes = owner[1:]
+    owner_start = feed(api)
+    assert owner_start["publicKey"] is None
+    path = f"/api/staff/admins/{identity}"
+    record = api.get(path).json()
+    client = Mock()
+    monkeypatch.setattr(domain_db, "socket", MessageSocket("1234567890", "ap-southeast-1", client))
+    controls = record["approvalNeeded"]
+    controls["content"] = not controls["content"]
+    body = {
+        "operation": "approvals",
+        "expectedVersion": record["version"],
+        "approvalNeeded": controls,
+    }
+    token = uuid4()
+    assert change(api, identity, body, token).status_code == 200
+    assert change(api, identity, body, token).status_code == 200
+    assert len(sent) == 1 and connection.request.call_count == 1
+    client.put_item.assert_called_once()
+    assert len(client.put_item.call_args.kwargs["Item"]["channels"]["SS"]) == 2
+    client.reset_mock()
+    assert sent[0]["title"] == "Permissions updated" and sent[0]["binding"] == binding["binding"]
+    assert sent[0]["body"] == "Sign in to Fitfinity to review your access."
+    first = feed(api, owner_start["cursor"])
+    assert len(first["messages"]) == 1 and first["messages"][0] != sent[0]["id"]
+    assert not feed(api, first["cursor"])["messages"]
+    assert not feed(api, start["cursor"])["messages"]
+    record = api.get(path).json()
+    record["dangerZone"]["trainerRates"] = True
+    body.update(expectedVersion=record["version"], dangerZone=record["dangerZone"])
+    assert change(api, identity, body).status_code == 200
+    assert len(sent) == 1
+    # The second operation revoked the Admin session. Only the Owner remains eligible.
+    assert len(client.put_item.call_args.kwargs["Item"]["channels"]["SS"]) == 1
+
+
+@pytest.mark.database
+@pytest.mark.parametrize("state", ["failed", "unknown"])
+def test_terminal_problem_is_private_even_for_owner(api, domain_db, graph, state, receiver):
+    sent, _, device = receiver
+    event = "email_" + state
+    enable(domain_db, {event: {"owner": True}})
+    subscribe(api, device)
+    cursor = feed(api)["cursor"]
+    with domain_db.transaction() as session:
+        session.info["transactional_email_enabled"] = True
+        enqueue(
+            session,
+            "one",
+            "password_changed",
+            "owner@example.test",
+            {},
+            initiator=graph["owner_id"],
+        )
+    provider = Mock()
+    provider.send.side_effect = DeliveryFailure(state, "provider")
+    assert dispatch_one(domain_db, provider)["state"] == state
+    assert dispatch_one(domain_db, provider) is None
+    assert len(sent) == 1 and feed(api, cursor)["messages"] == [sent[0]["id"]]
+    with domain_db.transaction() as session:
+        admin = Principal(uuid4(), "Other", "admin", None)
+        assert session.scalar(select(Message).where(scope(admin), Message.kind == event)) is None
+        assert session.get(Message, sent[0]["id"]).title == EVENTS[event][1]
+
+
+def test_flags_must_be_explicit_and_cannot_broaden_roles():
+    for event, (roles, _, _) in EVENTS.items():
+        for role in ("admin", "trainer", "owner", "client"):
+            assert enabled({event: {role: True}}, event, role) == (role in roles)
+            for flags in ({}, {event: {role: 1}}, {event: True}, {event: {role: False}}):
+                assert not enabled(flags, event, role)
+
+
+def problem(session, owner):
+    notice = Message(
+        actor_id=owner, actor_name="Owner", kind="email_failed", title="Problem", body="Private"
+    )
+    session.add(notice)
+    session.flush()
+    session.add(MessageReceipt(message_id=notice.id, user_id=owner))
+    stage(session, notice, "email_failed")
+    stage(session, notice, "email_failed")
+
+
+@pytest.mark.database
+def test_rollback_policy_change_rebinding_expiry_and_gone(api, domain_db, graph, receiver):
+    sent, connection, device = receiver
+    flags = {"email_failed": {"owner": True}}
+    enable(domain_db, flags)
+    subscribe(api, device)
+    with pytest.raises(ValueError), domain_db.transaction() as session:
+        problem(session, graph["owner_id"])
+        raise ValueError()
+
+    def batch():
+        with domain_db.transaction() as session:
+            problem(session, graph["owner_id"])
+            return capture(session, domain_db.push_hours)
+
+    import time
+
+    first = batch()
+    assert len(first) == 1
+    enable(domain_db, {})
+    enable(domain_db, flags)
+    dispatch(domain_db, first, time.monotonic() + 5)
+    second = batch()
+    subscribe(api, device)
+    dispatch(domain_db, second, time.monotonic() + 5)
+    dispatch(domain_db, batch(), time.monotonic() - 1)
+    assert not sent
+    connection.getresponse.return_value.status = 410
+    last = batch()
+    dispatch(domain_db, last, time.monotonic() + 5)
+    dispatch(domain_db, last, time.monotonic() + 5)
+    assert len(sent) == 1 and not feed(api)["bindings"]
+
+
+@pytest.mark.database
+def test_alert_cursor_accounts_for_out_of_order_commits(api, domain_db, graph, database_settings):
+    from app.database import Database
+
+    before = api.get("/api/portal/initial").json()["alerts"]
+    assert not before["messages"]
+    from contextlib import closing
+
+    with closing(Database(database_settings)) as other, other.transaction() as earlier:
+        problem(earlier, graph["owner_id"])
+        with domain_db.transaction() as later:
+            problem(later, graph["owner_id"])
+        middle = feed(api, before["cursor"])
+        assert len(middle["messages"]) == 1
+    end = feed(api, middle["cursor"])
+    assert len(end["messages"]) == 1 and end["messages"] != middle["messages"]
+    assert not feed(api, end["cursor"])["messages"]
+
+
+@pytest.mark.database
+def test_socket_ticket_and_committed_wakes(api, domain_db, graph, monkeypatch):
+    from app.api.package_notice import package_notice
+    from app.message_socket import MessageSocket
+    from app.models.people import StaffUser
+
+    def connect():
+        return api.post("/api/portal/socket", json={}, headers={"Idempotency-Key": str(uuid4())})
+
+    assert not feed(api)["live"]
+    assert connect().status_code == 503
+    client = Mock()
+    monkeypatch.setattr(domain_db, "socket", MessageSocket("1234567890", "ap-southeast-1", client))
+    start = feed(api)
+    assert start["live"] and not start["publicKey"]
+    grant = connect()
+    assert grant.status_code == 200, grant.text
+    assert "no-store" in grant.headers.get("cache-control", "")
+    ticket = client.put_item.call_args.kwargs["Item"]
+    assert grant.json()["ticket"] not in str(ticket)
+    assert ticket["pk"]["S"].startswith("ticket#")
+    client.reset_mock()
+    with pytest.raises(ValueError), domain_db.transaction() as session:
+        problem(session, graph["owner_id"])
+        raise ValueError()
+    with domain_db.transaction() as session:
+        with pytest.raises(ValueError), session.begin_nested():
+            problem(session, graph["owner_id"])
+            raise ValueError()
+    client.put_item.assert_not_called()
+    with domain_db.transaction() as session:
+        problem(session, graph["owner_id"])
+        problem(session, graph["owner_id"])
+        client.put_item.assert_not_called()
+    client.put_item.assert_called_once()
+    wake = client.put_item.call_args.kwargs["Item"]
+    assert wake["pk"]["S"].startswith("wake#")
+    assert wake["channels"] == {"SS": [ticket["channel"]["S"]]}
+    assert set(wake) == {"pk", "sk", "expires", "channels"}
+    client.put_item.side_effect = RuntimeError("synthetic")
+    with domain_db.transaction() as session:
+        package_notice(
+            session,
+            select(StaffUser.id).where(StaffUser.id == graph["owner_id"]),
+            actor_id=graph["owner_id"],
+            actor_name="Owner",
+            kind="package",
+            title="Notice",
+            body="Test",
+        )
+    assert client.put_item.call_count == 2
+    assert len(feed(api, start["cursor"])["messages"]) == 3
+
+
+def test_socket_handshake_replay_expiry_and_delivery(monkeypatch):
+    import time
+
+    from app.message_socket import MessageSocket
+    from infrastructure.message_socket_handler import route, wake
+    from infrastructure.message_socket_stack import template
+
+    table = Mock()
+    api = MessageSocket("1234567890", "ap-southeast-1", table)
+    now = int(time.time())
+    token = api.issue(uuid4())
+    item = table.put_item.call_args.kwargs["Item"]
+    table.delete_item.side_effect = [{"Attributes": item}, {}, {"Attributes": item}]
+    origin = "https://staff.example"
+    monkeypatch.setenv("PORTAL_ORIGIN", origin)
+    monkeypatch.setenv("API_ID", "1234567890")
+    context = {
+        "apiId": "1234567890",
+        "stage": "live",
+        "routeKey": "$connect",
+        "connectionId": "abc",
+    }
+    headers = {
+        "Origin": "https://wrong.example",
+        "Sec-WebSocket-Protocol": "fitfinity-v1, ticket." + token,
+    }
+    event = {"headers": headers, "requestContext": context}
+    assert route(event, table, now)["statusCode"] == 403
+    table.delete_item.assert_not_called()
+    headers["Origin"] = origin
+    assert route(event, table, now) == {
+        "statusCode": 200,
+        "headers": {"Sec-WebSocket-Protocol": "fitfinity-v1"},
+    }
+    assert table.delete_item.call_args.kwargs["Key"]["pk"] == item["pk"]
+    assert route(event, table, now)["statusCode"] == 403
+    assert route(event, table, now + 31)["statusCode"] == 403
+    connection = table.put_item.call_args.kwargs["Item"]
+    assert connection["pk"]["S"] == "session#" + item["channel"]["S"]
+    table.query.return_value = {"Items": [connection]}
+    gateway = Mock()
+    signal = {
+        "pk": {"S": "wake#1"},
+        "expires": {"N": str(now + 60)},
+        "channels": {"SS": [item["channel"]["S"]]},
+    }
+    record = {"eventName": "INSERT", "dynamodb": {"NewImage": signal}}
+    wake([record, record], table, gateway, now)
+    wake([record], table, gateway, now + 61)
+    gateway.post_to_connection.assert_called_once_with(ConnectionId="abc", Data=b"messages")
+    context["routeKey"] = "$disconnect"
+    table.delete_item.side_effect = [
+        {"Attributes": table.put_item.call_args_list[-2].kwargs["Item"]},
+        {},
+    ]
+    assert route(event, table, now)["statusCode"] == 200
+    assert table.delete_item.call_args.kwargs["Key"]["pk"] == connection["pk"]
+    resources = template()["Resources"]
+    assert resources["Socket"]["Properties"]["ProtocolType"] == "WEBSOCKET"
+    assert "VpcConfig" not in resources["Handler"]["Properties"]
+    assert resources["Connections"]["Properties"]["BillingMode"] == "PAY_PER_REQUEST"
+    assert resources["Events"]["Properties"]["MaximumRetryAttempts"] == 2
+    assert (
+        resources["Publisher"]["Properties"]["PolicyDocument"]["Statement"][0]["Action"]
+        == "dynamodb:PutItem"
+    )

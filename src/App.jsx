@@ -1,3 +1,6 @@
+import { forgetDevice } from './app/deviceNotifications.js'
+import { useMessageAlerts } from './hooks/useMessageAlerts.js'
+import { messageVisibleTo } from './app/messageInbox.js'
 import { batchApprovalNotice, withMessage } from './app/actionNotifications.js'
 import CreationDialog from './components/ConfirmDialog.jsx'
 import ResourceReadiness from './app/ResourceReadiness.js'
@@ -185,6 +188,7 @@ function StaffPortal({ navigation }) {
   })
   const signOut = () => guardNavigation(async () => {
     try { await runAction(() => services.auth.signOut(), null) } catch { return }
+    void forgetDevice(deviceAlerts?.binding).catch(() => {})
     clear(); await reload()
   }, {
     title: 'Sign out?', confirmLabel: 'Sign Out', cancelLabel: 'Cancel', className: 'security-confirmation',
@@ -203,6 +207,11 @@ function StaffPortal({ navigation }) {
   const sessionClients = useMemo(() => [...clients, ...(db.sessionClients ?? []).filter(c => !clients.some(full => full.id === c.id))], [clients, db.sessionClients])
   const sessionTrainers = useMemo(() => [...trainers, ...(db.sessionTrainers ?? []).filter(t => !trainers.some(full => full.id === t.id))], [trainers, db.sessionTrainers])
   const messages = db.messages ?? []
+  const deviceAlerts = useMessageAlerts({
+    services, identity: locked ? null : user.id + '/' + snapshot.sessionGeneration,
+    enabled: !locked && (!apiMode || Boolean(snapshot.capabilities?.personalMessages)),
+    demo: apiMode ? null : messages.filter(message => messageVisibleTo(user, message)), navigate, refresh: refreshData, editing: Boolean(activeEdit),
+  })
   const messageById = id => messages.find(message => message.id === id) ?? snapshot.homeSummary?.renewals.find(message => message.id === id)
 
   const parts = path.split('/').filter(Boolean)
@@ -538,6 +547,7 @@ function StaffPortal({ navigation }) {
       messages={messages}
       unreadCount={snapshot.unreadCount ?? snapshot.homeSummary?.unread}
       onRoute={navigate}
+      deviceAlerts={deviceAlerts}
       onSignOut={signOut}
       onUserChange={switchUser}
       onReset={reset}

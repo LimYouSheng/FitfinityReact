@@ -5,6 +5,7 @@ from datetime import timedelta
 from fastapi import APIRouter, Request
 
 from app.api import (
+    device_alerts,
     email_changes,
     owner_profile,
     portal_admins,
@@ -29,6 +30,7 @@ router = APIRouter(prefix="/api/portal", tags=["Portal reads"], responses=ERROR_
 
 
 class InitialRead(Contract):
+    alerts: device_alerts.AlertPage
     context: portal_context.PortalContext
     profile: owner_profile.ProfileView | None
     email: email_changes.PendingEmail | None
@@ -52,7 +54,11 @@ class InitialRead(Contract):
 @consistent_read
 def initial(request: Request):
     with authorized_transaction(
-        request, include_identity=True, require_binding=True, consistent_read=True
+        request,
+        include_identity=True,
+        require_binding=True,
+        consistent_read=True,
+        alert_baseline=True,
     ) as (session, principal, identity):
         args = (session, principal, identity)
         context = portal_context.scoped_read_context(*args, request)
@@ -75,6 +81,7 @@ def initial(request: Request):
         exercise_details, content_details = [], []
         summary = portal_reads.scoped_read_summary(*args)
         result = InitialRead(
+            alerts=device_alerts.scoped_alerts(session, principal, request),
             context=context,
             exerciseDetails=exercise_details,
             contentDetails=content_details,

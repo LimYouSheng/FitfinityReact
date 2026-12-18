@@ -76,6 +76,7 @@ def notify(session, principal, client, purchase, rows, operation, count, undo_un
     return package_notice(
         session,
         recipients,
+        event="package_closed" if operation == "deactivate" else "schedule",
         kind="package_updated",
         title=f"{title} · {client.name}",
         body=f"{count} upcoming session{'s' if count != 1 else ''} deleted.\n"

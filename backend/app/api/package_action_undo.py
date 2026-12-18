@@ -214,6 +214,7 @@ def commit(session, principal, identity, key, body, checked, *, inspected=None):
     notice_id = package_notice(
         session,
         recipients,
+        event="schedule",
         kind="package_updated",
         title="Package session deletion undone",
         body="Upcoming sessions restored. Package remains inactive.",

@@ -207,3 +207,22 @@ it('respects reduced motion and clears the shortcut on session end', () => {
     expect(screen.queryByRole('button', { name: 'View message' })).toBeNull()
   } finally { vi.unstubAllGlobals() }
 })
+
+it('queues blue incoming messages behind confirmations, deduplicates by ID and retires on logout', () => {
+  vi.useFakeTimers()
+  show()
+  const open = vi.fn()
+  act(() => {
+    notifications.notify({ message: 'Saved.', messageId: 'own' })
+    notifications.receive(['own', 'first', 'second', 'first'], open)
+  })
+  expect(screen.getByRole('status')).toHaveTextContent('Saved.')
+  advance(6000)
+  expect(screen.getByRole('status')).toHaveTextContent('New message received.')
+  expect(screen.getByRole('status').parentElement).toHaveClass('notification-info')
+  fireEvent.click(screen.getByRole('button', { name: 'View message' }))
+  expect(open).toHaveBeenCalledWith('first')
+  expect(screen.getByRole('status')).toHaveTextContent('New message received.')
+  act(() => window.dispatchEvent(new Event(PORTAL_SESSION_ENDED)))
+  expect(screen.queryByRole('status')).toBeNull()
+})

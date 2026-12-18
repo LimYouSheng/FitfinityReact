@@ -289,3 +289,34 @@ def test_client_grant_controls_trainer_profile_save_and_recovery(
         session.get(PackagePurchase, graph["purchase_id"]).trainer_id = replacement
     assert save(api, graph, body, key).status_code == 404
     assert api.get(recovery).status_code == 404
+
+
+def test_client_update_uses_all_package_trainers_once(api, domain_db, graph, replacement):
+    from app.models.communications import Message, MessageReceipt
+    from app.persistence import add_purchase
+    from tests.domain_fixtures import purchase_parts
+
+    with domain_db.transaction() as session:
+        alternate = session.get(Trainer, replacement)
+        staff = StaffUser(role="trainer", name=alternate.name, email=alternate.email)
+        session.add(staff)
+        session.flush()
+        alternate.user_id = staff.id
+        purchase, slots, preferences, bookings = purchase_parts(dict(graph, trainer_id=replacement))
+        add_purchase(
+            session,
+            purchase,
+            slots,
+            preferences,
+            bookings,
+            expected_client_version=session.get(Client, graph["client_id"]).version,
+        )
+    assert save(api, graph, payload(api, graph)).status_code == 200
+    with domain_db.transaction() as session:
+        readers = session.scalars(
+            select(MessageReceipt.user_id)
+            .join(Message, Message.id == MessageReceipt.message_id)
+            .where(Message.kind == "saved_edit", Message.client_id == graph["client_id"])
+        ).all()
+        assert len(readers) == 3
+        assert set(readers) == {graph["owner_id"], graph["user_id"], staff.id}

@@ -5,6 +5,7 @@ from uuid import uuid4
 from sqlalchemy import func, insert, select
 from sqlalchemy.orm import aliased
 
+from app.alerts import stage
 from app.api import session_media, session_outcomes, session_undo_review
 from app.api.locked_updates import apply_columns
 from app.api.package_action_review import digest
@@ -255,6 +256,18 @@ def commit(session, principal, identity, key, body, checked, *, inspected=None):
         actor_name=principal.name,
     )
     session.add(notice)
+    if mutation.operation in {
+        "session.details",
+        "session.time",
+        "session.trainer",
+        "session.postpone",
+        "client.weekly",
+        "client.assignment",
+        "client.deactivate",
+        "client.reactivate",
+        "trainer.deactivate",
+    }:
+        stage(session, notice, "schedule")
     session.flush()
     result = {
         "id": str(uuid4()),

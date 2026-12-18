@@ -114,6 +114,7 @@ def notify(session, principal, client, purchase):
     package_notice(
         session,
         recipients,
+        event="restored",
         kind="saved_edit",
         title=f"Package reactivated · {client.name}",
         body="Credits and expiry remain unchanged.\nDeleted sessions were not restored.\n"

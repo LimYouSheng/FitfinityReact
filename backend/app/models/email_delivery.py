@@ -29,6 +29,7 @@ class EmailDelivery(Record, Base):
         CheckConstraint("attempts >= 0 AND attempts <= 5", name="bounded_attempts"),
         Index("ix_email_deliveries_state_available_at", "state", "available_at"),
     )
+    initiator_id: Mapped[UUID | None] = mapped_column(ForeignKey("staff_users.id"))
     event_key: Mapped[str] = mapped_column(String(200))
     kind: Mapped[str] = mapped_column(String(40))
     recipient: Mapped[str] = mapped_column(String(320))

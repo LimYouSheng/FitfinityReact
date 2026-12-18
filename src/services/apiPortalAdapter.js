@@ -73,6 +73,7 @@ import { directorySnapshot } from './apiDirectory.js'
 import { portalRequest, authRequest } from './portalContracts.js'
 
 export function createApiPortalAdapter(options = {}) {
+  let alertBaseline
   let sessionPagePreparation
   const transport = createApiClient(options)
   let writeRevision = 0
@@ -97,7 +98,7 @@ export function createApiPortalAdapter(options = {}) {
       if (matches(cachedDirectory?.readCaching ? 'context' : 'directory')) cachedDirectory = undefined
     },
     promoteRead(path, expected) { scheduler.promote(`${expected}/${path}`) },
-    clear() { sessionPagePreparation?.clear(); transport.clear(); scheduler.clear(); reads.clear(); cachedDirectory = undefined }, async post(...args) {
+    clear() { alertBaseline = null; sessionPagePreparation?.clear(); transport.clear(); scheduler.clear(); reads.clear(); cachedDirectory = undefined }, async post(...args) {
     if (args[0].startsWith('/auth/daily-mfa/')) return transport.post(...args)
     const startedGeneration = transport.generation()
     const matches = mutationReads(args[0])
@@ -384,6 +385,30 @@ export function createApiPortalAdapter(options = {}) {
     async readPayDetail(query, { expectedGeneration = http.generation() } = {}) { return readPayDetail(query, expectedGeneration) },
     async readContentPage(query, { expectedGeneration = http.generation() } = {}) { return readContentPage(query, expectedGeneration) },
     async readAdminPage(query, { expectedGeneration = http.generation() } = {}) { return readAdmins(query, expectedGeneration) },
+    async readMessageAlerts({ cursor }, { expectedGeneration = http.generation() } = {}) {
+      if (!cursor && alertBaseline?.generation === expectedGeneration && expectedGeneration === http.generation()) return alertBaseline.page
+      const result = await http.get('/api/portal/alerts' + (cursor ? '?' + new URLSearchParams({ cursor }) : ''), { expectedGeneration, sessionBound: true })
+      if (http.generation() !== expectedGeneration || !Array.isArray(result?.messages) || !result.cursor) throw new ApiError('API_RESPONSE', 'Check your messages.')
+      alertBaseline = { generation: expectedGeneration, page: { ...result, messages: [] } }
+      if (result.messages.length) {
+        writeRevision++
+        reads.invalidate(expectedGeneration)
+        cachedDirectory = undefined
+      }
+      return result
+    },
+    async openMessageSocket(_input, { expectedGeneration = http.generation() } = {}) {
+      const grant = await transport.post('/api/portal/socket', {},
+        { expectedGeneration, csrf: true, idempotencyKey: crypto.randomUUID() })
+      if (http.generation() !== expectedGeneration || !grant?.ticket || !grant.url?.startsWith('wss://')) throw new ApiError('API_RESPONSE', 'Check your connection.')
+      return grant
+    },
+    async updateDevice(input, { expectedGeneration = http.generation() } = {}) {
+      const result = await transport.post('/api/portal/device' + (input.binding ? '/remove' : ''), input,
+        { expectedGeneration, csrf: true, idempotencyKey: crypto.randomUUID() })
+      if (http.generation() !== expectedGeneration || !result?.binding) throw new ApiError('API_RESPONSE', 'Check your notification settings.')
+      return result
+    },
     async readInboxPage(query, { expectedGeneration = http.generation() } = {}) {
       const value = await readInbox(query, expectedGeneration)
       return { ...value, validatedAt: reads.states(expectedGeneration)[inboxPageKey(query)]?.validatedAt }
@@ -541,6 +566,7 @@ export function createApiPortalAdapter(options = {}) {
                 const value = await http.get('/api/portal/initial', { expectedGeneration: generation, sessionBound: true })
                 if (!alive() || loading !== load || load.revision !== writeRevision || load.authority !== authorityRevision) throw new ApiError('READ_SUPERSEDED', 'The view changed while loading.')
                 initial = initialRead(http, value, generation, clientAssessments)
+                alertBaseline = value.alerts && { generation, page: value.alerts }
                 initialKeys.push(...initial.entries.keys())
                 reads.retain(preparedViews, ['context', ...initialKeys], generation)
                 stage(initial.entries)

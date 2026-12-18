@@ -7,6 +7,7 @@ from uuid import UUID
 from pydantic import Field
 from sqlalchemy import Uuid, func, insert, literal, or_, select, text
 
+from app.alerts import stage
 from app.api.admin_supervision import supervised, supervised_recovery
 from app.api.client_assignment import inspect
 from app.api.directory import bounded
@@ -218,6 +219,7 @@ def notify(session, principal, client, viewed, choice, trainer_ids, trainers):
         actor_name=principal.name,
     )
     session.add(notice)
+    stage(session, notice, "client")
     session.flush()
     target_users = {trainers[t].user_id for t in trainer_ids if trainers[t].user_id}
     recipients = select(func.gen_random_uuid(), literal(notice.id), StaffUser.id).where(

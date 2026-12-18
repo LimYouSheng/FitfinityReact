@@ -1,9 +1,10 @@
 """Bounded connections and explicit transactions; no startup migrations or create_all."""
 
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 
-from sqlalchemy import MetaData, create_engine
+from sqlalchemy import MetaData, create_engine, event
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.config import Settings
@@ -40,17 +41,43 @@ class Database:
                 ),
             },
         )
+        from app.message_socket import MessageSocket
+        from app.push_delivery import setup
+
+        self.socket = (
+            MessageSocket(settings.message_socket_api_id, settings.aws_region)
+            if settings.message_socket_api_id and settings.auth_enabled
+            else None
+        )
+        setup(self, settings)
         self.sessions = sessionmaker(
             bind=self.engine,
             expire_on_commit=False,
-            info={"transactional_email_enabled": settings.transactional_email_enabled},
+            info={
+                "push_configured": bool(self.push),
+                "transactional_email_enabled": settings.transactional_email_enabled,
+            },
         )
 
     @contextmanager
     def transaction(self) -> Iterator[Session]:
         # The outer application service owns atomicity; repositories must not commit independently.
+        from app.message_socket import observe
+        from app.push_delivery import capture, dispatch
+
         with self.sessions.begin() as session:
+            if self.socket:
+                event.listen(session, "after_flush", observe)
             yield session
+            batch = capture(session, self.push_hours)
+        ids = session.info.get("socket_messages")
+        if self.socket and ids:
+            self.socket.notify(self, ids)
+        deadline = time.monotonic() + 5
+        if batch:
+            dispatch(self, batch, deadline)
 
     def close(self) -> None:
+        if self.socket:
+            self.socket.client.close()
         self.engine.dispose()

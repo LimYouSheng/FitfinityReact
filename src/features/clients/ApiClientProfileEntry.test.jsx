@@ -1,3 +1,8 @@
+import { useMessageAlerts } from '../../hooks/useMessageAlerts.js'
+import { createPortalServices } from '../../services/portalService.js'
+import { createApiPortalAdapter } from '../../services/apiPortalAdapter.js'
+import { directoryData, portalContextData } from '../../test/directory.js'
+import { authPolicy, jsonResponse, sessionInfo } from '../../test/api.js'
 import { act, cleanup, fireEvent, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { render } from '../../test/renderWithNotifications.jsx'
@@ -7,7 +12,7 @@ import { EditGuardProvider } from '../../components/EditGuardProvider.jsx'
 import ApiClientProfileEntry from './ApiClientProfileEntry.jsx'
 import { seed } from '../../data/seed.js'
 
-afterEach(cleanup)
+afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 it.each([true, false])('renders actual Client fields before the selected record and respects progress authority %s', async coachingNotes => {
   const client = { ...seed.clients[0], version: 7 }
   let resolve
@@ -53,4 +58,55 @@ it('keeps the real Progress structure on a cold deep link and supports historica
   await act(async () => resolve({ items: [client], scope: { authority: 'a'.repeat(64), personalWrite: true, coachingNotes: true }, directory: { data: { trainers: seed.trainers } } }))
   expect(screen.queryByText('Loading package name…')).not.toBeInTheDocument()
   expect(screen.queryByText('This package is unavailable.')).not.toBeInTheDocument()
+})
+
+it('refreshes the open Trainer profile view and retained client page after a remote save', async () => {
+  const source = { ...directoryData(), packages: [] }
+  const client = source.clients[0]
+  const subject = client.id
+  const identity = { ...sessionInfo(), readCaching: true, user: { ...sessionInfo().user, role: 'trainer', trainerId: source.trainers[0].id } }
+  const scope = { authority: 'a'.repeat(64), personalWrite: false, personalNameWrite: false, coachingNotes: false, rates: false, ownAvailability: false }
+  let socket, changed = false
+  vi.stubGlobal('WebSocket', class {
+    constructor() { socket = this }
+    close() {}
+  })
+  const fetchImpl = vi.fn(async raw => {
+    const url = new URL(raw)
+    if (url.pathname === '/auth/policy') return jsonResponse(authPolicy)
+    if (url.pathname === '/me') return jsonResponse(identity)
+    if (url.pathname === '/api/portal/context') return jsonResponse(portalContextData(identity, source))
+    if (url.pathname === '/api/portal/summary') return jsonResponse({ identity, unread: 0, renewalCount: 0, approvalCount: 0, renewals: [] })
+    if (url.pathname === '/api/portal/socket') return jsonResponse({ url: 'wss://example.test/live', ticket: 'grant' })
+    if (url.pathname === '/api/portal/alerts') return jsonResponse({ live: true, cursor: changed ? 'after' : 'before', messages: changed ? ['update'] : [], publicKey: null, bindings: [] })
+    if (url.pathname === '/api/portal/directory') return jsonResponse({ identity, resource: 'clients', subject, revision: (changed ? 'b' : 'a').repeat(64), unchanged: false, scope,
+      page: 1, pageCount: 1, total: 1, query: '', status: 'all', kind: '', gender: '', trainer: null, trainerChoices: [], typeChoices: [], value: source })
+    throw new Error('Unexpected request ' + url.pathname)
+  })
+  const services = createPortalServices(createApiPortalAdapter({ baseUrl: 'https://api.example', fetchImpl }))
+  const snapshot = await services.load({ resources: [], path: 'clients/' + subject })
+  await services.setReadActivity({ visible: true, connected: true, ready: true })
+  await services.readDirectoryPage({ resource: 'clients', subject })
+  const refresh = vi.fn(async () => {})
+  const navigate = vi.fn()
+  function View() {
+    useMessageAlerts({ services, identity: identity.user.id, enabled: true, navigate, refresh })
+    return <ApiClientProfileEntry subject={subject} parts={['clients', subject]} navigate={navigate} openSession={vi.fn()} />
+  }
+  render(<PortalData value={{ snapshot, services, refresh }}><ActionConfirmationProvider><EditGuardProvider><View /></EditGuardProvider></ActionConfirmationProvider></PortalData>)
+  expect(await screen.findByRole('heading', { name: 'API Client' })).toBeVisible()
+  await act(async () => socket.onopen())
+  changed = true
+  client.name = 'Updated Client'
+  client.people[0].name = client.name
+  client.version++
+  await act(async () => socket.onmessage({ data: 'messages' }))
+  expect(await screen.findByRole('heading', { name: 'Updated Client' })).toBeVisible()
+  expect(screen.getByRole('status')).toHaveTextContent('New message received.')
+  expect(navigate).not.toHaveBeenCalled()
+  expect(refresh).toHaveBeenCalledOnce()
+  const count = fetchImpl.mock.calls.length
+  const cached = await services.readDirectoryPage({ resource: 'clients', subject })
+  expect(cached.items[0].name).toBe('Updated Client')
+  expect(fetchImpl).toHaveBeenCalledTimes(count)
 })

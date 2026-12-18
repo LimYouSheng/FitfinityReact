@@ -82,3 +82,36 @@ self.addEventListener('message', event => {
     return self.skipWaiting()
   }))
 })
+
+// Compare the opaque binding even after all windows have closed or a login changed.
+function currentBinding() {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open('fitfinity-device', 1)
+    open.onupgradeneeded = () => open.result.createObjectStore('bindings')
+    open.onerror = () => reject(open.error)
+    open.onsuccess = () => {
+      const db = open.result
+      const request = db.transaction('bindings').objectStore('bindings').get(BASE)
+      request.onsuccess = () => { db.close(); resolve(request.result) }
+      request.onerror = () => { db.close(); reject(request.error) }
+    }
+  })
+}
+
+async function showAlert(data) {
+  if (!data?.binding || typeof data.title !== 'string' || typeof data.body !== 'string' ||
+      !Number.isFinite(data.expires) || Date.now() > data.expires || await currentBinding() !== data.binding) return
+  await self.registration.showNotification(data.title, { body: data.body, tag: data.id })
+  const windows = await self.clients.matchAll({ type: 'window' })
+  for (const client of windows.filter(inScope)) client.postMessage({ type: 'FITFINITY_NEW_MESSAGE' })
+}
+
+self.addEventListener('push', event => {
+  if (event.data) event.waitUntil(showAlert(event.data.json()))
+})
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close()
+  // Do not replace a draft or trust an object URL from a push. The app checks login and MFA.
+  event.waitUntil(self.clients.openWindow(new URL(BASE + '#/messages', self.location.origin).href))
+})

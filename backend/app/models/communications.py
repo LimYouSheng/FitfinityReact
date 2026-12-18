@@ -4,6 +4,7 @@ from datetime import date, datetime, time
 from uuid import UUID
 
 from sqlalchemy import (
+    BigInteger,
     CheckConstraint,
     Date,
     DateTime,
@@ -149,6 +150,9 @@ class Message(ActorEvidence, Record, Base):
         CheckConstraint("purchase_id IS NULL OR client_id IS NOT NULL", name="purchase_scope"),
     )
     kind: Mapped[str] = mapped_column(String(64), index=True)
+    delivery_xid: Mapped[int | None] = mapped_column(
+        BigInteger, index=True, server_default=text("pg_current_xact_id()::text::bigint")
+    )
     title: Mapped[str] = mapped_column(String(500))
     body: Mapped[str] = mapped_column(Text)
     client_id: Mapped[UUID | None] = mapped_column(ForeignKey("clients.id"), index=True)

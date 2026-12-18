@@ -5,7 +5,7 @@ import json
 from collections import defaultdict
 from datetime import UTC, datetime
 
-from sqlalchemy import and_, exists, func, or_, select, text
+from sqlalchemy import and_, exists, func, not_, or_, select, text
 from sqlalchemy.orm import aliased
 
 from app.api.directory import bounded
@@ -47,10 +47,22 @@ from app.models.training import PackagePurchase, TrainingSession
 
 
 def scope(principal):
-    own = exists().where(
-        MessageReceipt.message_id == Message.id, MessageReceipt.user_id == principal.user_id
+    return recipient_scope(
+        principal.user_id,
+        principal.role == "admin",
+        principal.manages("remuneration"),
+        principal.manages("trainerRates"),
     )
-    if principal.role != "admin":
+
+
+def recipient_scope(user_id, admin, remuneration, rates):
+    """One policy for personal reads and per-session real-time routing."""
+    own = (
+        exists()
+        .where(MessageReceipt.message_id == Message.id, MessageReceipt.user_id == user_id)
+        .correlate_except(MessageReceipt)
+    )
+    if admin is False:
         return own
     # Admins receive permitted Owner notices, including retained notices
     # created before that Admin joined. Their read state is still entirely personal.
@@ -63,15 +75,25 @@ def scope(principal):
         or_(
             own,
             and_(
+                admin,
                 owner,
                 Message.kind.not_in(
-                    ["admin_operation_request", "admin_operation_decision", "admin_permissions"]
+                    [
+                        "admin_operation_request",
+                        "admin_operation_decision",
+                        "admin_permissions",
+                        "email_failed",
+                        "email_unknown",
+                    ]
                 ),
             ),
         ),
-        principal.manages("remuneration")
-        or and_(Message.remuneration_id.is_(None), ~Message.kind.startswith("remuneration")),
-        principal.manages("trainerRates") or Message.kind != "trainer_rates",
+        or_(
+            not_(admin),
+            remuneration,
+            and_(Message.remuneration_id.is_(None), ~Message.kind.startswith("remuneration")),
+        ),
+        or_(not_(admin), rates, Message.kind != "trainer_rates"),
     )
 
 

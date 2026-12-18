@@ -8,6 +8,7 @@ from uuid import UUID
 
 from sqlalchemy import or_, select, text
 
+from app.alerts import stage
 from app.api.remuneration_schemas import PayCycle, PayRecord, PayRow, PaySaved, PayView
 from app.api.request_cancellation import DECISION_LOCK
 from app.auth.errors import AuthError
@@ -489,6 +490,7 @@ def deliver_approval(session, principal, approval, user_id, individual, *, batch
         actor_name=principal.name,
     )
     session.add(notice)
+    stage(session, notice, "pay")
     session.flush()
     for recipient in session.scalars(recipients):
         session.add(MessageReceipt(message_id=notice.id, user_id=recipient))

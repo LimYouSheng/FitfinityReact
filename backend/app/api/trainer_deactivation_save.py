@@ -7,6 +7,7 @@ from uuid import UUID
 
 from sqlalchemy import Uuid, select
 
+from app.alerts import stage
 from app.api.admin_supervision import supervised, supervised_recovery
 from app.api.locked_updates import apply_locked
 from app.api.schemas import Contract
@@ -181,6 +182,8 @@ def notify(session, messages):
     session.add_all(notice for notice, _ in messages)
     session.flush()
     for notice, recipients in messages:
+        if notice.kind == "assignment":
+            stage(session, notice, "assigned")
         for recipient in recipients:
             session.add(MessageReceipt(message_id=notice.id, user_id=recipient))
 

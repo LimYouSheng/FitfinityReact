@@ -10,6 +10,7 @@ from uuid import UUID
 from pydantic import Field, StrictInt, StrictStr, field_validator, model_validator
 from sqlalchemy import select, text
 
+from app.alerts import stage
 from app.api.admin_supervision import supervised, supervised_recovery
 from app.api.assessments import audit, safe_answers
 from app.api.client_details import Emergency, Phone
@@ -268,6 +269,7 @@ def notify_created(session, principal, client, trainer, purchase):
             actor_name=principal.name,
         )
         session.add(notice)
+        stage(session, notice, "client" if kind == "client_assignment" else None)
         session.flush()
         for user_id in recipients:
             session.add(MessageReceipt(message_id=notice.id, user_id=user_id))

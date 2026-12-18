@@ -4,10 +4,11 @@ from uuid import uuid4
 
 from sqlalchemy import func, insert, select, true
 
+from app.alerts import stage
 from app.models.communications import Message, MessageReceipt
 
 
-def package_notice(session, recipients, **fields):
+def package_notice(session, recipients, *, event=None, **fields):
     """Each caller supplies a distinct, authorized set of user IDs, including an empty set."""
     identity = uuid4()
     created = (
@@ -24,4 +25,6 @@ def package_notice(session, recipients, **fields):
     session.execute(
         insert(MessageReceipt.__table__).from_select(["id", "message_id", "user_id"], rows)
     )
+    session.info.setdefault("socket_messages", set()).add(identity)
+    stage(session, identity, event)
     return identity

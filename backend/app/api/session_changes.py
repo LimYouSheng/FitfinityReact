@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 from pydantic import Field, StrictStr, model_validator
 from sqlalchemy import func, select
 
+from app.alerts import stage
 from app.api import session_booking_review as booking_review
 from app.api import session_booking_save as booking_save
 from app.api.request_cancellation import DECISION_LOCK
@@ -158,6 +159,7 @@ def notify(session, principal, booking, client, original, replacement, request_i
         actor_name=principal.name,
     )
     session.add(notice)
+    stage(session, notice, "review_trainer" if request_id else "schedule")
     session.flush()
     for identity in recipients:
         session.add(MessageReceipt(message_id=notice.id, user_id=identity))

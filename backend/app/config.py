@@ -32,6 +32,9 @@ class Settings(BaseSettings):
     db_connect_timeout_seconds: int = Field(default=5, ge=1, le=30)
     db_statement_timeout_ms: int = Field(default=5000, ge=100, le=30000)
 
+    web_push_key: SecretStr | None = Field(default=None, repr=False)
+    web_push_contact: str = ""
+    message_socket_api_id: str = ""
     transactional_email_enabled: bool = False
     trainer_email_verification_enabled: bool = False
     email_sender: str = ""
@@ -68,6 +71,10 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_deployment(self):
+        if self.message_socket_api_id and not re.fullmatch(
+            "[a-z0-9]{10}", self.message_socket_api_id
+        ):
+            raise ValueError("Invalid message WebSocket API ID")
         if self.authenticator_recovery_enabled and not (
             self.daily_mfa_enabled
             and self.staff_invitations_enabled

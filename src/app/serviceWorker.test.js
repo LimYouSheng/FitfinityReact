@@ -7,7 +7,7 @@ const origin = 'https://staff.example.test'
 const resourcesFor = base => [base, `${base}assets/app-build.js`, `${base}assets/app-build.css`, `${base}icons/icon-192.png`]
 const prefixFor = base => `fitfinity-react-shell-${encodeURIComponent(base)}-`
 
-function worker(base) {
+function worker(base, indexedDB) {
   const handlers = {}
   const cache = { addAll: vi.fn().mockResolvedValue(undefined), match: vi.fn().mockResolvedValue(undefined), put: vi.fn() }
   const caches = { open: vi.fn().mockResolvedValue(cache), keys: vi.fn().mockResolvedValue([]), delete: vi.fn().mockResolvedValue(true) }
@@ -20,7 +20,7 @@ function worker(base) {
   class BrowserRequest extends Request {
     constructor(input, options) { super(new URL(input, origin), options) }
   }
-  runInNewContext(source, { self, caches, fetch, URL, Request: BrowserRequest })
+  runInNewContext(source, { self, indexedDB, caches, fetch, URL, Request: BrowserRequest })
   const lifecycle = name => {
     let pending
     handlers[name]({ waitUntil: promise => { pending = promise } })
@@ -169,4 +169,32 @@ describe('explicit update activation', () => {
     expect(w.self.clients.matchAll).not.toHaveBeenCalled()
     expect(w.self.skipWaiting).not.toHaveBeenCalled()
   })
+})
+
+it('only displays a live push for this binding and opens the scoped inbox without a write', async () => {
+  function operation(result) {
+    const request = { result }
+    queueMicrotask(() => request.onsuccess())
+    return request
+  }
+  const get = vi.fn(() => operation('current'))
+  const db = { transaction: () => ({ objectStore: () => ({ get }) }), close: vi.fn() }
+  const { handlers, self, fetch } = worker('/FitfinityReact/', { open: () => operation(db) })
+  self.registration = { showNotification: vi.fn() }
+  self.clients.openWindow = vi.fn()
+  let pending
+  const waitUntil = promise => { pending = promise }
+  const push = (binding, expires) => {
+    handlers.push({ waitUntil, data: { json: () => ({ binding, expires, title: 'Permissions updated', body: 'Sign in.', id: 'opaque' }) } })
+    return pending
+  }
+  await push('previous', Date.now() + 10000)
+  await push('current', Date.now() - 1)
+  expect(self.registration.showNotification).not.toHaveBeenCalled()
+  await push('current', Date.now() + 10000)
+  expect(get).toHaveBeenCalledWith('/FitfinityReact/')
+  expect(self.registration.showNotification).toHaveBeenCalledWith('Permissions updated', { body: 'Sign in.', tag: 'opaque' })
+  handlers.notificationclick({ waitUntil, notification: { close: vi.fn() } })
+  expect(self.clients.openWindow).toHaveBeenCalledWith(origin + '/FitfinityReact/#/messages')
+  expect(fetch).not.toHaveBeenCalled()
 })

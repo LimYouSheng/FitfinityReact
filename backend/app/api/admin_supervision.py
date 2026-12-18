@@ -11,6 +11,7 @@ from uuid import UUID
 from fastapi.responses import JSONResponse
 from sqlalchemy import select
 
+from app.alerts import stage
 from app.api.schemas import Contract
 from app.api.transaction_locks import transaction_lock
 from app.auth.errors import AuthError
@@ -99,6 +100,7 @@ def notify_proposal(session, principal, proposal):
         body=f"Request {proposal.id}. {action} by {principal.name}",
     )
     session.add(notice)
+    stage(session, notice, "review_admin" if pending else proposal.status, proposal=proposal.id)
     session.flush()
     recipients = set(
         session.scalars(

@@ -1,10 +1,19 @@
 # CloudShell master setup
 
-*Documentation review · 16 December 2026, 13:05 SGT*
+*Documentation review · 18 December 2026, 15:04 SGT*
 
 [Deployment index](../index.md) · [Saved entry point](prepare-review.sh) · [Reconciliation and remaining work](#reconciliation-and-remaining-work)
 
 Run the saved entry point from the repository root, or set `FITFINITY_REPO` to that checkout. It renders private review artifacts. The `email` phase performs read-only AWS discovery and prepares change-set request files; other phases are offline. See [email preparation](../email.md#prepare-the-existing-account-in-cloudshell). No phase executes a change set. The complete fresh-account installer remains a draft; journal/media setup and recovery-aware orchestration must still be joined and rehearsed. Historical successful account-specific scripts remain preserved in the local catalog; they are evidence, not client defaults.
+
+## Client launch rehearsal
+
+**Open launch task.** Consolidate first installation into a short, ordered sequence of resumable scripts. The current exporter prepares review files. A complete unattended bootstrap has not been demonstrated. Use one client profile throughout and keep the following acceptance criteria together.
+
+1. Validate ownership, account, region, repository IDs and naming. Prepare [GitHub environments and OIDC](../workflows/index.md#github-configuration-for-a-deployment-target), target variables, reviewers and subject-bound role trust. Use temporary credentials. Keep AWS keys, database passwords, MFA secrets and application signing keys out of GitHub variables and artifacts.
+2. Provision and reconcile the network, egress, database, identity, secrets, buckets, media, journal, ECR, edge and workflow access. Confirm outbound access and recurring costs. The developer NAT instance is specific to that account. Select and verify the client's egress explicitly.
+3. Initialize the empty database, apply schema and grants, provision hosting and the optional [live inbox](../workflows/index.md#live-inbox-and-device-alerts), bind role ARNs in GitHub and bootstrap the Owner once. Persist nonsecret resource identifiers and completed steps so a restart verifies each existing resource before continuing.
+4. Exercise the coordinated deployment, public health, Owner sign-in and MFA, staff access, delivery and rollback. Repeat on the same target to prove adoption preserves the Owner, data and resource identities. Test interruption and resume. Keep the four developer-only workflows out of the client path.
 
 ## First setup in a fresh AWS account
 
