@@ -9,6 +9,7 @@ from uuid import uuid4
 from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
 
+from app.auth import shared_factor
 from app.auth.errors import AuthError, busy, expired
 from app.auth.security import TokenVault, csrf_token, handle_hash, new_handle, validate_password
 from app.authorization import Principal
@@ -281,9 +282,9 @@ class AuthService:
             return claims, attributes.get("email", "").strip().lower()
         return claims
 
-    def _advance(self, flow, reply, mfa_complete=False):
+    def _advance(self, flow, reply, mfa_step=None, code=None, submitted_at=None):
         if "AuthenticationResult" in reply:
-            if not mfa_complete:
+            if not mfa_step:
                 raise AuthError(
                     "MFA_REQUIRED", "Staff sign-in requires an authenticator code.", 403
                 )
@@ -295,6 +296,10 @@ class AuthService:
             handle = new_handle()
             with self.db.transaction() as session:
                 account, current, identity, user = self._login_identity(session, flow, claims)
+                if self.settings.daily_mfa_enabled:
+                    shared_factor.consume_login(
+                        self, session, flow, identity, mfa_step, code, submitted_at
+                    )
                 digest = handle_hash(handle)
                 authenticated = datetime.fromtimestamp(claims["auth_time"], UTC)
                 expires_at = authenticated + timedelta(hours=self.settings.auth_session_hours)
@@ -343,6 +348,8 @@ class AuthService:
                     "ACCOUNT_SETUP_REQUIRED", "Ask the owner to finish account setup.", 403
                 )
         if step == "MFA_SETUP":
+            if self.settings.daily_mfa_enabled:
+                shared_factor.reserve(self, flow)
             associated = self.provider.associate(state)
             state = associated.get("Session")
             secret = associated.get("SecretCode")
@@ -358,6 +365,8 @@ class AuthService:
             self._usable(session, account, current)
             if current.step not in {"starting", "processing"}:
                 raise expired()
+            if step == "MFA_SETUP" and self.settings.daily_mfa_enabled:
+                shared_factor.stage(self, session, flow, secret)
             current.step, current.provider_state = step, encrypted
         return AuthResult(body)
 
@@ -391,11 +400,18 @@ class AuthService:
                 ):
                     raise AuthError("INVALID_CODE", "Enter the six-digit authenticator code.", 422)
                 answer = code
+            submitted_at = self.clock()
             if step == "MFA_SETUP":
+                if self.settings.daily_mfa_enabled:
+                    shared_factor.validate_setup(self, flow, code, submitted_at)
                 state = self.provider.verify_totp(state, code)
             reply = self.provider.answer(flow.username, step, state, answer)
             return self._advance(
-                flow, reply, mfa_complete=step in {"SOFTWARE_TOKEN_MFA", "MFA_SETUP"}
+                flow,
+                reply,
+                mfa_step=step if step in {"SOFTWARE_TOKEN_MFA", "MFA_SETUP"} else None,
+                code=code,
+                submitted_at=submitted_at,
             )
         except Exception as error:
             self._flow_failure(flow, step, error)
@@ -427,11 +443,14 @@ class AuthService:
     def daily_mfa_state(self, session, record):
         if not self.settings.daily_mfa_enabled:
             return None
-        factor = session.get(AuthDailyFactor, record.user_id)
-        if not factor or not factor.credential_id:
-            return {"state": "enroll", "nextCheckAt": None, "serverTime": self.clock().isoformat()}
         verified_at = max(record.authenticated_at, record.daily_mfa_at or record.authenticated_at)
         deadline = verified_at + timedelta(hours=24)
+        if self.clock() >= deadline:
+            # A legacy Cognito key cannot be exported. Require a full login every
+            # 24 hours until verified replacement. Never create a second key.
+            factor = session.get(AuthDailyFactor, record.user_id)
+            if not factor or not factor.shared:
+                raise expired()
         return {
             "state": "locked" if self.clock() >= deadline else "ready",
             "nextCheckAt": deadline.isoformat(),
@@ -441,7 +460,7 @@ class AuthService:
     def require_daily_mfa(self, session, record):
         state = self.daily_mfa_state(session, record)
         if state and state["state"] != "ready":
-            code = "MFA_SETUP_REQUIRED" if state["state"] == "enroll" else "DAILY_MFA_REQUIRED"
+            code = "DAILY_MFA_REQUIRED"
             raise AuthError(code, "Verify your authenticator to continue.", 423)
         return state
 
@@ -661,7 +680,12 @@ class AuthService:
                 if session.info.get("transactional_email_enabled", False):
                     user = session.get(StaffUser, user_id)
                     enqueue(
-                        session, f"password.changed:{operation}", "password_changed", user.email, {}
+                        session,
+                        f"password.changed:{operation}",
+                        "password_changed",
+                        user.email,
+                        {},
+                        initiator=user.id,
                     )
             elif isinstance(error, AuthError) and error.status in {400, 401, 403, 422, 429}:
                 account.pending_id = account.pending_until = None

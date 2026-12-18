@@ -51,7 +51,7 @@ it.each(['u-owner', 'audit-admin'])('%s must use the dedicated approval action a
   if (id === 'audit-admin') {
     await expect(api.trainerService.updateAutonomy({ id: 't1', approvalNeeded: approvals })).rejects.toThrow('restricted')
     unchanged(before)
-    mockDb.mutate(db => { db.users.find(user => user.id === id).dangerZone = { trainerRates: false, remuneration: false, trainerGrants: true } })
+    mockDb.mutate(db => { db.users.find(user => user.id === id).dangerZone = { trainerRates: false, remuneration: false, trainerGrants: true, resetTrainerAuthenticators: false } })
   }
   await api.trainerService.updateAutonomy({ id: 't1', approvalNeeded: approvals })
   await api.trainerService.update({ id: 't1', patch: { qualifications: 'First aid' } })

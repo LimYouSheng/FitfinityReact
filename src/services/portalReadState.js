@@ -162,7 +162,7 @@ export function createPortalReadState(currentGeneration, { revision: currentRevi
         // The transport retires its generation after accepting a real expiry response.
         if (error.code === 'SESSION_EXPIRED') throw error
         scope(expected)
-        if (['DAILY_MFA_REQUIRED', 'MFA_SETUP_REQUIRED', 'SESSION_RECHECK', 'CSRF_REJECTED'].includes(error.code) && authority === currentAuthority()) throw error
+        if (['DAILY_MFA_REQUIRED', 'SESSION_RECHECK', 'CSRF_REJECTED'].includes(error.code) && authority === currentAuthority()) throw error
         if (authority !== currentAuthority() || !acceptable()) throw new ApiError('READ_SUPERSEDED', 'The data changed while it was loading.')
         if (error.code === 'forbidden' && error.status === 403) {
           error.resourceDenied = true

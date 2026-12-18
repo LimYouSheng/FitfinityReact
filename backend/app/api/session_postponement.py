@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 from pydantic import Field, StrictStr
 from sqlalchemy import func, select
 
+from app.alerts import stage
 from app.api.admin_supervision import supervised, supervised_recovery
 from app.api.schemas import Contract
 from app.api.session_booking_review import BookingPosition, inspect, position
@@ -143,6 +144,7 @@ def notify(session, principal, booking, client, trainer, request_id):
         actor_name=principal.name,
     )
     session.add(notice)
+    stage(session, notice, "review_trainer" if request_id else "schedule")
     session.flush()
     for identity in recipients:
         session.add(MessageReceipt(message_id=notice.id, user_id=identity))

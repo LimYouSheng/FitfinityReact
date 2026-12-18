@@ -181,7 +181,7 @@ def matches(session, principal, identity, body, *, include_trainer_names=False):
     if viewed.expected != body.expected:
         raise conflict()
     if body.startDate < viewed.minimumStartDate:
-        raise AuthError("invalid_request", "Choose a future start date.", 422)
+        raise AuthError("invalid_request", "Choose a future availability date.", 422)
     slots = (
         None
         if body.fixedWeeklySchedule is None

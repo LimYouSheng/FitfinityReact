@@ -139,6 +139,13 @@ def test_admin_status_retains_profile_and_policy(api, domain_db, administrator):
     assert api.get(path).json()["approvalNeeded"] == settings
     for malformed in (
         {"trainerRates": True},
+        {"trainerRates": False, "trainerGrants": False, "remuneration": False},
+        {
+            "trainerRates": False,
+            "trainerGrants": False,
+            "remuneration": False,
+            "resetTrainerAuthenticators": 1,
+        },
         {"trainerRates": 1, "trainerGrants": True, "remuneration": False},
         None,
     ):
@@ -306,6 +313,7 @@ def test_new_admin_defaults_require_library_and_content_only(api, invitations, d
         "trainerRates": False,
         "remuneration": False,
         "trainerGrants": False,
+        "resetTrainerAuthenticators": False,
     }
     assert response.json()["approvalNeeded"] == {
         area: area in {"exerciseLibrary", "content"} for area in APPROVAL_AREAS
@@ -315,3 +323,43 @@ def test_new_admin_defaults_require_library_and_content_only(api, invitations, d
             select(AdminApprovalRequirement).where(AdminApprovalRequirement.user_id == identity)
         ).all()
         assert {row.area for row in policies if row.required} == {"exerciseLibrary", "content"}
+
+
+def test_owner_can_grant_and_revoke_only_trainer_recovery(
+    api, invitations, auth_service, auth_settings, fake_cognito
+):
+    identity = create_admin(api).json()["id"]
+    owner_cookies, owner_csrf = dict(api.cookies), api.headers["X-CSRF-Token"]
+    claims, attributes = fake_cognito.claims, fake_cognito.user_changes
+    path = f"/api/staff/admins/{identity}"
+    granted_session = None
+    for enabled in (True, False):
+        record = api.get(path).json()
+        grants = record["dangerZone"]
+        assert grants["resetTrainerAuthenticators"] is not enabled
+        assert sum(grants.values()) == int(not enabled)
+        grants["resetTrainerAuthenticators"] = enabled
+        body = {
+            "expectedVersion": record["version"],
+            "operation": "approvals",
+            "approvalNeeded": record["approvalNeeded"],
+            "dangerZone": grants,
+        }
+        key = uuid4()
+        saved = change(api, identity, body, key)
+        assert saved.status_code == 200, saved.text
+        assert change(api, identity, body, key).json() == saved.json()
+        assert api.get(path).json()["dangerZone"] == grants
+        if granted_session is not None:
+            api.cookies.clear()
+            api.cookies.update(granted_session[0])
+            api.headers["X-CSRF-Token"] = granted_session[1]
+            assert api.get("/me").status_code == 401
+        login_admin(api, auth_service, auth_settings, fake_cognito, identity)
+        assert api.get("/me").json()["user"]["dangerZone"] == grants
+        assert change(api, identity, body).status_code == 403
+        granted_session = dict(api.cookies), api.headers["X-CSRF-Token"]
+        api.cookies.clear()
+        api.cookies.update(owner_cookies)
+        api.headers["X-CSRF-Token"] = owner_csrf
+        fake_cognito.claims, fake_cognito.user_changes = claims, attributes

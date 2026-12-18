@@ -1,10 +1,19 @@
 # CloudShell master setup
 
-*Documentation review · 16 December 2026, 13:05 SGT*
+*Documentation review · 18 December 2026, 16:12 SGT*
 
 [Deployment index](../index.md) · [Saved entry point](prepare-review.sh) · [Reconciliation and remaining work](#reconciliation-and-remaining-work)
 
 Run the saved entry point from the repository root, or set `FITFINITY_REPO` to that checkout. It renders private review artifacts. The `email` phase performs read-only AWS discovery and prepares change-set request files; other phases are offline. See [email preparation](../email.md#prepare-the-existing-account-in-cloudshell). No phase executes a change set. The complete fresh-account installer remains a draft; journal/media setup and recovery-aware orchestration must still be joined and rehearsed. Historical successful account-specific scripts remain preserved in the local catalog; they are evidence, not client defaults.
+
+## Client launch rehearsal
+
+**Open launch task.** Consolidate first installation into a short, ordered sequence of resumable scripts. The current exporter prepares review files. A complete unattended bootstrap has not been demonstrated. Use one client profile throughout and keep the following acceptance criteria together.
+
+1. Validate ownership, account, region, repository IDs and naming. Prepare [GitHub environments and OIDC](../workflows/index.md#github-configuration-for-a-deployment-target), target variables, reviewers and subject-bound role trust. Use temporary credentials. Keep AWS keys, database passwords, MFA secrets and application signing keys out of GitHub variables and artifacts.
+2. Provision and reconcile the network, egress, database, identity, secrets, buckets, media, journal, ECR, edge and workflow access. Confirm outbound access and recurring costs. The developer NAT instance is specific to that account. Select and verify the client's egress explicitly.
+3. Initialize the empty database, apply schema and grants, provision hosting and the optional [live inbox](../workflows/index.md#live-inbox-and-device-alerts), bind role ARNs in GitHub and bootstrap the Owner once. Persist nonsecret resource identifiers and completed steps so a restart verifies each existing resource before continuing.
+4. Exercise the coordinated deployment, public health, Owner sign-in and MFA, staff access, delivery and rollback. Repeat on the same target to prove adoption preserves the Owner, data and resource identities. Test interruption and resume. Keep the four developer-only workflows out of the client path.
 
 ## First setup in a fresh AWS account
 
@@ -151,7 +160,15 @@ python3 backend/infrastructure/schema_probe_setup.py --purpose upgrade \
   --vpc-id "$DATABASE_VPC_ID" --output "$REVIEW_DIR/new-upgrade-access"
 ```
 
-For an authorized first Owner in a fresh target, use the designated verified identity in that client pool. Inside its private operator runtime with the target's authentication and database configuration, `python -m app.auth.admin check-config` validates the client settings and `python -m app.auth.admin bootstrap-owner --subject "$OWNER_SUBJECT" --owner-name "$OWNER_NAME"` links the first Owner. An existing Owner uses the existing identity. Keep the subject, name and any provider effects in the client's operational process. [Authentication administration](../../../backend/app/auth/admin.py)
+### First Owner invitation
+
+Use this sequence only for an approved fresh installation with no Owner. Keep an existing Owner linked to their account. For a lost authenticator, use [Owner recovery](../../runbook.md#52-operator-assisted-lost-authenticator-recovery).
+
+1. **Check the portal and mail first.** After the coordinated release, verify the portal is reachable. Apply the [shared staff template](../../../backend/infrastructure/cognito.json) through the identity stack with the exact HTTPS `StaffPortalUrl`. In Cognito, check the target pool’s invitation subject **Your OneFitfinity staff account** and the rendered email against the release template. Check the portal URL, temporary password and username placeholders, seven-day password validity, Microsoft Authenticator steps and all three install links. Stop if the default AWS message or an older version is present. The app’s transactional email dispatcher does not send this invitation.
+2. **Hold the invitation.** Confirm the target account, region, pool and Owner’s email through the client’s authorized process. Verify control of the address before marking it verified. In that pool create the new Owner identity once with `AdminCreateUser`, the email as username, email delivery and `MessageAction=SUPPRESS`. Let Cognito generate the temporary password. Record the returned subject privately. If the account already exists, reconcile its status and link before proceeding.
+3. **Link the Owner.** In the private operator runtime, run `python -m app.auth.admin check-config` with the target’s authentication and database configuration. Then run `python -m app.auth.admin bootstrap-owner --subject "$OWNER_SUBJECT" --owner-name "$OWNER_NAME"`. [Authentication administration](../../../backend/app/auth/admin.py) links the verified identity to the first Owner. It sends no email.
+4. **Send once.** Verify the committed, active Owner link matches the pool, subject and verified email. Check that the login is enabled and still in `FORCE_CHANGE_PASSWORD`. With the approved operator identity call Cognito `AdminCreateUser` for that same sign-in email with `MessageAction=RESEND` and `DesiredDeliveryMediums=["EMAIL"]`. This releases the first email after suppression and starts a new temporary password window. Never repeat this step on a confirmed account. If the result is uncertain, reconcile delivery before another attempt because a resend replaces the temporary password.
+5. **Verify receipt with the Owner.** Expect one full [staff invitation](../../code-owners/notifications.md#staff-email). Check the Owner can change the password, set up a single authenticator entry, sign in and open the Owner dashboard. Record the result in the [Owner worksheet](../../uat/owner.md) without capturing credentials or setup keys.
 
 ## Adopting an existing installation
 

@@ -4,9 +4,9 @@ import { AUTH_CONTRACTS, PORTAL_CONTRACTS } from './portalContracts.js'
 // The lazy production adapter and session wrappers expose the same asynchronous operations.
 export const portalMethods = Object.freeze([
   'previewClientMatches', 'previewTrainerReactivation', 'setReadActivity', 'retainReads',
-  'observeRead', 'readInboxPage', 'readAdminPage', 'readContentPage',
+  'observeRead', 'readMessageAlerts', 'openMessageSocket', 'updateDevice', 'readInboxPage', 'readAdminPage', 'readContentPage',
   'readCataloguePage', 'readPayPage', 'readPayDetail', 'readSessionPage',
-  'readDirectoryPage', 'readPortalView', 'beginDailyMfa', 'confirmDailyMfa',
+  'readDirectoryPage', 'readPortalView', 'authenticatorStatus', 'resetAuthenticator',
   'verifyDailyMfa', 'endLocalSession', 'reviewSessionMedia', 'reconcileSessionMedia',
   'resumeSessionMedia', 'reviewSessionAcknowledgement', 'reviewSessionSummary', 'reviewSessionOutcome',
   'readClientProgress', 'readClientNotes', 'recoverProfileSaves', 'resumeProfileSave',

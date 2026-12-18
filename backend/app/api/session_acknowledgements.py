@@ -9,6 +9,7 @@ from uuid import UUID
 from pydantic import Field, StrictStr, model_validator
 from sqlalchemy import func, select, text
 
+from app.alerts import stage
 from app.api import session_outcomes, session_signoffs
 from app.api.admin_supervision import supervised, supervised_recovery
 from app.api.renewal_policy import renewal_alternative
@@ -208,6 +209,7 @@ def notify_renewal(session, principal, booking, used, total):
         actor_name=principal.name,
     )
     session.add(notice)
+    stage(session, notice, "renewal")
     session.flush()
     recipients = set(owner_ids or ())
     if trainer.user_id:

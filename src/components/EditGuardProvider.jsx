@@ -23,8 +23,8 @@ export function EditGuardProvider({ children }) {
     return () => window.removeEventListener('beforeunload', warnBeforeUnload)
   }, [activeEdit])
 
-  const guardNavigation = useCallback(async action => {
-    if (!activeEdit) {
+  const guardNavigation = useCallback(async (action, prompt) => {
+    if (!activeEdit && !prompt) {
       await action()
       return true
     }
@@ -40,12 +40,15 @@ export function EditGuardProvider({ children }) {
         cancelLabel: 'Stay',
         confirmLabel: 'Leave',
         danger: true,
+        ...prompt,
         signal: pending.controller.signal,
       })
       if (!confirmed) return false
 
-      window.dispatchEvent(new Event(PORTAL_DRAFT_DISCARDED))
-      setActiveEdit(null)
+      if (activeEdit) {
+        window.dispatchEvent(new Event(PORTAL_DRAFT_DISCARDED))
+        setActiveEdit(null)
+      }
       await action()
       return true
     } finally {

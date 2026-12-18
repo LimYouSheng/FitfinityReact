@@ -9,6 +9,7 @@ from uuid import UUID
 from pydantic import Field, StrictInt, ValidationError
 from sqlalchemy import select, text
 
+from app.alerts import stage
 from app.api import request_application
 from app.api.admin_supervision import supervised, supervised_recovery
 from app.api.request_cancellation import DECISION_LOCK, RequestActor, decision_titles
@@ -105,6 +106,7 @@ def notify_all(session, principal, requests):
             actor_name=principal.name,
         )
         session.add(message)
+        stage(session, message, request.status)
         notices.append((message, recipients))
     session.flush()
     for message, recipients in notices:

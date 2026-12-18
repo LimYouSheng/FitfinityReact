@@ -37,7 +37,7 @@ async function beginApiClient(page, staffApi, { admin = false, minutes = 45 } = 
   await fillClientRequiredFields(page)
   await page.getByRole('checkbox', { name: 'Add package now' }).check()
   await page.getByRole('button', { name: 'Continue to Package Details', exact: true }).click()
-  await page.getByLabel('Start date', { exact: true }).fill('2027-06-07')
+  await page.getByLabel('Available from', { exact: true }).fill('2027-06-07')
   await page.getByRole('button', { name: 'Continue to Client Availability', exact: true }).click()
   await page.getByLabel('Session length (minutes)', { exact: true }).fill(String(minutes))
   await page.getByLabel('Availability from', { exact: true }).fill('09:00')
@@ -213,6 +213,7 @@ test('API trainer email stays pending until account-holder verification and reco
   await expect(page.getByRole('region', { name: 'Email verification' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Home', exact: true }).click()
   await page.getByRole('button', { name: 'Sign Out', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Sign out?' }).getByRole('button', { name: 'Sign Out' }).click()
   staffApi.state.user = { id: directoryId(80), name: 'API Trainer', role: 'trainer', trainerId: directoryId(1), email: 'trainer@fixture.test' }
   staffApi.state.directory.viewerId = directoryId(80)
   staffApi.state.directory.packages = []
@@ -313,6 +314,7 @@ test('API empty purchase and interrupted refresh never become fabricated or cach
   expect(saved.replace(/\s/g, '')).not.toContain('91234568')
   await page.getByRole('button', { name: 'Home', exact: true }).click()
   await page.getByRole('button', { name: 'Sign Out', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Sign out?' }).getByRole('button', { name: 'Sign Out' }).click()
   await page.goBack()
   await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible()
 })

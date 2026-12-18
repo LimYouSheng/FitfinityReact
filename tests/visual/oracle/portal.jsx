@@ -13,6 +13,17 @@ applyTheme(readTheme())
 
 const services = createPortalServices({
   ...mockPortalAdapter,
+  async authenticatorStatus(input) {
+    if (state === 281) return 'unavailable'
+    return mockPortalAdapter.authenticatorStatus(input)
+  },
+  async resetAuthenticator(input) {
+    const result = await mockPortalAdapter.resetAuthenticator(input)
+    // The write succeeded, but the caller never received the response.
+    if (state === 279) throw new Error('Simulated lost reset response')
+    // Match the API receipt for a successful reset screenshot.
+    return [277, 291].includes(state) ? { completedAt: result.completedAt } : result
+  },
   async load() {
     const snapshot = await mockPortalAdapter.load()
     const trainerEmail = [36, 37, 38, 41].includes(state)

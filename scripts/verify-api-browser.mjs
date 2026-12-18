@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { resolve } from 'node:path'
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
-import { API_BROWSER_PROJECTS, API_BROWSER_SHARDS, mergeApiProjectReports } from './verify-api-shards.mjs'
+import { API_BROWSER_PROJECTS, API_BROWSER_SHARDS, apiBrowserWorkers, mergeApiProjectReports } from './verify-api-shards.mjs'
 
 // Every invocation owns its Compose project and ephemeral DB. Never use a deployment URL.
 const root = resolve(import.meta.dirname, '..')
@@ -18,7 +18,8 @@ let failure
 try {
   run('docker', [...compose, 'up', '-d', '--wait', ...(process.env.FITFINITY_BROWSER_BACKEND_IMAGE ? ['--no-build'] : ['--build']), 'browser-api'])
   const requested = process.argv.slice(2), shard = requested.find(arg => arg.startsWith('--shard='))
-  if (shard && (!API_BROWSER_SHARDS.some(index => shard === `--shard=${index}/${API_BROWSER_SHARDS.length}`) || requested.some(arg => arg.startsWith('--project')))) throw new Error('API shards require one of 1/4, 2/4, 3/4 or 4/4 across all devices.')
+  const shardIndex = API_BROWSER_SHARDS.find(index => shard === `--shard=${index}/${API_BROWSER_SHARDS.length}`)
+  if (shard && (!shardIndex || requested.some(arg => arg.startsWith('--project')))) throw new Error('API shards require one of 1/4, 2/4, 3/4 or 4/4 across all devices.')
   const runBrowser = args => {
     if (process.env.FITFINITY_BROWSER_RUNNER_IMAGE) {
       const container = execFileSync('docker', [...compose, 'ps', '-q', 'browser-api'], { cwd: root, encoding: 'utf8' }).trim()
@@ -54,7 +55,7 @@ try {
     const reports = []
     for (const project of API_BROWSER_PROJECTS) {
       env.PLAYWRIGHT_JSON_OUTPUT_FILE = resolve(folder, `${project}.json`)
-      try { runBrowser([...args, `--project=${project}`, `--output=test-results-api/${project}`, '--reporter=list,json']) }
+      try { runBrowser([...args, `--project=${project}`, `--workers=${apiBrowserWorkers(shardIndex, project)}`, `--output=test-results-api/${project}`, '--reporter=list,json']) }
       catch (error) { failure ??= error }
       reports.push(JSON.parse(readFileSync(env.PLAYWRIGHT_JSON_OUTPUT_FILE, 'utf8')))
     }

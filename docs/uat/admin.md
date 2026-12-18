@@ -1,6 +1,6 @@
 # Admin — Developer AWS acceptance worksheet
 
-*Documentation review · 17 December 2026, 15:28 SGT*
+*Documentation review · 18 December 2026, 11:29 SGT*
 
 | Test session | Fill in |
 | --- | --- |
@@ -48,7 +48,7 @@ Trainer A requires approval for schedule changes; Trainer B has the permitted ap
 | UAT-012 | Browse/search clients and Trainers. Filter active records. Open a profile and refresh. | Lists and profiles agree. Missing information is not made up. Inactive Trainers are not offered as eligible replacements. | | |
 | UAT-014 | Edit client contact details and remarks. Cancel once, then repeat and save. | Cancel leaves saved values unchanged. Save changes only the intended details; the people remain the same. | | |
 | UAT-015 | Create a Trainer using a designated test inbox. Try missing required fields and an existing email before valid details. Open the actual invitation and complete the new Trainer sign-in. | Invalid entries leave no usable partial account. One valid Trainer account/invitation is created. Required password/authenticator setup works; qualifications remain optional. Repeat without hours. The confirmation and notices to the Owner and Trainer say Pending. A request alone keeps the Trainer Pending until the first slot is saved or approved. | | |
-| UAT-016 | With all three Danger Zone permissions off, try viewing Trainer rates and remuneration through the menus and supplied test links. | Rates and remuneration are not shown. You cannot change rates or approve pay. | | |
+| UAT-016 | With all four Danger Zone permissions off, try viewing Trainer rates and remuneration through the menus and supplied test links. | Rates and remuneration are not shown. You cannot change rates or approve pay. | | |
 | UAT-018 | Verify all six Trainer settings are read-only. Ask the Owner to enable Manage Trainer Permissions and sign in again. Change only Trainer A’s schedule approval setting. Sign in as A and make a schedule change. | The saved setting controls whether approval is required. The other five settings and other Trainers are unchanged. Trainer cannot give themselves permission to bypass approval. | | |
 | UAT-019 | Create/edit a package template. Try 0, 366 and a decimal session count. Check 12/24/36 sessions. Deactivate/reactivate the template. | Invalid counts are rejected. Standard validity is 90/180/270 days, counting the start date. Inactive templates cannot be bought; existing purchases keep their terms. | | |
 | UAT-020 | Add a package to an existing client. Try today/past dates, then a future date overlapping another purchase with a different Trainer and non-conflicting sessions. Cancel, then save and reload. | Today/past starts are rejected. Cancel creates nothing. Overlapping validity is allowed; actual booking conflicts are rejected. Purchases retain separate Trainers, schedules, credits and expiry. | | |
@@ -164,12 +164,14 @@ Trainer A requires approval for schedule changes; Trainer B has the permitted ap
 
 ## Account delivery and assisted recovery
 
-Use the designated developer accounts and receiving inboxes. Lost-authenticator recovery is performed by authorised support, not ordinary staff.
+Use the designated developer accounts and receiving inboxes. The Owner can reset active Admins and Trainers. An Admin with **Reset Trainer Authenticators** can reset active Trainers only. Authorised support recovers the Owner.
 
 | Case | What to do | What should happen | Result | Remarks |
 | --- | --- | --- | --- | --- |
 | LIVE-01 | Check actual sign-in, authenticator setup, password-recovery email and email-change verification on the developer website. Check a fresh sign-in after each change. | Emails reach the intended test inbox, valid codes work, invalid/expired codes fail and the correct new credentials are required. | | |
-| LIVE-03 | With authorised support, perform the arranged lost-authenticator recovery for your developer test account, then enrol a replacement authenticator and sign in. | Support verifies the correct person; old access ends and a replacement authenticator is required. Other staff gain no reset power. Mark Blocked if not arranged. | | |
+| LIVE-03 | Ask the Owner to reset your designated test profile. Try your old session, sign in and register one replacement. | No reset authority on your own account. Old sessions fail. You receive a security notice and use the same replacement entry for sign-in and daily verification. | | |
+| LIVE-05 | With Trainer reset off, check that Security is absent. Have the Owner enable only Reset Trainer Authenticators, then sign in again. Verify the test Trainer independently and reset with your own unused code. | Only the Trainer has Security. Admins, including yourself, and the Owner remain protected. The Trainer’s sessions end, the Trainer receives an email and the shield stays amber until setup. Rates, pay and permission editing stay restricted. | | |
+| LIVE-06 | Open another Trainer’s confirmation and ask the Owner to revoke reset access before submitting. | The old session cannot reset the Trainer. After sign-in Security is hidden and the Trainer’s original login still works. | | |
 
 ## Message selection and loading refinement checks
 
@@ -268,7 +270,7 @@ Local recording repair checks (device execution pending): metadata reading remai
 | Open permitted client/trainer creation on phone and iPad; inspect required labels and empty fields. | Asterisk beside each required label; no separate Required line. Existing required/invalid highlighting remains. Phone country code and number stay usable. | | |
 | Open a client with overlapping packages; expand each card in turn. | Name, status and DD/MM/YYYY date range remain visible. Only one card expands. Trainer pencil sits beside its value; details, progress and permitted actions retain their correct purchase scope. | | |
 | Inspect session overview, client/trainer records and profile email controls. | Consistent heading/body hierarchy and slash-separated dates; email pencil beside its value, equal-width old/new fields and existing verification controls. | | |
-| Complete fresh sign-in and daily-factor enrollment on an explicitly enabled test target; reach the daily deadline with an unsaved edit. | Copy cue only after successful copy; daily gate conceals protected content, server rejects protected operations, wrong code stays locked, correct code restores eligible workspace without replaying saves. Existing30-minute Home-return rule still applies. | | |
+| Complete sign-in with one Microsoft Authenticator entry on an explicitly enabled test target; reach the daily deadline with an unsaved edit. | Copy cue only after successful copy; daily gate conceals protected content, server rejects protected operations, wrong code stays locked, correct code restores eligible workspace without replaying saves. Existing30-minute Home-return rule still applies. | | |
 | With two purchases assigned to different trainers, reload after the new start date, old end date and one purchase’s deactivation. | Each purchase retains its trainer and credits; no automatic package/default promotion. Coaching access follows a started active assigned purchase with credits; historical visibility does not grant editing/signing authority. | | |
 
 ### Offline presentation and navigation recovery — execution pending

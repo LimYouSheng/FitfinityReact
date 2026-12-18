@@ -257,17 +257,86 @@ class EmailInfrastructureTests(unittest.TestCase):
             email_runtime.from_environment(identities(fixtures.CLIENT), env),
             binding(fixtures.CLIENT),
         )
-        self.assertEqual(candidate["Resources"]["ApiRole"], original["Resources"]["ApiRole"])
-        self.assertEqual(
-            candidate["Resources"]["RuntimeBoundary"], original["Resources"]["RuntimeBoundary"]
-        )
+        self.assertEqual(env["FITFINITY_AUTHENTICATOR_RECOVERY_ENABLED"], "true")
+        grant = {
+            "Effect": "Allow",
+            "Action": [
+                "cognito-idp:AdminUserGlobalSignOut",
+                "cognito-idp:AdminDeleteSoftwareToken",
+            ],
+            "Resource": f"arn:aws:cognito-idp:eu-west-1:123456789012:userpool/{values['pool']}",
+        }
+        stripped = deepcopy(candidate["Resources"])
+        for policy in (
+            stripped["ApiRole"]["Properties"]["Policies"][0],
+            stripped["RuntimeBoundary"]["Properties"],
+        ):
+            policy["PolicyDocument"]["Statement"].remove(grant)
+        for key in ("ApiRole", "RuntimeBoundary"):
+            self.assertEqual(stripped[key], before["Resources"][key])
         self.assertEqual(original, before)
         self.assertEqual(
             restore_state(
-                candidate, recovery_state(original, fixtures.CLIENT), values, fixtures.CLIENT
+                candidate,
+                recovery_state(original, fixtures.CLIENT),
+                args["feature_values"],
+                fixtures.CLIENT,
             ),
             original,
         )
+        self.assertEqual(
+            prepare(candidate, values, profile=fixtures.CLIENT)["candidate_template"], candidate
+        )
+        self.assertEqual(
+            restore_state(
+                original, recovery_state(candidate, fixtures.CLIENT), values, fixtures.CLIENT
+            ),
+            candidate,
+        )
+
+    def test_existing_daily_mfa_needs_explicit_recovery_rollout_and_matching_boundary(self):
+        from release_features import boundary_arn
+        from release_observation import digest
+
+        profile = fixtures.DEVELOPER
+        fresh, values = fixtures.fixture(profile)
+        original = prepare(fresh, {**values, "email": binding(profile)}, profile=profile)[
+            "candidate_template"
+        ]
+        resources = original["Resources"]
+        env = resources["ApiFunction"]["Properties"]["Environment"]["Variables"]
+        env.update(FITFINITY_DAILY_MFA_ENABLED="true", FITFINITY_AUTH_SESSION_HOURS="87600")
+        self.assertEqual(prepare(original, values, profile=profile)["candidate_template"], original)
+        owner = {"Resources": {"ApiBoundary": resources.pop("RuntimeBoundary")}}
+        resources["ApiRole"]["Properties"]["PermissionsBoundary"] = boundary_arn(profile)
+        reviewed = {**values, "authentication": {"daily_mfa_enabled": True, "session_hours": 87600}}
+
+        def plan(boundary):
+            return prepare(
+                original,
+                reviewed,
+                profile=profile,
+                boundary_template=boundary,
+                boundary_template_sha256=digest(boundary),
+            )
+
+        change = plan(owner)
+        self.assertTrue(change["boundary_update_required"])
+        updated = change["boundary_candidate_template"]
+        self.assertFalse(plan(updated)["boundary_update_required"])
+        candidate = change["candidate_template"]
+        self.assertEqual(change["boundary_rollback_template"], owner)
+        self.assertEqual(
+            restore_state(candidate, recovery_state(original, profile), reviewed, profile), original
+        )
+        self.assertEqual(
+            updated["Resources"]["ApiBoundary"]["Properties"]["PolicyDocument"],
+            candidate["Resources"]["ApiRole"]["Properties"]["Policies"][0]["PolicyDocument"],
+        )
+        del env["FITFINITY_DAILY_MFA_ENABLED"]
+        env["FITFINITY_AUTHENTICATOR_RECOVERY_ENABLED"] = "true"
+        with self.assertRaisesRegex(RuntimeError, "Inconsistent authenticator recovery"):
+            plan(updated)
 
     def test_authentication_intent_is_validated_before_pause(self):
         from email_deployment import configured

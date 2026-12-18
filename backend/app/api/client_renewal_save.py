@@ -7,6 +7,7 @@ from uuid import UUID
 from pydantic import Field, StrictInt, model_validator
 from sqlalchemy import select, text
 
+from app.alerts import stage
 from app.api.admin_supervision import supervised, supervised_recovery
 from app.api.client_matching import MatchedSlot, PurchaseRequest
 from app.api.client_renewal import RenewalMatchRequest, review
@@ -83,7 +84,7 @@ def save(session, principal, identity, key, body):
     if viewed.expected != body.expected:
         raise conflict()
     if body.startDate < viewed.minimumStartDate:
-        raise AuthError("invalid_request", "Choose a future start date.", 422)
+        raise AuthError("invalid_request", "Choose a future availability date.", 422)
     client = session.get(Client, identity)
     prepared = prepare_purchase(session, body)
     try:
@@ -131,6 +132,7 @@ def notify(session, principal, client, purchase):
         actor_name=principal.name,
     )
     session.add(notice)
+    stage(session, notice, "package")
     session.flush()
     for user_id in set(owners + ([trainer.user_id] if trainer.user_id else [])):
         session.add(MessageReceipt(message_id=notice.id, user_id=user_id))

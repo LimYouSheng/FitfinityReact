@@ -1,12 +1,12 @@
 # Notifications
 
-*Documentation review · 17 December 2026, 17:40 SGT*
+*Documentation review · 18 December 2026, 16:12 SGT*
 
-[Approved session wording](#approved-session-wording) · [Trainer and Admin approvals](#trainer-and-admin-approvals) · [Client and package management](#client-and-package-management) · [Renewal follow-ups](#renewal-follow-ups) · [Remuneration and rates](#remuneration-and-rates) · [Account, permissions and security](#account-permissions-and-security) · [Email templates](#approved-email-templates) · [Errors and connection banners](#errors-and-connection-banners) · [Staff and client channels](#channels-by-recipient) · [Messages](#current-messages-audience) · [Booking transfer](#direct-booking-transfer) · [Banners](#what-the-person-using-the-app-sees) · [POST inventory](#operation-inventory) · [Proposed device alerts](#proposed-device-alerts-for-review)
+[Approved session wording](#approved-session-wording) · [Trainer and Admin approvals](#trainer-and-admin-approvals) · [Client and package management](#client-and-package-management) · [Renewal follow-ups](#renewal-follow-ups) · [Remuneration and rates](#remuneration-and-rates) · [Account, permissions and security](#account-permissions-and-security) · [Email templates](#approved-email-templates) · [Errors and connection banners](#errors-and-connection-banners) · [Staff and client channels](#channels-by-recipient) · [Messages](#current-messages-audience) · [Booking transfer](#direct-booking-transfer) · [Banners](#what-the-person-using-the-app-sees) · [POST inventory](#operation-inventory) · [Device alerts](#device-alerts)
 
 ## Approved session wording
 
-The [direct transfer flow](#direct-booking-transfer) keeps the previous Trainer’s receipt private. Device push remains proposed.
+The [direct transfer flow](#direct-booking-transfer) keeps the previous Trainer’s receipt private.
 
 | Action | Banner |
 | --- | --- |
@@ -31,7 +31,7 @@ Use DD/MM/YYYY and 24-hour times. Show the date and time on their own line above
 
 For a previously undated session, keep the private undated notice. Keep the outgoing Trainer’s receipt separate from the full update. The incoming Trainer and operations need distinct wording for their respective views. Keep the actor’s View message shortcut and applicable Undo on the authorized update.
 
-| Future push recipient | Title | Body |
+| Optional push recipient | Title | Body |
 | --- | --- | --- |
 | Incoming Trainer | New session assigned | Open Fitfinity to view your updated schedule. |
 | Outgoing Trainer | Session reassigned | A session has been removed from your schedule. |
@@ -61,14 +61,14 @@ Use the specific change and its subject in Messages. Keep the existing compariso
 
 Apply the same structure to availability, Trainer changes, postponements, fixed weekly schedules and supervised Admin edits. Describe the actual record that stays unchanged. Show the final approved details only after a successful decision. Keep the existing request reference available to open the correct review.
 
-| Future push recipient | Title | Body |
+| Optional push recipient | Title | Body |
 | --- | --- | --- |
 | Eligible reviewer | Approval required | A new request is awaiting your review. |
 | Requester | Request approved | Your request has been approved. |
 | Requester | Request rejected | Your request has been rejected. |
 | Requester after a conflict closes the request | Request could not be applied | Open Fitfinity to review the latest details. |
 
-Cancellation has no device push. Device push remains proposed.
+Cancellation has no device push.
 
 ## Client and package management
 
@@ -101,7 +101,7 @@ Use actual dates, package terms, staff names and affected counts in the authoriz
 | Package deactivated | Package deactivated · Amanda Lim | 8 upcoming sessions deleted.<br>Credits and expiry remain unchanged.<br>Deactivated by Chau |
 | Package reactivated | Package reactivated · Amanda Lim | Credits and expiry remain unchanged.<br>Deleted sessions were not restored.<br>Reactivated by Chau |
 
-| Future push event | Title | Body |
+| Optional push event | Title | Body |
 | --- | --- | --- |
 | New assignment | New client assigned | Open Fitfinity to view your new client. |
 | Assignment removed | Client reassigned | A client has been removed from your assignments. |
@@ -110,7 +110,7 @@ Use actual dates, package terms, staff names and affected counts in the authoriz
 | Client deactivated | Client deactivated | Your client assignments have changed. |
 | Package deactivated | Package deactivated | Your upcoming sessions have changed. |
 
-Ordinary profile edits, notes and health forms have no device push. Device push remains proposed.
+Ordinary profile edits, notes and health forms have no device push.
 
 ### Package notification recipients
 
@@ -159,14 +159,14 @@ Use the committed cycle dates and completed session count. For Approve All, coun
 
 Owners see management notices. Admins need Manage Trainer Rates for rates and Manage Remuneration for approvals. Approve All creates one consolidated management message for the batch and one private message for each approved Trainer. Each Trainer sees only their own result. Preserve the original actor and prevent duplicate notifications on recovery or retry.
 
-| Future push to the affected Trainer only | Body |
+| Optional push to the affected Trainer only | Body |
 | --- | --- |
 | Session rates updated | Open Fitfinity to view your new rates. |
 | Remuneration approved | Your remuneration is ready to view. |
 
 ## Account, permissions and security
 
-See [current channels](#channels-by-recipient) and [coverage gaps](#findings-before-enabling-delivery). Private security emails use the transactional queue. Device push is pending.
+See [current channels](#channels-by-recipient) and [coverage gaps](#findings-before-enabling-delivery). Private security emails use the transactional queue. Device push is disabled by default.
 
 | Acting user's action or outcome | Banner |
 | --- | --- |
@@ -199,13 +199,13 @@ When an Owner changes an Admin's Danger Zone grants, confirm **Update permission
 
 After a successful password change, send a private security email to the affected account's verified address. After a successful login email change, alert the **previous** verified address. Verification still goes to the proposed address. Keep security notices separate from invitations, recovery and verification codes. The existing Trainer deactivation email remains a separate lifecycle notice.
 
-| Future push to the affected active account only | Body |
+| Optional push to the affected active account only | Body |
 | --- | --- |
 | Permissions updated | Sign in to Fitfinity to review your access. |
 | Login email updated | Your login email has been changed. |
 | Password changed | Your Fitfinity password has been changed. |
 
-Apply the [device controls](#agreed-controls-for-future-push) even when a change forces sign-out. Skip revoked or detached devices. Never replay on sign-in. Exclude credentials, codes and email addresses from lock screens. No push for deactivated accounts, routine profile edits, successful logins or daily verification.
+Apply the [device controls](#device-controls) even when a change forces sign-out. Skip revoked or detached devices. Never replay on sign-in. Exclude credentials, codes and email addresses from lock screens. No push for deactivated accounts, routine profile edits, successful logins or daily verification.
 
 ## Approved email templates
 
@@ -215,7 +215,7 @@ Use the OneFitfinity logo, a white background, dark text, purple headings and pr
 
 ### Staff email
 
-**1. Your OneFitfinity staff account** · New Trainer or Admin
+**1. Your OneFitfinity staff account** · First Owner, new Admin or new Trainer
 
 Retain the [existing invitation](../../backend/infrastructure/cognito.json) setup guidance, password requirements, seven-day validity and optional home-screen instructions. Show the sign-in email and temporary password in separate labeled fields. Use **Open Staff Portal** for the configured portal link.
 
@@ -240,18 +240,28 @@ Retain the [existing invitation](../../backend/infrastructure/cognito.json) setu
 > **Set up your OneFitfinity account**
 >
 > 1. Sign in using the credentials above.
-> 2. Create your new password.
+> 2. Choose a new password with 15–128 characters and no spaces. Enter it twice and tap Continue.
 > 3. Copy the setup key displayed in the portal.
 > 4. Open Microsoft Authenticator and tap **+ → Other account → Enter code manually**.
 > 5. Enter the following details.
->    - Account name (top) — OneFitfinity sign-in
+>    - Account name (top) — OneFitfinity followed by your email address
 >    - Secret key (bottom) — Paste the setup key
 > 6. Tap Finish or Save.
-> 7. Return to the portal and enter the six-digit verification code.
+> 7. Return to the portal, enter the current six-digit code and tap Verify.
 >
-> If prompted to configure daily verification, repeat the setup using the new key and name it **OneFitfinity daily**.
+> Use this same entry for sign-in and daily verification.
 >
-> Keep your password and verification codes private.
+> If you have separate Owner and Trainer accounts, keep one entry for each email address.
+>
+> Keep your password, setup key and codes private. Never forward this email.
+>
+> **Optional home screen shortcut**
+>
+> After signing in, the portal suggests an app name for your role. Before signing in, use the Fitfinity Owner, Fitfinity Admin or Fitfinity Trainer link. The suggested name does not change your access.
+>
+> On iPhone or iPad, open the link in Safari and tap Share, then Add to Home Screen. On Android, use Install app or Add to Home screen in Chrome. You can also use your browser.
+>
+> OneFitfinity
 
 Display the code on its own line for recovery and verification. Keep verification at the proposed address separate from the security alert at the previous verified address. Notify only the affected account after a confirmed change.
 
@@ -334,13 +344,15 @@ Preserve authorized drafts after conflicts. Reconcile an interrupted save agains
 - The actor's immediate banner confirms the outcome of an action. A persistent message requires a Message and a recipient receipt. Provider email uses a separate dispatch or Cognito call. Reading a message cannot trigger provider delivery.
 - In the table, operations means active Owners plus the shared Admin visibility rules. Admins can see ordinary nonfinancial Owner notices even when added later. Pay and rate notices require their respective Danger Zone grants. Another Admin's approval activity stays private. A private Trainer receipt has no Owner copy. The API checks recipient scope before returning message details or accepting a read-state command.
 - The unread badge uses the latest account-scoped summary or inbox count. Closing an unread message marks only that recipient’s receipt unless they explicitly marked it unread. Filtering and flagging preserve read state. Read status and business completion are separate.
-- The current dashboard summary and open inbox have a two-minute freshness window. Visible timers check for stale reads at 30-second intervals. A refresh can arrive later due to connectivity, in-flight work or a failed request. Cached data remains visible. An unrelated open route has no guarantee of a live badge update. There is no push subscription. Polling pauses while hidden. A write invalidates the writer's affected entries and does not directly edit another device's memory.
+- The [foreground listener](../../src/hooks/useMessageAlerts.js) uses a single authenticated WebSocket per visible staff window. Incoming signals contain only `messages`. The API reads new authorized IDs using a session-bound snapshot cursor. The first snapshot suppresses old history. Reconnect catches up after interruptions. There is no 15-second inbox poll.
+- The blue “New message received.” banner offers **View message**. Signals invalidate retained reads for this login. Refresh the visible data without navigating or replacing active drafts. After editing, recheck access and refresh. An unrelated staff member receives no signal. Profile and coaching-note changes reach distinct active package Trainers with remaining credits. Temporary cover alone does not qualify.
+- A failed signal cannot undo a committed message. Manual inbox access and existing page freshness checks remain available. The delivery path is best effort and requires [separate activation](../deployment/workflows/index.md#live-inbox-and-device-alerts).
 
 ## Channels by recipient
 
-An [email](../deployment/email.md#events) goes to an address. A Message belongs to an authorized staff inbox. A push goes to an authorized device. A banner confirms an action only to the person using that screen. A share sheet hands files to a chosen app and does not confirm receipt. None of these channels implies the others succeeded.
+An [email](../deployment/email.md#events) goes to an address. A Message belongs to an authorized staff inbox. A push goes to an authorized device. Action banners confirm local changes. A blue banner links to a new Message on any signed-in screen. A share sheet hands files to a chosen app and does not confirm receipt. None of these channels implies the others succeeded.
 
-| Recipient | Email implemented in source | Messages today | Device push proposed |
+| Recipient | Email implemented in source | Messages today | Device push when enabled |
 | --- | --- | --- | --- |
 | Client | Welcome with first package, later purchase, day-before training reminder, acknowledgement and explicitly requested progress report | None. A client has no staff login. | None. There is no client account to bind to a device. |
 | Admin | Invitation, password recovery and verification at the proposed address | Ordinary shared operational notices and own supervised requests. Rate and pay notices require their respective grants. Other Admins’ requests remain private. | Assigned reviews, own outcomes, eligible renewal follow-up, own active access changes and own sending problems |
@@ -351,6 +363,7 @@ An [email](../deployment/email.md#events) goes to an address. A Message belongs 
 
 | Event | Delivery path and recipient | Exclusions and limitations |
 | --- | --- | --- |
+| [First Owner setup](../deployment/master-script/index.md#first-owner-invitation) | An authorized operator releases the shared Cognito invitation after verifying the first Owner link. | Linking alone sends no email. Never send an initial invitation to a confirmed Owner. |
 | [Admin creation](../../backend/app/api/staff.py) or [Trainer creation](../../backend/app/api/trainer_creation.py) | Cognito setup invitation to the new staff account when invitations are enabled | A supervised request alone creates no invitation. Do not resend an uncertain invitation on retry. |
 | Confirmed [password change or reset](../../backend/app/auth/service.py) | Private security notice to the account address | A failed or uncertain operation does not queue success mail. |
 | Confirmed [staff login email change](../../backend/app/api/email_changes.py) or [Trainer verification](../../backend/app/api/trainer_email_verification.py) | Private security notice to the previous address | The verification code goes only to the proposed address. |
@@ -366,7 +379,7 @@ An [email](../deployment/email.md#events) goes to an address. A Message belongs 
 
 **Installation from an invitation.** The portal link opens Sign in. Choose **Install OneFitfinity** below **Forgot password?** to open a browser offer where supported. Chrome and Edge decide when the offer is available. Safari on macOS Sonoma or later uses File → Add to Dock. On iPhone and iPad use Safari → Share → Add to Home Screen. The action stays hidden in the installed window. Password forms request autocomplete off. The browser and password manager control save prompts.
 
-Trainer and Admin invitations use the Cognito template with Microsoft Authenticator setup, temporary credentials and a portal link. The daily verification entry is conditional on a second setup prompt.
+The first Owner, Admins and Trainers use the same Cognito invitation, including the portal link, temporary credentials, Microsoft Authenticator instructions and optional role-specific installation links. Each account sets up one entry.
 
 The transactional paths depend on configuration, eligible addresses and a running dispatcher. A queued record or provider acceptance cannot establish inbox receipt. Follow [mail preflight](../deployment/email.md#developer-walkthrough-mail-preflight) to check the current sandbox, schedule and backlog before promising delivery. The existing email queue can contain older items. Never use it as a device push queue or enable it as a way to test push.
 
@@ -414,7 +427,7 @@ The [banner](../../src/components/NotificationProvider.jsx) displays one result 
 | Remuneration approved, individually or in bulk | Shared with Manage Remuneration only | Each approved Trainer sees their own result | Active Owners |
 | Client created without a package | — | — | — |
 | Client created with a package | Shared | Assigned Trainer, separate copy | Active Owners |
-| Client contact, details or coaching notes edited | Shared | Assigned Trainer | Active Owners |
+| Client contact, details or coaching notes edited | Shared | All current package Trainers | Active Owners |
 | Client moved between Trainers | Shared | Previous, incoming and affected purchase or booking Trainers | Active Owners |
 | Client deactivated | Shared | Assigned Trainer, separate copy | Active Owners |
 | Client reactivated | Shared Undo entry in tested case | Assigned Trainer | Undo entry in tested case |
@@ -435,7 +448,8 @@ The [banner](../../src/components/NotificationProvider.jsx) displays one result 
 | Exercise library or content | Shared, library actor also direct | — | Active Owners |
 | Signature, session acknowledgement or no-show | — | — | — |
 | Assessment, form import or export | — | — | — |
-| Report email result, device share or download | — | — | — |
+| Terminal email failure or unknown outcome | Initiator only | Initiator only | Initiator only |
+| Device share or download | — | — | — |
 | Personal Owner profile, password, MFA or login | — | — | — |
 | Preview, upload preparation, search, read state or dismissal | — | — | — |
 
@@ -451,7 +465,7 @@ When an Owner or authorized Admin changes one session’s Trainer in Session Ove
 | Incoming Trainer | Session assigned, client, new time and who assigned it | Links follow the current permissions. |
 | Outgoing Trainer with an active profile and login | **Session reassigned** with the previous slot and “This session is no longer assigned to you.” An undated booking says “An open session is no longer assigned to you.” | Read or flag in Sessions. No client, purchase, session or Trainer link, replacement details, new slot or Undo. |
 
-A date or time change alone keeps the ordinary update. An unchanged save, a rejected proposal or a failed transaction sends no removal. Repeating the same command returns the original receipt. Trainer requests keep their separate decision notices. The [demo](../../src/services/sessionService.js) follows the same recipient rules. This applies to future transfers only. No email or device push is sent.
+A date or time change alone keeps the ordinary update. An unchanged save, a rejected proposal or a failed transaction sends no removal. Repeating the same command returns the original receipt. Trainer requests keep their separate decision notices. The [demo](../../src/services/sessionService.js) follows the same recipient rules. This applies to future transfers only. No email is sent. Optional device alerts use separate assignment and removal wording.
 
 ## Event map
 
@@ -465,7 +479,7 @@ A date or time change alone keeps the ordinary update. An unchanged save, a reje
 | Availability change or proposal | Operations and submitting Trainer | Direct update or a reviewed request. Trainer may cancel a pending request. | trainer_availability.py |
 | Trainer deactivation, replacement or return | Operations for status, replacement Trainers for reassigned work | Review affected assignments. Reactivation is a separate status change. | trainer_deactivation_save.py, trainer_reactivation.py |
 | Client created with a package or assigned | Operations and affected Trainers | Review setup on the profile. Assignment alone does not imply Active status. | client_creation.py, client_assignment_save.py |
-| Client contact, personal detail or coaching note edit | Operations and assigned Trainer | Coaching notes use a generic notice without the note text. | client_details.py, client_notes.py |
+| Client contact, personal detail or coaching note edit | Operations and all current package Trainers | Coaching notes use a generic notice without the note text. | client_details.py, client_notes.py |
 | Client deactivated | Operations and assigned active Trainer | Separate retention and assignment notices. | client_deactivation.py |
 | Client reactivated | Assigned active Trainer and an Undo entry for the Owner in the tested restoration | Review restored client. | client_reactivation_save.py, session_mutation_journal.py |
 | Purchase renewal or reactivation | Operations and the client's Trainer for operations purchases, purchase Trainer for self-service or restoration | Review purchase and eligibility. | client_renewal_save.py, package_reactivation_save.py, package_notice.py |
@@ -517,6 +531,9 @@ Operations means eligible Owners and ordinary Admin visibility. Private and fina
 | `/api/exercise-library/save-intents` | Reserve or upload library media | Preparation only | None | No push | [exercise_library](../../backend/app/api/exercise_library.py) |
 | `/api/exercise-library/save-intents/{key}/commit` | Commit library edit | Operations | None | No push | [exercise_library](../../backend/app/api/exercise_library.py) |
 | `/api/exercise-library/save-intents/{key}/upload` | Reserve or upload library media | Preparation only | None | No push | [exercise_library](../../backend/app/api/exercise_library.py) |
+| `/api/portal/socket` | Connect to live inbox | None | None | Single-use ticket for this login | [device alerts](../../backend/app/api/device_alerts.py) |
+| `/api/portal/device` | Enable device alerts | None | None | Link only this login after browser opt-in | [device alerts](../../backend/app/api/device_alerts.py) |
+| `/api/portal/device/remove` | Disable device alerts | None | None | Remove only the current binding | [device alerts](../../backend/app/api/device_alerts.py) |
 | `/api/messages/{message_id}/dismiss-renewal` | Dismiss renewal | Change existing reminder | None | Retire pending alerts | [renewal_dismissal](../../backend/app/api/renewal_dismissal.py) |
 | `/api/messages/{message_id}/read-state` | Mark read or unread | Personal receipt only | None | Never notify on read or unread | [messages](../../backend/app/api/messages.py) |
 | `/api/owner-profile` | Edit Owner profile | No dedicated notice | None | No push | [owner_profile](../../backend/app/api/owner_profile.py) |
@@ -529,7 +546,7 @@ Operations means eligible Owners and ordinary Admin visibility. Private and fina
 | `/api/people/{person_id}/assessments` | Assessment creation or revision | No dedicated notice | None | Keep draft and answers private | [assessments](../../backend/app/api/assessments.py) |
 | `/api/remuneration/{cycle_key}/approval` | Approve all outstanding ready trainers together | Owners, Admins with Manage Remuneration and each approved Trainer for their own record | None | Same audience as individual approval | [remuneration](../../backend/app/api/remuneration.py) |
 | `/api/remuneration/{cycle_key}/{trainer_id}/approval` | Approve pay | Owners, Admins with Manage Remuneration and the relevant Trainer | None | Optional private alert without amount | [remuneration](../../backend/app/api/remuneration.py) |
-| `/api/report-email` | Queue report email | No delivery result message | Explicit email queue | Flag final failure or unknown to sender | [report_email](../../backend/app/api/report_email.py), [email_delivery](../../backend/app/email_delivery.py) |
+| `/api/report-email` | Queue report email | Private final failure or unknown outcome for the initiating staff member | Explicit email queue | Flag final failure or unknown to sender | [report_email](../../backend/app/api/report_email.py), [email_delivery](../../backend/app/email_delivery.py) |
 | `/api/report-email/review` | Review report email | Preview only | None | No push | [report_email](../../backend/app/api/report_email.py) |
 | `/api/report-sharing` | Authorize PDF sharing | No delivery claim, approval when required | None | No push except separate approval workflow | [report_sharing](../../backend/app/api/report_sharing.py) |
 | `/api/report-sharing/review` | Review sharing | Preview only | None | No push | [report_sharing](../../backend/app/api/report_sharing.py) |
@@ -563,8 +580,7 @@ Operations means eligible Owners and ordinary Admin visibility. Private and fina
 | `/api/trainers/{trainer_id}/reactivation` | Reactivate Trainer | Operations | None | Require fresh device association after sign-in | [trainer_reactivation](../../backend/app/api/trainer_reactivation.py) |
 | `/auth/challenge` | Sign-in, MFA or credential action | No shared notice | Authentication provider as applicable | Keep authentication feedback private | [routes](../../backend/app/auth/routes.py) |
 | `/auth/change-password` | Sign-in, MFA or credential action | No shared notice | Security email after confirmed success | Keep authentication feedback private | [routes](../../backend/app/auth/routes.py) |
-| `/auth/daily-mfa/confirm` | Sign-in, MFA or credential action | No shared notice | Authentication provider as applicable | Keep authentication feedback private | [routes](../../backend/app/auth/routes.py) |
-| `/auth/daily-mfa/enroll` | Sign-in, MFA or credential action | No shared notice | Authentication provider as applicable | Keep authentication feedback private | [routes](../../backend/app/auth/routes.py) |
+| `/auth/authenticator/reset` | Owner resets an Admin or Trainer, or an authorised Admin resets a Trainer | Caller sees confirmation | Linked staff email receives a reset-started security notice | No codes, secrets or reset links |
 | `/auth/daily-mfa/verify` | Sign-in, MFA or credential action | No shared notice | Authentication provider as applicable | Keep authentication feedback private | [routes](../../backend/app/auth/routes.py) |
 | `/auth/email-change/{change_id}/cancel` | Cancel, reconcile or verify email | Personal state, updates Trainer notice when applicable | Verification flow | Never expose code or address | [email_changes](../../backend/app/api/email_changes.py), [trainer_email_verification](../../backend/app/api/trainer_email_verification.py) |
 | `/auth/email-change/{change_id}/reconcile` | Cancel, reconcile or verify email | Personal state, updates Trainer notice when applicable | Security email to previous address on confirmed change | Never expose code or address | [email_changes](../../backend/app/api/email_changes.py), [trainer_email_verification](../../backend/app/api/trainer_email_verification.py) |
@@ -588,9 +604,9 @@ Operations means eligible Owners and ordinary Admin visibility. Private and fina
 8. **Permission events.** The [writer](../../backend/app/api/trainer_approvals.py) and [profile](../../src/features/trainers/TrainerProfileRoute.jsx) use “Permissions saved”. The shared `saved_edit` category also includes unrelated edits. Use the committed domain operation to select recipients.
 9. **Transport needs a separate check.** The [API runs inside a VPC](../../backend/infrastructure/hosting_design.py). Outbound access to the required browser push service hosts is unverified. [Email dispatch](../deployment/email.md) drains pending work on a schedule, which would violate the no-backlog requirement for push. No infrastructure is changed by this audit.
 
-## Proposed device alerts for review
+## Device alerts
 
-All flags remain off. These are recommendations for new events after activation. A dash means leave the role off. Each cell describes only users with access to that event. Suppress alerts to the person who just performed the action, except private dispatch problems that require their attention. Keep routine saves and Undo receipts in Messages.
+All flags remain off. The [event registry](../../backend/app/alerts.py) defines supported events and recipients. A dash means leave the role off. Each cell describes only users with access to that event. Suppress alerts to the person who just performed the action, except private dispatch problems that require their attention. Keep routine saves and Undo receipts in Messages.
 
 | Event | Admin | Trainer | Owner |
 | --- | --- | --- | --- |
@@ -612,36 +628,15 @@ A transfer needs a minimal removal alert for the outgoing Trainer with no client
 
 A permission change only alerts a still-active account. Disable delivery to a deactivated account immediately. No alert for merely opening a record, a signature alone, private notes, health form contents, a file download or a share sheet handoff. A failed email and an uncertain email need different private feedback. A queued email is not proof of delivery.
 
-## Candidate events for review
-
-See the [role matrix and live-only delivery rules](#proposed-device-alerts-for-review) before choosing flags.
-
-| # | Trigger | Possible device recipient | Limit |
-| --- | --- | --- | --- |
-| 1 | Approval required for a Trainer or supervised Admin request | Eligible reviewer | No advance alert to proposed replacements |
-| 2 | Approved, rejected, cancelled or closed by conflict | Requester or reviewer who needs the change | Retire pending alerts |
-| 3 | Client assigned, transferred, removed or restored | Affected Trainers | No client details after access loss |
-| 4 | Booking, weekly schedule, change of time or Trainer, postponement, package impact, deletion or Undo | Trainers whose work changes | One alert for the change, even for many bookings |
-| 5 | Renewal threshold reached | Responsible Trainer and eligible operations staff | Once per eligible purchase. Suppress when renewed or dismissed |
-| 6 | Access or permissions changed | Affected active user | Disabled account devices must be detached |
-| 7 | Sending failed or outcome unknown | Initiating staff member | Distinguish failure from uncertainty |
-| 8 | Session completed | Designated operational recipient, if needed | No alert per signature |
-| 9 | New package or renewal | Responsible Trainer | Combine with any new schedule alert |
-| 10 | Remuneration approved | Relevant Trainer only | No amounts or Admin copies |
-| 11 | Rate changed | Relevant Trainer only | No rates or Admin copies |
-
-Routine confirmations can stay in the app. Keep verification, assessment data, private notes and file contents off devices' lock screens. A future push would need per-device opt-in, current recipient checks at dispatch and on open, revocation on logout or account switch, and deduplication per business change, recipient and subscription. Use generic wording such as “Your schedule changed”. Require the current login and MFA before opening details. Delivery alone must never mark a message read, approve a change or mutate a record.
-
-## Agreed controls for future push
+## Device controls
 
 - Support Admin, Trainer and Owner through one event registry. Give each event independent server-controlled flags for each role. Keep missing flags off. Use a single global stop control. No user-facing event preferences. Leave existing Messages, business approvals and email independent.
 - Calculate the authorized recipients of the actual change first. A flag can narrow delivery only. Never send a private Trainer message to all Trainers or a financial message to an Admin without the corresponding grant. Separate the actor, the person affected and eligible reviewers. Decide the push flags for each after role review.
 - Let a user opt in through the platform's permission prompt following an explicit gesture. Native browser and device settings govern revocation. Do not prompt on every visit or provide an in-app preference matrix. A denied device still has its regular Messages.
-- **Live only.** At the original successful commit, capture only the active, already opted-in subscription identities and the event and policy generation. Drop absent or disabled targets then and there. Dispatch once immediately after commit with a short hard expiry, subject to a fresh authorization and generation check. No pending push queue, delayed batch, automatic retries, replay from receipts, scan of unread messages or historical backfill. An ambiguous send is dropped. No delivery on rollback.
-- Use a unique one-shot claim per event, user and subscription. Never enumerate newly registered devices for a past event. Retiring an account binding or changing a policy invalidates outstanding work. An unresolved old request cannot generate a fresh alert on login, role change, enabling a flag, granting permission, update, reconnection or worker restart. A new decision on an old request is a distinct event.
-- Request zero retention at the Web Push service with TTL 0. Use generic text and opaque identifiers. Expire stale attempts before sending. The OS controls timing after accepting a notification. Do not promise recall or exact display time. Prefer a missed alert to a delayed backlog.
-- Opening an alert checks current account, MFA and object access before showing content. It never approves an operation or automatically marks an item read upon delivery. Disable or unlink devices on logout, account switch, access loss and invalid subscriptions.
+- Capture active opted-in bindings at commit and recheck login, authorization and policy before sending. A revoked session cannot receive a new push. The browser verifies the binding and expiry. A signed-in user can receive both a device notification and an in-app banner while using the app.
+- Use a five-minute provider delivery window for permission, review, approval, rejection, session assignment or removal, schedule and final email problem alerts. Other events use zero retention. The application has no replay queue. Providers control actual delivery and may discard a notification or deliver an accepted one after a later access change.
+- Use **Enable notifications** in the profile menu. On Android Chrome check site permissions if OneFitfinity Staff has no separate system entry. Opening a notification goes to Messages through the normal sign-in and MFA checks. No notice includes private fields or authorizes an operation.
 
 ## Checks before activation
 
-Prove each role flag and recipient intersection independently. Include an unrelated Trainer, another Admin, a removed Trainer, a reassigned session, private pay and a shared device. Verify zero sends for disabled flags, pre-existing unread and pending requests, denied permission, offline recovery, delayed jobs, expired subscriptions, retries of the original write, duplicate callbacks and rollback. Confirm one new eligible event after opt-in is delivered at most once per subscribed device. Verify Messages continue to work when push fails.
+Prove each role flag and recipient intersection independently. Include an unrelated Trainer, another Admin, a removed Trainer, a reassigned session, private pay and a shared device. Verify zero sends for disabled flags, pre-existing unread and pending requests, denied permission, expired delivery windows, delayed jobs, expired subscriptions, retries of the original write, duplicate callbacks and rollback. Confirm one new eligible event after opt-in is delivered at most once per subscribed device. Verify Messages continue to work when push fails.

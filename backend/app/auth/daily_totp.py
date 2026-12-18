@@ -2,7 +2,6 @@
 
 import base64
 import re
-import secrets
 from datetime import datetime
 
 from cryptography.hazmat.primitives import hashes
@@ -12,23 +11,15 @@ from cryptography.hazmat.primitives.twofactor.totp import TOTP
 from app.auth.errors import AuthError
 
 TIME_STEP_SECONDS = 30
-ISSUER = "OneFitfinity Staff — Daily unlock"
 
 
-def new_secret():
-    """Generate a 160-bit authenticator secret for encrypted pending enrollment."""
-    return base64.b32encode(secrets.token_bytes(20)).decode("ascii")
-
-
-def _totp(secret):
-    if not isinstance(secret, str) or not re.fullmatch(r"[A-Z2-7]{32}", secret):
+def validate_secret(secret):
+    if not isinstance(secret, str) or not re.fullmatch(r"[A-Z2-7]{26,128}", secret):
         raise ValueError("Invalid daily authenticator credential.")
-    return TOTP(base64.b32decode(secret), 6, hashes.SHA1(), TIME_STEP_SECONDS)
-
-
-def provisioning_uri(secret, account_name):
-    """Build enrollment content; callers must never log or persist this URI in the browser."""
-    return _totp(secret).get_provisioning_uri(account_name, ISSUER)
+    raw = base64.b32decode(secret + "=" * (-len(secret) % 8))
+    if base64.b32encode(raw).decode().rstrip("=") != secret:
+        raise ValueError("Invalid authenticator credential.")
+    return TOTP(raw, 6, hashes.SHA1(), TIME_STEP_SECONDS)
 
 
 def match_step(secret, code, now: datetime, *, last_used_step=None):
@@ -42,7 +33,7 @@ def match_step(secret, code, now: datetime, *, last_used_step=None):
     if now.tzinfo is None or now.utcoffset() is None or now.timestamp() < 0:
         raise ValueError("Daily authentication requires timezone-aware server time.")
     current = int(now.timestamp()) // TIME_STEP_SECONDS
-    verifier = _totp(secret)
+    verifier = validate_secret(secret)
     matches = []
     for step in range(max(0, current - 1), current + 2):
         try:

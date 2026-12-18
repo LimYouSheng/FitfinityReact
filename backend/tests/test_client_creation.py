@@ -2,7 +2,7 @@
 
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
-from datetime import time
+from datetime import time, timedelta
 from uuid import UUID, uuid4
 
 import pytest
@@ -82,6 +82,7 @@ def test_create_is_atomic_replayable_and_private(api, domain_db, graph, migrate)
     payload = body(graph)
     payload["clientPreferences"][0].update({"from": "08:00", "to": "17:00"})
     payload["fixedWeeklySchedule"][0]["to"] = "11:45"
+    payload["startDate"] = (graph["start_date"] + timedelta(days=1)).isoformat()
     response = post(api, graph, payload, key=key)
     assert response.status_code == 200, response.text
     result = response.json()
@@ -116,7 +117,9 @@ def test_create_is_atomic_replayable_and_private(api, domain_db, graph, migrate)
             .where(TrainingSession.purchase_id == purchase.id)
             .order_by(TrainingSession.session_number)
         ).all()
-        assert len(bookings) == 2 and bookings[0].training_date == graph["start_date"]
+        first = graph["start_date"] + timedelta(days=7)
+        assert len(bookings) == 2 and bookings[0].training_date == purchase.start_date == first
+        assert purchase.end_date == first + timedelta(days=89)
         assert all(b.starts_at == time(11) and b.ends_at == time(11, 45) for b in bookings)
         window = session.scalars(
             select(PurchasePreference).where(PurchasePreference.purchase_id == purchase.id)
@@ -128,6 +131,7 @@ def test_create_is_atomic_replayable_and_private(api, domain_db, graph, migrate)
         emails = list(session.scalars(select(EmailDelivery)))
         assert {mail.kind for mail in emails} == {"client_welcome"}
         assert len(emails) == 1 and emails[0].recipient == "new@example.test"
+        assert emails[0].initiator_id == graph["owner_id"]
         assert f"Package: {purchase.name}" in emails[0].body
         assert f"Sessions remaining: {purchase.total_sessions}" in emails[0].body
         assert (
@@ -158,8 +162,10 @@ def test_create_is_atomic_replayable_and_private(api, domain_db, graph, migrate)
     with pytest.raises(DBAPIError, match="immutable"):
         with domain_db.transaction() as session:
             session.execute(text("UPDATE client_create_receipts SET result = '{}'::jsonb"))
-    with pytest.raises(DBAPIError, match="pending client downgrade refused"):
-        migrate("downgrade", "20261013_0014")
+    with pytest.raises(
+        DBAPIError, match="review and retire notification evidence before downgrade"
+    ):
+        migrate("downgrade", "20261218_0068")
 
 
 def test_couple_keeps_each_identity_and_assessment_actor(api, domain_db, graph):
@@ -317,7 +323,7 @@ def test_owner_enabled_trainer_creation_preserves_clinical_and_assignment_scope(
     assert denied.value.status == 403
 
 
-def test_pending_client_can_buy_first_package_after_creation(api, domain_db, graph):
+def test_pending_client_can_buy_first_package_after_creation(api, domain_db, graph, migrate):
     declared_hours(domain_db, graph)
     draft = body(graph)
     draft["people"][0]["assessments"] = []
@@ -345,6 +351,9 @@ def test_pending_client_can_buy_first_package_after_creation(api, domain_db, gra
     assert row["trainer_id"] == draft["trainerId"] and row["intake_pending"]
     assert row["intake_remaining"] == [11]
     assert len(row["purchases"]) == 1 and row["purchases"][0]["stage"] == "current"
+    # Without a welcome email, the pending intake itself must still block a downgrade.
+    with pytest.raises(DBAPIError, match="pending client downgrade refused"):
+        migrate("downgrade", "20261013_0014")
 
 
 def test_pending_client_without_a_trainer_can_be_deactivated(api, graph):

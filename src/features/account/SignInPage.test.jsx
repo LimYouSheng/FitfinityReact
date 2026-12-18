@@ -1,6 +1,6 @@
 import { render } from '../../test/renderWithNotifications.jsx'
 import { emptyDirectory } from '../../test/directory.js'
-import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import SignInPage from './SignInPage.jsx'
 import App from '../../App.jsx'
@@ -59,6 +59,25 @@ it('does not duplicate a pending sign-in and retains an invalid-code error for c
   expect(await screen.findByRole('alert')).toHaveTextContent('Incorrect verification code. Try again.')
   expect(screen.getByLabelText('Authenticator code')).toHaveValue('123456')
 })
+it('copies the setup key itself and offers manual copy if clipboard access fails', async () => {
+  const writeText = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('Clipboard blocked'))
+  vi.stubGlobal('navigator', { clipboard: { writeText } })
+  render(<SignInPage {...props({ onSignIn: vi.fn().mockResolvedValue(challenge('MFA_SETUP')) })} />)
+  credentials()
+  fireEvent.click(screen.getByRole('button', { name: 'Sign In' }))
+  const key = await screen.findByRole('button', { name: 'Authenticator setup key' })
+  expect(screen.queryByText('Copy setup key')).not.toBeInTheDocument()
+  expect(key.closest('.auth-setup')).toHaveTextContent('In Microsoft Authenticator, tap +, choose Other account, then tap Enter code manually.')
+  expect(screen.getByText(/then enter the 6-digit code here/)).toBeVisible()
+  fireEvent.click(key)
+  await screen.findByText('Copied ✓')
+  expect(writeText).toHaveBeenCalledWith('ABCDEFGHIJKLMNOP234567')
+  fireEvent.click(key)
+  await screen.findByText('Select the key and copy it manually.')
+  expect(screen.queryByText('Copied ✓')).not.toBeInTheDocument()
+  expect(screen.getByLabelText('Authenticator code')).toHaveValue('')
+})
+
 it('expires the challenge and removes the enrollment secret', async () => {
   vi.useFakeTimers()
   const actions = props({ onSignIn: vi.fn().mockResolvedValue(challenge('MFA_SETUP')) })
@@ -171,8 +190,10 @@ it.each(['sign-out', 'change-password'])('preserves a replacement login and its 
   const services = createConfiguredPortalServices({ mode: 'api', baseUrl: 'https://api.example', fetchImpl: fetch })
   render(<><ActionConfirmationProvider><EditGuardProvider><App services={services} /></EditGuardProvider></ActionConfirmationProvider></>)
   await screen.findByRole('heading', { name: 'Your account' })
-  if (operation === 'sign-out') fireEvent.click(screen.getByRole('button', { name: 'Sign Out', exact: true }))
-  else {
+  if (operation === 'sign-out') {
+    fireEvent.click(screen.getByRole('button', { name: 'Sign Out', exact: true }))
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Sign out?' })).getByRole('button', { name: 'Sign Out' }))
+  } else {
     fireEvent.click(screen.getByRole('button', { name: 'Change Password', exact: true }))
     fill('Current password', 'old-password'); fill('New password', 'old-replacement-passphrase'); fill('Confirm new password', 'old-replacement-passphrase')
     fireEvent.click(screen.getByRole('button', { name: 'Save Password' }))

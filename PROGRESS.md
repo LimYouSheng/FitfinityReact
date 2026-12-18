@@ -1,28 +1,34 @@
 # Fitfinity current progress and handover
 
-*Documentation review · 17 December 2026, 22:50 SGT*
+*Documentation review · 18 December 2026, 16:09 SGT*
 
 ## Current work
 
-[PR 237](https://github.com/LimYouSheng/FitfinityReact/pull/237) merged at `0ecb79b2`. [Main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50059009222/attempts/3) passed. [Image 50075050809](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50075050809) is blocked by critical Perl findings. Keep developer testing paused after the existing exception expires. [Journey](docs/journey.md) records the evidence.
+The task branch `feat/one-authenticator-owner-recovery` builds on [PR 238](https://github.com/LimYouSheng/FitfinityReact/pull/238). It combines first sign-in and daily verification under one authenticator entry and lets the Owner recover Admins and Trainers and delegate Trainer recovery separately. See the [runbook](docs/runbook.md) for operator-assisted Owner recovery and the [journey](docs/journey.md) for local evidence.
 
-Verify the minimal Lambda runtime on GitHub including the new isolated PostgreSQL check. After merge, verify main and publish a fresh image for scanning. Keep the existing critical finding block. Coordinate rollout only with current source and accepted scan evidence.
+The repository [Oracle](tests/visual/oracle/screens.json) covers the Security tab and sign-out prompt in both themes. The [permission cases](tests/visual/oracle/profiles.js) cover the three independently collapsible Admin sections, the four Danger Zone controls and the six Trainer permissions. The [recovery cases](tests/visual/oracle/security.js) cover delegated Trainer reset and replacement setup. The latest permission layout passed 157 frontend tests and 24 strict Oracle comparisons. The earlier recovery checks included 213 backend tests. The release planner passed the offline infrastructure gate. All four integrated API browser shards passed on the first [PR 239](https://github.com/LimYouSheng/FitfinityReact/pull/239) run. After correcting the dashboard styling, Security references and weekly scheduling fixtures, 136 PostgreSQL cases, 75 strict visual cases and the button consistency test on three browser profiles passed locally. All 1,386 screenshot checks passed on the following run. Two tablet API cases still timed out on GitHub after the trace adjustment. They passed locally in sequence. The [runner](scripts/verify-api-browser.mjs) now uses one worker only for tablet shard 1. The [verification checks](scripts/verify-quality.test.mjs) retain all 498 API cases. Check the latest commit’s full GitHub results before merge.
 
-Next, plan systematic Developer UAT before Client UAT. Include [LIVE-04](docs/uat/owner.md#account-delivery-and-assisted-recovery) with designated inboxes after an authorized deployment and mail activation. Keep physical devices and live delivery separate from simulator evidence.
+New purchases at signup and in Add Package use **Available from**. The first scheduled session fixes the start and inclusive expiry. Existing purchases retain their dates. See [BR-038](docs/business-rules.md) and the [Owner worksheet](docs/uat/owner.md). Full CI for the latest changes, coordinated deployment with revision 0069 and live provider verification remain outstanding. Existing separate keys cannot be combined automatically. Arrange operator recovery for the affected Owner before testing staff resets. Verify invitation delivery with designated inboxes and run systematic Developer UAT before Client UAT, including [LIVE-04](docs/uat/owner.md#account-delivery-and-assisted-recovery).
 
-The developer test reset retained the Owner and MFA, library and package templates. Email dispatch remains disabled. Provider delivery and deployment remain separate checks.
+[PR 239](https://github.com/LimYouSheng/FitfinityReact/pull/239) adds event-driven inbox refresh, current package Trainer routing, private email failure notices and optional device notifications. Before activation, follow [live inbox setup](docs/deployment/workflows/index.md#live-inbox-and-device-alerts). The original authentication head passed GitHub checks. The updated branch requires fresh CI and live device verification.
+
+The [first Owner invitation](docs/deployment/master-script/index.md#first-owner-invitation) uses the same Cognito email as Admin and Trainer invitations. Release it once after linking the Owner. The shared email includes pre-sign-in role links. Browser installation after sign-in uses the verified account role. Keep separate Owner and Trainer accounts and complete the [two-install iPad check](docs/uat/owner.md#two-home-screen-apps-on-one-physical-ipad) after deployment. The [template change](docs/deployment/email.md#real-aws-resources-and-ses-sandbox) requires a separate Cognito stack update.
 
 ## Developer deployment
 
-[PR 233](https://github.com/LimYouSheng/FitfinityReact/pull/233) merged at `de92db43`. The [developer deployment](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49774146304) succeeded. Its image exception applies only to that release. The next release includes migration `0066` and needs a new scan and protected review.
+[PR 233](https://github.com/LimYouSheng/FitfinityReact/pull/233) merged at `de92db43`. The [developer deployment](https://github.com/LimYouSheng/FitfinityReact/actions/runs/49774146304) succeeded. Its image exception applies only to that release. This historical release does not establish the current deployed revision. Verify the live schema before applying revisions 0067 and 0068. Follow the [recovery activation procedure](docs/deployment/workflows/index.md#staff-authenticator-recovery). The developer pool invitation needs the single-entry instructions. The runtime role and separate boundary both need the pool-scoped reset permissions. Keep the matching session and refresh lifetimes.
 
 ## Remaining work
 
+### Client launch prerequisite
+
+Reconcile the [first-install scripts and GitHub credentials](docs/deployment/master-script/index.md#client-launch-rehearsal) in a separate bootstrap task. Test the complete sequence, interruption recovery, a repeat deployment and protected role selection in a fresh target before client launch. Keep the existing developer installation intact.
+
 ### Interaction and permission work
 
-1. Check the [Owner walkthrough](docs/uat/owner.md#owner-and-trainer-walkthrough) in both themes with designated accounts. Include direct and approval-required Trainer availability, incomplete intake, acknowledgement correction and pay reconciliation.
+1. Reproduce the reported rotation on the Android phone and iPad home-screen installations. Record the installed build and behaviour before and after rotating. This branch does not change orientation handling. The installed phone currently remains interactive if the portrait request fails. On the installed iPad check for the blocking portrait prompt. Keep [UAT-089](docs/uat/owner.md) open until both physical checks pass. Check the [Owner walkthrough](docs/uat/owner.md#owner-and-trainer-walkthrough) in both themes with designated accounts. Include direct and approval-required Trainer availability, incomplete intake, acknowledgement correction and pay reconciliation.
 2. Check delivery of three recordings and a PDF on installed phones and tablets. Inspect the received PDF and play each video. See [UAT-051](docs/uat/owner.md).
-3. Decide [push audiences by role](docs/code-owners/notifications.md#proposed-device-alerts-for-review) before enabling any device events. Never send old events when a flag changes or a device reconnects.
+3. Decide [push audiences by role](docs/code-owners/notifications.md#device-alerts) before enabling any device events. Do not replay inbox history. Check the five-minute provider window for eligible events.
 4. Keep the [remaining recovery audit](docs/code-owners/technical-behavior.md#recovery-checks-by-feature) separate. Check stale versions, removed records, uncertain writes and offline recovery without weakening MFA, approval or receipt checks.
 
 ### Deferred: app-wide click safety and idempotency audit

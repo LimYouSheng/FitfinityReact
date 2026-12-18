@@ -6,19 +6,24 @@ from uuid import uuid4
 from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
 
+from app.alerts import EVENTS, stage
 from app.email_provider import DeliveryFailure
 from app.email_templates import EmailContent, render
+from app.models.communications import Message, MessageReceipt
 from app.models.email_delivery import EmailDelivery
+from app.models.people import StaffUser
 from app.session_reminders import REMINDER_KIND, due_reminder
 
 
-def enqueue(session, event_key, kind, recipient, values):
+def enqueue(session, event_key, kind, recipient, values, *, initiator=None):
     """Freeze one recipient's content atomically; repeated business receipts cannot resend."""
     if not session.info.get("transactional_email_enabled", False):
         return None
     recipient = recipient.strip().lower()
     content = render(kind, values)
-    inserted = _insert(session, event_key, kind, recipient, content)
+    inserted = _insert(
+        session, event_key, kind, recipient, content, initiator or session.info.get("initiator_id")
+    )
     if inserted:
         return inserted.id
     existing = session.scalar(
@@ -32,7 +37,7 @@ def enqueue(session, event_key, kind, recipient, values):
     return existing.id
 
 
-def _insert(session, event_key, kind, recipient, content):
+def _insert(session, event_key, kind, recipient, content, initiator=None):
     if not recipient or "@" not in recipient or any(c in recipient for c in "\r\n"):
         raise ValueError("A valid email recipient is required")
     identity = uuid4()
@@ -40,6 +45,7 @@ def _insert(session, event_key, kind, recipient, content):
         insert(EmailDelivery)
         .values(
             id=identity,
+            initiator_id=initiator,
             event_key=event_key,
             kind=kind,
             recipient=recipient,
@@ -60,18 +66,48 @@ def _claim_reminder(session, now):
     return _insert(session, key, REMINDER_KIND, recipient, content)
 
 
+def notify_problem(session, delivery):
+    """Only the initiator may see a terminal result. Scheduled mail has no actor."""
+    if not delivery.initiator_id or delivery.state not in {"failed", "unknown"}:
+        return
+    actor = session.get(StaffUser, delivery.initiator_id)
+    if not actor or actor.status != "active":
+        return
+    event = "email_" + delivery.state
+    body = (
+        "The email was not sent."
+        if delivery.state == "failed"
+        else "Check with the recipient before sending again."
+    )
+    notice = Message(
+        id=uuid4(),
+        actor_id=actor.id,
+        actor_name=actor.name,
+        kind=event,
+        title=EVENTS[event][1],
+        body=body,
+    )
+    session.add(notice)
+    session.flush()
+    session.add(MessageReceipt(message_id=notice.id, user_id=actor.id))
+    stage(session, notice, event)
+
+
 def dispatch_one(database, provider, *, now=None):
     """Do not retry expired leases or uncertain SES outcomes: SES has no send idempotency key."""
     now = now or datetime.now(UTC)
     with database.transaction() as session:
-        session.execute(
+        interrupted = session.scalars(
             update(EmailDelivery)
             .where(
                 EmailDelivery.state == "sending",
                 EmailDelivery.lease_until <= now,
             )
             .values(state="unknown", error_code="attempt_interrupted")
-        )
+            .returning(EmailDelivery)
+        ).all()
+        for item in interrupted:
+            notify_problem(session, item)
         delivery = session.scalar(
             select(EmailDelivery)
             .where(
@@ -118,4 +154,5 @@ def dispatch_one(database, provider, *, now=None):
             delivery.available_at = now + timedelta(seconds=60 * 2**delivery.attempts)
         delivery.state, delivery.error_code, delivery.provider_id = state, code, provider_id
         delivery.lease_id = delivery.lease_until = None
+        notify_problem(session, delivery)
     return {"id": str(identity), "state": state}

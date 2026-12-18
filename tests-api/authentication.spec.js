@@ -37,6 +37,7 @@ test('temporary password and MFA enrollment persist a real session; logout preve
   await expect(page.getByLabel('Authenticator setup key')).toHaveCount(0)
   await page.goto('/#/account')
   await page.getByRole('button', { name: 'Sign Out', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Sign out?' }).getByRole('button', { name: 'Sign Out' }).click()
   await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible()
   await page.goBack()
   await page.reload()
@@ -86,6 +87,7 @@ for (const mode of ['change', 'reset']) test(`password ${mode} revokes existing 
       await page.route('**/me', staleSession)
       try {
         await page.getByRole('button', { name: 'Sign Out', exact: true }).click()
+        await page.getByRole('dialog', { name: 'Sign out?' }).getByRole('button', { name: 'Sign Out' }).click()
         await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible()
         await captured
         await page.getByLabel('Email', { exact: true }).fill(email)
@@ -174,6 +176,7 @@ test('real directory pagination and Back survive reload but do not cross account
   await expect(page.getByLabel('List pages')).toContainText('Page 2 of')
   await page.goto('/#/account')
   await page.getByRole('button', { name: 'Sign Out', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Sign out?' }).getByRole('button', { name: 'Sign Out' }).click()
   await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible()
   await signIn(page, 'trainer')
   await page.goto('/#/clients')

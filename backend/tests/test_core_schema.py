@@ -64,7 +64,7 @@ def test_populated_downgrade_refuses_before_losing_any_data(domain_db, graph, mi
     with domain_db.transaction() as session:
         assert count(session, Client) == 1
         assert count(session, TrainingSession) == 2
-        assert session.scalar(text("SELECT version_num FROM alembic_version")) == "20261217_0066"
+        assert session.scalar(text("SELECT version_num FROM alembic_version")) == "20261218_0069"
 
 
 def test_couple_has_two_people_in_one_atomic_transaction(domain_db, graph):
@@ -159,7 +159,7 @@ def test_overlapping_validity_retains_independent_purchases_and_blocks_lossy_dow
         migrate("downgrade", "20261031_0049")
     with domain_db.transaction() as session:
         assert count(session, PackagePurchase) == 2
-        assert session.scalar(text("SELECT version_num FROM alembic_version")) == "20261217_0066"
+        assert session.scalar(text("SELECT version_num FROM alembic_version")) == "20261218_0069"
 
 
 def test_new_template_revision_cannot_rewrite_purchase_snapshot(domain_db, graph):
@@ -442,3 +442,30 @@ def test_messages_have_independent_user_read_state(domain_db, graph):
     with domain_db.transaction() as session:
         assert session.get(MessageReceipt, ids[0]).read_at is not None
         assert session.get(MessageReceipt, ids[1]).read_at is None
+
+
+def test_trainer_reset_grant_is_opt_in_on_populated_upgrade(domain_db, graph, migrate):
+    with domain_db.transaction() as session:
+        admin = StaffUser(
+            name="Existing Admin",
+            role="admin",
+            email="existing@example.test",
+            manage_trainer_grants=True,
+            manage_remuneration=True,
+        )
+        session.add(admin)
+    migrate("downgrade", "20261218_0067")
+    migrate()
+    with domain_db.transaction() as session:
+        stored = session.get(StaffUser, admin.id)
+        assert stored.manage_trainer_grants and stored.manage_remuneration
+        assert not stored.reset_trainer_authenticators
+        stored.reset_trainer_authenticators = True
+    for other in (graph["user_id"], graph["owner_id"]):
+        with (
+            pytest.raises(IntegrityError, match="admin_trainer_reset"),
+            domain_db.transaction() as session,
+        ):
+            session.get(StaffUser, other).reset_trainer_authenticators = True
+    with pytest.raises(DBAPIError, match="revoke delegated Trainer reset"):
+        migrate("downgrade", "20261218_0067")

@@ -23,7 +23,7 @@ it('checks stored pay authority for Approve All and limits Trainers to their own
   const forged = { ...admin, dangerZone: { remuneration: true } }
   const denied = remunerationService.approveAll('2026-09', reviews, forged).catch(error => error)
   expect(await finish(denied)).toBeInstanceOf(Error)
-  mockDb.mutate(db => { db.users.find(row => row.id === admin.id).dangerZone = { trainerRates: false, remuneration: true, trainerGrants: false } })
+  mockDb.mutate(db => { db.users.find(row => row.id === admin.id).dangerZone = { trainerRates: false, remuneration: true, trainerGrants: false, resetTrainerAuthenticators: false } })
   expect(await finish(remunerationService.approveAll('2026-09', reviews, admin))).toMatchObject([{ approvedBy: 'admin', trainerId: 't1' }])
   const messages = mockDb.read().messages
   expect(messages).toHaveLength(2)

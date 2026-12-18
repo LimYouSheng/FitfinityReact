@@ -20,7 +20,7 @@ def test_domain_template_clones_have_real_schema_and_isolated_writes(migrated_te
         with connect(first) as connection:
             assert (
                 connection.execute("SELECT version_num FROM alembic_version").fetchone()[0]
-                == "20261217_0066"
+                == "20261218_0069"
             )
             assert connection.execute("SELECT count(*) FROM staff_users").fetchone()[0] == 0
             connection.execute("CREATE TABLE scenario_isolation_probe (value integer)")
@@ -54,7 +54,7 @@ def test_direct_migration_fixture_still_starts_without_schema(database_url, migr
     with connect(database_url) as connection:
         assert (
             connection.execute("SELECT version_num FROM alembic_version").fetchone()[0]
-            == "20261217_0066"
+            == "20261218_0069"
         )
 
 

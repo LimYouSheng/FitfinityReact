@@ -48,6 +48,7 @@ async function switchToTrainer(page, info, purpose) {
   await page.goto('/#/account')
   await page.getByRole('button', { name: 'Open profile menu', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Sign Out', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Sign out?' }).getByRole('button', { name: 'Sign Out' }).click()
   await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible()
   await signIn(page, 'trainer', `${info.project.name}-${purpose}@example.test`, '/#/sessions')
 }
@@ -220,6 +221,7 @@ test('another-tab logout retires the private signature confirmation without comp
   await otherTab.goto('/#/account')
   await otherTab.getByRole('button', { name: 'Open profile menu', exact: true }).click()
   await otherTab.getByRole('menuitem', { name: 'Sign Out', exact: true }).click()
+  await otherTab.getByRole('dialog', { name: 'Sign out?' }).getByRole('button', { name: 'Sign Out' }).click()
   await expect(otherTab.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible()
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
   await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible()

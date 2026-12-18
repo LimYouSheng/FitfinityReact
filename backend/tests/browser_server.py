@@ -94,6 +94,9 @@ class BrowserIdentityProvider:
         self.temporary = {username for username in allowed_users if "-authenroll-" in username}
         self.enrolled = set(allowed_users) - self.temporary
         self.recovery_codes = {}
+        self.setup_keys = {}
+        if settings.daily_mfa_enabled:
+            self.enrolled.discard("owner")
 
     def begin(self, username, password):
         if username not in self.allowed_users or password != self.passwords[username]:
@@ -105,25 +108,52 @@ class BrowserIdentityProvider:
         )
         return {"ChallengeName": step, "Session": username}
 
+    def _valid_code(self, username, code):
+        if username not in self.setup_keys:
+            return code == "123456"
+        from datetime import UTC, datetime
+
+        from app.auth.daily_totp import match_step
+
+        match_step(self.setup_keys[username], code, datetime.now(UTC))
+        return True
+
     def answer(self, username, step, state, answer):
         if step == "NEW_PASSWORD_REQUIRED" and state == username and username in self.temporary:
             self.passwords[username] = answer
             self.temporary.remove(username)
             return {"ChallengeName": "MFA_SETUP", "Session": username}
-        if step == "MFA_SETUP" and state == f"verified:{username}" and answer == "123456":
+        if (
+            step == "MFA_SETUP"
+            and state == f"verified:{username}"
+            and self._valid_code(username, answer)
+        ):
             self.enrolled.add(username)
             return self.tokens(username)
-        if step != "SOFTWARE_TOKEN_MFA" or state != username or answer != "123456":
+        if (
+            step != "SOFTWARE_TOKEN_MFA"
+            or state != username
+            or not self._valid_code(username, answer)
+        ):
             raise AuthError("INVALID_CODE", "The code is invalid or expired.", 400)
         return self.tokens(username)
 
     def associate(self, state):
         if state not in self.allowed_users or state in self.enrolled:
             raise AuthError()
-        return {"Session": f"associated:{state}", "SecretCode": "ABCDEFGHIJKLMNOP234567"}
+        if self.settings.daily_mfa_enabled:
+            from tests.auth_fixtures import new_secret
+
+            self.setup_keys[state] = new_secret()
+        return {
+            "Session": f"associated:{state}",
+            "SecretCode": self.setup_keys.get(state, "ABCDEFGHIJKLMNOP234567"),
+        }
 
     def verify_totp(self, state, code):
-        if not state.startswith("associated:") or code != "123456":
+        if not state.startswith("associated:") or not self._valid_code(
+            state.removeprefix("associated:"), code
+        ):
             raise AuthError("INVALID_CODE", "The code is invalid or expired.", 400)
         return "verified:" + state.removeprefix("associated:")
 

@@ -1,5 +1,5 @@
 export function withMessage(notice, messageId, navigate) {
-  return messageId && navigate ? { ...notice, viewMessage: () => navigate('messages', { messageId }) } : notice
+  return messageId && navigate ? { ...notice, messageId, viewMessage: () => navigate('messages', { messageId }) } : notice
 }
 
 export function scheduleNotification(subject, result) {

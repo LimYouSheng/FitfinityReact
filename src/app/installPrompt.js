@@ -1,9 +1,30 @@
+import { installNames } from './installNames.js'
+
 // Chromium can announce installability before the sign-in form mounts.
 // Each native prompt can be used only once, from the user's click.
 let deferred
 let installed = false
 
+// Each Home Screen copy keeps its own launch name. In a browser a verified
+// session takes precedence over the invitation's public, allowlisted hint.
+export function setInstallName(verifiedRole) {
+  const link = document.querySelector('link[rel="manifest"]')
+  if (!link) return
+  const hint = Object.keys(installNames).find(role => location.search === '?install=' + role)
+  const role = isInstalled() || !Object.hasOwn(installNames, verifiedRole) ? hint : verifiedRole
+  const name = role ? installNames[role] : 'OneFitfinity Staff'
+  const path = import.meta.env.BASE_URL + (role ? 'manifest-' + role + '.webmanifest' : 'manifest.webmanifest')
+  if (link.getAttribute('href') === path) return
+  deferred = null
+  document.title = name
+  for (const meta of document.querySelectorAll('meta[name="application-name"],meta[name="apple-mobile-web-app-title"]')) {
+    meta.content = name
+  }
+  link.setAttribute('href', path)
+}
+
 export function watchInstallPrompt() {
+  setInstallName()
   function capture(event) {
     event.preventDefault()
     deferred = event

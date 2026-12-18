@@ -82,13 +82,15 @@ function NotificationBanner({ notification, dismissOwned }) {
     }}>
     <span className="notification-icon" aria-hidden="true">{presentation.icon}</span>
     <p role={tone === 'error' ? 'alert' : 'status'} aria-atomic="true">{message}</p>
-    {viewMessage && <button type="button" className="notice-message" onClick={viewMessage}>View message</button>}
+    {viewMessage && <button type="button" className="notice-message" onClick={() => { if (notification.messageId) dismissOwned(notification.id); viewMessage() }}>View message</button>}
     <button type="button" aria-label="Dismiss notification" onClick={dismiss} className="icon-button"><ControlIcon name="close" /></button>
   </div>
 }
 
 export function NotificationProvider({ children }) {
   const [notification, setNotification] = useState(null)
+  const [incoming, setIncoming] = useState([])
+  const delivered = useRef(new Set())
   const sequence = useRef(0)
   const scope = useRef(0)
   // Retire pending results even when a completed save hands its notice to the new profile.
@@ -96,13 +98,33 @@ export function NotificationProvider({ children }) {
     scope.current += 1
     if (!preserveNotification) setNotification(null)
   }, [])
-  const notify = useCallback(({ message, tone = 'success', connectionError = false, viewMessage }) => {
+  const resetMessages = useCallback(() => {
+    delivered.current.clear()
+    setIncoming([])
+  }, [])
+  const receive = useCallback((ids, view) => {
+    const items = []
+    for (const messageId of ids) {
+      if (delivered.current.has(messageId)) continue
+      delivered.current.add(messageId)
+      items.push({ id: ++sequence.current, tone: 'info', message: 'New message received.', messageId, viewMessage: () => view(messageId) })
+    }
+    if (items.length) setIncoming(queue => [...queue, ...items])
+  }, [])
+  const notify = useCallback(({ message, messageId, tone = 'success', connectionError = false, viewMessage }) => {
     const id = ++sequence.current
+    if (messageId) {
+      delivered.current.add(messageId)
+      setIncoming(queue => queue.filter(item => item.messageId !== messageId))
+    }
     setNotification({ id, message, connectionError, viewMessage, tone: tones[tone] ? tone : 'info' })
     return id
   }, [])
 
-  const dismissOwned = useCallback(id => setNotification(current => current?.id === id ? null : current), [])
+  const dismissOwned = useCallback(id => {
+    setNotification(current => current?.id === id ? null : current)
+    setIncoming(queue => queue[0]?.id === id ? queue.slice(1) : queue)
+  }, [])
 
   // Call only after confirmation and validation. A rejected operation never emits success.
   const runAction = useCallback(async (operation, outcome) => {
@@ -122,18 +144,20 @@ export function NotificationProvider({ children }) {
   useEffect(() => {
     const recovered = () => setNotification(current => current?.connectionError ? null : current)
     window.addEventListener(PORTAL_CONNECTION_RESTORED, recovered)
-    window.addEventListener(PORTAL_SESSION_ENDED, clear)
+    const ended = () => { clear(); resetMessages() }
+    window.addEventListener(PORTAL_SESSION_ENDED, ended)
     return () => {
       scope.current += 1
       window.removeEventListener(PORTAL_CONNECTION_RESTORED, recovered)
-      window.removeEventListener(PORTAL_SESSION_ENDED, clear)
+      window.removeEventListener(PORTAL_SESSION_ENDED, ended)
     }
-  }, [clear])
-  const value = useMemo(() => ({ notify, runAction, clear, dismissOwned }), [clear, notify, runAction, dismissOwned])
+  }, [clear, resetMessages])
+  const visible = notification ?? incoming[0]
+  const value = useMemo(() => ({ notify, runAction, clear, dismissOwned, receive, resetMessages }), [clear, notify, runAction, dismissOwned, receive, resetMessages])
   return <NotificationContext.Provider value={value}>
     {children}
-    {notification && createPortal(<div className="notification-region">
-      <NotificationBanner key={notification.id} notification={notification} dismissOwned={dismissOwned} />
+    {visible && createPortal(<div className="notification-region">
+      <NotificationBanner key={visible.id} notification={visible} dismissOwned={dismissOwned} />
     </div>, document.body)}
   </NotificationContext.Provider>
 }

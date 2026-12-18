@@ -20,7 +20,7 @@ function expiredSession(snapshot, authNotice = 'Your session has expired. Please
 }
 
 const identityScope = (user, sessionGeneration) => user ? `${user.id}/${user.role}/${sessionGeneration ?? 'demo'}` : null
-const dailyLocked = error => ['MFA_SETUP_REQUIRED', 'DAILY_MFA_REQUIRED'].includes(error.code)
+const dailyLocked = error => (error.code === 'DAILY_MFA_REQUIRED')
 const authorityLost = error => !error.resourceDenied && (['SESSION_EXPIRED', 'SESSION_RECHECK', 'SESSION_CHANGED', 'forbidden'].includes(error.code) || [401, 403].includes(error.status))
 
 export function PortalDataProvider({ services = portalServices, children }) {
@@ -61,13 +61,13 @@ export function PortalDataProvider({ services = portalServices, children }) {
   const resumeSessionChecks = useCallback(() => { publicAuthentication.current = false }, [])
   const invalidateRequests = useCallback(() => { ++generation.current }, [])
   const applyAuthenticationFailure = useCallback((error, scope) => {
-    if (!mounted.current || scope !== sessionScope.current || !["MFA_SETUP_REQUIRED", "DAILY_MFA_REQUIRED", "SESSION_CHANGED", "CSRF_REJECTED", "SESSION_EXPIRED", "SESSION_RECHECK"].includes(error.code)) return null
+    if (!mounted.current || scope !== sessionScope.current || !["DAILY_MFA_REQUIRED", "SESSION_CHANGED", "CSRF_REJECTED", "SESSION_EXPIRED", "SESSION_RECHECK"].includes(error.code)) return null
     recordReturnEvent('authentication-state-rejected')
     invalidateRequests()
     void services.setReadActivity?.({ ready: false })
     verifiedScope.current = null
     if (dailyLocked(error)) {
-      setState(current => ({ ...current, snapshot: current.snapshot ? { ...current.snapshot, dailyMfa: { state: error.code === 'MFA_SETUP_REQUIRED' ? 'enroll' : 'locked', nextCheckAt: null } } : null, error: '', errorCode: error.code, loading: false }))
+      setState(current => ({ ...current, snapshot: current.snapshot ? { ...current.snapshot, dailyMfa: { state: 'locked', nextCheckAt: null } } : null, error: '', errorCode: error.code, loading: false }))
       return 'locked'
     }
     retireWorkflows()

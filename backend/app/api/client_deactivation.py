@@ -8,7 +8,9 @@ from uuid import UUID
 from pydantic import Field, StrictInt, model_validator
 from sqlalchemy import Uuid, select
 
+from app.alerts import stage
 from app.api.admin_supervision import supervised, supervised_recovery
+from app.api.client_details import client_trainer_users
 from app.api.directory import bounded
 from app.api.locked_updates import apply_locked
 from app.api.schemas import Contract
@@ -18,7 +20,7 @@ from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
 from app.models.api import ClientDeactivationReceipt
 from app.models.communications import Message, MessageReceipt
-from app.models.people import Client, LifecycleEvent, StaffUser, Trainer
+from app.models.people import Client, LifecycleEvent, StaffUser
 from app.models.training import PackagePurchase
 
 
@@ -211,14 +213,13 @@ def save(session, principal, identity, key, body):
             actor_name=principal.name,
         )
     )
-    notify(session, principal, client)
+    notify(session, principal, client, [p.id for p in effects])
     return result
 
 
-def notify(session, principal, client):
-    trainer = select(Trainer.user_id).where(Trainer.id == client.trainer_id).scalar_subquery()
+def notify(session, principal, client, affected):
     owner = StaffUser.role == "owner"
-    assigned = StaffUser.id == trainer
+    assigned = StaffUser.id.in_(client_trainer_users(client, affected))
     users = session.execute(
         select(StaffUser.id, owner, assigned).where(StaffUser.status == "active", owner | assigned)
     ).all()
@@ -247,6 +248,7 @@ def notify(session, principal, client):
             actor_name=principal.name,
         )
         session.add(notice)
+        stage(session, notice, "deactivated")
         deliveries.append((notice, recipients))
     session.flush()
     for notice, recipients in deliveries:

@@ -9,6 +9,7 @@ from fastapi import APIRouter, Request
 from pydantic import Field, StrictBool, StrictInt, model_validator
 from sqlalchemy import select, text
 
+from app.alerts import stage
 from app.api.dependencies import authorized_transaction
 from app.api.directory import bounded
 from app.api.routes import RequestKey
@@ -62,7 +63,7 @@ class AdminUpdate(Contract):
         if "dangerZone" in self.model_fields_set and (
             self.operation != "approvals" or self.dangerZone is None
         ):
-            raise ValueError("Review all three Danger Zone permissions together")
+            raise ValueError("Review all four Danger Zone permissions together")
         return self
 
 
@@ -119,13 +120,21 @@ def save(session, principal, identity, key, body):
     """One immutable owner command; status triggers invalidate all old app sessions."""
     principal.owner()
     session.execute(text("SELECT pg_advisory_xact_lock(714602080)"))
+    # Preserve the exact digest of pre-grant commands for receipt recovery only.
+    legacy = (
+        body.dangerZone is not None
+        and "resetTrainerAuthenticators" not in body.dangerZone.model_fields_set
+    )
+    payload = body.model_dump(
+        mode="json", exclude={"dangerZone"} if body.dangerZone is None else set()
+    )
+    if legacy:
+        payload["dangerZone"].pop("resetTrainerAuthenticators")
     digest = hashlib.sha256(
         json.dumps(
             {
                 "id": str(identity),
-                **body.model_dump(
-                    mode="json", exclude={"dangerZone"} if body.dangerZone is None else set()
-                ),
+                **payload,
             },
             sort_keys=True,
         ).encode()
@@ -140,6 +149,10 @@ def save(session, principal, identity, key, body):
         if previous.request_sha256 != digest:
             raise AuthError("idempotency_conflict", "Check the original Admin change.", 409)
         return AdminDetails.model_validate(previous.result)
+    if legacy:
+        raise AuthError(
+            "REVIEW_PERMISSIONS", "Review all four Danger Zone permissions together.", 422
+        )
     user, profile = target(session, identity, write=True)
     if user.version != body.expectedVersion:
         raise conflict()
@@ -160,6 +173,7 @@ def save(session, principal, identity, key, body):
             user.manage_trainer_rates = body.dangerZone.trainerRates
             user.manage_remuneration = body.dangerZone.remuneration
             user.manage_trainer_grants = body.dangerZone.trainerGrants
+            user.reset_trainer_authenticators = body.dangerZone.resetTrainerAuthenticators
             # Discard authenticated browser caches and pending challenges on any access change.
             with session.no_autoflush:
                 account = session.get(AuthAccount, user.id, with_for_update=True)
@@ -195,6 +209,7 @@ def save(session, principal, identity, key, body):
                 actor_name=principal.name,
             )
             session.add(notice)
+            stage(session, notice, "permissions")
             session.flush()
             session.add(MessageReceipt(message_id=notice.id, user_id=recipient))
     session.add(

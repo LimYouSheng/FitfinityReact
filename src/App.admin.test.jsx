@@ -303,7 +303,7 @@ it('keeps an in-flight Admin request busy across an outage and accepts its later
   submitAdmin()
   await waitFor(() => expect(state.posts).toHaveLength(1))
   await outage(state); await recover(state)
-  expect(screen.getByRole('button', { name: 'Creating…' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Create Admin', busy: true })).toBeDisabled()
   fireEvent.submit(screen.getByLabelText('Staff name').closest('form'))
   await act(async () => { finish(createdAdminResponse()) })
   await screen.findByText(/has been created as an Admin/)
@@ -349,8 +349,8 @@ it('ignores a late Admin response after sign-out and cannot revive it for a late
   await waitFor(() => expect(state.posts).toHaveLength(1))
   fireEvent.click(screen.getByRole('button', { name: 'Open profile menu' }))
   fireEvent.click(screen.getByRole('menuitem', { name: 'Sign Out' }))
-  const leave = await screen.findByRole('dialog', { name: 'Leave without saving?' })
-  await act(async () => { fireEvent.click(within(leave).getByRole('button', { name: 'Leave' })) })
+  const leave = await screen.findByRole('dialog', { name: 'Sign out?' })
+  await act(async () => { fireEvent.click(within(leave).getByRole('button', { name: 'Sign Out' })) })
   await act(async () => { finish(createdAdminResponse()) })
   expect(screen.queryByText(/has been created as an Admin/)).not.toBeInTheDocument()
   state.user = original
@@ -531,6 +531,6 @@ it.each(['before submit', 'during preflight', 'directory pending', 'directory fa
 function submitAdmin() {
   const next = screen.queryByRole('button', { name: 'Continue' })
   if (next) fireEvent.click(next)
-  const invite = screen.queryByRole('button', { name: 'Create & Invite' })
+  const invite = within(screen.getByRole('form', { name: 'Admin creation' })).queryByRole('button', { name: /Create Admin|Check Account Setup/ })
   if (invite) fireEvent.click(invite)
 }

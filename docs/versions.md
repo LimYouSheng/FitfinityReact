@@ -1,6 +1,6 @@
 # Fitfinity versions
 
-*Documentation review · 17 December 2026, 22:50 SGT*
+*Documentation review · 18 December 2026, 15:09 SGT*
 
 Run `npm run versions:refresh` to rebuild the tables from the repository inputs, then `npm run verify:dependencies` to check them. Record deployed images and provider versions separately in [Journey](journey.md).
 
@@ -467,7 +467,7 @@ These SHA256 values identify the source inputs used above. The dependency guard 
 | [package-lock.json](../package-lock.json) | `8364f8d3109e8429ab258a2db5980b179a0c71f527ac6d4931a00b6708e25ee9` |
 | [.nvmrc](../.nvmrc) | `68ca3fba3b7e864770cb61aeb306d4bd4354b68ab4dd38450860c5d823e42a53` |
 | [.github/dependabot.yml](../.github/dependabot.yml) | `9d19275b4b5adc5b7c27af967b5c90299d983cd82799a04a638f1bf0e4024377` |
-| [backend/app/main.py](../backend/app/main.py) | `1d53b8d56ab445e14b639781e54c3cd22b2160bc099297abdf3dcdfe4d234663` |
+| [backend/app/main.py](../backend/app/main.py) | `1fdf440cbadc363de305c74cf7c2e7f9a6871cf6be6ac8b4a729473903400c10` |
 | [backend/pyproject.toml](../backend/pyproject.toml) | `7e7f8ecb61923a310c66e6305af529fa765d3b0eb821e765b356f587fa0205ea` |
 | [backend/requirements.lock](../backend/requirements.lock) | `72ee7b3b9db8309434df764342986ed08839f10065e59c042fc1aedf173cc153` |
 | [backend/requirements-test.lock](../backend/requirements-test.lock) | `5131c4c4a34ded25c13eaccde573e772ca45834722a34f56ea855966782bf3f5` |

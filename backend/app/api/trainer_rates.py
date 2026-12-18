@@ -7,6 +7,7 @@ from uuid import UUID
 from pydantic import Field, StrictInt
 from sqlalchemy import or_, select, text
 
+from app.alerts import stage
 from app.api.schemas import Contract
 from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
@@ -96,6 +97,7 @@ def save(session, principal, trainer_id, key, body):
         actor_name=principal.name,
     )
     session.add(notice)
+    stage(session, notice, "rates" if before != body.rates.model_dump() else None)
     session.flush()
     for user_id in session.scalars(
         select(StaffUser.id).where(

@@ -1,6 +1,74 @@
 # Fitfinity complete journey
 
-*Last updated · 17 December 2026, 22:50 SGT*
+*Last updated · 18 December 2026, 17:03 SGT*
+
+## 18 December 2026 Singapore — Interrupted session reads
+
+The [tablet check](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50256837052/job/155012369223) timed out waiting for the offline status to clear. Both the failing trace and a passing local trace showed successful identity verification without a second session GET before saving. A focused test reproduced a missed retry with an unchanged context timestamp. Reselecting the failed view now revalidates the session. A simultaneous identity check preserves the active replacement request. The API browser tests require a successful response for the same session in addition to the original offline, draft and fresh-login assertions. The deadline is unchanged.
+
+## 18 December 2026 Singapore — First session and Owner invitation
+
+The availability date in signup and Add Package is labelled **Available from**. The first scheduled visit fixes day one and the inclusive end date. The request retains the input for matching, retry and edits. No existing purchase is recalculated. A phone browser walkthrough used Monday 23 November, matched Wednesday 25 November and showed 22 February as the 90-day expiry. The twelve changed Oracle references were confined to the date label. The [separate regression suite](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50254772780) also checks the package form while loading and after loading. The first comparison stopped each device before the second phase. Reproducing both phases showed only that same label in six additional references. All six comparisons passed locally after review with the original thresholds.
+
+The [Owner setup sequence](deployment/master-script/index.md#first-owner-invitation) distinguishes the database link from releasing the Cognito invitation. The first Owner uses the complete shared staff template. Local checks covered 87 PostgreSQL and scheduling cases, 114 frontend cases, eight desktop browser flows, 24 strict Oracle comparisons, both builds, lint, formatting and 1,220 offline infrastructure cases. The [prior application run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50249453775) passed before this change. GitHub must check the new revision. Live delivery and physical installation remain unverified.
+
+## 18 December 2026 Singapore — Installation names and inbox checks
+
+The Owner chose separate logins pending a physical iPad check. The shared Cognito invitation provides optional role links. Verified browser sessions select the role name automatically. A Chromium manifest inspection confirmed three distinct IDs and the ordinary staff fallback for missing, unknown or duplicate hints. The production builds passed offline browser checks at both mount points. No device installation or AWS update took place.
+
+The [application run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50245785810) exposed stale assumptions about current package Trainers, email evidence on downgrade and a second banner after saving. Checking the actual View message action uncovered a same-page navigation bug. The inbox now processes the new overlay when already open. The tests verify both downgrade guards independently. The [visual run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50245785884) captured the incoming alert during signing and message review. All 66 affected local cases passed after verifying and dismissing it with the original baselines.
+
+## 18 December 2026 Singapore — Live inbox and device delivery
+
+The Owner chose WebSockets for visible windows, retained both foreground banners and opt-in device alerts, and accepted short delayed delivery. The branch removes the 15-second alert poll. Isolated PostgreSQL checks covered commit, rollback, private receipts, replays and revoked sessions. A simulated WebSocket and the production portal adapter refreshed a Trainer's mounted client profile and retained the new value. Offline infrastructure verification passed 1,220 checks. The new stack passed Singapore CloudFormation lint. AWS activation and device delivery remain unverified.
+
+The [first combined run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50245242456) found a stale API entry-point checksum and outdated test totals. The inventory now requires 1,725 backend cases and 2,080 frontend unit cases across 203 files. Local collection and guard checks protect the exact totals and reject incomplete partitions.
+
+## 18 December 2026 Singapore — Tablet API scheduling
+
+The [run on 350f89da](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50231768457) still timed out in the tablet purchase approval and connected session cases. Reducing trace capture alone was insufficient. In an isolated local comparison, those cases took 27.0 and 39.2 seconds with two workers and 19.6 and 29.9 seconds with one. Total Playwright time for the pair changed from 55.5 to 57.0 seconds.
+
+With user approval, only the first tablet API partition now uses one worker. The other eleven partitions use two. The 30 and 60 second case limits, 20 minute job limit and concurrent editing checks remain unchanged. All 235 local verification tests passed, including exact discovery across the twelve partitions and rejection of missing or incorrect worker counts.
+
+## 18 December 2026 Singapore — Tablet API walkthrough timing
+
+At `2a4c6115`, [strict visual CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50225077517) passed 1,386 cases. The [application run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50225077652) passed the backend, frontend and master walkthroughs. In API shard 1 the tablet purchase and connected session cases timed out. The [targeted rerun](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50225077652/attempts/2) passed the purchase case but the session hit its deadline again, this time during the read after signing.
+
+Reproduced the overlap on isolated PostgreSQL, storage and two tablet WebKit workers. The Admin test exceeded 30 seconds and the connected session took 51.5 seconds. Keeping the approved CSS and replacing the continuous tablet API trace filmstrip with a failure screenshot brought the same cases to 27.0 and 39.2 seconds. A deliberate failure in an isolated probe produced a PNG, error context and trace with DOM snapshots, source and network entries. The 30 and 60 second limits, all assertions, 498 cases and worker counts remain unchanged. The master and screenshot suites keep their original settings.
+
+## 18 December 2026 Singapore — Recovery branch CI corrections
+
+The [first application run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50222189103) on `34af66c1` exposed six weekly scheduling failures. The shared setup put bookings on an arbitrary tomorrow and a replacement Trainer fixture overwrote a selected date. When the purchased weekday fell today, a weekly edit could target an elapsed start. Reproduced both groups against isolated PostgreSQL. The fixtures now select the next purchased weekday and allow creating another Trainer independently of booking changes. All 136 related tests passed, including rejection of elapsed starts. The BR-041 production rules stayed intact.
+
+The [visual run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50222189587) and all three browser profiles exposed a CSS specificity change that flattened the dashboard Add buttons. Grouping the Create exclusion with the other selector restored the original gradient. Retained every dashboard reference and reviewed 15 regression images for the approved Security tab, including two Admin confirmation backgrounds. Local verification passed 42 strict Oracle cases, 33 regression cases and three browser consistency cases. Installed Android and iPad rotation remains a physical UAT item.
+
+## 18 December 2026 Singapore — Recovery release readiness
+
+Read-only developer checks found Lambda alias first-test at version 26 with invitations, daily MFA and transactional mail enabled. The application session and Cognito refresh token each use 87,600 hours. The existing StaffPool invitation in fitfinity-test-cognito still described two entries. The runtime role and ApiBoundary in fitfinity-test-github-hosting lacked both Cognito reset actions. No live configuration changed.
+
+The offline authentication rollout test reproduced a rejection of the pre-upgrade role. The planner now derives the original policy from installed settings and preserves it on rollback. Recovery needs a reviewed authentication rollout with its matching policies. The offline infrastructure gate passed 1,220 cases, including separate boundary ownership. Focused tests passed across the authentication, recovery, managed settings and API contract suites. The production frontend build, PWA validation, dependency checks, lint and code health passed. GitHub CI and live provider testing remain outstanding.
+
+## 18 December 2026 Singapore — Admin permission groups
+
+The revised layout keeps three sections closed on entry. Default shows 15 permissions under five headings in one action. Library & Content and Danger Zone open independently. Unchecking a permission leaves it in its original group. The existing Permissions header still owns Edit, Cancel and Save.
+
+The revised test first failed on the missing Default group. After the change, 157 frontend tests and 24 strict Oracle comparisons passed across both themes and all three device sizes. Pages 295 and 296 cover Default expanded. The integrated API browser scenarios were updated and await CI.
+
+## 18 December 2026 Singapore — Delegated Trainer recovery
+
+The Owner can grant Reset Trainer Authenticators separately from the other three Danger Zone permissions. Revision 0068 leaves access off for all Admins. The server rechecks the active grant before revocation and records the caller. All seven Admin permission categories start closed, retain edits independently and keep the red Danger Zone heading. The real API browser checks now open the relevant groups and account for all 21 settings.
+
+Focused local checks passed for 151 frontend tests, 213 backend tests, 25 schema plan checks and four synthetic release lifecycle cases. The Oracle added pages 285–294 and refreshed 40 and 151. All 120 selected comparisons passed across phone, iPad and desktop in dark and light themes. Discovery found 2,072 frontend tests and 1,710 backend tests. Full CI, integrated API browser execution and live Cognito and mail verification remain pending.
+
+## 18 December 2026 Singapore — One authenticator and staff recovery
+
+Local work on top of PR 238 added shared authenticator setup, a Security tab restricted to the Owner for staff recovery, a sign-out confirmation and consistent Create actions. Revision 0067 preserves existing credentials until a verified reset.
+
+Focused local checks covered sign-in, daily verification, recovery, staff creation and sign-out. The API inventory passed after its expected route counts were updated. All 30 visual checks affected by the final Create colour adjustment passed with snapshot updates disabled. Browser captures used test identities and simulated provider responses. Live Cognito, delivery, physical devices and full CI remain separate checks.
+
+Oracle pages 261–284 added 72 security references across two themes and three devices. The earlier interaction check opened Security after capturing Overview, so it missed the repeated shield icon. The new references separate the Reset arrow from the status shield. The original dark Sign Out button measured RGB 36, 36, 36. The profile menu and daily lock now share the same primary action colours. The simulated successful API response shows the application banner, while the public demo still marks simulated resets.
+
+Local strict comparisons passed for 180 distinct Oracle cases, including the 72 new references and 30 permission cases. Another 12 checks revalidated the two sign-out entry points. Focused UI tests passed in six files (95 cases). The worktree initially lacked local Playwright metadata. After reusing the installation matching the lockfile, 234 verifier tests passed. Discovery found 2,070 units in 202 files and 1,705 backend tests. Browser discovery remained at 1,194 demo and 498 API cases. Full CI and physical device checks are pending.
 
 ## 17 December 2026 Singapore — Minimal Lambda runtime
 

@@ -185,7 +185,7 @@ it('promotes a shared speculative read before its deferred loader starts', async
   expect(lanes).toEqual([false])
 })
 
-it.each(['DAILY_MFA_REQUIRED', 'MFA_SETUP_REQUIRED', 'SESSION_RECHECK', 'CSRF_REJECTED'])('delivers current account evidence across an unrelated write: %s', async code => {
+it.each(['DAILY_MFA_REQUIRED', 'SESSION_RECHECK', 'CSRF_REJECTED'])('delivers current account evidence across an unrelated write: %s', async code => {
   let reject, revision = 0
   const reads = createPortalReadState(() => 0, { revision: () => revision })
   const pending = reads.read('view/session/current', 0, revision, () => new Promise((_, fail) => { reject = fail }))

@@ -1,3 +1,7 @@
+import { setInstallName } from './app/installPrompt.js'
+import { forgetDevice } from './app/deviceNotifications.js'
+import { useMessageAlerts } from './hooks/useMessageAlerts.js'
+import { messageVisibleTo } from './app/messageInbox.js'
 import { batchApprovalNotice, withMessage } from './app/actionNotifications.js'
 import CreationDialog from './components/ConfirmDialog.jsx'
 import ResourceReadiness from './app/ResourceReadiness.js'
@@ -71,6 +75,8 @@ function PortalRoot() {
   const [viewRevision, setViewRevision] = useState(0)
   const expireView = useCallback(() => setViewRevision(current => current + 1), [])
   const { snapshot, loading, refresh, resumeSessionChecks, services, adminCreation, clientCreation, trainerCreation } = usePortalData()
+  const role = snapshot?.user?.role
+  useEffect(() => { if (!loading) setInstallName(role) }, [loading, role])
   if (loading) return <main className="account-loading"><LoadingIndicator variant="page" label={navigator.onLine === false ? 'Checking your connection…' : 'Loading staff portal…'} caption={navigator.onLine === false ? 'Checking your connection…' : undefined} /></main>
   const workspaceUserId = snapshot?.user?.id ?? adminCreation?.ownerId ?? clientCreation?.ownerId ?? trainerCreation?.ownerId
   if (workspaceUserId) {
@@ -185,7 +191,11 @@ function StaffPortal({ navigation }) {
   })
   const signOut = () => guardNavigation(async () => {
     try { await runAction(() => services.auth.signOut(), null) } catch { return }
+    void forgetDevice(deviceAlerts?.binding).catch(() => {})
     clear(); await reload()
+  }, {
+    title: 'Sign out?', confirmLabel: 'Sign Out', cancelLabel: 'Cancel', className: 'security-confirmation',
+    message: activeEdit ? 'Signing out will discard your unsaved changes.' : 'You’ll need to sign in again on this device.',
   })
   const reset = () => guardNavigation(async () => {
     try { await runAction(() => services.reset(), null) } catch { return }
@@ -200,6 +210,11 @@ function StaffPortal({ navigation }) {
   const sessionClients = useMemo(() => [...clients, ...(db.sessionClients ?? []).filter(c => !clients.some(full => full.id === c.id))], [clients, db.sessionClients])
   const sessionTrainers = useMemo(() => [...trainers, ...(db.sessionTrainers ?? []).filter(t => !trainers.some(full => full.id === t.id))], [trainers, db.sessionTrainers])
   const messages = db.messages ?? []
+  const deviceAlerts = useMessageAlerts({
+    services, identity: locked ? null : user.id + '/' + snapshot.sessionGeneration,
+    enabled: !locked && (!apiMode || Boolean(snapshot.capabilities?.personalMessages)),
+    demo: apiMode ? null : messages.filter(message => messageVisibleTo(user, message)), navigate, refresh: refreshData, editing: Boolean(activeEdit),
+  })
   const messageById = id => messages.find(message => message.id === id) ?? snapshot.homeSummary?.renewals.find(message => message.id === id)
 
   const parts = path.split('/').filter(Boolean)
@@ -483,7 +498,7 @@ function StaffPortal({ navigation }) {
   } else if (route === 'packages') {
     page = <div className="page-head"><div><h1>Packages</h1><p>Package setup is available to the owner.</p></div></div>
   } else if (route === 'admins' && user.role === 'owner') {
-    page = <AdminManagementPage key={`${user.id}/${snapshot.sessionGeneration}`} services={services} readPage={snapshot.capabilities?.readCaching ? services.readAdminPage : undefined} readRevision={snapshot.serverAt} creating={creatingAdmin} selectedId={creatingAdmin ? undefined : detailId} today={today} onNavigate={navigate} onCreate={() => navigate('admins/new')} />
+    page = <AdminManagementPage viewerRole={user.role} demo={snapshot.capabilities?.demoControls} key={`${user.id}/${snapshot.sessionGeneration}`} services={services} readPage={snapshot.capabilities?.readCaching ? services.readAdminPage : undefined} readRevision={snapshot.serverAt} creating={creatingAdmin} selectedId={creatingAdmin ? undefined : detailId} today={today} onNavigate={navigate} onCreate={() => navigate('admins/new')} />
   } else if (route === 'change-password') {
     page = <ChangePasswordPage key={`${user.id}/${snapshot.sessionGeneration ?? 'demo'}`} policy={policy.password} onBack={() => goBack('dashboard')} onSave={async draft => { await runAction(() => services.auth.changePassword(draft), null) }} />
   } else if (route === 'owner-profile' && user.role === 'owner') {
@@ -535,6 +550,7 @@ function StaffPortal({ navigation }) {
       messages={messages}
       unreadCount={snapshot.unreadCount ?? snapshot.homeSummary?.unread}
       onRoute={navigate}
+      deviceAlerts={deviceAlerts}
       onSignOut={signOut}
       onUserChange={switchUser}
       onReset={reset}

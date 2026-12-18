@@ -282,7 +282,7 @@ test('M3 a newly created trainer is immediately available in automatic client ma
   await fillClientRequiredFields(page)
   await page.getByRole('checkbox', { name: 'Add package now' }).check()
   await next(page, 'Package Details')
-  await page.getByLabel('Start date', { exact: true }).fill('2026-09-07')
+  await page.getByLabel('Available from', { exact: true }).fill('2026-09-07')
   await next(page, 'Client Availability')
   await block(page, 'Sunday', '14:00', '15:00')
   await next(page, 'Trainer Matching')

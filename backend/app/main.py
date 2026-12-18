@@ -14,6 +14,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.api.admin_management import router as admin_router
 from app.api.admin_requests import router as admin_requests_router
+from app.api.device_alerts import router as alerts_router
 from app.api.email_changes import router as email_router
 from app.api.library_routes import router as library_router
 from app.api.openapi import configure_openapi
@@ -101,6 +102,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.include_router(staff_router)
         app.include_router(access_router)
         app.include_router(admin_router)
+        app.include_router(alerts_router)
         app.include_router(owner_profile_router)
         app.include_router(portal_reads_router)
         app.include_router(portal_directory_router)

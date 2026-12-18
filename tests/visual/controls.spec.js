@@ -11,7 +11,7 @@ for (const state of ['login', 'verify', 'password', 'enroll', 'unlock']) test(`a
     await expect(code).toHaveCSS('text-align', 'center')
     await expect(code).toHaveAttribute('placeholder', '6-digit code')
     await expect(code).toHaveAccessibleDescription('Enter the 6-digit code from your authenticator app.')
-    await expect(page.getByText('Can’t get a code? Contact your administrator.')).toBeVisible()
+    await expect(page.getByText('Can’t get a code? Contact the Owner or support.')).toBeVisible()
     const corner = page.getByRole('button', { name: state === 'verify' ? 'Back to sign in' : 'Sign out', exact: true })
     await expect(corner).toHaveCSS('border-top-width', '0px')
     await expect(corner).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
@@ -23,11 +23,11 @@ for (const state of ['login', 'verify', 'password', 'enroll', 'unlock']) test(`a
     await expect(page.getByRole('heading', { name: 'Welcome Back, Alex Lee' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible()
   }
-  if (state === 'password') {
+  if (state === 'password' || state === 'enroll') {
     await page.getByLabel('Email', { exact: true }).fill('review@example.test')
     await page.getByLabel('Password', { exact: true }).fill('review-password')
     await page.getByRole('button', { name: 'Sign In', exact: true }).click()
-    await expect(page.getByRole('heading', { name: 'Choose a new password' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: state === 'password' ? 'Choose a new password' : 'Set up your authenticator' })).toBeVisible()
   }
   if (['verify', 'password'].includes(state)) {
     await expect(page.locator('.auth-card h1')).toHaveCSS('outline-style', 'none')
@@ -44,10 +44,16 @@ for (const state of ['login', 'verify', 'password', 'enroll', 'unlock']) test(`a
   await assertLayout(page)
   await expect(page).toHaveScreenshot('auth-' + state + '.png', { fullPage: true })
   if (['enroll', 'unlock'].includes(state)) {
-    const screen = page.locator('.daily-mfa-screen')
+    const screen = page.locator(state === 'enroll' ? '.account-entry' : '.daily-mfa-screen')
     const bounds = await screen.boundingBox()
-    expect(bounds.x).toBe(0)
-    expect(bounds.width).toBe(page.viewportSize().width)
+    if (state === 'unlock') {
+      expect(bounds.x).toBe(0)
+      expect(bounds.width).toBe(page.viewportSize().width)
+    } else {
+      expect(bounds.x + bounds.width / 2).toBeCloseTo(page.viewportSize().width / 2)
+      await expect(screen.getByLabel('Authenticator setup key')).toBeVisible()
+      await expect(screen.getByText('Copy setup key', { exact: true })).toHaveCount(0)
+    }
     await page.getByLabel('Authenticator code', { exact: true }).fill('000000')
     await page.getByRole('button', { name: 'Verify', exact: true }).click()
     const alert = page.getByRole('alert')
@@ -67,6 +73,13 @@ for (const state of ['login', 'verify', 'password', 'enroll', 'unlock']) test(`a
     const geometry = await verify.boundingBox()
     await page.getByLabel('Authenticator code', { exact: true }).fill('123456')
     await verify.click()
+    if (state === 'enroll') {
+      await expect(page.locator('.account-loading')).toBeVisible()
+      await expect(page.getByLabel('Authenticator setup key')).toHaveCount(0)
+      await page.evaluate(() => window.completeVerification())
+      await expect(page.getByRole('heading', { name: 'Loading your account' })).toBeVisible()
+      return
+    }
     const pending = page.getByRole('button', { name: 'Verifying', exact: true })
     await expect(pending).toBeDisabled()
     const spinner = pending.locator('.saving-spinner')

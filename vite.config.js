@@ -1,8 +1,35 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { installNames } from './src/app/installNames.js'
 import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+
+// Keep all platform settings and icons in the shared manifest.
+function installManifests() {
+  const defaults = JSON.parse(readFileSync(new URL('./public/manifest.webmanifest', import.meta.url), 'utf8'))
+  const files = new Map(Object.entries(installNames).map(([role, name]) => {
+    const id = './?install=' + role
+    const manifest = { ...defaults, id, name, short_name: name, start_url: id + '#/dashboard' }
+    return ['manifest-' + role + '.webmanifest', JSON.stringify(manifest)]
+  }))
+  return {
+    name: 'fitfinity-install-manifests',
+    generateBundle() {
+      for (const [fileName, source] of files) this.emitFile({ type: 'asset', fileName, source })
+    },
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const path = req.url ?? ''
+        const base = server.config.base
+        const source = path.startsWith(base) && files.get(path.slice(base.length))
+        if (!source) return next()
+        res.setHeader('Content-Type', 'application/manifest+json')
+        res.end(source)
+      })
+    },
+  }
+}
 
 // Build one complete shell revision, including Vite's hashed bundles and public assets.
 function staffPortalPwa() {
@@ -56,7 +83,7 @@ function staffPortalPwa() {
 
 export default defineConfig({
   base: process.env.FITFINITY_BASE_PATH || '/',
-  plugins: [react(), staffPortalPwa()],
+  plugins: [react(), installManifests(), staffPortalPwa()],
   test: {
     environment: 'jsdom',
     setupFiles: './src/test/setup.js',

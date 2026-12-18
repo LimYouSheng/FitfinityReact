@@ -17,33 +17,39 @@ from tests.test_staff_api import trainer_login
 pytestmark = pytest.mark.database
 
 
+def add_replacement_trainer(session):
+    """Create an available alternative trainer without rescheduling the client."""
+    trainer = Trainer(
+        name="Replacement",
+        email="assignment-replacement@example.test",
+        gender="Female",
+        phone_country_code="+65",
+        phone_number="91234567",
+        trainer_type="Personal Trainer",
+        peak_rate_cents=9000,
+        off_peak_rate_cents=6500,
+    )
+    session.add(trainer)
+    session.flush()
+    for weekday in range(7):
+        session.add(
+            TrainerAvailability(
+                trainer_id=trainer.id, weekday=weekday, starts_at=time(9), ends_at=time(12)
+            )
+        )
+    return trainer.id
+
+
 @pytest.fixture
 def replacement(domain_db, graph):
     with domain_db.transaction() as session:
-        trainer = Trainer(
-            name="Replacement",
-            email="assignment-replacement@example.test",
-            gender="Female",
-            phone_country_code="+65",
-            phone_number="91234567",
-            trainer_type="Personal Trainer",
-            peak_rate_cents=9000,
-            off_peak_rate_cents=6500,
-        )
-        session.add(trainer)
-        session.flush()
-        for weekday in range(7):
-            session.add(
-                TrainerAvailability(
-                    trainer_id=trainer.id, weekday=weekday, starts_at=time(9), ends_at=time(12)
-                )
-            )
+        trainer_id = add_replacement_trainer(session)
         today = session.scalar(
             text("SELECT (clock_timestamp() AT TIME ZONE 'Asia/Singapore')::date")
         )
         booking = session.get(TrainingSession, graph["second_session_id"])
         booking.training_date = today + timedelta(days=1)
-        return trainer.id
+        return trainer_id
 
 
 def read(api, graph):

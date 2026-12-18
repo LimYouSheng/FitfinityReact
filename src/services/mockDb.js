@@ -79,6 +79,10 @@ function commit(next, afterNormalize) {
   return JSON.parse(serialized)
 }
 
+export function requireDemoAuthenticatorSetup(db, role, profileId) {
+  db.pendingAuthenticatorSetup = [...new Set([...(db.pendingAuthenticatorSetup ?? []), role + '/' + profileId])]
+}
+
 export const mockDb = {
   read() { return JSON.parse(current()) },
   reload() { const serialized = JSON.stringify(load()); snapshotJson = serialized; return JSON.parse(serialized) },

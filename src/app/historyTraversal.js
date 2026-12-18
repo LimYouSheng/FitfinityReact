@@ -3,8 +3,14 @@
 const overlays = new Set()
 const routes = new Set()
 
+// pushState does not emit popstate when a banner opens a message inside the inbox.
+export function syncOverlays() {
+  for (const listener of [...overlays]) listener()
+}
+
 function traverse() {
-  for (const listener of [...overlays, ...routes]) listener()
+  syncOverlays()
+  for (const listener of [...routes]) listener()
 }
 
 function subscribe(group, listener) {

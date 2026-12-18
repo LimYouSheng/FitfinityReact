@@ -8,6 +8,7 @@ from uuid import UUID
 
 from sqlalchemy import Date, Time, select
 
+from app.alerts import stage
 from app.api.admin_supervision import supervised, supervised_recovery
 from app.api.client_weekly_schedule import SaveClientWeeklySchedule, changes, inspect
 from app.api.locked_updates import apply_columns
@@ -214,6 +215,7 @@ def notify(session, principal, client, trainer, request_id, summary):
             actor_name=principal.name,
         )
         session.add(notice)
+        stage(session, notice, "review_trainer" if request_id else "schedule")
         deliveries.append((notice, ids))
     session.flush()
     for notice, ids in deliveries:

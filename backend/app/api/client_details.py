@@ -8,7 +8,7 @@ from typing import Literal
 from uuid import UUID
 
 from pydantic import Field, StrictInt, StrictStr, field_validator, model_validator
-from sqlalchemy import or_, select, text
+from sqlalchemy import func, or_, select, text
 
 from app.api.admin_supervision import supervised, supervised_recovery
 from app.api.schemas import Contract
@@ -17,6 +17,7 @@ from app.authorization import client_write, conflict, require_client_management,
 from app.models.api import ClientDetailReceipt
 from app.models.communications import Message, MessageReceipt
 from app.models.people import ClientPerson, StaffUser, Trainer
+from app.models.training import CreditDebit, PackagePurchase
 
 Country = Literal["+65", "+60", "+62", "+63", "+66", "+84", "+86", "+91", "+44", "+61"]
 
@@ -230,11 +231,34 @@ def notify_saved(session, principal, client, body):
     )
     session.add(notice)
     session.flush()
-    trainer_user_id = session.scalar(select(Trainer.user_id).where(Trainer.id == client.trainer_id))
+    trainer_users = client_trainer_users(client)
     for user_id in session.scalars(
         select(StaffUser.id).where(
             StaffUser.status == "active",
-            or_(StaffUser.role == "owner", StaffUser.id == trainer_user_id),
+            or_(StaffUser.role == "owner", StaffUser.id.in_(trainer_users)),
         )
     ):
         session.add(MessageReceipt(message_id=notice.id, user_id=user_id))
+
+
+def client_trainer_users(client, frozen_ids=None):
+    # Mirror the profile's distinct assignments. The legacy default is for intake only.
+    used = (
+        select(func.count(CreditDebit.id))
+        .where(CreditDebit.purchase_id == PackagePurchase.id)
+        .correlate(PackagePurchase)
+        .scalar_subquery()
+    )
+    assigned = select(PackagePurchase.trainer_id).where(
+        PackagePurchase.client_id == client.id,
+        PackagePurchase.status == "active"
+        if frozen_ids is None
+        else PackagePurchase.id.in_(frozen_ids),
+        used < PackagePurchase.total_sessions,
+    )
+    intake = (Trainer.id == client.trainer_id) & ~select(PackagePurchase.id).where(
+        PackagePurchase.client_id == client.id
+    ).exists()
+    return select(Trainer.user_id).where(
+        Trainer.status == "active", Trainer.id.in_(assigned) | intake
+    )

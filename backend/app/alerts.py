@@ -1,0 +1,48 @@
+"""Only explicit domain operations may select lock-screen copy and eligible roles."""
+
+ALL = ("owner", "admin", "trainer")
+TRAINER = ("trainer",)
+EVENTS = {
+    "permissions": (
+        ("admin", "trainer"),
+        "Permissions updated",
+        "Sign in to Fitfinity to review your access.",
+    ),
+    "review_admin": (("owner",), "Approval required", "A new request is awaiting your review."),
+    "review_trainer": (
+        ("owner", "admin"),
+        "Approval required",
+        "A new request is awaiting your review.",
+    ),
+    "approved": (("admin", "trainer"), "Request approved", "Your request has been approved."),
+    "rejected": (("admin", "trainer"), "Request rejected", "Your request has been rejected."),
+    "superseded": (
+        TRAINER,
+        "Request could not be applied",
+        "Open Fitfinity to review the latest details.",
+    ),
+    "assigned": (TRAINER, "New session assigned", "Open Fitfinity to view your updated schedule."),
+    "removed": (TRAINER, "Session reassigned", "A session has been removed from your schedule."),
+    "schedule": (TRAINER, "Schedule updated", "Your upcoming sessions have changed."),
+    "client": (TRAINER, "New client assigned", "Open Fitfinity to view your new client."),
+    "unassigned": (
+        TRAINER,
+        "Client reassigned",
+        "A client has been removed from your assignments.",
+    ),
+    "deactivated": (TRAINER, "Client deactivated", "Your client assignments have changed."),
+    "restored": (TRAINER, "Client restored", "Your client assignments have changed."),
+    "package": (TRAINER, "New package added", "Open Fitfinity to view your updated schedule."),
+    "package_closed": (TRAINER, "Package deactivated", "Your upcoming sessions have changed."),
+    "renewal": (ALL, "Renewal follow-up", "Open Fitfinity to review a renewal."),
+    "pay": (TRAINER, "Remuneration approved", "Your remuneration is ready to view."),
+    "rates": (TRAINER, "Session rates updated", "Open Fitfinity to view your new rates."),
+    "email_failed": (ALL, "Email couldn’t be sent", "Open Fitfinity to review the message."),
+    "email_unknown": (ALL, "Delivery couldn’t be confirmed", "Check before sending again."),
+}
+
+
+def stage(session, notice, event, *, proposal=None):
+    """Hold only new writes until commit. Savepoint rollback also removes the source row."""
+    if event in EVENTS and session.info.get("push_configured"):
+        session.info.setdefault("alerts", []).append((notice, event, proposal))

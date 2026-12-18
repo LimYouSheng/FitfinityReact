@@ -29,6 +29,14 @@ export function verifyPwaBuild(directory, base) {
   assert.equal(manifest.orientation, 'portrait')
   assert.equal(manifest.name, 'OneFitfinity Staff')
   assert.equal(manifest.short_name, 'OneFitfinity Staff')
+  for (const role of ['owner', 'admin', 'trainer']) {
+    const name = 'Fitfinity ' + role[0].toUpperCase() + role.slice(1)
+    const roleFile = 'manifest-' + role + '.webmanifest'
+    const variant = JSON.parse(readFileSync(join(root, roleFile), 'utf8'))
+    const id = './?install=' + role
+    assert.deepEqual(variant, { ...manifest, id, name, short_name: name, start_url: id + '#/dashboard' })
+    assert.ok(resources.includes(base + roleFile))
+  }
   const checkAsset = value => {
     const url = new URL(value, `${origin}${base}`)
     assert.equal(url.origin, origin, `Unexpected external build asset: ${value}`)

@@ -67,7 +67,7 @@ it('keeps a confirmed approval proposal separate from a created Trainer and prev
   const first = setup(recovery, onCreate, onCreated)
   await confirm()
   expect(await screen.findByRole('status')).toHaveTextContent('No Trainer account has been created yet')
-  expect(screen.queryByRole('button', { name: 'Create Trainer', exact: true })).not.toBeInTheDocument()
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Create Trainer', exact: true })).not.toBeInTheDocument())
   first.unmount()
   setup(recovery, onCreate, onCreated)
   expect(screen.getByRole('heading', { name: 'Trainer request submitted' })).toBeVisible()

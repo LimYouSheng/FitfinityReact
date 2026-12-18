@@ -425,7 +425,12 @@ def reconcile_locked(session, principal, change, address, auth, lease=None):
         change.lease_id = change.lease_until = None
         completed = True
         enqueue(
-            session, f"login.email.changed:{change.id}", "login_email_changed", change.old_email, {}
+            session,
+            f"login.email.changed:{change.id}",
+            "login_email_changed",
+            change.old_email,
+            {},
+            initiator=change.actor_id,
         )
         session.flush()
         if user.role == "trainer":

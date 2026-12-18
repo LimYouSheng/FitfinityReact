@@ -1,3 +1,4 @@
+import AuthenticatorSetup from './AuthenticatorSetup.jsx'
 import { authFeedback } from './authFeedback.js'
 import InstallApp from './InstallApp.jsx'
 import { VerificationCode, VerificationHeading, VerificationHelp } from './Verification.jsx'
@@ -106,7 +107,7 @@ export default function SignInPage({ accounts = [], demoPassword, policy, authNo
     {verifying ? <VerificationHeading headingRef={heading} /> : <h1 ref={heading} tabIndex={-1}>{title}</h1>}
     {demoPassword && <p className="helper">Demo password: <strong>{demoPassword}</strong></p>}
     {challenge?.challenge === 'MFA_SETUP' && !challenge.secretCode && <p className="helper">Enter the code from the account you added to your authenticator. If you still need the setup key, go back to sign in.</p>}
-    {challenge?.challenge === 'MFA_SETUP' && challenge.secretCode && <div className="auth-setup"><p>Add an account in your authenticator app. Choose a time-based code and enter this setup key:</p><code aria-label="Authenticator setup key">{challenge.secretCode}</code><p className="helper">Keep this key private. Enter the six-digit code from your authenticator below.</p></div>}
+    {challenge?.challenge === 'MFA_SETUP' && challenge.secretCode && <AuthenticatorSetup secret={challenge.secretCode} />}
     <form autoComplete="off" onSubmit={submit} className="account-form">
       <fieldset disabled={busy}>
         {['password', 'forgot'].includes(stage) && <label>{real ? 'Email' : 'Account'}{accounts.length ? <SelectField aria-label="Account" required value={identifier} onChange={event => setIdentifier(event.target.value)}><option value="">Choose account</option>{accounts.map(account => <option key={account.id} value={account.id}>{account.name}</option>)}</SelectField> : <input autoComplete="off" aria-label={real ? 'Email' : 'Account'} type={real ? 'email' : 'text'} placeholder={real ? 'Enter your email' : 'Enter your account'} autoCapitalize="none" spellCheck={false} required value={identifier} onChange={event => setIdentifier(event.target.value)} />}</label>}

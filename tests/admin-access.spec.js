@@ -10,11 +10,11 @@ async function openCreate(page) {
   await page.locator('.record-create').getByRole('button', { name: 'Create Admin', exact: true }).click()
   await expect(page.getByRole('dialog', { name: /^Add Admin(?: · |$)/ })).toBeVisible()
 }
-async function createAdmin(page, invite = true) {
+async function createAdmin(page) {
   const dialog = page.getByRole('dialog', { name: /^Add Admin · / })
   await dialog.getByRole('button', { name: 'Continue', exact: true }).click()
   await expect(dialog.getByRole('heading', { name: 'Review & Confirm' })).toBeVisible()
-  await dialog.getByRole('button', { name: invite ? 'Create & Invite' : 'Create Admin', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Create Admin', exact: true }).click()
 }
 async function details(page) {
   await page.getByLabel('Staff name', { exact: true }).fill('Operations Staff')
@@ -38,7 +38,7 @@ demoTest('Owner creates Admin through System and the Admin cannot open rates or 
   await expect(page.getByLabel('Trainer type', { exact: true })).toHaveCount(0)
   await expect(page.getByLabel('Peak session rate', { exact: true })).toHaveCount(0)
   await details(page)
-  await createAdmin(page, false)
+  await createAdmin(page)
   await expect(page.getByText('This is a demo account. No email was sent.')).toBeVisible()
   await page.getByRole('button', { name: 'Done', exact: true }).click()
   await expect(page.getByRole('dialog', { name: /^Add Admin(?: · |$)/ })).toHaveCount(0)
@@ -115,7 +115,7 @@ demoTest('A created demo Admin can open My Profile, reload it and go Back to the
   await waitForPortal(page)
   await openCreate(page)
   await details(page)
-  await createAdmin(page, false)
+  await createAdmin(page)
   await expect(page.getByText('This is a demo account. No email was sent.')).toBeVisible()
   await page.getByRole('button', { name: 'Done', exact: true }).click()
   const id = await page.evaluate(() => JSON.parse(localStorage.getItem('fitfinity-m2-demo-db-v4')).users.find(row => row.email === 'admin@example.test').id)
@@ -146,7 +146,7 @@ demoTest('HTTP-preview capabilities allow Admin creation without randomUUID or a
   expect(await page.evaluate(() => typeof crypto.getRandomValues)).toBe('function')
   await openCreate(page)
   await details(page)
-  await createAdmin(page, false)
+  await createAdmin(page)
   await expect(page.getByText('This is a demo account. No email was sent.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Creating', exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: 'Done', exact: true }).click()
@@ -197,7 +197,7 @@ apiTest('An interrupted invitation keeps the form fixed and retries the same req
   await expect(page.getByLabel('Staff email', { exact: true })).toHaveValue('admin@example.test')
   await expect(page.getByLabel('Staff email', { exact: true })).toBeDisabled()
   await page.getByRole('button', { name: 'Check Account Setup' }).click()
-  await expect(page.getByText(/Invitation delivery is not confirmed/)).toBeVisible()
+  await expect(page.getByText(/Invitation unconfirmed/)).toBeVisible()
   const writes = staffApi.state.mutations.filter(row => row.path === '/api/staff/admins')
   expect(writes).toHaveLength(2)
   expect(writes[1].idempotencyKey).toBe(writes[0].idempotencyKey)

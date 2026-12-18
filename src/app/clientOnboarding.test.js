@@ -86,7 +86,7 @@ describe('M3 client onboarding domain', () => {
         phone: { countryCode: '+65', number: '' },
         emergencyContact: { name: '', relationship: 'Spouse', countryCode: '+65', number: '' },
       }],
-      startDate: '2026-09-07',
+      startDate: '2026-09-08',
       trainerId: 't1',
       genderPreference: 'No gender preference',
       sessionsPerWeek: 2,
@@ -96,6 +96,9 @@ describe('M3 client onboarding domain', () => {
     }, 'c99', DEFAULT_PACKAGES[1], mockPolicy)
 
     const sessions = buildClientSessions(client)
+    expect(client.startDate).toBe('2026-09-09')
+    expect(client.package).toMatchObject({ startDate: '2026-09-09', endDate: '2027-03-07' })
+    expect(sessions[0].date).toBe(client.package.startDate)
     expect(sessions).toHaveLength(24)
     expect(sessions[0]).toMatchObject({ sessionNumber: 1, packageTotal: 24 })
     expect(sessions.at(-1).sessionNumber).toBe(24)
@@ -150,7 +153,7 @@ describe('M3 sequential client validation', () => {
   })
 
   it('blocks missing or impossible start dates and unsupported weekly frequency', () => {
-    expect(clientStepErrors({ ...draft(), startDate: '' }, 'package')).toEqual({ startDate: 'Start date is required.' })
+    expect(clientStepErrors({ ...draft(), startDate: '' }, 'package')).toEqual({ startDate: 'Choose an availability date.' })
     expect(clientStepErrors({ ...draft(), startDate: '2026-02-30' }, 'package').startDate).toBeTruthy()
     expect(clientStepErrors({ ...draft(), sessionsPerWeek: 8 }, 'package').sessionsPerWeek).toBeTruthy()
   })
@@ -174,7 +177,7 @@ describe('M3 sequential client validation', () => {
   it('reuses every section rule during final service validation', () => {
     expect(validateClientDraft(draft())).toEqual([])
     const invalid = { ...draft(), startDate: '', trainerId: '' }
-    expect(validateClientDraft(invalid)).toEqual(['Start date is required.', 'Choose a matched trainer.'])
+    expect(validateClientDraft(invalid)).toEqual(['Choose an availability date.', 'Choose a matched trainer.'])
   })
 })
 
@@ -203,6 +206,10 @@ describe('dated booking-aware trainer matching', () => {
   it('excludes a trainer occupied on any generated date without changing declared hours', () => {
     const before = structuredClone(trainers)
     expect(matches([{ ...preferences[0], days: ['Monday'] }], { sessions: [booking({ date: '2027-06-14' })] }).map(result => result.trainer.id)).toEqual(['t2'])
+    const delayed = { startDate: '2027-06-01', definition: { total: 2, validityDays: 8 } }
+    const monday = [{ ...preferences[0], days: ['Monday'] }]
+    expect(matches(monday, delayed).map(result => result.trainer.id)).toEqual(['t1', 't2'])
+    expect(matches(monday, { ...delayed, sessions: [booking({ date: '2027-06-14' })] }).map(result => result.trainer.id)).toEqual(['t2'])
     expect(trainers).toEqual(before)
   })
   it('uses another offered day when the first weekly option is occupied', () => {

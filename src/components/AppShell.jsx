@@ -51,6 +51,7 @@ export default function AppShell({
   onUserChange,
   onReset,
   onSignOut,
+  deviceAlerts,
   children,
 }) {
   const [theme, setTheme] = useState(readTheme)
@@ -360,7 +361,11 @@ export default function AppShell({
                     setDiagnosticsOpen(true)
                   }}>App diagnostics</button>
 
-                  <button type="button" className="profile-menu-danger" role="menuitem" onClick={onSignOut}>
+                  {deviceAlerts && <button type="button" role="menuitem" disabled={deviceAlerts.busy}
+                    onClick={() => { setProfileOpen(false); deviceAlerts.toggle() }}>
+                    {deviceAlerts.enabled ? 'Disable notifications' : 'Enable notifications'}
+                  </button>}
+                  <button type="button" className="profile-menu-danger" role="menuitem" onClick={() => { setProfileOpen(false); onSignOut() }}>
                     Sign Out
                   </button>
                 </div>

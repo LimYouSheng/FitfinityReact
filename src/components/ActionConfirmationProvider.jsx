@@ -65,6 +65,7 @@ export function ActionConfirmationProvider({ children }) {
         confirmLabel={options?.confirmLabel ?? 'Confirm'}
         cancelLabel={options?.cancelLabel ?? 'Cancel'}
         danger={options?.danger}
+        className={options?.className}
         busyLabel={busy && options?.busyLabel}
         cancelDisabled={busy}
         onCancel={() => { if (!request?.running) finish(false, request) }}

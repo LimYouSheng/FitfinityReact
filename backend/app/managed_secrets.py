@@ -53,6 +53,9 @@ class _AuthSecret(BaseModel):
     cognito_client_id: str
     cognito_client_secret: SecretStr
     auth_encryption_keys: list[SecretStr]
+    web_push_key: SecretStr | None = None
+    web_push_contact: str = ""
+    message_socket_api_id: str = ""
 
 
 def _unique_object(pairs):
@@ -116,6 +119,9 @@ def _validate_references(refs, purpose):
         "FITFINITY_DATABASE_URL",
         "FITFINITY_COGNITO_CLIENT_SECRET",
         "FITFINITY_AUTH_ENCRYPTION_KEYS",
+        "FITFINITY_WEB_PUSH_KEY",
+        "FITFINITY_WEB_PUSH_CONTACT",
+        "FITFINITY_MESSAGE_SOCKET_API_ID",
         "FITFINITY_SECRETS_DIR",
     }
     if forbidden.intersection(key.upper() for key in os.environ):
@@ -193,6 +199,9 @@ def managed_values(purpose: DatabasePurpose) -> dict:
             values.update(
                 cognito_client_secret=auth.cognito_client_secret,
                 auth_encryption_keys=auth.auth_encryption_keys,
+                web_push_key=auth.web_push_key,
+                web_push_contact=auth.web_push_contact,
+                message_socket_api_id=auth.message_socket_api_id,
             )
         return values
     finally:

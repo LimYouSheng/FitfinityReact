@@ -12,6 +12,7 @@ export function createConfiguredPortalServices({ mode = 'demo', baseUrl = '', ..
     return adapter
   }
   const forwarding = Object.fromEntries(['load', 'session', 'invoke', 'reset', ...(mode === 'api' ? portalMethods : [
+    'authenticatorStatus', 'resetAuthenticator',
     'readClientAssessments', 'exportAssessmentPdfs', 'reviewAssessmentPdfs', 'importAssessmentPdfs', 'recoverAssessmentPdfImport',
   ])].map(method => [method, async (...args) => (await resolve())[method](...args)]))
   if (mode === 'api') for (const method of ['peekRead', 'peekRecovery']) forwarding[method] = (...args) => adapter?.[method](...args) ?? null

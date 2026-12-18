@@ -7,6 +7,7 @@ from uuid import UUID
 
 from sqlalchemy import Integer, select, text
 
+from app.alerts import stage
 from app.api.admin_supervision import supervised, supervised_recovery
 from app.api.locked_updates import apply_locked
 from app.api.schemas import Contract
@@ -87,6 +88,7 @@ def notify(session, principal, booking, client, trainer, previous=None):
         actor_name=principal.name,
     )
     session.add(notice)
+    stage(session, notice, "assigned" if previous else "schedule")
     session.flush()
     for user_id in recipients:
         session.add(MessageReceipt(message_id=notice.id, user_id=user_id))
@@ -121,6 +123,7 @@ def notify_removed_trainer(session, principal, booking, previous):
         actor_name=principal.name,
     )
     session.add(notice)
+    stage(session, notice, "removed")
     session.flush()
     session.add(MessageReceipt(message_id=notice.id, user_id=recipient))
 

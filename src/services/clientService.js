@@ -2,7 +2,7 @@ import { mutateSessionRecords } from './sessionMutation.js'
 import { applyClientReactivationDates } from '../app/clientReactivation.js'
 import { canAddClient, managesOperations, canEditClientGeneral, canManageClientPackage, editsClientDetails, canEditClientCoachingNotes } from '../app/permissions.js'
 import { applyTrainerReassignment } from '../app/trainerReassignment.js'
-import { clientAssignedToTrainer, clientPackages, deletablePackageSessions, ensureClientPackageReferences, requireActiveClient } from '../app/clientPackages.js'
+import { clientAssignedToTrainer, clientPackages, clientPackageTrainers, deletablePackageSessions, ensureClientPackageReferences, requireActiveClient } from '../app/clientPackages.js'
 import { deactivatePurchase, restoreClientPurchases, restorePurchase } from '../app/packageLifecycle.js'
 import { businessClock } from '../app/clock.js'
 import { saveClientAssessment } from './mockAssessments.js'
@@ -25,6 +25,12 @@ import {
   scheduleFitsWindows,
   validateClientDraft,
 } from '../app/clientOnboarding.js'
+
+function clientRecipients(client, trainers) {
+  return clientPackages(client).length
+    ? clientPackageTrainers(client, trainers).map(row => row.id)
+    : [client.trainerId].filter(Boolean)
+}
 
 function messageId(prefix) {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
@@ -98,7 +104,7 @@ export const clientService = {
         throw new Error('Review the fixed weekly schedule against the selected trainer and client availability.')
       }
 
-      if (draft.startDate <= businessClock(new Date(), db.settings.timeZone).date) throw new Error('Choose a future start date.')
+      if (draft.startDate <= businessClock(new Date(), db.settings.timeZone).date) throw new Error('Choose a future availability date.')
       createdId = nextClientId(db.clients)
       const client = buildClientRecord(draft, createdId, selectedPackage(db, draft), db.settings)
       db.clients.push(client)
@@ -294,7 +300,7 @@ export const clientService = {
       Object.assign(client, changes)
       appendSavedEditMessage(db, {
         clientId: client.id,
-        trainerId: client.trainerId,
+        trainerIds: clientRecipients(client, db.trainers),
         title: `Client details saved: ${client.name}`,
         body: `Updated ${savedFields(patch) || 'client details'}.`,
       })
@@ -447,6 +453,7 @@ export const clientService = {
       if (client.status === 'inactive') return
 
       client.status = 'inactive'
+      const recipientTrainerIds = clientRecipients(client, db.trainers)
       client.deactivatedAt = new Date().toISOString()
       client.deactivatedBy = { id: staff.id, name: staff.name }
       for (const purchased of clientPackages(client)) deactivatePurchase(purchased, staff, client.deactivatedAt, 'client')
@@ -454,7 +461,7 @@ export const clientService = {
       db.messages.push({
         id: messageId('client-off'),
         createdAt: client.deactivatedAt,
-        recipientTrainerId: client.trainerId,
+        recipientTrainerIds,
         clientId: client.id,
         trainerId: client.trainerId,
         title: `${client.name} deactivated`,
@@ -500,7 +507,7 @@ export const clientService = {
       db.messages.push({
         id: messageId('client-on'),
         createdAt: new Date().toISOString(),
-        recipientTrainerId: client.trainerId,
+        recipientTrainerIds: clientRecipients(client, db.trainers),
         clientId: client.id,
         trainerId: client.trainerId,
         title: `${client.name} reactivated`,

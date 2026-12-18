@@ -9,6 +9,7 @@ from uuid import UUID, uuid4
 from pydantic import Field, StrictInt, StrictStr, model_validator
 from sqlalchemy import delete, select
 
+from app.alerts import stage
 from app.api.pending_slots import pending_slots
 from app.api.schemas import Contract
 from app.api.transaction_locks import transaction_lock
@@ -229,6 +230,7 @@ def notify(session, principal, trainer, request_id):
             actor_name=principal.name,
         )
         session.add(notice)
+        stage(session, notice, "review_trainer" if request_id else None)
         deliveries.append((notice, ids))
     session.flush()
     for notice, ids in deliveries:

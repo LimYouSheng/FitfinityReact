@@ -95,6 +95,11 @@ for (const mountBase of ['/', '/FitfinityReact/']) {
       await controlled(page, release)
       const keys = await cacheKeys(page, release.cache)
       expect(keys).toContain(release.base)
+      await expect(page).toHaveTitle('Fitfinity Owner')
+      await expect(page.locator('link[rel=manifest]')).toHaveAttribute('href', release.base + 'manifest-owner.webmanifest')
+      for (const role of ['owner', 'admin', 'trainer']) {
+        expect(keys).toContain(release.base + 'manifest-' + role + '.webmanifest')
+      }
       expect(keys).toContain(`${release.base}manifest.webmanifest`)
       expect(keys).toContain(`${release.base}icons/icon-192.png`)
       expect(keys.some(path => /\/assets\/index-.*\.js$/.test(path))).toBe(true)
@@ -129,6 +134,12 @@ for (const mountBase of ['/', '/FitfinityReact/']) {
       await reopened.getByRole('button', { name: 'Back', exact: true }).click()
       await expect(reopened.getByRole('heading', { name: 'Clients', exact: true })).toBeVisible()
       expect(await reopened.evaluate(() => localStorage.getItem('m4-preserved-record'))).toBe('retained')
+      expect(await cacheKeys(reopened, release.cache)).toEqual(keys)
+      // The URL can suggest a name but it cannot change the active Owner's permissions.
+      await reopened.goto(release.url + '?install=trainer#/dashboard')
+      await expect(reopened.getByRole('heading', { name: 'Welcome back, Chau', exact: true })).toBeVisible()
+      await expect(reopened).toHaveTitle('Fitfinity Owner')
+      await expect(reopened.locator('meta[name=apple-mobile-web-app-title]')).toHaveAttribute('content', 'Fitfinity Owner')
       expect(await cacheKeys(reopened, release.cache)).toEqual(keys)
       await reopened.close()
     })

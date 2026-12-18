@@ -34,6 +34,10 @@ class StaffUser(Versioned, Base):
             "OR manage_trainer_grants)",
             name="admin_grants",
         ),
+        CheckConstraint(
+            "role = 'admin' OR NOT reset_trainer_authenticators",
+            name="admin_trainer_reset",
+        ),
         choices("status", "active", "inactive"),
         CheckConstraint("length(btrim(name)) > 0", name="name_required"),
         CheckConstraint(
@@ -46,6 +50,9 @@ class StaffUser(Versioned, Base):
     role: Mapped[str] = mapped_column(String(16))
     manage_trainer_rates: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     manage_remuneration: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    reset_trainer_authenticators: Mapped[bool] = mapped_column(
+        Boolean, server_default=text("false")
+    )
     manage_trainer_grants: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
 
     @property
@@ -54,6 +61,7 @@ class StaffUser(Versioned, Base):
             "trainerRates": self.manage_trainer_rates is True,
             "remuneration": self.manage_remuneration is True,
             "trainerGrants": self.manage_trainer_grants is True,
+            "resetTrainerAuthenticators": self.reset_trainer_authenticators is True,
         }
 
     status: Mapped[str] = mapped_column(String(16), server_default="active")

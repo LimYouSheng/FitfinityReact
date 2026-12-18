@@ -31,14 +31,14 @@ it('continues independent roster warming after a session page service failure', 
   expect(fetch.mock.calls.slice(before).filter(([raw]) => new URL(raw).pathname === '/api/portal/sessions')).toHaveLength(0)
 })
 
-it('does not fetch private resources when daily enrollment is required', async () => {
-  const fetch = vi.fn(async url => jsonResponse(url.endsWith('/auth/policy') ? authPolicy : { ...sessionInfo(), dailyMfa: { state: 'enroll', nextCheckAt: null, serverTime: new Date().toISOString() } }))
+it('does not fetch private resources when daily verification is required', async () => {
+  const fetch = vi.fn(async url => jsonResponse(url.endsWith('/auth/policy') ? authPolicy : { ...sessionInfo(), dailyMfa: { state: 'locked', nextCheckAt: null, serverTime: new Date().toISOString() } }))
   const services = createConfiguredPortalServices({ mode: 'api', baseUrl: 'https://api.example', fetchImpl: fetch })
   const snapshot = await services.load()
-  expect(snapshot.dailyMfa.state).toBe('enroll')
+  expect(snapshot.dailyMfa.state).toBe('locked')
   expect(snapshot.data).toBeNull()
   expect(fetch.mock.calls.map(([url]) => new URL(url).pathname)).toEqual(['/auth/policy', '/me'])
-  expect(services.forSession(snapshot.sessionGeneration).beginDailyMfa).toEqual(expect.any(Function))
+  expect(services.forSession(snapshot.sessionGeneration).verifyDailyMfa).toEqual(expect.any(Function))
 })
 
 it('uses verified live identity without reading or writing demo storage', async () => {
@@ -50,7 +50,7 @@ it('uses verified live identity without reading or writing demo storage', async 
   expect(snapshot).toMatchObject({ data: { clients: [], trainers: [], packages: [] }, capabilities: { demoControls: false, staffWorkflows: true, apiBackedWorkflows: true } })
   expect(read).not.toHaveBeenCalled(); expect(write).not.toHaveBeenCalled()
   for (const remuneration of [false, true]) {
-    const dangerZone = { trainerRates: !remuneration, remuneration, trainerGrants: false }
+    const dangerZone = { trainerRates: !remuneration, remuneration, trainerGrants: false, resetTrainerAuthenticators: false }
     const identity = { ...sessionInfo(), user: { ...sessionInfo().user, role: 'admin', dangerZone } }
     const authorized = make(async url => jsonResponse(url.endsWith('/auth/policy') ? authPolicy
       : url.endsWith('/api/directory') ? { ...emptyDirectory(), trainerRateWrites: true, remunerationWorkflows: remuneration } : identity))
@@ -609,4 +609,48 @@ it('keeps exercise reads available while three inbox queries compete for the rea
     await Promise.all([...inbox, library])
   }
   expect(started).toEqual(['first', 'second', 'exercises', 'third'])
+})
+
+it.each(['owner', 'admin', 'trainer'])('checks the current %s session before authenticator recovery', async role => {
+  const session = sessionInfo()
+  const input = { role: 'admin', profileId: 'target', email: 'admin@example.test', requestId: crypto.randomUUID(), code: '123456' }
+  const result = { completedAt: new Date().toISOString() }
+  const writes = []
+  const adapter = make(async (url, init) => {
+    if (init.method === 'POST') { writes.push([url, init]); return jsonResponse(result) }
+    return jsonResponse({ ...session, user: { ...session.user, role } })
+  })
+  if (role !== 'owner') {
+    await expect(adapter.resetAuthenticator(input)).rejects.toMatchObject({ code: 'RESET_FORBIDDEN' })
+    expect(writes).toHaveLength(0)
+    return
+  }
+  await expect(adapter.resetAuthenticator(input)).resolves.toEqual(result)
+  expect(writes).toHaveLength(1)
+  const [[path, init]] = writes
+  expect(path).toBe('https://api.example/auth/authenticator/reset')
+  expect(init.headers['X-CSRF-Token']).toBe(csrfToken)
+  expect(JSON.parse(init.body)).toEqual(input)
+})
+
+it('distinguishes a failed preflight from a lost reset response', async () => {
+  const fetch = vi.fn().mockRejectedValue(new Error('Offline'))
+  await expect(make(fetch).resetAuthenticator({})).rejects.toMatchObject({ code: 'RESET_NOT_SENT' })
+  expect(fetch).toHaveBeenCalledTimes(1)
+  expect(fetch.mock.calls[0][1].method).toBe('GET')
+})
+
+it('permits delegated Trainer reset only with the explicit grant and a current Admin session', async () => {
+  const session = sessionInfo()
+  const input = { role: 'trainer', profileId: 'trainer', email: 'trainer@example.test', requestId: crypto.randomUUID(), code: '123456' }
+  const dangerZone = { trainerRates: false, remuneration: false, trainerGrants: false, resetTrainerAuthenticators: true }
+  const calls = []
+  const adapter = make(async (url, init) => {
+    if (init.method !== 'POST') return jsonResponse({ ...session, user: { ...session.user, role: 'admin', dangerZone } })
+    calls.push(JSON.parse(init.body))
+    return jsonResponse({ completedAt: new Date().toISOString() })
+  })
+  await expect(adapter.resetAuthenticator({ ...input, role: 'admin' })).rejects.toMatchObject({ code: 'RESET_FORBIDDEN' })
+  await adapter.resetAuthenticator(input)
+  expect(calls).toEqual([input])
 })

@@ -72,6 +72,7 @@ test('an outage draft cannot cross a verified account change', async ({ page, co
   const another = await context.newPage()
   await another.goto('/#/account')
   await another.getByRole('button', { name: 'Sign Out', exact: true }).click()
+  await another.getByRole('dialog', { name: 'Sign out?' }).getByRole('button', { name: 'Sign Out' }).click()
   await expect(another.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible()
   await signIn(another, 'admin')
   await another.close()

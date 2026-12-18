@@ -1,5 +1,6 @@
 import { useContext, useState } from 'react'
 import { ConfirmationRefreshing } from '../hooks/useDialogReturn.js'
+import CreateLabel from './CreateLabel.jsx'
 import BusyLabel from './BusyLabel.jsx'
 import ControlIcon from './ControlIcon.jsx'
 import ModalPortal from './ModalPortal.jsx'
@@ -7,7 +8,6 @@ import ModalPortal from './ModalPortal.jsx'
 // Keep confirmation controls compact without losing their full accessible action names.
 const compactLabels = {
   'Request Verification': 'Send Request',
-  'Create Admin & Send Invitation': 'Create & Invite',
   'Check Original Import': 'Check Import',
   'Check Original Request': 'Check Request',
   'Check original acknowledgement': 'Check Sign-off',
@@ -34,10 +34,12 @@ function DialogContents({
   confirmLabel = 'Confirm',
   confirmIcon = null,
   busyLabel,
+  busyTextOnly = false,
   preparingLabel,
   cancelLabel = 'Cancel',
   secondaryAction, formStatus, headerActions, progress, draftAction,
   danger = false,
+  blocking = false,
   confirmDisabled = false,
   cancelDisabled = false,
   confirmForm,
@@ -48,9 +50,10 @@ function DialogContents({
   onKeyDown,
 }) {
   if (!open) return null
+  const creating = ['Create Trainer', 'Create Client'].includes(confirmLabel)
 
   return (
-    <ModalPortal committing={Boolean(busyLabel)}>
+    <ModalPortal blocking={blocking} committing={Boolean(busyLabel)}>
       <div className="modal-backdrop" role="presentation" onMouseDown={event => {
         if (!cancelDisabled && !busyLabel && event.target === event.currentTarget) onCancel?.()
       }}>
@@ -72,9 +75,9 @@ function DialogContents({
                   className={danger ? 'danger-button' : 'primary-button'}
                   disabled={confirmDisabled || Boolean(busyLabel || preparingLabel)}
                   onClick={onConfirm}
-                  aria-label={busyLabel || preparingLabel || confirmLabel}
+                  aria-busy={Boolean(busyLabel)} aria-label={creating ? confirmLabel : busyLabel || preparingLabel || confirmLabel}
                 >
-                  {busyLabel || preparingLabel ? <BusyLabel>{busyLabel || preparingLabel}</BusyLabel> : <>{confirmIcon}{compactLabels[confirmLabel] ?? confirmLabel}</>}
+                  {creating ? <CreateLabel busy={Boolean(busyLabel)} /> : busyLabel || preparingLabel ? busyTextOnly ? <span role="status">{busyLabel || preparingLabel}</span> : <BusyLabel>{busyLabel || preparingLabel}</BusyLabel> : <>{confirmIcon}{compactLabels[confirmLabel] ?? confirmLabel}</>}
                 </button>
               )}
             </div></div>

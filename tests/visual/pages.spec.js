@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { assertLayout, assertPopupHeader, assertProgressReady } from './assert-layout.js'
+import { assertLayout, assertPopupHeader, assertProgressReady, dismissInboxAlert } from './assert-layout.js'
 import { mockPhysicalOrientation } from '../fixtures.js'
 import { drawSignature } from '../drawSignature.js'
 import { seed } from '../../src/data/seed.js'
@@ -90,6 +90,7 @@ for (const route of routes) test(`page ${route}`, async ({ page }) => {
       localStorage.setItem(key, JSON.stringify(data))
       window.dispatchEvent(new StorageEvent('storage', { key }))
     })
+    await dismissInboxAlert(page)
     await page.getByRole('button', { name: 'Open Session time change', exact: true }).click()
     const dialog = page.getByRole('dialog', { name: 'Session time change' })
     await expect(dialog.getByRole('navigation', { name: 'Related records' }).getByRole('button')).toHaveCount(3)
@@ -247,6 +248,7 @@ test('session detail and signing controls', async ({ page }) => {
   await button('Complete Session').click()
   await expect(page.getByLabel('Session status summary')).toHaveText('CompletedNo-show')
   await button('Dismiss notification').click()
+  await dismissInboxAlert(page)
   await expect(panel).toHaveScreenshot('signing-no-show.png')
   await page.clock.setFixedTime(new Date('2026-09-02T10:15:00Z'))
   await button('Correct').click()
@@ -254,6 +256,7 @@ test('session detail and signing controls', async ({ page }) => {
   await button('Save Signature').click()
   await expect(page.getByLabel('Session status summary')).toHaveText('Completed')
   await button('Dismiss notification').click()
+  await dismissInboxAlert(page)
   await expect(panel.locator('.exercise-video-saved-badge')).toHaveCount(2)
   await expect(panel.locator('.status-badge')).toHaveCount(0)
   await expect(panel).toHaveScreenshot('signing-corrected.png')

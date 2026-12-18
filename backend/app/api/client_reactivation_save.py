@@ -8,7 +8,9 @@ from uuid import UUID
 from pydantic import Field, StrictInt
 from sqlalchemy import Date, Uuid, func, insert, literal, select
 
+from app.alerts import stage
 from app.api.admin_supervision import supervised, supervised_recovery
+from app.api.client_details import client_trainer_users
 from app.api.client_reactivation import ReactivationDates, prepare
 from app.api.locked_updates import apply_locked
 from app.api.schemas import Contract
@@ -18,7 +20,7 @@ from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
 from app.models.api import ClientReactivationReceipt
 from app.models.communications import Message, MessageReceipt, SessionEvent
-from app.models.people import LifecycleEvent, StaffUser, Trainer
+from app.models.people import LifecycleEvent, StaffUser
 from app.models.training import PackagePurchase, TrainingSession
 
 
@@ -129,13 +131,12 @@ def notify(session, principal, client):
         actor_name=principal.name,
     )
     session.add(notice)
+    stage(session, notice, "restored")
     session.flush()
-    # Keep the ORM notice visible to the Undo journal. Resolve its single
-    # active Trainer recipient in the INSERT instead of a separate lookup.
-    recipient = (
-        select(func.gen_random_uuid(), literal(notice.id), StaffUser.id)
-        .join_from(StaffUser, Trainer, Trainer.user_id == StaffUser.id)
-        .where(Trainer.id == client.trainer_id, StaffUser.status == "active")
+    # Keep the ORM notice visible to the Undo journal. Resolve all active
+    # Trainer recipients in the INSERT instead of a separate lookup.
+    recipient = select(func.gen_random_uuid(), literal(notice.id), StaffUser.id).where(
+        StaffUser.id.in_(client_trainer_users(client)), StaffUser.status == "active"
     )
     session.execute(
         insert(MessageReceipt.__table__).from_select(["id", "message_id", "user_id"], recipient)

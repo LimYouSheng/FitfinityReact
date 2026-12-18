@@ -1,5 +1,5 @@
 {
-  "schema_revision": "20261217_0066",
+  "schema_revision": "20261218_0069",
   "tables": {
     "acknowledgements": [
       "SELECT",
@@ -83,6 +83,11 @@
       "INSERT",
       "UPDATE",
       "DELETE"
+    ],
+    "authenticator_resets": [
+      "SELECT",
+      "INSERT",
+      "UPDATE"
     ],
     "change_requests": [
       "SELECT",
@@ -326,6 +331,15 @@
       "SELECT",
       "INSERT",
       "UPDATE"
+    ],
+    "push_devices": [
+      "SELECT",
+      "INSERT",
+      "UPDATE",
+      "DELETE"
+    ],
+    "push_policy": [
+      "SELECT"
     ],
     "remuneration_approvals": [
       "SELECT",

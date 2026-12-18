@@ -1,6 +1,7 @@
 """JSON-only cookie authentication; exact origins and session-bound CSRF for mutations."""
 
 from datetime import UTC, datetime
+from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Request
@@ -11,7 +12,6 @@ from app.api.schemas import (
     ERROR_RESPONSES,
     AuthChallenge,
     AuthPolicy,
-    DailyMfaEnrollment,
     DailyMfaVerified,
     PasswordChanged,
     PasswordReset,
@@ -24,6 +24,7 @@ from app.api.schemas import (
 )
 from app.auth.daily_mfa import DailyMfa
 from app.auth.errors import AuthError
+from app.auth.recovery import reset_authenticator, reset_status
 from app.auth.security import require_csrf
 from app.auth.service import AuthResult
 
@@ -67,33 +68,55 @@ class DailyMfaCode(Input):
     requestId: UUID
 
 
+class AuthenticatorResetRequest(DailyMfaCode):
+    profileId: UUID
+    role: Literal["admin", "trainer"]
+    email: str = Field(min_length=3, max_length=320)
+
+
+class AuthenticatorResetResult(Input):
+    completedAt: datetime
+
+
+@router.get(
+    "/auth/authenticator/status/{role}/{profile_id}",
+    response_model=Literal["available", "setup_pending", "unconfirmed", "unavailable"],
+    operation_id="staffAuthenticatorStatus",
+    description="Owners may check Admins and Trainers. Delegated Admins may check Trainers only.",
+)
+def staff_authenticator_status(
+    role: Literal["admin", "trainer"], profile_id: UUID, request: Request
+):
+    handle = _handle(request)
+    settings = request.app.state.auth_settings
+    if not settings.authenticator_recovery_enabled:
+        raise AuthError("NOT_AVAILABLE", "Authenticator recovery is not available.", 404)
+    return reset_status(
+        request.app.state.auth, request.app.state.invitations, handle, role, profile_id
+    )
+
+
+@router.post(
+    "/auth/authenticator/reset",
+    response_model=AuthenticatorResetResult,
+    operation_id="staffResetAuthenticator",
+    description=(
+        "Owners may reset Admins and Trainers. Delegated Admins may reset Trainers only. "
+        "Verify the caller’s fresh code, revoke the target login and require new MFA setup."
+    ),
+)
+def staff_reset_authenticator(body: AuthenticatorResetRequest, request: Request):
+    handle = _handle(request, csrf=True)
+    settings = request.app.state.auth_settings
+    if not settings.authenticator_recovery_enabled:
+        raise AuthError("NOT_AVAILABLE", "Contact support to reset an authenticator.", 404)
+    return reset_authenticator(request.app.state.auth, request.app.state.invitations, handle, body)
+
+
 def _daily_mfa(request):
     if not request.app.state.auth_settings.daily_mfa_enabled:
         raise AuthError("NOT_AVAILABLE", "Daily authenticator setup is not available.", 404)
     return DailyMfa(request.app.state.auth)
-
-
-@router.post(
-    "/auth/daily-mfa/enroll",
-    response_model=DailyMfaEnrollment,
-    operation_id="staffDailyMfaEnroll",
-    description="Begin session-bound daily authenticator enrollment after recent full MFA.",
-)
-def enroll_daily_mfa(body: Input, request: Request):
-    handle = _handle(request, csrf=True)
-    return _response(request, AuthResult(_daily_mfa(request).begin(handle)), DailyMfaEnrollment)
-
-
-@router.post(
-    "/auth/daily-mfa/confirm",
-    response_model=DailyMfaVerified,
-    operation_id="staffDailyMfaConfirm",
-    description="Confirm pending enrollment and consume its code atomically for this session.",
-)
-def confirm_daily_mfa(body: DailyMfaCode, request: Request):
-    handle = _handle(request, csrf=True)
-    result = _daily_mfa(request).confirm(handle, body.code.get_secret_value(), body.requestId)
-    return _response(request, AuthResult(result), DailyMfaVerified)
 
 
 @router.post(

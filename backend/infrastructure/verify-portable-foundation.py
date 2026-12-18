@@ -110,32 +110,46 @@ class PortableFoundationTests(unittest.TestCase):
             {k: v for k, v in changed.items() if k != "UserPoolName"},
             {k: v for k, v in original.items() if k != "UserPoolName"},
         )
-        message = changed["AdminCreateUserConfig"]["InviteMessageTemplate"]["Fn::If"][1][
-            "EmailMessage"
-        ]["Fn::Sub"]
+        condition, invitation, fallback = changed["AdminCreateUserConfig"]["InviteMessageTemplate"][
+            "Fn::If"
+        ]
+        self.assertEqual(condition, "HasStaffPortalUrl")
+        self.assertEqual(fallback, {"Ref": "AWS::NoValue"})
+        self.assertEqual(invitation["EmailSubject"], "Your OneFitfinity staff account")
+        self.assertEqual(changed["Policies"]["PasswordPolicy"]["TemporaryPasswordValidityDays"], 7)
+        message = invitation["EmailMessage"]["Fn::Sub"]
+        for placeholder in ("{username}", "{####}"):
+            self.assertEqual(message.count(placeholder), 1)
         for text in (
-            "{username}",
-            "{####}",
-            "${StaffPortalUrl}",
+            "<b>Email</b><br>{username}",
+            "<b>Temporary password</b><br>{####}",
+            'href="${StaffPortalUrl}">Open Staff Portal</a>',
+            "15–128 characters and no spaces",
+            "keep one entry for each email address",
             "within 7 days",
             "Enter code manually",
             "Microsoft Authenticator",
             "Other account",
             "Copy the temporary password above into <b>Password</b>",
             "6-digit code",
-            "OneFitfinity sign-in",
-            "OneFitfinity daily",
+            "OneFitfinity — your email address",
+            "Use this same entry for sign-in and daily verification.",
             "Safari",
             "Share",
             "Add to Home Screen",
+            "iPhone or iPad",
+            'href="${StaffPortalUrl}?install=owner">Fitfinity Owner</a>',
+            'href="${StaffPortalUrl}?install=admin">Fitfinity Admin</a>',
+            'href="${StaffPortalUrl}?install=trainer">Fitfinity Trainer</a>',
             "Chrome",
             "Install app",
         ):
             self.assertIn(text, message)
         self.assertEqual(message.count("<li>"), 10)
-        self.assertLess(message.index("privacy notice"), message.index("Open the staff portal"))
+        self.assertLess(message.index("privacy notice"), message.index("Open Staff Portal"))
         self.assertLess(message.index("Account name"), message.index("Secret key"))
         self.assertNotIn("Google Authenticator", message)
+        self.assertNotIn("second entry", message)
         self.assertLess(message.index("Enter code manually"), message.index("6-digit code"))
         self.assertEqual(changed["MfaConfiguration"], "ON")
         self.assertEqual(actual["Resources"]["StaffPool"]["DeletionPolicy"], "Retain")

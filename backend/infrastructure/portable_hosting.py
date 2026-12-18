@@ -10,6 +10,8 @@ from hosting_design import app_template, attr, resource, sub, waf
 from operator_checks import require
 from portable_services import media_bucket, policy
 
+RECOVERY_FLAG = "FITFINITY_AUTHENTICATOR_RECOVERY_ENABLED"
+
 FIELDS = {
     "database_secret",
     "auth_secret",
@@ -104,7 +106,13 @@ def features(values):
     return result
 
 
-def runtime_access(target, values):
+def recovery_enabled(values, *, installed=False):
+    """Only an explicit authentication rollout may add reset access to existing hosting."""
+    daily = authentication(values)["daily_mfa_enabled"] if "authentication" in values else installed
+    return daily and features(values)["invitations"] and values.get("email") is not None
+
+
+def runtime_access(target, values, *, recovery):
     """Limit runtime secrets/logging and prevent application use of Lambda ENI privileges."""
     account, region, function = (target[k] for k in ("account", "region", "runtime_function"))
     eni = [
@@ -133,6 +141,17 @@ def runtime_access(target, values):
                     "cognito-idp:DescribeUserPool",
                     "cognito-idp:AdminGetUser",
                     "cognito-idp:AdminCreateUser",
+                ],
+                "Resource": f"arn:aws:cognito-idp:{region}:{account}:userpool/{values['pool']}",
+            }
+        )
+    if recovery:
+        statements.append(
+            {
+                "Effect": "Allow",
+                "Action": [
+                    "cognito-idp:AdminUserGlobalSignOut",
+                    "cognito-idp:AdminDeleteSoftwareToken",
                 ],
                 "Resource": f"arn:aws:cognito-idp:{region}:{account}:userpool/{values['pool']}",
             }
@@ -183,7 +202,8 @@ def runtime_access(target, values):
 def prepare(profile, values, *, frontend_prefix, edge_arn):
     """Render portable hosting while retaining shared cache, cookie and gateway protections."""
     target = bindings(profile, values)
-    access = runtime_access(target, values)
+    recovery = recovery_enabled(values)
+    access = runtime_access(target, values, recovery=recovery)
     deployment = {
         **values,
         "account": target["account"],
@@ -216,6 +236,8 @@ def prepare(profile, values, *, frontend_prefix, edge_arn):
         }
     )
     env.update(email_runtime.environment(target, values.get("email")))
+    if recovery:
+        env[RECOVERY_FLAG] = "true"
     if enabled["invitations"]:
         env["FITFINITY_STAFF_PORTAL_URL"] = sub("https://${Distribution.DomainName}/")
     if enabled["media"]:
