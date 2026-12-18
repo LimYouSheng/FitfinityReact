@@ -55,7 +55,7 @@ test('renewal follow-ups: Add Package clears the list only after confirmation an
   const before = await read(page)
   await activate(page.getByRole('button', { name: 'Add Package', exact: true }), isMobile)
   const dialog = page.getByRole('dialog', { name: 'Add Package · Amanda Lim', exact: true })
-  await dialog.getByLabel('Start date', { exact: true }).fill('2027-01-04')
+  await dialog.getByLabel('Available from', { exact: true }).fill('2027-01-04')
   for (const name of ['Continue to Client Availability', 'Continue to Trainer Matching', 'Continue to Review & Confirm']) {
     await activate(dialog.getByRole('button', { name, exact: true }), isMobile)
   }
@@ -258,7 +258,7 @@ for (const [total, days] of [[12, 90], [24, 180], [36, 270]]) test(`package vali
   const select = dialog.getByLabel('PT Package', { exact: true })
   await expect(select.locator(`option[value="package-${total}"]`)).toContainText(`${days} days`)
   await select.selectOption(`package-${total}`)
-  await dialog.getByLabel('Start date', { exact: true }).fill('2027-01-04')
+  await dialog.getByLabel('Available from', { exact: true }).fill('2027-01-04')
   for (const name of ['Continue to Client Availability', 'Continue to Trainer Matching', 'Continue to Review & Confirm']) {
     await activate(dialog.getByRole('button', { name, exact: true }), isMobile)
   }

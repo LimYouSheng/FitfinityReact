@@ -84,7 +84,7 @@ def save(session, principal, identity, key, body):
     if viewed.expected != body.expected:
         raise conflict()
     if body.startDate < viewed.minimumStartDate:
-        raise AuthError("invalid_request", "Choose a future start date.", 422)
+        raise AuthError("invalid_request", "Choose a future availability date.", 422)
     client = session.get(Client, identity)
     prepared = prepare_purchase(session, body)
     try:

@@ -1,6 +1,6 @@
 # Notifications
 
-*Documentation review · 18 December 2026, 15:04 SGT*
+*Documentation review · 18 December 2026, 16:12 SGT*
 
 [Approved session wording](#approved-session-wording) · [Trainer and Admin approvals](#trainer-and-admin-approvals) · [Client and package management](#client-and-package-management) · [Renewal follow-ups](#renewal-follow-ups) · [Remuneration and rates](#remuneration-and-rates) · [Account, permissions and security](#account-permissions-and-security) · [Email templates](#approved-email-templates) · [Errors and connection banners](#errors-and-connection-banners) · [Staff and client channels](#channels-by-recipient) · [Messages](#current-messages-audience) · [Booking transfer](#direct-booking-transfer) · [Banners](#what-the-person-using-the-app-sees) · [POST inventory](#operation-inventory) · [Device alerts](#device-alerts)
 
@@ -215,7 +215,7 @@ Use the OneFitfinity logo, a white background, dark text, purple headings and pr
 
 ### Staff email
 
-**1. Your OneFitfinity staff account** · New Trainer or Admin
+**1. Your OneFitfinity staff account** · First Owner, new Admin or new Trainer
 
 Retain the [existing invitation](../../backend/infrastructure/cognito.json) setup guidance, password requirements, seven-day validity and optional home-screen instructions. Show the sign-in email and temporary password in separate labeled fields. Use **Open Staff Portal** for the configured portal link.
 
@@ -240,18 +240,28 @@ Retain the [existing invitation](../../backend/infrastructure/cognito.json) setu
 > **Set up your OneFitfinity account**
 >
 > 1. Sign in using the credentials above.
-> 2. Create your new password.
+> 2. Choose a new password with 15–128 characters and no spaces. Enter it twice and tap Continue.
 > 3. Copy the setup key displayed in the portal.
 > 4. Open Microsoft Authenticator and tap **+ → Other account → Enter code manually**.
 > 5. Enter the following details.
 >    - Account name (top) — OneFitfinity followed by your email address
 >    - Secret key (bottom) — Paste the setup key
 > 6. Tap Finish or Save.
-> 7. Return to the portal and enter the six-digit verification code.
+> 7. Return to the portal, enter the current six-digit code and tap Verify.
 >
 > Use this same entry for sign-in and daily verification.
 >
-> Keep your password and verification codes private.
+> If you have separate Owner and Trainer accounts, keep one entry for each email address.
+>
+> Keep your password, setup key and codes private. Never forward this email.
+>
+> **Optional home screen shortcut**
+>
+> After signing in, the portal suggests an app name for your role. Before signing in, use the Fitfinity Owner, Fitfinity Admin or Fitfinity Trainer link. The suggested name does not change your access.
+>
+> On iPhone or iPad, open the link in Safari and tap Share, then Add to Home Screen. On Android, use Install app or Add to Home screen in Chrome. You can also use your browser.
+>
+> OneFitfinity
 
 Display the code on its own line for recovery and verification. Keep verification at the proposed address separate from the security alert at the previous verified address. Notify only the affected account after a confirmed change.
 
@@ -353,6 +363,7 @@ An [email](../deployment/email.md#events) goes to an address. A Message belongs 
 
 | Event | Delivery path and recipient | Exclusions and limitations |
 | --- | --- | --- |
+| [First Owner setup](../deployment/master-script/index.md#first-owner-invitation) | An authorized operator releases the shared Cognito invitation after verifying the first Owner link. | Linking alone sends no email. Never send an initial invitation to a confirmed Owner. |
 | [Admin creation](../../backend/app/api/staff.py) or [Trainer creation](../../backend/app/api/trainer_creation.py) | Cognito setup invitation to the new staff account when invitations are enabled | A supervised request alone creates no invitation. Do not resend an uncertain invitation on retry. |
 | Confirmed [password change or reset](../../backend/app/auth/service.py) | Private security notice to the account address | A failed or uncertain operation does not queue success mail. |
 | Confirmed [staff login email change](../../backend/app/api/email_changes.py) or [Trainer verification](../../backend/app/api/trainer_email_verification.py) | Private security notice to the previous address | The verification code goes only to the proposed address. |
@@ -368,7 +379,7 @@ An [email](../deployment/email.md#events) goes to an address. A Message belongs 
 
 **Installation from an invitation.** The portal link opens Sign in. Choose **Install OneFitfinity** below **Forgot password?** to open a browser offer where supported. Chrome and Edge decide when the offer is available. Safari on macOS Sonoma or later uses File → Add to Dock. On iPhone and iPad use Safari → Share → Add to Home Screen. The action stays hidden in the installed window. Password forms request autocomplete off. The browser and password manager control save prompts.
 
-Trainer and Admin invitations use the Cognito template with Microsoft Authenticator setup, temporary credentials and a portal link. Both roles set up one entry.
+The first Owner, Admins and Trainers use the same Cognito invitation, including the portal link, temporary credentials, Microsoft Authenticator instructions and optional role-specific installation links. Each account sets up one entry.
 
 The transactional paths depend on configuration, eligible addresses and a running dispatcher. A queued record or provider acceptance cannot establish inbox receipt. Follow [mail preflight](../deployment/email.md#developer-walkthrough-mail-preflight) to check the current sandbox, schedule and backlog before promising delivery. The existing email queue can contain older items. Never use it as a device push queue or enable it as a way to test push.
 

@@ -1,7 +1,7 @@
 import { ASSESSMENT_FORMS } from './assessmentForms.js'
 import { weeklyFrequencyLabel } from './packages.js'
 import { APPROVAL_FIELDS, isTrainerGrant } from './constants.js'
-import { packageFor } from './clientOnboarding.js'
+import { packageForDraft } from './clientOnboarding.js'
 import { formatDate } from '../utils/date.js'
 
 export const ONBOARDING_REVIEW_STEP = { key: 'review', title: 'Review & Confirm' }
@@ -24,7 +24,7 @@ const blockRows = blocks => (blocks ?? []).map((block, index) =>
 /** A review is derived from the live draft, never a second saved record. */
 export function clientReviewSections(draft, trainer, policy) {
   const people = draft.people.slice(0, draft.type === 'Couple' ? 2 : 1)
-  const pack = packageFor(draft.startDate, draft.sessionsPerWeek, draft.packageDefinition, policy.freeGymMinimumFrequency)
+  const pack = packageForDraft(draft, draft.packageDefinition, policy.freeGymMinimumFrequency)
   return [
     { key: 'general', title: 'General Information', groups: [
       group([row('Client type', draft.type === 'Couple' ? 'Couple' : 'Single'), row('Remarks', draft.remarks), row('Gym membership', pack.freeGym ? 'Included' : 'Not included')]),
@@ -52,7 +52,7 @@ export function clientReviewSections(draft, trainer, policy) {
     { key: 'package', title: 'Package Details', groups: [group([
       row('PT Package', `${pack.total} sessions`), row('Validity', `${pack.validityDays} days`),
       ...(draft.packageName ? [row('Package name', draft.packageName)] : []),
-      row('Start date', formatDate(draft.startDate)), row('Expiry date', formatDate(pack.endDate)),
+      row('Start date', formatDate(pack.startDate)), row('Expiry date', formatDate(pack.endDate)),
       row('Weekly frequency', weeklyFrequencyLabel(draft.sessionsPerWeek)),
       row('Total sessions', pack.total),
     ])] },

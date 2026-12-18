@@ -30,6 +30,12 @@ def test_purchase_dates_start_midweek_cross_leap_day_and_include_last_valid_day(
     with pytest.raises(CadenceUnavailable):
         generated_dates(date(2028, 2, 28), 4, 10, schedule)
     assert generated_dates(date(2028, 2, 29), 1, 7, schedule)[0].training_date == date(2028, 3, 2)
+    # An eight-day package still fits after an initial six-day wait.
+    delayed = generated_dates(date(2028, 2, 22), 2, 8, [slot(0)])
+    assert [d.training_date for d in delayed] == [date(2028, 2, 28), date(2028, 3, 6)]
+    assert generated_dates(date(2028, 2, 29), 1, 1, schedule)[0].training_date == date(2028, 3, 2)
+    with pytest.raises(CadenceUnavailable):
+        generated_dates(date(2028, 2, 22), 2, 7, [slot(0)])
 
 
 @pytest.mark.parametrize(

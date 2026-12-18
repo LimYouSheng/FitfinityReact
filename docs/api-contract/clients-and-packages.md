@@ -1,6 +1,6 @@
 # Clients and packages
 
-*Documentation review · 18 December 2026, 10:10 SGT*
+*Documentation review · 18 December 2026, 16:09 SGT*
 
 [API menu](index.md) · [Shared rules](identity-and-staff.md#transport-authority-and-recovery) · [OpenAPI](../../backend/contracts/openapi.json)
 
@@ -68,6 +68,8 @@ For active clients, `scope.personalWrite` also permits an active Trainer with th
 ## Client onboarding and renewal
 
 Client creation accepts an omitted or empty `NewPerson.email` (default empty string). A supplied address still requires validation. Trainer/staff email remains mandatory. Blank-recipient welcome events are not queued, and adding an email later does not replay historical emails. Date display uses DD/MM/YYYY while API dates retain ISO YYYY-MM-DD. See [client creation](#client-activity-and-attendance) for the POST route.
+
+For a new package at signup or renewal, the request field `startDate` carries **Available from**. The earliest permitted value is tomorrow in Singapore (`minimumStartDate`). Keep that input when editing or retrying. Matching checks every proposed booking, including the last one if the first visit falls later in the week. The save rechecks conflicts and uses the earliest generated session as the purchase’s `startDate`. The inclusive end date is that day plus `validityDays - 1`. Review, saved packages and email use these effective dates. Rescheduling does not recalculate them. Existing purchases keep their dates.
 
 Onboarding and renewal matching accept an optional `sessionMinutes` (1–1439 whole minutes, default 60). A proposal must fit inside both availability windows on every purchased date. Renewal matching keeps the exact reviewed times when a saved schedule is supplied for that Trainer. The purchase command accepts the reviewed start/end times and rechecks coverage and conflicts during the write.
 

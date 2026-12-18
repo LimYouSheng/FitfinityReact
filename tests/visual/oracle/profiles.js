@@ -94,7 +94,7 @@ async function client({ id, page, open, tab, click, field }) {
   if (id === 33) await assertProgressReady(page)
   if (id === 35) {
     await click('Add Package')
-    await field('Start date').fill('2026-11-23')
+    await field('Available from').fill('2026-11-23')
     await click('Close dialog')
     await expect(page.getByRole('dialog', { name: 'Leave without saving?' })).toBeVisible()
   }
@@ -270,7 +270,7 @@ export async function onboarding(ui) {
   await open('clients/c1')
   await tab('Package')
   await click('Add Package')
-  await field('Start date').fill('2026-11-23')
+  await field('Available from').fill('2026-11-23')
   if (id === 58) return
   await click('Continue to Client Availability')
   await field('Availability from').fill('18:00')

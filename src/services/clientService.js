@@ -104,7 +104,7 @@ export const clientService = {
         throw new Error('Review the fixed weekly schedule against the selected trainer and client availability.')
       }
 
-      if (draft.startDate <= businessClock(new Date(), db.settings.timeZone).date) throw new Error('Choose a future start date.')
+      if (draft.startDate <= businessClock(new Date(), db.settings.timeZone).date) throw new Error('Choose a future availability date.')
       createdId = nextClientId(db.clients)
       const client = buildClientRecord(draft, createdId, selectedPackage(db, draft), db.settings)
       db.clients.push(client)

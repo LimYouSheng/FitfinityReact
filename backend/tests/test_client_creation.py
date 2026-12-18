@@ -2,7 +2,7 @@
 
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
-from datetime import time
+from datetime import time, timedelta
 from uuid import UUID, uuid4
 
 import pytest
@@ -82,6 +82,7 @@ def test_create_is_atomic_replayable_and_private(api, domain_db, graph, migrate)
     payload = body(graph)
     payload["clientPreferences"][0].update({"from": "08:00", "to": "17:00"})
     payload["fixedWeeklySchedule"][0]["to"] = "11:45"
+    payload["startDate"] = (graph["start_date"] + timedelta(days=1)).isoformat()
     response = post(api, graph, payload, key=key)
     assert response.status_code == 200, response.text
     result = response.json()
@@ -116,7 +117,9 @@ def test_create_is_atomic_replayable_and_private(api, domain_db, graph, migrate)
             .where(TrainingSession.purchase_id == purchase.id)
             .order_by(TrainingSession.session_number)
         ).all()
-        assert len(bookings) == 2 and bookings[0].training_date == graph["start_date"]
+        first = graph["start_date"] + timedelta(days=7)
+        assert len(bookings) == 2 and bookings[0].training_date == purchase.start_date == first
+        assert purchase.end_date == first + timedelta(days=89)
         assert all(b.starts_at == time(11) and b.ends_at == time(11, 45) for b in bookings)
         window = session.scalars(
             select(PurchasePreference).where(PurchasePreference.purchase_id == purchase.id)

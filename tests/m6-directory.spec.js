@@ -37,7 +37,7 @@ async function beginApiClient(page, staffApi, { admin = false, minutes = 45 } = 
   await fillClientRequiredFields(page)
   await page.getByRole('checkbox', { name: 'Add package now' }).check()
   await page.getByRole('button', { name: 'Continue to Package Details', exact: true }).click()
-  await page.getByLabel('Start date', { exact: true }).fill('2027-06-07')
+  await page.getByLabel('Available from', { exact: true }).fill('2027-06-07')
   await page.getByRole('button', { name: 'Continue to Client Availability', exact: true }).click()
   await page.getByLabel('Session length (minutes)', { exact: true }).fill(String(minutes))
   await page.getByLabel('Availability from', { exact: true }).fill('09:00')

@@ -107,7 +107,7 @@ def require_future_start(session, start):
         session.scalar(select(func.clock_timestamp())).astimezone(ZoneInfo("Asia/Singapore")).date()
     )
     if start <= today:
-        raise AuthError("invalid_request", "Choose a future start date.", 422)
+        raise AuthError("invalid_request", "Choose a future availability date.", 422)
 
 
 def package_terms(session, body):
@@ -148,14 +148,15 @@ def preview(
     require_future_start(session, body.startDate)
     terms = package_terms(session, body)
     try:
-        # Every possible cadence fills within this horizon, even with a partial first week.
-        end = body.startDate + timedelta(
-            days=min(
-                terms.validity_days - 1,
-                ((terms.total_sessions + body.sessionsPerWeek - 1) // body.sessionsPerWeek) * 7 + 6,
-            )
+        # A weekly match can start up to six days after the requested date.
+        # Include the shifted final day when reading competing bookings.
+        earliest_end = body.startDate + timedelta(days=terms.validity_days - 1)
+        weeks = (terms.total_sessions + body.sessionsPerWeek - 1) // body.sessionsPerWeek
+        horizon = min((date.max - body.startDate).days, weeks * 7 - 1)
+        end = min(
+            body.startDate + timedelta(days=horizon),
+            earliest_end + timedelta(days=min(6, (date.max - earliest_end).days)),
         )
-        body.startDate + timedelta(days=terms.validity_days - 1)
     except OverflowError:
         raise AuthError(
             "invalid_request", "The package exceeds the supported calendar.", 422

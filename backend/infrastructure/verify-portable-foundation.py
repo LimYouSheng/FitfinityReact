@@ -110,13 +110,22 @@ class PortableFoundationTests(unittest.TestCase):
             {k: v for k, v in changed.items() if k != "UserPoolName"},
             {k: v for k, v in original.items() if k != "UserPoolName"},
         )
-        message = changed["AdminCreateUserConfig"]["InviteMessageTemplate"]["Fn::If"][1][
-            "EmailMessage"
-        ]["Fn::Sub"]
+        condition, invitation, fallback = changed["AdminCreateUserConfig"]["InviteMessageTemplate"][
+            "Fn::If"
+        ]
+        self.assertEqual(condition, "HasStaffPortalUrl")
+        self.assertEqual(fallback, {"Ref": "AWS::NoValue"})
+        self.assertEqual(invitation["EmailSubject"], "Your OneFitfinity staff account")
+        self.assertEqual(changed["Policies"]["PasswordPolicy"]["TemporaryPasswordValidityDays"], 7)
+        message = invitation["EmailMessage"]["Fn::Sub"]
+        for placeholder in ("{username}", "{####}"):
+            self.assertEqual(message.count(placeholder), 1)
         for text in (
-            "{username}",
-            "{####}",
-            "${StaffPortalUrl}",
+            "<b>Email</b><br>{username}",
+            "<b>Temporary password</b><br>{####}",
+            'href="${StaffPortalUrl}">Open Staff Portal</a>',
+            "15–128 characters and no spaces",
+            "keep one entry for each email address",
             "within 7 days",
             "Enter code manually",
             "Microsoft Authenticator",
@@ -137,7 +146,7 @@ class PortableFoundationTests(unittest.TestCase):
         ):
             self.assertIn(text, message)
         self.assertEqual(message.count("<li>"), 10)
-        self.assertLess(message.index("privacy notice"), message.index("Open the staff portal"))
+        self.assertLess(message.index("privacy notice"), message.index("Open Staff Portal"))
         self.assertLess(message.index("Account name"), message.index("Secret key"))
         self.assertNotIn("Google Authenticator", message)
         self.assertNotIn("second entry", message)

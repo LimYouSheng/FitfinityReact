@@ -1,5 +1,5 @@
 import { businessClock } from './clock.js'
-import { addDays, buildClientSessions, clientStepErrors, packageFor, scheduleFitsWindows } from './clientOnboarding.js'
+import { addDays, buildClientSessions, clientStepErrors, firstSessionDate, packageForDraft, scheduleFitsWindows } from './clientOnboarding.js'
 import { requireActiveClient } from './clientPackages.js'
 import { sessionBookingConflict } from './bookingAvailability.js'
 import { selectedPackage } from './packages.js'
@@ -12,7 +12,7 @@ export function packageDraftForClient(client, sessions, packages, today, reviewe
     sessionsPerWeek: 1, clientPreferences: [], trainerId: client.trainerId ?? '', expectedTrainerId: client.trainerId,
     expectedSchedule: [], requestId: crypto.randomUUID(),
   }
-  const firstScheduled = buildClientSessions({ ...client, package: { ...client.package, startDate: minimumStartDate, total: 1, validityDays: 7 } })[0]
+  const firstScheduled = firstSessionDate(minimumStartDate, client.fixedWeeklySchedule)
   const clientPreferences = structuredClone(client.clientPreferences ?? [])
   for (const slot of client.fixedWeeklySchedule ?? []) {
     if (!clientPreferences.some(block => block.days.includes(slot.day) && block.from <= slot.from && slot.to <= block.to)) {
@@ -28,7 +28,7 @@ export function packageDraftForClient(client, sessions, packages, today, reviewe
     clientId: client.id,
     clientName: client.name,
     packageId: template?.id ?? legacyTemplate?.id ?? '',
-    startDate: firstScheduled?.date ?? minimumStartDate,
+    startDate: firstScheduled || minimumStartDate,
     minimumStartDate,
     sessionsPerWeek: client.package.sessionsPerWeek,
     clientPreferences,
@@ -43,7 +43,7 @@ export function packageDraftForClient(client, sessions, packages, today, reviewe
 
 export function buildPackageRenewal(db, client, draft, id) {
   requireActiveClient(client)
-  if (draft.startDate <= businessClock(new Date(), db.settings.timeZone).date) throw new Error('Choose a future start date.')
+  if (draft.startDate <= businessClock(new Date(), db.settings.timeZone).date) throw new Error('Choose a future availability date.')
   for (const step of ['package', 'availability', 'matching']) {
     const errors = clientStepErrors({ ...draft, minimumStartDate: undefined }, step)
     if (Object.keys(errors).length) throw new Error(Object.values(errors)[0])
@@ -58,11 +58,11 @@ export function buildPackageRenewal(db, client, draft, id) {
   }
   const purchasedPackage = { id, templateId: definition.id, templateVersion: definition.version, name: definition.name,
     trainerId: trainer.id, fixedWeeklySchedule: structuredClone(schedule), clientPreferences: structuredClone(draft.clientPreferences),
-    ...packageFor(draft.startDate, draft.sessionsPerWeek, definition, db.settings.freeGymMinimumFrequency) }
+    ...packageForDraft(draft, definition, db.settings.freeGymMinimumFrequency) }
   const sessions = buildClientSessions({ ...client, trainerId: trainer.id, package: purchasedPackage, fixedWeeklySchedule: schedule })
   if (sessions.length !== purchasedPackage.total) throw new Error('Every session must fit within package validity. Choose another frequency or package.')
   for (const session of sessions) {
-    if (sessionBookingConflict(db, session)) throw new Error(`The new package conflicts with a session on ${session.date}. Review the start date, trainer or weekly schedule.`)
+    if (sessionBookingConflict(db, session)) throw new Error(`The new package conflicts with a session on ${session.date}. Review availability, trainer or weekly schedule.`)
   }
   return { purchasedPackage, schedule, sessions }
 }

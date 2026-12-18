@@ -347,7 +347,7 @@ export default function ClientOnboardingForm({ onName, loading = false, saveDisa
                 </Field>
                 {previewMatches && remoteMatches.loading && <LoadingIndicator label="Checking trainer availability…" />}
                 {previewMatches && remoteMatches.error && <FailureFeedback error={remoteMatches.error} onRecover={() => remoteMatches.retry()} reading />}
-                {!visibleMatches.length && !remoteMatches.loading && !remoteMatches.error && <p className="onboarding-hint" role="status">No active trainer is free for every session on these days and times. Go back to adjust the start date, session length, or available times.</p>}
+                {!visibleMatches.length && !remoteMatches.loading && !remoteMatches.error && <p className="onboarding-hint" role="status">No active trainer is free for every session on these days and times. Go back to adjust the availability date, session length, or times.</p>}
                 {visibleMatches.length > 0 && (
                   <>
                     <div className="onboarding-schedule-preview" aria-label="Fixed Weekly Schedule">

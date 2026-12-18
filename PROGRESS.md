@@ -1,6 +1,6 @@
 # Fitfinity current progress and handover
 
-*Documentation review · 18 December 2026, 15:35 SGT*
+*Documentation review · 18 December 2026, 16:09 SGT*
 
 ## Current work
 
@@ -8,11 +8,11 @@ The task branch `feat/one-authenticator-owner-recovery` builds on [PR 238](https
 
 The repository [Oracle](tests/visual/oracle/screens.json) covers the Security tab and sign-out prompt in both themes. The [permission cases](tests/visual/oracle/profiles.js) cover the three independently collapsible Admin sections, the four Danger Zone controls and the six Trainer permissions. The [recovery cases](tests/visual/oracle/security.js) cover delegated Trainer reset and replacement setup. The latest permission layout passed 157 frontend tests and 24 strict Oracle comparisons. The earlier recovery checks included 213 backend tests. The release planner passed the offline infrastructure gate. All four integrated API browser shards passed on the first [PR 239](https://github.com/LimYouSheng/FitfinityReact/pull/239) run. After correcting the dashboard styling, Security references and weekly scheduling fixtures, 136 PostgreSQL cases, 75 strict visual cases and the button consistency test on three browser profiles passed locally. All 1,386 screenshot checks passed on the following run. Two tablet API cases still timed out on GitHub after the trace adjustment. They passed locally in sequence. The [runner](scripts/verify-api-browser.mjs) now uses one worker only for tablet shard 1. The [verification checks](scripts/verify-quality.test.mjs) retain all 498 API cases. Check the latest commit’s full GitHub results before merge.
 
-Full CI for the live inbox update, coordinated deployment with revision 0069 and live provider verification are outstanding for this branch. Existing separate keys cannot be combined automatically. Arrange operator recovery for the affected Owner before testing staff resets. Verify invitation delivery with designated inboxes and run systematic Developer UAT before Client UAT, including [LIVE-04](docs/uat/owner.md#account-delivery-and-assisted-recovery).
+New purchases at signup and in Add Package use **Available from**. The first scheduled session fixes the start and inclusive expiry. Existing purchases retain their dates. See [BR-038](docs/business-rules.md) and the [Owner worksheet](docs/uat/owner.md). Full CI for the latest changes, coordinated deployment with revision 0069 and live provider verification remain outstanding. Existing separate keys cannot be combined automatically. Arrange operator recovery for the affected Owner before testing staff resets. Verify invitation delivery with designated inboxes and run systematic Developer UAT before Client UAT, including [LIVE-04](docs/uat/owner.md#account-delivery-and-assisted-recovery).
 
 [PR 239](https://github.com/LimYouSheng/FitfinityReact/pull/239) adds event-driven inbox refresh, current package Trainer routing, private email failure notices and optional device notifications. Before activation, follow [live inbox setup](docs/deployment/workflows/index.md#live-inbox-and-device-alerts). The original authentication head passed GitHub checks. The updated branch requires fresh CI and live device verification.
 
-The shared staff invitation now includes pre-sign-in role links. Browser installation after sign-in uses the verified account role. Keep separate Owner and Trainer accounts and complete the [two-install iPad check](docs/uat/owner.md#two-home-screen-apps-on-one-physical-ipad) after deployment. The [template change](docs/deployment/email.md#real-aws-resources-and-ses-sandbox) requires a separate Cognito stack update.
+The [first Owner invitation](docs/deployment/master-script/index.md#first-owner-invitation) uses the same Cognito email as Admin and Trainer invitations. Release it once after linking the Owner. The shared email includes pre-sign-in role links. Browser installation after sign-in uses the verified account role. Keep separate Owner and Trainer accounts and complete the [two-install iPad check](docs/uat/owner.md#two-home-screen-apps-on-one-physical-ipad) after deployment. The [template change](docs/deployment/email.md#real-aws-resources-and-ses-sandbox) requires a separate Cognito stack update.
 
 ## Developer deployment
 

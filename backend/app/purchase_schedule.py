@@ -57,8 +57,10 @@ def generated_dates(start, total, validity_days, schedule):
     ):
         raise ValueError("Review the purchased session count and weekly schedule")
     try:
-        end = start + timedelta(days=validity_days - 1)
+        # The requested date is the inclusive availability floor. Only the first
+        # scheduled visit consumes day one, even if a later visit gets moved.
         first = sorted(((slot.weekday - start.weekday()) % 7, slot) for slot in schedule)
+        end = start + timedelta(days=first[0][0] + validity_days - 1)
         result = []
         for week in range((total + len(schedule) - 1) // len(schedule)):
             for offset, slot in first:

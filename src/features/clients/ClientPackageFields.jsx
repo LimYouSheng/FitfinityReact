@@ -16,8 +16,8 @@ export default function ClientPackageFields({ loading = false, packages, package
           const item = packages.find(item => item.id === event.target.value)
           if (item) update({ packageId: item.id })
         }}>{!draft.packageId && <option value="" disabled hidden>{packages.length ? '' : 'No active packages'}</option>}{packages.map(item => <option value={item.id} key={item.id} disabled={item.status !== 'active'}>{item.name} · {item.validityDays} days</option>)}</SelectField></Field>
-        <Field loading={loading} label="Start date" required error={errors.startDate}>
-          <DateField aria-label="Start date"  min={draft.minimumStartDate} value={draft.startDate} onChange={event => update({ startDate: event.target.value })} />
+        <Field loading={loading} label="Available from" required error={errors.startDate}>
+          <DateField aria-label="Available from" min={draft.minimumStartDate} value={draft.startDate} onChange={event => update({ startDate: event.target.value })} />
         </Field>
         <Field loading={loading} label="Weekly frequency" required error={errors.sessionsPerWeek}>
           <SelectField aria-label="Weekly frequency" value={draft.sessionsPerWeek} onChange={event => {

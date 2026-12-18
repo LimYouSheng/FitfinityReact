@@ -78,13 +78,22 @@ export function buildFixedWeeklySchedule(trainer, blocks, sessionsPerWeek) {
     .map((windows, index) => ({ id: `new-slot-${index + 1}`, ...firstFreeSession(windows, [], DEFAULT_SESSION_MINUTES) }))
 }
 
+// A new purchase starts on its first booked weekday. Historical purchases keep
+// their original dates regardless of later calendar changes.
+export function firstSessionDate(availableFrom, schedule) {
+  const date = parseIsoDate(availableFrom)
+  if (!date || !schedule?.length) return ''
+  const offsets = schedule.map(slot => (DAY_INDEX[slot.day] - date.getUTCDay() + 7) % 7)
+  return offsets.every(Number.isInteger) ? addDays(availableFrom, Math.min(...offsets)) : ''
+}
+
 /** Select an exact package cadence; declared hours remain unchanged by bookings. */
 function bookableWeeklySchedule(trainer, blocks, calendar) {
   const { startDate, definition, sessionsPerWeek, clientId, fixedWeeklySchedule, trainerId } = calendar
   const needed = Number(sessionsPerWeek)
   if (!definition || !startDate || !Number.isInteger(needed) || needed < 1 || needed > DAYS.length) return []
   const build = schedule => buildClientSessions({ id: clientId, trainerId: trainer.id, fixedWeeklySchedule: schedule,
-    package: { id: 'matching-preview', startDate, total: definition.total, validityDays: definition.validityDays } })
+    package: { id: 'matching-preview', startDate: firstSessionDate(startDate, schedule), total: definition.total, validityDays: definition.validityDays } })
   const fits = schedule => {
     const bookings = build(schedule)
     return bookings.length === definition.total && !bookings.some(booking => sessionBookingConflict(calendar, booking))
@@ -129,6 +138,11 @@ export function defaultMatchingTrainer(matches, blocks, sessionsPerWeek, previou
   const eligible = matches.find(result =>
     (result.schedule ?? buildFixedWeeklySchedule(result.trainer, blocks, sessionsPerWeek)).length === Number(sessionsPerWeek))
   return eligible?.trainer.id ?? matches[0]?.trainer.id ?? ''
+}
+
+export function packageForDraft(draft, definition, minimumFrequency) {
+  const start = firstSessionDate(draft.startDate, draft.fixedWeeklySchedule)
+  return packageFor(start, draft.sessionsPerWeek, definition, minimumFrequency)
 }
 
 export function packageFor(startDate, sessionsPerWeek, definition, minimumFrequency) {
@@ -202,9 +216,9 @@ export function clientStepErrors(draft, step, { requireComplete = true } = {}) {
 
   if (step === 'package') {
     const date = parseIsoDate(draft.startDate)
-    if (!draft.startDate) errors.startDate = 'Start date is required.'
+    if (!draft.startDate) errors.startDate = 'Choose an availability date.'
     else if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.startDate) || !date || !Number.isFinite(date.getTime()) || isoDate(date) !== draft.startDate) {
-      errors.startDate = 'Choose a valid start date.'
+      errors.startDate = 'Choose a valid availability date.'
     } else if (draft.minimumStartDate && draft.startDate < draft.minimumStartDate) {
       errors.startDate = `Choose ${draft.minimumStartDate} or later.`
     }
@@ -286,7 +300,7 @@ export function clientProfileDraft(client, policy) {
 
 export function buildClientRecord(draft, id, definition, policy) {
   const isCouple = draft.type === 'Couple'
-  const packageRecord = packageFor(draft.startDate, draft.sessionsPerWeek, definition, policy.freeGymMinimumFrequency)
+  const packageRecord = packageForDraft(draft, definition, policy.freeGymMinimumFrequency)
 
   return {
     id,
@@ -294,7 +308,7 @@ export function buildClientRecord(draft, id, definition, policy) {
     requiresIntake: true,
     type: isCouple ? 'Couple' : 'Individual',
     ...clientPersonalDetails(draft, policy),
-    startDate: draft.startDate,
+    startDate: packageRecord.startDate,
     trainerId: draft.trainerId,
     remarks: draft.remarks?.trim() ?? '',
     clientPreferences: clone(draft.clientPreferences ?? []),

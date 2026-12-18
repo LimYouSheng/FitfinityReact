@@ -153,7 +153,7 @@ test('Admin package proposal applies its reviewed schedule once and preserves th
     // Overlapping validity is allowed, but the existing two weekly bookings remain occupied.
     const start = new Date(`${client.purchases[0].start_date}T00:00:00Z`)
     start.setUTCDate(start.getUTCDate() + 14)
-    await adminPage.getByLabel('Start date', { exact: true }).fill(start.toISOString().slice(0, 10))
+    await adminPage.getByLabel('Available from', { exact: true }).fill(start.toISOString().slice(0, 10))
     await adminPage.getByRole('button', { name: 'Continue to Client Availability', exact: true }).click()
     await adminPage.getByRole('button', { name: 'Continue to Trainer Matching', exact: true }).click()
     await expect(adminPage.getByLabel('Matched trainer', { exact: true })).toHaveValue(client.trainer_id)

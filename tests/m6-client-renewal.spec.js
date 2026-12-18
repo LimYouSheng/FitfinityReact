@@ -35,13 +35,13 @@ async function openRenewal(page, staffApi, role = 'owner', reviewFailure = false
   await page.getByRole('button', { name: 'Add Package', exact: true }).click()
   if (reviewFailure) {
     await page.evaluate(() => window.renewalReadFailed)
-    await expect(page.getByLabel('Start date', { exact: true })).toBeDisabled()
-    await expect(page.getByLabel('Start date', { exact: true })).toHaveValue('')
+    await expect(page.getByLabel('Available from', { exact: true })).toBeDisabled()
+    await expect(page.getByLabel('Available from', { exact: true })).toHaveValue('')
     await expect(page.getByRole('dialog', { name: 'Add Package · API Client', exact: true }).getByText('Waiting for content…', { exact: true })).toHaveCount(0)
-    await expect(page.getByLabel('Start date', { exact: true }).locator('xpath=ancestor::div[contains(@class,"pending-field")]').locator('.resource-loading-bar')).toHaveCount(1)
+    await expect(page.getByLabel('Available from', { exact: true }).locator('xpath=ancestor::div[contains(@class,"pending-field")]').locator('.resource-loading-bar')).toHaveCount(1)
     await page.evaluate(() => window.dispatchEvent(new CustomEvent('fitfinity:navigation', { detail: { path: location.hash } })))
   }
-  const startDate = page.getByLabel('Start date', { exact: true })
+  const startDate = page.getByLabel('Available from', { exact: true })
   await expect(startDate).toHaveAttribute('min', '2026-09-23')
   await expect(startDate).toHaveValue('28/09/2026')
   await page.getByRole('button', { name: 'Continue to Client Availability', exact: true }).click()

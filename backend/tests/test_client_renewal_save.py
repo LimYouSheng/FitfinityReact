@@ -104,6 +104,8 @@ def test_atomic_future_purchase_preserves_current_people_sessions_and_settings(
                 ends_at=time(18),
             )
         )
+    first = date.fromisoformat(ready["startDate"]) + timedelta(days=7)
+    ready["startDate"] = (first - timedelta(days=6)).isoformat()
     response = save(api, graph, ready)
     assert response.status_code == 200, response.text
     result = response.json()
@@ -133,6 +135,16 @@ def test_atomic_future_purchase_preserves_current_people_sessions_and_settings(
             row_values(p) for p in session.scalars(select(ClientPerson).order_by(ClientPerson.id))
         ] == people_before
         purchase = session.get(PackagePurchase, UUID(result["purchaseId"]))
+        assert purchase.start_date == first and purchase.end_date == first + timedelta(days=89)
+        assert (
+            session.scalar(
+                select(func.min(TrainingSession.training_date)).where(
+                    TrainingSession.purchase_id == purchase.id
+                )
+            )
+            == first
+        )
+        assert f"{first:%d/%m/%Y}" in mails[0].body
         assert (
             purchase.stage == "queued"
             and purchase.status == "active"

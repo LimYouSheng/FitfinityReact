@@ -167,9 +167,9 @@ test('dropdown touch: client package and preference menus', async ({ page, hasTo
   for (const label of ['PT Package', 'Weekly frequency']) {
     await selectValue(page, page.getByRole('combobox', { name: label, exact: true }), hasTouch)
   }
-  const date = page.getByLabel('Start date', { exact: true })
+  const date = page.getByLabel('Available from', { exact: true })
   await activate(date, hasTouch)
-  const calendar = page.getByRole('dialog', { name: 'Start date calendar', exact: true })
+  const calendar = page.getByRole('dialog', { name: 'Available from calendar', exact: true })
   await activate(calendar.locator('.date-calendar-grid button:not(:disabled)').first(), hasTouch)
   await expect(date).toHaveValue(/^\d{2}\/\d{2}\/\d{4}$/)
   expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).clients.some(client => client.name === 'Local Dropdown Client'), KEY)).toBe(false)

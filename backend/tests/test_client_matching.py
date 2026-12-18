@@ -162,6 +162,6 @@ def test_onboarding_rejects_today_and_past_start_without_writes(
     start = graph["start_date"] - timedelta(days=days_before_future_start)
     response = preview(api, graph, startDate=start.isoformat())
     assert response.status_code == 422, response.text
-    assert response.json()["error"]["message"] == "Choose a future start date."
+    assert response.json()["error"]["message"] == "Choose a future availability date."
     with domain_db.transaction() as session:
         assert session.scalar(select(func.count()).select_from(TrainingSession)) == 2

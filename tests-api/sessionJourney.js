@@ -79,7 +79,7 @@ export async function onboardClient(page, name, email, trainerId, templateId, st
   await page.getByRole('checkbox', { name: 'Add package now' }).check()
   await button(page, 'Continue to Package Details').click()
   await field(page, 'PT Package').selectOption(templateId)
-  const startField = field(page, 'Start date')
+  const startField = field(page, 'Available from')
   await expect(startField).toHaveAttribute('min', start)
   await startField.fill(start)
   await field(page, 'Weekly frequency').selectOption('1')

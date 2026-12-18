@@ -402,7 +402,7 @@ test('Add Package UI persists a queued purchase without replacing the current pu
   // Keep validity overlapping while choosing dates after the two existing bookings.
   const start = new Date(`${client.purchases[0].start_date}T00:00:00Z`)
   start.setUTCDate(start.getUTCDate() + 14)
-  await page.getByLabel('Start date', { exact: true }).fill(start.toISOString().slice(0, 10))
+  await page.getByLabel('Available from', { exact: true }).fill(start.toISOString().slice(0, 10))
   await page.getByRole('button', { name: 'Continue to Client Availability', exact: true }).click()
   await page.getByRole('button', { name: 'Continue to Trainer Matching', exact: true }).click()
   await expect(page.getByLabel('Matched trainer', { exact: true })).toHaveValue(client.trainer_id)
@@ -483,7 +483,7 @@ test('client onboarding UI writes one durable client, purchase and complete sess
   await page.getByRole('checkbox', { name: 'Add package now' }).check()
   await page.getByRole('button', { name: 'Continue to Package Details', exact: true }).click()
   await page.getByLabel('PT Package', { exact: true }).selectOption(template.id)
-  await page.getByLabel('Start date', { exact: true }).fill(start)
+  await page.getByLabel('Available from', { exact: true }).fill(start)
   await page.getByLabel('Weekly frequency', { exact: true }).selectOption('1')
   await page.getByRole('button', { name: 'Continue to Client Availability', exact: true }).click()
   await expect(page.getByLabel('Session length (minutes)', { exact: true })).toHaveValue('60')

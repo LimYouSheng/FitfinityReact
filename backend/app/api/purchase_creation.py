@@ -63,6 +63,7 @@ def persist_purchase(session, client, body, prepared, *, stage):
     terms, trainer = prepared.terms, prepared.trainer
     preferences, slots, dates = prepared.preferences, prepared.slots, prepared.dates
     gender_preference = prepared.gender_preference
+    start = dates[0].training_date
     purchase = PackagePurchase(
         client_id=client.id,
         template_id=terms.template_id,
@@ -72,8 +73,8 @@ def persist_purchase(session, client, body, prepared, *, stage):
         validity_days=terms.validity_days,
         sessions_per_week=body.sessionsPerWeek,
         free_gym=body.sessionsPerWeek >= 2,
-        start_date=body.startDate,
-        end_date=body.startDate + timedelta(days=terms.validity_days - 1),
+        start_date=start,
+        end_date=start + timedelta(days=terms.validity_days - 1),
         purchased_trainer_id=trainer.id,
         trainer_id=trainer.id,
         gender_preference=gender_preference,

@@ -66,6 +66,11 @@ describe('onboarding review', () => {
     expect(rows(sections[0]).Remarks).toBe('Shared remark')
     expect(rows(sections[2])).not.toHaveProperty('Remarks')
     expect(rows(sections[2])['Expiry date']).toBe('05/03/2027')
+    // Tuesday availability falls between the Monday and Wednesday slots.
+    const edited = { ...draft, startDate: '2026-09-08' }
+    const revised = clientReviewSections(edited, { name: 'Chosen Trainer' }, mockPolicy)
+    expect(rows(revised[2])).toMatchObject({ 'Start date': '09/09/2026', 'Expiry date': '07/03/2027' })
+    expect(edited.startDate).toBe('2026-09-08')
     expect(sections[3].groups[0].rows).toHaveLength(2)
     expect(rows(sections[4])['Assigned trainer']).toBe('Chosen Trainer')
     expect(rows(sections[4])['Fixed Weekly Schedule']).toBe('Monday · 18:00–19:00\nWednesday · 19:00–20:00')

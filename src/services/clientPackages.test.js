@@ -56,9 +56,9 @@ it('renews atomically without creating a client, overwriting a package or collid
 })
 
 it.each([[12, 90], [24, 180], [36, 270]])('package validity gives a renewed %i-session purchase exactly %i days after reload', async (total, days) => {
-  const result = await buyJanuaryPackageAndAdvanceToMay(draft({ packageId: `package-${total}` }))
+  const result = await buyJanuaryPackageAndAdvanceToMay(draft({ packageId: `package-${total}`, startDate: '2027-01-05' }))
   const purchased = clientPackages(result).find(item => item.renewalRequest)
-  expect(purchased).toMatchObject({ total, validityDays: days, startDate: '2027-01-04', endDate: addDays('2027-01-04', days - 1) })
+  expect(purchased).toMatchObject({ total, validityDays: days, startDate: '2027-01-11', endDate: addDays('2027-01-11', days - 1) })
   expect(mockDb.reload().sessions.filter(item => item.packageId === purchased.id)).toHaveLength(total)
   expect(clientPackages(client()).find(item => item.id === purchased.id)).toEqual(purchased)
 })

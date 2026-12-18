@@ -92,7 +92,7 @@ for (const [total, validity, frequency] of [[12, 90, 2], [24, 180, 1], [36, 270,
     await page.getByRole('checkbox', { name: 'Add package now' }).check()
     await page.getByRole('button', { name: 'Continue to Package Details', exact: true }).click()
     await page.getByLabel('PT Package', { exact: true }).selectOption(`package-${total}`)
-    await page.getByLabel('Start date', { exact: true }).fill('2026-09-07')
+    await page.getByLabel('Available from', { exact: true }).fill('2026-09-07')
     const membership = page.getByLabel('Gym membership', { exact: true })
     await expect(membership).toHaveCount(0)
     for (const cadence of [1, 2, 7, frequency]) {
