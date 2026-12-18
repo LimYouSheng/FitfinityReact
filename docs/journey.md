@@ -1,6 +1,14 @@
 # Fitfinity complete journey
 
-*Last updated · 18 December 2026, 22:54 SGT*
+*Last updated · 19 December 2026, 05:51 SGT*
+
+## Protected recovery of an expired capacity review
+
+19 December 2026, 05:51 SGT
+
+The developer application at `36bc1adb` passed main verification including the master walkthrough. Operator change #241 reached main at `c2452750`. Run 50313791540 retained all 42 matching frontend files and an inspected capacity change with no execution intent. The live alias still pointed to version 27 at zero capacity. The change set remained available and changed only capacity to 10. Run 50322276642 was still waiting for review when the original execution window and private observer had expired.
+
+An offline reproduction failed at the original expiry check. Recovery now binds a fresh catalog read and the first execution to a new protected run, retaining the original review and operation. It rechecks the installed origin, alias and image before traffic. Operator checks, actual recovery, delivery activation and live device acceptance are separate milestones. See the [manual procedure](deployment/workflows/manual.md#restore-an-available-capacity-change).
 
 ## Developer resumption and delivery readiness
 

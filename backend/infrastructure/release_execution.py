@@ -277,16 +277,46 @@ def check_caller(mode, authority, call, profile):
 
 
 def execute(
-    action, review, call, persist, *, profile, prior=None, now=None, boundary_authority=None
+    action,
+    review,
+    call,
+    persist,
+    *,
+    profile,
+    prior=None,
+    now=None,
+    boundary_authority=None,
+    resume_approval=None,
 ):
     """Persist each intent before one cloud write and recover by reading its original identity."""
     require(action in {"create", "inspect", "execute", "verify"}, "Unknown release action")
     require(callable(persist), "Durable release receipt writer required")
     clock = time.time if now is None else lambda: now
-    observed_at = clock()
-    identity = review_identity(
-        review, profile, observed_at, recovery=action in {"inspect", "verify"}
-    )
+
+    def checked_identity():
+        now = clock()
+        if resume_approval is not None:
+            from release_finalize import approval_deadline
+
+            require(
+                action == "execute"
+                and review["mode"] == "resume"
+                and prior
+                and prior.get("state") == "observed"
+                and prior.get("change_set_arn")
+                and "execution_requested" not in prior
+                and "finalization_requested" not in prior,
+                "Recovery confined to original unexecuted resume",
+            )
+            approval_deadline(review, resume_approval, now)
+        return review_identity(
+            review,
+            profile,
+            now,
+            recovery=action in {"inspect", "verify"} or resume_approval is not None,
+        )
+
+    identity = checked_identity()
     check_caller(review["mode"], boundary_authority, call, profile)
     name = "release-" + review["operation_id"]
     receipt = {
@@ -502,13 +532,21 @@ def execute(
                 mode=review["mode"],
                 boundary_resource=review["boundary_resource"],
             )
-            review_identity(review, profile, clock())
+            if resume_approval is not None:
+                require(
+                    stack.get("StackStatus") == "UPDATE_COMPLETE"
+                    and change_set.get("Status") == "CREATE_COMPLETE"
+                    and change_set.get("ExecutionStatus") == "AVAILABLE",
+                    "Original resume no longer available",
+                )
+            checked_identity()
             receipt.update(state="execute_submitted", execution_requested=True)
             if stack.get("StackStatus") == "UPDATE_ROLLBACK_COMPLETE" and stack.get(
                 "LastUpdatedTime"
             ):
                 receipt["previous_rollback_at"] = stack["LastUpdatedTime"]
             persist(dict(receipt))
+            checked_identity()
             call(
                 "cloudformation",
                 "execute-change-set",

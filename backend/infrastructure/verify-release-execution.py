@@ -1295,6 +1295,9 @@ class ExecutionTests(unittest.TestCase):
     def test_inspected_resume_is_executed_once_by_protected_recovery(self):
         self.exercise_actions_resumption(available=True)
 
+    def test_expired_available_resume_needs_fresh_approval_and_new_catalog(self):
+        self.exercise_actions_resumption(available=True, renewed=True)
+
     def exercise_actions_resumption(self, *, renewed=False, available=False):
         import os
 
@@ -1425,6 +1428,7 @@ class ExecutionTests(unittest.TestCase):
                     verified=verified,
                     prior=prior,
                     approval=approval,
+                    confirmation=stages.confirmation if approval and available else None,
                 )
             return self.receipts[-1]
 
@@ -1463,7 +1467,19 @@ class ExecutionTests(unittest.TestCase):
                 "source_sha": "f" * 40,
                 "workflow_ref": repository + "/.github/workflows/aws-release.yml@refs/heads/main",
             }
-            approval = {"context": context, "review_sha256": digest(review), "expires_at": 2000}
+            now = 5000 if renewed else 1500
+            approval = {
+                "context": context,
+                "review_sha256": digest(review),
+                "expires_at": now + 3500,
+            }
+            stages.confirmation = {
+                "run": context["run_id"],
+                "observed_at": "1970-01-01T01:23:19+00:00"
+                if renewed
+                else "1970-01-01T00:24:59+00:00",
+                "evidence_sha256": digest(verified["evidence"]),
+            }
             env = {
                 "GITHUB_ACTIONS": "true",
                 "GITHUB_EVENT_NAME": "workflow_dispatch",
@@ -1476,10 +1492,34 @@ class ExecutionTests(unittest.TestCase):
             }
             with (
                 patch.dict(os.environ, env),
-                patch("time.time", return_value=1500),
+                patch("time.time", return_value=now),
                 patch("release_health.read_url", read),
                 patch("release_inline_stages.rollout_aws", protected),
             ):
+                if renewed:
+                    for confirmation in (
+                        None,
+                        {**stages.confirmation, "run": "1"},
+                        {**stages.confirmation, "observed_at": "1970-01-01T00:20:00+00:00"},
+                    ):
+                        with (
+                            patch.object(stages, "confirmation", confirmation),
+                            self.assertRaisesRegex(RuntimeError, "Fresh catalog"),
+                        ):
+                            run("resume-execute", prior, now=now, approval=approval)
+                    with self.assertRaisesRegex(RuntimeError, "approval"):
+                        run(
+                            "resume-execute",
+                            prior,
+                            now=now,
+                            approval={**approval, "expires_at": now},
+                        )
+                    with (
+                        patch.dict(self.stack["Outputs"][-1], OutputValue="8"),
+                        self.assertRaisesRegex(RuntimeError, "alias version"),
+                    ):
+                        run("resume-execute", prior, now=now, approval=approval)
+                    self.assertNotIn("execute-change-set", actions)
                 result = stages.recover_resume(
                     {"review_json": json.dumps(review)}, record, prior, approval
                 )

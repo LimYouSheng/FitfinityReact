@@ -86,9 +86,8 @@ def verify(review, evidence, call, read, frontend_folder, *, profile, now=None):
     return verify_installed(review, evidence, call, read, index_hash, profile=profile, now=now)
 
 
-def verify_installed(review, evidence, call, read, index_hash, *, profile, now=None):
-    """Check the installed release against an authenticated frontend index digest."""
-    require(re.fullmatch(r"[a-f0-9]{64}", index_hash or ""), "Exact frontend index digest required")
+def installed_target(review, evidence, call, *, profile):
+    """Match the installed stack, CloudFront origin and unweighted Lambda version."""
     target = identities(profile)
     rows = call("cloudformation", "describe-stacks", {"StackName": review["stack_arn"]})["Stacks"]
     require(
@@ -145,6 +144,14 @@ def verify_installed(review, evidence, call, read, index_hash, *, profile, now=N
         == target["registry"] + "/" + target["image_repository"] + "@" + evidence["image_digest"],
         "Deployed runtime image differs",
     )
+    return domain, version
+
+
+def verify_installed(review, evidence, call, read, index_hash, *, profile, now=None):
+    """Check the installed release against an authenticated frontend index digest."""
+    require(re.fullmatch(r"[a-f0-9]{64}", index_hash or ""), "Exact frontend index digest required")
+    target = identities(profile)
+    domain, version = installed_target(review, evidence, call, profile=profile)
     concurrency = call(
         "lambda", "get-function-concurrency", {"FunctionName": target["runtime_function"]}
     ).get("ReservedConcurrentExecutions")

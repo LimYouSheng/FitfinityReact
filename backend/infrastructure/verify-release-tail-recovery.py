@@ -139,7 +139,9 @@ class TailRecoveryTests(unittest.TestCase):
         }
         if "probe" in stage:
             receipt.update(
-                source_sha=source, profile_sha256=fingerprint(DEVELOPER), operation_id="e" * 32
+                source_sha=source,
+                profile_sha256=fingerprint(DEVELOPER),
+                operation_id=inputs["operation_id"],
             )
             name = "schema-probe-receipt.json"
         else:
@@ -177,6 +179,118 @@ class TailRecoveryTests(unittest.TestCase):
             ("milestone_phase", "resume-execute"),
         ):
             self.assertFalse(ready_resume({**prior, key: value}, review, 1000))
+
+    def expired_intent(self):
+        prior = self.base.original
+        del prior["execution_requested"]
+        prior.update(
+            state="observed",
+            milestone_phase="resume-inspect",
+            change_set_status="CREATE_COMPLETE",
+            execution_status="AVAILABLE",
+            stack_status="UPDATE_COMPLETE",
+            change_set_arn="retained",
+        )
+        value = deepcopy(self.record.value)
+        value["inline_recovery"] = {
+            "probe_created": {"stack_id": "latest-observer"},
+            "probe_operation": "a" * 32,
+            "probe_review": {"bindings": {"expires_at": 900}, "template_sha256": "d" * 64},
+        }
+        import hashlib
+
+        def observation(second):
+            return {
+                "state": "observed",
+                **self.record.identity,
+                "receipt": {
+                    "source_sha": self.record.identity["source_sha"],
+                    "sql_sha256": hashlib.sha256(
+                        Path(__file__).with_name("read-schema.sql").read_bytes()
+                    ).hexdigest(),
+                    "catalog": {
+                        "observed_at": f"1970-01-01T00:16:{second}+00:00",
+                        "database": "test",
+                    },
+                },
+            }
+
+        row = value["stages"]["post_upgrade_catalog"]
+        row["evidence"]["documents"]["schema-probe-receipt.json"] = observation("00")
+        row["evidence_sha256"] = record_digest(row["evidence"])
+        value["generation"] += 1
+        self.record.commit(value)
+        self.runner.run("image")
+        self.runner.retain(pause_verified=True)
+        return observation("40")
+
+    def test_expired_recovery_rechecks_latest_observer_and_uses_it_for_cleanup(self):
+        current = self.expired_intent()
+        original = deepcopy(self.record.value["pending"])
+
+        def replace(*, target):
+            self.assertEqual(target["stack_id"], "latest-observer")
+            self.runner.retain(
+                probe_operation="f" * 32,
+                probe_review={"template_sha256": "b" * 64},
+                probe_created={"stack_id": "new-observer"},
+            )
+
+        with (
+            patch("release_tail_recovery.approval_deadline", return_value=4600),
+            patch.object(self.runner, "replace_probe", side_effect=replace),
+        ):
+            self.runner.run("probe_create")
+            with (
+                patch("inline_recovery_runner.worker_readiness", return_value=None),
+                patch.object(
+                    self.stages, "run", return_value={"schema-probe-receipt.json": current}
+                ) as collect,
+            ):
+                self.runner.run("catalog")
+            self.assertEqual(collect.call_args.args[1]["stack_id"], "new-observer")
+        self.assertEqual(original, self.record.value["pending"])
+        self.assertEqual(
+            self.record.value["inline_recovery"]["probe_created"]["stack_id"], "latest-observer"
+        )
+        self.runner.run("resume")
+        self.assertEqual(
+            self.stages.confirmation,
+            {
+                "run": "200",
+                "observed_at": "1970-01-01T00:16:40+00:00",
+                "evidence_sha256": digest(self.base.verified["evidence"]),
+            },
+        )
+        for stage in ["cleanup_upgrade", "cleanup_upgrade_check"]:
+            self.runner.run(stage)
+        with patch.object(self.stages, "run", wraps=self.stage) as cleanup:
+            self.runner.run("cleanup_probe")
+            self.assertEqual(cleanup.call_args.args[1]["stack_id"], "new-observer")
+
+    def test_changed_catalog_or_missing_new_evidence_blocks_execution(self):
+        current = self.expired_intent()
+        current["receipt"]["catalog"]["database"] = "different"
+        with (
+            patch("release_tail_recovery.approval_deadline", return_value=4600),
+            patch("inline_recovery_runner.worker_readiness", return_value=None),
+            patch.object(self.stages, "run", return_value={"schema-probe-receipt.json": current}),
+            self.assertRaisesRegex(RuntimeError, "Catalog contents changed"),
+        ):
+            self.runner.run("catalog")
+        with self.assertRaisesRegex(RuntimeError, "Recovery catalog missing"):
+            self.runner.run("resume")
+        self.assertFalse(self.effects)
+
+    def test_unresolved_observer_replacement_cannot_be_replayed(self):
+        self.expired_intent()
+        self.runner.retain(probe_review={"template_sha256": "a" * 64})
+        with (
+            patch("release_tail_recovery.approval_deadline", return_value=4600),
+            self.assertRaisesRegex(RuntimeError, "replacement unresolved"),
+        ):
+            self.runner.run("probe_create")
+        self.assertFalse(self.effects)
 
     def test_recovery_producer_is_bound_to_claimed_application_and_new_probe(self):
         from inline_recovery_runner import observer_record

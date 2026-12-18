@@ -1,6 +1,6 @@
 # GitHub deployment workflows and recovery
 
-*Documentation review · 18 December 2026, 22:54 SGT*
+*Documentation review · 19 December 2026, 05:51 SGT*
 
 The release workflow consolidates normal stages into one protected `coordinate` job after source eligibility, using existing dedicated roles and a single environment approval. It stores original stage inputs, run/attempt, source/profile, artifact hashes, operation and stack identities, and verified outcomes in the durable release record and uploaded `release-evidence` directory. Resume follows verified rollout; cleanup verification completes the release. A current schema skips only upgrade-worker stages. Failed or uncertain runs hold without replay; do not feed a coordinator run ID to manual child readers, which still authenticate their original workflow producers. Reconcile the retained stage receipts and resource state before explicit recovery. The successful developer release below verifies its specific path. CloudShell configuration and scheduled email activation remain separate operations.
 
@@ -704,7 +704,7 @@ Exercise both current-schema and migration-required paths, stale workers, consum
 
 ### Coordinator continuation after applied resumption
 
-For a stop before execution, follow [available resumption recovery](manual.md#restore-an-available-capacity-change). The prior change set, authorized window, live stack and original release evidence must still match.
+For a stop before execution, follow [available resumption recovery](manual.md#restore-an-available-capacity-change). The same change set, live stack and original release evidence must still match. A new protected manual job can authorize the first execution of that exact capacity change after the previous window elapsed. Its one-hour authority is bound to the job and original review. It verifies the paused template and both maintenance tags, renews the private observer when needed, compares a new catalog observation to the completed upgrade or unchanged schema, and rechecks artifact and installation identities. It cannot renew an image scan or waiver. A recorded execution intent permits verification only.
 
 Public index/live/ready reads share one 60-second window. Each GET receives at most 15 seconds and no more than the remaining window, with a bounded two-second interval after transient timeouts, reset/refused connections or HTTP408/429/500/502/503/504. Attempt paths, safe outcomes and elapsed times are retained in logs; exhausted-window evidence is retained in the held result. Wrong frontend bytes, configuration/image/alias identity, redirects, permanent HTTP errors and invalid health bodies fail without retrying deployment.
 

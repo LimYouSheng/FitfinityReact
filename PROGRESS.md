@@ -1,6 +1,6 @@
 # Fitfinity current progress and handover
 
-*Documentation review · 18 December 2026, 22:54 SGT*
+*Documentation review · 19 December 2026, 05:51 SGT*
 
 ## Current work
 
@@ -8,7 +8,7 @@ Restore the developer service through the [existing capacity change](docs/deploy
 
 ## Developer deployment
 
-1. Verify PR and main checks. Use the protected manual recovery, verify concurrency 10, public health, IAM, finalization and both worker cleanup receipts. Never start a fresh rollout over the pending intent.
+1. The original review and private observer expired before recovery. Verify PR and main checks for the protected revalidation path. Keep the stale run 50322276642 unapproved. Use the protected manual recovery, verify concurrency 10, public health, IAM, finalization and both worker cleanup receipts. Never start a fresh rollout over the pending intent.
 2. After service recovery follow [delivery setup](docs/deployment/workflows/manual.md#delivery-setup-and-verification). Track Cognito, live SES, DynamoDB, WebSocket API, Lambda, IAM, Web Push and the subsequent coordinated refresh separately. Developer UAT and live delivery remain open.
 3. Confirm any agreed reset and [first Owner setup](docs/deployment/master-script/index.md#first-owner-invitation) separately. Existing separate MFA entries require [assisted recovery](docs/runbook.md#52-operator-assisted-lost-authenticator-recovery) if the account is retained. Verify the invitation, single setup, staff resets, email and live delivery with designated accounts. Complete systematic Developer UAT before Client UAT, including [LIVE-04](docs/uat/owner.md#account-delivery-and-assisted-recovery), [two iPad installations](docs/uat/owner.md#two-home-screen-apps-on-one-physical-ipad) and **Available from** through first-session package validity.
 

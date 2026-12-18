@@ -1,6 +1,6 @@
 # Manual deployment steps
 
-*Documentation review · 18 December 2026, 22:54 SGT*
+*Documentation review · 19 December 2026, 05:51 SGT*
 
 [Deployment](../index.md) · [Workflow reference](index.md) · [First installation](../master-script/index.md)
 
@@ -217,9 +217,9 @@ Use only for an identified historical operation. Keep these four workflows out o
 
 ## Restore an available capacity change
 
-1. Inspect the failed run's authenticated release archive, private journal and CloudFormation change set. Confirm a verified paused rollout, pending resume and latest phase `resume-inspect` with `CREATE_COMPLETE`, `AVAILABLE`, stable stack and no execution or finalization intent. Compare original stack and change set IDs, zero capacity, prior positive capacity, alias, review expiry, unchanged template except concurrency and current scan and catalog freshness. Stop for conflicting evidence or expiry.
-2. After the recovery code passes main verification, check the shared slot and use **AWS - Coordinate Release → Run workflow** on main with the target and the failed **resume** run ID in `recovery_run`. Leave the other run IDs empty. For [50313791540](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50313791540) use developer and that ID. Review the protected environment for this manual operation. Never rerun an earlier job.
-3. The coordinator verifies the original application and any intervening recovery producer, archive, journal, claim, receipt and review. It re-inspects the retained change, validates artifacts and IAM and persists execution intent before the first execution. An already submitted change can only be verified. It checks public health and finalization, then cleans up the upgrade worker and the actual replacement observer. Verify the final release record. A local CLI timeout alone never establishes whether a write happened.
+1. Inspect the failed run's authenticated release archive, private journal and CloudFormation change set. Confirm a verified paused rollout, pending resume and latest phase `resume-inspect` with `CREATE_COMPLETE`, `AVAILABLE`, stable stack and no execution or finalization intent. Compare original stack and change set IDs, zero capacity, prior positive capacity, alias, review expiry, unchanged template except concurrency and current scan and catalog freshness. Stop for conflicting evidence or an expired scan or waiver. If the original execution review or catalog has expired, use a new protected manual recovery. Leave the old run unapproved.
+2. After the recovery code passes main verification, check the shared slot and use **AWS - Coordinate Release → Run workflow** on main with the target and the failed **resume** run ID in `recovery_run`. Leave the other run IDs empty. For [50313791540](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50313791540) use developer and that ID. Open the new run. Check the main SHA and inputs, then select **Review deployments → aws-test → Approve and deploy** for developer. Never rerun an earlier job.
+3. The coordinator verifies the original application and any intervening recovery producer, archive, journal, claim, receipt and review. For an unexecuted change the new job records a one-hour approval against the original review. It verifies the paused template and ownership tags. It checks the replacement prerequisites before removing the exact temporary observer if its embedded expiry cannot cover the review. It obtains a new private read of the same database and requires the catalog and grants to match. It re-inspects the retained change, validates the current scan, frontend, distribution, alias, image and IAM, and persists intent before the first execution. If observer replacement or execution is uncertain, inspect the retained journal and stack before proceeding. Never edit the original expiry, release identity or operation ID. An already submitted change can only be verified. It checks public health and finalization, then cleans up the upgrade worker and the actual replacement observer. Verify the final release record. A local CLI timeout alone never establishes whether a write happened.
 
 ## Delivery setup and verification
 
