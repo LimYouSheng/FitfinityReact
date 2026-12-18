@@ -491,13 +491,16 @@ class ImageRecoveryTests(unittest.TestCase):
                 patch("sys.argv", ["release_inline.py", "--preflight"]),
                 patch("release_inline.configuration", return_value=(DEVELOPER, self.config)),
                 patch("inline_recovery_artifacts.producer", return_value=self.producer),
+                patch("inline_recovery_artifacts.retained_archive") as retained,
                 patch(
                     "inline_recovery_artifacts.image_candidate", return_value=self.metadata["image"]
-                ),
+                ) as selected,
                 patch("inline_recovery_artifacts.frontend") as frontend,
                 patch("image_recovery_source.prepare") as prepare,
             ):
                 release_inline.main()
+            retained.assert_called_once_with(self.producer)
+            selected.assert_called_once_with(self.producer, retained=retained.return_value)
             frontend.assert_not_called()
             self.assertEqual(prepare.call_args.args[1], Path(folder) / "release-original-source")
             proof = json.loads((Path(folder) / "inline-recovery-producer.json").read_text())

@@ -21,22 +21,7 @@ def source_files(repo, source):
 
 def prepare(repo, destination, producer, material, profile):
     """Create an isolated original-source checkout; never switch the operator checkout."""
-    require(not destination.exists(), "Retained source destination already exists")
-    result = subprocess.run(
-        [
-            "git",
-            "-C",
-            str(repo),
-            "worktree",
-            "add",
-            "--detach",
-            str(destination),
-            producer["source_sha"],
-        ],
-        capture_output=True,
-        timeout=90,
-    )
-    require(result.returncode == 0, "Cannot prepare retained source checkout")
+    checkout(repo, destination, producer["source_sha"])
     files = source_files(destination, producer["source_sha"])
     candidate_binding(material["candidate"], producer, profile, files)
     require(
@@ -48,3 +33,23 @@ def prepare(repo, destination, producer, material, profile):
     )
     shutil.copytree(repo / "node_modules", destination / "node_modules", symlinks=True)
     source_check(destination, producer["source_sha"])
+
+
+def checkout(repo, destination, source):
+    """Read original application bytes in isolation from the current operator checkout."""
+    require(not destination.exists(), "Retained source destination already exists")
+    result = subprocess.run(
+        [
+            "git",
+            "-C",
+            str(repo),
+            "worktree",
+            "add",
+            "--detach",
+            str(destination),
+            source,
+        ],
+        capture_output=True,
+        timeout=90,
+    )
+    require(result.returncode == 0, "Cannot prepare retained source checkout")

@@ -1,6 +1,6 @@
 # GitHub deployment workflows and recovery
 
-*Documentation review · 18 December 2026, 19:36 SGT*
+*Documentation review · 18 December 2026, 22:07 SGT*
 
 The release workflow consolidates normal stages into one protected `coordinate` job after source eligibility, using existing dedicated roles and a single environment approval. It stores original stage inputs, run/attempt, source/profile, artifact hashes, operation and stack identities, and verified outcomes in the durable release record and uploaded `release-evidence` directory. Resume follows verified rollout; cleanup verification completes the release. A current schema skips only upgrade-worker stages. Failed or uncertain runs hold without replay; do not feed a coordinator run ID to manual child readers, which still authenticate their original workflow producers. Reconcile the retained stage receipts and resource state before explicit recovery. The successful developer release below verifies its specific path. CloudShell configuration and scheduled email activation remain separate operations.
 
@@ -499,6 +499,10 @@ Using the existing image role, recovery reads repository ownership/configuration
 After those checks, one conditional completion preserves the original operation ID and records the original failed candidate, pending inputs, authenticated artifact/producer, current recovery context and new acceptance receipt together. No failed flags or original receipts are overwritten. The same-run handoff then executes the existing observation, preparation, backup/migration when required, rollout, resume and cleanup stages against the original application source. Unlike upload recovery, no frontend exists at the image-stage hold: frontend preparation occurs normally from that original verified source. It does not reuse a nonexistent upload artifact.
 
 Repeated image execution, another recovery owner, a changed target claim, mismatched source/manifest/findings, expired approval and uncertain conditional writes stop. This path does not automatically retry a second interrupted recovery; inspect its retained stage intent and evidence. Existing upload/catalog recovery below remains separately bound. Live deployment and login activation require the protected run to complete and are not established by offline recovery tests.
+
+#### Boundary hold after migration and before upload
+
+Use the [manual boundary and recovery procedure](manual.md#check-the-api-permissions-boundary) for the separate IAM owner, canonical hash, GitHub variable and protected dispatch. The [operator](../../../backend/infrastructure/prepared_recovery.py) authenticates the completed upgrade, unchanged application inputs, original archive and missing rollout journal before accepting this specific hold. It uses the ordinary rollout with a fresh catalog. An interruption after an upload intent follows the separate path below.
 
 #### Explicit recovery of an interrupted inline frontend upload
 

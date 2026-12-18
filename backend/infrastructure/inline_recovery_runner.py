@@ -194,6 +194,10 @@ class Recovery:
         created = runner.run("create")
         self.retain(probe_created=created)
 
+    def confirmed_evidence(self, fresh):
+        """An interrupted upload must keep its original authenticated evidence."""
+        return self.record.value["inline_recovery"]["original_upload"]["evidence"]
+
     def collect(self):
         """Reconfirm identical schema and grants using the fresh observer; never migrate."""
         virtual = self.virtual_record()
@@ -217,14 +221,17 @@ class Recovery:
         )
         current = observed_catalog(documents["schema-probe-receipt.json"], **binding)
         confirm_catalog(baseline, current, self.clock())
+        evidence = self.confirmed_evidence(documents["schema-probe-receipt.json"])
+        extra = {}
+        if "prepared_artifact" in self.record.value["inline_recovery"]:
+            extra["prepared_evidence"] = evidence
         self.retain(
+            **extra,
             fresh_catalog=documents["schema-probe-receipt.json"],
             catalog_confirmation={
                 "run": str(self.run_id),
                 "observed_at": current["observed_at"],
-                "evidence_sha256": digest(
-                    self.record.value["inline_recovery"]["original_upload"]["evidence"]
-                ),
+                "evidence_sha256": digest(evidence),
             },
         )
 
@@ -319,7 +326,11 @@ class Recovery:
                 self.collect()
             elif STAGES.index(stage) >= STAGES.index("rollout"):
                 proof = value["inline_recovery"]
-                self.stages.evidence = proof["original_upload"]["evidence"]
+                self.stages.evidence = (
+                    proof["prepared_evidence"]
+                    if "prepared_artifact" in proof
+                    else proof["original_upload"]["evidence"]
+                )
                 self.stages.confirmation = proof["catalog_confirmation"]
                 if stage == "rollout":
                     documents = self.rollout()

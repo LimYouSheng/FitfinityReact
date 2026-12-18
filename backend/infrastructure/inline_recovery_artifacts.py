@@ -87,12 +87,12 @@ def retained_archive(context, *, read=api, fetch_bytes=download):
     return body, {"artifact_id": artifact["id"], "digest": artifact["digest"]}
 
 
-def image_candidate(context, *, read=api, fetch_bytes=download):
+def image_candidate(context, *, read=api, fetch_bytes=download, retained=None):
     """Select only a held image-only artifact; upload recovery retains its existing path."""
-    body, proof = retained_archive(context, read=read, fetch_bytes=fetch_bytes)
+    body, proof = retained or retained_archive(context, read=read, fetch_bytes=fetch_bytes)
     with zipfile.ZipFile(io.BytesIO(body)) as archive:
         names = archive.namelist()
-        if any(name.startswith("rollout-artifacts/frontend/") for name in names):
+        if any(name.startswith(("rollout-artifacts/frontend/", PREPARED)) for name in names):
             return None
         require(
             sorted(names) == ["image/fitfinity-image-candidate.json", "release-result.json"]
@@ -105,14 +105,36 @@ def image_candidate(context, *, read=api, fetch_bytes=download):
     return {"artifact": proof, "candidate": candidate, "result": result}
 
 
-def frontend(context, destination, *, read=api, fetch_bytes=download):
+PREPARED = "prepare/release-frontend/dist-api-test/"
+BOUNDARY_HOLD = "Install the prepared email boundary before rollout"
+
+
+def frontend(context, destination, *, read=api, fetch_bytes=download, retained=None):
     """Extract only original frontend bytes after authenticating the complete archive digest."""
-    body, proof = retained_archive(context, read=read, fetch_bytes=fetch_bytes)
+    body, proof = retained or retained_archive(context, read=read, fetch_bytes=fetch_bytes)
     prefix = "rollout-artifacts/frontend/release-frontend/dist-api-test/"
     with zipfile.ZipFile(io.BytesIO(body)) as archive:
         entries = archive.infolist()
         names = [entry.filename for entry in entries]
         require(len(names) == len(set(names)), "Duplicate recovery archive member")
+        if not any(name.startswith(prefix) for name in names):
+            for name in ("release-result.json", "step-handoff.json"):
+                require(archive.getinfo(name).file_size <= 100_000, "Oversized hold evidence")
+            result = json.loads(archive.read("release-result.json"))
+            step = json.loads(archive.read("step-handoff.json"))
+            require(
+                result.get("state") == "held"
+                and result.get("reason")
+                in {BOUNDARY_HOLD, "Install the reviewed API permissions boundary before rollout"}
+                and step.get("context") == context
+                and step.get("next_stage") == "rollout"
+                and isinstance(step.get("journals"), dict)
+                and "rollout-receipt.json" not in step["journals"]
+                and not any(n.startswith(("rollout/", "rollout-artifacts/")) for n in names),
+                "Expected boundary hold before rollout intent",
+            )
+            proof = {**proof, "prepared_only": True}
+            prefix = PREPARED
         selected = [
             entry for entry in entries if entry.filename.startswith(prefix) and not entry.is_dir()
         ]

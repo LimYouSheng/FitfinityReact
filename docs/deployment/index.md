@@ -1,6 +1,6 @@
 # Deployment
 
-*Documentation review · 18 December 2026, 19:36 SGT*
+*Documentation review · 18 December 2026, 22:07 SGT*
 
 This folder owns AWS installation, deployment configuration, workflow procedures, recovery and infrastructure evidence. The [operations Runbook](../runbook.md) owns routine checks, monitoring, incidents and dependency maintenance. [Journey](../journey.md) preserves the complete dated history.
 
@@ -8,6 +8,7 @@ This folder owns AWS installation, deployment configuration, workflow procedures
 | --- | --- |
 | [CloudShell master setup](master-script/index.md) | First-account setup, adoption, saved review-preparation script and reconciliation of successful operator scripts. |
 | [Manual deployment steps](workflows/manual.md) | GitHub forms, source of every input, protected reviews, scan results and recovery choices. |
+| [IAM boundary and interrupted rollout](workflows/manual.md#check-the-api-permissions-boundary) | Inspect permissions, install the reviewed policy, update GitHub and recover before the first upload. |
 | [GitHub workflows](workflows/index.md) | CI/source selection, image and schema stages, manual/coordinated release, receipts, recovery and rollback. |
 | [Transactional email](email.md) | SES sender, runtime grants, Cognito sender, dispatcher and acceptance sequence. |
 | [Infrastructure inventory](infrastructure.md) | Resource purposes, observed setup evidence, remaining live checks, DNS and retention policy. |

@@ -220,6 +220,23 @@ class EmailInfrastructureTests(unittest.TestCase):
             boundary_template_sha256=args["boundary_template_sha256"],
         )
         self.assertFalse(planned["boundary_update_required"])
+        from release_stage_inputs import check_boundary
+
+        with patch(
+            "release_stage_inputs.aws",
+            side_effect=[{"TemplateBody": original}, {"TemplateBody": desired}],
+        ) as provider:
+            check_boundary(config, fixtures.CLIENT)
+            self.assertTrue(all(c.kwargs["read_only"] for c in provider.call_args_list))
+        previous = {**config, "email_boundary": {**owner, "template_sha256": digest(boundary)}}
+        with (
+            patch(
+                "release_stage_inputs.aws",
+                side_effect=[{"TemplateBody": original}, {"TemplateBody": boundary}],
+            ),
+            self.assertRaisesRegex(RuntimeError, "permissions boundary before release"),
+        ):
+            check_boundary(previous, fixtures.CLIENT)
         with self.assertRaisesRegex(RuntimeError, "boundary template changed"):
             rollout_arguments(
                 config, original, fixtures.CLIENT, Mock(return_value={"TemplateBody": boundary})

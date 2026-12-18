@@ -1,17 +1,17 @@
 # Fitfinity current progress and handover
 
-*Documentation review · 18 December 2026, 19:36 SGT*
+*Documentation review · 18 December 2026, 22:07 SGT*
 
 ## Current work
 
-[PR 239](https://github.com/LimYouSheng/FitfinityReact/pull/239) merged at `36bc1adb`. [Main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50271486763), visual checks, CodeQL and release preparation passed. The local `docs/manual-release-steps` branch documents [manual deployment inputs and decisions](docs/deployment/workflows/manual.md). Its checks are separate from the merged application.
+[PR 239](https://github.com/LimYouSheng/FitfinityReact/pull/239) merged at `36bc1adb`. [Main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50271486763), visual checks, CodeQL and release preparation passed. The `fix/paused-rollout-boundary` branch includes the manual deployment guide and recovery for the developer release. See [evidence](docs/journey.md#developer-boundary-hold-and-recovery) and the [operator steps](docs/deployment/workflows/manual.md#resume-a-boundary-hold-before-upload).
 
 ## Developer deployment
 
-The [standalone developer image](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50285628193) passed strict policy with one medium SQLite finding. See [the release record](docs/journey.md#developer-image-and-release-instructions) for the digest and evidence. The application rollout remains pending.
+[Coordinator 50289407183](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50289407183) paused version 26, verified its backup and applied revision 0069. It stopped before upload. The separate boundary now matches the planned policy. Do not launch a normal release while this target is held.
 
-1. Before release, verify active alias, current schema, owned resources and journal. Review [authenticator recovery](docs/deployment/workflows/index.md#staff-authenticator-recovery), the [separate Cognito invitation update](docs/deployment/email.md#real-aws-resources-and-ses-sandbox), [live inbox and device configuration](docs/deployment/workflows/index.md#live-inbox-and-device-alerts) and effective runtime and boundary grants.
-2. Once authorized, use a normal [coordinated release](docs/deployment/workflows/manual.md#choose-the-coordinator-inputs) with all recovery and image fields empty. Verify its own image, migration through 0069 where needed, serving version, health, restored capacity and cleanup. Track the SQLite update independently.
+1. Confirm the repository administrator has updated only `email_boundary.template_sha256` in `FITFINITY_RELEASE_CONFIG_JSON` using the installed template. Check the recovery PR and fresh main CI.
+2. Use `developer` and `recovery_run=50289407183` with the other two fields empty. Check protected approval, serving version, health, restored capacity, worker cleanup and the completed journal before recording success. Check the [separate Cognito update](docs/deployment/email.md#real-aws-resources-and-ses-sandbox) and [live delivery configuration](docs/deployment/workflows/index.md#live-inbox-and-device-alerts).
 3. Confirm any agreed reset and [first Owner setup](docs/deployment/master-script/index.md#first-owner-invitation) separately. Existing separate MFA entries require [assisted recovery](docs/runbook.md#52-operator-assisted-lost-authenticator-recovery) if the account is retained. Verify the invitation, single setup, staff resets, email and live delivery with designated accounts. Complete systematic Developer UAT before Client UAT, including [LIVE-04](docs/uat/owner.md#account-delivery-and-assisted-recovery), [two iPad installations](docs/uat/owner.md#two-home-screen-apps-on-one-physical-ipad) and **Available from** through first-session package validity.
 
 ## Remaining work

@@ -1,6 +1,14 @@
 # Fitfinity complete journey
 
-*Last updated · 18 December 2026, 19:36 SGT*
+*Last updated · 18 December 2026, 22:07 SGT*
+
+## Developer boundary hold and recovery
+
+18 December 2026 SGT. [Release 50289407183](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50289407183) recorded a verified snapshot and upgrade to `20261218_0069`. The installed external API boundary lacked the two Cognito recovery actions. Planning stopped before rollout intent. The AWS journal verified 11 complete stages with no pending action. The API alias remained at version 26, concurrency zero. The coordinator's retained image was `sha256:e31e64120d0c4e4a8eda7ce73aaa99789d77b4fef52923fdabc9323e1a457d85`. Its scan returned one medium finding.
+
+After operator authorization, the reviewed CloudFormation change set `fitfinity-api-boundary-50289407183-1` modified only the policy document on `ApiBoundary`. The existing stack reached UPDATE_COMPLETE. Active policy v5 and the installed template matched the reviewed candidate. The installed canonical fingerprint was `990bba1ce01a6936c7c46ec7120e27185ff973a328fa522ac5ec1ad5199883ab`. Repository variable access returned HTTP 403. The [manual instructions](deployment/workflows/manual.md#install-and-verify-an-external-policy-change) cover the required administrator update and deployment recovery.
+
+The recovery rehearsal checked the original preparation archive, frontend manifest, Git tree, image and migration receipts with a simulated fresh observation. The first isolated run exposed an outdated test stub after archive retrieval moved. After updating that fixture, six workflow input checks and 1,228 offline infrastructure tests passed. A fresh Docker build could not resolve the registry. The offline run used the existing test image with the same dependency lock and current sources. Live recovery, service verification and cleanup remain separate.
 
 ## Developer image and release instructions
 

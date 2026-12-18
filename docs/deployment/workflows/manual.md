@@ -1,6 +1,6 @@
 # Manual deployment steps
 
-*Documentation review · 18 December 2026, 19:36 SGT*
+*Documentation review · 18 December 2026, 22:07 SGT*
 
 [Deployment](../index.md) · [Workflow reference](index.md) · [First installation](../master-script/index.md)
 
@@ -117,6 +117,52 @@ PY
 
 For a qualifying failed developer scan, take `evidence_run` from the original image URL, `evidence_digest` from **Image**, `profile_sha256` from **Profile**, `runtime_sha256` from **Runtime** and the entire `findings` list from the printed rows. Check each advisory and the distribution's fixed package version. Record the proposed mitigation and deadline. Obtain an explicit decision for this target, digest, complete finding set and time window. Only the approver's decision supplies the approver, reference and timezone-aware approval and expiry times. Follow the [exception procedure](index.md#temporary-developer-image-exception) in a reviewed policy change. A changed digest or finding list requires fresh evaluation. Never copy the last exception's dates or replace the failed artifact.
 
+## Check the API permissions boundary
+
+The API role grants access. Its IAM permissions boundary limits the actions that role can use. The separately managed policy is named `ApiBoundary` in the original developer hosting-access stack. The configuration key `email_boundary` selects this same owner for both authentication and email. A message referring to the email boundary can therefore indicate missing Cognito permissions.
+
+### Before a release
+
+1. In **GitHub → Settings → Secrets and variables → Actions → Variables**, locate `FITFINITY_RELEASE_CONFIG_JSON`. Match its target and profile fingerprint to the intended account. Under `email_boundary`, identify `stack_arn`, `logical_id` and `template_sha256`. These point to the external policy owner. An internal boundary remains in the hosting stack. Do not add an external owner in that case.
+2. In the selected AWS account and region, open **CloudFormation → Stacks**. Find the hosting and external owner stacks by their exact IDs. Check status, latest updates, execution roles, resource ownership and the absence of an active change. Download the original templates privately. In **IAM → Policies**, compare the active default policy document to the owner's managed policy and inspect which role uses it. Verify the current Lambda alias and reserved concurrency. Keep environment values private.
+3. Use the [feature planner](../../../backend/infrastructure/release_features.py) with the reviewed [feature inputs](../../../backend/infrastructure/email_deployment.py). Confirm the proposed runtime and boundary documents. For the single-authenticator rollout the policy adds only `cognito-idp:AdminUserGlobalSignOut` and `cognito-idp:AdminDeleteSoftwareToken` on the existing staff pool ARN. Check the resource against the installed application pool. Retain existing SES, storage, secrets and logging access. Stop on changed trust, wildcard permissions or unrelated differences.
+4. If the exact external policy already matches, skip the owner write. Otherwise obtain separate IAM change authority. For an existing recorded pause use the [boundary owner command and review fields](index.md#protected-release-operations). For a separately reviewed CloudFormation change use the procedure below. Keep developer and client permissions separate. The coordinator checks both templates before the normal release claim and checks them again when planning rollout.
+
+### Install and verify an external policy change
+
+1. Use the authorized session in the stack's account. For a paused operation compare the journal's claim, completed stages and original snapshot receipt to the Lambda tags `FitfinityMaintenance` and `FitfinitySnapshot`. Both must contain the backup operation ID, original source SHA and target fingerprint joined by colons. Verify zero concurrency, unchanged alias and no pending write before maintenance recovery.
+2. Open **CloudFormation → Stacks → owner stack → Stack actions → Create change set for current stack**. Use **UPDATE** on the existing stack. Supply the reviewed original owner template with only the planned policy document replaced. Preserve current parameters, stack settings, tags and execution role. Use one unique change set name tied to the operation. Acknowledge named IAM capabilities only within the authorized scope. With the API, use a stable request token and save the returned stack and change set IDs.
+3. Once the change set is available, inspect its original template against the full reviewed candidate. Require one **Modify** on the selected managed policy, scope **Properties**, attribute **PolicyDocument**, replacement **False**. Reject any addition, removal, other resource, change in execution role or replacement. Recheck the original state and select **Execute change set** once. If the response is lost, inspect the saved ID and stack events before doing anything else.
+4. Wait for **UPDATE_COMPLETE**. Read the installed original template again and compare it to the proposed template. Verify the active IAM policy version matches that document. The current API role can still carry the previous permissions until application rollout. Never apply an inline role edit to work around the boundary.
+5. Compute the canonical fingerprint from the installed original template. In a trusted checkout, with AWS CLI authenticated in the intended region, set `OWNER_STACK_ARN` from the reviewed `email_boundary.stack_arn`. Set `REVIEW_DIR` to a new private directory outside Git. This command reads metadata only.
+
+```bash
+umask 077
+aws cloudformation get-template --stack-name "$OWNER_STACK_ARN" --template-stage Original \
+  --output json > "$REVIEW_DIR/installed-owner-response.json" &&
+PYTHONPATH=backend/infrastructure python3 - "$REVIEW_DIR/installed-owner-response.json" <<'PY'
+import json
+import sys
+from pathlib import Path
+from release_observation import digest
+
+body = json.loads(Path(sys.argv[1]).read_text())["TemplateBody"]
+print(digest(json.loads(body) if isinstance(body, str) else body))
+PY
+```
+
+6. A repository administrator opens **Settings → Secrets and variables → Actions → Variables → FITFINITY_RELEASE_CONFIG_JSON → Edit**. Verify the original owner ARN, logical ID and old fingerprint. Replace only the nested `email_boundary.template_sha256` with the verified 64 lowercase hex characters. Keep `profile_sha256`, the rest of the JSON and all environment variables unchanged. Select **Update variable** and reopen the value to verify it. On HTTP 403 send the administrator only the field path, target and verified fingerprint. Never paste the full configuration into logs, chat or a PR.
+
+### Resume a boundary hold before upload
+
+Use this route only for the original coordinator failure with `Install the prepared email boundary before rollout` or the equivalent API boundary message. A new preflight failure before a release claim has no completed migration to recover. For that case correct configuration, verify the journal is free, and start an authorized normal release.
+
+1. Open the failed run's coordination artifact. Verify its archive digest. Read `release-result.json` and `step-handoff.json`. Require the original first-attempt run, next stage `rollout`, a retained `prepare/release-frontend/dist-api-test/` build and no upload or rollout receipt. Confirm the [journal](index.md#protected-coordination-and-recovery) contains the first 11 completed stages through the verified post-upgrade catalog and no pending intent. If a rollout intent exists, stop and use the [interrupted upload criteria](index.md#explicit-recovery-of-an-interrupted-inline-frontend-upload).
+2. Verify the original source remains an ancestor of current main with matching application inputs, both sources have valid CI evidence, the original image has a fresh complete scan, the backup is ready and the original pause remains in effect. Complete the [owner verification and variable update](#install-and-verify-an-external-policy-change). Never clear the journal, rerun the failed job or unpause the old version against a changed schema.
+3. After the recovery code is merged and current main checks pass, use **Actions → AWS - Coordinate Release → Run workflow** on `main`. Set `target` to the original key and `recovery_run` to the digits from the original failed coordinator URL. Leave `image_run` and `continuation_run` empty. For the [PR 239 incident](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50289407183) only, use `developer` and `50289407183`. Retire an unused waiting automatic run only after checking the [shared slot](#before-opening-a-form). Complete [protected review](#review-a-protected-job) on the new manual run.
+4. The [recovery operator](../../../backend/infrastructure/prepared_recovery.py) authenticates the original build and claims the recovery conditionally. It checks the recorded pause, replaces only the owned expired observer and requires a matching fresh catalog. It preserves completed image, snapshot and migration evidence. The named workflow stages still appear in GitHub. The first hosting upload follows a new durable intent and the original artifact checks. An uncertain write or existing recovery claim requires inspection.
+5. Verify **rollout**, **resume**, public health and removal of both temporary workers using the [handover checks](#verify-the-result-and-hand-over). Compare the serving alias, exact coordinator image, effective API role and boundary, recovery flag, actual restored concurrency and completed release record against the receipts. Keep invitation delivery and device acceptance separate.
+
 ## Choose the coordinator inputs
 
 After release authorization, use the existing eligible automatic run for an ordinary rollout if available. Otherwise open **Actions → AWS - Coordinate Release → Run workflow** on `main`. Select the same `target`. The [coordinator form](../../../.github/workflows/aws-release.yml) resolves CI itself. Copy any IDs from the corresponding run URLs using the method above.
@@ -125,6 +171,7 @@ After release authorization, use the existing eligible automatic run for an ordi
 | --- | --- | --- | --- |
 | Fresh release, including after a successful standalone scan | Empty | Empty | Empty |
 | [Eligible standalone scan hold](index.md#reuse-a-standalone-published-image-after-a-scan-hold) with reviewed image and policy | Original failed standalone run, attempt 1, matching policy `evidence_run` | Empty | Empty |
+| [Verified boundary hold before upload](#resume-a-boundary-hold-before-upload) | Empty | Original failed coordinator | Empty |
 | [Coordinator image hold](index.md#explicit-recovery-of-an-image-scan-hold) or supported [interrupted upload](index.md#explicit-recovery-of-an-interrupted-inline-frontend-upload) | Empty | Original failed coordinator | Empty |
 | [Supported follow-up to a failed recovery](index.md#explicit-recovery-of-an-interrupted-inline-frontend-upload) | Empty | Original coordinator | Failed recovery tied to that original run, only for the supported stopping point |
 
