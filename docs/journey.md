@@ -1,6 +1,12 @@
 # Fitfinity complete journey
 
-*Last updated · 18 December 2026, 22:07 SGT*
+*Last updated · 18 December 2026, 22:54 SGT*
+
+## Developer resumption and delivery readiness
+
+18 December 2026 SGT. [PR 240](https://github.com/LimYouSheng/FitfinityReact/pull/240) merged at `08f594b2` and main checks passed. [Recovery 50313791540](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50313791540) reused the original image, backup and schema work, replaced the observer, confirmed the catalog and installed version 27. A local AWS CLI timeout followed inspection of the capacity change. AWS confirmed zero capacity and the unexecuted change from 0 to 10. Preserve the original intent.
+
+The developer account had no WebSocket API or DynamoDB table. SES sending and the dispatcher were enabled in sandbox, with actual delivery unverified. The Cognito invitation retained the older second-entry instructions. A synthetic policy inventory reproduced rejection of the extra publisher. The follow-up binds that exact grant and separates deployment evidence from delivery verification.
 
 ## Developer boundary hold and recovery
 

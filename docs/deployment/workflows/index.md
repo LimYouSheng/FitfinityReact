@@ -1,6 +1,6 @@
 # GitHub deployment workflows and recovery
 
-*Documentation review · 18 December 2026, 22:07 SGT*
+*Documentation review · 18 December 2026, 22:54 SGT*
 
 The release workflow consolidates normal stages into one protected `coordinate` job after source eligibility, using existing dedicated roles and a single environment approval. It stores original stage inputs, run/attempt, source/profile, artifact hashes, operation and stack identities, and verified outcomes in the durable release record and uploaded `release-evidence` directory. Resume follows verified rollout; cleanup verification completes the release. A current schema skips only upgrade-worker stages. Failed or uncertain runs hold without replay; do not feed a coordinator run ID to manual child readers, which still authenticate their original workflow producers. Reconcile the retained stage receipts and resource state before explicit recovery. The successful developer release below verifies its specific path. CloudShell configuration and scheduled email activation remain separate operations.
 
@@ -245,6 +245,8 @@ Each role variable contains its full ARN, `arn:aws:iam::<account>:role/<role-nam
 The [coordinator](../../../.github/workflows/aws-release.yml) additionally reads `AWS_JOURNAL_ROLE_ARN` from the protected environment and `AWS_ORCHESTRATION_ENABLED` at repository scope. For automatic releases verify `FITFINITY_AUTO_DEPLOY_TARGET`. Manual dispatch defaults to `developer`. Select the client target explicitly. Follow the [client launch rehearsal](../master-script/index.md#client-launch-rehearsal) before enabling automated releases.
 
 ### Live inbox and device alerts
+
+Use the [delivery setup and verification procedure](manual.md#delivery-setup-and-verification) for the external owner installation. A green app release alone leaves provider and device acceptance open.
 
 Routine releases reuse the existing foundation. The [live inbox stack](../../../backend/infrastructure/message_socket_stack.py) is a separate one-time deployment for each target. Both transports are optional. Keep them disabled until the serving code understands the new settings and migration 0069 and its runtime grants are verified. The previous strict auth secret schema rejects additional fields.
 
@@ -701,6 +703,8 @@ Observe schema, pause and drain, confirm backup, upgrade when required, deploy, 
 Exercise both current-schema and migration-required paths, stale workers, consumed change sets, interrupted execution, verification-only recovery, foreign evidence and failed cleanup. A successful release covers only the path it used. Check live session settings, sender and delivery configuration separately. Historical settings from November do not establish today's configuration.
 
 ### Coordinator continuation after applied resumption
+
+For a stop before execution, follow [available resumption recovery](manual.md#restore-an-available-capacity-change). The prior change set, authorized window, live stack and original release evidence must still match.
 
 Public index/live/ready reads share one 60-second window. Each GET receives at most 15 seconds and no more than the remaining window, with a bounded two-second interval after transient timeouts, reset/refused connections or HTTP408/429/500/502/503/504. Attempt paths, safe outcomes and elapsed times are retained in logs; exhausted-window evidence is retained in the held result. Wrong frontend bytes, configuration/image/alias identity, redirects, permanent HTTP errors and invalid health bodies fail without retrying deployment.
 

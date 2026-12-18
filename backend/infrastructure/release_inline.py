@@ -286,6 +286,11 @@ def main():
                     },
                     stream,
                 )
+        from delivery_setup import release_summary
+
+        if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
+            with Path(summary).open("a") as stream:
+                stream.write(release_summary(value))
         print("Release bindings checked; no AWS requests made")
         return
     code_source = os.environ["GITHUB_SHA"]
@@ -381,8 +386,11 @@ def main():
                 .get("evidence", {})
                 .get("standalone_image", {})
             )
+            from release_tail_recovery import owns_rollout
+
             require(
-                image_proof.get("context") == original
+                owns_rollout(candidate.value, original)
+                or image_proof.get("context") == original
                 or tail_proof.get("context") == original
                 or imported_proof.get("context") == original,
                 "Recovery producer does not own the claimed application",
@@ -391,11 +399,17 @@ def main():
     record = ReleaseRecord(profile, source, retained_read, retained_write)
     prepared = metadata.get("artifact", {}).get("prepared_only") is True
     try:
-        if stage == "image" and (not original or prepared or metadata.get("image")):
-            from release_stage_inputs import check_boundary
+        if not original or prepared or metadata.get("image"):
+            from release_stage_inputs import check_boundary, check_publisher
 
-            with credentials.use("journal"):
-                check_boundary(value, profile)
+            if stage == "image":
+                with credentials.use("journal"):
+                    check_boundary(value, profile)
+            if stage == "observation" and value.get("message_socket_api_id"):
+                with credentials.use("journal"):
+                    snapshot = check_boundary(value, profile)
+                with credentials.use("hosting"):
+                    check_publisher(value, profile, snapshot)
         repo = (
             Path(os.environ["RUNNER_TEMP"]) / "release-original-source"
             if metadata.get("image") or imported_image or prepared

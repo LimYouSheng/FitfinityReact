@@ -72,6 +72,7 @@ class DiagnosticTests(unittest.TestCase):
             with self.assertRaises(RuntimeError) as caught:
                 aws("cloudformation", "execute-change-set", {}, profile=DEVELOPER)
             self.assertIn("LocalProcessTimeout", str(caught.exception))
+            self.assertIn("cloudformation.execute-change-set", str(caught.exception))
             self.assertIn("may have reached AWS", str(caught.exception))
             self.assertNotIn("secret-marker", str(caught.exception))
             run.assert_called_once()
