@@ -1,12 +1,13 @@
 import { defineConfig } from '@playwright/test'
 import api from './playwright.api.config.js'
+import prototype from './playwright.config.js'
 
 // One uninterrupted journey per device against a fresh, isolated PostgreSQL worker.
 export default defineConfig({
   ...api,
   // Exercise Chromium's own device selection and getUserMedia paths
   // with virtual hardware. Never request the host's physical camera.
-  projects: api.projects.map(project => project.name === 'desktop-chromium'
+  projects: prototype.projects.map(project => project.name === 'desktop-chromium'
     ? { ...project, use: { ...project.use,
       launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] } } }
     : project),

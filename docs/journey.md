@@ -1,6 +1,12 @@
 # Fitfinity complete journey
 
-*Last updated · 18 December 2026, 12:29 SGT*
+*Last updated · 18 December 2026, 13:22 SGT*
+
+## 18 December 2026 Singapore — Tablet API walkthrough timing
+
+At `2a4c6115`, [strict visual CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50225077517) passed 1,386 cases. The [application run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50225077652) passed the backend, frontend and master walkthroughs. In API shard 1 the tablet purchase and connected session cases timed out. The [targeted rerun](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50225077652/attempts/2) passed the purchase case but the session hit its deadline again, this time during the read after signing.
+
+Reproduced the overlap on isolated PostgreSQL, storage and two tablet WebKit workers. The Admin test exceeded 30 seconds and the connected session took 51.5 seconds. Keeping the approved CSS and replacing the continuous tablet API trace filmstrip with a failure screenshot brought the same cases to 27.0 and 39.2 seconds. A deliberate failure in an isolated probe produced a PNG, error context and trace with DOM snapshots, source and network entries. The 30 and 60 second limits, all assertions, 498 cases and worker counts remain unchanged. The master and screenshot suites keep their original settings.
 
 ## 18 December 2026 Singapore — Recovery branch CI corrections
 

@@ -472,6 +472,27 @@ test('hosting release builds API artifact without AWS authority and retains immu
   assert.equal(state.with['if-no-files-found'], 'error')
 })
 
+test('tablet API failure capture retains the trace, DOM and screenshot without changing device profiles', async () => {
+  const { default: api } = await import('../playwright.api.config.js')
+  const { default: master } = await import('../playwright.master.config.js')
+  const { default: frontend } = await import('../playwright.config.js')
+  assert.deepEqual(api.projects.map(project => project.name), API_BROWSER_PROJECTS)
+  assert.equal(api.use.trace, 'retain-on-failure')
+  for (const project of api.projects) {
+    const original = frontend.projects.find(item => item.name === project.name)
+    if (project.name !== 'tablet') assert.deepEqual(project, original)
+    else {
+      assert.deepEqual(project.use, {
+        ...original.use,
+        trace: { mode: 'retain-on-failure', screenshots: false, snapshots: true, sources: true },
+        screenshot: 'only-on-failure',
+      })
+      assert.deepEqual(master.projects.find(item => item.name === 'tablet'), original)
+      assert.equal(master.use.trace, 'retain-on-failure')
+    }
+  }
+})
+
 for (const [config, expected] of [['playwright.config.js', BROWSER_CASES], ['playwright.api.config.js', API_BROWSER_CASES]]) test(`declared ${config} inventory matches actual Playwright discovery`, () => {
   // Collect real case identities without starting browsers, providers or databases.
   const result = spawnSync(process.execPath, ['node_modules/@playwright/test/cli.js', 'test', `--config=${config}`, '--list', '--reporter=json'], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 })
