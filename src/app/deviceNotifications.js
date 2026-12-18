@@ -75,5 +75,6 @@ export function notificationHelp(userAgent) {
     }
     return 'Allow notifications for this site in your browser and for the browser in Android settings.'
   }
-  return 'Allow notifications for OneFitfinity Staff in your browser or device settings.'
+  const name = document.querySelector('meta[name="application-name"]')?.content || 'OneFitfinity Staff'
+  return 'Allow notifications for ' + name + ' in your browser or device settings.'
 }

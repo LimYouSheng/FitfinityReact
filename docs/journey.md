@@ -1,6 +1,12 @@
 # Fitfinity complete journey
 
-*Last updated · 18 December 2026, 15:09 SGT*
+*Last updated · 18 December 2026, 15:35 SGT*
+
+## 18 December 2026 Singapore — Installation names and inbox checks
+
+The Owner chose separate logins pending a physical iPad check. The shared Cognito invitation provides optional role links. Verified browser sessions select the role name automatically. A Chromium manifest inspection confirmed three distinct IDs and the ordinary staff fallback for missing, unknown or duplicate hints. The production builds passed offline browser checks at both mount points. No device installation or AWS update took place.
+
+The [application run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50245785810) exposed stale assumptions about current package Trainers, email evidence on downgrade and a second banner after saving. Checking the actual View message action uncovered a same-page navigation bug. The inbox now processes the new overlay when already open. The tests verify both downgrade guards independently. The [visual run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50245785884) captured the incoming alert during signing and message review. All 66 affected local cases passed after verifying and dismissing it with the original baselines.
 
 ## 18 December 2026 Singapore — Live inbox and device delivery
 

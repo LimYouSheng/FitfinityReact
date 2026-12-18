@@ -1,3 +1,4 @@
+import { setInstallName } from './app/installPrompt.js'
 import { forgetDevice } from './app/deviceNotifications.js'
 import { useMessageAlerts } from './hooks/useMessageAlerts.js'
 import { messageVisibleTo } from './app/messageInbox.js'
@@ -74,6 +75,8 @@ function PortalRoot() {
   const [viewRevision, setViewRevision] = useState(0)
   const expireView = useCallback(() => setViewRevision(current => current + 1), [])
   const { snapshot, loading, refresh, resumeSessionChecks, services, adminCreation, clientCreation, trainerCreation } = usePortalData()
+  const role = snapshot?.user?.role
+  useEffect(() => { if (!loading) setInstallName(role) }, [loading, role])
   if (loading) return <main className="account-loading"><LoadingIndicator variant="page" label={navigator.onLine === false ? 'Checking your connection…' : 'Loading staff portal…'} caption={navigator.onLine === false ? 'Checking your connection…' : undefined} /></main>
   const workspaceUserId = snapshot?.user?.id ?? adminCreation?.ownerId ?? clientCreation?.ownerId ?? trainerCreation?.ownerId
   if (workspaceUserId) {

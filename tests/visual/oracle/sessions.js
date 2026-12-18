@@ -1,4 +1,5 @@
 import { expect } from '@playwright/test'
+import { dismissInboxAlert } from '../assert-layout.js'
 import { drawSignature } from '../../drawSignature.js'
 
 export async function session({ id, page, time, open, click, button, session }) {
@@ -131,6 +132,7 @@ export async function signing({ id, page, session, open, click, button, field, t
   }
   if (id === 218 || id === 219) return
   await click('Dismiss notification')
+  await dismissInboxAlert(page)
   if ([237, 238, 243, 244, 245].includes(id)) {
     await time('19:15')
     await click('Correct')
@@ -142,6 +144,7 @@ export async function signing({ id, page, session, open, click, button, field, t
     await expect(summary).toContainText('Session duration: 60 minutes')
     await expect(page.getByText(followUp, { exact: true })).toBeVisible()
     await click('Dismiss notification')
+    await dismissInboxAlert(page)
   }
   if ([220, 221, 222, 244, 245].includes(id)) {
     await click([220, 245].includes(id) ? 'View Client Signature' : 'View Trainer Signature')

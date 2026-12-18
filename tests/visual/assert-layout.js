@@ -1,5 +1,13 @@
 import { expect } from '@playwright/test'
 
+export async function dismissInboxAlert(page) {
+  const banner = page.locator('.notification-info')
+  await expect(banner.getByRole('status')).toHaveText('New message received.')
+  await expect(banner.getByRole('button', { name: 'View message' })).toBeEnabled()
+  await banner.getByRole('button', { name: 'Dismiss notification' }).click()
+  await expect(page.locator('.notification-banner')).toHaveCount(0)
+}
+
 export async function assertProgressReady(page) {
   await expect(page.getByRole('heading', { name: 'Past Progress', exact: true })).toBeVisible()
   await expect(page.getByLabel('Exercise progress', { exact: true })).toContainText('Goblet Squat')

@@ -1,6 +1,6 @@
 # Fitfinity current progress and handover
 
-*Documentation review · 18 December 2026, 15:04 SGT*
+*Documentation review · 18 December 2026, 15:35 SGT*
 
 ## Current work
 
@@ -11,6 +11,8 @@ The repository [Oracle](tests/visual/oracle/screens.json) covers the Security ta
 Full CI for the live inbox update, coordinated deployment with revision 0069 and live provider verification are outstanding for this branch. Existing separate keys cannot be combined automatically. Arrange operator recovery for the affected Owner before testing staff resets. Verify invitation delivery with designated inboxes and run systematic Developer UAT before Client UAT, including [LIVE-04](docs/uat/owner.md#account-delivery-and-assisted-recovery).
 
 [PR 239](https://github.com/LimYouSheng/FitfinityReact/pull/239) adds event-driven inbox refresh, current package Trainer routing, private email failure notices and optional device notifications. Before activation, follow [live inbox setup](docs/deployment/workflows/index.md#live-inbox-and-device-alerts). The original authentication head passed GitHub checks. The updated branch requires fresh CI and live device verification.
+
+The shared staff invitation now includes pre-sign-in role links. Browser installation after sign-in uses the verified account role. Keep separate Owner and Trainer accounts and complete the [two-install iPad check](docs/uat/owner.md#two-home-screen-apps-on-one-physical-ipad) after deployment. The [template change](docs/deployment/email.md#real-aws-resources-and-ses-sandbox) requires a separate Cognito stack update.
 
 ## Developer deployment
 

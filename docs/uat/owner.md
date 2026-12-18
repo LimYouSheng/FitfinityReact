@@ -1,6 +1,6 @@
 # Owner — Developer AWS acceptance worksheet
 
-*Documentation review · 18 December 2026, 11:43 SGT*
+*Documentation review · 18 December 2026, 15:35 SGT*
 
 | Test session | Fill in |
 | --- | --- |
@@ -299,6 +299,18 @@ Planned maintenance case: during a confirmed deployment pause, show a non-ripple
 | Session expiry/logout/account change | Private data retires; old requests cannot restore it. Access-token renewal within the login lifetime remains silent. | |
 
 Browser simulation and controlled HTTP receipts do not complete these phone/iPad checks.
+
+### Two Home Screen apps on one physical iPad
+
+Record the iPad model, iPadOS version, test accounts and deployed revision above. Use distinct developer Owner and Trainer accounts. Start with Safari signed out to avoid copying a browser login into either installation. This check requires the actual device.
+
+| Check | Expected result | Result / remarks |
+| --- | --- | --- |
+| In Safari, open the staff portal with `?install=owner`, then use Share → Add to Home Screen. Repeat from Safari with `?install=trainer`. Keep Open as Web App on if offered. | Record the suggested names **before** editing. Expect Fitfinity Owner and Fitfinity Trainer and two launchable icons. If a label is wrong, record the failure before trying a manual name. | |
+| Check the Admin link in Safari while signed out. Open the ordinary portal link separately. | The Admin link suggests Fitfinity Admin. The ordinary signed-out link suggests OneFitfinity Staff. No link signs anyone in. | |
+| Open the first icon and sign in as Owner. Open the second and sign in as Trainer. Switch between them, close both and relaunch in reverse order within the session lifetime. | Check the account and avatar every time. The Owner can manage staff. The Trainer sees assigned clients and can sign only assigned sessions. Neither copy inherits the other account's access. | |
+| With device alerts configured, trigger a message private to each test account. Open each notification from the lock screen. | Each alert opens the correct inbox after any required verification. Check for crossed banners, messages or cached records. Mark blocked if alerts are unavailable. | |
+| Sign out of the Trainer copy. Reopen both, then repeat in the other direction after signing back in. | Only the selected copy signs out. If iPadOS shares sessions or combines the icons, record the result and use Safari for one account and an installed copy for the other. | |
 
 ### Shared mobile controls — pending device acceptance
 

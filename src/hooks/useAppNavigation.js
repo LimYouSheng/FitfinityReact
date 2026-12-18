@@ -1,4 +1,4 @@
-import { onRouteTraversal } from '../app/historyTraversal.js'
+import { onRouteTraversal, syncOverlays } from '../app/historyTraversal.js'
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { useEditGuard } from '../components/EditGuardProvider.jsx'
 import { trackPwaReturn } from '../app/pwaReturn.js'
@@ -48,11 +48,13 @@ export default function useAppNavigation(userId = '', onLeave, onViewExpired) {
     if (nextPath === 'messages' && messageId) {
       Object.assign(state, { fitfinityOverlay: 'message', fitfinityOverlayId: crypto.randomUUID(), messageId })
     }
-    if (preserveView && history.state?.fitfinityUserId === userId) {
+    const inboxShortcut = state.fitfinityOverlay === 'message' && current.current?.path === nextPath
+    if ((preserveView || inboxShortcut) && history.state?.fitfinityUserId === userId) {
       state.fitfinityPageState = history.state.fitfinityPageState
       state.fitfinityScroll = history.state.fitfinityScroll
     }
     history[replace ? 'replaceState' : 'pushState'](state, '', `#/${nextPath}`)
+    if (inboxShortcut) syncOverlays()
     if (nextPath !== current.current?.path) leaving.current?.({ preserveNotification })
     current.current = { path: nextPath, depth, state }
     scrollPositions.current.delete(token(current.current))
@@ -238,7 +240,7 @@ export default function useAppNavigation(userId = '', onLeave, onViewExpired) {
 
   const navigate = useCallback((next, options = {}) => {
     if (!mounted.current || pending.current || allowedTraversal.current) return Promise.resolve(false)
-    if (cleanPath(next) === current.current?.path && !history.state?.fitfinityOverlay) {
+    if (!options.messageId && cleanPath(next) === current.current?.path && !history.state?.fitfinityOverlay) {
       window.dispatchEvent(new CustomEvent(PORTAL_NAVIGATION, { detail: { path: cleanPath(next), reselect: true } }))
       return Promise.resolve(false)
     }

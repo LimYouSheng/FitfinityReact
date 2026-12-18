@@ -55,7 +55,8 @@ self.addEventListener('fetch', event => {
   if (request.headers.has('range')) return
 
   // Only this deployment's document and build assets belong to this worker.
-  const shellNavigation = request.mode === 'navigate' && [BASE, `${BASE}index.html`].includes(url.pathname) && !url.search
+  const install = /^\?install=(owner|admin|trainer)$/.test(url.search)
+  const shellNavigation = request.mode === 'navigate' && [BASE, `${BASE}index.html`].includes(url.pathname) && (!url.search || install)
   const shellAsset = !url.search && CORE.includes(url.pathname) && url.pathname !== BASE
   if (!shellNavigation && !shellAsset) return
 

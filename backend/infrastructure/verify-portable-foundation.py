@@ -128,6 +128,10 @@ class PortableFoundationTests(unittest.TestCase):
             "Safari",
             "Share",
             "Add to Home Screen",
+            "iPhone or iPad",
+            'href="${StaffPortalUrl}?install=owner">Fitfinity Owner</a>',
+            'href="${StaffPortalUrl}?install=admin">Fitfinity Admin</a>',
+            'href="${StaffPortalUrl}?install=trainer">Fitfinity Trainer</a>',
             "Chrome",
             "Install app",
         ):

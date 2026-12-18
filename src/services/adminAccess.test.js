@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { messageVisibleTo } from '../app/messageInbox.js'
 import { mockDb } from './mockDb.js'
 import { MOCK_SESSION_KEY } from './authService.js'
 import { mockPortalAdapter } from './mockPortalAdapter.js'
@@ -39,6 +40,14 @@ it.each([
 it.each(['owner', 'admin'])('attributes client deactivation to the stored %s identity', async role => {
   const actor = role === 'owner' ? owner() : await create()
   signIn(actor.id)
+  if (role === 'admin') mockDb.mutate(db => {
+    const client = db.clients.find(row => row.id === 'c1')
+    client.additionalPackages = [
+      { ...client.package, id: 'second', trainerId: 't2' },
+      { ...client.package, id: 'repeat', trainerId: 't2' },
+      { ...client.package, id: 'retired', trainerId: 't3', status: 'inactive' },
+    ]
+  })
   const before = mockDb.read(), client = before.clients.find(row => row.id === 'c1')
   const result = await mockPortalAdapter.invoke({ service: 'clientService', operation: 'deactivate', input: { id: client.id } })
   expect(result.status).toBe('inactive')
@@ -46,7 +55,14 @@ it.each(['owner', 'admin'])('attributes client deactivation to the stored %s ide
   const after = mockDb.reload()
   const notices = after.messages.filter(row => !before.messages.some(previous => previous.id === row.id))
   expect(notices).toHaveLength(2)
-  expect(notices.find(row => row.recipientTrainerId === client.trainerId)).toMatchObject({
+  const trainerNotice = notices.find(row => row.recipientTrainerIds)
+  const recipients = role === 'admin' ? ['t1', 't2'] : ['t1']
+  expect(trainerNotice.recipientTrainerIds).toEqual(recipients)
+  for (const trainerId of ['t1', 't2', 't3', 't4']) {
+    const viewer = { role: 'trainer', id: 'viewer-' + trainerId, trainerId }
+    expect(notices.filter(row => messageVisibleTo(viewer, row))).toEqual(recipients.includes(trainerId) ? [trainerNotice] : [])
+  }
+  expect(trainerNotice).toMatchObject({
     clientId: client.id, kind: 'client_status', readBy: {},
     body: `${client.name} has been deactivated by ${actor.name} and is available in your client list for viewing only.`,
   })

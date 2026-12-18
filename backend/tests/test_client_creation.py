@@ -128,6 +128,7 @@ def test_create_is_atomic_replayable_and_private(api, domain_db, graph, migrate)
         emails = list(session.scalars(select(EmailDelivery)))
         assert {mail.kind for mail in emails} == {"client_welcome"}
         assert len(emails) == 1 and emails[0].recipient == "new@example.test"
+        assert emails[0].initiator_id == graph["owner_id"]
         assert f"Package: {purchase.name}" in emails[0].body
         assert f"Sessions remaining: {purchase.total_sessions}" in emails[0].body
         assert (
@@ -158,8 +159,10 @@ def test_create_is_atomic_replayable_and_private(api, domain_db, graph, migrate)
     with pytest.raises(DBAPIError, match="immutable"):
         with domain_db.transaction() as session:
             session.execute(text("UPDATE client_create_receipts SET result = '{}'::jsonb"))
-    with pytest.raises(DBAPIError, match="pending client downgrade refused"):
-        migrate("downgrade", "20261013_0014")
+    with pytest.raises(
+        DBAPIError, match="review and retire notification evidence before downgrade"
+    ):
+        migrate("downgrade", "20261218_0068")
 
 
 def test_couple_keeps_each_identity_and_assessment_actor(api, domain_db, graph):
@@ -317,7 +320,7 @@ def test_owner_enabled_trainer_creation_preserves_clinical_and_assignment_scope(
     assert denied.value.status == 403
 
 
-def test_pending_client_can_buy_first_package_after_creation(api, domain_db, graph):
+def test_pending_client_can_buy_first_package_after_creation(api, domain_db, graph, migrate):
     declared_hours(domain_db, graph)
     draft = body(graph)
     draft["people"][0]["assessments"] = []
@@ -345,6 +348,9 @@ def test_pending_client_can_buy_first_package_after_creation(api, domain_db, gra
     assert row["trainer_id"] == draft["trainerId"] and row["intake_pending"]
     assert row["intake_remaining"] == [11]
     assert len(row["purchases"]) == 1 and row["purchases"][0]["stage"] == "current"
+    # Without a welcome email, the pending intake itself must still block a downgrade.
+    with pytest.raises(DBAPIError, match="pending client downgrade refused"):
+        migrate("downgrade", "20261013_0014")
 
 
 def test_pending_client_without_a_trainer_can_be_deactivated(api, graph):
