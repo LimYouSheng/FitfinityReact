@@ -35,9 +35,12 @@ def future(domain_db, graph):
         today = session.scalar(
             text("SELECT (clock_timestamp() AT TIME ZONE 'Asia/Singapore')::date")
         )
+        # Keep both future bookings on the purchased weekday. An arbitrary
+        # tomorrow can resolve back to an elapsed time today on a weekly edit.
+        first = (graph["start_date"].weekday() - today.weekday()) % 7 or 7
         for index, key in enumerate(["session_id", "second_session_id"]):
             session.get(TrainingSession, graph[key]).training_date = today + timedelta(
-                days=1 + index * 7
+                days=first + index * 7
             )
 
 

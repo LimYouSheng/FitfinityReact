@@ -22,6 +22,7 @@ from tests.domain_fixtures import weekly_calendar as weekly_calendar
 from tests.request_budget import request_budget
 from tests.test_admin_api import create_admin, login_admin
 from tests.test_admin_api import invitations as invitations
+from tests.test_client_assignment_review import add_replacement_trainer
 from tests.test_client_assignment_review import replacement as replacement
 from tests.test_client_reactivation_review import snapshot
 from tests.test_package_reactivation_review import freeze
@@ -147,9 +148,9 @@ def test_current_trainer_follows_current_approval_controls(
     auth_service,
     auth_settings,
     fake_cognito,
-    replacement,
 ):
     with domain_db.transaction() as session:
+        replacement = add_replacement_trainer(session)
         session.get(Trainer, graph["trainer_id"]).approve_weekly_schedule = supervised
         session.get(Client, graph["client_id"]).trainer_id = replacement
     trainer_login(api, domain_db, graph, auth_settings, auth_service, fake_cognito)

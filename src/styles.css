@@ -3338,7 +3338,7 @@ body .record-panel input[type=checkbox]{accent-color:light-dark(#343434,#ddd)}
 body .record-create>button.action-icon{filter:grayscale(1);background:light-dark(#f5f5f5,#242424);border-color:light-dark(#c7cbd2,#505050);color:light-dark(#222,#f0f0f0)}
 body .record-panel .filter-toggle:focus-visible{outline-color:light-dark(#6879ca,#ccc)}
 body :where(main, [role=dialog], .modal-card) button.brand,body :where(main, [role=dialog], .modal-card) button[data-action-size="creation"]:is(.onboarding-button.primary,.primary-button):enabled{filter:none}
-body :where(main, [role=dialog], .modal-card) button[data-action-size="creation"]:is(.onboarding-button.primary,.primary-button):not(.record-create>button):enabled:not(:has(.create-label)){border-color:light-dark(#293ba8,#7282ff);background:light-dark(#3444bd,#4254dd);color:#fff}
+body :where(main, [role=dialog], .modal-card) button[data-action-size="creation"]:is(.onboarding-button.primary,.primary-button):not(.record-create>button,:has(>.create-label)):enabled{border-color:light-dark(#293ba8,#7282ff);background:light-dark(#3444bd,#4254dd);color:#fff}
 body :where(main, [role=dialog], .modal-card) button:is(.primary-button,.onboarding-button.primary):not(.record-create>button):enabled:is(:has(>.create-label),.security-reset),
 body .modal-card.security-confirmation .modal-actions button.danger-button:enabled{background:light-dark(#292929,#fff);color:light-dark(#fff,#181818);border-color:transparent}
 .dashboard-page-head .welcome-name{color:var(--pink)}

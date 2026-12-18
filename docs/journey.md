@@ -1,6 +1,12 @@
 # Fitfinity complete journey
 
-*Last updated · 18 December 2026, 11:57 SGT*
+*Last updated · 18 December 2026, 12:29 SGT*
+
+## 18 December 2026 Singapore — Recovery branch CI corrections
+
+The [first application run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50222189103) on `34af66c1` exposed six weekly scheduling failures. The shared setup put bookings on an arbitrary tomorrow and a replacement Trainer fixture overwrote a selected date. When the purchased weekday fell today, a weekly edit could target an elapsed start. Reproduced both groups against isolated PostgreSQL. The fixtures now select the next purchased weekday and allow creating another Trainer independently of booking changes. All 136 related tests passed, including rejection of elapsed starts. The BR-041 production rules stayed intact.
+
+The [visual run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50222189587) and all three browser profiles exposed a CSS specificity change that flattened the dashboard Add buttons. Grouping the Create exclusion with the other selector restored the original gradient. Retained every dashboard reference and reviewed 15 regression images for the approved Security tab, including two Admin confirmation backgrounds. Local verification passed 42 strict Oracle cases, 33 regression cases and three browser consistency cases. Installed Android and iPad rotation remains a physical UAT item.
 
 ## 18 December 2026 Singapore — Recovery release readiness
 
