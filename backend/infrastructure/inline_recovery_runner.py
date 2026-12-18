@@ -27,10 +27,11 @@ from schema_probe_operator import aws as probe_aws
 from schema_probe_plan import prepare_review
 
 
-def observer_record(record):
+def observer_record(record, proof=None):
     """Use the replacement observer for both upload and later cleanup."""
     value = deepcopy(record)
-    proof = value["inline_recovery"]
+    if proof is None:
+        proof = value["inline_recovery"]
     if "probe_review" in proof:
         value["stages"]["prepare"]["evidence"]["documents"]["schema-probe-review/review.json"] = (
             proof["probe_review"]
@@ -45,67 +46,23 @@ def observer_record(record):
     return value
 
 
-class Recovery:
-    """Keep recovery evidence separate from the original completed stage ledger."""
-
-    def __init__(
-        self,
-        record,
-        profile,
-        configuration,
-        stages,
-        context,
-        producer,
-        journal_call,
-        *,
-        clock=time.time,
-        pause=time.sleep,
-        continuation=None,
-    ):
-        self.record, self.profile, self.configuration = record, profile, configuration
-        self.stages, self.context, self.producer = stages, context, producer
-        self.journal_call, self.clock, self.pause = journal_call, clock, pause
-        self.run_id = int(context["run_id"])
-        self.continuation = continuation
-
-    def retain(self, **updates):
-        """Commit recovery metadata conditionally before allowing the next provider effect."""
-        value = deepcopy(self.record.value)
-        require(value["inline_recovery"]["run_id"] == self.run_id, "Recovery run changed")
-        value["inline_recovery"].update(deepcopy(updates))
-        value.update(generation=value["generation"] + 1, updated_at=self.clock())
-        self.record.commit(value)
-        self.record.refresh()
-        require(self.record.value == value, "Recovery persistence acknowledgement differs")
-
-    def owned(self, *, continuing=False):
-        """Reject a changed claim or a second recovery job before every stage."""
-        claim, _ = self.record.read(claim_key(self.profile))
-        require(claim["identity"] == self.record.identity, "Target claim changed")
-        self.record.refresh()
-        if "inline_recovery" in self.record.value:
-            proof = self.record.value["inline_recovery"]
-            require(
-                proof["run_id"] == (int(self.continuation["run_id"]) if continuing else self.run_id)
-                and proof["code_source"]
-                == (self.continuation["source_sha"] if continuing else self.context["source_sha"])
-                and proof["producer"]["context"] == self.producer,
-                "Another recovery owns the retained release; inspect original intent",
-            )
-
-    def virtual_record(self):
-        """Use the explicitly replaced observer without rewriting historical stage evidence."""
-        return observer_record(self.record.value)
+class ObserverRecovery:
+    """Recheck one private catalog under the original maintenance owner."""
 
     def paused(self):
         """Verify the installed template and pause before replacing the observer."""
-        review = self.record.value["inline_recovery"]["original_review"]
+        self.verify_pause(
+            self.record.value["inline_recovery"]["original_review"], "original_template_sha256"
+        )
+
+    def verify_pause(self, review, template_key):
+        """Require the exact paused template and both ownership tags before observer work."""
 
         def call(service, operation, values):
             return hosting_aws(service, operation, values, profile=self.profile, read_only=True)
 
         require(
-            digest(template(call, review["stack_arn"])) == review["original_template_sha256"],
+            digest(template(call, review["stack_arn"])) == review[template_key],
             "Original hosting template changed",
         )
         target = identities(self.profile)
@@ -127,15 +84,15 @@ class Recovery:
         )
         self.retain(pause_verified=True)
 
-    def replace_probe(self):
+    def replace_probe(self, *, target=None):
         """Replace only the reconciled observer under a fresh read-only review."""
         value = self.record.value
-        proof = value["inline_recovery"]
+        proof = value[self.proof_key]
         require(
             proof.get("pause_verified") is True and "probe_review" not in proof,
             "Original observer replacement already started or pause unverified",
         )
-        target = proof.get("continuation", {}).get("target") or observer_target(value, {})
+        target = target or proof.get("continuation", {}).get("target") or observer_target(value, {})
         old = target["review"]
         source = value["identity"]["source_sha"]
         sql = Path(__file__).with_name("read-schema.sql").read_bytes()
@@ -199,10 +156,6 @@ class Recovery:
         created = runner.run("create")
         self.retain(probe_created=created)
 
-    def confirmed_evidence(self, fresh):
-        """An interrupted upload must keep its original authenticated evidence."""
-        return self.record.value["inline_recovery"]["original_upload"]["evidence"]
-
     def collect(self):
         """Reconfirm identical schema and grants using the fresh observer; never migrate."""
         virtual = self.virtual_record()
@@ -228,7 +181,7 @@ class Recovery:
         confirm_catalog(baseline, current, self.clock())
         evidence = self.confirmed_evidence(documents["schema-probe-receipt.json"])
         extra = {}
-        if "prepared_artifact" in self.record.value["inline_recovery"]:
+        if "prepared_artifact" in self.record.value[self.proof_key]:
             extra["prepared_evidence"] = evidence
         self.retain(
             **extra,
@@ -239,6 +192,65 @@ class Recovery:
                 "evidence_sha256": digest(evidence),
             },
         )
+
+
+class Recovery(ObserverRecovery):
+    """Keep recovery evidence separate from the original completed stage ledger."""
+
+    proof_key = "inline_recovery"
+
+    def __init__(
+        self,
+        record,
+        profile,
+        configuration,
+        stages,
+        context,
+        producer,
+        journal_call,
+        *,
+        clock=time.time,
+        pause=time.sleep,
+        continuation=None,
+    ):
+        self.record, self.profile, self.configuration = record, profile, configuration
+        self.stages, self.context, self.producer = stages, context, producer
+        self.journal_call, self.clock, self.pause = journal_call, clock, pause
+        self.run_id = int(context["run_id"])
+        self.continuation = continuation
+
+    def retain(self, **updates):
+        """Commit recovery metadata conditionally before allowing the next provider effect."""
+        value = deepcopy(self.record.value)
+        require(value["inline_recovery"]["run_id"] == self.run_id, "Recovery run changed")
+        value["inline_recovery"].update(deepcopy(updates))
+        value.update(generation=value["generation"] + 1, updated_at=self.clock())
+        self.record.commit(value)
+        self.record.refresh()
+        require(self.record.value == value, "Recovery persistence acknowledgement differs")
+
+    def owned(self, *, continuing=False):
+        """Reject a changed claim or a second recovery job before every stage."""
+        claim, _ = self.record.read(claim_key(self.profile))
+        require(claim["identity"] == self.record.identity, "Target claim changed")
+        self.record.refresh()
+        if "inline_recovery" in self.record.value:
+            proof = self.record.value["inline_recovery"]
+            require(
+                proof["run_id"] == (int(self.continuation["run_id"]) if continuing else self.run_id)
+                and proof["code_source"]
+                == (self.continuation["source_sha"] if continuing else self.context["source_sha"])
+                and proof["producer"]["context"] == self.producer,
+                "Another recovery owns the retained release; inspect original intent",
+            )
+
+    def virtual_record(self):
+        """Use the explicitly replaced observer without rewriting historical stage evidence."""
+        return observer_record(self.record.value)
+
+    def confirmed_evidence(self, fresh):
+        """An interrupted upload must keep its original authenticated evidence."""
+        return self.record.value["inline_recovery"]["original_upload"]["evidence"]
 
     def rollout(self):
         """Recover exact uploads, then perform a freshly approved unchanged paused rollout."""

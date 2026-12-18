@@ -203,12 +203,22 @@ def resume(
     prior=None,
     now=None,
     confirmation=None,
+    approval=None,
 ):
     """Execute only the bound concurrency review and retain original resumption identity."""
     require(action in {"create", "inspect", "execute", "verify"}, "Unknown resumption action")
     clock = time.time if now is None else lambda: now
     review = plan["review"]
-    review_identity(review, profile, clock(), recovery=action in {"inspect", "verify"})
+    recovering = action in {"inspect", "verify"} or approval is not None
+    if approval is not None:
+        from release_finalize import approval_deadline
+
+        require(
+            action == "execute" and prior is not None and confirmation is not None,
+            "Protected execution requires retained evidence",
+        )
+        approval_deadline(review, approval, clock())
+    review_identity(review, profile, clock(), recovery=recovering)
     expected = resumption_plan(
         rollout_review,
         evidence,
@@ -220,7 +230,7 @@ def resume(
             "ReservedConcurrentExecutions"
         ],
         now=clock(),
-        recovery=action in {"inspect", "verify"},
+        recovery=recovering,
     )
     require(plan == expected, "Original reviewed resumption plan required")
     plan_hash = digest(plan)
@@ -234,5 +244,7 @@ def resume(
     def save(receipt):
         persist({**receipt, "resumption_plan_sha256": plan_hash})
 
-    receipt = execute(action, review, call, save, profile=profile, prior=prior, now=now)
+    receipt = execute(
+        action, review, call, save, profile=profile, prior=prior, now=now, resume_approval=approval
+    )
     return {**receipt, "resumption_plan_sha256": plan_hash}

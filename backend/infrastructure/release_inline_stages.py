@@ -300,7 +300,7 @@ class Stages:
                 profile=self.profile,
                 verified=verified,
                 prior=previous,
-                approval=None if mode == "resume-execute" else approval,
+                approval=approval,
                 confirmation=self.confirmation,
             )
 
@@ -311,7 +311,10 @@ class Stages:
             from release_tail_recovery import ready_resume
 
             approval_deadline(review, approval, time.time())
-            require(ready_resume(prior, review, time.time()), "Original available resume required")
+            require(
+                ready_resume(prior, review, time.time(), revalidate=True),
+                "Original available resume required",
+            )
             observed = runner.run("resume-inspect", prior)
             require(change_set_ready(observed), "Original resumption no longer available")
             submitted = runner.run("resume-execute", observed)

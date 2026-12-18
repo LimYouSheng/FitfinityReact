@@ -6,8 +6,11 @@ import uuid
 from copy import deepcopy
 
 from hosting_frontend import inventory, manifest_hash
+from inline_recovery import observer_target
 from inline_recovery_artifacts import receipt_chain
+from inline_recovery_runner import ObserverRecovery, observer_record
 from operator_checks import require
+from release_finalize import approval_deadline
 from release_observation import digest
 from release_record import STAGES, next_stage
 from release_recovery import claim_key
@@ -30,8 +33,8 @@ def owns_rollout(value, producer):
     )
 
 
-def ready_resume(prior, review, now):
-    """Only the retained unexpired, unexecuted concurrency change may advance once."""
+def ready_resume(prior, review, now, *, revalidate=False):
+    """Only an unexecuted change is eligible for a new review after expiry."""
     requested = review.get("resumption", {})
     return (
         prior.get("state") == "observed"
@@ -43,12 +46,16 @@ def ready_resume(prior, review, now):
         and "finalization_requested" not in prior
         and bool(prior.get("change_set_arn"))
         and requested.get("operation_id") == prior["identity"]["operation_id"]
-        and 0 < requested.get("expires_at", 0) - now <= 3600
+        and type(requested.get("expires_at")) is int
+        and 0 < requested["expires_at"] <= now + 3600
+        and (revalidate or now < requested["expires_at"])
     )
 
 
-class TailRecovery:
+class TailRecovery(ObserverRecovery):
     """Preserve completed stages and original pending operations across approved runs."""
+
+    proof_key = "tail_recovery"
 
     def __init__(
         self,
@@ -66,6 +73,60 @@ class TailRecovery:
         self.record, self.profile, self.configuration = record, profile, configuration
         self.stages, self.context, self.producer = stages, context, producer
         self.journal_call, self.clock, self.pause = journal_call, clock, pause
+
+    @property
+    def run_id(self):
+        return int(self.context["run_id"])
+
+    def retain(self, **updates):
+        """Keep renewed observer evidence separate from both earlier releases."""
+        value = deepcopy(self.record.value)
+        proof = value[self.proof_key]
+        require(
+            proof["context"] == self.context and not updates.keys() & proof.keys(),
+            "Recovery evidence already recorded or owner changed",
+        )
+        proof.update(deepcopy(updates))
+        value.update(generation=value["generation"] + 1, updated_at=self.clock())
+        self.record.commit(value)
+        self.record.refresh()
+        require(self.record.value == value, "Recovery persistence acknowledgement differs")
+
+    def active_observer(self):
+        value = self.record.value
+        proof = value[self.proof_key]
+        while proof:
+            if "probe_review" in proof:
+                require(
+                    "probe_created" in proof,
+                    "Observer replacement unresolved; inspect original operation",
+                )
+                return proof
+            proof = proof.get("previous")
+        return value.get("inline_recovery", {})
+
+    def virtual_record(self):
+        return observer_record(self.record.value, self.active_observer())
+
+    def confirmed_evidence(self, fresh):
+        return document(self.record.value, "rollout", "rollout-receipt.json")["evidence"]
+
+    def revalidate(self, stage, proof):
+        """Renew only a private read and bind its result to this protected run."""
+        review = json.loads(proof["original_pending"]["inputs"]["inputs"]["review_json"])
+        deadline = approval_deadline(review, proof["approval"], self.clock())
+        if stage == "observation":
+            self.verify_pause(review, "candidate_template_sha256")
+        elif stage == "probe_create":
+            target = observer_target(self.record.value, self.active_observer())
+            if target["review"]["bindings"]["expires_at"] < deadline:
+                self.replace_probe(target=target)
+        elif stage == "catalog":
+            require(
+                proof.get("pause_verified") and "catalog_confirmation" not in proof,
+                "Verified pause and new observation required",
+            )
+            self.collect()
 
     def owned(self):
         claim, _ = self.record.read(claim_key(self.profile))
@@ -107,7 +168,7 @@ class TailRecovery:
                 and prior.get("evidence") == verified["evidence"]
                 and (
                     prior.get("execution_requested") is True
-                    or ready_resume(prior, review, self.clock())
+                    or ready_resume(prior, review, self.clock(), revalidate=True)
                 )
                 and prior.get("state")
                 in {
@@ -151,6 +212,15 @@ class TailRecovery:
             return {"state": "release_complete", "already_complete": True}
         proof = value.get("tail_recovery", {})
         require(proof.get("context") == self.context, "Another recovery owns this release")
+        prior = proof.get("receipt")
+        if (
+            stage in {"observation", "probe_create", "catalog"}
+            and prior
+            and not prior.get("execution_requested")
+            and "resume" not in value["stages"]
+        ):
+            self.revalidate(stage, proof)
+            return {"state": "stage_complete", "stage": stage}
         if stage not in TAIL or stage in value["stages"]:
             return {"state": "stage_complete", "stage": stage, "already_complete": True}
         require(stage == STAGES[len(value["stages"])], "Recovery stage out of order")
@@ -164,10 +234,8 @@ class TailRecovery:
                 self.clock(),
             )
             return {"state": "stage_complete", "stage": stage}
-        if stage in {"cleanup_probe", "cleanup_probe_check"} and value.get("inline_recovery"):
-            from inline_recovery_runner import observer_record
-
-            value = observer_record(value)
+        if stage in {"cleanup_probe", "cleanup_probe_check"}:
+            value = self.virtual_record()
         deadline = self.clock() + 1500
         while worker_readiness(stage, value, self.profile):
             require(self.clock() < deadline, "Recovery worker readiness timed out")
@@ -186,7 +254,12 @@ class TailRecovery:
                 self.clock(),
             )
         if stage == "resume":
-            self.stages.confirmation = value.get("inline_recovery", {}).get("catalog_confirmation")
+            if not prior.get("execution_requested"):
+                require(
+                    proof.get("fresh_catalog") and proof.get("catalog_confirmation"),
+                    "Recovery catalog missing",
+                )
+                self.stages.confirmation = proof["catalog_confirmation"]
             documents = self.stages.recover_resume(
                 arguments, self.record.value, proof["receipt"], proof["approval"]
             )

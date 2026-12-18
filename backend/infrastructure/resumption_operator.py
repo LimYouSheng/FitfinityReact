@@ -65,8 +65,25 @@ def execute_step(
     if approval is not None:
         from release_finalize import approval_deadline
 
-        require(mode in RECOVERY | {"resume-finalize"}, "Recovery cannot replay resumption writes")
-        approval_deadline(review, approval, time.time())
+        require(
+            mode in RECOVERY | {"resume-finalize", "resume-execute"},
+            "Recovery cannot replay resumption writes",
+        )
+        deadline = approval_deadline(review, approval, time.time())
+        if mode == "resume-execute":
+            from datetime import datetime
+
+            from release_tail_recovery import ready_resume
+
+            require(
+                prior is not None
+                and ready_resume(prior, review, time.time(), revalidate=True)
+                and isinstance(confirmation, dict)
+                and confirmation.get("run") == approval["context"]["run_id"]
+                and datetime.fromisoformat(confirmation["observed_at"]).timestamp()
+                >= deadline - 3600,
+                "Fresh catalog from this protected recovery required",
+            )
     settings = validate(review["resumption"], recovery=mode in RECOVERY or approval is not None)
     original_review = {key: value for key, value in review.items() if key != "resumption"}
     require(
@@ -113,6 +130,11 @@ def execute_step(
     if review.get("feature_values") and mode not in {"resume-inspect", "resume-finalize-inspect"}:
         check_rollout_access(original_review, candidate, call, profile)
     expanded = expanded_rollout(original_review, original, candidate)
+    if approval is not None and mode == "resume-execute":
+        from release_health import installed_target
+
+        require(capacity == 0, "Retained release must still be paused")
+        installed_target(expanded, evidence, call, profile=profile)
     plan = resumption_plan(
         expanded,
         evidence,
@@ -183,6 +205,9 @@ def execute_step(
         profile=profile,
         prior=prior,
         confirmation=confirmation,
+        approval={**approval, "review_sha256": digest(plan["review"])}
+        if approval and mode == "resume-execute"
+        else None,
     )
     if mode == "resume-health":
         from release_health import read_url, verify

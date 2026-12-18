@@ -11,7 +11,7 @@ from release_observation import digest
 
 
 def approval_deadline(review, approval, now):
-    """Bind renewed finalization authority to this freshly approved canonical job."""
+    """Bind renewed resume or finalization authority to this freshly approved canonical job."""
     if approval is None:
         return review["expires_at"]
     context = approval.get("context", {})
