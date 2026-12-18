@@ -238,6 +238,7 @@ def main():
                 frontend,
                 image_candidate,
                 producer,
+                retained_archive,
             )
 
             previous = None
@@ -251,7 +252,8 @@ def main():
                 Path(os.environ["RUNNER_TEMP"])
                 / "release-evidence/rollout-artifacts/frontend/release-frontend/dist-api-test"
             )
-            material = None if previous else image_candidate(original)
+            archive = retained_archive(original)
+            material = None if previous else image_candidate(original, retained=archive)
             if material is not None:
                 from image_recovery_source import prepare
 
@@ -264,7 +266,16 @@ def main():
                 )
                 artifact = material["artifact"]
             else:
-                artifact = frontend(original, destination)
+                artifact = frontend(original, destination, retained=archive)
+                if artifact.get("prepared_only"):
+                    from image_recovery_source import checkout
+
+                    require(not previous, "Boundary recovery requires only the original run")
+                    checkout(
+                        Path.cwd(),
+                        Path(os.environ["RUNNER_TEMP"]) / "release-original-source",
+                        original["source_sha"],
+                    )
             with recovery_metadata.open("x") as stream:
                 json.dump(
                     {
@@ -378,10 +389,16 @@ def main():
             )
             source = claimed_source
     record = ReleaseRecord(profile, source, retained_read, retained_write)
+    prepared = metadata.get("artifact", {}).get("prepared_only") is True
     try:
+        if stage == "image" and (not original or prepared or metadata.get("image")):
+            from release_stage_inputs import check_boundary
+
+            with credentials.use("journal"):
+                check_boundary(value, profile)
         repo = (
             Path(os.environ["RUNNER_TEMP"]) / "release-original-source"
-            if metadata.get("image") or imported_image
+            if metadata.get("image") or imported_image or prepared
             else Path.cwd()
         )
         stages = Stages(repo, root, profile, journal, retained_image=imported_image)
@@ -473,6 +490,11 @@ def main():
                 else Recovery
             )
             options = {} if recovery_type is TailRecovery else {"continuation": previous}
+            if prepared:
+                from prepared_recovery import PreparedRecovery
+
+                recovery_type = PreparedRecovery
+                options = {"artifact": metadata["artifact"]}
             result = recovery_type(
                 record,
                 profile,

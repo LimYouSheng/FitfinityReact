@@ -35,6 +35,25 @@ def inputs(record, stage):
     return record["stages"][stage]["evidence"]["dispatch_inputs"]
 
 
+def check_boundary(configuration, profile):
+    """Check both template owners before claiming the target or pausing any traffic."""
+    from release_features import prepare
+
+    if not configuration.get("email_boundary"):
+        return
+
+    def read(service, operation, values):
+        return aws(service, operation, values, profile=profile, read_only=True)
+
+    installed = template(read, identities(profile)["hosting_stack"])
+    arguments, _ = rollout_arguments(configuration, installed, profile, read)
+    result = prepare(installed, arguments.pop("feature_values"), profile=profile, **arguments)
+    require(
+        not result["boundary_update_required"],
+        "Install the reviewed API permissions boundary before release",
+    )
+
+
 def plan(stage, record, configuration, profile, *, now, new_id=lambda: uuid.uuid4().hex):
     """Prepare operational inputs without AWS calls or implicit adoption of an existing pause."""
     target = configuration["target"]
@@ -220,7 +239,7 @@ def plan(stage, record, configuration, profile, *, now, new_id=lambda: uuid.uuid
         if email_review.get("external_boundary"):
             require(
                 not proposed["feature_review"]["boundary_update_required"],
-                "Install the prepared email boundary before rollout",
+                "Install the reviewed API permissions boundary before rollout",
             )
         backup = document(record, "backup", "maintenance-receipt.json")["identity"]
         review = {

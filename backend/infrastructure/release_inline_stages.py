@@ -207,12 +207,33 @@ class Stages:
         require(documents, "Stage did not produce evidence")
         return documents
 
+    def bound_evidence(self, record, inputs, fresh_probe=None):
+        """Bind exact application sources, frontend, image, migration and private catalog."""
+        source = record["identity"]["source_sha"]
+        image = document(record, "image", "fitfinity-image-candidate.json")
+        upgraded = record["stages"]["upgrade"]["outcome"] == "complete"
+        evidence = validate_evidence(
+            document(record, "prepare", "release-readiness.json"),
+            self.artifacts / "frontend/release-frontend/dist-api-test",
+            image,
+            document(record, "upgrade", "schema-upgrade-receipt.json") if upgraded else None,
+            document(record, "post_upgrade_catalog", "schema-probe-receipt.json"),
+            repo=self.repo,
+            source_inventory=source_check(self.repo, source),
+            profile=self.profile,
+            database="fitfinity",
+            schema_action="upgrade" if upgraded else "unchanged",
+            now=time.time(),
+            fresh_probe=fresh_probe,
+        )
+        evidence["producer_runs"] = json.loads(inputs["producer_runs_json"])
+        return evidence
+
     def rollout(self, stage, inputs, record, folder, documents):
         """Verify installed rollout, then resume and health-check from its saved receipt."""
         from resumption_operator import execute_step as resume_step
 
-        source = record["identity"]["source_sha"]
-        if stage == "rollout":
+        if stage == "rollout" and self.evidence is None:
             self.artifacts.mkdir(mode=0o700)
             (self.artifacts / "frontend").mkdir()
             shutil.copytree(self.frontend, self.artifacts / "frontend/release-frontend")
@@ -220,22 +241,7 @@ class Stages:
             image = document(record, "image", "fitfinity-image-candidate.json")
             (self.artifacts / "image/fitfinity-image-candidate.json").write_text(json.dumps(image))
         if self.evidence is None and self.artifacts.is_dir():
-            image = document(record, "image", "fitfinity-image-candidate.json")
-            upgraded = record["stages"]["upgrade"]["outcome"] == "complete"
-            self.evidence = validate_evidence(
-                document(record, "prepare", "release-readiness.json"),
-                self.artifacts / "frontend/release-frontend/dist-api-test",
-                image,
-                document(record, "upgrade", "schema-upgrade-receipt.json") if upgraded else None,
-                document(record, "post_upgrade_catalog", "schema-probe-receipt.json"),
-                repo=self.repo,
-                source_inventory=source_check(self.repo, source),
-                profile=self.profile,
-                database="fitfinity",
-                schema_action="upgrade" if upgraded else "unchanged",
-                now=time.time(),
-            )
-            self.evidence["producer_runs"] = json.loads(inputs["producer_runs_json"])
+            self.evidence = self.bound_evidence(record, inputs)
         require(self.evidence is not None, "Original same-run rollout evidence required")
         journal = self.journal(folder / "rollout-receipt.json")
         review = json.loads(inputs["review_json"])
