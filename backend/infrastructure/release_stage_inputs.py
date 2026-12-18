@@ -39,8 +39,8 @@ def check_boundary(configuration, profile):
     """Check both template owners before claiming the target or pausing any traffic."""
     from release_features import prepare
 
-    if not configuration.get("email_boundary"):
-        return
+    if not configuration.get("email_boundary") and not configuration.get("message_socket_api_id"):
+        return None
 
     def read(service, operation, values):
         return aws(service, operation, values, profile=profile, read_only=True)
@@ -52,6 +52,23 @@ def check_boundary(configuration, profile):
         not result["boundary_update_required"],
         "Install the reviewed API permissions boundary before release",
     )
+    if not configuration.get("message_socket_api_id"):
+        return None
+    resources = installed["Resources"]
+    owner = arguments.get("boundary_template") or installed
+    policy = owner["Resources"][result["boundary_resource"]]["Properties"]["PolicyDocument"]
+    return resources["ApiRole"]["Properties"], policy
+
+
+def check_publisher(configuration, profile, snapshot):
+    """Verify effective IAM with the hosting reader before claiming a release."""
+    from release_features import verify_effective
+
+    def read(service, operation, values):
+        return aws(service, operation, values, profile=profile, read_only=True)
+
+    role, boundary = snapshot
+    verify_effective(read, profile, role, boundary, api=configuration["message_socket_api_id"])
 
 
 def plan(stage, record, configuration, profile, *, now, new_id=lambda: uuid.uuid4().hex):

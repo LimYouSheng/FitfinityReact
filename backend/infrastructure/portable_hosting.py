@@ -31,11 +31,14 @@ def bindings(profile, values):
     target = identities(profile)
     require(
         isinstance(values, dict)
-        and FIELDS <= set(values) <= FIELDS | {"features", "email", "authentication"},
+        and FIELDS
+        <= set(values)
+        <= FIELDS | {"features", "email", "authentication", "message_socket_api_id"},
         "Exact hosting bindings required",
     )
     features(values)
     authentication(values)
+    socket_id(values)
     email_runtime.checked(target, values.get("email"))
     account, region = target["account"], target["region"]
     secret_root = (
@@ -76,6 +79,35 @@ def bindings(profile, values):
             f"Invalid hosting {key}",
         )
     return target
+
+
+def socket_id(values):
+    """Only an explicit public API ID may identify the separately managed publisher."""
+    if "message_socket_api_id" not in values:
+        return None
+    api = values["message_socket_api_id"]
+    require(isinstance(api, str) and re.fullmatch("[a-z0-9]{10}", api), "Invalid message socket ID")
+    return api
+
+
+def publisher_statement(target, api):
+    """Independently check the exact grant rendered by the live inbox stack."""
+    socket_id({"message_socket_api_id": api})
+    return {
+        "Effect": "Allow",
+        "Action": "dynamodb:PutItem",
+        "Resource": (
+            f"arn:aws:dynamodb:{target['region']}:{target['account']}:table/fitfinity-live-{api}"
+        ),
+        "Condition": {"ForAllValues:StringLike": {"dynamodb:LeadingKeys": ["ticket#*", "wake#*"]}},
+    }
+
+
+def runtime_boundary(target, access, api):
+    """The runtime and publisher share one boundary but have different policy owners."""
+    if api is None:
+        return access
+    return policy([*access["Statement"], publisher_statement(target, api)])
 
 
 def authentication(values):
@@ -246,7 +278,7 @@ def prepare(profile, values, *, frontend_prefix, edge_arn):
         "IAM::ManagedPolicy",
         {
             "ManagedPolicyName": target["resource_prefix"] + "-hosting-api-boundary",
-            "PolicyDocument": access,
+            "PolicyDocument": runtime_boundary(target, access, socket_id(values)),
         },
     )
     resources["ApiRole"]["Properties"]["PermissionsBoundary"] = {"Ref": "RuntimeBoundary"}

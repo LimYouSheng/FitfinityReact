@@ -272,7 +272,7 @@ class Stages:
         documents[journal.path.name] = journal.value
 
     def recover_resume(self, inputs, record, prior, approval):
-        """Verify applied resumption and finalize once; never create/execute a change set."""
+        """Advance only an inspected unexecuted change, or verify an already applied one."""
         from release_completion import frontend_index
         from release_execution import template
         from release_health import read_url, verify_installed
@@ -300,10 +300,22 @@ class Stages:
                 profile=self.profile,
                 verified=verified,
                 prior=previous,
-                approval=approval,
+                approval=None if mode == "resume-execute" else approval,
+                confirmation=self.confirmation,
             )
 
         runner = Milestone(step, journal.save)
+        if not prior.get("execution_requested"):
+            from release_finalize import approval_deadline
+            from release_milestones import change_set_ready, verify_submitted
+            from release_tail_recovery import ready_resume
+
+            approval_deadline(review, approval, time.time())
+            require(ready_resume(prior, review, time.time()), "Original available resume required")
+            observed = runner.run("resume-inspect", prior)
+            require(change_set_ready(observed), "Original resumption no longer available")
+            submitted = runner.run("resume-execute", observed)
+            prior = verify_submitted(runner, "resume-verify", submitted)
         if prior.get("finalization_requested"):
             candidate = template(call, review["stack_arn"])
             require(

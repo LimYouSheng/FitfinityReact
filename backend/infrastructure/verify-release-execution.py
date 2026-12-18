@@ -1292,7 +1292,10 @@ class ExecutionTests(unittest.TestCase):
     def test_actions_recovery_renews_expired_finalization_without_redeploy(self):
         self.exercise_actions_resumption(renewed=True)
 
-    def exercise_actions_resumption(self, *, renewed=False):
+    def test_inspected_resume_is_executed_once_by_protected_recovery(self):
+        self.exercise_actions_resumption(available=True)
+
+    def exercise_actions_resumption(self, *, renewed=False, available=False):
         import os
 
         from release_rollout import resumption_plan
@@ -1426,6 +1429,65 @@ class ExecutionTests(unittest.TestCase):
             return self.receipts[-1]
 
         created = run("resume-create")
+        if available:
+            from types import SimpleNamespace
+
+            from release_inline_stages import Stages
+
+            self.stack["StackStatus"] = "UPDATE_COMPLETE"
+            prior = {**run("resume-inspect", created), "milestone_phase": "resume-inspect"}
+            self.assertNotIn("execution_requested", prior)
+            actions = []
+
+            def protected(service, operation, arguments, **kwargs):
+                actions.append(operation)
+                if operation == "untag-resource":
+                    for key in arguments["TagKeys"]:
+                        del self.function["Tags"][key]
+                    return {}
+                return call(service, operation, arguments)
+
+            journal = SimpleNamespace(save=self.receipts.append)
+            stages = Stages(root, root, self.profile, lambda path: journal)
+            stages.artifacts = root
+            record = {
+                "stages": {
+                    "rollout": {"evidence": {"documents": {"rollout-receipt.json": verified}}}
+                }
+            }
+            repository = self.profile["github_repository"]
+            context = {
+                "repository": repository,
+                "run_id": "987",
+                "attempt": "1",
+                "source_sha": "f" * 40,
+                "workflow_ref": repository + "/.github/workflows/aws-release.yml@refs/heads/main",
+            }
+            approval = {"context": context, "review_sha256": digest(review), "expires_at": 2000}
+            env = {
+                "GITHUB_ACTIONS": "true",
+                "GITHUB_EVENT_NAME": "workflow_dispatch",
+                "GITHUB_REF": "refs/heads/main",
+                "GITHUB_RUN_ATTEMPT": "1",
+                "GITHUB_RUN_ID": "987",
+                "GITHUB_SHA": "f" * 40,
+                "GITHUB_REPOSITORY": repository,
+                "GITHUB_WORKFLOW_REF": context["workflow_ref"],
+            }
+            with (
+                patch.dict(os.environ, env),
+                patch("time.time", return_value=1500),
+                patch("release_health.read_url", read),
+                patch("release_inline_stages.rollout_aws", protected),
+            ):
+                result = stages.recover_resume(
+                    {"review_json": json.dumps(review)}, record, prior, approval
+                )
+            self.assertEqual(result["rollout-receipt.json"]["state"], "maintenance_finalized")
+            self.assertEqual(actions.count("execute-change-set"), 1)
+            self.assertNotIn("create-change-set", actions)
+            self.assertEqual(self.concurrency, 2)
+            return
         with self.assertRaisesRegex(RuntimeError, "never replay"):
             run("resume-create", created)
         self.uncertain = "execute-change-set"

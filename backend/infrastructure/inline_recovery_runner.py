@@ -27,6 +27,24 @@ from schema_probe_operator import aws as probe_aws
 from schema_probe_plan import prepare_review
 
 
+def observer_record(record):
+    """Use the replacement observer for both upload and later cleanup."""
+    value = deepcopy(record)
+    proof = value["inline_recovery"]
+    if "probe_review" in proof:
+        value["stages"]["prepare"]["evidence"]["documents"]["schema-probe-review/review.json"] = (
+            proof["probe_review"]
+        )
+    if "probe_created" in proof:
+        value["stages"]["probe_create"]["evidence"]["documents"]["schema-probe-receipt.json"] = (
+            proof["probe_created"]
+        )
+        value["stages"]["probe_create"]["evidence"]["dispatch_inputs"]["operation_id"] = proof[
+            "probe_operation"
+        ]
+    return value
+
+
 class Recovery:
     """Keep recovery evidence separate from the original completed stage ledger."""
 
@@ -77,20 +95,7 @@ class Recovery:
 
     def virtual_record(self):
         """Use the explicitly replaced observer without rewriting historical stage evidence."""
-        value = deepcopy(self.record.value)
-        proof = value["inline_recovery"]
-        if "probe_review" in proof:
-            value["stages"]["prepare"]["evidence"]["documents"][
-                "schema-probe-review/review.json"
-            ] = proof["probe_review"]
-        if "probe_created" in proof:
-            value["stages"]["probe_create"]["evidence"]["documents"][
-                "schema-probe-receipt.json"
-            ] = proof["probe_created"]
-            value["stages"]["probe_create"]["evidence"]["dispatch_inputs"]["operation_id"] = proof[
-                "probe_operation"
-            ]
-        return value
+        return observer_record(self.record.value)
 
     def paused(self):
         """Verify the installed template and pause before replacing the observer."""

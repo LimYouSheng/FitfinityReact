@@ -8,7 +8,7 @@ from pathlib import Path
 
 from deployment_profile import identities
 from operator_checks import require
-from operator_errors import decode_response, provider_failure, run_process
+from operator_errors import OperatorFailure, decode_response, provider_failure, run_process
 
 OPERATIONS = {
     ("sts", "get-caller-identity"),
@@ -64,30 +64,34 @@ def aws(service, operation, values, *, profile, read_only=False):
             path = Path(temporary) / "object"
             path.write_bytes(body)
             extra = ["--body", str(path)]
-        result = run_process(
-            [
-                "aws",
-                service,
-                operation,
-                "--cli-input-json",
-                json.dumps(values),
-                *extra,
-                "--region",
-                identities(profile)["region"],
-                "--output",
-                "json",
-                "--no-cli-pager",
-            ],
-            capture_output=True,
-            text=True,
-            timeout=60,
-            env={
-                **os.environ,
-                "AWS_MAX_ATTEMPTS": "1",
-                "AWS_EC2_METADATA_DISABLED": "true",
-                "AWS_IGNORE_CONFIGURED_ENDPOINT_URLS": "true",
-            },
-        )
+        try:
+            result = run_process(
+                [
+                    "aws",
+                    service,
+                    operation,
+                    "--cli-input-json",
+                    json.dumps(values),
+                    *extra,
+                    "--region",
+                    identities(profile)["region"],
+                    "--output",
+                    "json",
+                    "--no-cli-pager",
+                ],
+                capture_output=True,
+                text=True,
+                timeout=60,
+                env={
+                    **os.environ,
+                    "AWS_MAX_ATTEMPTS": "1",
+                    "AWS_EC2_METADATA_DISABLED": "true",
+                    "AWS_IGNORE_CONFIGURED_ENDPOINT_URLS": "true",
+                },
+            )
+        except OperatorFailure as error:
+            # Only the static operation allowlist may appear in retained diagnostics.
+            raise OperatorFailure(f"{service}.{operation}: {error}") from None
     if result.returncode != 0:
         missing = re.search(
             r"An error occurred \((404|NoSuchKey|NotFound)\) when calling the HeadObject operation",

@@ -6,7 +6,7 @@ import os
 import email_runtime
 from deployment_profile import identities, load
 from operator_checks import require
-from portable_hosting import authentication, bindings
+from portable_hosting import authentication, bindings, socket_id
 from release_execution import template
 from release_features import FEATURE_FLAGS, external_identity
 from release_observation import digest
@@ -16,6 +16,11 @@ def configured(configuration, profile):
     """Reject incomplete feature configuration before any release is paused."""
     if "authentication" in configuration:
         authentication(configuration)
+    if socket_id(configuration):
+        require(
+            configuration.get("email") is not None or "authentication" in configuration,
+            "Live inbox requires a reviewed feature rollout",
+        )
     value = configuration.get("email")
     if value is None and "authentication" not in configuration:
         require("email_boundary" not in configuration, "Email boundary requires email bindings")
@@ -71,6 +76,8 @@ def rollout_arguments(configuration, installed, profile, call):
     values = hosting_values(installed, profile, email)
     if "authentication" in configuration:
         values["authentication"] = dict(authentication(configuration))
+    if api := socket_id(configuration):
+        values["message_socket_api_id"] = api
     args = {"feature_values": values}
     review = {"feature_values": values}
     boundary = installed["Resources"]["ApiRole"]["Properties"]["PermissionsBoundary"]
@@ -89,6 +96,10 @@ def rollout_arguments(configuration, installed, profile, call):
 def verify_review(configuration, review, profile):
     """Compare new rollout intent; recovery continues using its original frozen review."""
     email = configured(configuration, profile)
+    require(
+        socket_id(review.get("feature_values", {})) == socket_id(configuration),
+        "Reviewed message socket differs from release configuration",
+    )
     requested = review.get("feature_values", {}).get("email")
     require(requested == email, "Reviewed email settings differ from release configuration")
     require(

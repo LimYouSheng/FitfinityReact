@@ -119,6 +119,7 @@ def advance(action, review, hosting, owner, call, persist, *, profile, prior=Non
             profile,
             hosting["Resources"]["ApiRole"]["Properties"],
             active["Resources"][logical]["Properties"]["PolicyDocument"],
+            api=review["feature_values"].get("message_socket_api_id"),
         )
 
     def save(receipt):

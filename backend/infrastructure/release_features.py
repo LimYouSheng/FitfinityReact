@@ -14,8 +14,11 @@ from portable_hosting import (
     authentication,
     bindings,
     features,
+    publisher_statement,
     recovery_enabled,
     runtime_access,
+    runtime_boundary,
+    socket_id,
 )
 from portable_services import media_bucket, policy
 from release_observation import digest
@@ -139,9 +142,11 @@ def prepare(template, values, *, profile, boundary_template=None, boundary_templ
         external = deepcopy(boundary_template)
     recovery = recovery_enabled(values, installed=installed_recovery(env))
     access = runtime_access(target, values, recovery=recovery)
-    accepted_boundary_policies = [previous_access]
+    api = socket_id(values)
+    boundary_access = runtime_boundary(target, access, api)
+    accepted_boundary_policies = [runtime_boundary(target, previous_access, api)]
     if external is not None:
-        accepted_boundary_policies.append(access)
+        accepted_boundary_policies.extend([previous_access, boundary_access])
     require(
         observed.get("Type") == "AWS::IAM::ManagedPolicy"
         and observed.get("Properties", {}).get("ManagedPolicyName") == policy_name
@@ -154,7 +159,7 @@ def prepare(template, values, *, profile, boundary_template=None, boundary_templ
     candidate["Resources"]["ApiRole"]["Properties"]["Policies"][0]["PolicyDocument"] = access
     boundary_owner = external if external is not None else candidate
     boundary_owner["Resources"][boundary_resource]["Properties"]["PolicyDocument"] = deepcopy(
-        access
+        boundary_access
     )
     enabled = features(values)
     desired = candidate["Resources"]["ApiFunction"]["Properties"]["Environment"]["Variables"]
@@ -308,7 +313,7 @@ def iam_document(value):
     return value
 
 
-def verify_effective(call, profile, role, boundary_document):
+def verify_effective(call, profile, role, boundary_document, *, api=None):
     """Verify the actual runtime identity, inline policy and boundary's active default version."""
     target = identities(profile)
     name = target["resource_prefix"] + "-hosting-api"
@@ -325,21 +330,27 @@ def verify_effective(call, profile, role, boundary_document):
         "Actual runtime trust, identity or boundary differs",
     )
     expected = role["Policies"][0]
+    policies = {expected["PolicyName"]: expected["PolicyDocument"]}
+    if api is not None:
+        publisher = "Publish-" + api
+        require(publisher not in policies, "Publisher and hosting policy names collide")
+        policies[publisher] = policy([publisher_statement(target, api)])
     inline = call("iam", "list-role-policies", role_args)
     attached = call("iam", "list-attached-role-policies", role_args)
     require(
         not any(page.get(key) for page in (inline, attached) for key in ("IsTruncated", "Marker"))
-        and inline.get("PolicyNames") == [expected["PolicyName"]]
+        and sorted(inline.get("PolicyNames", [])) == sorted(policies)
         and attached.get("AttachedPolicies") == [],
         "Actual runtime policy inventory differs",
     )
-    document = call("iam", "get-role-policy", {**role_args, "PolicyName": expected["PolicyName"]})
-    require(
-        document.get("RoleName") == name
-        and document.get("PolicyName") == expected["PolicyName"]
-        and iam_document(document.get("PolicyDocument")) == expected["PolicyDocument"],
-        "Actual runtime inline policy differs",
-    )
+    for policy_name, approved in policies.items():
+        document = call("iam", "get-role-policy", {**role_args, "PolicyName": policy_name})
+        require(
+            document.get("RoleName") == name
+            and document.get("PolicyName") == policy_name
+            and iam_document(document.get("PolicyDocument")) == approved,
+            "Actual runtime inline policy differs",
+        )
     policy_args = {"PolicyArn": arn}
     current = call("iam", "get-policy", policy_args)["Policy"]
     version_id = current.get("DefaultVersionId")
@@ -409,6 +420,8 @@ def check_rollout_access(review, hosting, call, profile, external=None):
         logical = boundary["Ref"]
         check_boundary_resource(call, profile, review["stack_arn"], logical)
         policy_resource = hosting["Resources"][logical]
+    api = socket_id(review.get("feature_values") or {})
+    expected = runtime_boundary(identities(profile), expected, api)
     require(
         policy_resource.get("Type") == "AWS::IAM::ManagedPolicy"
         and policy_resource["Properties"].get("ManagedPolicyName")
@@ -416,7 +429,7 @@ def check_rollout_access(review, hosting, call, profile, external=None):
         and policy_resource["Properties"].get("PolicyDocument") == expected,
         "Installed owner does not contain the reviewed boundary policy",
     )
-    verify_effective(call, profile, role, expected)
+    verify_effective(call, profile, role, expected, api=api)
 
 
 def checked_state(state, profile):
@@ -495,5 +508,7 @@ def restore_state(template, state, values, profile):
     role["Policies"][0]["PolicyDocument"] = access
     boundary = role["PermissionsBoundary"]
     if isinstance(boundary, dict) and set(boundary) == {"Ref"}:
-        resources[boundary["Ref"]]["Properties"]["PolicyDocument"] = deepcopy(access)
+        resources[boundary["Ref"]]["Properties"]["PolicyDocument"] = runtime_boundary(
+            target, deepcopy(access), socket_id(values)
+        )
     return restored

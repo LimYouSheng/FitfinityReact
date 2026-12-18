@@ -1,6 +1,6 @@
 # Manual deployment steps
 
-*Documentation review · 18 December 2026, 22:07 SGT*
+*Documentation review · 18 December 2026, 22:54 SGT*
 
 [Deployment](../index.md) · [Workflow reference](index.md) · [First installation](../master-script/index.md)
 
@@ -214,6 +214,39 @@ Use only for an identified historical operation. Keep these four workflows out o
 | [Evaluate Existing Test Image](../../../.github/workflows/aws-image-accept.yml) | `digest` comes from the legacy candidate. `build_run` and `build_attempt` come from its original main Pages producer. Get `artifact_id` from that run's artifact download link. Only use a reviewed main policy's `approval_id` for an approved exception. Leave it blank for strict review. |
 | [Prove Private Test Runtime](../../../.github/workflows/aws-private-runtime.yml) | Select the authorized `mode` from the original plan or receipt. Retain `operation_id` and the previous runtime URL ID as `resume_run` for continuation. |
 | [Manage Test Hosting](../../../.github/workflows/aws-test-hosting.yml) | Use the original hosting `operation_id` and appropriate `mode`. Get `release_run` from the successful release-mode URL for that main SHA, `review_token` from the prepared change set and `resume_run` from the previous hosting receipt's run. Keep `source_transition` false outside its single historical recovery. |
+
+## Restore an available capacity change
+
+1. Inspect the failed run's authenticated release archive, private journal and CloudFormation change set. Confirm a verified paused rollout, pending resume and latest phase `resume-inspect` with `CREATE_COMPLETE`, `AVAILABLE`, stable stack and no execution or finalization intent. Compare original stack and change set IDs, zero capacity, prior positive capacity, alias, review expiry, unchanged template except concurrency and current scan and catalog freshness. Stop for conflicting evidence or expiry.
+2. After the recovery code passes main verification, check the shared slot and use **AWS - Coordinate Release → Run workflow** on main with the target and the failed **resume** run ID in `recovery_run`. Leave the other run IDs empty. For [50313791540](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50313791540) use developer and that ID. Review the protected environment for this manual operation. Never rerun an earlier job.
+3. The coordinator verifies the original application and any intervening recovery producer, archive, journal, claim, receipt and review. It re-inspects the retained change, validates artifacts and IAM and persists execution intent before the first execution. An already submitted change can only be verified. It checks public health and finalization, then cleans up the upgrade worker and the actual replacement observer. Verify the final release record. A local CLI timeout alone never establishes whether a write happened.
+
+## Delivery setup and verification
+
+Use a trusted private checkout of the green revision with the backend's locked Python environment, authenticated operator and matched target region. Keep output outside Git. Never copy secrets into GitHub variables, logs or chat. Obtain the full target profile from the matching entry of `FITFINITY_DEPLOYMENT_TARGETS_JSON` and save only that entry privately as `$PROFILE`. Use separate approvals for provider changes, IAM and new resources.
+
+1. Set `REVIEW_DIR` to a new private parent directory. Put the approved test addresses one per line in a private file `$RECIPIENTS`. From the repository root run the read-only review.
+
+```bash
+umask 077
+export PYTHONPATH="$PWD/backend"
+python3 backend/infrastructure/delivery_setup.py --profile "$PROFILE" --output "$REVIEW_DIR/before" --recipients "$RECIPIENTS"
+```
+
+2. **Cognito** — Compare `invitation.json` to the installed original template. Use CloudFormation → existing Cognito stack → Create change set → Replace current template. Preserve parameters. Accept only an in-place StaffPool invitation body change. Verify the resulting live invitation, portal links, temporary credential placeholders and single authenticator entry per account. Never recreate a user to test wording.
+3. **Live SES email** — Read `report.json` for sender, production access, recipient counts, API flag and dispatcher schedule. Verify the exact private queue, actual rule target and eligible reminders using [mail preflight](../email.md#developer-walkthrough-mail-preflight). Resolve unverified recipients before sandbox testing. Verify real provider acceptance and inbox receipt separately.
+4. **DynamoDB, WebSockets and Lambda** — Review `messages.json` and `parameters.json`. Use the serving origin and role recorded there. Create a change set for `<resource_prefix>-messages` with IAM capability, using CREATE only if absent. Inspect the on-demand table, expiry, stream, handler, logs, live routes, trigger and scoped publisher before execution. Verify regional egress. On subsequent reviews run the command again with `--with-stack` and a new output directory. Check that the active stage and enabled stream target match. The API ID and table ARN must match the physical stack outputs.
+5. **IAM and GitHub** — For the separate owner, inspect the generated `boundary.json`. Follow [external policy installation](#install-and-verify-an-external-policy-change). Only the exact table's PutItem grant for ticket and wake keys may be added. Run the review again after installation. Require `boundary_change_required=false`. In `FITFINITY_RELEASE_CONFIG_JSON`, keep the existing target, email and authentication settings. Set top-level `message_socket_api_id` from the report and `email_boundary.template_sha256` from the verified installed template. The coordinator verifies the declared policy, inventory and live boundary before the pause. Never grant general DynamoDB access.
+6. **Web Push** — Confirm migration 0069, runtime grants, compatible active readers and approved scope. Get `API` from the verified report, `CONTACT` as an approved monitored mailto URI and `VERSION` as the current AWSCURRENT version ID in Secrets Manager for the serving auth secret. Generate and retain one operation ID. The private settings command writes a staged version and conditionally promotes it. Existing signing material stays in place.
+
+```bash
+OPERATION=$(python3 backend/infrastructure/delivery_activation.py operation-id)
+python3 backend/infrastructure/delivery_activation.py apply-private-settings --profile "$PROFILE" --api "$API" --contact "$CONTACT" --version "$VERSION" --operation "$OPERATION"
+python3 backend/infrastructure/delivery_activation.py policy-sql "$APPROVED_EVENTS" > "$REVIEW_DIR/push.sql"
+```
+
+7. If interrupted, inspect version IDs and staging labels before any further request. Do not replay promotion, rotate a key or remove a version on uncertainty. Use `APPROVED_EVENTS` for a private JSON file containing only reviewed enabled event and role pairs, for example `{"permissions":{"admin":true}}` for that single test. Review the SQL and target identity. Use a private database operator session with psql and `-f` only after approval. The first activation refuses any existing policy configuration.
+8. Run the coordinated refresh after checks. Verify the live alias, blue banner, authorized refresh, preserved draft, unrelated user exclusion and reconnection. Test opt-in and one closed-app permission alert, then opt-out and sign-out. Keep each result open until verified. See [activation and reversal](index.md#live-inbox-and-device-alerts). For an interrupted reset or invite preserve the original ID and verify delivery before acting.
 
 ## Verify the result and hand over
 

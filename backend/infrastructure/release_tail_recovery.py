@@ -17,6 +17,36 @@ from release_stage_results import validate
 TAIL = STAGES[STAGES.index("resume") :]
 
 
+def owns_rollout(value, producer):
+    """Bind a previous recovery run to the exact earlier application it installed."""
+    proof = value.get("inline_recovery", {})
+    rollout = value.get("stages", {}).get("rollout", {}).get("evidence", {})
+    return (
+        proof.get("code_source") == producer["source_sha"]
+        and str(proof.get("run_id")) == producer["run_id"]
+        and rollout.get("run_id") == proof.get("run_id")
+        and proof.get("producer", {}).get("context", {}).get("source_sha")
+        == value["identity"]["source_sha"]
+    )
+
+
+def ready_resume(prior, review, now):
+    """Only the retained unexpired, unexecuted concurrency change may advance once."""
+    requested = review.get("resumption", {})
+    return (
+        prior.get("state") == "observed"
+        and prior.get("milestone_phase") == "resume-inspect"
+        and prior.get("change_set_status") == "CREATE_COMPLETE"
+        and prior.get("execution_status") == "AVAILABLE"
+        and prior.get("stack_status") == "UPDATE_COMPLETE"
+        and "execution_requested" not in prior
+        and "finalization_requested" not in prior
+        and bool(prior.get("change_set_arn"))
+        and requested.get("operation_id") == prior["identity"]["operation_id"]
+        and 0 < requested.get("expires_at", 0) - now <= 3600
+    )
+
+
 class TailRecovery:
     """Preserve completed stages and original pending operations across approved runs."""
 
@@ -75,7 +105,10 @@ class TailRecovery:
                 and prior.get("review_sha256") == digest(review)
                 and prior.get("verified_rollout_sha256") == digest(verified)
                 and prior.get("evidence") == verified["evidence"]
-                and prior.get("execution_requested") is True
+                and (
+                    prior.get("execution_requested") is True
+                    or ready_resume(prior, review, self.clock())
+                )
                 and prior.get("state")
                 in {
                     "execute_submitted",
@@ -131,6 +164,10 @@ class TailRecovery:
                 self.clock(),
             )
             return {"state": "stage_complete", "stage": stage}
+        if stage in {"cleanup_probe", "cleanup_probe_check"} and value.get("inline_recovery"):
+            from inline_recovery_runner import observer_record
+
+            value = observer_record(value)
         deadline = self.clock() + 1500
         while worker_readiness(stage, value, self.profile):
             require(self.clock() < deadline, "Recovery worker readiness timed out")
@@ -149,14 +186,13 @@ class TailRecovery:
                 self.clock(),
             )
         if stage == "resume":
+            self.stages.confirmation = value.get("inline_recovery", {}).get("catalog_confirmation")
             documents = self.stages.recover_resume(
                 arguments, self.record.value, proof["receipt"], proof["approval"]
             )
         elif retained and stage in {"cleanup_probe", "cleanup_upgrade"}:
             # A submitted or lost-response deletion is observed, never reissued.
-            documents = self.stages.run(
-                stage, {**arguments, "mode": "cleanup-check"}, self.record.value
-            )
+            documents = self.stages.run(stage, {**arguments, "mode": "cleanup-check"}, value)
             for receipt in documents.values():
                 require(
                     receipt.get("state") in {"cleanup_pending", "cleanup_verified"}
@@ -165,7 +201,7 @@ class TailRecovery:
                 )
                 receipt.update(state="cleanup_observed", recovered_by_observation=True)
         else:
-            documents = self.stages.run(stage, arguments, self.record.value)
+            documents = self.stages.run(stage, arguments, value)
         bundle = {
             "source_sha": self.record.identity["source_sha"],
             "run_id": int(self.context["run_id"]),

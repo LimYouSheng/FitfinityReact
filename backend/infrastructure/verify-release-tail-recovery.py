@@ -152,6 +152,54 @@ class TailRecoveryTests(unittest.TestCase):
             name = "schema-upgrade-receipt.json"
         return {name: receipt}
 
+    def test_available_resume_rejects_ambiguous_replaced_and_expired_intent(self):
+        from release_tail_recovery import ready_resume
+
+        review = {"resumption": {"operation_id": "a" * 32, "expires_at": 1500}}
+        prior = {
+            "identity": {"operation_id": "a" * 32},
+            "milestone_phase": "resume-inspect",
+            "change_set_status": "CREATE_COMPLETE",
+            "execution_status": "AVAILABLE",
+            "stack_status": "UPDATE_COMPLETE",
+            "state": "observed",
+            "change_set_arn": "original",
+        }
+        self.assertTrue(ready_resume(prior, review, 1000))
+        self.assertFalse(ready_resume(prior, review, 1500))
+        for key, value in (
+            ("execution_requested", True),
+            ("execution_requested", False),
+            ("change_set_arn", ""),
+            ("execution_status", "EXECUTE_COMPLETE"),
+            ("stack_status", "UPDATE_IN_PROGRESS"),
+            ("identity", {"operation_id": "b" * 32}),
+            ("milestone_phase", "resume-execute"),
+        ):
+            self.assertFalse(ready_resume({**prior, key: value}, review, 1000))
+
+    def test_recovery_producer_is_bound_to_claimed_application_and_new_probe(self):
+        from inline_recovery_runner import observer_record
+        from release_tail_recovery import owns_rollout
+
+        value = deepcopy(self.record.value)
+        value["inline_recovery"] = {
+            "run_id": 100,
+            "code_source": self.producer["source_sha"],
+            "producer": {"context": {"source_sha": self.record.identity["source_sha"]}},
+            "probe_created": {"stack_id": "replacement"},
+            "probe_operation": "b" * 32,
+            "probe_review": {"template_sha256": "a" * 64},
+        }
+        self.assertTrue(owns_rollout(value, self.producer))
+        self.assertFalse(owns_rollout(value, {**self.producer, "run_id": "123"}))
+        self.assertFalse(owns_rollout(value, {**self.producer, "source_sha": "0" * 40}))
+        current = observer_record(value)
+        probe = current["stages"]["probe_create"]["evidence"]
+        self.assertEqual(probe["dispatch_inputs"]["operation_id"], "b" * 32)
+        self.assertEqual(probe["documents"]["schema-probe-receipt.json"]["stack_id"], "replacement")
+        self.assertNotEqual(probe, value["stages"]["probe_create"]["evidence"])
+
     def test_real_coordinator_entry_selects_tail_recovery_without_upload_recovery(self):
         from release_inline import main
 
