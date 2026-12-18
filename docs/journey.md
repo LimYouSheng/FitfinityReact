@@ -1,6 +1,14 @@
 # Fitfinity complete journey
 
-*Last updated · 18 December 2026, 17:03 SGT*
+*Last updated · 18 December 2026, 19:36 SGT*
+
+## Developer image and release instructions
+
+18 December 2026 SGT. [PR 239](https://github.com/LimYouSheng/FitfinityReact/pull/239) merged at `36bc1adb7712b64a46ed5d0f6a608242242ebad6`. [Main verification](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50271486763) passed all 22 jobs on attempt 3 after runner availability interruptions. [Visual](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50271486745), [CodeQL](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50271486717) and [preparation](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50271486764) passed. The [automatic coordinator](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50285364910) was cancelled before protected execution to release the shared environment for the requested standalone check.
+
+[Standalone image attempt 1](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50285628193) published `sha256:2812980a62fc5e52424c97306a32ec69e99a40fc452e159b60d99d2e5f2ff6d3`. Both downloaded archives matched GitHub’s SHA256 digests. The two verification documents matched. The profile fingerprint matched the developer profile with the repository's immutable owner and repository IDs. Direct repository variable access returned HTTP 403. The retained ECR pages passed the strict scan evaluator with one medium finding, [CVE-2026-152923](https://nvd.nist.gov/vuln/detail/CVE-2026-152923) in `libsqlite3-0` version `3.46.1-7+deb13u2`. No waiver applied. The scan did not deploy the application. The [manual guide](deployment/workflows/manual.md) records the input lookup, review gate and supported handoff.
+
+On local branch `docs/manual-release-steps`, the source lookup selected main CI attempt 3. The read-only scan example reproduced the digest, counts and finding from the original candidate. Form review covered all 12 AWS workflows and 31 distinct input keys. Local `node scripts/preflight.mjs` passed, including 235 quality tests. Screenshot rendering was skipped by documentation scope. Unit discovery checked the inventory only. The docs branch has no hosted CI result.
 
 ## 18 December 2026 Singapore — Interrupted session reads
 
