@@ -43,7 +43,7 @@ class TailRecoveryTests(unittest.TestCase):
         }
         self.producer = {**self.context, "run_id": "100"}
         self.effects = []
-        self.fail = None
+        self.failure_stage = None
         self.deleting = False
         self.saved = []
         value = deepcopy(self.record.value)
@@ -93,6 +93,7 @@ class TailRecoveryTests(unittest.TestCase):
             recover_resume=self.resume,
             run=self.stage,
         )
+        self.now = 1000
         self.runner = self.make_runner()
         self.chain = patch(
             "release_tail_recovery.receipt_chain",
@@ -113,13 +114,17 @@ class TailRecoveryTests(unittest.TestCase):
             self.context,
             self.producer,
             None,
-            clock=lambda: 1000,
+            clock=lambda: self.now,
+            pause=self.advance,
         )
+
+    def advance(self, seconds):
+        self.now += seconds
 
     def resume(self, inputs, record, prior, approval):
         self.assertEqual(record["pending"]["operation_id"], "c" * 32)
         self.effects.append("verify-health")
-        if self.fail == "health":
+        if self.failure_stage == "health":
             raise RuntimeError("health unavailable")
         self.effects.append("finalize")
         return {"rollout-receipt.json": {**prior, "state": "maintenance_finalized"}}
@@ -127,7 +132,7 @@ class TailRecoveryTests(unittest.TestCase):
     def stage(self, stage, inputs, record):
         self.assertTrue(stage.startswith("cleanup"))
         self.effects.append(inputs["mode"] + ":" + stage)
-        if self.fail == stage:
+        if self.failure_stage == stage:
             self.deleting = True
             raise TimeoutError("deletion response lost")
         state = "cleanup_submitted" if inputs["mode"] == "cleanup" else "cleanup_verified"
@@ -192,12 +197,49 @@ class TailRecoveryTests(unittest.TestCase):
             change_set_arn="retained",
         )
         value = deepcopy(self.record.value)
-        value["inline_recovery"] = {
-            "probe_created": {"stack_id": "latest-observer"},
-            "probe_operation": "a" * 32,
-            "probe_review": {"bindings": {"expires_at": 900}, "template_sha256": "d" * 64},
-        }
         import hashlib
+
+        from schema_probe_plan import prepare_review
+
+        probe = import_module("verify-schema-probe-execution").ExecutionTests()
+        probe.setUp()
+        probe.sql = Path(__file__).with_name("read-schema.sql").read_bytes()
+        probe.binding.update(sql_sha256=hashlib.sha256(probe.sql).hexdigest(), expires_at=900)
+        probe.review = prepare_review(
+            probe.binding, self.record.identity["source_sha"], probe.sql, now=800
+        )
+        probe.tags["FitfinityTemplate"] = probe.review["template_sha256"]
+        probe.image["source_files"]["backend/infrastructure/read-schema.sql"] = probe.binding[
+            "sql_sha256"
+        ]
+        image = value["stages"]["image"]
+        image["evidence"]["documents"]["fitfinity-image-candidate.json"] = probe.image
+        image["evidence_sha256"] = record_digest(image["evidence"])
+        value["inline_recovery"] = {
+            "probe_created": {"stack_id": probe.stack},
+            "probe_operation": probe.operation,
+            "probe_review": probe.review,
+        }
+        self.probe = probe
+        self.writes = []
+
+        def provider(service, action, values, **kwargs):
+            result = probe.call(service, action, values)
+            if action == "delete-stack":
+                self.assertEqual(values["StackName"], probe.stack)
+                self.writes.append((action, self.now))
+                probe.status = "DELETE_COMPLETE"
+            if action == "create-stack":
+                self.writes.append((action, self.now))
+                return {"StackId": "new-observer"}
+            return result
+
+        for override in (
+            patch("inline_recovery_runner.probe_aws", side_effect=provider),
+            patch("release_tail_recovery.approval_deadline", return_value=4600),
+        ):
+            override.start()
+            self.addCleanup(override.stop)
 
         def observation(second):
             return {
@@ -228,30 +270,23 @@ class TailRecoveryTests(unittest.TestCase):
         current = self.expired_intent()
         original = deepcopy(self.record.value["pending"])
 
-        def replace(*, target):
-            self.assertEqual(target["stack_id"], "latest-observer")
-            self.runner.retain(
-                probe_operation="f" * 32,
-                probe_review={"template_sha256": "b" * 64},
-                probe_created={"stack_id": "new-observer"},
-            )
-
+        self.runner.run("probe_create")
+        self.assertEqual(self.writes, [("delete-stack", 1000)])
+        self.make_runner().run("catalog")
+        self.assertEqual(self.writes, [("delete-stack", 1000)])
+        self.advance(120)
         with (
-            patch("release_tail_recovery.approval_deadline", return_value=4600),
-            patch.object(self.runner, "replace_probe", side_effect=replace),
+            patch("inline_recovery_runner.worker_readiness", return_value=None),
+            patch.object(
+                self.stages, "run", return_value={"schema-probe-receipt.json": current}
+            ) as collect,
         ):
-            self.runner.run("probe_create")
-            with (
-                patch("inline_recovery_runner.worker_readiness", return_value=None),
-                patch.object(
-                    self.stages, "run", return_value={"schema-probe-receipt.json": current}
-                ) as collect,
-            ):
-                self.runner.run("catalog")
-            self.assertEqual(collect.call_args.args[1]["stack_id"], "new-observer")
+            self.make_runner().run("post_upgrade_catalog")
+        self.assertEqual(self.writes, [("delete-stack", 1000), ("create-stack", 1300)])
+        self.assertEqual(collect.call_args.args[1]["stack_id"], "new-observer")
         self.assertEqual(original, self.record.value["pending"])
         self.assertEqual(
-            self.record.value["inline_recovery"]["probe_created"]["stack_id"], "latest-observer"
+            self.record.value["inline_recovery"]["probe_created"]["stack_id"], self.probe.stack
         )
         self.runner.run("resume")
         self.assertEqual(
@@ -268,8 +303,120 @@ class TailRecoveryTests(unittest.TestCase):
             self.runner.run("cleanup_probe")
             self.assertEqual(cleanup.call_args.args[1]["stack_id"], "new-observer")
 
+    def restart(self, receipt):
+        self.producer = self.context
+        self.context = {**self.context, "run_id": "300"}
+        self.stages.root = self.root / "next"
+        self.stages.root.mkdir()
+        runner = self.make_runner()
+
+        def chain(profile, context, call, *, name="rollout-receipt.json"):
+            self.assertEqual(context, self.producer)
+            return (
+                self.base.original if name == "rollout-receipt.json" else receipt,
+                {"sha256": "1" * 64},
+            )
+
+        with patch("release_tail_recovery.receipt_chain", side_effect=chain):
+            runner.run("image")
+        runner.retain(pause_verified=True)
+        return runner
+
+    def test_verified_deletion_transfers_without_another_delete(self):
+        current = self.expired_intent()
+        self.runner.run("probe_create")
+        receipt = self.saved[-1]
+        self.assertEqual(receipt["state"], "cleanup_verified")
+        runner = self.restart(receipt)
+        runner.run("probe_create")
+        runner.run("catalog")
+        self.advance(350)
+        with (
+            patch("inline_recovery_runner.worker_readiness", return_value=None),
+            patch.object(self.stages, "run", return_value={"schema-probe-receipt.json": current}),
+        ):
+            runner.run("post_upgrade_catalog")
+        self.assertEqual(self.writes, [("delete-stack", 1000), ("create-stack", 1350)])
+        self.assertEqual(self.record.value["tail_recovery"]["catalog_confirmation"]["run"], "300")
+        with self.assertRaisesRegex(RuntimeError, "Independent deletion"):
+            runner.run("post_upgrade_catalog")
+
+    def test_foreign_deletion_receipt_cannot_transfer(self):
+        self.expired_intent()
+        self.runner.run("probe_create")
+        before = deepcopy(self.record.value)
+        with self.assertRaisesRegex(RuntimeError, "receipt differs"):
+            self.restart({**self.saved[-1], "stack_id": "foreign"})
+        self.assertEqual(self.record.refresh(), before)
+        self.assertEqual(self.writes, [("delete-stack", 1000)])
+
+    def test_uncertain_create_cannot_transfer_even_with_old_deletion_receipt(self):
+        self.expired_intent()
+        self.runner.run("probe_create")
+        self.runner.run("catalog")
+        receipt = self.saved[-1]
+        self.probe.overrides["create-stack"] = TimeoutError("response lost")
+        with self.assertRaisesRegex(TimeoutError, "response lost"):
+            self.runner.run("post_upgrade_catalog")
+        with self.assertRaisesRegex(RuntimeError, "intent cannot be replayed"):
+            self.restart(receipt)
+        self.assertEqual(sum(action == "create-stack" for _, action, _ in self.probe.calls), 1)
+
+    def test_role_reuse_requires_elapsed_interval_and_live_deletion(self):
+        self.expired_intent()
+        self.runner.run("probe_create")
+        with self.assertRaisesRegex(RuntimeError, "Independent deletion"):
+            self.runner.run("post_upgrade_catalog")
+        self.runner.run("catalog")
+        self.runner.pause = lambda seconds: None
+        with self.assertRaisesRegex(RuntimeError, "outside reviewed window"):
+            self.runner.run("post_upgrade_catalog")
+        self.assertEqual(self.writes, [("delete-stack", 1000)])
+
+    def test_stack_drift_during_drain_blocks_creation(self):
+        self.expired_intent()
+        self.runner.run("probe_create")
+        self.runner.run("catalog")
+        self.probe.status = "CREATE_COMPLETE"
+        with self.assertRaisesRegex(RuntimeError, "deletion differs"):
+            self.runner.run("post_upgrade_catalog")
+        self.assertEqual(self.writes, [("delete-stack", 1000)])
+
+    def test_expiring_authority_stops_before_creation(self):
+        self.expired_intent()
+        self.runner.run("probe_create")
+        self.runner.run("catalog")
+        with (
+            patch("release_tail_recovery.approval_deadline", return_value=1200),
+            self.assertRaisesRegex(RuntimeError, "expires before role reuse"),
+        ):
+            self.runner.run("post_upgrade_catalog")
+        self.assertEqual(self.writes, [("delete-stack", 1000)])
+
+    def test_authority_lost_during_final_preflight_prevents_create_intent(self):
+        self.expired_intent()
+        self.runner.run("probe_create")
+        self.runner.run("catalog")
+        original = self.probe.call
+
+        def slow_read(service, action, values):
+            if action == "describe-image-scan-findings":
+                self.advance(10)
+            return original(service, action, values)
+
+        with (
+            patch("release_tail_recovery.approval_deadline", return_value=1305),
+            patch.object(self.probe, "call", side_effect=slow_read),
+            self.assertRaisesRegex(RuntimeError, "approval expired during preflight"),
+        ):
+            self.runner.run("post_upgrade_catalog")
+        self.assertNotIn("create_intent", self.record.value["tail_recovery"])
+        self.assertEqual(self.writes, [("delete-stack", 1000)])
+
     def test_changed_catalog_or_missing_new_evidence_blocks_execution(self):
         current = self.expired_intent()
+        self.runner.run("probe_create")
+        self.runner.run("catalog")
         current["receipt"]["catalog"]["database"] = "different"
         with (
             patch("release_tail_recovery.approval_deadline", return_value=4600),
@@ -277,7 +424,7 @@ class TailRecoveryTests(unittest.TestCase):
             patch.object(self.stages, "run", return_value={"schema-probe-receipt.json": current}),
             self.assertRaisesRegex(RuntimeError, "Catalog contents changed"),
         ):
-            self.runner.run("catalog")
+            self.runner.run("post_upgrade_catalog")
         with self.assertRaisesRegex(RuntimeError, "Recovery catalog missing"):
             self.runner.run("resume")
         self.assertFalse(self.effects)
@@ -389,7 +536,7 @@ class TailRecoveryTests(unittest.TestCase):
 
     def test_unhealthy_release_retains_pending_and_does_not_cleanup(self):
         self.runner.run("image")
-        self.fail = "health"
+        self.failure_stage = "health"
         with self.assertRaisesRegex(RuntimeError, "health unavailable"):
             self.runner.run("resume")
         self.assertEqual(self.record.value["pending"]["stage"], "resume")
@@ -398,10 +545,10 @@ class TailRecoveryTests(unittest.TestCase):
     def test_lost_delete_reply_is_observed_by_next_run_without_repeating_delete(self):
         self.runner.run("image")
         self.runner.run("resume")
-        self.fail = "cleanup_upgrade"
+        self.failure_stage = "cleanup_upgrade"
         with self.assertRaises(TimeoutError):
             self.runner.run("cleanup_upgrade")
-        self.fail = None
+        self.failure_stage = None
         self.producer = dict(self.context)
         self.context = {**self.context, "run_id": "201"}
         self.runner = self.make_runner()

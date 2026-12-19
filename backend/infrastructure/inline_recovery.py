@@ -153,6 +153,7 @@ def held_observer(record, prior, receipt):
             "Authenticated held catalog receipt differs",
         )
         return "catalog", target
+    require("create_intent" not in prior, "Observer create intent cannot be replayed")
     require("probe_review" in prior and "probe_operation" in prior, "Replacement review missing")
     preflight = {
         "state": "replacement_preflight",

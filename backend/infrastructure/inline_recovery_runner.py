@@ -26,6 +26,9 @@ from schema_probe_execution import preflight, validate_image
 from schema_probe_operator import aws as probe_aws
 from schema_probe_plan import prepare_review
 
+# Bound reuse of the same Lambda execution role name after confirmed stack deletion.
+OBSERVER_ROLE_DRAIN = 300
+
 
 def observer_record(record, proof=None):
     """Use the replacement observer for both upload and later cleanup."""
@@ -84,8 +87,8 @@ class ObserverRecovery:
         )
         self.retain(pause_verified=True)
 
-    def replace_probe(self, *, target=None):
-        """Replace only the reconciled observer under a fresh read-only review."""
+    def retire_probe(self, *, target=None):
+        """Preflight the replacement and stop at verified deletion of its predecessor."""
         value = self.record.value
         proof = value[self.proof_key]
         require(
@@ -105,28 +108,69 @@ class ObserverRecovery:
         )
         operation = uuid.uuid4().hex
         self.retain(probe_review=fresh, probe_operation=operation, replacement_target=target)
-        folder = self.stages.root / "recovery-probe"
+        runner = self.probe_runner("recovery-probe", precheck=True)
+        if target["deleted"]:
+            deleted = runner.run("cleanup-check")
+            require(deleted.get("state") == "cleanup_verified", "Retained deletion not complete")
+        else:
+            deleted = runner.run("cleanup")
+            deleted = runner.wait(
+                "cleanup-check", deleted, lambda row: row.get("state") == "cleanup_verified"
+            )
+        self.retain(
+            original_probe_deleted={**deleted, "stack_id": target["stack_id"]},
+            deletion_verified_at=self.clock(),
+        )
+
+    def probe_runner(self, directory, *, precheck=False, create_by=None):
+        """Resume from committed bindings in a separate stage and journal namespace."""
+        value = self.record.value
+        proof = value[self.proof_key]
+        target = proof["replacement_target"]
+        old, fresh, operation = target["review"], proof["probe_review"], proof["probe_operation"]
+        source = value["identity"]["source_sha"]
+        sql = Path(__file__).with_name("read-schema.sql").read_bytes()
+        folder = self.stages.root / directory
         folder.mkdir(mode=0o700)
-        journal = self.stages.journal(folder / "schema-probe-receipt.json")
+        journal = None
+
+        def publish(receipt):
+            nonlocal journal
+            # Leave the last confirmed deletion at the journal head during the drain.
+            if journal is None:
+                journal = self.stages.journal(folder / "schema-probe-receipt.json")
+            journal.save(receipt)
+
         image = document(value, "image", "fitfinity-image-candidate.json")
 
         def call(service, action, values):
             return probe_aws(service, action, values, profile=self.profile)
 
-        journal.save(
-            {
-                "state": "replacement_preflight",
-                "operation_id": operation,
-                "target_sha256": digest(target),
-            }
-        )
-        # Validate creation prerequisites before deleting any existing observer.
-        preflight(fresh["bindings"], call, profile=self.profile)
-        validate_image(image, fresh["bindings"], call, self.clock(), profile=self.profile)
+        if precheck:
+            publish(
+                {
+                    "state": "replacement_preflight",
+                    "operation_id": operation,
+                    "target_sha256": digest(target),
+                }
+            )
+            # Validate creation prerequisites before deleting any existing observer.
+            preflight(fresh["bindings"], call, profile=self.profile)
+            validate_image(image, fresh["bindings"], call, self.clock(), profile=self.profile)
 
         def run(mode, prior, persist):
             selected = fresh if mode == "create" else old
             op = operation if mode == "create" else target["operation_id"]
+
+            def save(receipt):
+                if receipt.get("state") == "create_requested":
+                    require(
+                        create_by is not None and self.clock() < create_by,
+                        "Observer creation approval expired during preflight",
+                    )
+                    self.retain(create_intent=receipt)
+                persist(receipt)
+
             result = probe_execute(
                 mode,
                 selected,
@@ -139,20 +183,62 @@ class ObserverRecovery:
                 profile=self.profile,
                 now=self.clock(),
                 stack_id=None if mode == "create" else target["stack_id"],
-                persist=persist,
+                persist=save,
             )
             persist(result)
 
-        runner = Milestone(run, journal.save, clock=self.clock, pause=self.pause)
-        if target["deleted"]:
-            deleted = runner.run("cleanup-check")
-            require(deleted.get("state") == "cleanup_verified", "Retained deletion not complete")
-        else:
-            deleted = runner.run("cleanup")
-            deleted = runner.wait(
-                "cleanup-check", deleted, lambda row: row.get("state") == "cleanup_verified"
-            )
-        self.retain(original_probe_deleted={**deleted, "stack_id": target["stack_id"]})
+        return Milestone(run, publish, clock=self.clock, pause=self.pause)
+
+    def check_retirement(self):
+        """Independently inspect the same deleted ARN, tags and template in the catalog stage."""
+        proof = self.record.value[self.proof_key]
+        require(
+            proof.get("pause_verified")
+            and "original_probe_deleted" in proof
+            and "retirement_checked" not in proof,
+            "Verified observer deletion required",
+        )
+        runner = self.probe_runner("recovery-check")
+        self.verify_deleted(runner, proof)
+        self.retain(retirement_checked=digest(proof["replacement_target"]))
+
+    @staticmethod
+    def verify_deleted(runner, proof):
+        deleted = runner.run("cleanup-check")
+        require(
+            deleted.get("state") == "cleanup_verified"
+            and deleted.get("stack_status") == "DELETE_COMPLETE"
+            and proof["original_probe_deleted"]
+            == {**deleted, "stack_id": proof["replacement_target"]["stack_id"]},
+            "Observer deletion differs from retained checkpoint",
+        )
+
+    def create_probe(self, *, deadline=None):
+        """Enforce role-name separation, then recheck the live deletion before one create."""
+        proof = self.record.value[self.proof_key]
+        require(
+            proof.get("pause_verified")
+            and "retirement_checked" in proof
+            and proof["retirement_checked"] == digest(proof["replacement_target"])
+            and "probe_created" not in proof
+            and "create_intent" not in proof,
+            "Independent deletion check required before one observer creation",
+        )
+        verified = proof["deletion_verified_at"]
+        require(verified <= self.clock(), "Observer deletion timestamp is in the future")
+        ready = verified + OBSERVER_ROLE_DRAIN
+        expires = proof["probe_review"]["bindings"]["expires_at"]
+        if deadline is not None:
+            expires = min(deadline, expires)
+        require(ready < expires, "Observer review expires before role reuse")
+        runner = self.probe_runner("recovery-create", create_by=expires)
+        remaining = ready - self.clock()
+        if remaining > 0:
+            runner.delay(remaining)
+        self.owned()
+        require(self.record.value[self.proof_key] == proof, "Observer recovery ownership changed")
+        self.verify_deleted(runner, proof)
+        require(ready <= self.clock() < expires, "Observer role reuse outside reviewed window")
         created = runner.run("create")
         self.retain(probe_created=created)
 
@@ -338,8 +424,11 @@ class Recovery(ObserverRecovery):
             if stage == "observation":
                 self.paused()
             elif stage == "probe_create":
-                self.replace_probe()
+                self.retire_probe()
             elif stage == "catalog":
+                self.check_retirement()
+            elif stage == "post_upgrade_catalog":
+                self.create_probe()
                 self.collect()
             elif STAGES.index(stage) >= STAGES.index("rollout"):
                 proof = value["inline_recovery"]

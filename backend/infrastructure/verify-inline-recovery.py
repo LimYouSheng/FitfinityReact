@@ -164,7 +164,6 @@ class RecoveryTests(unittest.TestCase):
             "upgrade_create",
             "upgrade_inspect",
             "upgrade",
-            "post_upgrade_catalog",
         ):
             self.assertEqual(runner.run(stage), {"state": "stage_complete", "stage": stage})
         runner.stages.run.assert_not_called()
@@ -368,6 +367,7 @@ class RecoveryTests(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         stages = Stages(Path.cwd(), Path(folder.name), DEVELOPER, Journal)
+        self.now = 3000
         runner = Recovery(
             self.record,
             DEVELOPER,
@@ -376,11 +376,16 @@ class RecoveryTests(unittest.TestCase):
             self.context,
             self.producer,
             Mock(),
-            clock=lambda: 3000,
-            pause=lambda _: None,
+            clock=lambda: self.now,
+            pause=lambda seconds: setattr(self, "now", self.now + seconds),
         )
         runner.retain(pause_verified=True)
         return runner, probe
+
+    def replace_probe(self, runner):
+        runner.retire_probe()
+        runner.check_retirement()
+        runner.create_probe()
 
     def test_expired_observer_is_deleted_once_and_replaced_with_fresh_owned_review(self):
         runner, probe = self.probe_setup()
@@ -406,7 +411,7 @@ class RecoveryTests(unittest.TestCase):
             return result
 
         with patch("inline_recovery_runner.probe_aws", side_effect=provider):
-            runner.replace_probe()
+            self.replace_probe(runner)
         self.assertEqual(calls.count("delete-stack"), 1)
         self.assertEqual(calls.count("create-stack"), 1)
         self.assertLess(calls.index("delete-stack"), calls.index("create-stack"))
@@ -443,7 +448,7 @@ class RecoveryTests(unittest.TestCase):
 
         with patch("inline_recovery_runner.probe_aws", side_effect=provider):
             with self.assertRaisesRegex(RuntimeError, "Scan evidence is stale"):
-                runner.replace_probe()
+                self.replace_probe(runner)
         self.assertFalse(
             any(
                 action in {"delete-stack", "create-stack", "invoke"} for _, action, _ in probe.calls
@@ -463,7 +468,7 @@ class RecoveryTests(unittest.TestCase):
 
         with patch("inline_recovery_runner.probe_aws", side_effect=provider):
             with self.assertRaisesRegex(RuntimeError, "Scan evidence is stale"):
-                runner.replace_probe()
+                self.replace_probe(runner)
         self.assertEqual(sum(action == "delete-stack" for _, action, _ in probe.calls), 1)
         self.assertFalse(any(action in {"create-stack", "invoke"} for _, action, _ in probe.calls))
         receipt = json.loads(
@@ -496,7 +501,7 @@ class RecoveryTests(unittest.TestCase):
 
         with patch("inline_recovery_runner.probe_aws", side_effect=provider):
             with self.assertRaisesRegex(RuntimeError, "Account concurrency"):
-                runner.replace_probe()
+                self.replace_probe(runner)
         self.assertFalse(
             any(
                 action in {"create-stack", "delete-stack", "invoke"} for _, action, _ in probe.calls
@@ -527,7 +532,7 @@ class RecoveryTests(unittest.TestCase):
         self.resume_claim(runner, args)
         probe.overrides.clear()
         with patch("inline_recovery_runner.probe_aws", side_effect=provider):
-            runner.replace_probe()
+            self.replace_probe(runner)
         self.assertEqual(sum(action == "delete-stack" for _, action, _ in probe.calls), 1)
         self.assertEqual(sum(action == "create-stack" for _, action, _ in probe.calls), 1)
 
@@ -584,7 +589,7 @@ class RecoveryTests(unittest.TestCase):
             return result
 
         with patch("inline_recovery_runner.probe_aws", side_effect=provider):
-            runner.replace_probe()
+            self.replace_probe(runner)
         actions = [action for _, action, _ in probe.calls]
         self.assertNotIn("delete-stack", actions)
         self.assertNotIn("invoke", actions)
@@ -608,7 +613,7 @@ class RecoveryTests(unittest.TestCase):
 
         with patch("inline_recovery_runner.probe_aws", side_effect=provider):
             with self.assertRaisesRegex(RuntimeError, "Scan evidence is stale"):
-                runner.replace_probe()
+                self.replace_probe(runner)
         receipt = json.loads(
             (runner.stages.root / "recovery-probe/schema-probe-receipt.json").read_text()
         )
@@ -620,7 +625,7 @@ class RecoveryTests(unittest.TestCase):
         self.resume_claim(runner, arguments)
         probe.overrides.clear()
         with patch("inline_recovery_runner.probe_aws", side_effect=provider):
-            runner.replace_probe()
+            self.replace_probe(runner)
         self.assertFalse(any(action == "delete-stack" for _, action, _ in probe.calls))
         self.assertEqual(sum(action == "create-stack" for _, action, _ in probe.calls), 1)
 
@@ -658,7 +663,7 @@ class RecoveryTests(unittest.TestCase):
             ),
         ):
             with self.assertRaisesRegex(RuntimeError, "Retained deletion not complete"):
-                runner.replace_probe()
+                self.replace_probe(runner)
         self.assertFalse(
             any(
                 action in {"create-stack", "delete-stack", "invoke"} for _, action, _ in probe.calls
@@ -722,9 +727,9 @@ class RecoveryTests(unittest.TestCase):
             ),
         ):
             with self.assertRaisesRegex(RuntimeError, "lost delete response"):
-                runner.replace_probe()
+                self.replace_probe(runner)
             with self.assertRaisesRegex(RuntimeError, "already started"):
-                runner.replace_probe()
+                self.replace_probe(runner)
         self.assertEqual(sum(action == "delete-stack" for _, action, _ in probe.calls), 1)
         self.assertFalse(any(action == "create-stack" for _, action, _ in probe.calls))
 
@@ -906,6 +911,11 @@ class RecoveryTests(unittest.TestCase):
             runner.run("probe_create")
             with self.assertRaisesRegex(RuntimeError, "already started"):
                 runner.run("probe_create")
+            runner.run("catalog")
+            self.assertFalse(any(action == "create-stack" for _, action, _ in probe.calls))
+            with patch.object(runner, "collect") as collect:
+                runner.run("post_upgrade_catalog")
+                collect.assert_called_once_with()
         self.assertEqual(deleted, [prior["probe_created"]["stack_id"]])
         self.assertNotIn("already-deleted", deleted)
         self.assertEqual(sum(action == "create-stack" for _, action, _ in probe.calls), 1)
@@ -916,7 +926,6 @@ class RecoveryTests(unittest.TestCase):
             "upgrade_create",
             "upgrade_inspect",
             "upgrade",
-            "post_upgrade_catalog",
         ):
             runner.run(stage)
         self.assertEqual(self.record.value["inline_recovery"]["continuation"]["previous"], prior)
