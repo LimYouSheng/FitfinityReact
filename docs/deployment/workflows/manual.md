@@ -1,6 +1,6 @@
 # Manual deployment steps
 
-*Documentation review · 19 December 2026, 08:55 SGT*
+*Documentation review · 19 December 2026, 09:13 SGT*
 
 [Deployment](../index.md) · [Workflow reference](index.md) · [First installation](../master-script/index.md)
 
@@ -218,9 +218,9 @@ Use only for an identified historical operation. Keep these four workflows out o
 ## Restore an available capacity change
 
 1. Inspect the failed run's authenticated release archive, private journal and CloudFormation change set. Confirm a verified paused rollout, pending resume and latest phase `resume-inspect` with `CREATE_COMPLETE`, `AVAILABLE`, stable stack and no execution or finalization intent. Compare original stack and change set IDs, zero capacity, prior positive capacity, alias, review expiry, unchanged template except concurrency and current scan and catalog freshness. Stop for conflicting evidence or an expired scan or waiver. If the original execution review or catalog has expired, use a new protected manual recovery. Leave the old run unapproved.
-2. Identify the latest failed manual coordinator that owns the release. Compare its run ID, attempt and commit with the retained recovery context and journal. For a failed capacity recovery, use that latest owner in `recovery_run`, even when an earlier job installed the application. For the developer hold after [50397291283](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50397291283), use `50397291283` while it still owns the claim. Leave `continuation_run` and other run IDs empty. The two-ID procedure applies to interrupted frontend uploads.
+2. Identify the latest failed manual coordinator that owns the release. Compare its run ID, attempt and commit with the retained recovery context and journal. For a failed capacity recovery, use that latest owner in `recovery_run`, even when an earlier job installed the application. For the developer hold after [50422899168](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50422899168), use `50422899168` while it still owns the claim. Leave `continuation_run` and other run IDs empty. The two-ID procedure applies to interrupted frontend uploads.
 3. After main verification, ensure the shared slot is free and retire superseded, unstarted approval requests. Choose **AWS - Coordinate Release → Run workflow**, branch **main**, the intended target and the inputs above. Verify the SHA and inputs before choosing **Review deployments → aws-test → Approve and deploy** for developer. Never rerun an earlier job.
-4. Check the single protected job. It binds a one-hour approval to the original review and checks the paused template and maintenance tags. When the observer expires before the review ends, expect these stages.
+4. Check the single protected job. At `image` the coordinator moves the claim to the approved run. On subsequent stages the new run must match the handoff and the stored owner. The input must match both the saved producer and the immediately preceding recovery context when one exists. If a job fails just after that transfer, read the durable record to identify the new owner before choosing a recovery ID. It binds a one-hour approval to the original review and checks the paused template and maintenance tags. When the observer expires before the review ends, expect these stages.
 
    | Stage | Required evidence |
    | --- | --- |

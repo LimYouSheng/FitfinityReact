@@ -388,13 +388,23 @@ def main():
             )
             from release_tail_recovery import owns_rollout
 
-            require(
-                owns_rollout(candidate.value, original)
-                or image_proof.get("context") == original
-                or tail_proof.get("context") == original
-                or imported_proof.get("context") == original,
-                "Recovery producer does not own the claimed application",
-            )
+            # The image stage transfers ownership. Later processes must see the exact
+            # new owner and its producer, then verify the same immediate predecessor.
+            if tail_proof and stage != STAGES[0]:
+                require(
+                    tail_proof.get("context") == context and tail_proof.get("producer") == original,
+                    "Recovery producer or current owner changed after handoff",
+                )
+                tail_proof = tail_proof.get("previous") or {}
+            if tail_proof:
+                authorized = tail_proof.get("context") == original
+            else:
+                authorized = (
+                    owns_rollout(candidate.value, original)
+                    or image_proof.get("context") == original
+                    or imported_proof.get("context") == original
+                )
+            require(authorized, "Recovery producer does not own the claimed application")
             source = claimed_source
     record = ReleaseRecord(profile, source, retained_read, retained_write)
     prepared = metadata.get("artifact", {}).get("prepared_only") is True

@@ -1,6 +1,12 @@
 # Fitfinity complete journey
 
-*Last updated · 19 December 2026, 08:55 SGT*
+*Last updated · 19 December 2026, 09:13 SGT*
+
+## Preserve the immediate recovery owner across stages
+
+19 December 2026, 09:13 SGT
+
+[Run 50422899168](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50422899168) accepted the previous recovery in the first stage. The next stage still expected that producer in the field now holding the new owner. The durable receipt and pending capacity change were unchanged. The coordinator now checks the current owner and exact producer against the immediate predecessor on subsequent stages. The regression enters every stage separately and rejects a different owner, producer or predecessor.
 
 ## Separate observer deletion and creation
 
