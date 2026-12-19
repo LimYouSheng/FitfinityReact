@@ -1,6 +1,6 @@
 # Fitfinity current progress and handover
 
-*Documentation review · 19 December 2026, 08:55 SGT*
+*Documentation review · 19 December 2026, 09:13 SGT*
 
 ## Current work
 
@@ -8,7 +8,7 @@ Restore the developer service through the [existing capacity change](docs/deploy
 
 ## Developer deployment
 
-1. [Recovery 50397291283](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50397291283) stopped at the private catalog read. The inspected change set remains unexecuted. Leave the old request 50418399604 unapproved. After verifying the separated observer stages on main, use the latest failed recovery owner as described in the [manual procedure](docs/deployment/workflows/manual.md#restore-an-available-capacity-change). Verify concurrency 10, public health, IAM, finalization and both worker cleanup receipts. Never start a fresh rollout over the pending intent.
+1. [Recovery 50422899168](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50422899168) transferred ownership and stopped before observer deletion. The inspected capacity change remains unexecuted. Verify the handoff fix on main before using the latest failed owner in the [manual procedure](docs/deployment/workflows/manual.md#restore-an-available-capacity-change). Verify concurrency 10, public health, IAM, finalization and both worker cleanup receipts. Never start a fresh rollout over the pending intent.
 2. After service recovery follow [delivery setup](docs/deployment/workflows/manual.md#delivery-setup-and-verification). Track Cognito, live SES, DynamoDB, WebSocket API, Lambda, IAM, Web Push and the subsequent coordinated refresh separately. Developer UAT and live delivery remain open.
 3. Confirm any agreed reset and [first Owner setup](docs/deployment/master-script/index.md#first-owner-invitation) separately. Existing separate MFA entries require [assisted recovery](docs/runbook.md#52-operator-assisted-lost-authenticator-recovery) if the account is retained. Verify the invitation, single setup, staff resets, email and live delivery with designated accounts. Complete systematic Developer UAT before Client UAT, including [LIVE-04](docs/uat/owner.md#account-delivery-and-assisted-recovery), [two iPad installations](docs/uat/owner.md#two-home-screen-apps-on-one-physical-ipad) and **Available from** through first-session package validity.
 

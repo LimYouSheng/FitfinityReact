@@ -461,7 +461,9 @@ class TailRecoveryTests(unittest.TestCase):
         self.assertEqual(probe["documents"]["schema-probe-receipt.json"]["stack_id"], "replacement")
         self.assertNotEqual(probe, value["stages"]["probe_create"]["evidence"])
 
-    def test_real_coordinator_entry_selects_tail_recovery_without_upload_recovery(self):
+    def coordinate(self, stages):
+        from functools import partial
+
         from release_inline import main
 
         metadata = Path(self.temp.name) / "inline-recovery-producer.json"
@@ -471,18 +473,21 @@ class TailRecoveryTests(unittest.TestCase):
         config = {"target": "developer", "profile_sha256": fingerprint(DEVELOPER)}
         env = {
             "RUNNER_TEMP": self.temp.name,
-            "FITFINITY_RECOVERY_RUN": "100",
+            "FITFINITY_RECOVERY_RUN": self.producer["run_id"],
             "FITFINITY_CONTINUATION_RUN": "",
             "GITHUB_EVENT_NAME": "workflow_dispatch",
             "GITHUB_RUN_ATTEMPT": "1",
             "GITHUB_SHA": self.context["source_sha"],
-            "GITHUB_RUN_ID": "200",
+            "GITHUB_RUN_ID": self.context["run_id"],
             "GITHUB_WORKFLOW_REF": self.context["workflow_ref"],
             "GITHUB_STEP_SUMMARY": str(Path(self.temp.name) / "summary.md"),
         }
         with (
             patch.dict(os.environ, env),
-            patch("sys.argv", ["release_inline.py", "--stage", "image"]),
+            patch(
+                "release_tail_recovery.TailRecovery",
+                partial(TailRecovery, clock=lambda: self.now, pause=self.advance),
+            ),
             patch("release_inline.configuration", return_value=(DEVELOPER, config)),
             patch("release_inline.release_store", return_value=(self.store.read, self.store.write)),
             patch("release_inline.Credentials") as credentials,
@@ -496,13 +501,93 @@ class TailRecoveryTests(unittest.TestCase):
                 "state": "stage_complete",
                 "stage": "image",
             }
-            main()
+            for stage in stages:
+                with patch("sys.argv", ["release_inline.py", "--stage", stage]):
+                    main()
+                self.assertEqual(self.record.refresh()["tail_recovery"]["context"], self.context)
             upload_recovery.assert_not_called()
+
+    def test_real_coordinator_entry_selects_tail_recovery_without_upload_recovery(self):
+        self.coordinate(["image"])
         self.assertEqual(self.record.refresh()["tail_recovery"]["context"], self.context)
         self.assertFalse(self.effects)
         self.assertEqual(
             json.loads((self.root / "step-handoff.json").read_text())["next_stage"], "observation"
         )
+
+    def previous_recovery(self):
+        value = deepcopy(self.record.value)
+        review = {**self.base.review, "candidate_template_sha256": digest({"paused": True})}
+        value["pending"]["inputs"]["inputs"]["review_json"] = json.dumps(review)
+        self.base.original["review_sha256"] = digest(review)
+        value["generation"] += 1
+        self.record.commit(value)
+        current = self.expired_intent()
+        self.producer = self.context
+        self.context = {**self.context, "run_id": "300", "source_sha": "c" * 40}
+        self.stages.root = self.root / "next"
+        self.stages.root.mkdir()
+        return current
+
+    def test_nested_recovery_enters_each_stage_with_its_exact_predecessor(self):
+        current = self.previous_recovery()
+        before = deepcopy(self.record.value["stages"])
+
+        def provider(service, action, values, **kwargs):
+            return {
+                "get-template": {"TemplateBody": {"paused": True}},
+                "get-function-concurrency": {"ReservedConcurrentExecutions": 0},
+                "get-function": {"Tags": self.base.observation["maintenance_tags"]},
+            }[action]
+
+        def run(stage, inputs, record):
+            if stage == "catalog":
+                self.assertEqual(inputs["stack_id"], "new-observer")
+                return {"schema-probe-receipt.json": current}
+            return self.stage(stage, inputs, record)
+
+        with (
+            patch("inline_recovery_runner.hosting_aws", side_effect=provider),
+            patch("inline_recovery_runner.worker_readiness", return_value=None),
+            patch.object(self.stages, "run", side_effect=run),
+        ):
+            self.coordinate(STAGES)
+        value = self.record.refresh()
+        self.assertIsNone(value["pending"])
+        self.assertEqual(value["tail_recovery"]["previous"]["context"], self.producer)
+        self.assertEqual({k: value["stages"][k] for k in before}, before)
+        self.assertEqual(self.writes, [("delete-stack", 1000), ("create-stack", 1300)])
+        self.assertEqual(self.effects.count("finalize"), 1)
+        self.assertIsNone(json.loads((self.root / "step-handoff.json").read_text())["next_stage"])
+
+    def test_handoff_rejects_a_different_recovery_producer(self):
+        self.previous_recovery()
+        self.coordinate(["image"])
+        before = deepcopy(self.record.refresh())
+        self.producer = {**self.producer, "run_id": "100"}
+        with self.assertRaisesRegex(RuntimeError, "Recovery producer"):
+            self.coordinate(["observation"])
+        self.assertEqual(self.record.refresh(), before)
+        self.assertFalse(self.writes)
+
+    def test_handoff_requires_exact_current_owner_and_immediate_predecessor(self):
+        self.previous_recovery()
+        self.coordinate(["image"])
+        original = deepcopy(self.record.refresh())
+        for key in ("context", "previous"):
+            with self.subTest(key=key):
+                value = deepcopy(original)
+                proof = value["tail_recovery"]
+                if key == "context":
+                    proof["context"]["source_sha"] = "f" * 40
+                else:
+                    proof["previous"]["context"]["run_id"] = "999"
+                value["generation"] = self.record.value["generation"] + 1
+                self.record.commit(value)
+                with self.assertRaisesRegex(RuntimeError, "Recovery producer"):
+                    self.coordinate(["observation"])
+                self.assertEqual(self.record.refresh(), value)
+        self.assertFalse(self.writes)
 
     def test_complete_tail_and_second_process_never_redeploy_or_repeat_effects(self):
         before = deepcopy(self.record.value["stages"])
