@@ -160,8 +160,10 @@ class PreparedTests(unittest.TestCase):
     def test_no_replay_and_first_upload_requires_fresh_catalog_and_durable_intent(self):
         original = deepcopy(self.record.value["stages"])
         self.claim()
-        for stage in STAGES[5:11]:
+        for stage in STAGES[5:10]:
             self.runner.run(stage)
+        with self.assertRaisesRegex(RuntimeError, "Independent deletion check required"):
+            self.runner.run("post_upgrade_catalog")
         self.stages.run.assert_not_called()
         self.runner.retain(
             pause_verified=True,

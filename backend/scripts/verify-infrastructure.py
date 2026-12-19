@@ -16,7 +16,7 @@ SUITES = {
     "verify-prepared-recovery.py": 8,
     "verify-standalone-image.py": 14,
     "verify-visual-scope.py": 4,
-    "verify-release-tail-recovery.py": 11,
+    "verify-release-tail-recovery.py": 18,
     "verify-image-recovery.py": 17,
     "verify-probe-diagnostic.py": 6,
     "verify-inline-recovery.py": 33,

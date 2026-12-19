@@ -6,7 +6,7 @@ import uuid
 from copy import deepcopy
 
 from hosting_frontend import inventory, manifest_hash
-from inline_recovery import observer_target
+from inline_recovery import held_observer, observer_target
 from inline_recovery_artifacts import receipt_chain
 from inline_recovery_runner import ObserverRecovery, observer_record
 from operator_checks import require
@@ -118,14 +118,29 @@ class TailRecovery(ObserverRecovery):
         if stage == "observation":
             self.verify_pause(review, "candidate_template_sha256")
         elif stage == "probe_create":
-            target = observer_target(self.record.value, self.active_observer())
-            if target["review"]["bindings"]["expires_at"] < deadline:
-                self.replace_probe(target=target)
+            target = proof.get("continuation", {}).get("target") or observer_target(
+                self.record.value, self.active_observer()
+            )
+            if target["deleted"] or target["review"]["bindings"]["expires_at"] < deadline:
+                self.retire_probe(target=target)
+            else:
+                self.retain(reuse_observer=digest(target))
         elif stage == "catalog":
             require(
                 proof.get("pause_verified") and "catalog_confirmation" not in proof,
                 "Verified pause and new observation required",
             )
+            if "reuse_observer" in proof:
+                require(
+                    proof["reuse_observer"]
+                    == digest(observer_target(self.record.value, self.active_observer())),
+                    "Retained observer changed",
+                )
+                self.collect()
+            else:
+                self.check_retirement()
+        elif stage == "post_upgrade_catalog" and "reuse_observer" not in proof:
+            self.create_probe(deadline=deadline)
             self.collect()
 
     def owned(self):
@@ -198,6 +213,24 @@ class TailRecovery(ObserverRecovery):
                 "expires_at": int(self.clock()) + 3600,
             },
         }
+        if prior and not prior.get("execution_requested") and proof:
+            if "probe_review" in proof and "probe_created" not in proof:
+                require("create_intent" not in proof, "Observer create intent cannot be replayed")
+                receipt, head = receipt_chain(
+                    self.profile, self.producer, self.journal_call, name="schema-probe-receipt.json"
+                )
+                phase, target = held_observer(self.record, proof, receipt)
+                require(
+                    phase in {"replacement_deleted", "replacement_preflight"},
+                    "Unresolved observer replacement",
+                )
+                updated["tail_recovery"]["continuation"] = {
+                    "target": target,
+                    "receipt": receipt,
+                    "anchor": head,
+                }
+            elif "continuation" in proof and "probe_review" not in proof:
+                updated["tail_recovery"]["continuation"] = deepcopy(proof["continuation"])
         updated.update(generation=value["generation"] + 1, updated_at=self.clock())
         self.record.commit(updated)
         self.record.refresh()
@@ -214,7 +247,7 @@ class TailRecovery(ObserverRecovery):
         require(proof.get("context") == self.context, "Another recovery owns this release")
         prior = proof.get("receipt")
         if (
-            stage in {"observation", "probe_create", "catalog"}
+            stage in {"observation", "probe_create", "catalog", "post_upgrade_catalog"}
             and prior
             and not prior.get("execution_requested")
             and "resume" not in value["stages"]

@@ -1,6 +1,12 @@
 # Fitfinity complete journey
 
-*Last updated · 19 December 2026, 05:51 SGT*
+*Last updated · 19 December 2026, 08:55 SGT*
+
+## Separate observer deletion and creation
+
+19 December 2026, 08:55 SGT
+
+[Recovery 50397291283](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50397291283) stopped when Lambda could not assume the temporary database observer role. Three of four rapid role replacements failed before a logged invocation. One succeeded, so timing remains a hypothesis. The coordinator now records deletion, checks the same stack in a separate stage and enforces five minutes before role name reuse. Offline tests cover interruptions before and after creation intent. Live recovery remains pending.
 
 ## Protected recovery of an expired capacity review
 
