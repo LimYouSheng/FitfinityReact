@@ -1,93 +1,45 @@
 {
-  "id": "developer-image-review-2026-12-16-run49765906461",
+  "id": "developer-image-review-2026-12-19-run50438603380",
   "status": "approved",
   "approver": "LimYouSheng",
-  "approval_reference": "LimYouSheng approved these 13 exact findings for developer image run 49765906461 on 16 December 2026 through 17 December 2026 at 23:59:59 Singapore time.",
-  "approved_at": "2026-12-16T10:13:16.938702+00:00",
-  "expires_at": "2026-12-17T23:59:59+08:00",
+  "approval_reference": "LimYouSheng approved these five exact findings for developer recovery of run 50438603380 on 19 December 2026 through 20 December 2026 at 23:59 Singapore time.",
+  "approved_at": "2026-12-19T03:44:05+00:00",
+  "expires_at": "2026-12-20T23:59:59+08:00",
   "profile_sha256": "245756c67e91b18701966520374db8884b44a5de5ca7b643780122cea2fc5491",
-  "runtime_sha256": "a242011d618993fd379fbfd2be4f4ccd3ae49735310c7c35a83539f8f0f77f39",
-  "evidence_run": 49765906461,
-  "evidence_digest": "sha256:3ea1b24ee47fcaa7137cd6af0c4f992212de3618ea6e95d002098a7e947b9c9b",
-  "purpose": "Temporary developer-only acceptance of five HIGH, two MEDIUM and six UNDEFINED findings. The exception is limited to the reviewed target, runtime, image digest, findings and expiry. Production is excluded.",
+  "runtime_sha256": "cc06ae9c59364fed8c340f1c0444c6d1f04a4e4b8d93549e557790579bc1bec3",
+  "evidence_run": 50438603380,
+  "evidence_digest": "sha256:408205646f5a56f1277cbda20f925242c0590f6d4a24cfbe629a77066216bf3d",
+  "purpose": "Temporary developer-only acceptance of two HIGH and three MEDIUM SQLite FTS5 findings for the reviewed runtime and image. Production is excluded.",
   "findings": [
     {
-      "cve": "CVE-2026-148636",
-      "package": "perl",
-      "version": "5.40.1-6+deb13u1",
-      "severity": "HIGH"
-    },
-    {
-      "cve": "CVE-2026-3184",
-      "package": "util-linux",
-      "version": "2.41.5-0+deb13u1",
+      "cve": "CVE-2026-152923",
+      "package": "libsqlite3-0",
+      "version": "3.46.1-7+deb13u2",
       "severity": "MEDIUM"
     },
     {
-      "cve": "CVE-2026-76642",
-      "package": "util-linux",
-      "version": "2.41.5-0+deb13u1",
+      "cve": "CVE-2026-154739",
+      "package": "libsqlite3-0",
+      "version": "3.46.1-7+deb13u2",
       "severity": "HIGH"
     },
     {
-      "cve": "CVE-2026-78408",
-      "package": "util-linux",
-      "version": "2.41.5-0+deb13u1",
+      "cve": "CVE-2026-154740",
+      "package": "libsqlite3-0",
+      "version": "3.46.1-7+deb13u2",
       "severity": "HIGH"
     },
     {
-      "cve": "CVE-2026-78409",
-      "package": "util-linux",
-      "version": "2.41.5-0+deb13u1",
-      "severity": "HIGH"
-    },
-    {
-      "cve": "CVE-2026-78410",
-      "package": "util-linux",
-      "version": "2.41.5-0+deb13u1",
-      "severity": "HIGH"
-    },
-    {
-      "cve": "CVE-2026-91094",
-      "package": "dpkg",
-      "version": "1.22.22",
+      "cve": "CVE-2026-154741",
+      "package": "libsqlite3-0",
+      "version": "3.46.1-7+deb13u2",
       "severity": "MEDIUM"
     },
     {
-      "cve": "CVE-2026-139841",
-      "package": "perl",
-      "version": "5.40.1-6+deb13u1",
-      "severity": "UNDEFINED"
-    },
-    {
-      "cve": "CVE-2026-139842",
-      "package": "perl",
-      "version": "5.40.1-6+deb13u1",
-      "severity": "UNDEFINED"
-    },
-    {
-      "cve": "CVE-2026-139843",
-      "package": "perl",
-      "version": "5.40.1-6+deb13u1",
-      "severity": "UNDEFINED"
-    },
-    {
-      "cve": "CVE-2026-139845",
-      "package": "perl",
-      "version": "5.40.1-6+deb13u1",
-      "severity": "UNDEFINED"
-    },
-    {
-      "cve": "CVE-2026-151128",
-      "package": "perl",
-      "version": "5.40.1-6+deb13u1",
-      "severity": "UNDEFINED"
-    },
-    {
-      "cve": "CVE-2026-151129",
-      "package": "perl",
-      "version": "5.40.1-6+deb13u1",
-      "severity": "UNDEFINED"
+      "cve": "CVE-2026-154742",
+      "package": "libsqlite3-0",
+      "version": "3.46.1-7+deb13u2",
+      "severity": "MEDIUM"
     }
   ]
 }

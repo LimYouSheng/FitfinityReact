@@ -1,16 +1,16 @@
 # Fitfinity current progress and handover
 
-*Documentation review · 19 December 2026, 09:13 SGT*
+*Documentation review · 19 December 2026, 11:46 SGT*
 
 ## Current work
 
-Restore the developer service through the [existing capacity change](docs/deployment/workflows/manual.md#restore-an-available-capacity-change). [Recovery 50313791540](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50313791540) installed version 27 and stopped before restoring traffic. See [the incident record](docs/journey.md#developer-resumption-and-delivery-readiness).
+[Recovery 50424859651](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50424859651) restored version 27 with concurrency 10 and verified cleanup. The [developer refresh](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50438603380) stopped at image acceptance before maintenance. See [scan review](docs/journey.md#developer-delivery-refresh-and-sqlite-review) for the approved scope, expiry and outstanding delivery checks.
 
 ## Developer deployment
 
-1. [Recovery 50422899168](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50422899168) transferred ownership and stopped before observer deletion. The inspected capacity change remains unexecuted. Verify the handoff fix on main before using the latest failed owner in the [manual procedure](docs/deployment/workflows/manual.md#restore-an-available-capacity-change). Verify concurrency 10, public health, IAM, finalization and both worker cleanup receipts. Never start a fresh rollout over the pending intent.
-2. After service recovery follow [delivery setup](docs/deployment/workflows/manual.md#delivery-setup-and-verification). Track Cognito, live SES, DynamoDB, WebSocket API, Lambda, IAM, Web Push and the subsequent coordinated refresh separately. Developer UAT and live delivery remain open.
-3. Confirm any agreed reset and [first Owner setup](docs/deployment/master-script/index.md#first-owner-invitation) separately. Existing separate MFA entries require [assisted recovery](docs/runbook.md#52-operator-assisted-lost-authenticator-recovery) if the account is retained. Verify the invitation, single setup, staff resets, email and live delivery with designated accounts. Complete systematic Developer UAT before Client UAT, including [LIVE-04](docs/uat/owner.md#account-delivery-and-assisted-recovery), [two iPad installations](docs/uat/owner.md#two-home-screen-apps-on-one-physical-ipad) and **Available from** through first-session package validity.
+1. After the policy change passes PR and main checks, follow [image recovery](docs/deployment/workflows/index.md#explicit-recovery-of-an-image-scan-hold) with target `developer` and `recovery_run=50438603380`. Leave other optional inputs blank. Check scan freshness separately from expiry. Verify the serving API, hosting policy, health, capacity and cleanup.
+2. Check [delivery setup](docs/deployment/workflows/manual.md#delivery-setup-and-verification) against the serving processes. The invitation template, SES sandbox dispatcher, DynamoDB, WebSocket API, Lambda, scoped permissions, private settings and role-limited push policy are configured. End-to-end delivery is open.
+3. Only after successful refresh and verified recovery coverage, reset developer logins. Preserve the Owner staff ID for four template revisions. Link the verified replacement identity to the existing Owner before sending one invitation. Recreate the Admin separately. Verify single MFA enrolment, staff resets, email and live delivery with designated accounts. Complete Developer UAT before Client UAT, including [LIVE-04](docs/uat/owner.md#account-delivery-and-assisted-recovery), [two iPad installations](docs/uat/owner.md#two-home-screen-apps-on-one-physical-ipad) and **Available from** through first-session package validity.
 
 ## Remaining work
 
@@ -22,7 +22,7 @@ Reconcile the [first-install scripts and GitHub credentials](docs/deployment/mas
 
 1. Reproduce the reported rotation on the Android phone and iPad home-screen installations. Record the installed build and behaviour before and after rotating. This branch does not change orientation handling. The installed phone currently remains interactive if the portrait request fails. On the installed iPad check for the blocking portrait prompt. Keep [UAT-089](docs/uat/owner.md) open until both physical checks pass. Check the [Owner walkthrough](docs/uat/owner.md#owner-and-trainer-walkthrough) in both themes with designated accounts. Include direct and approval-required Trainer availability, incomplete intake, acknowledgement correction and pay reconciliation.
 2. Check delivery of three recordings and a PDF on installed phones and tablets. Inspect the received PDF and play each video. See [UAT-051](docs/uat/owner.md).
-3. Decide [push audiences by role](docs/code-owners/notifications.md#device-alerts) before enabling any device events. Do not replay inbox history. Check the five-minute provider window for eligible events.
+3. Verify the 20 approved [device events by role](docs/code-owners/notifications.md#device-alerts) on opted-in devices. Do not replay inbox history. Check the five-minute provider window for eligible events.
 4. Keep the [remaining recovery audit](docs/code-owners/technical-behavior.md#recovery-checks-by-feature) separate. Check stale versions, removed records, uncertain writes and offline recovery without weakening MFA, approval or receipt checks.
 
 ### Deferred: app-wide click safety and idempotency audit

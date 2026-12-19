@@ -1,6 +1,6 @@
 # Manual deployment steps
 
-*Documentation review · 19 December 2026, 09:13 SGT*
+*Documentation review · 19 December 2026, 11:46 SGT*
 
 [Deployment](../index.md) · [Workflow reference](index.md) · [First installation](../master-script/index.md)
 
@@ -116,6 +116,8 @@ PY
 ```
 
 For a qualifying failed developer scan, take `evidence_run` from the original image URL, `evidence_digest` from **Image**, `profile_sha256` from **Profile**, `runtime_sha256` from **Runtime** and the entire `findings` list from the printed rows. Check each advisory and the distribution's fixed package version. Record the proposed mitigation and deadline. Obtain an explicit decision for this target, digest, complete finding set and time window. Only the approver's decision supplies the approver, reference and timezone-aware approval and expiry times. Follow the [exception procedure](index.md#temporary-developer-image-exception) in a reviewed policy change. A changed digest or finding list requires fresh evaluation. Never copy the last exception's dates or replace the failed artifact.
+
+For a coordinated image hold, open the failed **AWS - Coordinate Release** run and download its coordination artifact. Check its archive SHA256 against GitHub before extracting. Require a held image result in `release-result.json` and use `image/fitfinity-image-candidate.json` from that same archive. Set `REVIEW_DIR` to the extracted `image` directory for the command above. The number after `/actions/runs/` is both the review evidence run and the eventual `recovery_run`. Preserve the complete original `source_files` map as the source fixture. Compare the findings fixture independently with the current ECR scan. Verify the policy, fixtures and acceptance tests together. After merge and main checks, select [image recovery](index.md#explicit-recovery-of-an-image-scan-hold) with the original target and failed run number. Leave `image_run` and `continuation_run` empty. A new publication would require its own review.
 
 ## Check the API permissions boundary
 

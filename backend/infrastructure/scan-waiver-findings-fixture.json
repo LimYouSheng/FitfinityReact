@@ -1,80 +1,32 @@
 [
   {
-    "cve": "CVE-2026-148636",
-    "package": "perl",
-    "version": "5.40.1-6+deb13u1",
-    "severity": "HIGH"
-  },
-  {
-    "cve": "CVE-2026-3184",
-    "package": "util-linux",
-    "version": "2.41.5-0+deb13u1",
+    "cve": "CVE-2026-152923",
+    "package": "libsqlite3-0",
+    "version": "3.46.1-7+deb13u2",
     "severity": "MEDIUM"
   },
   {
-    "cve": "CVE-2026-76642",
-    "package": "util-linux",
-    "version": "2.41.5-0+deb13u1",
+    "cve": "CVE-2026-154739",
+    "package": "libsqlite3-0",
+    "version": "3.46.1-7+deb13u2",
     "severity": "HIGH"
   },
   {
-    "cve": "CVE-2026-78408",
-    "package": "util-linux",
-    "version": "2.41.5-0+deb13u1",
+    "cve": "CVE-2026-154740",
+    "package": "libsqlite3-0",
+    "version": "3.46.1-7+deb13u2",
     "severity": "HIGH"
   },
   {
-    "cve": "CVE-2026-78409",
-    "package": "util-linux",
-    "version": "2.41.5-0+deb13u1",
-    "severity": "HIGH"
-  },
-  {
-    "cve": "CVE-2026-78410",
-    "package": "util-linux",
-    "version": "2.41.5-0+deb13u1",
-    "severity": "HIGH"
-  },
-  {
-    "cve": "CVE-2026-91094",
-    "package": "dpkg",
-    "version": "1.22.22",
+    "cve": "CVE-2026-154741",
+    "package": "libsqlite3-0",
+    "version": "3.46.1-7+deb13u2",
     "severity": "MEDIUM"
   },
   {
-    "cve": "CVE-2026-139841",
-    "package": "perl",
-    "version": "5.40.1-6+deb13u1",
-    "severity": "UNDEFINED"
-  },
-  {
-    "cve": "CVE-2026-139842",
-    "package": "perl",
-    "version": "5.40.1-6+deb13u1",
-    "severity": "UNDEFINED"
-  },
-  {
-    "cve": "CVE-2026-139843",
-    "package": "perl",
-    "version": "5.40.1-6+deb13u1",
-    "severity": "UNDEFINED"
-  },
-  {
-    "cve": "CVE-2026-139845",
-    "package": "perl",
-    "version": "5.40.1-6+deb13u1",
-    "severity": "UNDEFINED"
-  },
-  {
-    "cve": "CVE-2026-151128",
-    "package": "perl",
-    "version": "5.40.1-6+deb13u1",
-    "severity": "UNDEFINED"
-  },
-  {
-    "cve": "CVE-2026-151129",
-    "package": "perl",
-    "version": "5.40.1-6+deb13u1",
-    "severity": "UNDEFINED"
+    "cve": "CVE-2026-154742",
+    "package": "libsqlite3-0",
+    "version": "3.46.1-7+deb13u2",
+    "severity": "MEDIUM"
   }
 ]
