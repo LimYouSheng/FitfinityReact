@@ -21,7 +21,7 @@ class DeveloperWaiverChecks(unittest.TestCase):
     def setUp(self):
         self.policy = json.loads(scan_waiver.POLICY.read_text())
         self.now = datetime.fromisoformat(self.policy["approved_at"]) + timedelta(seconds=1)
-        self.digest = "sha256:3ea1b24ee47fcaa7137cd6af0c4f992212de3618ea6e95d002098a7e947b9c9b"
+        self.digest = "sha256:408205646f5a56f1277cbda20f925242c0590f6d4a24cfbe629a77066216bf3d"
         self.files = json.loads(
             Path(__file__).with_name("scan-waiver-source-fixture.json").read_text()
         )
@@ -61,7 +61,7 @@ class DeveloperWaiverChecks(unittest.TestCase):
             kwargs.get("files", self.files),
         )
 
-    def test_reviewed_thirteen_findings_record_explicit_acceptance(self):
+    def test_reviewed_five_sqlite_findings_record_explicit_acceptance(self):
         decision = {}
         counts = scan_policy(
             [self.page()],
@@ -71,20 +71,20 @@ class DeveloperWaiverChecks(unittest.TestCase):
             decision=decision,
             profile=DEVELOPER,
         )
-        self.assertEqual(counts, {"HIGH": 5, "MEDIUM": 2, "UNDEFINED": 6})
-        self.assertEqual(self.policy["evidence_run"], 49765906461)
+        self.assertEqual(counts, {"HIGH": 2, "MEDIUM": 3})
+        self.assertEqual(self.policy["evidence_run"], 50438603380)
         self.assertEqual(decision["kind"], "developer_exception")
         self.assertEqual(decision["image_digest"], self.digest)
-        self.assertEqual(decision["expires_at"], "2026-12-17T23:59:59+08:00")
+        self.assertEqual(decision["expires_at"], "2026-12-20T23:59:59+08:00")
         self.assertEqual(
             decision["runtime_sha256"],
-            "a242011d618993fd379fbfd2be4f4ccd3ae49735310c7c35a83539f8f0f77f39",
+            "cc06ae9c59364fed8c340f1c0444c6d1f04a4e4b8d93549e557790579bc1bec3",
         )
 
     def test_expiry_and_future_approval_block(self):
         for now in (
-            datetime(2026, 11, 24, tzinfo=UTC),
-            datetime(2026, 12, 17, 15, 59, 59, tzinfo=UTC),
+            datetime(2026, 12, 19, 3, 44, 4, tzinfo=UTC),
+            datetime(2026, 12, 20, 15, 59, 59, tzinfo=UTC),
         ):
             with self.subTest(now=now), self.assertRaisesRegex(RuntimeError, "expired or future"):
                 self.accept(now=now)
@@ -122,10 +122,11 @@ class DeveloperWaiverChecks(unittest.TestCase):
                 self.accept()
 
         self.findings = original
-        unscored = next(row for row in self.findings if row["severity"] == "UNDEFINED")
-        unscored["severity"] = "HIGH"
-        with self.assertRaisesRegex(RuntimeError, "finding set"):
-            self.accept()
+        for severity in ("UNDEFINED", "HIGH"):
+            with self.subTest(severity=severity):
+                self.findings[0]["severity"] = severity
+                with self.assertRaisesRegex(RuntimeError, "finding set"):
+                    self.accept()
 
     def test_added_removed_duplicate_findings_block(self):
         original = copy.deepcopy(self.findings)

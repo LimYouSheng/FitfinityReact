@@ -1,6 +1,18 @@
 # Fitfinity complete journey
 
-*Last updated · 19 December 2026, 09:13 SGT*
+*Last updated · 19 December 2026, 11:46 SGT*
+
+## Developer delivery refresh and SQLite review
+
+19 December 2026, 11:46 SGT
+
+[Recovery 50424859651](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50424859651) restored developer traffic and verified both worker cleanups. The developer delivery setup added the messaging stack, scoped publisher access, Cognito invitation changes, private push and socket settings and 20 role-limited alert types. SES remains in the sandbox. Device receipt, live refresh and the account reset remain open.
+
+[Coordinator 50438603380](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50438603380) published image `sha256:408205646f5a56f1277cbda20f925242c0590f6d4a24cfbe629a77066216bf3d` from `7928a29b`. The previous exception had expired and covered a different image and runtime. The release stopped at the image stage. The retained artifact, original 639 backend file hashes, ECR manifest, configuration digest and complete scan agree.
+
+Debian lists `libsqlite3-0` version `3.46.1-7+deb13u2` in trixie as vulnerable, with no fixed trixie version listed at review. FTS5 findings include two high-severity buffer overflows ([154739](https://security-tracker.debian.org/tracker/CVE-2026-154739), [154740](https://security-tracker.debian.org/tracker/CVE-2026-154740)) and three medium-severity memory safety issues ([152923](https://security-tracker.debian.org/tracker/CVE-2026-152923), [154741](https://security-tracker.debian.org/tracker/CVE-2026-154741), [154742](https://security-tracker.debian.org/tracker/CVE-2026-154742)). The runtime contains SQLite. The app uses PostgreSQL and source review found no direct SQLite or FTS5 use. Indirect reachability remains unverified.
+
+LimYouSheng approved [these five findings](../backend/infrastructure/developer-scan-waiver.json) only for this developer image through 20 December 2026 at 23:59 SGT. Use synthetic data only. Stop testing by expiry unless a remediated image is deployed. Review a patched Debian build or removal of the unused library and Python binding before client launch. [Recovery](deployment/workflows/index.md#explicit-recovery-of-an-image-scan-hold) must recheck fresh evidence. No production exception was granted.
 
 ## Preserve the immediate recovery owner across stages
 
