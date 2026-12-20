@@ -123,6 +123,8 @@ export async function signing({ id, page, session, open, click, button, field, t
   await click('Complete Session')
   const status = field('Session status summary')
   await expect(status).toHaveText(absent ? 'CompletedNo-show' : 'Completed')
+  const overview = page.locator('.session-overview-panel')
+  await expect(overview.getByRole('button', { name: /^(Edit|Postpone)$/ })).toHaveCount(0)
   const summary = page.locator('.client-summary-copy')
   if (absent) {
     await expect(page.locator('.exercise-plan-head')).toHaveText('Exercise Plan')

@@ -1,6 +1,6 @@
 # Notifications
 
-*Documentation review · 18 December 2026, 16:12 SGT*
+*Documentation review · 20 December 2026, 22:08 SGT*
 
 [Approved session wording](#approved-session-wording) · [Trainer and Admin approvals](#trainer-and-admin-approvals) · [Client and package management](#client-and-package-management) · [Renewal follow-ups](#renewal-follow-ups) · [Remuneration and rates](#remuneration-and-rates) · [Account, permissions and security](#account-permissions-and-security) · [Email templates](#approved-email-templates) · [Errors and connection banners](#errors-and-connection-banners) · [Staff and client channels](#channels-by-recipient) · [Messages](#current-messages-audience) · [Booking transfer](#direct-booking-transfer) · [Banners](#what-the-person-using-the-app-sees) · [POST inventory](#operation-inventory) · [Device alerts](#device-alerts)
 
@@ -11,8 +11,6 @@ The [direct transfer flow](#direct-booking-transfer) keeps the previous Trainer�
 | Action | Banner |
 | --- | --- |
 | Booking edit | Session updated. |
-| Time change request | Session change submitted for approval. |
-| Postponement request | Postponement submitted for approval. |
 | Postponement applied | Session postponed. |
 | Plan save | Exercise plan saved. |
 | Personal notes | Personal notes saved. |
@@ -38,37 +36,7 @@ For a previously undated session, keep the private undated notice. Keep the outg
 
 ## Trainer and Admin approvals
 
-Reject opens the existing confirmation. Confirming rejects the request immediately without a reason field or an additional step.
-
-| Event | Banner |
-| --- | --- |
-| Trainer submits | Request submitted for approval. |
-| Admin submits | Request submitted for Owner approval. |
-| Reviewer approves | Request approved. |
-| Reviewer rejects | Request rejected. |
-| Requester cancels | Request cancelled. |
-| Review is stale | This record has changed. Review the latest details. |
-
-Use the specific change and its subject in Messages. Keep the existing comparison for the authorized reviewer, with Reject and Approve. Only Owners review supervised Admin requests. Eligible Owners and Admins review Trainer requests. Keep supervised Admin decisions private to the requesting Admin and Owners.
-
-| Reader and event | Example title | Body lines |
-| --- | --- | --- |
-| Reviewer receives a Trainer request | Session time change · Amanda Lim | Requested by Marcus Tan<br>05/10/2026 · 10:00–11:00<br>→ 05/10/2026 · 14:00–15:00 |
-| Owner receives an Admin request | Client details change · Amanda Lim | Requested by Jamie Tan<br>Show the existing field comparison. |
-| Requester receives approval | Session time change approved · Amanda Lim | Approved by Chau<br>05/10/2026 · 14:00–15:00 |
-| Requester receives rejection | Session time change rejected · Amanda Lim | Rejected by Chau<br>The original booking remains unchanged. |
-| Reviewer receives cancellation | Session time change cancelled · Amanda Lim | Cancelled by Marcus Tan |
-
-Apply the same structure to availability, Trainer changes, postponements, fixed weekly schedules and supervised Admin edits. Describe the actual record that stays unchanged. Show the final approved details only after a successful decision. Keep the existing request reference available to open the correct review.
-
-| Optional push recipient | Title | Body |
-| --- | --- | --- |
-| Eligible reviewer | Approval required | A new request is awaiting your review. |
-| Requester | Request approved | Your request has been approved. |
-| Requester | Request rejected | Your request has been rejected. |
-| Requester after a conflict closes the request | Request could not be applied | Open Fitfinity to review the latest details. |
-
-Cancellation has no device push.
+All [staff permissions](../business-rules.md#br-003) use allow or block. No new approval request, reviewer banner or approval push follows a disabled action. A stale submission shows a permission error and leaves the record unchanged. An allowed save uses the event for the actual change. Older private decisions retain their original audience. Remuneration approval remains a separate event.
 
 ## Client and package management
 
@@ -93,6 +61,7 @@ Use actual dates, package terms, staff names and affected counts in the authoriz
 
 | Event or reader | Message title | Body lines |
 | --- | --- | --- |
+| Trainer creates a client without a package | New client · Amanda Lim | Package pending<br>Created by Marcus Tan |
 | Owner or Admin sees a new client with a package | New client · Amanda Lim | Trainer · Marcus Tan<br>12 sessions · 90 days<br>Created by Jamie Tan |
 | Assigned Trainer | New client assigned · Amanda Lim | 12 sessions · 90 days<br>Assigned by Jamie Tan |
 | Package added | Package added · Amanda Lim | 12 sessions · 90 days<br>05/10/2026 – 02/01/2027<br>Added by Jamie Tan |
@@ -103,6 +72,7 @@ Use actual dates, package terms, staff names and affected counts in the authoriz
 
 | Optional push event | Title | Body |
 | --- | --- | --- |
+| Trainer creates a client, with or without a package | New client | A trainer added a client. Open Fitfinity to review. |
 | New assignment | New client assigned | Open Fitfinity to view your new client. |
 | Assignment removed | Client reassigned | A client has been removed from your assignments. |
 | Package added | New package added | Open Fitfinity to view your updated schedule. |
@@ -217,11 +187,9 @@ Use the OneFitfinity logo, a white background, dark text, purple headings and pr
 
 **1. Your OneFitfinity staff account** · First Owner, new Admin or new Trainer
 
-Retain the [existing invitation](../../backend/infrastructure/cognito.json) setup guidance, password requirements, seven-day validity and optional home-screen instructions. Show the sign-in email and temporary password in separate labeled fields. Use **Open Staff Portal** for the configured portal link.
+Use the shared [Cognito invitation](../../backend/infrastructure/cognito.json). Show the credentials on separate lines and make the portal and role names links.
 
-> Welcome to OneFitfinity!
->
-> Use the following credentials to sign in within 7 days.
+> Welcome to OneFitfinity! Sign in within 7 days.
 >
 > **Email**<br>
 > {email}
@@ -229,39 +197,38 @@ Retain the [existing invitation](../../backend/infrastructure/cognito.json) setu
 > **Temporary password**<br>
 > {temporary password}
 >
-> **Open Staff Portal**
+> Already use Microsoft Authenticator? Go to **Step 1 — Sign in**.
 >
-> **First time using Microsoft Authenticator?**
+> Otherwise, install Microsoft Authenticator, review the privacy notice and tap **Skip** if asked to sign in to Microsoft.
 >
-> - Install Microsoft Authenticator.
-> - Accept the privacy notice and choose your optional data-sharing preference.
-> - Tap Skip if prompted to sign in to Microsoft.
+> **Step 1 — Sign in**
 >
-> **Set up your OneFitfinity account**
+> **Open Staff Portal** and enter the email above. Copy the temporary password into **Password** and tap **Sign In**. Choose a new password with 15–128 characters and no spaces.
 >
-> 1. Sign in using the credentials above.
-> 2. Choose a new password with 15–128 characters and no spaces. Enter it twice and tap Continue.
-> 3. Copy the setup key displayed in the portal.
-> 4. Open Microsoft Authenticator and tap **+ → Other account → Enter code manually**.
-> 5. Enter the following details.
->    - Account name (top) — OneFitfinity followed by your email address
->    - Secret key (bottom) — Paste the setup key
-> 6. Tap Finish or Save.
-> 7. Return to the portal, enter the current six-digit code and tap Verify.
+> **Step 2 — Add your account**
 >
-> Use this same entry for sign-in and daily verification.
+> Copy the setup key from the portal. In Microsoft Authenticator, tap **+ → Other account → Enter code manually**.
 >
-> If you have separate Owner and Trainer accounts, keep one entry for each email address.
+> - **Account name** — Choose any name you’ll recognise, such as OneFitfinity.
+> - **Secret key** — Paste the setup key from the portal.
 >
-> Keep your password, setup key and codes private. Never forward this email.
+> Tap **Finish** or **Save**.
 >
-> **Optional home screen shortcut**
+> **Step 3 — Verify**
 >
-> After signing in, the portal suggests an app name for your role. Before signing in, use the Fitfinity Owner, Fitfinity Admin or Fitfinity Trainer link. The suggested name does not change your access.
+> Return to the portal, enter the current 6-digit code and tap **Verify**. Use this same entry for sign-in and daily verification. Keep one entry per email address.
 >
-> On iPhone or iPad, open the link in Safari and tap Share, then Add to Home Screen. On Android, use Install app or Add to Home screen in Chrome. You can also use your browser.
+> Keep this email private.
 >
-> OneFitfinity
+> **Step 4 — Enable notifications**
+>
+> On iPhone or iPad, open your role link in Safari → Share → Add to Home Screen. Open the app from your Home Screen and sign in.
+>
+> Fitfinity Owner · Fitfinity Admin · Fitfinity Trainer
+>
+> On Android, you can also install the app from Chrome → Install app.
+>
+> Tap your profile icon at the top right → **Enable notifications** → **Allow**.
 
 Display the code on its own line for recovery and verification. Keep verification at the proposed address separate from the security alert at the previous verified address. Notify only the affected account after a confirmed change.
 
@@ -355,7 +322,7 @@ An [email](../deployment/email.md#events) goes to an address. A Message belongs 
 | Recipient | Email implemented in source | Messages today | Device push when enabled |
 | --- | --- | --- | --- |
 | Client | Welcome with first package, later purchase, day-before training reminder, acknowledgement and explicitly requested progress report | None. A client has no staff login. | None. There is no client account to bind to a device. |
-| Admin | Invitation, password recovery and verification at the proposed address | Ordinary shared operational notices and own supervised requests. Rate and pay notices require their respective grants. Other Admins’ requests remain private. | Assigned reviews, own outcomes, eligible renewal follow-up, own active access changes and own sending problems |
+| Admin | Invitation, password recovery and verification at the proposed address | Ordinary shared operational notices. Rate and pay notices require their respective grants. Other Admins’ requests remain private. | Assigned reviews, own outcomes, eligible renewal follow-up, own active access changes and own sending problems |
 | Trainer | Invitation, password recovery, verification at the proposed address and account deactivation | Own requests, affected work, private email changes, pay and rate notices | Own outcomes and changes to work, active permissions, renewals, pay, rates and own sending problems |
 | Owner | Password recovery and verification at the proposed address | Operational receipts, review requests, outcomes and financial notices. No copy of private Trainer verification. | Eligible reviews, renewal follow-up and own sending problems |
 
@@ -364,7 +331,7 @@ An [email](../deployment/email.md#events) goes to an address. A Message belongs 
 | Event | Delivery path and recipient | Exclusions and limitations |
 | --- | --- | --- |
 | [First Owner setup](../deployment/master-script/index.md#first-owner-invitation) | An authorized operator releases the shared Cognito invitation after verifying the first Owner link. | Linking alone sends no email. Never send an initial invitation to a confirmed Owner. |
-| [Admin creation](../../backend/app/api/staff.py) or [Trainer creation](../../backend/app/api/trainer_creation.py) | Cognito setup invitation to the new staff account when invitations are enabled | A supervised request alone creates no invitation. Do not resend an uncertain invitation on retry. |
+| [Admin creation](../../backend/app/api/staff.py) or [Trainer creation](../../backend/app/api/trainer_creation.py) | Cognito setup invitation to the new staff account when invitations are enabled | A disabled action creates no invitation. Do not resend an uncertain invitation on retry. |
 | Confirmed [password change or reset](../../backend/app/auth/service.py) | Private security notice to the account address | A failed or uncertain operation does not queue success mail. |
 | Confirmed [staff login email change](../../backend/app/api/email_changes.py) or [Trainer verification](../../backend/app/api/trainer_email_verification.py) | Private security notice to the previous address | The verification code goes only to the proposed address. |
 | [Forgot password](../../backend/app/auth/routes.py) | Cognito recovery to the eligible account's verified address | Authenticator codes come from the authenticator app. Never put credentials in Messages or push. |
@@ -412,10 +379,10 @@ The [banner](../../src/components/NotificationProvider.jsx) displays one result 
 
 | Event | Admin | Trainer | Owner |
 | --- | --- | --- | --- |
-| Supervised Admin request and outcome | Originator only | — | Active Owners |
-| Trainer request for time, Trainer, postponement, weekly schedule or availability | Shared | Requester, no proposed replacement | Active Owners |
-| Trainer withdraws request | Shared | Requester | Active Owners |
-| Decision on Trainer request | Shared, decision actor also direct | Original Trainer plus replacement only if approved | Active Owners |
+| Historical Admin request and outcome | Originator only | — | Active Owners |
+| Historical Trainer schedule request | Shared | Requester, no proposed replacement | Active Owners |
+| Historical Trainer withdrawal | Shared | Requester | Active Owners |
+| Historical Trainer decision | Shared, decision actor also direct | Original Trainer plus replacement only if approved | Active Owners |
 | Admin permissions changed | Affected Admin only | — | Private Owner receipt |
 | Trainer created | Shared | New Trainer, separate copy | Active Owners |
 | Trainer details or permissions changed | Shared | Affected Trainer | Active Owners |
@@ -425,7 +392,8 @@ The [banner](../../src/components/NotificationProvider.jsx) displays one result 
 | Trainer email change | No private copy | Affected Trainer only | No private copy |
 | Trainer rates changed | Shared with Manage Trainer Rates only | Affected Trainer | Active Owners |
 | Remuneration approved, individually or in bulk | Shared with Manage Remuneration only | Each approved Trainer sees their own result | Active Owners |
-| Client created without a package | — | — | — |
+| Trainer creates client without a package | Shared | — | Active Owners |
+| Owner or Admin creates client without a package | — | — | — |
 | Client created with a package | Shared | Assigned Trainer, separate copy | Active Owners |
 | Client contact, details or coaching notes edited | Shared | All current package Trainers | Active Owners |
 | Client moved between Trainers | Shared | Previous, incoming and affected purchase or booking Trainers | Active Owners |
@@ -453,11 +421,11 @@ The [banner](../../src/components/NotificationProvider.jsx) displays one result 
 | Personal Owner profile, password, MFA or login | — | — | — |
 | Preview, upload preparation, search, read state or dismissal | — | — | — |
 
-An Admin approval request is separate from the final applied event. An acknowledgement can trigger the renewal row. A Trainer email notice is private even when another staff member initiates the change. Private verification, invitations, termination, client welcome, package and session emails use other channels. A report email goes to reviewed recipients. No staff push may be inferred from a client email.
+Only applied changes trigger new operational notices. An acknowledgement can trigger the renewal row. A Trainer email notice is private even when another staff member initiates the change. Private verification, invitations, termination, client welcome, package and session emails use other channels. A report email goes to reviewed recipients. No staff push may be inferred from a client email.
 
 ### Direct booking transfer
 
-When an Owner or authorized Admin changes one session’s Trainer in Session Overview, the [booking save](../../backend/app/api/session_booking_save.py) writes two separate messages in the same transaction. A supervised Admin proposal waits for approval.
+When an Owner or authorized Admin changes one session’s Trainer in Session Overview, the [booking save](../../backend/app/api/session_booking_save.py) writes two separate messages in the same transaction.
 
 | Reader | Message | Available actions |
 | --- | --- | --- |
@@ -471,9 +439,9 @@ A date or time change alone keeps the ordinary update. An unchanged save, a reje
 
 | Event | Audience | Action and end state | Source |
 | --- | --- | --- | --- |
-| Admin proposal or decision | Originating Admin and active Owners | Review via Approvals. Approval, rejection or conflict follows the supervised operation. Private payload stays outside notice text. | admin_supervision.py, admin_requests.py |
-| Trainer email reservation or approved correction | Affected Trainer only | Read the private request, replacement or completion notice. Verification lives on the profile. | email_changes.py, ../email_notices.py |
-| Trainer created | Operations and new Trainer, separate copies | Without hours both notices say Pending. The first saved or approved slot activates the Trainer. Invitations are separate. | trainer_creation.py |
+| Historical Admin proposal or decision | Originating Admin and active Owners | Retain the original private decision. Private payload stays outside notice text. | admin_supervision.py, admin_requests.py |
+| Trainer email reservation or correction | Affected Trainer only | Read the private request, replacement or completion notice. Verification lives on the profile. | email_changes.py, ../email_notices.py |
+| Trainer created | Operations and new Trainer, separate copies | Without hours both notices say Pending. Activation requires first sign-in and a saved slot. Invitations are separate. | trainer_creation.py |
 | Trainer details or permission edit | Operations and affected Trainer | View the permitted profile. | trainer_details.py, trainer_approvals.py |
 | Trainer rates | Owners, Admins with Manage Trainer Rates and affected Trainer | Review permitted rate details. | trainer_rates.py |
 | Availability change or proposal | Operations and submitting Trainer | Direct update or a reviewed request. Trainer may cancel a pending request. | trainer_availability.py |
@@ -498,7 +466,7 @@ A date or time change alone keeps the ordinary update. An unchanged save, a reje
 
 Each managed Trainer email reservation ID also identifies its private message. A retry cannot duplicate the notice. Missing receipts for older pending requests are restored at successful Trainer sign-in. Reading a notice never retrieves the pending address, sends a code or changes login. Superseded and completed states retire the unread reminder. Owner and Admin address changes use My Profile without a Trainer inbox notice.
 
-Personal profile changes, authentication and outgoing delivery receipts have separate paths. Report queueing does not confirm delivery. Completion email and a conditional renewal reminder are distinct from a routine staff completion message. Device push and background polling remain disabled.
+Personal profile changes, authentication and outgoing delivery receipts have separate paths. Report queueing does not confirm delivery. Completion email and a conditional renewal reminder are distinct from a routine staff completion message. Device push requires an enabled policy and device consent. Incoming messages use WebSocket wakeups while connected.
 
 ## Operation inventory
 
@@ -512,7 +480,7 @@ Operations means eligible Owners and ordinary Admin visibility. Private and fina
 | `/api/admin-requests/{identity}/decision` | Admin decision | Originating Admin and Owners | None | Decision to requester | [admin_requests](../../backend/app/api/admin_requests.py), [admin_supervision](../../backend/app/api/admin_supervision.py) |
 | `/api/assessments/{assessment_id}/revisions` | Assessment creation or revision | No dedicated notice | None | Keep draft and answers private | [assessments](../../backend/app/api/assessments.py) |
 | `/api/client-onboarding/matches` | Match trainers | Preview only | None | No push | [client_matching](../../backend/app/api/client_matching.py) |
-| `/api/clients` | Create client | With a package, operations and assigned Trainer, plus conditional renewal | Welcome only with an initial purchase | Notify assigned Trainer of new work | [client_creation](../../backend/app/api/client_creation.py) |
+| `/api/clients` | Create client | Operations for Trainer-created clients. With a package, operations and assigned Trainer, plus conditional renewal | Welcome only with an initial purchase | Owner for Trainer creation, assigned Trainer for new work | [client_creation](../../backend/app/api/client_creation.py) |
 | `/api/clients/{client_id}/deactivation` | Deactivate client | Operations and assigned Trainer | None | Assignment removed, no detail link after lost access | [client_deactivation](../../backend/app/api/client_deactivation.py) |
 | `/api/clients/{client_id}/notes` | Edit coaching notes | Operations and assigned Trainer get generic notice | None | No push and never include note text | [client_notes](../../backend/app/api/client_notes.py), [client_details](../../backend/app/api/client_details.py) |
 | `/api/clients/{client_id}/packages` | Add client package | Operations and the purchase Trainer | Client package notice | Check assignment if different from purchasing Trainer | [client_renewal_save](../../backend/app/api/client_renewal_save.py) |
@@ -548,7 +516,7 @@ Operations means eligible Owners and ordinary Admin visibility. Private and fina
 | `/api/remuneration/{cycle_key}/{trainer_id}/approval` | Approve pay | Owners, Admins with Manage Remuneration and the relevant Trainer | None | Optional private alert without amount | [remuneration](../../backend/app/api/remuneration.py) |
 | `/api/report-email` | Queue report email | Private final failure or unknown outcome for the initiating staff member | Explicit email queue | Flag final failure or unknown to sender | [report_email](../../backend/app/api/report_email.py), [email_delivery](../../backend/app/email_delivery.py) |
 | `/api/report-email/review` | Review report email | Preview only | None | No push | [report_email](../../backend/app/api/report_email.py) |
-| `/api/report-sharing` | Authorize PDF sharing | No delivery claim, approval when required | None | No push except separate approval workflow | [report_sharing](../../backend/app/api/report_sharing.py) |
+| `/api/report-sharing` | Authorize PDF sharing | No delivery claim. Check Manage Sessions and Schedules for Admins | None | No push | [report_sharing](../../backend/app/api/report_sharing.py) |
 | `/api/report-sharing/review` | Review sharing | Preview only | None | No push | [report_sharing](../../backend/app/api/report_sharing.py) |
 | `/api/requests/{request_id}/cancel` | Cancel request | Operations and cancelling Trainer | None | Withdraw stale request alert | [request_cancellation](../../backend/app/api/request_cancellation.py) |
 | `/api/requests/{request_id}/resolve` | Decide Trainer request | Operations and affected staff | None | Decision to requester, replacement only if applied | [request_resolution](../../backend/app/api/request_resolution.py) |
@@ -606,14 +574,13 @@ Operations means eligible Owners and ordinary Admin visibility. Private and fina
 
 ## Device alerts
 
-All flags remain off. The [event registry](../../backend/app/alerts.py) defines supported events and recipients. A dash means leave the role off. Each cell describes only users with access to that event. Suppress alerts to the person who just performed the action, except private dispatch problems that require their attention. Keep routine saves and Undo receipts in Messages.
+Flags default to off. Check the deployed policy separately. The [event registry](../../backend/app/alerts.py) defines supported events and recipients. A dash means leave the role off. Each cell describes only users with access to that event. Suppress alerts to the person who just performed the action, except private dispatch problems that require their attention. Keep routine saves and Undo receipts in Messages.
 
 | Event | Admin | Trainer | Owner |
 | --- | --- | --- | --- |
-| Supervised Admin request needs approval | — | — | Eligible reviewers |
-| Trainer request needs approval | Eligible reviewers | — | Eligible reviewers |
 | Decision or conflict closes a request | Originating Admin | Requesting Trainer | — |
 | Requester withdraws a request | — | — | — |
+| Trainer adds a client with or without a package (`client_created`) | — | — | Active Owners |
 | Client assigned, transferred, removed or restored | — | Affected Trainers | — |
 | Booking, time, assignment, weekly schedule, postponement, cancellation or Undo changes work | — | Trainers gaining or losing sessions | — |
 | New or renewed package | — | Purchase Trainer | — |

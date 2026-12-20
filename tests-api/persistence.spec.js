@@ -60,7 +60,7 @@ test('server rejects stale and conflicting retry writes without changing the com
   expect((await read(page, '/api/directory')).packages.filter(p => p.name === draft.name)).toEqual([await edit.json()])
 })
 
-test('Trainer reads persisted assigned sessions but cannot mutate packages or access initial assessments', async ({ page, browser }) => {
+test('Trainer reads assigned sessions and health forms but cannot mutate package templates', async ({ page, browser }) => {
   await signIn(page, 'trainer')
   const directory = await read(page, '/api/directory')
   expect(directory.packages).toEqual([])
@@ -84,16 +84,13 @@ test('Trainer reads persisted assigned sessions but cannot mutate packages or ac
   const session = calendar.sessions[0]
   await page.goto(`/#/sessions/${session.id}`)
   await expect(page.locator('main')).toContainText('Browser Client')
-  await page.getByRole('button', { name: 'Postpone', exact: true }).click()
-  const postponement = page.getByRole('dialog', { name: 'Postpone this session?', exact: true })
-  await expect(postponement).toContainText('Owner approval is required. The current booking stays unchanged until approved.')
-  await postponement.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Postpone', exact: true })).toHaveCount(0)
   await page.reload()
   await expect(page.locator('main')).toContainText('Browser Client')
   const denied = await post(page, '/api/packages', { draft: { name: `Denied ${randomUUID()}`, total: 12, status: 'active' } })
   expect(denied.status()).toBe(403)
   const person = directory.clients[0].people[0]
   const assessment = await apiRequest(page, 'GET', `/api/people/${person.id}/assessments`)
-  expect(assessment.status()).toBe(403)
+  expect(assessment.status()).toBe(200)
   expect((await read(page, '/api/session-calendar')).sessions).toEqual(calendar.sessions)
 })

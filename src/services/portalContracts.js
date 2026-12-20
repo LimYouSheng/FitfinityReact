@@ -21,7 +21,7 @@ export const PORTAL_CONTRACTS = Object.freeze({
     create: contract({ 'draft': 'object' }, 'clientCreate', 'Client', true),
     renewPackage: contract({ 'id': 'string', 'draft': 'object' }, 'clientPackage', 'Client | ClientRenewalState', true),
     deactivatePackage: contract({ 'id': 'string', 'options': 'object' }, 'clientPackage', 'Client | PackageActionState', true),
-    reactivatePackage: contract({ 'id': 'string', 'options': 'object' }, 'operations', 'Client | PackageReactivationState', true),
+    reactivatePackage: contract({ 'id': 'string', 'options': 'object' }, 'clientPackage', 'Client | PackageReactivationState', true),
     deletePackageSessions: contract({ 'id': 'string', 'options': 'object' }, 'clientPackage', 'Client | PackageActionState', true),
     update: contract({ 'id': 'string', 'patch': 'object', 'reviewed?': 'object' }, 'clientEdit', 'ClientEditState', true),
     saveAssessment: contract({ 'id': 'string', 'assessment': 'object' }, 'clientForm', 'AssessmentRecord', true),

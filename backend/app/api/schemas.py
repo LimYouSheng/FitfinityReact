@@ -337,6 +337,7 @@ class DirectoryClient(ClientSummary):
 
 
 class OperationalTrainer(TrainerSummary):
+    awaiting_first_sign_in: bool = False
     awaiting_availability: bool = False
     availability_pending_approval: bool = False
     email: str
@@ -352,6 +353,7 @@ class OperationalTrainer(TrainerSummary):
     approve_session_trainer: bool
     approve_weekly_schedule: bool
     can_add_client: bool = False
+    can_exchange_health_forms: bool = False
     can_manage_packages: bool = False
     availability: list[DirectorySlot]
 
@@ -397,6 +399,7 @@ class TrainerApprovalDefaults(Contract):
     trainerReassignment: Literal[True] = True
     fixedWeeklySchedule: Literal[True] = True
     addClient: Literal[False] = False
+    healthFormExchange: Literal[True] = True
     managePackages: Literal[False] = False
 
 
@@ -419,6 +422,7 @@ class OwnerApprovalDefaults(Contract):
     trainerReassignment: Literal[False] = False
     fixedWeeklySchedule: Literal[False] = False
     addClient: Literal[True] = True
+    healthFormExchange: Literal[True] = True
     managePackages: Literal[True] = True
 
 
@@ -485,6 +489,7 @@ class PortalCapabilities(Contract):
 
 
 class DirectorySnapshot(PortalCapabilities, ServerClock):
+    canExchangeHealthForms: bool = False
     schemaVersion: Literal[1]
     viewerId: UUID
     clients: list[DirectoryClient]

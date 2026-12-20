@@ -51,3 +51,17 @@ it('only permits background review for direct session sharing and never sends an
   expect(http.post.mock.calls[0][1]).toEqual(selection)
   expect(http.post.mock.calls[1][1]).toMatchObject({ ...selection, expected: reviewed.expected })
 })
+
+it('checks Admin recording access on the review route only and rejects mismatched recording versions', async () => {
+  const { http, commands } = setup()
+  const files = { ...selection, videoIds: ['squat'], recordingVersion: 4 }
+  const review = { ...reviewed, directRecordingShare: false, inputs: { ...reviewed.inputs, recordingVersion: 4, videos: [{ id: 'squat' }] } }
+  http.post.mockResolvedValue(review)
+  await expect(commands.prepare({ ...files, background: true }, 1)).resolves.toEqual(review)
+  expect(http.post.mock.calls.map(call => call[0])).toEqual(['/api/report-sharing/review'])
+  expect(http.get).not.toHaveBeenCalled()
+  await expect(commands.prepare({ ...files, recordingVersion: 5 }, 1)).rejects.toMatchObject({ code: 'API_RESPONSE' })
+  http.post.mockResolvedValue({ ...review, directRecordingShare: undefined })
+  await expect(commands.prepare({ ...files, background: true }, 1)).rejects.toMatchObject({ code: 'API_RESPONSE' })
+  expect(http.post.mock.calls.every(([path]) => path === '/api/report-sharing/review')).toBe(true)
+})

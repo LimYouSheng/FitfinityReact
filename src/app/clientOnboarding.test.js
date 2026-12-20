@@ -280,3 +280,19 @@ it.each(['Individual', 'Couple'])('keeps blank legacy %s details optional while 
   const valid = people.map(person => ({ ...person, email: 'valid@example.test', birthday: '2000-02-29', phone: { countryCode: '+65', number: '91234567' }, emergencyContact: { name: 'Contact', relationship: 'Friend', countryCode: '+65', number: '87654321' } }))
   expect(clientStepErrors({ ...draft, people: valid }, 'general', { requireComplete: false })).toEqual({})
 })
+
+it('offers every valid start across all matching days, preserving a blocked interval on later dates', async () => {
+  const { matchingChoice } = await import('./availability.js')
+  const [match] = matchTrainers([trainers[0]], [{ days: ['Monday', 'Wednesday'], from: '18:00', to: '21:00' }], {
+    startDate: '2027-06-07', sessionsPerWeek: 1, definition: { total: 2, validityDays: 90 }, clients: [],
+    sessions: [{ clientId: 'other', trainerId: 't1', date: '2027-06-14', from: '19:00', to: '20:00', status: 'planned' }],
+  })
+  const monday = { day: 'Monday', from: '18:00', to: '19:00' }
+  const wednesday = { day: 'Wednesday', from: '18:00', to: '21:00' }
+  expect(match.windows).toEqual([[monday, { day: 'Monday', from: '20:00', to: '21:00' }], [wednesday]])
+  const choose = (slot, start) => matchingChoice(match, { days: slot.day, slots: [{ ...slot, start }] }, 60).schedule
+  expect(choose(monday, '18:01')).toEqual([])
+  expect(choose(wednesday, '19:15')).toMatchObject([{ day: 'Wednesday', from: '19:15', to: '20:15' }])
+  expect(choose(wednesday, '20:01')).toEqual([])
+  expect(choose({ ...wednesday, to: '22:00' }, '19:00')).toEqual([])
+})

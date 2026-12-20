@@ -1,3 +1,4 @@
+import { historicalSchedule } from '../test/historicalSchedule.js'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { mockDb } from './mockDb.js'
 import { mockPortalAdapter } from './mockPortalAdapter.js'
@@ -61,6 +62,7 @@ function anotherBooking(slot, subject = 'trainer', changes = {}) {
 async function prepare(path) {
   mockDb.mutate(db => { db.trainers.find(trainer => trainer.id === 't1').approvalNeeded = {
     ...db.trainers.find(trainer => trainer.id === 't1').approvalNeeded,
+    availability: Boolean(path.supervised), fixedWeeklySchedule: Boolean(path.supervised),
     sessionTime: Boolean(path.supervised), trainerReassignment: Boolean(path.supervised),
   } })
   const slot = proposal(path)
@@ -71,7 +73,7 @@ async function prepare(path) {
     return mockPortalAdapter.invoke({ service: 'sessionService', operation: method, input: { sessionId: original.id, ...(path.kind === 'time' ? { patch: slot } : { replacementTrainerId: slot.trainerId }) } })
   }
   if (!path.approval) return submit
-  await submit()
+  historicalSchedule('session_' + path.kind, path.kind === 'time' ? { next: slot } : { replacementTrainerId: slot.trainerId }, original.id)
   const request = mockDb.read().messages.find(message => message.request?.sessionId === original.id)
   return async () => {
     signIn(path.role)
@@ -108,13 +110,13 @@ it.each(paths)('$name permits agreed exceptions and adjacent bookings while pres
   ) })
   const before = mockDb.read()
   const change = await prepare(path)
-  await change()
   if (path.supervised && !path.approval) {
-    expect(mockDb.read().sessions).toEqual(before.sessions)
-    const request = mockDb.read().messages.find(message => message.request?.sessionId === original.id)
-    signIn('owner')
-    await mockPortalAdapter.invoke({ service: 'requestService', operation: 'resolve', input: { id: request.id, decision: 'approved' } })
+    const snapshot = mockDb.read()
+    await expect(change()).rejects.toThrow('Manage Schedules')
+    expect(mockDb.read()).toEqual(snapshot)
+    return
   }
+  await change()
   const after = mockDb.reload()
   expect(after.sessions.find(session => session.id === original.id)).toMatchObject({
     ...slot, packageId: original.packageId, outcome: { durationMinutes: 45, trainerComments: 'Retain coaching notes' },

@@ -408,3 +408,43 @@ def test_socket_handshake_replay_expiry_and_delivery(monkeypatch):
         resources["Publisher"]["Properties"]["PolicyDocument"]["Statement"][0]["Action"]
         == "dynamodb:PutItem"
     )
+
+
+@pytest.mark.database
+@pytest.mark.parametrize("graph", ["future"], indirect=True)
+@pytest.mark.parametrize("with_package", [False, True])
+def test_owner_gets_one_private_alert_for_trainer_created_client(
+    api, domain_db, graph, receiver, with_package
+):
+    from app.api.client_creation import CreateClient, create
+    from app.models.people import Trainer
+    from tests.test_client_creation import body
+    from tests.test_client_matching import declared_hours
+
+    sent, _, device = receiver
+    enable(domain_db, {"client_created": {"owner": True}})
+    subscribe(api, device)
+    declared_hours(domain_db, graph)
+    with domain_db.transaction() as session:
+        trainer = session.get(Trainer, graph["trainer_id"])
+        trainer.can_add_client = True
+        trainer.can_manage_packages = with_package
+    actor = Principal(graph["user_id"], "Trainer One", "trainer", graph["trainer_id"])
+    payload = body(graph)
+    payload["people"][0].update(healthNotes="", assessments=[])
+    payload["trainerVersion"] = 2
+    if not with_package:
+        payload = {key: payload[key] for key in ("people", "type", "remarks")}
+    key = uuid4()
+    cursor = feed(api)["cursor"]
+    for _ in range(2):
+        with domain_db.transaction() as session:
+            created = create(session, actor, key, CreateClient.model_validate(payload))
+    assert len(sent) == 1
+    assert sent[0]["title"] == "New client"
+    assert sent[0]["body"] == "A trainer added a client. Open Fitfinity to review."
+    assert feed(api, cursor)["messages"] == [sent[0]["id"]]
+    with domain_db.transaction() as session:
+        message = session.get(Message, sent[0]["id"])
+        assert message.client_id == created.id and message.kind == "client_created"
+        assert ("Package pending" in message.body) is not with_package

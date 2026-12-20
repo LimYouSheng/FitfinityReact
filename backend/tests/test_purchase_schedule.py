@@ -110,3 +110,16 @@ def test_calendar_boundary_and_long_validity_are_bounded():
     assert len(generated_dates(date(2026, 10, 12), 365, 1000000, [slot()])) == 365
     with pytest.raises(ValueError, match="supported calendar"):
         generated_dates(date(9999, 12, 31), 1, 2, [slot(4)])
+
+
+def test_each_day_combination_uses_its_own_purchased_dates_and_all_gaps():
+    from app.purchase_schedule import matching_windows
+
+    hours = [slot(day, 9, 14) for day in (0, 1, 2)]
+    # Three sessions over two weekdays repeat only the first weekday.
+    busy = [DatedSlot(date(2026, 10, 20), slot(1, 10, 11))]
+    assert list(matching_windows(date(2026, 10, 12), 3, 14, 2, hours * 2, hours, busy)) == [
+        [hours[0], hours[1]],
+        [hours[0], hours[2]],
+        [slot(1, 9, 10), slot(1, 11, 14), hours[2]],
+    ]

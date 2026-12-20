@@ -1,4 +1,4 @@
-"""Release a current booking or retain a supervised proposal without changing its dates."""
+"""Release a current booking after verifying scheduling permission and the reviewed dates."""
 
 import hashlib
 import json
@@ -23,7 +23,6 @@ from app.models.communications import (
     ChangeRequest,
     Message,
     MessageReceipt,
-    RequestEvent,
     SessionEvent,
 )
 from app.models.people import StaffUser
@@ -81,11 +80,9 @@ def review_context(session, principal, identity, *, write=False, resolving=None)
         raise AuthError(
             "pending_request", "Resolve the pending schedule or Trainer request first.", 409
         )
-    outcome = (
-        "requested"
-        if not principal.manages_operations and trainer.approve_session_time
-        else "applied"
-    )
+    if not principal.manages_operations and trainer.approve_session_time:
+        raise AuthError("forbidden", "Manage Schedules is disabled.", 403)
+    outcome = "applied"
     reviewed = PostponementReview(
         id=booking.id,
         version=booking.version,
@@ -118,7 +115,7 @@ def reconcile(session, principal, key):
     return PostponementState.model_validate(saved.result)
 
 
-def notify(session, principal, booking, client, trainer, request_id):
+def notify(session, principal, booking, client, trainer):
     recipients = set(
         session.scalars(
             select(StaffUser.id).where(
@@ -130,21 +127,19 @@ def notify(session, principal, booking, client, trainer, request_id):
         )
     )
     notice = Message(
-        kind="session_postpone_request" if request_id else "session_update",
-        title=f"{'Postponement request' if request_id else 'Session postponed'} · {client.name}",
-        body=f"Requested by {principal.name}"
-        if request_id
-        else f"Postponed by {principal.name}\nOther bookings, credits and validity stay unchanged.",
+        kind="session_update",
+        title=f"Session postponed · {client.name}",
+        body=f"Postponed by {principal.name}\nOther bookings, credits and validity stay unchanged.",
         client_id=client.id,
         purchase_id=booking.purchase_id,
         session_id=booking.id,
         trainer_id=trainer.id,
-        request_id=request_id,
+        request_id=None,
         actor_id=principal.user_id,
         actor_name=principal.name,
     )
     session.add(notice)
-    stage(session, notice, "review_trainer" if request_id else "schedule")
+    stage(session, notice, "schedule")
     session.flush()
     for identity in recipients:
         session.add(MessageReceipt(message_id=notice.id, user_id=identity))
@@ -156,7 +151,7 @@ def notify(session, principal, booking, client, trainer, request_id):
 )
 @journal("session.postpone")
 def save(session, principal, identity, key, body):
-    """Receipt, proposal or applied booking, history and notices share one transaction."""
+    """Receipt, booking, history and notices share one transaction."""
     saved = receipt(session, principal, key)
     digest = hashlib.sha256(
         json.dumps({"id": str(identity), **body.model_dump()}, sort_keys=True).encode()
@@ -170,41 +165,13 @@ def save(session, principal, identity, key, body):
     )
     if viewed.expected != body.expected:
         raise conflict()
-    request_id, changed = None, []
-    if viewed.outcome == "requested":
-        proposal = ChangeRequest(
-            kind="session_postpone",
-            session_id=booking.id,
-            purchase_id=purchase.id,
-            client_id=client.id,
-            trainer_id=trainer.id,
-            expected_version=booking.version,
-            old_date=booking.training_date,
-            old_start=booking.starts_at,
-            old_end=booking.ends_at,
-            actor_id=principal.user_id,
-            actor_name=principal.name,
-        )
-        session.add(proposal)
-        session.flush()
-        request_id = proposal.id
-        session.add(
-            RequestEvent(
-                request_id=request_id,
-                sequence=1,
-                status="pending",
-                actor_id=principal.user_id,
-                actor_name=principal.name,
-            )
-        )
-    else:
-        changed = apply_postponement(session, principal, booking, client, purchase, bookings)
-    message_id = notify(session, principal, booking, client, trainer, request_id)
+    changed = apply_postponement(session, principal, booking, client, purchase, bookings)
+    message_id = notify(session, principal, booking, client, trainer)
     session.flush()
     result = PostponementState(
         outcome=viewed.outcome,
         session=position(booking),
-        requestId=request_id,
+        requestId=None,
         messageId=message_id,
         changedPositions=len(changed),
     )
@@ -216,7 +183,7 @@ def save(session, principal, identity, key, body):
             client_id=client.id,
             purchase_id=purchase.id,
             message_id=message_id,
-            request_id=request_id,
+            request_id=None,
             previous={"review": viewed.model_dump(mode="json"), "positions": previous},
             result=result.model_dump(mode="json"),
             actor_id=principal.user_id,

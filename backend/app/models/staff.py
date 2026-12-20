@@ -4,6 +4,7 @@ from datetime import date, datetime
 from uuid import UUID
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     Date,
     DateTime,
@@ -49,4 +50,5 @@ class StaffInvitation(ActorEvidence, Record, Base):
     status: Mapped[str] = mapped_column(String(16), server_default="pending")
     lease_id: Mapped[UUID | None]
     lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    first_sign_in_pending: Mapped[bool] = mapped_column(Boolean, server_default="false")
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

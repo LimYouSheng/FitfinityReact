@@ -23,6 +23,7 @@ FIELDS = {
     "fixedWeeklySchedule": "approve_weekly_schedule",
     "addClient": "can_add_client",
     "managePackages": "can_manage_packages",
+    "healthFormExchange": "can_exchange_health_forms",
 }
 
 
@@ -33,6 +34,13 @@ class ApprovalControls(Contract):
     fixedWeeklySchedule: StrictBool
     addClient: StrictBool
     managePackages: StrictBool = False
+    healthFormExchange: StrictBool = True
+
+    def grouped(self):
+        fields = ("availability", "sessionTime", "trainerReassignment", "fixedWeeklySchedule")
+        return self.model_copy(
+            update=dict.fromkeys(fields, any(getattr(self, field) for field in fields))
+        )
 
 
 class SaveApprovals(Contract):
@@ -94,8 +102,13 @@ def save(session, principal, trainer_id, key, body):
         raise conflict()
     # An older installed app can only edit the five controls it displayed.
     controls = body.approvalNeeded
+    if "healthFormExchange" not in controls.model_fields_set:
+        controls = controls.model_copy(
+            update={"healthFormExchange": trainer.can_exchange_health_forms}
+        )
     if "managePackages" not in controls.model_fields_set:
         controls = controls.model_copy(update={"managePackages": trainer.can_manage_packages})
+    controls = controls.grouped()
     before = {field: getattr(trainer, column) for field, column in FIELDS.items()}
     for field, column in FIELDS.items():
         setattr(trainer, column, getattr(controls, field))

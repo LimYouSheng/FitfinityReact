@@ -1,8 +1,8 @@
 # Database schema
 
-*Documentation review · 18 December 2026, 15:04 SGT*
+*Documentation review · 20 December 2026, 22:08 SGT*
 
-The source map covers **116 application PostgreSQL tables** through the 69 Alembic revisions ending at `20261218_0069`. It excludes migration bookkeeping (`alembic_version`), PostgreSQL system tables and test-only fixtures. The original inventory was reviewed against `68b2eb2`.
+The source map covers **116 application PostgreSQL tables** through the 71 Alembic revisions ending at `20261220_0071`. It excludes migration bookkeeping (`alembic_version`), PostgreSQL system tables and test-only fixtures. The original inventory was reviewed against `68b2eb2`.
 
 **Deployment distinction:** this is a source-derived schema map verified in disposable local PostgreSQL 17.11. It is not an inspection of deployed RDS or customer records; the deployed migration head remains separately verified during release. Table presence does not certify provider, device or production acceptance.
 
@@ -13,6 +13,10 @@ The schema owners are [SQLAlchemy models](../../backend/app/models), [Alembic mi
 [Revision 0066](../../backend/migrations/versions/20261217_0066_admin_grants.py) adds three non-null flags to `staff_users`. Only Admin rows can enable them. All start false. Revoke grants before downgrade. The existing Admin management receipt keeps the reviewed permissions before and after each save.
 
 [Revision 0069](../../backend/migrations/versions/20261218_0069_device_alerts.py) adds the two push tables, the transaction marker `messages.delivery_xid` and the optional `email_deliveries.initiator_id` for private failure notices. The separate [WebSocket table](../deployment/workflows/index.md#live-inbox-and-device-alerts) holds temporary routing records only.
+
+[Revision 0070](../../backend/migrations/versions/20261220_0070_first_sign_in.py) adds `staff_invitations.first_sign_in_pending`. Existing invited Trainers with a retained session, enrolled daily factor or recovery receipt are treated as established. Invited Trainers without any of that evidence appear Pending until they finish sign-in. The next successful login clears the flag in the same transaction as the new session. Sign-out, session cleanup and authenticator recovery leave it cleared.
+
+[Revision 0071](../../backend/migrations/versions/20261220_0071_health_form_exchange.py) adds trainers.can_exchange_health_forms, enabled by default. Admins use the existing inverse assessments flag. Existing staff start with Manage Health Forms enabled. Mixed schedule, client, Trainer or session groups migrate to blocked. Pending requests stop the migration before it changes any settings.
 
 ## Overview
 
@@ -68,8 +72,8 @@ Clients do not receive staff login accounts. `trainers.user_id` is nullable; a T
 | [`trainers`](../../backend/app/models/people.py) | PK: `id`; UK: `email`; `user_id` | Trainer profile, rates, approval policy and optional staff-account association. |
 | [`trainer_availability`](../../backend/app/models/people.py) | PK: `id`; UK: `trainer_id, weekday, starts_at, ends_at` | Trainer weekly availability intervals. |
 | [`admin_profiles`](../../backend/app/models/staff.py) | PK: `id`; UK: `user_id` | Admin personal details linked to an Admin-role staff account. |
-| [`admin_approval_requirements`](../../backend/app/models/admin_management.py) | PK: `user_id, area` | Per-Admin, per-area Owner approval selections. |
-| [`staff_invitations`](../../backend/app/models/staff.py) | PK: `id`; UK: `request_key`; `user_id` | Provisioning and invitation delivery evidence, including recovery state. The hourly limit uses an index on `(actor_id, created_at)`. |
+| [`admin_approval_requirements`](../../backend/app/models/admin_management.py) | PK: `user_id, area` | Inverse Admin permission flags. A required flag blocks the corresponding action. |
+| [`staff_invitations`](../../backend/app/models/staff.py) | PK: `id`; UK: `request_key`; `user_id` | Provisioning, delivery evidence and first sign-in state for invited Trainers. The hourly limit uses an index on `(actor_id, created_at)`. |
 | [`staff_email_changes`](../../backend/app/models/email_changes.py) | PK: `id`; UK: `actor_id, request_key`; `supersedes_id`; `new_email` (partial; see source); `user_id` (partial; see source) | Verified login-email changes, provider evidence and superseded attempts. |
 
 ## PostgreSQL: Clients and package purchases
@@ -323,7 +327,7 @@ Database constraints protect structural invariants even if a writer bypasses the
 
 ## Trainer permission, session signatures and assessment PDFs
 
-Revision 0055 introduced `trainers.can_add_client`. [BR-004](../business-rules.md#br-004) extends this grant to personal details and forms for eligible assigned clients. [Revision 0063](../../backend/migrations/versions/20261214_0063_trainer_packages.py) adds `trainers.can_manage_packages BOOLEAN NOT NULL DEFAULT false`. It preserves existing client permissions and leaves existing Trainers without the new package grant. Downgrade refuses to discard enabled grants. The Owner’s new-Trainer creation defaults are applied in the application.
+Revision 0055 introduced `trainers.can_add_client`. [BR-004](../business-rules.md#br-004) separates edits to personal details from health forms. [Revision 0071](../../backend/migrations/versions/20261220_0071_health_form_exchange.py) enables Manage Health Forms by default with trainers.can_exchange_health_forms and the inverse Admin assessments flag. It blocks mixed permission groups and stops on pending staff requests. [Revision 0063](../../backend/migrations/versions/20261214_0063_trainer_packages.py) adds `trainers.can_manage_packages BOOLEAN NOT NULL DEFAULT false`. It preserves existing client permissions and leaves existing Trainers without the new package grant. Downgrade refuses to discard enabled grants. The Owner’s new-Trainer creation defaults are applied in the application.
 
 Revision 0056 adds `session_signoffs` (PK id, unique actor/request key). Each row identifies the session and trainer and binds the signature bytes to the reviewed content. [Sign-off model](../../backend/app/models/session_signoffs.py)
 

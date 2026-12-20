@@ -167,11 +167,10 @@ export default function useSessionSchedule({ session, policy, setActiveEditor, s
       if (requestUncertain) await submit()
       else {
         await confirmAction({
-          busyLabel: 'Submitting',
-          title: kind === 'time' ? 'Submit time-change request?' : 'Submit trainer-change request?',
-          message: reviewed?.outcome === 'requested' ? 'The booking stays unchanged until approved.' :
-            reviewed?.outcome === 'applied' ? 'This change applies immediately.' : 'Your permissions determine whether owner approval is required.',
-          confirmLabel: 'Submit Request',
+          busyLabel: 'Saving',
+          title: kind === 'time' ? 'Change session time?' : 'Change session trainer?',
+          message: 'This change applies immediately.',
+          confirmLabel: 'Save Changes',
         }, submit)
       }
     } catch (error) { if (mounted.current) setDetailsError(error.message) }

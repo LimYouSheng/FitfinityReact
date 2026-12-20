@@ -13,7 +13,7 @@ from app.release_upgrade import LOCK_KEY, UpgradeRefused, upgrade_existing
 
 pytestmark = pytest.mark.database
 BASE = "20260924_0006"
-HEAD = "20261218_0069"
+HEAD = "20261220_0071"
 
 
 @pytest.fixture

@@ -13,6 +13,7 @@ from app.api.admin_supervision import (
     digest,
     original_proposal,
     pending_response,
+    require_admin_access,
     supervised,
 )
 from app.api.dependencies import authorized_transaction
@@ -31,10 +32,13 @@ class ReportSelection(Contract):
     targetId: UUID
     purchaseId: UUID
     includeSummary: StrictBool = True
+    recordingVersion: int | None = Field(default=None, strict=True, gt=0)
     videoIds: list[UUID] = Field(default_factory=list, max_length=2000)
 
     @model_validator(mode="after")
     def unique_selection(self):
+        if self.recordingVersion is not None and (self.kind != "session" or not self.videoIds):
+            raise ValueError("Select recordings for this session")
         if len(set(self.videoIds)) != len(self.videoIds):
             raise ValueError("Select each caption once")
         if self.kind == "progress" and (self.videoIds or not self.includeSummary):
@@ -51,6 +55,9 @@ class ReportReview(Contract):
     expected: str
     kind: Literal["progress", "session"]
     inputs: dict
+    directRecordingShare: StrictBool | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
 
 
 def automatic_summary(detail):
@@ -149,6 +156,12 @@ def review(session, principal, body):
             "summary": summary,
             "videos": videos,
         }
+        if body.recordingVersion is not None:
+            # A replacement increments the booking version. Bind attachment consent
+            # separately from legacy PDF caption approvals, even for identical text.
+            if booking.version != body.recordingVersion:
+                raise conflict()
+            inputs["recordingVersion"] = booking.version
         versions = [booking.version]
     return ReportReview(
         kind=body.kind,
@@ -158,6 +171,11 @@ def review(session, principal, body):
 
 
 def checked_review(session, principal, body):
+    require_admin_access(
+        session,
+        principal,
+        "sessionPdfSharing" if body.kind == "session" else "progressReportSharing",
+    )
     viewed = review(session, principal, body)
     if viewed.expected != body.expected:
         raise conflict()
@@ -194,7 +212,15 @@ def session_pdf(session, principal, key, body):
 @router.post("/review", response_model=ReportReview)
 def review_report(body: ReportSelection, request: Request, key: RequestKey):
     with authorized_transaction(request, staff_write=True) as (session, principal):
-        return review(session, principal, body)
+        require_admin_access(
+            session,
+            principal,
+            "sessionPdfSharing" if body.kind == "session" else "progressReportSharing",
+        )
+        result = review(session, principal, body)
+        if principal.role == "admin" and body.recordingVersion is not None:
+            result.directRecordingShare = True
+        return result
 
 
 @router.post("", response_model=ReportReview, responses={202: {"model": ApprovalPending}})

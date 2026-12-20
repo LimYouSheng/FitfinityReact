@@ -37,10 +37,10 @@ async function inviteTrainer(page, name, email, weekday, allowAddClient) {
   await button(page, 'Add Time').click()
   await button(page, 'Continue to Permissions').click()
   const permissions = page.locator('.approval-grid input[type="checkbox"]')
-  await expect(permissions).toHaveCount(6)
-  await expect(page.locator('.approval-grid input:checked')).toHaveCount(6)
+  await expect(permissions).toHaveCount(4)
+  await expect(page.locator('.approval-grid input:checked')).toHaveCount(4)
   if (!allowAddClient) await field(page, 'Add and Edit Clients').uncheck()
-  for (const label of ['Availability changes', 'Session time changes', 'Trainer reassignment', 'Fixed weekly schedule changes']) {
+  for (const label of ['Manage Schedules']) {
     await field(page, label).uncheck()
   }
   await button(page, 'Continue to Review & Confirm').click()
@@ -91,7 +91,8 @@ export async function onboardClient(page, name, email, trainerId, templateId, st
   await button(page, 'Add Time').click()
   await button(page, 'Continue to Trainer Matching').click()
   await field(page, 'Matched trainer').selectOption(trainerId)
-  await expect(field(page, 'Fixed Weekly Schedule')).toContainText(asTrainer ? '19:00–20:00' : '18:00–19:00')
+  await expect(field(page, 'Start time')).toHaveValue(asTrainer ? '19:00' : '18:00')
+  await expect(field(page, 'End time')).toHaveValue(asTrainer ? '20:00' : '19:00')
   await button(page, 'Continue to Review & Confirm').click()
   const creation = page.waitForResponse(response => response.url().endsWith('/api/clients') && response.request().method() === 'POST')
   await button(page, 'Create Client').click()

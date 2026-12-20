@@ -4,9 +4,7 @@ from uuid import uuid4
 
 import pytest
 
-from tests.request_budget import request_budget
 from tests.test_admin_api import invitations as invitations
-from tests.test_admin_approvals import decision
 from tests.test_admin_approvals import identities as identities
 from tests.test_staff_api import api as api
 
@@ -14,6 +12,14 @@ pytestmark = pytest.mark.database
 
 
 def enable(api, identities, area):
+    """Set the legacy restriction bit, blocking this entire group."""
+    return set_blocked(api, identities, area, True)
+
+
+def set_blocked(api, identities, area, blocked):
+    from app.models.admin_management import ACTION_GROUPS
+
+    group = next((keys for keys in ACTION_GROUPS if area in keys), (area,))
     admin_id, use = identities
     use("owner")
     path = f"/api/staff/admins/{admin_id}"
@@ -23,7 +29,7 @@ def enable(api, identities, area):
         json={
             "expectedVersion": current["version"],
             "operation": "approvals",
-            "approvalNeeded": {**current["approvalNeeded"], area: True},
+            "approvalNeeded": {**current["approvalNeeded"], **dict.fromkeys(group, blocked)},
         },
         headers={"Idempotency-Key": str(uuid4())},
     )
@@ -210,7 +216,7 @@ def test_assignment_supervision_cannot_authorize_trainer_permissions(api, graph,
         "assessment.create",
     ],
 )
-def test_approved_domain_change_persists_once_with_original_actor_receipt(
+def test_blocked_domain_changes_only_apply_after_an_explicit_grant(
     api, graph, identities, operation, domain_db
 ):
     area, path, body, recovery, read = scenario(api, graph, operation, domain_db)
@@ -218,17 +224,15 @@ def test_approved_domain_change_persists_once_with_original_actor_receipt(
     before = domain_state(api, read)
     key = uuid4()
     result = api.post(path, json=body, headers={"Idempotency-Key": str(key)})
-    assert result.status_code == 202, result.text
-    # Compare only domain data: proposal notices do not mutate the reviewed aggregate.
+    assert result.status_code == 403, result.text
     assert domain_state(api, read) == before
-    proposal = api.get("/api/admin-requests").json()[0]
-    assert proposal["operation"] == operation and proposal["body"]["review"] is not None
-    recovered = api.get(f"{recovery}/{key}")
-    assert recovered.status_code == 202, recovered.text
+    assert api.get("/api/admin-requests").json() == []
+    assert api.get(f"{recovery}/{key}").status_code in {403, 404}
     use("owner")
-    approved = decision(api, proposal)
-    assert approved.status_code == 200, approved.text
-    use("admin")
+    assert api.get("/api/admin-requests").json() == []
+    set_blocked(api, identities, area, False)
+    permitted = api.post(path, json=body, headers={"Idempotency-Key": str(key)})
+    assert permitted.status_code == 200, permitted.text
     original = api.get(f"{recovery}/{key}")
     assert original.status_code == 200, original.text
     replay = api.post(path, json=body, headers={"Idempotency-Key": str(key)})
@@ -258,189 +262,60 @@ def test_approved_domain_change_persists_once_with_original_actor_receipt(
         assert after["rows"][0]["loadKg"] == 20
     if operation == "session.booking":
         assert after["session"]["startsAt"] == "12:00"
-    assert decision(api, proposal).status_code == 403
+    assert api.get("/api/admin-requests").json() == []
 
 
 @pytest.mark.parametrize("uncertain", [False, True])
-def test_owner_approval_sends_trainer_invitation_without_admin_second_step(
-    api, graph, identities, invitations, uncertain, monkeypatch, domain_db, fake_cognito
-):
-    from tests.test_trainer_creation import ADMIN_TRAINER_BODY, create, receipt
-
-    use = enable(api, identities, "trainerCreation")
-    body = ADMIN_TRAINER_BODY
-    calls = list(invitations.calls)
-    key, decision_key = uuid4(), uuid4()
-    submitted = create(api, body, key)
-    assert submitted.status_code == 202, submitted.text
-    assert invitations.calls[len(calls) :] == ["config"]
-    assert receipt(api, key).status_code == 202
-    proposal = api.get("/api/admin-requests").json()[0]
-    if uncertain:
-        original = invitations.send
-
-        def unknown(*args):
-            original(*args)
-            return False
-
-        monkeypatch.setattr(invitations, "send", unknown)
-    use("owner")
-    with request_budget(domain_db, fake_cognito, reads=4, statements=49):
-        approved = decision(api, proposal, key=decision_key)
-    assert approved.status_code == 200, approved.text
-    assert invitations.calls.count("send") == calls.count("send") + 1
-    with request_budget(domain_db, fake_cognito, reads=2, statements=14):
-        assert decision(api, proposal, key=decision_key).status_code == 200
-    assert invitations.calls.count("send") == calls.count("send") + 1
-    use("admin")
-    saved = receipt(api, key)
-    assert saved.status_code == 200, saved.text
-    assert saved.json()["invitation"] == ("unknown" if uncertain else "sent")
-    assert create(api, body, key).json() == saved.json()
-    assert invitations.calls.count("send") == calls.count("send") + 1
-
-
-def test_deactivated_requesting_admin_blocks_invitation_after_provider_setup(
-    api, graph, identities, invitations, domain_db
-):
-    from app.models.people import StaffUser
+def test_disabled_invitation_never_reaches_provider(api, identities, invitations, uncertain):
     from tests.test_trainer_creation import ADMIN_TRAINER_BODY, create
 
-    use = enable(api, identities, "trainerCreation")
-    body = ADMIN_TRAINER_BODY
-    submitted = create(api, body, uuid4())
-    assert submitted.status_code == 202, submitted.text
-    proposal = api.get("/api/admin-requests").json()[0]
-    sends = invitations.calls.count("send")
-
-    def deactivate(stage):
-        if stage == "ensure":
-            with domain_db.transaction() as session:
-                session.get(StaffUser, identities[0]).status = "inactive"
-
-    invitations.hook = deactivate
-    use("owner")
-    decision_key = uuid4()
-    result = decision(api, proposal, key=decision_key)
-    assert result.status_code == 409, result.text
-    assert invitations.calls.count("send") == sends
+    enable(api, identities, "trainerCreation")
     calls = list(invitations.calls)
-    assert decision(api, proposal, key=decision_key).status_code == 409
-    assert invitations.calls == calls
-    current = api.get("/api/admin-requests").json()[0]
-    assert current["status"] == "approved"
-
-
-@pytest.mark.parametrize(
-    "operation", ["client.notes", "client.details", "session.plan", "session.summary"]
-)
-def test_owner_cannot_apply_stale_admin_proposal_over_newer_changes(
-    api, graph, identities, operation
-):
-    area, path, body, recovery, read = scenario(api, graph, operation)
-    use = enable(api, identities, area)
     key = uuid4()
-    submitted = api.post(path, json=body, headers={"Idempotency-Key": str(key)})
-    assert submitted.status_code == 202, submitted.text
-    proposal = api.get("/api/admin-requests").json()[0]
-    use("owner")
-    changed = api.post(path, json=body, headers={"Idempotency-Key": str(uuid4())})
-    assert changed.status_code == 200, changed.text
-    latest = domain_state(api, read)
-    stale = decision(api, proposal)
-    assert stale.status_code == 409, stale.text
-    assert domain_state(api, read) == latest
-    assert api.get("/api/admin-requests").json()[0]["status"] == "pending"
-    use("admin")
-    assert api.get(f"{recovery}/{key}").status_code == 202
+    for _ in range(2 if uncertain else 1):
+        assert create(api, ADMIN_TRAINER_BODY, key).status_code == 403
+    assert all(call == "config" for call in invitations.calls[len(calls) :])
+    assert api.get("/api/admin-requests").json() == []
+    set_blocked(api, identities, "trainerCreation", False)
+    created = create(api, ADMIN_TRAINER_BODY, key)
+    assert created.status_code == 200, created.text
+    after = list(invitations.calls)
+    assert create(api, ADMIN_TRAINER_BODY, key).json() == created.json()
+    assert all(call == "config" for call in invitations.calls[len(after) :])
 
 
-@pytest.mark.parametrize("approved", [True, False])
-def test_library_upload_is_free_but_publication_waits_for_owner(
-    api,
-    graph,
-    identities,
-    media_store,
-    domain_db,
-    monkeypatch,
-    approved,
-    auth_service,
-    auth_settings,
-    fake_cognito,
+@pytest.mark.parametrize("media", [True, False])
+def test_disabled_library_blocks_before_upload_and_publication(
+    api, identities, media_store, domain_db, media
 ):
-    from datetime import timedelta
-
     from sqlalchemy import select
 
-    from app import library_cleanup
-    from app.api import exercise_library
-    from app.models.media import LibrarySaveIntent, MediaAsset
+    from app.models.media import LibrarySaveIntent
     from tests.test_exercise_library_api import attach_store, commit, media_input, reserve, upload
-    from tests.test_media_storage import PNG
 
-    _, use = identities
-    store = attach_store(api, media_store)
+    attach_store(api, media_store)
     before = api.get("/api/exercise-library").json()
-    key, reserved = reserve(api, upload=media_input())
-    assert reserved.status_code == 200, reserved.text
-    upload(api, key)
-    submitted = commit(api, key)
-    assert submitted.status_code == 202, submitted.text
-    assert api.get("/api/exercise-library").json() == before
-    assert api.get(f"/api/exercise-library/save-intents/{key}").status_code == 202
-    proposal = api.get("/api/admin-requests").json()[0]
-    assert proposal["operation"] == "library.publish"
+    options = {"upload": media_input()} if media else {}
+    key, result = reserve(api, **options)
+    assert result.status_code == 403
     with domain_db.transaction() as session:
-        intent = session.scalar(
-            select(LibrarySaveIntent).where(LibrarySaveIntent.request_key == key)
+        assert (
+            session.scalar(select(LibrarySaveIntent).where(LibrarySaveIntent.request_key == key))
+            is None
         )
-        deadline = intent.upload_until
-        evidence = exercise_library.evidence(session.get(MediaAsset, intent.upload_id))
-    monkeypatch.setattr(library_cleanup, "clock", lambda _: deadline + timedelta(days=1))
-    assert library_cleanup.run_once(domain_db, store, evidence.bucket) is False
-    assert store.verified_bytes(evidence) == PNG
-    use("owner")
-    preview = api.get(f"/api/admin-requests/{proposal['id']}/attachment")
-    assert preview.status_code == 200, preview.text
-    assert preview.json()["sha256"] == evidence.sha256
-    from tests.test_admin_api import create_admin, login_admin
-    from tests.test_staff_api import trainer_login
-
-    foreign = create_admin(
-        api, patch={"email": "foreign-library@example.test", "name": "Other Admin"}
-    )
-    assert foreign.status_code == 200, foreign.text
-    login_admin(
-        api,
-        auth_service,
-        auth_settings,
-        fake_cognito,
-        foreign.json()["id"],
-        email="foreign-library@example.test",
-    )
-    attachment_path = f"/api/admin-requests/{proposal['id']}/attachment"
-    assert api.get(attachment_path).status_code == 404
-    assert api.get(f"{attachment_path}/check?version={proposal['version']}").status_code == 404
-    trainer_login(api, domain_db, graph, auth_settings, auth_service, fake_cognito)
-    assert api.get(attachment_path).status_code == 403
-    assert api.get(f"{attachment_path}/check?version={proposal['version']}").status_code == 403
-    use("owner")
-    decided = decision(api, proposal, "approved" if approved else "rejected")
-    assert decided.status_code == 200, decided.text
-    assert api.get(f"/api/admin-requests/{proposal['id']}/attachment").status_code == 404
-    use("admin")
-    if approved:
-        recovered = api.get(f"/api/exercise-library/save-intents/{key}")
-        assert recovered.status_code == 200, recovered.text
-        assert recovered.json()["state"] == "completed"
-        assert recovered.json()["result"]["name"] == "New movement"
-        assert commit(api, key).json() == recovered.json()["result"]
-        assert store.verified_bytes(evidence) == PNG
-    else:
-        assert api.get("/api/exercise-library").json() == before
-        assert commit(api, key).status_code == 409
-        assert library_cleanup.run_once(domain_db, store, evidence.bucket) is True
-        assert store.head(evidence) is None
+    set_blocked(api, identities, "exerciseLibrary", False)
+    _, result = reserve(api, key=key, **options)
+    assert result.status_code == 200
+    if media:
+        upload(api, key)
+    enable(api, identities, "exerciseLibrary")
+    assert commit(api, key).status_code == 403
+    assert api.get("/api/exercise-library").json() == before
+    assert api.get("/api/admin-requests").json() == []
+    set_blocked(api, identities, "exerciseLibrary", False)
+    saved = commit(api, key)
+    assert saved.status_code == 200, saved.text
+    assert commit(api, key).json() == saved.json()
 
 
 def test_admin_profile_probe_preserves_owner_target_then_receipt_lock_order(

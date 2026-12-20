@@ -66,7 +66,7 @@ it.each(['other-purchase', 'foreign-row', 'two-purchases', 'malformed-rows'])('r
   if (kind === 'malformed-rows') bad.rows = {}
   await expect(servicesFor(transport(() => jsonResponse(bad))).previewPackageReactivation(reviewInput)).rejects.toMatchObject({ code: 'API_RESPONSE' })
 })
-it('rejects a mismatched purchase command and Trainer authority before POST', async () => {
+it('rejects a mismatched purchase command and a Trainer without a verified package grant before POST', async () => {
   const fetch = transport(() => jsonResponse(result), 'trainer')
   await expect(servicesFor(fetch).clientService.reactivatePackage(input)).rejects.toMatchObject({ code: 'forbidden' })
   await expect(servicesFor(fetch).clientService.reactivatePackage({ ...input, options: { ...input.options, packageId: directoryId(99) } })).rejects.toMatchObject({ code: 'INVALID_REQUEST' })

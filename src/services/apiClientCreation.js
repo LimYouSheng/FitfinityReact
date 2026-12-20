@@ -15,7 +15,7 @@ export function purchaseTermsBody(draft) {
 }
 
 export function clientMatchBody(draft) {
-  return { ...purchaseTermsBody(draft), ...(draft.sessionMinutes == null ? {} : { sessionMinutes: draft.sessionMinutes }) }
+  return { ...purchaseTermsBody(draft), includeWindows: true, ...(draft.sessionMinutes == null ? {} : { sessionMinutes: draft.sessionMinutes }) }
 }
 
 /** Only show times consistent with the initiating preview, including retained renewal slots. */
@@ -25,12 +25,21 @@ export function decodeClientMatches(value, query) {
     if (!uuid(match?.trainerId) || !Number.isSafeInteger(match.trainerVersion) || match.trainerVersion < 1 ||
         (match.trainerName !== undefined && (typeof match.trainerName !== 'string' || !match.trainerName.trim())) ||
         !Number.isSafeInteger(match.matches) || match.matches < 1 || match.total !== query.clientPreferences.length ||
-        match.matches > match.total || Object.keys(match).some(key => !['trainerId', 'trainerVersion', 'trainerName', 'matches', 'total', 'schedule'].includes(key))) return false
+        match.matches > match.total || Object.keys(match).some(key => !['trainerId', 'trainerVersion', 'trainerName', 'matches', 'total', 'schedule', 'windows'].includes(key))) return false
     const schedule = match.schedule
     if (!Array.isArray(schedule) || schedule.length !== Number(query.sessionsPerWeek) ||
         !schedule.every(interval) || new Set(schedule.map(slot => slot.day)).size !== schedule.length) return false
     const retained = match.trainerId === query.trainerId && query.fixedWeeklySchedule
     if (retained && retained.length !== schedule.length) return false
+    if (match.windows !== undefined) {
+      if (retained || !Array.isArray(match.windows) || !match.windows.length ||
+          !match.windows.every(group => Array.isArray(group) && group.every(slot => interval(slot) &&
+            Object.keys(slot).every(key => ['day', 'from', 'to'].includes(key)) &&
+            query.clientPreferences.some(block => preferenceContains(block, slot)) &&
+            sessionDurationMinutes(slot) >= duration) &&
+            new Set(group.map(slot => slot.day)).size === schedule.length)) return false
+      if (!schedule.every(s => match.windows[0].some(w => s.day === w.day && w.from === s.from && s.to <= w.to))) return false
+    }
     return schedule.every(slot => query.clientPreferences.some(block => preferenceContains(block, slot)) &&
       (retained ? retained.some(saved => saved.day === slot.day && saved.from === slot.from && saved.to === slot.to)
         : sessionDurationMinutes(slot) === duration))

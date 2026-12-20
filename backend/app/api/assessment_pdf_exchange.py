@@ -1,4 +1,4 @@
-"""Owner-reviewed clinical PDF exchange with current-record guards and atomic draft imports."""
+"""Permission-checked clinical PDF exchange with current-record guards and atomic draft imports."""
 
 import base64
 import hashlib
@@ -80,8 +80,7 @@ class PreparedExport:
 
 def prepare_export(session, principal, person_id, key, body):
     """Commit the authorized snapshot and its audit together, including on first use."""
-    principal.owner()
-    person = assessments.person_record(session, principal, person_id, write=True)
+    person = assessments.person_record(session, principal, person_id, write=True, exchange=True)
     previous = session.scalar(
         select(AssessmentPdfExport).where(
             AssessmentPdfExport.actor_id == principal.user_id,
@@ -117,8 +116,8 @@ def prepare_export(session, principal, person_id, key, body):
                 "personVersion": person.version,
                 "headers": {
                     "$name": person.name,
-                    "$birthday": person.birthday.strftime("%d %m %Y") if person.birthday else "",
-                    "$date": day.strftime("%d %m %Y"),
+                    "$birthday": person.birthday.strftime("%d/%m/%Y") if person.birthday else "",
+                    "$date": day.strftime("%d/%m/%Y"),
                 },
                 "forms": {
                     f.form_id: {
@@ -196,8 +195,7 @@ def parse_files(files):
 
 
 def review(session, principal, person_id, body):
-    principal.owner()
-    person = assessments.person_record(session, principal, person_id, write=True)
+    person = assessments.person_record(session, principal, person_id, write=True, exchange=True)
     return reviewed_files(session, person, person_id, body)
 
 
@@ -303,8 +301,7 @@ def reviewed_files(session, person, person_id, body):
 
 
 def save(session, principal, person_id, key, body):
-    principal.owner()
-    person = assessments.person_record(session, principal, person_id, write=True)
+    person = assessments.person_record(session, principal, person_id, write=True, exchange=True)
     request_digest = digest({"person": str(person_id), "body": body.model_dump(mode="json")})
     previous = session.scalar(
         select(AssessmentPdfImport).where(
@@ -363,7 +360,6 @@ def save(session, principal, person_id, key, body):
 
 
 def receipt(session, principal, key):
-    principal.owner()
     found = session.scalar(
         select(AssessmentPdfImport).where(
             AssessmentPdfImport.actor_id == principal.user_id,
@@ -372,13 +368,12 @@ def receipt(session, principal, key):
     )
     if found is None:
         raise unavailable()
-    assessments.person_record(session, principal, found.person_id)
+    assessments.person_record(session, principal, found.person_id, exchange=True)
     return PdfImportResult.model_validate(found.result)
 
 
 def originals(session, principal, person_id, offset):
-    principal.owner()
-    assessments.person_record(session, principal, person_id)
+    assessments.person_record(session, principal, person_id, exchange=True)
     rows = session.execute(
         select(
             AssessmentPdfOriginal.id,
@@ -403,12 +398,11 @@ def originals(session, principal, person_id, offset):
 
 
 def original(session, principal, identity):
-    principal.owner()
     found = session.get(AssessmentPdfOriginal, identity)
     if found is None:
         raise unavailable()
     imported = session.get(AssessmentPdfImport, found.import_id)
-    assessments.person_record(session, principal, imported.person_id)
+    assessments.person_record(session, principal, imported.person_id, exchange=True)
     assessments.audit(session, principal, imported.person_id, "view")
     if hashlib.sha256(found.content).hexdigest() != found.sha256:
         raise conflict()

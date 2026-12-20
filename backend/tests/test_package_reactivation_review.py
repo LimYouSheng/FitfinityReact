@@ -190,7 +190,7 @@ def test_active_missing_and_inactive_client_reviews_reject(api, graph):
     assert api.get(path(graph)).status_code == 409
 
 
-def test_trainer_cannot_read_or_preview_package_restoration(
+def test_trainer_without_package_access_cannot_read_or_preview_package_restoration(
     api, domain_db, graph, frozen, auth_settings, auth_service, fake_cognito
 ):
     result = read(api, graph)

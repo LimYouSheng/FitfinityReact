@@ -1,7 +1,7 @@
 import { expandFilters } from '../tests/expand-filters.js'
 import { readFileSync } from 'node:fs'
 import { activeMarkup, assertInert, proveActiveControl, settleMedia, appendWebmVoid } from './mediaSecurity.js'
-import { apiRequest, fetchRoute, test, expect, signIn, read, post, account, freshContext, confirm, openApprovalMessage } from './fixtures.js'
+import { apiRequest, fetchRoute, test, expect, signIn, read, post, account, freshContext, confirm } from './fixtures.js'
 import { createHash } from 'node:crypto'
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGMwaPj/HwAFQgKv8Qz/1QAAAABJRU5ErkJggg==', 'base64')
@@ -178,13 +178,13 @@ for (const interrupted of ['commit', 'upload']) test(`lost library ${interrupted
 })
 
 
-test('Admin library upload waits for reviewed publication and recovers a lost Owner decision', async ({ page, browser }, info) => {
+test('Admin library upload recovers a lost direct publication', async ({ page, browser }, info) => {
   await signIn(page, 'owner', account('libraryapproval'), '/#/exercises')
   const admin = (await read(page, '/api/staff/admins')).find(row => row.details.email === account('libraryapproval', 'admin'))
   expect(admin).toBeTruthy()
   const policy = await post(page, `/api/staff/admins/${admin.id}`, {
     expectedVersion: admin.version, operation: 'approvals',
-    approvalNeeded: { ...admin.approvalNeeded, exerciseLibrary: true },
+    approvalNeeded: { ...admin.approvalNeeded, exerciseLibrary: false },
   })
   expect(policy.status()).toBe(200)
   const context = await freshContext(browser, page)
@@ -198,34 +198,14 @@ test('Admin library upload waits for reviewed publication and recovers a lost Ow
     staff.on('request', request => { if (request.method() === 'POST' && request.url().endsWith('/commit')) submissions++ })
     await staff.route('**/api/exercise-library/save-intents/*/commit', async route => {
       const response = await fetchRoute(route)
-      expect(response.status()).toBe(202)
+      expect(response.status()).toBe(200)
       await route.abort('failed')
     }, { times: 1 })
     await confirm(staff, 'Create Exercise')
     await staff.getByRole('button', { name: 'Check original exercise save', exact: true }).click()
-    await expect(staff.getByRole('heading', { name: 'Exercise submitted for approval', exact: true })).toBeVisible()
-    expect((await catalogue(staff)).items.some(item => item.name === name)).toBe(false)
+    await expect(staff.getByRole('heading', { name, exact: true })).toBeVisible()
     expect(submissions).toBe(1)
-    const proposals = (await read(staff, '/api/admin-requests')).filter(item => item.operation === 'library.publish' && item.body.review.proposed.name === name)
-    expect(proposals).toHaveLength(1)
-    const proposal = proposals[0]
-    await openApprovalMessage(page, proposal.actorName)
-    await expect(page.getByRole('heading', { name: 'Save Exercise Library entry', exact: true })).toBeVisible()
-    await expect(page.getByAltText('Exercise reference')).toBeVisible()
-    expect(await page.getByAltText('Exercise reference').evaluate(image => image.naturalWidth)).toBe(1)
-    let decisions = 0
-    page.on('request', request => { if (request.method() === 'POST' && request.url().endsWith(`/${proposal.id}/decision`)) decisions++ })
-    await page.route(`**/api/admin-requests/${proposal.id}/decision`, async route => {
-      const response = await fetchRoute(route)
-      expect(response.status()).toBe(200)
-      await route.abort('failed')
-    }, { times: 1 })
-    await page.getByRole('button', { name: 'Approve', exact: true }).click()
-    await page.getByRole('dialog', { name: 'Approve?', exact: true }).getByRole('button', { name: 'Approve', exact: true }).click()
-    await page.getByRole('button', { name: 'Check Original Decision', exact: true }).click()
-    await expect(page.getByText(`${proposal.actorName} · approved`, { exact: true })).toBeVisible()
-    expect(decisions).toBe(1)
-    expect((await apiRequest(page, 'GET', `/api/admin-requests/${proposal.id}/attachment`)).status()).toBe(404)
+    expect((await read(staff, '/api/admin-requests')).filter(item => item.operation === 'library.publish')).toHaveLength(0)
     const saved = (await catalogue(staff)).items.filter(item => item.name === name)
     expect(saved).toHaveLength(1)
     expect(saved[0]).toMatchObject({ version: 1, media: { name: 'reference.png', size: png.length } })

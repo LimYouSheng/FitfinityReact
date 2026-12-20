@@ -69,7 +69,7 @@ test('assessment grid saves every form directly, reopens answers and persists th
     ])
     await saved.click()
     await expect(dialog.getByText('Completed', { exact: true })).toBeVisible()
-    await expect(answer).toHaveText(value === 'checkbox' ? 'Yes' : value)
+    await expect(answer).toHaveText(value === 'checkbox' ? '✓' : value)
     await dialog.getByRole('button', { name: 'Close dialog', exact: true }).click()
   }
   await expect(page.getByText('11 of 11 filled', { exact: true })).toBeVisible()
@@ -125,9 +125,9 @@ test('long health popup scrolls independently, keeps actions reachable and conta
   await expect(page.locator('body')).toHaveCSS('position', 'fixed')
   await waitForDialogLayout(dialog)
   expect((await dialog.boundingBox()).width).toBeLessThanOrEqual(page.viewportSize().width)
-  await expect(dialog.locator('.assessment-paper-page')).toHaveCount(0)
+  await expect(dialog.locator('.assessment-paper-page')).toHaveCount(4)
   await expect(dialog.getByRole('link', { name: /Open original PDF/ })).toHaveCount(0)
-  for (const section of await dialog.locator('.assessment-answer-section').all()) {
+  for (const section of await dialog.locator('.assessment-paper-pages > section').all()) {
     await section.scrollIntoViewIfNeeded()
     expect(await section.evaluate(element => element.scrollWidth - element.clientWidth)).toBe(0)
     expect(await dialog.evaluate(element => element.scrollWidth - element.clientWidth)).toBe(0)
@@ -135,7 +135,7 @@ test('long health popup scrolls independently, keeps actions reachable and conta
   await expect(dialog.getByRole('checkbox', { name: 'Asthma', exact: true })).not.toBeChecked()
   expect(await dialog.locator('.modal-body').evaluate(element => element.scrollHeight > element.clientHeight)).toBe(true)
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
-  await dialog.locator('.assessment-answer-section').last().scrollIntoViewIfNeeded()
+  await dialog.locator('.assessment-paper-pages > section').last().scrollIntoViewIfNeeded()
   expect(await dialog.evaluate(element => ({ left: element.scrollLeft, overflow: element.scrollWidth - element.clientWidth })))
     .toEqual({ left: 0, overflow: 0 })
   await expect(dialog.getByRole('button', { name: 'Close dialog', exact: true })).toBeInViewport()

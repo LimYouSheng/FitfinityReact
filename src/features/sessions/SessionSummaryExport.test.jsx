@@ -26,22 +26,22 @@ const contents = file => new Promise(resolve => {
   reader.readAsText(file)
 })
 
-function setup(loadRecording = vi.fn(async id => clip(id)), role = 'trainer') {
-  const session = { id: 's', version: 2, packageId: 'p', exercisePlan: ['Row', 'Squat', 'Curl'].map(name => ({ id: name, name, videoAttached: true })) }
+function setup(loadRecording = vi.fn(async id => clip(id)), role = 'trainer', directRecordingShare = true) {
+  const session = { id: 's', version: 3, packageId: 'p', exercisePlan: ['Row', 'Squat', 'Curl'].map(name => ({ id: name, name, videoAttached: true })) }
   const service = { ...browserReportService, sessionFile: vi.fn(async () => pdf), download: vi.fn() }
-  const services = { reportService: service, prepareReportSharing: vi.fn(async selection => ({ inputs: { summary: selection.includeSummary ? 'Reviewed' : '', videos: selection.videoIds } })) }
+  const services = { reportService: service, prepareReportSharing: vi.fn(async selection => ({ directRecordingShare, inputs: { summary: selection.includeSummary ? 'Reviewed' : '', videos: selection.videoIds } })) }
   const share = vi.fn(async () => {})
   Object.defineProperties(navigator, { share: { value: share, configurable: true }, canShare: { value: vi.fn(() => true), configurable: true } })
   const view = render(<PortalData.Provider value={{ services }}>
     <SessionSummaryExport session={session} client={{ id: 'c' }} displayedSummary="Summary" role={role}
-      checkTrainingDate={() => true} loadRecording={role === 'admin' ? undefined : loadRecording} setSaving={vi.fn()} />
+      checkTrainingDate={() => true} loadRecording={loadRecording} setSaving={vi.fn()} />
   </PortalData.Provider>)
   fireEvent.click(button('Export Summary'))
   return { ...view, share, service, services, loadRecording }
 }
 afterEach(() => { cleanup(); delete navigator.share; delete navigator.canShare; vi.restoreAllMocks() })
 
-it.each(['owner', 'trainer'])('prepares the reviewed PDF and three recordings on open for %s, sharing only on tap', async role => {
+it.each(['owner', 'trainer', 'admin'])('prepares the reviewed PDF and three recordings on open for %s, sharing only on tap', async role => {
   const { services, share, service, loadRecording } = setup(vi.fn(async id => clip(id, { Row: 'video/webm', Squat: 'video/quicktime', Curl: 'video/mp4' }[id])), role)
   expect(screen.getByRole('dialog')).toBeVisible()
   await ready()
@@ -128,10 +128,36 @@ it('closes immediately during preparation and never reuses closed dialog bytes',
   expect(await Promise.all(share.mock.calls[0][0].files.map(contents))).toEqual(['%PDF-', 'Row', 'Squat', 'Curl'])
 })
 
-it('never requests approval on opening an Admin PDF and never attaches recordings to it', async () => {
-  const { services, share } = setup(undefined, 'admin')
+it('keeps Admin approval scoped to the selected recordings and shares only on a fresh tap', async () => {
+  const { services, loadRecording, share } = setup(undefined, 'admin', false)
+  await ready()
+  expect(services.prepareReportSharing).toHaveBeenCalledTimes(1)
+  expect(services.prepareReportSharing).toHaveBeenCalledWith(expect.objectContaining({ background: true, recordingVersion: 3 }))
+  expect(loadRecording).not.toHaveBeenCalled()
+  expect(button('Download PDF')).toBeEnabled()
+  services.prepareReportSharing.mockRejectedValueOnce(Object.assign(new Error(), { code: 'APPROVAL_PENDING' }))
+  fireEvent.click(button('Share files'))
+  fireEvent.click(await screen.findByRole('button', { name: 'Check Approval' }))
+  await screen.findByText(/Tap Share files/)
+  await ready()
+  expect(share).not.toHaveBeenCalled()
+  expect(button('Download ZIP')).toBeEnabled()
+  toggle('Include video for Curl')
+  await ready()
+  expect(button('Download PDF')).toBeEnabled()
+  fireEvent.click(button('Share files'))
+  await screen.findByText(/Tap Share files/)
+  expect(services.prepareReportSharing).toHaveBeenLastCalledWith(expect.objectContaining({ videoIds: ['Row', 'Squat'] }))
+  await ready()
+  expect(share).not.toHaveBeenCalled()
+  fireEvent.click(button('Share files'))
+  expect(await Promise.all(share.mock.calls[0][0].files.map(contents))).toEqual(['%PDF-', 'Row', 'Squat'])
+})
+
+it('keeps PDF-only sharing when an Admin deselects all clips', async () => {
+  const { share } = setup(undefined, 'admin')
+  for (const name of ['Row', 'Squat', 'Curl']) toggle('Include video for ' + name)
   await waitFor(() => expect(button('Share PDF')).toBeEnabled())
-  expect(services.prepareReportSharing).not.toHaveBeenCalled()
   fireEvent.click(button('Share PDF'))
   await screen.findByText(/Report ready/)
   expect(share).not.toHaveBeenCalled()

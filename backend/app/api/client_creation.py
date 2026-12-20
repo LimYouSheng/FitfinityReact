@@ -11,7 +11,7 @@ from pydantic import Field, StrictInt, StrictStr, field_validator, model_validat
 from sqlalchemy import select, text
 
 from app.alerts import stage
-from app.api.admin_supervision import supervised, supervised_recovery
+from app.api.admin_supervision import require_admin_access, supervised, supervised_recovery
 from app.api.assessments import audit, safe_answers
 from app.api.client_details import Emergency, Phone
 from app.api.client_matching import MatchedSlot, Preference, PurchaseRequest
@@ -19,7 +19,7 @@ from app.api.purchase_creation import persist_purchase, prepare_purchase
 from app.api.schemas import Contract
 from app.assessment_persistence import create_assessment, save_assessment
 from app.auth.errors import AuthError
-from app.authorization import require_client_management, unavailable
+from app.authorization import require_client_management, require_package_management, unavailable
 from app.email_events import client_welcome
 from app.models.api import ClientCreateReceipt
 from app.models.communications import Message, MessageReceipt
@@ -166,6 +166,11 @@ def create(session, principal, key, body):
         raise AuthError(
             "forbidden", "Create clients for your own assignment without health records.", 403
         )
+    if any(person.assessments for person in body.people):
+        require_admin_access(session, principal, "assessments")
+    if body.packageId is not None:
+        require_admin_access(session, principal, "clientPackages")
+        require_package_management(session, principal)
     prepared = prepare_purchase(session, body) if body.packageId is not None else None
     trainer = prepared.trainer if prepared else None
     people = [
@@ -222,6 +227,7 @@ def create(session, principal, key, body):
             audit(session, principal, person.id, "create", revision.assessment_id)
     if purchase:
         client_welcome(session, client, trainer, purchase)
+    if purchase or principal.role == "trainer":
         notify_created(session, principal, client, trainer, purchase)
     result = CreatedClient(
         id=client.id, version=client.version, purchaseId=purchase.id if purchase else None
@@ -243,33 +249,43 @@ def notify_created(session, principal, client, trainer, purchase):
     owners = session.scalars(
         select(StaffUser.id).where(StaffUser.role == "owner", StaffUser.status == "active")
     ).all()
-    count = purchase.total_sessions
-    terms = f"{count} session{'s' if count != 1 else ''} · {purchase.validity_days} days"
-    for kind, title, body, recipients in (
+    trainer_created = principal.role == "trainer"
+    terms = "Package pending"
+    if purchase:
+        count = purchase.total_sessions
+        terms = f"{count} session{'s' if count != 1 else ''} · {purchase.validity_days} days"
+    trainer_line = f"Trainer · {trainer.name}\n" if trainer else ""
+    notices = [
         (
             "client_created",
             f"New client · {client.name}",
-            f"Trainer · {trainer.name}\n{terms}\nCreated by {principal.name}",
+            f"{trainer_line}{terms}\nCreated by {principal.name}",
             owners,
-        ),
-        (
-            "client_assignment",
-            f"New client assigned · {client.name}",
-            f"{terms}\nAssigned by {principal.name}",
-            [trainer.user_id] if trainer.user_id else [],
-        ),
-    ):
+            "client_created" if trainer_created else None,
+        )
+    ]
+    if purchase:
+        notices.append(
+            (
+                "client_assignment",
+                f"New client assigned · {client.name}",
+                f"{terms}\nAssigned by {principal.name}",
+                [trainer.user_id] if trainer.user_id else [],
+                "client",
+            )
+        )
+    for kind, title, body, recipients, event in notices:
         notice = Message(
             kind=kind,
             title=title,
             body=body,
             client_id=client.id,
-            trainer_id=trainer.id,
+            trainer_id=client.trainer_id,
             actor_id=principal.user_id,
             actor_name=principal.name,
         )
         session.add(notice)
-        stage(session, notice, "client" if kind == "client_assignment" else None)
+        stage(session, notice, event)
         session.flush()
         for user_id in recipients:
             session.add(MessageReceipt(message_id=notice.id, user_id=user_id))

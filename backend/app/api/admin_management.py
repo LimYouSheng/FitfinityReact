@@ -22,6 +22,7 @@ from app.models.admin_management import (
     APPROVAL_AREAS,
     AdminApprovalRequirement,
     AdminManagementReceipt,
+    grouped_restrictions,
 )
 from app.models.authentication import AuthAccount
 from app.models.communications import Message, MessageReceipt
@@ -181,7 +182,7 @@ def save(session, principal, identity, key, body):
                     invalidate_sessions(
                         session, account, session.scalar(text("SELECT clock_timestamp()"))
                     )
-        for area, required in body.approvalNeeded.items():
+        for area, required in grouped_restrictions(body.approvalNeeded).items():
             requirement = session.get(AdminApprovalRequirement, (user.id, area))
             if requirement is None:
                 session.add(AdminApprovalRequirement(user_id=user.id, area=area, required=required))

@@ -20,7 +20,8 @@ export default function ClientAssessmentWorkspace({ client, viewer, services, ge
   const source = JSON.stringify({ id: client.id, version: client.version, status: client.status, trainerId: client.trainerId,
     people: (client.people ?? []).map(({ id, version, name, birthday }) => ({ id, version, name, birthday })) })
   const reviewedClient = useMemo(() => JSON.parse(source), [source])
-  const editable = ['active', 'pending'].includes(client.status)
+  const active = ['active', 'pending'].includes(client.status)
+  const editable = active && (viewer.role === 'owner' || viewer.healthFormExchange === true)
   useEffect(() => {
     if (loading) return
     let current = true
@@ -43,11 +44,11 @@ export default function ClientAssessmentWorkspace({ client, viewer, services, ge
   const revision = Object.values(person.assessments ?? {}).map(record => record.revisionId).sort()
   const exchangeKey = JSON.stringify([generation, person.id, person.version, data.businessDate, revision, attempt])
   return <>
-    {editable && viewer.role === 'owner' && services.exportAssessmentPdfs && <AssessmentPdfExchange
+    {editable && services.exportAssessmentPdfs && <AssessmentPdfExchange
       key={exchangeKey} person={person} autoPrepare={attempt === 0}
       services={services} disabled={disabled || saveDisabled || Boolean(data.pending)} onSaved={afterSave} onEditChange={onEditChange} />}
     {editable && !data.people[activePerson]?.birthday && <p className="onboarding-hint">Add this client’s date of birth in General Information before starting or resuming an assessment.</p>}
-    {data.pending && <div><FailureFeedback error="Save not confirmed. Check the original assessment save before making another change." />
+    {editable && data.pending && <div><FailureFeedback error="Save not confirmed. Check the original assessment save before making another change." />
       <button data-action-size="assessment" type="button" disabled={checking} onClick={async () => {
         setChecking(true)
         try { await runAction(() => services.clientService.saveAssessment(data.pending), { message: 'Assessment save confirmed.' }); afterSave() }
@@ -56,10 +57,10 @@ export default function ClientAssessmentWorkspace({ client, viewer, services, ge
       }} aria-label={checking ? 'Checking Assessment' : 'Check Previous Assessment Save'} className="secondary-button">{checking ? <BusyLabel>Checking</BusyLabel> : "Check Save"}</button>
     </div>}
     <ClientAssessments returnTo={returnTo} people={data.people} activePerson={activePerson} setActivePerson={setActivePerson}
-      disabled={disabled || Boolean(data.pending)}
+      disabled={disabled || (editable && Boolean(data.pending))}
       canOpenForm={(person, _definition, record) => Boolean(record) || (editable && Boolean(person.birthday))}
-      renderForm={context => <AssessmentRecordDialog {...context} key={`${context.person.id}-${context.definition.id}`}
-        businessDate={data.businessDate} viewer={viewer} timeZone={timeZone} services={services} editable={editable} saveDisabled={disabled || saveDisabled}
+      renderForm={context => <AssessmentRecordDialog {...context} key={[context.person.id, context.definition.id, editable].join("-")}
+        businessDate={data.businessDate} viewer={viewer} timeZone={timeZone} services={services} editable={editable} exchange={editable} saveDisabled={disabled || saveDisabled}
         onEditChange={onEditChange} onSaved={() => afterSave(context.definition.id)} onSave={assessment => runAction(
           () => services.clientService.saveAssessment({ id: client.id, assessment }),
           { message: assessment.event === 'draft' ? 'Assessment draft saved.' : 'Assessment saved.' },

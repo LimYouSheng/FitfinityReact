@@ -5,6 +5,10 @@ export function isActive(record) {
   return (record?.status ?? 'active') === 'active'
 }
 
+export function trainerPending(trainer) {
+  return isActive(trainer) && Boolean(trainer.awaitingAvailability || trainer.awaitingFirstSignIn)
+}
+
 export function activeTrainers(trainers) {
   return trainers.filter(isActive)
 }

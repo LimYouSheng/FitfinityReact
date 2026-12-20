@@ -40,7 +40,7 @@ it('preserves purchased terms, credit counts and server date independently of th
   expect(result.data.clients[0].package).toMatchObject({ name: 'Purchased Twelve', total: 12, used: 3, templateVersion: 1, freeGym: false })
   expect(result.data.packages[0]).toMatchObject({ total: 24, version: 1, revision: 2 })
   expect(result.data.clients[0].fixedWeeklySchedule[0]).toMatchObject({ day: 'Monday', from: '10:00', to: '11:00' })
-  expect(result.data.trainers[0].approvalNeeded).toEqual({ availability: true, sessionTime: true, trainerReassignment: true, fixedWeeklySchedule: true, addClient: false, managePackages: false })
+  expect(result.data.trainers[0].approvalNeeded).toEqual({ availability: true, sessionTime: true, trainerReassignment: true, fixedWeeklySchedule: true, addClient: false, managePackages: false, healthFormExchange: false })
   expect(result.businessDate).toBe('2026-09-22')
   expect(result.data).not.toHaveProperty('sessions')
 })
@@ -168,10 +168,10 @@ it('retains the latest attended Singapore booking and rejects malformed times', 
 it('maps missing forms per person and pending availability approval from the directory', () => {
   const raw = directoryData()
   Object.assign(raw.clients[0], { intake_pending: true, intake_remaining: [3] })
-  Object.assign(raw.trainers[0], { awaiting_availability: true, availability_pending_approval: true })
+  Object.assign(raw.trainers[0], { awaiting_first_sign_in: true, awaiting_availability: true, availability_pending_approval: true })
   const result = directorySnapshot(raw, staff).data
   expect(result.clients[0]).toMatchObject({ intakePending: true, intakeRemaining: [3] })
-  expect(result.trainers[0]).toMatchObject({ awaitingAvailability: true, availabilityPendingApproval: true })
+  expect(result.trainers[0]).toMatchObject({ awaitingFirstSignIn: true, awaitingAvailability: true, availabilityPendingApproval: true })
   for (const counts of [[12], [-1], [1.5], [1, 2], []]) {
     raw.clients[0].intake_remaining = counts
     expect(() => directorySnapshot(raw, staff)).toThrow(expect.objectContaining({ code: 'API_RESPONSE' }))

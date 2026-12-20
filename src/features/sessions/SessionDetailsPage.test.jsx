@@ -166,15 +166,15 @@ describe('session detail confirmations', () => {
     expect(request.getByLabelText('Requested start time')).not.toHaveAttribute('min')
     fireEvent.click(request.getByRole('button', { name: 'Save' }))
     expect(screen.queryByRole('dialog', { name: 'Request Time Change' })).not.toBeInTheDocument()
-    expect(screen.getByRole('dialog', { name: 'Submit time-change request?' })).toBeVisible()
+    expect(screen.getByRole('dialog', { name: 'Change session time?' })).toBeVisible()
     await act(async () => {
-      fireEvent.click(within(screen.getByRole('dialog', { name: 'Submit time-change request?' })).getByRole('button', { name: 'Cancel' }))
+      fireEvent.click(within(screen.getByRole('dialog', { name: 'Change session time?' })).getByRole('button', { name: 'Cancel' }))
     })
     await waitFor(() => expect(request.getByLabelText('Requested session date')).toBeVisible())
     fireEvent.click(request.getByRole('button', { name: 'Save' }))
     vi.setSystemTime(new Date('2026-09-02T10:00:00Z'))
     await act(async () => {
-      fireEvent.click(within(screen.getByRole('dialog', { name: 'Submit time-change request?' })).getByRole('button', { name: 'Submit Request' }))
+      fireEvent.click(within(screen.getByRole('dialog', { name: 'Change session time?' })).getByRole('button', { name: 'Save Changes' }))
     })
     await waitFor(() => expect(request.getByLabelText('Requested session date')).toBeVisible())
     expect(request.getByRole('alert')).toHaveTextContent('before the session starts')
@@ -199,7 +199,7 @@ describe('session detail confirmations', () => {
     fireEvent.change(overview.getByLabelText('Requested session date'), { target: { value: '2026-09-04' } })
     expect(overview.getByLabelText('Requested replacement trainer')).toBeDisabled()
     fireEvent.click(overview.getByRole('button', { name: 'Save' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Submit Request' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
     await waitFor(() => expect(finish).toBeTypeOf('function'))
     expect(overview.getByLabelText('Requested session date')).toBeDisabled()
     expect(overview.getByLabelText('Requested replacement trainer')).toBeDisabled()
@@ -492,4 +492,23 @@ it.each([
     expect(props.onPreviewPostponement).not.toHaveBeenCalled()
     expect(props.onPostpone).not.toHaveBeenCalled()
   }
+})
+
+it('passes the Admin recording loader through the session page and shares the file alongside the PDF', async () => {
+  const share = vi.spyOn(browserReportService, 'shareFiles').mockResolvedValue()
+  const load = vi.fn(async () => ({
+    blob: new Blob(['squat'], { type: 'video/mp4' }),
+    expiresAt: new Date(Date.now() + 60000).toISOString(),
+  }))
+  renderDetails({
+    session: { ...session, exercisePlan: [{ id: 'clip', name: 'Squat', videoAttached: true }] },
+    user: { id: 'a', name: 'Jamie', role: 'admin' }, onLoadVideo: load,
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Export Summary', exact: true }))
+  const confirm = await screen.findByRole('button', { name: 'Share files' })
+  await waitFor(() => expect(confirm).toBeEnabled())
+  expect(load).toHaveBeenCalledWith('clip', true)
+  fireEvent.click(confirm)
+  await waitFor(() => expect(share).toHaveBeenCalledTimes(1))
+  expect(share.mock.calls[0][0].map(file => file.type)).toEqual(['application/pdf', 'video/mp4'])
 })

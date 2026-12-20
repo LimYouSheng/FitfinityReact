@@ -1,27 +1,23 @@
-"""Current Trainer availability: reviewed direct save or an immutable supervised proposal."""
+"""Save Trainer availability directly after a current permission check."""
 
 import hashlib
 import json
 from datetime import time
 from typing import Literal
-from uuid import UUID, uuid4
+from uuid import UUID
 
 from pydantic import Field, StrictInt, StrictStr, model_validator
 from sqlalchemy import delete, select
 
 from app.alerts import stage
-from app.api.pending_slots import pending_slots
 from app.api.schemas import Contract
 from app.api.transaction_locks import transaction_lock
 from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
 from app.models.api import TrainerAvailabilityReceipt
 from app.models.communications import (
-    ChangeRequest,
     Message,
     MessageReceipt,
-    RequestEvent,
-    RequestSlot,
 )
 from app.models.people import StaffUser, Trainer, TrainerAvailability
 
@@ -143,59 +139,13 @@ def save(session, principal, trainer_id, key, body):
     )
     if before == after:
         raise AuthError("AVAILABILITY_UNCHANGED", "Change your availability before saving.", 422)
-    request_id = None
     if trainer.approve_availability:
-        for identity, slots in pending_slots(
-            session,
-            ChangeRequest.trainer_id == trainer.id,
-            ChangeRequest.kind == "trainer_availability",
-            ChangeRequest.expected_version == trainer.version,
-        ):
-            if (
-                snapshot([row for row in slots if row.side == "old"]) == before
-                and snapshot([row for row in slots if row.side == "new"]) == after
-            ):
-                request_id = identity
-                break
-        if request_id is None:
-            proposal = ChangeRequest(
-                kind="trainer_availability",
-                trainer_id=trainer.id,
-                expected_version=trainer.version,
-                actor_id=principal.user_id,
-                actor_name=principal.name,
-            )
-            session.add(proposal)
-            session.flush()
-            request_id = proposal.id
-            session.add(
-                RequestEvent(
-                    request_id=request_id,
-                    sequence=1,
-                    status="pending",
-                    actor_id=principal.user_id,
-                    actor_name=principal.name,
-                )
-            )
-            for side, values in [("old", before), ("new", after)]:
-                for slot in values:
-                    session.add(
-                        RequestSlot(
-                            request_id=request_id,
-                            side=side,
-                            slot_identity=uuid4(),
-                            weekday=slot["weekday"],
-                            starts_at=time.fromisoformat(slot["startsAt"]),
-                            ends_at=time.fromisoformat(slot["endsAt"]),
-                        )
-                    )
-            notify(session, principal, trainer, request_id)
-    else:
-        apply_availability(session, principal, trainer, after)
+        raise AuthError("forbidden", "Manage Schedules is disabled.", 403)
+    apply_availability(session, principal, trainer, after)
     result = AvailabilityState(
-        outcome="requested" if request_id else "applied",
+        outcome="applied",
         trainer=AvailabilityTrainer(id=trainer.id, version=trainer.version),
-        requestId=request_id,
+        requestId=None,
     )
     session.add(
         TrainerAvailabilityReceipt(
@@ -211,31 +161,23 @@ def save(session, principal, trainer_id, key, body):
     return result
 
 
-def notify(session, principal, trainer, request_id):
+def notify(session, principal, trainer):
     owners = session.scalars(
         select(StaffUser.id).where(StaffUser.role == "owner", StaffUser.status == "active")
     ).all()
-    recipients = [owners, [principal.user_id]] if request_id else [[*owners, principal.user_id]]
-    deliveries = []
-    for ids in recipients:
-        notice = Message(
-            kind="availability_request" if request_id else "availability_update",
-            title=f"Availability {'change' if request_id else 'updated'} · {trainer.name}",
-            body=f"Requested by {principal.name}"
-            if request_id
-            else f"Updated by {principal.name}\nExisting bookings keep their scheduled times.",
-            request_id=request_id,
-            trainer_id=trainer.id,
-            actor_id=principal.user_id,
-            actor_name=principal.name,
-        )
-        session.add(notice)
-        stage(session, notice, "review_trainer" if request_id else None)
-        deliveries.append((notice, ids))
+    notice = Message(
+        kind="availability_update",
+        title=f"Availability updated · {trainer.name}",
+        body=f"Updated by {principal.name}\nExisting bookings keep their scheduled times.",
+        trainer_id=trainer.id,
+        actor_id=principal.user_id,
+        actor_name=principal.name,
+    )
+    session.add(notice)
+    stage(session, notice, None)
     session.flush()
-    for notice, ids in deliveries:
-        for identity in set(ids):
-            session.add(MessageReceipt(message_id=notice.id, user_id=identity))
+    for identity in {*owners, principal.user_id}:
+        session.add(MessageReceipt(message_id=notice.id, user_id=identity))
 
 
 def apply_availability(session, principal, trainer, after):
@@ -253,4 +195,4 @@ def apply_availability(session, principal, trainer, after):
             )
         )
     trainer.version += 1
-    notify(session, principal, trainer, None)
+    notify(session, principal, trainer)

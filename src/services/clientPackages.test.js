@@ -1,3 +1,4 @@
+import { historicalSchedule } from '../test/historicalSchedule.js'
 import { prepareSessionSignatures } from '../test/sessionSignatures.js'
 import { renumberPackageSessions } from '../app/sessionRules.js'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -331,6 +332,18 @@ it.each(['owner', 'admin'].flatMap(role => ['current', 'additional', 'past'].map
   expect(mockDb.read()).toEqual(after)
 })
 
+it('restores an assigned Trainer purchase only with package access and retains the assignment', async () => {
+  vi.setSystemTime(new Date('2026-09-09T04:00:00Z'))
+  const packageId = client().package.id
+  await clientService.deactivatePackage('c1', { packageId }, owner())
+  const actor = mockDb.read().users.find(user => user.trainerId === 't1')
+  const options = reactivateOptions(packageId)
+  await expect(clientService.reactivatePackage('c1', options, actor)).rejects.toThrow('Manage Client Packages')
+  mockDb.mutate(db => { db.trainers.find(t => t.id === actor.trainerId).approvalNeeded.managePackages = true })
+  await clientService.reactivatePackage('c1', options, actor)
+  expect(client().package).toMatchObject({ id: packageId, status: 'active', trainerId: actor.trainerId })
+})
+
 it('package reactivation preserves deleted bookings and credit evidence after reactivation', async () => {
   vi.setSystemTime(new Date('2026-09-09T04:00:00Z'))
   const packageId = client().package.id
@@ -419,8 +432,7 @@ it.each(['replacement login', 'disabled owner', 'trainer'])('package reactivatio
 
 it('blocks approval of a pending change after its package is deactivated', async () => {
   vi.setSystemTime(new Date('2026-09-02T04:00:00Z'))
-  const trainer = mockDb.read().users.find(item => item.trainerId === 't1')
-  await sessionService.requestTimeChange('s1', trainer, { date: '2026-09-03', from: '19:00', to: '20:00' })
+  historicalSchedule('session_time', { next: { date: '2026-09-03', from: '19:00', to: '20:00' } }, 's1')
   const request = mockDb.read().messages.findLast(item => item.request?.sessionId === 's1')
   await clientService.deactivatePackage('c1', { packageId: client().package.id }, owner())
   const before = mockDb.read()

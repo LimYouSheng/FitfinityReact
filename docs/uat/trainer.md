@@ -1,6 +1,6 @@
 # Trainer — Developer AWS acceptance worksheet
 
-*Documentation review · 18 December 2026, 11:29 SGT*
+*Documentation review · 20 December 2026, 22:08 SGT*
 
 | Test session | Fill in |
 | --- | --- |
@@ -20,17 +20,19 @@ Use the deployed **developer AWS website**, with real sign-in, email and saved r
 
 Write **Pass / Fail / Blocked / Not tested** in Result. Leave it blank until checked. Record what happened, screenshots and delays in Remarks. After saving, refresh and check from a fresh sign-in or second permitted device. Cancel/rejected actions must leave saved information unchanged. Mark a disabled feature or unavailable prepared record **Blocked**; do not switch to demo mode.
 
-Trainer A requires approval for schedule changes; Trainer B has the permitted approval-free settings; each has a different assigned client. Trainer C is the replacement account. The organiser supplies separate lifecycle/deletion records, older/expired examples and a closed pay cycle. Do not change device time. Assisted interruption checks must be arranged for the developer environment without disrupting other users.
+Trainer A has Manage Schedules off. Trainer B has it on. each has a different assigned client. Trainer C is the replacement account. The organiser supplies separate lifecycle/deletion records, older/expired examples and a closed pay cycle. Do not change device time. Assisted interruption checks must be arranged for the developer environment without disrupting other users.
 
-**Navigation check.** Trainer lists Sessions and Clients. System lists Profile and Messages. Check Remuneration separately. Confirm the Owner PDF exchange controls are absent.
+**Navigation check.** Trainer lists Sessions and Clients. System lists Profile and Messages. Check Remuneration separately. Check that Import and Export follow **Manage Health Forms** on eligible assignments.
 
 ## Sign-in and account access
+
+For Step 4, open the Home Screen app on iPhone or iPad. Sign in, tap the top-right avatar → **Enable notifications** → **Allow**. Check that the option changes to **Disable notifications**. Lock the phone without signing out. Have the Owner toggle **Change Availability** under your Trainer permissions on another device. Confirm a **Permissions updated** device alert and a separate Message. Restore the original setting and record device delivery separately from the in-app result.
 
 | Case | What to do | What should happen | Result | Remarks |
 | --- | --- | --- | --- | --- |
 | UAT-001 | Open Sign in in a browser. Check Install OneFitfinity under Forgot password? and dismiss the offer or instructions. Check that an installed window hides Install. Sign in and verify the daily authenticator. Open a page, switch apps and return. Refresh the page. Sign out, then press Back. | Verify shows Verifying with a small circle and no dots. After successful verification, “Lifting the weights...” appears during first dashboard preparation. Returning to a mounted page does not replay it. Only permitted information appears. Private pages do not return after sign-out. | | |
 | UAT-002 | Try a wrong password, wrong code and expired code. Then sign in correctly. | Clear errors appear. Correct details let you sign in; another person’s information never appears. | | |
-| UAT-003 | Use your designated developer AWS account. Complete password and authenticator setup using your authenticator app. Try fewer than 15 characters, a space, then a valid 15–128-character password. | Invalid passwords are rejected. A valid password works. Authenticator setup cannot be skipped. | | |
+| UAT-003 | Use your designated developer AWS account. Follow Steps 1–3 of the invitation. In Microsoft Authenticator choose your own account name and paste the exact portal setup key. Try fewer than 15 characters, a space, then a valid 15–128-character password. | Invalid passwords are rejected. A valid password works. Authenticator setup cannot be skipped. | | |
 | UAT-004 | Change your password: try the wrong current password, mismatched confirmation, then correct details. Sign in again. | Only the valid change succeeds. Your new password works at the next sign-in. | | |
 | UAT-005 | Use Forgot Password for your designated developer account. Read the actual email in your test inbox. Try an invalid/expired code, then the valid code and a new password. | Only valid recovery changes the password. Sign-in shows a single dismissible success banner at the top and no duplicate under the logo. The authenticator is still required. | | |
 | UAT-006 | Look for Create Admin and try the supplied test link. | The action is unavailable or denied. No Admin account is created. | | |
@@ -40,36 +42,48 @@ Trainer A requires approval for schedule changes; Trainer B has the permitted ap
 
 ## Clients, Trainers and package setup
 
+- [ ] Pair an Owner with a Trainer allowed to add clients. The Trainer creates a client without a package and another with a package. Verify one **New client** inbox entry for each on the Owner account. Check the foreground banner and, with Owner alerts enabled, the generic alert on an opted-in locked device. The pending client gets no welcome email.
+- [ ] Check both time fields on a phone, portrait and landscape iPad, and desktop. Tap away from the clock icon. With both parties free from 09:00 to 12:00, select a 60-minute session at 10:15. Check 11:15 as the end. Try 11:01 as the start and verify it cannot continue. Verify that Back preserves a valid choice and a booking made by another user before confirmation prevents a conflicting purchase.
+
 | Case | What to do | What should happen | Result | Remarks |
 | --- | --- | --- | --- | --- |
 | UAT-012 | Browse the client and Trainer lists available to you; open a permitted profile and refresh. | Only permitted information appears. Inactive Trainers are not offered as eligible replacements; missing details are not invented. | | |
 | UAT-013 | Open assigned Client A. Try Client B’s profile using the organiser’s test link. Try a missing-record link. | Client A is available as permitted. Client B’s private profile and missing records reveal no private information. | | |
 | UAT-016 | View your own rates. Try changing them and try another Trainer’s financial information. | You can view permitted own rates but cannot change them or read another Trainer’s private financial information. | | |
 | UAT-017 | Edit your availability. Try overlapping/invalid times, then valid times. Try changing another Trainer’s availability. | Valid changes to your own availability save. Invalid times and changes to another Trainer are rejected. | | |
-| UAT-018 | Ask a manager to change whether your schedule changes need approval. Make a schedule change, then try changing the approval setting yourself. | The saved setting controls approval. You cannot grant yourself permission to bypass it. | | |
+| UAT-018 | Review the four permissions on your profile. Have a manager change Manage Schedules and try to change it yourself. | Your settings are read-only. The current schedule permission controls availability, weekly changes, booking changes and postponement. | | |
 | UAT-T01 | Try Add Client and contact edits with Add and Edit Clients off, then enabled by the Owner. Reopen the assigned client after saving. | Creation and eligible contact edits require the permission. Editing contact details preserves coaching notes. An unrelated client stays inaccessible. | | |
-| UAT-T02 | Ask the Owner to grant only Manage Client Packages. Add a purchase for yourself on an eligible assigned client, deactivate it and review Delete Upcoming Sessions. Repeat with a booking assigned to someone else. | Only your own eligible purchases and sessions can change. Protected history remains. You cannot reactivate a package, change the catalogue or grant yourself access. | | |
+| UAT-T02 | Ask the Owner to grant only Manage Client Packages. Add a purchase for yourself on an eligible assigned client, deactivate it and review Delete Upcoming Sessions. Repeat with a booking assigned to someone else. | Only your own eligible purchases and sessions can change. Protected history remains. Reactivate the eligible purchase without changing its Trainer. Catalogue changes and self-granted access remain unavailable. | | |
 
 ## Health notes and assessments
 
+**Client and package permissions.** Ask the Owner to change your permissions. Apply [the four combinations](../business-rules.md#br-038) to an eligible client. When only Add and Edit Clients is on, create a Pending client and confirm **Add package now** is absent. With both on, create a client with a first package. With only Manage Client Packages on, add a package to an existing eligible client. With both off, verify permitted details remain readable. Revoke package access during a review. Confirm no change, duplicate booking or approval request after a stale Save and refresh.
+
+For an eligible assigned client, restore your own package and check that the Trainer stays the same. Try a purchase with unfinished cover assigned to another Trainer. The package action stays unavailable. Manage Schedules may allow one session to change Trainer. Permanent reassignment is unavailable.
+
+Check **Manage Health Forms** separately from **Add and Edit Clients**. With form access on, import a PDF containing blanks, confirm the replacement and reopen the Draft. With form access off, open the same client again. Saved answers remain readable. Edit, Resume Draft, Complete, Import and Export are absent and no PDF is prepared. Try a previously open form after revocation. A stale save must fail without changing the record.
+
+
+- [ ] Open all 11 forms. Check the original page layouts, current controls and DD/MM/YYYY dates on their printed lines. Pan the page on a narrow screen, reach both edges, save a draft and reopen it. Check that a completed record is read-only and the two people in a couple retain separate answers.
+
 | Case | What to do | What should happen | Result | Remarks |
 | --- | --- | --- | --- | --- |
-| UAT-023 | With Add and Edit Clients enabled, view an eligible assigned client’s forms, save a draft, reopen and complete it. Repeat without the grant and with another Trainer’s client. | The assigned draft and completed assessment persist. Other clients and revoked access are denied. Form PDF controls remain hidden. Coaching notes require a started purchase separately. | | |
+| UAT-023 | Open an eligible assigned client’s saved form. Save a draft and complete it. Repeat after the Owner disables Manage Health Forms while leaving Add and Edit Clients enabled. Check an unrelated client too. | The saved form stays readable after revocation. Edit, Resume Draft, Complete, Import and Export disappear. The unrelated client’s health data stays private. | | |
 | UAT-027 | Open general notes for an inactive assigned client and try editing. Also try initial assessment forms. | Inactive notes are read-only; initial 11 forms remain inaccessible. No private form answers are disclosed. | | |
 
-## Sessions, schedules and approvals
+## Sessions and schedules
 
 | Case | What to do | What should happen | Result | Remarks |
 | --- | --- | --- | --- | --- |
 | UAT-028 | Open Calendar with no filter. Choose a date, collapse the filter and switch between Weekly and Monthly. Open a session and go Back. | Weekly starts today and covers seven days. Selecting a date shows one range label. Monthly shows one month and year with a Monday start and count badges. No duplicate filter count. Back restores the selected calendar. | | |
 | UAT-029 | Open a busy weekly day and records from current and earlier assignments. | All permitted weekly sessions appear. Historical viewing does not allow restricted editing or full access to another Trainer’s client. | | |
 | UAT-032 | Preview and confirm postponement. Try the same action on a started or completed session. | An eligible session becomes Open without a date/time or session number. Other bookings stay in place. Started/completed sessions cannot be postponed. | | |
-| UAT-033 | Work with the designated test manager. In Session Overview choose Edit and change the date or times directly. Save and confirm a future time change that requires approval. Check the booking before approval. Approve as a manager. | Pending request leaves the original booking unchanged. Approval applies the reviewed change once, only if it is still allowed. | | |
-| UAT-034 | Work with the designated test manager. In Session Overview choose Edit, select a different Trainer, save the request and have the manager reject it. Make another request, arrange a conflicting booking, then try approval. | Rejection changes nothing. A conflicting or outdated request cannot be approved. Decision history remains available. | | |
-| UAT-035 | Make time and Trainer changes that do not require approval. Also try a past/current start and an unavailable replacement. | Valid changes save directly. Permission to act without approval does not allow past times, conflicts or another Trainer’s records. | | |
+| UAT-033 | Open a future session as a Trainer with Manage Schedules off. Have the Owner enable it and reopen the same session. Change its time and save. | Edit and Postpone are absent while blocked. Once allowed, the booking changes once and no approval request appears. | | |
+| UAT-034 | Change a future booking to a different Trainer. Try an overlapping booking and a valid replacement. | A conflict leaves the original booking unchanged. A valid change saves directly and updates both Trainers’ views. | | |
+| UAT-035 | With Manage Schedules on, change the time and Trainer for one booking. Also try a past/current start and an unavailable replacement. | Valid changes save directly. Manage Schedules does not allow past times, conflicts or another Trainer’s records. | | |
 | UAT-036 | Work with the designated test manager. Cancel A’s pending request as A. Try as B and after a decision. In two browsers, cancel and decide at nearly the same time. | Only the requesting Trainer can cancel a pending request. Only one competing action succeeds; the change and notices are not duplicated. | | |
-| UAT-038 | Work with the designated test manager. Manually move a future booking. Change its fixed weekday and times on the client profile. Check Cancel and Save on phone, tablet browser in both orientations and desktop. Check approval behavior for both Trainers. Inspect a separately scheduled additional purchase. | Every eligible upcoming booking follows the new weekday and times, including the manually moved booking. IDs and Trainers stay the same. Separate purchase schedules remain unchanged. A supervised change waits for approval. | | |
-| UAT-040 | Have the Owner change the Trainer and time together. Read Messages as both Trainers. Repeat with a supervised Admin and check before and after approval. After reassignment, compare the original Trainer, current Trainer and Trainer who completed the session. Repeat after permitted Undo. | The outgoing Trainer gets one private removal showing only the old slot, with no links or Undo. The incoming Trainer gets the new booking only after the change commits. Changing assignment does not rewrite who originally owned or performed the session. Unknown historical attribution stays unknown; the manager recording completion is not made the performer. | | |
+| UAT-038 | Work with the designated test manager. Manually move a future booking. Change its fixed weekday and times on the client profile. Check Cancel and Save on phone, tablet browser in both orientations and desktop. Verify the enabled and disabled schedule controls. Inspect a separately scheduled additional purchase. | Every eligible upcoming booking follows the new weekday and times, including the manually moved booking. IDs and Trainers stay the same. Separate purchase schedules remain unchanged. Blocked staff have no schedule editor. | | |
+| UAT-040 | Have the Owner change the Trainer and time together. Read Messages as both Trainers. Repeat with an authorized Admin and verify the change immediately. After reassignment, compare the original Trainer, current Trainer and Trainer who completed the session. Repeat after permitted Undo. | The outgoing Trainer gets one private removal showing only the old slot, with no links or Undo. The incoming Trainer gets the new booking only after the change commits. Changing assignment does not rewrite who originally owned or performed the session. Unknown historical attribution stays unknown; the manager recording completion is not made the performer. | | |
 
 ## Exercise plans, outcomes and completion
 
@@ -99,12 +113,14 @@ Trainer A requires approval for schedule changes; Trainer B has the permitted ap
 | --- | --- | --- | --- | --- |
 | UAT-059 | Filter Messages; mark a message read, then unread. View it as another recipient. Check Dashboard reminders. Open a session ready-for-review notice and follow its session link. | Filters do not mark messages read. Each recipient keeps their own read state. Dashboard shows up to three reminders while the total counts all visible reminders. A session ready-for-review notice offers only its permitted session link, which opens the matching session. | | |
 | UAT-060 | Dismiss a renewal reminder. Refresh; check another recipient and another client. | Only the permitted reminder changes. Reading alone does not dismiss it. Unrelated reminders remain unchanged. In All Messages and its popup, the removed reminder shows a grey status beside the read/unread control. | | |
-| UAT-061 | Review and Undo an eligible recent action. Inspect the restored values and original decision history. | Allowed values are restored and the reversal is recorded. The original action/approval remains visible in history. | | |
+| UAT-061 | Undo an eligible recent change. Check history, then repeat after access is revoked. | A permitted reversal within its time window restores the allowed values and preserves history. A blocked reversal leaves the original record intact. | | |
 | UAT-062 | Postpone, set a new date and open the original notice. Verify Undo is hidden until the later booking is reversed. Try Undo after 24 hours, after a later dependent change or after losing access. Try completed/credited or approved-pay changes, acknowledgement, and package Add/Deactivate. | Restricted Undo is blocked without partial changes. Later changes may need reversing first. Used credits and ended sign-ins are not restored by Undo. | | |
 | UAT-063 | Try content management and its supplied developer-site test link. | Content editing is unavailable or denied. No content can be changed. | | |
 | UAT-064 | Filter your cycles by end year, end month and status. Open a cycle and check your own breakdown. Try another Trainer’s detail and the approval action. | Only your permitted own records are visible. Other Trainers’ finances and pay approval are unavailable or denied. | | |
 
 ## Reports, Exercise Library and recordings
+
+- [ ] Run the [55-second recording check](../runbook.md#recording-save-and-playback-checks). Verify immediate playback from the saved camera without leaving the session.
 
 | Case | What to do | What should happen | Result | Remarks |
 | --- | --- | --- | --- | --- |
@@ -183,7 +199,7 @@ These cases require the UI refinement release; results remain blank until tested
 | Create a first-time client with a package; repeat for a couple | One combined welcome/trainer/package/validity email per person, with no extra initial-package email and no client app login. A later purchase gets its own package email. | | |
 | Receive a session/package update in a designated test inbox | Correct credits and validity; no private notes, videos or other client's email address. | | |
 
-Live SES and physical-device acceptance remain unexecuted. Admin policy must require Owner approval where configured; approval alone sends nothing.
+Live SES and physical-device acceptance remain unexecuted. Restricted staff actions must be hidden and blocked.
 
 
 ## Additional device and configuration checks
@@ -192,7 +208,7 @@ These blank cases cover the [product requirements](../business-rules.md#product-
 
 | Area | Planned check | Result | Remarks |
 | --- | --- | --- | --- |
-| Trainer authority | Check Add and Edit Clients and Manage Client Packages independently, including approval boundaries and the client email warning. | | |
+| Trainer authority | Check client editing, health forms, packages and scheduling independently, including assignment boundaries and the client email warning. | | |
 | Session sign-off | PT sign-off in addition to client; missing sign-off must not silently complete the session. | | |
 | Device/session | Active-use token refresh, tab switching, pending MFA return, daily MFA after implementation, iPad landscape/custom dropdowns and date formatting. | | |
 

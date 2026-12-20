@@ -4,6 +4,7 @@ import { readDomain } from './portalResourcePolicy.js'
 // whether a grant, assignment or individual record changed.
 const clientActions = new Set(['previewClientMatches', 'clientService.create', 'clientService.update', 'clientService.saveAssessment'])
 const packageActions = new Set(['reviewPackageAction', 'reviewClientRenewal', 'previewClientRenewalMatches',
+  'previewPackageReactivation', 'previewPackageReactivationDates', 'clientService.reactivatePackage',
   'clientService.renewPackage', 'clientService.deactivatePackage', 'clientService.deletePackageSessions'])
 
 export function deniedTrainerAction(name, error) {
@@ -20,7 +21,7 @@ export function withholdTrainerAccess(snapshot, action) {
   const client = action === 'client'
   const blocked = client
     ? { clientCreation: false, clientAssessmentWorkflows: false, clientPersonalWrites: false }
-    : { packageActionWrites: false, clientRenewalWrites: false }
+    : { packageActionWrites: false, packageReactivationWrites: false, clientRenewalWrites: false }
   return { ...snapshot, ...(client ? { canAddClient: false } : { canManagePackages: false }),
     accountReads: { ...snapshot.accountReads, trainerProfile: undefined },
     capabilities: { ...snapshot.capabilities, ...blocked } }

@@ -15,7 +15,7 @@ export function createTrainerDraft(policy, { includeRates = true, owner = includ
     birthday: '', gender: '', trainerType: '', qualifications: '', publicProfile: 'Visible',
     ...(includeRates ? { rates: { peak: String(policy.trainerRates.peak), offPeak: String(policy.trainerRates.offPeak) } } : {}),
     availabilityBlocks: [],
-    approvalNeeded: Object.fromEntries(APPROVAL_FIELDS.map(([field]) => [field, isTrainerGrant(field) ? owner : !owner])),
+    approvalNeeded: Object.fromEntries(APPROVAL_FIELDS.map(([field]) => [field, field === 'healthFormExchange' || (isTrainerGrant(field) ? owner : !owner)])),
   }
 }
 
@@ -66,7 +66,7 @@ export function trainerStepErrors(draft, step, { requireComplete = true } = {}) 
     }
   }
   if (step === 'autonomy' && APPROVAL_FIELDS.some(([field]) => typeof draft.approvalNeeded?.[field] !== 'boolean')) {
-    errors.approvalNeeded = 'Set all trainer approval and permission controls.'
+    errors.approvalNeeded = 'Set all Trainer permissions.'
   }
   return errors
 }

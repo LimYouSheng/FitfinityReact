@@ -94,34 +94,36 @@ def test_assigned_trainer_uses_current_approval_policy(
     with domain_db.transaction() as session:
         session.get(Trainer, graph["trainer_id"]).approve_session_time = supervised
     trainer_login(api, domain_db, graph, auth_settings, auth_service, fake_cognito)
-    viewed, before = review(api, graph), snapshot(domain_db)
-    with request_budget(domain_db, fake_cognito, reads=1, statements=26 if supervised else 37):
-        response = save(api, graph, viewed)
-    assert response.status_code == 200, response.text
-    assert response.json()["outcome"] == ("requested" if supervised else "applied")
     if supervised:
+        before = snapshot(domain_db)
+        assert (
+            api.get(f"/api/sessions/{graph['session_id']}/postponement-review").status_code == 403
+        )
         assert snapshot(domain_db) == before
+    else:
+        viewed = review(api, graph)
+        with request_budget(domain_db, fake_cognito, reads=1, statements=37):
+            response = save(api, graph, viewed)
+        assert response.status_code == 200
+        assert response.json()["outcome"] == "applied"
     with domain_db.transaction() as session:
-        proposal = session.scalar(select(ChangeRequest))
-        if supervised:
-            assert proposal.kind == "session_postpone" and proposal.status == "pending"
-            assert proposal.old_date.isoformat() == viewed["session"]["date"]
-            assert proposal.new_date is None
-            assert session.get(TrainingSession, graph["session_id"]).schedule_state == "booked"
-        else:
-            assert proposal is None
-            assert session.get(TrainingSession, graph["session_id"]).schedule_state == "open"
+        assert session.scalar(select(ChangeRequest)) is None
+        assert session.get(TrainingSession, graph["session_id"]).schedule_state == (
+            "booked" if supervised else "open"
+        )
 
 
 def test_policy_change_after_review_rejects_instead_of_applying_wrong_path(
     api, domain_db, graph, future, auth_settings, auth_service, fake_cognito
 ):
+    with domain_db.transaction() as session:
+        session.get(Trainer, graph["trainer_id"]).approve_session_time = False
     trainer_login(api, domain_db, graph, auth_settings, auth_service, fake_cognito)
     viewed = review(api, graph)
     with domain_db.transaction() as session:
-        session.get(Trainer, graph["trainer_id"]).approve_session_time = False
+        session.get(Trainer, graph["trainer_id"]).approve_session_time = True
     before = snapshot(domain_db)
-    assert save(api, graph, viewed).status_code == 409
+    assert save(api, graph, viewed).status_code == 403
     assert snapshot(domain_db) == before
 
 
@@ -257,14 +259,16 @@ def test_additional_purchase_postponement_preserves_default_purchase_bookings(
             assert row.schedule_state == "booked" and row.version == 1
 
 
-def test_supervised_notice_failure_rolls_back_proposal(
+def test_trainer_notice_failure_rolls_back_postponement(
     api, domain_db, graph, future, auth_service, auth_settings, fake_cognito, monkeypatch
 ):
     trainer_login(api, domain_db, graph, auth_settings, auth_service, fake_cognito)
+    with domain_db.transaction() as session:
+        session.get(Trainer, graph["trainer_id"]).approve_session_time = False
     viewed, before = review(api, graph), snapshot(domain_db)
 
     def fail(*args):
-        raise RuntimeError("proposal notice failed")
+        raise RuntimeError("postponement notice failed")
 
     monkeypatch.setattr(command, "notify", fail)
     assert save(api, graph, viewed).status_code == 500

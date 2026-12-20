@@ -1,4 +1,4 @@
-import { canResetAuthenticator, managesOperations, canViewRemuneration, canViewTrainerRates } from '../app/permissions.js'
+import { canExchangeForms, canResetAuthenticator, managesOperations, canViewRemuneration, canViewTrainerRates } from '../app/permissions.js'
 import { adminProjection } from '../app/adminProjection.js'
 import { renewalStatus } from '../app/renewals.js'
 import { businessClock } from '../app/clock.js'
@@ -86,7 +86,7 @@ export const mockPortalAdapter = {
       if (trainer.awaitingAvailability) trainer.availabilityPendingApproval = pendingAvailability.has(trainer.id)
     }
     const data = { ...db, ...(!canViewRemuneration(user) ? {} : { remunerationViews: remunerationService.list(user).map(view => ({ ...view, cycle: payCycle(view.key, policy.remuneration) })) }), contentEntries: managesOperations(user) ? db.contentEntries ?? [] : [], exerciseLibrary: exerciseLibraryService.getAll(user) }
-    return { user, capabilities: { demoControls: true, clientAssessmentWorkflows: true }, policy, accounts, demoPassword: mockAccountPassword, data: user.role === 'admin' ? adminProjection(data, user) : data }
+    return { user: { ...user, ...(user.role === 'trainer' && { canManageSchedules: db.trainers.find(t => t.id === user.trainerId)?.approvalNeeded?.availability === false }), healthFormExchange: canExchangeForms(user, db.trainers) }, capabilities: { demoControls: true, clientAssessmentWorkflows: true }, policy, accounts, demoPassword: mockAccountPassword, data: user.role === 'admin' ? adminProjection(data, user) : data }
   },
   async session(request) {
     const { operation, input } = authRequest(request, 'mock')

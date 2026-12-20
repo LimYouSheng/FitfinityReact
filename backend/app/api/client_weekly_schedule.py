@@ -187,11 +187,9 @@ def inspect(session, principal, identity, *, write=False):
         )
         for b in eligible
     ]
-    outcome = (
-        "requested"
-        if not principal.manages_operations and trainer.approve_weekly_schedule
-        else "applied"
-    )
+    if not principal.manages_operations and trainer.approve_weekly_schedule:
+        raise AuthError("forbidden", "Manage Schedules is disabled.", 403)
+    outcome = "applied"
     evidence = {
         "client": [str(client.id), client.version, str(client.trainer_id)],
         "purchase": [str(purchase.id), purchase.version, purchase.status],

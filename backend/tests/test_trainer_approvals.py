@@ -19,11 +19,12 @@ from tests.test_staff_api import trainer_login
 pytestmark = pytest.mark.database
 CONTROLS = {
     "availability": False,
-    "sessionTime": True,
+    "sessionTime": False,
     "trainerReassignment": False,
-    "fixedWeeklySchedule": True,
+    "fixedWeeklySchedule": False,
     "addClient": False,
     "managePackages": False,
+    "healthFormExchange": True,
 }
 
 
@@ -59,6 +60,8 @@ def test_save_persists_only_controls_with_atomic_audit_and_notice(api, domain_db
         "version": 2,
         "approve_availability": False,
         "approve_session_trainer": False,
+        "approve_session_time": False,
+        "approve_weekly_schedule": False,
     }
     with domain_db.transaction() as session:
         receipt = session.scalar(select(TrainerApprovalReceipt))
@@ -95,7 +98,13 @@ def test_reconcile_and_replay_preserve_original_result_after_later_edit(api, gra
     change = payload(expectedVersion=4, approvalNeeded=legacy)
     legacy_key = uuid4()
     saved = save(api, graph, change, legacy_key).json()
-    assert saved["approvalNeeded"] == {**legacy, "managePackages": True}
+    assert saved["approvalNeeded"] == {
+        **legacy,
+        "managePackages": True,
+        "sessionTime": True,
+        "trainerReassignment": True,
+        "fixedWeeklySchedule": True,
+    }
     assert save(api, graph, change, legacy_key).json() == saved
     revoke = payload(expectedVersion=4, approvalNeeded={**legacy, "managePackages": False})
     assert save(api, graph, revoke, legacy_key).status_code == 409

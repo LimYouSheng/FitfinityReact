@@ -52,9 +52,10 @@ function trainer(row, user) {
   for (const block of list(row.availability).map(slot)) availability[block.day].push([block.from, block.to])
   return { ...base(row), email: text(row.email), phone: `${text(row.phone_country_code)} ${text(row.phone_number)}`, birthday: row.birthday === null ? '' : date(row.birthday), gender: text(row.gender),
     availabilityPendingApproval: row.availability_pending_approval === true,
+    awaitingFirstSignIn: row.awaiting_first_sign_in === true,
     awaitingAvailability: row.awaiting_availability === true, trainerType: text(row.trainer_type), qualifications: text(row.qualifications), publicProfile: flag(row.public_profile) ? 'Visible' : 'Hidden', availability,
     ...(!canViewTrainerRates(user) ? {} : { rates: { peak: number(row.peak_rate_cents) / 100, offPeak: number(row.off_peak_rate_cents) / 100 } }),
-    approvalNeeded: { availability: flag(row.approve_availability), sessionTime: flag(row.approve_session_time), trainerReassignment: flag(row.approve_session_trainer), fixedWeeklySchedule: flag(row.approve_weekly_schedule), addClient: row.can_add_client === true, managePackages: row.can_manage_packages === true } }
+    approvalNeeded: { availability: flag(row.approve_availability), sessionTime: flag(row.approve_session_time), trainerReassignment: flag(row.approve_session_trainer), fixedWeeklySchedule: flag(row.approve_weekly_schedule), addClient: row.can_add_client === true, managePackages: row.can_manage_packages === true, healthFormExchange: row.can_exchange_health_forms === true } }
 }
 
 export function directoryPackage(row) {
@@ -71,6 +72,9 @@ export function directorySnapshot(value, user) {
       if (trainers.some(row => row.id !== user.trainerId) || (packages.length && !trainers.some(row => row.id === user.trainerId && row.status === 'active' && (row.approvalNeeded.addClient || row.approvalNeeded.managePackages))) || clients.some(row =>
         !((row.intakePending || row.status === 'inactive') && !clientPackages(row).length && row.trainerId === user.trainerId) && !clientPackages(row).some(purchased => purchased.trainerId === user.trainerId))) fail()
     } else if (clients.some(row => row.trainerId != null && !trainers.some(t => t.id === row.trainerId))) fail()
-    return { ...directoryCapabilities(value, user), data: { clients, trainers, packages }, serverAt: value.serverAt, businessDate: date(value.businessDate) }
+    const ownTrainer = trainers.find(row => row.id === user.trainerId && row.status === 'active')
+    return { ...directoryCapabilities(value, user),
+      ...(user.role === 'trainer' && { canManagePackages: ownTrainer?.approvalNeeded.managePackages === true }),
+      canExchangeHealthForms: value.canExchangeHealthForms === true, data: { clients, trainers, packages }, serverAt: value.serverAt, businessDate: date(value.businessDate) }
   } catch (error) { if (error instanceof ApiError) throw error; fail() }
 }

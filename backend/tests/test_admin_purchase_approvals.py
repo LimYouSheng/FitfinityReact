@@ -8,9 +8,8 @@ from sqlalchemy import func, select
 from app.models.people import Client
 from app.models.training import PackagePurchase, TrainingSession
 from tests.test_admin_api import invitations as invitations
-from tests.test_admin_approvals import decision
 from tests.test_admin_approvals import identities as identities
-from tests.test_admin_domain_approvals import enable
+from tests.test_admin_domain_approvals import enable, set_blocked
 from tests.test_client_creation import body as creation_body
 from tests.test_client_matching import declared_hours
 from tests.test_client_renewal_save import ready as ready
@@ -20,28 +19,22 @@ pytestmark = [pytest.mark.database, pytest.mark.parametrize("graph", ["future"],
 
 
 def approve(api, identities, path, body, area, operation):
-    use = enable(api, identities, area)
+    enable(api, identities, area)
     key = uuid4()
     result = api.post(path, json=body, headers={"Idempotency-Key": str(key)})
-    assert result.status_code == 202, result.text
-    proposal = api.get("/api/admin-requests").json()[0]
-    assert proposal["operation"] == operation
-    use("owner")
-    applied = decision(api, proposal)
-    assert applied.status_code == 200, applied.text
-    assert (
-        proposal["body"]["body"]["clientPreferences"][0]["from"]
-        == body["clientPreferences"][0]["from"]
-    )
-    assert (
-        proposal["body"]["body"]["fixedWeeklySchedule"][0]["from"]
-        == body["fixedWeeklySchedule"][0]["from"]
-    )
-    use("admin")
+    assert result.status_code == 403, result.text
+    assert api.get("/api/admin-requests").json() == []
+    set_blocked(api, identities, area, False)
+    if operation == "client.create":
+        enable(api, identities, "clientPackages")
+        assert api.post(path, json=body, headers={"Idempotency-Key": str(key)}).status_code == 403
+        set_blocked(api, identities, "clientPackages", False)
+    saved = api.post(path, json=body, headers={"Idempotency-Key": str(key)})
+    assert saved.status_code == 200, saved.text
     return key
 
 
-def test_owner_approved_onboarding_preserves_schedule_aliases_and_original_admin(
+def test_explicitly_enabled_onboarding_preserves_schedule_aliases_and_original_admin(
     api, graph, domain_db, identities
 ):
     declared_hours(domain_db, graph)
@@ -65,7 +58,7 @@ def test_owner_approved_onboarding_preserves_schedule_aliases_and_original_admin
         assert session.get(PackagePurchase, graph["purchase_id"]).client_id == graph["client_id"]
 
 
-def test_owner_approved_additional_purchase_preserves_independent_original_package(
+def test_explicitly_enabled_additional_purchase_preserves_independent_original_package(
     api, graph, domain_db, identities, ready
 ):
     path = f"/api/clients/{graph['client_id']}/packages"

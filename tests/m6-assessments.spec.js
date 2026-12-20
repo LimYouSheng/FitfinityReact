@@ -6,6 +6,7 @@ async function openAssessments(page, staffApi, { admin = false, existing = false
   staffApi.state.step = 'SOFTWARE_TOKEN_MFA'
   staffApi.state.directory = directoryData()
   staffApi.state.directory.clientAssessmentWorkflows = true
+  staffApi.state.directory.canExchangeHealthForms = true
   if (admin) {
     staffApi.state.user = { ...staffApi.state.user, role: 'admin', name: 'API Admin' }
     delete staffApi.state.directory.trainers[0].peak_rate_cents
@@ -99,7 +100,7 @@ test('API assessment save stays committed when its follow-up record read fails',
   expect(writes(staffApi)).toHaveLength(1)
 })
 
-test('API inactive assessment history is read-only and assigned Trainers never load initial forms', async ({ page, staffApi }) => {
+test('API inactive assessment history is read-only for the Owner and out of scope for Trainers', async ({ page, staffApi }) => {
   await openAssessments(page, staffApi, { existing: true, inactive: true })
   await expect(page.getByRole('button', { name: 'Lifestyle & Health History — Not filled', exact: true })).toBeDisabled()
   await page.getByRole('button', { name: 'Static Balance — Filled', exact: true }).click()

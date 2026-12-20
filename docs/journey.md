@@ -1,6 +1,52 @@
 # Fitfinity complete journey
 
-*Last updated · 19 December 2026, 11:46 SGT*
+*Last updated · 20 December 2026, 22:38 SGT*
+
+## Staff permission regression coverage
+
+20 December 2026, 22:38 SGT
+
+The [application run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50635384143) exposed six outdated expectations and fixtures. The tests now distinguish a denied Admin action from a historical request, verify rate redaction after revocation, check read-only form access and grant package access for the Trainer intake case with a purchase. All 20 focused backend checks passed. The [visual run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50635384118) exposed an old demo role label. The desktop and iPad weekly and monthly screenshots now show Trainer. All three dashboard profiles passed with unchanged thresholds.
+
+## Client and package permission checks
+
+20 December 2026, 22:04 SGT
+
+[PR 246](https://github.com/LimYouSheng/FitfinityReact/pull/246) aligns the first-package and reactivation checks in the portal, demo and API. A client can be added without a purchase. Even the first purchase requires Manage Client Packages. A Trainer restoring their own eligible purchase keeps the original assignment. See [BR-038](business-rules.md#br-038) and the [Trainer walkthrough](uat/trainer.md). The previous CI run exposed stale test counts, screenshots, fixture file types and authorization expectations. The full rerun is pending.
+
+## Staff permissions
+
+20 December 2026, 21:06 SGT
+
+The Owner chose direct allow or block for all 19 controls. Admins and Trainers use the same client, package and form labels. Manage Health Forms defaults on and preserves read access within scope when disabled. The migration blocks mixed groups and stops on unresolved requests. Remuneration approval and client acknowledgement keep their existing rules. Before deployment, verify [the upgrade steps](deployment/workflows/index.md) and [access rules](business-rules.md#br-004). The earlier Admin sharing design below is superseded by Manage Sessions and Schedules.
+
+## Admin session sharing
+
+20 December 2026, 18:39 SGT
+
+The session page withheld the recording loader from Admins and the export dialog treated their selection as PDF captions only. The existing **Share session PDFs and recordings** permission keeps its stored key and current checkbox values. Existing direct access now includes the selected files in one share or ZIP. Supervised sharing requires Owner approval for the exact selection and session version. Previous caption approvals cannot authorize attachments. The demo directs supervised Admins to the staff portal for approval.
+
+Two initial export cases reproduced the missing Admin attachments. Focused checks passed locally across 106 frontend cases, 33 backend and contract cases, and 24 dark and light permission screens on phone, iPad and desktop. The reviewed label change affected two views in each theme across the three sizes. The comparison thresholds are unchanged. Full GitHub CI, deployment and physical file sharing remain unverified.
+
+## Client intake and recording confirmation
+
+20 December 2026, 15:06 SGT
+
+On `fix/trainer-first-sign-in`, Trainer-created clients now generate one Owner notice even when the package is pending. Package creation already generated a notice. Both paths can send the new generic `client_created` alert to opted-in Owners. Existing Admin inbox sharing continues. The live switch remains separate from the other 20 alerts. No new client email is triggered.
+
+Restored the eleven original in-app worksheets from the 1 December layout under the current header controls. Retained all 303 answer IDs and standardized visible dates. New matching shows free ranges by compatible weekday combination and checks a chosen start against the full cadence. Saved schedules keep their exact times. A four-pixel touch-target overflow surfaced in the onboarding checks. The time fields now split the remaining row evenly, and input errors use the shared accessible field state. The [recording trace](code-owners/technical-behavior.md#recording-preparation-automatic-save-and-playback) records the delayed confirmation and retry behaviour.
+
+Focused local evidence includes 109 PostgreSQL scheduling, purchase and assessment checks and a subsequent overlapping 34-case client and Web Push run with a local receiver. A zero-lifetime alert failed the receiver's delivery-window check. The Owner event now uses the existing five-minute window. The session and assessment component and media checks passed 60 cases. The browser checks passed eight availability layouts, four matching journeys, ten assessment flows and five related scheduling and package cases.
+
+The initial visual capture exhausted temporary storage alongside PostgreSQL. After separating the runs, 33 form checks passed. After reviewing the changed hint text rendering, 33 dark and 33 light Oracle checks passed across the three viewports without changing the pixel tolerance. No full CI, live policy change, physical-device validation or deployment was performed for this change.
+
+## Trainer first sign-in and device notifications
+
+20 December 2026, 13:48 SGT
+
+The developer API reached version 28. The developer reset retained the Owner record and template history. The replacement Owner identity was linked. Cognito returned a generic credentials error on the first Trainer invitation. One authorized replacement was accepted and the Trainer subsequently reached Confirmed. The original mismatch remains unexplained. Synthetic colon-containing passwords passed the form, API and SDK checks.
+
+[Revision 0070](../backend/migrations/versions/20261220_0070_first_sign_in.py) records first sign-in separately from availability and invitation delivery. The [staff invitation](code-owners/notifications.md#staff-email) now has numbered steps, a freely chosen account name and notification opt-in. Focused local checks covered PostgreSQL migration and sign-in, API projections, demo behavior, rendering in both themes and the offline infrastructure suite. The new code and template await release. The [Trainer worksheet](uat/trainer.md#sign-in-and-account-access) covers physical notification receipt.
 
 ## Developer delivery refresh and SQLite review
 

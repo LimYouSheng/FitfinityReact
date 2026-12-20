@@ -536,6 +536,11 @@
             "title": "Fixedweeklyschedule",
             "type": "boolean"
           },
+          "healthFormExchange": {
+            "default": true,
+            "title": "Healthformexchange",
+            "type": "boolean"
+          },
           "managePackages": {
             "default": false,
             "title": "Managepackages",
@@ -4248,6 +4253,11 @@
             "title": "Businessdate",
             "type": "string"
           },
+          "canExchangeHealthForms": {
+            "default": false,
+            "title": "Canexchangehealthforms",
+            "type": "boolean"
+          },
           "clientAssessmentWorkflows": {
             "const": true,
             "default": true,
@@ -4611,6 +4621,11 @@
             "title": "Awaiting Availability",
             "type": "boolean"
           },
+          "awaiting_first_sign_in": {
+            "default": false,
+            "title": "Awaiting First Sign In",
+            "type": "boolean"
+          },
           "birthday": {
             "anyOf": [
               {
@@ -4626,6 +4641,11 @@
           "can_add_client": {
             "default": false,
             "title": "Can Add Client",
+            "type": "boolean"
+          },
+          "can_exchange_health_forms": {
+            "default": false,
+            "title": "Can Exchange Health Forms",
             "type": "boolean"
           },
           "can_manage_packages": {
@@ -4832,6 +4852,18 @@
             "format": "uuid",
             "title": "Purchaseid",
             "type": "string"
+          },
+          "recordingVersion": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recordingversion"
           },
           "targetId": {
             "format": "uuid",
@@ -5803,6 +5835,11 @@
             ],
             "title": "Genderpreference",
             "type": "string"
+          },
+          "includeWindows": {
+            "default": false,
+            "title": "Includewindows",
+            "type": "boolean"
           },
           "packageId": {
             "format": "uuid",
@@ -6830,6 +6867,11 @@
             "title": "Awaiting Availability",
             "type": "boolean"
           },
+          "awaiting_first_sign_in": {
+            "default": false,
+            "title": "Awaiting First Sign In",
+            "type": "boolean"
+          },
           "birthday": {
             "anyOf": [
               {
@@ -6845,6 +6887,11 @@
           "can_add_client": {
             "default": false,
             "title": "Can Add Client",
+            "type": "boolean"
+          },
+          "can_exchange_health_forms": {
+            "default": false,
+            "title": "Can Exchange Health Forms",
             "type": "boolean"
           },
           "can_manage_packages": {
@@ -7127,6 +7174,12 @@
             "const": false,
             "default": false,
             "title": "Fixedweeklyschedule",
+            "type": "boolean"
+          },
+          "healthFormExchange": {
+            "const": true,
+            "default": true,
+            "title": "Healthformexchange",
             "type": "boolean"
           },
           "managePackages": {
@@ -9250,6 +9303,13 @@
               }
             ]
           },
+          "blockedActions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Blockedactions",
+            "type": "array"
+          },
           "businessDate": {
             "format": "date",
             "title": "Businessdate",
@@ -9259,8 +9319,17 @@
             "title": "Canaddclient",
             "type": "boolean"
           },
+          "canExchangeHealthForms": {
+            "title": "Canexchangehealthforms",
+            "type": "boolean"
+          },
           "canManagePackages": {
             "title": "Canmanagepackages",
+            "type": "boolean"
+          },
+          "canManageSchedules": {
+            "default": false,
+            "title": "Canmanageschedules",
             "type": "boolean"
           },
           "clientAssessmentWorkflows": {
@@ -9564,7 +9633,8 @@
           "trainerOnboardingPolicy",
           "identity",
           "canAddClient",
-          "canManagePackages"
+          "canManagePackages",
+          "canExchangeHealthForms"
         ],
         "title": "PortalContext",
         "type": "object"
@@ -10870,6 +10940,11 @@
             "title": "Genderpreference",
             "type": "string"
           },
+          "includeWindows": {
+            "default": false,
+            "title": "Includewindows",
+            "type": "boolean"
+          },
           "packageId": {
             "format": "uuid",
             "title": "Packageid",
@@ -11237,6 +11312,17 @@
       "ReportReview": {
         "additionalProperties": false,
         "properties": {
+          "directRecordingShare": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Directrecordingshare"
+          },
           "expected": {
             "title": "Expected",
             "type": "string"
@@ -11283,6 +11369,18 @@
             "format": "uuid",
             "title": "Purchaseid",
             "type": "string"
+          },
+          "recordingVersion": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recordingversion"
           },
           "targetId": {
             "format": "uuid",
@@ -13489,6 +13587,18 @@
             "title": "Purchaseid",
             "type": "string"
           },
+          "recordingVersion": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recordingversion"
+          },
           "targetId": {
             "format": "uuid",
             "title": "Targetid",
@@ -13850,6 +13960,12 @@
             "title": "Fixedweeklyschedule",
             "type": "boolean"
           },
+          "healthFormExchange": {
+            "const": true,
+            "default": true,
+            "title": "Healthformexchange",
+            "type": "boolean"
+          },
           "managePackages": {
             "const": false,
             "default": false,
@@ -14206,6 +14322,23 @@
           "trainerVersion": {
             "title": "Trainerversion",
             "type": "integer"
+          },
+          "windows": {
+            "anyOf": [
+              {
+                "items": {
+                  "items": {
+                    "$ref": "#/components/schemas/MatchedSlot"
+                  },
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Windows"
           }
         },
         "required": [

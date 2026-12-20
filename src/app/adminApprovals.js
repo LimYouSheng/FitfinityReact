@@ -1,26 +1,40 @@
-// Fixed Admin authority; these switches require Owner review before operational changes.
+import { CLIENT_LABEL, CLIENT_PACKAGES_LABEL, EXCHANGE_LABEL } from './constants.js'
+
+// A grouped control updates every constituent field in one versioned save.
 export const DEFAULT_PERMISSION_GROUPS = [
   ['Clients', [
-    ['clientCreation', 'Create clients'], ['clientDetails', 'Edit client details and notes'],
-    ['clientLifecycle', 'Deactivate or reactivate clients'], ['assessments', 'Save, correct or void assessments'],
+    ['clientCreation', CLIENT_LABEL, ['clientCreation', 'clientDetails']],
+    ['assessments', EXCHANGE_LABEL], ['clientPackages', CLIENT_PACKAGES_LABEL],
+    ['clientLifecycle', 'Deactivate and Reactivate Clients'],
   ]],
   ['Trainers', [
-    ['trainerCreation', 'Create Trainers'], ['trainerDetails', 'Edit Trainer details'],
-    ['trainerAssignment', 'Change Trainer assignments'], ['trainerLifecycle', 'Deactivate or reactivate Trainers'],
+    ['trainerCreation', 'Add and Edit Trainers', ['trainerCreation', 'trainerDetails']],
+    ['trainerAssignment', 'Change Package Trainer'], ['trainerLifecycle', 'Deactivate and Reactivate Trainers'],
   ]],
-  ['Sessions', [
-    ['sessionScheduling', 'Change schedules or decide requests'], ['sessionContent', 'Change plans, outcomes or summaries'],
-    ['sessionAcknowledgement', 'Acknowledge sessions'],
-  ]],
-  ['Packages', [['packageCatalogue', 'Manage the package catalogue'], ['clientPackages', 'Add or manage purchased packages']]],
-  ['Sharing', [['progressReportSharing', 'Share progress reports'], ['sessionPdfSharing', 'Share session PDFs']]],
+  ['Sessions', [['sessionScheduling', 'Manage Sessions and Schedules', [
+    'sessionScheduling', 'sessionContent', 'sessionAcknowledgement', 'progressReportSharing', 'sessionPdfSharing',
+  ]]]],
+  ['Packages', [['packageCatalogue', 'Manage Package Catalogue']]],
 ]
 
-export const LIBRARY_CONTENT_FIELDS = [['exerciseLibrary', 'Manage the Exercise Library'], ['content', 'Manage content']]
+export const LIBRARY_CONTENT_FIELDS = [['exerciseLibrary', 'Manage Exercise Library'], ['content', 'Manage Content']]
 const defaultFields = DEFAULT_PERMISSION_GROUPS.flatMap(([, fields]) => fields)
+  .flatMap(([key, label, keys = [key]]) => keys.map(field => [field, label]))
 export const ADMIN_APPROVAL_FIELDS = [...defaultFields, ...LIBRARY_CONTENT_FIELDS]
 
-// Approval requirements are the inverse of the direct-access checkboxes.
+// Older records store one inverted flag per action. A disabled action blocks the entire group.
+export function groupedRestrictions(requirements = {}) {
+  const result = { ...requirements }
+  for (const [, fields] of DEFAULT_PERMISSION_GROUPS) {
+    for (const [, , keys] of fields) {
+      if (keys?.some(key => requirements[key] === true)) {
+        for (const key of keys) result[key] = true
+      }
+    }
+  }
+  return result
+}
+
 export const defaultAdminApprovals = () => Object.fromEntries([
   ...defaultFields.map(([key]) => [key, false]),
   ...LIBRARY_CONTENT_FIELDS.map(([key]) => [key, true]),

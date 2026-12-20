@@ -1,4 +1,4 @@
-"""Approved general-note access never grants access to assessment forms."""
+"""General notes and health form edits have independent permissions."""
 
 from uuid import uuid4
 
@@ -7,9 +7,10 @@ from sqlalchemy import select
 from sqlalchemy.exc import DBAPIError
 
 from app.models.api import ClientNoteAccess, ClientNoteReceipt
-from app.models.people import ClientPerson
+from app.models.people import ClientPerson, Trainer
 from tests.test_staff_api import api as api
-from tests.test_staff_api import trainer_login
+from tests.test_staff_api import body, create, trainer_login
+from tests.test_staff_api import person_id as person_id
 
 pytestmark = pytest.mark.database
 
@@ -67,16 +68,25 @@ def test_read_write_and_receipt_persist_without_copying_notes_into_evidence(api,
     assert "Updated limitation" not in api.get("/api/directory").text
 
 
-def test_assigned_trainer_can_edit_general_notes_but_not_assessment_forms(
-    api, domain_db, graph, auth_settings, auth_service, fake_cognito
+def test_assigned_trainer_can_edit_general_notes_with_read_only_health_forms(
+    api, domain_db, graph, person_id, auth_settings, auth_service, fake_cognito
 ):
+    from tests.test_assessment_workflows import append
+
+    draft = create(api, person_id, body(event="draft", answers={"eyes_open_1": 5}))
+    assert draft.status_code == 200, draft.text
+    with domain_db.transaction() as session:
+        session.get(Trainer, graph["trainer_id"]).can_exchange_health_forms = False
     trainer_login(api, domain_db, graph, auth_settings, auth_service, fake_cognito)
     assert api.get(url(graph)).status_code == 200
     assert save(api, graph, {"healthNotes": "General guidance"}).status_code == 200
     assert api.get("/api/assessment-forms").status_code == 403
-    with domain_db.transaction() as session:
-        person_id = session.scalar(select(ClientPerson.id))
-    assert api.get(f"/api/people/{person_id}/assessments").status_code == 403
+    path = f"/api/people/{person_id}/assessments"
+    records = api.get(path)
+    assert records.status_code == 200, records.text
+    assert records.json()["items"] == [draft.json()]
+    assert append(api, draft.json(), answers={"eyes_open_1": 7}).status_code == 403
+    assert api.get(path).json()["items"] == [draft.json()]
 
 
 def test_unknown_or_historical_client_never_discloses_notes(

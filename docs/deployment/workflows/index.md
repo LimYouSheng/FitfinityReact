@@ -1,6 +1,6 @@
 # GitHub deployment workflows and recovery
 
-*Documentation review · 19 December 2026, 08:55 SGT*
+*Documentation review · 20 December 2026, 21:06 SGT*
 
 The release workflow consolidates normal stages into one protected `coordinate` job after source eligibility, using existing dedicated roles and a single environment approval. It stores original stage inputs, run/attempt, source/profile, artifact hashes, operation and stack identities, and verified outcomes in the durable release record and uploaded `release-evidence` directory. Resume follows verified rollout; cleanup verification completes the release. A current schema skips only upgrade-worker stages. Failed or uncertain runs hold without replay; do not feed a coordinator run ID to manual child readers, which still authenticate their original workflow producers. Reconcile the retained stage receipts and resource state before explicit recovery. The successful developer release below verifies its specific path. CloudShell configuration and scheduled email activation remain separate operations.
 
@@ -10,7 +10,9 @@ The release workflow consolidates normal stages into one protected `coordinate` 
 
 ### Trainer package grant and session export
 
-Release the UI and API together with [migration 0063](../../../backend/migrations/versions/20261214_0063_trainer_packages.py), [0064](../../../backend/migrations/versions/20261215_0064_pending_clients.py), [0065](../../../backend/migrations/versions/20261215_0065_approval_batch.py), [0066](../../../backend/migrations/versions/20261217_0066_admin_grants.py), [0067](../../../backend/migrations/versions/20261218_0067_shared_authenticator.py), [0068](../../../backend/migrations/versions/20261218_0068_trainer_authenticator_grant.py), [0069](../../../backend/migrations/versions/20261218_0069_device_alerts.py) and matching [runtime grants](../../../backend/app/runtime-grants.json). Revisions 0066 and 0068 default delegated Admin permissions to off. Revoke each revision’s grants before downgrading it. Revision 0063 starts existing Trainers with package management disabled. Verify the deployed schema and a new Owner-created Trainer’s six defaults separately. Downgrade guards protect enabled grants, intake and availability state, unassigned journal entries and batch approval evidence. Follow the normal compatibility checks before rollback.
+Release the UI and API together with [migration 0063](../../../backend/migrations/versions/20261214_0063_trainer_packages.py), [0064](../../../backend/migrations/versions/20261215_0064_pending_clients.py), [0065](../../../backend/migrations/versions/20261215_0065_approval_batch.py), [0066](../../../backend/migrations/versions/20261217_0066_admin_grants.py), [0067](../../../backend/migrations/versions/20261218_0067_shared_authenticator.py), [0068](../../../backend/migrations/versions/20261218_0068_trainer_authenticator_grant.py), [0069](../../../backend/migrations/versions/20261218_0069_device_alerts.py), [0070](../../../backend/migrations/versions/20261220_0070_first_sign_in.py), [0071](../../../backend/migrations/versions/20261220_0071_health_form_exchange.py) and matching [runtime grants](../../../backend/app/runtime-grants.json). Revision 0070 adds a Trainer first sign-in flag. Compare the [backfill rules](../../architecture/database-schema.md) with existing invitations before release. Apply the [Cognito invitation update](manual.md#delivery-setup-and-verification) separately. Revisions 0066 and 0068 default delegated Admin permissions to off. Revoke each revision’s grants before downgrading it. Revision 0063 starts existing Trainers with package management disabled. Verify the deployed schema and a new Owner-created Trainer’s four defaults separately. Downgrade guards protect enabled grants, intake and availability state, unassigned journal entries and batch approval evidence. Follow the normal compatibility checks before rollback.
+
+Before 0071, count pending rows in admin_operation_requests and change_requests. Resolve any through the previous release first. The migration aborts if either count is nonzero. Verify mixed groups are off and Manage Health Forms starts on. Confirm one restricted Admin and Trainer can open saved forms without edit or file actions. Restore from the pre-release backup if historical permission values must be recovered. Downgrading the column alone cannot restore them.
 
 Session sharing uses the existing protected recording storage and browser picker. It needs no additional AWS resources or messaging credentials. Verify the [device handoff](../../uat/owner.md) after deployment. An image exception for an earlier runtime does not cover this candidate.
 
@@ -257,6 +259,26 @@ Routine releases reuse the existing foundation. The [live inbox stack](../../../
 5. Web Push is independent. Generate a distinct P-256 VAPID key in the target's private environment. Store only the unpadded base64url encoding of the 32-byte private scalar as `web_push_key` and the monitored `mailto:` contact as `web_push_contact` in the auth secret. Review provider HTTPS access. Explicitly approve the [event and role switches](../../code-owners/notifications.md#device-alerts) in `push_policy` before enabling its global switch. The runtime has no policy write grant. A device must opt in.
 6. With designated accounts, test an Admin saving while a current package Trainer is reading the same client, then another page and an open draft. Check unrelated staff, reconnect, permission removal, phone lock, opt-out and sign-out. Check for zero idle inbox requests. Verify the blue banner and optional device notification independently. Inspect stream errors and reconnect volume without logging identifiers.
 7. To disable, turn off the push policy, remove the optional socket ID from the managed configuration and refresh the serving processes. Confirm ordinary inbox access. Remove incompatible optional secret fields before reverting to a strict older reader. Already accepted device notifications can still arrive until expiry. Keep the existing schema and stack for investigation.
+
+### Owner alert when a Trainer creates a client
+
+Deploy the API with `client_created` first. Inbox messages work independently. This event uses the existing Web Push service. An existing 20-event policy excludes the new event until an authorized operator enables it.
+
+In the approved target's private PostgreSQL session, verify the database and read the existing global switch and event. After approval for this event, add only the missing Owner entry. The example assumes global delivery is already enabled.
+
+```sql
+SELECT current_database(), enabled, events->'client_created' AS prior
+FROM push_policy WHERE singleton;
+BEGIN;
+UPDATE push_policy
+SET events = events || '{"client_created":{"owner":true}}'::jsonb
+WHERE singleton AND enabled AND NOT (events ? 'client_created')
+RETURNING enabled, events->'client_created' AS added;
+```
+
+Expect one row with only the Owner enabled. Run `COMMIT;` if it matches. Otherwise run `ROLLBACK;` and inspect the existing policy. Preserve any explicit opt-out. To reverse this addition, remove only that key with `UPDATE push_policy SET events = events - 'client_created' WHERE singleton AND events->'client_created' = '{"owner":true}'::jsonb;` after confirming it was absent before the change.
+
+With an opted-in Owner device and a Trainer allowed to add clients, create a pending client, then a separate client with a package. Verify one Owner message per client, the foreground banner and the generic push on a locked device. Confirm there is no client name in the device alert and no welcome email for the pending client. Confirm that opening the message requires current access.
 
 ### Protected release operations
 

@@ -82,11 +82,12 @@ describe('onboarding review', () => {
     expect(rows(sections[0])).toMatchObject({ 'Trainer name': 'Review Trainer', Email: 'review@example.com',
       Phone: '+65 91234567', Birthday: '02/01/1990', Gender: 'Female', 'Trainer type': 'Personal', Qualifications: 'ACE', 'Public profile': 'Visible' })
     expect(rows(sections[1])).toEqual({ 'Peak session rate': 'S$85.50 / session', 'Off-peak session rate': 'S$0.00 / session' })
-    expect(rows(sections[3])['Session time changes']).toBe('Direct action allowed')
-    expect(rows(sections[3])['Availability changes']).toBe('Owner approval needed')
-    expect(rows(sections[3])['Add and Edit Clients']).toBe('Not allowed')
-    expect(rows(sections[3])['Manage Client Packages']).toBe('Allowed')
-    expect(Object.keys(rows(sections[3]))).toHaveLength(6)
+    expect(rows(sections[3])).toEqual({
+      'Add and Edit Clients': 'Not allowed',
+      'Manage Health Forms': 'Allowed',
+      'Manage Client Packages': 'Allowed',
+      'Manage Schedules': 'Not allowed',
+    })
   })
   it('returns the specific earliest incomplete section after a quick edit without mutating the draft', () => {
     const draft = client(); draft.people[0].name = ''; draft.startDate = ''

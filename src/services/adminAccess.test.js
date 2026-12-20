@@ -25,11 +25,12 @@ it.each([
   ['deactivatePackage', actor => clientService.deactivatePackage('c1', {}, actor), 'Ask the owner to enable Manage Client Packages for your assigned clients.'],
   ['deletePackageSessions', actor => clientService.deletePackageSessions('c1', {}, actor), 'Ask the owner to enable Manage Client Packages for your assigned clients.'],
   ['reassignTrainer', actor => clientService.reassignTrainer('c1', {}, actor), 'Only the owner or Admin can permanently reassign trainers.'],
-  ['saveAssessment', actor => clientService.saveAssessment('c1', {}, actor), 'Ask the owner to enable Add and Edit Clients for your assigned clients.'],
+  ['saveAssessment', actor => clientService.saveAssessment('c1', {}, actor), 'Health forms are unavailable for this action.'],
   ['progressReportHistory', actor => clientService.progressReportHistory('c1', actor), 'Report history is available to the owner or Admin.'],
   ['deactivate', actor => clientService.deactivate('c1', actor), 'Only the owner or Admin can deactivate clients.'],
   ['reactivate', actor => clientService.reactivate('c1', actor), 'Only the owner or Admin can reactivate clients.'],
 ])('shows the access requirement when %s rejects a trainer, including forged role claims', async (_operation, invoke, message) => {
+  if (_operation === 'saveAssessment') mockDb.mutate(db => { db.trainers[0].approvalNeeded.healthFormExchange = false })
   const before = mockDb.read(), trainer = before.users.find(row => row.role === 'trainer')
   for (const [actor, expected] of [[trainer, message], [{ ...trainer, role: 'owner' }, 'An active staff identity is required.'], [{ ...trainer, role: 'admin' }, 'An active staff identity is required.']]) {
     await expect(invoke(actor)).rejects.toThrow(expected)
@@ -171,7 +172,7 @@ it('rechecks stored rate permissions including forged, delegated and revoked acc
   expect(payOnly.data.remunerationViews.length).toBeGreaterThan(0)
   expect(payOnly.data.trainers[0]).not.toHaveProperty('rates')
   await expect(trainerService.update('t1', patch, ratesOnly.user)).rejects.toThrow('restricted')
-  const controls = { availability: false, sessionTime: true, trainerReassignment: false, fixedWeeklySchedule: true, addClient: true, managePackages: false }
+  const controls = { availability: false, sessionTime: false, trainerReassignment: false, fixedWeeklySchedule: false, addClient: true, managePackages: false, healthFormExchange: true }
   await expect(trainerService.updateAutonomy('t1', controls, payOnly.user)).rejects.toThrow('restricted')
   await grant({ trainerRates: false, remuneration: false, trainerGrants: true, resetTrainerAuthenticators: false })
   const delegated = (await mockPortalAdapter.load()).user

@@ -263,7 +263,7 @@ def test_inactive_clients_retain_owner_history_and_reject_writes(api, domain_db,
     assert create(api, person_id, body(formId="hurdle_step", answers={})).status_code == 409
 
 
-def test_trainers_are_scoped_and_sensitive_forms_are_denied(
+def test_trainers_are_scoped_and_forms_can_be_read_only(
     api, domain_db, graph, person_id, auth_settings, auth_service, fake_cognito
 ):
     saved = create(api, person_id).json()
@@ -275,6 +275,7 @@ def test_trainers_are_scoped_and_sensitive_forms_are_denied(
         )
         # Another trainer establishes a different assignment.
         source = session.get(Trainer, graph["trainer_id"])
+        source.can_exchange_health_forms = False
         other = Trainer(
             **{
                 column.name: getattr(source, column.name)
@@ -334,13 +335,13 @@ def test_trainers_are_scoped_and_sensitive_forms_are_denied(
         )
     assert api.get(f"/api/clients/{stranger_id}").status_code == 200
     assert api.get(f"/api/sessions/{foreign_session}").status_code == 404
+    assert api.get("/api/assessment-forms").status_code == 403
     for path in [
-        "/api/assessment-forms",
         f"/api/people/{person_id}/assessments",
         f"/api/assessments/{saved['assessment_id']}",
         f"/api/assessments/{saved['assessment_id']}/revisions",
     ]:
-        assert api.get(path).status_code == 403
+        assert api.get(path).status_code == 200
     assert create(api, person_id).status_code == 403
     with domain_db.transaction() as session:
         session.get(Client, graph["client_id"]).trainer_id = other_id

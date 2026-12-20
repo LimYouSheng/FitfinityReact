@@ -3,13 +3,13 @@ import { useEffect, useRef, useState } from 'react'
 import { AssessmentDialog } from './ClientAssessments.jsx'
 
 export default function AssessmentRecordDialog({ definition, person, record, businessDate, viewer, timeZone,
-  editable, saveDisabled = false, services, onSave, onClose, onSaved, onEditChange }) {
+  editable, exchange, saveDisabled = false, services, onSave, onClose, onSaved, onEditChange }) {
 
 
   const [review] = useState(() => ({ person: structuredClone(person), record: record ? structuredClone(record) : null, businessDate }))
   const [mode, setMode] = useState(record ? 'view' : 'edit')
   const saved = useRef(false)
-  const editing = mode === 'edit'
+  const editing = editable && mode === 'edit'
   useEffect(() => {
     onEditChange(editing)
     return () => onEditChange(false)
@@ -34,7 +34,7 @@ export default function AssessmentRecordDialog({ definition, person, record, bus
   </div>
   return <AssessmentDialog key={mode} definition={definition} person={displayPerson} record={draft} assessor={viewer.name}
     timeZone={timeZone} saveDisabled={saveDisabled} readOnly={!editing} onSave={save(current?.status === 'filled' ? 'correction' : 'completed')} onEditFilled={!editing && editable && current?.status==='filled' ? ()=>setMode('edit') : undefined} onSaveDraft={editing && current?.status!=='filled' ? save('draft') : undefined}
-    fileActions={editable && viewer.role === 'owner' && services.exportAssessmentPdfs ? locked => <AssessmentPdfExchange
+    fileActions={exchange && services.exportAssessmentPdfs ? locked => <AssessmentPdfExchange
       person={review.person} definition={definition} services={services} disabled={locked || saveDisabled}
       onSaved={() => { onClose(); onSaved() }} /> : undefined} guardUncertain actions={actions} onClose={close} />
 }

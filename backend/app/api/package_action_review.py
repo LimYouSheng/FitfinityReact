@@ -62,6 +62,12 @@ def review(session, principal, client_id, purchase_id, operation):
 
 def authorized_target(session, principal, client_id, purchase_id):
     client, purchase, rows = target(session, client_id, purchase_id)
+    require_purchase_scope(principal, client, purchase, rows)
+    return client, purchase, rows
+
+
+def require_purchase_scope(principal, client, purchase, rows):
+    """A package grant never covers someone else's purchase or remaining bookings."""
     if not principal.manages_operations and (
         client.status != "active"
         or purchase.trainer_id != principal.trainer_id
@@ -72,7 +78,6 @@ def authorized_target(session, principal, client_id, purchase_id):
         )
     ):
         raise unavailable()
-    return client, purchase, rows
 
 
 def review_locked(session, client, purchase, rows, operation):

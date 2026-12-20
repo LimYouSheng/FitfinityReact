@@ -17,7 +17,7 @@ export function portalContext(value, user) {
     phone: { countryCode: contact.phone_country_code, number: contact.phone_number },
     birthday: contact.birthday, gender: contact.gender,
   }
-  return { ...directoryCapabilities(value, user), ...(adminContact && { adminContact }), canAddClient: value.canAddClient, canManagePackages: value.canManagePackages === true, serverAt: value.serverAt, businessDate: value.businessDate }
+  return { ...directoryCapabilities(value, user), ...(adminContact && { adminContact }), blockedActions: value.blockedActions ?? [], canManageSchedules: value.canManageSchedules, canAddClient: value.canAddClient, canManagePackages: value.canManagePackages === true, canExchangeHealthForms: value.canExchangeHealthForms === true, serverAt: value.serverAt, businessDate: value.businessDate }
 }
 
 const fail = () => { throw new ApiError('API_RESPONSE', 'The staff directory could not be verified. Please reload.') }

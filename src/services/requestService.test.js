@@ -1,9 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { mockDb } from './mockDb.js'
-import { sessionService } from './sessionService.js'
+import { historicalSchedule } from '../test/historicalSchedule.js'
 import { requestService } from './requestService.js'
-import { clientService } from './clientService.js'
-import { trainerService } from './trainerService.js'
+import { validateAvailability } from '../app/scheduleChanges.js'
 import { mockPortalAdapter } from './mockPortalAdapter.js'
 import { MOCK_SESSION_KEY } from './authService.js'
 import { pendingSessionChanges } from '../app/sessionRules.js'
@@ -17,14 +16,20 @@ beforeEach(() => {
     owner = db.users.find(item => item.role === 'owner')
     session = db.sessions.find(item => item.id === 's1')
     actor = db.users.find(item => item.trainerId === session.trainerId)
-    db.trainers.find(item => item.id === session.trainerId).approvalNeeded = { addClient: false, managePackages: false, sessionTime: true, trainerReassignment: true }
+    db.trainers.find(item => item.id === session.trainerId).approvalNeeded = {
+      addClient: false, managePackages: false, healthFormExchange: true, availability: true,
+      fixedWeeklySchedule: true, sessionTime: true, trainerReassignment: true,
+    }
   })
 })
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks() })
 async function pending(type = 'time') {
-  if (type === 'time') await sessionService.requestTimeChange(session.id, actor, { date: '2026-12-01', from: '10:00', to: '11:00' })
-  else await sessionService.requestTrainerChange(session.id, actor, mockDb.read().trainers.find(item => item.status === 'active' && item.id !== actor.trainerId).id)
-  return mockDb.read().messages.findLast(item => item.request?.sessionId === session.id)
+  if (type === 'time') return historicalSchedule('session_time', {
+    next: { date: '2026-12-01', from: '10:00', to: '11:00', scheduleState: 'scheduled' },
+  }, session.id)
+  return historicalSchedule('session_trainer', {
+    replacementTrainerId: mockDb.read().trainers.find(item => item.status === 'active' && item.id !== actor.trainerId).id,
+  }, session.id)
 }
 it('approves time atomically and updates the exact receipt with an unread routed decision', async () => {
   const request = await pending()
@@ -64,9 +69,9 @@ it('rejects stale approval but still allows rejection', async () => {
     mockDb.reset()
   mockDb.mutate(db => { db.sessions.find(item => item.id === 's1').date = '2026-09-02' })
     vi.setSystemTime(new Date('2026-09-02T04:00:00Z'))
-    await sessionService.requestTimeChange(session.id, actor, proposedPassesFirst
+    historicalSchedule('session_time', { next: proposedPassesFirst
       ? { date: '2026-09-02', from: '13:00', to: '14:00' }
-      : { date: '2026-12-01', from: '10:00', to: '11:00' })
+      : { date: '2026-12-01', from: '10:00', to: '11:00' } }, session.id)
     const timedRequest = mockDb.read().messages.findLast(item => item.request?.sessionId === session.id)
     vi.setSystemTime(new Date(proposedPassesFirst ? '2026-09-02T05:00:00Z' : '2026-09-02T10:00:00Z'))
     const unchanged = mockDb.read()
@@ -109,13 +114,18 @@ async function cancellationRequest(type) {
   if (type === 'session_time') return pending()
   if (type === 'session_trainer') return pending('trainer')
   if (type === 'trainer_availability') {
-    await trainerService.saveAvailability(actor.trainerId, [{ days: ['Monday'], from: '09:00', to: '12:00' }], actor)
-  } else {
-    mockDb.mutate(db => { db.sessions = db.sessions.filter(item => item.clientId === session.clientId) })
-    const client = mockDb.read().clients.find(item => item.id === session.clientId)
-    await clientService.saveFixedWeeklySchedule(client.id, client.fixedWeeklySchedule.map(slot => ({ ...slot, from: '19:00', to: '20:00' })), actor)
+    const trainer = mockDb.read().trainers.find(item => item.id === actor.trainerId)
+    return historicalSchedule(type, {
+      oldAvailability: trainer.availability,
+      newAvailability: validateAvailability([{ days: ['Monday'], from: '09:00', to: '12:00' }]),
+    })
   }
-  return mockDb.read().messages.findLast(item => item.request?.type === type)
+  mockDb.mutate(db => { db.sessions = db.sessions.filter(item => item.clientId === session.clientId) })
+  const client = mockDb.read().clients.find(item => item.id === session.clientId)
+  return historicalSchedule(type, {
+    clientId: client.id, oldSlots: client.fixedWeeklySchedule,
+    newSlots: client.fixedWeeklySchedule.map(slot => ({ ...slot, from: '19:00', to: '20:00' })),
+  })
 }
 
 it.each(['session_time', 'session_trainer', 'fixed_weekly_schedule', 'trainer_availability'])('cancels an owned %s request and its receipts atomically with actor/time, notices and unchanged domain records', async type => {

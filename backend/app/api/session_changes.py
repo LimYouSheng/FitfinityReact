@@ -1,4 +1,4 @@
-"""Assigned Trainer scheduling commands retain proposals or apply current autonomy policy."""
+"""Assigned Trainer scheduling commands check permission and apply directly."""
 
 import hashlib
 import json
@@ -20,7 +20,7 @@ from app.api.transaction_locks import transaction_lock
 from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
 from app.models.api import SessionChangeReceipt
-from app.models.communications import ChangeRequest, Message, MessageReceipt, RequestEvent
+from app.models.communications import Message, MessageReceipt
 from app.models.people import StaffUser
 
 ChangeKind = Literal["time", "trainer"]
@@ -78,11 +78,10 @@ def context(session, principal, identity, kind, *, write=False):
         now = session.scalar(select(func.clock_timestamp())).astimezone(ZoneInfo("Asia/Singapore"))
         if booking.schedule_state == "booked":
             future_time(now, booking.training_date, booking.starts_at)
-    outcome = (
-        "requested"
-        if (trainer.approve_session_time if kind == "time" else trainer.approve_session_trainer)
-        else "applied"
-    )
+    blocked = trainer.approve_session_time if kind == "time" else trainer.approve_session_trainer
+    if blocked:
+        raise AuthError("forbidden", "Manage Schedules is disabled.", 403)
+    outcome = "applied"
     expected = hashlib.sha256(f"{view.expected}/{kind}/{outcome}".encode()).hexdigest()
     reviewed = SessionChangeReview(
         **{**view.model_dump(), "expected": expected}, kind=kind, outcome=outcome
@@ -119,11 +118,8 @@ def reconcile(session, principal, key):
     return SessionChangeState.model_validate(saved.result)
 
 
-def notify(session, principal, booking, client, original, replacement, request_id, kind, proposal):
-    """Proposals stay with the requester and operations; replacements see applied changes only."""
-    affected = {principal.user_id, original.user_id}
-    if request_id is None:
-        affected.add(replacement.user_id)
+def notify(session, principal, booking, client, original, replacement, kind):
+    affected = {principal.user_id, original.user_id, replacement.user_id}
     affected.discard(None)
     recipients = set(
         session.scalars(
@@ -134,32 +130,20 @@ def notify(session, principal, booking, client, original, replacement, request_i
         )
     )
     subject = "Session time" if kind == "time" else "Trainer"
-    action = "change" if request_id else "updated"
-    body = f"Requested by {principal.name}" if request_id else f"Updated by {principal.name}"
-    if request_id and kind == "time":
-        previous = (
-            f"{proposal.old_date:%d/%m/%Y} · {proposal.old_start:%H:%M}–{proposal.old_end:%H:%M}"
-            if proposal.old_date
-            else "Date/time not set"
-        )
-        body += f"\n{previous}\n→ {proposal.new_date:%d/%m/%Y} · "
-        body += f"{proposal.new_start:%H:%M}–{proposal.new_end:%H:%M}"
-    elif request_id:
-        body += f"\n{original.name} → {replacement.name}"
     notice = Message(
-        kind=f"session_{kind}_request" if request_id else "session_update",
-        title=f"{subject} {action} · {client.name}",
-        body=body,
+        kind="session_update",
+        title=f"{subject} updated · {client.name}",
+        body=f"Updated by {principal.name}",
         client_id=client.id,
         purchase_id=booking.purchase_id,
         session_id=booking.id,
         trainer_id=original.id,
-        request_id=request_id,
+        request_id=None,
         actor_id=principal.user_id,
         actor_name=principal.name,
     )
     session.add(notice)
-    stage(session, notice, "review_trainer" if request_id else "schedule")
+    stage(session, notice, "schedule")
     session.flush()
     for identity in recipients:
         session.add(MessageReceipt(message_id=notice.id, user_id=identity))
@@ -205,39 +189,8 @@ def save(session, principal, identity, key, kind, body):
         changed = booking_review.validate_change(
             session, view, booking, trainers, pending, booking_body
         )
-    request_id = message_id = None
-    outcome = reviewed.outcome if changed else "applied"
-    if changed and outcome == "requested":
-        proposal = ChangeRequest(
-            kind=f"session_{kind}",
-            session_id=booking.id,
-            purchase_id=purchase.id,
-            client_id=client.id,
-            trainer_id=original.id,
-            expected_version=booking.version,
-            replacement_trainer_id=trainer_id if kind == "trainer" else None,
-            old_date=booking.training_date if kind == "time" else None,
-            old_start=booking.starts_at if kind == "time" else None,
-            old_end=booking.ends_at if kind == "time" else None,
-            new_date=day if kind == "time" else None,
-            new_start=start if kind == "time" else None,
-            new_end=end if kind == "time" else None,
-            actor_id=principal.user_id,
-            actor_name=principal.name,
-        )
-        session.add(proposal)
-        session.flush()
-        request_id = proposal.id
-        session.add(
-            RequestEvent(
-                request_id=request_id,
-                sequence=1,
-                status="pending",
-                actor_id=principal.user_id,
-                actor_name=principal.name,
-            )
-        )
-    elif changed:
+    message_id = None
+    if changed:
         if booking_body is None:
             booking_save.apply_open_reassignment(
                 session, principal, booking, client, purchase, trainer_id
@@ -254,16 +207,14 @@ def save(session, principal, identity, key, kind, body):
             client,
             original,
             replacement,
-            request_id,
             kind,
-            proposal if request_id else None,
         )
     session.flush()
     result = SessionChangeState(
         kind=kind,
-        outcome=outcome,
+        outcome="applied",
         session=booking_review.position(booking),
-        requestId=request_id,
+        requestId=None,
         messageId=message_id,
     )
     session.add(
@@ -274,7 +225,7 @@ def save(session, principal, identity, key, kind, body):
             client_id=client.id,
             purchase_id=purchase.id,
             message_id=message_id,
-            request_id=request_id,
+            request_id=None,
             previous={"review": reviewed.model_dump(mode="json"), "positions": previous},
             result=result.model_dump(mode="json"),
             actor_id=principal.user_id,

@@ -23,14 +23,17 @@ const changesValid = row => {
   })
 }
 
-export function assessmentPdfCommands(http, actionSession, readSession) {
-  const authorize = async (generation, session = actionSession) => {
+export function assessmentPdfCommands(http, actionSession, readSession, granted = () => false) {
+  const authorizedSession = async (generation, session = actionSession) => {
     const current = await session(generation)
-    if (current.user.role !== 'owner') throw new ApiError('forbidden', 'Form file exchange is available to the Owner.', 403)
-    return current.sessionGeneration
+    if (current.user.role !== 'owner' && (!['admin', 'trainer'].includes(current.user.role) || !granted(current.sessionGeneration))) {
+      throw new ApiError('forbidden', 'Manage Health Forms is disabled.', 403)
+    }
+    return current
   }
-  const save = reconciledCommand(http, actionSession, {
-    label: 'Form import', roles: ['owner'], receiptPath: '/api/assessment-pdf-imports',
+  const authorize = async (generation, session) => (await authorizedSession(generation, session)).sessionGeneration
+  const save = reconciledCommand(http, generation => authorizedSession(generation), {
+    label: 'Form import', roles: ['owner', 'admin', 'trainer'], receiptPath: '/api/assessment-pdf-imports',
     path: input => `/api/people/${input.personId}/assessment-pdfs/import`,
     bodyFor: ({ files, expected }) => ({ files, expected }),
     validate(value, input) {
@@ -62,7 +65,7 @@ export function assessmentPdfCommands(http, actionSession, readSession) {
     },
     async export({ personId, version }, generation) {
       if (!assessmentUuid(personId) || !Number.isSafeInteger(version) || version < 1) fail()
-      // Reuse the generation-bound identity. The export POST checks live Owner access,
+      // Reuse the generation-bound identity. The export POST checks live form access,
       // session CSRF, active person and version before recording the manifest.
       const current = await authorize(generation, readSession)
       const value = await http.post(`/api/people/${personId}/assessment-pdfs/export`, { expectedPersonVersion: version },
@@ -89,7 +92,7 @@ export function assessmentPdfCommands(http, actionSession, readSession) {
     },
     async recover(generation) {
       // Client tabs mount this control on every visit. Only an interrupted import
-      // needs a receipt check. Reconcile authorizes the Owner before reading it.
+      // needs a receipt check. Reconcile authorizes the current user before reading it.
       if (!save.hasPending(generation)) return { recovered: null, pending: null }
       const recovered = await save.reconcile(generation)
       return { recovered, pending: save.pendingInput(generation) }

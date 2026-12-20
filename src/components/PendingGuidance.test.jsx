@@ -5,6 +5,24 @@ import { ClientPendingGuidance, TrainerPendingGuidance } from './PendingGuidance
 
 afterEach(cleanup)
 
+it('clears first sign-in and availability separately and hides requirements while inactive', () => {
+  const trainer = { status: 'active', awaitingAvailability: true, awaitingFirstSignIn: true }
+  const view = () => <TrainerPendingGuidance trainer={trainer} />
+  const { rerender } = render(view())
+  expect(screen.getAllByRole('listitem')).toHaveLength(2)
+  trainer.awaitingAvailability = false
+  rerender(view())
+  expect(screen.getByText(/trainer’s first sign-in/)).toBeVisible()
+  expect(screen.queryByText(/availability slot/)).toBeNull()
+  trainer.status = 'inactive'
+  rerender(view())
+  expect(screen.queryByRole('list')).toBeNull()
+  trainer.status = 'active'
+  trainer.awaitingFirstSignIn = false
+  rerender(view())
+  expect(screen.queryByRole('list')).toBeNull()
+})
+
 it('links to outstanding requirements for each person and ignores drafts', () => {
   const assessments = Object.fromEntries(Array.from({ length: 11 }, (_, id) => [id, { status: 'filled' }]))
   const client = { requiresIntake: true, people: [
@@ -34,7 +52,7 @@ it('does not infer counts from absent form records or link to restricted tabs', 
   expect(pendingIntake({ ...client, status: 'inactive' })).toBeNull()
 })
 
-it('distinguishes direct availability, submission and a pending decision', () => {
+it('shows a direct availability link only with Manage Schedules', () => {
   const trainer = { status: 'active', awaitingAvailability: true, approvalNeeded: { availability: false } }
   const onSelect = vi.fn()
   const view = () => <TrainerPendingGuidance trainer={trainer} self onSelect={onSelect} />
@@ -43,10 +61,7 @@ it('distinguishes direct availability, submission and a pending decision', () =>
   expect(onSelect).toHaveBeenCalledWith('availability')
   trainer.approvalNeeded.availability = true
   rerender(view())
-  expect(screen.getByRole('button', { name: /Submit your first/ })).toBeInTheDocument()
-  trainer.availabilityPendingApproval = true
-  rerender(view())
-  expect(screen.getByText(/awaiting owner approval/)).toBeInTheDocument()
+  expect(screen.getByText('Ask the Owner to enable Manage Schedules')).toBeInTheDocument()
   expect(screen.queryByRole('button')).toBeNull()
   trainer.awaitingAvailability = false
   rerender(view())

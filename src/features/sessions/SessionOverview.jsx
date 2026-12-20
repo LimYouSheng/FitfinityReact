@@ -10,7 +10,7 @@ import StatusBadge from '../../components/StatusBadge.jsx'
 import { hasSessionAcknowledgement } from '../../app/signature.js'
 import { formatDate, weekday } from '../../utils/date.js'
 
-export default function SessionOverview({ loading = false, children, session, client, trainer, trainers, purchased, clientInactive, packageInactive, status, pendingChanges, isOwner, sessionEditable, requestEditable = sessionEditable, bookingEditable = sessionEditable, postponementEditable = sessionEditable, bookingUncertain = false, activeEditor, setActiveEditor, saving, setDetailsError, schedule, onOpenClient, onOpenTrainer }) {
+export default function SessionOverview({ scheduleAllowed = true, loading = false, children, session, client, trainer, trainers, purchased, clientInactive, packageInactive, status, pendingChanges, isOwner, sessionEditable, requestEditable = sessionEditable, bookingEditable = sessionEditable, postponementEditable = sessionEditable, bookingUncertain = false, activeEditor, setActiveEditor, saving, setDetailsError, schedule, onOpenClient, onOpenTrainer }) {
   const { detailsDraft, setDetailsDraft, requestKind, timeChangeError, saveDetails } = schedule
 
   const options = schedule.eligible ?? trainers
@@ -41,9 +41,9 @@ export default function SessionOverview({ loading = false, children, session, cl
         {/* Keep any pending share approval available if the booking edit is cancelled. */}
         <div className="session-share-postpone" hidden={activeEditor === 'details'}>
           {children}
-          <button data-action-size="section" type="button" className="secondary-button small session-postpone" title={postponementError || undefined} disabled={saving || !postponementEditable || Boolean(activeEditor) || Boolean(requestKind) || Boolean(postponementError) || pendingChanges.length > 0} onClick={schedule.openPostponement}>Postpone</button>
+          {scheduleAllowed && <button data-action-size="section" type="button" className="secondary-button small session-postpone" title={postponementError || undefined} disabled={saving || !postponementEditable || Boolean(activeEditor) || Boolean(requestKind) || Boolean(postponementError) || pendingChanges.length > 0} onClick={schedule.openPostponement}>Postpone</button>}
         </div>
-        <div className="session-detail-actions">
+        {scheduleAllowed && <div className="session-detail-actions">
           {activeEditor === 'details' ? (
             <div className="inline-actions">
               <button data-action-size="form" type="button" className="text-action muted-action" disabled={saving || uncertain || Boolean(requestKind)} onClick={() => {
@@ -63,7 +63,7 @@ export default function SessionOverview({ loading = false, children, session, cl
             <button data-action-size="edit" type="button" className="text-action" disabled={saving || !(isOwner ? bookingEditable : requestEditable) || Boolean(activeEditor || requestKind)}
               onClick={isOwner ? schedule.beginDetails : schedule.beginRequest}>Edit</button>
           )}
-        </div>
+        </div>}
       </div>
 
       <div className="session-overview-grid">

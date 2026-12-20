@@ -37,3 +37,27 @@ it('retires open private forms immediately when the login generation changes', a
   await act(async () => resolve(records))
   expect(screen.queryByRole('dialog')).toBeNull()
 })
+
+it.each(['admin', 'trainer'])('keeps saved health forms readable for a %s after revocation without offering any changes', async role => {
+  const balance = { status: 'filled', revisionId: 'rev', clientName: 'Client', clientBirthday: '1990-01-01',
+    date: '2026-10-13', assessor: 'Owner', answers: { eyes_open_1: 12 } }
+  const services = { readClientAssessments: vi.fn().mockResolvedValue({ ...records,
+    people: records.people.map(person => ({ ...person, assessments: { balance } })) }),
+    recoverAssessmentPdfImport: vi.fn().mockResolvedValue(null), exportAssessmentPdfs: vi.fn().mockResolvedValue([]), clientService: { saveAssessment: vi.fn() } }
+  const onEditChange = vi.fn()
+  const view = allowed => <ActionConfirmationProvider><ClientAssessmentWorkspace client={client}
+    viewer={{ role, name: 'Staff', healthFormExchange: allowed }}
+    services={services} generation={1} timeZone="Asia/Singapore" onEditChange={onEditChange} /></ActionConfirmationProvider>
+  const { rerender } = render(view(false))
+  fireEvent.click(await screen.findByRole('button', { name: 'Static Balance — Filled' }))
+  expect(screen.getByRole('dialog')).toBeVisible()
+  const controls = () => screen.queryAllByRole('button', { name: /edit|save|complete|resume|import|export/i })
+  expect(controls()).toHaveLength(0)
+  expect(services.exportAssessmentPdfs).not.toHaveBeenCalled()
+  rerender(view(true))
+  fireEvent.click(screen.getByRole('button', { name: /edit/i }))
+  expect(screen.getByRole('spinbutton', { name: 'Eyes open — trial 1 (seconds)' })).toHaveValue(12)
+  rerender(view(false))
+  expect(controls()).toHaveLength(0)
+  expect(services.clientService.saveAssessment).not.toHaveBeenCalled()
+})

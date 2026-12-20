@@ -104,13 +104,17 @@ function AdminProfile({ demo, readStatus, onReset, loading = false, record, toda
     else await confirm({ title: operation === 'deactivate' ? `Deactivate ${record.details.name}?` : operation === 'reactivate' ? `Reactivate ${record.details.name}?` : 'Save changes?',
       message: operation === 'deactivate' ? 'Existing sign-ins will end. The account and history will be retained.' : operation === 'reactivate' ? 'This Admin must sign in afresh. Existing approval requirements are retained.' : 'Save the reviewed Admin information?', confirmLabel: operation === 'deactivate' ? 'Deactivate Admin' : operation === 'reactivate' ? 'Reactivate Admin' : 'Confirm', danger: operation === 'deactivate' }, commit)
   }
+  const editing = editor === 'approvals'
+  const policy = editing ? requirements : record.approvalNeeded
   const permissionGrid = fields => <div className="approval-grid">
-    {fields.map(([key, label]) => <ApprovalSetting key={key} loading={loading} label={label}
-      checked={(editor === 'approvals' ? requirements : record.approvalNeeded)[key] === false}
-      disabled={editor !== 'approvals' || busy || Boolean(attempt)}
-      onChange={checked => setRequirements(value => ({ ...value, [key]: !checked }))} />)}
+    {fields.map(([key, label, keys = [key]]) => {
+      const direct = keys.filter(field => policy[field] === false).length
+      return <ApprovalSetting key={key} loading={loading} label={label}
+        checked={direct === keys.length}
+        disabled={!editing || busy || Boolean(attempt)}
+        onChange={checked => setRequirements(value => ({ ...value, ...Object.fromEntries(keys.map(field => [field, !checked])) }))} />
+    })}
   </div>
-  const supervised = Object.values(record.approvalNeeded).filter(Boolean).length
   const heading = (label, kind) => <div className="section-head"><h2>{label}</h2>
     {editor === kind ? <div className="exercise-edit-actions"><button data-action-size="form" type="button" className="secondary-button" disabled={busy || Boolean(attempt)} onClick={() => { setEditor(null); setAttempt(null); setErrors({}) }}>Cancel</button>
       <button data-action-size="form" type="button" className="primary-button" disabled={busy} onClick={() => save(kind)} aria-label={busy ? 'Saving' : 'Save'}>{busy ? <SavingLabel /> : 'Save'}</button></div>
@@ -118,7 +122,7 @@ function AdminProfile({ demo, readStatus, onReset, loading = false, record, toda
   </div>
   return <>
     <div className="page-head profile-identity-card"><div className="profile-identity-main"><ProfileAvatar name={record.details.name} /><div><span className="eyebrow">Admin</span><h1>{loading ? <LoadingIndicator label="Loading admin name…" /> : record.details.name}</h1></div></div>
-      <div className="profile-card-statuses" aria-label="Admin status"><StatusBadge className="profile-autonomy-badge" tone={loading ? 'neutral' : supervised ? 'amber' : 'green'}>{loading ? <LoadingIndicator label="Loading need approval…" /> : supervised ? `${supervised} need approval` : 'Fully autonomous'}</StatusBadge><StatusBadge tone={loading ? 'neutral' : record.status === 'active' ? 'green' : 'neutral'}>{loading ? <LoadingIndicator label="Loading admin status…" /> : record.status === 'active' ? 'Active' : 'Inactive'}</StatusBadge></div>
+      <div className="profile-card-statuses" aria-label="Admin status"><StatusBadge tone={loading ? 'neutral' : record.status === 'active' ? 'green' : 'neutral'}>{loading ? <LoadingIndicator label="Loading admin status…" /> : record.status === 'active' ? 'Active' : 'Inactive'}</StatusBadge></div>
     </div>
       <ProfileNavigation items={[['general', 'Overview'], ['approvals', 'Permissions'], ...(onReset ? [['security', 'Security']] : [])]} activeKey={tab}
         onSelect={key => { if (!busy && !attempt) guardNavigation(() => { setEditor(null); setErrors({}); setTab(key) }) }}>

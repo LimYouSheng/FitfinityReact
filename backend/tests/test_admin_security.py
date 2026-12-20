@@ -280,6 +280,7 @@ def test_actual_directory_projection_and_response_serialization_preserve_rate_bo
         approve_weekly_schedule=True,
         can_add_client=False,
         can_manage_packages=False,
+        can_exchange_health_forms=True,
     )
 
     # Exercise the real bounded reader for both attendance rows and scalar records.
@@ -287,15 +288,19 @@ def test_actual_directory_projection_and_response_serialization_preserve_rate_bo
         def all(self):
             return list(self)
 
-    def scalars(statement):
-        return Rows([trainer]) if statement.column_descriptions[0]["entity"] is Trainer else Rows()
+    def execute(statement):
+        if statement.column_descriptions[0]["entity"] is Trainer:
+            return Rows([(trainer, role != "trainer")])
+        return Rows()
 
-    session = SimpleNamespace(execute=lambda _: Rows(), scalars=scalars)
+    session = SimpleNamespace(execute=execute, scalars=lambda _: Rows())
     principal = Principal(uuid4(), "Viewer", role, trainer.id if role == "trainer" else None)
     value = directory.snapshot(session, principal).model_dump(mode="json")
     assert value["trainers"][0]["name"] == "Coach"
     assert value["trainers"][0]["awaiting_availability"] is False
+    assert value["trainers"][0]["awaiting_first_sign_in"] is (role != "trainer")
     assert value["trainers"][0]["can_manage_packages"] is False
+    assert value["trainers"][0]["can_exchange_health_forms"] is True
     if role == "admin":
         assert "peak_rate_cents" not in value["trainers"][0]
         assert "off_peak_rate_cents" not in value["trainers"][0]

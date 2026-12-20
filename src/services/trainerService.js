@@ -3,7 +3,7 @@ import { canManageTrainerGrants, managesOperations, canEditTrainerRates } from '
 import { adminProjection } from '../app/adminProjection.js'
 import { sessionIsInactive } from '../app/clientPackages.js'
 import { requireActiveActor, sameAvailability, validateAvailability } from '../app/scheduleChanges.js'
-import { delay, mockDb, requireDemoAuthenticatorSetup } from './mockDb.js'
+import { delay, mockDb, requireDemoAuthenticatorSetup, trainerPermissions } from './mockDb.js'
 import { activeTrainers, trainerSelectableForAvailability } from '../app/status.js'
 import { appendSavedEditMessage, savedFields } from './editMessage.js'
 import { buildTrainerRecord, nextTrainerId, normalizeTrainerEmail, trainerProfileDraft, trainerStepErrors, validateTrainerDraft } from '../app/trainerOnboarding.js'
@@ -27,7 +27,8 @@ export const trainerService = {
         throw new Error('Only an active owner or Admin can create a trainer.')
       }
       if (!canManageTrainerGrants(manager) && APPROVAL_FIELDS.some(([field]) =>
-        isTrainerGrant(field) ? draft.approvalNeeded?.[field] : draft.approvalNeeded?.[field] !== true
+        field === 'healthFormExchange' ? draft.approvalNeeded?.[field] === false :
+          isTrainerGrant(field) ? draft.approvalNeeded?.[field] : draft.approvalNeeded?.[field] !== true
       )) throw new Error('Trainer permissions are restricted.')
       if (!canEditTrainerRates(manager) && Object.hasOwn(draft, 'rates')) throw new Error('Trainer pay rates are restricted.')
       const source = !canEditTrainerRates(manager) ? { ...draft, rates: { ...db.settings.trainerRates } } : draft
@@ -39,6 +40,8 @@ export const trainerService = {
       }
       createdId = nextTrainerId(db.trainers, db.users)
       const trainer = buildTrainerRecord(source, createdId)
+      trainer.approvalNeeded = trainerPermissions(trainer.approvalNeeded)
+      trainer.awaitingFirstSignIn = true
       db.trainers.push(trainer)
       requireDemoAuthenticatorSetup(db, 'trainer', trainer.id)
       // Development identity only, so owner/trainer flows can be exercised before auth.
@@ -76,23 +79,11 @@ export const trainerService = {
         throw new Error('Only the active trainer can change their own availability.')
       }
       if (sameAvailability(trainer.availability, nextAvailability)) throw new Error('Change your availability before saving.')
-      const request = { type: 'trainer_availability', trainerId: id, oldAvailability: trainer.availability, newAvailability: nextAvailability }
-      const createdAt = new Date().toISOString()
-      if (trainer.approvalNeeded?.availability !== false) {
-        outcome = 'requested'
-        const requestId = messageId('availability-request')
-        db.messages.push({ id: requestId, recipientRole: 'owner', trainerId: id,
-          title: `Availability change · ${trainer.name}`, body: `Requested by ${trainer.name}`,
-          kind: 'availability_request', status: 'pending', readBy: {}, createdAt, request },
-        { id: messageId('availability-receipt'), recipientTrainerId: id, trainerId: id, requestId,
-          title: `Availability change · ${trainer.name}`, body: `Requested by ${trainer.name}`,
-          kind: 'availability_request', status: 'pending', readBy: {}, createdAt })
-      } else {
+      if (trainer.approvalNeeded?.availability !== false) throw new Error('Manage Schedules is disabled.')
         trainer.availability = nextAvailability
         if (Object.values(trainer.availability).some(slots => slots.length)) trainer.awaitingAvailability = false
         appendSavedEditMessage(db, { trainerId: id, title: `Availability updated · ${trainer.name}`,
           body: `Updated by ${trainer.name}\nExisting bookings keep their scheduled times.`, kind: 'availability_update' })
-      }
     })
     return { outcome, trainer: state.trainers.find(item => item.id === id) }
   },
@@ -168,10 +159,10 @@ export const trainerService = {
       const staff = requireActiveActor(db, actor)
       if (!canManageTrainerGrants(staff)) throw new Error('Trainer permissions are restricted.')
       if (!approvalNeeded || Object.keys(approvalNeeded).length !== APPROVAL_FIELDS.length ||
-          APPROVAL_FIELDS.some(([field]) => typeof approvalNeeded[field] !== 'boolean')) throw new Error('Set all trainer approval and permission controls.')
+          APPROVAL_FIELDS.some(([field]) => typeof approvalNeeded[field] !== 'boolean')) throw new Error('Set all Trainer permissions.')
       const trainer = db.trainers.find(item => item.id === id)
       if (!trainer) throw new Error('Trainer not found')
-      trainer.approvalNeeded = { ...approvalNeeded }
+      trainer.approvalNeeded = trainerPermissions(approvalNeeded)
       appendSavedEditMessage(db, {
         trainerId: trainer.id,
         kind: 'trainer_permissions', title: `Permissions updated · ${trainer.name}`,

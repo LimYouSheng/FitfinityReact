@@ -39,7 +39,7 @@ async function assertRecordLinks(page) {
 }
 
 async function assertSquareSections(page) {
-  const rounded = await page.locator('.modal-card,.profile-popover,.field-popover,.search-suggestions,.profile-menu .profile-tabs,.panel,.profile-identity-card,.session-overview-grid,.assessment-card,.assessment-answer-section,.exercise-display-list,.message-title-row,.calendar-grid,.schedule-row').evaluateAll(nodes =>
+  const rounded = await page.locator('.modal-card,.profile-popover,.field-popover,.search-suggestions,.profile-menu .profile-tabs,.panel,.profile-identity-card,.session-overview-grid,.assessment-card,.assessment-paper-scroll,.exercise-display-list,.message-title-row,.calendar-grid,.schedule-row').evaluateAll(nodes =>
     nodes.filter(node => getComputedStyle(node).borderRadius !== '0px').map(node => node.className))
   expect(rounded, 'Section containers have square corners').toEqual([])
 }

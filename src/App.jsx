@@ -31,7 +31,7 @@ import MessageReadRecovery from './features/messages/MessageReadRecovery.jsx'
 import ApiContentWorkspace from './features/content/ApiContentWorkspace.jsx'
 import CreationRecovery from './components/CreationRecovery.jsx'
 import CreateAdminDialog, { AdminCreationRecovery } from './features/staff/CreateAdminDialog.jsx'
-import { canAddClient, managesOperations, canViewRemuneration } from './app/permissions.js'
+import { adminAllows, canAddClient, managesOperations, canViewRemuneration } from './app/permissions.js'
 import ContentManagementPage from './features/content/ContentManagementPage.jsx'
 import PackagesPage from './features/setup/PackagesPage.jsx'
 import { packageDefinitions, activePackages } from './app/packages.js'
@@ -145,9 +145,9 @@ function StaffPortal({ navigation }) {
   const reload = () => refreshData().catch(() => null)
   const { user, data: db, policy } = snapshot
   const apiMode = snapshot.capabilities?.apiBackedWorkflows === true
-  const clientCreationEnabled = !apiMode || (snapshot.capabilities?.clientCreation === true && typeof services.previewClientMatches === 'function')
-  const trainerCreationEnabled = !apiMode || snapshot.capabilities?.trainerCreation === true
-  const packageReadOnly = apiMode && snapshot.capabilities?.packageWrites !== true
+  const clientCreationEnabled = adminAllows(user, 'clientCreation') && (!apiMode || (snapshot.capabilities?.clientCreation === true && typeof services.previewClientMatches === 'function'))
+  const trainerCreationEnabled = adminAllows(user, 'trainerCreation') && (!apiMode || snapshot.capabilities?.trainerCreation === true)
+  const packageReadOnly = !adminAllows(user, 'packageCatalogue') || (apiMode && snapshot.capabilities?.packageWrites !== true)
   const enabledRoutes = apiMode ? ['dashboard', 'account', 'clients', ...(snapshot.capabilities?.exerciseLibraryWorkflows ? ['exercises'] : []), ...(snapshot.capabilities?.remunerationWorkflows ? ['remuneration'] : []), ...(snapshot.capabilities?.sessionReads ? ['sessions'] : []), ...(snapshot.capabilities?.personalMessages ? ['messages'] : []), ...(managesOperations(user) ? ['trainers', 'packages', ...(snapshot.capabilities?.contentWorkflows ? ['content'] : []), ...(user.role === 'owner' ? ['owner-profile', 'admins'] : [])] : ['my-profile']), 'change-password'] : undefined
   const [accountBusy, setAccountBusy] = useState(false)
   const switchingAccount = useRef(false)
@@ -334,6 +334,7 @@ function StaffPortal({ navigation }) {
   } else if (creatingClient && (apiMode ? clientCreationEnabled : canAddClient(user, trainers))) {
     page = (
       <AddClientPage onName={setCreationName}
+        packageAllowed={apiMode && user.role === 'trainer' ? snapshot.canManagePackages === true : undefined}
         today={today}
         user={user}
         clients={clients}
@@ -390,7 +391,7 @@ function StaffPortal({ navigation }) {
         creationAllowed={apiMode ? clientCreationEnabled : undefined}
       />
     )
-  } else if (creatingTrainer && managesOperations(user)) {
+  } else if (creatingTrainer && trainerCreationEnabled && managesOperations(user)) {
     page = (
       <AddTrainerPage onName={setCreationName}
         recovery={apiMode ? trainerCreation : undefined}
@@ -506,7 +507,7 @@ function StaffPortal({ navigation }) {
   } else if (route === 'owner-profile') {
     page = <UnavailablePage message="This profile is available to the owner." />
   } else if (route === 'content' && managesOperations(user)) {
-    page = apiMode ? <ApiContentWorkspace key={`${user.id}/${snapshot.sessionGeneration}`} services={services} readPage={snapshot.capabilities?.readCaching ? services.readContentPage : undefined} revision={snapshot.serverAt} generation={snapshot.sessionGeneration} detailId={detailId} onNavigate={navigate} onBack={() => goBack('content')} /> : <ContentManagementPage entries={db.contentEntries} detailId={detailId} onNavigate={navigate} onBack={() => goBack('content')} onSave={async options => { const result = await runAction(() => services.contentService.save(options), { message: 'Content saved.' }); await reload(); return result }} />
+    page = apiMode ? <ApiContentWorkspace readOnly={!adminAllows(user, 'content')} key={`${user.id}/${snapshot.sessionGeneration}`} services={services} readPage={snapshot.capabilities?.readCaching ? services.readContentPage : undefined} revision={snapshot.serverAt} generation={snapshot.sessionGeneration} detailId={detailId} onNavigate={navigate} onBack={() => goBack('content')} /> : <ContentManagementPage readOnly={!adminAllows(user, 'content')} entries={db.contentEntries} detailId={detailId} onNavigate={navigate} onBack={() => goBack('content')} onSave={async options => { const result = await runAction(() => services.contentService.save(options), { message: 'Content saved.' }); await reload(); return result }} />
   } else if (route === 'account' || (apiMode && !snapshot.capabilities?.sessionReads && route === 'dashboard')) {
     page = <StaffAccountPage key={`${user.id}/${snapshot.sessionGeneration ?? 'demo'}`} user={user} adminContact={snapshot.adminContact} profile={route === 'account'}
       emailAuth={apiMode ? services.auth : undefined} cachedEmailChange={snapshot.accountReads?.emailChange}

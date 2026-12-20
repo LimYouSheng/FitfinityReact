@@ -3,7 +3,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from threading import Barrier
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 import pytest
 from sqlalchemy import func, select, text
@@ -53,6 +53,9 @@ def replacement(candidate, future, domain_db, graph):
 
 @pytest.fixture
 def trainer_api(api, domain_db, graph, auth_settings, auth_service, fake_cognito):
+    with domain_db.transaction() as session:
+        trainer = session.get(Trainer, graph["trainer_id"])
+        trainer.approve_session_time = trainer.approve_session_trainer = False
     trainer_login(api, domain_db, graph, auth_settings, auth_service, fake_cognito)
     return api
 
@@ -92,6 +95,16 @@ def test_policy_controls_atomic_change_and_original_private_receipt(
         setattr(
             row, "approve_session_time" if kind == "time" else "approve_session_trainer", supervised
         )
+    if supervised:
+        before = snapshot(domain_db)
+        assert (
+            trainer_api.get(
+                f"/api/sessions/{graph['session_id']}/change-review", params={"kind": kind}
+            ).status_code
+            == 403
+        )
+        assert snapshot(domain_db) == before
+        return
     viewed, before, key = review(trainer_api, graph, kind), snapshot(domain_db), uuid4()
     body = body_for(viewed, replacement)
     maximum = (25 if supervised else 32) if kind == "time" else (24 if supervised else 31)
@@ -162,7 +175,7 @@ def test_stale_or_foreign_commands_leave_no_partial_write(
                 session.get(TrainingSession, graph["session_id"]).trainer_id = replacement
     before = snapshot(domain_db)
     result = save(trainer_api, graph, kind, body_for(viewed, replacement))
-    assert result.status_code in {404, 409}, result.text
+    assert result.status_code in ({403} if change == "policy" else {404, 409}), result.text
     assert snapshot(domain_db) == before
     with domain_db.transaction() as session:
         assert session.scalar(select(func.count()).select_from(SessionChangeReceipt)) == (
@@ -182,6 +195,14 @@ def test_interrupted_transaction_rolls_back_proposal_notice_receipt(
             "approve_session_time" if kind == "time" else "approve_session_trainer",
             supervised,
         )
+    if supervised:
+        assert (
+            trainer_api.get(
+                f"/api/sessions/{graph['session_id']}/change-review", params={"kind": kind}
+            ).status_code
+            == 403
+        )
+        return
     viewed, before = review(trainer_api, graph, kind), snapshot(domain_db)
 
     def fail(*args, **kwargs):
@@ -259,28 +280,21 @@ def test_time_change_revalidates_clock_and_client_occupancy(
         assert session.scalar(select(SessionChangeReceipt)) is None
 
 
-def test_replacement_is_not_notified_of_an_unapproved_proposal(
+def test_replacement_is_not_notified_when_permission_is_revoked(
     trainer_api, domain_db, graph, future, replacement
 ):
     viewed = review(trainer_api, graph, "trainer")
-    response = save(trainer_api, graph, "trainer", body_for(viewed, replacement))
-    assert response.status_code == 200, response.text
     with domain_db.transaction() as session:
-        original = session.get(Trainer, graph["trainer_id"])
-        recipients = set(
-            session.scalars(
-                select(MessageReceipt.user_id).where(
-                    MessageReceipt.message_id == UUID(response.json()["messageId"])
-                )
-            )
-        )
-        assert original.user_id in recipients
-        target = session.get(Trainer, replacement)
-        assert target.user_id not in recipients
+        session.get(Trainer, graph["trainer_id"]).approve_session_trainer = True
+    response = save(trainer_api, graph, "trainer", body_for(viewed, replacement))
+    assert response.status_code == 403
+    with domain_db.transaction() as session:
+        assert session.scalar(select(MessageReceipt)) is None
+        assert session.scalar(select(ChangeRequest)) is None
 
 
 @pytest.mark.parametrize("kind", ["time", "trainer"])
-def test_concurrent_duplicate_and_competing_intents_have_one_proposal(
+def test_concurrent_duplicate_and_competing_intents_apply_once(
     trainer_api, domain_db, database_settings, graph, future, replacement, kind
 ):
     """Separate connection pools model independent API replicas, not a one-connection queue."""
@@ -309,10 +323,10 @@ def test_concurrent_duplicate_and_competing_intents_have_one_proposal(
     assert results[0][0] != results[1][0]
     assert results[0][1] == results[1][1]
     assert trainer_api.get(f"/api/session-changes/{key}").json() == results[0][1]
-    assert save(trainer_api, graph, kind, body).status_code == 409
+    assert save(trainer_api, graph, kind, body).status_code in {404, 409}
     with domain_db.transaction() as session:
-        assert session.scalar(select(func.count()).select_from(ChangeRequest)) == 1
-        assert session.scalar(select(func.count()).select_from(RequestEvent)) == 1
+        assert session.scalar(select(func.count()).select_from(ChangeRequest)) == 0
+        assert session.scalar(select(func.count()).select_from(RequestEvent)) == 0
         assert session.scalar(select(func.count()).select_from(Message)) == 1
         assert session.scalar(select(func.count()).select_from(SessionChangeReceipt)) == 1
 

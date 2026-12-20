@@ -77,6 +77,15 @@ it('binds matching reads to the initiating login and validates complete schedule
   }
   matches[0].schedule = [{ day: 'Monday', from: '18:15', to: '19:00' }]
   expect(await services.previewClientMatches(query)).toEqual(matches)
+  matches[0].windows = [[{ day: 'Monday', from: '18:15', to: '21:00' }]]
+  expect(await services.previewClientMatches(query)).toEqual(matches)
+  expect(JSON.parse(fetch.mock.calls.at(-1)[1].body).includeWindows).toBe(true)
+  for (const windows of [[], [[]], [[{ day: 'Monday', from: '18:15', to: '21:01' }]],
+    [[{ day: 'Monday', from: '18:15', to: '18:59' }]], [[{ day: 'Friday', from: '18:15', to: '20:00' }]]]) {
+    matches[0].windows = windows
+    await expect(services.previewClientMatches(query)).rejects.toMatchObject({ code: 'API_RESPONSE' })
+  }
+  delete matches[0].windows
   matches[0].schedule = []
   await expect(services.previewClientMatches(draft())).rejects.toMatchObject({ code: 'API_RESPONSE' })
   expect(fetch.mock.calls.find(([url]) => url.endsWith('/matches?include_trainer_names=true'))[1].headers['Idempotency-Key']).toBeTruthy()

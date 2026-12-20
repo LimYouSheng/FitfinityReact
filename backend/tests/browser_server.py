@@ -717,11 +717,14 @@ def seed(db, settings):
                     cohort_trainer.email = account.email
                 if purpose in {
                     "postponeauto",
+                    "postponeundoproposal",
                     "changetime",
                     "changetrainer",
                     "changeloss",
                     "changestale",
                 }:
+                    cohort_trainer.approve_availability = False
+                    cohort_trainer.approve_weekly_schedule = False
                     cohort_trainer.approve_session_time = False
                     cohort_trainer.approve_session_trainer = False
                 session.add(cohort_trainer)

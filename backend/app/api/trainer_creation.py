@@ -66,6 +66,7 @@ def allowed(principal, body=None):
             or not controls.fixedWeeklySchedule
             or controls.addClient
             or controls.managePackages
+            or not controls.healthFormExchange
         ):
             principal.require_management("trainerGrants")
         if not principal.manages("trainerRates") and "rates" in body.model_fields_set:
@@ -126,10 +127,8 @@ def reserve(session, principal, key, body):
     """Reserve profile and invitation atomically; provider delivery runs only after commit."""
     allowed(principal, body)
     # Keep the original invitation digest when replaying a pre-0063 request.
-    omitted = "managePackages" not in body.approvalNeeded.model_fields_set
-    serialized = body.model_dump_json(
-        exclude={"approvalNeeded": {"managePackages"}} if omitted else None
-    )
+    omitted = {"managePackages", "healthFormExchange"} - body.approvalNeeded.model_fields_set
+    serialized = body.model_dump_json(exclude={"approvalNeeded": omitted} if omitted else None)
     digest = hashlib.sha256(("trainer.create/" + serialized).encode()).hexdigest()
     now = datetime.now(UTC)
     session.execute(
@@ -156,7 +155,10 @@ def reserve(session, principal, key, body):
             public_profile=body.publicProfile == "Visible",
             peak_rate_cents=rates["peak"],
             off_peak_rate_cents=rates["offPeak"],
-            **{column: getattr(body.approvalNeeded, field) for field, column in FIELDS.items()},
+            **{
+                column: getattr(body.approvalNeeded.grouped(), field)
+                for field, column in FIELDS.items()
+            },
         )
         session.add(trainer)
         session.flush()
@@ -170,6 +172,7 @@ def reserve(session, principal, key, body):
                 )
             )
         invitation = StaffInvitation(
+            first_sign_in_pending=True,
             user_id=user.id,
             request_key=key,
             request_sha256=digest,

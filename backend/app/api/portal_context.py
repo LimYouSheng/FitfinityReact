@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Request
 from pydantic import Field
-from sqlalchemy import and_, select
+from sqlalchemy import select
 
 from app.api.dependencies import authorized_transaction
 from app.api.portal_snapshot import consistent_read
@@ -44,6 +44,9 @@ class PortalContext(PortalCapabilities, ServerClock):
     identity: SessionInfo
     canAddClient: bool
     canManagePackages: bool
+    canExchangeHealthForms: bool
+    blockedActions: list[str] = Field(default_factory=list)
+    canManageSchedules: bool = False
     trainerEmailApproval: bool = False
     trainerEmailVerification: bool = False
 
@@ -71,23 +74,27 @@ def scoped_read_context(session, principal, identity, request):
     )
     now = datetime.now(UTC)
     contact = None
-    approval = False
+    blocked = []
+    exchange = principal.role == "owner" or bool(
+        principal.role == "trainer"
+        and trainer
+        and trainer.status == "active"
+        and trainer.can_exchange_health_forms
+    )
     if principal.role == "admin":
         # Keep this bound to the signed-in Admin and the existing single policy query.
-        row = session.execute(
-            select(AdminProfile, AdminApprovalRequirement.required)
+        rows = session.execute(
+            select(AdminProfile, AdminApprovalRequirement.area, AdminApprovalRequirement.required)
             .outerjoin(
-                AdminApprovalRequirement,
-                and_(
-                    AdminApprovalRequirement.user_id == AdminProfile.user_id,
-                    AdminApprovalRequirement.area == "trainerDetails",
-                ),
+                AdminApprovalRequirement, AdminApprovalRequirement.user_id == AdminProfile.user_id
             )
             .where(AdminProfile.user_id == principal.user_id)
-        ).one_or_none()
-        if row:
-            profile, required = row
-            approval = bool(required)
+        ).all()
+        if rows:
+            profile = rows[0][0]
+            blocked = [area for _, area, required in rows if required]
+            can_add = "clientCreation" not in blocked
+            exchange = "assessments" not in blocked
             contact = AdminContact(
                 id=profile.user_id,
                 phone_country_code=profile.phone_country_code,
@@ -97,11 +104,15 @@ def scoped_read_context(session, principal, identity, request):
             )
     return PortalContext(
         adminContact=contact,
-        trainerEmailApproval=approval,
+        blockedActions=sorted(blocked),
+        canManageSchedules=(principal.manages_operations and "sessionScheduling" not in blocked)
+        or bool(trainer and trainer.status == "active" and not trainer.approve_availability),
+        trainerEmailApproval=False,
         trainerEmailVerification=bool(getattr(request.app.state, "trainer_email", None)),
         identity=identity,
         canAddClient=can_add,
-        canManagePackages=principal.manages_operations
+        canExchangeHealthForms=exchange,
+        canManagePackages=(principal.manages_operations and "clientPackages" not in blocked)
         or bool(
             principal.role == "trainer"
             and trainer

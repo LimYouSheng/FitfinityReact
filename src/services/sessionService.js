@@ -158,17 +158,14 @@ export const sessionService = {
       const preview = sessionPostponement(db, sessionId, new Date())
       if (preview.expected !== expected) throw new Error('The schedule changed. Review postponement again.')
       const trainer = db.trainers.find(item => item.id === session.trainerId)
-      const requiresApproval = !managesOperations(staff) && trainer.approvalNeeded?.sessionTime !== false
+      if (!managesOperations(staff) && trainer.approvalNeeded?.sessionTime !== false) throw new Error('Manage Schedules is disabled.')
       const client = db.clients.find(item => item.id === session.clientId)
       const notice = { id: messageId('session-postpone'), recipientRole: 'owner', recipientUserId: staff.id, recipientTrainerId: session.trainerId,
         sessionId, clientId: session.clientId, trainerId: session.trainerId, createdAt: new Date().toISOString(), readBy: {},
-        title: `${requiresApproval ? 'Postponement request' : 'Session postponed'} · ${client.name}`,
-        body: requiresApproval ? `Requested by ${staff.name}` : `Postponed by ${staff.name}\nOther bookings, credits and validity stay unchanged.`,
-        kind: requiresApproval ? 'session_postpone_request' : 'session_update', postponementKey: requestKey, postponementExpected: expected, postponementActor: staff.id }
-      if (requiresApproval) {
-        outcome = 'requested'
-        Object.assign(notice, { status: 'pending', request: { type: 'session_postpone', sessionId, clientId: session.clientId, trainerId: session.trainerId, expected, changes: preview.changes } })
-      } else applySessionPostponement(db, sessionId, expected)
+        title: `Session postponed · ${client.name}`,
+        body: `Postponed by ${staff.name}\nOther bookings, credits and validity stay unchanged.`,
+        kind: 'session_update', postponementKey: requestKey, postponementExpected: expected, postponementActor: staff.id }
+      applySessionPostponement(db, sessionId, expected)
       db.messages.push(notice)
       noticeId = notice.id
     })
@@ -303,40 +300,7 @@ export const sessionService = {
       if (timeError) throw new Error(timeError)
       requireSessionSlotAvailable(db, session, next)
 
-      if (trainer.approvalNeeded?.sessionTime) {
-        outcome = 'requested'
-        const requestId = messageId('session-time-owner')
-        db.messages.push({
-          id: requestId,
-          createdAt: new Date().toISOString(),
-          recipientRole: 'owner',
-          sessionId: session.id,
-          clientId: session.clientId,
-          trainerId: trainer.id,
-          title: `Session time change · ${client?.name ?? session.id}`,
-          body: `Requested by ${trainer.name}\n${isOpenSession(previous) ? 'Date/time not set' : `${formatDate(previous.date)} · ${previous.from}–${previous.to}`}\n→ ${formatDate(next.date)} · ${next.from}–${next.to}`,
-          kind: 'session_time_request',
-          status: 'pending',
-          readBy: {},
-          request: { type: 'session_time', sessionId, trainerId: trainer.id, previous, next },
-        })
-        noticeId = messageId('session-time-trainer')
-        db.messages.push({
-          id: noticeId,
-          requestId,
-          createdAt: new Date().toISOString(),
-          recipientTrainerId: trainer.id,
-          sessionId: session.id,
-          clientId: session.clientId,
-          trainerId: trainer.id,
-          title: `Session time change · ${client?.name ?? session.id}`,
-          body: `Requested by ${trainer.name}\n${isOpenSession(previous) ? 'Date/time not set' : `${formatDate(previous.date)} · ${previous.from}–${previous.to}`}\n→ ${formatDate(next.date)} · ${next.from}–${next.to}`,
-          kind: 'session_time_request',
-          status: 'pending',
-          readBy: {},
-        })
-        return
-      }
+      if (trainer.approvalNeeded?.sessionTime !== false) throw new Error('Manage Schedules is disabled.')
 
       Object.assign(session, next, { detailsUpdatedAt: new Date().toISOString() })
       if (session.outcome) session.outcome.durationMinutes = sessionDurationMinutes(session)
@@ -370,47 +334,7 @@ export const sessionService = {
       if (!replacement || replacement.id === trainer.id) throw new Error('Choose another active trainer.')
       requireSessionSlotAvailable(db, session, { trainerId: replacement.id })
 
-      if (trainer.approvalNeeded?.trainerReassignment) {
-        outcome = 'requested'
-        const requestId = messageId('session-trainer-owner')
-        db.messages.push({
-          id: requestId,
-          createdAt: new Date().toISOString(),
-          recipientRole: 'owner',
-          sessionId: session.id,
-          clientId: session.clientId,
-          trainerIds: [trainer.id, replacement.id],
-          title: `Trainer change · ${client?.name ?? session.id}`,
-          body: `Requested by ${trainer.name}\n${trainer.name} → ${replacement.name}`,
-          kind: 'session_trainer_request',
-          status: 'pending',
-          readBy: {},
-          request: {
-            type: 'session_trainer',
-            sessionId,
-            trainerId: trainer.id,
-            previousTrainerId: trainer.id,
-            previous: scheduleSnapshot(session),
-            replacementTrainerId: replacement.id,
-          },
-        })
-        noticeId = messageId('session-trainer-requester')
-        db.messages.push({
-          id: noticeId,
-          requestId,
-          createdAt: new Date().toISOString(),
-          recipientTrainerId: trainer.id,
-          sessionId: session.id,
-          clientId: session.clientId,
-          trainerIds: [trainer.id, replacement.id],
-          title: `Trainer change · ${client?.name ?? session.id}`,
-          body: `Requested by ${trainer.name}\n${trainer.name} → ${replacement.name}`,
-          kind: 'session_trainer_request',
-          status: 'pending',
-          readBy: {},
-        })
-        return
-      }
+      if (trainer.approvalNeeded?.trainerReassignment !== false) throw new Error('Manage Schedules is disabled.')
 
       session.trainerId = replacement.id
       session.detailsUpdatedAt = new Date().toISOString()

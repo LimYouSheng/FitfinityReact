@@ -33,7 +33,7 @@ BEGIN;
 SET LOCAL lock_timeout = '3s';
 DO $activate$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM public.alembic_version WHERE version_num = '20261218_0069') THEN
+  IF NOT EXISTS (SELECT 1 FROM public.alembic_version WHERE version_num = '20261220_0071') THEN
     RAISE EXCEPTION 'Review schema before first activation';
   END IF;
   UPDATE public.push_policy SET enabled = true, events = '{payload}'::jsonb

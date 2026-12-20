@@ -1,6 +1,6 @@
 import { ASSESSMENT_FORMS } from './assessmentForms.js'
 import { weeklyFrequencyLabel } from './packages.js'
-import { APPROVAL_FIELDS, isTrainerGrant } from './constants.js'
+import { TRAINER_PERMISSIONS, isTrainerGrant } from './constants.js'
 import { packageForDraft } from './clientOnboarding.js'
 import { formatDate } from '../utils/date.js'
 
@@ -78,9 +78,9 @@ export function trainerReviewSections(draft, { includeRates = true } = {}) {
       row('Peak session rate', money(draft.rates.peak)), row('Off-peak session rate', money(draft.rates.offPeak)),
     ])] }] : []),
     { key: 'availability', title: 'Trainer Availability', groups: [group(blockRows(draft.availabilityBlocks))] },
-    { key: 'autonomy', title: 'Permissions', groups: [group(APPROVAL_FIELDS.map(([field, label]) =>
-      row(label, isTrainerGrant(field) ? (draft.approvalNeeded[field] ? 'Allowed' : 'Not allowed') : draft.approvalNeeded[field] === true ? 'Owner approval needed'
-        : draft.approvalNeeded[field] === false ? 'Direct action allowed' : 'Not selected')))] },
+    { key: 'autonomy', title: 'Permissions', groups: [group(TRAINER_PERMISSIONS.map(([field, label, keys = [field]]) =>
+      row(label, isTrainerGrant(field) ? (draft.approvalNeeded[field] ? 'Allowed' : 'Not allowed') :
+        keys.some(key => draft.approvalNeeded[key]) ? 'Not allowed' : 'Allowed')))] },
   ]
 }
 

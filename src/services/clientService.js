@@ -1,6 +1,6 @@
 import { mutateSessionRecords } from './sessionMutation.js'
 import { applyClientReactivationDates } from '../app/clientReactivation.js'
-import { canAddClient, managesOperations, canEditClientGeneral, canManageClientPackage, editsClientDetails, canEditClientCoachingNotes } from '../app/permissions.js'
+import { canAddClient, hasPackagePermission, managesOperations, canEditClientGeneral, canManageClientPackage, editsClientDetails, canEditClientCoachingNotes } from '../app/permissions.js'
 import { applyTrainerReassignment } from '../app/trainerReassignment.js'
 import { clientAssignedToTrainer, clientPackages, clientPackageTrainers, deletablePackageSessions, ensureClientPackageReferences, requireActiveClient } from '../app/clientPackages.js'
 import { deactivatePurchase, restoreClientPurchases, restorePurchase } from '../app/packageLifecycle.js'
@@ -66,6 +66,17 @@ function deleteUpcomingForPackage(db, client, purchased, staff) {
 
 const packageTerms = item => `${item.total} session${item.total === 1 ? '' : 's'} · ${item.validityDays} days`
 
+function notifyOwner(db, client, staff, trainer) {
+  const terms = client.package ? `Trainer · ${trainer.name}\n${packageTerms(client.package)}` : 'Package pending'
+  db.messages ??= []
+  db.messages.push({
+    id: messageId('client-created-owner'), createdAt: new Date().toISOString(),
+    recipientRole: 'owner', clientId: client.id, trainerId: client.trainerId,
+    title: `New client · ${client.name}`, body: `${terms}\nCreated by ${staff.name}`,
+    kind: 'client_created', readBy: {},
+  })
+}
+
 export const clientService = {
   async getAll() {
     await delay()
@@ -87,6 +98,7 @@ export const clientService = {
     const state = mutateSessionRecords(actor, 'client.create', db => {
       const staff = requireActiveActor(db, actor)
       if (!canAddClient(staff, db.trainers)) throw new Error('Client creation is not enabled for your account.')
+      if (!draft.pendingOnly && !hasPackagePermission(staff, db.trainers)) throw new Error('Manage Client Packages is disabled for your account.')
       if (actor.role === 'trainer' && (draft.trainerId !== actor.trainerId || draft.people.some(person => person.healthNotes?.trim() || Object.keys(person.assessments ?? {}).length))) throw new Error('Create clients for your own assignment without health records.')
       if (draft.pendingOnly) {
         createdId = nextClientId(db.clients)
@@ -94,6 +106,7 @@ export const clientService = {
           type: draft.type, requiresIntake: true, trainerId: actor.role === 'trainer' ? actor.trainerId : null,
           remarks: draft.remarks?.trim() ?? '', clientPreferences: [], fixedWeeklySchedule: [], package: null,
           additionalPackages: [], packageHistory: [] })
+        if (staff.role === 'trainer') notifyOwner(db, db.clients.at(-1), staff)
         return
       }
       const trainer = db.trainers.find(item =>
@@ -116,17 +129,7 @@ export const clientService = {
       db.sessions.push(...sessions)
       db.messages ??= []
       const terms = packageTerms(client.package)
-      db.messages.push({
-        id: messageId('client-created-owner'),
-        createdAt: new Date().toISOString(),
-        recipientRole: 'owner',
-        clientId: client.id,
-        trainerId: trainer.id,
-        title: `New client · ${client.name}`,
-        body: `Trainer · ${trainer.name}\n${terms}\nCreated by ${staff.name}`,
-        kind: 'client_created',
-        readBy: {},
-      })
+      notifyOwner(db, client, staff, trainer)
 
       db.messages.push({
         id: messageId('client-assigned-trainer'),
@@ -184,7 +187,7 @@ export const clientService = {
       const client = requireActiveClient(db.clients.find(item => item.id === id))
       const purchased = clientPackages(client).find(item => item.id === packageId)
       if (!purchased) throw new Error('Package not found.')
-      if (!canManageClientPackage(staff, client, db.trainers, purchased)) throw new Error('Ask the owner to enable Manage Client Packages for your assigned clients.')
+      if (!canManageClientPackage(staff, client, db.trainers, purchased, db.sessions)) throw new Error('Ask the owner to enable Manage Client Packages for your assigned clients.')
       if (purchased.status === 'inactive') return
       if (typeof deleteUpcomingSessions !== 'boolean') throw new Error('Choose whether to delete upcoming sessions.')
       deactivatePurchase(purchased, staff, new Date().toISOString(), 'package')
@@ -200,10 +203,10 @@ export const clientService = {
     await delay(180)
     const state = mutateSessionRecords(actor, 'client.reactivatePackage', db => {
       const staff = requireActiveActor(db, actor)
-      if (!managesOperations(staff)) throw new Error('Only the owner or Admin can reactivate packages.')
       const client = requireActiveClient(db.clients.find(item => item.id === id))
       const purchased = clientPackages(client).find(item => item.id === packageId)
       if (!purchased) throw new Error('Package not found.')
+      if (!canManageClientPackage(staff, client, db.trainers, purchased, db.sessions)) throw new Error('Ask the owner to enable Manage Client Packages for your assigned clients.')
       if (purchased.status !== 'inactive') return
       if (!expected) throw new Error('Reopen package reactivation to review its sessions.')
       const at = new Date().toISOString()
@@ -224,7 +227,7 @@ export const clientService = {
       if (!client) throw new Error('Client not found.')
       const purchased = clientPackages(client).find(item => item.id === packageId)
       if (!purchased || purchased.status !== 'inactive') throw new Error('Deactivate the package before deleting its upcoming sessions.')
-      if (!canManageClientPackage(staff, client, db.trainers, purchased)) throw new Error('Ask the owner to enable Manage Client Packages for your assigned clients.')
+      if (!canManageClientPackage(staff, client, db.trainers, purchased, db.sessions)) throw new Error('Ask the owner to enable Manage Client Packages for your assigned clients.')
       const count = deleteUpcomingForPackage(db, client, purchased, staff)
       if (count) appendSavedEditMessage(db, { clientId: id, trainerId: purchased.trainerId ?? client.trainerId,
         title: `Package sessions deleted · ${client.name}`, body: `${count} upcoming session${count === 1 ? '' : 's'} deleted.\nCredits and expiry remain unchanged.\nDeleted by ${staff.name}\nUndo is available in Messages for 24 hours.` })
@@ -384,46 +387,7 @@ export const clientService = {
         throw new Error('Assigned trainer is not active.')
       }
 
-      if (trainer.approvalNeeded?.fixedWeeklySchedule !== false) {
-        outcome = 'requested'
-
-        const requestId = messageId('schedule-request-owner')
-        db.messages.push({
-          id: requestId,
-          createdAt: new Date().toISOString(),
-          recipientRole: 'owner',
-          clientId: client.id,
-          trainerId: trainer.id,
-          title: `Weekly schedule change · ${client.name}`,
-          body: `Requested by ${trainer.name}`,
-          kind: 'schedule_request',
-          status: 'pending',
-          readBy: {},
-          request: {
-            type: 'fixed_weekly_schedule',
-            clientId: client.id,
-            trainerId: trainer.id,
-            oldSlots: previousSlots,
-            newSlots: nextSlots,
-          },
-        })
-
-        db.messages.push({
-          id: messageId('schedule-request-trainer'),
-          requestId,
-          createdAt: new Date().toISOString(),
-          recipientTrainerId: trainer.id,
-          clientId: client.id,
-          trainerId: trainer.id,
-          title: `Weekly schedule change · ${client.name}`,
-          body: `Requested by ${trainer.name}\n${describeSlots(previousSlots)}\n→ ${describeSlots(nextSlots)}`,
-          kind: 'schedule_request',
-          status: 'pending',
-          readBy: {},
-        })
-
-        return
-      }
+      if (trainer.approvalNeeded?.fixedWeeklySchedule !== false) throw new Error('Manage Schedules is disabled.')
 
       applyWeeklySchedule(db, client, nextSlots)
 

@@ -165,3 +165,21 @@ def test_onboarding_rejects_today_and_past_start_without_writes(
     assert response.json()["error"]["message"] == "Choose a future availability date."
     with domain_db.transaction() as session:
         assert session.scalar(select(func.count()).select_from(TrainingSession)) == 2
+
+
+def test_preview_can_return_all_free_windows_without_disclosing_other_bookings(
+    api, domain_db, graph
+):
+    declared_hours(domain_db, graph)
+    day = DAYS[graph["start_date"].weekday()]
+    full_day = {"days": [day], "from": "09:00", "to": "18:00"}
+    response = preview(api, graph, includeWindows=True, clientPreferences=[full_day])
+    assert response.status_code == 200, response.text
+    result = response.json()["matches"][0]
+    assert result["schedule"] == [{"day": day, "from": "09:00", "to": "10:00"}]
+    assert result["windows"] == [
+        [
+            {"day": day, "from": "09:00", "to": "10:00"},
+            {"day": day, "from": "11:00", "to": "18:00"},
+        ]
+    ]

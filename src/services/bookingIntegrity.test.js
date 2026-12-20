@@ -1,3 +1,4 @@
+import { historicalSchedule } from '../test/historicalSchedule.js'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { mockDb } from './mockDb.js'
 import { MOCK_SESSION_KEY } from './authService.js'
@@ -8,7 +9,7 @@ import { matchTrainers } from '../app/clientOnboarding.js'
 import { availableReplacementTrainers } from '../app/bookingAvailability.js'
 
 const api = createPortalServices(mockPortalAdapter)
-const approvals = { addClient: false, managePackages: false, availability: false, sessionTime: false, trainerReassignment: false, fixedWeeklySchedule: false }
+const approvals = { healthFormExchange: true, addClient: false, managePackages: false, availability: false, sessionTime: false, trainerReassignment: false, fixedWeeklySchedule: false }
 const owner = () => mockDb.read().users.find(user => user.role === 'owner')
 const actor = id => mockDb.read().users.find(user => user.id === id)
 const signIn = id => localStorage.setItem(MOCK_SESSION_KEY, JSON.stringify({ userId: id, expiresAt: Date.now() + 3600000 }))
@@ -69,7 +70,7 @@ it('rejects trainer, forged and missing approval actors even when the adapter is
 it('rejects partial or malformed approval controls without changing the trainer', async () => {
   const before = mockDb.read()
   for (const value of [{ sessionTime: false }, { ...approvals, availability: 'false' }, { ...approvals, other: true }]) {
-    await expect(api.trainerService.updateAutonomy({ id: 't1', approvalNeeded: value })).rejects.toThrow('all trainer approval and permission controls')
+    await expect(api.trainerService.updateAutonomy({ id: 't1', approvalNeeded: value })).rejects.toThrow('all Trainer permissions')
     unchanged(before)
   }
 })
@@ -197,8 +198,9 @@ it('weekly approval rechecks completed history in an inactive package after subm
   const client = await create('Upcoming'); const other = await create('Other', 't2')
   signIn('u-marcus')
   const slots = [{ ...client.fixedWeeklySchedule[0], from: '09:45', to: '10:45' }]
-  await api.clientService.saveFixedWeeklySchedule({ id: client.id, slots })
-  const request = mockDb.read().messages.find(message => message.request?.type === 'fixed_weekly_schedule')
+  const request = historicalSchedule('fixed_weekly_schedule', {
+    clientId: client.id, oldSlots: client.fixedWeeklySchedule, newSlots: slots,
+  })
   mockDb.mutate(db => {
     Object.assign(db.sessions.find(s => s.clientId === other.id), { trainerId: 't1', from: '09:00', to: '10:00', status: 'completed' })
     db.clients.find(c => c.id === other.id).package.status = 'inactive'

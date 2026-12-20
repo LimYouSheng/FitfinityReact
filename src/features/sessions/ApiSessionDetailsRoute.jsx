@@ -36,9 +36,11 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
   const editing = useRef(false)
   const staleReview = useRef(false)
   useEffect(() => { editing.current = Boolean(activeEdit) }, [activeEdit])
+  const mediaRead = useRef(false)
   const inlineEditorClosed = useCallback(() => {
     if (saved) return
     editing.current = false
+    if (mediaRead.current) { mediaRead.current = false; return }
     // A cache hit can return the same parent object that arrived while editing.
     // Release the reviewed projection even when that reference does not change.
     const revalidate = staleReview.current
@@ -245,32 +247,61 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
     setVideo(viewed)
     return viewed.reviewed.media
   }
-  const saveVideo = async (exerciseId, file, metadata) => {
+  // The write receipt is durable. Keep the dialog open until its camera row is ready.
+  // A failed read must never repeat an upload, removal or original-request recovery.
+  const confirmMedia = async (receipt, current) => {
+    if (!receipt || !current()) return receipt
+    let value
     try {
-      const result = await services.sessionService.saveVideo({ sessionId: id, exerciseId, file, metadata, reviewed: video.reviewed })
-      setSaved('portal'); return result
-    } catch (error) { setVideo(current => ({ ...current, uncertain: error.code === 'MEDIA_MISSING' || !(error.status >= 400 && error.status < 500) })); throw error }
+      value = await (readDetail ? readDetail(true) : services.readSessionDetails({ id }))
+      const row = value.session.exercisePlan.find(item => item.id === receipt.exerciseId)
+      if (value.session.id !== id || value.session.version < receipt.version ||
+          (value.session.version === receipt.version && row?.videoAttached !== Boolean(receipt.media))) {
+        throw new Error('Recording status is out of date.')
+      }
+    } catch {
+      if (current()) setVideo({ receipt, uncertain: true })
+      throw new Error('Change saved. Check the latest recording status without uploading again.')
+    }
+    if (!current()) return receipt
+    const row = value.session.exercisePlan.find(item => item.id === receipt.exerciseId)
+    if (row?.videoAttached !== Boolean(receipt.media)) onChangeSaved?.('The recording changed again. Showing the latest session.')
+    staleReview.current = false
+    mediaRead.current = true
+    editing.current = false
+    setState({ id, generation: sessionGeneration, selectionScope, value })
+    setVideo(null)
+    return receipt
   }
-  const removeVideo = async exerciseId => {
+  const changeVideo = async (exerciseId, upload) => {
+    const current = beginSave()
+    const input = { sessionId: id, exerciseId, reviewed: video.reviewed }
+    let receipt
     try {
-      const result = await services.sessionService.removeVideo({ sessionId: id, exerciseId, reviewed: video.reviewed })
-      setSaved('portal'); return result
-    } catch (error) { setVideo(current => ({ ...current, uncertain: error.code === 'MEDIA_MISSING' || !(error.status >= 400 && error.status < 500) })); throw error }
+      receipt = upload ? await services.sessionService.saveVideo({ ...input, ...upload })
+        : await services.sessionService.removeVideo(input)
+    } catch (error) {
+      if (current()) setVideo(previous => ({ ...previous, uncertain: error.code === 'MEDIA_MISSING' || !(error.status >= 400 && error.status < 500) }))
+      throw error
+    }
+    return confirmMedia(receipt, current)
   }
   const recoverVideo = async (exerciseId, resume = false) => {
+    const current = beginSave()
+    if (video?.receipt) return confirmMedia(video.receipt, current)
+    let result
     try {
-      const result = await services[resume ? 'resumeSessionMedia' : 'reconcileSessionMedia']({ sessionId: id, exerciseId })
-      if (result) setSaved('portal')
-      return result
+      result = await services[resume ? 'resumeSessionMedia' : 'reconcileSessionMedia']({ sessionId: id, exerciseId })
     } catch (error) {
-      if (error.code === 'SAVE_EXPIRED' || (resume && error.status >= 400 && error.status < 500 && error.code !== 'MEDIA_MISSING')) {
-        setVideo(current => ({ ...current, uncertain: false }))
+      if (current() && (error.code === 'SAVE_EXPIRED' || (resume && error.status >= 400 && error.status < 500 && error.code !== 'MEDIA_MISSING'))) {
+        setVideo(previous => ({ ...previous, uncertain: false }))
       }
       throw error
     }
+    return confirmMedia(result, current)
   }
   return <ConfirmationRefreshing value={Boolean(saved && !refreshError)}>
-    <SessionDetailsPage onInlineEditorClosed={inlineEditorClosed} key={recordScope(state.value)} videoWorkflows={Boolean(snapshot.capabilities?.sessionMediaWorkflows && !saved)} videoUncertain={Boolean(video?.uncertain)} onBeginVideo={beginVideo} onLoadVideo={(exerciseId, forExport) => services.sessionService.loadVideo({ sessionId: id, exerciseId, ...(forExport === true && { forExport, expectedVersion: session.version }) })} onSaveVideo={saveVideo} onRemoveVideo={removeVideo} onRecoverVideo={exerciseId => recoverVideo(exerciseId)} onResumeVideo={exerciseId => recoverVideo(exerciseId, true)} summaryExportEnabled={Boolean(snapshot.capabilities?.sessionSummaryWrites && canCorrectOutcome && (managesOperations(user) || session.trainerId === user.trainerId) && !saved)} acknowledgementEditable={Boolean(snapshot.capabilities?.sessionAcknowledgementWrites && canCorrectOutcome && !saved)} acknowledgementUncertain={Boolean(acknowledgement?.uncertain)} onBeginAcknowledgement={beginAcknowledgement} onAcknowledge={saveAcknowledgement} onSaveSignoff={saveSignoff} summaryEditable={Boolean(snapshot.capabilities?.sessionSummaryWrites && canCorrectOutcome && !saved)} summaryUncertain={Boolean(summary?.uncertain)} onSaveClientSummary={saveSummary} outcomeEditable={Boolean(snapshot.capabilities?.sessionOutcomeWrites && canCorrectOutcome && !saved)} outcomeUncertain={Boolean(outcome?.uncertain)} onSaveOutcome={saveOutcome} onPreviewPreviousPlan={previewPreviousPlan} onCopyPreviousPlan={copyPreviousPlan} readOnly planEditable={Boolean(snapshot.capabilities?.sessionPlanWrites && !saved)} planUncertain={Boolean(plan?.uncertain)} onSavePlan={savePlan} requestEditable={Boolean(snapshot.capabilities?.sessionChangeWrites && !saved)} onBeginRequest={reviewRequest} onRequestTimeChange={(patch, reviewed) => requestChange('time', patch, reviewed)} onRequestTrainerChange={(id, reviewed) => requestChange('trainer', id, reviewed)} postponementEditable={Boolean(snapshot.capabilities?.sessionPostponementWrites && !saved)} onPreviewPostponement={previewPostponement} onPostpone={postpone} bookingEditable={Boolean(snapshot.capabilities?.sessionBookingWrites && !saved)} bookingUncertain={Boolean(retainedBooking)} bookingRecovery={retainedBooking?.draft} onLoadTrainers={loadTrainers} onSaveDetails={saveDetails} today={today} policy={policy} user={user} session={session} client={client} trainer={trainer}
+    <SessionDetailsPage onInlineEditorClosed={inlineEditorClosed} key={recordScope(state.value)} videoWorkflows={Boolean(snapshot.capabilities?.sessionMediaWorkflows && !saved)} videoUncertain={Boolean(video?.uncertain)} onBeginVideo={beginVideo} onLoadVideo={(exerciseId, forExport) => services.sessionService.loadVideo({ sessionId: id, exerciseId, ...(forExport === true && { forExport, expectedVersion: session.version }) })} onSaveVideo={(exerciseId, file, metadata) => changeVideo(exerciseId, { file, metadata })} onRemoveVideo={exerciseId => changeVideo(exerciseId)} onRecoverVideo={exerciseId => recoverVideo(exerciseId)} onResumeVideo={exerciseId => recoverVideo(exerciseId, true)} summaryExportEnabled={Boolean(snapshot.capabilities?.sessionSummaryWrites && canCorrectOutcome && (managesOperations(user) || session.trainerId === user.trainerId) && !saved)} acknowledgementEditable={Boolean(snapshot.capabilities?.sessionAcknowledgementWrites && canCorrectOutcome && !saved)} acknowledgementUncertain={Boolean(acknowledgement?.uncertain)} onBeginAcknowledgement={beginAcknowledgement} onAcknowledge={saveAcknowledgement} onSaveSignoff={saveSignoff} summaryEditable={Boolean(snapshot.capabilities?.sessionSummaryWrites && canCorrectOutcome && !saved)} summaryUncertain={Boolean(summary?.uncertain)} onSaveClientSummary={saveSummary} outcomeEditable={Boolean(snapshot.capabilities?.sessionOutcomeWrites && canCorrectOutcome && !saved)} outcomeUncertain={Boolean(outcome?.uncertain)} onSaveOutcome={saveOutcome} onPreviewPreviousPlan={previewPreviousPlan} onCopyPreviousPlan={copyPreviousPlan} readOnly planEditable={Boolean(snapshot.capabilities?.sessionPlanWrites && !saved)} planUncertain={Boolean(plan?.uncertain)} onSavePlan={savePlan} requestEditable={Boolean(snapshot.capabilities?.sessionChangeWrites && !saved)} onBeginRequest={reviewRequest} onRequestTimeChange={(patch, reviewed) => requestChange('time', patch, reviewed)} onRequestTrainerChange={(id, reviewed) => requestChange('trainer', id, reviewed)} postponementEditable={Boolean(snapshot.capabilities?.sessionPostponementWrites && !saved)} onPreviewPostponement={previewPostponement} onPostpone={postpone} bookingEditable={Boolean(snapshot.capabilities?.sessionBookingWrites && !saved)} bookingUncertain={Boolean(retainedBooking)} bookingRecovery={retainedBooking?.draft} onLoadTrainers={loadTrainers} onSaveDetails={saveDetails} today={today} policy={policy} user={user} session={session} client={client} trainer={trainer}
     exerciseCatalog={data.exerciseLibrary}
     trainers={data.sessionTrainers ?? data.trainers} messages={data.messages ?? []}
     onOpenClient={fullClient ? () => openClient(client.id) : canLimited ? openLimited : undefined}

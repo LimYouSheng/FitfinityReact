@@ -15,7 +15,7 @@ from app.api.package_notice import package_notice
 from app.api.schemas import Contract
 from app.api.transaction_locks import transaction_lock
 from app.auth.errors import AuthError
-from app.authorization import conflict, unavailable
+from app.authorization import conflict, require_package_management, unavailable
 from app.models.api import PackageReactivationReceipt
 from app.models.people import LifecycleEvent, StaffUser, Trainer
 
@@ -39,7 +39,7 @@ def receipt(session, principal, key):
 
 @supervised_recovery("purchase.reactivate")
 def reconcile(session, principal, key):
-    principal.operations()
+    require_package_management(session, principal)
     saved = receipt(session, principal, key)
     if saved is None:
         raise unavailable()
@@ -54,7 +54,7 @@ def reconcile(session, principal, key):
     target=("identity", "purchase_id"),
 )
 def save(session, principal, identity, purchase_id, key, body):
-    principal.operations()
+    require_package_management(session, principal)
     saved = receipt(session, principal, key)
     digest = hashlib.sha256(
         json.dumps(

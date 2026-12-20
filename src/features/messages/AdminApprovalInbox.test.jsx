@@ -77,3 +77,23 @@ it('restores the original uncertain decision for the selected message', async ()
   expect(screen.getByRole('button', { name: 'Check Original Decision' })).toBeEnabled()
   expect(screen.queryByRole('button', { name: 'Back to Requests' })).toBeNull()
 })
+
+it.each([
+  [{}, 'Share session PDF'],
+  [{ recordingVersion: 7 }, 'Share session PDF and recordings'],
+])('shows the Owner the exact sharing scope for %j', async (scope, name) => {
+  const inputs = {
+    client: { id: 'client', name: 'Amanda Lim' },
+    session: { id: 'session', date: '2026-09-02', from: '18:00', to: '19:00', sessionNumber: 1 },
+    summary: 'Session complete', videos: [{ id: 'squat', name: 'Squat', reps: '8' }], ...scope,
+  }
+  const item = {
+    ...proposal, operation: 'report.session', area: 'sessionPdfSharing',
+    body: { body: { videoIds: ['squat'], ...scope }, review: { proposed: { kind: 'session', inputs } } },
+  }
+  show({ readAdminRequests: vi.fn().mockResolvedValue({ items: [item], pending: null }) })
+  await review()
+  expect(screen.getByRole('heading', { name, exact: true })).toBeInTheDocument()
+  expect(screen.getByText('Squat')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled()
+})

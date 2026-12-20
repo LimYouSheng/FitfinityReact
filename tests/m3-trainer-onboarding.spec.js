@@ -143,10 +143,10 @@ test('M3 owner creates a trainer with rates, phone, availability, controls, iden
   await next(page, 'Trainer Availability')
   await block(page)
   await next(page, 'Permissions')
-  for (const name of ['Availability changes', 'Session time changes', 'Trainer reassignment', 'Fixed weekly schedule changes', 'Add and Edit Clients', 'Manage Client Packages']) {
+  for (const name of ['Manage Schedules', 'Manage Health Forms', 'Add and Edit Clients', 'Manage Client Packages']) {
     await expect(page.getByRole('checkbox', { name, exact: true })).toBeChecked()
   }
-  await page.getByRole('checkbox', { name: 'Session time changes', exact: true }).uncheck()
+  await page.getByRole('checkbox', { name: 'Manage Schedules', exact: true }).uncheck()
   await confirm(page, 'M3 New Trainer')
   await expect(page.getByRole('heading', { name: 'M3 New Trainer', level: 1, exact: true })).toBeVisible()
   await expect(page.getByRole('dialog', { name: 'Leave without saving?', exact: true })).toHaveCount(0)
@@ -155,8 +155,8 @@ test('M3 owner creates a trainer with rates, phone, availability, controls, iden
   expect(result.trainer).toMatchObject({ phone: '+60 123456789', birthday: '1990-01-02', rates: { peak: 85.5, offPeak: 60 }, status: 'active' })
   expect(result.trainer.availability.Sunday).toEqual([['10:00', '12:00']])
   expect(result.trainer.approvalNeeded).toEqual({
-    availability: false, sessionTime: true, trainerReassignment: false, fixedWeeklySchedule: false,
-    addClient: true, managePackages: true,
+    availability: true, sessionTime: true, trainerReassignment: true, fixedWeeklySchedule: true,
+    addClient: true, managePackages: true, healthFormExchange: true,
   })
   expect(result.user).toMatchObject({ role: 'trainer', status: 'active', trainerId: result.trainer.id })
   expect(result.messages).toHaveLength(2)
@@ -180,7 +180,7 @@ test('M3 trainer reset and Back preserve other sections, rates and controls with
   await next(page, 'Trainer Availability')
   await block(page)
   await next(page, 'Permissions')
-  await page.getByRole('checkbox', { name: 'Availability changes', exact: true }).uncheck()
+  await page.getByRole('checkbox', { name: 'Manage Schedules', exact: true }).uncheck()
   await back(page, 'Trainer Availability')
   await removeAvailability(page)
   await expect(page.getByText('No availability blocks added yet.', { exact: true })).toBeVisible()
@@ -198,7 +198,7 @@ test('M3 trainer reset and Back preserve other sections, rates and controls with
   await next(page, 'Training & Rates')
   await next(page, 'Trainer Availability')
   await next(page, 'Permissions')
-  await expect(page.getByRole('checkbox', { name: 'Availability changes', exact: true })).not.toBeChecked()
+  await expect(page.getByRole('checkbox', { name: 'Manage Schedules', exact: true })).not.toBeChecked()
 })
 
 test('M3 trainer availability blocks overlaps and pending days and retains compact controls', async ({ page }) => {
@@ -330,10 +330,10 @@ test('M3 trainer summary shows all sections and saves the reviewed rate and appr
   await expect(heading(page, 'Review & Confirm')).toBeVisible()
   await expect(trainerSummary(page, 'Training & Rates')).toContainText('S$95.50 / session')
   await page.getByRole('button', { name: 'Edit Permissions', exact: true }).click()
-  await page.getByRole('checkbox', { name: 'Session time changes', exact: true }).uncheck()
+  await page.getByRole('checkbox', { name: 'Manage Schedules', exact: true }).uncheck()
   await returnToTrainerReview(page)
-  await expect(trainerSummary(page, 'Permissions')).toContainText('Direct action allowed')
-  await expect(trainerSummary(page, 'Permissions')).toContainText('Session time changesOwner approval needed')
+  await expect(trainerSummary(page, 'Permissions')).toContainText('Manage Health FormsAllowed')
+  await expect(trainerSummary(page, 'Permissions')).toContainText('Manage SchedulesNot allowed')
   expect(await page.evaluate(key => localStorage.getItem(key), KEY)).toBe(before)
   await confirm(page, 'M3 New Trainer')
   await expect(page.getByRole('heading', { name: 'M3 New Trainer', level: 1, exact: true })).toBeVisible()
@@ -341,8 +341,8 @@ test('M3 trainer summary shows all sections and saves the reviewed rate and appr
   expect(result.count).toBe(1)
   expect(result.trainer.rates.peak).toBe(95.5)
   expect(result.trainer.approvalNeeded).toEqual({
-    availability: false, sessionTime: true, trainerReassignment: false, fixedWeeklySchedule: false,
-    addClient: true, managePackages: true,
+    availability: true, sessionTime: true, trainerReassignment: true, fixedWeeklySchedule: true,
+    addClient: true, managePackages: true, healthFormExchange: true,
   })
 })
 
@@ -365,7 +365,7 @@ test('M3 trainer summary General Information edit cannot return with an invalid 
 test('M3 trainer summary availability quick edit checks pending blocks and preserves the other draft sections', async ({ page }) => {
   await begin(page)
   await ready(page)
-  await page.getByRole('checkbox', { name: 'Availability changes', exact: true }).uncheck()
+  await page.getByRole('checkbox', { name: 'Manage Schedules', exact: true }).uncheck()
   await reviewTrainer(page)
   const before = await page.evaluate(key => localStorage.getItem(key), KEY)
   await page.getByRole('button', { name: 'Edit Trainer Availability', exact: true }).click()
@@ -378,8 +378,8 @@ test('M3 trainer summary availability quick edit checks pending blocks and prese
   await expect(heading(page, 'Review & Confirm')).toBeVisible()
   await expect(trainerSummary(page, 'Trainer Availability')).toContainText('Monday')
   await expect(trainerSummary(page, 'Trainer Availability')).toContainText('Sunday')
-  await expect(trainerSummary(page, 'Permissions')).toContainText('Direct action allowed')
-  await expect(trainerSummary(page, 'Permissions')).toContainText('Availability changesOwner approval needed')
+  await expect(trainerSummary(page, 'Permissions')).toContainText('Manage Health FormsAllowed')
+  await expect(trainerSummary(page, 'Permissions')).toContainText('Manage SchedulesNot allowed')
   expect(await page.evaluate(key => localStorage.getItem(key), KEY)).toBe(before)
 })
 
