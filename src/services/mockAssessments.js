@@ -1,5 +1,5 @@
 import { clientProfileDraft } from '../app/clientOnboarding.js'
-import { canEditClientGeneral, managesOperations } from '../app/permissions.js'
+import { canReadForms, canExchangeForms } from '../app/permissions.js'
 import { requireActiveClient } from '../app/clientPackages.js'
 import { requireActiveActor } from '../app/scheduleChanges.js'
 import { businessClock } from '../app/clock.js'
@@ -14,8 +14,9 @@ function read(db, id, actor, write = false) {
   const staff = requireActiveActor(db, actor)
   const client = db.clients.find(item => item.id === id)
   if (write) requireActiveClient(client)
-  if (!client || !(canEditClientGeneral(staff, client, db.trainers) || (!write && managesOperations(staff)))) {
-    throw new Error('Ask the owner to enable Add and Edit Clients for your assigned clients.')
+  const granted = canExchangeForms(staff, db.trainers)
+  if (!client || !canReadForms(staff, client) || (write && !granted)) {
+    throw new Error('Health forms are unavailable for this action.')
   }
   if (write && client.type === 'Couple' && client.people?.length !== 2) stale()
   const people = clientProfileDraft(client, db.settings).people.map((person, index) => {
@@ -62,9 +63,8 @@ export async function saveClientAssessment(id, input, actor) {
   return state.clients.find(client => client.id === id).people[index].assessments[formId]
 }
 
-function ownerRead(personId, db = mockDb.read()) {
+function exchangeRead(personId, db = mockDb.read()) {
   const actor = authService.requireCurrent()
-  if (actor.role !== 'owner') throw new Error('Form file exchange is available to the Owner.')
   const context = read(db, personId.slice(0, personId.lastIndexOf(':')), actor, true)
   const index = context.people.findIndex(person => person.id === personId)
   if (index < 0) stale()
@@ -93,14 +93,14 @@ const reviews = new WeakMap()
 export const mockAssessments = {
   async recoverAssessmentPdfImport() { return { pending: null } },
   async exportAssessmentPdfs({ personId, version }) {
-    const context = ownerRead(personId)
+    const context = exchangeRead(personId)
     if (context.person.version !== version) stale()
     const result = await processPdfs(context)
-    if (ownerRead(personId).staff.id !== context.staff.id) stale()
+    if (exchangeRead(personId).staff.id !== context.staff.id) stale()
     return result
   },
   async reviewAssessmentPdfs({ personId, files }) {
-    const context = ownerRead(personId)
+    const context = exchangeRead(personId)
     if (!context.person.birthday) stale()
     const rows = await processPdfs(context, files)
     const expected = crypto.randomUUID()
@@ -111,7 +111,7 @@ export const mockAssessments = {
     const approved = reviews.get(files)
     if (!approved || approved.expected !== expected) stale()
     mockDb.mutate(db => {
-      const context = ownerRead(personId, db)
+      const context = exchangeRead(personId, db)
       if (approved.actor !== context.staff.id || approved.person !== JSON.stringify(context.person)) stale()
       for (const row of approved.rows) store(context, context.index, row.formId, row.changes, 'draft')
     })

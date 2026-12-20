@@ -6,7 +6,7 @@ import { availabilityBlockError } from '../../app/availability.js'
 import { availabilityBlocks, validateAvailability } from '../../app/scheduleChanges.js'
 import useReviewLifetime from '../../hooks/useReviewLifetime.js'
 
-export default function TrainerAvailabilityEditor({ policy, availability, approvalNeeded, onSave, onCancel, saveDisabled = false }) {
+export default function TrainerAvailabilityEditor({ policy, availability, onSave, onCancel, saveDisabled = false }) {
   const confirm = useActionConfirmation()
   const beginReview = useReviewLifetime(saveDisabled)
   const [blocks, setBlocks] = useState(() => availabilityBlocks(availability))
@@ -26,9 +26,9 @@ export default function TrainerAvailabilityEditor({ policy, availability, approv
     try {
       if (days.length) throw new Error('Add the selected days with Add Time, or deselect them before saving.')
       validateAvailability(blocks)
-      await confirm({ busyLabel: approvalNeeded ? 'Sending' : 'Saving', title: approvalNeeded ? 'Request availability change?' : 'Save availability?',
+      await confirm({ busyLabel: 'Saving', title: 'Save availability?',
         message: `${blocks.length ? 'Save these availability blocks?' : 'Set every day to unavailable?'} Existing booked sessions keep their dates and times.`,
-        confirmLabel: approvalNeeded ? 'Send Request' : 'Save Availability' }, async () => {
+        confirmLabel: 'Save Availability' }, async () => {
         if (isCurrent()) await onSave(blocks)
       })
     } catch (failure) { setError(failure.message) }
@@ -39,7 +39,7 @@ export default function TrainerAvailabilityEditor({ policy, availability, approv
       <h2>Edit Availability</h2>
       <div className="exercise-edit-actions">
         <button data-action-size="schedule" type="button" className="secondary-button" disabled={busy} onClick={onCancel}>Cancel</button>
-        <button data-action-size="schedule" type="button" className="primary-button" disabled={busy || saveDisabled} onClick={save}>{approvalNeeded ? 'Send Request' : 'Save'}</button>
+        <button data-action-size="schedule" type="button" className="primary-button" disabled={busy || saveDisabled} onClick={save}>Save</button>
       </div>
     </div>
     <fieldset className="availability-editor-fields" disabled={busy}>

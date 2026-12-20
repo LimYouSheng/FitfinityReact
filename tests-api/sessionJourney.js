@@ -37,10 +37,10 @@ async function inviteTrainer(page, name, email, weekday, allowAddClient) {
   await button(page, 'Add Time').click()
   await button(page, 'Continue to Permissions').click()
   const permissions = page.locator('.approval-grid input[type="checkbox"]')
-  await expect(permissions).toHaveCount(6)
-  await expect(page.locator('.approval-grid input:checked')).toHaveCount(6)
+  await expect(permissions).toHaveCount(4)
+  await expect(page.locator('.approval-grid input:checked')).toHaveCount(4)
   if (!allowAddClient) await field(page, 'Add and Edit Clients').uncheck()
-  for (const label of ['Availability changes', 'Session time changes', 'Trainer reassignment', 'Fixed weekly schedule changes']) {
+  for (const label of ['Manage Schedules']) {
     await field(page, label).uncheck()
   }
   await button(page, 'Continue to Review & Confirm').click()

@@ -8,7 +8,7 @@ import SessionNotes from './SessionNotes.jsx'
 import SessionOverview from './SessionOverview.jsx'
 import SessionChangeDialogs from './SessionChangeDialogs.jsx'
 import useSessionSchedule from './useSessionSchedule.js'
-import { managesOperations } from '../../app/permissions.js'
+import { adminAllows, canSchedule, managesOperations } from '../../app/permissions.js'
 import { packageForRecord } from '../../app/clientPackages.js'
 import SignaturePad from '../../components/SignaturePad.jsx'
 import { validSignature } from '../../app/signature.js'
@@ -133,7 +133,8 @@ export default function SessionDetailsPage({
   }, [client, session, setRequestKind])
 
   const status = sessionStatus(session.status)
-  const isOwner = managesOperations(user)
+  const isOwner = managesOperations(user) && adminAllows(user, 'sessionContent')
+  const scheduleAllowed = canSchedule(user)
   const assignedTrainer = user.role === 'trainer' && user.trainerId === session.trainerId
   const clientInactive = client.status === 'inactive'
   const purchased = packageForRecord(client, session)
@@ -235,16 +236,16 @@ export default function SessionDetailsPage({
 
   return (
     <>
-      <SessionOverview requestEditable={!readOnly ? sessionEditable : requestEditable && !recordInactive && assignedTrainer && !['completed', 'cancelled'].includes(session.status)} session={session} client={client} trainer={trainer} trainers={trainers}
+      <SessionOverview scheduleAllowed={scheduleAllowed} requestEditable={scheduleAllowed && (!readOnly ? sessionEditable : requestEditable && !recordInactive && assignedTrainer && !['completed', 'cancelled'].includes(session.status))} session={session} client={client} trainer={trainer} trainers={trainers}
         purchased={purchased} clientInactive={!clientIsActive(client)} packageInactive={packageInactive}
-        status={status} pendingChanges={pendingChanges} isOwner={isOwner} sessionEditable={sessionEditable}
-        postponementEditable={(isOwner || assignedTrainer) && (sessionEditable || postponementEditable) && !recordInactive && !['completed', 'cancelled'].includes(session.status)}
-        bookingEditable={(sessionEditable || bookingEditable) && !recordInactive && !['completed', 'cancelled'].includes(session.status)} bookingUncertain={bookingUncertain}
+        status={status} pendingChanges={pendingChanges} isOwner={isOwner} sessionEditable={scheduleAllowed && sessionEditable}
+        postponementEditable={scheduleAllowed && (isOwner || assignedTrainer) && (sessionEditable || postponementEditable) && !recordInactive && !['completed', 'cancelled'].includes(session.status)}
+        bookingEditable={scheduleAllowed && (sessionEditable || bookingEditable) && !recordInactive && !['completed', 'cancelled'].includes(session.status)} bookingUncertain={bookingUncertain}
         activeEditor={activeEditor} setActiveEditor={setActiveEditor} saving={saving}
         setDetailsError={setDetailsError} schedule={schedule} onOpenClient={onOpenClient} onOpenTrainer={onOpenTrainer}>
-        <SessionSummaryExport role={user.role} loadRecording={isOwner || assignedTrainer ? onLoadVideo : undefined} client={client} session={session} displayedSummary={displayedSummary}
+        {adminAllows(user, 'sessionPdfSharing') && <SessionSummaryExport role={user.role} loadRecording={isOwner || assignedTrainer ? onLoadVideo : undefined} client={client} session={session} displayedSummary={displayedSummary}
           recordInactive={recordInactive || (readOnly && !summaryExportEnabled)} activeEditor={activeEditor} requestKind={requestKind}
-          dateError={dateError} checkTrainingDate={checkTrainingDate} saving={saving} setSaving={setSaving} />
+          dateError={dateError} checkTrainingDate={checkTrainingDate} saving={saving} setSaving={setSaving} />}
       </SessionOverview>
 
       {detailsError && !requestKind && !acknowledgementMethod && <FailureFeedback error={detailsError} />}
@@ -267,7 +268,7 @@ export default function SessionDetailsPage({
           onRecoverVideo={onRecoverVideo}
           onResumeVideo={onResumeVideo}
           uncertain={planUncertain}
-          canViewVideo={(!readOnly || videoWorkflows) && (isOwner || assignedTrainer || (readOnly && session.readableByTrainerId === user.trainerId)) && (!activeEditor || activeEditor === 'video')}
+          canViewVideo={(!readOnly || videoWorkflows) && (managesOperations(user) || assignedTrainer || (readOnly && session.readableByTrainerId === user.trainerId)) && (!activeEditor || activeEditor === 'video')}
           timeZone={policy.timeZone}
           editing={activeEditor === 'exercise'}
           onBeginEdit={() => setActiveEditor('exercise')}

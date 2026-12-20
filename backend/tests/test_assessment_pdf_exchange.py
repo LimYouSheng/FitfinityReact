@@ -20,8 +20,10 @@ from app.api.intake import completed_form_count
 from app.assessment_pdf import ASSETS, create_pdf, field_map, read_pdf
 from app.models.assessment_pdf import AssessmentPdfExport, AssessmentPdfOriginal
 from app.models.assessments import ClientAssessmentRevision
-from app.models.people import ClientPerson
+from app.models.people import ClientPerson, Trainer
 from tests.request_budget import request_budget
+from tests.test_admin_api import invitations as invitations
+from tests.test_admin_approvals import identities as identities
 from tests.test_staff_api import api as api
 from tests.test_staff_api import create, trainer_login
 from tests.test_staff_api import person_id as person_id
@@ -339,10 +341,17 @@ def test_import_rejects_invalid_and_stale_files_and_reopens_completed_forms(
 
 
 @pytest.mark.database
-def test_trainer_cannot_export_clinical_forms(
+def test_trainer_exchange_is_independent_and_revocable(
     api, person_id, domain_db, graph, auth_settings, auth_service, fake_cognito
 ):
     trainer_login(api, domain_db, graph, auth_settings, auth_service, fake_cognito)
+    prefix = f"/api/people/{person_id}/assessment-pdfs"
+    exercise_exchange(api, prefix)
+    with domain_db.transaction() as session:
+        trainer = session.get(Trainer, graph["trainer_id"])
+        trainer.can_exchange_health_forms = False
+        trainer.can_add_client = True
+    assert api.get(prefix + "/originals").status_code == 403
     assert (
         api.post(
             f"/api/people/{person_id}/assessment-pdfs/export",
@@ -389,3 +398,44 @@ def test_unsafe_or_ambiguous_pdf_content_is_rejected(tamper):
     writer.write(stream)
     with pytest.raises(ValueError):
         read_pdf(stream.getvalue())
+
+
+def exercise_exchange(api, prefix):
+    assert api.get("/api/portal/context").json()["canExchangeHealthForms"] is True
+    export = api.post(
+        prefix + "/export",
+        json={"expectedPersonVersion": 1},
+        headers={"Idempotency-Key": str(uuid4())},
+    )
+    assert export.status_code == 200, export.text
+    data = {"files": export.json()["files"][:1]}
+    preview = api.post(prefix + "/review", json=data)
+    assert preview.status_code == 200, preview.text
+    data["expected"] = preview.json()["expected"]
+    result = api.post(prefix + "/import", json=data, headers={"Idempotency-Key": str(uuid4())})
+    assert result.status_code == 200, result.text
+    assert len(api.get(prefix + "/originals").json()["items"]) == 1
+
+
+@pytest.mark.database
+def test_admin_exchange_is_independent_and_revocable(api, person_id, identities):
+    identity, use = identities
+    prefix = f"/api/people/{person_id}/assessment-pdfs"
+    exercise_exchange(api, prefix)
+    use("owner")
+    path = f"/api/staff/admins/{identity}"
+    record = api.get(path).json()
+    assert not record["approvalNeeded"]["assessments"]
+    result = api.post(
+        path,
+        json={
+            "expectedVersion": record["version"],
+            "operation": "approvals",
+            "approvalNeeded": {**record["approvalNeeded"], "assessments": True},
+        },
+        headers={"Idempotency-Key": str(uuid4())},
+    )
+    assert result.json()["approvalNeeded"]["assessments"] is True
+    use("admin")
+    assert api.get("/api/portal/context").json()["canExchangeHealthForms"] is False
+    assert api.get(prefix + "/originals").status_code == 403

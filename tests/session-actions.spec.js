@@ -25,7 +25,7 @@ async function start(page, { twice = false, supervised = false, past = false, in
     other.status = 'active'; other.package.status = 'active'
     data.sessions.push({ ...data.sessions[0], id: 'occupied-tail', clientId: other.id, packageId: other.package.id, date: '2026-10-26', from: '10:00', to: '11:00' })
   }
-  for (const trainer of data.trainers) { trainer.status = 'active'; trainer.approvalNeeded.sessionTime = supervised }
+  for (const trainer of data.trainers) { trainer.status = 'active'; Object.assign(trainer.approvalNeeded, { sessionTime: supervised, availability: supervised, trainerReassignment: supervised, fixedWeeklySchedule: supervised }) }
   data.messages = []; data.packageCreditTransactions = []; data.remunerationApprovals = []
   await page.clock.setFixedTime(instant)
   await page.addInitScript(({ key, data }) => { if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(data)) }, { key: KEY, data })
@@ -100,24 +100,18 @@ test('session actions: Undo expires while confirmation is open', async ({ page, 
   await expect(row).toContainText('Undo expired')
 })
 
-test('session actions: supervised postponement is approved then reversed without reopening', async ({ page, isMobile }) => {
-  await start(page, { supervised: true }); const before = await read(page)
-  await selectDemoIdentity(page, 'u-marcus'); await page.goto('/#/sessions/undo-s1'); await waitForPortal(page)
-  await postpone(page, isMobile)
-  expect((await read(page)).sessions).toEqual(before.sessions)
-  await selectDemoIdentity(page, 'u-owner'); await messages(page)
-  const title = 'Postponement request · Postpone Client'
-  await activate(page.getByRole('button', { name: `Open ${title}`, exact: true }), isMobile)
-  await expect(page.getByRole('region', { name: 'Requested change' })).toContainText('Open session · Date/time not set')
-  await activate(page.getByRole('button', { name: 'Approve Request', exact: true }), isMobile)
-  await activate(page.getByRole('dialog', { name: 'Approve request?', exact: true }).getByRole('button', { name: 'Approve Request', exact: true }), isMobile)
-  await expect.poll(async () => (await read(page)).sessions[0].date).toBe(null)
-  await activate(page.getByRole('button', { name: 'Close message', exact: true }), isMobile)
-  const row = page.locator('.message-title-row').filter({ has: page.getByRole('button', { name: `Open ${title}`, exact: true }) })
-  await reverse(page, isMobile, row)
+test('session actions: blocked Trainer sees details without Edit or Postpone', async ({ page }) => {
+  await start(page, { supervised: true })
+  const before = await read(page)
+  await selectDemoIdentity(page, 'u-marcus')
+  await page.goto('/#/sessions/undo-s1')
+  await waitForPortal(page)
+  const overview = page.locator('.session-overview-panel')
+  await expect(overview).toBeVisible()
+  await expect(overview.getByRole('button', { name: /^(Postpone|Edit)$/ })).toHaveCount(0)
   const after = await read(page)
   expect(after.sessions).toEqual(before.sessions)
-  expect(after.messages.find(item => item.request?.type === 'session_postpone').status).toBe('reversed')
+  expect(after.messages.filter(row => row.request?.type === 'session_postpone')).toHaveLength(0)
 })
 
 for (const method of ['signature', 'late_no_show']) test(`session actions: ${method} acknowledgement is final in Messages`, async ({ page, isMobile }) => {
@@ -395,7 +389,7 @@ for (const actor of ['u-owner', 'u-marcus']) for (const entry of ['upcoming', 'a
   await page.getByLabel(owner ? 'Session start time' : 'Requested start time', { exact: true }).fill('13:00')
   await page.getByLabel(owner ? 'Session end time' : 'Requested end time', { exact: true }).fill('14:00')
   await activate(page.getByRole('button', { name: 'Save', exact: true }), isMobile)
-  await activate(page.getByRole('dialog', { name: owner ? 'Save session details?' : 'Submit time-change request?', exact: true }).getByRole('button', { name: owner ? 'Save Changes' : 'Submit Request', exact: true }), isMobile)
+  await activate(page.getByRole('dialog', { name: owner ? 'Save session details?' : 'Change session time?', exact: true }).getByRole('button', { name: 'Save Changes', exact: true }), isMobile)
   await expect.poll(async () => (await read(page)).sessions[0].scheduleState).toBe('scheduled')
   const after = await read(page)
   expect(after.sessions[0]).toMatchObject({ id: 'undo-s1', date: '2026-10-13', sessionNumber: 1 })

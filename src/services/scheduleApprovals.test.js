@@ -1,3 +1,6 @@
+import { SCHEDULE_FIELDS } from '../app/constants.js'
+import { validateAvailability } from '../app/scheduleChanges.js'
+import { historicalSchedule } from '../test/historicalSchedule.js'
 import { renumberPackageSessions } from '../app/sessionRules.js'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { mockDb } from './mockDb.js'
@@ -28,16 +31,27 @@ beforeEach(() => {
   })
 })
 afterEach(() => vi.useRealTimers())
-it('supervised availability preserves approved data and creates linked pending messages', async () => {
-  const before = mockDb.read().trainers
-  expect((await trainerService.saveAvailability('t1',blocks,trainer)).outcome).toBe('requested')
-  expect(mockDb.read().trainers).toEqual(before)
-  const request = pending('trainer_availability')
-  expect(request.request.newAvailability.Monday).toEqual([['09:00','12:00']])
-  expect(mockDb.read().messages.find(message => message.requestId === request.id)).toMatchObject({status:'pending',recipientTrainerId:'t1'})
+function previousAvailability() {
+  const oldAvailability = mockDb.read().trainers.find(row => row.id === 't1').availability
+  return historicalSchedule('trainer_availability', { oldAvailability, newAvailability: validateAvailability(blocks) })
+}
+function previousWeekly() {
+  const oldSlots = mockDb.read().clients.find(row => row.id === 'c1').fixedWeeklySchedule
+  return historicalSchedule('fixed_weekly_schedule', { clientId: 'c1', oldSlots, newSlots: nextSlots })
+}
+function grantSchedule() {
+  mockDb.mutate(db => {
+    const settings = db.trainers.find(row => row.id === 't1').approvalNeeded
+    for (const field of SCHEDULE_FIELDS) settings[field] = false
+  })
+}
+it('blocks availability without changing data or sending a request', async () => {
+  const before = mockDb.read()
+  await expect(trainerService.saveAvailability('t1', blocks, trainer)).rejects.toThrow('Manage Schedules')
+  expect(mockDb.read()).toEqual(before)
 })
 it('autonomous availability changes immediately and emits a related message', async () => {
-  mockDb.mutate(db => { db.trainers.find(item => item.id==='t1').approvalNeeded.availability=false })
+  grantSchedule()
   expect((await trainerService.saveAvailability('t1',blocks,trainer)).outcome).toBe('applied')
   expect(mockDb.read().trainers.find(item=>item.id==='t1').availability.Monday).toEqual([['09:00','12:00']])
   expect(pending('trainer_availability')).toBeUndefined()
@@ -54,37 +68,32 @@ it('overlapping availability fails without any partial writes', async () => {
   expect(mockDb.read()).toEqual(before)
 })
 it('availability approval applies every proposed day and settles the receipt', async () => {
-  await trainerService.saveAvailability('t1',blocks,trainer);const request=pending('trainer_availability')
+  previousAvailability();const request=pending('trainer_availability')
   await requestService.resolve(request.id,'approved',owner)
   const db=mockDb.read()
   expect(db.trainers.find(item=>item.id==='t1').availability).toEqual({Monday:[['09:00','12:00']],Tuesday:[],Wednesday:[['09:00','12:00']],Thursday:[],Friday:[],Saturday:[],Sunday:[]})
   expect(db.messages.filter(item=>item.requestId===request.id).every(item=>item.status==='approved')).toBe(true)
 })
 it('availability rejection preserves trainers and sessions', async () => {
-  await trainerService.saveAvailability('t1',blocks,trainer);const before=mockDb.read()
+  previousAvailability();const before=mockDb.read()
   await requestService.resolve(pending('trainer_availability').id,'rejected',owner)
   expect(mockDb.read().trainers).toEqual(before.trainers);expect(mockDb.read().sessions).toEqual(before.sessions)
 })
 it('stale availability is not overwritten and the request remains rejectable', async () => {
-  await trainerService.saveAvailability('t1',blocks,trainer);const request=pending('trainer_availability')
+  previousAvailability();const request=pending('trainer_availability')
   mockDb.mutate(db=>{db.trainers.find(item=>item.id==='t1').availability.Monday=[['07:00','08:00']]})
   const before=mockDb.read()
   await expect(requestService.resolve(request.id,'approved',owner)).rejects.toThrow('changed')
   expect(mockDb.read()).toEqual(before)
   await requestService.resolve(request.id,'rejected',owner)
 })
-it('supervised weekly change leaves client and every session unchanged until approval', async () => {
-  const before=mockDb.read()
-  expect((await clientService.saveFixedWeeklySchedule('c1',nextSlots,trainer)).outcome).toBe('requested')
-  expect(mockDb.read().clients).toEqual(before.clients);expect(mockDb.read().sessions).toEqual(before.sessions)
-  const request=pending('fixed_weekly_schedule')
-  expect(mockDb.read().messages.find(item=>item.requestId===request.id)).toMatchObject({
-    status: 'pending', recipientTrainerId: 't1', title: 'Weekly schedule change · Amanda Lim',
-    body: 'Requested by Marcus Tan\nMonday · 18:00–19:00\n→ Monday · 19:00–20:00',
-  })
+it('blocks weekly changes without changing data or sending a request', async () => {
+  const before = mockDb.read()
+  await expect(clientService.saveFixedWeeklySchedule('c1', nextSlots, trainer)).rejects.toThrow('Manage Schedules')
+  expect(mockDb.read()).toEqual(before)
 })
 it('weekly approval changes every upcoming booking including custom times and replacement trainers, keeping plans, IDs and credits', async () => {
-  await clientService.saveFixedWeeklySchedule('c1',nextSlots,trainer);const before=mockDb.read()
+  previousWeekly();const before=mockDb.read()
   await requestService.resolve(pending('fixed_weekly_schedule').id,'approved',owner)
   const db=mockDb.read()
   const expected = structuredClone(before.sessions)
@@ -94,14 +103,14 @@ it('weekly approval changes every upcoming booking including custom times and re
   expect(db.packageCreditTransactions).toEqual(before.packageCreditTransactions)
 })
 it('a conflict introduced while weekly request is pending rolls back the whole approval', async () => {
-  await clientService.saveFixedWeeklySchedule('c1',nextSlots,trainer);const request=pending('fixed_weekly_schedule')
+  previousWeekly();const request=pending('fixed_weekly_schedule')
   mockDb.mutate(db=>{db.sessions.push({...db.sessions[0],id:'conflict',clientId:'c2',from:'19:30',to:'20:30'})})
   const before=mockDb.read()
   await expect(requestService.resolve(request.id,'approved',owner)).rejects.toThrow('conflicts')
   expect(mockDb.read()).toEqual(before)
 })
 it('stale weekly requests cannot overwrite a later schedule', async () => {
-  await clientService.saveFixedWeeklySchedule('c1',nextSlots,trainer);const request=pending('fixed_weekly_schedule')
+  previousWeekly();const request=pending('fixed_weekly_schedule')
   mockDb.mutate(db=>{db.clients.find(item=>item.id==='c1').fixedWeeklySchedule[0].from='18:30'})
   const before=mockDb.read()
   await expect(requestService.resolve(request.id,'approved',owner)).rejects.toThrow('changed')
@@ -113,7 +122,7 @@ it('owner direct changes use the same future-session update path', async () => {
   expect(pending('fixed_weekly_schedule')).toBeUndefined()
 })
 it('autonomous weekly changes use the same future-session update path', async () => {
-  mockDb.mutate(db=>{db.trainers.find(item=>item.id==='t1').approvalNeeded.fixedWeeklySchedule=false})
+  grantSchedule()
   expect((await clientService.saveFixedWeeklySchedule('c1',nextSlots,trainer)).outcome).toBe('applied')
   expect(mockDb.read().sessions[0].from).toBe('19:00')
 })
@@ -129,8 +138,9 @@ it('weekly changes cannot be submitted by an unassigned trainer', async () => {
 })
 function dbTrainer(id) {return mockDb.read().users.find(user=>user.trainerId===id)}
 it('setting availability to unavailable does not move or cancel booked sessions', async () => {
-  await trainerService.saveAvailability('t1',[],trainer);const before=mockDb.read()
-  await requestService.resolve(pending('trainer_availability').id,'approved',owner)
+  grantSchedule()
+  const before = mockDb.read()
+  await trainerService.saveAvailability('t1', [], trainer)
   expect(Object.values(mockDb.read().trainers.find(item=>item.id==='t1').availability).flat()).toEqual([])
   expect(mockDb.read().sessions).toEqual(before.sessions)
 })
@@ -168,14 +178,13 @@ it('keeps past and started sessions and inactive-package sessions unchanged and 
   for (const id of ['inactive-package', 'started', 'past', 'completed']) expect(mockDb.read().sessions.find(item => item.id === id)).toEqual(before.sessions.find(item => item.id === id))
 })
 
-it('applies changed weekdays to individually rescheduled bookings after approval', async () => {
+it('applies changed weekdays to individually rescheduled bookings directly', async () => {
   mockDb.mutate(db => {
     Object.assign(db.sessions.find(row => row.id === 'ad-hoc'), { date: '2026-10-01', from: '09:00', to: '10:00' })
   })
   const slots = nextSlots.map(slot => ({ ...slot, day: 'Wednesday' }))
+  grantSchedule()
   await clientService.saveFixedWeeklySchedule('c1', slots, trainer)
-  expect(mockDb.read().sessions.find(row => row.id === 'ad-hoc').date).toBe('2026-10-01')
-  await requestService.resolve(pending('fixed_weekly_schedule').id, 'approved', owner)
   const db = mockDb.read()
   expect(db.sessions.find(row => row.id === 'ad-hoc')).toMatchObject({date: '2026-09-30', from: '19:00', to: '20:00'})
   expect(db.sessions.find(row => row.id === 'replacement')).toMatchObject({date: '2026-10-07', trainerId: 't2'})

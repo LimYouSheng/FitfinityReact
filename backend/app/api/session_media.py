@@ -7,6 +7,7 @@ from uuid import UUID, uuid4
 from sqlalchemy import func, select
 
 from app.api import session_plans, session_reads
+from app.api.admin_supervision import require_admin_access
 from app.api.exercise_library import evidence
 from app.api.package_action_review import digest
 from app.api.session_media_schemas import (
@@ -126,6 +127,7 @@ def view(row):
 
 
 def reserve(session, principal, key, body, bucket):
+    require_admin_access(session, principal, "sessionContent")
     """Reserve only a reviewed writable target; the private original command cannot drift."""
     fingerprint = digest(body.model_dump(mode="json"))
     found = session.scalar(
@@ -234,6 +236,7 @@ def retire(session, asset, now, reason):
 
 @journal("session.recording")
 def commit(session, principal, key, checked):
+    require_admin_access(session, principal, "sessionContent")
     """Publish verified bytes and one receipt atomically, after the second authority check."""
     row, current, context, asset = prepared_context(session, principal, key)
     if row.state == "completed":

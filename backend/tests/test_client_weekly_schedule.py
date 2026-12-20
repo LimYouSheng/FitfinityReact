@@ -13,7 +13,7 @@ from sqlalchemy.exc import DBAPIError
 from app.api import client_weekly_schedule as weekly
 from app.api import client_weekly_schedule_save as command
 from app.models.api import ClientWeeklyScheduleReceipt
-from app.models.communications import ChangeRequest, RequestSlot, SessionEvent
+from app.models.communications import ChangeRequest, SessionEvent
 from app.models.people import Client, Trainer
 from app.models.training import PackagePurchase, PurchaseScheduleSlot, TrainingSession
 from app.persistence import acknowledge, add_client, add_purchase
@@ -154,25 +154,21 @@ def test_current_trainer_follows_current_approval_controls(
         session.get(Trainer, graph["trainer_id"]).approve_weekly_schedule = supervised
         session.get(Client, graph["client_id"]).trainer_id = replacement
     trainer_login(api, domain_db, graph, auth_settings, auth_service, fake_cognito)
-    assert read(api, graph)["trainerId"] == str(graph["trainer_id"])
-    before, body = snapshot(domain_db), payload(api, graph)
-    result = save(api, graph, body)
-    assert result.status_code == 200, result.text
-    assert result.json()["outcome"] == ("requested" if supervised else "applied")
     if supervised:
+        before = snapshot(domain_db)
+        response = api.get(f"/api/clients/{graph['client_id']}/weekly-schedule-review")
+        assert response.status_code == 403
         assert snapshot(domain_db) == before
-        duplicate = save(api, graph, body)
-        assert duplicate.json() == result.json()
-        with domain_db.transaction() as session:
-            assert session.scalar(select(func.count()).select_from(ChangeRequest)) == 1
-            slots = session.scalars(select(RequestSlot).order_by(RequestSlot.side)).all()
-            assert len(slots) == 2 and slots[0].slot_identity == slots[1].slot_identity
-            assert {s.starts_at for s in slots} == {time(10), time(11)}
-        assert api.get("/api/messages").status_code == 200
     else:
-        with domain_db.transaction() as session:
-            assert session.scalar(select(ChangeRequest)) is None
-            assert session.get(TrainingSession, graph["second_session_id"]).starts_at == time(11)
+        assert read(api, graph)["trainerId"] == str(graph["trainer_id"])
+        result = save(api, graph, payload(api, graph))
+        assert result.status_code == 200
+        assert result.json()["outcome"] == "applied"
+    with domain_db.transaction() as session:
+        assert session.scalar(select(ChangeRequest)) is None
+        assert session.get(TrainingSession, graph["second_session_id"]).starts_at == time(
+            10 if supervised else 11
+        )
 
 
 def test_inactive_current_purchase_retains_sessions_but_updates_standing_times(
@@ -485,24 +481,21 @@ def test_weekly_change_on_shared_calendar_checks_conflict_and_restores_exact_tim
     assert calendar() == original
 
 
-def test_pending_weekly_requests_match_both_sides_without_repeated_reads(
+def test_weekly_revocation_between_review_and_save(
     api, graph, domain_db, fake_cognito, auth_service, auth_settings, future
 ):
+    with domain_db.transaction() as session:
+        session.get(Trainer, graph["trainer_id"]).approve_weekly_schedule = False
     trainer_login(api, domain_db, graph, auth_settings, auth_service, fake_cognito)
     data = payload(api, graph)
-    results = []
+    with domain_db.transaction() as session:
+        session.get(Trainer, graph["trainer_id"]).approve_weekly_schedule = True
+    before = snapshot(domain_db)
     for hour in [11, 12, 13, 14]:
         data["slots"][0].update(startsAt=f"{hour}:00", endsAt=f"{hour + 1}:00")
         with request_budget(domain_db, fake_cognito, reads=1, statements=25):
-            result = save(api, graph, data)
-        assert result.status_code == 200, result.text
-        results.append(result.json()["requestId"])
-    assert len(set(results)) == 4
-    data["slots"][0].update(startsAt="12:00", endsAt="13:00")
-    with request_budget(domain_db, fake_cognito, reads=1, statements=15):
-        duplicate = save(api, graph, data)
-    assert duplicate.json()["requestId"] == results[1]
-    assert read(api, graph)["expected"] == data["expected"]
+            assert save(api, graph, data).status_code == 403
+    assert snapshot(domain_db) == before
 
 
 @pytest.mark.parametrize("action", ["preview", "save", "availability"])

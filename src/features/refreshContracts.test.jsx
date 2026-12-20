@@ -44,11 +44,11 @@ it('approval edits retain the reviewed version across refresh and close before p
   expect(general().queryByRole('button', { name: 'Edit', exact: true })).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Permissions' }))
   fireEvent.click(section().getByRole('button', { name: 'Edit', exact: true }))
-  fireEvent.click(section().getByRole('checkbox', { name: 'Availability changes' }))
+  fireEvent.click(section().getByRole('checkbox', { name: 'Manage Schedules' }))
   rerender(<TrainerProfilePage {...props} trainer={{ ...props.trainer, version: 9 }} />)
   fireEvent.click(section().getByRole('button', { name: 'Save', exact: true }))
   fireEvent.click(await screen.findByRole('button', { name: 'Save Controls', exact: true }))
-  await waitFor(() => expect(save).toHaveBeenCalledWith({ ...props.trainer.approvalNeeded, availability: !props.trainer.approvalNeeded.availability }, 1))
+  await waitFor(() => expect(save).toHaveBeenCalledWith({ ...props.trainer.approvalNeeded, availability: false, sessionTime: false, fixedWeeklySchedule: false, trainerReassignment: false }, 1))
   await waitFor(() => expect(reloaded).toHaveBeenCalledTimes(1))
 })
 

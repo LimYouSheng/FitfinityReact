@@ -117,6 +117,11 @@ test.beforeEach(async ({ page }, testInfo) => {
   await page.clock.setFixedTime(new Date('2026-09-02T04:00:00Z'))
   // These session workflows exercise a known ad-hoc booking on the clock date.
   const data = structuredClone(seed)
+  if (testInfo.title.startsWith('assigned trainer can edit fixed') || testInfo.title.startsWith('trainer session details use inline')) {
+    Object.assign(data.trainers.find(row => row.id === 't1').approvalNeeded, {
+      availability: false, sessionTime: false, trainerReassignment: false, fixedWeeklySchedule: false,
+    })
+  }
   data.sessions.find(item => item.id === 's1').date = '2026-09-02'
   if (['blank exercise blocks save and cancelling it releases Add Exercise', 'exercise plan saves to display rows and overall Edit returns to editor'].includes(testInfo.title)) {
     // These two workflows explicitly require an empty plan; the demo now plans every booking.
@@ -362,7 +367,7 @@ test('client status is visible at the card edge and lifecycle action is last', a
   await expect(header).not.toContainText(/credits left/i)
 })
 
-test('assigned supervised trainer can edit fixed weekly schedule and submits request', async ({ page }) => {
+test('assigned trainer can edit fixed weekly schedule directly', async ({ page }) => {
   await selectDemoIdentity(page, 'u-marcus')
   await expect(page.getByRole('heading', { name: 'Welcome back, Marcus Tan' })).toBeVisible()
 
@@ -401,7 +406,7 @@ test('assigned supervised trainer can edit fixed weekly schedule and submits req
   await expect(page.getByRole('heading', { name: 'Welcome back, Chau' })).toBeVisible()
 
   await clickMessages(page)
-  await expect(page.getByText('Weekly schedule change · Amanda Lim')).toBeVisible()
+  await expect(page.getByText('Weekly schedule updated · Amanda Lim')).toBeVisible()
 })
 
 test('message becomes read on close and retains consistent row styling', async ({ page }) => {
@@ -1183,14 +1188,14 @@ test('trainer session details use inline booking fields from one Edit entry', as
   await overview.getByLabel('Requested start time').fill('18:00')
   await overview.getByLabel('Requested session date').fill('2026-09-04')
   await overview.getByRole('button', { name: 'Save' }).click()
-  await confirmAction(page, 'Submit time-change request?', 'Submit Request')
-  await expect(page.getByRole('status')).toHaveText('Session change submitted for approval.')
-  await expect(page.getByText(/Wednesday,/).first()).toBeVisible()
+  await confirmAction(page, 'Change session time?', 'Save Changes')
+  await expect(page.getByRole('status')).toHaveText('Session updated.')
+  await expect(overview).toContainText('04/09/2026')
   await overview.getByRole('button', { name: 'Edit', exact: true }).click()
   await overview.getByLabel('Requested session date').fill('2026-09-05')
   await overview.getByRole('button', { name: 'Save' }).click()
-  await page.clock.setFixedTime(new Date('2026-09-02T10:00:00Z'))
-  await confirmAction(page, 'Submit time-change request?', 'Submit Request')
+  await page.clock.setFixedTime(new Date('2026-09-04T10:00:00Z'))
+  await confirmAction(page, 'Change session time?', 'Save Changes')
   await expect(overview).toBeVisible()
   await expectSingleLineWarning(overview, 'before the session starts')
   await expect(overview.getByRole('button', { name: 'Save' })).toBeDisabled()
@@ -1200,7 +1205,7 @@ test('trainer session details use inline booking fields from one Edit entry', as
   await overview.getByRole('button', { name: 'Cancel', exact: true }).click()
   await expect(overview.getByRole('button', { name: 'Export Summary' })).toBeVisible()
   await expect(overview.getByRole('button', { name: 'Postpone' })).toBeVisible()
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('fitfinity-m2-demo-db-v4')).messages.filter(message => message.request?.type === 'session_time' && message.request.sessionId === 's1').length)).toBe(1)
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('fitfinity-m2-demo-db-v4')).messages.filter(message => message.request?.type === 'session_time' && message.request.sessionId === 's1').length)).toBe(0)
 })
 
 test('normal acknowledgement completes session and records one debit state', async ({ page }) => {

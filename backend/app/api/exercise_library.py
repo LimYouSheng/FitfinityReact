@@ -7,6 +7,7 @@ from uuid import uuid4
 
 from sqlalchemy import func, or_, select
 
+from app.api.admin_supervision import require_admin_access
 from app.api.directory import MAX_RECORDS, bounded, check_capacity
 from app.api.library_schemas import Catalogue, LibraryExercise, LibraryIntentView, LibraryMedia
 from app.auth.errors import AuthError
@@ -119,6 +120,7 @@ def unique_name(session, identity, name):
 def reserve(session, principal, key, body, bucket):
     """Allocate an invisible draft and immutable object key without publishing missing bytes."""
     principal.operations()
+    require_admin_access(session, principal, "exerciseLibrary")
     digest = hashlib.sha256(
         json.dumps(body.model_dump(mode="json"), sort_keys=True).encode()
     ).hexdigest()

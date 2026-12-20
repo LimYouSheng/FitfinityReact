@@ -161,8 +161,8 @@ def test_required_admin_approval_cannot_be_bypassed_by_email_route(
 
     enable(api, identities, "progressReportSharing")
     response = post(api, "/api/report-email/review", email_selection)
-    assert response.status_code == 409, response.text
-    assert response.json()["error"]["code"] == "REPORT_APPROVAL_REQUIRED"
+    assert response.status_code == 403, response.text
+    assert response.json()["error"]["code"] == "forbidden"
     with domain_db.transaction() as session:
         assert session.scalar(select(EmailDelivery)) is None
 

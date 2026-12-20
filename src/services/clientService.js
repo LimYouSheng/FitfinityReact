@@ -386,46 +386,7 @@ export const clientService = {
         throw new Error('Assigned trainer is not active.')
       }
 
-      if (trainer.approvalNeeded?.fixedWeeklySchedule !== false) {
-        outcome = 'requested'
-
-        const requestId = messageId('schedule-request-owner')
-        db.messages.push({
-          id: requestId,
-          createdAt: new Date().toISOString(),
-          recipientRole: 'owner',
-          clientId: client.id,
-          trainerId: trainer.id,
-          title: `Weekly schedule change · ${client.name}`,
-          body: `Requested by ${trainer.name}`,
-          kind: 'schedule_request',
-          status: 'pending',
-          readBy: {},
-          request: {
-            type: 'fixed_weekly_schedule',
-            clientId: client.id,
-            trainerId: trainer.id,
-            oldSlots: previousSlots,
-            newSlots: nextSlots,
-          },
-        })
-
-        db.messages.push({
-          id: messageId('schedule-request-trainer'),
-          requestId,
-          createdAt: new Date().toISOString(),
-          recipientTrainerId: trainer.id,
-          clientId: client.id,
-          trainerId: trainer.id,
-          title: `Weekly schedule change · ${client.name}`,
-          body: `Requested by ${trainer.name}\n${describeSlots(previousSlots)}\n→ ${describeSlots(nextSlots)}`,
-          kind: 'schedule_request',
-          status: 'pending',
-          readBy: {},
-        })
-
-        return
-      }
+      if (trainer.approvalNeeded?.fixedWeeklySchedule !== false) throw new Error('Manage Schedules is disabled.')
 
       applyWeeklySchedule(db, client, nextSlots)
 

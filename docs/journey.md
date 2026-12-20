@@ -1,6 +1,12 @@
 # Fitfinity complete journey
 
-*Last updated · 20 December 2026, 18:39 SGT*
+*Last updated · 20 December 2026, 21:06 SGT*
+
+## Staff permissions
+
+20 December 2026, 21:06 SGT
+
+The Owner chose direct allow or block for all 19 controls. Admins and Trainers use the same client, package and form labels. Manage Health Forms defaults on and preserves read access within scope when disabled. The migration blocks mixed groups and stops on unresolved requests. Remuneration approval and client acknowledgement keep their existing rules. Before deployment, verify [the upgrade steps](deployment/workflows/index.md) and [access rules](business-rules.md#br-004). The earlier Admin sharing design below is superseded by Manage Sessions and Schedules.
 
 ## Admin session sharing
 

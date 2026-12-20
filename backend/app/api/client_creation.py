@@ -11,7 +11,7 @@ from pydantic import Field, StrictInt, StrictStr, field_validator, model_validat
 from sqlalchemy import select, text
 
 from app.alerts import stage
-from app.api.admin_supervision import supervised, supervised_recovery
+from app.api.admin_supervision import require_admin_access, supervised, supervised_recovery
 from app.api.assessments import audit, safe_answers
 from app.api.client_details import Emergency, Phone
 from app.api.client_matching import MatchedSlot, Preference, PurchaseRequest
@@ -166,6 +166,10 @@ def create(session, principal, key, body):
         raise AuthError(
             "forbidden", "Create clients for your own assignment without health records.", 403
         )
+    if any(person.assessments for person in body.people):
+        require_admin_access(session, principal, "assessments")
+    if body.packageId is not None:
+        require_admin_access(session, principal, "clientPackages")
     prepared = prepare_purchase(session, body) if body.packageId is not None else None
     trainer = prepared.trainer if prepared else None
     people = [

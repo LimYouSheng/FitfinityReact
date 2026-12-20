@@ -4369,3 +4369,24 @@ body main .panel.detail-surface>.section-head button.security-status{display:gri
 .matching-inputs .onboarding-field input[type=time]{width:100%;min-width:0;height:44px}
 .matching-inputs input[readonly]{opacity:.82;pointer-events:none}
 .matching-day p{margin:0}
+
+/* Permission explanations share the same trigger on read and edit screens. */
+body .approval-grid .approval-setting{align-items:stretch;gap:4px;min-height:44px}
+body .detail-surface .approval-grid .approval-setting{min-height:44px;padding-block:0}
+.approval-setting .permission-choice{display:flex;flex:1;min-width:0;align-items:center;gap:10px;padding-block:8px;color:inherit;font:inherit}
+body .approval-setting button.permission-info{align-self:center;display:grid;place-items:center;width:40px;min-width:40px;height:42px;padding:0;color:light-dark(#555e82,#b8bce1);background:transparent;box-shadow:none;border:0;-webkit-tap-highlight-color:transparent;margin:0 -7px 0 0;flex:none}
+body .approval-setting .permission-info:is(:hover,:focus-visible){color:light-dark(#4523b7,#ece8ff)}
+body .approval-setting .permission-info:focus-visible{outline:2px solid var(--blue);outline-offset:-4px}
+.approval-setting .info-anchor{align-self:center;display:flex;flex:none}
+body .approval-setting button.permission-info[aria-expanded=true]{color:light-dark(#4b26b7,#eeeaff)}
+body .approval-setting .permission-details{--tip-x:50%;position:fixed;z-index:3000;margin:0;box-sizing:border-box;--tip-bg:light-dark(#fff,#292c41);background:var(--tip-bg);color:light-dark(#232740,#f5f5fc);width:min(296px,calc(100vw - 20px));padding:13px 15px;border:0;outline:0;border-radius:9px;box-shadow:0 5px 26px light-dark(#1c274329,#0008);font-size:13px;line-height:1.4;font-weight:400;max-height:calc(100dvh - 20px);cursor:auto;text-align:left}
+body .permission-details::before{position:absolute;content:"";left:var(--tip-x);width:12px;height:12px;top:0;background:var(--tip-bg);transform:translate(-50%,-50%) rotate(45deg)}
+body .permission-details[data-direction=up]::before{top:100%}
+body .permission-details ul{padding:0 0 0 15px;margin:0;list-style:disc}
+body .permission-details li{padding-left:1px;margin:0}
+body .permission-details li+li{margin-top:3px}
+body .permission-details li::marker{color:light-dark(#5039b1,#b7b4e8)}
+body .permission-details dl{display:grid;grid-template-columns:auto 1fr;gap:5px 10px;margin:12px 0 0;padding:0}
+body .permission-details :is(dt,dd){margin:0;padding:0;font-size:13px;line-height:1.4}
+body .permission-details dt{font-weight:650;color:light-dark(#4125ac,#cfcefa)}
+body .permission-details p{font-size:12px;line-height:1.4;color:light-dark(#57627a,#c1c5d7);margin:9px 0 0;padding:0}

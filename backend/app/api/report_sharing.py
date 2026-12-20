@@ -13,6 +13,7 @@ from app.api.admin_supervision import (
     digest,
     original_proposal,
     pending_response,
+    require_admin_access,
     supervised,
 )
 from app.api.dependencies import authorized_transaction
@@ -20,7 +21,6 @@ from app.api.routes import RequestKey
 from app.api.schemas import ERROR_RESPONSES, Contract
 from app.auth.errors import AuthError
 from app.authorization import client_record, conflict, unavailable
-from app.models.admin_management import AdminApprovalRequirement
 from app.models.admin_requests import AdminOperationRequest
 from app.models.training import PackagePurchase
 
@@ -171,6 +171,11 @@ def review(session, principal, body):
 
 
 def checked_review(session, principal, body):
+    require_admin_access(
+        session,
+        principal,
+        "sessionPdfSharing" if body.kind == "session" else "progressReportSharing",
+    )
     viewed = review(session, principal, body)
     if viewed.expected != body.expected:
         raise conflict()
@@ -207,10 +212,14 @@ def session_pdf(session, principal, key, body):
 @router.post("/review", response_model=ReportReview)
 def review_report(body: ReportSelection, request: Request, key: RequestKey):
     with authorized_transaction(request, staff_write=True) as (session, principal):
+        require_admin_access(
+            session,
+            principal,
+            "sessionPdfSharing" if body.kind == "session" else "progressReportSharing",
+        )
         result = review(session, principal, body)
         if principal.role == "admin" and body.recordingVersion is not None:
-            policy = session.get(AdminApprovalRequirement, (principal.user_id, "sessionPdfSharing"))
-            result.directRecordingShare = policy is not None and not policy.required
+            result.directRecordingShare = True
         return result
 
 

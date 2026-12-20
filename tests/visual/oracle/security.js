@@ -34,10 +34,10 @@ export async function security({ id, page, open, data, tab, click, button, theme
     if (id === 295) {
       const defaults = page.getByRole('region', { name: 'Default', exact: true })
       await defaults.getByRole('button', { name: 'Default' }).click()
-      await expect(defaults.getByRole('heading', { level: 4 })).toHaveText(['Clients', 'Trainers', 'Sessions', 'Packages', 'Sharing'])
-      await expect(defaults.getByRole('checkbox', { checked: true })).toHaveCount(15)
-      await expect(page.getByRole('checkbox')).toHaveCount(15)
-      await expect(defaults.getByRole('checkbox', { name: 'Share session PDFs and recordings', exact: true })).toBeChecked()
+      await expect(defaults.getByRole('heading', { level: 4 })).toHaveText(['Clients', 'Trainers', 'Sessions', 'Packages'])
+      await expect(defaults.getByRole('checkbox', { checked: true })).toHaveCount(9)
+      await expect(page.getByRole('checkbox')).toHaveCount(9)
+      await expect(defaults.getByRole('checkbox', { name: 'Manage Sessions and Schedules', exact: true })).toBeChecked()
       await expect(toggle).toHaveAttribute('aria-expanded', 'false')
       return
     }

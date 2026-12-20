@@ -108,12 +108,16 @@ async function openTrainerProfile(open, page) {
 }
 
 async function availability({ id, page, open, data, tab, click, field }) {
-  data.trainers[0].approvalNeeded.availability = id >= 44
+  for (const key of ['availability', 'sessionTime', 'trainerReassignment', 'fixedWeeklySchedule']) data.trainers[0].approvalNeeded[key] = id === 44
   await openTrainerProfile(open, page)
   await tab('Availability')
   await expect(page.locator('.week-detail').first()).toBeVisible()
   if (id === 42) return
-  await click(id === 43 ? 'Edit' : 'Request Change')
+  if (id === 44) {
+    await expect(page.getByRole('button', { name: /^(Edit|Request Change)$/ })).toHaveCount(0)
+    return
+  }
+  await click('Edit')
   await expect(page.locator('.availability-editor-fields')).toBeVisible()
   if (id !== 45) return
   await click('Remove Friday 18:00–20:00')
@@ -125,8 +129,27 @@ async function availability({ id, page, open, data, tab, click, field }) {
   // amounts. Start from the top before the dialog locks the background.
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
-  await click('Send Request')
-  await expect(page.getByRole('dialog', { name: 'Request availability change?' })).toBeVisible()
+  await click('Save')
+  await expect(page.getByRole('dialog', { name: 'Save availability?' })).toBeVisible()
+}
+
+async function checkPermissionHelp(page, label, action) {
+  const info = page.getByRole('button', { name: 'About ' + label, exact: true })
+  const values = () => page.getByRole('checkbox').evaluateAll(items => items.map(item => item.checked))
+  const before = await values()
+  const touch = await page.evaluate(() => navigator.maxTouchPoints > 0)
+  if (touch) await info.tap()
+  else await info.hover()
+  const panel = page.getByRole('tooltip')
+  await expect(panel).toBeVisible()
+  await expect(panel).toContainText(action)
+  await expect(panel).toHaveCSS('border-top-width', '0px')
+  await expect(panel).toBeInViewport({ ratio: 0.99 })
+  if (touch) await page.touchscreen.tap(6, 6)
+  else await page.mouse.move(1, 1)
+  await expect(panel).toHaveCount(0)
+  expect(await values()).toEqual(before)
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
 }
 
 export async function directory(ui) {
@@ -135,19 +158,23 @@ export async function directory(ui) {
     const delegated = id === 259
     data.users.find(user => user.id === 'jamie').dangerZone = { trainerRates: false, remuneration: false, trainerGrants: delegated, resetTrainerAuthenticators: false }
     data.trainers.find(row => row.id === 't1').approvalNeeded = {
-      availability: false, sessionTime: true, trainerReassignment: true, fixedWeeklySchedule: false, addClient: true, managePackages: false,
+      availability: false, sessionTime: true, trainerReassignment: true, fixedWeeklySchedule: false, addClient: true, managePackages: false, healthFormExchange: true,
     }
     await open('trainers/t1', 'jamie')
     await expectProfileTabs(page, 'managerViewingTrainer')
     await tab('Permissions')
+    await checkPermissionHelp(page, 'Manage Schedules', 'weekly schedule')
     const controls = page.getByRole('checkbox')
-    await expect(controls).toHaveCount(6)
-    await expect(page.getByRole('checkbox', { disabled: true })).toHaveCount(6)
+    await expect(controls).toHaveCount(4)
+    await expect(page.locator('.permission-choice > span')).toHaveText([
+      'Add and Edit Clients', 'Manage Health Forms', 'Manage Client Packages', 'Manage Schedules',
+    ])
+    await expect(page.getByRole('checkbox', { disabled: true })).toHaveCount(4)
     if (delegated) {
       await click('Edit')
-      await expect(page.getByRole('checkbox', { disabled: false })).toHaveCount(6)
+      await expect(page.getByRole('checkbox', { disabled: false })).toHaveCount(4)
     } else await expect(ui.button('Edit')).toHaveCount(0)
-    expect(await controls.evaluateAll(items => items.map(item => item.checked))).toEqual([true, false, false, true, true, false])
+    expect(await controls.evaluateAll(items => items.map(item => item.checked))).toEqual([true, true, false, false])
     return
   }
   if (id === 249) {
@@ -183,15 +210,12 @@ export async function directory(ui) {
   if ([109, 110, 138].includes(id)) {
     const trainer = data.trainers[0]
     trainer.awaitingAvailability = true
-    trainer.approvalNeeded.availability = true
+    for (const key of ['availability', 'sessionTime', 'trainerReassignment', 'fixedWeeklySchedule']) trainer.approvalNeeded[key] = id === 110
     trainer.availability = Object.fromEntries(Object.keys(trainer.availability).map(day => [day, []]))
-    if (id === 110) data.messages.push({ id: 'await-review', kind: 'availability_request', recipientRole: 'owner',
-      status: 'pending', createdAt: '2026-09-02T14:25:00+08:00', title: 'Availability request', body: '',
-      request: { type: 'trainer_availability', trainerId: trainer.id, newAvailability: { Monday: [['17:00', '19:00']] } } })
     if (id !== 138) {
       await openTrainerProfile(open, page)
       await expect(page.locator('.pending-guidance')).toBeVisible()
-      if (id === 110) await expect(page.getByText('Availability is awaiting owner approval')).toBeVisible()
+      if (id === 110) await expect(page.getByText('Ask the Owner to enable Manage Schedules')).toBeVisible()
       return
     }
   }
@@ -222,9 +246,11 @@ export async function directory(ui) {
     await expect(danger.getByRole('checkbox', { checked: false })).toHaveCount(4)
     await expect(danger.getByRole('checkbox', { name: /^Reset Trainer Authenticators/ })).toBeDisabled()
     await expect(danger.getByText('Edit individual permissions on Trainer profiles.', { exact: true })).toBeVisible()
-    await expect(page.getByRole('checkbox', { name: 'Change Trainer assignments', exact: true })).toBeChecked()
-    await expect(page.getByRole('checkbox', { name: 'Share session PDFs and recordings', exact: true })).toBeChecked()
-    await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(15)
+    await expect(page.getByRole('checkbox', { name: 'Manage Client Packages', exact: true })).toBeChecked()
+    await expect(page.getByRole('checkbox', { name: 'Change Package Trainer', exact: true })).toBeChecked()
+    await expect(page.getByRole('checkbox', { name: 'Manage Sessions and Schedules', exact: true })).toBeChecked()
+    await checkPermissionHelp(page, 'Manage Health Forms', 'read-only')
+    await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(9)
     await expect(page.getByRole('checkbox', { checked: false })).toHaveCount(6)
   }
   if (id === 38 || id === 40) await click('Edit')

@@ -1,4 +1,3 @@
-import { waitForDialogLayout } from '../tests/dialog-layout.js'
 import { test, expect, signIn, read, post, account } from './fixtures.js'
 
 async function open(page, info, purpose, role = 'owner') {
@@ -10,7 +9,10 @@ async function open(page, info, purpose, role = 'owner') {
   expect(sessions).toHaveLength(2)
   if (role === 'trainer') expect(calendar.sessions.every(s => s.clientId === client.id && s.readAccess === 'assigned')).toBe(true)
   await page.goto(`/#/sessions/${sessions[0].id}`)
-  await expect(page.getByRole('button', { name: 'Postpone', exact: true })).toBeEnabled()
+  const action = page.getByRole('button', { name: 'Postpone', exact: true })
+  await expect(page.locator('.session-overview-panel')).toBeVisible()
+  if (purpose === 'postponesupervised') await expect(action).toHaveCount(0)
+  else await expect(action).toBeEnabled()
   return { client, sessions }
 }
 async function preview(page) {
@@ -62,33 +64,13 @@ test('an autonomous assigned Trainer can release only its own current booking', 
   await assertOpen(page, client, sessions)
 })
 
-test('supervised Trainer postponement persists a proposal and cancellation never releases the booking', async ({ page }, info) => {
-  const { client, sessions } = await open(page, info, 'postponesupervised', 'trainer')
-  const dialog = await preview(page)
-  await expect(dialog).toContainText('Owner approval is required. The current booking stays unchanged until approved.')
-  await confirm(page, dialog)
-  await expect(page.getByText('Postponement submitted for approval.', { exact: true })).toBeVisible()
+test('a blocked Trainer can read bookings without postponing them', async ({ page }, info) => {
+  const { sessions } = await open(page, info, 'postponesupervised', 'trainer')
   await page.reload()
-  let saved = (await read(page, '/api/session-calendar')).sessions.filter(s => s.clientId === client.id).sort((a, b) => a.sessionNumber - b.sessionNumber)
-  expect(saved).toEqual(sessions)
-  const messages = await read(page, '/api/messages')
-  const notice = messages.find(m => m.request?.kind === 'session_postpone' && m.request.session_id === sessions[0].id)
-  expect(notice.request.status).toBe('pending')
-  await page.getByRole('banner').getByRole('button', { name: 'Messages', exact: true }).click()
-  await page.getByRole('button', { name: `Open ${notice.title}`, exact: true }).click()
-  await page.getByRole('button', { name: 'Cancel Request', exact: true }).click()
-  await page.getByRole('dialog', { name: 'Cancel this request?', exact: true }).getByRole('button', { name: 'Cancel Request', exact: true }).click()
-  await expect(page.getByText(/Cancelled by/)).toBeVisible()
-  const paragraphs = page.locator('.message-detail-body > p')
-  await expect(paragraphs).toHaveCount(2)
-  await waitForDialogLayout(paragraphs.first())
-  const [body, cancellation] = await paragraphs.evaluateAll(items => items.map(item => item.getBoundingClientRect().toJSON()))
-  expect(body.bottom).toBeLessThanOrEqual(cancellation.top)
-  expect(cancellation.height).toBeGreaterThan(0)
-  await page.reload()
-  saved = (await read(page, '/api/session-calendar')).sessions.filter(s => s.clientId === client.id).sort((a, b) => a.sessionNumber - b.sessionNumber)
-  expect(saved).toEqual(sessions)
-  expect((await read(page, '/api/messages')).find(m => m.id === notice.id).request.status).toBe('cancelled')
+  await expect(page.locator('.session-overview-panel')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Postpone', exact: true })).toHaveCount(0)
+  expect((await read(page, '/api/session-calendar')).sessions.sort((a, b) => a.sessionNumber - b.sessionNumber)).toEqual(sessions)
+  expect((await read(page, '/api/messages')).some(row => row.request?.kind === 'session_postpone')).toBe(false)
 })
 
 test('reopening an interrupted postponement reconciles its original key without another write', async ({ page }, info) => {

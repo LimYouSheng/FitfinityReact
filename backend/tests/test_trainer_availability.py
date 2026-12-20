@@ -12,7 +12,7 @@ from app.api import trainer_availability as command
 from app.auth.errors import AuthError
 from app.authorization import Principal
 from app.models.api import TrainerAvailabilityReceipt
-from app.models.communications import ChangeRequest, Message, MessageReceipt, RequestEvent
+from app.models.communications import ChangeRequest, Message, MessageReceipt
 from app.models.people import StaffUser, Trainer, TrainerAvailability
 from app.models.training import TrainingSession
 from tests.request_budget import request_budget
@@ -79,30 +79,30 @@ def test_save_respects_current_controls_and_preserves_every_booking(
             for row in session.scalars(select(TrainingSession).order_by(TrainingSession.id))
         ]
     response = save(trainer_api, graph, version, [] if empty else SLOTS)
-    assert response.status_code == 200, response.text
-    result = response.json()
-    assert result["outcome"] == ("requested" if supervised else "applied")
-    assert result["trainer"] == {
-        "id": str(graph["trainer_id"]),
-        "version": version + (not supervised),
-    }
-    assert bool(result["requestId"]) == supervised
+    if supervised:
+        assert response.status_code == 403
+    else:
+        assert response.status_code == 200, response.text
+        result = response.json()
+        assert result["outcome"] == "applied"
+        assert result["trainer"] == {"id": str(graph["trainer_id"]), "version": version + 1}
+        assert result["requestId"] is None
     with domain_db.transaction() as session:
         assert windows(session, graph) == (before if supervised else [] if empty else SLOTS)
         assert bookings == [
             (row.id, row.version, row.training_date, row.starts_at)
             for row in session.scalars(select(TrainingSession).order_by(TrainingSession.id))
         ]
-        assert session.scalar(select(func.count()).select_from(Message)) == (2 if supervised else 1)
-        assert session.scalar(select(func.count()).select_from(MessageReceipt)) == 2
-        assert session.scalar(select(func.count()).select_from(ChangeRequest)) == int(supervised)
+        assert session.scalar(select(func.count()).select_from(Message)) == (0 if supervised else 1)
+        assert session.scalar(select(func.count()).select_from(MessageReceipt)) == (
+            0 if supervised else 2
+        )
+        assert session.scalar(select(func.count()).select_from(ChangeRequest)) == 0
     inbox = trainer_api.get("/api/messages").json()
-    assert len(inbox) == 1 and inbox[0]["read"] is False
     if supervised:
-        assert inbox[0]["request"]["status"] == "pending"
-        assert any(slot["side"] == "old" for slot in inbox[0]["request"]["slots"])
-        proposed = [slot for slot in inbox[0]["request"]["slots"] if slot["side"] == "new"]
-        assert len(proposed) == (0 if empty else 2)
+        assert inbox == []
+    else:
+        assert len(inbox) == 1 and inbox[0]["read"] is False
 
 
 @pytest.mark.parametrize("supervised", [True, False])
@@ -118,11 +118,12 @@ def test_first_slot_activates_only_on_application(trainer_api, domain_db, graph,
         session.flush()
         version = trainer.version
     response = save(trainer_api, graph, version)
-    assert response.status_code == 200, response.text
-    assert response.json()["outcome"] == ("requested" if supervised else "applied")
+    assert response.status_code == (403 if supervised else 200), response.text
+    if not supervised:
+        assert response.json()["outcome"] == "applied"
     rows = trainer_api.get("/api/directory").json()["trainers"]
     row = next(t for t in rows if t["id"] == str(graph["trainer_id"]))
-    assert row["availability_pending_approval"] is supervised
+    assert row["availability_pending_approval"] is False
     with domain_db.transaction() as session:
         assert session.get(Trainer, graph["trainer_id"]).awaiting_availability is supervised
         assert windows(session, graph) == ([] if supervised else SLOTS)
@@ -142,16 +143,13 @@ def test_receipt_replay_survives_later_changes_without_reapplying(trainer_api, d
         assert session.scalar(select(func.count()).select_from(Message)) == 2
 
 
-def test_identical_pending_proposal_with_new_key_reuses_history_and_notices(
-    trainer_api, domain_db, graph
-):
-    first = save(trainer_api, graph)
-    assert first.status_code == 200, first.text
-    assert save(trainer_api, graph).json() == first.json()
+def test_disabled_retries_leave_no_requests_or_messages(trainer_api, domain_db, graph):
+    key = uuid4()
+    for candidate in (key, key, uuid4()):
+        assert save(trainer_api, graph, key=candidate).status_code == 403
     with domain_db.transaction() as session:
-        assert session.scalar(select(func.count()).select_from(RequestEvent)) == 1
-        assert session.scalar(select(func.count()).select_from(Message)) == 2
-        assert session.scalar(select(func.count()).select_from(TrainerAvailabilityReceipt)) == 2
+        assert session.scalar(select(func.count()).select_from(ChangeRequest)) == 0
+        assert session.scalar(select(func.count()).select_from(Message)) == 0
 
 
 def test_owner_and_foreign_target_cannot_change_availability(api, domain_db, graph):
@@ -200,7 +198,8 @@ def test_stale_and_unchanged_availability_are_rejected(trainer_api, domain_db, g
     assert save(trainer_api, graph, slots=before).status_code == 422
 
 
-def test_concurrent_identical_saves_create_one_request(domain_db, graph):
+def test_concurrent_identical_saves_apply_once(domain_db, graph):
+    version = direct(domain_db, graph)
     key = uuid4()
 
     def write(_):
@@ -210,15 +209,15 @@ def test_concurrent_identical_saves_create_one_request(domain_db, graph):
                 actor(graph),
                 graph["trainer_id"],
                 key,
-                command.SaveAvailability(expectedVersion=1, slots=SLOTS),
+                command.SaveAvailability(expectedVersion=version, slots=SLOTS),
             ).model_dump(mode="json")
 
     with ThreadPoolExecutor(max_workers=3) as pool:
         results = list(pool.map(write, range(3)))
     assert results[0] == results[1] == results[2]
     with domain_db.transaction() as session:
-        assert session.scalar(select(func.count()).select_from(ChangeRequest)) == 1
-        assert session.scalar(select(func.count()).select_from(Message)) == 2
+        assert session.scalar(select(func.count()).select_from(ChangeRequest)) == 0
+        assert session.scalar(select(func.count()).select_from(Message)) == 1
 
 
 def test_notice_failure_rolls_back_direct_availability_change(domain_db, graph, monkeypatch):
@@ -245,13 +244,14 @@ def test_notice_failure_rolls_back_direct_availability_change(domain_db, graph, 
 
 
 def test_receipts_are_immutable_and_cannot_be_downgraded(domain_db, graph, migrate):
+    version = direct(domain_db, graph)
     with domain_db.transaction() as session:
         command.save(
             session,
             actor(graph),
             graph["trainer_id"],
             uuid4(),
-            command.SaveAvailability(expectedVersion=1, slots=SLOTS),
+            command.SaveAvailability(expectedVersion=version, slots=SLOTS),
         )
     with pytest.raises(DBAPIError), domain_db.transaction() as session:
         session.execute(text("DELETE FROM trainer_availability_receipts"))
@@ -265,24 +265,16 @@ def test_inactive_trainer_cannot_save_with_an_old_session(trainer_api, domain_db
     assert save(trainer_api, graph).status_code == 401
 
 
-def test_pending_availability_matches_the_right_windows_with_one_read(
-    trainer_api, domain_db, graph, fake_cognito
-):
-    proposals = []
+def test_disabled_availability_checks_current_grant(trainer_api, domain_db, graph, fake_cognito):
     for day in range(1, 5):
         slots = [dict(slot, weekday=day) for slot in SLOTS]
         with request_budget(domain_db, fake_cognito, reads=1, statements=15):
             result = save(trainer_api, graph, slots=slots)
-        assert result.status_code == 200, result.text
-        proposals.append(result.json()["requestId"])
-    assert len(set(proposals)) == 4
-    with request_budget(domain_db, fake_cognito, reads=1, statements=9):
-        duplicate = save(trainer_api, graph, slots=list(reversed(SLOTS)))
-    assert duplicate.json()["requestId"] == proposals[0]
+        assert result.status_code == 403
     with domain_db.transaction() as session:
         assert windows(session, graph) == [{"weekday": 0, "startsAt": "10:00", "endsAt": "11:00"}]
-        assert session.scalar(select(func.count()).select_from(Message)) == 8
-        assert session.scalar(select(func.count()).select_from(MessageReceipt)) == 8
+        assert session.scalar(select(func.count()).select_from(Message)) == 0
+        assert session.scalar(select(func.count()).select_from(MessageReceipt)) == 0
     version = direct(domain_db, graph)
     with request_budget(domain_db, fake_cognito, reads=1, statements=14):
         applied = save(trainer_api, graph, version=version)

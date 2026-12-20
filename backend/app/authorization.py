@@ -7,6 +7,7 @@ from sqlalchemy import exists, func, or_, select, text, true
 from sqlalchemy.orm import Session
 
 from app.auth.errors import AuthError
+from app.models.admin_management import AdminApprovalRequirement
 from app.models.people import Client, Trainer
 from app.models.session_attribution import (
     SessionTrainerAssignmentHistory,
@@ -95,6 +96,28 @@ def require_client_management(session, principal):
         return
     if not _active_trainer(session, principal).can_add_client:
         raise AuthError("forbidden", "Ask the owner to enable Add and Edit Clients.", 403)
+
+
+def require_form_exchange(session, principal):
+    if principal.role == "owner":
+        return
+    if principal.role == "admin":
+        rule = session.get(
+            AdminApprovalRequirement,
+            (principal.user_id, "assessments"),
+            with_for_update={"read": True},
+            populate_existing=True,
+        )
+        if not rule or not rule.required:
+            return
+    elif _active_trainer(session, principal).can_exchange_health_forms:
+        return
+    raise AuthError("forbidden", "Manage Health Forms is disabled.", 403)
+
+
+def require_form_read(session, principal):
+    if not principal.manages_operations:
+        _active_trainer(session, principal)
 
 
 def require_package_management(session, principal):

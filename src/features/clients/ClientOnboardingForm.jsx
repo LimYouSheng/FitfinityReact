@@ -366,7 +366,7 @@ export default function ClientOnboardingForm({ onName, loading = false, saveDisa
           {errors.save && <FailureFeedback error={errors.save} />}
           {Object.keys(errors).some(key => key !== 'save') && <p className="onboarding-error" role="alert">{Object.entries(errors).find(([key]) => key !== 'save')?.[1]}</p>}
           <div className="onboarding-step-actions">
-            {!addingPackage && step.key === 'general' && !returningToReview && <label className="include-package">
+            {!addingPackage && user?.approvalNeeded?.clientPackages !== true && step.key === 'general' && !returningToReview && <label className="include-package">
               <input type="checkbox" checked={Boolean(draft.includePackage)} disabled={saving || !!submitted} onChange={event => update({ includePackage: event.target.checked })} /> Add package now
             </label>}
             {!submitted && !returningToReview && previousStep && <button data-action-size="creation" type="button" className="onboarding-button" disabled={loading || saveDisabled || saving} onClick={() => goToStep(stepIndex - 1)} aria-label={`Back to ${previousStep.title}`}>Back</button>}

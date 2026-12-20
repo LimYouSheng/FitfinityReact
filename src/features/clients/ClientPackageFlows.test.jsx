@@ -786,13 +786,13 @@ it.each(['forms', 'package'])('removes each completed requirement without replac
   expect(heading).toBeVisible()
 })
 
-it('retains the trainer header when a first approved slot clears the Pending area', () => {
+it('retains the trainer header when a first saved slot clears the Pending area', () => {
   const trainer = seed.trainers[0]
   const view = pending => <TrainerProfilePage trainer={{ ...trainer, awaitingAvailability: pending, availabilityPendingApproval: pending }}
     viewer={owner} trainers={seed.trainers} clients={seed.clients} sessions={seed.sessions} policy={seed.settings} />
   const { rerender } = render(view(true), { wrapper: Wrapper })
   const heading = screen.getByRole('heading', { level: 1, name: trainer.name })
-  expect(screen.getByRole('list', { name: 'Pending trainer requirements' })).toHaveTextContent('awaiting owner approval')
+  expect(screen.getByRole('list', { name: 'Pending trainer requirements' })).toHaveTextContent('Enable Manage Schedules so the Trainer can add availability')
   rerender(view(false))
   expect(screen.queryByRole('list', { name: 'Pending trainer requirements' })).toBeNull()
   expect(screen.getByLabelText('Trainer status')).toHaveTextContent('Active')

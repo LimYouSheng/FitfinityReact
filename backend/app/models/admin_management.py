@@ -29,6 +29,27 @@ APPROVAL_AREAS = (
     "sessionPdfSharing",
 )
 
+ACTION_GROUPS = (
+    ("clientCreation", "clientDetails"),
+    ("trainerCreation", "trainerDetails"),
+    (
+        "sessionScheduling",
+        "sessionContent",
+        "sessionAcknowledgement",
+        "progressReportSharing",
+        "sessionPdfSharing",
+    ),
+)
+
+
+def grouped_restrictions(values):
+    result = dict(values)
+    for group in ACTION_GROUPS:
+        if any(values.get(key) for key in group):
+            result.update(dict.fromkeys(group, True))
+    return result
+
+
 DEFAULT_APPROVAL_AREAS = ("exerciseLibrary", "content")
 
 

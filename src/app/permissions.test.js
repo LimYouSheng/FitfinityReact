@@ -10,8 +10,8 @@ describe('trainer autonomy checkbox semantics', () => {
     expect(directChangeAllowed(false)).toBe(true)
   })
 
-  it('routes a supervised change into a request', () => {
-    expect(routeTrainerChange({ sessionTime: true }, 'sessionTime')).toBe('request')
+  it('blocks a disabled change', () => {
+    expect(routeTrainerChange({ sessionTime: true }, 'sessionTime')).toBe('blocked')
   })
 })
 

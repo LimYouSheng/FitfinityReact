@@ -9,7 +9,11 @@ async function open(page, info, purpose) {
   expect(sessions).toHaveLength(2)
   expect(sessions.every(s => s.clientId === client.id && s.readAccess === 'assigned')).toBe(true)
   await page.goto(`/#/sessions/${sessions[0].id}`)
-  await expect(page.locator('.session-overview-panel').getByRole('button', { name: 'Edit', exact: true })).toBeEnabled()
+  const panel = page.locator('.session-overview-panel')
+  await expect(panel).toBeVisible()
+  const edit = panel.getByRole('button', { name: 'Edit', exact: true })
+  if (purpose.endsWith('supervised')) await expect(edit).toHaveCount(0)
+  else await expect(edit).toBeEnabled()
   return { client, sessions }
 }
 async function edit(page, kind, replacement) {
@@ -29,7 +33,7 @@ async function edit(page, kind, replacement) {
 }
 async function submit(page, panel, kind) {
   await panel.getByRole('button', { name: 'Save', exact: true }).click()
-  await page.getByRole('dialog', { name: kind === 'time' ? 'Submit time-change request?' : 'Submit trainer-change request?', exact: true }).getByRole('button', { name: 'Submit Request', exact: true }).click()
+  await page.getByRole('dialog', { name: kind === 'time' ? 'Change session time?' : 'Change session trainer?', exact: true }).getByRole('button', { name: 'Save Changes', exact: true }).click()
 }
 async function freshTrainer(browser, page, info, purpose, replacement = false) {
   const context = await freshContext(browser, page), next = await context.newPage()
@@ -82,45 +86,14 @@ for (const [purpose, kind] of [['changetime', 'time'], ['changetrainer', 'traine
 }
 
 for (const [purpose, kind] of [['changetimesupervised', 'time'], ['changetrainersupervised', 'trainer']]) {
-  test(`supervised ${kind} UI proposal leaves bookings intact until Owner approval`, async ({ page, browser }, info) => {
+  test(`restricted ${kind} changes are hidden and cannot create a request`, async ({ page }, info) => {
     const before = await open(page, info, purpose)
-    await submit(page, await edit(page, kind, `${info.project.name} ${purpose} Replacement`), kind)
-    await expect(page.getByText('Session change submitted for approval.', { exact: true })).toBeVisible()
+    const id = before.sessions[0].id
+    expect((await apiRequest(page, 'GET', `/api/sessions/${id}/change-review?kind=${kind}`)).status()).toBe(403)
     await page.reload()
+    await expect(page.locator('.session-overview-panel')).toBeVisible()
     expect((await read(page, '/api/session-calendar')).sessions.sort((a, b) => a.sessionNumber - b.sessionNumber)).toEqual(before.sessions)
-    const notice = (await read(page, '/api/messages')).find(m => m.request?.kind === `session_${kind}` && m.request.session_id === before.sessions[0].id)
-    expect(notice.request.status).toBe('pending')
-    const owner = await freshContext(browser, page), staff = await owner.newPage()
-    await signIn(staff, 'owner', account(purpose), '/#/messages/approvals')
-    const allBefore = (await read(staff, '/api/session-calendar')).sessions
-    await staff.getByRole('banner').getByRole('button', { name: 'Messages', exact: true }).click()
-    await staff.getByRole('button', { name: `Open ${notice.title}`, exact: true }).click()
-    const cards = staff.getByRole('navigation', { name: 'Related records' })
-    await expect(cards.getByRole('button', { name: /^Client ·/ })).toHaveCount(1)
-    await expect(cards.getByRole('button', { name: /^Trainer ·/ })).toHaveCount(kind === 'time' ? 1 : 2)
-    await expect(cards.getByRole('button', { name: 'Open', exact: true })).toHaveCount(0)
-    if (kind === 'trainer') {
-      await expect(staff.getByLabel('Requested', { exact: true })).toContainText(`${info.project.name} ${purpose} Replacement`)
-      await expect(staff.getByText('Session no longer available')).toHaveCount(0)
-    }
-    await staff.getByRole('button', { name: 'Approve Request', exact: true }).click()
-    await staff.getByRole('dialog', { name: 'Approve request?', exact: true }).getByRole('button', { name: 'Approve Request', exact: true }).click()
-    await expect(staff.getByText('Request approved.', { exact: true })).toBeVisible()
-    const allAfter = (await read(staff, '/api/session-calendar')).sessions
-    expect(allAfter.filter(s => s.clientId !== before.client.id)).toEqual(allBefore.filter(s => s.clientId !== before.client.id))
-    const fresh = await freshTrainer(browser, page, info, purpose, kind === 'trainer')
-    const saved = (await read(fresh.page, '/api/session-calendar')).sessions
-    expect(saved.every(s => s.clientId === before.client.id && s.readAccess === 'assigned')).toBe(true)
-    expect(saved.find(s => s.id === before.sessions[0].id)).toMatchObject(kind === 'time' ? { startsAt: '12:00', endsAt: '13:00' } : { date: before.sessions[0].date, startsAt: before.sessions[0].startsAt })
-    if (kind === 'trainer') {
-      const attribution = await read(fresh.page, `/api/sessions/${before.sessions[0].id}/attribution`)
-      expect(attribution.original.id).toBe(before.sessions[0].trainerId)
-      expect(attribution.history).toHaveLength(1)
-      expect(attribution.history[0].requestId).toBe(notice.request.id)
-      expect(attribution.history[0].requestedBy.id).not.toBe(attribution.history[0].recordedBy.id)
-      expect(attribution.history[0].newTrainerId).toBe(attribution.assigned.id)
-    }
-    await fresh.context.close(); await owner.close()
+    expect((await read(page, '/api/messages')).some(row => row.request?.session_id === id)).toBe(false)
   })
 }
 
@@ -134,7 +107,7 @@ test('stale Trainer review cannot overwrite an Owner booking change', async ({ p
   expect(response.status()).toBe(200)
   await dialog.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('This session changed.')
-  await expect(page.getByRole('dialog', { name: 'Submit time-change request?' })).toHaveCount(0)
+  await expect(page.getByRole('dialog', { name: 'Change session time?' })).toHaveCount(0)
   await expect(dialog.getByLabel('Requested start time')).toHaveValue('12:00')
   await page.reload()
   expect((await read(page, '/api/session-calendar')).sessions.find(s => s.id === reviewed.id)).toMatchObject({ startsAt: '14:00', endsAt: '15:00' })

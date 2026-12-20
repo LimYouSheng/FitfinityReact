@@ -93,7 +93,7 @@ def test_complete_owner_creation_persists_profile_and_exact_retry_once(
     with domain_db.transaction() as session:
         # A retry from the previous app must still match its invitation receipt.
         original = trainer_creation.NewTrainer(**BODY).model_dump_json(
-            exclude={"approvalNeeded": {"managePackages"}}
+            exclude={"approvalNeeded": {"managePackages", "healthFormExchange"}}
         )
         invitation = session.scalar(
             select(StaffInvitation).where(StaffInvitation.request_key == key)
@@ -110,8 +110,8 @@ def test_complete_owner_creation_persists_profile_and_exact_retry_once(
         assert user.email == trainer.email == BODY["email"]
         assert trainer.peak_rate_cents == 9000 and trainer.off_peak_rate_cents == 6000
         assert trainer.qualifications == BODY["qualifications"] and not trainer.public_profile
-        assert trainer.approve_availability and not trainer.approve_session_time
-        assert trainer.approve_session_trainer and not trainer.approve_weekly_schedule
+        assert trainer.approve_availability and trainer.approve_session_time
+        assert trainer.approve_session_trainer and trainer.approve_weekly_schedule
         slots = session.scalars(
             select(TrainerAvailability).where(TrainerAvailability.trainer_id == trainer.id)
         ).all()

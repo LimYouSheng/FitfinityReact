@@ -123,7 +123,7 @@ export default function AddTrainerPage({ onName, viewer, policy, trainers, onCan
         message: [
           draft.availabilityBlocks.length
             ? 'This trainer will be Pending until their first sign-in.'
-            : 'This trainer will be Pending until they sign in and their first availability slot is saved or approved.',
+            : 'This trainer will be Pending until they sign in and their first availability slot is saved.',
           !includeRates && 'Default rates will apply.',
           realAuthentication ? 'Create the account and request a login invitation?' : 'This is a mock account. No login invitation will be sent.',
         ].filter(Boolean).join(' '),
@@ -198,7 +198,7 @@ export default function AddTrainerPage({ onName, viewer, policy, trainers, onCan
             {step.key === 'autonomy' && (
               <div className="onboarding-availability">
                 <TrainerPermissions canGrant={canManageTrainerGrants(viewer)} value={draft.approvalNeeded}
-                  onChange={(field, checked) => update({ approvalNeeded: { ...draft.approvalNeeded, [field]: checked } })} />
+                  onChange={patch => update({ approvalNeeded: { ...draft.approvalNeeded, ...patch } })} />
               </div>
             )}
             {reviewing && <OnboardingReview sections={trainerReviewSections(draft, { includeRates })} onEdit={editReviewSection} />}

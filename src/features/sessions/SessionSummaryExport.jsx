@@ -161,7 +161,7 @@ function ExportDialog({ client, session, displayedSummary, dateError, checkTrain
       </fieldset>}
       {!hasExportSelection && <p className="muted" role="status">{hasSummary || recordedVideos.length
         ? 'Select something to include in the PDF.' : 'There is no summary or video to export yet.'}</p>}
-      {demoBlocked && <p role="status">Owner approval is required. Use the staff portal to request it.</p>}
+      {demoBlocked && <p role="status">Session sharing is unavailable.</p>}
       {error && <FailureFeedback error={error} />}
       {sharing.message && (sharing.failed ? <FailureFeedback error={sharing.message} /> : <p role="status">{sharing.message}</p>)}
       {shareError && <FailureFeedback error={shareError} />}

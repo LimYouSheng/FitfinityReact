@@ -1,4 +1,4 @@
-import { canViewRemuneration, canManageRemuneration, managesOperations, canEditTrainerRates, canManageTrainerGrants, canAddClient, canEditClientGeneral, canManageClientPackage, editsClientDetails } from '../app/permissions.js'
+import { adminAllows, canReadForms, canExchangeForms, canViewRemuneration, canManageRemuneration, managesOperations, canEditTrainerRates, canManageTrainerGrants, canAddClient, canEditClientGeneral, canManageClientPackage, editsClientDetails } from '../app/permissions.js'
 import { messageVisibleTo } from '../app/messageInbox.js'
 import { clientAssignedToTrainer, clientPackages } from '../app/clientPackages.js'
 import { PortalContractError } from './portalContracts.js'
@@ -28,7 +28,7 @@ const policies = {
   session,
   operationsSession(input, actor, db) { operations(actor); session(input, actor, db) },
   clientForm(input, actor, db) {
-    if (!canEditClientGeneral(actor, db.clients.find(row => row.id === input.id), db.trainers)) deny('Ask the owner to enable Add and Edit Clients for your assigned clients.')
+    if (!canExchangeForms(actor, db.trainers) || !canReadForms(actor, db.clients.find(row => row.id === input.id))) deny('Manage Health Forms is disabled for this client.')
   },
   clientPackage(input, actor, db) {
     const client = db.clients.find(row => row.id === input.id)
@@ -63,7 +63,32 @@ const policies = {
   },
 }
 
-export function authorizePortalRequest({ input, definition }, actor, db) {
+const writeAreas = {
+  clientService: {
+    create: 'clientCreation', update: 'clientDetails', saveAssessment: 'assessments',
+    renewPackage: 'clientPackages', deactivatePackage: 'clientPackages', reactivatePackage: 'clientPackages',
+    deletePackageSessions: 'clientPackages', saveFixedWeeklySchedule: 'sessionScheduling',
+    reassignTrainer: 'trainerAssignment', recordProgressReportAction: 'progressReportSharing',
+    deactivate: 'clientLifecycle', reactivate: 'clientLifecycle',
+  },
+  trainerService: { create: 'trainerCreation', update: 'trainerDetails', deactivate: 'trainerLifecycle', reactivate: 'trainerLifecycle' },
+  sessionService: {
+    updateDetails: 'sessionScheduling', postpone: 'sessionScheduling', requestTimeChange: 'sessionScheduling',
+    requestTrainerChange: 'sessionScheduling', saveVideo: 'sessionContent', removeVideo: 'sessionContent',
+    saveExercisePlan: 'sessionContent', copyPreviousPlan: 'sessionContent', saveOutcome: 'sessionContent',
+    saveClientSummary: 'sessionContent', markWhatsAppOpened: 'sessionPdfSharing', signoff: 'sessionAcknowledgement',
+    acknowledge: 'sessionAcknowledgement',
+  },
+  contentService: { save: 'content' }, packageService: { save: 'packageCatalogue' },
+  exerciseLibraryService: { save: 'exerciseLibrary' },
+}
+
+export function authorizePortalRequest({ input, definition, service, operation }, actor, db) {
+  if (actor.role === 'admin') {
+    const current = db.users.find(row => row.id === actor.id && row.role === 'admin')
+    const area = writeAreas[service]?.[operation]
+    if (!current || !adminAllows(current, area) || (area === 'clientCreation' && input.draft?.includePackage && !adminAllows(current, 'clientPackages'))) deny('This action is disabled in your Admin permissions.')
+  }
   if (!Object.hasOwn(policies, definition.access)) deny('This action has no access policy.')
   policies[definition.access](input, actor, db)
 }

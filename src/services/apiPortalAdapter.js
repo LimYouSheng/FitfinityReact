@@ -244,13 +244,14 @@ export function createApiPortalAdapter(options = {}) {
   const withGrant = (getSession, grant) => async generation => {
     const session = await getSession(generation)
     if (session.user.role === 'trainer' && (directoryGeneration !== generation || !cachedDirectory?.[grant])) {
-      const permission = grant === 'canManagePackages' ? 'Manage Client Packages' : 'Add and Edit Clients'
+      const permission = grant === 'canExchangeHealthForms' ? 'Manage Health Forms' : grant === 'canManagePackages' ? 'Manage Client Packages' : 'Add and Edit Clients'
       throw new ApiError('forbidden', `This action requires ${permission}. Ask the owner to check your permissions.`, 403)
     }
     return session
   }
-  const clientAssessments = assessmentCommands(http, withGrant(actionSession, 'canAddClient'), withGrant(readSession, 'canAddClient'))
-  const assessmentPdfs = assessmentPdfCommands(http, actionSession, readSession)
+  const clientAssessments = assessmentCommands(http, withGrant(actionSession, 'canExchangeHealthForms'), readSession)
+  const assessmentPdfs = assessmentPdfCommands(http, actionSession, readSession, generation =>
+    directoryGeneration === generation && cachedDirectory?.canExchangeHealthForms === true)
   const clientReads = portalClientReads(http, reads, readSession, () => 0, clientAssessments, progressReports, assessmentPdfs)
   const clientCreation = clientCreationCommands(http, actionSession)
   const clientAssignment = clientAssignmentCommands(http, actionSession)
@@ -265,7 +266,7 @@ export function createApiPortalAdapter(options = {}) {
     clientDetails: { label: 'Client Information', command: saveClientDetails.recovery },
     trainerDetails: { label: 'Trainer Information', command: saveTrainerDetails.recovery },
     trainerRates: { label: 'Trainer Rates', command: saveTrainerRates.recovery },
-    trainerApprovals: { label: 'Approval Settings', command: saveTrainerApprovals.recovery },
+    trainerApprovals: { label: 'Trainer Permissions', command: saveTrainerApprovals.recovery },
     packages: { label: 'Package Setup', command: savePackage },
   })
   const ownProfile = generation => { http.promoteRead('/api/owner-profile', generation); return reads.read('ownProfile', generation, 0, async () => ownerProfile.readForSession(await readSession(generation)), undefined, { maxAge: portalResourcePolicy.ownProfile.freshFor }) }
@@ -661,11 +662,18 @@ export function createApiPortalAdapter(options = {}) {
               ? cachedDirectory
               : await guarded(() => reads.read('directory', sessionGeneration, 0, async () => directorySnapshot(await http.get('/api/directory', { expectedGeneration: sessionGeneration }), user)))
           if (boundedContext) user = currentIdentity.user
+          if (user.role === 'admin' && directory.blockedActions) {
+            user = { ...user, approvalNeeded: Object.fromEntries(directory.blockedActions.map(area => [area, true])) }
+          }
+          if (user.role === 'trainer' && directory.canManageSchedules !== undefined) user = { ...user, canManageSchedules: directory.canManageSchedules }
+          if (directory.canExchangeHealthForms) user = { ...user, healthFormExchange: true }
           assertSession(sessionGeneration)
           if (!alive()) throw new ApiError('READ_SUPERSEDED', 'The view was closed.')
           // An accepted directory change is new membership evidence, unlike a focus event.
-          if (user.role === 'trainer' && cachedDirectory && directoryGeneration === sessionGeneration &&
-              (directory.canAddClient !== cachedDirectory.canAddClient || directory.canManagePackages !== cachedDirectory.canManagePackages)) {
+          if (cachedDirectory && directoryGeneration === sessionGeneration &&
+              (directory.canExchangeHealthForms !== cachedDirectory.canExchangeHealthForms ||
+               directory.canManageSchedules !== cachedDirectory.canManageSchedules ||
+               JSON.stringify(directory.blockedActions) !== JSON.stringify(cachedDirectory.blockedActions) || directory.canAddClient !== cachedDirectory.canAddClient || directory.canManagePackages !== cachedDirectory.canManagePackages)) {
             reads.invalidate(sessionGeneration, containsTrainerAccess, { withhold: true })
           }
           if (cachedDirectory && directoryGeneration === sessionGeneration && JSON.stringify(directory.data) !== JSON.stringify(cachedDirectory.data)) reads.invalidate(sessionGeneration)

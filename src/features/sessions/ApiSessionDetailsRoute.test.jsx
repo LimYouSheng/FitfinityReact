@@ -111,8 +111,8 @@ it.each(['time', 'trainer'])('keeps the reviewed %s intent frozen after an uncer
     expect(services.reviewSessionChange.mock.calls[0][0].kind).toBe('trainer')
   }
   fireEvent.click(panel.getByRole('button', { name: 'Save' }))
-  const confirmation = await screen.findByRole('dialog', { name: kind === 'time' ? 'Submit time-change request?' : 'Submit trainer-change request?', exact: true })
-  fireEvent.click(within(confirmation).getByRole('button', { name: 'Submit Request', exact: true }))
+  const confirmation = await screen.findByRole('dialog', { name: kind === 'time' ? 'Change session time?' : 'Change session trainer?', exact: true })
+  fireEvent.click(within(confirmation).getByRole('button', { name: 'Save Changes', exact: true }))
   expect(await screen.findByRole('alert')).toHaveTextContent('Lost committed response')
   expect(panel.getByLabelText(kind === 'time' ? 'Requested start time' : 'Requested replacement trainer')).toBeDisabled()
   // Receipt recovery must remain possible even after the originally reviewed start passes.

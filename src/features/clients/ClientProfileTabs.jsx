@@ -1,3 +1,4 @@
+import { adminAllows } from '../../app/permissions.js'
 import RecordPanel from '../../components/RecordPanel.jsx'
 import RecordLink from '../../components/RecordLink.jsx'
 import LifecycleAction from '../../components/LifecycleAction.jsx'
@@ -57,7 +58,7 @@ function PackageTab({ recordLoading = false, saveDisabled = false, assignmentWor
   const pagination = usePagination(past, client.id, 'client.packageHistoryPage')
   const [expandedPackage, setExpandedPackage] = useState(client.package?.id ?? null)
 
-  const assignment = purchased => client.status !== 'inactive' && managesOperations(user) && purchased?.status !== 'inactive' && (
+  const assignment = purchased => client.status !== 'inactive' && managesOperations(user) && adminAllows(user, 'trainerAssignment') && purchased?.status !== 'inactive' && (
     assignmentWorkflow ? <ApiClientAssignmentButton saveDisabled={saveDisabled} key={purchased.id} client={client} workflow={assignmentWorkflow(purchased.id)} timeZone={policy.timeZone} disabled={recordLoading || Boolean(activeEdit)} onEditing={editing => setActiveEdit(editing ? 'Package Trainer reassignment' : null)} />
       : !readOnly && <button type="button" className="pencil-button" aria-label="Reassign Trainer" disabled={saveDisabled || Boolean(activeEdit)} onClick={() => setAssignmentPackage(purchased.id)}><ControlIcon name="pencil" /></button>
   )
@@ -97,9 +98,9 @@ function PackageTab({ recordLoading = false, saveDisabled = false, assignmentWor
             </div>}
             {!pending && item.status === 'inactive' && <div className="package-footer-actions">
                 {!readOnly && canManage && <button data-action-size="package" type="button" className="text-action" disabled={!eligibleCount(item)} onClick={() => { setDeactivationError(''); setDeletePackage(item) }} aria-label={`Delete Upcoming Sessions (${eligibleCount(item)})`}>Delete Sessions ({eligibleCount(item)})</button>}
-                {!readOnly && managesOperations(user) && client.status !== 'inactive' && <button data-action-size="package" type="button" className="secondary-button" onClick={() => setReactivateOpen(item.id)}>Reactivate Package</button>}
+                {!readOnly && managesOperations(user) && adminAllows(user, 'clientPackages') && client.status !== 'inactive' && <button data-action-size="package" type="button" className="secondary-button" onClick={() => setReactivateOpen(item.id)}>Reactivate Package</button>}
                 {canManage && packageActionWorkflow && <ApiPackageActionButton saveDisabled={saveDisabled} recordId={item.id} operation="delete_sessions" disabled={recordLoading || Boolean(activeEdit)} workflow={packageActionWorkflow(item.id, 'delete_sessions')} />}
-                {packageReactivationWorkflow && managesOperations(user) && client.status !== 'inactive' && <ApiClientReactivationButton saveDisabled={saveDisabled} recordId={item.id} packageName={item.name ?? `${item.total} Sessions`} disabled={recordLoading || Boolean(activeEdit)} workflow={packageReactivationWorkflow(item.id)} onEditing={editing => setActiveEdit(editing ? 'Package reactivation' : null)} />}
+                {packageReactivationWorkflow && managesOperations(user) && adminAllows(user, 'clientPackages') && client.status !== 'inactive' && <ApiClientReactivationButton saveDisabled={saveDisabled} recordId={item.id} packageName={item.name ?? `${item.total} Sessions`} disabled={recordLoading || Boolean(activeEdit)} workflow={packageReactivationWorkflow(item.id)} onEditing={editing => setActiveEdit(editing ? 'Package reactivation' : null)} />}
             </div>}
           </div>}
         </article>
@@ -108,7 +109,7 @@ function PackageTab({ recordLoading = false, saveDisabled = false, assignmentWor
     <div className="stack-gap">
       {assignmentPackage && <ReassignTrainerDialog client={client} purchaseId={assignmentPackage} trainers={trainers} sessions={sessions} packageCreditTransactions={packageCreditTransactions} timeZone={policy.timeZone} onSave={onReassignTrainer} onClose={() => setAssignmentPackage(null)} />}
       {renewOpen && !renewalReadOnly && canAddPackage && client.status !== 'inactive' && <RenewPackageDialog saveDisabled={saveDisabled} client={client} clients={clients} trainers={managesOperations(user) ? trainers : trainers.filter(row => row.id === user.trainerId)} sessions={sessions} packages={packages} policy={policy} today={today} onSave={onRenewPackage} renewalWorkflow={renewalWorkflow} onClose={() => setRenewOpen(false)} />}
-      {reactivateOpen && !readOnly && managesOperations(user) && client.status !== 'inactive' && <ClientReactivationDialog
+      {reactivateOpen && !readOnly && managesOperations(user) && adminAllows(user, 'clientPackages') && client.status !== 'inactive' && <ClientReactivationDialog
         key={reactivateOpen} packageId={reactivateOpen} client={client} clients={clients} trainers={trainers} sessions={sessions}
         packageCreditTransactions={packageCreditTransactions} onSave={onReactivatePackage} onClose={() => setReactivateOpen(null)} />}
       <RecordPanel as="h2" icon="packages" title="Packages" count={current.length} unit="package" pending={recordLoading}

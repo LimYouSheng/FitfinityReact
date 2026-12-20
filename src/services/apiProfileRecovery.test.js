@@ -4,13 +4,13 @@ import { failure, jsonResponse, sessionInfo } from '../test/api.js'
 import { directoryId } from '../test/directory.js'
 
 const id = directoryId(7), personId = directoryId(3)
-const approvals = { addClient: false, managePackages: false, availability: true, sessionTime: true, trainerReassignment: false, fixedWeeklySchedule: false }
+const approvals = { healthFormExchange: true, addClient: false, managePackages: false, availability: true, sessionTime: true, trainerReassignment: true, fixedWeeklySchedule: true }
 const rows = [
   ['notes', 'Notes', 'clientService', 'update', { id, reviewed: { expectedVersion: 1 }, patch: { remarks: 'Original notes' } }, { id, version: 2 }],
   ['clientDetails', 'Client Information', 'clientService', 'update', { id, reviewed: { expectedVersion: 1, people: [{ id: personId, expectedVersion: 1 }] }, patch: { people: [{ name: 'Original Person', email: '', birthday: '1990-01-01', gender: 'Other', phone: {}, emergencyContact: {} }], remarks: '', genderPreference: '' } }, { id, version: 2, people: [{ id: personId, version: 2 }] }],
   ['trainerDetails', 'Trainer Information', 'trainerService', 'update', { id, expectedVersion: 1, patch: { name: 'Original Trainer' } }, { id, version: 2 }],
   ['trainerRates', 'Trainer Rates', 'trainerService', 'update', { id, expectedVersion: 1, patch: { rates: { peak: 65.43, offPeak: 43.21 } } }, { id, version: 2 }],
-  ['trainerApprovals', 'Approval Settings', 'trainerService', 'updateAutonomy', { id, expectedVersion: 1, approvalNeeded: approvals }, { id, version: 2, approvalNeeded: approvals }],
+  ['trainerApprovals', 'Trainer Permissions', 'trainerService', 'updateAutonomy', { id, expectedVersion: 1, approvalNeeded: approvals }, { id, version: 2, approvalNeeded: approvals }],
   ['packages', 'Package Setup', 'packageService', 'save', { id, expectedVersion: 1, draft: { name: 'Original Package', total: 12, status: 'active' } }, { id, version: 2, name: 'Original Package', status: 'active', revision: 2, total_sessions: 12, validity_days: 90 }],
 ]
 

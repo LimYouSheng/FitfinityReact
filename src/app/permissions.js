@@ -1,7 +1,9 @@
 import { businessClock } from './clock.js'
 
 export const managesOperations = user => ['owner', 'admin'].includes(user?.role)
-export const canAddClient = (user, trainers = []) => managesOperations(user) || (user?.role === 'trainer' && trainers.some(trainer =>
+export const adminAllows = (user, area) => user?.role !== 'admin' || user.approvalNeeded?.[area] !== true
+export const canSchedule = user => user?.role === 'trainer' ? user.canManageSchedules !== false : adminAllows(user, 'sessionScheduling')
+export const canAddClient = (user, trainers = []) => (managesOperations(user) && adminAllows(user, 'clientCreation')) || (user?.role === 'trainer' && trainers.some(trainer =>
   trainer.id === user.trainerId && trainer.status === 'active' && trainer.approvalNeeded?.addClient === true))
 const manages = (user, area) => user?.role === 'owner' || (user?.role === 'admin' && user.dangerZone?.[area] === true)
 export const canEditTrainerRates = user => manages(user, 'trainerRates')
@@ -29,14 +31,25 @@ function assignedPurchase(user, client, startedBy) {
     purchase.used < purchase.total && (!startedBy || purchase.startDate <= startedBy))
 }
 
+export function canExchangeForms(user, trainers) {
+  if (user?.role === 'admin') return adminAllows(user, 'assessments')
+  if (user?.role === 'trainer') return trainers.some(row => row.id === user.trainerId && row.status === 'active' && row.approvalNeeded?.healthFormExchange === true)
+  return user?.role === 'owner'
+}
+
+export function canReadForms(user, client) {
+  return managesOperations(user) ||
+    (user?.role === 'trainer' && Boolean(user.trainerId) && client?.status === 'active' && assignedPurchase(user, client))
+}
+
 export function canEditClientGeneral(user, client, trainers) {
-  if (managesOperations(user)) return client?.status !== 'inactive'
+  if (managesOperations(user)) return adminAllows(user, 'clientDetails') && client?.status !== 'inactive'
   return client?.status === 'active' && Boolean(user?.trainerId) &&
     canAddClient(user, trainers) && assignedPurchase(user, client)
 }
 
 export function canManageClientPackage(user, client, trainers = [], purchase) {
-  if (managesOperations(user)) return true
+  if (managesOperations(user)) return adminAllows(user, 'clientPackages')
   return user?.role === 'trainer' && Boolean(user.trainerId) && client?.status === 'active' &&
     trainers.some(row => row.id === user.trainerId && row.status === 'active' && row.approvalNeeded?.managePackages === true) &&
     (purchase ? purchase.trainerId === user.trainerId : assignedPurchase(user, client))
@@ -53,5 +66,5 @@ export function canReadClientCoachingNotes(user, client) {
 }
 
 export function routeTrainerChange(approvalSettings, field) {
-  return approvalSettings[field] ? 'request' : 'direct'
+  return approvalSettings[field] ? 'blocked' : 'direct'
 }

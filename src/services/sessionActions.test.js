@@ -1,3 +1,4 @@
+import { historicalSchedule } from '../test/historicalSchedule.js'
 import { messageVisibleTo } from '../app/messageInbox.js'
 import { prepareSessionSignatures } from '../test/sessionSignatures.js'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -61,7 +62,7 @@ beforeEach(() => {
   vi.spyOn(media, 'pruneExerciseVideoBlobs').mockResolvedValue()
   mockDb.mutate(db => {
     db.users.push({ id: 'undo-admin', role: 'admin', status: 'active', name: 'Admin' })
-    for (const trainer of db.trainers) { trainer.status = 'active'; trainer.approvalNeeded.sessionTime = false; trainer.approvalNeeded.trainerReassignment = false }
+    for (const trainer of db.trainers) { trainer.status = 'active'; trainer.approvalNeeded.availability = false; trainer.approvalNeeded.fixedWeeklySchedule = false; trainer.approvalNeeded.sessionTime = false; trainer.approvalNeeded.trainerReassignment = false }
     const person = db.clients.find(item => item.id === 'c1')
     person.status = 'active'; person.trainerId = 't1'
     Object.assign(person.package, { used: 0, status: 'active', startDate: '2026-09-01', endDate: '2026-12-31' })
@@ -156,10 +157,17 @@ it('deduplicates postponement retries and rejects reusing a key for different co
   expect(mockDb.read()).toEqual(after)
   await expect(api.sessionService.postpone({ ...input, expected: 'other' })).rejects.toThrow('already been used')
 })
-it('routes a supervised postponement through approval and reverses it without reviving the request', async () => {
+async function historicalPostponement() {
+  const { expected, changes } = await api.sessionService.previewPostponement({ sessionId: 's1' })
+  historicalSchedule('session_postpone', { expected, changes }, 's1')
+}
+
+it('preserves a historical postponement through approval and reverses it without reviving the request', async () => {
   mockDb.mutate(db => { db.trainers[0].approvalNeeded.sessionTime = true })
   const before = mockDb.read().sessions; login('u-marcus')
-  expect((await postpone()).outcome).toBe('requested')
+  await expect(postpone()).rejects.toThrow('Manage Schedules')
+  expect(mockDb.read().messages.some(row => row.request?.type === 'session_postpone')).toBe(false)
+  await historicalPostponement()
   expect(mockDb.read().sessions).toEqual(before)
   const request = latestMessage()
   await expect(postpone('s1', 'duplicate')).rejects.toThrow('pending')
@@ -172,12 +180,12 @@ it('routes a supervised postponement through approval and reverses it without re
 it('Undo of a pending postponement cancels only the proposal', async () => {
   mockDb.mutate(db => { db.trainers[0].approvalNeeded.sessionTime = true }); login('u-marcus')
   const before = mockDb.read().sessions
-  await postpone(); await undo()
+  await historicalPostponement(); await undo()
   expect(mockDb.read().sessions).toEqual(before)
   expect(mockDb.read().messages.find(item => item.request?.type === 'session_postpone').status).toBe('cancelled')
 })
 it('rechecks changed calendar when a postponement is approved', async () => {
-  mockDb.mutate(db => { db.trainers[0].approvalNeeded.sessionTime = true }); login('u-marcus'); await postpone()
+  mockDb.mutate(db => { db.trainers[0].approvalNeeded.sessionTime = true }); login('u-marcus'); await historicalPostponement()
   const request = latestMessage(); login()
   mockDb.mutate(db => { db.sessions[1].date = '2026-10-13' })
   const before = mockDb.read()
@@ -435,7 +443,7 @@ it('reverses trainer deactivation and all its cover assignments atomically', asy
   expect(mockDb.read().users.find(item => item.id === 'u-marcus').status).toBe('active')
 })
 it('starts the applied postponement window when approved, not when requested', async () => {
-  mockDb.mutate(db => { db.trainers[0].approvalNeeded.sessionTime = true }); login('u-marcus'); await postpone(); const request = latestMessage()
+  mockDb.mutate(db => { db.trainers[0].approvalNeeded.sessionTime = true }); login('u-marcus'); await historicalPostponement(); const request = latestMessage()
   vi.setSystemTime(baseTime + day); login(); await api.requestService.resolve({ id: request.id, decision: 'approved' })
   expect(mockDb.read().sessionMutations.at(-1).expiresAt).toBe(new Date(baseTime + 2 * day).toISOString())
   await undo(mockDb.read().messages.find(item => item.id === request.id)); expect(session().date).toBe('2026-10-05')
@@ -443,7 +451,7 @@ it('starts the applied postponement window when approved, not when requested', a
 it('does not reverse a session underneath a newly pending change request', async () => {
   await api.sessionService.saveClientSummary({ sessionId: 's1', summary: 'Changed' }); const message = latestMessage()
   mockDb.mutate(db => { db.trainers[0].approvalNeeded.sessionTime = true }); login('u-marcus')
-  await api.sessionService.requestTimeChange({ sessionId: 's1', patch: { date: '2026-10-06', from: '10:00', to: '11:00' } }); login()
+  historicalSchedule('session_time', { next: { date: '2026-10-06', from: '10:00', to: '11:00' } }, 's1'); login()
   const before = mockDb.read(); await expect(undo(message)).rejects.toThrow('pending request'); expect(mockDb.read()).toEqual(before)
 })
 it.each(['additionalPackages', 'packageHistory'])('acknowledgement finality preserves the debit in %s when Undo is attempted', async field => {
@@ -597,7 +605,7 @@ it('rejects old version-3 postponed-slot tokens without a partial write', async 
   await expect(api.sessionService.postpone({ sessionId: 's1', expected: JSON.stringify({ version: 3 }), requestKey: 'legacy' })).rejects.toThrow('changed')
   expect(mockDb.read()).toEqual(before)
   mockDb.mutate(db => { db.trainers[0].approvalNeeded.sessionTime = true }); login('u-marcus')
-  await postpone()
+  await historicalPostponement()
   const request = mockDb.read().messages.find(item => item.request?.type === 'session_postpone')
   mockDb.mutate(db => { const stored = db.messages.find(item => item.id === request.id); stored.request.expected = JSON.stringify({ version: 3 }); stored.request.lastSlot = { date: '2026-10-26', from: '10:00', to: '11:00' } })
   login(); const legacyPending = mockDb.read()
@@ -612,7 +620,7 @@ it('repeated postponement cannot duplicate an open session or its credit', async
 it.each([false, true])('scheduling an open session revalidates approval (new conflict=%s)', async conflict => {
   await postpone(); mockDb.mutate(db => { db.trainers[0].approvalNeeded.sessionTime = true }); login('u-marcus')
   const next = { date: '2026-10-13', from: '13:00', to: '14:00' }
-  await api.sessionService.requestTimeChange({ sessionId: 's1', patch: next })
+  historicalSchedule('session_time', { next }, 's1')
   const request = mockDb.read().messages.find(item => item.request?.type === 'session_time'); login()
   if (conflict) mockDb.mutate(db => { db.sessions.push({ ...db.sessions[1], ...next, id: 'occupied', clientId: 'c2', packageId: db.clients[1].package.id }) })
   const before = mockDb.read()
@@ -675,7 +683,7 @@ it('retains multiple open sessions after reload without making them completable'
 it('deduplicates pending and applied open-session scheduling submissions', async () => {
   await postpone(); mockDb.mutate(db => { db.trainers[0].approvalNeeded.sessionTime = true }); login('u-marcus')
   const input = { sessionId: 's1', patch: { date: '2026-10-13', from: '13:00', to: '14:00' } }
-  await api.sessionService.requestTimeChange(input); const pending = mockDb.read()
+  historicalSchedule('session_time', { next: { ...input.patch, scheduleState: 'scheduled' } }, 's1'); const pending = mockDb.read()
   await api.sessionService.requestTimeChange(input); expect(mockDb.read()).toEqual(pending)
   login(); await api.requestService.resolve({ id: pending.messages.find(item => item.request?.type === 'session_time').id, decision: 'approved' })
   const applied = mockDb.read(); login('u-marcus')

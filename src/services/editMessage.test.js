@@ -39,13 +39,16 @@ describe('saved edit messages', () => {
   it('adds messages for saved trainer profile and autonomy edits', async () => {
     await trainerService.update('t1', { qualifications: 'Strength and conditioning' }, mockDb.read().users.find(user => user.role === 'owner'))
     await trainerService.updateAutonomy('t1', {
-      addClient: false, managePackages: false,
+      addClient: false, managePackages: false, healthFormExchange: false,
       availability: true,
       fixedWeeklySchedule: false,
       sessionTime: true,
       trainerReassignment: true,
     }, mockDb.read().users.find(user => user.role === 'owner'))
 
+    expect(mockDb.read().trainers.find(row => row.id === 't1').approvalNeeded).toMatchObject({
+      availability: true, sessionTime: true, trainerReassignment: true, fixedWeeklySchedule: true, healthFormExchange: false,
+    })
     const messages = mockDb.read().messages.filter(message => message.recipientTrainerId === 't1')
     expect(messages.some(message => message.title === 'Trainer details saved: Marcus Tan')).toBe(true)
     expect(messages.some(message => message.title === 'Permissions updated · Marcus Tan')).toBe(true)

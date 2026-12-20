@@ -1,16 +1,16 @@
 # Fitfinity current progress and handover
 
-*Documentation review · 20 December 2026, 18:39 SGT*
+*Documentation review · 20 December 2026, 21:06 SGT*
 
 ## Current work
 
-[Trainer onboarding](docs/journey.md#trainer-first-sign-in-and-device-notifications) adds first sign-in to the Pending filter and profile, clarifies Authenticator setup and adds device opt-in to the shared invitation. [Client intake and recording confirmation](docs/journey.md#client-intake-and-recording-confirmation) adds matching ranges, full-width availability inputs, restored paper forms, media confirmation and Owner notices when a Trainer adds a client. [Admin session sharing](docs/journey.md#admin-session-sharing) extends the existing permission to selected recordings and ZIP download. Deploy the API and UI together and verify [UAT-051](docs/uat/admin.md) on a device. Focused local checks passed on the task branch. Full GitHub CI, merge and deployment remain open.
+[Trainer onboarding](docs/journey.md#trainer-first-sign-in-and-device-notifications) adds first sign-in to the Pending filter and profile, clarifies Authenticator setup and adds device opt-in to the shared invitation. [Client intake and recording confirmation](docs/journey.md#client-intake-and-recording-confirmation) adds matching ranges, full-width availability inputs, restored paper forms, media confirmation and Owner notices when a Trainer adds a client. [Staff permissions](docs/journey.md#staff-permissions) aligns the 15 Admin and four Trainer controls. Use Manage Health Forms independently of client edits, and Manage Sessions and Schedules for Admin sharing. Release 0071 with the matching API and portal. Check for outstanding requests before migrating. Full GitHub CI, merge and deployment remain open.
 
 ## Developer deployment
 
 1. The developer API reached version 28. The developer-only [image exception](docs/journey.md#developer-delivery-refresh-and-sqlite-review) ends on 20 December 2026 at 23:59 SGT. Do not extend it to another image or client environment.
 2. The developer account reset and Owner relink are complete. Do not repeat either action. Recreate the Admin separately if still needed. Check [delivery setup](docs/deployment/workflows/manual.md#delivery-setup-and-verification), including live SES sandbox delivery, cross-device refresh and receipt of an opted-in push on the physical device.
-3. For the next release review [migration 0070](docs/architecture/database-schema.md), deploy the API and UI together, then separately update the Cognito invitation template. Verify all four steps with the next authorized invitation. Complete Developer UAT before Client UAT, including [LIVE-04](docs/uat/owner.md#account-delivery-and-assisted-recovery), [two iPad installations](docs/uat/owner.md#two-home-screen-apps-on-one-physical-ipad), recovery and **Available from** through first-session package validity.
+3. For the next release review [migrations 0070 and 0071](docs/architecture/database-schema.md), deploy the API and UI together, then separately update the Cognito invitation template. Verify all four steps with the next authorized invitation. Complete Developer UAT before Client UAT, including [LIVE-04](docs/uat/owner.md#account-delivery-and-assisted-recovery), [two iPad installations](docs/uat/owner.md#two-home-screen-apps-on-one-physical-ipad), recovery and **Available from** through first-session package validity.
 
 ## Remaining work
 

@@ -1,6 +1,6 @@
 import { waitForDialogLayout } from '../tests/dialog-layout.js'
 import { finishPreparation } from './mediaPreparation.js'
-import { apiRequest, fetchRoute, test, expect, signIn, read, post, account, freshContext, openApprovalMessage } from './fixtures.js'
+import { apiRequest, fetchRoute, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
 
 async function saveSummary(page, info, purpose) {
   await signIn(page, 'trainer', `${info.project.name}-${purpose}@example.test`, '/#/sessions')
@@ -174,13 +174,13 @@ test('plan UI preserves saved plan without offering Undo after reload', async ({
 })
 
 for (const [purpose, role] of [['postponeundo', 'owner'], ['postponeundoproposal', 'trainer']]) {
-  test(`${role} postponement Undo preserves bookings and proposal history after reload`, async ({ page }, info) => {
+  test(`${role} postponement Undo restores bookings without creating requests after reload`, async ({ page }, info) => {
     const { client, sessions } = await openCohort(page, info, purpose, role)
     await page.getByRole('button', { name: 'Postpone', exact: true }).click()
     await page.getByRole('dialog', { name: 'Postpone this session?', exact: true }).getByRole('button', { name: 'Confirm', exact: true }).click()
     await expect(page.getByRole('dialog')).toHaveCount(0)
     const changed = (await read(page, '/api/session-calendar')).sessions.find(row => row.id === sessions[0].id)
-    expect(changed.scheduleState).toBe(role === 'owner' ? 'open' : 'booked')
+    expect(changed.scheduleState).toBe('open')
     await undoLatest(page, client)
     const restored = (await read(page, '/api/session-calendar')).sessions.filter(row => row.clientId === client.id).sort((a, b) => a.sessionNumber - b.sessionNumber)
     for (const [index, row] of restored.entries()) {
@@ -188,7 +188,7 @@ for (const [purpose, role] of [['postponeundo', 'owner'], ['postponeundoproposal
     }
     if (role === 'trainer') {
       const requests = (await read(page, '/api/messages')).filter(row => row.clientId === client.id && row.request)
-      expect(requests.some(row => row.request.status === 'cancelled')).toBe(true)
+      expect(requests).toHaveLength(0)
     }
   })
 }
@@ -250,7 +250,7 @@ test('recording removal Undo restores original media identity and expiry with pl
   await expect(page.locator('video')).toHaveAttribute('src', /^blob:/)
 })
 
-test('Admin Undo waits for Owner approval and recovers a lost proposal without reversing twice', async ({ page, browser }, info) => {
+test('Admin Undo recovers a lost direct save without reversing twice', async ({ page, browser }, info) => {
   const scope = 'summaryundoapproval'
   const { session, before, notice } = await saveSummary(page, info, scope)
   // Contexts are independent. Keep sign-in and all writes in policy order.
@@ -261,7 +261,7 @@ test('Admin Undo waits for Owner approval and recovers a lost proposal without r
     const actor = (await read(owner, '/api/staff/admins')).find(row => row.details.email === account(scope, 'admin'))
     expect(actor).toBeTruthy()
     expect((await post(owner, `/api/staff/admins/${actor.id}`, {
-      expectedVersion: actor.version, operation: 'approvals', approvalNeeded: { ...actor.approvalNeeded, sessionContent: true },
+      expectedVersion: actor.version, operation: 'approvals', approvalNeeded: { ...actor.approvalNeeded, sessionContent: false },
     })).status()).toBe(200)
     await signIn(admin, 'admin', account(scope, 'admin'), '/#/messages')
     let writes = 0, key
@@ -269,22 +269,15 @@ test('Admin Undo waits for Owner approval and recovers a lost proposal without r
     await admin.route(path, async route => {
       writes++; key = route.request().headers()['idempotency-key']
       const response = await fetchRoute(route)
-      expect(response.status()).toBe(202)
+      expect(response.status()).toBe(200)
       await route.abort('failed')
     })
     await confirmUndo(admin, notice)
     await expect(admin.getByRole('alert')).toBeVisible()
     await checkUndoReceipt(admin, notice, key)
     await admin.unroute(path)
-    await expect(admin.getByRole('dialog', { name: notice.title, exact: true }).getByRole('status')).toHaveText('Undo submitted for Owner approval. The original change remains.')
     expect(writes).toBe(1)
-    expect((await read(admin, `/api/sessions/${session.id}/details`)).clientSummary).toBe('Summary to reverse after review.')
-    expect((await read(admin, '/api/admin-requests')).filter(row => row.operation === 'undo.sessionContent')).toHaveLength(1)
-    await openApprovalMessage(owner, 'summaryundoapproval admin')
-    await expect(owner.getByRole('heading', { name: 'Undo session content change', exact: true })).toBeVisible()
-    await owner.getByRole('button', { name: 'Approve', exact: true }).click()
-    await owner.getByRole('dialog', { name: 'Approve?', exact: true }).getByRole('button', { name: 'Approve', exact: true }).click()
-    await expect(owner.getByText('summaryundoapproval admin · approved', { exact: true })).toBeVisible()
+    expect((await read(admin, '/api/admin-requests')).filter(row => row.operation === 'undo.sessionContent')).toHaveLength(0)
     await admin.reload()
     const [receipt, details, messages, foreignReceipt] = await Promise.all([
       read(admin, `/api/session-undos/${key}`),

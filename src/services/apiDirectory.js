@@ -55,7 +55,7 @@ function trainer(row, user) {
     awaitingFirstSignIn: row.awaiting_first_sign_in === true,
     awaitingAvailability: row.awaiting_availability === true, trainerType: text(row.trainer_type), qualifications: text(row.qualifications), publicProfile: flag(row.public_profile) ? 'Visible' : 'Hidden', availability,
     ...(!canViewTrainerRates(user) ? {} : { rates: { peak: number(row.peak_rate_cents) / 100, offPeak: number(row.off_peak_rate_cents) / 100 } }),
-    approvalNeeded: { availability: flag(row.approve_availability), sessionTime: flag(row.approve_session_time), trainerReassignment: flag(row.approve_session_trainer), fixedWeeklySchedule: flag(row.approve_weekly_schedule), addClient: row.can_add_client === true, managePackages: row.can_manage_packages === true } }
+    approvalNeeded: { availability: flag(row.approve_availability), sessionTime: flag(row.approve_session_time), trainerReassignment: flag(row.approve_session_trainer), fixedWeeklySchedule: flag(row.approve_weekly_schedule), addClient: row.can_add_client === true, managePackages: row.can_manage_packages === true, healthFormExchange: row.can_exchange_health_forms === true } }
 }
 
 export function directoryPackage(row) {

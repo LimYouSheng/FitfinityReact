@@ -57,6 +57,39 @@ def identities(api, invitations, auth_settings, auth_service, fake_cognito):
     return identity, use
 
 
+def historical_request(api, domain_db, identities, key, body=None, *, package=False):
+    """The current API denies the operation. Seed pre-migration evidence for replay tests."""
+    from uuid import UUID
+
+    from app.api.admin_supervision import digest, notify_proposal
+    from app.authorization import Principal
+    from app.models.people import StaffUser
+    from tests.test_package_api import payload
+    from tests.test_package_api import save as save_package
+
+    operation, area = (
+        ("package.save", "packageCatalogue") if package else ("content.save", "content")
+    )
+    data = body or (payload() if package else {"draft": DRAFT})
+    response = (save_package if package else save)(api, data, key)
+    assert response.status_code == 403, response.text
+    assert api.get("/api/admin-requests").json() == []
+    with domain_db.transaction() as session:
+        user = session.get(StaffUser, UUID(identities[0]))
+        row = AdminOperationRequest(
+            actor_id=user.id,
+            actor_name=user.name,
+            request_key=key,
+            request_sha256=digest({"operation": operation, "body": data}),
+            operation=operation,
+            area=area,
+            body={"body": data},
+        )
+        session.add(row)
+        session.flush()
+        notify_proposal(session, Principal(user.id, user.name, user.role, None), row)
+
+
 def decision(api, proposal, action="approved", key=None):
     return api.post(
         f"/api/admin-requests/{proposal['id']}/decision",
@@ -70,6 +103,7 @@ def test_submission_never_writes_content_and_owner_approval_applies_once(
 ):
     admin_id, use = identities
     key = uuid4()
+    historical_request(api, domain_db, identities, key)
     proposed = save(api, key=key)
     assert proposed.status_code == 202, proposed.text
     assert save(api, key=key).json() == proposed.json()
@@ -143,6 +177,7 @@ def test_closed_proposal_never_applies_and_changed_key_intent_conflicts(
 ):
     _, use = identities
     key = uuid4()
+    historical_request(api, domain_db, identities, key)
     assert save(api, key=key).status_code == 202
     assert save(api, {"draft": {**DRAFT, "title": "Changed"}}, key).status_code == 409
     proposal = api.get("/api/admin-requests").json()[0]
@@ -166,7 +201,7 @@ def test_approval_rechecks_stale_content_and_preserves_pending_proposal(api, dom
         "draft": {**DRAFT, "title": "Admin proposal"},
     }
     use("admin")
-    assert save(api, change).status_code == 202
+    historical_request(api, domain_db, identities, uuid4(), change)
     proposal = api.get("/api/admin-requests").json()[0]
     use("owner")
     assert save(api, {**change, "draft": {**DRAFT, "title": "New Owner change"}}).status_code == 200
@@ -179,7 +214,7 @@ def test_approval_rechecks_stale_content_and_preserves_pending_proposal(api, dom
 
 def test_deactivation_blocks_pending_approval_but_owner_can_reject(api, domain_db, identities):
     admin_id, use = identities
-    assert save(api).status_code == 202
+    historical_request(api, domain_db, identities, uuid4())
     proposal = api.get("/api/admin-requests").json()[0]
     use("owner")
     path = f"/api/staff/admins/{admin_id}"
@@ -205,6 +240,7 @@ def test_failed_domain_write_rolls_back_proposal_decision_and_can_be_retried(
 
     _, use = identities
     key = uuid4()
+    historical_request(api, domain_db, identities, key)
     assert save(api, key=key).status_code == 202
     proposal = api.get("/api/admin-requests").json()[0]
     use("owner")
@@ -237,10 +273,10 @@ def test_failed_domain_write_rolls_back_proposal_decision_and_can_be_retried(
 
 
 def test_foreign_admin_cannot_read_or_cancel_another_proposal(
-    api, identities, auth_service, auth_settings, fake_cognito
+    api, domain_db, identities, auth_service, auth_settings, fake_cognito
 ):
     _, use = identities
-    assert save(api).status_code == 202
+    historical_request(api, domain_db, identities, uuid4())
     proposal = api.get("/api/admin-requests").json()[0]
     use("owner")
     foreign = create_admin(
@@ -265,9 +301,9 @@ def test_foreign_admin_cannot_read_or_cancel_another_proposal(
     assert api.get("/api/admin-requests").json()[0]["status"] == "pending"
 
 
-def test_decision_requires_csrf_and_cannot_change_its_original_intent(api, identities):
+def test_decision_requires_csrf_and_cannot_change_its_original_intent(api, domain_db, identities):
     _, use = identities
-    assert save(api).status_code == 202
+    historical_request(api, domain_db, identities, uuid4())
     proposal = api.get("/api/admin-requests").json()[0]
     use("owner")
     token = api.headers.pop("X-CSRF-Token")
@@ -288,7 +324,7 @@ def test_competing_approve_and_reject_commit_exactly_one_decision(api, domain_db
     from app.authorization import Principal
 
     _, use = identities
-    assert save(api).status_code == 202
+    historical_request(api, domain_db, identities, uuid4())
     proposal = api.get("/api/admin-requests").json()[0]
     use("owner")
     owner = api.get("/me").json()["user"]
@@ -332,7 +368,7 @@ def test_proposal_and_decision_evidence_cannot_be_rewritten_or_deleted(api, doma
     from sqlalchemy.exc import DBAPIError
 
     _, use = identities
-    assert save(api).status_code == 202
+    historical_request(api, domain_db, identities, uuid4())
     proposal = api.get("/api/admin-requests").json()[0]
     for statement in [
         update(AdminOperationRequest).values(body={"rewritten": True}),
@@ -380,6 +416,7 @@ def test_package_policy_freezes_review_without_cross_domain_receipt_leak(
     assert result.status_code == 200, result.text
     use("admin")
     key = uuid4()
+    historical_request(api, domain_db, identities, key, package=True)
     result = save_package(api, key=key)
     assert result.status_code == 202, result.text
     assert api.get(f"/api/packages/saves/{key}").json() == result.json()

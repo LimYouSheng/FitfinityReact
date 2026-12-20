@@ -6,7 +6,7 @@ from fastapi import APIRouter, Request
 from pydantic import Field, StrictStr
 from sqlalchemy import select, text
 
-from app.api.admin_supervision import digest
+from app.api.admin_supervision import digest, require_admin_access
 from app.api.dependencies import authorized_transaction
 from app.api.report_sharing import ReportSelection, review
 from app.api.routes import RequestKey
@@ -14,8 +14,6 @@ from app.api.schemas import ERROR_RESPONSES, Contract
 from app.auth.errors import AuthError
 from app.authorization import unavailable
 from app.email_delivery import enqueue
-from app.models.admin_management import AdminApprovalRequirement
-from app.models.admin_requests import AdminOperationRequest
 from app.models.email_delivery import EmailReportReceipt
 from app.models.people import ClientPerson
 
@@ -72,28 +70,8 @@ def inspect(session, principal, body):
     return viewed, recipients, expected
 
 
-def approved(session, principal, body, viewed):
-    if principal.role != "admin":
-        return
-    policy = session.get(AdminApprovalRequirement, (principal.user_id, "progressReportSharing"))
-    if policy is None or not policy.required:
-        return
-    proposals = session.scalars(
-        select(AdminOperationRequest).where(
-            AdminOperationRequest.actor_id == principal.user_id,
-            AdminOperationRequest.operation == "report.progress",
-            AdminOperationRequest.status == "approved",
-        )
-    )
-    if not any(
-        p.body.get("body", {}).get("expected") == viewed.expected
-        and p.body["body"].get("targetId") == str(body.targetId)
-        and p.body["body"].get("purchaseId") == str(body.purchaseId)
-        for p in proposals
-    ):
-        raise AuthError(
-            "REPORT_APPROVAL_REQUIRED", "Review and obtain approval for this report first.", 409
-        )
+def require_email_access(session, principal):
+    require_admin_access(session, principal, "progressReportSharing")
 
 
 def report_text(viewed):
@@ -121,7 +99,7 @@ def review_email(body: ReportSelection, request: Request, key: RequestKey):
     enabled(request)
     with authorized_transaction(request, staff_write=True) as (session, principal):
         viewed, people, expected = inspect(session, principal, body)
-        approved(session, principal, body, viewed)
+        require_email_access(session, principal)
         return EmailReview(
             expected=expected, recipients=[Recipient(name=p.name, email=p.email) for p in people]
         )
@@ -152,7 +130,7 @@ def queue_email(body: EmailReport, request: Request, key: RequestKey):
                 raise AuthError("idempotency_conflict", "Check the original email request.", 409)
             return EmailQueued.model_validate(prior.result)
         viewed, people, expected = inspect(session, principal, body)
-        approved(session, principal, body, viewed)
+        require_email_access(session, principal)
         if expected != body.expected:
             raise AuthError(
                 "VERSION_CONFLICT", "The report or recipients changed. Review again.", 409

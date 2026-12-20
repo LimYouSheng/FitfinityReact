@@ -473,7 +473,7 @@ A date or time change alone keeps the ordinary update. An unchanged save, a reje
 | --- | --- | --- | --- |
 | Admin proposal or decision | Originating Admin and active Owners | Review via Approvals. Approval, rejection or conflict follows the supervised operation. Private payload stays outside notice text. | admin_supervision.py, admin_requests.py |
 | Trainer email reservation or approved correction | Affected Trainer only | Read the private request, replacement or completion notice. Verification lives on the profile. | email_changes.py, ../email_notices.py |
-| Trainer created | Operations and new Trainer, separate copies | Without hours both notices say Pending. The first saved or approved slot activates the Trainer. Invitations are separate. | trainer_creation.py |
+| Trainer created | Operations and new Trainer, separate copies | Without hours both notices say Pending. Activation requires first sign-in and a saved slot. Invitations are separate. | trainer_creation.py |
 | Trainer details or permission edit | Operations and affected Trainer | View the permitted profile. | trainer_details.py, trainer_approvals.py |
 | Trainer rates | Owners, Admins with Manage Trainer Rates and affected Trainer | Review permitted rate details. | trainer_rates.py |
 | Availability change or proposal | Operations and submitting Trainer | Direct update or a reviewed request. Trainer may cancel a pending request. | trainer_availability.py |

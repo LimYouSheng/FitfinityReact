@@ -324,7 +324,7 @@ def snapshot(
     intake_visible = set()
     if principal.manages_operations:
         intake_visible = pending
-    elif own_trainer and own_trainer.status == "active" and own_trainer.can_add_client:
+    elif own_trainer and own_trainer.status == "active":
         for client in clients:
             if client.id not in pending:
                 continue

@@ -12,7 +12,7 @@ export const mockPolicy = {
   defaultCountryCode: '+65', defaultRelationship: 'Spouse',
   trainerTypes: ['Strength & Conditioning', 'Personal Trainer'],
   trainerRates: { peak: 80, offPeak: 55 },
-  approvalDefaults: { availability: true, sessionTime: true, trainerReassignment: true, fixedWeeklySchedule: true, addClient: false, managePackages: false },
+  approvalDefaults: { healthFormExchange: true, availability: true, sessionTime: true, trainerReassignment: true, fixedWeeklySchedule: true, addClient: false, managePackages: false },
   exerciseCategories: Object.keys(EXERCISE_LIBRARY),
   password: { minimumLength: 12, maximumLength: 128 },
   sessionHours: 24,

@@ -138,6 +138,18 @@ class Command:
                 session.info["admin_approval_execution"] = previous
 
 
+def require_admin_access(session, principal, area):
+    if principal.role == "admin":
+        policy = session.get(
+            AdminApprovalRequirement,
+            (principal.user_id, area),
+            with_for_update={"read": True},
+            populate_existing=True,
+        )
+        if policy and policy.required:
+            raise AuthError("forbidden", "This action is disabled in your Admin permissions.", 403)
+
+
 def supervised(area, operation, schema, *, receipt, target=False, direct_permission=None):
     """Wrap only domain entry commands; normal domain guards still run on approval/replay."""
 
@@ -201,24 +213,7 @@ def supervised(area, operation, schema, *, receipt, target=False, direct_permiss
             policy = session.get(AdminApprovalRequirement, (principal.user_id, area))
             if policy is None or not policy.required:
                 return function(session, principal, *args, **kwargs)
-            if operation not in {"content.save", "package.save"}:
-                from app.api.admin_review import review_snapshot
-
-                payload["review"] = review_snapshot(session, principal, operation, values)
-            proposal = AdminOperationRequest(
-                actor_id=principal.user_id,
-                actor_name=principal.name,
-                request_key=key,
-                request_sha256=fingerprint,
-                operation=operation,
-                area=area,
-                body=payload,
-                status="pending",
-            )
-            session.add(proposal)
-            session.flush()
-            notify_proposal(session, principal, proposal)
-            return pending_response(proposal)
+            raise AuthError("forbidden", "This action is disabled in your Admin permissions.", 403)
 
         return invoke
 

@@ -1,3 +1,4 @@
+import { historicalSchedule } from '../test/historicalSchedule.js'
 import { prepareSessionSignatures } from '../test/sessionSignatures.js'
 import { renumberPackageSessions } from '../app/sessionRules.js'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -419,8 +420,7 @@ it.each(['replacement login', 'disabled owner', 'trainer'])('package reactivatio
 
 it('blocks approval of a pending change after its package is deactivated', async () => {
   vi.setSystemTime(new Date('2026-09-02T04:00:00Z'))
-  const trainer = mockDb.read().users.find(item => item.trainerId === 't1')
-  await sessionService.requestTimeChange('s1', trainer, { date: '2026-09-03', from: '19:00', to: '20:00' })
+  historicalSchedule('session_time', { next: { date: '2026-09-03', from: '19:00', to: '20:00' } }, 's1')
   const request = mockDb.read().messages.findLast(item => item.request?.sessionId === 's1')
   await clientService.deactivatePackage('c1', { packageId: client().package.id }, owner())
   const before = mockDb.read()

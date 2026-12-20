@@ -17,7 +17,6 @@ from app.persistence import acknowledge, add_client, add_purchase
 from tests.domain_fixtures import person, purchase_parts
 from tests.test_admin_api import create_admin, login_admin
 from tests.test_admin_api import invitations as invitations
-from tests.test_admin_approvals import decision
 from tests.test_admin_approvals import identities as identities
 from tests.test_admin_domain_approvals import enable
 from tests.test_client_assignment_review import replacement as replacement
@@ -382,7 +381,7 @@ def test_transfer_delivers_one_private_removal_and_preserves_the_booking_receipt
         }
 
 
-def test_supervised_admin_open_transfer_sends_removal_only_on_approval(
+def test_blocked_admin_transfer_sends_removal_only_after_permission_is_enabled(
     api, domain_db, graph, replacement, identities
 ):
     identity = graph["second_session_id"]
@@ -391,19 +390,19 @@ def test_supervised_admin_open_transfer_sends_removal_only_on_approval(
         today = session.scalar(
             text("SELECT (clock_timestamp() AT TIME ZONE 'Asia/Singapore')::date")
         )
-    use = enable(api, identities, "sessionScheduling")
+    enable(api, identities, "sessionScheduling")
     body = payload(
         api, identity, trainerId=str(replacement), date=(today + timedelta(days=2)).isoformat()
     )
     key = uuid4()
-    assert save(api, identity, body, key).status_code == 202
+    assert save(api, identity, body, key).status_code == 403
     removal = select(Message).where(Message.kind == "session_reassigned")
     with domain_db.transaction() as session:
         assert session.scalar(removal) is None
-    use("owner")
-    proposal = api.get("/api/admin-requests").json()[0]
-    assert decision(api, proposal).status_code == 200
-    use("admin")
+    assert api.get("/api/admin-requests").json() == []
+    from tests.test_admin_domain_approvals import set_blocked
+
+    set_blocked(api, identities, "sessionScheduling", False)
     assert save(api, identity, body, key).status_code == 200
     assert all(row["kind"] != "session_reassigned" for row in api.get("/api/messages").json())
     with domain_db.transaction() as session:

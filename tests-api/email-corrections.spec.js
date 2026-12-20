@@ -1,4 +1,4 @@
-import { apiRequest, fetchRoute, test, expect, signIn, read, post, account, freshContext, openApprovalMessage } from './fixtures.js'
+import { apiRequest, fetchRoute, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
 
 async function openTrainer(page, info, scope, role = 'owner') {
   await signIn(page, role, account(scope, role), '/#/trainers')
@@ -146,7 +146,7 @@ test('lost correction response recovers one original request and survives fresh 
   } finally { await context.close() }
 })
 
-test('supervised request recovers before Owner approval, Admin verification and Trainer self-service', async ({ page, browser }, info) => {
+test('direct request recovers before Admin verification and Trainer self-service', async ({ page, browser }, info) => {
   // Retain this complete multi-account journey; CI traces reach final persistence checks at 30s.
   test.setTimeout(60000)
   const scope = 'emailapproval'
@@ -154,7 +154,7 @@ test('supervised request recovers before Owner approval, Admin verification and 
   const admin = (await read(page, '/api/staff/admins')).find(item => item.details.email === account(scope, 'admin'))
   expect(admin).toBeTruthy()
   const changed = await post(page, `/api/staff/admins/${admin.id}`, {
-    expectedVersion: admin.version, operation: 'approvals', approvalNeeded: { ...admin.approvalNeeded, trainerDetails: true },
+    expectedVersion: admin.version, operation: 'approvals', approvalNeeded: { ...admin.approvalNeeded, trainerDetails: false },
   })
   expect(changed.status()).toBe(200)
   const context = await freshContext(browser, page)
@@ -169,28 +169,20 @@ test('supervised request recovers before Owner approval, Admin verification and 
       if (route.request().method() !== 'POST') return route.continue()
       writes++; key = route.request().headers()['idempotency-key']
       const response = await fetchRoute(route)
-      expect(response.status()).toBe(202)
+      expect(response.status()).toBe(200)
       await route.abort('failed')
     })
     await manager.getByRole('button', { name: 'Change Login Email', exact: true }).click()
     await manager.getByLabel('New trainer login email', { exact: true }).fill(address)
-    await manager.getByRole('button', { name: 'Request approval', exact: true }).click()
-    await manager.getByRole('dialog').getByRole('button', { name: 'Submit', exact: true }).click()
+    await manager.getByRole('button', { name: 'Send code', exact: true }).click()
+    await manager.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()
     await expect(manager.getByRole('button', { name: 'Check Original Request', exact: true })).toBeVisible()
     await manager.unroute(path)
     await manager.getByRole('button', { name: 'Check Original Request', exact: true }).click()
-    await expect(manager.getByRole('status').filter({ hasText: 'Awaiting Owner approval' })).toBeVisible()
+    await expect(manager.getByRole('region', { name: 'Email verification' })).toBeVisible()
     expect(writes).toBe(1)
-    expect((await read(manager, `/api/trainers/${trainer.id}/email-change`)).change).toBeNull()
     expect((await read(manager, '/api/directory')).trainers.find(item => item.id === trainer.id).email).toBe(trainer.email)
-    const requests = (await read(manager, '/api/admin-requests')).filter(item => item.operation === 'trainer.email')
-    expect(requests).toHaveLength(1)
-    await openApprovalMessage(page, 'emailapproval admin')
-    await expect(page.getByRole('heading', { name: 'Request verified Trainer email change', exact: true })).toBeVisible()
-    await expect(page.getByText(address, { exact: true })).toBeVisible()
-    await page.getByRole('button', { name: 'Approve', exact: true }).click()
-    await page.getByRole('dialog', { name: 'Approve?', exact: true }).getByRole('button', { name: 'Approve', exact: true }).click()
-    await expect(page.getByText('emailapproval admin · approved', { exact: true })).toBeVisible()
+    expect((await read(manager, '/api/admin-requests')).filter(item => item.operation === 'trainer.email')).toHaveLength(0)
     await manager.reload()
     await resumeEmail(manager)
     await expect(manager.getByRole('region', { name: 'Email verification' }).getByText(address, { exact: true })).toBeVisible()

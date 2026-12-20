@@ -42,8 +42,9 @@ it('preserves the unsaved snapshot on persistence failure and rejects stale peop
 
 it('denies trainer actor spoofing at the adapter and keeps couple records independent', async () => {
   const db = mockDb.read(), trainer = db.users.find(item => item.role === 'trainer')
+  mockDb.mutate(state => { state.trainers.find(row => row.id === trainer.trainerId).approvalNeeded.healthFormExchange = false })
   localStorage.setItem(MOCK_SESSION_KEY, JSON.stringify({ userId: trainer.id, expiresAt: Date.now() + 3600000 }))
-  await expect(mockPortalAdapter.invoke({ service: 'clientService', operation: 'saveAssessment', input: { id: 'c1', assessment: request() } })).rejects.toThrow('owner')
+  await expect(mockPortalAdapter.invoke({ service: 'clientService', operation: 'saveAssessment', input: { id: 'c1', assessment: request() } })).rejects.toThrow('Manage Health Forms')
   mockDb.mutate(state => {
     const client = state.clients.find(item => item.id === 'c1')
     const first = clientProfileDraft(client, state.settings).people[0]

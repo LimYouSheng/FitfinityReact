@@ -1,3 +1,5 @@
+import { groupedRestrictions } from '../app/adminApprovals.js'
+import { SCHEDULE_FIELDS } from '../app/constants.js'
 import { MOCK_DATABASE_KEY } from '../app/demoStorage.js'
 import { clientPackages, packageForRecord } from '../app/clientPackages.js'
 import { updateClientProgress } from '../app/progress.js'
@@ -39,6 +41,25 @@ function normalizeClientRecords(db, client) {
   }
 }
 
+export function trainerPermissions(settings = {}) {
+  const blocked = SCHEDULE_FIELDS.some(field => settings[field] !== false)
+  return {
+    ...settings,
+    ...Object.fromEntries(SCHEDULE_FIELDS.map(field => [field, blocked])),
+    addClient: settings.addClient === true,
+    managePackages: settings.managePackages === true,
+    healthFormExchange: settings.healthFormExchange ?? true,
+  }
+}
+
+function normalizePermissions(db) {
+  for (const trainer of db.trainers) trainer.approvalNeeded = trainerPermissions(trainer.approvalNeeded)
+  for (const user of db.users) {
+    if (user.role === 'admin' && user.approvalNeeded) user.approvalNeeded = groupedRestrictions(user.approvalNeeded)
+    if (user.role === 'owner' && !user.email) user.email = seed.users.find(person => person.id === user.id)?.email ?? ''
+  }
+}
+
 function load() {
   let loaded, stored
   try {
@@ -52,9 +73,7 @@ function load() {
   const before = JSON.stringify(loaded)
   // Only newly issued demo sessions use the current lifetime. Preserve stored handle expiries.
   if ([8, 180 * 24].includes(loaded.settings?.sessionHours)) normalized.settings.sessionHours = seed.settings.sessionHours
-  normalized.trainers = loaded.trainers.map(trainer => ({ ...trainer, approvalNeeded: { ...trainer.approvalNeeded, addClient: trainer.approvalNeeded?.addClient === true, managePackages: trainer.approvalNeeded?.managePackages === true } }))
-  normalized.users = loaded.users.map(user => user.role === 'owner' && !user.email
-    ? { ...user, email: seed.users.find(person => person.id === user.id)?.email ?? '' } : user)
+  normalizePermissions(normalized)
   for (const client of normalized.clients) normalizeClientRecords(normalized, client)
   const renewalChanged = migrateRenewalMessages(normalized)
   normalizeDemoSessionMessages(normalized)
@@ -92,7 +111,11 @@ export const mockDb = {
     mutator(next)
     return commit(next, afterNormalize)
   },
-  reset(referenceDate) { return commit(referenceDate ? createDemoSeed(referenceDate) : clone(seed)) },
+  reset(referenceDate) {
+    const db = referenceDate ? createDemoSeed(referenceDate) : clone(seed)
+    normalizePermissions(db)
+    return commit(db)
+  },
 }
 
 export const delay = (ms = 120) => new Promise(resolve => setTimeout(resolve, ms))

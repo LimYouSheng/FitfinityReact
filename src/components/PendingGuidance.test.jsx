@@ -52,7 +52,7 @@ it('does not infer counts from absent form records or link to restricted tabs', 
   expect(pendingIntake({ ...client, status: 'inactive' })).toBeNull()
 })
 
-it('distinguishes direct availability, submission and a pending decision', () => {
+it('shows a direct availability link only with Manage Schedules', () => {
   const trainer = { status: 'active', awaitingAvailability: true, approvalNeeded: { availability: false } }
   const onSelect = vi.fn()
   const view = () => <TrainerPendingGuidance trainer={trainer} self onSelect={onSelect} />
@@ -61,10 +61,7 @@ it('distinguishes direct availability, submission and a pending decision', () =>
   expect(onSelect).toHaveBeenCalledWith('availability')
   trainer.approvalNeeded.availability = true
   rerender(view())
-  expect(screen.getByRole('button', { name: /Submit your first/ })).toBeInTheDocument()
-  trainer.availabilityPendingApproval = true
-  rerender(view())
-  expect(screen.getByText(/awaiting owner approval/)).toBeInTheDocument()
+  expect(screen.getByText('Ask the Owner to enable Manage Schedules')).toBeInTheDocument()
   expect(screen.queryByRole('button')).toBeNull()
   trainer.awaitingAvailability = false
   rerender(view())

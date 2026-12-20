@@ -261,15 +261,15 @@ def test_other_actor_receipts_hidden_and_admin_can_read_and_reassess(
     assert second.status_code == 200 and second.json()["actor_id"] == admin_id
 
 
-def test_assigned_trainer_cannot_read_overview_receipts_or_reassess(
+def test_assigned_trainer_can_reassess_but_cannot_read_owner_receipts(
     api, domain_db, graph, person_id, auth_service, auth_settings, fake_cognito
 ):
     key = uuid4()
     first = create(api, person_id, key=key).json()
     trainer_login(api, domain_db, graph, auth_settings, auth_service, fake_cognito)
-    assert overview(api, graph).status_code == 403
-    assert api.get(f"/api/assessment-saves/{key}").status_code == 403
-    assert create(api, person_id, reassessment(first)).status_code == 403
+    assert overview(api, graph).status_code == 200
+    assert api.get(f"/api/assessment-saves/{key}").status_code == 404
+    assert create(api, person_id, reassessment(first)).status_code == 200
 
 
 def test_concurrent_distinct_reassessments_require_review_of_the_newest_occasion(
@@ -300,7 +300,7 @@ def test_assigned_form_draft_completion_and_revocation(
 ):
     trainer_login(api, domain_db, graph, auth_settings, auth_service, fake_cognito)
     with domain_db.transaction() as session:
-        session.get(Trainer, graph["trainer_id"]).can_add_client = True
+        session.get(Trainer, graph["trainer_id"]).can_add_client = False
     assert overview(api, graph).status_code == 200
     draft = create(api, person_id, body(event="draft", answers={}))
     assert draft.status_code == 200, draft.text
@@ -312,8 +312,10 @@ def test_assigned_form_draft_completion_and_revocation(
     assert api.get(path).status_code == 200
     assert api.get(f"/api/assessment-saves/{key}").status_code == 200
     with domain_db.transaction() as session:
-        session.get(Trainer, graph["trainer_id"]).can_add_client = False
-    assert overview(api, graph).status_code == 403
-    assert api.get(path).status_code == 403
+        trainer = session.get(Trainer, graph["trainer_id"])
+        trainer.can_add_client = True
+        trainer.can_exchange_health_forms = False
+    assert overview(api, graph).status_code == 200
+    assert api.get(path).status_code == 200
     assert api.get(f"/api/assessment-saves/{key}").status_code == 403
     assert append(api, draft.json(), answers={"eyes_open_1": 5}, key=key).status_code == 403

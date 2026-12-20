@@ -161,7 +161,7 @@ describe('session service', () => {
     expect(session).toMatchObject({ date: '2026-09-03', from: '19:00', to: '20:00', trainerId: 't2' })
   })
 
-  it('keeps supervised trainer requests pending without changing the session', async () => {
+  it('blocks restricted trainer changes without creating requests', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-09-02T09:59:00Z'))
     const actor = mockDb.read().users.find(user => user.role === 'trainer' && user.trainerId === 't1')
@@ -187,24 +187,10 @@ describe('session service', () => {
     expect(mockDb.read()).toEqual(before)
     // The same instant is still before this session in the configured UTC gym.
     mockDb.mutate(db => { db.settings.timeZone = 'UTC' })
-    const timeResult = await sessionService.requestTimeChange(
-      's1',
-      actor,
-      future,
-    )
-    const trainerResult = await sessionService.requestTrainerChange(
-      's1',
-      mockDb.read().users.find(user => user.role === 'trainer' && user.trainerId === 't1'),
-      't2',
-    )
-
-    const db = mockDb.read()
-    const session = db.sessions.find(item => item.id === 's1')
-    expect(timeResult.outcome).toBe('requested')
-    expect(trainerResult.outcome).toBe('requested')
-    expect(session).toMatchObject({ date: '2026-09-02', from: '18:00', to: '19:00', trainerId: 't1' })
-    expect(db.messages.some(message => message.request?.type === 'session_time')).toBe(true)
-    expect(db.messages.some(message => message.request?.type === 'session_trainer')).toBe(true)
+    const original = mockDb.read()
+    await expect(sessionService.requestTimeChange('s1', actor, future)).rejects.toThrow('Manage Schedules')
+    await expect(sessionService.requestTrainerChange('s1', actor, 't2')).rejects.toThrow('Manage Schedules')
+    expect(mockDb.read()).toEqual(original)
   })
 
   it('applies autonomous trainer changes directly', async () => {

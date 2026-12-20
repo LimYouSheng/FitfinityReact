@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { test, expect, signIn, read, account, freshContext, openApprovalMessage } from './fixtures.js'
+import { test, expect, signIn, read, account, freshContext, post } from './fixtures.js'
 
 async function openApprovals(page) {
   const tab = page.getByRole('button', { name: 'Permissions', exact: true })
@@ -16,7 +16,7 @@ async function expandCategory(page, name) {
   await button.click()
 }
 
-test('Owner policy and approval persist through real API while Admin proposal leaves content unchanged', async ({ page, browser }) => {
+test('Owner grants persist and restricted content stays read only', async ({ page, browser }) => {
   // Retain this complete multi-account journey; CI traces reach final persistence checks at 30s.
   test.setTimeout(60000)
   await signIn(page, 'owner', account('adminapproval'), '/#/admins')
@@ -25,7 +25,7 @@ test('Owner policy and approval persist through real API while Admin proposal le
   await page.goto(`/#/admins/${admin.id}`)
   await openApprovals(page)
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
-  await page.getByRole('checkbox', { name: 'Manage content', exact: true }).uncheck()
+  await page.getByRole('checkbox', { name: 'Manage Content', exact: true }).uncheck()
   const danger = page.getByRole('region', { name: 'Danger Zone' })
   const recovery = danger.getByRole('checkbox', { name: /Reset Trainer Authenticators/ })
   await expect(recovery).not.toBeChecked()
@@ -38,7 +38,7 @@ test('Owner policy and approval persist through real API while Admin proposal le
   await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeVisible()
   await page.reload()
   await openApprovals(page)
-  await expect(page.getByRole('checkbox', { name: 'Manage content', exact: true })).not.toBeChecked()
+  await expect(page.getByRole('checkbox', { name: 'Manage Content', exact: true })).not.toBeChecked()
   await expect(danger.getByRole('checkbox', { name: /Manage Remuneration/ })).toBeChecked()
   await expect(recovery).toBeChecked()
   expect((await read(page, `/api/staff/admins/${admin.id}`)).dangerZone).toEqual({ trainerRates: false, remuneration: true, trainerGrants: false, resetTrainerAuthenticators: true })
@@ -56,32 +56,16 @@ test('Owner policy and approval persist through real API while Admin proposal le
     expect(directory.trainers.length).toBeGreaterThan(0)
     expect(directory.trainers.every(row => !Object.hasOwn(row, 'peak_rate_cents'))).toBe(true)
     await adminPage.goto('/#/content/new')
-    await adminPage.getByLabel('Content title', { exact: true }).fill(title)
-    await adminPage.getByLabel('Content key', { exact: true }).fill(key)
-    await adminPage.getByLabel('Content body', { exact: true }).fill('Frozen proposal for Owner review')
-    await adminPage.getByRole('button', { name: 'Save Content', exact: true }).click()
-    await adminPage.getByRole('dialog', { name: 'Save content?', exact: true }).getByRole('button', { name: 'Save Content', exact: true }).click()
-    await expect(adminPage.getByRole('main').getByRole('status').filter({ hasText: 'No changes have been applied.' })).toBeVisible()
+    await expect(adminPage.getByText('Content unavailable.', { exact: true })).toBeVisible()
+    await expect(adminPage.getByLabel('Content title', { exact: true })).toHaveCount(0)
+    const draft = { key, title, body: 'Cannot save this entry', status: 'draft' }
+    expect((await post(adminPage, '/api/content', { draft })).status()).toBe(403)
     expect((await read(adminPage, '/api/content')).some(row => row.key === key)).toBe(false)
-    await adminPage.reload()
-    expect((await read(adminPage, '/api/admin-requests')).filter(row => row.body.body.draft.key === key)).toHaveLength(1)
-    await openApprovalMessage(page, 'adminapproval admin')
-    await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible()
-    await expect(page.getByText('Create a new record', { exact: true })).toBeVisible()
-    await page.getByRole('button', { name: 'Approve', exact: true }).click()
-    await page.getByRole('dialog', { name: 'Approve?', exact: true }).getByRole('button', { name: 'Approve', exact: true }).click()
-    await expect(page.getByText('adminapproval admin · approved', { exact: true })).toBeVisible()
-    await openApprovalMessage(adminPage, 'adminapproval admin', 'approved')
-    await expect(adminPage.getByText('adminapproval admin · approved', { exact: true })).toBeVisible()
-    const saved = (await read(adminPage, '/api/content')).find(row => row.key === key)
-    expect(saved).toMatchObject({ title, body: 'Frozen proposal for Owner review', version: 1 })
-    await adminPage.goto(`/#/content/${saved.id}`)
-    await adminPage.reload()
-    await expect(adminPage.getByLabel('Content body', { exact: true })).toHaveValue(saved.body)
+    expect(await read(adminPage, '/api/admin-requests')).toEqual([])
   } finally { await context.close() }
 })
 
-test('package catalogue approval applies reviewed terms once and persists after reload', async ({ page, browser }) => {
+test('blocked catalogue stays readable after reload without a creation action', async ({ page, browser }) => {
   await signIn(page, 'owner', account('admincatalogue'), '/#/admins')
   const admin = (await read(page, '/api/staff/admins')).find(row => row.details.email === account('admincatalogue', 'admin'))
   await page.goto(`/#/admins/${admin.id}`)
@@ -91,40 +75,28 @@ test('package catalogue approval applies reviewed terms once and persists after 
   await tab.click()
   await expandCategory(page, 'Default')
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
-  await page.getByRole('checkbox', { name: 'Manage the package catalogue', exact: true }).uncheck()
+  await page.getByRole('checkbox', { name: 'Manage Package Catalogue', exact: true }).uncheck()
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await page.getByRole('dialog', { name: 'Save changes?', exact: true }).getByRole('button', { name: 'Confirm', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeVisible()
   const context = await freshContext(browser, page)
   try {
     const adminPage = await context.newPage()
-    await signIn(adminPage, 'admin', account('admincatalogue', 'admin'), '/#/packages/new')
-    const name = `Reviewed package ${randomUUID()}`
-    await adminPage.getByLabel('Package name', { exact: true }).fill(name)
-    await adminPage.getByLabel('Package session count', { exact: true }).fill('18')
-    await adminPage.getByLabel('Package validity in days', { exact: true }).fill('135')
-    await adminPage.getByRole('button', { name: 'Create Package', exact: true }).click()
-    await adminPage.getByRole('dialog', { name: 'Create Package?', exact: true }).getByRole('button', { name: 'Create Package', exact: true }).click()
-    await expect(adminPage.getByRole('main').getByRole('status').filter({ hasText: 'No changes have been applied.' })).toBeVisible()
-    expect((await read(adminPage, '/api/directory')).packages.some(row => row.name === name)).toBe(false)
-    await openApprovalMessage(page, 'admincatalogue admin')
-    await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
-    await expect(page.getByText('18 sessions · 135 days · active', { exact: true })).toBeVisible()
-    await page.getByRole('button', { name: 'Approve', exact: true }).click()
-    await page.getByRole('dialog', { name: 'Approve?', exact: true }).getByRole('button', { name: 'Approve', exact: true }).click()
-    await expect(page.getByText('admincatalogue admin · approved', { exact: true })).toBeVisible()
-    const rows = (await read(adminPage, '/api/directory')).packages.filter(row => row.name === name)
-    expect(rows).toHaveLength(1)
-    expect(rows[0]).toMatchObject({ total_sessions: 18, validity_days: 135, version: 1 })
-    await adminPage.goto(`/#/packages/${rows[0].id}`)
+    await signIn(adminPage, 'admin', account('admincatalogue', 'admin'), '/#/packages')
+    const before = (await read(adminPage, '/api/directory')).packages
+    expect(before.length).toBeGreaterThan(0)
     await adminPage.reload()
-    await expect(adminPage.getByRole('heading', { name, exact: true })).toBeVisible()
-    await expect(adminPage.getByText('135 days', { exact: true })).toBeVisible()
+    await expect(adminPage.locator('main')).toContainText(before[0].name)
+    await expect(adminPage.getByRole('button', { name: /^(Add|Create) Package$/ })).toHaveCount(0)
+    const draft = { name: 'Denied ' + randomUUID(), total: 18, status: 'active' }
+    expect((await post(adminPage, '/api/packages', { draft })).status()).toBe(403)
+    expect((await read(adminPage, '/api/directory')).packages).toEqual(before)
+    expect(await read(adminPage, '/api/admin-requests')).toEqual([])
   } finally { await context.close() }
 })
 
 
-test('Admin package proposal applies its reviewed schedule once and preserves the existing purchase', async ({ page, browser }, info) => {
+test('blocked client package creation preserves existing purchases', async ({ page, browser }, info) => {
   await signIn(page, 'owner', account('adminpurchase'), '/#/admins')
   const admin = (await read(page, '/api/staff/admins')).find(row => row.details.email === account('adminpurchase', 'admin'))
   await page.goto(`/#/admins/${admin.id}`)
@@ -134,7 +106,7 @@ test('Admin package proposal applies its reviewed schedule once and preserves th
   await tab.click()
   await expandCategory(page, 'Default')
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
-  await page.getByRole('checkbox', { name: 'Add or manage purchased packages', exact: true }).uncheck()
+  await page.getByRole('checkbox', { name: 'Manage Client Packages', exact: true }).uncheck()
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await page.getByRole('dialog', { name: 'Save changes?', exact: true }).getByRole('button', { name: 'Confirm', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeVisible()
@@ -149,31 +121,9 @@ test('Admin package proposal applies its reviewed schedule once and preserves th
     const menu = adminPage.locator('details.profile-menu')
     if (await menu.locator('summary').isVisible() && await menu.getAttribute('open') === null) await menu.locator('summary').click()
     await menu.getByRole('button', { name: 'Package', exact: true }).click()
-    await adminPage.getByRole('button', { name: 'Add Package', exact: true }).click()
-    // Overlapping validity is allowed, but the existing two weekly bookings remain occupied.
-    const start = new Date(`${client.purchases[0].start_date}T00:00:00Z`)
-    start.setUTCDate(start.getUTCDate() + 14)
-    await adminPage.getByLabel('Available from', { exact: true }).fill(start.toISOString().slice(0, 10))
-    await adminPage.getByRole('button', { name: 'Continue to Client Availability', exact: true }).click()
-    await adminPage.getByRole('button', { name: 'Continue to Trainer Matching', exact: true }).click()
-    await expect(adminPage.getByLabel('Matched trainer', { exact: true })).toHaveValue(client.trainer_id)
-    await adminPage.getByRole('button', { name: 'Continue to Review & Confirm', exact: true }).click()
-    await adminPage.getByRole('dialog', { name: `Add Package · ${client.name}`, exact: true }).getByRole('button', { name: 'Add Package', exact: true }).click()
-    await adminPage.getByRole('dialog', { name: `Add package for ${client.name}?`, exact: true }).getByRole('button', { name: 'Add Package', exact: true }).click()
-    await expect(adminPage.getByRole('alert')).toContainText('Request submitted for Owner approval.')
-    expect((await read(adminPage, '/api/directory')).clients.find(row => row.id === client.id).purchases).toEqual(client.purchases)
-    const proposals = (await read(adminPage, '/api/admin-requests')).filter(row => row.operation === 'client.purchase')
-    expect(proposals).toHaveLength(1)
-    await openApprovalMessage(page, 'adminpurchase admin')
-    await page.getByRole('button', { name: 'Approve', exact: true }).click()
-    await page.getByRole('dialog', { name: 'Approve?', exact: true }).getByRole('button', { name: 'Approve', exact: true }).click()
-    await expect(page.getByText('adminpurchase admin · approved', { exact: true })).toBeVisible()
-    await adminPage.reload()
+    await expect(adminPage.getByRole('button', { name: /^(Add Package|Deactivate Package|Delete Sessions)/ })).toHaveCount(0)
     const after = await read(adminPage, '/api/directory')
-    const saved = after.clients.find(row => row.id === client.id)
-    expect(saved.purchases).toHaveLength(2)
-    expect(saved.purchases.find(row => row.id === client.purchases[0].id)).toEqual(client.purchases[0])
-    expect(saved.purchases.find(row => row.id !== client.purchases[0].id)).toMatchObject({ trainer_id: client.trainer_id, used: 0 })
-    expect(after.clients.filter(row => row.id !== client.id)).toEqual(before.clients.filter(row => row.id !== client.id))
+    expect(after.clients.find(row => row.id === client.id).purchases).toEqual(client.purchases)
+    expect(await read(adminPage, '/api/admin-requests')).toEqual([])
   } finally { await context.close() }
 })
