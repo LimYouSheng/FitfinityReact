@@ -2,6 +2,7 @@
 
 import copy
 import json
+import re
 import unittest
 from pathlib import Path
 
@@ -125,14 +126,17 @@ class PortableFoundationTests(unittest.TestCase):
             "<b>Temporary password</b><br>{####}",
             'href="${StaffPortalUrl}">Open Staff Portal</a>',
             "15–128 characters and no spaces",
-            "keep one entry for each email address",
+            "Keep one entry per email address",
             "within 7 days",
             "Enter code manually",
             "Microsoft Authenticator",
             "Other account",
-            "Copy the temporary password above into <b>Password</b>",
+            "Copy the temporary password into <b>Password</b>",
             "6-digit code",
-            "OneFitfinity — your email address",
+            "Choose any name you’ll recognise",
+            "Paste the setup key from the portal",
+            "Open the app from your Home Screen and sign in.",
+            "Enable notifications</b> → <b>Allow</b>",
             "Use this same entry for sign-in and daily verification.",
             "Safari",
             "Share",
@@ -145,7 +149,20 @@ class PortableFoundationTests(unittest.TestCase):
             "Install app",
         ):
             self.assertIn(text, message)
-        self.assertEqual(message.count("<li>"), 10)
+        self.assertIn("Go to <b>Step 1 — Sign in</b>", message)
+        self.assertEqual(
+            re.findall(r"<h3>(.*?)</h3>", message),
+            [
+                "Step 1 — Sign in",
+                "Step 2 — Add your account",
+                "Step 3 — Verify",
+                "Step 4 — Enable notifications",
+            ],
+        )
+        self.assertLess(len(re.sub(r"<[^>]+>", "", message).split()), 220)
+        self.assertLess(
+            message.index("Add to Home Screen"), message.index("Enable notifications</b>")
+        )
         self.assertLess(message.index("privacy notice"), message.index("Open Staff Portal"))
         self.assertLess(message.index("Account name"), message.index("Secret key"))
         self.assertNotIn("Google Authenticator", message)

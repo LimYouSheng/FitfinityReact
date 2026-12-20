@@ -1,3 +1,4 @@
+import { trainerPending } from '../app/status.js'
 function GuidanceItem({ children, target, tab, onSelect }) {
   return <li>{target && target !== tab
     ? <button type="button" className="pending-link" onClick={() => onSelect(target)}>{children}</button>
@@ -23,13 +24,14 @@ export function ClientPendingGuidance({ intake, couple, canAddPackage, canComple
 }
 
 export function TrainerPendingGuidance({ trainer, self, tab, onSelect }) {
-  if (!trainer.awaitingAvailability || trainer.status !== 'active') return null
+  if (!trainerPending(trainer)) return null
   const waiting = trainer.availabilityPendingApproval
   const instruction = trainer.approvalNeeded?.availability === false
     ? 'Save your first availability slot' : 'Submit your first availability slot for approval'
   return <ul className="pending-guidance" aria-label="Pending trainer requirements">
-    <GuidanceItem target={!waiting && self && 'availability'} tab={tab} onSelect={onSelect}>
+    {trainer.awaitingFirstSignIn && <GuidanceItem>Waiting for the trainer’s first sign-in</GuidanceItem>}
+    {trainer.awaitingAvailability && <GuidanceItem target={!waiting && self && 'availability'} tab={tab} onSelect={onSelect}>
       {waiting ? 'Availability is awaiting owner approval' : self ? instruction : 'The trainer needs to add an availability slot'}
-    </GuidanceItem>
+    </GuidanceItem>}
   </ul>
 }

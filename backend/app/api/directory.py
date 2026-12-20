@@ -21,6 +21,7 @@ from app.auth.errors import AuthError
 from app.authorization import client_profile_scope, coaching_scope, session_scope
 from app.models.communications import ChangeRequest, RequestSlot
 from app.models.people import Client, ClientPerson, Trainer, TrainerAvailability
+from app.models.staff import StaffInvitation
 from app.models.training import (
     Acknowledgement,
     CreditDebit,
@@ -83,6 +84,14 @@ def last_attendance(principal):
 
 def client_records(principal):
     return select(Client).where(client_profile_scope(principal))
+
+
+def awaiting_first_sign_in():
+    return (
+        select(StaffInvitation.user_id)
+        .where(StaffInvitation.user_id == Trainer.user_id, StaffInvitation.first_sign_in_pending)
+        .exists()
+    )
 
 
 def trainer_records(principal):
@@ -153,9 +162,18 @@ def snapshot(
             trainer_ids = []
     elif trainer_ids is not None:
         trainer_query = trainer_query.where(Trainer.id.in_(trainer_ids))
-    trainers = (
-        [] if trainer_ids == [] else bounded(session, trainer_query.with_for_update(read=True))
+    trainer_rows = (
+        []
+        if trainer_ids == []
+        else bounded(
+            session,
+            trainer_query.add_columns(awaiting_first_sign_in()).with_for_update(
+                read=True, of=Trainer
+            ),
+            scalars=False,
+        )
     )
+    trainers = [trainer for trainer, _ in trainer_rows]
     client_ids, trainer_ids = [c.id for c in clients], [t.id for t in trainers]
     coaching_ids = (
         set(client_ids)
@@ -387,11 +405,12 @@ def snapshot(
             else OperationalTrainer,
             {
                 **fields(t),
+                "awaiting_first_sign_in": first_sign_in_pending,
                 "availability_pending_approval": t.id in awaiting_review,
                 "availability": [project(DirectorySlot, s) for s in availability[t.id]],
             },
         )
-        for t in trainers
+        for t, first_sign_in_pending in trainer_rows
     ]
     now = datetime.now(UTC)
     return DirectorySnapshot(

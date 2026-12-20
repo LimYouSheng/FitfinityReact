@@ -1,4 +1,6 @@
-import { mockPolicy } from '../data/mockPolicy.js'
+import { authService } from './authService.js'
+import { trainerPending } from '../app/status.js'
+import { mockAccountPassword, mockPolicy } from '../data/mockPolicy.js'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { trainerService } from './trainerService.js'
 import { mockDb } from './mockDb.js'
@@ -13,6 +15,17 @@ const owner = () => mockDb.read().users.find(user => user.role === 'owner')
 beforeEach(() => mockDb.reset())
 
 describe('trainer creation service', () => {
+  it('keeps a trainer with hours pending until their own first successful sign-in', async () => {
+    const created = await trainerService.create(draft(), owner())
+    const current = () => mockDb.read().trainers.find(t => t.id === created.id)
+    expect(trainerPending(current())).toBe(true)
+    await expect(authService.signIn({ identifier: created.email, password: 'incorrect' })).rejects.toThrow()
+    expect(trainerPending(current())).toBe(true)
+    await authService.signIn({ identifier: created.email, password: mockAccountPassword })
+    await authService.signOut()
+    expect(trainerPending(current())).toBe(false)
+    expect(mockDb.read().pendingAuthenticatorSetup).not.toContain('trainer/' + created.id)
+  })
   it('applies creation validation to profile edits, synchronizes staff identity and preserves sessions and decimal rates on reload', async () => {
     const before = mockDb.read(), trainer = before.trainers[0]
     for (const patch of [{ gender: 'invalid' }, { phone: '+65 abc' }, { rates: { peak: '', offPeak: 55 } }, { rates: { peak: 80.251, offPeak: 55 } }, { email: before.trainers[1].email }]) {

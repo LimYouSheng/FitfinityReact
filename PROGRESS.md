@@ -1,16 +1,16 @@
 # Fitfinity current progress and handover
 
-*Documentation review · 19 December 2026, 11:46 SGT*
+*Documentation review · 20 December 2026, 13:48 SGT*
 
 ## Current work
 
-[Recovery 50424859651](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50424859651) restored version 27 with concurrency 10 and verified cleanup. The [developer refresh](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50438603380) stopped at image acceptance before maintenance. See [scan review](docs/journey.md#developer-delivery-refresh-and-sqlite-review) for the approved scope, expiry and outstanding delivery checks.
+[Trainer onboarding](docs/journey.md#trainer-first-sign-in-and-device-notifications) adds first sign-in to the Pending filter and profile, clarifies Authenticator setup and adds device opt-in to the shared invitation. Focused local checks cover the change. Full GitHub CI, merge and deployment remain open.
 
 ## Developer deployment
 
-1. After the policy change passes PR and main checks, follow [image recovery](docs/deployment/workflows/index.md#explicit-recovery-of-an-image-scan-hold) with target `developer` and `recovery_run=50438603380`. Leave other optional inputs blank. Check scan freshness separately from expiry. Verify the serving API, hosting policy, health, capacity and cleanup.
-2. Check [delivery setup](docs/deployment/workflows/manual.md#delivery-setup-and-verification) against the serving processes. The invitation template, SES sandbox dispatcher, DynamoDB, WebSocket API, Lambda, scoped permissions, private settings and role-limited push policy are configured. End-to-end delivery is open.
-3. Only after successful refresh and verified recovery coverage, reset developer logins. Preserve the Owner staff ID for four template revisions. Link the verified replacement identity to the existing Owner before sending one invitation. Recreate the Admin separately. Verify single MFA enrolment, staff resets, email and live delivery with designated accounts. Complete Developer UAT before Client UAT, including [LIVE-04](docs/uat/owner.md#account-delivery-and-assisted-recovery), [two iPad installations](docs/uat/owner.md#two-home-screen-apps-on-one-physical-ipad) and **Available from** through first-session package validity.
+1. The developer API reached version 28. The developer-only [image exception](docs/journey.md#developer-delivery-refresh-and-sqlite-review) ends on 20 December 2026 at 23:59 SGT. Do not extend it to another image or client environment.
+2. The developer account reset and Owner relink are complete. Do not repeat either action. Recreate the Admin separately if still needed. Check [delivery setup](docs/deployment/workflows/manual.md#delivery-setup-and-verification), including live SES sandbox delivery, cross-device refresh and receipt of an opted-in push on the physical device.
+3. For the next release review [migration 0070](docs/architecture/database-schema.md), deploy the API and UI together, then separately update the Cognito invitation template. Verify all four steps with the next authorized invitation. Complete Developer UAT before Client UAT, including [LIVE-04](docs/uat/owner.md#account-delivery-and-assisted-recovery), [two iPad installations](docs/uat/owner.md#two-home-screen-apps-on-one-physical-ipad), recovery and **Available from** through first-session package validity.
 
 ## Remaining work
 

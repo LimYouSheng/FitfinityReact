@@ -346,7 +346,7 @@ def select_page(
         pending = (
             client_pending()
             if resource == "clients"
-            else ((Trainer.status == "active") & Trainer.awaiting_availability)
+            else active & (Trainer.awaiting_availability | directory.awaiting_first_sign_in())
         )
         statement = statement.where(
             pending

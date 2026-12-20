@@ -17,6 +17,7 @@ from app.email_delivery import enqueue
 from app.email_notices import restore_pending_notice
 from app.models.authentication import AuthAccount, AuthDailyFactor, AuthFlow, AuthSession
 from app.models.people import StaffIdentity, StaffUser, Trainer
+from app.models.staff import StaffInvitation
 from app.trainer_scope import trainer_scope
 
 FLOW_SECONDS = 300
@@ -317,6 +318,14 @@ class AuthService:
                 session.add(record)
                 current.step, current.provider_state = "ended", None
                 if user["role"] == "trainer":
+                    session.execute(
+                        update(StaffInvitation)
+                        .where(
+                            StaffInvitation.user_id == flow.user_id,
+                            StaffInvitation.first_sign_in_pending,
+                        )
+                        .values(first_sign_in_pending=False)
+                    )
                     restore_pending_notice(session, identity)
             return AuthResult(
                 {

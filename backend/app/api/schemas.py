@@ -337,6 +337,7 @@ class DirectoryClient(ClientSummary):
 
 
 class OperationalTrainer(TrainerSummary):
+    awaiting_first_sign_in: bool = False
     awaiting_availability: bool = False
     availability_pending_approval: bool = False
     email: str

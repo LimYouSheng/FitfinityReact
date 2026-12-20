@@ -1,6 +1,6 @@
 # Trainer — Developer AWS acceptance worksheet
 
-*Documentation review · 18 December 2026, 11:29 SGT*
+*Documentation review · 20 December 2026, 13:47 SGT*
 
 | Test session | Fill in |
 | --- | --- |
@@ -26,11 +26,13 @@ Trainer A requires approval for schedule changes; Trainer B has the permitted ap
 
 ## Sign-in and account access
 
+For Step 4, open the Home Screen app on iPhone or iPad. Sign in, tap the top-right avatar → **Enable notifications** → **Allow**. Check that the option changes to **Disable notifications**. Lock the phone without signing out. Have the Owner change **Availability changes** under your Trainer permissions on another device. Confirm a **Permissions updated** device alert and a separate Message. Restore the original setting and record device delivery separately from the in-app result.
+
 | Case | What to do | What should happen | Result | Remarks |
 | --- | --- | --- | --- | --- |
 | UAT-001 | Open Sign in in a browser. Check Install OneFitfinity under Forgot password? and dismiss the offer or instructions. Check that an installed window hides Install. Sign in and verify the daily authenticator. Open a page, switch apps and return. Refresh the page. Sign out, then press Back. | Verify shows Verifying with a small circle and no dots. After successful verification, “Lifting the weights...” appears during first dashboard preparation. Returning to a mounted page does not replay it. Only permitted information appears. Private pages do not return after sign-out. | | |
 | UAT-002 | Try a wrong password, wrong code and expired code. Then sign in correctly. | Clear errors appear. Correct details let you sign in; another person’s information never appears. | | |
-| UAT-003 | Use your designated developer AWS account. Complete password and authenticator setup using your authenticator app. Try fewer than 15 characters, a space, then a valid 15–128-character password. | Invalid passwords are rejected. A valid password works. Authenticator setup cannot be skipped. | | |
+| UAT-003 | Use your designated developer AWS account. Follow Steps 1–3 of the invitation. In Microsoft Authenticator choose your own account name and paste the exact portal setup key. Try fewer than 15 characters, a space, then a valid 15–128-character password. | Invalid passwords are rejected. A valid password works. Authenticator setup cannot be skipped. | | |
 | UAT-004 | Change your password: try the wrong current password, mismatched confirmation, then correct details. Sign in again. | Only the valid change succeeds. Your new password works at the next sign-in. | | |
 | UAT-005 | Use Forgot Password for your designated developer account. Read the actual email in your test inbox. Try an invalid/expired code, then the valid code and a new password. | Only valid recovery changes the password. Sign-in shows a single dismissible success banner at the top and no duplicate under the logo. The authenticator is still required. | | |
 | UAT-006 | Look for Create Admin and try the supplied test link. | The action is unavailable or denied. No Admin account is created. | | |

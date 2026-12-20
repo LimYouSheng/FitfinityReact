@@ -1,6 +1,6 @@
 # Fitfinity business rules
 
-*Documentation review · 18 December 2026, 16:09 SGT*
+*Documentation review · 20 December 2026, 13:47 SGT*
 
 Account offers opt-in local app-return diagnostics without changing authentication/cache decisions or uploading evidence. Package Deactivate shares Add New's section sizing. The existing weightlifting ripple begins grey and reveals brand colour left to right as an indeterminate animation; reduced-motion uses a static colour mark.
 
@@ -380,7 +380,7 @@ My Profile uses “Profile” above the name. When viewing someone else, show Cl
 
 Client and trainer directories show only the Pending badge for incomplete setup. Inside the profile, show each outstanding requirement as a grayscale status card beneath the name. Use the same shape and fill for linked and static cards without underlining the text. Hide each requirement as soon as it is met. When all requirements are met, remove the guidance, divider and Pending badge and keep the profile header with the updated status. Where access allows, the profile links to Package and Health & Assessments and shows the number of forms each person still needs. All 11 forms per person must be completed. Drafts do not count. A package and the forms can be added in either order. Manual deactivation and exhausted purchases keep their existing rules.
 
-The trainer profile distinguishes missing availability from a submitted slot awaiting owner approval. A trainer can go to Availability to save or submit a first slot, according to their permissions. The first saved or approved slot clears Pending. A submitted request alone leaves the trainer Pending.
+The trainer profile distinguishes missing availability from a submitted slot awaiting owner approval. A trainer can go to Availability to save or submit a first slot, according to their permissions. Show a separate first sign-in card for newly invited Trainers. A saved or approved slot clears the availability card. Completing sign-in including MFA clears the first sign-in card. Keep Pending until both cards are gone. Inactive takes precedence. These display rules preserve existing sign-in and scheduling access.
 
 The Progress tab uses the same final-credit rule as Packages. It lists started purchases in separate Progress and Past Progress sections. Each purchase expands in place. Exercise loads and the single Share action belong to the expanded purchase only. Share hands the PDF to the device share sheet after any required approval. The user can select a mail app or save a copy when those options are available. If the browser cannot share files, Open PDF lets the user save from the viewer. Progress and Past Progress have no separate Download or Email buttons. The tab omits sharing history. Report audit requirements remain in [BR-027](#br-027) and [BR-028](#br-028).
 

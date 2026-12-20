@@ -39,6 +39,7 @@ export const trainerService = {
       }
       createdId = nextTrainerId(db.trainers, db.users)
       const trainer = buildTrainerRecord(source, createdId)
+      trainer.awaitingFirstSignIn = true
       db.trainers.push(trainer)
       requireDemoAuthenticatorSetup(db, 'trainer', trainer.id)
       // Development identity only, so owner/trainer flows can be exercised before auth.

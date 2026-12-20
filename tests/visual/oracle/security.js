@@ -69,9 +69,14 @@ export async function security({ id, page, open, data, tab, click, button, theme
   }
   const trainer = delegated || [263, 267, 279].includes(id)
   const pending = [265, 267, 271].includes(id)
+  if (id === 267) data.trainers.find(row => row.id === 't1').awaitingFirstSignIn = true
   if (pending) data.pendingAuthenticatorSetup = [trainer ? 'trainer/t1' : 'admin/jamie']
   await open(trainer ? 'trainers/t1' : 'admins/jamie', delegated ? 'jamie' : 'u-owner')
   await tab('Security')
+  if (id === 267) {
+    await expect(page.getByText('Pending', { exact: true })).toBeVisible()
+    await expect(page.getByText('Waiting for the trainer’s first sign-in')).toBeVisible()
+  }
   const reset = button('Reset')
   const status = button(pending ? 'Setup pending' : id === 281 ? 'Reset unavailable' : 'Authenticator registered')
   await expect(status).toBeVisible()

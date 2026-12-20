@@ -11,6 +11,8 @@ export async function account({ id, page, fixture, button, click, field, open })
       await field('Email').fill('review@example.test')
       await field('Password').fill('review-password')
       await click('Sign In')
+      await expect(page.getByText('Account name', { exact: true })).toBeVisible()
+      await expect(page.getByText('Secret key', { exact: true })).toBeVisible()
       await expect(field('Authenticator code')).toBeVisible()
     }
     if (id >= 12) {

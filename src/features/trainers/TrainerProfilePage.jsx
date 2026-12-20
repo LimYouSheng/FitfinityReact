@@ -1,3 +1,4 @@
+import { trainerPending } from '../../app/status.js'
 import { TrainerPendingGuidance } from '../../components/PendingGuidance.jsx'
 import { isTrainerGrant } from '../../app/constants.js'
 import { DeactivateMenuItem } from '../../components/LifecycleAction.jsx'
@@ -225,8 +226,8 @@ export default function TrainerProfilePage({
                 : 'Fully autonomous'}
           </StatusBadge>
 
-          <StatusBadge tone={loading || trainer.status === 'inactive' ? 'neutral' : trainer.awaitingAvailability ? 'amber' : 'green'}>
-            {loading ? <LoadingIndicator label="Loading trainer status…" /> : trainer.status === 'inactive' ? 'Inactive' : trainer.awaitingAvailability ? 'Pending' : 'Active'}
+          <StatusBadge tone={loading || trainer.status === 'inactive' ? 'neutral' : trainerPending(trainer) ? 'amber' : 'green'}>
+            {loading ? <LoadingIndicator label="Loading trainer status…" /> : trainer.status === 'inactive' ? 'Inactive' : trainerPending(trainer) ? 'Pending' : 'Active'}
           </StatusBadge>
         </div>
         {!loading && <TrainerPendingGuidance trainer={trainer} self={self}

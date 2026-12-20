@@ -22,6 +22,20 @@ async function matches(userId, password) {
   return record ? record.hash === await digest(password, record.salt) : password === mockAccountPassword
 }
 
+function startSession(user) {
+  saveSession(user.id)
+  if (user.role !== 'trainer') return
+  const key = 'trainer/' + user.trainerId
+  const current = mockDb.read()
+  if (!current.pendingAuthenticatorSetup?.includes(key) &&
+      !current.trainers.some(t => t.id === user.trainerId && t.awaitingFirstSignIn)) return
+  mockDb.mutate(db => {
+    const trainer = db.trainers.find(t => t.id === user.trainerId)
+    if (trainer) trainer.awaitingFirstSignIn = false
+    db.pendingAuthenticatorSetup = (db.pendingAuthenticatorSetup ?? []).filter(item => item !== key)
+  })
+}
+
 export const authService = {
   current() {
     const session = read(MOCK_SESSION_KEY)
@@ -34,7 +48,7 @@ export const authService = {
     await delay()
     const user = mockDb.read().users.find(item => item.id === identifier || item.email?.toLowerCase() === identifier.trim().toLowerCase())
     if (!active(user) || !await matches(user.id, password)) throw new Error('The account or password is incorrect, or the account is inactive.')
-    saveSession(user.id)
+    startSession(user)
     return user
   },
   async signOut() { saveSession(null) },
@@ -42,7 +56,7 @@ export const authService = {
     this.requireCurrent()
     const user = mockDb.read().users.find(item => item.id === id)
     if (!active(user)) throw new Error('Choose an active demo account.')
-    saveSession(user.id)
+    startSession(user)
     return user
   },
   async changePassword({ currentPassword, newPassword, confirmation }) {

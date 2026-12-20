@@ -8,7 +8,7 @@ import usePageState from '../../hooks/usePageState.js'
 import { useMemo, useState } from 'react'
 import RecordPanel from '../../components/RecordPanel.jsx'
 import PaginationControls from '../../components/PaginationControls.jsx'
-import { isActive, visibleTrainersForOwner } from '../../app/status.js'
+import { isActive, trainerPending, visibleTrainersForOwner } from '../../app/status.js'
 import usePagination from '../../hooks/usePagination.js'
 
 export default function TrainersPage({ trainers, onOpen, onAdd, readPage, revision }) {
@@ -52,8 +52,8 @@ export default function TrainersPage({ trainers, onOpen, onAdd, readPage, revisi
         !trainer.trainerType.toLowerCase().includes(value)
       ) return false
 
-      if (statusFilter === 'pending' && (!trainer.awaitingAvailability || !isActive(trainer))) return false
-      if (statusFilter === 'active' && (!isActive(trainer) || trainer.awaitingAvailability)) return false
+      if (statusFilter === 'pending' && !trainerPending(trainer)) return false
+      if (statusFilter === 'active' && (!isActive(trainer) || trainerPending(trainer))) return false
       if (statusFilter === 'inactive' && isActive(trainer)) return false
       if (typeFilter && trainer.trainerType !== typeFilter) return false
       if (genderFilter && trainer.gender !== genderFilter) return false
@@ -156,7 +156,7 @@ export default function TrainersPage({ trainers, onOpen, onAdd, readPage, revisi
             >
               <div className="compact-name-wrap">
                 <strong className="compact-primary">{trainer.name}</strong>
-                {trainer.awaitingAvailability && isActive(trainer) && <span className="inline-inactive">Pending</span>}
+                {trainerPending(trainer) && <span className="inline-inactive">Pending</span>}
                 {!isActive(trainer) && <span className="inline-inactive">Inactive</span>}
               </div>
 

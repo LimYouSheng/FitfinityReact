@@ -30,7 +30,7 @@ it('explains Pending before creating a Trainer without availability', async () =
   setup(workflow({ ...draft, availabilityBlocks: [] }), onCreate)
   fireEvent.click(screen.getByRole('button', { name: 'Create Trainer', exact: true }))
   const dialog = await screen.findByRole('dialog')
-  expect(dialog).toHaveTextContent('Pending until the first availability slot is saved or approved.')
+  expect(dialog).toHaveTextContent('Pending until they sign in and their first availability slot is saved or approved.')
   expect(dialog).toHaveTextContent('request a login invitation')
   expect(dialog).not.toHaveTextContent('approved availability')
   expect(onCreate).not.toHaveBeenCalled()

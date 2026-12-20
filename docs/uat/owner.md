@@ -1,6 +1,6 @@
 # Owner — Developer AWS acceptance worksheet
 
-*Documentation review · 18 December 2026, 17:03 SGT*
+*Documentation review · 20 December 2026, 13:47 SGT*
 
 | Test session | Fill in |
 | --- | --- |
@@ -47,7 +47,7 @@ Use the same designated Trainer, client, purchase and session throughout. Record
 | Step | Action | Check |
 | --- | --- | --- |
 | 1 | Open My Profile, edit a contact field and save. Reopen after sign-in. | Contact change persisted. Login and role stay the same. Test a new login address only with a designated account. |
-| 2 | Add a Trainer with availability and a rate. Check that all six permissions start checked as Owner. Keep Add and Edit Clients enabled. Complete the invitation and MFA on the Trainer account. | Confirm the correct Trainer and verify the new account can sign in. |
+| 2 | Add a Trainer with availability and a rate. Check that all six permissions start checked as Owner. Keep Add and Edit Clients enabled. Check the Pending filter and profile before sign-in and again after the password change. Complete MFA on the Trainer account. | Only the first sign-in card appears until verification. Reopen the directory and check that the Trainer moved from Pending to Active. Sign-out leaves the Trainer Active. |
 | 3 | Create a package template, then add an individual client with a date of birth. Review the start date, weekday, session length, Trainer and end date before purchase. | Match all generated dates, counts, ownership and times against Calendar and the client’s upcoming sessions. No duplicate purchase. |
 | 4 | Open the client’s Health & Assessments as Owner. Check that only Export and Import appear in the PDF toolbar. Leave the toolbar visible, then select the export icon (Share All 11 Forms). Close and reopen it without creating a second export. Download the archive or share the PDFs. Fill a field digitally, preserve names and use Import Forms on the individual PDFs. Review, confirm and reopen the draft. Verify that the PDF toolbar still shows only the two icons. Test cancellation and a return from the file picker. Busy feedback stays inside the selected control. | Eleven fillable PDFs. Only the selected person’s answers appear. Correct person, field and original retained. Check the replacement warning. Import a completed form alongside a draft, clearing a previously saved answer. Both become Draft and the cleared answer stays blank after reload. Unselected forms stay unchanged. Complete each again and verify intake status. A wrong person or flattened scan must fail safely. A voided form blocks the whole batch without changing either record. |
 | 5 | As the invited Trainer, create a second client. Return to the first client’s eligible session. Plan an exercise, record a short clip and wait for autosave. Reopen the session and play the clip. | The session still belongs to the first client. Check picture and requested audio after a fresh login. |

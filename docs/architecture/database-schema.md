@@ -1,8 +1,8 @@
 # Database schema
 
-*Documentation review · 18 December 2026, 15:04 SGT*
+*Documentation review · 20 December 2026, 13:47 SGT*
 
-The source map covers **116 application PostgreSQL tables** through the 69 Alembic revisions ending at `20261218_0069`. It excludes migration bookkeeping (`alembic_version`), PostgreSQL system tables and test-only fixtures. The original inventory was reviewed against `68b2eb2`.
+The source map covers **116 application PostgreSQL tables** through the 70 Alembic revisions ending at `20261220_0070`. It excludes migration bookkeeping (`alembic_version`), PostgreSQL system tables and test-only fixtures. The original inventory was reviewed against `68b2eb2`.
 
 **Deployment distinction:** this is a source-derived schema map verified in disposable local PostgreSQL 17.11. It is not an inspection of deployed RDS or customer records; the deployed migration head remains separately verified during release. Table presence does not certify provider, device or production acceptance.
 
@@ -13,6 +13,8 @@ The schema owners are [SQLAlchemy models](../../backend/app/models), [Alembic mi
 [Revision 0066](../../backend/migrations/versions/20261217_0066_admin_grants.py) adds three non-null flags to `staff_users`. Only Admin rows can enable them. All start false. Revoke grants before downgrade. The existing Admin management receipt keeps the reviewed permissions before and after each save.
 
 [Revision 0069](../../backend/migrations/versions/20261218_0069_device_alerts.py) adds the two push tables, the transaction marker `messages.delivery_xid` and the optional `email_deliveries.initiator_id` for private failure notices. The separate [WebSocket table](../deployment/workflows/index.md#live-inbox-and-device-alerts) holds temporary routing records only.
+
+[Revision 0070](../../backend/migrations/versions/20261220_0070_first_sign_in.py) adds `staff_invitations.first_sign_in_pending`. Existing invited Trainers with a retained session, enrolled daily factor or recovery receipt are treated as established. Invited Trainers without any of that evidence appear Pending until they finish sign-in. The next successful login clears the flag in the same transaction as the new session. Sign-out, session cleanup and authenticator recovery leave it cleared.
 
 ## Overview
 
@@ -69,7 +71,7 @@ Clients do not receive staff login accounts. `trainers.user_id` is nullable; a T
 | [`trainer_availability`](../../backend/app/models/people.py) | PK: `id`; UK: `trainer_id, weekday, starts_at, ends_at` | Trainer weekly availability intervals. |
 | [`admin_profiles`](../../backend/app/models/staff.py) | PK: `id`; UK: `user_id` | Admin personal details linked to an Admin-role staff account. |
 | [`admin_approval_requirements`](../../backend/app/models/admin_management.py) | PK: `user_id, area` | Per-Admin, per-area Owner approval selections. |
-| [`staff_invitations`](../../backend/app/models/staff.py) | PK: `id`; UK: `request_key`; `user_id` | Provisioning and invitation delivery evidence, including recovery state. The hourly limit uses an index on `(actor_id, created_at)`. |
+| [`staff_invitations`](../../backend/app/models/staff.py) | PK: `id`; UK: `request_key`; `user_id` | Provisioning, delivery evidence and first sign-in state for invited Trainers. The hourly limit uses an index on `(actor_id, created_at)`. |
 | [`staff_email_changes`](../../backend/app/models/email_changes.py) | PK: `id`; UK: `actor_id, request_key`; `supersedes_id`; `new_email` (partial; see source); `user_id` (partial; see source) | Verified login-email changes, provider evidence and superseded attempts. |
 
 ## PostgreSQL: Clients and package purchases

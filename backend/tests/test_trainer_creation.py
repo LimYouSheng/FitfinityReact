@@ -318,6 +318,26 @@ def test_new_identity_logs_in_as_trainer_even_if_provider_claims_owner(
     created = create(api).json()
     with domain_db.transaction() as session:
         user_id = session.get(Trainer, UUID(created["id"])).user_id
+
+    def check_status(pending):
+        for status in ("pending", "active"):
+            response = api.get(
+                "/api/portal/directory", params={"resource": "trainers", "status": status}
+            )
+            assert response.status_code == 200, response.text
+            rows = {t["id"]: t for t in response.json()["value"]["trainers"]}
+            if (status == "pending") == pending:
+                row = rows[created["id"]]
+                assert row["awaiting_first_sign_in"] is pending
+                assert not row["awaiting_availability"]
+                assert row["status"] == "active"
+            else:
+                assert created["id"] not in rows
+
+    check_status(True)
+    flow = auth_service.sign_in(BODY["email"], "Example:Test-123!")
+    check_status(True)
+    owner_claims, owner_details = fake_cognito.claims, fake_cognito.user_changes
     identity = str(user_id)
     fake_cognito.claims = {"sub": identity, "username": identity, "role": "owner"}
     fake_cognito.user_changes = {
@@ -327,10 +347,38 @@ def test_new_identity_logs_in_as_trainer_even_if_provider_claims_owner(
             {"Name": "email_verified", "Value": "true"},
         ],
     }
-    flow = auth_service.sign_in(BODY["email"], "initial-password-value")
     signed = auth_service.challenge(flow.flow_handle, code="123456")
     assert signed.body["user"]["role"] == "trainer"
     assert signed.body["user"]["trainerId"] == created["id"]
+    fake_cognito.claims, fake_cognito.user_changes = owner_claims, owner_details
+    check_status(False)
+
+
+def test_migration_distinguishes_existing_enrolment_from_invitation(
+    api, domain_db, graph, invitations, migrate
+):
+    from app.models.authentication import AuthDailyFactor
+
+    for address in ("invited@example.test", "enrolled@example.test"):
+        assert create(api, {**BODY, "email": address}).status_code == 200
+    with domain_db.transaction() as session:
+        enrolled = session.scalar(
+            select(StaffUser.id).where(StaffUser.email == "enrolled@example.test")
+        )
+        session.add(
+            AuthDailyFactor(
+                user_id=enrolled, credential_id=uuid4(), secret_cipher=b"test", last_used_step=1
+            )
+        )
+    migrate("downgrade", "20261218_0069")
+    migrate()
+    with domain_db.transaction() as session:
+        flags = session.execute(
+            select(StaffUser.email, StaffInvitation.first_sign_in_pending).join(
+                StaffInvitation, StaffInvitation.user_id == StaffUser.id
+            )
+        )
+        assert dict(flags.all()) == {"invited@example.test": True, "enrolled@example.test": False}
 
 
 def test_hourly_limit_counts_ten_and_keeps_the_tenth_receipt(api, domain_db, graph, invitations):
@@ -370,6 +418,7 @@ def test_trainer_created_without_hours_is_pending(api, domain_db, graph, invitat
     assert response.status_code == 200, response.text
     trainer_id = response.json()["id"]
     row = next(t for t in api.get("/api/directory").json()["trainers"] if t["id"] == trainer_id)
+    assert row["awaiting_first_sign_in"]
     assert row["awaiting_availability"] and not row["availability"]
     with domain_db.transaction() as session:
         notices = session.scalars(

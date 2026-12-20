@@ -170,6 +170,7 @@ def reserve(session, principal, key, body):
                 )
             )
         invitation = StaffInvitation(
+            first_sign_in_pending=True,
             user_id=user.id,
             request_key=key,
             request_sha256=digest,

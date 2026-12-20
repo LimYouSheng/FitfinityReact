@@ -4611,6 +4611,11 @@
             "title": "Awaiting Availability",
             "type": "boolean"
           },
+          "awaiting_first_sign_in": {
+            "default": false,
+            "title": "Awaiting First Sign In",
+            "type": "boolean"
+          },
           "birthday": {
             "anyOf": [
               {
@@ -6828,6 +6833,11 @@
           "awaiting_availability": {
             "default": false,
             "title": "Awaiting Availability",
+            "type": "boolean"
+          },
+          "awaiting_first_sign_in": {
+            "default": false,
+            "title": "Awaiting First Sign In",
             "type": "boolean"
           },
           "birthday": {

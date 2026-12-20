@@ -1,6 +1,14 @@
 # Fitfinity complete journey
 
-*Last updated · 19 December 2026, 11:46 SGT*
+*Last updated · 20 December 2026, 13:48 SGT*
+
+## Trainer first sign-in and device notifications
+
+20 December 2026, 13:48 SGT
+
+The developer API reached version 28. The developer reset retained the Owner record and template history. The replacement Owner identity was linked. Cognito returned a generic credentials error on the first Trainer invitation. One authorized replacement was accepted and the Trainer subsequently reached Confirmed. The original mismatch remains unexplained. Synthetic colon-containing passwords passed the form, API and SDK checks.
+
+[Revision 0070](../backend/migrations/versions/20261220_0070_first_sign_in.py) records first sign-in separately from availability and invitation delivery. The [staff invitation](code-owners/notifications.md#staff-email) now has numbered steps, a freely chosen account name and notification opt-in. Focused local checks covered PostgreSQL migration and sign-in, API projections, demo behavior, rendering in both themes and the offline infrastructure suite. The new code and template await release. The [Trainer worksheet](uat/trainer.md#sign-in-and-account-access) covers physical notification receipt.
 
 ## Developer delivery refresh and SQLite review
 

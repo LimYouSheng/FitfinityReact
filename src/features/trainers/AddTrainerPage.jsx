@@ -122,8 +122,8 @@ export default function AddTrainerPage({ onName, viewer, policy, trainers, onCan
         title: `Create ${draft.name.trim()}?`,
         message: [
           draft.availabilityBlocks.length
-            ? 'The reviewed availability and permissions will apply.'
-            : 'This trainer will be Pending until the first availability slot is saved or approved.',
+            ? 'This trainer will be Pending until their first sign-in.'
+            : 'This trainer will be Pending until they sign in and their first availability slot is saved or approved.',
           !includeRates && 'Default rates will apply.',
           realAuthentication ? 'Create the account and request a login invitation?' : 'This is a mock account. No login invitation will be sent.',
         ].filter(Boolean).join(' '),

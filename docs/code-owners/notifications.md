@@ -1,6 +1,6 @@
 # Notifications
 
-*Documentation review · 18 December 2026, 16:12 SGT*
+*Documentation review · 20 December 2026, 13:47 SGT*
 
 [Approved session wording](#approved-session-wording) · [Trainer and Admin approvals](#trainer-and-admin-approvals) · [Client and package management](#client-and-package-management) · [Renewal follow-ups](#renewal-follow-ups) · [Remuneration and rates](#remuneration-and-rates) · [Account, permissions and security](#account-permissions-and-security) · [Email templates](#approved-email-templates) · [Errors and connection banners](#errors-and-connection-banners) · [Staff and client channels](#channels-by-recipient) · [Messages](#current-messages-audience) · [Booking transfer](#direct-booking-transfer) · [Banners](#what-the-person-using-the-app-sees) · [POST inventory](#operation-inventory) · [Device alerts](#device-alerts)
 
@@ -217,11 +217,9 @@ Use the OneFitfinity logo, a white background, dark text, purple headings and pr
 
 **1. Your OneFitfinity staff account** · First Owner, new Admin or new Trainer
 
-Retain the [existing invitation](../../backend/infrastructure/cognito.json) setup guidance, password requirements, seven-day validity and optional home-screen instructions. Show the sign-in email and temporary password in separate labeled fields. Use **Open Staff Portal** for the configured portal link.
+Use the shared [Cognito invitation](../../backend/infrastructure/cognito.json). Show the credentials on separate lines and make the portal and role names links.
 
-> Welcome to OneFitfinity!
->
-> Use the following credentials to sign in within 7 days.
+> Welcome to OneFitfinity! Sign in within 7 days.
 >
 > **Email**<br>
 > {email}
@@ -229,39 +227,38 @@ Retain the [existing invitation](../../backend/infrastructure/cognito.json) setu
 > **Temporary password**<br>
 > {temporary password}
 >
-> **Open Staff Portal**
+> Already use Microsoft Authenticator? Go to **Step 1 — Sign in**.
 >
-> **First time using Microsoft Authenticator?**
+> Otherwise, install Microsoft Authenticator, review the privacy notice and tap **Skip** if asked to sign in to Microsoft.
 >
-> - Install Microsoft Authenticator.
-> - Accept the privacy notice and choose your optional data-sharing preference.
-> - Tap Skip if prompted to sign in to Microsoft.
+> **Step 1 — Sign in**
 >
-> **Set up your OneFitfinity account**
+> **Open Staff Portal** and enter the email above. Copy the temporary password into **Password** and tap **Sign In**. Choose a new password with 15–128 characters and no spaces.
 >
-> 1. Sign in using the credentials above.
-> 2. Choose a new password with 15–128 characters and no spaces. Enter it twice and tap Continue.
-> 3. Copy the setup key displayed in the portal.
-> 4. Open Microsoft Authenticator and tap **+ → Other account → Enter code manually**.
-> 5. Enter the following details.
->    - Account name (top) — OneFitfinity followed by your email address
->    - Secret key (bottom) — Paste the setup key
-> 6. Tap Finish or Save.
-> 7. Return to the portal, enter the current six-digit code and tap Verify.
+> **Step 2 — Add your account**
 >
-> Use this same entry for sign-in and daily verification.
+> Copy the setup key from the portal. In Microsoft Authenticator, tap **+ → Other account → Enter code manually**.
 >
-> If you have separate Owner and Trainer accounts, keep one entry for each email address.
+> - **Account name** — Choose any name you’ll recognise, such as OneFitfinity.
+> - **Secret key** — Paste the setup key from the portal.
 >
-> Keep your password, setup key and codes private. Never forward this email.
+> Tap **Finish** or **Save**.
 >
-> **Optional home screen shortcut**
+> **Step 3 — Verify**
 >
-> After signing in, the portal suggests an app name for your role. Before signing in, use the Fitfinity Owner, Fitfinity Admin or Fitfinity Trainer link. The suggested name does not change your access.
+> Return to the portal, enter the current 6-digit code and tap **Verify**. Use this same entry for sign-in and daily verification. Keep one entry per email address.
 >
-> On iPhone or iPad, open the link in Safari and tap Share, then Add to Home Screen. On Android, use Install app or Add to Home screen in Chrome. You can also use your browser.
+> Keep this email private.
 >
-> OneFitfinity
+> **Step 4 — Enable notifications**
+>
+> On iPhone or iPad, open your role link in Safari → Share → Add to Home Screen. Open the app from your Home Screen and sign in.
+>
+> Fitfinity Owner · Fitfinity Admin · Fitfinity Trainer
+>
+> On Android, you can also install the app from Chrome → Install app.
+>
+> Tap your profile icon at the top right → **Enable notifications** → **Allow**.
 
 Display the code on its own line for recovery and verification. Keep verification at the proposed address separate from the security alert at the previous verified address. Notify only the affected account after a confirmed change.
 

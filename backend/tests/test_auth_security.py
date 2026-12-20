@@ -189,13 +189,14 @@ def test_cognito_password_challenge_and_rotating_refresh_parameters(sdk):
                 "AuthFlow": "USER_PASSWORD_AUTH",
                 "AuthParameters": {
                     "USERNAME": "canonical-name",
-                    "PASSWORD": "password-value",
+                    "PASSWORD": "Example:Test-123!",
                     "SECRET_HASH": sdk._hash("canonical-name"),
                 },
             },
         )
         assert (
-            sdk.begin("canonical-name", "password-value")["ChallengeName"] == "SOFTWARE_TOKEN_MFA"
+            sdk.begin("canonical-name", "Example:Test-123!")["ChallengeName"]
+            == "SOFTWARE_TOKEN_MFA"
         )
         stub.add_response(
             "respond_to_auth_challenge",

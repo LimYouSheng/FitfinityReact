@@ -17,11 +17,13 @@ export default function AuthenticatorSetup({ secret }) {
   }
   return <div className="auth-setup">
     <p>In Microsoft Authenticator, tap <strong>+</strong>, choose <strong>Other account</strong>, then tap <strong>Enter code manually</strong>.</p>
+    <p><strong>Account name</strong> — Use any name you like.<br />
+      <strong>Secret key</strong> — Tap the key below to copy it, then paste it into Authenticator.</p>
     <button type="button" className="setup-key" aria-label="Authenticator setup key" title="Copy setup key" onClick={copy}>
       <code>{secret}</code>
     </button>
     <p className="helper">
-      <span style={{ visibility: status ? 'hidden' : 'visible' }}>Tap the key to copy it. Paste it into Authenticator, save the account, then enter the 6-digit code here.</span>
+      <span style={{ visibility: status ? 'hidden' : 'visible' }}>Save the account, then enter the 6-digit code here.</span>
       <span role="status">{status}</span>
     </p>
   </div>
